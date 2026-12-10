@@ -257,13 +257,13 @@ export function BurnChart(props: { w: UsageWindow; span: Span; now: number }) {
       <Show when={!zeroOnlyHistory(props.w.pct, current(), past())} fallback={<p class="meter-context usage-history-empty">0% used · {title()}</p>}>
       <div class="usage-burn-chart">
         <div class="usage-burn-stepper">
-          <button type="button" class="button button-ghost button-icon usage-burn-step" aria-label={`Earlier ${noun()}`} aria-disabled={at() >= past().length ? "true" : undefined} onClick={() => go(1)}>
+          <button type="button" class="button button-ghost button-icon usage-burn-step" title={`Earlier ${noun()}`} aria-label={`Earlier ${noun()}`} aria-disabled={at() >= past().length ? "true" : undefined} onClick={() => go(1)}>
             <Icon name="chevron-left" />
           </button>
           <span class="usage-burn-period" aria-live="polite">
             {title()}
           </span>
-          <button type="button" class="button button-ghost button-icon usage-burn-step" aria-label={`Later ${noun()}`} aria-disabled={live() ? "true" : undefined} onClick={() => go(-1)}>
+          <button type="button" class="button button-ghost button-icon usage-burn-step" title={`Later ${noun()}`} aria-label={`Later ${noun()}`} aria-disabled={live() ? "true" : undefined} onClick={() => go(-1)}>
             <Icon name="chevron-right" />
           </button>
         </div>

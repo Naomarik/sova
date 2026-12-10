@@ -77,7 +77,7 @@ export function TourShare(props: TourShareProps) {
     finally { if (!disposed) setBusy(false); }
   };
   return <dialog ref={dialog} class="tour-share" aria-label="Share tour" onClose={props.onClose}>
-    <header class="tour-share-head"><div><span class="text-eyebrow text-muted">Review before sharing</span><h2>Share tour</h2></div><button ref={close} type="button" class="button button-icon button-ghost" aria-label="Close Share" onClick={() => dialog.close()}><Icon name="close" /></button></header>
+    <header class="tour-share-head"><div><span class="text-eyebrow text-muted">Review before sharing</span><h2>Share tour</h2></div><button ref={close} type="button" class="button button-icon button-ghost" title="Close Share" aria-label="Close Share" onClick={() => dialog.close()}><Icon name="close" /></button></header>
     <div class="tour-share-body">
       <Show when={!destination()}><OpensAtLine host={props.host} mount={dialog} /></Show>
       <p>{destination() ? "Everyone allowed to read this part of the hand-off can read this edition. It gives no access to the recorded app or its accounts." : "Anyone with the link can read this edition until it expires. It gives no access to the recorded app or its accounts."}</p>

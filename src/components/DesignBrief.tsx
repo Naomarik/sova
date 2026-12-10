@@ -337,7 +337,7 @@ export function DesignBriefDialog(props: { title: string; sub?: string; onClose(
             <p class="text-caption text-muted design-brief-dialog-sub">{props.sub}</p>
           </Show>
         </div>
-        <button type="button" class="button button-icon button-ghost" aria-label="Close" onClick={() => dialog.close()}>
+        <button type="button" class="button button-icon button-ghost" title="Close" aria-label="Close" onClick={() => dialog.close()}>
           <Icon name="close" />
         </button>
       </div>

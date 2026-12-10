@@ -522,7 +522,7 @@ function Twist(props: { open: boolean; label: string; what?: "parts" | "processe
       type="button"
       class="button button-icon monitor-twist"
       aria-expanded={props.open ? "true" : "false"}
-      aria-label={`${props.open ? "Hide" : "Show"} ${props.what ?? "processes"} of ${props.label}`}
+      title={`${props.open ? "Hide" : "Show"} ${props.what ?? "processes"} of ${props.label}`} aria-label={`${props.open ? "Hide" : "Show"} ${props.what ?? "processes"} of ${props.label}`}
       onClick={() => props.onToggle()}
     >
       <Icon name={props.open ? "chevron-down" : "chevron-right"} small />

@@ -31,7 +31,7 @@ export function DryRunExplainer(props: { target: string; onClose(): void }) {
           <h2 class="modal-title" id="dry-run-explainer-title">
             {w().title}
           </h2>
-          <button type="button" class="button button-ghost button-icon" aria-label="Close" onClick={() => props.onClose()}>
+          <button type="button" class="button button-ghost button-icon" title="Close" aria-label="Close" onClick={() => props.onClose()}>
             <Icon name="close" />
           </button>
         </div>

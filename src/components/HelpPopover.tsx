@@ -125,7 +125,7 @@ export function HelpPopover(props: {
           <h4 class="help-card-title" id={`${props.id}-title`}>
             {props.label}
           </h4>
-          <button type="button" class="button button-icon button-ghost" aria-label="Close" onClick={() => close("close-button")}>
+          <button type="button" class="button button-icon button-ghost" title="Close" aria-label="Close" onClick={() => close("close-button")}>
             <Icon name="close" small />
           </button>
         </div>

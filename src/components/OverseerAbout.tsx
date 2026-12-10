@@ -35,7 +35,7 @@ export function OverseerAbout(props: { onClose(): void }) {
           </h2>
           <p class="todos-meta">What it can do, and its limits.</p>
         </div>
-        <button type="button" class="button button-icon button-ghost" aria-label={`Close ${ABOUT_TITLE}`} onClick={() => props.onClose()}>
+        <button type="button" class="button button-icon button-ghost" title={`Close ${ABOUT_TITLE}`} aria-label={`Close ${ABOUT_TITLE}`} onClick={() => props.onClose()}>
           <Icon name="close" />
         </button>
       </header>

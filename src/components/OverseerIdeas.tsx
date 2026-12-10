@@ -94,7 +94,7 @@ export function OverseerIdeas(props: {
           </h2>
           <p class="ideas-meta">{meta()}</p>
         </div>
-        <button type="button" class="button button-icon button-ghost" aria-label="Close Ideas" onClick={() => props.onClose()}>
+        <button type="button" class="button button-icon button-ghost" title="Close Ideas" aria-label="Close Ideas" onClick={() => props.onClose()}>
           <Icon name="close" />
         </button>
       </header>

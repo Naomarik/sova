@@ -212,7 +212,7 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
         <button type="button" class="button button-sm button-ghost design-open-hide" onClick={() => setHideChat(!hideChat())}>
           {hideChat() ? "Show Chat" : "Hide Chat"}
         </button>
-        <button type="button" class="button button-icon button-ghost design-open-close" aria-label="Close" autofocus onClick={() => dialog.close()}>
+        <button type="button" class="button button-icon button-ghost design-open-close" title="Close" aria-label="Close" autofocus onClick={() => dialog.close()}>
           <Icon name="close" />
         </button>
       </header>

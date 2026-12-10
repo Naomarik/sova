@@ -622,7 +622,7 @@ export function GroupView(props: {
   return (
     <>
       <header class="workspace-head">
-        <a class="button button-icon button-ghost app-back" href="#/" aria-label="Back to Sessions">
+        <a class="button button-icon button-ghost app-back" href="#/" title="Back to Sessions" aria-label="Back to Sessions">
           <Icon name="chevron-left" />
         </a>
         <div class="workspace-head-main">

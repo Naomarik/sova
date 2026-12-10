@@ -20,11 +20,13 @@ import { ChangesSession } from "./ChangesViewer";
 import { HistoryItems, ThreadScroller, ToolSourceContext, TranscriptSkeleton } from "./Thread";
 import { type ReplyPlace, useReplyAdditions } from "../lib/reply-place";
 import type { MessageActionItem } from "./MessageActions";
+import { registerReplies } from "../commands/chat-acts";
 import {
   actionReason,
   actionsFor,
   COPIED,
   copyable,
+  lastReplyText,
   type ActionState,
   SHARE_WAIT_REASON,
 } from "../lib/message-actions";
@@ -158,6 +160,11 @@ export function WatchView(props: {
   /** What extensions add under its replies: asked once when the view opens (a watch has no run
       of its own to end; lib/reply-place). */
   const additions = useReplyAdditions({ session: () => props.sessionId, local: createMemo(() => !hostOf(props.path)), running: () => false });
+  // Copy the last reply (a key or the palette, commands/chat-acts): the text the last reply's own Copy takes.
+  createEffect(() => {
+    const path = props.path;
+    onCleanup(registerReplies(path, () => lastReplyText(items() ?? [])));
+  });
   const watchActions: ReplyPlace = {
     builtIns: [{ id: "sova.message-actions", items(strip) {
       // Sharing off on the session's host (§mesh.public/sharing-off): no Share on a message.

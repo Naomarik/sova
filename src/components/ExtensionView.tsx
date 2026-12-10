@@ -141,7 +141,7 @@ export function ExtensionView(props: {
       }
     >
       <header class="session-head ext-head">
-        <a class="button button-icon button-ghost app-back" href="#/" aria-label="Back to Sessions">
+        <a class="button button-icon button-ghost app-back" href="#/" title="Back to Sessions" aria-label="Back to Sessions">
           <Icon name="chevron-left" />
         </a>
         <div class="session-head-main">

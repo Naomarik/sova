@@ -143,7 +143,7 @@ export function Sheet(props: { title: string; sub?: string; onClose(): void; chi
               <p class="pl-detail-meta">{props.sub}</p>
             </Show>
           </div>
-          <button type="button" class="button button-ghost button-icon" aria-label="Close" onClick={() => props.onClose()}>
+          <button type="button" class="button button-ghost button-icon" title="Close" aria-label="Close" onClick={() => props.onClose()}>
             <Icon name="close" small />
           </button>
         </div>

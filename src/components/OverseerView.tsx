@@ -311,7 +311,7 @@ export function OverseerView(props: {
     focusHeadingOnArrival(() => titleEl);
     return (
     <header class="session-head overseer-head overseer-page-head">
-      <a class="button button-icon button-ghost app-back" href={p.earlier ? OVERSEER_HASH : "#/"} aria-label={p.earlier ? "Back to the Overseer" : "Back to Sessions"}>
+      <a class="button button-icon button-ghost app-back" href={p.earlier ? OVERSEER_HASH : "#/"} title={p.earlier ? "Back to the Overseer" : "Back to Sessions"} aria-label={p.earlier ? "Back to the Overseer" : "Back to Sessions"}>
         <Icon name="chevron-left" />
       </a>
       <div class="session-head-main">

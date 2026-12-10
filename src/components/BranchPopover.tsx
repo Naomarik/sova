@@ -151,7 +151,7 @@ export function BranchPopover(props: {
             <h4 class="branch-pop-title" id={`${id}-title`}>
               Worktree
             </h4>
-            <button type="button" class="button button-icon button-ghost" aria-label="Close" onClick={() => close(true)}>
+            <button type="button" class="button button-icon button-ghost" title="Close" aria-label="Close" onClick={() => close(true)}>
               <Icon name="close" small />
             </button>
           </div>

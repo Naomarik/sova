@@ -156,19 +156,32 @@ export function folderStart(choices: readonly ProjectChoice[], cwd: string, host
 /** The line under the Folder field while it holds a project's folder. */
 export const folderProjectHint = (name: string): string => `This folder is in ${name}: the session starts as one of its coding sessions.`;
 
-/** Where New Session starts pi: a project's root, a folder here, or a folder on a target. */
-export type NewSessionWhere = "project" | "local" | "remote";
-/** The tabs, in this order (the dialog still opens on This Computer, or Remote for a remote prefill). */
-export const NEW_SESSION_TABS: readonly { id: NewSessionWhere; label: string; icon: "branch" | "folder" | "terminal" }[] = [
+/** Where New Session starts pi: a project's root, a folder here, a folder on a target, or an extension's
+    own tab (`ext:<id>`, §app.new-session-dialog/extension-tab). */
+export type NewSessionWhere = "project" | "local" | "remote" | `ext:${string}`;
+/** One of the strip's tabs. `ext` marks an extension's, whose icon is any of Sova's icons. */
+export interface NewSessionTab {
+  id: NewSessionWhere;
+  label: string;
+  icon: string;
+  ext?: true;
+}
+/** Sova's own tabs, in this order (the dialog still opens on This Computer, or Remote for a remote prefill). */
+export const NEW_SESSION_TABS: readonly (NewSessionTab & { icon: "branch" | "folder" | "terminal" })[] = [
   { id: "project", label: "Project", icon: "branch" },
   { id: "local", label: "This Computer", icon: "folder" },
   { id: "remote", label: "Remote", icon: "terminal" },
 ];
-/** The tabs offered for a Host (null: the one serving the page). Projects are this host's: another has no Project tab. */
-export const tabsForHost = (host: string | null) => (host === null ? NEW_SESSION_TABS : NEW_SESSION_TABS.filter((t) => t.id !== "project"));
-/** The tab shown after choosing a Host: Project moves to This Computer when it isn't offered there. */
-export const whereForHost = (where: NewSessionWhere, host: string | null): NewSessionWhere =>
-  tabsForHost(host).some((t) => t.id === where) ? where : "local";
+/** The tabs offered for a Host (null: the one serving the page): Sova's own, then each extension's, which
+    stand whatever the Host. Projects are this host's: another has no Project tab. */
+export const tabsForHost = (host: string | null, extTabs: readonly { id: `ext:${string}`; label: string; icon: string }[] = []): readonly NewSessionTab[] => [
+  ...(host === null ? NEW_SESSION_TABS : NEW_SESSION_TABS.filter((t) => t.id !== "project")),
+  ...extTabs.map((t): NewSessionTab => ({ id: t.id, label: t.label, icon: t.icon, ext: true })),
+];
+/** The tab shown after choosing a Host: Project moves to This Computer when it isn't offered there; an
+    extension's tab stays. */
+export const whereForHost = (where: NewSessionWhere, host: string | null, extTabs: readonly { id: `ext:${string}`; label: string; icon: string }[] = []): NewSessionWhere =>
+  tabsForHost(host, extTabs).some((t) => t.id === where) ? where : "local";
 /** What the Project tab posts: no title, model, thinking, mode or prompt; the conversation names its worktree later. */
 export const PROJECT_TAB_START = { worktree: "later" } as const;
 

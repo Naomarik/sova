@@ -208,6 +208,21 @@ test("tabs: Project, This Computer, Remote in that order; Project only on the ho
   assert.equal(whereForHost("project", null), "project");
 });
 
+test("an extension's tab stands after Sova's own on every Host, and choosing a Host keeps it selected", () => {
+  const ext = [
+    { id: "ext:acme" as const, label: "Office Box", icon: "building" },
+    { id: "ext:zed" as const, label: "Zed", icon: "sliders" },
+  ];
+  for (const host of [null, "peer-1"]) {
+    const ids = tabsForHost(host, ext).map((t) => t.id);
+    assert.deepEqual(ids.slice(-2), ["ext:acme", "ext:zed"], "extension tabs last, in the order given");
+    assert.ok(tabsForHost(host, ext).filter((t) => t.ext).every((t) => t.id.startsWith("ext:")), "only extension tabs are marked ext");
+    for (const t of ext) assert.equal(whereForHost(t.id, host, ext), t.id, `${t.id} stays selected on ${host ?? "this host"}`);
+  }
+  assert.equal(whereForHost("ext:gone", "peer-1", ext), "local", "a tab no extension offers this time falls back to This Computer");
+  assert.deepEqual(tabsForHost(null).map((t) => t.id), ["project", "local", "remote"], "no extension tabs: the strip is exactly today's");
+});
+
 test("the Project tab posts exactly {worktree: \"later\"}: nothing that names, picks a model or prompts", () => {
   assert.deepEqual({ ...PROJECT_TAB_START }, { worktree: "later" });
 });

@@ -479,12 +479,14 @@
       "src/lib/optimistic-archive.test.ts",
       "src/lib/archive-block.ts",
       "src/lib/archive-block.test.ts",
-      "src/components/RowHoverCard.tsx"
+      "src/components/RowHoverCard.tsx",
+      "src/lib/session-actions.ts",
+      "src/lib/scratch.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:59Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+      "at": "2026-12-11T17:35Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
     }
   },
   "§app.session-list/first-listing": {
@@ -582,7 +584,7 @@
   "§app.session-list/groups": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/design/base.css",
       "src/components/Groups.tsx",
@@ -609,12 +611,13 @@
       "src/App.tsx",
       "server/state-stores.test.ts",
       "server/session-fork-routes.test.ts",
-      "src/components/SessionRowMenu.tsx"
+      "src/components/SessionRowMenu.tsx",
+      "src/lib/drag-overlay.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T11:00Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+      "at": "2026-12-11T17:35Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
     }
   },
   "§app.session-list/guide-lines": {
@@ -1115,8 +1118,8 @@
     "evidence": "verified",
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:59Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+      "at": "2026-12-11T17:35Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
     },
     "code": [
       "shared/scratch-sessions.ts",
@@ -1156,7 +1159,9 @@
       "src/components/ChatView.tsx",
       "src/lib/api.ts",
       "src/lib/home-sessions.ts",
-      "src/lib/home-sessions.test.ts"
+      "src/lib/home-sessions.test.ts",
+      "shared/scratch-sessions.test.ts",
+      "server/default-start.ts"
     ]
   },
   "§app.session-list/search": {

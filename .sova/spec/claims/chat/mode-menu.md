@@ -38,7 +38,9 @@ this computer's default profile (§chat.profiles/default). A session that
 has never toggled follows it; the first toggle pins that session. A session Sova starts with a
 mode of its own (a project's coding session, §app.project-overseer/coding-mode, or one the
 Overseer creates with a mode, §app.overseer/tools) is pinned from its start: Sova writes its
-`mode` entry before the first prompt, even when it equals the default. `GET /api/mode` reads it and
+`mode` entry before the first prompt, even when it equals the default. So is every new scratch
+session, which starts in normal with align and spec off whatever its profile sets
+(§app.session-list/scratch). `GET /api/mode` reads it and
 `POST /api/mode` without `?path=` writes it (one naming `projectModes` is a 400: no default holds
 them; so is one naming `create`, which no default holds either, §chat.create-mode/per-chat-only);
 neither touches an open chat.
@@ -216,7 +218,8 @@ popover (§chat.subagent-profiles/menu), with the profile in effect checked and 
   {id}."; the project's own row is gone. A chat with no personal modes, and one that offers no
   project modes, has no such group.
 - **The foot** says what new chats start with, and its one button, **`Update {name}`**, saves this
-  chat's setup into its profile whenever that would change something; the menu has no button that
+  chat's setup into its profile whenever that would change something (never in a scratch session,
+  whose foot says what scratch sessions start with instead); the menu has no button that
   makes a profile the default (§chat.mode-menu/save-for-new-chats).
 
 - **Choosing.** Picking a major mode switches this chat and keeps the menu open: the check moves
@@ -279,7 +282,9 @@ new chat on it starts with.
   what the profile sets counts too. What isn't known on either side (this chat's mode not arrived,
   an older server that doesn't say what new chats start with) is no difference. A chat with no
   profile, a profile that can't be read or can't be used here, and a project's profile (a file in
-  the project) show no button.
+  the project) show no button. Neither does a scratch session (§app.session-list/scratch), on any
+  profile: it starts without Delegate, align and spec whatever its profile says, so it never offers
+  to save its setup into that profile.
 - **What it moves, and when.** This chat keeps what it is on and switches nothing. New chats on the
   profile start with what was saved; chats already on it follow its Models part as after a save in
   Settings. A session that has never switched (no mode entry on its branch) follows `mode.json`
@@ -287,6 +292,8 @@ new chat on it starts with.
   that can't switch (`This chat can't switch.`).
 - **The foot line** says what new chats start with, after `strict: off|on` — the one flag the menu
   does not switch. The first that applies:
+  - in a scratch session, always: "Scratch sessions start without Delegate, align and spec."
+    (the menu never shows the others there);
   - just after a press: the confirmation (below);
   - in Create: Create's own sentence, with what Update {name} saves (§design.copy-deck/mode-menu);
   - an older server that doesn't say what new chats start with: "A switch here is this chat's own.

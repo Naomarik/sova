@@ -106,12 +106,13 @@
       "src/components/ModeGlyph.tsx",
       "src/design/base.css",
       "public/icons/mode-create.svg",
-      "src/lib/mode-menu-actions.test.ts"
+      "src/lib/mode-menu-actions.test.ts",
+      "src/components/ChatView.tsx"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-25T18:42Z",
-      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
+      "at": "2026-12-11T17:35Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
     },
     "requires": [
       "§chat/create-mode",
@@ -424,12 +425,13 @@
       "server/profile-editor-routes.ts",
       "server/profile-editor-routes.test.ts",
       "server/default-start-builtin-update.test.ts",
-      "src/lib/api.ts"
+      "src/lib/api.ts",
+      "src/components/ChatView.tsx"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-25T18:42Z",
-      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
+      "at": "2026-12-11T17:35Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
     }
   },
   "§chat.mode-menu/sova-runs-modes": {
@@ -728,12 +730,14 @@
       "src/components/ToolCard.tsx",
       "server/transcript.ts",
       "pi-config/extensions/mode/minor.ts",
-      "pi-config/extensions/mode/project-format.ts"
+      "pi-config/extensions/mode/project-format.ts",
+      "server/default-start.ts",
+      "server/scratch-routes.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-25T18:42Z",
-      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
+      "at": "2026-12-11T17:35Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
     },
     "notOwned": [
       "§chat/subagent-profiles",

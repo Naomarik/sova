@@ -13,8 +13,8 @@
 // Its own server and browser come from scripts/e2e/start.mjs (SOVA_E2E_CHROMIUM, SOVA_E2E_CDP there).
 // Always its private server: the chats' marks are seeded before it starts (no SOVA_E2E_PORT).
 
-import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { tokenHeaders } from "../sova-token.mjs";
 import { whenListed } from "./listed.mjs";
 import { startWalkthrough } from "./start.mjs";
@@ -218,7 +218,7 @@ try {
     const reasons = await page.locator(".message-action[aria-disabled=true]").evaluateAll((bs) => [...new Set(bs.map((b) => b.title))]);
     assert(reasons.length > 0 && reasons.every((t) => t === "This session is archived. Unarchive it to send."), `reasons: ${reasons.join(" | ")}`);
   });
-  // Its other reads (insight, cards, offers…) are refused while it is compressed, quietly: nothing on screen says so.
+  // Whatever its other reads answer (refused, or read through), nothing on screen says anything went wrong.
   if (process.env.SOVA_E2E_DEBUG) console.log(`refused: ${refused.join(", ")}`);
   await check("…and nothing refused is said in a toast", async () => {
     const toasts = await page.locator(".toast").allInnerTexts();
@@ -229,6 +229,13 @@ try {
     assert(reads(C, "tail") === 1, `tail reads ${reads(C, "tail")}`);
     assert(reads(C, "before") >= 1, `before= reads ${reads(C, "before")}`);
     assert(socketsTo(C) === 0, `sockets ${socketsTo(C)}`);
+  });
+  await check("…and viewing it unpacked nothing: still listed compressed and archived, its file not back, no unpack under way", async () => {
+    const row = (await whenListed(api, [C], "path")).get(C);
+    assert(row.compressed === true && row.archived === true, JSON.stringify({ compressed: row.compressed, archived: row.archived }));
+    assert(!existsSync(C), `${C} is back in place`);
+    const temps = readdirSync(dirname(C)).filter((f) => f.includes(".unpack."));
+    assert(temps.length === 0, `unpack temps: ${temps.join(", ")}`);
   });
 
   // At phone width: the line and Unarchive still fit the pane, Unarchive a whole touch target.

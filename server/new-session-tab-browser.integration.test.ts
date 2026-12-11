@@ -395,6 +395,18 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
     assert.doesNotMatch((await dialog().locator("#ns-title").textContent()) ?? "", /Office Sova/);
     assert.ok((await tabNames()).includes("Project"), "this computer's tabs again, Project among them");
     assert.equal(await dialog().locator("#ns-cwd").getAttribute("title"), folder, "the folder is this computer's, as it was");
+
+    // By the keyboard too: ArrowLeft from the tab to Remote gives the Host back, which brings the Project tab back
+    // ahead of it, and the focus is still Remote's.
+    await tabOf(EXT).click();
+    await until("the tab took the Host", async () => (await hostSelect().inputValue()) === PEER);
+    assert.ok(!(await tabNames()).includes("Project"), "no Project tab on another host");
+    await tabOf(EXT).focus();
+    await page.keyboard.press("ArrowLeft");
+    await until("the Host given back", async () => (await hostSelect().inputValue()) === "");
+    assert.ok((await tabNames()).includes("Project"));
+    assert.deepEqual(await focus(), { id: "ns-tab-remote", inDialog: true });
+    assert.equal(await dialog().locator("#ns-tab-remote").getAttribute("aria-selected"), "true");
   });
 
   test("a tab that answers late is added after the tabs shown, and the focused tab stays put", async () => {

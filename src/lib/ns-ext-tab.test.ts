@@ -166,21 +166,24 @@ describe("askNewSessionTabs", () => {
 
   test("once the dialog closes (abort), nothing more is told and nothing counts against an extension", async () => {
     const policy = fresh();
-    const ac = new AbortController();
-    const held: (() => void)[] = [];
-    const told: string[] = [];
-    const asking = askNewSessionTabs([ext("a"), ext("b")], {
-      policy,
-      signal: ac.signal,
-      warn: () => {},
-      onTab: (t) => told.push(t.extension),
-      fetch: (url) => new Promise<Response>((r) => held.push(() => r(answer({ tab: { label: "A" } })))),
-    });
-    await until(() => held.length === 2);
-    ac.abort();
-    for (const r of held) r();
-    assert.deepEqual(await asking, []);
-    assert.deepEqual(told, []);
+    // MUTE_AFTER closings in a row: had any of them counted a miss, it would be muted now.
+    for (let i = 0; i < MUTE_AFTER; i++) {
+      const ac = new AbortController();
+      const held: (() => void)[] = [];
+      const told: string[] = [];
+      const asking = askNewSessionTabs([ext("a"), ext("b")], {
+        policy,
+        signal: ac.signal,
+        warn: () => {},
+        onTab: (t) => told.push(t.extension),
+        fetch: (url) => new Promise<Response>((r) => held.push(() => r(url.includes("/a/") ? answer({ tab: { label: "A" } }) : answer("not json")))),
+      });
+      await until(() => held.length === 2);
+      ac.abort();
+      for (const r of held) r();
+      assert.deepEqual(await asking, []);
+      assert.deepEqual(told, []);
+    }
     assert.deepEqual([policy.isMuted("a"), policy.isMuted("b")], [false, false]);
   });
 });

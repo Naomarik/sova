@@ -301,9 +301,29 @@ describe("an act with a big body", () => {
     assert.equal(JSON.parse((await call("GET", `/api/sessions/draft?path=${encodeURIComponent(other.path)}`)).body).text, big);
   });
 
-  test("the scan finds each path field, as a string or a list, and never one inside a string", async () => {
-    const { namedFields } = await import("./guard");
-    const text = JSON.stringify({ note: 'a "path": "/not/this.jsonl" in words', paths: ["/a.jsonl", "/b.jsonl"], nested: { sessionId: "s1" }, sessionPath: "/c.jsonl" });
-    assert.deepEqual(namedFields(text), [["/a.jsonl", "/b.jsonl"], "s1", "/c.jsonl"]);
+  test("a body names a chat by any value, whatever its Content-Type says; a text that only mentions one passes", async () => {
+    const { createGroup, assignSession, readAssignments } = await import("../session-groups");
+    const id = "019a0000-0000-7000-8000-0000000f5003";
+    const packed = await archivedChat("files", id);
+    const g = createGroup("Kept");
+    assert.ok(g.ok);
+    assert.ok(assignSession(id, g.group.id).ok);
+    await compress(packed.path);
+    // By its id, in a field the guard never named before: the group's removal by id.
+    const out = await call("POST", "/api/session-groups/assign", { id, groupId: null });
+    assert.equal(out.status, 409, out.body);
+    assert.equal(JSON.parse(out.body).code, "archived");
+    assert.equal(readAssignments()[id], g.group.id, "the assignment unchanged");
+    // A JSON body sent as text/plain, and one sent as a form's type: read as the route reads it.
+    for (const type of ["text/plain", "application/x-www-form-urlencoded"]) {
+      const res = await app.request("/api/sessions/draft", { method: "PUT", headers: { "Content-Type": type }, body: JSON.stringify({ path: packed.path, text: "typed" }) });
+      assert.equal(res.status, 409, type);
+      assert.equal((await res.json()).code, "archived", type);
+    }
+    // A message that mentions its path and id in longer words names no chat: it reaches its route.
+    const other = await archivedChat("files", "019a0000-0000-7000-8000-0000000f5004");
+    const said = await call("PUT", "/api/sessions/draft", { path: other.path, text: `see ${packed.path} and ${id}` });
+    assert.equal(said.status, 200, said.body);
+    assert.ok(compressedChats()[id] && !existsSync(packed.path));
   });
 });

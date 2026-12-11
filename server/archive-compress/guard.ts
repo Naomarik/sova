@@ -29,24 +29,42 @@ import { type CompressedView, endView, withView } from "./view";
 const ALLOWED = new Set(["/api/sessions/cleanup", "/api/sessions/archive"]);
 const OWN_ACTS = new Set(["POST /api/transport"]);
 const READS = new Set(["/api/transcript", "/api/transcript/tool"]);
-/** The largest JSON body parsed whole for its path fields; a bigger one is scanned for them (namedFields). */
-const BODY_CAP = 64 * 1024;
-/** The body fields that name a chat. */
-const PATH_FIELDS = ["path", "paths", "session", "sessionId", "sessionPath"] as const;
-const FIELD_RE = /"(path|paths|session|sessionId|sessionPath)"\s*:\s*("(?:[^"\\]|\\.)*"|\[(?:[^\]"]|"(?:[^"\\]|\\.)*")*\])/g;
+/** Bodies never read for a chat's name: raw bytes (an image upload names its chat in the query). */
+const BINARY = /^(image|audio|video)\/|^application\/(octet-stream|zip|gzip|pdf)|^multipart\//i;
+/** How deep a body is walked for names (JSON.parse's own nesting is far below anything a route takes). */
+const MAX_DEPTH = 64;
 
-/** The values of every path field in a JSON text, found without parsing it whole. Inside a JSON string a quote is
-    always escaped, so a match is a real key (of the body, or of an object in it). */
-export function namedFields(text: string): unknown[] {
-  const out: unknown[] = [];
-  for (const m of text.matchAll(FIELD_RE)) {
+/** Every string in `v` (a parsed body: values, list entries, nested objects' values) that names a compressed chat
+    exactly: its id, or a path of one of its files. A text that only mentions one inside longer words names none. */
+function namedIn(v: unknown, into: Map<string, CompressedChat>, depth = 0): void {
+  if (depth > MAX_DEPTH) return;
+  if (typeof v === "string") compressedNamed(v, into);
+  else if (Array.isArray(v)) for (const x of v) namedIn(x, into, depth + 1);
+  else if (v && typeof v === "object") for (const x of Object.values(v)) namedIn(x, into, depth + 1);
+}
+
+/** The chats a request body names, whatever its Content-Type says: routes read JSON regardless of the header. JSON
+    first (any size, chunked or not), then a form's fields; a body that is neither names none (its route can't read
+    it either). */
+export function bodyNames(text: string, into: Map<string, CompressedChat> = new Map()): Map<string, CompressedChat> {
+  if (!text) return into;
+  let parsed: unknown;
+  let ok = false;
+  try {
+    parsed = JSON.parse(text);
+    ok = true;
+  } catch {
+    // not JSON
+  }
+  if (ok) namedIn(parsed, into);
+  else if (/^[^{[\s]/.test(text)) {
     try {
-      out.push(JSON.parse(m[2]!));
+      namedIn([...new URLSearchParams(text).values()], into);
     } catch {
-      // not a value: left out
+      // not a form either
     }
   }
-  return out;
+  return into;
 }
 
 /** The compressed chat a value names (a session id, or a path of one of its files), if any. */
@@ -142,24 +160,8 @@ export function compressedGuard(): MiddlewareHandler {
     if (read && READS.has(c.req.path)) return next();
     const named = new Map<string, CompressedChat>();
     for (const values of Object.values(c.req.queries())) compressedNamed(values, named);
-    const type = c.req.header("content-type") ?? "";
-    if (!read && type.includes("application/json")) {
-      const text = await c.req.raw.clone().text();
-      // A big body (a long draft) is never parsed twice: its path fields are found by a scan instead (failing closed:
-      // the same key in a nested object counts too).
-      // A key spelled with an escape ("\u0070ath") only a parse reads: such a body is parsed whole.
-      if (text.length > BODY_CAP && !text.includes("\\u")) for (const v of namedFields(text)) compressedNamed(v, named);
-      else {
-        let body: unknown = null;
-        try {
-          body = JSON.parse(text);
-        } catch {
-          // the route answers a bad body itself
-        }
-        const b = body as Record<string, unknown> | null;
-        if (b && typeof b === "object") for (const k of PATH_FIELDS) compressedNamed(b[k], named);
-      }
-    }
+    // Every act's body, read as its route would read it: not only one labelled JSON.
+    if (!read && !BINARY.test(c.req.header("content-type") ?? "")) bodyNames(await c.req.raw.clone().text(), named);
     if (named.size === 0) return next();
     if (!read) return c.json({ error: ARCHIVED_REFUSAL, code: "archived" }, 409);
     // One chat per read (a read names the chat it is about); a read naming two compressed chats reads the first.

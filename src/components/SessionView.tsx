@@ -32,6 +32,7 @@ import type { CodeControl } from "../lib/code-state";
 import type { ChatProfileInfo } from "../../shared/protocol";
 import { InsightStrip } from "./InsightStrip";
 import { createProjectOverseerControl, ProjectOverseerHead } from "./ProjectOverseerHead";
+import { HeadProjectLink } from "./SessionProjectLink";
 import { createVerbsChatControl, VerbsChatFresh, VerbsChatNote } from "./VerbsChatFresh";
 import { SetupOverviewLink } from "./pipeline/SetupOverviewLink";
 import { RemoteChip, RemoteHeadChip } from "./RemoteStatus";
@@ -331,6 +332,8 @@ export function SessionView(props: {
         </p>
         <TransportHeadStatus t={liveTransport()} onOpen={() => openTransport(path)} />
       </div>
+      {/* The chat's project, first of the head's actions: its page, on the host that holds the chat. */}
+      <HeadProjectLink project={s().project} host={hostOf(path)} />
       <ContextGauge path={path} />
       <ProfileChip summary={s()} info={profileInfo()} />
       {/* The merge thread's chat alone: its run logs' size and Clean Logs (§app.merge-queue/run-logs). */}

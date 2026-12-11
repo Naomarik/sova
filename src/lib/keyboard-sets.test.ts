@@ -364,13 +364,15 @@ describe("editing and caret keys (the recorder's refusals and warnings, the row'
       for (const row of REBINDABLE)
         for (const chord of chords) {
           const where = [movesCaret(chord, true) && "a Mac", movesCaret(chord, false) && "Windows and Linux"].filter(Boolean).join(", ");
-          const want = row.textEntry !== "never" && where ? `${formatChord(chord, system.mac)} moves the caret in text boxes on ${where}; Sova takes it there for ${row.label}.` : null;
+          const on = where.includes(",") ? "" : ` on ${where}`; // both: Ctrl on one, ⌘ on the other, so no system is named
+          const want = row.textEntry !== "never" && where ? `${formatChord(chord, system.mac)} moves the caret in text boxes${on}; Sova takes it there for ${row.label}.` : null;
           assert.equal(caretWarning(chord, row, system), want, `${row.id} ${chord}`);
           const r = judgeRecording(plain, row.id, chord, system);
           if (want && r.kind !== "same" && r.kind !== "refused") assert.ok(r.warn?.includes(want), `${row.id} ${chord}: ${JSON.stringify(r)}`);
         }
     assert.equal(caretWarning("Alt+ArrowUp", keyRow("chat.focus"), ON_MAC), "Alt+↑ moves the caret in text boxes on a Mac; Sova takes it there for Jump to the message box.");
-    assert.equal(caretWarning("Mod+ArrowLeft", keyRow("chat.focus"), OFF_MAC[0]!), "Ctrl+← moves the caret in text boxes on a Mac, Windows and Linux; Sova takes it there for Jump to the message box.");
+    assert.equal(caretWarning("Mod+ArrowLeft", keyRow("chat.focus"), OFF_MAC[0]!), "Ctrl+← moves the caret in text boxes; Sova takes it there for Jump to the message box.");
+    assert.equal(caretWarning("Mod+ArrowLeft", keyRow("chat.focus"), ON_MAC), "⌘← moves the caret in text boxes; Sova takes it there for Jump to the message box.");
   });
 
   test("Alt+← and Alt+→ are warned about off a Mac as the browser's Back and Forward, never refused", () => {

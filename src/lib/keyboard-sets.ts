@@ -179,12 +179,14 @@ export function browserWarning(chord: string, row: KeyRow | undefined, system: K
 const firesInFieldOn = (row: KeyRow | undefined, chord: string | null): boolean => !!row && row.textEntry !== "never" && firesInTextEntry(chord);
 
 /** "Alt+↑ moves the caret in text boxes on a Mac; Sova takes it there for Previous session." or null: the warning
-    before saving a key that moves the caret (lib/key-bindings movesCaret) on a row that fires in text boxes. */
+    before saving a key that moves the caret (lib/key-bindings movesCaret) on a row that fires in text boxes. A key that
+    moves it everywhere (Ctrl/⌘ with an arrow: Ctrl+← here, ⌘← on a Mac) names no system. */
 export function caretWarning(chord: string, row: KeyRow | undefined, system: KeySystem): string | null {
   if (!firesInFieldOn(row, chord)) return null;
   const on = [movesCaret(chord, true) && "a Mac", movesCaret(chord, false) && "Windows and Linux"].filter(Boolean);
   if (on.length === 0) return null;
-  return `${formatChord(chord, system.mac)} moves the caret in text boxes on ${on.join(", ")}; Sova takes it there for ${row!.label}.`;
+  const where = on.length === 1 ? ` on ${on[0]}` : "";
+  return `${formatChord(chord, system.mac)} moves the caret in text boxes${where}; Sova takes it there for ${row!.label}.`;
 }
 
 /**

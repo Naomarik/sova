@@ -73,9 +73,11 @@ describe("POST /api/sessions/cleanup with action compress", () => {
     assert.equal(row?.title, `chat ${n}`, "its title as it was");
     const [, again] = await post("/api/sessions/cleanup", { mode: "paths", paths: [path], action: "compress" });
     assert.equal(again.compressedCount, 0, "already compressed: left out");
-    const read = await app.request(`/api/transcript?path=${encodeURIComponent(path)}`);
-    assert.equal(read.status, 409, "a route that would read it");
-    assert.deepEqual(await read.json(), { error: "This chat is compressed, so Sova doesn't open it." });
+    const read = await app.request(`/api/transcript?path=${encodeURIComponent(path)}&tail=1`);
+    assert.equal(read.status, 200, "its rows are read (server/archive-compress/read.test.ts)");
+    const draft = await app.request(`/api/sessions/draft?path=${encodeURIComponent(path)}`);
+    assert.equal(draft.status, 409, "a route that isn't a read of its rows");
+    assert.deepEqual(await draft.json(), { error: "This chat is compressed, so Sova doesn't open it." });
     const [unarchive] = await post("/api/sessions/archive", { path, archived: false });
     assert.equal(unarchive, 409, "no Unarchive");
     const [retitle] = await post("/api/sessions/auto-title", { paths: [path], redo: true });

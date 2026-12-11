@@ -1,15 +1,18 @@
 /**
- * A compressed chat is never opened or read (§app.session-list/archive-compression "Never opened"): every
- * /api route asked about one, by a `path` in its query or its JSON body, answers 409 with the one
- * sentence. Clean Up's own route is the exception: it deletes a compressed chat. Free while nothing is
- * compressed (the store is checked first, from memory).
+ * A compressed chat is never started and only read (§app.session-list/archive-compression): every /api
+ * route asked about one, by a `path` in its query or its JSON body, answers 409 with the one sentence,
+ * except the reads the pane makes of its rows (they read it through server/archive-compress/read.ts)
+ * and Clean Up's own route, which deletes a compressed chat. Free while nothing is compressed (the store
+ * is checked first, from memory).
  */
 import type { MiddlewareHandler } from "hono";
 import { resolveSessionPath } from "../paths";
 import { COMPRESSED_REFUSAL, compressedAt, compressedRows, isCompressedId } from "./store";
 
-/** The routes that may name a compressed chat: Clean Up deletes it. */
+/** The routes that may name a compressed chat: Clean Up deletes it; the transcript's rows and a tool
+    row's content are read, never written (GET only). */
 const ALLOWED = new Set(["/api/sessions/cleanup"]);
+const READS = new Set(["/api/transcript", "/api/transcript/tool"]);
 /** The largest JSON body read for a path. */
 const BODY_CAP = 64 * 1024;
 
@@ -28,6 +31,7 @@ export function namesCompressed(raw: unknown): boolean {
 export function compressedGuard(): MiddlewareHandler {
   return async (c, next) => {
     if (compressedRows().size === 0 || ALLOWED.has(c.req.path)) return next();
+    if (c.req.method === "GET" && READS.has(c.req.path)) return next();
     if (namesCompressed(c.req.query("path")) || namesCompressed(c.req.query("session")) || namesCompressed(c.req.query("sessionId"))) return c.json({ error: COMPRESSED_REFUSAL }, 409);
     const type = c.req.header("content-type") ?? "";
     // A path field never needs much: a big body (an upload, a long draft) is never parsed twice.

@@ -6,6 +6,7 @@ import { readOverseerState } from "./overseer-store";
 import { projectOverseerOfPath } from "./project-overseer-store";
 import { getSessionSummary, idOf, indexedSessionPaths, listSessionFiles } from "./sessions-index";
 import { ARCHIVED_REFUSAL } from "./archived-sessions";
+import { compressedChats } from "./archive-compress/store";
 import { EXTENSION_CARD_DOORS } from "./extension-doors";
 import type { ExtensionSender } from "./extension-sender";
 import { queueChatRole } from "../shared/merge-queue";
@@ -34,7 +35,8 @@ export async function pathOfId(id: string): Promise<string | null> {
   const known = indexedSessionPaths().get(id);
   if (known) return known;
   for (const p of await listSessionFiles()) if (idOf(p) === id) return p;
-  return null;
+  // A compressed chat has no file on disk: its kept row names where its conversation was (§app.session-list/archive-compression).
+  return compressedChats()[id]?.row.path ?? null;
 }
 
 /** When a session was last active (its file's mtime, as the session list says), by id, for the

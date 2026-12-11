@@ -2194,6 +2194,9 @@ export function summaryReads(): SummaryReads {
 }
 
 export async function getSessionSummary(path: string, resolveWindow?: WindowResolver, reads?: SummaryReads): Promise<SessionSummary | null> {
+  // A compressed chat (§app.session-list/archive-compression): the row it kept, as the list shows it; its file is never read for it.
+  const kept = compressedRows().get(path);
+  if (kept) return kept;
   fullSummaryCount++;
   const s = await summarize(path, resolveWindow);
   if (!s) return null;

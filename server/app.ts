@@ -102,6 +102,7 @@ import { listProjectFiles } from "./files";
 import { getGitSummary } from "./git-summary";
 import { configureCleanup, worktreesSummary } from "./worktree-cleanup";
 import { compressedGuard } from "./archive-compress/guard";
+import { isReadable, readableOrError } from "./archive-compress/read";
 import { realRetireDeps, removeFinished, restoreRetired } from "./worktree-retire";
 import { retirementViewOf } from "./worktree-retire-view";
 import { cleanupAnswer, pendingWhileOff, removeGate, summaryWhileOff, viewWhileOff } from "./cleanup-switch";
@@ -1754,7 +1755,11 @@ export function buildApp(deps: AppDeps) {
   app.get("/api/transcript", async (c) => {
     const path = resolveSessionPath(c.req.query("path"));
     if (!path) return c.json({ error: "Invalid or missing ?path= (must be a .jsonl under the pi sessions dir)" }, 400);
-    if (!existsSync(path)) return c.json({ error: "Session file not found" }, 404);
+    if (!isReadable(path)) return c.json({ error: "Session file not found" }, 404);
+    // A compressed chat's rows come from its checked unpacked copy (§app.session-list/archive-compression).
+    const read = await readableOrError(path);
+    if ("error" in read) return c.json({ error: read.error }, 404);
+    const file = read.file;
     // Rows of it (older rows on demand, server/transcript-rows.ts); without these, the whole branch.
     const q: RowsQuery = {
       tail: c.req.query("tail") === "1",
@@ -1777,15 +1782,15 @@ export function buildApp(deps: AppDeps) {
       const after = c.req.query("after");
       const set = c.req.query("set");
       const ask = after ? { after, ...(set ? { set } : {}) } : {};
-      const body = await transcriptLight(path, (branch) => resolveContext(contextOfBranch(branch)), wire, ask);
+      const body = await transcriptLight(file, (branch) => resolveContext(contextOfBranch(branch)), wire, ask);
       return c.body(body, 200, { "Content-Type": "application/json; charset=UTF-8" });
     }
     if (asksForRows(q)) {
-      const r = await transcriptRows(path, q, (branch) => resolveContext(contextOfBranch(branch)), wire, replies);
+      const r = await transcriptRows(file, q, (branch) => resolveContext(contextOfBranch(branch)), wire, replies);
       if (r.status !== 200) return c.json({ error: r.error, code: r.code }, r.status);
       return c.body(r.body, 200, { "Content-Type": "application/json; charset=UTF-8" });
     }
-    const branch = await readBranch(path);
+    const branch = await readBranch(file);
     return c.json({ items: rowsFor(rowsOf(branch), wire, replies?.get), context: await resolveContext(contextOfBranch(branch)) });
   });
 
@@ -1803,8 +1808,10 @@ export function buildApp(deps: AppDeps) {
     }
     const path = resolveSessionPath(c.req.query("path"));
     if (!path) return c.json({ error: "Invalid or missing ?path= (must be a .jsonl under the pi sessions dir)" }, 400);
-    if (!existsSync(path)) return c.json({ error: "Session file not found" }, 404);
-    const items = await piToolContent(path, ids, { branch: async () => chatHandle(path)?.branch() });
+    if (!isReadable(path)) return c.json({ error: "Session file not found" }, 404);
+    const read = await readableOrError(path);
+    if ("error" in read) return c.json({ error: read.error }, 404);
+    const items = await piToolContent(read.file, ids, { branch: async () => chatHandle(path)?.branch() });
     return c.json({ items } satisfies ToolContentResponse);
   });
 

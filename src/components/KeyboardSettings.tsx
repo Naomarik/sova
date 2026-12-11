@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { defaultChordOf, type KeyId, type KeyRow } from "../commands/keys";
 import { SET_NAME_MAX } from "../../shared/keyboard-sets";
-import { chordFromEvent, formatChord, optionTypesInField, SEQUENCE_MS } from "../lib/key-bindings";
+import { chordFromEvent, formatChord, SEQUENCE_MS } from "../lib/key-bindings";
 import {
   activeSet,
   addSet,
@@ -30,6 +30,7 @@ import {
   renameSet,
   resetAllKeys,
   resetKey,
+  rowNote,
   rowOf,
   saveKeyboardSets,
   setKey,
@@ -492,8 +493,12 @@ export function KeyboardSettingsSection() {
                             <p class="list-title">{r.row.label}</p>
                             <p class="list-meta">
                               {r.row.does}
-                              {/* Option types its character in a text box on a Mac (commands/keys optionTypes). */}
-                              {mac && r.row.textEntry !== "never" && optionTypesInField(r.chord) ? " Not while typing in a text box." : ""}
+                              {/* What the key does to text boxes on this system (keyboard-sets rowNote): on a Mac, an Option key that
+                                  types fires nothing there; a key that moves the caret is taken from them. */}
+                              {(() => {
+                                const note = rowNote(r.row, r.chord, mac);
+                                return note ? ` ${note}` : "";
+                              })()}
                             </p>
                           </div>
                           <div class="kb-row-keys">

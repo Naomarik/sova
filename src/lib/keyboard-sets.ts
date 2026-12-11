@@ -458,6 +458,8 @@ export async function loadKeyboardSets(background = false): Promise<KeyboardSets
     server holds: the saved ones, or another window's newer ones (with STALE_LINE); saves queued behind it are dropped. */
 export function saveKeyboardSets(next: KeyboardSets): Promise<KeyboardSets> {
   if (newer()) return Promise.reject(new KeyboardSaveError(NEWER_LINE, "newer"));
+  // Nothing read yet (no revision to save from): nothing to show either, so nothing changes.
+  if (!confirmed) return Promise.reject(new KeyboardSaveError("Your keyboard sets are still loading. Try again in a moment.", "refused"));
   show(next);
   setNotice(null);
   pending++;

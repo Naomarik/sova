@@ -1495,6 +1495,7 @@ html, body { overflow: clip; overscroll-behavior: none; }
   box-shadow: 0 0 0 2px var(--color-surface);
   pointer-events: none;
 }
+/* Inside Settings the same dot sits in the line: at the end of the General tab, after the Updates heading. */
 .settings-tab .update-dot,
 .settings-type-title .update-dot {
   position: static;

@@ -1,6 +1,6 @@
 import { createEffect, createSignal, on, onCleanup } from "solid-js";
 import type { InstallKind, UpdateCheckResult, UpdateJob, UpdateRelease, UpdateSource, UpdatesState, UpdateTarget } from "../../shared/protocol";
-import { attentionFor, type SettingsTab } from "./settings-nav";
+import { attentionFor, settingsName, type SettingsAttention } from "./settings-nav";
 import { getUpdates } from "./api";
 import { calendarDay, relativeTime } from "./format";
 import { socketReconnects } from "./socket";
@@ -20,8 +20,13 @@ export const setUpdatesState = (s: UpdatesState) => setState(() => s);
 /** The last check found an update this copy can install: the dot on Settings. */
 export const updateAvailable = (): boolean => !!state()?.available;
 
-/** Settings tabs that carry the dot, with the reason: the same answer the gear uses. */
-export const settingsAttention = (): Partial<Record<SettingsTab, string>> => attentionFor(updateAvailable());
+/** The one answer every dot on and in Settings reads: the tabs that carry it, each with the reason.
+    The gear (and the spine's Settings button) shows its dot while any tab does. */
+export const settingsAttention = (): SettingsAttention => attentionFor(updateAvailable());
+/** The gear's dot: some tab needs a look. */
+export const settingsNeedsLook = (): boolean => Object.keys(settingsAttention()).length > 0;
+/** The gear's name, from the same answer. */
+export const settingsLabel = (): string => settingsName(settingsAttention());
 
 export async function refreshUpdates(): Promise<UpdatesState | null> {
   try {

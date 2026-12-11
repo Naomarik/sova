@@ -143,14 +143,8 @@ import { LandingBarRow, LandingSpineButton, LandingStrip } from "./LandingBar";
 import { useLandingBar } from "../lib/landing-bar-store";
 import { connectedCount, hostFilterAsk } from "../lib/mesh-details";
 import { openMonitor } from "../lib/monitor-nav";
-import { settingsAttention, updateAvailable } from "../lib/updates";
+import { settingsLabel, settingsNeedsLook } from "../lib/updates";
 import { GUIDE_LINE, collapseFromLine } from "../lib/guide-line";
-
-/** The Settings buttons' name: it says when the last check found an update. */
-const settingsLabel = () => {
-  const why = Object.values(settingsAttention())[0];
-  return why ? `Settings · ${why}` : "Settings";
-};
 
 const ARCHIVE_KEY = "sova:archive-open";
 /** One key per Archive date section, same "1"/"0" values as ARCHIVE_KEY. */
@@ -2316,7 +2310,7 @@ export function Sidebar(props: {
           onClick={() => props.onOpenSettings()}
         >
           <Icon name="settings" small />
-          <Show when={updateAvailable()}>
+          <Show when={settingsNeedsLook()}>
             <span class="update-dot" aria-hidden="true" />
           </Show>
         </button>
@@ -2597,7 +2591,7 @@ export function Sidebar(props: {
           </a>
           <button type="button" class="button button-icon spine-item" title={settingsLabel()} aria-label={settingsLabel()} onClick={() => props.onOpenSettings()}>
             <Icon name="settings" />
-            <Show when={updateAvailable()}>
+            <Show when={settingsNeedsLook()}>
               <span class="update-dot" aria-hidden="true" />
             </Show>
           </button>

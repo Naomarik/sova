@@ -164,7 +164,6 @@ try {
     const reasons = await page.locator(".message-action[aria-disabled=true]").evaluateAll((bs) => [...new Set(bs.map((b) => b.title))]);
     assert(reasons.length > 0 && reasons.every((t) => t === "This chat is compressed. Unarchive it to send."), `reasons: ${reasons.join(" | ")}`);
   });
-  if (process.env.SOVA_E2E_SHOT) await page.screenshot({ path: process.env.SOVA_E2E_SHOT });
   // Its other reads (insight, cards, offers…) are refused while it is compressed, quietly: nothing on screen says so.
   if (process.env.SOVA_E2E_DEBUG) console.log(`refused: ${refused.join(", ")}`);
   await check("…and nothing refused is said in a toast", async () => {

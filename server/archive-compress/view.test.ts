@@ -290,6 +290,12 @@ describe("an act with a big body", () => {
     assert.equal(refused.status, 409);
     assert.deepEqual(await refused.json(), { error: "That session is archived; unarchive it first.", code: "archived" });
     assert.ok(compressedChats()[id] && !existsSync(packed.path));
+    // A key spelled with an escape, which only a parse reads as "path".
+    const escaped = raw(packed.path).replace('"path":', '"\\u0070ath":');
+    assert.ok(escaped.includes("\\u0070ath"));
+    const sly = await app.request("/api/sessions/draft", { method: "PUT", headers: { "Content-Type": "application/json", "Content-Length": String(Buffer.byteLength(escaped)) }, body: escaped });
+    assert.equal(sly.status, 409, "an escaped key is read as the route reads it");
+    assert.equal((await sly.json()).code, "archived");
     const passed = await put(other.path);
     assert.equal(passed.status, 200, await passed.text());
     assert.equal(JSON.parse((await call("GET", `/api/sessions/draft?path=${encodeURIComponent(other.path)}`)).body).text, big);

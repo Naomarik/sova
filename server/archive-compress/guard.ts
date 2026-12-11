@@ -147,7 +147,8 @@ export function compressedGuard(): MiddlewareHandler {
       const text = await c.req.raw.clone().text();
       // A big body (a long draft) is never parsed twice: its path fields are found by a scan instead (failing closed:
       // the same key in a nested object counts too).
-      if (text.length > BODY_CAP) for (const v of namedFields(text)) compressedNamed(v, named);
+      // A key spelled with an escape ("\u0070ath") only a parse reads: such a body is parsed whole.
+      if (text.length > BODY_CAP && !text.includes("\\u")) for (const v of namedFields(text)) compressedNamed(v, named);
       else {
         let body: unknown = null;
         try {

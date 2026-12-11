@@ -214,7 +214,11 @@ answered by Sova itself and never sent.
   in the menu. With arguments or images it's an ordinary message. In a scratch session
   (§app.session-list/scratch), bare `/new` starts another scratch session in a fresh, empty folder
   of its own and opens it, and leaves the session it came from untouched: never archived, still in
-  Scratch until you delete it.
+  Scratch until you delete it. One session starts at a time in the page
+  (§app.new-session-dialog/extension-tab): `/new` asked while another session is still starting or
+  opening starts nothing and archives nothing, and toasts "Couldn't start a new session. Another
+  session is still starting. Try again once it opens." (in a scratch session: "Couldn't start a new
+  scratch session. …").
 
 ## §chat.slash-commands/compact-handoff — /compact-handoff
 

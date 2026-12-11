@@ -155,7 +155,9 @@
       "src/lib/command-wait.ts",
       "src/lib/command-wait.test.ts",
       "src/lib/new-session.ts",
-      "src/lib/new-session.test.ts"
+      "src/lib/new-session.test.ts",
+      "src/App.tsx",
+      "src/lib/start-session-sova.ts"
     ],
     "agreed": {
       "by": "user",

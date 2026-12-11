@@ -1078,7 +1078,8 @@ waits for the dialog's Save Changes. Its words are §design.copy-deck/settings-e
 - **The review**, shown before anything is on, and again for Waiting for You and Changed, states:
   the exact program, and that it runs as you with no sandbox; that its page runs on Sova's own address and
   can do what you can, including adding other extensions; that its key opens nearly all of Sova, with its
-  calls recorded under its name; its cards, commands and what it offers the Overseer; whether it
+  calls recorded under its name; its cards, commands and what it offers the Overseer; the places on Sova's
+  screens it adds to, one line each (e.g. "Adds a tab to New Session"); whether it
   reads your chats (§app.extensions/reads-chats); which rules it needs; and what was left out and why. A part it doesn't have is left out of the review. Nothing runs
   before **Install and Turn On**, or **Approve** for one already on the list. Cancel changes nothing.
 - **Once on.** The row goes to Starting and Running with no restart (§app.extensions/loader), and a toast says

@@ -1161,7 +1161,8 @@
       "src/lib/home-sessions.ts",
       "src/lib/home-sessions.test.ts",
       "shared/scratch-sessions.test.ts",
-      "server/default-start.ts"
+      "server/default-start.ts",
+      "src/lib/start-session-sova.ts"
     ]
   },
   "§app.session-list/search": {

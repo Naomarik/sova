@@ -276,6 +276,45 @@
       "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#c412bec1"
     }
   },
+  "§app.extensions/new-session-tab": {
+    "kind": "behavior",
+    "requires": [
+      "§app.extensions/offers",
+      "§app.extensions/page",
+      "§app.extensions/trust",
+      "§app.new-session-dialog/extension-tab"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "shared/extension-offers.ts",
+      "shared/protocol.ts",
+      "shared/extension-contract.ts",
+      "src/lib/ns-ext-tab.ts",
+      "src/lib/ns-ext-tab.test.ts",
+      "src/lib/ext-route.ts",
+      "src/lib/ext-route.test.ts",
+      "src/components/ExtensionView.tsx",
+      "src/App.tsx",
+      "docs/customization.md",
+      "src/lib/start-session.ts",
+      "src/lib/start-session-sova.ts",
+      "server/extension-offers.test.ts",
+      "examples/extensions/new-session-tab/server.mjs",
+      "examples/extensions/new-session-tab/page/app.js",
+      "examples/extensions/new-session-tab/page/index.html",
+      "examples/extensions/new-session-tab/sova-extension.json",
+      "server/new-session-tab-browser.integration.test.ts",
+      "shared/mesh-id.ts",
+      "src/lib/start-session.test.ts",
+      "examples/extensions/new-session-tab/README.md"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T23:23Z",
+      "source": "pi-session:01a266f6-c878-7412-b8df-035a49dbec15#5d0619ef"
+    }
+  },
   "§app.extensions/not-you": {
     "kind": "behavior",
     "requires": [

@@ -109,7 +109,7 @@
   "§app.settings-dialog/extensions": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "verified",
     "requires": [
       "§app/settings-dialog",
       "§app.settings-dialog/save-bar",
@@ -132,8 +132,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-24T11:20Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+      "at": "2026-12-11T23:23Z",
+      "source": "pi-session:01a266f6-c878-7412-b8df-035a49dbec15#5d0619ef"
     }
   },
   "§app.settings-dialog/general": {

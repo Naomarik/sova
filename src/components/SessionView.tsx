@@ -457,19 +457,11 @@ export function SessionView(props: {
       {/* The host's state, whichever view is open (§mesh/compatibility). */}
       <Show when={sendingOff(path) === "display" && hostOf(path)}>{(h) => <HostDisplayBar host={h()} />}</Show>
       <Show when={updateNeededFor(path) && hostOf(path)}>{(h) => <HostUpdatePage host={h()} />}</Show>
-      {/* A compressed chat never opens (§app.session-list/archive-compression): no transcript, no composer, no Unarchive. */}
-      <Show when={s().compressed}>
-        <div class="center-fill">
-          <div class="empty">
-            <Icon name="archive" class="empty-mark" />
-            <p class="empty-title">This chat is compressed.</p>
-            <p class="empty-body">Sova keeps it for the record and doesn't open it.</p>
-          </div>
-        </div>
-      </Show>
       {/* A Moved row (§app.transport/moved-row): it runs on that device now; no transcript, no composer. */}
       <Show when={!s().compressed && s().moved}>{(m) => <MovedPanel moved={m()} />}</Show>
-      <Show when={!s().compressed && !s().moved && (updateNeededFor(path) ? null : viewKey())} keyed>
+      {/* A compressed chat opens read-only as any archived chat (§app.session-list/archive-compression):
+          its rows from the file, no socket; ChatView draws no composer and no Unarchive for it. */}
+      <Show when={(s().compressed || !s().moved) && (updateNeededFor(path) ? null : viewKey())} keyed>
         {(_key) => {
           const d = decision();
           return (

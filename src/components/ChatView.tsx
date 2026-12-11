@@ -980,8 +980,10 @@ export function ChatView(props: {
   // FILE_READ_WAIT_MS doesn't hold the socket: it connects naming no row. An archived chat reads
   // the file even with rows kept: nothing else will say what's above them (it opens with no
   // socket). The read is shared with a scroll or jump made meanwhile (lib/older-rows-view).
+  /** Compressed (§app.session-list/archive-compression): archived for good, only ever read. */
+  const compressed = untrack(() => !!props.summary?.()?.compressed);
   /** Archived when this view opened: it shows the file's rows and holds no socket (asleep) until it is unarchived and needed. */
-  const archivedAtOpen = untrack(archived);
+  const archivedAtOpen = untrack(archived) || compressed;
   const keptCurrent = !!cached?.items.length && !keptBehind(transcripts.stamp(cacheKey), untrack(() => props.summary?.()?.lastActiveAt));
   const fromFile = !readsFileAtOpen(keptCurrent, archivedAtOpen)
     ? undefined
@@ -3024,6 +3026,16 @@ export function ChatView(props: {
         )}
       </Show>
       <ShellDock bar={shellBar} />
+      {/* A compressed chat (§app.session-list/archive-compression) is only read: no composer (its
+          draft, model and setup reads would each be refused), no Unarchive. */}
+      <Show
+        when={!compressed}
+        fallback={
+          <div class="compressed-notice" data-testid="compressed-notice">
+            <Banner tone="info" icon="archive" title="This chat is compressed." body="You can read it; it no longer runs." />
+          </div>
+        }
+      >
       <Show
         when={!hostGate()}
         fallback={<HostSendNotice host={hostOf(props.path)!} reading={hostGate()!} />}
@@ -3128,6 +3140,7 @@ export function ChatView(props: {
         staged={stagedText()}
         heldNotes={heldNotes()}
       />
+      </Show>
       </Show>
       <Show when={showPlaybooks() && !hostGate()}>
         <PlaybooksDialog

@@ -19,6 +19,7 @@ import { workerSpecBrief } from "./spec-brief.ts";
 import { SANDBOX_DISCOVER_EVENT, SANDBOX_STATE_EVENT, type SandboxStateEvent, type WorkerLaunch } from "../sandbox/state.ts";
 import { SHARED_DIR_ENV } from "../sandbox/shared-folder.ts";
 import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT, type ModeWorkerEvent } from "../mode/events.ts";
+import { workerCardHeldText } from "../mode/align.ts";
 import workerMarkExtension from "./worker-mark.ts";
 import { CLAUDE_CODE_PROVIDER_FLAG } from "./runner.ts";
 import { ChatWorker } from "./chat-worker.ts";
@@ -2515,7 +2516,9 @@ test("/team <objective> while streaming queues the identical followUp and says s
 		assert.match(message.content, /Every team gets a coordinator and a monitor from Sova: plan only the members who do the work\./);
 		assert.match(message.content, /the team runs 2 more workers than you name \(its coordinator and monitor\), so small independent jobs are cheaper as separate workers with agent_spawn/);
 		assert.match(message.content, /team_create adds the coordinator "coordinator" on this chat's own model \(pi\/test\/model\/high\) and the monitor "monitor" on this chat's own model \(pi\/test\/model\/high\)/);
-		assert.doesNotMatch(message.content, /orchestrator|\boff\b|wake=true|defaults\.(coordinator|monitor)/, "no lead mark, no way to leave a role out");
+		// The briefing switch is named (Settings → Experimental on/off); what must never appear is a lead mark or a
+		// setting that leaves a standing role out.
+		assert.doesNotMatch(message.content, /orchestrator|wake=true|defaults\.(coordinator|monitor)|(coordinator|monitor)\s*[:=]\s*(off|false|disabled)/, "no lead mark, no way to leave a role out");
 		assert.match(h.notices.at(-1)[0], /busy; team planning was queued as a follow-up/);
 		assert.equal(h.notices.at(-1)[1], "info");
 		assert.equal(h.userMessages.length, 0, "never a user turn");
@@ -3519,7 +3522,7 @@ function seedAsOlderBuild(agentDir: string): void {
 	fs.writeFileSync(path.join(agentDir, "subagent-profiles.json"), JSON.stringify({ version: 1, profiles: [legacyProfile(agentDir)] }));
 	fs.writeFileSync(path.join(agentDir, "subagent-profiles-default.json"), JSON.stringify({ version: 1, default: "my-setup" }));
 }
-function coordinatedHarness(file?: unknown, opts: { claude?: boolean; sessionId?: string; policyFile?: string } = {}) {
+function coordinatedHarness(file?: unknown, opts: { claude?: boolean; sessionId?: string; policyFile?: string; briefing?: string } = {}) {
 	const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagents-team-defaults-"));
 	const agentDir = path.join(root, "agent");
 	fs.mkdirSync(agentDir);
@@ -3534,7 +3537,7 @@ function coordinatedHarness(file?: unknown, opts: { claude?: boolean; sessionId?
 		sharedFolder: path.join(root, "shared"),
 		...(opts.policyFile ? { policyFile: opts.policyFile } : {}),
 		setTimer: (fn, ms) => { const t = { fn, ms }; timers.push(t); return t as any; },
-	});
+	}, opts.briefing ? { "team-briefing": opts.briefing } : {});
 	h.ctx.sessionManager.getSessionId = () => opts.sessionId ?? SESSION_ID;
 	const created: any[] = [];
 	if (opts.claude !== false) h.bus.emit(BACKEND_REGISTER_EVENT, fakeBackend(created));
@@ -4006,7 +4009,8 @@ test("the monitor: roster with context, thresholds and usage; notices recorded; 
 			openai: { state: "ok", windows: [{ label: "7d", pct: 100, resetsAt: new Date(Date.now() + 7 * 86_400_000).toISOString() }] },
 		}));
 		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build" }] });
-		const coordinator = h.worker("ag_01"), dev = h.worker("ag_02"), monitor = h.worker("ag_03");
+		const coordinator = h.worker("ag_01"), dev = h.worker("ag_02");
+		const monitor = h.workers.find((w: any) => w.id === "ag_03") ?? h.workers.at(-1);
 		coordinator.usage.contextTokens = 640_000;
 		monitor.usage.contextTokens = 150_000;
 		const roster = await h.ask("ag_03", { type: "roster" });
@@ -4527,7 +4531,7 @@ test("the coordinator sees every teammate's assignment: in its header, in team_r
 		assert.doesNotMatch(listed, /questions arrive here/);
 		assert.match(listed, /their team_ask questions go to the coordinator, not to you/);
 		assert.match(listed, /Coordinated \(team defaults\): members report to the coordinator; only it reaches you\. Do not stop \(agent_kill\) the coordinator or the monitor while any member is still working/);
-		const coordinator = h.worker("ag_01"), dev = h.worker("ag_02"), monitor = h.worker("ag_04");
+		const coordinator = h.worker("ag_01"), dev = h.worker("ag_02"), monitor = h.worker("ag_03");
 		// B1: the header quotes each teammate's task; long ones are cut with a marker.
 		assert.match(coordinator.task, /- dev: src\n {2}Assigned task \(from the main thread\):\n {2}\| Write c\.txt with the parser notes\.\n- writer: none declared\n {2}Assigned task \(from the main thread\):\n {2}\| Write the docs\.\n {2}| d{1484}\n {2}\| \[… 516 more chars; ask writer with team_msg for the rest\]\n- monitor \(monitor\): none declared\n/);
 		assert.match(coordinator.task, /Never invent tasks, never reassign or cancel a teammate's assigned work, and never tell a teammate that its task was not assigned: the main thread's steers and follow-ups to a member are legitimate assignments you must not countermand\./);
@@ -5298,6 +5302,45 @@ test("mode: team members get the block on both backends, the coordinator too; th
 	} finally { await h.cleanup(); }
 });
 
+test("worker card: the chat's plan rides the worker's prompt last and records the plan with no modes; a coordinated member is handed its coordinator's name instead; a monitor gets neither", async () => {
+	const CARD = "# The plan this chat is implementing\n\nThe chat agreed this plan with the user, and it is settled: build to it.";
+	const PLAN = { id: "al_1", title: "Export settings" };
+	const h = coordinatedHarness(DEFAULTS_FILE);
+	try {
+		// The event a chat sends while the switch is on: the plan, no mode text at all (a card-only chat).
+		h.bus.emit(MODE_WORKER_EVENT, { version: 1, minorModes: [], card: CARD, plan: PLAN });
+		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build" }] });
+		const coordinator = h.worker("ag_01"), dev = h.worker("ag_02"), monitor = h.worker("ag_04");
+		assert.ok(coordinator.systemPrompt.endsWith(CARD), `the coordinator is handed the slice, last: ${coordinator.systemPrompt}`);
+		assert.ok(!dev.systemPrompt.includes(CARD), "a member never carries the slice");
+		assert.ok(dev.systemPrompt.endsWith(workerCardHeldText("coordinator")), `the member is handed its coordinator's name, last: ${dev.systemPrompt}`);
+		assert.ok(!(monitor?.systemPrompt ?? "").includes(CARD), "the monitor gets nothing");
+		assert.equal(h.workers.length, 3, "coordinator, member, monitor");
+		assert.deepEqual(manifestOf(h, "ag_01")[0].plan, PLAN, "the plan a worker started from is recorded with it");
+		const { manifestPlan } = await import("./worker-transcript.ts");
+		assert.deepEqual(manifestPlan(manifestOf(h, "ag_01")[0]), PLAN, "and a restored worker's row reads it back");
+		assert.equal("plan" in manifestOf(h, "ag_02")[0], false, "a member handed a name started from no card of its own");
+		assert.deepEqual(manifestOf(h, "ag_01")[0].modes, [], "the card is not a mode: none recorded");
+	} finally { await h.cleanup(); }
+
+	// A chat's own worker: the brief, then the plan. A chat with neither mode nor plan hands its old text.
+	const plain = harness();
+	const created: any[] = [];
+	plain.bus.emit(BACKEND_REGISTER_EVENT, fakeBackend(created));
+	try {
+		plain.bus.emit(MODE_WORKER_EVENT, { version: 1, minorModes: [], card: CARD, plan: PLAN });
+		await plain.call("agent_spawn", { prompt: "pi task", systemPrompt: "BRIEF" });
+		assert.equal(plain.workers[0].systemPrompt, `BRIEF\n\n${CARD}`, "the brief, then the plan");
+		await plain.call("agent_spawn", { prompt: "claude task", backend: "native-cli", systemPrompt: "BRIEF" });
+		assert.equal(created[0].systemPrompt, `BRIEF\n\n${CARD}`, "another backend: in the prepared prompt the runner uses");
+		assert.deepEqual(manifestOf(plain, "ag_01")[0].modes, [], "no mode was given or recorded");
+		assert.deepEqual(manifestOf(plain, "ag_01")[0].plan, PLAN, "and the plan it started from is recorded");
+		plain.bus.emit(MODE_WORKER_EVENT, { version: 1, minorModes: [] });
+		await plain.call("agent_spawn", { prompt: "pi task", systemPrompt: "BRIEF" });
+		assert.equal(plain.workers.at(-1).systemPrompt, "BRIEF", "nothing to hand over: byte for byte the brief");
+	} finally { await plain.close(); }
+});
+
 test("worker marker: says it is a worker at load and to anyone who asks later (a tree's mode extension loads after it)", () => {
 	const bus = eventBus();
 	const heard: unknown[] = [];
@@ -5584,7 +5627,9 @@ test("every limit is said up front: team_create, team_add and agent_spawn descri
 			assert.match(d, /Every team gets a coordinator and a monitor from Sova/, name);
 			assert.match(d, /2 more workers than/, name);
 			assert.match(d, /small independent jobs are cheaper as separate workers/, name);
-			assert.doesNotMatch(d, /orchestrator|defaults\.(coordinator|monitor)|\boff\b/, `${name}: no lead mark and no way to leave a role out`);
+			// No lead mark and no way to leave a standing role out. (The word "off" itself is part of the
+			// briefing switch a team tool now names; what must never appear is a setting that disables them.)
+			assert.doesNotMatch(d, /orchestrator|defaults\.(coordinator|monitor)|(coordinator|monitor)\s*[:=]\s*(off|false|disabled)/, `${name}: no lead mark and no way to leave a role out`);
 			assert.match(d, /Only the coordinator hands a member over to a successor \(its team_succeed\); once no coordinator is live, the main chat can start a replacement with team_succeed\./, name);
 		}
 		const spawn = h.tools.get("agent_spawn");
@@ -5603,9 +5648,12 @@ test("every limit is said up front: team_create, team_add and agent_spawn descri
 test("the declared schema lets members and agents be a list or a string (as a host that checks it, the Claude Code CLI, sees it), so readList judges the string", () => {
 	const h = harness();
 	const list = JSON.stringify([{ role: "a", prompt: "p" }]);
+	// A member's prompt is optional in the declared contract (a member may be named with its role alone while
+	// Team briefing is on), so the shape the schema still refuses is a member with no role: the refusal of a
+	// taskless member while the switch is off is Sova's own, at the call (asserted below).
 	const cases: [string, Record<string, unknown>, Record<string, unknown>][] = [
-		["team_create", { name: "T", objective: "o", members: list }, { name: "T", objective: "o", members: [{ role: "a" }] }],
-		["team_add", { team: "T", members: list }, { team: "T", members: [{ role: "a" }] }],
+		["team_create", { name: "T", objective: "o", members: list }, { name: "T", objective: "o", members: [{ prompt: "p" }] }],
+		["team_add", { team: "T", members: list }, { team: "T", members: [{ prompt: "p" }] }],
 		["agent_spawn", { agents: JSON.stringify([{ prompt: "x" }]) }, { agents: [{ name: "x" }] }],
 	];
 	for (const [name, ok, bad] of cases) {
@@ -5614,12 +5662,22 @@ test("the declared schema lets members and agents be a list or a string (as a ho
 		for (const parameters of [tool.parameters, JSON.parse(JSON.stringify(tool.parameters))]) {
 			const asTool = { name, description: "", parameters };
 			assert.doesNotThrow(() => validateToolArguments(asTool as any, { type: "toolCall", id: "1", name, arguments: ok } as any), `${name} accepts a string`);
-			assert.throws(() => validateToolArguments(asTool as any, { type: "toolCall", id: "1", name, arguments: bad } as any), `${name} still checks the list form (an item without its prompt)`);
+			assert.throws(() => validateToolArguments(asTool as any, { type: "toolCall", id: "1", name, arguments: bad } as any), `${name} still checks the list form (an item without its role)`);
 		}
 		const key = name === "agent_spawn" ? "agents" : "members";
 		const declared = JSON.parse(JSON.stringify(tool.parameters)).properties[key];
 		assert.deepEqual(declared.anyOf.map((s: any) => s.type).sort(), ["array", "string"], `${name}.${key} is array | string`);
 	}
+	// The switch off (this agent dir has no team-briefing.json): a member named without a task is refused, in
+	// Sova's words, before anything starts — the schema's job no longer, the call's still.
+	assert.throws(
+		() => h.tools.get("team_create").prepareArguments?.({ name: "T", objective: "o", members: [{ role: "a" }] }),
+		/has no prompt: give every member its own task/,
+		"team_create refuses a taskless member with the switch off",
+	);
+	// team_add cannot know a team's own mode from its arguments (a team keeps the mode it was created with,
+	// §app.team-briefing/mode): its call reads the team's record, and teams.test.ts pins both directions.
+	assert.doesNotThrow(() => h.tools.get("team_add").prepareArguments?.({ team: "T", members: [{ role: "a" }] }), "team_add's arguments are permissive; the team's record decides");
 });
 
 // ── Team inbox (§app.teams/inbox) ─────────────────────────────────────────
@@ -6414,4 +6472,284 @@ test("Slim tools fold: agent_ops spawn, steer and team_ops create run today's ma
 	} finally {
 		await h.close();
 	}
+});
+
+// ── Team briefing (§app.teams/briefing): the Experimental switch, the role-only start, the coordinator's briefs ──
+// The expected texts below are today's, taken from the code before this change: with the switch off (the
+// default, and with no settings file at all) a team must start byte for byte as it does now. The builder,
+// reviewer, coordinator and monitor blocks are the whole wire text of each member, so any reworded line
+// under the switch shows up here.
+
+/** A team's four members' task texts, exactly as today, for the parity test below. */
+function todaysTeamTasks(note: (role: string) => string) {
+	const othersOf = (role: string) =>
+		["coordinator", "builder", "reviewer", "monitor"].filter((r) => r !== role).map((r) => {
+			const mark = r === "coordinator" || r === "monitor" ? ` (${r})` : "";
+			const own = r === "builder" ? "src/api" : "none declared";
+			return `- ${r}${mark}: ${own}`;
+		});
+	const memberLines = (role: string) => [
+		"- coordinator (coordinator): none declared",
+		...(role === "builder" ? [] : ["- builder: src/api"]),
+		...(role === "reviewer" ? [] : ["- reviewer: none declared"]),
+		"- monitor (monitor): none declared",
+	];
+	const memberBlock = (role: string, own: string, task: string) => [
+		"Other members at team creation:",
+		...memberLines(role),
+		"Declared ownership is advisory coordination, not a lock: all members share one filesystem, so avoid editing paths another member owns unless your task says to.",
+		"Team tools: team_msg sends a message to a teammate by role or worker ID (or \"all\"): it is queued in their inbox, and an idle teammate is woken with a list of what waits (set needsReply when you need an answer). Your inbox works the same way: a wake lists your items by id, kind, sender and subject; open one with team_inbox open <ids> to read it. Handle each item and close it in the same step as the work: a team_msg reply with replyTo set to the item closes it; otherwise team_inbox done <ids> with a short note on what you did. End each turn with nothing you have handled left open. team_ask sends a question to your team's coordinator; the answer arrives later in your inbox, so keep working on what does not depend on it or end your turn.",
+		`This team has a coordinator, coordinator: report to it, not to the operator. Your final answer and your team_ask questions are delivered to the coordinator. Your handover note path: ${note(role)}. If you are told to wrap up (your context is running high), finish the step you are in, write a handover note there (state, decisions, open work, files touched) and end your turn.`,
+		"You cannot spawn, add or stop workers, and nothing you do reaches outside this team; the parent session remains the authority. Your final answer is your report.",
+		"If your final answer would run past about 3,500 characters, write the full report to a file and make your final message that file's path plus a short summary.",
+		"",
+		"[Your task]",
+		task,
+	];
+	return {
+		builder: [
+			"[Team assignment from the parent Pi session]",
+			"Team: Alpha (team_01)",
+			"Objective: Ship the thing",
+			"Your role: builder",
+			"Your declared ownership: src/api",
+			...memberBlock("builder", "src/api", "Implement it."),
+		].join("\n"),
+		reviewer: [
+			"[Team assignment from the parent Pi session]",
+			"Team: Alpha (team_01)",
+			"Objective: Ship the thing",
+			"Your role: reviewer",
+			"Your declared ownership: none declared",
+			...memberBlock("reviewer", "none declared", "Review it."),
+		].join("\n"),
+		othersOf,
+	};
+}
+
+test("briefing switch off (the default, no settings file): a team starts exactly as today — the same task on the wire, nothing in a member's standing instructions, the same four processes", async () => {
+	const h = coordinatedHarness();
+	try {
+		const note = (role: string) => path.join(h.handoffs(), role, "handover.md");
+		const expected = todaysTeamTasks(note);
+		await h.callRaw("team_create", { name: "Alpha", objective: "Ship the thing", members: [
+			{ role: "builder", prompt: "Implement it.", kind: "routine", ownedPaths: ["src/api"] },
+			{ role: "reviewer", prompt: "Review it.", kind: "routine" },
+		] });
+		// The same four processes, started in the same order, each woken as before.
+		assert.deepEqual(h.workers.map((w: any) => w.name), ["coordinator", "builder", "reviewer", "monitor"]);
+		// Nothing became standing instructions: the role still travels as the first user message, inside the task.
+		for (const w of h.workers) assert.equal(w.systemPrompt, undefined, `${w.name}: no system prompt`);
+		assert.equal(h.worker("ag_02").task, expected.builder);
+		assert.equal(h.worker("ag_03").task, expected.reviewer);
+		// The coordinator's block, to the letter: today it is told each assignment and never to invent one.
+		const coordinator = h.worker("ag_01").task as string;
+		assert.ok(coordinator.startsWith([
+			"[Team assignment from the parent Pi session]",
+			"Team: Alpha (team_01)",
+			"Objective: Ship the thing",
+			"Your role: coordinator (coordinator)",
+			"Your declared ownership: none declared",
+			"Other members at team creation:",
+			"- builder: src/api",
+			"  Assigned task (from the main thread):",
+			"  | Implement it.",
+			"- reviewer: none declared",
+			"  Assigned task (from the main thread):",
+			"  | Review it.",
+			"- monitor (monitor): none declared",
+			"Declared ownership is advisory coordination, not a lock: all members share one filesystem, so avoid editing paths another member owns unless your task says to.",
+			"You are this team's coordinator. You do no implementation yourself: never edit project files or do the objective's work; route and unblock the work the main thread assigned, check results, and keep the team moving.",
+			"The main thread (the parent session) assigns the work: each teammate's assigned task is listed above under its role, and team_roster lists them with the main thread's later instructions. Never invent tasks, never reassign or cancel a teammate's assigned work, and never tell a teammate that its task was not assigned: the main thread's steers and follow-ups to a member are legitimate assignments you must not countermand. You never tell a member that work from the main thread is not its work, and that includes the instructions a successor inherited from its predecessor, which are the successor's assignment; check team_roster before you tell a member what not to do. Direct a teammate only where its assignment leaves a gap or it is blocked; if the objective seems to need work nobody was given, ask the operator with team_ask.",
+			"You are the only member who talks to the operator. Teammates' final answers and team_ask questions are delivered to you. team_report tells the operator about a milestone or a concern and asks for nothing; team_ask is for a question or decision you need. Your own final answer goes to the operator, and wakes them only once no teammate is working, so while you wait end your turn with a one-line status.",
+			"team_roster shows your teammates' live state, context and assignments; team_steer sends instructions to one teammate by role (mode followUp queues after their current task, redirect replaces it). team_msg sends a message to a teammate by role or worker ID (or \"all\"): it is queued in their inbox, and an idle teammate is woken with a list of what waits (set needsReply when you need an answer). Teammates' reports and questions arrive as items in your inbox. Keep it at zero: close each report, question and notice in the same step as handling it, a question by answering it with team_msg and replyTo set to it, anything else with team_inbox done <ids> and a short note. A wake lists items by id, kind, sender and subject; open one with team_inbox open <ids> to read it.",
+			"When the monitor flags a member over its context threshold and that member's assigned work is not verifiably finished, call team_succeed { role }. Decline only if the member has already completed its assigned task. A working member is first told to write its handover note and end its turn; its successor (same model) starts once the note exists and that turn has ended, or at the handover timeout, and you get a message naming it. The successor calls team_ready once briefed, and the old member is then retired. A monitor has no note: its successor starts at once and is briefed over team_msg.",
+			"On a monitor \"pause\" notice: tell every working teammate to wrap up and end its turn, report the pause to the operator with team_report (which window, when it resets, what stopped), then end yours. On \"resume\": restart them with team_steer and report the resume with team_report.",
+			`You cannot spawn, add or stop members except through team_succeed, and nothing you do reaches outside this team. Acceptance of a steer or message is not execution: verify with team_roster. Your handover note path: ${note("coordinator")}.`,
+			"If your final answer would run past about 3,500 characters, write the full report to a file and make your final message that file's path plus a short summary.",
+			"",
+			"[Your task]",
+			"Coordinate this team toward the objective. Check team_roster and read each teammate's assigned task: that is the work you route. Unblock it (team_steer or team_msg only where a teammate is blocked or its assignment leaves a gap; never invent, replace or cancel a task), then end your turn: teammates' reports and questions arrive here as new messages. Verify their work against their assignments, keep them moving, report milestones with team_report, and finish with the team's outcome as your final answer.",
+		].join("\n")));
+		// The monitor's standing instruction, unchanged, as its task.
+		const monitor = h.worker("ag_04").task as string;
+		assert.ok(monitor.startsWith([
+			"[Team assignment from the parent Pi session]",
+			"Team: Alpha (team_01)",
+			"Objective: Ship the thing",
+			"Your role: monitor (monitor)",
+			"Your declared ownership: none declared",
+			"Other members at team creation:",
+			"- coordinator (coordinator): none declared",
+			"- builder: src/api",
+			"- reviewer: none declared",
+			"Declared ownership is advisory coordination, not a lock: all members share one filesystem, so avoid editing paths another member owns unless your task says to.",
+			"You are this team's monitor. You do no project work, hold no file tools, and never reach the operator. Standing instruction — repeat it at every wake:",
+			"1. Call team_roster. It lists each member's context (tokens/window/%), the current thresholds and the provider usage windows this team's models spend from.",
+			"2. Any member at or over 60% of its context window: team_msg it with notice \"wrap-up\" (finish the step it is in, write its handover note to the path in its header, end its turn), and team_msg the coordinator coordinator with notice \"wrap-up\" naming that member, so it can start a successor with team_succeed. Tell each member once per crossing.",
+			"3. If the roster marks any usage window AT/OVER the pause threshold (it marks one only when no login of that provider has headroom — a non-weekly window such as 5h at 90% or more, or a 7d window at 100%; a 7d window below 100% is informational, and a provider with headroom on any login is never a reason to pause): team_msg coordinator with notice \"pause\" (which window, when it resets) so the whole team wraps up and goes idle; then wake_nudge schedule at that reset time plus 5 min (if that is more than 24h away, schedule 24h and re-check) and end your turn. When woken after a pause: once that window's reset time plus 5 min has passed, team_msg coordinator with notice \"resume\"; otherwise schedule again. The parent refuses a resume before then, and its refusal says when to try.",
+			"4. Otherwise wake_nudge schedule delay \"10m\" and end your turn. Never sleep or poll in a shell: your turn must end between checks. Keep each turn short. While no teammate is working (and the team is not paused), the parent holds your next check and delivers it when someone starts working again.",
+			"5. Each check arrives as an item in your inbox. Before you end each turn, close that check's item and every other item you handled with team_inbox done <ids> (a short note on what you did), so your inbox is at zero.",
+			"The roster's thresholds line is re-read from team defaults each time; where it differs from this header, follow the roster.",
+			"If your final answer would run past about 3,500 characters, write the full report to a file and make your final message that file's path plus a short summary.",
+			"",
+			"[Your task]",
+			"Run your standing instruction now: call team_roster once, act on anything over a threshold, then schedule your next check with wake_nudge and end your turn.",
+		].join("\n")));
+	} finally { await h.cleanup(); }
+});
+
+/**
+ * Settings → Experimental's Team briefing as the team tools read it (§app.team-briefing/switch): its
+ * own file in the agent dir, written the way the server writes it.
+ */
+function briefTeams(h: { agentDir: string }, setting: { on: boolean; mode?: "all" | "one" }): void {
+	fs.writeFileSync(path.join(h.agentDir, "team-briefing.json"), JSON.stringify({ version: 1, on: setting.on, mode: setting.mode ?? "all" }));
+}
+/** A team created with the briefing switch on: dev and qa named with roles and no task. */
+async function roleOnlyTeam(h: ReturnType<typeof coordinatedHarness>) {
+	briefTeams(h, { on: true });
+	const created = await h.callRaw("team_create", { name: "Crew", objective: "Ship the parser", members: [
+		{ role: "dev", kind: "routine" },
+		{ role: "qa", kind: "routine" },
+	] });
+	return created;
+}
+
+test("briefing: a teammate's message to a member waiting for its brief is held, and listed in the turn its brief starts (§app.teams/briefing)", async () => {
+	const h = coordinatedHarness();
+	try {
+		await roleOnlyTeam(h);
+		const dev = h.worker("ag_02");
+		assert.equal(dev.unbriefed, true, "created with its role and no task");
+		assert.deepEqual(dev.steered ?? [], [], "nothing was sent to it: no model call, no turn");
+		// qa messages dev: stored, but delivered to nobody.
+		const queued = await h.ask("ag_03", { type: "message", to: "dev", message: "Which schema will you use for the AST?" });
+		assert.equal(queued.ok, true, queued.text);
+		const id = itemId(queued.text);
+		await h.tick(80);
+		assert.deepEqual(dev.steered ?? [], [], "a teammate's message never starts a member waiting for its brief");
+		const item = readMemberItems(h.memberOf("ag_02")!.dir).find((i) => i.id === id);
+		assert.ok(item, "the item is stored for it");
+		assert.equal(item.listedAt, undefined, "and not listed: no wake ran");
+		// The coordinator's brief: the one thing that starts it, and the held item is listed in that same turn.
+		const brief = "Build the parser in src/parse.ts. Done when pnpm test passes. Report the files you touched.";
+		assert.equal((await h.ask("ag_01", { type: "steer", to: "dev", message: brief })).ok, true);
+		await waitFor(() => (dev.steered?.length ?? 0) > 1, "the turn listing what waited");
+		assert.ok(dev.steered[0].message.endsWith(brief), `the brief is the member's first instruction: ${dev.steered[0].message}`);
+		assert.match(dev.steered[1].message, /Which schema will you use for the AST\?/, "the held item is listed in the brief's turn");
+		// Briefed from here on: a later item reaches it as any idle member's would.
+		dev.settle();
+		await h.tick();
+		await h.ask("ag_03", { type: "message", to: "dev", message: "Second question." });
+		await waitFor(() => (dev.steered?.length ?? 0) > 2, "the next item delivered");
+		assert.match(dev.steered[2].message, /Second question\./);
+	} finally { await h.cleanup(); }
+});
+
+test("briefing: the coordinator's first message to a member is recorded as its assignment and reaches its successor (§app.teams/briefing)", async () => {
+	const h = coordinatedHarness();
+	try {
+		await roleOnlyTeam(h);
+		const brief = "Build the parser in src/parse.ts. Done when pnpm test passes. Report the files you touched.";
+		assert.equal((await h.ask("ag_01", { type: "steer", to: "dev", message: brief })).ok, true);
+		// The coordinator's own roster now carries the brief as dev's assignment.
+		const roster = (await h.ask("ag_01", { type: "roster" })).text;
+		assert.match(roster, /Build the parser in src\/parse\.ts\. Done when pnpm test passes\./, "the brief is the assignment the coordinator reads back");
+		// A successor inherits the brief, never "the assignment is not known".
+		const dev = h.worker("ag_02");
+		assert.equal((await h.ask("ag_01", { type: "succeed", to: "dev" })).ok, true);
+		dev.settle();
+		await h.tick();
+		h.writeNote("dev");
+		dev.status = "running";
+		dev.settle();
+		await h.tick();
+		const successor = h.workers.find((w: any) => w.name === "dev-2");
+		assert.ok(successor, "the successor started");
+		assert.match(successor.task, /Build the parser in src\/parse\.ts\. Done when pnpm test passes\./, "the successor carries the brief");
+		assert.doesNotMatch(successor.task, /assignment is not known/, "nothing says the work is unknown");
+	} finally { await h.cleanup(); }
+});
+
+test("briefing: the chat may start a member itself, and the coordinator is told what the chat said (§app.teams/briefing)", async () => {
+	const h = coordinatedHarness();
+	try {
+		await roleOnlyTeam(h);
+		const dev = h.worker("ag_02");
+		const said = "Start with the lexer only: src/lex.ts. The parser comes after qa says the tokens are right.";
+		const started = await h.call("agent_steer", { id: "ag_02", message: said });
+		assert.match(started.content[0].text, /Accepted or queued/);
+		assert.equal(dev.steered[0].message, said, "the chat's own message starts the member");
+		// The routing coordinator gets a notice naming the member and what the chat said.
+		const dir = h.memberOf("ag_01")!.dir;
+		await waitFor(() => readMemberItems(dir).some((i) => i.body.includes("src/lex.ts")), "the coordinator told what the chat said");
+		const notice = readMemberItems(dir).find((i) => i.body.includes("src/lex.ts"))!;
+		assert.match(notice.body, /dev/, "it names the member");
+		assert.match(notice.body, /src\/lex\.ts/, "and what the chat said");
+	} finally { await h.cleanup(); }
+});
+
+test("briefing: a member that never ran leaves a record that reads Restored, never Interrupted (§app.teams/briefing, §app.worker-restore/restore)", async () => {
+	const h = coordinatedHarness();
+	try {
+		await roleOnlyTeam(h);
+		// The record a never-started member leaves: the idle form, so worker-restore's rule (a record that says
+		// waiting reads Restored) holds and its row is never called working.
+		const records = h.appended.filter((e) => e.customType === "subagents-worker-manifest" && e.data.team?.role === "dev");
+		assert.equal(records.length, 1, "one first record");
+		assert.equal(records[0]!.data.status, "waiting", "recorded waiting, the idle form: a restart reads it Restored, not Interrupted");
+		assert.equal(records[0]!.data.taskOutcome, undefined, "no run, no outcome");
+		assert.equal(records[0]!.data.endedAt, undefined, "not ended");
+		// Only a member created with a role alone waits for a brief: one created with a task is recorded running,
+		// as it always was, and its row is unchanged.
+		const withTask = h.appended.filter((e) => e.customType === "subagents-worker-manifest" && e.data.team?.role === "coordinator");
+		assert.equal(withTask.at(-1)!.data.status, "running", "a member created with its task is today's member");
+	} finally { await h.cleanup(); }
+});
+
+test("briefing: both modes are what the team's coordinator is told, read when the team is created (§app.team-briefing/mode)", async () => {
+	const h = coordinatedHarness();
+	try {
+		briefTeams(h, { on: true, mode: "all" });
+		await h.callRaw("team_create", { name: "Together", objective: "Ship the parser", members: [{ role: "dev", kind: "routine" }] });
+		const together = h.workers.find((w: any) => w.name === "coordinator")!.task as string;
+		assert.match(together, /Every member started with its role alone and waits for its brief: read team_roster and write one brief for every member, sending each its brief with team_steer so the team starts together\./);
+		assert.doesNotMatch(together, /brief the next when the work needs it/);
+		// The setting is read when a team is created: another team made after the change is told the other way,
+		// and the first team's coordinator is not re-taught anything.
+		briefTeams(h, { on: true, mode: "one" });
+		await h.callRaw("team_create", { name: "Onebyone", objective: "Ship the lexer", members: [{ role: "lex", kind: "routine" }] });
+		const coordinators = h.workers.filter((w: any) => w.name === "coordinator");
+		assert.equal(coordinators.length, 2);
+		assert.equal(h.worker("ag_01").task, together, "the first team keeps the words it started with");
+		const one = coordinators[1]!.task as string;
+		assert.match(one, /Every member started with its role alone and waits for its brief: read team_roster and send the brief of the member whose work comes first with team_steer; brief the next when the work needs it, and leave nobody waiting once its work can start\./);
+		assert.doesNotMatch(one, /so the team starts together/);
+		// A member waits for its brief either way: its role, and no task, in both teams.
+		for (const w of h.workers.filter((w: any) => !["coordinator", "monitor"].includes(w.name))) {
+			assert.equal(w.unbriefed, true, `${w.name} waits for its brief in ${w.name === "dev" ? "all-at-once" : "one-at-a-time"}`);
+			assert.match(w.systemPrompt, /You have no assignment yet: do not start work\./);
+		}
+	} finally { await h.cleanup(); }
+});
+
+test("briefing: the coordinator's roster says which member waits for its brief, and stops saying so once briefed (§app.teams/briefing)", async () => {
+	const h = coordinatedHarness();
+	try {
+		await roleOnlyTeam(h);
+		const roster = (await h.ask("ag_01", { type: "roster" })).text;
+		// The coordinator's own text tells it to brief "every member whose brief is still owed" and calls the row's
+		// word out; the team_add notice says team_roster shows who still waits. So the roster must say it.
+		const line = (role: string) => roster.split("\n").find((l) => new RegExp(` ag_\\d+ ${role} `).test(l)) ?? "";
+		assert.match(line("dev"), /waits for its brief/, `dev's row: ${line("dev")}`);
+		assert.match(line("qa"), /waits for its brief/, `qa's row: ${line("qa")}`);
+		assert.doesNotMatch(line("coordinator"), /waits for its brief/, "the coordinator was created with its task");
+		// Briefing it takes the word away (the same member, its own row).
+		await h.ask("ag_01", { type: "steer", to: "dev", message: "Build the parser." });
+		const after = (await h.ask("ag_01", { type: "roster" })).text;
+		const devAfter = after.split("\n").find((l) => / ag_\d+ dev /.test(l)) ?? "";
+		assert.doesNotMatch(devAfter, /waits for its brief/, `briefed dev's row: ${devAfter}`);
+		assert.match(after.split("\n").find((l) => / ag_\d+ qa /.test(l)) ?? "", /waits for its brief/, "qa still waits");
+	} finally { await h.cleanup(); }
 });

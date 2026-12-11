@@ -1,4 +1,35 @@
 {
+  "§app.new-session-dialog/extension-tab": {
+    "kind": "behavior",
+    "requires": [
+      "§app/new-session-dialog",
+      "§app.extensions/new-session-tab",
+      "§mesh.remote-sessions/host-picker"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/components/NewSessionDialog.tsx",
+      "src/lib/new-session.ts",
+      "src/lib/new-session.test.ts",
+      "src/lib/ns-ext-tab.ts",
+      "src/lib/ns-ext-tab.test.ts",
+      "src/extensions.css",
+      "src/lib/start-session.ts",
+      "src/lib/start-session-sova.ts",
+      "src/lib/ns-ext-tab-rule.test.ts",
+      "server/new-session-tab-browser.integration.test.ts",
+      "src/lib/icon-names.ts",
+      "src/lib/start-session.test.ts",
+      "src/components/ChatView.tsx",
+      "src/App.tsx"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T23:23Z",
+      "source": "pi-session:01a266f6-c878-7412-b8df-035a49dbec15#5d0619ef"
+    }
+  },
   "§app.new-session-dialog/slow-targets": {
     "kind": "behavior",
     "requires": [
@@ -34,7 +65,8 @@
       "server/targets.integration.test.ts",
       "src/lib/api.ts",
       "src/app.css",
-      "server/app.ts"
+      "server/app.ts",
+      "src/App.tsx"
     ],
     "agreed": {
       "by": "user",

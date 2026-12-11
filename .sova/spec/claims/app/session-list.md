@@ -2241,6 +2241,10 @@ in four ways: where it runs, where it is listed, that it can never be archived, 
   picked into a new chat because this one already runs a playbook (§chat.playbooks/ways-in). The
   server keeps to that whatever asks: `POST /api/sessions` with a `cwd` that is a scratch folder
   starts a scratch session in a new folder, never an ordinary chat in a scratch folder.
+  One session starts at a time in the page (§app.new-session-dialog/extension-tab): `/new` in a
+  scratch session, or a playbook picked into a new chat, asked while another session is still
+  starting or opening starts nothing, and its failure toast gives the reason "Another session is
+  still starting. Try again once it opens."
 - **It starts without Delegate, align and spec.** Every new scratch session starts in the normal
   major mode with the align and spec minor modes off, whatever the default profile or a named one
   sets. Only those three go off: everything else follows the profile as for any new chat (vis stays

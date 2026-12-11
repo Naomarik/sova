@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "ns-tab-demo",
+  "title": "New Session Tab Demo",
+  "description": "A tab of its own in New Session that runs its own steps, then asks Sova to create and open the session (sample, contract 1.23)",
+  "icon": "wrench",
+  "needsContract": "1.23",
+  "page": "page",
+  "backend": { "run": ["node", "server.mjs"] },
+  "screens": ["new-session"]
+}

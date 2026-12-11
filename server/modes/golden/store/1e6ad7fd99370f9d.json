@@ -52,73 +52,6 @@
   }
  },
  {
-  "name": "edit",
-  "description": "@b5267b50ea0f1f04",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "path",
-    "edits"
-   ],
-   "properties": {
-    "path": {
-     "type": "string",
-     "description": "Path to the file to edit (relative or absolute)"
-    },
-    "edits": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "required": [
-       "oldText",
-       "newText"
-      ],
-      "properties": {
-       "oldText": {
-        "type": "string",
-        "description": "Exact text for one targeted replacement. It must be unique in the original file and must not overlap with any other edits[].oldText in the same call."
-       },
-       "newText": {
-        "type": "string",
-        "description": "Replacement text for this targeted edit."
-       }
-      }
-     },
-     "description": "One or more targeted replacements. Each edit is matched against the original file, not incrementally. Do not include overlapping or nested edits. If two changes touch the same block or nearby lines, merge them into one edit instead."
-    }
-   }
-  },
-  "constrainedSampling": {
-   "type": "json_schema",
-   "strict": "prefer"
-  }
- },
- {
-  "name": "write",
-  "description": "Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "path",
-    "content"
-   ],
-   "properties": {
-    "path": {
-     "type": "string",
-     "description": "Path to the file to write (relative or absolute)"
-    },
-    "content": {
-     "type": "string",
-     "description": "Content to write to the file"
-    }
-   }
-  },
-  "constrainedSampling": {
-   "type": "json_schema",
-   "strict": "prefer"
-  }
- },
- {
   "name": "project_verbs",
   "description": "@d841dffcb8811793",
   "parameters": {
@@ -222,6 +155,10 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
+    "id": {
+     "type": "string",
+     "description": "A §id (toc, read, impact, map)"
+    },
     "dir": {
      "type": "string",
      "enum": [
@@ -272,7 +209,7 @@
    "required": [
     "op"
    ],
-   "properties": "@04c425cc0b6da7f6",
+   "properties": "@2d90132759038d56",
    "additionalProperties": false
   }
  },
@@ -284,101 +221,7 @@
    "required": [
     "op"
    ],
-   "properties": "@ac250b5e2e511c68",
-   "additionalProperties": false
-  }
- },
- {
-  "name": "align",
-  "description": "@04d6d37a78c31eba",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "ops"
-   ],
-   "properties": {
-    "doc": {
-     "type": "string"
-    },
-    "ops": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "required": [
-       "op"
-      ],
-      "properties": "@0d56fa1697f9ebe6",
-      "additionalProperties": false
-     },
-     "minItems": 1
-    }
-   },
-   "additionalProperties": false
-  }
- },
- {
-  "name": "create_guide",
-  "description": "@f71802cf827cb044",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "topic"
-   ],
-   "properties": {
-    "topic": {
-     "type": "string",
-     "enum": [
-      "appearance",
-      "models",
-      "workers",
-      "instructions",
-      "skills",
-      "modes",
-      "profiles",
-      "tools",
-      "extensions",
-      "pi-extensions",
-      "scripts",
-      "safety",
-      "project",
-      "landing",
-      "releases",
-      "playbooks",
-      "automation",
-      "cards",
-      "overseers",
-      "attention",
-      "computers"
-     ],
-     "description": "The topic, as Create's table of contents lists it"
-    },
-    "section": {
-     "type": "string",
-     "enum": [
-      "what",
-      "cast",
-      "choices",
-      "steps",
-      "card",
-      "repeats",
-      "commands",
-      "saving"
-     ],
-     "description": "With topic playbooks: one section of its contents page"
-    }
-   },
-   "additionalProperties": false
-  }
- },
- {
-  "name": "sova_settings",
-  "description": "@33a84d06d908f213",
-  "parameters": {
-   "type": "object",
-   "properties": "@be448c466ea88631",
-   "required": [
-    "op"
-   ],
+   "properties": "@8cde307687f4faf4",
    "additionalProperties": false
   }
  }

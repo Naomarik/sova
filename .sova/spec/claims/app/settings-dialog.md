@@ -997,12 +997,22 @@ Discard button of its own: saving is the dialog's. Merge Queue (below), MCP Serv
   (§app.settings-dialog/alignment); Save Changes writes the review switch to Sova's settings and the
   eagerness, style and visuals to `mode-align.json`, each a write of its own, and the status line names the form
   "Alignment" whichever of the two failed.
-- **Experimental** stages its one switch, **Antigravity (Google)** (§app.antigravity-provider/switch,
-  §design.copy-deck/settings-experimental), and Save Changes writes it to Sova's settings. Its earlier switches are gone: **Slim tools**, because every main chat
-  Sova hosts now gets the slim tool forms (§app.settings-dialog/slim-tools), and **Sova runs chat modes**,
-  because Sova runs every chat's modes (§chat.mode-menu/sova-runs-modes). An experiment added later stages
-  its switch and saves with the footer like the other forms. Adversarial
-  review moved to Alignment; the Claude Code provider is no switch there, it is always on (§app.claude-code-provider/always-on).
+- **Experimental** stages its switches, **Antigravity (Google)** (§app.antigravity-provider/switch,
+  §design.copy-deck/settings-experimental), **Team briefing** with, while it is on, **How the
+  coordinator briefs** (§app.team-briefing/switch, §app.team-briefing/mode), and **Hand a chat's plan to
+  its workers** (§chat.alignment/worker-handoff), with the footer like the other forms
+  (§app.settings-dialog/experimental). Save Changes writes Antigravity to Sova's settings,
+  the team briefing pair to the extension's own file at the agent dir root
+  (`team-briefing.json`) and the plan switch to its own file beside it
+  (`<agent dir>/align-worker-card.json`). A team briefing file that can't be read refuses the whole
+  save before anything is written; the plan switch's file is written last and independently, so one it
+  refuses (the user's, malformed) is left as it is while everything else in that save — Antigravity and
+  the team briefing included — is written, and the form's banner says what was written by quoting the
+  answer's `partial` sentence. Its earlier switches are gone: **Slim tools**, because every main chat Sova
+  hosts now gets the slim tool forms (§app.settings-dialog/slim-tools), and **Sova runs chat modes**,
+  because Sova runs every chat's modes (§chat.mode-menu/sova-runs-modes). Adversarial review moved to
+  Alignment; the Claude Code provider is no switch there, it is always on
+  (§app.claude-code-provider/always-on).
 - **Merge Queue saves on its own** (§app.merge-queue/settings-save): its project-file changes are a
   commit on the project's target with a confirm of their own, and its models save as they are
   picked. Save Changes never writes them, but its gathered project-file changes join the close-hold
@@ -1014,6 +1024,32 @@ reads "Save them on their tab, or discard them and close."
   Refresh, the Jev key's Save Key, Replace Key and Remove Key, Test Decisions, Tag Last 30 Days,
   Tag All Sessions and Stop Tagging, and Phone Notifications' Enable on This Device, Turn Off on
   This Device, Remove and Send Test.
+
+## §app.settings-dialog/experimental — Experimental's switches stage with the footer
+
+Settings → Experimental holds the unfinished features, each off until it is turned on, under one
+intro line: **Antigravity (Google)** (§app.antigravity-provider/switch), and **Team briefing** with,
+while it is on, **How the coordinator briefs**: **All at once** (the default) or **One at a time**
+(§app.team-briefing/switch, §app.team-briefing/mode, §design.copy-deck/settings-experimental). A
+change here is staged, never written as it is made: it is one gated form, named "Experimental" in the
+footer's status line and in the close-hold (§app.settings-dialog/save-bar).
+
+- **What Save Changes writes.** Antigravity to Sova's settings file (`experimental.antigravity`,
+  §app.claude-code-provider/always-on), and Team briefing with its mode to its own file at the agent
+  dir root, `<agent dir>/team-briefing.json`, through the subagents extension's writer — a refusal
+  there is the save's refusal and leaves both files as they were. The form is what the server
+  answers, and it reads clean.
+- **Turning Antigravity on** asks the program at once and lists its models; turning it off drops them
+  from every list at once (§app.antigravity-provider/catalog).
+- **The mode is shown only while Team briefing is on**; one saved with the switch off is kept, unread,
+  for when it is turned back on (§app.team-briefing/mode).
+- **The switches that left this tab.** **Slim tools** is gone because every main chat Sova hosts gets
+  the slim tool forms (§app.settings-dialog/slim-tools). **Sova runs chat modes** is gone because Sova
+  runs every chat's modes (§chat.mode-menu/sova-runs-modes). Adversarial review moved to Alignment
+  (§app.settings-dialog/alignment), and the Claude Code provider is no switch anywhere: it is always
+  on (§app.claude-code-provider/always-on). An older file's keys for them are ignored, never rewritten.
+- **An experiment added later** stages its switch here and saves with the footer like the others; the
+  tab needs no button of its own.
 
 ## §app.settings-dialog/extensions — The Extensions tab
 
@@ -1042,7 +1078,8 @@ waits for the dialog's Save Changes. Its words are §design.copy-deck/settings-e
 - **The review**, shown before anything is on, and again for Waiting for You and Changed, states:
   the exact program, and that it runs as you with no sandbox; that its page runs on Sova's own address and
   can do what you can, including adding other extensions; that its key opens nearly all of Sova, with its
-  calls recorded under its name; its cards, commands and what it offers the Overseer; whether it
+  calls recorded under its name; its cards, commands and what it offers the Overseer; the places on Sova's
+  screens it adds to, one line each (e.g. "Adds a tab to New Session"); whether it
   reads your chats (§app.extensions/reads-chats); which rules it needs; and what was left out and why. A part it doesn't have is left out of the review. Nothing runs
   before **Install and Turn On**, or **Approve** for one already on the list. Cancel changes nothing.
 - **Once on.** The row goes to Starting and Running with no restart (§app.extensions/loader), and a toast says

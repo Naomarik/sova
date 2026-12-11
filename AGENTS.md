@@ -310,7 +310,9 @@ messages and `§workspace.groups/decisions`):
   adding an area there is the user's call.
 - An entry's `meshNeed` is `classifyRequest`'s for its route; never the peer, auth, share or `/ext`
   routes; ids are append-only. Additions only add; listing an action never opens it to agents.
-- Extension content is data Sova draws, or a walled-off frame. Sova's own features use the same
+- Extension content is data Sova draws, or a walled-off frame. The one exception is the extension's own
+  page, unsandboxed on Sova's origin with the trust the user approved: at `#/ext/<id>` and as its New
+  Session tab (§app.extensions/new-session-tab). Sova's own features use the same
   places on its screens as extensions, built-ins first (an action under a message is a reply-place
   built-in); a place asks only the extensions whose `offers` name it.
 - Each rule has a test; change them together.

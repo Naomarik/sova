@@ -24,6 +24,7 @@ import {
 	type TokenCounts,
 	type WorkerManifestRecord,
 	type WorkerManifestStatus,
+	type WorkerPlan,
 	type WorkerTranscriptRef,
 } from "./worker-transcript.ts";
 
@@ -104,11 +105,18 @@ export class WorkerRegistryRecorder {
 		});
 	}
 
-	/** First record for a published worker, with whatever identity is already known. */
-	track(worker: Worker, team?: { teamId: string; role: string; orchestrator?: boolean }, launch?: WorkerLaunchSpec, modes?: readonly string[]): void {
+	/**
+	 * First record for a published worker, with whatever identity is already known. `idle`: a member
+	 * created with its role alone (§app.teams/briefing), which runs nothing yet — it is recorded
+	 * waiting, so a restart reads it Restored and its row never calls it working. `plan`: the plan the
+	 * chat handed the worker at its spawn (§chat.alignment/worker-handoff), recorded so its row and a
+	 * restore can name it.
+	 */
+	track(worker: Worker, team?: { teamId: string; role: string; orchestrator?: boolean }, launch?: WorkerLaunchSpec, modes?: readonly string[], options: { plan?: WorkerPlan; idle?: boolean } = {}): void {
+		const { plan, idle = false } = options;
 		if (this.tracked.has(worker.id)) return;
 		const { key, ref } = identity(worker);
-		this.tracked.set(worker.id, { identity: key, busy: true, finished: false });
+		this.tracked.set(worker.id, { identity: key, busy: !idle, finished: false });
 		this.write(worker, {
 			groupId: worker.groupId,
 			name: worker.name,
@@ -122,8 +130,9 @@ export class WorkerRegistryRecorder {
 			},
 			...(team ? { team: { teamId: team.teamId, role: team.role, ...(team.orchestrator ? { orchestrator: true } : {}) } } : {}),
 			...(ref ? { ref } : {}),
-			status: "running",
+			status: idle ? "waiting" : "running",
 			...(modes ? { modes: [...modes] } : {}),
+			...(plan ? { plan: { id: plan.id, title: plan.title } } : {}),
 			...(launch ? { launch: launch as unknown as Record<string, unknown> } : {}),
 		});
 	}
@@ -182,11 +191,12 @@ export class WorkerRegistryRecorder {
 	 * `continued` is a resume that could not reopen its session (an older Claude Code worker): its new
 	 * spawn spec and launch replace the old ones, and the old session is kept as `continuedFrom`.
 	 */
-	resumed(worker: Worker, modes?: readonly string[], continued?: { launch?: WorkerLaunchSpec; from: NonNullable<Fields["continuedFrom"]> }): void {
+	resumed(worker: Worker, modes?: readonly string[], continued?: { launch?: WorkerLaunchSpec; from: NonNullable<Fields["continuedFrom"]> }, plan?: WorkerPlan): void {
 		const { key, ref } = identity(worker);
 		this.tracked.set(worker.id, { identity: key, busy: false, finished: false });
 		this.write(worker, {
 			resumedAt: Date.now(), status: "waiting", ...(ref ? { ref } : {}), ...(modes ? { modes: [...modes] } : {}),
+			...(plan ? { plan: { id: plan.id, title: plan.title } } : {}),
 			...(continued ? {
 				spec: {
 					cwd: worker.cwd,

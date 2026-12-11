@@ -1391,22 +1391,26 @@ export function buildApp(deps: AppDeps) {
   // The playbooks catalog with each schedule's state, and the schedules' routes (server/schedule-routes.ts).
   registerScheduleRoutes(app);
 
-  // Sova's own settings (server/web-settings.ts): Settings → Alignment's review switch and
-  // Experimental's switches. GET reads the
-  // stored values, PUT replaces the known ones it carries and ignores the rest.
+  // Sova's own settings (server/web-settings.ts): Settings → Alignment's review switch and Experimental's switches,
+  // and the Team briefing switch and mode, whose value lives in the subagents extension's own file at the agent dir
+  // root (pi-config/extensions/subagents/briefing.ts) and is read here for the screen. GET reads the stored values,
+  // PUT replaces the known ones it carries and ignores the rest.
   app.get("/api/settings", (c) => c.json(readWebSettings()));
   app.put("/api/settings", async (c) => {
     let body: unknown;
     try {
       body = await c.req.json();
     } catch {
-      return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... } }" }, 400);
+      return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... }, storage?: { ... }, teamBriefing?: { ... } }" }, 400);
     }
     const wasAntigravity = readWebSettings().experimental.antigravity;
     const result = writeWebSettings(body);
-    if ("error" in result) return c.json({ error: result.error }, 400);
     // Antigravity (Google) turned on asks agy at once (and lists its models); turned off drops them from every list.
-    if (result.experimental.antigravity !== wasAntigravity) void antigravitySwitched(result.experimental.antigravity);
+    // Read from the file: a save that failed part way (`partial`) may still have written it.
+    const antigravity = readWebSettings().experimental.antigravity;
+    if (antigravity !== wasAntigravity) void antigravitySwitched(antigravity);
+    // `partial`: the rest of the save was written and the plan hand-off's own file refused its key.
+    if ("error" in result) return c.json({ error: result.error, ...(result.partial ? { partial: true } : {}) }, 400);
     return c.json(result);
   });
 

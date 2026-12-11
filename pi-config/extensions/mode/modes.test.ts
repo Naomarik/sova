@@ -8,6 +8,7 @@ import test from "node:test";
 import { ALIGN_INSTRUCTIONS, buildMinorPrompt, isMinorMode, MINOR_DESCRIPTIONS, MINOR_MODES, MINOR_PROMPTLESS, MINOR_SURFACES, MINOR_WORKER, type MinorMode, normalizeMinorModes, parseMinorFlag, SPEC_INSTRUCTIONS, SPEC_INSTRUCTIONS_FOLD, stripVisComments, VIS_FILES, VIS_INSTRUCTIONS, VIS_KIND_FILES, VIS_KINDS, visGuide, visOverview, WEB_MINOR_HOOK, WEB_ONLY_MINOR_MODES, webMinorRefusal, workerMinorModes } from "./minor.ts";
 import { parseModeWorkerEvent } from "./events.ts";
 import { ALIGN_FILE_SCHEMA, ALIGN_NUDGE_TEXT, ALIGN_OPS } from "./align.ts";
+import { CREATE_INSTRUCTIONS } from "./create/guide.ts";
 import { delegateDefaults, type DelegateSettings } from "./delegate.ts";
 import {
 	applyModeSection,
@@ -21,8 +22,11 @@ import {
 	MODE_SECTION,
 	REPLY_SHAPE_INSTRUCTIONS,
 	SPEC_WORKER_NOTE,
+	WORKER_CARD_PARAGRAPH,
 	statusLabel,
 	withReplyShape,
+	WORKER_PROMPTS,
+	WORKER_PROMPTS_BRIEFED,
 } from "./prompt.ts";
 import { routeAll, routeNotice, routeWriter, slotNotice, type Discovery } from "./routing.ts";
 import { specDefaults, type SpecSettings } from "./spec.ts";
@@ -1281,5 +1285,92 @@ test("vis_guide: a Sova chat's own kinds (the sova:vis-own-kinds hook) join it a
 		assert.deepEqual(ownVisKinds("s1").map((k) => k.kind), ["project.gantt"]);
 	} finally {
 		delete g[HOOK];
+	}
+});
+
+// ── Settings → Experimental: hand a chat's plan to its workers (§chat.alignment/worker-handoff) ────────
+
+test("workerCard: off (or absent) composes exactly today's bytes in every mode; a chat is never told a word about it", () => {
+	const states = [
+		{ mode: "normal" as const, strict: false, minorModes: [] as MinorMode[] },
+		{ mode: "normal" as const, strict: false, minorModes: ["align"] as MinorMode[] },
+		{ mode: "delegate" as const, strict: false, minorModes: ["align"] as MinorMode[] },
+		{ mode: "delegate" as const, strict: false, minorModes: ["align", "vis"] as MinorMode[] },
+		{ mode: "create" as const, strict: true, minorModes: ["align", "spec"] as MinorMode[] },
+		{ mode: "delegate" as const, strict: false, minorModes: ["spec"] as MinorMode[] },
+	];
+	for (const state of states) {
+		const label = `${state.mode}+${state.minorModes.join(",")}`;
+		const today = composePrompt(state, ALL_OK);
+		if (today !== undefined) assert.ok(!today.includes(WORKER_CARD_PARAGRAPH), `${label}: no sentence when nobody says to`);
+		for (const align of [undefined, { style: "default" as const, visuals: false }, { style: "pm" as const, visuals: true }])
+			assert.equal(composePrompt(state, ALL_OK, null, state.minorModes, align, [], false), composePrompt(state, ALL_OK, null, state.minorModes, align), `${label}: an explicit off is today's bytes`);
+		for (const said of ["plan you are implementing", "Hand a chat's plan", "workers are handed", "alignWorkerCard"]) assert.ok(!(today ?? "").includes(said), `${label}: nothing about it`);
+	}
+});
+
+test("workerCard on: the sentence appears exactly once — in place of the bridge's clause in a Delegate+align chat, on its own otherwise", () => {
+	const delegate = { mode: "delegate" as const, strict: false, minorModes: ["align"] as MinorMode[] };
+	const bridge = composePrompt(delegate, ALL_OK, null, ["align"], undefined, [], true)!;
+	assert.equal(bridge.split(WORKER_CARD_PARAGRAPH).length - 1, 1, "the bridge carries it, where the clause was");
+	assert.ok(!bridge.includes("Give implementation workers the decided questions (align get)."), "the clause it supersedes is gone");
+	assert.match(bridge, /never relay or retype its plan\. Your workers are handed the plan/, "in the clause's place, after the planning worker's hand-off");
+	assert.match(bridge, /carry it twice\. When the align instructions, or a later note/, "the clause's neighbours are untouched");
+	const off = composePrompt(delegate, ALL_OK, null, ["align"], undefined, [], false);
+	assert.equal(off, composePrompt(delegate, ALL_OK), "off: today's bytes, untouched");
+	assert.ok(off!.includes("Give implementation workers the decided questions (align get)."), "off: the clause is there");
+
+	// Without the bridge in the blocks (any major mode, align off), the chat gets the sentence itself, once.
+	for (const state of [
+		{ mode: "normal" as const, strict: false, minorModes: [] as MinorMode[] },
+		{ mode: "normal" as const, strict: false, minorModes: ["spec"] as MinorMode[] },
+		{ mode: "delegate" as const, strict: false, minorModes: ["spec"] as MinorMode[] },
+		{ mode: "create" as const, strict: true, minorModes: [] as MinorMode[] },
+	]) {
+		const on = composePrompt(state, ALL_OK, null, state.minorModes, undefined, [], true)!;
+		assert.equal(on.split(WORKER_CARD_PARAGRAPH).length - 1, 1, `${state.mode}+${state.minorModes.join(",")}: once`);
+		assert.ok(on.endsWith(WORKER_CARD_PARAGRAPH), "last, after every mode block");
+	}
+});
+
+test("workerCard on: a chat with no modes at all still gets the sentence, with no mode block around it", () => {
+	const on = composePrompt({ mode: "normal", strict: false, minorModes: [] }, ALL_OK, null, [], undefined, [], true);
+	assert.equal(on, WORKER_CARD_PARAGRAPH, "the sentence alone");
+	assert.equal(composePrompt({ mode: "normal", strict: false, minorModes: [] }, ALL_OK, null, [], undefined, [], false), undefined, "off, as today");
+	// The sentence follows every built-in mode block, and a project mode's copy still comes last.
+	const copy = "# Project minor mode: notes";
+	const state = { mode: "create" as const, strict: true, minorModes: [] as MinorMode[] };
+	const blocks = composePrompt(state, ALL_OK, null, [], undefined, [])!;
+	assert.ok(blocks.includes(CREATE_INSTRUCTIONS), "Create's block is one of them");
+	assert.equal(composePrompt(state, ALL_OK, null, [], undefined, [copy], true), `${blocks}\n\n${WORKER_CARD_PARAGRAPH}\n\n${copy}`);
+});
+
+test("workerCard: the worker's own text never carries the sentence, whatever the switch says", () => {
+	for (const minorModes of [[], ["align"], ["spec"], ["align", "spec"]] as MinorMode[][])
+		assert.equal(composeWorkerPrompt({ minorModes }), composeWorkerPrompt({ minorModes }), "the worker form takes no switch");
+});
+test("delegate: the team-briefing switch turns one sentence into the coordinator's job, and nothing else", () => {
+	const off = buildDelegatePrompt(DEFAULT_ROUTES, false);
+	const on = buildDelegatePrompt(DEFAULT_ROUTES, true);
+	assert.match(off, new RegExp(WORKER_PROMPTS.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+	assert.doesNotMatch(off, /A team member gets none from your hand/);
+	assert.match(on, /Standalone workers' prompts are self-contained/);
+	assert.match(on, /the team's coordinator writes each member's brief and starts it/);
+	// One sentence replaced, word for word, and every other line the same: a rule over the whole block.
+	assert.equal(on.replace(WORKER_PROMPTS_BRIEFED, WORKER_PROMPTS), off);
+	// The default reads the switch at each composition, so a chat already open applies a save at its next team.
+	const root = mkdtempSync(join(tmpdir(), "sova-mode-briefing-"));
+	const before = process.env.PI_CODING_AGENT_DIR;
+	try {
+		process.env.PI_CODING_AGENT_DIR = root;
+		assert.equal(buildDelegatePrompt(DEFAULT_ROUTES), off, "no file: off");
+		writeFileSync(join(root, "team-briefing.json"), JSON.stringify({ version: 1, on: true, mode: "all" }));
+		assert.equal(buildDelegatePrompt(DEFAULT_ROUTES), on, "the file is read at use, not at load");
+		writeFileSync(join(root, "team-briefing.json"), JSON.stringify({ version: 1, on: true, mode: "one" }));
+		assert.equal(buildDelegatePrompt(DEFAULT_ROUTES), on, "the mode decides the team's first turn, not the chat's text");
+	} finally {
+		if (before === undefined) delete process.env.PI_CODING_AGENT_DIR;
+		else process.env.PI_CODING_AGENT_DIR = before;
+		rmSync(root, { recursive: true, force: true });
 	}
 });

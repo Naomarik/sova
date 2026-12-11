@@ -48,6 +48,6 @@
 .ext-link-trust .field-hint { margin: 0; }
 .ext-confirm { padding: 0 var(--space-3) var(--space-3); }
 .ext-review dt { width: 5.5rem; }
-.ext-left-out { display: block; }
+.ext-left-out, .ext-place-line { display: block; }
 .ext-folder-now { margin: 0; overflow-wrap: anywhere; }
 .ext-choose-again { align-self: flex-start; }

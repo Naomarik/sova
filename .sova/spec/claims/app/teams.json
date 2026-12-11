@@ -1,4 +1,39 @@
 {
+  "§app.teams/briefing": {
+    "kind": "behavior",
+    "requires": [
+      "§app.teams/inbox",
+      "§app.teams/inbox-gate",
+      "§teams.defaults/coordinator",
+      "§app.worker-restore/restore",
+      "§app.subagents-pane/worker-rows",
+      "§app/team-briefing"
+    ],
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "code": [
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/subagents/briefing.ts",
+      "pi-config/extensions/subagents/chat-worker.ts",
+      "pi-config/extensions/subagents/worker-host.ts",
+      "pi-config/extensions/subagents/runner.ts",
+      "pi-config/extensions/subagents/fold.ts",
+      "pi-config/extensions/subagents/registry.ts",
+      "pi-config/extensions/subagents/delivery.ts",
+      "server/chat-workers.ts",
+      "pi-config/extensions/subagents/teams.test.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/delivery.test.ts",
+      "pi-config/extensions/subagents/registry.test.ts",
+      "server/chat-workers.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-11T17:42Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#74124aed"
+    }
+  },
   "§app.teams/inbox": {
     "kind": "behavior",
     "authority": "accepted",
@@ -13,6 +48,7 @@
       "pi-config/extensions/subagents/member.ts",
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/subagents/briefing.ts",
       "pi-config/extensions/subagents/README.md",
       "pi-config/docs/native-teams.md",
       "pi-config/extensions/subagents/inbox-lifecycle.ts",
@@ -63,6 +99,47 @@
       "at": "2026-10-23T20:03Z",
       "source": "pi-session:bd672a84-d867-4505-a817-6f7e33eb8a05#c38b4920"
     }
+  },
+  "§app.teams/inbox-lifecycle": {
+    "kind": "behavior",
+    "requires": [
+      "§app.teams/inbox",
+      "§app.teams/inbox-list",
+      "§teams.defaults/handover",
+      "§app.worker-restore/resume"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/subagents/inbox-lifecycle.ts",
+      "pi-config/extensions/subagents/mailbox.ts",
+      "pi-config/extensions/subagents/inbox.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/subagents/delivery.ts",
+      "pi-config/extensions/subagents/inbox-lifecycle.test.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/README.md",
+      "pi-config/docs/native-teams.md"
+    ]
+  },
+  "§app.teams/inbox-list": {
+    "kind": "behavior",
+    "requires": [
+      "§app.teams/inbox"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/subagents/inbox.ts",
+      "pi-config/extensions/subagents/member.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/mailbox.ts",
+      "pi-config/extensions/subagents/inbox.test.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/README.md",
+      "pi-config/docs/native-teams.md"
+    ]
   },
   "§app.teams/inbox-zero": {
     "kind": "behavior",
@@ -115,13 +192,15 @@
     "kind": "behavior",
     "requires": [
       "§app.teams/running-limit",
-      "§app.teams/seats"
+      "§app.teams/seats",
+      "§app.teams/briefing"
     ],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "unreviewed",
     "code": [
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/subagents/briefing.ts",
       "pi-config/extensions/subagents/README.md",
       "pi-config/docs/native-teams.md",
       "pi-config/extensions/subagents/index.test.ts"
@@ -255,7 +334,7 @@
   "§app/teams": {
     "kind": "surface",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "unreviewed",
     "code": [
       "pi-config/extensions/subagents/teams.ts",
       "pi-config/extensions/subagents/index.ts"

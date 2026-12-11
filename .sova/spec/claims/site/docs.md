@@ -125,8 +125,9 @@ answered in chat; on both, nothing built before a confirmed card and a go-ahead 
 in chat opens a card first), that a reply recording an alignment is a sentence or two naming the
 card while every other reply opens with a short summary and then gives the full report, nothing
 folded (§chat.mode-menu/reply-shape), what an alignment holds, answering it, Settings → Alignment (eagerness, writing
-style, Visuals, review), the card, the composer's badge and session mark, Needs you and notifications, and the terminal
-viewer.
+style, Visuals, review), the card, the composer's badge and session mark, Needs you and notifications, the terminal
+viewer, and, under “Where align isn't available”, **Handing a plan to its workers**: Settings → Experimental's switch,
+which hands an implementing alignment to the workers a chat starts (§chat.alignment/worker-handoff).
 
 ## §site.docs/align-review — Adversarial review (`/docs/modes/align/review/`)
 

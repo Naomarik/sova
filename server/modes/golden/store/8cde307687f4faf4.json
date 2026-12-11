@@ -59,8 +59,7 @@
     "items": {
      "type": "object",
      "required": [
-      "role",
-      "prompt"
+      "role"
      ],
      "properties": {
       "role": {

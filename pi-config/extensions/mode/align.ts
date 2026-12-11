@@ -1581,6 +1581,76 @@ export function docLine(doc: AlignDocument): string {
 	return `${doc.id} "${doc.title}" · ${alignStatusWord(alignStatus(doc))} · ${openText(doc)}`;
 }
 
+/**
+ * How many alignments a chat hands a worker in full (§chat.alignment/worker-handoff): the ones being
+ * implemented, last touched first. Any others are named in one closing line, so none is silently dropped.
+ */
+export const ALIGN_CARD_MAX = 3;
+
+/** The opening of the plan a worker is handed: settled, build to it, the brief wins, and the report says where it did. */
+const CARD_OPENING = `# The plan this chat is implementing
+
+The chat agreed this plan with the user, and it is settled: build to it. Your brief wins where it and the plan disagree; follow the brief, and say in your report which part of the plan you left out, because the chat decides.`;
+
+/** The alignments being implemented, last touched first: the fold keeps the oldest first, its newest snapshot last. */
+const implementingOf = (docs: readonly AlignDocument[]): AlignDocument[] => docs.filter((doc) => alignStatus(doc) === "implementing").reverse();
+
+/**
+ * The alignment a chat's workers started from, as its row names it (§chat.alignment/worker-handoff):
+ * the one that leads the text they were handed. undefined when nothing is being implemented.
+ */
+export function workerCardPlan(docs: readonly AlignDocument[]): { id: string; title: string } | undefined {
+	const [first] = implementingOf(docs);
+	return first === undefined ? undefined : { id: first.id, title: oneLine(first.title) };
+}
+
+/** One alignment as a worker reads it: what it builds to, and nothing written for the user to choose with. */
+function workerCardDoc(doc: AlignDocument): string {
+	const lines = [`## ${doc.id} "${oneLine(doc.title)}"`, oneLine(doc.summary)];
+	const decided = doc.questions.filter((q) => !q.dropped && q.decision);
+	if (decided.length > 0) {
+		lines.push("Decided with the user:");
+		for (const q of decided) lines.push(`- ${q.id} ${oneLine(q.topic)}: ${oneLine(q.decision!.text)}`);
+	}
+	if (doc.approach.length > 0) {
+		lines.push("Steps:");
+		for (const a of doc.approach) lines.push(`- ${a.id} ${a.text}`);
+	}
+	if (doc.technical?.length) {
+		lines.push("Technical notes:");
+		for (const t of doc.technical) lines.push(`- ${t.id} ${t.text}`);
+	}
+	if (doc.findings.length > 0) {
+		lines.push("Findings:");
+		for (const f of doc.findings) lines.push(`- ${f.id} ${f.text}`);
+	}
+	return lines.join("\n");
+}
+
+/**
+ * What a coordinated team's member is handed instead of the slice (§chat.alignment/worker-handoff): one line
+ * naming the coordinator as the plan's holder, so every member is not carrying the same plan.
+ */
+export const workerCardHeldText = (coordinator: string): string =>
+	`The plan this team builds to is held by its coordinator, ${coordinator}: ask it for the part your work needs, and say in your report anything the plan and your brief disagree on.`;
+
+/**
+ * The plan a chat hands the workers it starts (§chat.alignment/worker-handoff): the alignments it is
+ * implementing, last touched first, at most ALIGN_CARD_MAX in full, the rest named in one closing line.
+ * Only what a builder acts on: the title, the summary, each decided question's topic and decision, the
+ * steps, the technical notes and the findings. Never a drawing, an option list, a recommendation, a
+ * rejected alternative, a review record or a dropped question. undefined when nothing is being
+ * implemented, so a chat with no plan hands over exactly the text it hands over today.
+ */
+export function workerCardText(docs: readonly AlignDocument[]): string | undefined {
+	const implementing = implementingOf(docs);
+	if (implementing.length === 0) return undefined;
+	const parts = [CARD_OPENING, ...implementing.slice(0, ALIGN_CARD_MAX).map(workerCardDoc)];
+	const rest = implementing.slice(ALIGN_CARD_MAX);
+	if (rest.length > 0) parts.push(`Also being implemented, and not repeated here: ${rest.map((doc) => `${doc.id} "${oneLine(doc.title)}"`).join(" · ")}. Ask the chat for one of them if your work needs it.`);
+	return parts.join("\n\n");
+}
+
 /** What Sova records when neither reviewer can run; its detail is the route's reason. */
 const NO_REVIEWER = "no reviewer can run";
 

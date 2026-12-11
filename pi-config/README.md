@@ -191,7 +191,7 @@ node --test install.test.mjs
 cd extensions/subagents && node tests/run.mjs && node tests/smoke.mjs && node tests/team-smoke.mjs && node tests/spec-landed.mjs && node tests/team-ui-smoke.mjs --phase all
 cd extensions/claude-code && node tests/run.mjs && node tests/smoke.mjs
 cd extensions/compact-handoff && node tests/run.mjs && node tests/compact-turn.mjs
-cd extensions/mode && node --test --import ../claude-code/tests/hermetic-env.mjs modes.test.ts spec-mode.test.ts delegate.test.ts routing.test.ts align.test.ts review.test.ts spec.test.ts align-settings.test.ts spec-guard.test.ts project-modes.test.ts project-tools.test.ts project-actions.test.ts create-mode.test.ts spec-agree.test.ts && node tests/spec-worker.mjs
+cd extensions/mode && node --test --import ../claude-code/tests/hermetic-env.mjs modes.test.ts spec-mode.test.ts delegate.test.ts routing.test.ts align.test.ts align-worker-card.test.ts review.test.ts spec.test.ts align-settings.test.ts spec-guard.test.ts project-modes.test.ts project-tools.test.ts project-actions.test.ts create-mode.test.ts spec-agree.test.ts && node tests/spec-worker.mjs
 cd extensions/model-policy && node --test --import ../claude-code/tests/hermetic-env.mjs policy.test.ts index.test.ts
 cd extensions/provider-limits && node tests/run.mjs
 cd extensions/model-levels && node tests/run.mjs

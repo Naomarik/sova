@@ -1,7 +1,9 @@
 /**
- * Settings → Keyboard's **keyboard sets**: named sets of key overrides, one of them active, Sova-wide (not tied to a
- * chat profile) and kept by the server so every device shows the same keys. GET and PUT `/api/settings/keybindings`
- * (server/keybindings.ts) carry the whole document; the page edits it in src/lib/keyboard-sets.ts.
+ * Settings → Keyboard's **keyboard sets**: named sets of key overrides, Sova-wide (not tied to a chat profile) and kept
+ * by the server so every device shows the same sets. Which set is in force is each browser's own pick, kept in that
+ * browser (src/lib/keyboard-sets.ts), never in this document. GET and PUT `/api/settings/keybindings`
+ * (server/keybindings.ts) carry the whole document with the revision it was saved at; the page edits it in
+ * src/lib/keyboard-sets.ts.
  *
  * An override maps an action id of the key table (src/commands/keys.ts) to a chord, or to null (unbound). An
  * action with no override keeps the table's default. A chord is one step, or two steps split by one space
@@ -21,12 +23,43 @@ export interface KeyboardSet {
   overrides: Record<string, string | null>;
 }
 
-/** GET `/api/settings/keybindings`'s answer and PUT's body. */
+/** The saved document: every set, shared by every device. */
 export interface KeyboardSets {
-  /** The id of the set in force. */
-  active: string;
   sets: KeyboardSet[];
 }
+
+/** How the saved file read: cleanly (`ok`, also when none is saved), saved by a newer Sova (`newer`: the default
+    document, and saves are refused until this Sova is updated), or damaged and kept aside (`damaged`: the default
+    document; said once, by the read that found it). */
+export type KeyboardSetsState = "ok" | "newer" | "damaged";
+
+/** GET `/api/settings/keybindings`'s answer, and PUT's when it saved. `revision` goes up by 1 on each save; 0 when
+    nothing is saved. */
+export interface KeyboardSetsAnswer {
+  state: KeyboardSetsState;
+  revision: number;
+  document: KeyboardSets;
+}
+
+/** PUT's body: the whole document, and the revision the page last read, so a save made from out-of-date keys is
+    refused rather than written over newer ones. */
+export interface KeyboardSetsSave {
+  revision: number;
+  document: KeyboardSets;
+}
+
+/** PUT's 409: `stale`, the revision is not the saved one (another window or device saved since), with the saved
+    document and its revision; `newer`, the file was saved by a newer Sova, with the default document. */
+export interface KeyboardSetsRefusal {
+  code: "stale" | "newer";
+  error: string;
+  revision: number;
+  document: KeyboardSets;
+}
+
+/** The largest PUT body the server reads: above the largest document the check accepts (20 sets of 200 keys, about
+    600 KB). */
+export const KEYBOARD_SETS_MAX_BYTES = 1024 * 1024;
 
 export const DEFAULT_SET_ID = "default";
 export const SET_NAME_MAX = 40;
@@ -34,11 +67,13 @@ export const MAX_SETS = 20;
 export const MAX_OVERRIDES = 200;
 
 /** What a server with no saved file answers: one set, "Default", with no overrides. */
-export const defaultKeyboardSets = (): KeyboardSets => ({ active: DEFAULT_SET_ID, sets: [{ id: DEFAULT_SET_ID, name: "Default", overrides: {} }] });
+export const defaultKeyboardSets = (): KeyboardSets => ({ sets: [{ id: DEFAULT_SET_ID, name: "Default", overrides: {} }] });
 
 const SET_ID = /^[a-z0-9-]{1,40}$/;
 const ACTION_ID = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)*$/;
-const STEP = /^(?:Mod\+)?(?:Alt\+)?(?:Shift\+)?(?:\+|[^\s+]{1,24})$/u;
+/** A step's key: "+", or 1–24 characters with no space, no "+", and nothing invisible (control, format, private-use or
+    unassigned characters: \p{C}). */
+const STEP = /^(?:Mod\+)?(?:Alt\+)?(?:Shift\+)?(?:\+|[^\s+\p{C}]{1,24})$/u;
 
 /** Whether `chord` is a chord string this format allows (one or two steps). */
 export function isChord(chord: unknown): chord is string {
@@ -60,7 +95,7 @@ export type KeyboardSetsCheck = { ok: true; value: KeyboardSets } | { ok: false;
 /** The whole document checked, every refusal one sentence a page can show. Names come back trimmed. */
 export function checkKeyboardSets(raw: unknown): KeyboardSetsCheck {
   const no = (why: string): KeyboardSetsCheck => ({ ok: false, why });
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return no("Expected { active, sets: [{ id, name, overrides }] }.");
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return no("Expected { sets: [{ id, name, overrides }] }.");
   const r = raw as Record<string, unknown>;
   if (!Array.isArray(r.sets) || r.sets.length === 0) return no("There must be at least 1 keyboard set.");
   if (r.sets.length > MAX_SETS) return no(`There can be at most ${MAX_SETS} keyboard sets.`);
@@ -89,6 +124,5 @@ export function checkKeyboardSets(raw: unknown): KeyboardSetsCheck {
     names.add(name.toLowerCase());
     sets.push({ id: o.id, name, overrides });
   }
-  if (typeof r.active !== "string" || !ids.has(r.active)) return no("The active keyboard set must be one of the sets.");
-  return { ok: true, value: { active: r.active, sets } };
+  return { ok: true, value: { sets } };
 }

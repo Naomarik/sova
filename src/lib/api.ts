@@ -11,7 +11,7 @@ import type { McpNewServer, McpProjectServers, McpServerRow, McpServers, McpSign
 import type { ProjectSkillsView } from "../../shared/project-skills";
 import type { ApprovalState, ContextApprovalSetting, ContextFilesView, FolderApprovalsView } from "../../shared/approvals";
 import type { AgentCpuSet, AgentCpuState } from "../../shared/agent-cpu";
-import type { KeyboardSets } from "../../shared/keyboard-sets";
+import type { KeyboardSetsAnswer, KeyboardSetsSave } from "../../shared/keyboard-sets";
 import type { ProfileSaveRequest, ProfilesListing, ProfileWriteAnswer } from "../../shared/profiles";
 import type { ProjectFilesAnswer } from "../../shared/project-files";
 import type { DeployVerb, VerbResult } from "../../shared/project-contract";
@@ -2096,10 +2096,11 @@ export const setContextApproval = (allowWithoutAsking: boolean) => request<Conte
 /** Settings → General's Agents' CPU (server/agent-cpu.ts): the optional ceiling on every agent's CPU together. */
 export const getAgentCpu = () => request<AgentCpuState>("/api/settings/agent-cpu", { cache: "no-store" });
 export const setAgentCpu = (maxCores: number | null) => request<AgentCpuState>("/api/settings/agent-cpu", jsonInit("PUT", { maxCores } satisfies AgentCpuSet));
-/** Settings → Keyboard's keyboard sets (server/keybindings.ts): the whole document, read and replaced.
+/** Settings → Keyboard's keyboard sets (server/keybindings.ts): the whole document with its revision, read and replaced
+    (a PUT from an out-of-date revision is a 409 whose body is a KeyboardSetsRefusal, on ApiError's `body`).
     `background`: the re-read when the page comes back (keyboard-sets.ts), which waits its turn (request-gate). */
-export const getKeyboardSets = (background = false) => request<KeyboardSets>("/api/settings/keybindings", { cache: "no-store" }, background);
-export const putKeyboardSets = (doc: KeyboardSets) => request<KeyboardSets>("/api/settings/keybindings", jsonInit("PUT", doc));
+export const getKeyboardSets = (background = false) => request<KeyboardSetsAnswer>("/api/settings/keybindings", { cache: "no-store" }, background);
+export const putKeyboardSets = (save: KeyboardSetsSave) => request<KeyboardSetsAnswer>("/api/settings/keybindings", jsonInit("PUT", save));
 /** Settings → Search (server/web/search-settings-routes.ts): the local search service's switch and standing. */
 export const getSearchSettings = () => request<SearchSettingsInfo>("/api/settings/search", { cache: "no-store" });
 export const setSearchLocalService = (localService: boolean) => request<SearchSettingsInfo>("/api/settings/search", jsonInit("PUT", { localService }));

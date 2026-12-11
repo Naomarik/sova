@@ -7,7 +7,6 @@ import {
   addSet,
   changedCount,
   changedIn,
-  chooseSet,
   chordIn,
   clashSentence,
   deleteRefusal,
@@ -17,8 +16,15 @@ import {
   keepKey,
   keyChangeRequest,
   clearKeyChangeRequest,
+  clearKeyboardNotice,
+  forgetPick,
+  KeyboardSaveError,
+  keyboardNotice,
   keyboardSets,
+  keysReadOnly,
   loadKeyboardSets,
+  NEWER_LINE,
+  pickSet,
   pendingKey,
   REBINDABLE,
   renameSet,
@@ -45,7 +51,8 @@ const SMALL = new Set(["a", "an", "and", "the", "to", "or", "of", "in", "on", "f
 
 /**
  * Settings → Keyboard: the keyboard sets (lib/keyboard-sets) and every key Sova's table lets the person change. The
- * picker's set is the one in force: picking one makes it active. Each change is saved at once; a recorded key is judged
+ * sets are shared by every device; the picker's set is the one in force in this browser, and picking one saves nothing
+ * (each browser keeps its own pick). Each change to a set is saved at once; a recorded key is judged
  * first (a key the browser keeps is refused with why; one this system's browsers use, or one that would clash on the
  * other system, is warned about; a taken one says whose it is and offers a swap) and saved only when the person says so.
  * Reset is judged the same way. A clash the set already has here (made on another system) shows under both rows.
@@ -85,7 +92,11 @@ export function KeyboardSettingsSection() {
       if (said) announce(said);
       return true;
     } catch (err) {
-      setSaveError(`Couldn't save that. ${(err as Error).message} Nothing changed.`);
+      // Another window's save (its keys are shown now, with keyboardNotice's line), a newer Sova's file (its banner),
+      // or a save dropped behind one of those: the page already says it. Otherwise the server's sentence.
+      const kind = err instanceof KeyboardSaveError ? err.kind : "refused";
+      if (kind === "refused") setSaveError(`Couldn't save that. ${(err as Error).message} Nothing changed.`);
+      else if (kind !== "dropped") announce((err as Error).message);
       return false;
     }
   };
@@ -235,10 +246,18 @@ export function KeyboardSettingsSection() {
     const d = doc();
     const s = set();
     if (!n || !d || !s) return;
-    const r = n.mode === "new" ? addSet(d, n.text) : renameSet(d, s.id, n.text);
+    const r = n.mode === "new" ? addSet(d, n.text, s) : renameSet(d, s.id, n.text);
     if ("error" in r) return void setNaming({ ...n, error: r.error });
-    const name = activeSet(r.doc).name;
-    if (await save(r.doc, n.mode === "new" ? `Made the set ${name}; it's in force now.` : `Renamed the set to ${name}.`)) setNaming(null);
+    if (n.mode === "rename") {
+      if (await save(r.doc, `Renamed the set to ${activeSet(r.doc).name}.`)) setNaming(null);
+      return;
+    }
+    // A new set is this browser's pick once it is saved.
+    const id = (r as { id?: string }).id!;
+    if (!(await save(r.doc))) return;
+    const made = pickSet(id);
+    if (made) announce(`Made the set ${made.name}; it's in force in this browser now.`);
+    setNaming(null);
   };
 
   const removeSet = async () => {
@@ -247,7 +266,10 @@ export function KeyboardSettingsSection() {
     if (!d || !s) return;
     const r = deleteSet(d, s.id);
     if ("error" in r) return void setSaveError(r.error);
-    if (await save(r.doc, `Deleted the set ${s.name}. ${activeSet(r.doc).name} is in force now.`)) setConfirming(null);
+    // The set in force here goes, so this browser uses the first set left (said, not a fall-back from elsewhere).
+    forgetPick();
+    if (await save(r.doc, `Deleted the set ${s.name}. ${activeSet(r.doc).name} is in force in this browser now.`)) setConfirming(null);
+    else if (doc()?.sets.some((x) => x.id === s.id)) pickSet(s.id); // not deleted: still this browser's set
   };
 
   const resetAll = async () => {
@@ -280,7 +302,25 @@ export function KeyboardSettingsSection() {
       <h3 class="settings-type-title" id="settings-keyboard-title">
         Keyboard
       </h3>
-      <p class="field-hint">Your keys for Sova's actions, the same on every device. Click a key to change it. Esc, Tab and the arrows in dialogs and lists stay as they are.</p>
+      <p class="field-hint">Your keys for Sova's actions. Click a key to change it. Esc, Tab and the arrows in dialogs and lists stay as they are.</p>
+      <p class="field-hint">Alt keys go by where the key sits on a US keyboard, so on another layout the letter on the key can differ.</p>
+
+      <Show when={keysReadOnly()}>
+        <Banner tone="warn" title={NEWER_LINE} />
+      </Show>
+      <Show when={keyboardNotice()}>
+        {(line) => (
+          <Banner
+            tone="info"
+            title={line()}
+            action={
+              <button type="button" class="button button-sm button-ghost" onClick={clearKeyboardNotice}>
+                Dismiss
+              </button>
+            }
+          />
+        )}
+      </Show>
 
       <Show when={loadError() && !doc()}>
         <Banner
@@ -301,7 +341,7 @@ export function KeyboardSettingsSection() {
             id="kb-set"
             class="kb-set-pick"
             label="Keyboard set"
-            hint="The set you pick is the one in force."
+            hint="Sets are shared by every device; the one you pick is in force in this browser."
             value={set()!.id}
             disabled={!!naming()}
             options={doc()!.sets.map((s) => ({ value: s.id, label: s.name }))}
@@ -310,29 +350,41 @@ export function KeyboardSettingsSection() {
               setConfirming(null);
               setJudged(null);
               stopRecording();
-              void save(chooseSet(doc()!, id), s ? `${s.name} is in force now.` : undefined);
+              // This browser's pick only: nothing is saved, other browsers keep theirs.
+              if (pickSet(id) && s) announce(`${s.name} is in force in this browser now.`);
             }}
           />
-          <div class="kb-set-actions">
-            <button type="button" class="button button-sm" title="Make a new set from a copy of this one" onClick={() => (setConfirming(null), setNaming({ mode: "new", text: "", error: null }))}>
-              <Icon name="plus" small />
-              New Set
-            </button>
-            <button type="button" class="button button-sm" title="Rename this set" onClick={() => (setConfirming(null), setNaming({ mode: "rename", text: set()!.name, error: null }))}>
-              <Icon name="pencil" small />
-              Rename Set
-            </button>
-            <button
-              type="button"
-              class="button button-sm button-destructive"
-              disabled={!!deleteRefusal(doc()!)}
-              title={deleteRefusal(doc()!) ?? "Delete this set"}
-              onClick={() => (setNaming(null), setConfirming("delete"))}
-            >
-              Delete Set
-            </button>
-          </div>
+          <Show when={!keysReadOnly()}>
+            <div class="kb-set-actions">
+              <button type="button" class="button button-sm" title="Make a new set from a copy of this one" onClick={() => (setConfirming(null), setNaming({ mode: "new", text: "", error: null }))}>
+                <Icon name="plus" small />
+                New Set
+              </button>
+              <button type="button" class="button button-sm" title="Rename this set" onClick={() => (setConfirming(null), setNaming({ mode: "rename", text: set()!.name, error: null }))}>
+                <Icon name="pencil" small />
+                Rename Set
+              </button>
+              {/* Unavailable, it stays in the Tab order with its reason under the row (aria-disabled, as elsewhere). */}
+              <button
+                type="button"
+                class="button button-sm button-destructive"
+                aria-disabled={deleteRefusal(doc()!) ? "true" : undefined}
+                aria-describedby={deleteRefusal(doc()!) ? "kb-delete-why" : undefined}
+                title={deleteRefusal(doc()!) ?? "Delete this set"}
+                onClick={() => !deleteRefusal(doc()!) && (setNaming(null), setConfirming("delete"))}
+              >
+                Delete Set
+              </button>
+            </div>
+          </Show>
         </div>
+        <Show when={!keysReadOnly() && deleteRefusal(doc()!)}>
+          {(why) => (
+            <p class="field-hint" id="kb-delete-why">
+              {why()}
+            </p>
+          )}
+        </Show>
 
         <Show when={naming()}>
           {(n) => (
@@ -441,7 +493,7 @@ export function KeyboardSettingsSection() {
                             <p class="list-meta">
                               {r.row.does}
                               {/* Option types its character in a text box on a Mac (commands/keys optionTypes). */}
-                              {mac && r.row.textEntry !== "never" && optionTypesInField(r.chord) ? " On a Mac, not while typing in a text box." : ""}
+                              {mac && r.row.textEntry !== "never" && optionTypesInField(r.chord) ? " Not while typing in a text box." : ""}
                             </p>
                           </div>
                           <div class="kb-row-keys">
@@ -450,6 +502,7 @@ export function KeyboardSettingsSection() {
                               class="button button-sm kb-key"
                               classList={{ "kb-key-none": !r.chord && !isRec() }}
                               ref={(el) => keyButtons.set(id, el)}
+                              disabled={keysReadOnly()}
                               aria-pressed={isRec()}
                               aria-label={
                                 isRec()
@@ -468,7 +521,7 @@ export function KeyboardSettingsSection() {
                                 No Key
                               </button>
                             </Show>
-                            <Show when={!isRec() && r.changed}>
+                            <Show when={!isRec() && r.changed && !keysReadOnly()}>
                               <button
                                 type="button"
                                 class="button button-sm button-ghost"
@@ -557,36 +610,38 @@ export function KeyboardSettingsSection() {
           </For>
         </Show>
 
-        <div class="kb-foot">
-          <Show
-            when={confirming() === "reset-all"}
-            fallback={
-              <button
-                type="button"
-                class="button button-sm"
-                disabled={changed() === 0}
-                title={changed() === 0 ? `Every key in ${set()!.name} is its default.` : `Put every key in ${set()!.name} back to its default`}
-                onClick={() => (setNaming(null), setConfirming("reset-all"))}
-              >
-                Reset All Keys
-              </button>
-            }
-          >
-            <div class="kb-confirm" role="group" aria-label="Reset all keys">
-              <p>
-                The {keys(changed())} you changed in {set()!.name} go back to their defaults. Your other sets stay.
-              </p>
-              <div class="kb-name-actions">
-                <button type="button" class="button button-sm button-destructive" onClick={() => void resetAll()}>
+        <Show when={!keysReadOnly()}>
+          <div class="kb-foot">
+            <Show
+              when={confirming() === "reset-all"}
+              fallback={
+                <button
+                  type="button"
+                  class="button button-sm"
+                  disabled={changed() === 0}
+                  title={changed() === 0 ? `Every key in ${set()!.name} is its default.` : `Put every key in ${set()!.name} back to its default`}
+                  onClick={() => (setNaming(null), setConfirming("reset-all"))}
+                >
                   Reset All Keys
                 </button>
-                <button type="button" class="button button-sm button-ghost" onClick={() => setConfirming(null)}>
-                  Cancel
-                </button>
+              }
+            >
+              <div class="kb-confirm" role="group" aria-label="Reset all keys">
+                <p>
+                  The {keys(changed())} you changed in {set()!.name} go back to their defaults. Your other sets stay.
+                </p>
+                <div class="kb-name-actions">
+                  <button type="button" class="button button-sm button-destructive" onClick={() => void resetAll()}>
+                    Reset All Keys
+                  </button>
+                  <button type="button" class="button button-sm button-ghost" onClick={() => setConfirming(null)}>
+                    Cancel
+                  </button>
+                </div>
               </div>
-            </div>
-          </Show>
-        </div>
+            </Show>
+          </div>
+        </Show>
       </Show>
     </section>
   );

@@ -9,7 +9,7 @@ import { isPhone, type PaletteHost, type PaletteRequest } from "../commands/pale
 import { listProjects } from "../lib/api";
 import { extHref } from "../lib/ext-route";
 import { groupHref } from "../lib/group-route";
-import { chooseKeyboardSet, editKey, keyboardSets } from "../lib/keyboard-sets";
+import { activeSetId, chooseKeyboardSet, editKey, keyboardSets } from "../lib/keyboard-sets";
 import { hostOf, sessionHrefOn } from "../lib/mesh";
 import { activeRowOf } from "../lib/palette-active";
 import {
@@ -152,7 +152,7 @@ export default function CommandPalette(props: { request: PaletteRequest; host: P
 
   const setRows = createMemo(() => {
     const sets = keyboardSets();
-    return filterRows(keyboardSetRows(sets?.sets ?? [], sets?.active ?? null), query());
+    return filterRows(keyboardSetRows(sets?.sets ?? [], activeSetId()), query());
   });
 
   const groups = createMemo(() =>

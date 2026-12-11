@@ -1,21 +1,24 @@
 // Settings → Keyboard's keyboard sets on the page: the server's document (GET/PUT /api/settings/keybindings,
-// shared/keyboard-sets.ts), the edits Settings → Keyboard and the palette make to it, and the active set's overrides
-// pushed into the key table (commands/keys `setOverrides`) on load, on every change, and when the window comes back
-// (another tab or device may have changed them; nothing pushes settings to an open page).
+// shared/keyboard-sets.ts), the edits Settings → Keyboard makes to it, this browser's pick of the set in force (kept in
+// localStorage, never on the server), and that set's overrides pushed into the key table (commands/keys
+// `setOverrides`) on load, on every change, and when the page comes back (another tab or device may have changed
+// them; nothing pushes settings to an open page).
 //
 // The edits are pure functions of the document (unit-tested in keyboard-sets.test.ts); `saveKeyboardSets` shows a
-// change at once and puts the server's answer back, or the document before it when the save fails.
+// change at once, sends it with the revision last read, and puts the server's answer back. A failed save puts back
+// what the server holds: the saved keys, or another window's newer ones (STALE_LINE).
 //
-// For the palette: `keyboardSets()` (reactive; null until loaded) lists the sets, `activeSet(doc)` is the one in force,
-// `chooseKeyboardSet(id)` makes another active and saves it, and `editKey(id)` opens Settings → Keyboard recording
-// that row's key ("Change key…").
+// For the palette: `keyboardSets()` (reactive; null until loaded) lists the sets, `activeSetId()` is the one in force
+// here, `chooseKeyboardSet(id)` picks another for this browser (nothing is saved), and `editKey(id)` opens Settings →
+// Keyboard recording that row's key ("Change key…").
 
 import { createSignal } from "solid-js";
-import { cleanSetName, MAX_SETS, type KeyboardSet, type KeyboardSets } from "../../shared/keyboard-sets";
+import { cleanSetName, MAX_SETS, type KeyboardSet, type KeyboardSets, type KeyboardSetsAnswer, type KeyboardSetsRefusal } from "../../shared/keyboard-sets";
 import { defaultChordOf, KEYS, setOverrides, type KeyGroup, type KeyId, type KeyRow } from "../commands/keys";
-import { getKeyboardSets, putKeyboardSets } from "./api";
+import { ApiError, getKeyboardSets, putKeyboardSets } from "./api";
 import { onPageBack } from "./page-back";
 import { openSettings } from "./settings-nav";
+import { readKey, removeKey, writeKey } from "./storage-keys";
 import { announce } from "./ui-state";
 import { browserUses, chordsClash, findConflicts, firesInTextEntry, formatChord, movesCaret, normalizeChord, optionTypesInField, parseChord, unavailableReason, type KeySystem } from "./key-bindings";
 import { keyPlatform } from "./type-anywhere";
@@ -28,8 +31,38 @@ export type { KeyboardSet, KeyboardSets };
 export const REBINDABLE: readonly KeyRow[] = KEYS.filter((r) => r.rebindable);
 export const GROUPS: readonly KeyGroup[] = ["Navigation", "Pages", "Chat", "Session details", "Settings"];
 
-/** The set in force (the first one, should `active` ever name none). */
-export const activeSet = (doc: KeyboardSets): KeyboardSet => doc.sets.find((s) => s.id === doc.active) ?? doc.sets[0]!;
+/** This browser's pick, `{id, name}` (the name, to say which set went if another device deletes it). */
+export const KEYBOARD_SET_KEY = "sova:keyboard-set";
+type Pick = { id: string; name: string };
+
+function readPick(): Pick | null {
+  try {
+    const raw = readKey(localStorage, KEYBOARD_SET_KEY);
+    const p = raw ? (JSON.parse(raw) as Partial<Pick>) : null;
+    return p && typeof p.id === "string" && typeof p.name === "string" ? { id: p.id, name: p.name } : null;
+  } catch {
+    return null; // no localStorage (a test, a locked-down browser), or junk: the first set
+  }
+}
+
+function writePick(p: Pick | null): void {
+  setPick(p);
+  try {
+    if (p) writeKey(localStorage, KEYBOARD_SET_KEY, JSON.stringify(p));
+    else removeKey(localStorage, KEYBOARD_SET_KEY);
+  } catch {
+    // No localStorage: the pick holds for this page only.
+  }
+}
+
+const [pick, setPick] = createSignal<Pick | null>(readPick());
+
+/** Forget this browser's pick: the first set is in force (a set deleted here that was the pick). */
+export const forgetPick = (): void => writePick(null);
+
+/** The set in force in this browser: its pick (`picked`, reactive by default), else the first set. The pick is never
+    in the shared document, so each browser keeps its own. */
+export const activeSet = (doc: KeyboardSets, picked: string | null = pick()?.id ?? null): KeyboardSet => doc.sets.find((s) => s.id === picked) ?? doc.sets[0]!;
 
 /** A rebindable row by its id. */
 export const rowOf = (id: string): KeyRow | undefined => REBINDABLE.find((r) => r.id === id);
@@ -306,14 +339,15 @@ function newId(doc: KeyboardSets, name: string): string {
   return id;
 }
 
-/** A new set named `name`, holding a copy of the active set's overrides; it becomes the active one. */
-export function addSet(doc: KeyboardSets, name: string): Edit {
+/** A new set named `name`, holding a copy of `from`'s overrides (the set in force here). The page makes it this
+    browser's pick once it is saved. */
+export function addSet(doc: KeyboardSets, name: string, from: KeyboardSet = activeSet(doc)): Edit & { id?: string } {
   if (doc.sets.length >= MAX_SETS) return { error: `You can keep up to ${MAX_SETS} sets. Delete one first.` };
   const problem = nameProblem(doc, name);
   if (problem) return { error: problem };
   const clean = cleanSetName(name)!;
   const id = newId(doc, clean);
-  return { doc: { active: id, sets: [...doc.sets, { id, name: clean, overrides: { ...activeSet(doc).overrides } }] } };
+  return { doc: { sets: [...doc.sets, { id, name: clean, overrides: { ...from.overrides } }] }, id };
 }
 
 export function renameSet(doc: KeyboardSets, id: string, name: string): Edit {
@@ -323,17 +357,14 @@ export function renameSet(doc: KeyboardSets, id: string, name: string): Edit {
 }
 
 /** Why a set can't be deleted, or null: the last one stays. */
-export const deleteRefusal = (doc: KeyboardSets): string | null => (doc.sets.length <= 1 ? "Sova keeps at least 1 set. Make another first." : null);
+export const deleteRefusal = (doc: KeyboardSets): string | null => (doc.sets.length <= 1 ? "Sova keeps at least 1 set: make another to delete this one." : null);
 
-/** The set goes; when it was active, the first one left becomes active. */
+/** The set goes. A browser whose pick it was uses the first set left (activeSet). */
 export function deleteSet(doc: KeyboardSets, id: string): Edit {
   const refused = deleteRefusal(doc);
   if (refused) return { error: refused };
-  const sets = doc.sets.filter((s) => s.id !== id);
-  return { doc: { active: doc.active === id ? sets[0]!.id : doc.active, sets } };
+  return { doc: { sets: doc.sets.filter((s) => s.id !== id) } };
 }
-
-export const chooseSet = (doc: KeyboardSets, id: string): KeyboardSets => (doc.sets.some((s) => s.id === id) ? { ...doc, active: id } : doc);
 
 // ---- the document on this page ----
 
@@ -341,52 +372,149 @@ const [doc, setDoc] = createSignal<KeyboardSets | null>(null);
 /** The keyboard sets as the server has them (reactive); null until the first load. */
 export const keyboardSets = doc;
 
+/** The id of the set in force in this browser (reactive), or null until the sets are loaded. */
+export const activeSetId = (): string | null => {
+  const d = doc();
+  return d ? activeSet(d).id : null;
+};
+
+/** Said in Settings → Keyboard when another window's save refused this one's: the page shows the newer keys. */
+export const STALE_LINE = "These keys were changed in another window. They've been reloaded; make your change again.";
+/** Said in Settings → Keyboard while the saved file is a newer Sova's: the defaults are shown, and nothing is saved. */
+export const NEWER_LINE = "These keys were saved by a newer Sova. This copy shows the default keys and can't change them until it's updated.";
+/** Said once when the read found the saved file damaged (the server kept it aside). */
+export const DAMAGED_LINE = "Your saved keyboard sets couldn't be read, so Sova set the file aside. The default keys are in force.";
+/** Said when this browser's pick is gone from the sets (deleted in another window or on another device). */
+export const fellBackLine = (gone: string, now: string): string => `${gone} was deleted in another window or on another device. ${now} is in force in this browser now.`;
+
+const [notice, setNotice] = createSignal<string | null>(null);
+/** A line Settings → Keyboard shows about what happened to the sets (another window's save, a deleted pick, a damaged
+    file), or null. It stays until the next save or the next pick. */
+export const keyboardNotice = notice;
+export const clearKeyboardNotice = (): void => void setNotice(null);
+
+const [newer, setNewer] = createSignal(false);
+/** True while the saved file is a newer Sova's: the default keys are in force and Settings → Keyboard offers no edit. */
+export const keysReadOnly = newer;
+
+/** The revision and document the server last confirmed (a read, a save's answer, a refusal's document). A save carries
+    this revision; a failed save puts this document back, so the page never shows older keys than are saved. */
+let confirmed: { revision: number; document: KeyboardSets } | null = null;
+
+/** Put `next` on the page and this browser's set in force. A pick that is gone from it falls back to the first set,
+    and says so. */
 function show(next: KeyboardSets): void {
   setDoc(next);
+  const p = pick();
+  const found = p && next.sets.find((s) => s.id === p.id);
+  if (p && !found) {
+    writePick(null);
+    const now = next.sets[0]!.name;
+    const line = fellBackLine(p.name, now);
+    setNotice(line);
+    announce(line);
+  } else if (p && found && found.name !== p.name) writePick({ id: found.id, name: found.name }); // renamed elsewhere
   setOverrides(activeSet(next).overrides);
 }
 
-let saving = 0;
+/** Take a read or a refusal's answer as the server's state. */
+function accept(a: KeyboardSetsAnswer): void {
+  confirmed = { revision: a.revision, document: a.document };
+  setNewer(a.state === "newer");
+  if (a.state === "damaged") setNotice(DAMAGED_LINE);
+  show(a.document);
+}
 
-/** Read the sets from the server and put the active set's keys in force. A read while a save is in flight is dropped
-    (the save's answer is newer). */
+/** Saves waiting or in flight, and the chain that sends them one at a time (each carries the revision the one before
+    it was saved at). */
+let pending = 0;
+let chain: Promise<unknown> = Promise.resolve();
+/** Bumped by a failed save: the saves queued behind it were made from keys that are no longer shown, so they go. */
+let epoch = 0;
+
+/** Why a save didn't happen. `stale`: another window saved first (the page now shows its keys and STALE_LINE);
+    `newer`: a newer Sova's file (NEWER_LINE); `refused`: the server's sentence, the page back to the saved keys;
+    `dropped`: queued behind a save that failed, never sent (that one's error is the one to show). */
+export class KeyboardSaveError extends Error {
+  constructor(
+    message: string,
+    readonly kind: "stale" | "newer" | "refused" | "dropped",
+  ) {
+    super(message);
+  }
+}
+
+/** Read the sets from the server and put this browser's set in force. A read while a save waits or is in flight is
+    dropped (the save's answer is newer). `background`: a return to the page, not a click (lib/api). */
 export async function loadKeyboardSets(background = false): Promise<KeyboardSets | null> {
-  if (saving > 0) return doc();
-  const next = await getKeyboardSets(background);
-  if (saving === 0) show(next);
+  if (pending > 0) return doc();
+  const answer = await getKeyboardSets(background);
+  if (pending === 0) accept(answer);
   return doc();
 }
 
-/** Show `next` at once and save it; the server's answer is put back. A refused save puts back what was there and throws
-    (its message is the server's sentence). */
-export async function saveKeyboardSets(next: KeyboardSets): Promise<KeyboardSets> {
-  const before = doc();
+/** Show `next` at once and save it, after any save before it, at the revision last confirmed. The server's answer is
+    put back once nothing else waits. A refused save throws a KeyboardSaveError and leaves the page on the keys the
+    server holds: the saved ones, or another window's newer ones (with STALE_LINE); saves queued behind it are dropped. */
+export function saveKeyboardSets(next: KeyboardSets): Promise<KeyboardSets> {
+  if (newer()) return Promise.reject(new KeyboardSaveError(NEWER_LINE, "newer"));
   show(next);
-  saving++;
-  try {
-    const saved = await putKeyboardSets(next);
-    if (saving === 1) show(saved);
-    return saved;
-  } catch (err) {
-    if (before) show(before);
-    throw err;
-  } finally {
-    saving--;
-  }
+  setNotice(null);
+  pending++;
+  const mine = epoch;
+  const run = async (): Promise<KeyboardSets> => {
+    try {
+      if (mine !== epoch || !confirmed) throw new KeyboardSaveError("Not saved: an earlier change wasn't saved.", "dropped");
+      let answer: KeyboardSetsAnswer;
+      try {
+        answer = await putKeyboardSets({ revision: confirmed.revision, document: next });
+      } catch (err) {
+        epoch++;
+        throw refused(err);
+      }
+      confirmed = { revision: answer.revision, document: answer.document };
+      if (pending === 1) show(answer.document);
+      return answer.document;
+    } finally {
+      pending--;
+    }
+  };
+  const p = chain.then(run);
+  chain = p.catch(() => {});
+  return p;
 }
 
-/** The palette's "Switch keyboard set…": make `id` the active set and save it. A failed save puts the set in force
-    back and says so (the palette has closed by then). */
-export async function chooseKeyboardSet(id: string): Promise<void> {
-  const d = doc() ?? (await loadKeyboardSets().catch(() => null));
-  if (!d || d.active === id || !d.sets.some((s) => s.id === id)) return;
-  const name = d.sets.find((s) => s.id === id)!.name;
-  try {
-    await saveKeyboardSets(chooseSet(d, id));
-    announce(`${name} is in force now.`);
-  } catch (err) {
-    announce(`Couldn't switch to ${name}. ${(err as Error).message}`);
+/** A failed PUT: the page goes back to what the server holds, and the error says why. */
+function refused(err: unknown): KeyboardSaveError {
+  const body = err instanceof ApiError && err.status === 409 ? (err.body as Partial<KeyboardSetsRefusal> | undefined) : undefined;
+  if (body && (body.code === "stale" || body.code === "newer") && body.document && typeof body.revision === "number") {
+    accept({ state: body.code === "newer" ? "newer" : "ok", revision: body.revision, document: body.document });
+    if (body.code === "stale") setNotice(STALE_LINE);
+    return new KeyboardSaveError(body.code === "stale" ? STALE_LINE : NEWER_LINE, body.code);
   }
+  if (confirmed) show(confirmed.document);
+  return new KeyboardSaveError((err as Error).message, "refused");
+}
+
+// ---- which set is in force here ----
+
+/** Make set `id` the one in force in this browser. Nothing is saved to the server: other browsers keep their own. */
+export function pickSet(id: string): KeyboardSet | null {
+  const d = doc();
+  const s = d?.sets.find((x) => x.id === id);
+  if (!s) return null;
+  writePick({ id: s.id, name: s.name });
+  setNotice(null);
+  setOverrides(s.overrides);
+  return s;
+}
+
+/** The palette's "Switch keyboard set…": make `id` the set in force in this browser, and say so. */
+export function chooseKeyboardSet(id: string): void {
+  const d = doc();
+  if (!d || activeSet(d).id === id) return;
+  const s = pickSet(id);
+  if (s) announce(`${s.name} is in force in this browser now.`);
 }
 
 // ---- "Change key…" (the palette's row menu) ----
@@ -406,7 +534,7 @@ let started = false;
 const RELOAD_GAP_MS = 2000;
 
 /** Once per page (App): load the sets, and read them again, as a background read, whenever the page comes back
-    to the front (lib/page-back). */
+    to the front (lib/page-back). Another tab of this browser picking a set puts it in force here too. */
 export function startKeyboardSets(): void {
   if (started || typeof window === "undefined") return;
   started = true;
@@ -416,5 +544,11 @@ export function startKeyboardSets(): void {
     if (Date.now() - last < RELOAD_GAP_MS) return;
     last = Date.now();
     loadKeyboardSets(true).catch(() => {});
+  });
+  window.addEventListener("storage", (e) => {
+    if (e.key !== KEYBOARD_SET_KEY) return;
+    setPick(readPick());
+    const d = doc();
+    if (d) setOverrides(activeSet(d).overrides);
   });
 }

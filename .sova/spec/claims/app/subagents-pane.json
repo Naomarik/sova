@@ -553,7 +553,7 @@
   "§app.subagents-pane/transcript-view": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "reviewed",
     "requires": [
       "§app.worker-restore/resume",
       "§app.subagents-pane/context-fill",
@@ -581,12 +581,14 @@
       "server/design/transcript.ts",
       "src/components/MessageRows.tsx",
       "src/lib/socket.ts",
-      "src/lib/page-back.ts"
+      "src/lib/page-back.ts",
+      "server/insights.ts",
+      "server/insights-workers.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-29T10:11Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1f69c8e"
+      "at": "2026-12-11T18:07Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
     }
   },
   "§app.subagents-pane/trigger": {
@@ -622,7 +624,7 @@
   "§app.subagents-pane/worker-rows": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "reviewed",
     "requires": [
       "§app.worker-restore/restore",
       "§app.subagents-pane/context-fill",
@@ -631,7 +633,6 @@
     "code": [
       "src/components/SubagentPane.tsx",
       "server/insights.ts",
-      "server/insights-teams.test.ts",
       "shared/protocol.ts",
       "src/lib/insights.ts",
       "src/design/base.css",
@@ -649,8 +650,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-12-11T17:42Z",
-      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#74124aed"
+      "at": "2026-12-11T18:07Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
     }
   },
   "§app.subagents-pane/worker-status": {

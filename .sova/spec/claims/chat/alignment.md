@@ -13,7 +13,9 @@ recommendations (§chat.alignment/card).
 Those only compose an ordinary message for the agent to record, exactly as if it were typed. How readily an alignment opens (Eagerness), how the agent writes
 alignments (its writing style) and whether it draws on the card (Visuals) are set in Settings →
 Alignment (§chat.alignment/settings-file, §chat.alignment/eagerness, §chat.alignment/style,
-§chat.alignment/visuals).
+§chat.alignment/visuals). An alignment being implemented can also reach the workers its chat
+starts, with Settings → Experimental's **Hand a chat's plan to its workers** switch
+(§chat.alignment/worker-handoff).
 
 ## §chat.alignment/document — What an alignment holds
 
@@ -881,3 +883,52 @@ tool, and its spec block (the only mode block a worker gets) keeps the worker wo
   found on the same matter goes into the planning worker's prompt. It also says the planning worker does the code
   reading: the chat starts it right after marking the run, with no searching of its own, and gives it the user's ask
   and what it already knows instead of file paths.
+
+## §chat.alignment/worker-handoff — A worker starts with the plan its chat agreed
+
+Settings → Experimental has a switch, **Hand a chat's plan to its workers**
+(§app.settings-dialog/save-bar, §design.copy-deck/settings-experimental), off by default. With it on,
+a chat that is building an alignment hands that plan to the workers it starts, in the prompt each
+worker already gets: there is no file for a worker to open and no tool for it to call. Off, nothing
+changes: a worker's prompt is exactly today's bytes, no card is added to it, no worker shows a plan
+mark, and the chat's own align text is exactly today's. The switch is read when a chat builds its
+prompt and when a worker starts, so a save reaches the chat's next turn and the next worker it
+starts; a worker's card is fixed when it starts.
+
+**The slice.** It opens with the chat's own opening: the plan was agreed with the user and is
+settled, build to it; where the worker's brief and the plan disagree the brief wins, and the worker
+says in its report which part of the plan it left out because the chat decides. Then the alignment's
+title and summary, each decided question's topic and decision, its approach steps, its technical
+notes and its findings. It never carries a question's options or trade-offs, its recommendation, a
+drawing or the document's visual, a rejected alternative or why, a question's links (`basedOn`,
+`shapes`), a review record, or a dropped question. An implementing alignment has no open question —
+the tool refuses implementing while one is open — so nothing in the slice is half-decided.
+
+**Which plan, and how many.** Only an alignment whose status is `implementing` on the chat's branch
+qualifies; an `aligning`, `confirmed`, `done` or `dropped` one does not. Among several, the one last
+touched comes first. At most 3 are carried in full; any others are named in one closing line by id
+and title, so no implementing alignment is silently dropped. A chat with none implementing hands
+over nothing.
+
+**Who gets it.** A single worker gets the whole slice. A team's coordinator gets the whole slice; the
+team's members get one line naming the coordinator as the holder, never the slice, and telling them
+to ask it for the part their work needs. A team's monitor gets nothing, and neither does a worker
+started on its worktree's own config in this cut. A worker itself hands nothing on: the card travels
+only from a chat to the workers it starts.
+
+**Not a mode.** The card is not a minor mode: `MINOR_WORKER.align` stays false, so the minor modes a
+worker was given, `minorModes` and the modes chip are untouched, and a chat with no worker-scope mode
+publishes a worker prompt that holds only the card with an empty mode list
+(§chat.mode-menu/workers).
+
+**The chat's own text.** Only while the switch is on, the chat's align text gains one short
+paragraph: the workers it starts are handed the plan it is implementing, so it should say what to do
+rather than copy the plan; the bridge's clause that told it to give implementation workers the
+decided questions is superseded by the same statement. With the switch off both texts are exactly
+today's bytes.
+
+**The mark.** A worker that started with a card carries a quiet mark on its row, before its status
+chip, and on its view head beside the modes it was given: `plan {id}`, naming in its `title` the
+plan that led the card (the first, when more than one was handed over). A worker that started with
+none, and one recorded before this feature, shows nothing (§app.subagents-pane/worker-rows,
+§app.subagents-pane/transcript-view).

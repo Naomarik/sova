@@ -539,11 +539,21 @@ spec's block, from the parent's saved copy of it, with its tools when the worker
   comma-joined), beside
   its status chip. A worker given none, and one recorded by an
   older pi-config, shows nothing.
+- **The plan is not a mode.** With Settings → Experimental's plan hand-off on
+  (§chat.alignment/worker-handoff), a worker may also start with its chat's implementing alignment
+  in the prompt the chat publishes. That text is not a minor mode: `align` still does not reach
+  workers, `minorModes` and the modes chip never name it, and a chat with no worker-scope mode
+  publishes the card with an empty mode list. A single worker and a team's coordinator get the card;
+  a team's members get one line naming the coordinator as the holder; a team's monitor and a worker
+  on its worktree's own config get none.
 
-The parent learns nothing new: the chat's modes publish the parent's worker modes and the
-worker prompt on the extension bus (`mode:worker`), the way the sandbox publishes its state
-(§chat.sandbox/workers), and the subagents extension appends that text at spawn without
-interpreting it. A parent with no modes publishes nothing, and its workers get nothing.
+The parent learns nothing new: the chat's modes publish the parent's worker modes, the worker
+prompt and, with the plan hand-off on, the plan's slice on the extension bus (`mode:worker`), the
+way the sandbox publishes its state (§chat.sandbox/workers), and the subagents extension appends
+that text at spawn. It appends the mode text unread; with the plan hand-off on it hands the slice
+to a single worker and to a team's coordinator, hands a coordinated team's members the one line
+naming the coordinator, and records the plan with the worker it gave it to. A parent with no modes
+and no plan publishes nothing, and its workers get nothing.
 
 ## §chat.mode-menu/reply-shape — Every chat's reply: a short summary, then the full report
 

@@ -1024,15 +1024,17 @@ en-US separators ("from 0 to 1,000", "at most 8,000 characters").
 | Where | Copy |
 |---|---|
 | Intro | Unfinished features, off until you turn them on. |
-| Antigravity switch (§app.antigravity-provider/switch; the tab's other switch is Team briefing, §app/team-briefing/switch; Slim tools, its earlier switch, is gone and every main chat gets the slim forms, §app.settings-dialog/slim-tools) | Antigravity (Google) |
+| Antigravity switch (§app.antigravity-provider/switch; the tab's other switches are Team briefing, §app/team-briefing/switch, and the plan hand-off, §chat.alignment/worker-handoff; Slim tools, its earlier switch, is gone and every main chat gets the slim forms, §app.settings-dialog/slim-tools) | Antigravity (Google) |
 | Antigravity hint | Run chats, workers and team members on your Google AI plan through Google's Antigravity program (agy), installed and signed in on this computer. Sova never reads the sign-in. |
 | Antigravity risk line (on its own line under the hint) | Google can suspend Antigravity access for uses its terms forbid. Sova keeps to them as it reads them, which Google hasn't confirmed: agy runs every reply itself and never retries one, and no background job runs on it. |
 | Team briefing switch (§app/team-briefing/switch) | Team briefing |
 | Team briefing hint | A new team's members start with their role and nothing to do. Its coordinator writes each brief and starts it, instead of the chat writing every member's prompt. Off, a team is created as today: the chat writes each member's task. |
 | How the coordinator briefs, shown while Team briefing is on (§app/team-briefing/mode) | How the coordinator briefs: All at once (the default) · One at a time |
 | How the coordinator briefs hint | the sentence for the chosen mode, then the same closing line — All at once: The coordinator writes every member's brief in its first turn, so the team starts together. · One at a time: It writes a member's brief when the work needs one, so a later member can wait a while. · every hint ends: A team keeps the order it started with. |
+| Plan hand-off switch (§chat.alignment/worker-handoff; another of the tab's switches) | Hand a chat's plan to its workers |
+| Plan hand-off hint | A chat that is building a plan you agreed to hands it to each worker it starts, so the chat doesn't retype it. A worker's row says which plan it started from. Off, a worker gets its brief alone. |
 | Load failed (banner-error) | **Couldn't read the experimental settings.** Nothing was changed. [Try Again] |
-| Save failed (banner-error at the end of the tab) | **Couldn't save the experimental settings.** {reason}. Your saved choice is unchanged. |
+| Save failed (banner-error at the end of the tab) | **Couldn't save the experimental settings.** {reason}. Your saved choice is unchanged — unless the reason says what was written, which it does when the plan switch's own file refused its key after the rest of the save was written. |
 | Buttons | none in the tab — the dialog footer's Save Changes · Cancel (§design.copy-deck/settings-modes-delegate) |
 
 ## §design.copy-deck/settings-alignment — Settings · Alignment (§app.settings-dialog/alignment)

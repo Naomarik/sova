@@ -732,7 +732,11 @@ list/detail. From 1280 the column is 40vw and asks its own box, so it's side by 
 - **Anatomy.** The whole row is the button, 44px minimum. Line 1 is the name (the team role when
   the worker is a team member, else its own name), with the context ring and the status chip at
   the right; a team member with open inbox items also shows its `{n} open` count chip
-  (§app.subagents-pane/member-inbox). Line 2 is the meta. Every line ellipsizes. **There's no excerpt of the worker's reply**, whether that's
+  (§app.subagents-pane/member-inbox). A worker whose chat handed it a plan shows a quiet
+  `plan {id}` chip before its status chip, its `title` naming the plan ("The plan this chat handed
+  it when it started: "{title}" ({id})."); a worker given none, or recorded by an older pi-config,
+  shows nothing (§chat.alignment/worker-handoff). Line 2 is the meta. Every line ellipsizes.
+  **There's no excerpt of the worker's reply**, whether that's
   "No response yet." or the reply itself: one clipped line of a reply said little and cost every
   row a line. The transcript says it whole, one tap away.
 - **The meta line ranks its facts** (`.meta-line`, shared with the transcript view's meta). It is
@@ -888,6 +892,7 @@ That reading is for the sessions a chat's Lookbook names, and changes nothing th
   <header class="subagents-view-head">
     <div class="subagents-view-name"><h3 class="subagents-view-title">designer</h3> <span class="subagents-view-wid text-mono text-muted">ag_03</span></div>
     <span class="chip chip-count" title="The modes this worker was given when it started.">spec</span>   <!-- only when it was given modes -->
+    <span class="chip chip-count" title="The plan this chat handed it when it started: &quot;Autonomy settings&quot; (al_3).">plan al_3</span>   <!-- only when it started with a plan -->
     <span class="chip chip-accent chip-live"><i class="chip-dot"></i>Working</span>
     <p class="subagents-view-meta meta-line"><span class="text-mono meta-line-shrink" title="anthropic · anthropic/claude-opus-5">Opus 5</span> <span class="text-mono" title="effort medium"><span class="meta-line-sep" aria-hidden="true">·</span> medium</span> <span class="text-mono" title="18.4k in · 5.3k out · 242k cache read · 32.1k cache write · $0.41"><span class="meta-line-sep" aria-hidden="true">·</span> 23.7k tok</span> <span class="subagents-view-context"><span class="context-readout"><span class="context-compact" title="{the sentence}"><span class="context-ring" title="{the sentence}">…</span><span class="context-pct" aria-hidden="true">6%</span></span><span class="visually-hidden">{the sentence}</span></span></span></p>
   </header>
@@ -902,8 +907,9 @@ That reading is for the sessions a chat's Lookbook names, and changes nothing th
 - **Thread.** The same §chat/transcript rows, capped at the transcript column (`--measure` + `--space-9`) and
   centred, 16px side padding. Auto-follow and Jump to Latest behave exactly as §chat.transcript/live-watch.
   `.subagents-jump` is `.jump-latest` held inside the view's width.
-- **Its sub-header and the transcript's last fact** — the name, id, modes chip, status chip and
-  the meta line with the context readout: §app.subagents-pane/transcript-head.
+- **Its sub-header and the transcript's last fact** — the name, id, modes chip, the plan chip
+  when it started with a plan, status chip and the meta line with the context readout:
+  §app.subagents-pane/transcript-head.
 - **Every other state of the view** — banners, the empty states, a gone file, a lost connection:
   §app.subagents-pane/transcript-states.
 
@@ -916,7 +922,10 @@ That reading is for the sessions a chat's Lookbook names, and changes nothing th
   odd. Then **the modes it was given** at its start as a quiet `chip chip-count`, right before
   the status chip (§chat.mode-menu/workers: the names, comma-joined, e.g. `spec`; `title` "The
   modes this worker was given when it started."; a worker given none, or recorded by an older
-  pi-config, shows no chip), then the same status chip as the row (then its team and badge chips,
+  pi-config, shows no chip). A worker whose chat handed it a plan shows a quiet `chip chip-count`
+  beside them, `plan {id}`, its `title` naming the plan ("The plan this chat handed it when it
+  started: "{title}" ({id})."); a worker given none, or recorded by an older pi-config, shows
+  nothing (§chat.alignment/worker-handoff). Then the same status chip as the row (then its team and badge chips,
   when it has them), then a meta line of four short facts, so it holds one row at a normal pane
   width: **the model** leads, bare and in mono, the only fact that clips
   (`.meta-line-shrink`); its `title` carries the route that serves it and the full id

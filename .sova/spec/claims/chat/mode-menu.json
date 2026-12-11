@@ -680,16 +680,20 @@
     "evidence": "verified"
   },
   "§chat.mode-menu/workers": {
-    "agreed": {
-      "at": "2026-11-13T03:00Z",
-      "by": "user",
-      "source": "pi-session:01a1d023-6988-7481-af78-b02082042586#71ebdfba"
-    },
+    "kind": "behavior",
+    "requires": [
+      "§chat.mode-menu/how-a-switch-reaches-the-chat",
+      "§chat.sandbox/workers",
+      "§chat.worktrees/worktree-config",
+      "§app.worker-restore/resume",
+      "§app.subagents-pane/transcript-view",
+      "§chat.create-mode/delegate-parity"
+    ],
     "authority": "accepted",
+    "evidence": "reviewed",
     "code": [
       "pi-config/extensions/mode/minor.ts",
       "pi-config/extensions/mode/prompt.ts",
-      "pi-config/extensions/subagents/briefing.ts",
       "pi-config/extensions/mode/events.ts",
       "pi-config/extensions/mode/README.md",
       "pi-config/extensions/subagents/index.ts",
@@ -715,18 +719,15 @@
       "server/team-member-tools.test.ts",
       "server/modes/engine.ts",
       "server/harness/pi/modes.ts",
-      "server/modes/engine-project-tools.integration.test.ts"
+      "server/modes/engine-project-tools.integration.test.ts",
+      "pi-config/extensions/mode/align.ts",
+      "server/modes/engine-hooks.test.ts"
     ],
-    "evidence": "unreviewed",
-    "kind": "behavior",
-    "requires": [
-      "§chat.mode-menu/how-a-switch-reaches-the-chat",
-      "§chat.sandbox/workers",
-      "§chat.worktrees/worktree-config",
-      "§app.worker-restore/resume",
-      "§app.subagents-pane/transcript-view",
-      "§chat.create-mode/delegate-parity"
-    ]
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-11T18:07Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
+    }
   },
   "§chat/mode-menu": {
     "kind": "surface",

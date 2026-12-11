@@ -997,8 +997,22 @@ Discard button of its own: saving is the dialog's. Merge Queue (below), MCP Serv
   (§app.settings-dialog/alignment); Save Changes writes the review switch to Sova's settings and the
   eagerness, style and visuals to `mode-align.json`, each a write of its own, and the status line names the form
   "Alignment" whichever of the two failed.
-- **Experimental** stages its switches and the one setting beside them with the footer like the other
-  forms (§app.settings-dialog/experimental).
+- **Experimental** stages its switches, **Antigravity (Google)** (§app.antigravity-provider/switch,
+  §design.copy-deck/settings-experimental), **Team briefing** with, while it is on, **How the
+  coordinator briefs** (§app.team-briefing/switch, §app.team-briefing/mode), and **Hand a chat's plan to
+  its workers** (§chat.alignment/worker-handoff), with the footer like the other forms
+  (§app.settings-dialog/experimental). Save Changes writes Antigravity to Sova's settings,
+  the team briefing pair to the extension's own file at the agent dir root
+  (`team-briefing.json`) and the plan switch to its own file beside it
+  (`<agent dir>/align-worker-card.json`). A team briefing file that can't be read refuses the whole
+  save before anything is written; the plan switch's file is written last and independently, so one it
+  refuses (the user's, malformed) is left as it is while everything else in that save — Antigravity and
+  the team briefing included — is written, and the form's banner says what was written by quoting the
+  answer's `partial` sentence. Its earlier switches are gone: **Slim tools**, because every main chat Sova
+  hosts now gets the slim tool forms (§app.settings-dialog/slim-tools), and **Sova runs chat modes**,
+  because Sova runs every chat's modes (§chat.mode-menu/sova-runs-modes). Adversarial review moved to
+  Alignment; the Claude Code provider is no switch there, it is always on
+  (§app.claude-code-provider/always-on).
 - **Merge Queue saves on its own** (§app.merge-queue/settings-save): its project-file changes are a
   commit on the project's target with a confirm of their own, and its models save as they are
   picked. Save Changes never writes them, but its gathered project-file changes join the close-hold

@@ -138,7 +138,9 @@ exception, below.
 - **Same worker.** It keeps its id, name, team membership and role, and continues its own transcript: its chat reopens its session file, a Claude Code worker included, through the same factory as a spawn (§app.chat-processes/workers). Its spawn
   spec is re-applied (cwd, model, effort, tools, system prompt, its worktree's agent dir), and the sandbox
   follows the **parent's current** state, exactly as at spawn (§chat.sandbox/workers), and so do the modes it is given: the parent's **current** worker
-  modes, not the ones it first started with (§chat.mode-menu/workers). So does where it may start: its cwd must still be the session's
+  modes, not the ones it first started with (§chat.mode-menu/workers), and the plan it is handed is the
+  parent's current implementing alignment when the Experimental plan hand-off is on
+  (§chat.alignment/worker-handoff). So does where it may start: its cwd must still be the session's
   cwd or inside an active tracked worktree of the current branch (§chat.worktrees/workers). A retired
   worktree holding the session's own folder comes back first, as a message brings it back
   (§chat.worktrees/retirement), fresh from the target, or on its branch as it was where the branch was kept.

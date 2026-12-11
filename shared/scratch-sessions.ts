@@ -16,3 +16,19 @@ export const SCRATCH_NO_GROUP = "Scratch sessions stay in Scratch.";
 export const SCRATCH_NO_MOVE = "A scratch session stays on this computer.";
 /** POST /api/sessions with scratch and a target (400). */
 export const SCRATCH_LOCAL_ONLY = "A scratch session runs on this computer.";
+
+/** The minor modes a new scratch session never starts with; every other one (vis, memory) stays as its start left it. */
+export const SCRATCH_MINORS_OFF: readonly string[] = ["align", "spec"];
+
+/**
+ * What a new scratch session's modes change to, after the default or a named profile was applied and before its first
+ * message: normal (Delegate, or any other major mode, off) and align and spec off, the rest kept in order. `{}` when it
+ * is so already; the caller pins the chat's modes either way, so a later change of the default never moves them.
+ */
+export function scratchModePatch<M extends string>(now: { mode: string; minorModes: readonly M[] }): { mode?: "normal"; minorModes?: M[] } {
+  const minors = now.minorModes.filter((m) => !SCRATCH_MINORS_OFF.includes(m));
+  return {
+    ...(now.mode !== "normal" ? { mode: "normal" as const } : {}),
+    ...(minors.length !== now.minorModes.length ? { minorModes: minors } : {}),
+  };
+}

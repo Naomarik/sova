@@ -129,6 +129,14 @@ test("Update {name}: the cases the fix is for, by hand", () => {
   assert.equal(updateOffered(row("mine", []), { starts: null, chat }), false, "the listing not read yet");
 });
 
+test("Update {name} is never offered in a scratch session, whatever differs", () => {
+  const starts: ChatStarts = { mode: "delegate", minorModes: ["align", "spec"] };
+  const chat = { model: null, thinking: null, mode: "normal", minorModes: [] };
+  assert.equal(updateOffered(row("mine", []), { starts, chat }), true, "an ordinary chat that differs is offered it");
+  assert.equal(updateOffered(row("mine", []), { starts, chat, scratch: true }), false);
+  assert.equal(updateOffered(row("sova:claude", ["claude"], { kind: "builtin", group: "builtin" }), { starts, chat, scratch: true }), false);
+});
+
 test("a mode-menu pick before the first message is a card pick, both parts; after it, the switch", async () => {
   const calls: string[] = [];
   const io = { pick: async (ref: unknown) => void calls.push(`pick ${JSON.stringify(ref)}`), switchTo: async (id: string) => (calls.push(`switch ${id}`), { applies: "now" }) };

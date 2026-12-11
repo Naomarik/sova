@@ -643,6 +643,9 @@ function lastKnown(p: UsageProvider): UsageProvider {
 // topic-outline snapshot, compactions. Active branch only. Each line is parsed once: see sessionFacts.
 
 const TEAM_ENTRY = "subagents-team-v1";
+/** The member's first instruction, recorded by the extension when one is accepted (§app.teams/briefing): the
+    entry that clears a member's `awaitingBrief`. */
+const TEAM_ASSIGNMENT_ENTRY = "subagents-team-assignment-v1";
 /** The durable per-worker records the protocol fold reads (readWorkerManifests). */
 const WORKER_RECORD_TYPES: ReadonlySet<unknown> = new Set([WORKER_MANIFEST_ENTRY_TYPE]);
 /** The explain extension's completion entry; server/transcript.ts turns it into a report row. */
@@ -708,6 +711,9 @@ function decodeMember(m: unknown): RosterTeam["members"][number] | null {
   // still shows, as it did before the field existed).
   const duty: TeamDuty | undefined = m.duty === "coordinator" || m.duty === "monitor" ? m.duty : undefined;
   const successorOf = typeof m.successorOf === "string" && WORKER_ID.test(m.successorOf) ? m.successorOf : undefined;
+  // Created with its role and nothing to do, and no instruction since: the row says it is waiting for its brief
+  // (§app/team-briefing/switch). Absent on an older record and on every member created with a task.
+  const awaitingBrief = m.unbriefed === true ? (true as const) : undefined;
   return {
     workerId,
     role,
@@ -718,7 +724,16 @@ function decodeMember(m: unknown): RosterTeam["members"][number] | null {
     addedAt,
     ...(duty ? { duty } : {}),
     ...(successorOf ? { successorOf } : {}),
+    ...(awaitingBrief ? { awaitingBrief } : {}),
   };
+}
+
+/** The worker an assignment entry records the first instruction for: `op: "brief"` means one was accepted, from the
+    coordinator or the chat (§app.teams/briefing). Anything else, an older shape or another op, clears nothing. */
+function briefedWorker(data: unknown): string | null {
+  if (!isRec(data) || data.version !== 1 || data.op !== "brief") return null;
+  const workerId = str(data.workerId);
+  return workerId && WORKER_ID.test(workerId) ? workerId : null;
 }
 
 const WORKER_ID = /^ag_\d+$/;
@@ -911,8 +926,14 @@ function foldFacts({ header, branch, skills, records, activeRecords }: FactSourc
   const rewinds: RewindInfo[] = [];
   const explanations: ExplanationInfo[] = [];
   const teamEvents: TeamEvent[] = [];
+  /** Members a first instruction was recorded for, from any sender: their `awaitingBrief` is cleared. */
+  const briefed = new Set<string>();
   for (const h of branch) {
     if (h.kind === "state" && h.key === TEAM_ENTRY) addTeamEntry(teams, h.data);
+    else if (h.kind === "state" && h.key === TEAM_ASSIGNMENT_ENTRY) {
+      const workerId = briefedWorker(h.data);
+      if (workerId) briefed.add(workerId);
+    }
     else if (h.kind === "state" && h.key === TEAM_EVENT_TYPE) {
       const ev = teamEventOf({ id: h.id ?? undefined, data: h.data });
       if (ev) teamEvents.push(ev);
@@ -933,6 +954,9 @@ function foldFacts({ header, branch, skills, records, activeRecords }: FactSourc
     const x = decodeRewind(r);
     if (x) rewinds.push(x);
   }
+  // A recorded first instruction clears the wait wherever it sits on the branch: the brief or the chat's own message
+  // is the member's instruction, and from then on its row reads as any idle member's (§app/team-briefing/switch).
+  if (briefed.size > 0) for (const t of teams.values()) for (const m of t.members) if (m.awaitingBrief && briefed.has(m.workerId)) delete m.awaitingBrief;
   // The subagents extension folds its worker records in pi's own entry shape.
   const active = extensionEntries(activeRecords);
   return {
@@ -961,7 +985,7 @@ export function extractFacts(text: string): SessionFacts {
 }
 
 /** The state keys foldFacts reads. */
-const FACT_STATES: ReadonlySet<string> = new Set([TEAM_ENTRY, TEAM_EVENT_TYPE, "topic-outline", EXPLAIN_ENTRY, REWIND.type, WORKTREES.type, WORKER_MANIFEST_ENTRY_TYPE]);
+const FACT_STATES: ReadonlySet<string> = new Set([TEAM_ENTRY, TEAM_EVENT_TYPE, TEAM_ASSIGNMENT_ENTRY, "topic-outline", EXPLAIN_ENTRY, REWIND.type, WORKTREES.type, WORKER_MANIFEST_ENTRY_TYPE]);
 
 /** What sessionFacts keeps of one entry: the entry when foldFacts reads it, its skill line (reduced) when
     only skills do, and nothing for the rest, which is where a session file's size is. */

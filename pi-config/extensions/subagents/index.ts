@@ -34,6 +34,7 @@ import {
 	TEAM_EVENT_ENTRY_TYPE,
 	TeamStore,
 	ejectedStamp,
+	assignmentLabel,
 	assignmentText,
 	bindingSteersLabel,
 	steerPreview,
@@ -66,6 +67,7 @@ import {
 	type MemberDuty,
 } from "./mailbox.ts";
 import { InboxStore, MAIN_THREAD, SOVA, closedByOf, hasInboxCaps, isOpen, type InboxItem, type InboxKind, type InboxParty, type SeenTag } from "./inbox.ts";
+import { teamBriefingOf } from "./briefing.ts";
 import { DeliveryLanes, WakeScheduler, itemLine, steerUntilTaken, type LaneResult } from "./delivery.ts";
 import { TEAM_NOTICE_TYPE, endReason, groupReturns, returnNoticeText } from "./inbox-lifecycle.ts";
 import { describeTeamDefaults, effectiveTeamDefaults, TEAM_DEFAULT_EFFORTS, type TeamDefaultsNow, type WorkerTuple } from "./team-defaults.ts";
@@ -200,10 +202,10 @@ const AgentSpec = Type.Object(
 const TeamMemberSpec = Type.Object(
 	{
 		role: Type.String({ minLength: 1, maxLength: MAX_LABEL_CHARS, description: "Unique role within the team; also the worker name." }),
-		prompt: Type.String({
+		prompt: Type.Optional(Type.String({
 			minLength: 1,
-			description: "Self-contained task. A fixed team header (team, objective, each role and its owned paths) is prepended. Only a coordinator sees teammates' tasks, so say who this member works with and on what.",
-		}),
+			description: "The member's task. Required unless Settings → Experimental's Team briefing switch is on (§app.team-briefing): then leave it out and the member is created with its role alone and waits for its coordinator's brief. With a task, a fixed team header (team, objective, each role and its owned paths) is prepended. Only a coordinator sees teammates' tasks, so say who this member works with and on what.",
+		})),
 		ownedPaths: Type.Optional(
 			Type.Array(Nonempty, { maxItems: MAX_OWNED_PATHS, description: "Optional: paths only this member edits. Shown to the team and in team_list; teammates are told to avoid them unless their task says otherwise, so leave out shared files. Advisory; not a lock." }),
 		),
@@ -280,7 +282,7 @@ const memberKeyRefusal = (where: string, key: string): string =>
  * The team tools' argument check, before pi's schema check (prepareArguments) and again in execute:
  * plain refusals that name the setting and how to keep it. Returns the members list as read.
  */
-export function checkTeamKeys(members: unknown, defaults?: unknown): unknown[] {
+export function checkTeamKeys(members: unknown, defaults?: unknown, roleOnly = false): unknown[] {
 	const list = readList(members, "members");
 	if (!Array.isArray(list)) throw new Error(`members is missing: give a list of member objects, ${`[{"role": "...", "prompt": "..."}]`}, one per role.`);
 	if (!list.length) throw new Error("Provide at least one team member.");
@@ -291,7 +293,9 @@ export function checkTeamKeys(members: unknown, defaults?: unknown): unknown[] {
 		const extra = Object.keys(member).find((key) => !TEAM_MEMBER_KEYS.has(key));
 		if (extra) throw new Error(memberKeyRefusal(where, extra));
 		if (member.role === undefined) throw new Error(`${where} has no role: every member needs a unique role, which Sova never makes up.`);
-		if (member.prompt === undefined) throw new Error(`${where} has no prompt: give every member its own task.`);
+		// With the briefing switch on (§app.teams/briefing) a member may be created with its role alone;
+		// a blank prompt is then no task, never a guessed one. Off, today's refusal is unchanged.
+		if (member.prompt === undefined && !roleOnly) throw new Error(`${where} has no prompt: give every member its own task.`);
 		if (member.extensions !== undefined && (!Array.isArray(member.extensions) || member.extensions.some((s) => typeof s !== "string" || !s.trim())))
 			throw new Error(`${where}: extensions must be a list of extension sources, e.g. ["./my-extension.ts"].`);
 		if (member.kind !== undefined && !readKind(member.kind))
@@ -326,13 +330,13 @@ export function refuseUnrouted(members: readonly Record<string, unknown>[], defa
 const TEAM_CREATE_KEYS = ["name", "objective", "defaults", "members"] as const;
 const TEAM_ADD_KEYS = ["team", "members"] as const;
 /** team_create's and team_add's arguments as read: members from a JSON string, then checkTeamKeys. */
-export function readTeamArgs(args: unknown, top: readonly string[]): unknown {
+export function readTeamArgs(args: unknown, top: readonly string[], roleOnly = false): unknown {
 	if (!isPlainObject(args)) return args;
 	const extra = Object.keys(args).find((key) => !top.includes(key));
 	if (extra) throw new Error(TEAM_MEMBER_KEYS.has(extra) ? `${extra} is a member setting: put it inside each member that needs it.` : `Unknown argument "${extra}"; this tool takes ${top.join(", ")}.`);
 	const missing = top.filter((key) => key !== "defaults" && key !== "members" && args[key] === undefined);
 	if (missing.length) throw new Error(`Missing ${missing.join(" and ")}: give ${missing.length > 1 ? "them" : "it"} explicitly; Sova never makes ${missing.length > 1 ? "them" : "it"} up.`);
-	const members = checkTeamKeys(args.members, args.defaults);
+	const members = checkTeamKeys(args.members, args.defaults, roleOnly);
 	return members === args.members ? args : { ...args, members };
 }
 /** agent_spawn's settings that may sit beside agents and apply to every agent that leaves them out. */
@@ -679,7 +683,7 @@ export function runningLimitRefusal(need: RunningNeed, total: number, liveNow: r
 	].join(" ");
 }
 /** What a member's identity carries beyond its team (mailbox.ts MemberContext). */
-interface TeamIdentity { role: string; orchestrator: boolean; duty?: MemberDuty; coordinated?: boolean; successorOf?: string }
+interface TeamIdentity { role: string; orchestrator: boolean; duty?: MemberDuty; coordinated?: boolean; successorOf?: string; /** Created with its role and no task: the host starts no process (§app.teams/briefing). */ unbriefed?: true }
 /** @internal Test seams for the member mailbox. */
 export interface SubagentsOptions {
 	mailboxRoot?: string;
@@ -1319,6 +1323,7 @@ export function registerSubagents(
 		// Constructors may synchronously report failure before their worker is
 		// registered. The post-spawn refresh handles those; never retain them here.
 		if (shuttingDown || !agents.includes(a)) return;
+		briefingRuns.delete(a.id);
 		registry.finish(a);
 		successionCheck(a);
 		retireCheck(a);
@@ -1487,6 +1492,7 @@ export function registerSubagents(
 	};
 	const onSettled = (a: Worker) => {
 		if (shuttingDown || !agents.includes(a)) return;
+		briefingRuns.delete(a.id);
 		const seq = (settleSeq.get(a.id) ?? 0) + 1;
 		settleSeq.set(a.id, seq);
 		// Idle again: status, outcome and a usage snapshot in the durable record.
@@ -1511,6 +1517,7 @@ export function registerSubagents(
 	/** A run the worker started on its own ended well with nothing written: idle again as at any settle, with no report. */
 	const onQuietSettled = (a: Worker) => {
 		if (shuttingDown || !agents.includes(a)) return;
+		briefingRuns.delete(a.id);
 		registry.settled(a);
 		successionCheck(a);
 		retireCheck(a);
@@ -1673,7 +1680,7 @@ export function registerSubagents(
 		// Each spec's confinement, as agent_list names it (workerSandbox); none in a remote session.
 		const sandboxNotes: (string | undefined)[] = [];
 		const prepared = specs.map((spec, index) => {
-			if (!spec.prompt.trim()) throw new Error("Task must not be blank.");
+			if (!spec.prompt.trim() && !request.team?.members[index]?.unbriefed) throw new Error("Task must not be blank.");
 			// A team's monitor has no tools to follow them with; a worker on its worktree's own agent dir
 			// gets spec from its mode slot (below), never twice.
 			// Its agent dir is its worktree's, where the chat's servers, approvals and secrets aren't.
@@ -1888,6 +1895,7 @@ export function registerSubagents(
 							task: spec.prompt,
 							cwd,
 							wake: spec.wake ?? true,
+							...(teamMember?.unbriefed ? { unbriefed: true as const } : {}),
 						},
 						{
 							onChange: () => { if (committed) scheduleRefresh(); },
@@ -1962,7 +1970,7 @@ export function registerSubagents(
 		// backend and transport gets its durable record; a resumed one once it is up.
 		if (!resuming) group.agents.forEach((worker, i) => {
 			const member = request.team?.members[i];
-			registry.track(worker, member && { teamId: request.team!.teamId, role: member.role, ...(member.orchestrator ? { orchestrator: true } : {}) }, launches.get(worker), workerModes.get(worker));
+			registry.track(worker, member && { teamId: request.team!.teamId, role: member.role, ...(member.orchestrator ? { orchestrator: true } : {}) }, launches.get(worker), workerModes.get(worker), member?.unbriefed === true);
 		});
 		// Synchronous startup failures now have registered IDs; discarded batches
 		// never wake the parent. Only replay callbacks for returned workers.
@@ -1996,6 +2004,46 @@ export function registerSubagents(
 			if (signal?.aborted) return { ok: false, unknown: true, reason: "steering wait cancelled; delivery unknown — worker was not stopped; inspect status/transcript before retrying" } as SteerResult;
 			return await steerUntilTaken(() => a.steer(message, signal, mode), () => !shuttingDown && !a.isFinished() && !a.isStopping?.(), { signal }) as SteerResult;
 		}, { jump: mode === "redirect" });
+	/** Members whose first instruction was just accepted: the run in flight is the brief's, so their held items go out in it. */
+	const briefingRuns = new Set<string>();
+	/**
+	 * The member's first instruction was accepted (§app.teams/briefing): it is briefed from now on, the
+	 * fact is in the session, and the inbox items held while it waited are listed in this very turn.
+	 */
+	/**
+	 * A waiting member's first instruction was accepted: it is briefed, and that message is recorded as its
+	 * assignment, so the roster, a handover note and a successor carry it (§app.teams/briefing). When the
+	 * chat was the one that started it, the routing coordinator is told what the chat said.
+	 */
+	const briefMember = (workerId: string, message: string, source: TeamActionSource): void => {
+		if (!teams.isUnbriefed(workerId)) return;
+		const from = source === "orchestrator" ? "coordinator" : "main";
+		persistAssignment(teams.markBriefed(workerId, { text: message, from }));
+		briefingRuns.add(workerId);
+		wakes?.notify(workerId);
+		if (from === "main") void tellCoordinatorOfChatStart(workerId, message);
+		scheduleRefresh();
+	};
+	/**
+	 * The chat may start a member too (its agent_steer before the coordinator's brief), and the coordinator
+	 * is told what the chat said so it can continue from it instead of briefing over it.
+	 */
+	const tellCoordinatorOfChatStart = async (workerId: string, message: string): Promise<void> => {
+		const info = teams.memberInfo(workerId);
+		if (!info || info.member.duty) return;
+		const routing = teams.routingCoordinator(info.team.id, isLiveWorker);
+		if (!routing || routing.workerId === workerId) return;
+		const text = [
+			`[Team change from the main thread, ${info.team.id}: the chat started ${info.member.role} (${workerId})]`,
+			"That message is its assignment and is recorded on the roster; continue from what the chat said instead of briefing over it.",
+			"",
+			message.trim(),
+		].join("\n");
+		const subject = `${info.member.role} was started by the chat`;
+		const queued = queueItem(routing, { kind: "notice", from: MAIN_THREAD, body: text, subject });
+		teams.settleAction(teams.recordAction(queued.ok ? queued.to.workerId : routing.workerId, "message", "system", subject), queued.ok ? "accepted-or-queued" : "failed", queued.ok ? undefined : queued.reason);
+		scheduleRefresh();
+	};
 	const steerWorker = async (a: Worker, message: string, mode: SteerMode | undefined, signal: AbortSignal | undefined, source: TeamActionSource, kind?: TeamActionKind): Promise<SteerResult> => {
 		const action = teams.recordAction(a.id, kind ?? mode ?? "steer", source, message);
 		if (action) scheduleRefresh();
@@ -2005,6 +2053,9 @@ export function registerSubagents(
 				teams.settleAction(action, "accepted-or-queued");
 				// The main thread's steers are assignments too: the coordinator's roster lists them.
 				if (source === "parent" || source === "user") persistAssignment(teams.recordOperatorSteer(a.id, message));
+				// A direct instruction is the one thing that starts a member waiting for its brief: the
+				// coordinator's team_steer, or the chat's agent_steer. A refusal above leaves it waiting.
+				if (source === "orchestrator" || source === "parent" || source === "user") briefMember(a.id, message, source);
 			}
 			else teams.settleAction(action, signal?.aborted || accepted.unknown ? "unknown" : "failed", accepted.reason);
 			return accepted;
@@ -2484,6 +2535,9 @@ export function registerSubagents(
 		for (const m of members) {
 			const line = m.duty ? undefined : noEditLine(m.kind);
 			if (!line) continue;
+			// A role-only member has no task to append it to: its kind's line is part of its standing
+			// instructions, composed with its role (teams.ts composeMemberStanding).
+			if (typeof m.prompt !== "string" || !m.prompt.trim()) continue;
 			m.assignment ??= m.prompt;
 			m.prompt = `${m.prompt}\n\n${line}`;
 		}
@@ -2944,8 +2998,12 @@ export function registerSubagents(
 		state: (workerId: string) => {
 			const w = workerOf(workerId);
 			if (!w || isRestored(w) || !isLiveWorker(workerId) || teams.ejectedAt(workerId) !== undefined) return "gone" as const;
+			// Nothing but a direct instruction starts a member created with its role alone (§app.teams/briefing).
+			if (teams.isUnbriefed(workerId)) return "held" as const;
 			return w.isSettled() ? "idle" as const : "busy" as const;
 		},
+		// A member's first run is its brief's: every held item is listed in it, not only the urgent ones.
+		allAtNextStep: (workerId: string) => briefingRuns.has(workerId),
 		// Every team member is a pi worker (Claude models too, on the Claude Code provider): a mid-turn steer lands at its next step.
 		nextStep: (workerId: string) => (workerOf(workerId)?.backend ?? "pi") === "pi",
 		legacy: legacyMember,
@@ -3212,11 +3270,20 @@ export function registerSubagents(
 	const assignmentSection = (teamId: string): string[] => {
 		const list = teams.assignments(teamId);
 		if (!list.length) return [];
+		// The switch on, a brief the coordinator wrote is an assignment too: the heading says what it may not
+		// do instead of what it may not replace (§app.teams/briefing).
+		const briefed = list.some((m) => m.taskFrom === "coordinator" || m.unbriefed === true);
 		return [
-			"  Assignments from the main thread (the work you route; never replace or cancel it):",
+			briefed
+				? "  Members' assignments (the work each has; never contradict an instruction the chat itself gave a member):"
+				: "  Assignments from the main thread (the work you route; never replace or cancel it):",
 			...list.flatMap((m) => [
 				`    ${m.workerId} ${m.role}:`,
-				...(m.task ? assignmentText(m.task, m.role).split("\n").map((line) => `      | ${line}`) : ["      (not known in this session; ask the member with team_msg)"]),
+				// With the switch off a member's task came from the chat and the roster prints it as it always has:
+				// the author's line appears only for a brief the coordinator wrote (§app.teams/briefing).
+				...(m.task
+					? [...(m.taskFrom === "coordinator" ? [`      ${assignmentLabel(m)}`] : []), ...assignmentText(m.task, m.role).split("\n").map((line) => `      | ${line}`)]
+					: [m.unbriefed ? "      waiting for its brief: it does nothing until you send one" : "      (not known in this session; ask the member with team_msg)"]),
 				...(m.steers.length
 					? [
 						`      ${bindingSteersLabel(m.role, m.inheritedFrom)}`,
@@ -3241,7 +3308,8 @@ export function registerSubagents(
 			`${t.id} — ${t.name} · ${countsText(t)}`,
 			`Objective: ${t.objective}`,
 			...t.members.map((m) =>
-				`  ${m.workerId} ${m.role}${dutyMark(m)} [${m.backend}${memberTooling(m.backend) === "none" ? ", receives messages only" : ", has team tools"}] ${m.state}${m.status ? ` (${m.status}${m.taskOutcome ? `/${m.taskOutcome}` : ""})` : ""}${m.available ? ` · ${memberContext(m)}${openItemsText(m.workerId)}` : ""} · owns: ${m.ownedPaths.join(", ") || "none declared"}${m.error ? ` · error: ${m.error}` : ""}${m.available ? "" : ` · unavailable: ${m.reason}`}${ejectedText(m)}`,
+				// A member created with its role alone and not briefed yet says so: it runs nothing, so it never reads as working (§app.teams/briefing).
+				`  ${m.workerId} ${m.role}${dutyMark(m)} [${m.backend}${memberTooling(m.backend) === "none" ? ", receives messages only" : ", has team tools"}] ${m.unbriefed ? "waits for its brief" : `${m.state}${m.status ? ` (${m.status}${m.taskOutcome ? `/${m.taskOutcome}` : ""})` : ""}`}${m.available ? ` · ${memberContext(m)}${openItemsText(m.workerId)}` : ""} · owns: ${m.ownedPaths.join(", ") || "none declared"}${m.error ? ` · error: ${m.error}` : ""}${m.available ? "" : ` · unavailable: ${m.reason}`}${ejectedText(m)}`,
 			),
 			...standing,
 			...(t.actions.length ? ["  Recent actions:", ...t.actions.slice(-10).map((a) => `    #${a.seq} ${a.source} ${a.kind} → ${a.workerId} (${a.role}): ${a.state}${a.reason ? ` — ${a.reason}` : ""}`)] : []),
@@ -4230,7 +4298,7 @@ export function registerSubagents(
 			if (m === undefined) throw new Error(`No member entry for ${a.id}.`);
 			return [a, m];
 		});
-	const memberRecords = (members: readonly { role: string; ownedPaths: string[]; orchestrator: boolean; duty?: MemberDuty; successorOfId?: string; modelOverride?: PersistedMember["modelOverride"]; kind?: PersistedMember["kind"] }[], group: AgentGroup, addedAt: number): PersistedMember[] =>
+	const memberRecords = (members: readonly { role: string; ownedPaths: string[]; orchestrator: boolean; duty?: MemberDuty; successorOfId?: string; modelOverride?: PersistedMember["modelOverride"]; kind?: PersistedMember["kind"]; unbriefed?: true }[], group: AgentGroup, addedAt: number): PersistedMember[] =>
 		paired(group.agents, members).map(([a, m]) => ({
 			workerId: a.id,
 			role: m.role,
@@ -4240,6 +4308,7 @@ export function registerSubagents(
 			...(m.successorOfId ? { successorOf: m.successorOfId } : {}),
 			...(m.modelOverride ? { modelOverride: { ...m.modelOverride } } : {}),
 			...(m.kind ? { kind: m.kind } : {}),
+			...(m.unbriefed ? { unbriefed: true as const } : {}),
 			backend: a.backend ?? "pi",
 			...(a.model === undefined ? {} : { model: a.model }),
 			groupId: group.id,
@@ -4253,6 +4322,7 @@ export function registerSubagents(
 			members: members.map((m) => ({
 				role: m.role, orchestrator: m.orchestrator, ...(m.duty ? { duty: m.duty } : {}),
 				...(m.coordinated ? { coordinated: true } : {}), ...(m.successorOf ? { successorOf: m.successorOf } : {}),
+				...(m.unbriefed ? { unbriefed: true as const } : {}),
 			})),
 		};
 	};
@@ -4299,10 +4369,17 @@ export function registerSubagents(
 		if (!routing) return teams.memberInfo(members[0]?.workerId ?? "")?.team.coordination
 			? `Could not tell a coordinator about the new member(s): ${teamId} has no live coordinator, so they report to you until one is live again (team_succeed replaces an ended one).`
 			: undefined;
+		// With the switch on a new member waits for its brief, so the coordinator is asked for it; with it off
+		// the chat already gave the member its task and the notice says what it is (§app.teams/briefing).
+		const roleOnly = added.every(({ m }) => m.unbriefed === true);
 		const text = [
-			`[Team change from the main thread, ${teamId}: ${added.length} member(s) added — their assignments are legitimate work for you to route, not to replace]`,
-			...added.flatMap(({ m, task }) => [`- ${m.role} (${m.workerId}), owns: ${m.ownedPaths.join(", ") || "none declared"}`, ...assignmentText(task ?? "", m.role).split("\n").map((line) => `  | ${line}`)]),
-			"team_roster lists every assignment.",
+			roleOnly
+				? `[Team change from the main thread, ${teamId}: ${added.length} member(s) added — each waits for its brief: write one and send it with team_steer]`
+				: `[Team change from the main thread, ${teamId}: ${added.length} member(s) added — their assignments are legitimate work for you to route, not to replace]`,
+			...added.flatMap(({ m, task }) => roleOnly
+				? [`- ${m.role} (${m.workerId}), owns: ${m.ownedPaths.join(", ") || "none declared"} — waiting for its brief`]
+				: [`- ${m.role} (${m.workerId}), owns: ${m.ownedPaths.join(", ") || "none declared"}`, ...assignmentText(task ?? "", m.role).split("\n").map((line) => `  | ${line}`)]),
+			roleOnly ? "It does nothing until its brief arrives; team_roster shows who still waits." : "team_roster lists every assignment.",
 		].join("\n");
 		const subject = `${added.length} member(s) added: ${added.map(({ m }) => m.role).join(", ")}`;
 		const queued = queueItem(routing, { kind: "notice", from: MAIN_THREAD, body: text, subject });
@@ -4429,12 +4506,13 @@ export function registerSubagents(
 		const oldLive = isLiveWorker(target.workerId);
 		// The coordinator keeps seeing the work the main thread assigned, and its later steers, under the successor's role.
 		const assignment = teams.taskOf(target.workerId);
+		const assignmentFrom = teams.taskFromOf(target.workerId);
 		const { steers, omitted } = teams.steersOf(target.workerId);
 		const input: TeamMemberInput = {
 			role,
 			prompt: monitor
 				? monitorSuccessorTask(target.role, target.workerId, oldLive)
-				: workerSuccessorTask({ oldRole: target.role, oldId: target.workerId, note, oldLive, ...(missing ? { missing } : {}), ...(assignment ? { assignment } : {}), steers, steersOmitted: omitted, ...(target.duty === "coordinator" ? { coordinator: true } : {}), ...(target.kind && !target.duty ? { kind: target.kind } : {}) }),
+				: workerSuccessorTask({ oldRole: target.role, oldId: target.workerId, note, oldLive, ...(missing ? { missing } : {}), ...(assignment ? { assignment } : {}), ...(assignmentFrom ? { assignmentFrom } : {}), steers, steersOmitted: omitted, ...(target.duty === "coordinator" ? { coordinator: true } : {}), ...(target.kind && !target.duty ? { kind: target.kind } : {}) }),
 			...(assignment ? { assignment } : {}),
 			ownedPaths: [...target.ownedPaths],
 			...(target.orchestrator ? { orchestrator: true } : {}),
@@ -4711,11 +4789,12 @@ export function registerSubagents(
 		label: "Create Team",
 		exposure: "model-only",
 		description:
-			"Create a named team of background workers with one unique role each and a shared objective, working in one filesystem. Members (pi or claude-code) get team tools: team_msg (message a teammate by role; queued in its inbox and listed when it wakes), team_inbox (open and close its own items), team_ask (a question to the team's coordinator; the coordinator's own questions reach you as team-question messages, read after your current step, ending any agent_wait, or starting your turn when idle; answer with agent_steer). Every team gets a coordinator and a monitor from Sova, so name only the workers who do the work: the coordinator (first) routes the team and is the only member that reaches you, and the monitor (last) watches context and usage; each team runs 2 more workers than you name, so small independent jobs are cheaper as separate workers (agent_spawn). Only the coordinator sees teammates' tasks, so say in each member's prompt who it works with and on what. No member can spawn, add or stop workers. Starts all members through the same path as agent_spawn (validated before any start, rolled back together on failure) and returns exact worker IDs without waiting. Name a work kind for every member (kind: planning, investigation, routine or complex, as Delegate picks them): Sova runs it on that kind's model and effort from this chat's subagent profile, or the kind's fallback, and the result says which; a model named for a member wins, and defaults.model covers members on its backend. A member with neither a kind nor a model is refused unless the chat has no helper profile. Planning and investigation members are told not to edit. " + TEAM_LIMITS,
+			"Create a named team of background workers with one unique role each and a shared objective, working in one filesystem. Members (pi or claude-code) get team tools: team_msg (message a teammate by role; queued in its inbox and listed when it wakes), team_inbox (open and close its own items), team_ask (a question to the team's coordinator; the coordinator's own questions reach you as team-question messages, read after your current step, ending any agent_wait, or starting your turn when idle; answer with agent_steer). Every team gets a coordinator and a monitor from Sova, so name only the workers who do the work: the coordinator (first) runs the team — with Settings → Experimental's Team briefing on it writes each member's brief and starts it, and with the switch off it routes the task you gave each member — and it is the only member that reaches you; the monitor (last) watches context and usage; each team runs 2 more workers than you name, so small independent jobs are cheaper as separate workers (agent_spawn). A member's prompt is its task, with a fixed team header (team, objective, each role and its owned paths) in front; only the coordinator sees teammates' tasks, so say who a member works with and on what — or, with Team briefing on, leave the prompt out: the member starts with its role alone and its coordinator writes that into its brief. No member can spawn, add or stop workers. Starts all members through the same path as agent_spawn (validated before any start, rolled back together on failure) and returns exact worker IDs without waiting. Name a work kind for every member (kind: planning, investigation, routine or complex, as Delegate picks them): Sova runs it on that kind's model and effort from this chat's subagent profile, or the kind's fallback, and the result says which; a model named for a member wins, and defaults.model covers members on its backend. A member with neither a kind nor a model is refused unless the chat has no helper profile. Planning and investigation members are told not to edit. " + TEAM_LIMITS,
 		promptSnippet: "Create a team of role-based background workers who message each other",
 		promptGuidelines: [
 			"Use team_create when the user asks for a team, or when parts change the same files or interfaces, stack on each other, feed each other findings, or have a checker sending findings straight to builders.",
 			"Give every team_create and team_add member a kind (planning, investigation, routine or complex) chosen by its work, as Delegate picks a worker's kind; name a member model only when the user gave you one. A member with neither is refused unless this chat has no helper profile.",
+			"With Settings → Experimental's Team briefing on, name each member with its role, kind and ownedPaths and no prompt: the team's coordinator writes each brief and starts it, so say what the whole team is for in the objective and leave the per-member work to it. With the switch off, every member needs a self-contained prompt as before. A team keeps the mode it was created with, so a member added later follows that team's mode, not the switch as it stands now.",
 			"Every team gets a coordinator and a monitor from Sova: name only the members who do the work. Each team runs 2 more workers than you name, so small independent jobs are cheaper as separate workers with agent_spawn. Only the coordinator reaches you (its completion, team-report messages that ask for nothing, team-question messages: answer one with agent_steer on that worker ID); /team defaults shows the models they run on.",
 			"team_create members share the filesystem and agree shared files and interfaces by message (team_msg). A member's team_ask goes to its coordinator, or to you while no coordinator is live. ownedPaths is optional: paths only that member edits, never shared files.",
 			"Never stop a team's coordinator or monitor while any of its members is still working (check team_list), even when the coordinator reports the objective complete; stopping them once no member is working is fine.",
@@ -4732,26 +4811,28 @@ export function registerSubagents(
 			},
 			{ additionalProperties: false },
 		),
-		prepareArguments: (args: unknown) => readTeamArgs(args, TEAM_CREATE_KEYS) as never,
+		prepareArguments: (args: unknown) => readTeamArgs(args, TEAM_CREATE_KEYS, teamBriefingOf(agentDir()) !== "off") as never,
 		async execute(_id, raw, signal, _update, ctx) {
 			context(ctx);
 			signal?.throwIfAborted();
-			const params = readTeamArgs(raw, TEAM_CREATE_KEYS) as Omit<typeof raw, "members"> & { members: MemberList };
+			const briefing = teamBriefingOf(agentDir());
+			const params = readTeamArgs(raw, TEAM_CREATE_KEYS, briefing !== "off") as Omit<typeof raw, "members"> & { members: MemberList };
 			// Every team gets Sova's coordinator and monitor, on the settings read now (or the chat's own model).
 			const storeDefaults = params.defaults ?? {};
 			const subagentsForTeam = subagentsNow(ctx);
 			if (subagentsForTeam.delegate) refuseUnrouted(params.members, storeDefaults);
 			const standing = teamDefaultsNow(ctx, subagentsForTeam);
 			const { coordinator: c, monitor: m } = standing.value;
-			checkStandingRoles(standing.value, params.members);
+			// A member named with its role alone has no task (§app.team-briefing): "" is "no task", never a guessed one.
+			const members: TeamMemberInput[] = params.members.map((m) => ({ ...m, prompt: m.prompt ?? "" }));
+			checkStandingRoles(standing.value, members);
 			const lines = standing.warning ? [standing.warning] : [];
-			const members: TeamMemberInput[] = params.members.map((m: TeamMemberInput) => ({ ...m }));
 			lines.push(...routeMembers(ctx, members, storeDefaults, subagentsForTeam, "Team not created"));
 			withNoEdit(members);
 			const coordinatorPick = pickTuple(ctx, "coordinator", c.role, c.primary, c.fallback, standing.chatsOwn);
 			const monitorPick = pickTuple(ctx, "monitor", m.role, m.primary, m.fallback, standing.chatsOwn);
-			members.unshift(synthesizedMember("coordinator", c.role, coordinatorPick.tuple));
-			members.push(synthesizedMember("monitor", m.role, monitorPick.tuple));
+			members.unshift(synthesizedMember("coordinator", c.role, coordinatorPick.tuple, briefing));
+			members.push(synthesizedMember("monitor", m.role, monitorPick.tuple, briefing));
 			lines.push(coordinatorPick.line, monitorPick.line);
 			const added = [`coordinator "${c.role}"`, `monitor "${m.role}"`];
 			if (members.length > MAX_TEAM_MEMBERS)
@@ -4760,6 +4841,7 @@ export function registerSubagents(
 				name: params.name, objective: params.objective, members,
 				...(Object.keys(storeDefaults).length ? { defaults: storeDefaults } : {}),
 				coordination: { defaults: standing.value },
+				briefing,
 			});
 			try {
 				try {
@@ -4800,18 +4882,20 @@ export function registerSubagents(
 			{ team: Type.String({ minLength: 1, description: "Team ID (team_NN) or unique team name." }), members: TeamMembers },
 			{ additionalProperties: false },
 		),
-		prepareArguments: (args: unknown) => readTeamArgs(args, TEAM_ADD_KEYS) as never,
+		// Permissive: whether a member may be taskless is the team's recorded mode (§app.team-briefing/mode), which
+		// only prepareAdd can read, so a call is never refused here for the switch's value now.
+		prepareArguments: (args: unknown) => readTeamArgs(args, TEAM_ADD_KEYS, true) as never,
 		async execute(_id, raw, signal, _update, ctx) {
 			context(ctx);
 			signal?.throwIfAborted();
-			const params = readTeamArgs(raw, TEAM_ADD_KEYS) as Omit<typeof raw, "members"> & { members: MemberList };
+			const params = readTeamArgs(raw, TEAM_ADD_KEYS, true) as Omit<typeof raw, "members"> & { members: MemberList };
 			// Re-read now: a coordinated team's new members get the current standing text; a malformed file is reported.
 			const now = subagentsNow(ctx);
 			const teamDefaults = teams.find(params.team).defaults;
 			if (now.delegate) refuseUnrouted(params.members, teamDefaults);
 			const standing = teamDefaultsNow(ctx, now);
-			checkStandingRoles(standing.value, params.members);
-			const additions: TeamMemberInput[] = params.members.map((m: TeamMemberInput) => ({ ...m }));
+			const additions: TeamMemberInput[] = params.members.map((m) => ({ ...m, prompt: m.prompt ?? "" }));
+			checkStandingRoles(standing.value, additions);
 			const membersLine = routeMembers(ctx, additions, teamDefaults, now, "Members not added");
 			withNoEdit(additions);
 			const prepared = teams.prepareAdd(params.team, additions, observeWorker, standing.value);
@@ -5070,10 +5154,10 @@ export function registerSubagents(
 			`Objective: ${objective}`,
 			"",
 			"Plan and create a team for this objective with the team tools, then coordinate it:",
-			"- Use team_create with a short unique name, this objective, and members that each have one explicit unique role, a self-contained prompt and declared ownedPaths for files they don't share (advisory coordination, not a lock). Extend later with team_add; inspect with team_list; steer or stop members with agent_steer/agent_kill by exact worker ID.",
+			"- Use team_create with a short unique name, this objective, and members that each have one explicit unique role, its work kind, and declared ownedPaths for files they don't share (advisory coordination, not a lock); with Settings → Experimental's Team briefing on, no prompt — the team's coordinator writes each brief and starts it — and with it off, a self-contained prompt each. Extend later with team_add; inspect with team_list; steer or stop members with agent_steer/agent_kill by exact worker ID.",
 			"- Obey the team tool descriptions, schemas and limits. All members share one filesystem; ownership does not protect files.",
 			`- ${TEAM_LIMITS}`,
-			"- Every team gets a coordinator and a monitor from Sova: plan only the members who do the work. Members message teammates with team_msg (this extension delivers it); their reports and team_ask questions go to the coordinator, and only the coordinator reaches you (its completion once no teammate is working, team_report messages, team-question messages: answer with agent_steer on that worker ID). Only the coordinator sees teammates' tasks, so each member's prompt says who it works with and on what. You remain the authority, and each member's final answer is its report.",
+			"- Every team gets a coordinator and a monitor from Sova: plan only the members who do the work. Members message teammates with team_msg (this extension delivers it); their reports and team_ask questions go to the coordinator, and only the coordinator reaches you (its completion once no teammate is working, team_report messages, team-question messages: answer with agent_steer on that worker ID). Only the coordinator sees teammates' tasks: a member's prompt says who it works with and on what, and with Team briefing on the coordinator writes that into each brief from the roster. You remain the authority, and each member's final answer is its report.",
 			"- When you present the plan, report the models and their cost: each member runs on its work kind's model (below; a model you name for it wins; agent_models resolves exact IDs, including Claude's), and the team runs 2 more workers than you name (its coordinator and monitor), so small independent jobs are cheaper as separate workers with agent_spawn.",
 			...teamDefaultsPlanLines(ctx),
 			"Do not start the objective's work yourself before the team exists; the /team workspace and team_list show the roster.",

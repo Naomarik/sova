@@ -164,11 +164,18 @@ export function wakeText(
 
 // ── Wake scheduler ──────────────────────────────────────────────────────────
 
-export type WakeState = "gone" | "idle" | "busy";
+/**
+ * `held`: a member created with its role alone that has had no instruction yet (§app.teams/briefing).
+ * Nothing is delivered to it and no timer is kept: its items wait, stored, for the turn its first
+ * instruction starts.
+ */
+export type WakeState = "gone" | "held" | "idle" | "busy";
 export interface WakeHost {
 	state(workerId: string): WakeState;
 	/** Whether a busy worker takes a steer at its next step (the pi backend). */
 	nextStep(workerId: string): boolean;
+	/** The member's run in flight is its first instruction's: every item goes at its next step, urgent or not. */
+	allAtNextStep?(workerId: string): boolean;
 	/** A member on older code (no caps marker) or a backend without team tools: full text per item. */
 	legacy(workerId: string): boolean;
 	unlisted(workerId: string): InboxItem[];
@@ -247,6 +254,9 @@ export class WakeScheduler {
 			this.forget(workerId);
 			return;
 		}
+		// Waiting for its brief: stored items wait too, and nothing is scheduled (its wake goes out in
+		// the turn its instruction starts).
+		if (state === "held") return;
 		const s = this.slot(workerId);
 		if (s.inFlight) {
 			s.again = true;
@@ -281,7 +291,9 @@ export class WakeScheduler {
 		}
 		// Busy: urgent at its next step where the backend has one; everything else at the turn's end.
 		// Only the urgent items go at its next step; normal ones wait for the turn's end (settled).
-		if (urgent && this.host.nextStep(workerId)) this.fire(workerId, s, false, true);
+		// Its first instruction's run is the exception: that turn lists everything held for it.
+		const first = this.host.allAtNextStep?.(workerId) ?? false;
+		if ((urgent || first) && this.host.nextStep(workerId)) this.fire(workerId, s, false, !first);
 	}
 
 	private fire(workerId: string, s: WakeSlot, legacy: boolean, urgentOnly = false, turnStart = false): void {

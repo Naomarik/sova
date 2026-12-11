@@ -104,11 +104,15 @@ export class WorkerRegistryRecorder {
 		});
 	}
 
-	/** First record for a published worker, with whatever identity is already known. */
-	track(worker: Worker, team?: { teamId: string; role: string; orchestrator?: boolean }, launch?: WorkerLaunchSpec, modes?: readonly string[]): void {
+	/**
+	 * First record for a published worker, with whatever identity is already known. `idle`: a member
+	 * created with its role alone (§app.teams/briefing), which runs nothing yet — it is recorded
+	 * waiting, so a restart reads it Restored and its row never calls it working.
+	 */
+	track(worker: Worker, team?: { teamId: string; role: string; orchestrator?: boolean }, launch?: WorkerLaunchSpec, modes?: readonly string[], idle = false): void {
 		if (this.tracked.has(worker.id)) return;
 		const { key, ref } = identity(worker);
-		this.tracked.set(worker.id, { identity: key, busy: true, finished: false });
+		this.tracked.set(worker.id, { identity: key, busy: !idle, finished: false });
 		this.write(worker, {
 			groupId: worker.groupId,
 			name: worker.name,
@@ -122,7 +126,7 @@ export class WorkerRegistryRecorder {
 			},
 			...(team ? { team: { teamId: team.teamId, role: team.role, ...(team.orchestrator ? { orchestrator: true } : {}) } } : {}),
 			...(ref ? { ref } : {}),
-			status: "running",
+			status: idle ? "waiting" : "running",
 			...(modes ? { modes: [...modes] } : {}),
 			...(launch ? { launch: launch as unknown as Record<string, unknown> } : {}),
 		});

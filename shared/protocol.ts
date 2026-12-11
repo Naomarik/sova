@@ -1180,13 +1180,25 @@ export interface PlaybookCatalog {
 // ---------------------------------------------------------------------------
 /** Sova's own settings, stored in <agentDir>/sova/settings.json (server/web-settings.ts).
     Nothing outside Sova reads this file, so it is not a cross-process contract the way the
-    subagent policy is. */
+    subagent policy is. One part of what GET/PUT /api/settings carries is not stored here:
+    `teamBriefing`, whose one file (`<agent dir>/team-briefing.json`) the subagents extension reads too. */
 export interface WebSettings {
   experimental: ExperimentalSettings;
   /** Settings → Alignment's part of this file (eagerness, style and visuals are mode-align.json's, AlignSettingsInfo). */
   alignment: AlignmentWebSettings;
   /** Settings → General's storage switches, each ON unless stored `false`. */
   storage: StorageWebSettings;
+  /** Settings → Experimental's Team briefing switch and mode, read from and saved to its own file. */
+  teamBriefing: TeamBriefingInfo;
+}
+
+/** PUT /api/settings's body: the parts to write, each with only the keys it changes; every other key of
+    every part is kept as it is. `teamBriefing` is the parts a save may name (its `file` is the server's). */
+export interface WebSettingsPatch {
+  experimental?: Partial<ExperimentalSettings>;
+  alignment?: Partial<AlignmentWebSettings>;
+  storage?: Partial<StorageWebSettings>;
+  teamBriefing?: { on?: boolean; mode?: BriefingMode };
 }
 
 /** Where new chats are kept, and whether old archived ones are compressed (§app.chat-homes/new-chats,
@@ -1201,12 +1213,35 @@ export interface StorageWebSettings {
 /** Settings → Experimental's switches, each a boolean, off unless stored `true`. Adversarial review moved to
     `alignment.review`, the Claude Code provider is always on, Sova always runs chat modes and every main chat it hosts
     gets the slim tools: an old file's `claudeCodeProvider`, `adversarialReview`, `sovaModes` and `slimTools` are
-    ignored here. A new switch is a key here and in server/web-settings.ts EXPERIMENTAL_KEYS. */
+    ignored here. A new switch is a key here and in server/web-settings.ts EXPERIMENTAL_FLAGS. Team briefing
+    (§app/team-briefing) is not one of these keys: its on/off and its mode live in one file of their own
+    (`<agent dir>/team-briefing.json`), read by the extension at use and by the server's settings screen, and reach this
+    wire as `TeamBriefingInfo` beside them — never stored in Sova's settings file. */
 export interface ExperimentalSettings {
   /** Antigravity (Google): chats, workers and team members may run on the models of Google's own `agy` program
       (provider `antigravity-cli`, shared/antigravity.ts). Off by default; off, no Antigravity model is listed and
       agy is never started. */
   antigravity: boolean;
+}
+
+/** How a team's coordinator briefs its members (§app.team-briefing/mode): every member in its first turn, or one at a
+    time as the work needs it. The same two words are stored in `<agent dir>/team-briefing.json`, so nothing maps them. */
+export type BriefingMode =
+  /** Every member's brief in the coordinator's first turn: the team starts together (the default). */
+  | "all"
+  /** One member at a time, as the work needs it: a later member may wait a while. */
+  | "one";
+
+/** GET/PUT /api/settings's `teamBriefing`: Settings → Experimental's Team briefing switch and its mode, the state of
+    `<agent dir>/team-briefing.json` (pi-config/extensions/subagents/briefing.ts). Off unless the file says `on: true`;
+    a missing or malformed file reads as off and all at once. `error`: the file exists and can't be read (a save is
+    refused with it), `file`: its path for the screen's footnote. */
+export interface TeamBriefingInfo {
+  on: boolean;
+  mode: BriefingMode;
+  file: string;
+  /** The file exists but can't be read or parsed: it reads as off, and a save is refused until it is fixed. */
+  error?: string;
 }
 
 /** Settings → Alignment's switch stored in Sova's settings. */
@@ -3837,6 +3872,11 @@ export interface TeamMember {
   /** The newest `retire` event for this member. `reason`: the successor confirmed, or the handover
       timed out; absent when the event's detail says neither. */
   retired?: { at: string; reason?: "confirmed" | "timeout" };
+  /** No instruction has ever been delivered to this member: it was created with its role and nothing to
+      do (§app/team-briefing/switch). The coordinator's brief OR the chat's own message clears it; a
+      teammate's message never does. Absent from older servers and from every member created with a task,
+      so absent reads as instructed. */
+  awaitingBrief?: true;
   /** The member's team inbox (§app.subagents-pane/member-inbox), counted from the items file the
       main chat's subagents extension keeps for it. `open`: new or read, not returned, not an
       instruction copy; `urgent`: the open ones marked urgent; `total`: every item its file folds

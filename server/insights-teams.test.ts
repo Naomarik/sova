@@ -140,3 +140,32 @@ test("a team without duties or events carries neither field (older files render 
   assert.equal("events" in team!, false);
   assert.deepEqual(Object.keys(team!.members[0]!).sort(), ["addedAt", "backend", "model", "orchestrator", "ownedPaths", "role", "worker", "workerId"]);
 });
+
+// ── A member with no instruction yet (§app/team-briefing/switch) ────────────────────────────────
+const ASSIGNMENT = "subagents-team-assignment-v1";
+const awaiting = () => session("awaiting", [
+  { type: "custom", customType: TEAM, min: 0, data: { version: 1, op: "create", team: { id: "team_01", name: "waiting", objective: "Ship it.", createdAt: T0 }, members: [
+    member("ag_01", "coordinator", { orchestrator: true, duty: "coordinator" }), // created with a task: never waits
+    member("ag_02", "writer", { unbriefed: true }),
+    member("ag_03", "tester", { unbriefed: true }),
+  ] } },
+  { type: "custom", customType: ASSIGNMENT, min: 5, data: { version: 1, teamId: "team_01", workerId: "ag_02", op: "brief", source: "orchestrator" } },
+  // A sibling's message records nothing of the kind, and any other op clears nothing.
+  { type: "custom", customType: ASSIGNMENT, min: 6, data: { version: 1, teamId: "team_01", workerId: "ag_03", op: "steer", from: "ag_01" } },
+]);
+
+test("awaitingBrief: a member created with no task waits for its brief until one instruction is recorded", async () => {
+  const [team] = (await getSessionInsight(awaiting())).teams;
+  const by = new Map(team!.members.map((m) => [m.workerId, m]));
+  assert.equal(by.get("ag_01")?.awaitingBrief, undefined, "created with its task: instructed from the start");
+  assert.equal(by.get("ag_02")?.awaitingBrief, undefined, "the brief was recorded: it waits no more");
+  assert.equal(by.get("ag_03")?.awaitingBrief, true, "a steer is not an instruction: it still waits");
+});
+
+test("awaitingBrief: only the member's own record says it (an older file reads as instructed)", async () => {
+  const path = session("older", [
+    { type: "custom", customType: TEAM, min: 0, data: { version: 1, op: "create", team: { id: "team_01", name: "older", objective: "", createdAt: T0 }, members: [member("ag_01", "lead", { orchestrator: true })] } },
+  ]);
+  const [team] = (await getSessionInsight(path)).teams;
+  assert.equal("awaitingBrief" in team!.members[0]!, false);
+});

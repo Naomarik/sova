@@ -342,3 +342,30 @@ test("resolvedModel (the protocol's one copy): transcript model, else the snapsh
   assert.equal(resolvedModel(m(), undefined), "haiku", "nothing resolved yet: the spawn model");
   assert.equal(resolvedModel(m([], "pi"), { summary: { model: "zai/glm-5.3" } as any }), "zai/glm-5.3", "pi refs keep their provider");
 });
+
+// ── A team member that never ran (§app.team-briefing/switch) ────────────────────────────────────
+test("a member created with its role alone and never briefed reads restored, never interrupted", async () => {
+  // Its own worker file holds nothing but the header: the record the extension writes for such a member says
+  // it is waiting (the idle form), which is what says "Restored" rather than a turn that was cut off.
+  const unbriefedFile = canonicalPath(join(sessionsDir, "2026-09-24T10-01-30-000Z_brief-waiting.jsonl"));
+  writeFileSync(unbriefedFile, jsonl(
+    { type: "session", version: 3, id: "brief-waiting", timestamp: iso(1), cwd: "/tmp/restored-test" },
+    { type: "custom", id: "b0", parentId: null, timestamp: iso(1), customType: "subagents-worker-session", data: { workerId: "ag_06" } },
+  ));
+  const path = canonicalPath(join(sessionsDir, "2026-09-24T10-00-30-000Z_team-waiting.jsonl"));
+  writeFileSync(path, jsonl(
+    { type: "session", version: 3, id: "team-waiting", timestamp: iso(0), cwd: "/tmp/restored-test" },
+    { type: "message", id: "t1", parentId: null, timestamp: iso(0), message: { role: "user", content: [{ type: "text", text: "team?" }] } },
+    manifest("w1", "t1", {
+      workerId: "ag_06", backend: "pi", name: "brief-waiting", status: "waiting",
+      team: { teamId: "team_01", role: "writer" },
+      spec: { cwd: "/tmp/restored-test", model: "zai/glm-5.3", wake: false },
+      ref: { v: 1, backend: "pi", kind: "pi-session-file", locator: unbriefedFile },
+    }),
+  ));
+  const worker = byId((await getSessionInsight(path)).workers).get("ag_06")!;
+  assert.equal(worker.status, "restored", "a member with no turn is restored, as any idle worker is");
+  assert.equal(worker.interruptedAt, undefined, "nothing was cut off: it never ran");
+  assert.equal(worker.working, false, "nothing runs it: its row is never working");
+  assert.equal(worker.preview, undefined, "no task, so nothing to preview");
+});

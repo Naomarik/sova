@@ -1,8 +1,10 @@
 // An extension's New Session tab (ext-contract-v1.23): the answer it gives, how it is asked, the
 // messages its frame may post and the start it may ask for.
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { describe, test } from "node:test";
-import type { ExtensionInfo, SessionSummary } from "../../shared/protocol";
+import type { ExtensionInfo } from "../../shared/protocol";
 import {
   askNewSessionTabs,
   clampFrameHeight,
@@ -14,10 +16,18 @@ import {
   newSessionTabExtensions,
   parseTabMessage,
   startFallbackHost,
+  tabHolds,
   validateTabAnswer,
 } from "./ns-ext-tab";
-import { BUSY_RESULT, createStartGuard, parseStartSession, runStartSession, START_SESSION, START_SESSION_RESULT, startResultMessage, type StartApi } from "./start-session";
+import { createSlotPolicy, MUTE_AFTER } from "./reply-slot";
+import { ICON_NAMES } from "./icon-names";
+import { START_SESSION, START_SESSION_ACK } from "./start-session";
 
+/** Lets the asks' promises run until `ok` holds (every answer here is handed over by the test, never timed). */
+const until = async (ok: () => boolean) => {
+  for (let i = 0; i < 1000 && !ok(); i++) await new Promise((r) => setTimeout(r, 0));
+  assert.ok(ok());
+};
 const ext = (id: string, over: Partial<ExtensionInfo> = {}): ExtensionInfo => ({ id, title: id, status: "ok", offers: { screens: ["new-session"] }, ...over });
 
 describe("validateTabAnswer", () => {
@@ -30,6 +40,12 @@ describe("validateTabAnswer", () => {
       bad: false,
     });
     assert.equal(validateTabAnswer({ tab: { label: "Box", host: null, route: "" } }, { id: "a" }).tab?.icon, "sliders");
+  });
+
+  test("an icon Sova doesn't draw gives the extension's own, else sliders; every name it draws is a shipped icon", () => {
+    assert.equal(validateTabAnswer({ tab: { label: "Box", icon: "no-such-icon" } }, { id: "a", icon: "wrench" }).tab?.icon, "wrench");
+    assert.equal(validateTabAnswer({ tab: { label: "Box", icon: "no-such-icon" } }, { id: "a", icon: "nor-this" }).tab?.icon, "sliders");
+    for (const name of ICON_NAMES) assert.ok(existsSync(join(import.meta.dirname, "..", "..", "public", "icons", `${name}.svg`)), name);
   });
 
   test("no tab this time is not a fault", () => {
@@ -62,8 +78,14 @@ describe("validateTabAnswer", () => {
 
 describe("askNewSessionTabs", () => {
   const answer = (body: unknown, status = 200) => new Response(typeof body === "string" ? body : JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+  /** A policy of its own per case: nothing hidden, nothing muted. */
+  const fresh = () => {
+    const kept = new Map<string, string>();
+    return createSlotPolicy({ getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => void kept.set(k, v) }, "test.ns-tab.off");
+  };
+  const idOf = (url: string) => url.split("/")[2]!;
 
-  test("asks only running extensions with a page whose offers name the place, once each, in list order", async () => {
+  test("asks only running extensions with a page whose offers name the place, once each", async () => {
     const list = [
       ext("b"),
       ext("down", { status: "down" }),
@@ -75,22 +97,37 @@ describe("askNewSessionTabs", () => {
     ];
     assert.deepEqual(newSessionTabExtensions(list).map((e) => e.id), ["b", "a"]);
     const asked: string[] = [];
-    const tabs = await askNewSessionTabs(list, {
-      fetch: async (url) => {
-        asked.push(url);
-        // b answers later than a: the strip still follows the list.
-        if (url.includes("/b/")) await new Promise((r) => setTimeout(r, 20));
-        return answer({ tab: { label: url.includes("/b/") ? "Bee" : "Ay" } });
-      },
-    });
+    await askNewSessionTabs(list, { policy: fresh(), fetch: async (url) => (asked.push(url), answer({ tab: { label: "X" } })) });
     assert.deepEqual(asked.sort(), ["/ext/a/api/screens/new-session", "/ext/b/api/screens/new-session"]);
-    assert.deepEqual(tabs.map((t) => t.label), ["Bee", "Ay"]);
-    assert.deepEqual(await askNewSessionTabs([ext("x", { offers: { screens: ["row"] } })], { fetch: async () => assert.fail("never asked") }), []);
+    assert.deepEqual(await askNewSessionTabs([ext("x", { offers: { screens: ["row"] } })], { policy: fresh(), fetch: async () => assert.fail("never asked") }), []);
+  });
+
+  test("each tab is told as its answer arrives, so a slow one holds no other back; the result keeps that order", async () => {
+    // Every order the three answers can arrive in: the tabs come in exactly that order, whatever the list's.
+    const ids = ["a", "b", "c"];
+    const orders = ids.flatMap((x) => ids.filter((y) => y !== x).flatMap((y) => ids.filter((z) => z !== x && z !== y).map((z) => [x, y, z])));
+    for (const order of orders) {
+      const held = new Map<string, () => void>();
+      const told: string[] = [];
+      const asking = askNewSessionTabs(ids.map((id) => ext(id)), {
+        policy: fresh(),
+        onTab: (t) => told.push(t.extension),
+        fetch: (url) => new Promise<Response>((r) => held.set(idOf(url), () => r(answer({ tab: { label: idOf(url).toUpperCase() } })))),
+      });
+      await until(() => held.size === 3);
+      for (const [i, id] of order.entries()) {
+        held.get(id)!();
+        await until(() => told.length === i + 1);
+        assert.deepEqual(told, order.slice(0, i + 1), `told ${id} before the rest answered`);
+      }
+      assert.deepEqual((await asking).map((t) => t.extension), order);
+    }
   });
 
   test("a bad, failed, oversize or late answer is no tab, warned; the others still show", async () => {
     const warned: string[] = [];
     const tabs = await askNewSessionTabs([ext("bad"), ext("http"), ext("big"), ext("late"), ext("good")], {
+      policy: fresh(),
       timeoutMs: 30,
       warn: (m) => warned.push(m),
       fetch: async (url) => {
@@ -104,6 +141,48 @@ describe("askNewSessionTabs", () => {
     assert.deepEqual(tabs.map((t) => t.extension), ["good"]);
     assert.deepEqual(warned.map((w) => w.slice(0, w.indexOf("]") + 1)).sort(), ["[ext bad]", "[ext big]", "[ext http]", "[ext late]"]);
   });
+
+  test("Hide in New Session: never asked; MUTE_AFTER misses in a row: muted, never asked again until the page reloads", async () => {
+    const policy = fresh();
+    policy.setOff("hidden", true);
+    const asked: string[] = [];
+    const ask = () =>
+      askNewSessionTabs([ext("hidden"), ext("bad"), ext("ok"), ext("empty")], {
+        policy,
+        warn: () => {},
+        fetch: async (url) => (asked.push(idOf(url)), answer(url.includes("/bad/") ? { tab: { label: "<x>" } } : url.includes("/empty/") ? {} : { tab: { label: "Ok" } })),
+      });
+    for (let i = 0; i < MUTE_AFTER; i++) await ask();
+    assert.deepEqual([policy.isMuted("bad"), policy.isMuted("ok"), policy.isMuted("empty")], [true, false, false], "no tab this time is no miss");
+    asked.length = 0;
+    await ask();
+    assert.deepEqual(asked.sort(), ["empty", "ok"], "neither the hidden nor the muted one is asked");
+    // A good answer in between starts the count again.
+    const flaky = fresh();
+    let n = 0;
+    for (let i = 0; i < MUTE_AFTER * 2; i++) await askNewSessionTabs([ext("f")], { policy: flaky, warn: () => {}, fetch: async () => answer(n++ % MUTE_AFTER === MUTE_AFTER - 1 ? { tab: { label: "F" } } : "nope") });
+    assert.equal(flaky.isMuted("f"), false);
+  });
+
+  test("once the dialog closes (abort), nothing more is told and nothing counts against an extension", async () => {
+    const policy = fresh();
+    const ac = new AbortController();
+    const held: (() => void)[] = [];
+    const told: string[] = [];
+    const asking = askNewSessionTabs([ext("a"), ext("b")], {
+      policy,
+      signal: ac.signal,
+      warn: () => {},
+      onTab: (t) => told.push(t.extension),
+      fetch: (url) => new Promise<Response>((r) => held.push(() => r(answer({ tab: { label: "A" } })))),
+    });
+    await until(() => held.length === 2);
+    ac.abort();
+    for (const r of held) r();
+    assert.deepEqual(await asking, []);
+    assert.deepEqual(told, []);
+    assert.deepEqual([policy.isMuted("a"), policy.isMuted("b")], [false, false]);
+  });
 });
 
 describe("extTabBlocked", () => {
@@ -115,6 +194,7 @@ describe("extTabBlocked", () => {
     assert.equal(extTabBlocked({ host: "down" }, peers, unavailable), "down isn't answering.");
     assert.equal(extTabBlocked({ host: "elsewhere" }, peers, unavailable), "elsewhere isn't linked to this computer.");
     assert.equal(extTabBlocked({ host: "office" }, [], unavailable), "office isn't linked to this computer.", "mesh off");
+    assert.equal(extTabBlocked({ host: "me" }, [], () => "x", "me"), null, "this computer's own id");
   });
 });
 
@@ -158,6 +238,13 @@ describe("parseTabMessage", () => {
     assert.equal(clampFrameHeight(5000, 50), NS_FRAME_HEIGHT_MIN, "no room still leaves the least");
   });
 
+  test("an ack names its tab and the request it answers; a bad id is a fault", () => {
+    assert.deepEqual(parse({ type: START_SESSION_ACK, id: "r1" }), { tab: "ext:a", message: { kind: "ack", id: "r1" } });
+    assert.deepEqual(parse({ type: START_SESSION_ACK }, { source: frameB }), { tab: "ext:b", message: { kind: "ack", id: undefined } });
+    const m = parse({ type: START_SESSION_ACK, id: 7 })?.message;
+    assert.ok(m && "error" in m);
+  });
+
   test("a start is checked as POST /api/sessions would take it", () => {
     assert.deepEqual(parse({ type: START_SESSION, target: "box-1", remoteCwd: "/home/u/repo" })?.message, { kind: "start", request: { host: undefined, where: { target: "box-1", remoteCwd: "/home/u/repo" } } });
     const m = parse({ type: START_SESSION })?.message;
@@ -165,131 +252,12 @@ describe("parseTabMessage", () => {
   });
 });
 
-describe("parseStartSession", () => {
-  test("exactly one of cwd or target with remoteCwd; absolute paths; a host id or null; an optional id", () => {
-    assert.deepEqual(parseStartSession({ cwd: "/w" }), { host: undefined, where: "/w" });
-    assert.deepEqual(parseStartSession({ cwd: "/w", host: null, id: "r-1" }), { host: null, where: "/w", id: "r-1" });
-    assert.deepEqual(parseStartSession({ host: "office", target: "box-1", remoteCwd: "/home/demo/repo" }), {
-      host: "office",
-      where: { target: "box-1", remoteCwd: "/home/demo/repo" },
-    });
-    const bad: Record<string, unknown>[] = [
-      {},
-      { cwd: "/w", target: "t", remoteCwd: "/r" },
-      { cwd: "w" },
-      { cwd: "" },
-      { cwd: "/w\n" },
-      { cwd: "/" + "x".repeat(4096) },
-      { target: "t" },
-      { remoteCwd: "/r" },
-      { target: "..", remoteCwd: "/r" },
-      { target: "a b", remoteCwd: "/r" },
-      { target: "t", remoteCwd: "r" },
-      { cwd: "/w", host: "Office" },
-      { cwd: "/w", host: 1 },
-      { cwd: "/w", id: "" },
-      { cwd: "/w", id: "x".repeat(65) },
-    ];
-    for (const b of bad) assert.ok("error" in parseStartSession(b), JSON.stringify(b));
-  });
-});
-
-describe("runStartSession", () => {
-  const session = (path: string) => ({ path, cwd: "/w", id: "s1", title: "", createdAt: "", lastActiveAt: "", model: null, live: null, busy: false, archived: false, origin: "web" }) as SessionSummary;
-  const fake = (over: Partial<StartApi> = {}) => {
-    const calls: unknown[][] = [];
-    const noted: unknown[][] = [];
-    const api: StartApi = {
-      create: async (where, host) => {
-        calls.push([where, host]);
-        return session(host ? "/peer-home/s.jsonl" : "/home/s.jsonl");
-      },
-      hostProblem: (h) => (h === "office" || h === "peer-2" ? null : `${h} isn't linked to this computer.`),
-      noteHost: (path, host) => noted.push([path, host]),
-      ...over,
-    };
-    return { api, calls, noted };
-  };
-
-  test("on this host, a folder: created here, nothing noted", async () => {
-    const f = fake();
-    const r = await runStartSession({ host: undefined, where: "/w/app" }, null, f.api);
-    assert.equal(r.ok, true);
-    assert.deepEqual(f.calls, [["/w/app", null]]);
-    assert.deepEqual(f.noted, []);
-  });
-
-  test("on a linked host, a target and its folder: created there and noted as that host's", async () => {
-    const f = fake();
-    const where = { target: "box-1", remoteCwd: "/home/u/repo" };
-    const r = await runStartSession({ host: undefined, where }, "office", f.api);
-    assert.deepEqual(r.ok && r.host, "office", "an absent host is the caller's (the tab's) host");
-    assert.deepEqual(f.calls, [[where, "office"]]);
-    assert.deepEqual(f.noted, [["/peer-home/s.jsonl", "office"]]);
-    const g = fake();
-    await runStartSession({ host: "peer-2", where: "/w" }, "office", g.api);
-    assert.deepEqual(g.calls, [["/w", "peer-2"]], "a host it names wins: any linked computer");
-    const h = fake();
-    await runStartSession({ host: null, where: "/w" }, "office", h.api);
-    assert.deepEqual(h.calls, [["/w", null]], "null is this computer");
-  });
-
-  test("a host that can't take it, or a server error, is an error and nothing more", async () => {
-    const f = fake();
-    assert.deepEqual(await runStartSession({ host: "gone", where: "/w" }, null, f.api), { ok: false, error: "gone isn't linked to this computer." });
-    assert.deepEqual(f.calls, [], "never sent");
-    const g = fake({ create: async () => Promise.reject(new Error("That folder doesn't exist.")) });
-    assert.deepEqual(await runStartSession({ host: undefined, where: "/nope" }, null, g.api), { ok: false, error: "That folder doesn't exist." });
-    assert.deepEqual(g.noted, []);
-  });
-
-  test("the result message carries the path and host, or the error, and the request's id", async () => {
-    const r = await runStartSession({ host: undefined, where: "/w" }, "office", fake().api);
-    assert.deepEqual(startResultMessage(r, "r1"), { type: START_SESSION_RESULT, ok: true, path: "/peer-home/s.jsonl", host: "office", id: "r1" });
-    assert.deepEqual(startResultMessage(BUSY_RESULT), { type: START_SESSION_RESULT, ok: false, error: "busy" });
-  });
-});
-
-describe("one start at a time, and every start answered", () => {
-  test("the guard answers busy while a start runs, for any caller, and frees itself after", async () => {
-    let release!: () => void;
-    const created: unknown[] = [];
-    const guard = createStartGuard({
-      create: (where) => {
-        created.push(where);
-        return new Promise((r) => (release = () => r({ path: "/s.jsonl" } as SessionSummary)));
-      },
-      hostProblem: () => null,
-      noteHost: () => {},
-    });
-    const first = guard.run({ host: undefined, where: "/a" }, null);
-    assert.equal(guard.busy(), true);
-    assert.deepEqual(await guard.run({ host: undefined, where: "/b" }, null), BUSY_RESULT, "a second caller (the page, another tab) waits its turn");
-    release();
-    assert.equal((await first).ok, true);
-    assert.equal(guard.busy(), false);
-    assert.deepEqual(created, ["/a"], "one session, never two");
-  });
-
-  test("a bad start is marked so its sender still gets an answer", () => {
-    const r = parseStartSession({ cwd: "relative" });
-    assert.ok("error" in r && r.start === true);
-    assert.equal(startResultMessage({ ok: false, error: (r as { error: string }).error }).ok, false);
-  });
-
-  test("this computer's own id is this computer: no peer route, no block", async () => {
-    const calls: unknown[][] = [];
-    const r = await runStartSession({ host: "me", where: "/w" }, null, {
-      create: async (where, host) => {
-        calls.push([where, host]);
-        return { path: "/s.jsonl" } as SessionSummary;
-      },
-      hostProblem: () => "never asked",
-      noteHost: () => assert.fail("not a peer's"),
-      selfId: () => "me",
-    });
-    assert.deepEqual([r.ok, calls], [true, [["/w", null]]]);
-    assert.equal(extTabBlocked({ host: "me" }, [], () => "x", "me"), null);
+describe("tabHolds", () => {
+  test("a tab holds the Host at the host it names; at this computer when that is this computer's own id; nowhere when it names none", () => {
+    assert.equal(tabHolds({ host: null }, "me"), undefined);
+    assert.equal(tabHolds({ host: "me" }, "me"), null);
+    assert.equal(tabHolds({ host: "office" }, "me"), "office");
+    assert.equal(tabHolds({ host: "office" }, null), "office", "mesh off: no own id");
   });
 });
 

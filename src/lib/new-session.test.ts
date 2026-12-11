@@ -324,6 +324,19 @@ test("an extension's tab takes the Host and a built-in tab gives back the one it
   assert.deepEqual(hostForTab(s, builtIn), { host: "peer-b", hold: null });
   // No hold: a built-in tab changes nothing.
   assert.deepEqual(hostForTab({ host: "peer-b", hold: null }, builtIn), { host: "peer-b", hold: null });
+  // A tab naming this computer's own id holds the Host at this computer, like any other named host (tabHolds: null).
+  const self = { ext: true, host: null, holds: true };
+  s = hostForTab({ host: "peer-b", hold: null }, self);
+  assert.deepEqual(s, { host: null, hold: { before: "peer-b" } });
+  assert.deepEqual(hostForTab(s, builtIn), { host: "peer-b", hold: null });
+});
+
+test("an extension's tab is the same strip entry on every Host, so its button (and its focus) survives a Host change", () => {
+  const ext = [{ id: "ext:acme" as const, label: "Office Box", icon: "building" }];
+  const here = tabsForHost(null, ext).find((t) => t.ext);
+  assert.ok(here);
+  assert.equal(tabsForHost("peer-1", ext).find((t) => t.ext), here);
+  assert.equal(tabsForHost(null, ext).find((t) => t.ext), here);
 });
 
 test("each Host keeps its own folder and target: one Host's never shows on another", () => {

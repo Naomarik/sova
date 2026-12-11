@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { SessionSummary } from "../../shared/protocol";
 import { extFrameSrc, extHref, extRouteFromHash, MAXIMIZE, OPEN_NEW_SESSION, OPEN_SESSION, parseExtMessage, RESTORE, ROUTE, subFromExtHash } from "./ext-route";
-import { START_SESSION } from "./start-session";
+import { START_SESSION, START_SESSION_ACK } from "./start-session";
 
 test("extRouteFromHash reads #/ext/<id>, with or without a trailing slash, as the extension's home", () => {
   assert.deepEqual(extRouteFromHash("#/ext/acme"), { id: "acme", sub: null });
@@ -135,7 +135,7 @@ describe("parseExtMessage", () => {
       assert.ok(r && "error" in r, JSON.stringify(hash));
     }
   });
-  test("v1.23: New Session and a start from the page, only from its own frame and this origin", () => {
+  test("v1.23: New Session, a start from the page and its ack, only from its own frame and this origin", () => {
     assert.deepEqual(parse({ data: { type: OPEN_NEW_SESSION, tab: true } }), { kind: "open-new-session", tab: true });
     assert.deepEqual(parse({ data: { type: OPEN_NEW_SESSION } }), { kind: "open-new-session", tab: false });
     assert.ok("error" in (parse({ data: { type: OPEN_NEW_SESSION, tab: "yes" } }) ?? {}));
@@ -145,7 +145,10 @@ describe("parseExtMessage", () => {
     });
     assert.deepEqual(parse({ data: { type: START_SESSION, cwd: "/w/app" } }), { kind: "start-session", request: { host: undefined, where: "/w/app" } });
     assert.ok("error" in (parse({ data: { type: START_SESSION, cwd: "w/app" } }) ?? {}), "a bad start is refused with the reason");
-    for (const data of [{ type: OPEN_NEW_SESSION, tab: true }, { type: START_SESSION, cwd: "/w/app" }]) {
+    assert.deepEqual(parse({ data: { type: START_SESSION_ACK, id: "r1" } }), { kind: "start-ack", id: "r1" });
+    assert.deepEqual(parse({ data: { type: START_SESSION_ACK } }), { kind: "start-ack", id: undefined });
+    assert.ok("error" in (parse({ data: { type: START_SESSION_ACK, id: 1 } }) ?? {}), "a bad ack is refused with the reason");
+    for (const data of [{ type: OPEN_NEW_SESSION, tab: true }, { type: START_SESSION, cwd: "/w/app" }, { type: START_SESSION_ACK, id: "r1" }]) {
       assert.equal(parse({ data, origin: "http://evil.test" }), null, JSON.stringify(data));
       assert.equal(parse({ data, source: other }), null, JSON.stringify(data));
     }

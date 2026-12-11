@@ -75,7 +75,8 @@
       "§app.project-services/merge-verbs",
       "§app.access/your-click",
       "§app.project-setup/land-gate",
-      "§app.merge-queue/names-step"
+      "§app.merge-queue/names-step",
+      "§app.merge-queue/strict-order"
     ],
     "code": [
       "src/lib/merge-queue-card.ts",
@@ -89,12 +90,21 @@
       "src/lib/merge-standing.test.ts",
       "src/lib/merge-review-card.test.ts",
       "src/lib/merge-review-card.ts",
-      "server/merge-queue/view.ts"
+      "server/merge-queue/view.ts",
+      "src/lib/outside-card-rows.ts",
+      "src/lib/transcript-placement.ts",
+      "src/lib/transcript-placement.test.ts",
+      "src/components/ChatView.tsx",
+      "src/components/WatchView.tsx",
+      "src/lib/land-order.ts",
+      "src/lib/land-order.test.ts",
+      "server/merge-queue-strict-ui.integration.test.ts",
+      "server/merge-queue-ui.test.helper.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-08T23:20Z",
-      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
+      "by": "user",
+      "at": "2026-12-10T17:50Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
     }
   },
   "§chat.merge-queue/chat-card": {
@@ -111,7 +121,8 @@
       "§chat.changes/entry",
       "§app.merge-queue/owner",
       "§chat.merge-queue/card-states",
-      "§chat.worktrees/place"
+      "§chat.worktrees/place",
+      "§chat.merge-queue/land-order"
     ],
     "code": [
       "src/lib/merge-queue-card.ts",
@@ -147,12 +158,16 @@
       "src/lib/review-jump.test.ts",
       "src/components/BranchPlaceLine.tsx",
       "src/lib/branch-place.ts",
-      "server/merge-queue/card-port.ts"
+      "server/merge-queue/card-port.ts",
+      "src/lib/transcript-placement.ts",
+      "src/lib/transcript-placement.test.ts",
+      "src/lib/land-order.ts",
+      "src/lib/land-order.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-06T11:11Z",
-      "source": "pi-session:fd53052d-b6da-49f6-a2fa-a2ecdc5c4c43#6b7e9571"
+      "by": "user",
+      "at": "2026-12-10T17:50Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
     }
   },
   "§chat.merge-queue/chat-turns": {
@@ -196,8 +211,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-01T18:55Z",
-      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#b020fe5e"
+      "at": "2026-12-10T12:36Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#368bdb4a"
     }
   },
   "§chat.merge-queue/decision": {
@@ -242,6 +257,44 @@
       "src/components/LandingBar.tsx",
       "src/components/EntryDecision.tsx"
     ]
+  },
+  "§chat.merge-queue/land-order": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§chat.composer/worktrees-control",
+      "§chat.merge-queue/chat-card",
+      "§app.merge-queue/strict-order",
+      "§app.merge-queue/land-set",
+      "§app.merge-queue/reorder"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-10T17:50Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
+    },
+    "code": [
+      "server/merge-queue/cards.ts",
+      "src/lib/merge-queue-card.ts",
+      "src/lib/merge-queue-card.test.ts",
+      "src/components/MergeQueueCard.tsx",
+      "src/lib/outside-card-rows.ts",
+      "src/lib/transcript-placement.ts",
+      "src/lib/transcript-placement.test.ts",
+      "src/components/ChatView.tsx",
+      "src/components/WatchView.tsx",
+      "src/lib/land-order.ts",
+      "src/lib/land-order.test.ts",
+      "src/components/WorktreesModal.tsx",
+      "src/components/SessionDetails.tsx",
+      "server/merge-queue/view.ts",
+      "server/merge-queue/strict.ts",
+      "server/merge-queue-strict-ui.integration.test.ts",
+      "server/merge-queue-ui.test.helper.ts",
+      "src/lib/land-all.ts",
+      "src/lib/land-all.test.ts"
+    ],
+    "evidence": "verified"
   },
   "§chat.merge-queue/names-interview": {
     "kind": "behavior",
@@ -402,12 +455,14 @@
       "server/merge-queue/wire.ts",
       "server/merge-queue/restart.integration.test.ts",
       "server/merge-queue/thread-sandbox.integration.test.ts",
-      "server/merge-queue/cpu-limit.ts"
+      "server/merge-queue/cpu-limit.ts",
+      "server/merge-queue/queue.ts",
+      "server/merge-queue/queue-strict.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T22:28Z",
-      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
+      "at": "2026-12-10T12:36Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#368bdb4a"
     }
   },
   "§chat.merge-queue/thread": {

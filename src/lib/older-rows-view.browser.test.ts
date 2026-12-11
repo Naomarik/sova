@@ -271,3 +271,21 @@ test("a slow file read shows the loading line, held through the chunk above, gon
   assert.equal(v.rows.whole(), true);
   v.dispose();
 });
+
+test("a slow file read that finds nothing above the list ends the loading line too", async () => {
+  let open!: () => void;
+  const gate = new Promise<void>((r) => (open = r));
+  g.fetch = async () => {
+    await gate;
+    return Response.json({ items: branch.slice(2), older: 0, olderSummary: summarize([]) });
+  };
+  const v = keptView();
+  const scroll = v.rows.api.more();
+  await new Promise((r) => setTimeout(r, SLOW_MS + 50));
+  assert.equal(v.rows.api.slow(), true);
+  open();
+  await scroll;
+  assert.equal(v.rows.api.left(), 0);
+  assert.equal(v.rows.api.slow(), false, "no chunk to fetch: the line goes with the read");
+  v.dispose();
+});

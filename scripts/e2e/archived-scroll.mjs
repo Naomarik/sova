@@ -4,8 +4,8 @@
 //
 // An archived chat opens with no socket and reads its file's newest rows at every open, even when the
 // tab keeps rows from an earlier visit. Scrolling to its top reads the older rows from the file, before
-// and after Unarchive, and nothing starts it. A compressed chat opens the same way, read-only: no
-// composer, no Unarchive, and its first row is reached by scrolling.
+// and after Unarchive, and nothing starts it. A compressed chat opens the same way, its first row is
+// reached by scrolling, and its Unarchive unpacks it.
 //
 //   pnpm run build && node scripts/e2e/archived-scroll.mjs
 //
@@ -157,18 +157,15 @@ try {
   await page.reload();
   await open(C);
   await until("the compressed chat's newest row", () => shows("answer 149 of 3"));
-  await check("a compressed chat opens read-only: its rows, the compressed line, no composer, no Unarchive", async () => {
-    assert((await page.locator("[data-testid=compressed-notice]").count()) === 1, "no compressed line");
-    assert((await page.locator("textarea.composer-input").count()) === 0, "a composer is drawn");
-    // Each disabled action says why in the compressed words, never "Unarchive it to send".
+  const unarchiveButton = () => page.locator(".composer-actions button", { hasText: "Unarchive" });
+  await check("a compressed chat opens as an archived one: its rows, Unarchive in place of Send, the compressed reason", async () => {
+    assert((await unarchiveButton().count()) === 1, "no Unarchive in place of Send");
+    // Each disabled action says why: compressed, never only "archived".
     const reasons = await page.locator(".message-action[aria-disabled=true]").evaluateAll((bs) => [...new Set(bs.map((b) => b.title))]);
-    assert(reasons.length > 0 && reasons.every((t) => t.startsWith("This chat is compressed.")), `reasons: ${reasons.join(" | ")}`);
-    // Nowhere on the page: not in place of Send, not the details pane's Unarchive Session.
-    const offered = await page.locator('button:has(.button-label:text-is("Unarchive")), button[aria-label="Unarchive Session"]').evaluateAll((bs) => bs.map((b) => `${b.outerHTML.slice(0, 200)} in ${b.parentElement?.closest("[class]")?.className}`));
-    assert(offered.length === 0, `Unarchive is offered: ${offered.join(" | ")}`);
+    assert(reasons.length > 0 && reasons.every((t) => t === "This chat is compressed. Unarchive it to send."), `reasons: ${reasons.join(" | ")}`);
   });
   if (process.env.SOVA_E2E_SHOT) await page.screenshot({ path: process.env.SOVA_E2E_SHOT });
-  // Its other reads (insight, cards, offers…) are refused quietly: nothing on screen says so.
+  // Its other reads (insight, cards, offers…) are refused while it is compressed, quietly: nothing on screen says so.
   if (process.env.SOVA_E2E_DEBUG) console.log(`refused: ${refused.join(", ")}`);
   await check("…and nothing refused is said in a toast", async () => {
     const toasts = await page.locator(".toast").allInnerTexts();
@@ -178,6 +175,15 @@ try {
   await check("…and scrolling up reaches its first row, with no socket", () => {
     assert(reads(C, "tail") === 1, `tail reads ${reads(C, "tail")}`);
     assert(reads(C, "before") >= 1, `before= reads ${reads(C, "before")}`);
+    assert(socketsTo(C) === 0, `sockets ${socketsTo(C)}`);
+  });
+
+  await unarchiveButton().click();
+  await until("Send in place of Unarchive", async () => (await unarchiveButton().count()) === 0, 60_000);
+  await check("Unarchive unpacks it: listed neither archived nor compressed, its rows still there, nothing started", async () => {
+    const row = (await whenListed(api, [C], "path")).get(C);
+    assert(!row.archived && !row.compressed, JSON.stringify({ archived: row.archived, compressed: row.compressed }));
+    assert(await shows("question 0 of 3"), "the first row went");
     assert(socketsTo(C) === 0, `sockets ${socketsTo(C)}`);
   });
 } finally {

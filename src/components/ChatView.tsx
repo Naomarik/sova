@@ -238,11 +238,6 @@ export interface OverseerSender {
 /** ui_request kinds UiDialog can show; anything else needs the terminal UI. */
 const UI_DIALOG_METHODS = ["select", "confirm", "input", "editor"];
 
-/** A compressed chat's line in the composer's place, and every action's reason (§app.session-list/archive-compression). */
-const COMPRESSED_TITLE = "This chat is compressed.";
-const COMPRESSED_BODY = "You can read it; it no longer runs.";
-const COMPRESSED_WORDS = `${COMPRESSED_TITLE} ${COMPRESSED_BODY}`;
-
 /**
  * Full-duplex chat with a webapp-owned session. When the server refuses to let us write
  * (`busy`: a TUI owns it; `recent`: an unknown process wrote it moments ago), `onRefused` hands
@@ -985,10 +980,10 @@ export function ChatView(props: {
   // FILE_READ_WAIT_MS doesn't hold the socket: it connects naming no row. An archived chat reads
   // the file even with rows kept: nothing else will say what's above them (it opens with no
   // socket). The read is shared with a scroll or jump made meanwhile (lib/older-rows-view).
-  /** Compressed (§app.session-list/archive-compression): archived for good, only ever read. */
-  const compressed = untrack(() => !!props.summary?.()?.compressed);
+  /** Compressed (§app.session-list/archive-compression): an archived chat kept compressed; Unarchive unpacks it. */
+  const compressed = () => !!props.summary?.()?.compressed;
   /** Archived when this view opened: it shows the file's rows and holds no socket (asleep) until it is unarchived and needed. */
-  const archivedAtOpen = untrack(archived) || compressed;
+  const archivedAtOpen = untrack(archived) || untrack(compressed);
   const keptCurrent = !!cached?.items.length && !keptBehind(transcripts.stamp(cacheKey), untrack(() => props.summary?.()?.lastActiveAt));
   const fromFile = !readsFileAtOpen(keptCurrent, archivedAtOpen)
     ? undefined
@@ -2042,8 +2037,7 @@ export function ChatView(props: {
   const started = () => live.entries.length > 0 || !!items()?.some((it) => it.kind === "user" || it.kind === "assistant-text");
   const blocked = (): ComposerReason | null => {
     if (hostGate()) return { icon: "attention", text: "This page can't send to that host." };
-    if (compressed) return { icon: "archive", text: COMPRESSED_WORDS };
-    if (archivedPane()) return { icon: "archive", text: "This session is archived. Unarchive it to send." };
+    if (archivedPane()) return { icon: "archive", text: compressed() ? "This chat is compressed. Unarchive it to send." : "This session is archived. Unarchive it to send." };
     // A baton session (§app.baton/attribution): the operator writes only while holding the baton.
     const baton = batonGate();
     if (baton) return baton;
@@ -3032,16 +3026,6 @@ export function ChatView(props: {
         )}
       </Show>
       <ShellDock bar={shellBar} />
-      {/* A compressed chat (§app.session-list/archive-compression) is only read: no composer (its
-          draft, model and setup reads would each be refused), no Unarchive. */}
-      <Show
-        when={!compressed}
-        fallback={
-          <div class="compressed-notice" data-testid="compressed-notice">
-            <Banner tone="info" icon="archive" title={COMPRESSED_TITLE} body={COMPRESSED_BODY} />
-          </div>
-        }
-      >
       <Show
         when={!hostGate()}
         fallback={<HostSendNotice host={hostOf(props.path)!} reading={hostGate()!} />}
@@ -3146,7 +3130,6 @@ export function ChatView(props: {
         staged={stagedText()}
         heldNotes={heldNotes()}
       />
-      </Show>
       </Show>
       <Show when={showPlaybooks() && !hostGate()}>
         <PlaybooksDialog

@@ -149,9 +149,10 @@ export const NEAR_TOP_VIEWS = 2;
  * - `start`: the first built row's index in the list held;
  * - `left`: rows above the list, as this connection's hello or the file said (null: not yet);
  * - `known`: what was known with the rows the view opened on (kept in the tab, lib/transcript-cache
- *   `keptOlder`), null when nothing says. A kept count only stands while the file hasn't moved since
- *   (ChatView's `keptCurrent`; rows behind their file are read from the file at open), so a kept 0
- *   means the list reaches the top and nothing is asked.
+ *   `keptOlder`), null when nothing says. A kept 0 means the kept rows reach the top of the branch,
+ *   and nothing is asked: a file that moved since (rows behind it are read from the file at open,
+ *   ChatView's `keptCurrent`) gained rows below them, and a rewind or compaction keeps its first
+ *   row; when that read lands, its own count stands over the kept one.
  */
 export function olderStep(v: { start: number; left: number | null; known: number | null; scrollTop: number; clientHeight: number }): "build" | "more" | "none" {
   if (v.scrollTop >= NEAR_TOP_VIEWS * v.clientHeight) return "none";

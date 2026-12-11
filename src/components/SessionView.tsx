@@ -459,8 +459,8 @@ export function SessionView(props: {
       <Show when={updateNeededFor(path) && hostOf(path)}>{(h) => <HostUpdatePage host={h()} />}</Show>
       {/* A Moved row (§app.transport/moved-row): it runs on that device now; no transcript, no composer. */}
       <Show when={!s().compressed && s().moved}>{(m) => <MovedPanel moved={m()} />}</Show>
-      {/* A compressed chat opens read-only as any archived chat (§app.session-list/archive-compression):
-          its rows from the file, no socket; ChatView draws no composer and no Unarchive for it. */}
+      {/* A compressed chat opens as any archived chat (§app.session-list/archive-compression): its rows
+          from the file, no socket, Unarchive in place of Send (it unpacks it). */}
       <Show when={(s().compressed || !s().moved) && (updateNeededFor(path) ? null : viewKey())} keyed>
         {(_key) => {
           const d = decision();

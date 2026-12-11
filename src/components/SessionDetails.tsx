@@ -126,8 +126,7 @@ export function SessionDetails(props: {
                     <Icon name="external" small />
                   </button>
                 </Show>
-                {/* A compressed chat has no Unarchive (§app.session-list/archive-compression). */}
-                <Show when={s().origin === "web" && !s().compressed}>
+                <Show when={s().origin === "web"}>
                   <ArchiveAction
                     session={s()}
                     archived={archived()}

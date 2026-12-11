@@ -158,11 +158,11 @@ try {
   await open(C);
   await until("the compressed chat's newest row", () => shows("answer 149 of 3"));
   const unarchiveButton = () => page.locator(".composer-actions button", { hasText: "Unarchive" });
-  await check("a compressed chat opens as an archived one: its rows, Unarchive in place of Send, the compressed reason", async () => {
+  await check("a compressed chat opens as any archived one: its rows, Unarchive in place of Send, the archived reason", async () => {
     assert((await unarchiveButton().count()) === 1, "no Unarchive in place of Send");
-    // Each disabled action says why: compressed, never only "archived".
+    // Each disabled action says why, in an archived chat's words.
     const reasons = await page.locator(".message-action[aria-disabled=true]").evaluateAll((bs) => [...new Set(bs.map((b) => b.title))]);
-    assert(reasons.length > 0 && reasons.every((t) => t === "This chat is compressed. Unarchive it to send."), `reasons: ${reasons.join(" | ")}`);
+    assert(reasons.length > 0 && reasons.every((t) => t === "This session is archived. Unarchive it to send."), `reasons: ${reasons.join(" | ")}`);
   });
   // Its other reads (insight, cards, offers…) are refused while it is compressed, quietly: nothing on screen says so.
   if (process.env.SOVA_E2E_DEBUG) console.log(`refused: ${refused.join(", ")}`);
@@ -184,6 +184,10 @@ try {
     assert(!row.archived && !row.compressed, JSON.stringify({ archived: row.archived, compressed: row.compressed }));
     assert(await shows("question 0 of 3"), "the first row went");
     assert(socketsTo(C) === 0, `sockets ${socketsTo(C)}`);
+    // The pane flips in place: Send is back and no action says archived.
+    assert((await page.locator(".composer-actions .button-primary").count()) === 1, "no Send");
+    const still = await page.locator(".message-action[aria-disabled=true]").evaluateAll((bs) => bs.filter((b) => b.title.includes("archived")).length);
+    assert(still === 0, `${still} actions still say archived`);
   });
 } finally {
   await ctx.close().catch(() => {});

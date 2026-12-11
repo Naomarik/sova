@@ -980,10 +980,9 @@ export function ChatView(props: {
   // FILE_READ_WAIT_MS doesn't hold the socket: it connects naming no row. An archived chat reads
   // the file even with rows kept: nothing else will say what's above them (it opens with no
   // socket). The read is shared with a scroll or jump made meanwhile (lib/older-rows-view).
-  /** Compressed (§app.session-list/archive-compression): an archived chat kept compressed; Unarchive unpacks it. */
-  const compressed = () => !!props.summary?.()?.compressed;
-  /** Archived when this view opened: it shows the file's rows and holds no socket (asleep) until it is unarchived and needed. */
-  const archivedAtOpen = untrack(archived) || untrack(compressed);
+  /** Archived when this view opened: it shows the file's rows and holds no socket (asleep) until it is unarchived and needed.
+      A compressed chat (§app.session-list/archive-compression) is an archived one, whatever its row says. */
+  const archivedAtOpen = untrack(() => archived() || !!props.summary?.()?.compressed);
   const keptCurrent = !!cached?.items.length && !keptBehind(transcripts.stamp(cacheKey), untrack(() => props.summary?.()?.lastActiveAt));
   const fromFile = !readsFileAtOpen(keptCurrent, archivedAtOpen)
     ? undefined
@@ -2037,7 +2036,8 @@ export function ChatView(props: {
   const started = () => live.entries.length > 0 || !!items()?.some((it) => it.kind === "user" || it.kind === "assistant-text");
   const blocked = (): ComposerReason | null => {
     if (hostGate()) return { icon: "attention", text: "This page can't send to that host." };
-    if (archivedPane()) return { icon: "archive", text: compressed() ? "This chat is compressed. Unarchive it to send." : "This session is archived. Unarchive it to send." };
+    // A compressed chat reads as any archived chat: its Unarchive unpacks it (§app.session-list/archive-compression).
+    if (archivedPane()) return { icon: "archive", text: "This session is archived. Unarchive it to send." };
     // A baton session (§app.baton/attribution): the operator writes only while holding the baton.
     const baton = batonGate();
     if (baton) return baton;

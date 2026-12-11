@@ -6690,3 +6690,23 @@ test("briefing: both modes are what the team's coordinator is told, read when th
 		}
 	} finally { await h.cleanup(); }
 });
+
+test("briefing: the coordinator's roster says which member waits for its brief, and stops saying so once briefed (§app.teams/briefing)", async () => {
+	const h = coordinatedHarness();
+	try {
+		await roleOnlyTeam(h);
+		const roster = (await h.ask("ag_01", { type: "roster" })).text;
+		// The coordinator's own text tells it to brief "every member whose brief is still owed" and calls the row's
+		// word out; the team_add notice says team_roster shows who still waits. So the roster must say it.
+		const line = (role: string) => roster.split("\n").find((l) => new RegExp(` ag_\\d+ ${role} `).test(l)) ?? "";
+		assert.match(line("dev"), /waits for its brief/, `dev's row: ${line("dev")}`);
+		assert.match(line("qa"), /waits for its brief/, `qa's row: ${line("qa")}`);
+		assert.doesNotMatch(line("coordinator"), /waits for its brief/, "the coordinator was created with its task");
+		// Briefing it takes the word away (the same member, its own row).
+		await h.ask("ag_01", { type: "steer", to: "dev", message: "Build the parser." });
+		const after = (await h.ask("ag_01", { type: "roster" })).text;
+		const devAfter = after.split("\n").find((l) => / ag_\d+ dev /.test(l)) ?? "";
+		assert.doesNotMatch(devAfter, /waits for its brief/, `briefed dev's row: ${devAfter}`);
+		assert.match(after.split("\n").find((l) => / ag_\d+ qa /.test(l)) ?? "", /waits for its brief/, "qa still waits");
+	} finally { await h.cleanup(); }
+});

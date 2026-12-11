@@ -284,7 +284,35 @@
    "required": [
     "op"
    ],
-   "properties": "@ac250b5e2e511c68",
+   "properties": "@8cde307687f4faf4",
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "align",
+  "description": "@1234c8a0e32eb81b",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "ops"
+   ],
+   "properties": {
+    "doc": {
+     "type": "string"
+    },
+    "ops": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "op"
+      ],
+      "properties": "@24c80b364267d195",
+      "additionalProperties": false
+     },
+     "minItems": 1
+    }
+   },
    "additionalProperties": false
   }
  },
@@ -349,128 +377,6 @@
    "required": [
     "kind",
     "source"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "record_tour",
-  "description": "@07f380afe95faf0c",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "op": {
-     "type": "string",
-     "enum": [
-      "look",
-      "dry-run",
-      "record",
-      "status",
-      "cancel",
-      "inspect",
-      "check"
-     ]
-    },
-    "script": {
-     "type": "object"
-    },
-    "tourId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    },
-    "source": {
-     "type": "object"
-    },
-    "sites": {
-     "type": "array",
-     "items": {
-      "type": "string"
-     }
-    },
-    "signIn": {
-     "type": "object"
-    },
-    "signInRoute": {
-     "type": "string"
-    },
-    "pages": {
-     "type": "array",
-     "maxItems": 10,
-     "items": {
-      "type": "object"
-     }
-    },
-    "credentials": {
-     "type": "object"
-    },
-    "dryRunId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    },
-    "jobId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    },
-    "capture": {
-     "type": "string",
-     "maxLength": 124
-    },
-    "verification": {
-     "type": "object",
-     "properties": {
-      "overviewReviewed": {
-       "type": "boolean"
-      },
-      "suspiciousCapturesReviewed": {
-       "type": "array",
-       "maxItems": 672,
-       "items": {
-        "type": "string",
-        "maxLength": 124
-       }
-      },
-      "notes": {
-       "type": "string",
-       "minLength": 1,
-       "maxLength": 2000
-      }
-     },
-     "required": [
-      "overviewReviewed",
-      "suspiciousCapturesReviewed",
-      "notes"
-     ],
-     "additionalProperties": false
-    }
-   },
-   "required": [
-    "op"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "show_tour",
-  "description": "Show one of this chat's checked tour editions (tourId, editionId?), only after record_tour's check; it never records. See vis_guide with kind \"tour\".",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "tourId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    },
-    "editionId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    }
-   },
-   "required": [
-    "tourId"
    ],
    "additionalProperties": false
   }

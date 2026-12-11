@@ -14,7 +14,7 @@ export interface RowMenuModel {
   /** Rename…, Regenerate Title and Reset to Original Title; null for a chat Sova names itself,
       which keeps its name (the Agents board's rule): no title rows at all. */
   title: {
-    /** Whether Regenerate Title is offered: never for a compressed chat, whose conversation Sova doesn't open. */
+    /** Whether Regenerate Title is offered: never for a compressed chat, whose conversation Sova only reads. */
     regenerate: boolean;
     /** Regenerate Title's second line, and why it can't run: "" runs (the session's own regenerate isn't in flight). */
     regenerateDesc: string;
@@ -50,13 +50,11 @@ export function rowMenuOf(
         resetDisabled: s.originalTitle === undefined ? "Not renamed." : "",
       };
   const moveDisabled = tiles.groupNote ?? "";
-  const archive: RowMenuModel["archive"] = s.compressed
-    ? // §app.session-list/archive-compression: a compressed chat has no Unarchive.
-      { label: "Unarchive", act: null, disabled: "It is compressed: Sova keeps it for the record and doesn't open it." }
-    : s.moved
-    ? // §app.transport/moved-row: it runs on the other device now.
+  const archive: RowMenuModel["archive"] = s.moved
+    ? // §app.transport/moved-row: it runs on the other device now (its safety copy, compressed or not).
       { label: "Unarchive", act: null, disabled: `It moved to ${s.moved.to}; Move Back brings it here.` }
-    : s.archived
+    : // §app.session-list/archive-compression: Unarchive of a compressed chat unpacks it first.
+      s.archived || s.compressed
     ? { label: "Unarchive", act: "unarchive", disabled: "" }
     : drag.kind === "archive"
       ? { label: "Archive", act: "archive", disabled: "" }

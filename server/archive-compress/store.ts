@@ -19,6 +19,9 @@ export interface CompressedFile {
   gz: string;
   size: number;
   sha256: string;
+  /** The file's mtime when it was compressed (an Unarchive puts it back: a chat's last activity is its file's time).
+      Absent in an entry made before it was kept: the list's lastActiveAt for the conversation, the .gz's own for a helper. */
+  mtimeMs?: number;
 }
 
 export interface CompressedChat {
@@ -157,8 +160,16 @@ export function compressedAt(path: string): CompressedChat | undefined {
 
 export const isCompressedId = (id: string): boolean => index().byId.has(id);
 
-/** The one refusal for a route that would read a compressed chat (§design.copy-deck/archive-compression). */
-export const COMPRESSED_REFUSAL = "This chat is compressed, so Sova doesn't open it.";
+/**
+ * A compressed chat's kept row by its session id or its path, for the reads that may name one (the
+ * Overseer's, session_read's, a peer's): opt-in at each, so the shared lookups (pathOfId, listedSession,
+ * getSessionSummary) and every writer behind them still find no compressed chat.
+ */
+export const compressedRowOfId = (id: string): SessionSummary | undefined => index().byId.get(id)?.row;
+export const compressedRowAt = (path: string): SessionSummary | undefined => index().byPath.get(path);
+
+/** The one refusal for a route that would do more than read a compressed chat (§design.copy-deck/archive-compression). */
+export const COMPRESSED_REFUSAL = "This chat is compressed, so Sova only reads it.";
 
 /** Tests only. */
 export function resetCompressedForTests(): void {

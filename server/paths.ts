@@ -1,6 +1,7 @@
 import { realpathSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { canonicalDeep, isHomeSessionFile, rebaseHomePath } from "./chat-homes/root";
+import { isViewedFile } from "./archive-compress/view";
 import { agentRoot } from "./state-root";
 
 /** Canonical (symlink-free) sessions dir, so every path derived from it is canonical too. Resolved through its
@@ -27,9 +28,10 @@ export function setProjectSessionRoots(provider: () => readonly string[]): void 
 export const extraSessionRoots = (): readonly string[] => [...extraRoots(), ...projectRoots()];
 
 /** A chat home's conversation (`<homes>/<id>/sessions/<file>.jsonl`, §app.chat-homes/new-chats) is a session file too: one
-    string-only shape rule, never a root per home. */
+    string-only shape rule, never a root per home. So is a compressed chat's conversation copy, only inside the read
+    request that reads it (server/archive-compress/view.ts). */
 const isInsideSessions = (p: string) =>
-  (p.startsWith(SESSIONS_DIR + sep) && !p.startsWith(LIVE_DIR + sep)) || isHomeSessionFile(p) || extraSessionRoots().includes(dirname(p));
+  (p.startsWith(SESSIONS_DIR + sep) && !p.startsWith(LIVE_DIR + sep)) || isHomeSessionFile(p) || extraSessionRoots().includes(dirname(p)) || isViewedFile(p);
 
 /**
  * The fs-FREE half of resolveSessionPath: a .jsonl inside SESSIONS_DIR (not live/), with the

@@ -48,6 +48,7 @@ import { closeShare } from "./session-share-presence";
 import { readSessionVisits, visitSummary } from "./visits";
 import { notPageNorProven } from "./mesh/click-proof";
 import { notPage, yourClickBody } from "./page-only";
+import { isReadable } from "./archive-compress/read";
 
 /**
  * The operator's session share routes (§app.session-share/link; shapes in shared/session-share.ts).
@@ -113,7 +114,7 @@ export async function shareInfo(share: ShareRecord, links: ShareLinkRecord[], no
     ...(span ? { span } : {}),
     createdAt: share.createdAt,
     ...(share.stoppedAt ? { stoppedAt: share.stoppedAt } : {}),
-    ...(existsSync(share.sessionPath) ? {} : { missing: true as const }),
+    ...(isReadable(share.sessionPath) ? {} : { missing: true as const }),
     recipients: recipientsOf(share, links, now),
   };
 }

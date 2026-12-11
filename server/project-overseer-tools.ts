@@ -555,7 +555,7 @@ export function projectOverseerTools(host: PoToolHost, redactor: () => Redactor 
         }
         const s = coding.find((x) => x.id === id);
         if (!s) throw new Refusal(`No session ${id} in this project. sova_list_sessions lists them.`);
-        return { content: text(renderTranscript(await host.transcript(s.path), { from: "tail", items: n, chars: 16_000, title: s.title, id: s.id })), details: { id, kind: "coding" } };
+        return { content: text(renderTranscript(await host.transcript(s.path), { from: "tail", items: n, chars: 16_000, title: s.title, id: s.id }).text), details: { id, kind: "coding" } };
       }),
     },
     {

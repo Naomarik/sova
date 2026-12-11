@@ -116,6 +116,8 @@ async function unpackHomeNow(e: CompressedChat): Promise<string> {
   let archiveSize = 0;
   let fd: number | null = null;
   const later: { p: string; e: TarEntry }[] = [];
+  /** The links made so far: nothing is written under one (it could lead outside the temporary folder). */
+  const links: string[] = [];
   try {
     const entries = await readTarGz(e.archive, {
       onArchive: (c) => {
@@ -124,12 +126,16 @@ async function unpackHomeNow(e: CompressedChat): Promise<string> {
       },
       onStart: (x) => {
         const p = inside(tmp, x.name);
+        if (p && links.some((l) => p.startsWith(l + sep))) throw new UnpackError(`${x.name} is under a link; nothing was unpacked.`);
         if (!p) throw new UnpackError(`${x.name} would leave the chat's home; nothing was unpacked.`);
         if (x.name.endsWith("/")) {
           mkdirSync(p, { recursive: true, mode: 0o700 });
         } else {
           mkdirSync(dirname(p), { recursive: true, mode: 0o700 });
-          if (x.link !== undefined) symlinkSync(x.link, p);
+          if (x.link !== undefined) {
+            symlinkSync(x.link, p);
+            links.push(p);
+          }
           else fd = openSync(p, "wx", 0o600);
         }
         later.push({ p, e: x });

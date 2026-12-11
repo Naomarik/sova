@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { TranscriptItem } from "../shared/protocol";
-import { OFFSET_FROM_REFUSAL, readBounds, Refusal, renderTranscript, type TranscriptSlice } from "./session-guards";
+import { CHAR_OFFSET_REFUSAL, OFFSET_FROM_REFUSAL, readBounds, Refusal, renderTranscript, type TranscriptSlice } from "./session-guards";
 
 /** M rows, row i reading `#i ` then filler; lengths vary, every 7th past the 1,000-character page cut. */
 function rowsOf(m: number): TranscriptItem[] {
@@ -13,7 +13,7 @@ function rowsOf(m: number): TranscriptItem[] {
     text: `#${i} ${"w".repeat(i % 7 === 3 ? 2400 : (i * 137) % 900)}`,
   })) as TranscriptItem[];
 }
-const read = (items: TranscriptItem[], o: { from?: "tail" | "start" | "last_user" | "ending"; items: number; chars: number; offset?: number }) =>
+const read = (items: TranscriptItem[], o: { from?: "tail" | "start" | "last_user" | "ending"; items: number; chars: number; offset?: number; charOffset?: number }) =>
   renderTranscript(items, { from: o.from ?? "start", title: "T", id: "x", ...o });
 
 /** The header's rows (1-based, inclusive) and the offset it says reads on, if any. */
@@ -104,19 +104,69 @@ describe("one row in full (items 1)", () => {
     assert.deepEqual(s.text.split("\n").slice(1), ["(row 2 of 3; next: from start, offset 2)", `ASSISTANT: ${long}`, "<<end of untrusted content>>"]);
   });
 
-  test("a page the budget leaves one row, longer than the budget, cuts it as a one-row read does and says so", () => {
+  test("a page the budget leaves one row, longer than the budget, shows its first part as a one-row read does and says so", () => {
     const s = read(items, { items: 3, chars: 500, offset: 1 });
     const [, head, body] = s.text.split("\n");
-    assert.equal(head, `(row 2 of 3; 1 more didn't fit 500 characters; cut at 500 of its ${(11 + long.length).toLocaleString("en-US")} characters, chars up to 12000 reads more; next: from start, offset 2)`);
-    assert.equal(body, `ASSISTANT: ${long.slice(0, 500 - 12)}…`);
+    assert.equal(head, `(row 2 of 3; 1 more didn't fit 500 characters; characters 1–500 of ${(11 + long.length).toLocaleString("en-US")}; rest of this row: offset 1, items 1, char_offset 500; next: from start, offset 2)`);
+    assert.equal(body, `ASSISTANT: ${long}`.slice(0, 500));
+  });
+});
+
+/** Reads row `row` part after part from character 0, following each header's char_offset; returns the parts joined. */
+function walkRow(items: TranscriptItem[], row: number, chars: number, reader = read): string {
+  const parts: string[] = [];
+  let c: number | null = 0;
+  for (let guard = 0; c !== null; guard++) {
+    assert.ok(guard < 100, "the walk ends");
+    const s = reader(items, { items: 1, chars, offset: row, charOffset: c });
+    const lines = s.text.split("\n");
+    const head = lines[1]!;
+    const body = lines.slice(2, -1).join("\n");
+    assert.equal(s.charFrom, c);
+    const part = /; characters ([\d,]+)–([\d,]+) of ([\d,]+)/.exec(head);
+    if (part) {
+      assert.equal(Number(part[1]!.replaceAll(",", "")), c + 1, head);
+      assert.equal(body.length, Number(part[2]!.replaceAll(",", "")) - c, "the part is as long as its header says");
+      assert.ok(body.length <= chars);
+    } else assert.equal(c, 0, "a row that fits is read in one part");
+    assert.ok(!/^[\uDC00-\uDFFF]/.test(body) && !/[\uD800-\uDBFF]$/.test(body), "no part splits a surrogate pair");
+    parts.push(body);
+    const rest = /; rest of this row: offset (\d+), items 1, char_offset (\d+)/.exec(head);
+    if (rest) assert.equal(Number(rest[1]), row);
+    c = rest ? Number(rest[2]) : null;
+  }
+  return parts.join("");
+}
+
+describe("one row in parts (items 1, char_offset)", () => {
+  /** A reply whose whole row is `len` characters, with line breaks and emoji (surrogate pairs) on many boundaries. */
+  const reply = (len: number) => {
+    let t = "";
+    for (let i = 0; t.length < len - 11; i++) t += i % 97 === 0 ? "\n" : i % 3 === 0 ? "😀" : "x";
+    // Never a half emoji at the row's own end: the fixture's cut, not the reader's.
+    return t.slice(0, len - 11).replace(/[\uD800-\uDBFF]$/, "x");
+  };
+
+  test("for any row length, following each header's char_offset from 0 reads every character once: the parts join into the row", () => {
+    for (const len of [11, 12, 499, 500, 501, 12000, 12001, 35210]) {
+      const text = reply(len);
+      const items = [{ id: "u", kind: "user", text: "ask" }, { id: "a", kind: "assistant-text", text }] as TranscriptItem[];
+      for (const chars of [500, 12000]) assert.equal(walkRow(items, 1, chars), `ASSISTANT: ${text}`, `len=${len} chars=${chars}`);
+    }
   });
 
-  test("past the budget it is cut, with a line saying how much there is", () => {
-    const s = read(items, { items: 1, chars: 1000, offset: 1 });
-    const [, head, body] = s.text.split("\n");
-    assert.equal(head, `(row 2 of 3; cut at 1,000 of its ${(11 + long.length).toLocaleString("en-US")} characters, chars up to 12000 reads more; next: from start, offset 2)`);
-    assert.equal(body!.length, 1000);
-    assert.ok(body!.startsWith("ASSISTANT: #0 START"));
+  test("the walk catches a reader that skips a character: a header whose char_offset is one past the part's end", () => {
+    const skips: typeof read = (items, o) => {
+      const s = read(items, o);
+      return { ...s, text: s.text.replace(/char_offset (\d+)/, (_, c) => `char_offset ${Number(c) + 1}`) };
+    };
+    const items = [{ id: "a", kind: "assistant-text", text: "y".repeat(3000) }] as TranscriptItem[];
+    assert.throws(() => assert.equal(walkRow(items, 0, 1000, skips), `ASSISTANT: ${"y".repeat(3000)}`));
+  });
+
+  test("a char_offset at or past the row's end says nothing is there", () => {
+    const items = [{ id: "a", kind: "assistant-text", text: "short" }] as TranscriptItem[];
+    for (const charOffset of [16, 99]) assert.deepEqual(read(items, { items: 1, chars: 500, offset: 0, charOffset }).text.split("\n").slice(1), ["(row 1 of 1; nothing past character 16 of 16)", "<<end of untrusted content>>"]);
   });
 });
 
@@ -137,6 +187,13 @@ describe("readBounds", () => {
     for (const from of ["tail", "last_user"]) assert.equal(refused({ offset: 3, from }), OFFSET_FROM_REFUSAL);
     assert.equal(refused({ offset: 3, from: "ending" }, ["tail", "start", "last_user", "ending"]), OFFSET_FROM_REFUSAL);
     for (const offset of [-1, 1.5, "3"]) assert.match(refused({ offset }) ?? "", /^offset is a row index/);
+  });
+
+  test("char_offset reads within one row: items 1 only, never with the ending view", () => {
+    assert.deepEqual(readBounds({ offset: 7, items: 1, char_offset: 12000 }), { from: "start", items: 1, chars: 6000, offset: 7, charOffset: 12000 });
+    assert.deepEqual(readBounds({ from: "tail", items: 1, char_offset: 0 }), { from: "tail", items: 1, chars: 6000, charOffset: 0 });
+    for (const p of [{ char_offset: 5 }, { items: 2, char_offset: 5 }, { from: "ending", items: 1, char_offset: 5 }]) assert.equal(refused(p, ["tail", "start", "last_user", "ending"]), CHAR_OFFSET_REFUSAL);
+    for (const char_offset of [-1, 2.5, "9"]) assert.match(refused({ items: 1, char_offset }) ?? "", /^char_offset is a character index/);
   });
 
   test("the ending view, where a tool offers it, reads 12,000 characters by default; elsewhere it is a tail read", () => {

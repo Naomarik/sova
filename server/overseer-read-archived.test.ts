@@ -32,9 +32,9 @@ after(async () => {
 });
 
 const ROWS = 60;
-/** Row 37 is a reply past the 1,000-character page cut, with a marker at its very end. */
+/** Row 37 is a reply far past what one read shows (12,000 characters), with a marker at its very end. */
 const LONG = 37;
-const longText = `#${LONG} START ${"q".repeat(4000)} THE-END`;
+const longText = `#${LONG} START ${"q".repeat(30000)} THE-END`;
 
 /** A chat of ROWS rows (user and reply in turn), archived. */
 function archivedChat(path: string, id: string): void {
@@ -89,7 +89,8 @@ const sessionRead = sessionPowersTools({ sessionId: "reader", cwd: "/elsewhere",
 const readers = {
   sova_read_session: async (_where: string, p: Record<string, unknown>) => textOf(await overseerRead.execute("tc", p as never, undefined, undefined, undefined as never)),
   session_read: async (_where: string, p: Record<string, unknown>) => textOf(await sessionRead.execute("tc", p as never, undefined, undefined, undefined as never)),
-  "a peer's read": async (where: string, p: Record<string, unknown>) => (await renderPeerRead(paths[where]!, p as never)).text,
+  "a peer's read": async (where: string, { char_offset, ...p }: Record<string, unknown>) =>
+    (await renderPeerRead(paths[where]!, { ...p, ...(char_offset !== undefined ? { charOffset: char_offset } : {}) } as never)).text,
 };
 
 describe("reading an archived chat in full", () => {
@@ -116,8 +117,18 @@ describe("reading an archived chat in full", () => {
         const page = await run(where, { session: id, offset: 30, items: 10 });
         assert.match(page, new RegExp(`… \\[cut; offset ${LONG}, items 1 reads it whole\\]`), "a page cuts the long row and names its offset");
         assert.ok(!page.includes("THE-END"));
-        const one = await run(where, { session: id, offset: LONG, items: 1, chars: 12000 });
-        assert.ok(one.includes(`ASSISTANT: ${longText}\n`), "one row, whole");
+        // The long row whole, part by part: each header's char_offset reads on.
+        const parts: string[] = [];
+        let c: number | null = 0;
+        while (c !== null) {
+          const out = await run(where, { session: id, offset: LONG, items: 1, chars: 12000, char_offset: c });
+          const lines = out.split("\n");
+          parts.push(lines.slice(2, -1).join("\n"));
+          const rest = /; rest of this row: offset \d+, items 1, char_offset (\d+)/.exec(lines[1]!);
+          c = rest ? Number(rest[1]) : null;
+        }
+        assert.equal(parts.length, 3);
+        assert.equal(parts.join(""), `ASSISTANT: ${longText}`, "the long row whole, every character once");
         // A compressed chat's mark is its kept row (a homed chat's own mark went with its home folder).
         if (where.endsWith("compressed")) assert.equal(compressedAt(paths[where]!)?.row.archived, true, "still compressed and archived");
         else assert.ok(isArchived(id), "still archived");

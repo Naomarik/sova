@@ -76,6 +76,8 @@ export interface TranscriptSlice {
   text: string;
   from: number;
   total: number;
+  /** A one-row read: the character of that row its text starts at (char_offset), for paging within the row. */
+  charFrom?: number;
 }
 
 /** A row longer than this is cut in a page of several rows; a one-row read shows it whole up to `chars`. */
@@ -88,11 +90,13 @@ const num = (n: number) => n.toLocaleString("en-US");
  * A page is a run of consecutive rows: `offset` (with from start) is the 0-based index of its first row,
  * and its header names them ("rows a–b of n") and the offset that reads on, so reading page after page
  * visits every row once. Rows that don't fit `chars` are dropped from the far end and are the next page's.
- * A one-row page (items 1) shows the row whole up to `chars`, past the 1,000-character cut a longer page makes.
+ * A one-row page (items 1) shows the row whole up to `chars`, past the 1,000-character cut a longer page makes;
+ * a row longer than that is read in parts: `charOffset` is the character the part starts at, and the header
+ * names the characters shown and the char_offset that reads on, so the parts join back into the whole row.
  */
 export function renderTranscript(
   items: TranscriptItem[],
-  opts: { from: ReadFrom; items: number; chars: number; title: string; id: string; offset?: number },
+  opts: { from: ReadFrom; items: number; chars: number; title: string; id: string; offset?: number; charOffset?: number },
 ): TranscriptSlice {
   const lines: string[] = [];
   /** Each row's whole text before the row cap: the ending view keeps its final reply whole. */
@@ -149,17 +153,22 @@ export function renderTranscript(
   if (n === 0) return { text: wrap("(nothing to show)"), from: a, total: 0 };
   if (a >= n) return { text: wrap(`(nothing past row ${n} of ${n})`), from: a, total: n };
   const next = (b: number) => (b < n ? `; next: from start, offset ${b}` : "");
-  /** A row past the budget: its start, and the header's line saying how much of it there is. */
-  const cutRow = (i: number) => {
+  /** Row i from character `c`, as much as the budget holds: the part, and the header's words for it. The part is
+      exact (nothing added), so the parts a reader walks join back into the row; a surrogate pair is never split. */
+  const rowPart = (i: number, c: number) => {
     const row = whole[i]!;
-    if (row.length <= opts.chars) return { body: row, note: "" };
-    const note = `; cut at ${num(opts.chars)} of its ${num(row.length)} characters${opts.chars < 12000 ? ", chars up to 12000 reads more" : ""}`;
-    return { body: `${row.slice(0, opts.chars - 1)}…`, note };
+    if (c === 0 && row.length <= opts.chars) return { body: row, note: "" };
+    if (c >= row.length) return { body: "", note: `; nothing past character ${num(row.length)} of ${num(row.length)}` };
+    let end = Math.min(row.length, c + opts.chars);
+    if (end < row.length && end > c + 1 && /[\uD800-\uDBFF]/.test(row[end - 1]!)) end--;
+    const rest = end < row.length ? `; rest of this row: offset ${i}, items 1, char_offset ${end}` : "";
+    return { body: row.slice(c, end), note: `; characters ${num(c + 1)}–${num(end)} of ${num(row.length)}${rest}` };
   };
   if (size === 1) {
-    // One row, whole up to the budget (a long reply from the middle, quoted exactly).
-    const { body, note } = cutRow(a);
-    return { text: wrap(`(row ${a + 1} of ${n}${note}${next(a + 1)})`, body), from: a, total: n };
+    // One row, whole within the budget, or the part from charOffset (a long reply from the middle, quoted exactly).
+    const c = Math.max(0, Math.trunc(opts.charOffset ?? 0));
+    const { body, note } = rowPart(a, c);
+    return { text: wrap(`(row ${a + 1} of ${n}${note}${next(a + 1)})`, ...(body ? [body] : [])), from: a, total: n, charFrom: c };
   }
   let b = Math.min(n, a + size);
   // Keep within the char budget, dropping from the far end (the start for a tail read): the rows shown
@@ -173,8 +182,8 @@ export function renderTranscript(
   }
   const fit = dropped ? `; ${dropped} more didn't fit ${num(opts.chars)} characters` : "";
   const earlier = tail && a > 0 ? `; earlier: from start, offset ${Math.max(0, a - size)}` : "";
-  // One row left that is itself past the budget: cut as a one-row read cuts it, saying so.
-  const lone = b - a === 1 && lines[a]!.length > opts.chars ? cutRow(a) : null;
+  // One row left that is itself past the budget: its first part, as a one-row read shows it.
+  const lone = b - a === 1 && lines[a]!.length > opts.chars ? rowPart(a, 0) : null;
   const rows = b - a === 1 ? `row ${a + 1}` : `rows ${a + 1}–${b}`;
   const head = `(${rows} of ${n}${fit}${lone?.note ?? ""}${earlier}${next(b)})`;
   return { text: wrap(head, lone ? lone.body : lines.slice(a, b).join("\n")), from: a, total: n };
@@ -244,17 +253,18 @@ function renderEnding(lines: string[], whole: string[], lastUser: number, lastRe
 }
 
 /** The offset's one refusal: it reads from the start, never from the end or the last user message. */
+export const CHAR_OFFSET_REFUSAL = "char_offset reads within one row: set items 1 (with offset for the row), never with from ending.";
 export const OFFSET_FROM_REFUSAL = "offset counts rows from the start: leave from out (or set it to start) to read from a position.";
 
 /**
  * The read bounds every transcript-reading tool takes (at most 40 rows and 12,000 characters; the ending view,
  * where offered, 12,000 by default). `offset` (a row index, 0 or more) reads from that row and implies from start;
- * with another from it is refused.
+ * with another from it is refused. `char_offset` (a character index) reads a one-row read's row from there: items 1 only.
  */
 export function readBounds(
-  p: { from?: unknown; items?: unknown; chars?: unknown; offset?: unknown },
+  p: { from?: unknown; items?: unknown; chars?: unknown; offset?: unknown; char_offset?: unknown },
   forms: readonly ReadFrom[] = ["tail", "start", "last_user"],
-): { from: ReadFrom; items: number; chars: number; offset?: number } {
+): { from: ReadFrom; items: number; chars: number; offset?: number; charOffset?: number } {
   const n = (v: unknown, d: number) => (typeof v === "number" && Number.isFinite(v) ? Math.round(v) : d);
   const named = forms.includes(p.from as ReadFrom) ? (p.from as ReadFrom) : undefined;
   let offset: number | undefined;
@@ -264,11 +274,19 @@ export function readBounds(
     offset = p.offset;
   }
   const from = offset !== undefined ? "start" : (named ?? "tail");
+  const items = Math.min(40, Math.max(1, n(p.items, 20)));
+  let charOffset: number | undefined;
+  if (p.char_offset !== undefined && p.char_offset !== null) {
+    if (typeof p.char_offset !== "number" || !Number.isInteger(p.char_offset) || p.char_offset < 0) throw new Refusal("char_offset is a character index: a whole number, 0 or more.");
+    if (from === "ending" || items !== 1) throw new Refusal(CHAR_OFFSET_REFUSAL);
+    charOffset = p.char_offset;
+  }
   return {
     from,
-    items: Math.min(40, Math.max(1, n(p.items, 20))),
+    items,
     chars: Math.min(12000, Math.max(500, n(p.chars, from === "ending" ? 12000 : 6000))),
     ...(offset !== undefined ? { offset } : {}),
+    ...(charOffset !== undefined ? { charOffset } : {}),
   };
 }
 

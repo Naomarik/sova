@@ -777,13 +777,15 @@ const host: OverseerToolHost = {
  */
 export async function renderPeerRead(
   path: string,
-  opts: { from?: string; items?: number; chars?: number; offset?: number } = {},
+  opts: { from?: string; items?: number; chars?: number; offset?: number; charOffset?: number } = {},
   redactor: () => Redactor = serverRedactor,
 ): Promise<PeerLinkRead> {
   const s = (await getSessionSummary(path)) ?? compressedRowAt(path);
   const title = s?.title ?? "Untitled";
   const items = await allRows(await readablePath(path));
-  const offset = opts.offset !== undefined && Number.isInteger(opts.offset) && opts.offset >= 0 ? opts.offset : undefined;
+  const whole = (v: number | undefined) => (v !== undefined && Number.isInteger(v) && v >= 0 ? v : undefined);
+  const offset = whole(opts.offset);
+  const charOffset = whole(opts.charOffset);
   // An offset reads from the start (the asking host refuses it with another from).
   const slice = renderTranscript(items, {
     from: offset !== undefined ? "start" : opts.from === "start" || opts.from === "last_user" ? opts.from : "tail",
@@ -792,10 +794,17 @@ export async function renderPeerRead(
     title,
     id: s?.id ?? idOf(path),
     ...(offset !== undefined ? { offset } : {}),
+    ...(charOffset !== undefined ? { charOffset } : {}),
   });
   // No contact of an org's roster leaves either (§app.overseer/org-projection), as no secret does.
   const contact = contactRedactor();
-  return { text: contact.text(redactor().redact(slice.text)), from: slice.from, total: slice.total, title: contact.text(redactor().redact(title)) };
+  return {
+    text: contact.text(redactor().redact(slice.text)),
+    from: slice.from,
+    total: slice.total,
+    ...(slice.charFrom !== undefined ? { charFrom: slice.charFrom } : {}),
+    title: contact.text(redactor().redact(title)),
+  };
 }
 
 /**

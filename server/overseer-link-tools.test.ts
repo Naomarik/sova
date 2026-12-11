@@ -233,6 +233,17 @@ describe("sova_read_session with host", () => {
     assert.equal(old.remote.length, 1, "a refused from never reaches the peer");
   });
 
+  test("char_offset reads on within one long row: passed to the peer, its part shown when it starts there; a peer that answers no charFrom (an older Sova) is refused", async () => {
+    const rows = [{ id: "a", kind: "assistant-text", text: "z".repeat(20000) }] as TranscriptItem[];
+    const part = renderTranscript(rows, { from: "start", offset: 0, charOffset: 6000, items: 1, chars: 6000, title: "Remote work", id: "r1" });
+    const h = harness({ peerRoutes: { "GET /api/peer/links/read": [200, { ...part, title: "Remote work" }] } });
+    const out = await h.run("sova_read_session", { host: "vps", session: "r1", offset: 0, items: 1, char_offset: 6000 });
+    assert.match(out.text, /\(row 1 of 1; characters 6,001–12,000 of 20,011; rest of this row: offset 0, items 1, char_offset 12000\)\nz{6000}\n/);
+    assert.equal(new URL(`http://x${h.remote[0]!.path}`).searchParams.get("char_offset"), "6000");
+    const old = harness({ peerRoutes: { "GET /api/peer/links/read": [200, { text: slice, from: 0, total: 1, title: "Remote work" }] } });
+    assert.match((await old.run("sova_read_session", { host: "vps", session: "r1", offset: 0, items: 1, char_offset: 6000 })).text, /^ERROR: VPS \(vps\) runs an older Sova that can't read within a row \(char_offset\)/);
+  });
+
   test("reads a peer this host grants nothing: the read is the peer's grant to this host, never this host's", async () => {
     // The mesh here lists no peer, so this host shares nothing with vps (its grant is none).
     assert.equal(mayShareWith("vps", "links"), false);
@@ -425,5 +436,8 @@ describe("renderPeerRead (this host answering a peer's read)", () => {
     const mid = await renderPeerRead(path, { from: "tail", offset: 10, items: 5 }, redactor);
     assert.deepEqual([mid.from, mid.total], [10, 30]);
     assert.match(mid.text, /\(rows 11–15 of 30; next: from start, offset 15\)\nUSER: #10\n/);
+    const part = await renderPeerRead(path, { offset: 3, items: 1, chars: 500, charOffset: 2 }, redactor);
+    assert.deepEqual([part.from, part.charFrom], [3, 2]);
+    assert.match(part.text, /\n\(row 4 of 30; characters 3–8 of 8; next: from start, offset 4\)\nER: #3\n<<end of untrusted content>>$/);
   });
 });

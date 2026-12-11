@@ -274,3 +274,30 @@ describe("a Transport of a compressed chat", () => {
     }
   });
 });
+
+describe("an act with a big body", () => {
+  test("naming a compressed chat is refused (the guard scans a body it doesn't parse); naming another chat passes", async () => {
+    const id = "019a0000-0000-7000-8000-0000000f5001";
+    const packed = await archivedChat("home", id);
+    await compress(packed.path);
+    const other = await archivedChat("files", "019a0000-0000-7000-8000-0000000f5002");
+    const big = "x".repeat(70 * 1024);
+    // The path field after the text, so only a scan of the whole body finds it.
+    const raw = (path: string) => `{"text":${JSON.stringify(big)},"path":${JSON.stringify(path)}}`;
+    const put = (path: string) =>
+      app.request("/api/sessions/draft", { method: "PUT", headers: { "Content-Type": "application/json", "Content-Length": String(Buffer.byteLength(raw(path))) }, body: raw(path) });
+    const refused = await put(packed.path);
+    assert.equal(refused.status, 409);
+    assert.deepEqual(await refused.json(), { error: "That session is archived; unarchive it first.", code: "archived" });
+    assert.ok(compressedChats()[id] && !existsSync(packed.path));
+    const passed = await put(other.path);
+    assert.equal(passed.status, 200, await passed.text());
+    assert.equal(JSON.parse((await call("GET", `/api/sessions/draft?path=${encodeURIComponent(other.path)}`)).body).text, big);
+  });
+
+  test("the scan finds each path field, as a string or a list, and never one inside a string", async () => {
+    const { namedFields } = await import("./guard");
+    const text = JSON.stringify({ note: 'a "path": "/not/this.jsonl" in words', paths: ["/a.jsonl", "/b.jsonl"], nested: { sessionId: "s1" }, sessionPath: "/c.jsonl" });
+    assert.deepEqual(namedFields(text), [["/a.jsonl", "/b.jsonl"], "s1", "/c.jsonl"]);
+  });
+});

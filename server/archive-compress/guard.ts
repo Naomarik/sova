@@ -29,8 +29,25 @@ import { type CompressedView, endView, withView } from "./view";
 const ALLOWED = new Set(["/api/sessions/cleanup", "/api/sessions/archive"]);
 const OWN_ACTS = new Set(["POST /api/transport"]);
 const READS = new Set(["/api/transcript", "/api/transcript/tool"]);
-/** The largest JSON body read for a path. */
+/** The largest JSON body parsed whole for its path fields; a bigger one is scanned for them (namedFields). */
 const BODY_CAP = 64 * 1024;
+/** The body fields that name a chat. */
+const PATH_FIELDS = ["path", "paths", "session", "sessionId", "sessionPath"] as const;
+const FIELD_RE = /"(path|paths|session|sessionId|sessionPath)"\s*:\s*("(?:[^"\\]|\\.)*"|\[(?:[^\]"]|"(?:[^"\\]|\\.)*")*\])/g;
+
+/** The values of every path field in a JSON text, found without parsing it whole. Inside a JSON string a quote is
+    always escaped, so a match is a real key (of the body, or of an object in it). */
+export function namedFields(text: string): unknown[] {
+  const out: unknown[] = [];
+  for (const m of text.matchAll(FIELD_RE)) {
+    try {
+      out.push(JSON.parse(m[2]!));
+    } catch {
+      // not a value: left out
+    }
+  }
+  return out;
+}
 
 /** The compressed chat a value names (a session id, or a path of one of its files), if any. */
 function compressedOf(raw: string): CompressedChat | undefined {
@@ -126,17 +143,21 @@ export function compressedGuard(): MiddlewareHandler {
     const named = new Map<string, CompressedChat>();
     for (const values of Object.values(c.req.queries())) compressedNamed(values, named);
     const type = c.req.header("content-type") ?? "";
-    // A path field never needs much: a big body (an upload, a long draft) is never parsed twice.
-    const length = Number(c.req.header("content-length") ?? "0");
-    if (!read && type.includes("application/json") && !(length > BODY_CAP)) {
-      let body: unknown = null;
-      try {
-        body = JSON.parse(await c.req.raw.clone().text());
-      } catch {
-        // the route answers a bad body itself
+    if (!read && type.includes("application/json")) {
+      const text = await c.req.raw.clone().text();
+      // A big body (a long draft) is never parsed twice: its path fields are found by a scan instead (failing closed:
+      // the same key in a nested object counts too).
+      if (text.length > BODY_CAP) for (const v of namedFields(text)) compressedNamed(v, named);
+      else {
+        let body: unknown = null;
+        try {
+          body = JSON.parse(text);
+        } catch {
+          // the route answers a bad body itself
+        }
+        const b = body as Record<string, unknown> | null;
+        if (b && typeof b === "object") for (const k of PATH_FIELDS) compressedNamed(b[k], named);
       }
-      const b = body as { path?: unknown; paths?: unknown; session?: unknown; sessionId?: unknown; sessionPath?: unknown } | null;
-      if (b && typeof b === "object") for (const v of [b.path, b.paths, b.session, b.sessionId, b.sessionPath]) compressedNamed(v, named);
     }
     if (named.size === 0) return next();
     if (!read) return c.json({ error: ARCHIVED_REFUSAL, code: "archived" }, 409);

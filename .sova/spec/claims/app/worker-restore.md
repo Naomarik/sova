@@ -28,7 +28,9 @@ read anywhere, so a session file that has only those shows no record for that wo
   last resumed; the older Claude Code session a resume continued it from (`continuedFrom`, its
   backend and transcript reference, §app.worker-restore/resume); and, once it ends, its status,
   end time and error.
-- **When it is written**: at spawn and at each new task (status running); when the backend
+- **When it is written**: at spawn and at each new task (status running) — a team member created
+  with its role and no task is written waiting, with no task preview, because nothing runs it until
+  its brief (§app.teams/briefing); when the backend
   first reports the transcript identity; at each settle (status waiting, with the usage snapshot
   as of that settle, the task's outcome, and the key of the run that settled (`settleKey`) and its final message's entry (`settleEntryId`), written with the settle's announcement, so a parent that picks a worker back up announces each settle once); at the end (done, error or killed; `lost` appears only in records a detached host wrote before workers became chat processes, and reads as interrupted); and at a resume, which clears the ended fields and records the status as waiting. Nothing else is
   appended per turn, so a busy worker does not grow the parent's file per message.
@@ -96,7 +98,9 @@ or why it can't be resumed).
   comes back **interrupted**: status `restored` with the time it was interrupted
   (`interruptedAt`: its last transcript activity or its last record, whichever is later), and its unfinished turn stays as the
   transcript left it. So does one recorded as lost or with no known state. A worker that was
-  idle comes back `restored` with no interrupted time. The chip reads "Restored", or "Interrupted" (warn) when there is an interrupted time. None of them reads Working or Starting, pulses, or counts as working.
+  idle comes back `restored` with no interrupted time, and so does a team member that never ran,
+  waiting for its brief (§app.teams/briefing): it is recorded as idle at its creation, so its record
+  comes back Restored, never Interrupted. The chip reads "Restored", or "Interrupted" (warn) when there is an interrupted time; a team member's own row keeps saying Waiting for brief while it has no brief (§app.subagents-pane/worker-rows). None of them reads Working or Starting, pulses, or counts as working.
 - **Resumable either way.** An ended worker and an interrupted one alike can be resumed on demand
   when its backend's adapter declares native resume, and an older native Claude Code worker too,
   which continues on Sova's tools in a new session (§app.worker-restore/resume).

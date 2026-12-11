@@ -776,6 +776,21 @@
       "src/lib/background-jobs.browser.test.ts"
     ]
   },
+  "§design.copy-deck/subagents-view": {
+    "kind": "note",
+    "requires": [
+      "§design.copy-deck/subagents-pane"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/components/SubagentPane.tsx",
+      "src/components/TeamInbox.tsx",
+      "src/lib/team-inbox.ts",
+      "src/lib/insights.ts",
+      "src/lib/workers.ts"
+    ]
+  },
   "§design.copy-deck/time-spent": {
     "kind": "note",
     "authority": "accepted",

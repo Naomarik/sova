@@ -1,20 +1,14 @@
 {
   "§chat.mode-menu/delegate-teams": {
-    "kind": "behavior",
-    "requires": [
-      "§app/teams",
-      "§teams/defaults",
-      "§app.teams/running-limit",
-      "§app.teams/seats",
-      "§chat.alignment/model",
-      "§chat.alignment-review/route",
-      "§chat.alignment/document",
-      "§app.project-assistant/feature-chats"
-    ],
+    "agreed": {
+      "at": "2026-12-09T23:19Z",
+      "by": "user",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#5f5cc19a"
+    },
     "authority": "accepted",
-    "evidence": "reviewed",
     "code": [
       "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/subagents/briefing.ts",
       "pi-config/extensions/mode/minor.ts",
       "pi-config/extensions/mode/align-tool.ts",
       "pi-config/extensions/mode/align.ts",
@@ -30,11 +24,18 @@
       "pi-config/extensions/subagents/index.test.ts",
       "server/modes/engine-rules.test.ts"
     ],
-    "agreed": {
-      "by": "user",
-      "at": "2026-12-09T23:19Z",
-      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#5f5cc19a"
-    }
+    "evidence": "unreviewed",
+    "kind": "behavior",
+    "requires": [
+      "§app/teams",
+      "§teams/defaults",
+      "§app.teams/running-limit",
+      "§app.teams/seats",
+      "§chat.alignment/model",
+      "§chat.alignment-review/route",
+      "§chat.alignment/document",
+      "§app.project-assistant/feature-chats"
+    ]
   },
   "§chat.mode-menu/how-a-switch-reaches-the-chat": {
     "kind": "behavior",
@@ -585,6 +586,20 @@
       "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
     }
   },
+  "§chat.mode-menu/team-briefs": {
+    "authority": "accepted",
+    "code": [
+      "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/slim.ts",
+      "pi-config/extensions/mode/modes.test.ts"
+    ],
+    "evidence": "unreviewed",
+    "kind": "behavior",
+    "requires": [
+      "§app/teams"
+    ]
+  },
   "§chat.mode-menu/terminal": {
     "kind": "behavior",
     "requires": [
@@ -665,20 +680,16 @@
     "evidence": "verified"
   },
   "§chat.mode-menu/workers": {
-    "kind": "behavior",
-    "requires": [
-      "§chat.mode-menu/how-a-switch-reaches-the-chat",
-      "§chat.sandbox/workers",
-      "§chat.worktrees/worktree-config",
-      "§app.worker-restore/resume",
-      "§app.subagents-pane/transcript-view",
-      "§chat.create-mode/delegate-parity"
-    ],
+    "agreed": {
+      "at": "2026-11-13T03:00Z",
+      "by": "user",
+      "source": "pi-session:01a1d023-6988-7481-af78-b02082042586#71ebdfba"
+    },
     "authority": "accepted",
-    "evidence": "reviewed",
     "code": [
       "pi-config/extensions/mode/minor.ts",
       "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/subagents/briefing.ts",
       "pi-config/extensions/mode/events.ts",
       "pi-config/extensions/mode/README.md",
       "pi-config/extensions/subagents/index.ts",
@@ -706,11 +717,16 @@
       "server/harness/pi/modes.ts",
       "server/modes/engine-project-tools.integration.test.ts"
     ],
-    "agreed": {
-      "by": "user",
-      "at": "2026-11-13T03:00Z",
-      "source": "pi-session:01a1d023-6988-7481-af78-b02082042586#71ebdfba"
-    }
+    "evidence": "unreviewed",
+    "kind": "behavior",
+    "requires": [
+      "§chat.mode-menu/how-a-switch-reaches-the-chat",
+      "§chat.sandbox/workers",
+      "§chat.worktrees/worktree-config",
+      "§app.worker-restore/resume",
+      "§app.subagents-pane/transcript-view",
+      "§chat.create-mode/delegate-parity"
+    ]
   },
   "§chat/mode-menu": {
     "kind": "surface",

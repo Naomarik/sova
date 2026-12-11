@@ -502,7 +502,10 @@ for a hidden chat, and Search and Read by §app.web-search/who-gets; each, hidde
 opens it the way it opens any chat. A worker chat has exactly the built-in tools its loadout lists:
 the rest are excluded and the listed ones are on (no list keeps pi's default set). The parent never starts a worker's process and never talks to
 it directly: the server passes it the parent's task, steers, follow-ups, aborts and stops, and
-passes its events back. A worker never runs inside the server's process.
+passes its events back. A worker never runs inside the server's process. The one worker with no
+process at first is a team member created with its role and no instruction yet (Team briefing on,
+§app.teams/briefing): nothing opens for it until its first instruction arrives, and then it starts
+as any other worker does.
 
 - **Where it runs.** Each runs as any chat does (§app.chat-processes/supervision): a transient unit
   of its own in the chats' slice, or a detached session the server records. A server restart leaves
@@ -546,6 +549,12 @@ passes its events back. A worker never runs inside the server's process.
   refused, and any other request about another session's worker fails with "No worker chat <id> for
   this session." A worker whose task is not accepted when it starts is stopped, and the start fails
   with the reason.
+- **What a worker gets, and the other kinds.** MCP servers and extension sources, trust, idle stops, a parent's archive, hidden chats, design sessions and how each call is counted: §app.chat-processes/workers-details.
+
+## §app.chat-processes/workers-details — What a worker gets, and the kinds of hidden chat
+
+A worker's or a hidden chat's settings, its extensions and MCP servers, and the rules for the kinds Sova runs beside an ordinary worker. How a worker runs and survives a reload or restart is §app.chat-processes/workers.
+
 - **Trust.** A worker trusts its project's local files as every Sova chat does.
 - **MCP servers.** A worker or team member gets only the servers its parent named, and a hidden
   chat gets none (§app.mcp/who-gets).

@@ -704,9 +704,17 @@ the person clicks.
 | Background jobs section (§app.background-jobs/pane) | heading `Background jobs` · row: {what is running} · {how long} · {output file, or `No output file`} · {worker id, if any} · button `Stop`, `aria-label` "Stop job {id}" · a failed Stop's toast: "Couldn't stop job {id}. {error}" |
 | Pane | label and title: Session detail · tab strip `aria-label`: Session detail tabs · chip: `{w} working` (omitted at 0) · Close `aria-label`: Close session detail |
 | Row meta | `{provider}` · `{model}` · settled: `{model} · as of {HH:MM}` · idle after a failure adds: · last task failed (the provider leads: `claude code`, `zai`, …) |
-| Row status chips | Working · Starting · Queued (its `title` the waiting sentence) · Idle · Stopping · Done · Failed · Stopped · Restored · Interrupted · beside any of them, for a team member whose seat was released: Ejected · beside a settled one, when its newest done report doesn't say it ran tests or checks: Untested (its `title` "Says it's done, but the report doesn't say it ran tests or checks. Guessed by {provider}.") |
+| Row status chips | Working · Starting · Queued (its `title` the waiting sentence) · Idle · Stopping · Done · Failed · Stopped · Restored · Interrupted · Waiting for brief (§app.team-briefing/switch) · a team member whose seat was released, beside any: Ejected · beside a settled one whose newest done report doesn't say it ran tests or checks: Untested (its `title` "Says it's done, but the report doesn't say it ran tests or checks. Guessed by {provider}.") |
+| A team's head, its members with no brief yet | chip `{n} waiting for brief` · `title`: "{n} of this team's members has no brief yet: the coordinator writes each one and starts it." (2+: have) · retired and ejected members not counted |
 | Restored workers (§app.worker-restore/restore) | note: Not running since a server restart. · interrupted: Not running since a server restart; it was mid-task at `{HH:MM}`, and that turn never finished. |
 | Usage tab | tab: Usage · headline: `{n}` tokens in and out · `$x` · `{p}%` from cache (left out with no cache use) · columns: Model · Where · New input · Out · Cache reads · Hit rate · Cost · New input's `title`: `{uncached} uncached · {writes} written to cache` · hit rate: `{p}%` (`<1%`, `>99%` at the edges), its `title` `{reads} of {new input + reads} input tokens read from cache` · an opened row: §design.copy-deck/cost-breakdown · no cache use: `—`, `title` No cache use reported for this model. · Where: Main thread · Side calls · Subagents · footer: Main thread Σ · workers: `{n}` subagents · `{w}` working (1: `1 subagent`) · under the headline, the re-sent line (§app.insights/usage-resend-display, its words in the Costs tab's row) · nothing spent: Nothing spent in this session yet. · head chip: `{n} tokens`, accessible name `{n} tokens — show usage` |
+
+Every word the **view** side of the pane draws — its sub-header, the transcript section, a member's inbox, the hidden workers and every empty, banner and error state — is §design.copy-deck/subagents-view.
+
+## §design.copy-deck/subagents-view — Session detail pane: the view (§app.subagents-pane/transcript-view)
+
+| Where | Copy |
+|---|---|
 | View head modes chip | on the title row, right before the status chip: `{a}` / `{a}, {b}` — the mode names, comma-joined (only when it was given one; hover: "The modes this worker was given when it started.") |
 | View head id | beside the title, muted mono: `{id}` (e.g. `ag_02`) |
 | View head meta | `{model}` (hover: `{provider} · {model id}` — an older native claude-code worker's provider reads `claude code`) · `{level}` (only when the worker has an effort; hover: "effort {level}") · `{tokens} tok` (hover: the usage breakdown) · `{context fill}` — compact, last, at the line's right edge with no `·` before it: the context ring + "`{pct}%`", hover: the §chat/context-window sentence; "Context `{tokens}`" when the window is unknown, "Context compacted" after a compaction, nothing before a reply has measured one |
@@ -719,7 +727,7 @@ the person clicks.
 | No session file (pi) | **Its transcript isn't available in Sova.** `{name}` runs on a pi that doesn't publish its session file yet. Latest: {preview} |
 | File gone, first load | **Couldn't find this worker's transcript.** `{path}` is gone. Nothing else changed. |
 | File gone after loading (banner-warn) | **This transcript's file is gone.** What's shown is up to `{HH:MM}`. |
-| Transcript file empty (just started) | **0 entries in {name}'s session so far.** Entries show up here as it writes them. |
+| Transcript file empty (just started) | **0 entries in {name}'s session so far.** Entries show up here as it writes them. · no instruction yet (§app.team-briefing/switch): the same title, body **It's waiting for its coordinator's brief. Nothing runs until it arrives.** |
 | Pane's session-insight fetch failed (banner-warn) | **Couldn't load this session's subagents.** {message} Your workers keep running. We'll retry on our own. |
 | Transcript socket and load errors | the §app/subagents-pane state table: Live-watch and Connection copy above, and Main pane's transcript load error |
 
@@ -1016,9 +1024,13 @@ en-US separators ("from 0 to 1,000", "at most 8,000 characters").
 | Where | Copy |
 |---|---|
 | Intro | Unfinished features, off until you turn them on. |
-| Antigravity switch (§app.antigravity-provider/switch; the tab's one switch: Slim tools, its earlier switch, is gone and every main chat gets the slim forms, §app.settings-dialog/slim-tools) | Antigravity (Google) |
+| Antigravity switch (§app.antigravity-provider/switch; the tab's other switch is Team briefing, §app/team-briefing/switch; Slim tools, its earlier switch, is gone and every main chat gets the slim forms, §app.settings-dialog/slim-tools) | Antigravity (Google) |
 | Antigravity hint | Run chats, workers and team members on your Google AI plan through Google's Antigravity program (agy), installed and signed in on this computer. Sova never reads the sign-in. |
 | Antigravity risk line (on its own line under the hint) | Google can suspend Antigravity access for uses its terms forbid. Sova keeps to them as it reads them, which Google hasn't confirmed: agy runs every reply itself and never retries one, and no background job runs on it. |
+| Team briefing switch (§app/team-briefing/switch) | Team briefing |
+| Team briefing hint | A new team's members start with their role and nothing to do. Its coordinator writes each brief and starts it, instead of the chat writing every member's prompt. Off, a team is created as today: the chat writes each member's task. |
+| How the coordinator briefs, shown while Team briefing is on (§app/team-briefing/mode) | How the coordinator briefs: All at once (the default) · One at a time |
+| How the coordinator briefs hint | the sentence for the chosen mode, then the same closing line — All at once: The coordinator writes every member's brief in its first turn, so the team starts together. · One at a time: It writes a member's brief when the work needs one, so a later member can wait a while. · every hint ends: A team keeps the order it started with. |
 | Load failed (banner-error) | **Couldn't read the experimental settings.** Nothing was changed. [Try Again] |
 | Save failed (banner-error at the end of the tab) | **Couldn't save the experimental settings.** {reason}. Your saved choice is unchanged. |
 | Buttons | none in the tab — the dialog footer's Save Changes · Cancel (§design.copy-deck/settings-modes-delegate) |

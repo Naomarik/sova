@@ -87,6 +87,25 @@
       "source": "pi-session:b12fa70a-e8d8-40c1-89f1-d1099cc1d8de#730a540e"
     }
   },
+  "§app.settings-dialog/experimental": {
+    "kind": "behavior",
+    "requires": [
+      "§app.settings-dialog/save-bar",
+      "§app.team-briefing/switch",
+      "§app.antigravity-provider/switch"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "shared/protocol.ts",
+      "server/web-settings.ts",
+      "server/web-settings.test.ts",
+      "pi-config/extensions/subagents/briefing.ts",
+      "src/lib/experimental-draft.ts",
+      "src/components/SettingsDialog.tsx",
+      "src/lib/antigravity-switch.ts"
+    ]
+  },
   "§app.settings-dialog/extensions": {
     "kind": "behavior",
     "authority": "accepted",
@@ -492,7 +511,7 @@
   "§app.settings-dialog/save-bar": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "unreviewed",
     "code": [
       "src/lib/settings-draft.ts",
       "src/lib/settings-draft.test.ts",
@@ -518,6 +537,7 @@
       "src/components/PushSettings.tsx",
       "src/lib/alignment-draft.ts",
       "src/lib/alignment-draft.test.ts",
+      "src/lib/experimental-draft.ts",
       "src/components/AlignmentSettings.tsx",
       "src/lib/updates-draft.ts",
       "src/lib/settings-forms-roundtrip.test.ts",

@@ -514,8 +514,7 @@ spec's block, from the parent's saved copy of it, with its tools when the worker
 
 - **What a worker gets.** While the parent chat has spec on, every worker it starts — pi or
   Claude Code, plain, remote, sandboxed, hosted, or a team member — gets the spec block
-  (`spec-mode.md`, byte for byte: the guide's short part) at the end of its system prompt, after its agent type, its
-  brief and any remote instructions, followed by a short **worker note**: its parent's branch's
+  (`spec-mode.md`, byte for byte: the guide's short part) at the end of its system prompt, after its agent type, its role (with Team briefing on, for a team member) or its brief, and any remote instructions, followed by a short **worker note**: its parent's branch's
   landing makes the drafts official; the brief is its go-ahead; it works in the draft its brief
   names (or says which it started) and records its notes there; it commits only when the brief says
   so, and then only on the brief's branch, never by landing on the default branch; and its final
@@ -919,9 +918,8 @@ choose between a team (`team_create`) and separate workers (`agent_spawn`):
   interfaces, stack on each other, feed each other findings, or have a checker sending findings
   straight to builders. `agent_spawn`'s says to use it for one focused job, or a batch of focused
   jobs that don't depend on each other.
-  `team_ops`'s description says Sova adds a coordinator and a monitor to every team, and `team_create`'s
-  own text says the same, so the chat
-  names only the members who do the work, and each team runs 2 more workers than it names, so small
+  `team_ops`'s description and `team_create`'s own text say Sova adds a coordinator and a monitor to
+  every team, so the chat names only the members who do the work, and each team runs 2 more workers than it names, so small
   independent jobs are cheaper as separate workers; members share the filesystem and agree shared
   files and interfaces by message; a member's `team_ask` goes to its coordinator, or to the chat
   while no coordinator is live; `ownedPaths` is optional, paths only that member edits, never
@@ -960,6 +958,15 @@ choose between a team (`team_create`) and separate workers (`agent_spawn`):
 - **Teams themselves.** Every team gets Sova's coordinator and monitor, on the models the chat's
   subagent profile names or else the chat's own (§teams/defaults), and the limits of 24 running workers per
   chat and 24 seats per team still hold (§app.teams/running-limit, §app.teams/seats).
+
+## §chat.mode-menu/team-briefs — Who writes a team's briefs
+
+With Settings → Experimental's Team briefing on (§app.teams/briefing), `team_create`'s and
+`team_add`'s text, `/team`'s planning message, Delegate's instructions (their no-helper-profile
+variant included) and the member's own `prompt` field say a team's members are named with their
+roles and the team's coordinator writes each brief and starts it; none of them asks the chat to
+write a self-contained prompt for a team member. A separate worker's prompt is still the chat's and
+still self-contained. With the switch off all of those texts say today's words.
 
 ## §chat.mode-menu/typed-commands — Mode commands typed in a chat
 

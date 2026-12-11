@@ -6,8 +6,62 @@ Teams are the subagents extension's coordinated worker groups (`team_create`, `t
 declared advisory ownership, and a roster persisted in the parent session as
 `subagents-team-v1` custom entries. Every team gets Sova's coordinator and monitor
 (§teams/defaults), and a team question for the chat ends an `agent_wait` early
-(§app.teams/wait-steer). Sova reads that roster (§app.insights/team-cards,
-§app.subagents-pane/worker-rows); the extension owns every rule below.
+(§app.teams/wait-steer). With Team briefing on, a team's members are created with their roles and
+nothing to run, and its coordinator writes each brief and starts it (§app.teams/briefing). Sova
+reads that roster (§app.insights/team-cards, §app.subagents-pane/worker-rows); the extension owns
+every rule below.
+
+## §app.teams/briefing — A member starts with its role, and its coordinator briefs it
+
+Behind Settings → Experimental's switch, off by default (§app/team-briefing/switch). With it off
+every rule here is inert:
+`team_create` and `team_add` require a task per member, the team header is the first message a
+member gets, every member's process starts at creation, and a sibling's message can wake a new
+member — exactly as before (§app.teams/requests, §app.teams/inbox).
+
+- **A role, not a task.** With it on, a member named with a role and no task is created the way a
+  new chat is: its worker record and its session file exist, its conversation holds nothing, no
+  process starts and no model call is made. It takes its team seat and one of the chat's running
+  workers from creation (§app.teams/running-limit). Sova's own coordinator and monitor are not
+  such members: they start with their standing instruction as before (§teams.defaults/coordinator).
+- **The role is its standing instructions.** The team and objective, its role and duty, its
+  declared ownership, the other roles and their owned paths, its work kind (and, for Planning &
+  specs and Investigation, that it does not edit), its team tools (message, inbox, ask), its
+  handover-note path, that it cannot spawn or stop workers, and one line saying it has no
+  assignment yet and must not start work: all of it is its system prompt, before any message. Its
+  conversation does not begin with it; the coordinator's brief is its first message.
+- **What its row says.** Until it has been given an instruction, a member reads **Waiting for
+  brief**, never as working: it has no process and no turn, Sova's live view reports it idle, and its
+  team's section head counts the members waiting this way (`{n} waiting for brief`,
+  §app.subagents-pane/worker-rows). Across a restart its record comes back Restored, never
+  Interrupted (§app.worker-restore/restore), and its row keeps saying Waiting for brief; its
+  transcript stays empty until the brief arrives.
+- **Nothing but an instruction starts it.** A teammate's message, report, notice or question
+  stored for a member that has been given no instruction is held: its wake is not delivered, and
+  its items are listed in the turn the member's first instruction starts. Only a direct
+  instruction starts an uninstructed member: the coordinator's first `team_steer` (its brief) or
+  the chat's own `agent_steer`. The first one accepted marks the member as instructed, in the
+  session's record, and the held items go out in that same first turn. A chat's own message that
+  starts a member is recorded as an instruction from the main thread, so the coordinator's roster
+  lists what the chat said and it can continue from it (§app.teams/inbox, §teams.defaults/coordinator).
+- **The brief is the assignment.** The coordinator's first `team_steer` to a member carries the
+  task and what done looks like, the decisions that bear on it, shared files and interfaces, the
+  conventions, how to verify, what to report and its place in the order (the coordinator's own
+  instructions, §teams.defaults/coordinator). That message is recorded as the member's assignment,
+  so the roster, its handover note and a successor carry the brief instead of reporting the work
+  unknown.
+- **When a member cannot start.** Every check a worker passes before a batch starts still runs at
+  creation (its model, its folder, its sandbox, its backend), and still refuses the whole team. What
+  no longer happens at creation is the member's process start: a member whose process cannot start
+  says so when its first instruction arrives, in the answer to the `team_steer` or `agent_steer`
+  that carried it, and the rest of the team is unaffected.
+- **The briefing mode.** A second setting, **How the coordinator briefs**, chooses what the
+  coordinator does: brief every member at once in its first turn (the default, All at once), or
+  brief one member at a time as the work needs it (One at a time, §app/team-briefing/mode). It
+  changes only the coordinator's standing instructions; a member waits for its brief either way.
+- **Across a reload.** "No instruction yet" is recorded on the member's team record and cleared by
+  an assignment entry in the session, so a reload keeps a waiting member waiting, a briefed member
+  briefed, and its held items still held.
 
 ## §app.teams/requests — How team and helper requests are read
 
@@ -28,9 +82,12 @@ This covers `team_create`, `team_add` and `agent_spawn`.
   each agent.
 - **A shared prompt.** A `prompt` beside `agents` is every agent's prompt only when no agent has
   its own; otherwise the call is refused.
-- **Never guessed.** A missing role, task, team name or objective is refused, never filled in.
+- **Never guessed.** A missing role, team name or objective is refused, never filled in. A
+  member's task is optional while Team briefing is on (§app.teams/briefing); a missing one is
+  refused while the switch is off, as before.
 - **What a member takes.** A member takes `role`, `prompt`, `kind` (§teams.defaults/member-kinds), `ownedPaths`, `backend`, `model`, `effort`, `tools`, `systemPrompt`, `cwd`, `wake`, `backendOptions` and
-  `extensions`. Its `extensions` follow `agent_spawn`'s rules (a path, or an installed `npm:` or
+  `extensions`. Its `prompt` is optional while Team briefing is on: a member named with a role
+  and no task waits for its coordinator's brief. Its `extensions` follow `agent_spawn`'s rules (a path, or an installed `npm:` or
   `git:` source; never the subagents extension itself) and load beside its team tools. `count`,
   `fork`, `agentType` and any unknown setting are refused, naming the setting and how to get what
   it asks for (one member per role; `agent_spawn` for `fork` or `agentType`); nothing is dropped
@@ -48,6 +105,11 @@ This covers `team_create`, `team_add` and `agent_spawn`.
   a monitor from Sova, so the chat names only the members who do the work; that each team runs 2
   more workers than it names; and that small independent jobs are cheaper as separate workers
   (`agent_spawn`).
+- **A task, or a role alone.** With the briefing switch on (§app.teams/briefing), a member's
+  `prompt` is optional: a member named with a role and no task is created with its role and waits
+  for its coordinator's brief, so `team_create` and `team_add` require a role per member and
+  refuse a blank or missing role exactly as before. With the switch off, a missing or blank
+  `prompt` is still refused, as every rule above says.
 
 ## §app.teams/running-limit — The running-workers limit and its refusal
 
@@ -201,6 +263,32 @@ they join the main chat's own queue, which never refuses.
   items are listed once its current turn ends. On a backend with no next-step delivery, urgent
   items too wait for the turn's end. One wake is in flight per member; items that arrive meanwhile
   join the next list.
+- **Questions.** A member's `team_ask` to its routing coordinator (§teams.defaults/routing) is a
+  `question` item; the coordinator answers with `team_msg` and `replyTo` set to it. A `team_msg`
+  sent with `needsReply: true` is a `question` item too, so it waits for an answer like one.
+  Sova's notices, the monitor's included, are never questions.
+- **Direct instructions skip the list.** The main chat's messages to a member (`agent_steer`,
+  answers to its questions, the `/team` workspace's follow-up and redirect), the coordinator's
+  `team_steer`, and Sova's handover instructions ("finish your step and write your handover
+  note", "your successor has started") are delivered in full right away. Each waits its turn
+  behind a delivery already in progress to that member and is never refused for it; a redirect
+  goes ahead of deliveries still queued, never ahead of the one in progress. A copy goes in the
+  inbox as an `instruction` item, as history; it is never listed in a wake and never counted
+  open. They are still refused for a member that is
+  not live, restored or being stopped.
+- **Sova's notices are items**, so none can be lost: end-of-task reports to the coordinator (a
+  failed task is urgent), handover notices, "new members were added" notices, the monitor's
+  `wrap-up`, `pause` and `resume` notices (urgent), `wake_nudge` fires and the rejoined monitor's
+  resume check (urgent).
+- **Members on older code.** A member started before this change, or on a backend without team
+  tools, cannot open an inbox: it keeps getting each message in full, on the same never-refused
+  delivery.
+- **Reading and lifecycle.** What a member reads and how it closes items: §app.teams/inbox-list. What happens to its items at its start, its end and a handover, and where they are kept: §app.teams/inbox-lifecycle.
+
+## §app.teams/inbox-list — What a member reads in its inbox, and how it closes items
+
+A member's inbox is read with `team_inbox`; a wake lists what waits, and open items are counted wherever the team is shown. This part of the inbox is what a member sees and does; sending and delivery are §app.teams/inbox, and a member's start, end and handovers are §app.teams/inbox-lifecycle.
+
 - **The list.** `[Team inbox: N new (k urgent) — team_inbox open <ids> to read, done <ids> to mark
   addressed]`, then at most 20 lines, urgent first, oldest first within each, each with the id,
   kind, sender and subject (`! i_42 notice from monitor — Wrap up: context 78%`), and `… and M
@@ -225,25 +313,26 @@ they join the main chat's own queue, which never refuses.
   The sender is never woken when a status changes. Only the main chat's
   extension writes an inbox: a member's `team_inbox` is a request the main chat serves, so a mark
   racing a new delivery never loses the new item.
-- **Questions.** A member's `team_ask` to its routing coordinator (§teams.defaults/routing) is a
-  `question` item; the coordinator answers with `team_msg` and `replyTo` set to it. A `team_msg`
-  sent with `needsReply: true` is a `question` item too, so it waits for an answer like one.
-  Sova's notices, the monitor's included, are never questions.
-- **Direct instructions skip the list.** The main chat's messages to a member (`agent_steer`,
-  answers to its questions, the `/team` workspace's follow-up and redirect), the coordinator's
-  `team_steer`, and Sova's handover instructions ("finish your step and write your handover
-  note", "your successor has started") are delivered in full right away. Each waits its turn
-  behind a delivery already in progress to that member and is never refused for it; a redirect
-  goes ahead of deliveries still queued, never ahead of the one in progress. A copy goes in the
-  inbox as an `instruction` item, as history; it is never listed in a wake and never counted
-  open. They are still refused for a member that is
-  not live, restored or being stopped.
-- **Sova's notices are items**, so none can be lost: end-of-task reports to the coordinator (a
-  failed task is urgent), handover notices, "new members were added" notices, the monitor's
-  `wrap-up`, `pause` and `resume` notices (urgent), `wake_nudge` fires and the rejoined monitor's
-  resume check (urgent).
+- **Open counts.** `team_roster` and `team_list` show each member's open-item count
+  (`3 open items`), with its oldest unanswered question and how long it has waited when it has
+  one (`3 open items (1 question unanswered 20 min)`), and one team line: `Inbox: {n} open ·
+  closed by members {m} · automatically {a}`. Sova's screens show each member's inbox
+  (§app.subagents-pane/member-inbox).
+
+## §app.teams/inbox-lifecycle — A member's items at its start, its end and a handover
+
+The inbox follows a member from its first instruction to its end: what waits for a member that has not been told anything, what happens to items when a member ends, is replaced or is retired, and where they are kept. Sending and delivery are §app.teams/inbox; reading and closing are §app.teams/inbox-list.
+
 - **A starting member.** An item for a member that has not yet taken its first task is stored and
-  listed after its first step.
+  listed after its first step. With Team briefing on (§app.teams/briefing), a member that has been
+  given no instruction yet is held: every item that is not a direct instruction — a teammate's
+  message, report, question or notice, urgent ones included — is stored and never wakes it, and
+  its items are listed in the turn its first instruction starts. Only a direct instruction starts
+  an uninstructed member: the coordinator's first `team_steer` (its brief), the main chat's own
+  message, or Sova's handover instruction. The held items go out in that same first turn. When the
+  main chat's own message starts an uninstructed member, that message is recorded as an instruction
+  from the main thread, so the routing coordinator's roster lists what the chat said and it can
+  continue from it.
 - **A wake that fails** (the member's process did not start, or the delivery was refused) leaves
   its items stored and is retried after 5 s, 15 s and 60 s, then every 5 minutes, while the member
   is live. The first failure is recorded as a team action `wake retry`.
@@ -278,15 +367,6 @@ they join the main chat's own queue, which never refuses.
   nothing: after a reload, live members with items not yet listed are woken again. Inboxes last
   as long as the main chat; compaction keeps every open item and the newest 2,000 addressed items
   per member.
-- **Members on older code.** A member started before this change, or on a backend without team
-  tools, cannot open an inbox: it keeps getting each message in full, on the same never-refused
-  delivery.
-- **Open counts.** `team_roster` and `team_list` show each member's open-item count
-  (`3 open items`), with its oldest unanswered question and how long it has waited when it has
-  one (`3 open items (1 question unanswered 20 min)`), and one team line: `Inbox: {n} open ·
-  closed by members {m} · automatically {a}`. Sova's screens show each member's inbox
-  (§app.subagents-pane/member-inbox).
-
 ## §app.teams/inbox-zero — Inbox zero: members close what they handle, Sova closes what they saw and forgot
 
 Each member keeps its own inbox at zero, and Sova closes for it only what it has seen.

@@ -1,6 +1,6 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { briefingMode, readTeamBriefing, teamBriefingOn, writeTeamBriefing } from "../pi-config/extensions/subagents/briefing.ts";
+import { readTeamBriefing, writeTeamBriefing } from "../pi-config/extensions/subagents/briefing.ts";
 import { seedReviewer } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { agentRoot, stateRoot } from "./state-root";
 import type { AlignmentWebSettings, BriefingMode, ExperimentalSettings, StorageWebSettings, TeamBriefingInfo, WebSettings } from "../shared/protocol";
@@ -186,11 +186,6 @@ export const reviewSaved = (): AlignmentWebSettings["review"] => readWebSettings
 /** Settings → Experimental's Antigravity (Google) switch as saved now (off unless stored true): read wherever an
     Antigravity model would be listed or agy started, so turning it off takes effect at once. */
 export const antigravityOn = (): boolean => readWebSettings().experimental.antigravity;
-
-/** Settings → Experimental's Team briefing switch as a team's tools read it, `"off"` or the mode
-    (pi-config/extensions/subagents/briefing.ts): one read, at the team, so a save takes effect at the next team
-    (§app/team-briefing/switch). A chat's launch flag carries the same value to the extension's tools. */
-export const teamBriefingNow = (): "off" | BriefingMode => (teamBriefingOn(agentRoot()) ? briefingMode(agentRoot()) : "off");
 
 /** Settings → General's Chat homes switch as saved now (ON unless stored false): read where a chat is born. */
 export const chatHomesOn = (): boolean => readWebSettings().storage.chatHomes;

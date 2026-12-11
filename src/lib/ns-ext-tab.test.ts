@@ -13,6 +13,7 @@ import {
   NS_TAB_ANSWER_MAX_BYTES,
   newSessionTabExtensions,
   parseTabMessage,
+  startFallbackHost,
   validateTabAnswer,
 } from "./ns-ext-tab";
 import { BUSY_RESULT, createStartGuard, parseStartSession, runStartSession, START_SESSION, START_SESSION_RESULT, startResultMessage, type StartApi } from "./start-session";
@@ -289,5 +290,14 @@ describe("one start at a time, and every start answered", () => {
     });
     assert.deepEqual([r.ok, calls], [true, [["/w", null]]]);
     assert.equal(extTabBlocked({ host: "me" }, [], () => "x", "me"), null);
+  });
+});
+
+describe("startFallbackHost", () => {
+  test("a start naming no host goes to the tab's own host, whatever Host the dialog shows; else the dialog's", () => {
+    assert.equal(startFallbackHost({ host: "host-a" }, "host-b"), "host-a", "a hidden tab naming A, the dialog on B: A");
+    assert.equal(startFallbackHost({ host: "host-a" }, null), "host-a");
+    assert.equal(startFallbackHost({ host: null }, "host-b"), "host-b", "a tab naming no host works on the dialog's Host");
+    assert.equal(startFallbackHost(undefined, null), null);
   });
 });

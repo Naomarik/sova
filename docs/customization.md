@@ -791,7 +791,7 @@ origin and from that tab's frame):
 | --- | --- |
 | `{type: "sova:size", height}` | Sets the frame's height, between 120 px and 60% of the window. |
 | `{type: "sova:primary", label, enabled, busy}` | Sets the dialog's main button while your tab is shown: `label` (1 to 24 plain characters; else "Create Session"), whether it can be pressed (it can't until you say so), and whether it reads busy. |
-| `{type: "sova:start-session", cwd}` or `{type: "sova:start-session", target, remoteCwd}`, each with optional `host` and `id` | Creates the session exactly as New Session does (`POST /api/sessions` on that computer) and opens it: the dialog closes and the chat opens with the message box focused. `cwd` and `remoteCwd` are absolute paths, `target` a target's name on that computer, `host` a linked computer's id, `null` for this one, or left out for the dialog's Host. No title, model or first message: it starts on that computer's defaults. |
+| `{type: "sova:start-session", cwd}` or `{type: "sova:start-session", target, remoteCwd}`, each with optional `host` and `id` | Creates the session exactly as New Session does (`POST /api/sessions` on that computer) and opens it: the dialog closes and the chat opens with the message box focused. `cwd` and `remoteCwd` are absolute paths, `target` a target's name on that computer, `host` a linked computer's id, `null` for this one, or left out for your tab's own `host` (even while another tab and another Host are shown), else the dialog's Host. No title, model or first message: it starts on that computer's defaults. |
 
 | Sova posts to your tab | When |
 | --- | --- |

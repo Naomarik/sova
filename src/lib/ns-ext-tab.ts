@@ -123,6 +123,10 @@ export function extTabBlocked<P extends { id: string }>(tab: Pick<NsExtTab, "hos
   return p ? unavailable(p) : `${tab.host} isn't linked to this computer.`;
 }
 
+/** Where a tab's start goes when it names no host: the tab's own host when it names one (shown or not, whatever
+    Host the dialog shows meanwhile), else the dialog's Host. */
+export const startFallbackHost = (tab: Pick<NsExtTab, "host"> | undefined, dialogHost: string | null): string | null => tab?.host ?? dialogHost;
+
 /** The sentence the Host hint adds while a tab holds the Host. */
 export const holdsHostHint = (tab: string, host: string): string => `${tab} works on ${host}.`;
 

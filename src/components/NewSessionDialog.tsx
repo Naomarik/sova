@@ -39,6 +39,7 @@ import {
   parseTabMessage,
   PRIMARY_START,
   type PrimaryState,
+  startFallbackHost,
 } from "../lib/ns-ext-tab";
 import { BUSY_RESULT, type StartRequest, startResultMessage } from "../lib/start-session";
 import { sovaStart } from "../lib/start-session-sova";
@@ -397,7 +398,7 @@ export function NewSessionDialog(props: {
     setPending(true);
     setExtError(null);
     setFailed(false);
-    const r = await sovaStart.run(req, host());
+    const r = await sovaStart.run(req, startFallbackHost(extTabs().find((t) => t.id === id), host()));
     postTo(id, startResultMessage(r, req.id));
     if (r.ok) return props.onCreated(r.session);
     setExtError(r.error);

@@ -27,6 +27,9 @@ const SAMPLE = join(import.meta.dirname, "..", "examples", "extensions", "new-se
 const SHOTS = process.env.SOVA_SHOTS_DIR;
 /** The stand-in linked computer a host-naming tab names. */
 const PEER = "peer-a1b2";
+/** A second stand-in linked computer, which only records what it is asked to create. */
+const PEER_B = "host-b";
+const peerBCreates: unknown[] = [];
 
 const temp = chooseBrowserTemp();
 const skip = "skip" in temp ? temp.skip : undefined;
@@ -65,7 +68,10 @@ async function standIns(c: BrowserContext): Promise<void> {
     (u) => u.pathname === "/api/mesh",
     async (route) => {
       const body = (await (await route.fetch()).json()) as { peers: unknown[] };
-      body.peers = [{ id: PEER, label: "Office Sova", nodeId: "n-office", name: "office", url: "http://127.0.0.1:9", state: "up", areas: WIRE_AREAS, lastSeen: Date.now() }];
+      body.peers = [
+        { id: PEER, label: "Office Sova", nodeId: "n-office", name: "office", url: "http://127.0.0.1:9", state: "up", areas: WIRE_AREAS, lastSeen: Date.now() },
+        { id: PEER_B, label: "Host B", nodeId: "n-b", name: "host-b", url: "http://127.0.0.1:9", state: "up", areas: WIRE_AREAS, lastSeen: Date.now() },
+      ];
       await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
     },
   );
@@ -88,6 +94,14 @@ async function standIns(c: BrowserContext): Promise<void> {
       } catch {
         return route.fulfill({ status: 502, contentType: "application/json", body: JSON.stringify({ error: "stand-in peer" }) });
       }
+    },
+  );
+  await c.route(
+    (u) => u.pathname.startsWith(`/peer/${PEER_B}/`),
+    async (route) => {
+      const req = route.request();
+      if (req.method() === "POST" && new URL(req.url()).pathname === `/peer/${PEER_B}/api/sessions`) peerBCreates.push(req.postDataJSON());
+      return route.fulfill({ status: req.method() === "POST" ? 400 : 502, contentType: "application/json", body: JSON.stringify({ error: "Host B is a stand-in." }) });
     },
   );
   // The stand-in host's sockets go to this same server, as its requests do.
@@ -234,6 +248,16 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
     assert.match((await frame.locator("#error").textContent()) ?? "", /No box called demo-box/, "the tab heard the result");
     assert.equal(await frame.locator("#name").inputValue(), "my box", "the tab's own state is intact");
     assert.equal(await frame.locator("#kind").inputValue(), "target");
+
+    // Hidden, the tab still starts on its own host: on Remote with Host B chosen, a start naming no host goes to A.
+    await dialog().locator("#ns-tab-remote").click();
+    await until("the Host freed", async () => !(await hostSelect().isDisabled()));
+    await hostSelect().selectOption(PEER_B);
+    assert.equal(await tabOf(EXT).getAttribute("aria-selected"), "false");
+    await frame.evaluate(() => parent.postMessage({ type: "sova:start-session", cwd: "/x" }, location.origin));
+    await until("the tab's own host got the start", async () => peerCreates.length === 2, 15_000);
+    assert.deepEqual(peerCreates[1], { cwd: "/x" }, "created on the tab's host A");
+    assert.deepEqual(peerBCreates, [], "never on the dialog's Host B");
   });
 
   test("the extension's page opens New Session on its tab", async () => {

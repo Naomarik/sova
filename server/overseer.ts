@@ -102,6 +102,7 @@ import { probePeer } from "./mesh/hello";
 import { meshLinks } from "./mesh/links";
 import type { PeerLinkRead } from "../shared/mesh-links";
 import { allRows } from "./transcript-rows";
+import { readablePath } from "./archive-compress/read";
 import { branchOf, joinedText, lineEntry, parsePi, readBranch } from "./harness/pi/reader";
 import { confirmedClicks } from "./overseer-copies";
 import type { HEntry, ToolSpec } from "../shared/harness";
@@ -653,7 +654,8 @@ const host: OverseerToolHost = {
     return getSessionSummary(path, rt ? (r) => contextWindow(r, rt) : undefined);
   },
   digest: () => attentionForWire(),
-  transcript: async (path) => allRows(path),
+  // An archived chat compressed reads through its checked unpacked copy (§app.session-list/archive-compression).
+  transcript: async (path) => allRows(await readablePath(path)),
   insight: (path) => getSessionInsight(path),
   checks: (path) => readinessChecksOf(path),
   // The overview reads (§app.overseer/list-overview, §app.overseer/roundup): the list's cached tail,
@@ -777,7 +779,7 @@ export async function renderPeerRead(
 ): Promise<PeerLinkRead> {
   const s = await getSessionSummary(path);
   const title = s?.title ?? "Untitled";
-  const items = await allRows(path);
+  const items = await allRows(await readablePath(path));
   const offset = opts.offset !== undefined && Number.isInteger(opts.offset) && opts.offset >= 0 ? opts.offset : undefined;
   // An offset reads from the start (the asking host refuses it with another from).
   const slice = renderTranscript(items, {

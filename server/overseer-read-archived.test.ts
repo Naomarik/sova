@@ -1,10 +1,11 @@
-// An archived chat reads as a running one does (§app.overseer/read-paging, §chat.profiles/session-tools):
-// the Overseer's sova_read_session and a profile session's session_read, through the server's own hosts,
-// read the whole transcript of an archived chat page by page and one row in full, for a chat in its home
-// and for an older chat in the agent dir's sessions folder. The read neither unarchives nor writes it.
+// An archived chat reads as a running one does (§app.overseer/read-paging, §chat.profiles/session-tools,
+// §app.session-list/archive-compression): the Overseer's sova_read_session, a profile session's session_read
+// and a peer's read (renderPeerRead), through the server's own hosts, read the whole transcript of an archived
+// chat page by page and one row in full: a chat in its home and an older chat in the agent dir's sessions
+// folder, each as it is and compressed. The read neither unarchives nor writes it.
 // Throwaway agent dir and homes root; ~/.pi is never read or written.
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { scratchRoot } from "./test-scratch";
@@ -16,7 +17,9 @@ process.env.PI_CODING_AGENT_DIR = agentDir;
 process.env.SOVA_CHAT_HOMES = join(root, "homes");
 mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 
-const { buildOverseerTools } = await import("./overseer");
+const { buildOverseerTools, renderPeerRead } = await import("./overseer");
+const { compressChat } = await import("./archive-compress/compress");
+const { compressedAt } = await import("./archive-compress/store");
 const { powersHost } = await import("./session-profile-routes");
 const { RunState, SessionLimits, sessionPowersTools, setPowersHost } = await import("./session-powers");
 const { isArchived, setArchived } = await import("./archived-sessions");
@@ -47,12 +50,33 @@ function archivedChat(path: string, id: string): void {
   setArchived(id, true);
 }
 
-const homed = "019a7000-0000-7000-8000-00000000ar01";
-const older = "019a7000-0000-7000-8000-00000000ar02";
-const homedPath = join(ensureChatHome(homed), "sessions", `2026-01-01T00-00-00-000Z_${homed}.jsonl`);
-const olderPath = join(agentDir, "sessions", "--w--", `2026-01-01T00-00-00-000Z_${older}.jsonl`);
-archivedChat(homedPath, homed);
-archivedChat(olderPath, older);
+/** Each chat by how it is kept: id and conversation path. */
+const chats = {
+  "in its home": { id: "019a7000-0000-7000-8000-00000000ar01", home: true },
+  "in the older sessions folder": { id: "019a7000-0000-7000-8000-00000000ar02", home: false },
+  "in its home, compressed": { id: "019a7000-0000-7000-8000-00000000ar03", home: true },
+  "in the older sessions folder, compressed": { id: "019a7000-0000-7000-8000-00000000ar04", home: false },
+};
+const pathOf = (c: { id: string; home: boolean }) =>
+  c.home ? join(ensureChatHome(c.id), "sessions", `2026-01-01T00-00-00-000Z_${c.id}.jsonl`) : join(agentDir, "sessions", "--w--", `2026-01-01T00-00-00-000Z_${c.id}.jsonl`);
+const paths: Record<string, string> = {};
+for (const [where, c] of Object.entries(chats)) {
+  const path = pathOf(c);
+  paths[where] = path;
+  archivedChat(path, c.id);
+  assert.ok(isArchived(c.id));
+  if (!where.endsWith("compressed")) continue;
+  const row = { id: c.id, path, title: "Old work", cwd: "/w", createdAt: "2026-01-01T00:00:00Z", lastActiveAt: "2026-01-01T00:01:00Z", model: null, live: null, busy: false, origin: "web", archived: true };
+  await compressChat(row as never, [], "user");
+  assert.equal(existsSync(path), false, `${where}: its conversation is only compressed now`);
+}
+/** What a read must leave as it was: the conversation file, or the compressed file and the store. */
+const untouched = (where: string): string[] => {
+  const files = where.endsWith("compressed")
+    ? [join(agentDir, "sova", "compressed-sessions.json"), chats[where as keyof typeof chats].home ? join(root, "homes", `${chats[where as keyof typeof chats].id}.tar.gz`) : `${paths[where]}.gz`]
+    : [paths[where]!];
+  return files.map((f) => readFileSync(f, "latin1"));
+};
 
 const textOf = (r: { content: { type: string; text?: string }[] }) => r.content.map((c) => c.text ?? "").join("");
 const overseerRead = buildOverseerTools().find((t) => t.name === "sova_read_session")!;
@@ -63,23 +87,20 @@ const sessionRead = sessionPowersTools({ sessionId: "reader", cwd: "/elsewhere",
   (t) => t.name === "session_read",
 )!;
 const readers = {
-  sova_read_session: async (p: Record<string, unknown>) => textOf(await overseerRead.execute("tc", p as never, undefined, undefined, undefined as never)),
-  session_read: async (p: Record<string, unknown>) => textOf(await sessionRead.execute("tc", p as never, undefined, undefined, undefined as never)),
+  sova_read_session: async (_where: string, p: Record<string, unknown>) => textOf(await overseerRead.execute("tc", p as never, undefined, undefined, undefined as never)),
+  session_read: async (_where: string, p: Record<string, unknown>) => textOf(await sessionRead.execute("tc", p as never, undefined, undefined, undefined as never)),
+  "a peer's read": async (where: string, p: Record<string, unknown>) => (await renderPeerRead(paths[where]!, p as never)).text,
 };
 
 describe("reading an archived chat in full", () => {
-  for (const [where, id] of [
-    ["in its home", homed],
-    ["in the older sessions folder", older],
-  ] as const) {
+  for (const [where, { id }] of Object.entries(chats)) {
     for (const [tool, run] of Object.entries(readers)) {
-      test(`${tool}, a chat ${where}: page by page every row once, then the long row whole; it stays archived and its file untouched`, async () => {
-        const path = id === homed ? homedPath : olderPath;
-        const before = readFileSync(path, "utf8");
+      test(`${tool}, a chat ${where}: page by page every row once, then the long row whole; it stays archived, nothing of it written`, async () => {
+        const before = untouched(where);
         const seen: number[] = [];
         let offset: number | null = 0;
         while (offset !== null) {
-          const out = await run({ session: id, offset, items: 25, chars: 12000 });
+          const out = await run(where, { session: id, offset, items: 25, chars: 12000 });
           assert.match(out, /^<<untrusted content from another session: /);
           const head = /\(rows (\d+)–(\d+) of (\d+)[^)]*?(?:; next: from start, offset (\d+))?\)/.exec(out);
           assert.ok(head, out.slice(0, 300));
@@ -92,13 +113,16 @@ describe("reading an archived chat in full", () => {
           offset = head[4] === undefined ? null : Number(head[4]);
         }
         assert.deepEqual(seen, Array.from({ length: ROWS }, (_, i) => i));
-        const page = await run({ session: id, offset: 30, items: 10 });
+        const page = await run(where, { session: id, offset: 30, items: 10 });
         assert.match(page, new RegExp(`… \\[cut; offset ${LONG}, items 1 reads it whole\\]`), "a page cuts the long row and names its offset");
         assert.ok(!page.includes("THE-END"));
-        const one = await run({ session: id, offset: LONG, items: 1, chars: 12000 });
+        const one = await run(where, { session: id, offset: LONG, items: 1, chars: 12000 });
         assert.ok(one.includes(`ASSISTANT: ${longText}\n`), "one row, whole");
-        assert.ok(isArchived(id), "still archived");
-        assert.equal(readFileSync(path, "utf8"), before, "nothing written to it");
+        // A compressed chat's mark is its kept row (a homed chat's own mark went with its home folder).
+        if (where.endsWith("compressed")) assert.equal(compressedAt(paths[where]!)?.row.archived, true, "still compressed and archived");
+        else assert.ok(isArchived(id), "still archived");
+        assert.deepEqual(untouched(where), before, "nothing of it written");
+        if (where.endsWith("compressed")) assert.equal(existsSync(paths[where]!), false, "never unpacked in place");
       });
     }
   }

@@ -23,6 +23,8 @@ import { type PowersHost, type PowersSend, type PowersSendResult, sendInviting, 
 import { resolveChoice, singletonHolder, SingletonRefusal, snapshotKey, type ProfileChoice } from "./session-profile";
 import { getSessionSummary, listedSession, listSessions } from "./sessions-index";
 import { allRows } from "./transcript-rows";
+import { readablePath } from "./archive-compress/read";
+import { compressedRows } from "./archive-compress/store";
 import { noteDefaultNotApplied } from "./default-start-notes";
 
 /**
@@ -370,10 +372,13 @@ export const powersHost: PowersHost = {
   sessions: () => listSessions(),
   async session(id) {
     const s = await listedSession(id);
-    return s ? ((await getSessionSummary(s.path)) ?? s) : null;
+    if (s) return (await getSessionSummary(s.path)) ?? s;
+    // A compressed archived chat is read too (§app.session-list/archive-compression): its kept row.
+    const packed = compressedRows().size ? [...compressedRows().values()].find((r) => r.id === id) : undefined;
+    return packed ? ((await getSessionSummary(packed.path)) ?? packed) : null;
   },
   // The rows the Overseer reads (server/overseer.ts host.transcript): an archived chat's, a compressed one's too.
-  transcript: (path) => allRows(path),
+  transcript: async (path) => allRows(await readablePath(path)),
   insight: (path) => getSessionInsight(path),
   held(path) {
     const chat = chatHandle(path);

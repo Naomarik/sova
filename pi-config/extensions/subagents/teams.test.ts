@@ -684,7 +684,7 @@ test("coordinatorTask: off is today's task word for word; each mode says how man
 	assert.doesNotMatch(all, /whose work comes first/);
 	assert.match(one, /send the brief of the member whose work comes first/);
 	assert.match(one, /brief the next when the work needs it/);
-	assert.doesNotMatch(one, /write one brief for every member/);
+	assert.doesNotMatch(one, /brief every member whose brief is still owed/);
 	for (const text of [all, one]) {
 		assert.match(text, /never contradict an instruction the chat itself gave a member/);
 		assert.doesNotMatch(text, /never invent, replace or cancel a task/, "the reversed rule is gone when the switch is on");
@@ -703,14 +703,14 @@ test("coordinator standing text: with the switch on it is told to assign, and by
 	assert.match(off, /Never invent tasks, never reassign or cancel/);
 	const all = text("all");
 	assert.match(all, /You assign the work: every member started with its role and nothing to run/);
-	assert.match(all, /write one brief for every member and send each its brief with team_steer/);
+	assert.match(all, /brief every member whose brief is still owed before you route the team/);
 	assert.match(all, /Never contradict an instruction the chat itself gave a member/);
 	assert.doesNotMatch(all, /never invent tasks|never reassign or cancel/);
 	assert.match(all, /It is recorded as that member's assignment/);
 	const one = text("one");
 	assert.match(one, /send the brief of the member whose work comes first/);
 	assert.match(one, /A member without its brief waits and does nothing/);
-	assert.doesNotMatch(one, /write one brief for every member/);
+	assert.doesNotMatch(one, /brief every member whose brief is still owed/);
 	// Only the coordinator block changes: a member's own standing text is the same either way.
 	const others = (briefing?: "all" | "one") => composeMemberPrompt(team, { role: "dev", ownedPaths: [] }, [self], "task", "creation", "pi", header(briefing));
 	assert.equal(others("all").replaceAll("all", "off"), others().replaceAll("all", "off"), "no other member's text mentions the mode");

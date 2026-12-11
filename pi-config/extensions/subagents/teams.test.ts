@@ -76,6 +76,44 @@ test("a task is required unless the briefing switch is on; a role alone is then 
 	assert.deepEqual(checkTeamKeys([{ role: "dev", prompt: "build" }], undefined, true), [{ role: "dev", prompt: "build" }]);
 });
 
+test("the briefing mode is the team's own record: team_add takes it from the team, never from the setting now (§app.team-briefing/mode)", () => {
+	const store = new TeamStore();
+	const created = createIn(store, { name: "Crew", objective: "obj", members: [{ role: "dev", prompt: "build" }], briefing: "all" });
+	const members = created.members.map((m, i) => member(i + 1, { role: m.role, ownedPaths: m.ownedPaths, ...(m.duty ? { duty: m.duty, orchestrator: true } : {}) }));
+	store.commitCreate(created, 1, members);
+	created.release();
+	assert.equal(store.find("Crew").coordination?.briefing, "all", "the mode is recorded on the team at its creation");
+	// The setting is flipped off meanwhile: team_add takes no setting at all, so the team's record decides.
+	const added = addTo(store, "Crew", [{ role: "qa", prompt: "" }]);
+	const qa = added.members[0]!;
+	assert.equal(qa.unbriefed, true, "accepted as a member waiting for its brief: the team's mode is on");
+	assert.equal(qa.task, "");
+	assert.match(qa.spec.systemPrompt ?? "", /You have no assignment yet: do not start work/, "its role alone is its standing text");
+	added.release();
+	assert.equal(store.find("Crew").coordination?.briefing, "all", "the record is unchanged by the addition");
+});
+
+test("a team created with the switch off refuses a taskless team_add naming its own mode, and adds nobody (§app.team-briefing/mode)", () => {
+	const store = new TeamStore();
+	const created = createIn(store, { name: "Old", objective: "obj", members: [{ role: "dev", prompt: "build" }], briefing: "off" });
+	const members = created.members.map((m, i) => member(i + 1, { role: m.role, ownedPaths: m.ownedPaths, ...(m.duty ? { duty: m.duty, orchestrator: true } : {}) }));
+	store.commitCreate(created, 1, members);
+	created.release();
+	assert.equal(store.find("Old").coordination?.briefing, "off");
+	const before = store.find("Old").members.length;
+	// The switch is on now; the team's mode is not, and the refusal says so rather than guessing.
+	assert.throws(
+		() => addTo(store, "Old", [{ role: "qa", prompt: "" }]),
+		/Task for qa must not be blank: this team started with Team briefing off; give the member its own task, or create a team with the switch on\./,
+	);
+	assert.equal(store.find("Old").members.length, before, "no member was added");
+	// A task is still taken, as it always was.
+	const withTask = addTo(store, "Old", [{ role: "qa", prompt: "test it" }]);
+	assert.equal(withTask.members[0]!.task, "test it");
+	assert.equal(withTask.members[0]!.unbriefed, undefined, "a member named with a task is not waiting for a brief");
+	withTask.release();
+});
+
 test("composed member header is exact and deterministic", () => {
 	const team = { id: "team_03", name: "Auth", objective: "Fix login\nKeep API stable" };
 	const coordination = { coordinatorRole: "coordinator", handoff: (role: string) => `/notes/${role}.md`, defaults: defaultTeamDefaults() };
@@ -769,4 +807,37 @@ test("a successor's quoted assignment says who wrote it", () => {
 	assert.match(workerSuccessorTask(base), /Its assignment from the main thread:\nWrite f01\./);
 	assert.match(workerSuccessorTask({ ...base, assignmentFrom: "coordinator" }), /Its assignment from its coordinator:\nWrite f01\./);
 	assert.doesNotMatch(workerSuccessorTask({ ...base, assignmentFrom: "coordinator" }), /from the main thread:\nWrite f01/);
+});
+
+test("a team keeps the mode it was created with: the record carries it, and team_add after a reload follows the team's mode, never the setting as it stands now (§app.team-briefing/mode)", () => {
+	// Created with the switch on: a member may be named with its role alone.
+	const store = new TeamStore();
+	const prepared = createIn(store, { name: "Together", objective: "obj", briefing: "all", members: [{ role: "dev", prompt: "" }] });
+	const members = prepared.members.map((m, i) => member(i + 1, { role: m.role, ...(m.unbriefed ? { unbriefed: true as const } : {}), ...(m.duty ? { duty: m.duty, orchestrator: true } : {}) }));
+	const entry = { type: "custom", customType: TEAM_ENTRY_TYPE, data: store.createEntry(prepared, 1, members) };
+	store.commitCreate(prepared, 1, members);
+	prepared.release();
+	assert.equal(store.isUnbriefed(prepared.members[0]!.unbriefed ? members[0]!.workerId : ""), true, "the team started role-only");
+	// The mode is part of what the team recorded, so a reload knows it and a later team_add obeys it.
+	const reloaded = new TeamStore();
+	reloaded.restoreHistory([entry]);
+	assert.equal(reloaded.adoptHistoryTeam(prepared.teamId), true);
+	const added = reloaded.prepareAdd(prepared.teamId, [{ role: "qa", prompt: "" }], undefined, defaultTeamDefaults());
+	assert.equal(added.members[0]!.unbriefed, true, "a taskless member of a team created with the switch on waits for its brief");
+	added.release();
+	// A team created with the switch off keeps today's rule, whatever the setting says now.
+	const today = new TeamStore();
+	const offPrepared = createIn(today, { name: "Today", objective: "obj", members: [{ role: "dev", prompt: "Do it." }] });
+	const offMembers = offPrepared.members.map((m, i) => member(i + 1, { role: m.role, ...(m.duty ? { duty: m.duty, orchestrator: true } : {}) }));
+	const offEntry = { type: "custom", customType: TEAM_ENTRY_TYPE, data: today.createEntry(offPrepared, 1, offMembers) };
+	today.commitCreate(offPrepared, 1, offMembers);
+	offPrepared.release();
+	const again = new TeamStore();
+	again.restoreHistory([offEntry]);
+	assert.equal(again.adoptHistoryTeam(offPrepared.teamId), true);
+	assert.throws(
+		() => again.prepareAdd(offPrepared.teamId, [{ role: "qa", prompt: "" }], undefined, defaultTeamDefaults()),
+		/Task for qa must not be blank: this team started with Team briefing off/,
+		"a team created with the switch off still needs a task per member",
+	);
 });

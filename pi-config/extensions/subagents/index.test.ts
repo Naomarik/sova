@@ -5629,12 +5629,14 @@ test("the declared schema lets members and agents be a list or a string (as a ho
 	}
 	// The switch off (this agent dir has no team-briefing.json): a member named without a task is refused, in
 	// Sova's words, before anything starts — the schema's job no longer, the call's still.
-	for (const [name, args] of [
-		["team_create", { name: "T", objective: "o", members: [{ role: "a" }] }],
-		["team_add", { team: "T", members: [{ role: "a" }] }],
-	] as const) {
-		assert.throws(() => h.tools.get(name).prepareArguments?.(args), /has no prompt: give every member its own task/, `${name} refuses a taskless member with the switch off`);
-	}
+	assert.throws(
+		() => h.tools.get("team_create").prepareArguments?.({ name: "T", objective: "o", members: [{ role: "a" }] }),
+		/has no prompt: give every member its own task/,
+		"team_create refuses a taskless member with the switch off",
+	);
+	// team_add cannot know a team's own mode from its arguments (a team keeps the mode it was created with,
+	// §app.team-briefing/mode): its call reads the team's record, and teams.test.ts pins both directions.
+	assert.doesNotThrow(() => h.tools.get("team_add").prepareArguments?.({ team: "T", members: [{ role: "a" }] }), "team_add's arguments are permissive; the team's record decides");
 });
 
 // ── Team inbox (§app.teams/inbox) ─────────────────────────────────────────

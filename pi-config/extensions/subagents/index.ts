@@ -4561,7 +4561,7 @@ export function registerSubagents(
 				}
 			}
 		} else Object.assign(input, explicit);
-		const prepared = teams.prepareAdd(team.id, [input], observeWorker, defaults, teamBriefingOf(agentDir()));
+		const prepared = teams.prepareAdd(team.id, [input], observeWorker, defaults);
 		let added: Awaited<ReturnType<typeof addPrepared>>;
 		try {
 			added = await addPrepared(activeCtx, prepared, undefined, { kind: "successor", of: `${target.role} (${target.workerId})` });
@@ -4794,7 +4794,7 @@ export function registerSubagents(
 		promptGuidelines: [
 			"Use team_create when the user asks for a team, or when parts change the same files or interfaces, stack on each other, feed each other findings, or have a checker sending findings straight to builders.",
 			"Give every team_create and team_add member a kind (planning, investigation, routine or complex) chosen by its work, as Delegate picks a worker's kind; name a member model only when the user gave you one. A member with neither is refused unless this chat has no helper profile.",
-			"With Settings → Experimental's Team briefing on, name each member with its role, kind and ownedPaths and no prompt: the team's coordinator writes each brief and starts it, so say what the whole team is for in the objective and leave the per-member work to it. With the switch off, every member needs a self-contained prompt as before.",
+			"With Settings → Experimental's Team briefing on, name each member with its role, kind and ownedPaths and no prompt: the team's coordinator writes each brief and starts it, so say what the whole team is for in the objective and leave the per-member work to it. With the switch off, every member needs a self-contained prompt as before. A team keeps the mode it was created with, so a member added later follows that team's mode, not the switch as it stands now.",
 			"Every team gets a coordinator and a monitor from Sova: name only the members who do the work. Each team runs 2 more workers than you name, so small independent jobs are cheaper as separate workers with agent_spawn. Only the coordinator reaches you (its completion, team-report messages that ask for nothing, team-question messages: answer one with agent_steer on that worker ID); /team defaults shows the models they run on.",
 			"team_create members share the filesystem and agree shared files and interfaces by message (team_msg). A member's team_ask goes to its coordinator, or to you while no coordinator is live. ownedPaths is optional: paths only that member edits, never shared files.",
 			"Never stop a team's coordinator or monitor while any of its members is still working (check team_list), even when the coordinator reports the objective complete; stopping them once no member is working is fine.",
@@ -4882,12 +4882,13 @@ export function registerSubagents(
 			{ team: Type.String({ minLength: 1, description: "Team ID (team_NN) or unique team name." }), members: TeamMembers },
 			{ additionalProperties: false },
 		),
-		prepareArguments: (args: unknown) => readTeamArgs(args, TEAM_ADD_KEYS, teamBriefingOf(agentDir()) !== "off") as never,
+		// Permissive: whether a member may be taskless is the team's recorded mode (§app.team-briefing/mode), which
+		// only prepareAdd can read, so a call is never refused here for the switch's value now.
+		prepareArguments: (args: unknown) => readTeamArgs(args, TEAM_ADD_KEYS, true) as never,
 		async execute(_id, raw, signal, _update, ctx) {
 			context(ctx);
 			signal?.throwIfAborted();
-			const briefing = teamBriefingOf(agentDir());
-			const params = readTeamArgs(raw, TEAM_ADD_KEYS, briefing !== "off") as Omit<typeof raw, "members"> & { members: MemberList };
+			const params = readTeamArgs(raw, TEAM_ADD_KEYS, true) as Omit<typeof raw, "members"> & { members: MemberList };
 			// Re-read now: a coordinated team's new members get the current standing text; a malformed file is reported.
 			const now = subagentsNow(ctx);
 			const teamDefaults = teams.find(params.team).defaults;
@@ -4897,7 +4898,7 @@ export function registerSubagents(
 			checkStandingRoles(standing.value, additions);
 			const membersLine = routeMembers(ctx, additions, teamDefaults, now, "Members not added");
 			withNoEdit(additions);
-			const prepared = teams.prepareAdd(params.team, additions, observeWorker, standing.value, briefing);
+			const prepared = teams.prepareAdd(params.team, additions, observeWorker, standing.value);
 			try {
 				const { group, members } = await addPrepared(ctx, prepared, signal, { kind: "team_add" });
 				const told = await tellCoordinatorOfAdditions(prepared.teamId, members, prepared.members.map((m) => m.task));

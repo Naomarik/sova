@@ -108,7 +108,7 @@ export interface PersistedMember {
 	unbriefed?: true;
 }
 export type TeamEntryData =
-	| { version: 1; op: "create"; team: { id: string; name: string; objective: string; createdAt: number }; members: PersistedMember[] }
+	| { version: 1; op: "create"; team: { id: string; name: string; objective: string; createdAt: number; briefing?: TeamBriefing }; members: PersistedMember[] }
 	| { version: 1; op: "add"; teamId: string; members: PersistedMember[] }
 	/** The member no longer holds a seat; its role stays reserved. */
 	| { version: 1; op: "eject"; teamId: string; workerId: string; at: number };
@@ -219,6 +219,9 @@ export type TeamActionSource = "parent" | "user" | "member" | "orchestrator" | "
 export interface TeamCoordination {
 	/** `<shared folder>/teams/<parent session key>/<team_id>`; each member's note is `<role slug>/handover.md` there, in a folder only that member may write. */
 	handoffDir: string;
+	/** How the team started (§app.team-briefing/mode): the switch's value at its creation, and the only mode its
+	    later team_add, successors and texts use. A team with none (a team from an older record) behaves as "off". */
+	briefing?: TeamBriefing;
 }
 export interface TeamAction {
 	seq: number;
@@ -684,10 +687,11 @@ export function decodeTeamEntry(data: unknown): TeamEntryData | undefined {
 	const valid = members as PersistedMember[];
 	if (new Set(valid.map((m) => labelKey(m.role))).size !== valid.length) return undefined;
 	if (data.op === "create" && isRecord(data.team)) {
-		const { id, name, objective, createdAt } = data.team;
+		const { id, name, objective, createdAt, briefing } = data.team;
+		const mode = briefing === "all" || briefing === "one" ? briefing : undefined;
 		if (typeof id !== "string" || !TEAM_ID.test(id) || typeof createdAt !== "number" || !Number.isFinite(createdAt)) return undefined;
 		try {
-			return { version: 1, op: "create", team: { id, name: checkLabel("name", name), objective: checkObjective(objective), createdAt }, members: valid };
+			return { version: 1, op: "create", team: { id, name: checkLabel("name", name), objective: checkObjective(objective), createdAt, ...(mode ? { briefing: mode } : {}) }, members: valid };
 		} catch {
 			return undefined;
 		}
@@ -945,7 +949,11 @@ export class TeamStore {
 		for (const entry of teamEntries(branch)) {
 			if (entry.op === "create") {
 				if (byId.has(entry.team.id) || liveIds.has(entry.team.id)) continue;
-				const team: TeamRecord = { ...entry.team, origin: "history", members: [], actions: [] };
+				const { briefing, ...recorded } = entry.team;
+				const team: TeamRecord = {
+					...recorded, origin: "history", members: [], actions: [],
+					...(briefing ? { coordination: { handoffDir: this.handoffDir(entry.team.id), briefing } } : {}),
+				};
 				byId.set(team.id, team);
 				restored.push(team);
 				this.addMembers(team, entry.members);
@@ -999,7 +1007,7 @@ export class TeamStore {
 		return only;
 	}
 
-	private checkMembers(members: readonly TeamMemberInput[], taken: Set<string>, defaults: TeamDefaults | undefined, roleOnly: boolean): { role: string; ownedPaths: string[]; orchestrator: boolean; duty?: MemberDuty; successorOf?: string; successorOfId?: string; task: string; unbriefed?: true; input: TeamMemberInput }[] {
+	private checkMembers(members: readonly TeamMemberInput[], taken: Set<string>, defaults: TeamDefaults | undefined, roleOnly: boolean, refusal?: "task-from-team"): { role: string; ownedPaths: string[]; orchestrator: boolean; duty?: MemberDuty; successorOf?: string; successorOfId?: string; task: string; unbriefed?: true; input: TeamMemberInput }[] {
 		if (!Array.isArray(members) || !members.length) throw new Error("Provide at least one team member.");
 		const seen = new Set<string>();
 		// Each member's note folder is named after its role's slug, which its confinement may write: two roles with one slug would share it.
@@ -1019,7 +1027,12 @@ export class TeamStore {
 			seen.add(key);
 			seenSlugs.set(slug, role);
 			// A member created with its role and no task (§app.teams/briefing): with the switch off, a task is still required.
-			if ((typeof input.prompt !== "string" || !input.prompt.trim()) && !roleOnly) throw new Error(`Task for ${role} must not be blank.`);
+			if ((typeof input.prompt !== "string" || !input.prompt.trim()) && !roleOnly)
+				throw new Error(
+					refusal === "task-from-team"
+						? `Task for ${role} must not be blank: this team started with Team briefing off; give the member its own task, or create a team with the switch on.`
+						: `Task for ${role} must not be blank.`,
+				);
 			const unbriefed = roleOnly && (typeof input.prompt !== "string" || !input.prompt.trim());
 			const orchestrator = input.orchestrator === true;
 			if ((input.duty === "coordinator" || input.duty === "monitor") && memberTooling(memberBackend(input, defaults)) === "none")
@@ -1052,7 +1065,7 @@ export class TeamStore {
 		if (coordinators.length !== 1) throw new Error("A team needs exactly one coordinator.");
 		const teamId = `team_${String(++this.counter).padStart(2, "0")}`;
 		const team = { id: teamId, name, objective };
-		const coordination = { handoffDir: this.handoffDir(teamId) };
+		const coordination: TeamCoordination = { handoffDir: this.handoffDir(teamId), briefing };
 		const header = coordinationHeader({ ...coordination, defaults: input.coordination.defaults }, coordinators[0]!.role, briefing);
 		const members = checked.map((m): PreparedMember => {
 			const tooling = memberTooling(memberBackend(m.input, input.defaults));
@@ -1082,12 +1095,16 @@ export class TeamStore {
 	 * among retained workers) only names the ejectable members in the cap error.
 	 * `teamDefaults` (read now) supplies a coordinated team's current standing text.
 	 */
-	prepareAdd(ref: string, members: TeamMemberInput[], observe: ((workerId: string) => WorkerObservation | undefined) | undefined, teamDefaults: TeamDefaultsFile, briefing: TeamBriefing = "off"): PreparedAdd {
+	prepareAdd(ref: string, members: TeamMemberInput[], observe: ((workerId: string) => WorkerObservation | undefined) | undefined, teamDefaults: TeamDefaultsFile): PreparedAdd {
 		const team = this.find(ref);
 		if (team.origin === "history") throw new Error(historyRefusal(team));
 		const pending = this.pendingRoles.get(team.id) ?? new Set<string>();
 		const taken = new Set([...team.members.map((m) => labelKey(m.role)), ...pending]);
-		const checked = this.checkMembers(members, taken, team.defaults, briefing !== "off");
+		// The mode is the team's own, recorded when it was created (§app.team-briefing/mode): a setting flipped
+		// since never rewrites an existing team's instructions or lets a member wait for a brief its
+		// coordinator was never told to write.
+		const briefing = team.coordination?.briefing ?? "off";
+		const checked = this.checkMembers(members, taken, team.defaults, briefing !== "off", "task-from-team");
 		if (seated(team) + pending.size + checked.length > MAX_TEAM_MEMBERS) {
 			const ejectable = team.members.filter((m) => m.ejectedAt === undefined && !BUSY_STATES.has(memberState(observe?.(m.workerId))));
 			throw new Error(
@@ -1128,7 +1145,12 @@ export class TeamStore {
 
 	/** Entry data for a successful create; persist it before commitCreate. */
 	createEntry(prepared: PreparedCreate, createdAt: number, members: PersistedMember[]): TeamEntryData {
-		return { version: 1, op: "create", team: { id: prepared.teamId, name: prepared.name, objective: prepared.objective, createdAt }, members };
+		const briefing = prepared.coordination.briefing;
+		return {
+			version: 1, op: "create",
+			team: { id: prepared.teamId, name: prepared.name, objective: prepared.objective, createdAt, ...(briefing && briefing !== "off" ? { briefing } : {}) },
+			members,
+		};
 	}
 
 	addEntry(prepared: PreparedAdd, members: PersistedMember[]): TeamEntryData {

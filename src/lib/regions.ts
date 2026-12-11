@@ -110,6 +110,15 @@ export const inScratch = (s: Pick<SessionSummary, "workerSession" | "overseer" |
 export const inArchive = (s: Pick<SessionSummary, "workerSession" | "overseer" | "org" | "project" | "live" | "origin" | "archived"> & Partial<Pick<SessionSummary, "scratch">>): boolean =>
   isOrdinarySession(s) && !isTopSession(s) && !isScratch(s);
 
+/** Folders' note when it holds no session: it names only the places below that hold some. Scratch sessions never go to
+    the Archive, so with only Scratch below it never says the archive has the rest. */
+export const foldersEmptyNote = (below: { archive: boolean; scratch: boolean }): string =>
+  below.archive
+    ? "No sessions outside your projects. The archive below has the rest."
+    : below.scratch
+      ? "No sessions outside your projects and Scratch."
+      : "No sessions outside your projects.";
+
 /** Scratch's stored choice (`sova:scratch-open`): open by default, only "0" (the user collapsed it) closes it. */
 export const storedScratchOpen = (raw: string | null): boolean => raw !== "0";
 

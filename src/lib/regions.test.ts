@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import type { SessionSummary } from "../../shared/protocol";
 import { SCRATCH_NO_GROUP } from "../../shared/scratch-sessions";
-import { archiveDateOpen, archiveOpen, canJoinGroup, foldersOpen, groupMembersOf, groupRefusal, inArchive, inFolders, inScratch, isMainThread, isOrdinarySession, isOrgSession, isOwnedSession, isProjectOwned, isTopSession, listedWithLocalProject, ORG_GROUP_REASON, isScratch, sidebarRegion, storedFoldersOpen, storedScratchOpen } from "./regions";
+import { archiveDateOpen, archiveOpen, canJoinGroup, foldersEmptyNote, foldersOpen, groupMembersOf, groupRefusal, inArchive, inFolders, inScratch, isMainThread, isOrdinarySession, isOrgSession, isOwnedSession, isProjectOwned, isTopSession, listedWithLocalProject, ORG_GROUP_REASON, isScratch, sidebarRegion, storedFoldersOpen, storedScratchOpen } from "./regions";
 import { groupSections } from "./session-groups";
 import { groupByCreation } from "./session-order";
 import { FOLDERS_KEY } from "./storage-keys";
@@ -256,4 +256,11 @@ test("Scratch: open by default, only a stored collapse closes it", () => {
   assert.equal(storedScratchOpen(null), true);
   assert.equal(storedScratchOpen("1"), true);
   assert.equal(storedScratchOpen("0"), false);
+});
+
+test("empty Folders' note names only the places below that hold sessions: never the Archive for scratch ones", () => {
+  assert.equal(foldersEmptyNote({ archive: true, scratch: false }), "No sessions outside your projects. The archive below has the rest.");
+  assert.equal(foldersEmptyNote({ archive: true, scratch: true }), "No sessions outside your projects. The archive below has the rest.");
+  assert.equal(foldersEmptyNote({ archive: false, scratch: true }), "No sessions outside your projects and Scratch.");
+  assert.equal(foldersEmptyNote({ archive: false, scratch: false }), "No sessions outside your projects.");
 });

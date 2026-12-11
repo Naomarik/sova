@@ -15,7 +15,7 @@ import { nameableRows, nameLabel, nameSessions, namingIn, setNaming } from "../l
 import { type ArchiveGroupId, foldersWord, groupByArchiveDate, sessionsWord, startOfDay } from "../lib/archive";
 import { modelLabel, relativeTime, tildePath } from "../lib/format";
 import { agentsHref, type GlancePart, glanceLabel, glanceTitle, usageGlance, usageHref } from "../lib/insights";
-import { archiveDateOpen as archiveDateOpenRule, archiveOpen as archiveOpenRule, foldersOpen as foldersOpenRule, canJoinGroup, groupMembersOf, groupRefusal, inArchive, inFolders, inScratch, isMainThread, isOrdinarySession, isOrgSession, isTopSession, listedWithLocalProject, storedFoldersOpen, storedScratchOpen } from "../lib/regions";
+import { archiveDateOpen as archiveDateOpenRule, archiveOpen as archiveOpenRule, foldersEmptyNote, foldersOpen as foldersOpenRule, canJoinGroup, groupMembersOf, groupRefusal, inArchive, inFolders, inScratch, isMainThread, isOrdinarySession, isOrgSession, isTopSession, listedWithLocalProject, storedFoldersOpen, storedScratchOpen } from "../lib/regions";
 import {
   eyeLabel,
   doneOpen as doneOpenRule,
@@ -2953,7 +2953,7 @@ export function Sidebar(props: {
                   <NameSessionsButton section="t" rows={topHits()} onDone={props.onRefresh} />
                 </h2>
               </summary>
-              <Show when={topHits().length > 0} fallback={<p class="sidebar-region-note">No sessions outside your projects. The archive below has the rest.</p>}>
+              <Show when={topHits().length > 0} fallback={<p class="sidebar-region-note">{foldersEmptyNote({ archive: showArchive(), scratch: showScratch() })}</p>}>
                 <GroupList groups={topGroups()} selected={props.selected} now={props.now} idPrefix="t" targets={targets()} searching={searching()} />
               </Show>
             </details>

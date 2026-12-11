@@ -10,6 +10,7 @@ import {
   createRowPress,
   type DragInfo,
   dropAction,
+  dropHint,
   DROP_LIST_FIT,
   dropListLayout,
   dropTiles,
@@ -342,4 +343,19 @@ test("ghostPlacement: above a finger, trailing a mouse, always inside the window
   const wide = { width: 1440, height: 900 };
   assert.deepEqual(ghostPlacement({ x: 400, y: 300 }, size, wide, false), { x: 416, y: 320 }, "below and right of the tip");
   assert.deepEqual(ghostPlacement({ x: 1300, y: 850 }, size, wide, false), { x: 984, y: 730 }, "flipped left and up at the edges");
+});
+
+test("a scratch row: no Archive tile, a drop there does nothing, every group refused in Scratch's words", () => {
+  const scratch = info({ scratch: true, archive: { kind: "none" }, groupRefusal: groupRefusal({ org: undefined, scratch: true }) });
+  const t = dropTiles(scratch, GROUPS, COUNTS);
+  assert.equal(t.archiveShown, false);
+  assert.deepEqual(dropAction(ARCHIVE_TILE, t), { kind: "none" });
+  assert.deepEqual(ghostTarget(ARCHIVE_TILE, t, scratch), { text: "Let go to cancel", refused: false });
+  assert.equal(t.groupNote, "Scratch sessions stay in Scratch.");
+  assert.ok(t.groups.every((g) => g.disabled === "Scratch sessions stay in Scratch."));
+  assert.equal(openAnnouncement("Try it", false), "Moving “Try it”. Drop it on a group, New group, or Cancel.");
+  assert.equal(dropHint(false), "Drop it on a group. Let go anywhere else to cancel.");
+  // Any other row keeps its Archive tile and words.
+  assert.equal(dropTiles(info(), GROUPS, COUNTS).archiveShown, true);
+  assert.equal(openAnnouncement("Try it"), "Moving “Try it”. Drop it on a group, Archive, New group, or Cancel.");
 });

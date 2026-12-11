@@ -21,6 +21,7 @@ import {
   hitTile,
   NEW_TILE,
   NO_GROUPS_LINE,
+  dropHint,
   openAnnouncement,
   type Point,
   type Rect,
@@ -166,7 +167,7 @@ export function startRowDrag(info: DragInfo, at: Point, id: number, source: Elem
   setOver(null);
   setDrag(info);
   listen(true);
-  announce(openAnnouncement(info.title));
+  announce(openAnnouncement(info.title, !info.scratch));
   frame = requestAnimationFrame(() => {
     track();
     placeGhost();
@@ -261,7 +262,7 @@ export function DropOverlay(props: {
                     <h2 class="drop-overlay-title" id="drop-overlay-title" title={d().title}>
                       Move “<bdi>{d().title}</bdi>”
                     </h2>
-                    <p class="drop-overlay-hint">Drop it on a group or on Archive. Let go anywhere else to cancel.</p>
+                    <p class="drop-overlay-hint">{dropHint(t().archiveShown)}</p>
                     <Show when={t().groupNote}>{(note) => <p class="drop-overlay-note">{note()}</p>}</Show>
                   </div>
                   <div
@@ -327,15 +328,18 @@ export function DropOverlay(props: {
                       <Icon name="close" class="drop-tile-icon" />
                       <Words name="Cancel" line={null} />
                     </button>
-                    <div
-                      class="drop-tile drop-tile-archive"
-                      classList={{ "drop-tile-over": over() === ARCHIVE_TILE && !t().archiveDisabled }}
-                      data-drop-tile={ARCHIVE_TILE}
-                      aria-disabled={t().archiveDisabled ? "true" : undefined}
-                    >
-                      <Icon name="archive" class="drop-tile-icon" />
-                      <Words name="Archive" line={t().archiveDisabled} />
-                    </div>
+                    {/* A scratch row is never archived: no Archive tile at all (§app.session-list/scratch). */}
+                    <Show when={t().archiveShown}>
+                      <div
+                        class="drop-tile drop-tile-archive"
+                        classList={{ "drop-tile-over": over() === ARCHIVE_TILE && !t().archiveDisabled }}
+                        data-drop-tile={ARCHIVE_TILE}
+                        aria-disabled={t().archiveDisabled ? "true" : undefined}
+                      >
+                        <Icon name="archive" class="drop-tile-icon" />
+                        <Words name="Archive" line={t().archiveDisabled} />
+                      </div>
+                    </Show>
                   </div>
                 </div>
                 {/* The row itself, in the air: what is being dropped, and under it where it would go.

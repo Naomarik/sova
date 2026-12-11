@@ -7,7 +7,7 @@ import { readSavedCopy, type SavedRecord, SUMMARY_VERSION, writeSavedCopy } from
 import { type FileHandle, lstat, open, readdir, rm, stat, unlink } from "node:fs/promises";
 import { removeChatSharedFolder } from "../pi-config/extensions/sandbox/shared-folder.ts";
 import { runsOfChat } from "./playbook-runs/store";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { OVERSEER_ENTRY, type SessionSummary, type SessionTags } from "../shared/protocol";
 import { activityOf, type LiveRecord, type RawLiveRecord, readLive, readOwnLiveRecords, workerCountsOf, workingSubagents } from "./live";
 import { extraSessionRoots, LIVE_DIR, resolveSessionPath, sessionPathShape, SESSIONS_DIR } from "./paths";
@@ -22,12 +22,15 @@ import { isTopicBatch } from "../shared/topic-message";
 import { parseWakeNudge } from "../shared/wake";
 import { RECENT_WRITE_MS } from "./write-guard";
 import { forgetArchived, isArchived, setArchived } from "./archived-sessions";
+import { forgetScratch, isScratch, isScratchFolder, removeClaudeCodeCopy, removeScratchFolder, scratchIds } from "./scratch-sessions";
+import { SCRATCH_IN_TERMINAL, SCRATCH_NO_ARCHIVE, SCRATCH_ONLY, SCRATCH_WORKING } from "../shared/scratch-sessions";
+import type { ScratchDeleteAllResult } from "../shared/protocol";
 import { mapLimit } from "./map-limit";
 import { dropGroupAssignments, readAssignments } from "./session-groups";
 import { draftCounts, draftPreview, dropDrafts, readDrafts } from "./drafts";
 import { dropSessionTitles, memoSessionTitleRecords, readSessionTitleRecords, type StoredTitle } from "./session-titles";
 import { removeSessionAttachments } from "./attachments";
-import { chatHandle, closeChat, cwdOverride, getModelRuntime, heldChatState, isSessionBusy, pendingDialogCount, shellInFlight } from "./chat-handle";
+import { chatHandle, chatOpening, closeChat, cwdOverride, getModelRuntime, heldChatState, isSessionBusy, pendingDialogCount, shellInFlight } from "./chat-handle";
 import { isUnread, isViewing, readSeen, turnErrorShows } from "./seen";
 import { contextWindow } from "./models";
 import { parseTargetCwd } from "./targets";
@@ -1047,6 +1050,7 @@ export const KEEP_UNHEARD_MS = idlePeriod(60_000);
     doesn't know is another process's write, and every row is built again. */
 const ROW_STORES = [
   "archived-sessions.json",
+  "scratch-sessions.json",
   "session-titles.json",
   "seen.json",
   "drafts.json",
@@ -1674,6 +1678,7 @@ async function rowFor(s: BaseSummary, r: RowReads): Promise<SessionSummary | nul
     workers: l?.workers ?? (ownRec ? workerCountsOf(ownRec.rec) : undefined),
     origin: isWebSession(s.id) ? "web" : "external",
     archived: isArchived(s.id),
+    ...(isScratch(s.id) ? { scratch: true as const } : {}),
     ...(r.isWorker(s.path) ? { workerSession: true as const, ...workerOfField(s.path, r.parents) } : {}),
     ...(r.groups[s.id] !== undefined ? { groupId: r.groups[s.id] } : {}),
     busy: isSessionBusy(s.path),
@@ -2219,6 +2224,7 @@ export async function getSessionSummary(path: string, resolveWindow?: WindowReso
     workers: l?.workers ?? (ownRec ? workerCountsOf(ownRec.rec) : undefined),
     origin: isWebSession(s.id) ? "web" : "external",
     archived: isArchived(s.id),
+    ...(isScratch(s.id) ? { scratch: true as const } : {}),
     ...(worker ? { workerSession: true as const, ...workerOfField(s.path) } : {}),
     ...(groupId !== undefined ? { groupId } : {}),
     busy: isSessionBusy(s.path),
@@ -2280,6 +2286,8 @@ export type ArchiveResult =
 export async function archiveSession(path: string, archived: boolean): Promise<ArchiveResult> {
   const s = await getSessionSummary(path, await windowResolver());
   if (!s) return { ok: false, status: 404, error: "Session file not found" };
+  // A scratch session is never archived, by anyone (only you delete it): this is every archiver's one way in.
+  if (archived && isScratch(s.id)) return { ok: false, status: 409, error: SCRATCH_NO_ARCHIVE };
   if (archived && s.live) {
     return { ok: false, status: 409, error: "This session is open in a TUI, so it stays on top while live. Nothing was archived." };
   }
@@ -2399,6 +2407,177 @@ const helperInHome = (path: string): boolean => {
 /** An archived (or deleted) chat's shared folder goes with it (shared-folder.ts). */
 function removeSharedFolder(id: string): void {
   if (!removeChatSharedFolder(id)) console.error(`[sessions] Archived chat ${id}: its shared folder could not be removed`);
+}
+
+/**
+ * The delete of one session file every Delete shares (Clean Up's, a scratch session's Delete): the file, then
+ * everything Sova keeps for it, its home with its helpers, and `chat.removed`. The caller closed its chat and found it
+ * may go. A scratch session's folder (when no other chat runs there) and Claude Code's own copy of its conversation go
+ * too. `keepUntil` is the usage helper's deadline, shared by every keep of one gesture.
+ */
+async function deleteSessionFile(o: { path: string; id: string; worker: boolean | undefined; cwd: string | undefined; keepUntil: number; helperIds?: readonly string[] }): Promise<void> {
+  const { path, id, keepUntil } = o;
+  const scratch = isScratch(id);
+  // A scratch session's helpers, read while their files are still there (a homed chat's go with its home below).
+  const helperIds = scratch ? (o.helperIds ?? helperFilesOfChat(id, path).map(idOf)) : [];
+  await unlink(path);
+  try {
+    await cleanDeletedTours(id);
+    dropEntry(path);
+    forgetArchived(id);
+    removeWebSession(id);
+    dropDrafts([id]);
+    dropSessionTitles([id]);
+    dropSessionTags([id]);
+    removeSessionAttachments(id);
+    await keepSessionTimeSpent(id, keepUntil);
+    removeSessionTimeSpent(id);
+    removeSessionLabels(id);
+    sessionArchived(id);
+    await deletedChat(id, o.worker, keepUntil);
+  } finally {
+    // Its file is gone: what only a scratch session has goes too, whatever failed above (each step logs its own failure).
+    if (scratch) await dropScratchRest(id, o.cwd, helperIds);
+  }
+}
+
+/** A deleted scratch session's mark, Claude Code's copies of its own and its helpers' conversations, and its folder
+    once no chat runs there. */
+async function dropScratchRest(id: string, cwd: string | undefined, helperIds: readonly string[]): Promise<void> {
+  forgetScratch(id);
+  if (!cwd) return;
+  for (const sid of [id, ...helperIds]) {
+    try {
+      removeClaudeCodeCopy(sid, cwd);
+    } catch (err) {
+      console.warn(`[sessions] scratch session ${id}: Claude Code's copy of ${sid} was not removed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+  if (isScratchFolder(cwd) && !(await folderStillUsed(cwd).catch(() => true))) removeScratchFolder(cwd);
+}
+
+/** Whether a chat still runs in this scratch folder (a fork shares its source's): any listed chat, and every other
+    scratch session by its own file's header, whether listed yet or not. */
+async function folderStillUsed(dir: string): Promise<boolean> {
+  // Compared as resolved paths: a header may name the same folder another way (a trailing separator, a `.`).
+  const same = (cwd: string | undefined): boolean => !!cwd && resolve(cwd) === resolve(dir);
+  if ([...cache.values()].some((e) => same(e.summary.cwd))) return true;
+  const paths = await pathsOfIds(scratchIds());
+  for (const p of paths.values()) if (same((await summarize(p).catch(() => null))?.cwd)) return true;
+  return false;
+}
+
+/** Why a scratch session can't be deleted now (one of shared/scratch-sessions.ts's sentences), or null. No
+    recent-write wait: Delete is the user's own, at once. */
+function scratchDeleteRefusal(id: string, path: string, live: ReadonlyMap<string, unknown>): string | null {
+  if (!isScratch(id)) return SCRATCH_ONLY;
+  if (live.has(path)) return SCRATCH_IN_TERMINAL;
+  // A chat still starting has no handle a close could reach: its process would run on with its file and folder gone.
+  if (isSessionBusy(path) || chatOpening(path) || workingSubagents(path) > 0 || shellInFlight(path)) return SCRATCH_WORKING;
+  if (helperFilesOfChat(id, path).some((f) => live.has(f) || isSessionBusy(f) || workingSubagents(f) > 0 || shellInFlight(f))) return SCRATCH_WORKING;
+  return null;
+}
+
+/** A chat's helpers' conversation files: every other one in its home, or an older chat's by the last listing. */
+function helperFilesOfChat(id: string, path: string): string[] {
+  if (!hasHome(id)) return helperFilesOf(id);
+  const dir = join(chatHome(id), "sessions");
+  try {
+    return readdirSync(dir).filter((n) => n.endsWith(".jsonl")).map((n) => join(dir, n)).filter((f) => f !== path);
+  } catch {
+    return [];
+  }
+}
+
+/** How a deleted chat's workers are stopped and waited for: the chat host's, named at server start (server/index.ts);
+    none in a process that hosts no workers. Injected, so this module never imports the host. */
+let workerStopper: ((sessionId: string, reason: string) => Promise<void>) | null = null;
+export function setWorkerStopper(fn: ((sessionId: string, reason: string) => Promise<void>) | null): void {
+  workerStopper = fn;
+}
+
+export type ScratchDeleteOutcome = { ok: true; id: string } | { ok: false; status: 404 | 409 | 500; error: string };
+
+/**
+ * POST /api/sessions/delete: delete one scratch session now, by your own click (no archive first, no recent-write
+ * wait). Refused with its sentence when it isn't scratch, is open in a terminal, or its agent, a helper or a shell-mode
+ * command is working. An older chat's helpers (a homed chat's go with its home) are deleted with it.
+ */
+export async function deleteScratchSession(path: string): Promise<ScratchDeleteOutcome> {
+  const head = await summarize(path).catch(() => null);
+  if (!head) return { ok: false, status: 404, error: "Session file not found" };
+  const id = idOf(path);
+  const why = scratchDeleteRefusal(id, path, readLive());
+  if (why) return { ok: false, status: 409, error: why };
+  // An older chat's helpers are deleted one by one below; a homed chat's go with its home. Either way their ids are
+  // read now, while their files are there, so Claude Code's copies of their conversations go too.
+  const helpers = hasHome(id) ? [] : helperFilesOf(id);
+  const helperIds = helperFilesOfChat(id, path).map(idOf);
+  try {
+    // Its helpers (none working: checked above) stop first and are waited for, so none writes into a home being removed.
+    await workerStopper?.(id, "its scratch session was deleted").catch(() => undefined);
+    await closeChat(path, "Scratch session deleted; its runtime was closed.");
+    // A send that slipped in before the close is a working agent: checked again, against who holds it now.
+    const again = scratchDeleteRefusal(id, path, readLive());
+    if (again) return { ok: false, status: 409, error: again };
+    // What an ordinary chat loses at archive (markArchived), read once its chat closed: its commands' full-output files.
+    await removeOutputFiles(path);
+    const keepUntil = Date.now() + KEEP_WAIT_MS;
+    for (const h of helpers) {
+      await closeChat(h, "Its scratch session was deleted; its runtime was closed.").catch(() => undefined);
+      const hs = await summarize(h).catch(() => null);
+      if (hs) await deleteSessionFile({ path: h, id: idOf(h), worker: true, cwd: undefined, keepUntil }).catch(() => undefined);
+    }
+    await deleteSessionFile({ path, id, worker: head.workerSession, cwd: head.cwd, keepUntil, helperIds });
+    // And its shared folder (a homed chat's went with its home).
+    removeSharedFolder(id);
+    dropGroupAssignments([id]);
+    flushSavedRemovals();
+    return { ok: true, id };
+  } catch (err) {
+    console.error(`[sessions] scratch session ${id} was not deleted: ${err instanceof Error ? err.message : String(err)}`);
+    return existsSync(path) ? { ok: false, status: 500, error: "Couldn't delete it. Try again." } : { ok: true, id };
+  }
+}
+
+/** POST /api/sessions/delete-scratch: Delete All on the Scratch heading. Each scratch session by deleteScratchSession's
+    rule, one at a time; what is refused is listed with its sentence, never failing the rest. */
+export async function deleteAllScratch(): Promise<ScratchDeleteAllResult> {
+  const ids = scratchIds();
+  const deletedIds: string[] = [];
+  const refused: ScratchDeleteAllResult["refused"] = [];
+  if (!ids.length) return { deletedIds, refused };
+  const paths = await pathsOfIds(ids);
+  for (const id of ids) {
+    const path = paths.get(id);
+    // No file found for the mark (not walked yet, or gone): left as it is, never unmarked here.
+    if (!path) continue;
+    // Who holds it is read as each is reached: one opened in a terminal while earlier ones went is refused.
+    const r = await deleteScratchSession(path);
+    if (r.ok) deletedIds.push(r.id);
+    else {
+      const title = (await listedSessionAt(path).catch(() => undefined))?.title ?? "Untitled";
+      refused.push({ id, path, title, reason: r.error });
+    }
+  }
+  return { deletedIds, refused };
+}
+
+/** Session ids to their files: the listing's index, then one walk for any it doesn't hold. */
+async function pathsOfIds(ids: readonly string[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const index = indexedSessionPaths();
+  for (const id of ids) {
+    const p = index.get(id);
+    if (p && existsSync(p)) out.set(id, p);
+  }
+  if (out.size === ids.length) return out;
+  const want = new Set(ids.filter((id) => !out.has(id)));
+  for (const f of await listSessionFiles()) {
+    const id = idOf(f);
+    if (want.has(id)) out.set(id, f);
+  }
+  return out;
 }
 
 export async function markArchived(id: string, path: string): Promise<void> {
@@ -2634,23 +2813,10 @@ export async function cleanupSessions(req: CleanupRequest, opts: { queueChats?: 
           continue;
         }
       }
-      const worker = (await summarize(path).catch(() => null))?.workerSession;
-      await unlink(path);
-      await cleanDeletedTours(id);
-      dropEntry(path);
-      forgetArchived(id);
-      removeWebSession(id);
-      dropDrafts([id]);
-      dropSessionTitles([id]);
-      dropSessionTags([id]);
-      removeSessionAttachments(id);
+      const head = await summarize(path).catch(() => null);
       // Every keep of this Clean Up shares one deadline: together they hold it at most KEEP_WAIT_MS.
       keepUntil ??= Date.now() + KEEP_WAIT_MS;
-      await keepSessionTimeSpent(id, keepUntil);
-      removeSessionTimeSpent(id);
-      removeSessionLabels(id);
-      sessionArchived(id);
-      await deletedChat(id, worker, keepUntil);
+      await deleteSessionFile({ path, id, worker: head?.workerSession, cwd: head?.cwd, keepUntil });
       deletedIds.push(id);
       forgotten.push(id);
     } catch {
@@ -2775,7 +2941,7 @@ export async function listCwds(): Promise<string[]> {
     every attached org's workspace (`workspaces`) and the org's own conversations there (baton
     sessions, the project overseer); a project's coding sessions still offer the project's folder. */
 export function recentCwds(
-  list: readonly Pick<SessionSummary, "cwd" | "overseer" | "org">[],
+  list: readonly Pick<SessionSummary, "cwd" | "overseer" | "org" | "scratch">[],
   overseerCwd: string,
   exists: (p: string) => boolean = isDir,
   workspaces: readonly string[] = [],
@@ -2783,7 +2949,8 @@ export function recentCwds(
   const seen = new Set<string>();
   const hidden = new Set([overseerCwd, ...workspaces]);
   for (const s of list) {
-    if (!s.cwd || seen.has(s.cwd) || s.overseer || hidden.has(s.cwd) || (s.org && s.org.kind !== "coding")) continue;
+    // A scratch session's folder is Sova's own, never a folder to start in.
+    if (!s.cwd || seen.has(s.cwd) || s.overseer || s.scratch || hidden.has(s.cwd) || (s.org && s.org.kind !== "coding")) continue;
     if (exists(s.cwd)) seen.add(s.cwd);
   }
   return [...seen];

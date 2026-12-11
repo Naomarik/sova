@@ -116,6 +116,8 @@ export interface NewSessionBody {
   link?: boolean;
   model?: string;
   thinking?: string;
+  /** A scratch session (SessionSummary.scratch): `cwd` is ignored, it runs in a new empty folder of Sova's own; never with `target`. */
+  scratch?: boolean;
 }
 
 /** POST /api/sessions/prompt: one message to one session. */

@@ -55,6 +55,8 @@ export interface DiscardOwner {
   cwd: string;
   /** The worktree path it was found by (the folder, or the one its record names when the folder is gone). */
   tree: string;
+  /** A scratch session: it stays, never archived with the branch. */
+  scratch?: boolean;
 }
 
 /** A chat archived with the branch. */
@@ -62,6 +64,8 @@ export interface DiscardChat {
   id: string;
   title: string;
   path: string;
+  /** A scratch session: never archived with a branch, whatever folder it runs in (only the user deletes one). */
+  scratch?: boolean;
 }
 
 export interface DiscardDeps {
@@ -172,10 +176,10 @@ async function read(req: DiscardRequest, d: DiscardDeps): Promise<Reading> {
   const stale = here && !folder ? here.path : null;
   const found = await d.owner(root, branch, folder);
   // Only the chat that works in the branch's folder goes with it: a chat that made it from elsewhere (a parent, a coordinator) stays.
-  const inFolder = !!found && !found.archived && within(found.cwd, folder ?? found.tree);
+  const inFolder = !!found && !found.archived && !found.scratch && within(found.cwd, folder ?? found.tree);
   const owner = inFolder ? found : null;
   const left = folder ? await d.leftovers(folder) : null;
-  const others = folder ? (await d.folderChats(folder)).filter((c) => c.path !== found?.path).sort((a, b) => a.id.localeCompare(b.id)) : [];
+  const others = folder ? (await d.folderChats(folder)).filter((c) => c.path !== found?.path && !c.scratch).sort((a, b) => a.id.localeCompare(b.id)) : [];
   const r: Reading = { ...base, folder, stale, owner, others, left, ...(found && !found.archived && !inFolder ? { chatStays: DISCARD_WORDS.chatElsewhere } : {}) };
   const why = await refusal(req, d, r);
   return { ...r, refused: why };
@@ -396,7 +400,7 @@ export async function realDiscardDeps(): Promise<DiscardDeps> {
   const ownerRow = async (session: string, archived: boolean, tree: string): Promise<DiscardOwner | null> => {
     const s = await sessions.listedSession(session).catch(() => undefined);
     if (!s) return null;
-    return { id: s.id, title: s.title && s.title !== "Untitled" ? s.title : s.id.slice(0, 8), path: s.path, archived: archived || !!s.archived, tui: !!s.live, cwd: s.cwd, tree };
+    return { id: s.id, title: s.title && s.title !== "Untitled" ? s.title : s.id.slice(0, 8), path: s.path, archived: archived || !!s.archived, tui: !!s.live, cwd: s.cwd, tree, ...(s.scratch ? { scratch: true } : {}) };
   };
   return {
     git: runGit,
@@ -433,7 +437,7 @@ export async function realDiscardDeps(): Promise<DiscardDeps> {
       const inside = (cwd: string) => cwd === folder || cwd.startsWith(`${folder}/`) || realOr(cwd) === realOr(folder) || realOr(cwd).startsWith(`${realOr(folder)}/`);
       return (await sessions.listSessions().catch(() => []))
         .filter((s) => !s.archived && !s.workerSession && !s.queueChat && !s.target && !!s.cwd && inside(s.cwd))
-        .map((s) => ({ id: s.id, title: s.title && s.title !== "Untitled" ? s.title : s.id.slice(0, 8), path: s.path }));
+        .map((s) => ({ id: s.id, title: s.title && s.title !== "Untitled" ? s.title : s.id.slice(0, 8), path: s.path, ...(s.scratch ? { scratch: true } : {}) }));
     },
     processes: () => cleanup.scanProcesses(),
     alive: cleanup.pidAlive,

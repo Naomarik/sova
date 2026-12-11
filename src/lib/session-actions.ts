@@ -2,10 +2,12 @@
 // request, and the one sentence it ends with.
 
 import type { SessionSummary } from "../../shared/protocol";
-import { regenerateSessionTitle, setSessionArchived, setSessionTitle } from "./api";
+import { createSignal } from "solid-js";
+import { deleteAllScratchSessions, deleteScratchSession, regenerateSessionTitle, setSessionArchived, setSessionTitle } from "./api";
 import { regenerateTitle } from "./auto-title";
 import { archivedDropToast, unarchivedToast } from "./drag-archive";
 import { quoted } from "./session-groups";
+import { DELETE_UNCONFIRMED, deleteAllText, deletedText, deleteFailedText, SCRATCH_DELETED_EVENT, type ScratchDeleted } from "./scratch";
 import { announce, toast } from "./ui-state";
 
 /**
@@ -47,6 +49,66 @@ export async function archiveSession(path: string, archived: boolean, project?: 
     return true;
   } catch (err) {
     toast(`Couldn't ${archived ? "archive" : "unarchive"} this session. ${(err as Error).message}`);
+    return false;
+  }
+}
+
+/** The scratch sessions whose Delete is in flight: every Delete of one is pending until the server answers. */
+const [deleting, setDeleting] = createSignal<ReadonlySet<string>>(new Set());
+export const deletingScratch = (path: string): boolean => deleting().has(path);
+const markDeleting = (path: string, on: boolean) =>
+  setDeleting((d) => {
+    const next = new Set(d);
+    if (on) next.add(path);
+    else next.delete(path);
+    return next;
+  });
+
+/** Tells the page these scratch sessions are gone (App leaves one that is open, and reads the list again). */
+const sayDeleted = (gone: ScratchDeleted) => void window.dispatchEvent(new CustomEvent<ScratchDeleted>(SCRATCH_DELETED_EVENT, { detail: gone }));
+
+/**
+ * Delete one scratch session, at once and for good (no confirm, no undo). The toast comes only once the server says it
+ * deleted it; a refusal says its reason, never nothing. Resolves whether it went.
+ */
+export async function deleteScratch(s: Pick<SessionSummary, "id" | "path" | "title">): Promise<boolean> {
+  if (deletingScratch(s.path)) return false;
+  markDeleting(s.path, true);
+  try {
+    // Said only once the server names this very id as deleted.
+    const r = await deleteScratchSession(s.path);
+    if (r.deletedId !== s.id) throw new Error(DELETE_UNCONFIRMED);
+    const done = deletedText(s.title);
+    toast(done);
+    announce(done);
+    sayDeleted({ paths: [s.path], ids: [] });
+    return true;
+  } catch (err) {
+    const said = deleteFailedText(s.title, (err as Error).message || "Unknown error.");
+    toast(said);
+    announce(said);
+    return false;
+  } finally {
+    markDeleting(s.path, false);
+  }
+}
+
+/** Delete All on the Scratch heading, after its confirm: says how many went and each one left, with why. */
+export async function deleteAllScratch(): Promise<boolean> {
+  try {
+    const r = await deleteAllScratchSessions();
+    const said = deleteAllText(r);
+    toast(said);
+    announce(said);
+    // The server names what it deleted by id: App matches the open session by its id.
+    sayDeleted({ paths: [], ids: r.deletedIds });
+    return true;
+  } catch (err) {
+    // The server may have deleted some before the answer was lost: read the list again rather than say nothing went.
+    const said = `Couldn't finish deleting the scratch sessions. ${(err as Error).message}`;
+    toast(said);
+    announce(said);
+    sayDeleted({ paths: [], ids: [] });
     return false;
   }
 }

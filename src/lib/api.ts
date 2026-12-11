@@ -80,6 +80,8 @@ import type {
   SessionContextView,
   SessionTools,
   PairView,
+  ScratchDeleteAllResult,
+  ScratchDeleteResult,
   SessionSummary,
   ThemeList,
   TmpAttachment,
@@ -796,6 +798,30 @@ export const createSession = (where: string | { target: string; remoteCwd: strin
     body: JSON.stringify(typeof where === "string" ? { cwd: where } : { target: where.target, remoteCwd: where.remoteCwd }),
   });
 
+/** A scratch session (§app/new-session-dialog): always this host's, in an empty folder of Sova's own; no folder is sent. */
+export const createScratchSession = (host?: string | null) =>
+  request<SessionSummary>(hostUrl(host, "/api/sessions"), {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ scratch: true }),
+  });
+
+/** Delete one scratch session for good (POST /api/sessions/delete). A refusal throws its sentence (shared/scratch-sessions.ts). */
+export const deleteScratchSession = (path: string) =>
+  request<ScratchDeleteResult>("/api/sessions/delete", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ path }),
+  });
+
+/** Delete All on the Scratch heading: every scratch session the server can delete now, and each it left with why. */
+export const deleteAllScratchSessions = () =>
+  request<ScratchDeleteAllResult>("/api/sessions/delete-scratch", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: "{}",
+  });
+
 /** Create an independent conversation through a persisted assistant reply, on its source host. */
 export const forkSession = (path: string, entryId: string) =>
   request<SessionSummary>("/api/sessions/fork", {
@@ -919,8 +945,9 @@ export const deleteMyProfile = (key: string, cwd?: string | null) =>
 export const resetMyProfile = (key: string, cwd?: string | null) =>
   request<ProfileWriteAnswer>("/api/profiles/mine/delete", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ key, reset: true, ...(cwd ? { cwd } : {}) }) });
 /** A new session in `cwd` with a profile picked; nothing is sent (the chip's Run Again). */
-export const startProfileSession = (cwd: string, profile: ProfilePickRef) =>
-  request<SessionSummary>("/api/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ cwd, profile }) });
+/** `where`: a folder, or a new scratch session's own (Run Again from a scratch session). */
+export const startProfileSession = (where: { cwd: string } | { scratch: true }, profile: ProfilePickRef) =>
+  request<SessionSummary>("/api/sessions", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ ...where, profile }) });
 
 export const createSessionGroup = (name: string) =>
   request<SessionGroup>("/api/session-groups", {

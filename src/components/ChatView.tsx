@@ -2,6 +2,7 @@ import { archivedDropToast, archivedProjectOf, unarchivedProjectOf } from "../li
 import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, ANTIGRAVITY_SWITCH_REASON, ANTIGRAVITY_SWITCHED_OFF, ANTIGRAVITY_SWITCHED_OFF_KEPT, canSwitchModel, isAntigravityRef, modelCapabilities, modelLocked } from "../../shared/antigravity";
 import { antigravityEnabled } from "../lib/antigravity-switch";
 import { archiveSession } from "../lib/session-actions";
+import { startBeside } from "../lib/scratch";
 import { createPressTracker, notePress, refocusAfterSend, type SendPress } from "../lib/input-mode";
 import { batch, createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, Show, Switch, untrack, type JSX } from "solid-js";
 import { sharingOffHere } from "../lib/public-links";
@@ -48,7 +49,7 @@ import { BatonStrip } from "./BatonStrip";
 import { PairedLines } from "./PairedLines";
 import { createLimits } from "../lib/mode-menu";
 import { sandboxOffMissing, sandboxStateOf, type SandboxState } from "../lib/sandbox";
-import { ApiError, createSession, fetchPlaybooks, playbookRunsApi, approveSchedule, forkSession, getAlignTriage, getChatClaudeAccounts, getOverseerAutonomy, getSubagentProfiles, revokeOverseerPermit, revokeSchedule, setSandbox, setSessionArchived, wsUrl } from "../lib/api";
+import { ApiError, createScratchSession, createSession, fetchPlaybooks, playbookRunsApi, approveSchedule, forkSession, getAlignTriage, getChatClaudeAccounts, getOverseerAutonomy, getSubagentProfiles, revokeOverseerPermit, revokeSchedule, setSandbox, setSessionArchived, wsUrl } from "../lib/api";
 import { pollReads } from "../lib/request-gate";
 import { adversarialReview, NO_REVIEWER, reviewRequestMessage } from "../lib/align-review";
 import type { MemoryStatus, OverseerAutonomy, ScheduleInfo, V1EventFrame, V2EventFrame } from "../../shared/protocol";
@@ -693,17 +694,17 @@ export function ChatView(props: {
   }
   /** The run that holds this chat, if one does: a chat runs one playbook at most. */
   const heldBy = createMemo(() => (playbookRuns && playbooksHere() ? chatHolding(playbookRuns.runs(), playbookRuns.holding()) : null));
-  /** A playbook picked in a chat a run holds: a new chat in this folder, with that playbook's card
-      open in it. False: it couldn't, said in a toast. */
+  /** A playbook picked in a chat a run holds: a new chat in this folder (from a scratch session, a new scratch session
+      in a folder of its own), with that playbook's card open in it. False: it couldn't, said in a toast. */
   const openCardInNewChat = async (playbook: Pick<PlaybookRunView["playbook"], "source" | "id">, text: string | undefined, held: HeldBy): Promise<boolean> => {
-    const cwd = props.summary?.()?.cwd;
+    const where = startBeside(props.summary?.());
     const host = hostOf(props.path);
     /** The new chat, once made: a failure after it says the chat is there. */
-    let made: { path: string } | null = null;
+    let made: { path: string; cwd: string } | null = null;
     try {
-      if (!cwd) throw new Error("this chat's folder isn't known yet");
-      made = await createSession(cwd, host);
-      const run = await playbookRunsApi(host).open({ playbook: { source: playbook.source, id: playbook.id }, cwd, path: made.path, ...(text ? { text } : {}) });
+      if (!where) throw new Error("this chat's folder isn't known yet");
+      made = "scratch" in where ? await createScratchSession(host) : await createSession(where.cwd, host);
+      const run = await playbookRunsApi(host).open({ playbook: { source: playbook.source, id: playbook.id }, cwd: made.cwd, path: made.path, ...(text ? { text } : {}) });
       openCardOnArrival(made.path, run.id);
       announce(`${run.playbook.title} opened in a new chat: this chat already runs ${held.title}.`);
       location.hash = sessionHrefOn(host, made.path);

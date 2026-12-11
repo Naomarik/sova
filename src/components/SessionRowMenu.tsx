@@ -13,7 +13,8 @@ import { ExtensionsContext } from "../lib/reply-place";
 import { archivedProjectOf, unarchivedProjectOf } from "../lib/drag-archive";
 import { peerGroupReason } from "../lib/drag-overlay";
 import { hostLabel, hostOf } from "../lib/mesh";
-import { archiveSession, regenerateSessionTitleNow, renameSession } from "../lib/session-actions";
+import { archiveSession, deleteScratch, regenerateSessionTitleNow, renameSession } from "../lib/session-actions";
+import { SCRATCH_NO_GROUP } from "../../shared/scratch-sessions";
 import { groupNameOf, loadSessionGroups, quoted, sessionGroups, setSessionGroup } from "../lib/session-groups";
 import { announce, copyText, toast } from "../lib/ui-state";
 import { ActionMenu, type ActionMenuApi } from "./ActionMenu";
@@ -68,7 +69,8 @@ export function RowMenu(props: {
   /** Groups are this host's: another host's row says so before the press, in the session list's drop overlay's words. */
   const groupBlocked = () => {
     const host = hostOf(s().path);
-    return host ? peerGroupReason(hostLabel(host)) : "";
+    // A scratch session stays in Scratch (the server refuses too).
+    return host ? peerGroupReason(hostLabel(host)) : s().scratch ? SCRATCH_NO_GROUP : "";
   };
   const move = async (id: string | null) => {
     const before = groupNameOf(sessionGroups(), s().groupId);
@@ -142,9 +144,11 @@ export function RowMenu(props: {
                     <menu.Item
                       label={a().label}
                       aria={`${a().label} ${quoted(s().title)}`}
-                      icon={<Icon name="archive" small />}
+                      icon={<Icon name={s().scratch ? "trash" : "archive"} small />}
                       disabled={a().blocked ?? ""}
                       onRun={() => {
+                        // A scratch session's Delete (§app.session-list/scratch): at once, the toast once the server says so.
+                        if (s().scratch) return void deleteScratch(s());
                         const path = s().path;
                         const next = !s().archived;
                         void archiveSession(path, next, next ? archivedProjectOf(s()) : unarchivedProjectOf(s(), hostOf(path) === null)).then((ok) => ok && props.ctx.onArchiveChanged(path, next));

@@ -7,7 +7,9 @@ import { registerJobRoutes } from "./background-jobs-routes";
 import { chatHostHealth } from "./chat-host";
 import { holderAlive, readLock } from "./chat-runtime/writer-lock";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { isScratch, isScratchFolder, makeScratchFolder, markScratch } from "./scratch-sessions";
+import { SCRATCH_LOCAL_ONLY, SCRATCH_NO_GROUP } from "../shared/scratch-sessions";
 import type { IncomingMessage } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -84,7 +86,7 @@ import { registerChatUsageRoutes } from "./chat-usage-routes";
 import { sessionFeed } from "./session-feed";
 import { idleReadout } from "./idle-readout-view";
 import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, archivedGlance, inOpenScope, LIST_SAVED_HEADER, LIST_SAVED_QUERY, LIST_VERSION_HEADER } from "../src/lib/summary-diff";
-import { archiveSession, cleanupSessions, getSessionSummary, idOf, lastListedRows, listCwds, listSessionFiles, listSessions, listSessionsAfresh, onSessionArchived, savedListing } from "./sessions-index";
+import { archiveSession, cleanupSessions, deleteAllScratch, deleteScratchSession, getSessionSummary, idOf, lastListedRows, listCwds, listSessionFiles, listSessions, listSessionsAfresh, onSessionArchived, savedListing } from "./sessions-index";
 import { QUEUE_CHAT_MODE_REFUSAL, queueChatRole } from "../shared/merge-queue";
 import { cleanSessionTitle, readSessionTitleRecords, SESSION_TITLE_MAX, setSessionTitle } from "./session-titles";
 import { fixedNameRefusal } from "../shared/fixed-names";
@@ -446,7 +448,7 @@ export function buildApp(deps: AppDeps) {
   /** Create a new empty webapp-owned session in `cwd` (an existing absolute directory) → 201 SessionSummary.
       With `start`, it is made with that profile (§chat.profiles/after-first-message) and, given one, its
       first message is sent; a One at a time profile live elsewhere refuses before anything is made. */
-  async function createWebSession(c: Context, cwd: string, start?: { profile: ProfilePick; prompt?: string; by?: "overseer" | "start"; opening?: { model?: string; thinking?: string } }, subagentProfile?: string, linkMember = false, useDefault: false | "user" | "overseer" = false) {
+  async function createWebSession(c: Context, cwd: string, start?: { profile: ProfilePick; prompt?: string; by?: "overseer" | "start"; opening?: { model?: string; thinking?: string } }, subagentProfile?: string, linkMember = false, useDefault: false | "user" | "overseer" = false, scratch = false) {
     let pick: ProfilePick | undefined = start?.profile;
     if (start) {
       // Resolved against the new session's own project (§chat.profiles/projects); unapproved refuses.
@@ -461,7 +463,7 @@ export function buildApp(deps: AppDeps) {
     // A link member session (§mesh.links/tools): its marker is written with the header, so its
     // runtime has the link tools from its first open (any other session gets them only when it joins
     // a live link, which restarts a claude-code chat's CLI).
-    const made = await createWebSessionFile(c, cwd, linkMember ? [[LINK_MEMBER, { v: 1 }]] : undefined);
+    const made = await createWebSessionFile(c, cwd, linkMember ? [[LINK_MEMBER, { v: 1 }]] : undefined, scratch);
     if (made instanceof Response) return made;
     if (subagentProfile !== undefined) {
       // A file no chat holds, here or in a process of its own (§app.chat-processes/wire): only then is
@@ -508,7 +510,7 @@ export function buildApp(deps: AppDeps) {
     }
   }
 
-  async function createWebSessionFile(c: Context, cwd: string, seed?: NewSessionFile["seed"]) {
+  async function createWebSessionFile(c: Context, cwd: string, seed?: NewSessionFile["seed"], scratch = false) {
     // pi defers writing until the first user or assistant message; the header is written now so the session
     // exists on disk (listable, watchable, openable by path).
     let made: { path: string; id: string };
@@ -522,6 +524,19 @@ export function buildApp(deps: AppDeps) {
     }
     const path = canonicalPath(made.path); // same key resolveSessionPath() will produce
     markOwned(path); // fresh mtime is ours, not a foreign writer's
+    if (scratch) {
+      // The mark before anything lists it: a scratch session is never seen as an ordinary one, even for a moment.
+      try {
+        markScratch(made.id);
+      } catch (err) {
+        try {
+          unlinkSync(path);
+        } catch {
+          // gone already
+        }
+        return c.json({ error: `Couldn't start a scratch session: ${err instanceof Error ? err.message : String(err)}` }, 500);
+      }
+    }
     addWebSession(made.id);
     // Who started it, only while an active extension asks for senders (§app.extensions/senders).
     noteStartedBy(made.id, c);
@@ -551,12 +566,29 @@ export function buildApp(deps: AppDeps) {
     if (body.thinking !== undefined && !(THINKING_LEVELS as readonly unknown[]).includes(body.thinking)) return c.json({ error: `thinking is one of ${THINKING_LEVELS.join(", ")}` }, 400);
     if ((body.model !== undefined || body.thinking !== undefined) && body.profile === undefined) return c.json({ error: "model and thinking come with a profile" }, 400);
     if (body.byOverseer !== undefined && typeof body.byOverseer !== "boolean") return c.json({ error: "byOverseer must be true or false" }, 400);
+    if (body.scratch !== undefined && typeof body.scratch !== "boolean") return c.json({ error: "scratch must be true or false" }, 400);
     const linkMember = body.link === true;
     const byOverseer = !!overseerSender(c.req.header(OVERSEER_SENDER_HEADER));
     // An Overseer's start: this host's own (the sender header), or another host's, which can only say so in the
     // body (the header never crosses hosts). The mark only narrows what the default gives, so a peer may send it.
     // With helpers named, any other starter's stays off the default.
     const useDefault = byOverseer || body.byOverseer === true ? "overseer" : subagentProfile === undefined ? "user" : false;
+    // A start in a scratch session's own folder (Run Again, a playbook in a new chat, from one) is a scratch session
+    // too, in a folder of its own: never an ordinary chat in a scratch folder, which a Delete would leave or remove.
+    const inScratchFolder = body.target === undefined && typeof body.cwd === "string" && isScratchFolder(body.cwd.trim());
+    if (body.scratch === true || inScratchFolder) {
+      // A scratch session (§ scratch sessions): this computer only, in a new empty folder of Sova's own; `cwd` is ignored.
+      if (body.target !== undefined || body.remoteCwd !== undefined) return c.json({ error: SCRATCH_LOCAL_ONLY }, 400);
+      if (linkMember) return c.json({ error: "A scratch session is never a link member." }, 400);
+      const dir = makeScratchFolder();
+      const res = await createWebSession(c, dir, startOf(body, byOverseer), subagentProfile, false, useDefault, true);
+      // Refused before its file was made (a refusal that made one names it as `session`): its folder goes too.
+      if (res.status >= 400) {
+        const out = (await res.clone().json().catch(() => null)) as { session?: unknown } | null;
+        if (!out?.session) rmSync(dir, { recursive: true, force: true });
+      }
+      return res;
+    }
     if (body.target !== undefined) {
       if (!isTargetName(body.target)) return c.json({ error: "target must be a target name" }, 400);
       const remoteCwd = normalizeRemotePath(typeof body.remoteCwd === "string" ? body.remoteCwd.trim() : "");
@@ -748,6 +780,8 @@ export function buildApp(deps: AppDeps) {
     // overseer's conversations, the builds it or the operator started) may join one. A removal always works, for an
     // assignment made before that rule.
     if (body.groupId !== null && isOrgSession(path, idOf(path))) return c.json({ error: ORG_NOT_GROUPED }, 400);
+    // A scratch session lives in Scratch only (Move to Group is disabled for it); a removal still works.
+    if (body.groupId !== null && isScratch(idOf(path))) return c.json({ error: SCRATCH_NO_GROUP }, 409);
     const r = assignSession(idOf(path), body.groupId, label.label, body.index as number | undefined);
     return r.ok ? c.json({ ok: true }) : c.json({ error: r.error }, r.status);
   });
@@ -790,6 +824,19 @@ export function buildApp(deps: AppDeps) {
     const r = await archiveSession(path, body.archived);
     return r.ok ? c.json(r.summary) : c.json({ error: r.error }, r.status);
   });
+
+  // A scratch session's Delete: at once, no archive first; refused with its sentence (shared/scratch-sessions.ts).
+  app.post("/api/sessions/delete", async (c) => {
+    const body: { path?: unknown } | null = await readJsonObject(c);
+    if (!body) return c.json({ error: "Expected JSON body { path }" }, 400);
+    const path = resolveSessionPath(typeof body.path === "string" ? body.path : null);
+    if (!path) return c.json({ error: "Invalid or missing path (must be a .jsonl under the pi sessions dir)" }, 400);
+    if (!existsSync(path)) return c.json({ error: "Session file not found" }, 404);
+    const r = await deleteScratchSession(path);
+    return r.ok ? c.json({ deletedId: r.id }) : c.json({ error: r.error }, r.status);
+  });
+  // Delete All on the Scratch heading: every scratch session by the same rule; the refused ones listed with why.
+  app.post("/api/sessions/delete-scratch", async (c) => c.json(await deleteAllScratch()));
 
   // A chat's background jobs and Stop (§app.background-jobs/pane).
   registerJobRoutes(app);

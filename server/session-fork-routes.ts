@@ -6,7 +6,7 @@
 import { forkBorn, newChatPlacer } from "./chat-homes/place";
 import type { Hono } from "hono";
 import { ANTIGRAVITY_FORK_REFUSAL, modelCapabilities } from "../shared/antigravity";
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
 import { assertNotLive, BusyError, chatHandle } from "./chat-handle";
 import { resolveSessionPath } from "./paths";
 import { forkSessionFile } from "./harness/pi/fork";
@@ -16,6 +16,7 @@ import { markSeen } from "./seen";
 import { getSessionSummary } from "./sessions-index";
 import { validateNewSessionCwd } from "./targets";
 import { addWebSession } from "./web-sessions";
+import { markScratch } from "./scratch-sessions";
 import { markOwned, recentForeignWriteAgeSec } from "./write-guard";
 
 /** The source kinds this version refuses, by the summary field that names them. */
@@ -109,6 +110,16 @@ export function registerSessionForkRoutes(app: Hono): void {
     const fork = forkSessionFile(path, body.entryId.trim(), newChatPlacer());
     if (!fork.ok) return c.json({ error: fork.message }, fork.status);
     markOwned(fork.path); // the fresh fork file is this server's write, never a foreign one's
+    // A fork of a scratch session is scratch, in its source's folder (a fork keeps its cwd); the folder goes with the
+    // last scratch session running there. Unmarked it would be an ordinary chat, which a scratch one never becomes.
+    if (summary.scratch) {
+      try {
+        markScratch(fork.sessionId);
+      } catch (err) {
+        rmSync(fork.path, { force: true });
+        return c.json({ error: `Couldn't fork that scratch session: ${err instanceof Error ? err.message : String(err)}` }, 500);
+      }
+    }
     addWebSession(fork.sessionId); // origin "web" in every list, this server's and restarts' alike
     markSeen(fork.sessionId); // seen at birth: whoever forked it is about to look at it
     // A Claude Code source whose CLI session is live and idle here: the fork's first turn resumes

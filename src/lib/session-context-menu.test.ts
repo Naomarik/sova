@@ -3,6 +3,10 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SessionSummary } from "../../shared/protocol";
 import type { ArchiveDrag } from "./drag-archive";
+import { SCRATCH_IN_TERMINAL, SCRATCH_NO_GROUP, SCRATCH_WORKING } from "../../shared/scratch-sessions";
+import { archiveDragOf } from "./drag-archive";
+import { dropTiles } from "./drag-overlay";
+import { groupRefusal } from "./regions";
 import { groupChoices, rowMenuOf } from "./session-context-menu";
 
 const row = (over: Partial<SessionSummary> = {}) => ({ title: "Fix the build", archived: false, ...over }) as SessionSummary;
@@ -47,4 +51,21 @@ test("rowMenuOf: Archive and Move to Group refuse exactly what the drop panel re
       { id: "g2", name: "Play", current: false, disabled: note },
     ],
   );
+});
+
+test("rowMenuOf: a scratch session has Delete in Archive's place, disabled with the server's words while it works, and no Transport", () => {
+  const scratch = row({ scratch: true, origin: "web", live: null, path: "/s/x.jsonl" });
+  const drag = archiveDragOf(scratch);
+  assert.deepEqual(drag, { kind: "none" }, "never archived: nothing for the Archive tile");
+  const tiles = dropTiles({ path: scratch.path, title: scratch.title, groupId: null, groupRefusal: groupRefusal(scratch), orgProject: null, archivedProject: null, peer: null, archive: drag, archived: false, scratch: true }, [], new Map());
+  assert.equal(tiles.archiveShown, false, "no Archive tile");
+  const m = rowMenuOf(scratch, drag, tiles);
+  assert.deepEqual(m.archive, { label: "Delete", act: "delete", disabled: "" });
+  assert.equal(m.transport, false);
+  assert.equal(m.moveDisabled, SCRATCH_NO_GROUP);
+  assert.deepEqual(rowMenuOf({ ...scratch, busy: true }, drag, tiles).archive, { label: "Delete", act: null, disabled: SCRATCH_WORKING });
+  assert.deepEqual(rowMenuOf({ ...scratch, workers: { working: 2, total: 3 } }, drag, tiles).archive, { label: "Delete", act: null, disabled: SCRATCH_WORKING }, "a helper working");
+  assert.deepEqual(rowMenuOf({ ...scratch, live: { pid: 1, status: "idle" } }, drag, tiles).archive, { label: "Delete", act: null, disabled: SCRATCH_IN_TERMINAL });
+  // An ordinary row is unchanged.
+  assert.equal(rowMenuOf(row(), ARCHIVES, NO_NOTE).transport, true);
 });

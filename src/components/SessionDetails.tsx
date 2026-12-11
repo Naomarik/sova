@@ -11,7 +11,8 @@ import { createLandAll, LandAllButton, LandAllConfirm } from "./LandAll";
 import { queueLinksOf } from "../lib/branch-place";
 import { absoluteTime, firstLine, timelineEntries } from "../lib/spend";
 import { archivedProjectOf, unarchivedProjectOf } from "../lib/drag-archive";
-import { archiveSession } from "../lib/session-actions";
+import { archiveSession, deleteScratch, deletingScratch } from "../lib/session-actions";
+import { DELETE_SCRATCH_LABEL, deleteFailedText, scratchDeleteBlock } from "../lib/scratch";
 import { cwdLabel, remotePlaceOf } from "../lib/remote-session";
 import { addProject, ApiError, listProjects } from "../lib/api";
 import { projectAt } from "../lib/projects";
@@ -35,7 +36,7 @@ import {
   upstreamLabel,
   visiblePath,
 } from "../lib/git-summary";
-import { announce, copyText, home, toast } from "../lib/ui-state";
+import { announce, copyText, home, localRunning, toast } from "../lib/ui-state";
 import { sessionWorking } from "../lib/workers";
 import { Banner, CopyButton, Icon } from "./ui";
 import { BackgroundJobsSection } from "./BackgroundJobs";
@@ -115,7 +116,7 @@ export function SessionDetails(props: {
               <div class="cluster session-actions">
                 <MoveToGroupMenu session={s()} onChanged={() => props.onGroupsChanged()} compact />
                 {/* The same Transport… as the row's ⋯ menu (§app.transport/start): this device's own chats. */}
-                <Show when={hostOf(props.path) === null && !archived() && !s().moved}>
+                <Show when={hostOf(props.path) === null && !archived() && !s().moved && !s().scratch}>
                   <button
                     type="button"
                     class="button button-sm session-action"
@@ -126,7 +127,11 @@ export function SessionDetails(props: {
                     <Icon name="external" small />
                   </button>
                 </Show>
-                <Show when={s().origin === "web"}>
+                {/* A scratch session is never archived (§app.session-list/scratch): Delete in Archive's place. */}
+                <Show when={s().scratch}>
+                  <DeleteScratchAction session={s()} working={Math.max(sessionWorking(s()), working())} />
+                </Show>
+                <Show when={s().origin === "web" && !s().scratch}>
                   <ArchiveAction
                     session={s()}
                     archived={archived()}
@@ -204,8 +209,9 @@ export function SessionDetails(props: {
                   {cwdLabel(s(), home())}
                 </span>
               </Fact>
-              {/* A folder on this host can become a project (§app.projects/registration); one that is a project's says so. */}
-              <Show when={!remotePlaceOf(s()) && !hostOf(props.path)}>
+              {/* A folder on this host can become a project (§app.projects/registration); one that is a project's says so.
+                  Not a scratch session's: its folder is Sova's own, deleted with it. */}
+              <Show when={!remotePlaceOf(s()) && !hostOf(props.path) && !s().scratch}>
                 <ProjectFact cwd={s().cwd} />
               </Show>
               <Fact label="Created">
@@ -802,6 +808,35 @@ function ArchiveAction(props: { session: SessionSummary; archived: boolean; work
       onClick={click}
     >
       <Icon name={props.archived ? "undo" : "trash"} small />
+    </button>
+  );
+}
+
+/**
+ * Delete Scratch Session (§app.session-list/scratch): one press, no confirm, no undo. Disabled with the server's own
+ * sentence while the agent replies or a helper works; any other refusal comes back as the toast's reason. The toast
+ * comes once the server says it deleted it, and App leaves the session then (lib/session-actions).
+ */
+function DeleteScratchAction(props: { session: SessionSummary; working: number }) {
+  const blocked = (): string | null =>
+    scratchDeleteBlock({ ...props.session, busy: localRunning()[props.session.path] ?? props.session.busy, workers: { working: props.working, total: props.working } });
+  const pending = () => deletingScratch(props.session.path);
+  return (
+    <button
+      type="button"
+      class="button button-sm button-destructive session-action"
+      title={blocked() ?? DELETE_SCRATCH_LABEL}
+      aria-label={DELETE_SCRATCH_LABEL}
+      aria-disabled={blocked() || pending() ? "true" : undefined}
+      aria-busy={pending() ? "true" : undefined}
+      onClick={() => {
+        const why = blocked();
+        // A press on the disabled button says why (a phone has no hover), never nothing.
+        if (why) toast(deleteFailedText(props.session.title, why));
+        else if (!pending()) void deleteScratch(props.session);
+      }}
+    >
+      <Icon name="trash" small />
     </button>
   );
 }

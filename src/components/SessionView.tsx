@@ -345,6 +345,13 @@ export function SessionView(props: {
       {/* The remote identity is always present; the connection chip reports liveness separately. */}
       <RemoteChip path={path} summary={s()} />
       <RemoteHeadChip path={path} onOpen={() => props.openPane(path, "session")} />
+      {/* A scratch session (§app.session-list/scratch): a throwaway chat, deleted from the Session tab or its row. */}
+      <Show when={s().scratch}>
+        {/* A tag, not a status: the word alone, as on its row. */}
+        <span class="chip session-head-scratch" title="A scratch session: delete it when you're done.">
+          Scratch
+        </span>
+      </Show>
       <Show when={s().live}>
         <Chip tone="accent" title={`Open in pi in a terminal · pid ${s().live!.pid} · ${s().live!.status}`}>
           TUI

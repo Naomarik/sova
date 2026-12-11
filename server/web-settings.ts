@@ -98,8 +98,13 @@ export function readWebSettings(): WebSettings {
  * nothing new. Writes are re-read + merge (like web-sessions.ts): the file on disk is the source of
  * truth, and only the known keys this request carries are replaced, so a setting another server
  * instance added survives. Atomic via tmp + rename.
+ *
+ * `experimental.alignWorkerCard` lives in a file of its own (`<agent dir>/align-worker-card.json`,
+ * pi-config/extensions/mode/align-worker-card.ts) and is written after this file: a file that refuses
+ * it (the user's, malformed) leaves this save's other switches written, and the answer says so with
+ * `partial`. Its refusal never costs the other Experimental switch its save.
  */
-export function writeWebSettings(raw: unknown): WebSettings | { error: string } {
+export function writeWebSettings(raw: unknown): WebSettings | { error: string; partial?: true } {
   const bad = { error: "Expected { experimental?: { <switch>: boolean }, alignment?: { review?: boolean }, storage?: { chatHomes?: boolean, autoCompress?: boolean } }" };
   if (!isObject(raw)) return bad;
   if (raw.experimental !== undefined && !isObject(raw.experimental)) return bad;
@@ -121,14 +126,11 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string } 
     if (typeof value !== "boolean") return { error: `Expected experimental.${key} to be a boolean` };
     changes[key] = value;
   }
-  // Hand a chat's plan to its workers lives in its own file, so it is written first: a file it refuses (the
-  // user's, malformed) stops the whole save, and nothing else in the request is written.
+  // Hand a chat's plan to its workers lives in its own file. Its value is validated here, with every other key,
+  // before anything is written; the file itself is written last, so a file it refuses cannot cost this save's
+  // other switches theirs.
   const alignWorkerCard = requested[ALIGN_WORKER_CARD_KEY];
   if (alignWorkerCard !== undefined && typeof alignWorkerCard !== "boolean") return { error: "Expected experimental.alignWorkerCard to be a boolean" };
-  if (typeof alignWorkerCard === "boolean") {
-    const refusal = writeAlignWorkerCard(agentRoot(), alignWorkerCard);
-    if (refusal) return { error: refusal.error };
-  }
   const requestedAlignment = isObject(raw.alignment) ? raw.alignment : {};
   if (requestedAlignment.review !== undefined && typeof requestedAlignment.review !== "boolean") return { error: "Expected alignment.review to be a boolean" };
   const review = requestedAlignment.review as boolean | undefined;
@@ -164,6 +166,10 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string } 
   const tmp = `${FILE}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(next, null, "\t")}\n`);
   renameSync(tmp, FILE);
+  if (typeof alignWorkerCard === "boolean") {
+    const refusal = writeAlignWorkerCard(agentRoot(), alignWorkerCard);
+    if (refusal) return { error: `${refusal.error} The rest of this save was written.`, partial: true };
+  }
   return { experimental: experimentalNow(experimental), alignment: { review: alignment.review }, storage: storedStorage({ storage }) };
 }
 

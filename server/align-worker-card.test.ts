@@ -50,15 +50,28 @@ test("a request that leaves the key out never touches it; a non-boolean is refus
   assert.equal(readWebSettings().experimental.antigravity, false, "both switches in one save");
 });
 
-test("a file a person wrote that is not this setting is never overwritten, and it stops the whole save", () => {
+test("a file a person wrote that is not this setting is never overwritten, and it never costs the other switch its save", () => {
   mkdirSync(join(agentDir, "sova"), { recursive: true });
-  writeFileSync(settingsFile, JSON.stringify({ version: 1, alignment: { review: false } }));
-  const before = readFileSync(settingsFile, "utf8");
+  writeFileSync(settingsFile, JSON.stringify({ version: 1, experimental: { antigravity: false }, alignment: { review: false } }));
   writeFileSync(cardFile, '{ "on": "maybe" }');
   const out = writeWebSettings({ experimental: { alignWorkerCard: true, antigravity: true }, alignment: { review: true } });
-  assert.ok("error" in out);
+  assert.ok("error" in out, "the save says what failed");
   assert.match(out.error, /can't be read/);
+  assert.match(out.error, /The rest of this save was written/, "and what it did write, so the page does not say nothing was");
+  assert.equal(out.partial, true, "a partial save, so the form's banner says so");
   assert.equal(readFileSync(cardFile, "utf8"), '{ "on": "maybe" }', "left exactly as it was");
-  assert.equal(readFileSync(settingsFile, "utf8"), before, "and nothing else in the request was written");
+  const stored = JSON.parse(readFileSync(settingsFile, "utf8")) as { experimental?: Record<string, unknown>; alignment?: Record<string, unknown> };
+  assert.equal(stored.experimental?.antigravity, true, "the other Experimental switch saved anyway");
+  assert.equal(stored.alignment?.review, true, "and so did the rest of the request");
   assert.equal(alignWorkerCardOn(agentDir), false, "a file that can't be read is off");
+});
+
+test("a refused key (not a boolean) still writes nothing at all, this file and the other switch included", () => {
+  writeWebSettings({ experimental: { alignWorkerCard: false, antigravity: false } });
+  const before = readFileSync(settingsFile, "utf8");
+  const out = writeWebSettings({ experimental: { alignWorkerCard: "on", antigravity: true } });
+  assert.ok("error" in out);
+  assert.equal("partial" in out, false, "nothing was written: never a partial save");
+  assert.equal(readFileSync(settingsFile, "utf8"), before, "the other switch was not written either");
+  assert.equal(alignWorkerCardOn(agentDir), false);
 });

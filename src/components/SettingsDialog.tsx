@@ -505,7 +505,13 @@ function ExperimentalPanel() {
         )}
       </Show>
       <Show when={experimentalSaveError()}>
-        {(e) => <Banner tone="error" title="Couldn't save the experimental settings." body={`${e().message}. Your saved choice is unchanged.`} />}
+        {(e) => (
+          <Banner
+            tone="error"
+            title="Couldn't save the experimental settings."
+            body={`${e().message}.${e().partial ? "" : " Your saved choice is unchanged."}`}
+          />
+        )}
       </Show>
     </>
   );

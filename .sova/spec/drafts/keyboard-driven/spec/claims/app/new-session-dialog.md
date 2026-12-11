@@ -166,7 +166,7 @@ sidebar or by the Overseer (§workspace.groups/making-a-comparison).
 - **On success.** Close the dialog, navigate to the new session, and focus the composer, except
   on a touch-only device (`(hover: none) and (pointer: coarse)`), where that would raise the
   keyboard over the empty session. There the user taps the composer. When the command palette's
-  `Tab` opened the dialog (§app.command-palette/picking), the new chat's message box starts with the
+  `Ctrl/⌘+Enter` opened the dialog (§app.command-palette/picking), the new chat's message box starts with the
   text typed there, unsent; cancelling the dialog drops it.
 - **On a server 4xx.** Show `.field-error` with the server's message, or "That folder doesn't
   exist. Pick one that does." Set `aria-invalid="true"` on the field, close the picker, and move

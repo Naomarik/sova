@@ -131,8 +131,8 @@ fetched from a CDN.
 Inline the SVG markup. Don't use `<img>`, because an image can't pick up `currentColor` or the
 theme. Add `class="icon"` (20px) or `class="icon icon-sm"` (16px) to the `<svg>`, and add
 `aria-hidden="true"` whenever a text label sits next to it. An icon-only button gets its name from
-`aria-label`, never from the SVG, and the same words as its `title`, with its key when it has one
-(§app.keyboard/hover-text).
+`aria-label`, never from the SVG. Its `title` says the same words, and adds the action's key in
+brackets when it has one; the key never goes into the name (§app.keyboard/hover-text).
 
 **One exception: a project's picture is content, not a glyph.** A project's icon
 (§app.projects/icon) shows its uploaded or found PNG as an `<img>` with an empty `alt` (the name

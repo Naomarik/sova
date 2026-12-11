@@ -3,8 +3,9 @@
 
 Sova can be driven from the keyboard: every app-wide key is a row of one table, each row an action
 with a default key (or none), and the person can change any of them in **Settings → Keyboard**. The
-keys they choose live in **keyboard sets**: named sets of changed keys, one in force, kept by the
-server so every device and browser shows the same keys. Every place that shows a key (the command
+keys they choose live in **keyboard sets**: named sets of changed keys, kept by the server so every
+device and browser has the same sets, while each browser picks the one in force there. Every place
+that shows a key (the command
 palette's rows, the shortcut sheet, hover text) shows the key in force, so a change shows everywhere
 at once.
 
@@ -62,7 +63,10 @@ share a key or start one another's.
   `Alt` is let go.
 - **Alt chords go by the key's place** (`KeyN`, `Digit1`, `Comma`, `ArrowDown`), so a Mac's Option
   characters don't hide them outside a text field: Option+N runs New session there. A `Mod` chord
-  goes by the character typed, or by the key's place on a layout that types no ASCII letter there.
+  goes by the character typed, or, for a letter or a digit, by the key's place on a layout that
+  types no ASCII letter or digit there: on a French keyboard `Ctrl+1` is the key marked 1 & (it
+  types `&`). Alt keys go by the key's place on a US keyboard, so on another layout the letter on
+  the key may differ from the one the hints show.
 - **In a text field** (any field with a caret) a key with `Mod` or `Alt` fires, and so does a
   sequence that starts with one (`Alt+G` then a letter: off a Mac the letter goes to navigation, not
   into the field); a plain key, or a sequence that starts with one, never does: it types there. Back, Forward and Copy the last reply never fire in a text
@@ -76,6 +80,11 @@ share a key or start one another's.
   Overseer's, the sessions pane's, Search sessions, Keyboard shortcuts and Switch model (each owner
   decides); and a plain key doesn't fire while focus is on a select or a list that jumps to the item
   you type.
+- **A control keeps its own arrows.** With focus on a select, a range, radio or number field, or
+  inside a list box, combo box, menu, menu bar, tree, tree grid, grid, radio group, slider or spin
+  button, a row whose key is a navigation key (an arrow, `Home`, `End`, `Page Up`, `Page Down`,
+  `Enter` or `Space`, with any modifier) doesn't fire: the control gets it (`Alt+↓` opens a
+  dropdown on Windows and Linux). An Alt chord with a letter still fires there.
 - **One key press runs at most one row.** Settings → Keyboard refuses a clash before saving, Reset
   included, warns before saving a key that would clash on the other system (a set's keys hold on
   every system, the defaults above don't), and shows a clash a set already has on this one, with a
@@ -136,24 +145,37 @@ refusal, or why the session can't be archived.
 
 - **A set** has a name (one line, 1–40 characters, unique whatever its case) and the keys it changes,
   each an action and its key, or no key. An action the set doesn't change keeps the table's
-  default. Exactly one set is in force; there are at most 20.
+  default. There are at most 20.
 - **To start with** there is one set, **Default**, which changes nothing.
-- **Sova-wide, not per profile or browser:** the sets are kept by the server in `<state
-  root>/keyboard-sets.json`, so every device and browser on this server shows the same keys. They
-  aren't tied to a chat's profile (§chat/profiles).
-- **`GET /api/settings/keybindings`** answers the whole document, `{active, sets: [{id, name,
-  overrides}]}`, or the one Default set when nothing is saved. **`PUT`** replaces the whole document
-  after checking it; a refusal is one sentence the page shows ("There's already a keyboard set
-  called "Work".", "The active keyboard set must be one of the sets.") with status 400. Any caller
-  past Sova's gate may read and change them, like the other appearance settings: a key opens nothing
-  its caller couldn't open. A damaged file is kept aside and the default answered; a file a newer
-  Sova wrote is read as the default and never written over (a save says why, status 409).
-- **The page** reads the sets when the app starts, when Settings → Keyboard opens, and when the
-  window comes back to the front (another device may have changed them). It puts the set in force's
-  keys into the table at once, so the palette, the shortcut sheet and hover text follow. A change
-  shows at once; a save that fails puts back what was there.
+- **The sets are shared; the pick is the browser's.** The server keeps the sets in `<state
+  root>/keyboard-sets.json`, so every device and browser on this server has the same sets with the
+  same keys. Which set is in force is each browser's own pick, kept in that browser: picking one
+  changes the keys in that browser only, and a browser that never picked uses the first set. A
+  picked set that another device deleted gives way to the first set, and Settings → Keyboard says
+  so. The sets aren't tied to a chat's profile (§chat/profiles).
+- **`GET /api/settings/keybindings`** answers the file's state (`ok`, `newer` or `damaged`), its
+  `revision` and the document of sets, `{sets: [{id, name, overrides}]}`, or the one Default set
+  when nothing is saved. **`PUT`** replaces the document after checking it, given the revision it
+  was made from, and answers the new revision. A refusal is one sentence the page shows ("There's
+  already a keyboard set called "Work".") with status 400; a document over 1 MB is refused, and so
+  is a key holding a control or invisible character. Any caller past Sova's gate may read them; over
+  the mesh, reading needs the `sessions` grant and changing them the `admin` grant. A key opens
+  nothing its caller couldn't open.
+- **Two windows saving.** A save made from an older revision than the server's is refused (409,
+  `stale`, with the current document): the page reloads the sets and says "These keys were changed
+  in another window. They've been reloaded; make your change again." Nothing is overwritten
+  silently. Choosing a set saves nothing, so it never clashes with another window's edit.
+- **A damaged file** is kept aside and the default answered. **A file a newer Sova wrote** is read
+  as the default and never written over (a save answers 409, `newer`): Settings → Keyboard says
+  "These keys were saved by a newer Sova. This copy shows the default keys and can't change them
+  until it's updated." and offers no change.
+- **The page** reads the sets when the app starts, when Settings → Keyboard opens, and, quietly in
+  the background, when the window comes back to the front (another device may have changed them).
+  It puts the keys of the set in force into the table at once, so the palette, the shortcut sheet
+  and hover text follow. A change shows at once; a save that fails puts back the last keys the
+  server confirmed, never older ones.
 - **Choosing a set** in Settings → Keyboard's picker, or in the palette's Switch keyboard set…
-  (§app.command-palette/picking), makes it the set in force and saves that.
+  (§app.command-palette/picking), makes it the set in force in this browser.
 
 ## §app.keyboard/settings-tab — Settings → Keyboard
 
@@ -265,8 +287,9 @@ palette's Edit keys and its "Settings → Keyboard" view, a palette row's **Chan
 | The worktrees control (§chat.composer/worktrees-control) | This chat's worktrees: {summary} (Alt+W) |
 | Session details' Review Changes (§chat.changes/entry) | Every uncommitted change, against HEAD. Nothing is changed. (Alt+M) |
 
-  The key is never part of an accessible name: the spine's New Session is named "New Session", its
-  key in `aria-keyshortcuts`.
+  The key is never part of an accessible name: the spine's New Session is named "New Session", and
+  its key, as the set in force has it, is in `aria-keyshortcuts` in the standard form (`Alt+N`;
+  `Meta` for ⌘ and `Control` for Ctrl; none for a two-key sequence).
   A Mac shows `⌘` for Ctrl ("More Actions (⌘K)"). Off a Mac, Session details and its tabs read
   their default there ("Session details (Alt+Shift+D)", "Timeline (Alt+Shift+2)";
   §app.keyboard/table).

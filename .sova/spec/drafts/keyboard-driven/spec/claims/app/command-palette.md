@@ -39,17 +39,17 @@ The palette's key takes over one browser default:
   on the open chat's title field (§app.command-palette/picking, Rename); `Esc` there closes it.
 - It's a modal (`.modal.palette`, a bottom sheet under 768px) named "Command palette": a search
   field with focus and the placeholder "Search sessions, projects, views and actions", the tabs, the
-  list, and one line of key help at the foot: "Close `Esc`", "Change tab `Alt+←` `Alt+→`", "Row
-  actions `Alt+Enter`", "New session with this text `Tab`". In a row's own list (the keyboard sets)
-  or the title field it reads "Back `Esc`" alone.
+  list, and one help line of keys at the foot: "Close `Esc`", "Change tab `Alt+←` `Alt+→`", "Row
+  actions `Alt+Enter`", "New session with this text `Ctrl+Enter`" (`⌘Enter` on a Mac). In a row's
+  own list (the keyboard sets) or the title field it reads "Back `Esc`" alone.
 - **On a phone** (a coarse pointer, or a window under 768px) nothing takes focus that would raise
   the keyboard: the dialog takes focus instead of the search field, and tapping the field types as
   usual. The key-help line isn't shown on a phone.
-- **Closing:** `Esc`, the scrim, `Ctrl/⌘+K`, or picking a row that closes it. `Esc` first closes an
+- **Closing:** `Esc`, the scrim, the palette's key again (`Ctrl/⌘+K`), or picking a row that closes it. `Esc` first closes an
   open row menu, then leaves the keyboard sets or the title field for the list (a title field the
   rename key opened has no list behind it: `Esc` closes). `Esc` is the palette's alone while it is
-  open: one press closes only that, never a dialog under it. `Esc`, the scrim and a row that acts in
-  place (hiding tool calls, copying, archiving, a saved rename, the sessions pane, choosing a
+  open: one press closes only that, never a dialog under it. `Esc`, the scrim, the palette's key and
+  a row that acts in place (hiding tool calls, copying, archiving, a saved rename, the sessions pane, choosing a
   keyboard set) return focus to what
   had it when the palette opened: the `plus` button, or what had focus at `Ctrl/⌘+K`. Opened over
   another dialog, focus goes back into that dialog: to what had it there, or else to the dialog
@@ -90,8 +90,9 @@ There are no Sandbox rows (the sandbox shield is the one place to set the sandbo
 §chat.composer/sandbox-shield) and no Undo last turn (a rewind starts from the Timeline,
 §chat.timeline/rewind).
 
-**Each row shows its key** at its end, in mono, as the person's active keyboard set has it
-(§app.keyboard/sets), with `aria-keyshortcuts`: "Alt+D" on Session details ("Alt+Shift+D" off a
+**Each row shows its key** at its end, in mono, as the keyboard set in force in this browser has it
+(§app.keyboard/sets), and screen readers get it in `aria-keyshortcuts` in its standard form
+(`Meta+K` on a Mac, `Control+K` elsewhere, `Alt+ArrowDown`), none for a two-key sequence. Shown: "Alt+D" on Session details ("Alt+Shift+D" off a
 Mac, §app.keyboard/table), "Alt+G then p" on Projects,
 "Ctrl+P" / "⌘P" on Switch model. A row whose action has no key (the ones with no default the person
 hasn't bound, §app.keyboard/actions) shows none; a row the key table doesn't have (a session, a
@@ -115,8 +116,8 @@ word is inside the label, then a match that needs the second words. With nothing
 
 | Where | Line |
 |---|---|
-| A search matches nothing | "Nothing matches “{query}”. Tab starts a new session with it." |
-| Sessions, none | "No sessions yet. Tab starts one." |
+| A search matches nothing | "Nothing matches “{query}”. Ctrl+Enter starts a new session with it." ("⌘Enter" on a Mac) |
+| Sessions, none | "No sessions yet. Ctrl+Enter starts one." ("⌘Enter" on a Mac) |
 | Projects | "Reading the projects…" while they load; "Couldn't read the projects. {message}" on a failure; "Sova has no projects yet." |
 | Any other empty tab | "Nothing here yet." |
 
@@ -132,9 +133,9 @@ word is inside the label, then a match that needs the second words. With nothing
 - `Enter` acts on the active row, and only on it. With no active row, or an active row that is
   disabled, `Enter` does nothing: the palette never acts on anything on an empty search or on close.
   A click acts on the clicked row.
-- **`Tab`** in the search field (no modifier) closes the palette and opens New Session; the new
-  chat's message box starts with what was typed, unsent (§app/new-session-dialog). With nothing
-  typed it opens New Session as `Alt+N` does.
+- **`Ctrl+Enter`** (`⌘Enter` on a Mac) in the search field closes the palette and opens New
+  Session; the new chat's message box starts with what was typed, unsent (§app/new-session-dialog).
+  With nothing typed it opens New Session as `Alt+N` does. `Tab` moves focus, as everywhere in Sova.
 - **What a row does:**
   - A **session** opens it; a **project** opens its page; a **view** opens that page, Settings
     (on that tab), the extension's page, or Session details on that tab for the chat.
@@ -167,7 +168,7 @@ word is inside the label, then a match that needs the second words. With nothing
   - **Switch keyboard set…** keeps the palette open on a list of the person's keyboard sets
     (placeholder "Choose a keyboard set", a "Keyboard sets" back button above the field), the set
     in force checked and marked "in use". `Enter` or a click on another set makes it the set in
-    force (§app.keyboard/sets), closes the palette and says so ("{name} is in force now."); `←` at
+    force in this browser (§app.keyboard/sets), saving nothing on the server, closes the palette and says so ("{name} is in force now."); `←` at
     the field's start, `Alt+←`, `Esc` or the back button go back to the list. Filtering narrows the
     sets by name: "No keyboard set matches “{query}”."
 - Every chat action and every key of §app.keyboard/actions run the same code, so a row and its key
@@ -229,15 +230,15 @@ view row.
   the palette is open. In a text field `?` types as before. The palette's **Keyboard shortcuts**
   action opens it too.
 - It's a modal titled **Keyboard Shortcuts**: one row for each app-wide key in the key table
-  (§app.keyboard/table) that has a key in the active keyboard set, that key in mono (as the set has
+  (§app.keyboard/table) that has a key in the keyboard set in force, that key in mono (as the set has
   it, so a rebind shows here) and what it does; a row with no key isn't listed. Then the message
   box's own keys: shell mode's `!`, "In an empty message box: runs a command in this chat's
   folder.", and `!!`, "In an empty message box: runs a command the model never sees."
   (§chat.shell-mode/box), then its two `Esc` rows, "In an empty ! or !! box: leaves shell mode for a
   message box." (§chat.shell-mode/box) and "In the composer while a reply runs: stops it."
   (§chat.composer/esc-stop). The keys inside one panel (a workspace's `Ctrl+Alt+←/→`, a dialog's
-  `Esc`, New Session's `Ctrl/⌘+Enter`, the palette's own `↑` `↓`, `Enter`, `Alt+Enter`, `Tab` and
-  tab arrows, which its own help line names) keep their own claims and aren't listed.
+  `Esc`, New Session's `Ctrl/⌘+Enter`, the palette's own `↑` `↓`, `Enter`, `Alt+Enter`, `Ctrl/⌘+Enter`
+  and tab arrows, which its own help line names) keep their own claims and aren't listed.
 - At its foot, **Edit Keys** ("Change these keys in Settings → Keyboard") closes it and opens
   Settings → Keyboard (§app.keyboard/settings-tab).
 - `Esc`, the scrim, or **Close** ("Close this list (Esc)") closes it, and focus returns to what had

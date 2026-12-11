@@ -10,6 +10,7 @@ import { EXTENSION_CARD_DOORS } from "./extension-doors";
 import type { ExtensionSender } from "./extension-sender";
 import { queueChatRole } from "../shared/merge-queue";
 import { outsideSentHeader } from "../shared/profiles";
+import { viewConversation } from "./archive-compress/view";
 
 /**
  * Prompting one session and finding sessions by id, as every caller does it (the Overseer, a project
@@ -31,6 +32,9 @@ export function onSessionPrompted(fn: () => void): void {
 
 /** Session id → path: the listing cache first, else one walk of the sessions dir. */
 export async function pathOfId(id: string): Promise<string | null> {
+  // A compressed chat read through its copy, inside the read that reads it (server/archive-compress/view.ts).
+  const viewed = viewConversation(id);
+  if (viewed) return viewed;
   const known = indexedSessionPaths().get(id);
   if (known) return known;
   for (const p of await listSessionFiles()) if (idOf(p) === id) return p;

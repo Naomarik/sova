@@ -177,7 +177,7 @@ today. A home outlives its chat's archiving. Only your own Delete removes it.
   chat that starts, with no restart.
 - **Compression has its own switch.** **Compress old archived chats**, beside it, on by default,
   hint "Archived chats older than 60 days are compressed in the background. They stay in the
-  Archive, marked Compressed, and can still be deleted, but no longer open." Off turns off only the
+  Archive, marked Compressed, and you can still read, unarchive and delete them." Off turns off only the
   automatic pass (§app.session-list/archive-compression); Compress in Clean Up stays
   (§app.session-list/archive-compress).
 

@@ -49,7 +49,7 @@ import { BatonStrip } from "./BatonStrip";
 import { PairedLines } from "./PairedLines";
 import { createLimits } from "../lib/mode-menu";
 import { sandboxOffMissing, sandboxStateOf, type SandboxState } from "../lib/sandbox";
-import { ApiError, createScratchSession, createSession, fetchPlaybooks, playbookRunsApi, approveSchedule, fetchTranscriptRows, forkSession, getAlignTriage, getChatClaudeAccounts, getOverseerAutonomy, getSubagentProfiles, revokeOverseerPermit, revokeSchedule, setSandbox, setSessionArchived, wsUrl } from "../lib/api";
+import { ApiError, createScratchSession, createSession, fetchPlaybooks, playbookRunsApi, approveSchedule, forkSession, getAlignTriage, getChatClaudeAccounts, getOverseerAutonomy, getSubagentProfiles, revokeOverseerPermit, revokeSchedule, setSandbox, setSessionArchived, wsUrl } from "../lib/api";
 import { pollReads } from "../lib/request-gate";
 import { adversarialReview, NO_REVIEWER, reviewRequestMessage } from "../lib/align-review";
 import type { MemoryStatus, OverseerAutonomy, ScheduleInfo, V1EventFrame, V2EventFrame } from "../../shared/protocol";
@@ -151,7 +151,7 @@ import type { MessageActionItem } from "./MessageActions";
 import { queueRemoveFrame, queueRowActions } from "../lib/queue-actions";
 import { noteLinks } from "../lib/links-live";
 import { jumpToEntry, jumpWhenArrived, landExplainJump, transcriptRoot } from "../lib/jump";
-import { ownInputTotal, keptBehind, newestOnly, newRows, withHave } from "../lib/older-rows";
+import { ownInputTotal, keptBehind, newestOnly, newRows, readsFileAtOpen, withHave } from "../lib/older-rows";
 import { createOlderRows } from "../lib/older-rows-view";
 import { liveTourCalls } from "../lib/tour-rows";
 import { liveDesignCalls } from "../lib/design-rows";
@@ -176,6 +176,7 @@ import type { ShellRun } from "../../shared/protocol";
 import { HostSendNotice } from "./HostStateNotices";
 import { OverseerMemoryMenu, projectOverseerMemory } from "./OverseerMemoryMenu";
 import { type LoginControl, type SandboxControl, type ThinkingControl } from "./ComposerMenu";
+import { ArchivedBar, ARCHIVED_WORDS } from "./ArchivedBar";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { SessionSetupCard } from "./SessionSetup";
 import { toolsKeyOf } from "../lib/session-tools";
@@ -978,21 +979,21 @@ export function ChatView(props: {
   // preload makes), then connects. Every connect names the last row the view holds, so the hello
   // carries only the rows after it. A file read that fails connects as before; one that lands
   // after a hello is ignored (the hello said it all). A read that hasn't answered within
-  // FILE_READ_WAIT_MS doesn't hold the socket: it connects naming no row.
+  // FILE_READ_WAIT_MS doesn't hold the socket: it connects naming no row. An archived chat reads
+  // the file even with rows kept: nothing else will say what's above them (it opens with no
+  // socket). The read is shared with a scroll or jump made meanwhile (lib/older-rows-view).
+  /** Archived when this view opened: it shows the file's rows and holds no socket (asleep) until it is unarchived and needed.
+      A compressed chat (§app.session-list/archive-compression) is an archived one, whatever its row says. */
+  const archivedAtOpen = untrack(() => archived() || !!props.summary?.()?.compressed);
   const keptCurrent = !!cached?.items.length && !keptBehind(transcripts.stamp(cacheKey), untrack(() => props.summary?.()?.lastActiveAt));
-  const fromFile = keptCurrent
+  const fromFile = !readsFileAtOpen(keptCurrent, archivedAtOpen)
     ? undefined
-    : fetchTranscriptRows(props.path, { tail: true }).then(
-        (r) => {
-          if ("code" in r) return;
-          batch(() => {
-            if (olderRows.paint(r)) setNewFrom(r.items[0]?.id ?? null);
-          });
-        },
-        () => {},
-      );
-  /** Archived when this view opened: it shows the file's rows and holds no socket (asleep) until it is unarchived and needed. */
-  const archivedAtOpen = untrack(archived);
+    : olderRows.readTail().then((r) => {
+        if (!r) return;
+        batch(() => {
+          if (olderRows.paint(r)) setNewFrom(r.items[0]?.id ?? null);
+        });
+      });
   const connection = createReconnectingSocket<ChatServerMessage>(() => withHave(newestOnly(wsUrl("/ws/chat", props.path, props.force)), untrack(items)?.at(-1)?.id), {
     // Archived: the first connect waits for a promise, so the close below lands before it (no upgrade at all).
     after: archivedAtOpen ? (fromFile ?? Promise.resolve()) : fromFile,
@@ -2037,7 +2038,8 @@ export function ChatView(props: {
   const started = () => live.entries.length > 0 || !!items()?.some((it) => it.kind === "user" || it.kind === "assistant-text");
   const blocked = (): ComposerReason | null => {
     if (hostGate()) return { icon: "attention", text: "This page can't send to that host." };
-    if (archivedPane()) return { icon: "archive", text: "This session is archived. Unarchive it to send." };
+    // A compressed chat reads as any archived chat: its Unarchive unpacks it (§app.session-list/archive-compression).
+    if (archivedPane()) return { icon: "archive", text: ARCHIVED_WORDS };
     // A baton session (§app.baton/attribution): the operator writes only while holding the baton.
     const baton = batonGate();
     if (baton) return baton;
@@ -3030,13 +3032,15 @@ export function ChatView(props: {
         when={!hostGate()}
         fallback={<HostSendNotice host={hostOf(props.path)!} reading={hostGate()!} />}
       >
+      {/* An archived chat (compressed or not): the archived line and Unarchive, no composer
+          (components/ArchivedBar). Unarchive brings the composer back, its draft with it. */}
+      <Show when={!(archivedPane() && !batonGate())} fallback={<ArchivedBar busy={unarchiving()} onUnarchive={() => void unarchive()} />}>
       <Composer
         path={props.path}
         cwd={props.summary?.()?.cwd ?? null}
         blocked={blocked()}
         notice={sizeNote()}
         readOnly={batonGate()}
-        unarchive={archivedPane() && !batonGate() ? { run: () => void unarchive(), busy: unarchiving() } : null}
         commands={props.overseer ? commands().filter((c) => c.name !== "mode") : playbooksHere() ? heldRows(withPlaybookRows(commands(), pageRows()), heldBy()) : withoutPlaybookRows(commands())}
         running={live.running}
         compacting={compacting()}
@@ -3130,6 +3134,7 @@ export function ChatView(props: {
         staged={stagedText()}
         heldNotes={heldNotes()}
       />
+      </Show>
       </Show>
       <Show when={showPlaybooks() && !hostGate()}>
         <PlaybooksDialog

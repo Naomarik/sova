@@ -1120,12 +1120,17 @@ unchanged.
   reads its newest rows with the read-only `GET /api/transcript` (the rows a `hello` carries,
   §chat.transcript/rendering), paints them, then opens its socket. Rows kept in the tab paint at
   once instead; the file is read first only when it changed after they were kept (its
-  `lastActiveAt`). A file read that fails opens the socket as before, and so does one that hasn't
+  `lastActiveAt`), or when the chat is archived: an archived chat reads its newest rows from the
+  file each time it opens, rows kept in the tab or not ("An archived chat", below). A file read that fails opens the socket as before, and so does one that hasn't
   answered within about 1.5 s: the socket then names no row, and rows the read brings after the
-  chat's `hello` are not shown. A load of older rows asked before the chat's `hello` (a scroll up,
-  a jump, §chat.timeline/jumping) doesn't wait for it: it reads the file's newest rows itself and
-  goes on from them, and a load that can't land says so (a jump shows its usual toast), so a slow or
-  failed start never leaves it waiting.
+  chat's `hello` are not shown. A load of older rows asked while the view doesn't yet know what
+  lies above its rows (a scroll up, a jump, §chat.timeline/jumping), before the chat's `hello` or
+  in a chat that sends none because it isn't running (an archived chat, a chat asleep showing rows
+  kept in the tab), doesn't wait for a `hello` and starts nothing: it reads the file's newest rows
+  itself and goes on from them, up to the chat's first row. That read is one, however many scrolls,
+  jumps and the open itself ask for it meanwhile, and a `hello` that lands first wins over it. A
+  jump that can't land shows its usual toast; a scroll up that can't load shows nothing, as before,
+  and the next scroll up tries again. So a slow, failed or absent start never leaves it waiting.
 - **Nothing downloaded twice.** The socket names the last row the view holds
   (`/ws/chat?…&have=<row id>`), and the chat's `hello` carries its state and only the rows after
   that one (its `after` names it). Rows after it (a reply streaming, entries written between the
@@ -1208,13 +1213,20 @@ unchanged.
 - **An archived chat.** An archived chat (§app.session-list/regions-top-and-archive) reads only
   until someone unarchives it. Opening it in any way (the Archive press itself, a click in the list,
   a reload, a reconnect, its workspace tab coming to the front, another tab or device) shows its
-  saved rows from the file and starts nothing: the tab holds no socket, and a socket that connects
-  anyway (a tab that didn't know yet, an older build) is answered `closed` (`archived`) and closed
-  with the code no tab retries, before any process starts. No note floats, no banner shows, and
-  nothing retries. The composer keeps what you type and your draft, says "This session is archived.
-  Unarchive it to send." as its reason, and shows an Unarchive button in place of Send; the mode, model and other
-  controls wait. Unarchive brings Send back, and the chat starts at the first send, as a chat
-  closed while its tab is open does. Every other way to start it is refused with "That session is
+  saved rows from the file, read again at each open even when the tab kept rows for it (so the
+  count of rows above and the top of the list are right before a scroll), and starts nothing: the
+  tab holds no socket, and a socket that connects anyway (a tab that didn't know yet, an older
+  build) is answered `closed` (`archived`) and closed with the code no tab retries, before any
+  process starts. No note floats, no banner shows, and nothing retries. Scrolling up reaches its
+  first row, before and after an Unarchive, with the chat still not started ("Rows from the file
+  first", above). It has no composer: in its place a bar holds the line "This session is archived.
+  Unarchive it to send." (archive icon) and one primary `Unarchive` button (undo icon), with no
+  message box, attachments, or model, mode or other controls; at phone width the button wraps
+  under the line, at the end of the row, and Focus hides the bar as it hides a composer. Its
+  message actions wait with the same reason. While Unarchive runs the button is busy, and a failure
+  is Unarchive's usual toast. Nothing reads its draft while it is archived; Unarchive brings the
+  composer back with the draft typed before the chat was archived, and the chat starts at the first
+  send, as a chat closed while its tab is open does. Every other way to start it is refused with "That session is
   archived; unarchive it first." and changes nothing: a mode, sandbox or subagent profile switch, a
   restored worker's resume, a message from a script, a tour, a schedule or another chat
   (`POST /api/sessions/prompt`), each a 409 where it is a request, and a message a closed tab

@@ -143,7 +143,8 @@ host's sender secret never leaves it. The peer's own routes and refusals apply.
   (`Topics (newest first): Merge (1m ago); Sandbox menu (2h ago)`), and what is true of it now
   (§app.overseer/session-truth); a bounded transcript read (≤40 items, ≤12,000 characters, each item ≤1,000, wrapped as
   untrusted content from another session, read with Sova's own parser so a TUI-live file is never
-  opened for writing; or how it ended, `from: "ending"`, §app.overseer/ending-view); list groups, targets, models, subagent and session profiles (one list, §chat.profiles/joined) and folders; the ideas backlog (`sova_ideas`: its table of contents,
+  opened for writing; page by page from any row, or one row in full, archived sessions included,
+  §app.overseer/read-paging; or how it ended, `from: "ending"`, §app.overseer/ending-view); list groups, targets, models, subagent and session profiles (one list, §chat.profiles/joined) and folders; the ideas backlog (`sova_ideas`: its table of contents,
   a search, one idea, an idea's scope and impact, an idea's explorer; §app.overseer/ideas); the
   user's todos (`sova_todos`: open, done or all; §app.overseer/todos); the links this host knows
   (`sova_links`, §app.overseer/links-tools); this host's live public links with their URLs
@@ -761,6 +762,61 @@ between them that fit the row and character budgets, and a line says how many we
 final reply longer than the budget keeps its ending, its start cut with "…". A session with no
 user message yet reads from its start. It reads this host's sessions only: with `host`, `ending` is
 refused, naming `last_user` instead.
+
+## §app.overseer/read-paging — Reading a long session page by page, and one row in full
+
+`sova_read_session` reaches every row of a session, however long, within the same bounds per read
+(at most 40 rows and 12,000 characters).
+
+- **Page by page.** It takes `offset`, the 0-based number of the first row to show, read from the
+  start (`from` left out or `"start"`). Every read's header says which rows it shows and of how
+  many, counted from 1: "(rows 41–80 of 131)", then "; next: from start, offset 80" while rows
+  remain, so the next read starts right after the last row shown and a whole session is read in
+  steps, each row once, none skipped. A read from the tail adds where the rows before it start
+  ("; earlier: from start, offset 34"). When the character budget can't hold every row asked
+  for, rows are left out from the far end, never the middle, so the rows shown are one run, and
+  the header says so ("; 6 more didn't fit 6,000 characters"). An `offset` at or past the last row
+  says "(nothing past row 131 of 131)" inside the untrusted wrapping; an empty session "(nothing
+  to show)". `offset` with `from` `tail`, `last_user` or `ending` is refused: "offset counts rows
+  from the start: leave from out (or set it to start) to read from a position."; one that isn't a
+  whole number from 0: "offset is a row index: a whole number, 0 or more."
+- **One row in full, however long.** In a page of several rows a row past 1,000 characters is cut
+  and ends "… [cut; offset 37, items 1 reads it whole]". A read of one row (`items: 1`, from any
+  `from` but `ending`) shows it from `char_offset` (a character index from 0 into the row's text,
+  its "ASSISTANT: " label included; 0 by default), as much as `chars` holds, exactly: nothing is
+  added, so the parts join back into the row, and a character is never split. A row that fits,
+  read from 0, is headed "(row 38 of 60; next: from start, offset 38)". A part of a longer row says
+  which characters it shows and where the rest starts: "(row 38 of 60; characters 12,001–24,000 of
+  35,210; rest of this row: offset 37, items 1, char_offset 24000; next: from start, offset 38)";
+  the last part has no "rest of this row", and a `char_offset` at or past the row's end says
+  "(row 38 of 60; nothing past character 35,210 of 35,210; next: …)". So any row reads whole, in
+  as many parts as it takes. A page the character budget leaves with only one row, itself longer
+  than the budget, shows its first part the same way ("(row 2 of 3; 1 more didn't fit 500
+  characters; characters 1–500 of 5,024; rest of this row: offset 1, items 1, char_offset 500;
+  next: from start, offset 2)"); a page of one row is always headed "row k of n". `char_offset`
+  with more than one row, or with `from: "ending"`, is refused: "char_offset reads within one row:
+  set items 1 (with offset for the row), never with from ending."; one that isn't a whole number
+  from 0: "char_offset is a character index: a whole number, 0 or more."
+- **Secrets never show in part.** Every read (`sova_read_session`, `session_read`, a peer's) redacts
+  each row whole before cutting it (secrets; for the Overseer's and a peer's read, an
+  organization's contacts too), then the result again, so no part, wherever `offset`,
+  `char_offset` or `chars` cut it, shows a piece of a secret, and a secret longer than a row's
+  1,000-character cut is redacted whole.
+- **Archived chats too.** An archived session reads the same way as an active one, page by page
+  and one row in full, wherever its file is (a chat's home, or the older sessions folder), and so
+  does a compressed one (§app.session-list/archive-compression); the read never opens, starts,
+  unarchives or writes it.
+- **Peers.** With `host`, the peer renders the page itself (`GET /api/peer/links/read` with
+  `offset`) and answers which row it starts at and how many rows there are (`from`, `total`); this
+  host heads the page from them. A peer whose page starts elsewhere than the `offset` asked (one on
+  older code, which pages nothing) is refused: "{label} ({id}) runs an older Sova that can't read
+  from a row (offset); read it with from start, tail or last_user, or update it." Within a row, it
+  takes `char_offset` too and answers the character its part starts at (`charFrom`); one asked for
+  a `char_offset` past 0 that answers another start is refused: "{label} ({id}) runs an older Sova
+  that can't read within a row (char_offset); its reads show a row's first part only."
+- **The same for chats with Read other sessions.** `session_read` takes `offset` and
+  `char_offset` and reads one row in full the same way, over the same rows as the Overseer's read
+  (§chat.profiles/session-tools).
 
 ## §app.overseer/session-search — Searching inside conversations
 

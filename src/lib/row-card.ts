@@ -98,7 +98,7 @@ function statesOf(s: SessionSummary, o: RowCardOptions): string[] {
   if (!s.chat && (s.jobsRunning ?? 0) > 0) out.push(`${plural(s.jobsRunning!, "background job")} still running; its end will wake the chat.`);
   if (s.baton?.holder) out.push(`The baton is with ${s.baton.holder}.`);
   if (s.moved) out.push(`Moved to ${s.moved.to}: it runs there now.`);
-  if (s.compressed) out.push("Compressed: kept for the record, it no longer opens.");
+  if (s.compressed) out.push("Compressed: you can read it, and Unarchive unpacks it.");
   return out;
 }
 

@@ -104,7 +104,11 @@ A turn with spec on ends when the model stops, as one with spec off does. Nothin
 and the "Also updates" line is the only spec line a reply carries; nothing checks it.
 
 The tools check structure: that a claim exists, maps to files and is labelled. No check proves a
-claim is true. That is still a reading of the code.
+claim is true. That is still a reading of the code. Two readings a claim's line shows beside its labels
+say how far that reading went: `checked <date> by <who>` when a landing kept a check of the record and
+the words a reader sees now (else `unchecked`), and `out of date` or `unknown` when a promise's own words
+no longer come first in Git — its code moved since, or nothing dates it. Neither is a state of the spec
+or a reason to refuse anything.
 
 ## The spec writer
 

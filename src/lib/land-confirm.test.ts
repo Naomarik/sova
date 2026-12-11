@@ -6,7 +6,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { landConfirmWords, modalHead } from "./merge-queue";
+import { landConfirmWords, modalHead, readyRowLines } from "./merge-queue";
+import { specFreshnessLine } from "./worktrees";
 
 // @ts-expect-error untyped .mjs import
 const { importSsr } = await import("./align-card-ssr.mjs");
@@ -69,6 +70,33 @@ test("an open Land confirm: bold question, the muted line, Not Yet (ghost) then 
       ["Land 3 Commits", true, false],
     ],
   );
+});
+
+test("Land's confirm says what its files carry, one line more: a caution that adds no button, question or step", () => {
+  assert.equal(specFreshnessLine({ specFreshness: { checkedBefore: 9, unchecked: 4 } }), "9 of the promises its files carry were checked before this branch; 4 have no kept check.");
+  assert.equal(specFreshnessLine({ specFreshness: { checkedBefore: 1, unchecked: 4 } }), "1 of the promises its files carry was checked before this branch; 4 have no kept check.");
+  assert.equal(specFreshnessLine({ specFreshness: { checkedBefore: 0, unchecked: 1 } }), "1 has no kept check.", "a 0 leaves its clause out");
+  assert.equal(specFreshnessLine({ specFreshness: { checkedBefore: 2, unchecked: 0 } }), "2 of the promises its files carry were checked before this branch.");
+  assert.equal(specFreshnessLine({ specFreshness: { checkedBefore: 0, unchecked: 0 } }), undefined, "neither number, no line");
+  assert.equal(specFreshnessLine({}), undefined, "a branch mapping no promise shows no line");
+  const line = specFreshnessLine({ specFreshness: { checkedBefore: 9, unchecked: 4 } });
+  const h = html(() => solid.createComponent(LandConfirms, { confirm: asking("land"), branch: "feat/x", ahead: 3, target: "master", busy: false, onLand: noop, specLine: line }));
+  assert.match(h, /3 commits go to the merge queue; master moves once checks pass\. 9 of the promises its files carry were checked before this branch; 4 have no kept check\./);
+  assert.deepEqual(buttons(h).map((x) => x.text), ["Not Yet", "Land 3 Commits"], "the buttons are as without it: no step, no question");
+  // Every Land confirm passes it, from its own row's reading: no client ever counts the promises itself.
+  const sites = {
+    "WorktreesModal.tsx": /specLine=\{row\(\)\.mark\?\.spec\}/,
+    "SessionList.tsx": /specLine=\{b\(\)\.spec\}/,
+    "MergeQueueTab.tsx": /specLine=\{lines\(\)\?\.spec\}/,
+  };
+  for (const [file, pattern] of Object.entries(sites)) {
+    const src = readFileSync(new URL(`../components/${file}`, import.meta.url), "utf8");
+    assert.match(src, pattern, `${file} hands its Land confirm the same spec line`);
+    assert.equal([...src.matchAll(/<LandConfirms\b/g)].length, [...src.matchAll(/specLine=/g)].length, `${file}: one spec line per Land confirm, and none elsewhere`);
+  }
+  // The line rides the mark lines a row already draws, built from the readiness's own numbers.
+  const tree = { state: "ready" as const, path: "/w", branch: "feat/x", specFreshness: { checkedBefore: 2, unchecked: 1 } };
+  assert.equal(readyRowLines({ ahead: 3, worktree: "/w", branch: "feat/x" }, [tree])?.spec, "2 of the promises its files carry were checked before this branch; 1 has no kept check.");
 });
 
 test("Land Without Its Specs…'s confirm is drawn the same way: Cancel, then Land Without Specs", () => {

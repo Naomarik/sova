@@ -1,8 +1,11 @@
 // Orientation: every area on one page (`map`), one namespace (`map <namespace>`), or one area (`map '<area §id>'`).
 // Node stdlib only; reads the parsed graph only and never writes.
 import { whatOf, titleOf, fingerprintOf, boundedRefusal, emit, notOwnedOf as notOwnedTitledOf, notOwnedText } from "./toc.mjs";
-import { lookArgs, idArg, openSpec, refuse, indexOf, depsOf, namespaceOf, labelsOf, labelText, isInterface, paged, pageFields,
+import { marksOf } from "./checks.mjs";
+import { lookArgs, idArg, openSpec, refuse, indexOf, depsOf, namespaceOf, labelsOf, labelSpot, isInterface, paged, pageFields,
   agreedCounts, agreedText, agreementOf, agreementText } from "./graph.mjs";
+import { checkMarkOf } from "./checks.mjs";
+import { freshnessText } from "./freshness.mjs";
 
 const MAP_NOTICE = "Computed from declared records and claim text; counts are declarations, never proof. agreed records who made the decision and when, never that anyone read the current words.";
 const HUBS = 10;
@@ -52,9 +55,15 @@ function gaps(ix, ids) {
     noCode: ids.filter((id) => !(ctx.claims.get(id).code ?? []).length).length,
     noProse: ids.filter((id) => whatOf(ctx.decls.get(id)).whatSource === "none").length,
     noInterfaceToken: ids.filter((id) => !ix.ifaceOf(id).length).length,
+    // The debt the kept check makes visible without pretending it was paid (§tools.spec/kept-check): a promise that
+    // says "verified" with no check behind it.
+    unbackedChecks: ids.filter((id) => ctx.claims.get(id).evidence === "verified" && checkMarkOf(ctx.checks, id, ctx.claims.get(id), ctx.decls.get(id)?.text).check !== "checked").length,
   };
 }
-const gapsText = (g) => `gaps: ${g.uninvestigated} behavior(s) with no requires key · ${g.noCode} record(s) with no code · ${g.noProse} passage(s) with no prose sentence · ${g.noInterfaceToken} record(s) with no interface token`;
+const gapsText = (g) => `gaps: ${g.uninvestigated} behavior(s) with no requires key · ${g.noCode} record(s) with no code · ${g.noProse} passage(s) with no prose sentence · ${g.noInterfaceToken} record(s) with no interface token · ${g.unbackedChecks} promise(s) labelled verified with no kept check`;
+// The reading over the promises in view (§tools.spec/freshness): counted once, never per area, and ranked worst first.
+const freshnessOf = (reading) => ({ counts: reading.counts, worst: reading.worst });
+const freshnessLines = (f) => [`${freshnessText(f.counts)}${f.counts.outOfDate ? ", worst first:" : ""}`, ...f.worst.map((w) => `  ${w.id} ${w.reason}, ${w.commits} commit(s) since its words changed`)];
 
 function hubs(ix, ids) {
   const inside = new Set(ids);
@@ -63,7 +72,7 @@ function hubs(ix, ids) {
 }
 
 // The overview: one line per area, then the hubs.
-function overview(ix, namespace, json) {
+function overview(ix, namespace, json, reading) {
   const { ctx } = ix;
   const areas = ix.areas.filter((a) => !namespace || namespaceOf(a) === namespace);
   const ids = areas.flatMap((a) => ix.members.get(a));
@@ -82,15 +91,15 @@ function overview(ix, namespace, json) {
   for (const h of hubs(ix, ids)) list.push({ type: "hub", ...h });
   const agreed = agreedCounts(ctx, ids), no = notOwnedCounts(ctx, areas);
   return { list, counts: { namespaces, areas: areas.length, claims: ids.length, labels: labelCounts(ctx, ids), ...(agreed ? { agreedNotBuilt: agreed } : {}),
-    ...(no ? { notOwned: no } : {}), gaps: gaps(ix, ids) } };
+    ...(no ? { notOwned: no } : {}), freshness: freshnessOf(reading), gaps: gaps(ix, ids) } };
 }
 
 // One area: its claims, the edges crossing its boundary, the tokens it defines.
-function area(ix, id) {
+function area(ix, id, reading) {
   const { ctx } = ix, m = ix.members.get(id), x = crossing(ix, m), inside = new Set(m);
   const list = m.map((c) => {
     const rec = ctx.claims.get(c);
-    return { type: "claim", id: c, title: titleOf(ctx.decls.get(c)), kind: rec.kind, ...labelsOf(rec), code: (rec.code ?? []).length,
+    return { type: "claim", id: c, title: titleOf(ctx.decls.get(c)), kind: rec.kind, ...labelsOf(rec), marks: marksOf(ctx, c, reading), code: (rec.code ?? []).length,
       requires: rec.requires === undefined ? null : rec.requires.length, requiredBy: (ix.rev.get(c) ?? []).length, ...agreementOf(rec) };
   });
   for (const e of x.out) list.push({ type: "out", ...e });
@@ -108,7 +117,7 @@ function area(ix, id) {
   }
   const counts = { claims: m.length, labels: labelCounts(ctx, m), code: new Set(m.flatMap((c) => ctx.claims.get(c).code ?? [])).size,
     requiresOut: x.out.length, requiresIn: x.in.length, tokens: defs.size, ...(agreedCounts(ctx, m) ? { agreedNotBuilt: agreedCounts(ctx, m) } : {}),
-    ...(notOwnedCounts(ctx, [id]) ? { notOwned: notOwnedCounts(ctx, [id]) } : {}), gaps: gaps(ix, m) };
+    ...(notOwnedCounts(ctx, [id]) ? { notOwned: notOwnedCounts(ctx, [id]) } : {}), freshness: freshnessOf(reading), gaps: gaps(ix, m) };
   return { list, counts };
 }
 
@@ -122,6 +131,7 @@ export function renderMap(out) {
     if (n) L.push(`  ${n}`);
   } else L.push(`map${out.namespace ? ` ${out.namespace}` : ""}: ${c.claims} claim(s) in ${c.areas} area(s), ${Object.keys(c.namespaces).length} namespace(s) · ${countsText(c.labels)}`);
   L.push(agreedText(c.agreedNotBuilt));
+  L.push(...freshnessLines(c.freshness));
   L.push(notOwnedSummary(c.notOwned));
   for (const n of out.notes) L.push(`note ${n.code}: ${n.message}`);
   let head = null, ns = null;
@@ -135,7 +145,7 @@ export function renderMap(out) {
     }
     if (e.type !== head) { head = e.type; L.push(`${HEADS[head]}${out.area && head !== "claim" ? ` (${c[{ out: "requiresOut", in: "requiresIn", token: "tokens" }[head]]})` : ""}`); }
     if (e.type === "hub") L.push(`  ${e.path}  ${e.records}`);
-    else if (e.type === "claim") L.push(`  ${e.id} — ${e.title}  ${e.kind} · ${labelText(e.labels)} · code ${e.code} · requires ${e.requires === null ? "uninvestigated" : e.requires} · required or embedded by ${e.requiredBy}${agreementText(e)}`);
+    else if (e.type === "claim") L.push(`  ${e.id} — ${e.title}  ${e.kind} · ${labelSpot(e.labels, e.marks)} · code ${e.code} · requires ${e.requires === null ? "uninvestigated" : e.requires} · required or embedded by ${e.requiredBy}${agreementText(e)}`);
     else if (e.type === "out" || e.type === "in") L.push(`  ${e.from} → ${e.to}${e.kind === "embeds" ? " (embeds)" : ""}`);
     else if (e.type === "token") L.push(`  \`${e.token}\` — ${e.definedBy.join(", ")}${e.usedElsewhere ? ` · used by ${e.usedElsewhere} claim(s) elsewhere` : ""}`);
   }
@@ -160,14 +170,15 @@ export function mapMain(argv, core) {
   const ix = indexOf(g.ctx, core.parentOf), notes = [];
   if (id?.alias) notes.push({ code: "id-alias", message: `${id.alias} is not a § identifier; read as ${id.id}` });
   let r, areaId = null;
+  const viewIds = (areaId2) => (areaId2 ? ix.members.get(areaId2) ?? [] : ix.areas.filter((a) => !raw || namespaceOf(a) === raw).flatMap((a) => ix.members.get(a)));
   if (id) {
     if (!g.ctx.claims.has(id.id) || !g.ctx.decls.has(id.id)) return done(boundedRefusal("map", budget, "unknown-id", { message: `${id.id} has no manifest record` }));
     areaId = ix.areaOf(id.id);
     if (areaId !== id.id) notes.push({ code: "area-of", message: `${id.id} is an H2: showing its area ${areaId}` });
-    r = area(ix, areaId);
+    r = area(ix, areaId, core.freshness(g.ctx, viewIds(areaId)));
   } else {
     if (raw !== undefined && !ix.areas.some((a) => namespaceOf(a) === raw)) return done(boundedRefusal("map", budget, "unknown-namespace", { message: `no area in namespace ${raw}` }));
-    r = overview(ix, raw, o.json);
+    r = overview(ix, raw, o.json, core.freshness(g.ctx, viewIds(null)));
     // The overview JSON leaves each area's owners out so the whole map keeps fitting one page; the count stays.
     if (o.json && r.counts.notOwned) notes.push({ code: "not-owned-per-area", message: "what each area does not own: map '<area §id>'" });
   }

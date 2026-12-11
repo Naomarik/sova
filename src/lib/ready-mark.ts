@@ -14,7 +14,7 @@ export type ChatActivity = NonNullable<WorktreeReadiness["chat"]>;
 
 /** What the mark's lines read off a branch's reading: its mark, its Done, its one blocker, its chat's other work and
     its code's facts. */
-export type MarkReading = Pick<WorktreeReadiness, "state"> & Partial<Pick<WorktreeReadiness, "why" | "dirtyCount" | "landing" | "mark" | "done" | "notReady" | "chat" | "lastCheck" | "markHeld" | "caution">>;
+export type MarkReading = Pick<WorktreeReadiness, "state"> & Partial<Pick<WorktreeReadiness, "why" | "dirtyCount" | "landing" | "mark" | "done" | "notReady" | "chat" | "lastCheck" | "markHeld" | "caution" | "specFreshness">>;
 
 /** A marked branch something real still holds, and one whose docs Sova is trying: the chip's words, everywhere. */
 export const MARKED_HELD = "Marked done · can't land yet";
@@ -104,6 +104,9 @@ export interface MarkLines {
   notReady?: string;
   /** The chat's failing check reading that no longer holds the branch: a caution line, repeated in Land's confirm. */
   caution?: string;
+  /** Land's confirm, one line more (§chat.composer/land-confirm): the promises this branch's files carry that were
+      checked before it, and those with no kept check. A caution only, never a hold. */
+  spec?: string;
   /** The chat's other work, muted. */
   note?: string;
 }

@@ -27,6 +27,8 @@ export declare function layoutOf(rootObj: unknown): Layout;
 export declare function claimsRootOf(rootObj: unknown): string | null;
 export declare function dirKindsOf(rootObj: unknown): string[];
 export declare function claimFileOf(id: string, dirKinds?: string[]): string;
+/** The records a parsed record file or a format 1 manifest holds, by § id. */
+export declare function recordsIn(j: unknown): Records;
 export declare function recordFileOf(id: string, dirKinds?: string[]): string;
 export declare function isRecordFile(rel: string, claimsRoot?: string): boolean;
 export declare function mixedFix(where?: { root?: string; draft?: string; merging?: boolean }): string;

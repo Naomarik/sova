@@ -155,6 +155,8 @@ export interface BranchState {
   why?: string;
   /** Ready: its chat's failing check reading, which no longer holds it: a caution line, repeated in Land's confirm. */
   caution?: string;
+  /** Ready: the promises its files carry that were checked before it, one line more in Land's confirm (§chat.composer/land-confirm). */
+  spec?: string;
   /** Landed: when, ISO, when known. */
   landedAt?: string;
   /** Ready with the queue's Land: what Land queues (its folder and the commit the read saw). */
@@ -176,7 +178,7 @@ export function branchStateOf(branch: string, row: QueueRow, extra: { position?:
     const land = row.action === "land" && extra.worktree ? { land: { worktree: extra.worktree, ...(extra.commit ? { commit: extra.commit } : {}), ...(extra.target ? { target: extra.target } : {}) } } : {};
     // Where the queue doesn't serve the repo (unlisted, not set up, switched off) a marked branch reads Done, never
     // Ready to land: nothing there lands through a queue.
-    return { branch, stage: "ready", word: row.label, tone: "success", ...land, ...(row.mark?.caution ? { caution: row.mark.caution } : {}) };
+    return { branch, stage: "ready", word: row.label, tone: "success", ...land, ...(row.mark?.caution ? { caution: row.mark.caution } : {}), ...(row.mark?.spec ? { spec: row.mark.spec } : {}) };
   }
   // Marked done, one named thing holds it: its own words, never In progress or Not marked done.
   if (k === "marked-held" || k === "checking-docs") {

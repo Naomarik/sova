@@ -79,12 +79,15 @@ describe("Sova's real spec answers the same before and after the cutover", { ski
   // graph is compared whole above; paging it at a small budget takes hundreds of pages
   const PAGED = [["map"], ["where", "spec", "lookup", "draft"], ["toc", "§app/access", "--dir", "in"], ["impact", "§app/access", "--near"], ["read", "§app/access", "--whole"]];
 
+  /** A reading with every `marks` key dropped: what a tool that predates the label spot's marks prints. */
+  const withoutMarks = (v) => JSON.parse(JSON.stringify(v), (k, x) => (k === "marks" ? undefined : x));
   function compare(runA, runB, label) {
     const na = normalizer({ root: OLD.root, revs: OLD.revs }), nb = normalizer({ root: NEW.root, revs: NEW.revs });
     let answered = 0;
     for (const args of matrix(OLD)) {
       const argsB = args.map((a) => (a === OLD.c0 ? NEW.c0 : a === OLD.c1 ? NEW.c1 : a));
-      const a = runA(OLD.root, args).j, b = runB(NEW.root, argsB).j;
+      const a = runA(OLD.root, args).j;
+      let b = runB(NEW.root, argsB).j;
       const refused = a.exit === 2 || a.status === "refused";
       if (!(args[0] === "toc" && args[3] === "up")) assert.ok(!refused, `${label}: format 1 answers ${args.join(" ")}: ${JSON.stringify(a).slice(0, 400)}`);
       if (!refused) answered++;
@@ -102,6 +105,15 @@ describe("Sova's real spec answers the same before and after the cutover", { ski
         delete b.counts.cap; delete b.counts.overCap;
         for (const d of b.declarations ?? []) delete d.bytes;
       }
+      // Freshness (§tools.spec/freshness) and the kept check (§tools.spec/kept-check) are later still: a tool that
+      // predates them prints neither, so those two readings are set aside when the old side lacks them.
+      if (args[0] === "check" && a.freshness === undefined && b.freshness !== undefined) { delete b.freshness; delete b.checks; }
+      if (args[0] === "map" && a.counts?.freshness === undefined && b.counts?.freshness !== undefined) {
+        delete b.counts.freshness; delete b.counts.gaps.unbackedChecks;
+      }
+      // The label-spot marks a promise's line carries (§tools.spec/kept-check, §tools.spec/freshness) are additive too:
+      // a tool that predates them prints none, and between two of this branch's they are compared.
+      if (!JSON.stringify(a).includes('"marks"')) b = withoutMarks(b);
       same(nb(b), na(a), `${label}: ${args.join(" ")}`);
     }
     assert.ok(answered >= matrix(OLD).length - ids.length, `${label}: ${answered} of ${matrix(OLD).length} commands answered (only toc --dir up may refuse)`);

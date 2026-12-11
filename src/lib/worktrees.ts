@@ -1,6 +1,6 @@
 // Words for a session's tracked worktrees (§chat.worktrees/pane) and its merge cards
 // (§chat.worktrees/merge-card). Pure: the Session tab and the transcript card render these.
-import type { SessionWorktreeInfo, WorktreeMergeInfo } from "../../shared/protocol";
+import type { SessionWorktreeInfo, WorktreeMergeInfo, WorktreeReadiness } from "../../shared/protocol";
 import { CHECKING_DOCS, cautionLine, heldOf, MARKED_HELD } from "./ready-mark";
 
 export const shortSha = (sha: string): string => sha.slice(0, 7);
@@ -147,6 +147,19 @@ export function worktreesSummary(rows: (Pick<SessionWorktreeInfo, "status"> & Pa
     .filter(([n]) => n > 0)
     .map(([n, s]) => `${n} ${s}`)
     .join(" · ");
+}
+
+/** Land's confirm, one line more where the branch's changed files carry promises (§chat/composer/land-confirm,
+    §tools.spec/kept-check): "9 of the promises its files carry were checked before this branch; 4 have no kept check."
+    (one checked: "1 of the promises … was"; one unchecked: "1 has"). A 0 leaves its clause out, and neither number
+    leaves no line. A caution only: it never holds, delays or reorders a Land, and adds no step or question. */
+export function specFreshnessLine(f: { specFreshness?: WorktreeReadiness["specFreshness"] } | undefined): string | undefined {
+  const s = f?.specFreshness;
+  if (!s) return undefined;
+  const parts: string[] = [];
+  if (s.checkedBefore > 0) parts.push(`${s.checkedBefore} of the promises its files carry ${s.checkedBefore === 1 ? "was" : "were"} checked before this branch`);
+  if (s.unchecked > 0) parts.push(`${s.unchecked} ${s.unchecked === 1 ? "has" : "have"} no kept check`);
+  return parts.length ? `${parts.join("; ")}.` : undefined;
 }
 
 /** The merge card's numbers: "5 commits · +120 −30 · fast-forward". */

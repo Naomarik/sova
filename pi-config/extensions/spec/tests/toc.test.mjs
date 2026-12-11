@@ -261,7 +261,9 @@ test("read: oversized passages arrive as exact fragments within the budget, JSON
   assert.equal(text, expected);
   const { r } = cli(root, ["read", "§e/named"], { json: false, budget: 1024 });
   assert.ok(Buffer.byteLength(r.stdout) <= 1024);
-  assert.match(r.stdout, /^── §e\/named — Named \[note\]/);
+  // The label spot carries both marks beside the kind (§tools.spec/kept-check, §tools.spec/freshness): a fixture with no
+  // history and no landing reads unchecked and unknown.
+  assert.match(r.stdout, /^── §e\/named — Named \[note · unchecked · unknown\]/);
   assert.match(r.stdout, /--cursor \S+/);
   assert.equal(r.status, 1, "more remains");
 });

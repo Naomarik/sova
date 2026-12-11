@@ -48,6 +48,11 @@ Each promise has its prose (a declaration in `claims/<path>.md`) and a record (k
   to a record stays valid across the two. A new spec (`sova-spec-draft.mjs new` where none exists)
   starts in format 2; an existing one stays in its format until someone runs `migrate`.
 
+Beside the claims tree a spec may keep `checks/` — the kept check a landing writes for each promise it makes
+official (`checks/<area>.json`, placed exactly as `<area>.json` is; §tools.spec/kept-check). No reader takes
+one for a record: the record layout never walks it, a record's own fingerprint never covers it, and a malformed or
+missing one reads as no check. A draft made from current carries none of current's checks.
+
 Every command reads both and gives the same answer on the same spec in either; every reader goes
 through one module, `layout.mjs` (Node standard library only, with `layout.d.mts` for TypeScript
 callers): `readSpecFs`, `readSpecGit` (one `ls-tree` and `cat-file --batch` for a revision), `assemble`,
@@ -148,6 +153,11 @@ for an area H1 whose record has the field) lists the neighbours one hop away in 
 | `up` | a part's split topic, then an H2's parent | `topic`, `parent` |
 | `mentions` | the claims whose prose names it | `mentioned-by` |
 
+Each line (and the seed) also has `marks` (§tools.spec/kept-check, §tools.spec/freshness): the record's kept
+check (`check: "checked"` with `at` and `by`, else `"unchecked"`) and, only when it reads `out of date` or
+`unknown`, its freshness (`freshness`); a current promise carries none, and the text prints
+`… · accepted/reviewed · unchecked · out of date`.
+
 Each line has `id`, `title`, `kind`, `labels` (when declared), `bytes` (what `read` of it delivers;
 an H1's lede) and `whole` (an H1's lede plus all its H2s), `what` and `whatSource`
 (`prose|blockquote|none`), and, for `out`, `in`, `mentions` and `down`'s `children-about`, `why` and `whySource`
@@ -230,8 +240,10 @@ refusal as small JSON. Nothing is stored.
 `type: "area"` (`id`, `title`, `what`, `whatSource` only when not `prose`, `claims`, `labels`, `requiresOut`,
 `requiresIn`: `requires` and `embeds` edges across the area's boundary; no `namespace`, which the id names), then
 `type: "hub"` (`path`, `records`: the ten code files the most records list). `counts` holds
-`namespaces`, `areas`, `claims`, `labels`, `agreedNotBuilt` and `gaps` (`uninvestigated`, `noCode`, `noProse`,
-`noInterfaceToken`). Every `labels` count in `map` is one flat object of label value to count, authority values
+`namespaces`, `areas`, `claims`, `labels`, `agreedNotBuilt`, `freshness` (`counts`, `worst`: the promises in
+view that read `current`, `out of date` and `unknown`, and the worst ten out of date, most commits first) and
+`gaps` (`uninvestigated`, `noCode`, `noProse`, `noInterfaceToken`, `unbackedChecks`: promises labelled
+`verified` with no kept check behind them). Each `type: "claim"` line carries `marks`. Every `labels` count in `map` is one flat object of label value to count, authority values
 first, then evidence values (the two sets share no name), with `unlabelled` only when non-zero. A namespace limits all of it. A §id shows its area (an H2 shows its parent's):
 `type: "claim"` lines (H1 first, then declaration order; `requires` is `null` when the key is
 absent, `requiredBy` counting requirers and embedders, `agreed` and `built` when the record carries
@@ -510,6 +522,29 @@ in refusal output. Git still runs with fsmonitor disabled and without a local sh
   differs from every parent's: a hand resolution, see `git show --cc`). None of them changes the exit.
 - **§a.b ids.** `packet`, `scope` and `impact` read `§a.b` (not a § identifier) as `§a/b`, with an `id-alias`
   note; an unknown result is `unknown-id` as usual.
+
+## Freshness and the kept check
+
+Two readings the label spot carries, never states of the graph: neither changes a finding, a refusal or an exit.
+
+**Freshness** (`freshness.mjs`, §tools.spec/freshness) dates each promise from Git history, one promise at a
+time: the newest commit that changed its own lines — one `git log --first-parent -p --unified=0` walk over the spec,
+its hunks replayed backwards onto the committed text, each commit saying which of today's lines it wrote — against the
+commits that changed a file its record lists or re-pointed its `code` list (a commit that touched the record's own
+code lines, confirmed by value against its first parent's version, so a commit that rewrites a record without changing
+the list re-points nothing). A change made on a branch is dated at the merge that brought it into the first-parent
+history. Words at or after the code is `current`; code after the words is `out of date` (`reason` `code moved` or
+`code list re-pointed`, `commits` since the words changed); no Git, no commit holding the words or a code file is
+`unknown`. `check` prints `freshness: {counts: {current, outOfDate, unknown}, worst: [{id, reason, commits}]}` and
+`map` counts the same over the promises in view. The committed text is what is dated: words or files changed in the
+working tree and not committed are no date, and a promise whose committed claim file has no such declaration is
+`unknown`.
+
+**The kept check** (`checks.mjs`, §tools.spec/kept-check) is what a landing keeps beside each promise it makes
+official: `{by, at, commit, recordSha, wordsSha256, files: [{path, state, sha256, oid}], note}`. It prints
+`checked <at's day> by <by>` while both fingerprints still bind the record and the words read now, else
+`unchecked`; `check` counts `checks: {checked, unchecked, unbacked}`. A check can never certify itself: it lives
+outside the record and outside the record's fingerprint.
 
 ## Evidence
 

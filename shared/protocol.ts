@@ -5636,6 +5636,11 @@ export interface WorktreeReadiness {
       run tests): a caution line under the row and in Land's confirm, never a state ("Chat's last test run failed at
       4f628f1: 1 failing file"). Additive. */
   caution?: string;
+  /** The promises this branch's changed files carry, as Land's confirm states them (§chat.composer/land-confirm):
+      `checkedBefore` of them were checked before this branch (`unchecked` have no kept check at all, §tools.spec/kept-check).
+      A caution only: it never holds, delays or reorders a Land, and it is absent where the branch maps no promise.
+      Additive. */
+  specFreshness?: { checkedBefore: number; unchecked: number };
   /** The chat's other work, for a muted note on the row: it never keeps the branch from Ready to land. Additive. */
   chat?: { openQuestions?: number; running?: true; workers?: number };
   /** This worktree changes automatic cleanup and no rehearsal passed at its head today: Land reads Rehearsal needed, disabled (§app.merge-queue/approve). */

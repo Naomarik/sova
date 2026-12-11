@@ -3,6 +3,7 @@
 import { createHash } from "node:crypto";
 import { embedsOf, embeddedBy, aboutNotes, frameOf, frameSummary, frameLine } from "./fields.mjs";
 import { splitOf } from "./parts.mjs";
+import { marksOf, marksText as marksTextAt } from "./checks.mjs";
 
 export const DIRS = ["out", "in", "down", "up", "mentions"];
 const ID_RE = /^§[a-z][a-z-]*(?:\.[a-z][a-z-]*)?\/[a-z][a-z-]*$/;
@@ -383,7 +384,9 @@ export function agreedOf(rec) {
 }
 export const agreedText = (x) => (x.agreed ? ` · agreed (decision) ${x.agreed.at} by ${x.agreed.by}, ${x.agreed.built ? "built" : "not built"}` : "");
 
-function line(ctx, n) {
+// ---------------------------------------------------------------- the label spot
+
+function line(ctx, n, reading) {
   const d = ctx.decls.get(n.id), rec = ctx.claims.get(n.id);
   let w = n.src ? whyOf(n.src, n.target) : null;
   // A note linked by about: its own sentence naming what it serves, else the requested claim's sentence naming the note.
@@ -393,12 +396,15 @@ function line(ctx, n) {
   // A note's about field is itself a written reason for the link.
   if ((n.about || n.group === "about") && why.whySource === "none") Object.assign(why, { why: `about ${n.target} (declared on the note)`, whySource: "declared" });
   if (!d || !rec) return { id: n.id, group: n.group, ...(n.via ? { via: n.via } : {}), dangling: true, ...why };
-  return { id: n.id, group: n.group, ...(n.via ? { via: n.via } : {}), title: titleOf(d), kind: rec.kind, level: d.level, ...labelsOf(rec), ...agreedOf(rec), ...sizeOf(ctx, n.id), ...whatOf(d), ...why };
+  return { id: n.id, group: n.group, ...(n.via ? { via: n.via } : {}), title: titleOf(d), kind: rec.kind, level: d.level, ...labelsOf(rec), ...agreedOf(rec), marks: marksOf(ctx, n.id, reading), ...sizeOf(ctx, n.id), ...whatOf(d), ...why };
 }
 
-export function tocStream(ctx, id, dir, parentOf) {
+export function tocStream(ctx, id, dir, parentOf, fresh) {
   const seed = ctx.decls.get(id), rec = ctx.claims.get(id), unknowns = [];
-  const list = neighbours(ctx, id, dir, parentOf).map((n) => line(ctx, n));
+  const near = neighbours(ctx, id, dir, parentOf);
+  // Every line's label spot, from the one reading over this view's ids (§tools.spec/freshness).
+  const reading = fresh ? fresh([id, ...near.map((n) => n.id)]) : null;
+  const list = near.map((n) => line(ctx, n, reading));
   const order = GROUPS[dir];
   list.sort((a, b) => order.indexOf(a.group) - order.indexOf(b.group));
   if (dir === "out" && rec.kind === "behavior" && rec.requires === undefined)
@@ -426,13 +432,13 @@ export function tocStream(ctx, id, dir, parentOf) {
     if (uninvestigated) unknowns.push({ code: "requires-uninvestigated", message: `${uninvestigated} of the ${of} H2s of ${id} have no requires key: their dependencies are unknown, not none` });
   }
   const otherDirections = Object.fromEntries(DIRS.filter((d) => d !== dir).map((d) => [d, neighbours(ctx, id, d, parentOf).length]));
-  return { seed: { id, title: titleOf(seed), kind: rec.kind, level: seed.level, ...labelsOf(rec), ...agreedOf(rec), codeFiles: Array.isArray(rec.code) ? rec.code.length : 0, file: seed.file, lines: seed.lines, ...sizeOf(ctx, id), ...whatOf(seed), ...notOwnedOf(ctx, id),
+  return { seed: { id, title: titleOf(seed), kind: rec.kind, level: seed.level, ...labelsOf(rec), ...agreedOf(rec), marks: marksOf(ctx, id, reading), codeFiles: Array.isArray(rec.code) ? rec.code.length : 0, file: seed.file, lines: seed.lines, ...sizeOf(ctx, id), ...whatOf(seed), ...notOwnedOf(ctx, id),
     ...(dir === "out" ? { requires: rec.requires === undefined ? null : rec.requires.length } : {}), ...(childRequires ? { childRequires } : {}) }, list, unknowns, otherDirections };
 }
 
 export const kb = (n) => (n < 1000 ? `${n} B` : `${(n / 1000).toFixed(1)} KB`);
 const sizeText = (e) => (e.whole !== undefined ? `H1 · lede ${kb(e.bytes)} · whole ${kb(e.whole)}` : kb(e.bytes));
-const lab = (e) => (e.labels ? ` · ${[e.labels.authority ?? "-", e.labels.evidence ?? "-"].join("/")}` : "");
+const lab = (e) => (e.labels ? ` · ${[e.labels.authority ?? "-", e.labels.evidence ?? "-"].join("/")}` : "") + marksTextAt(e.marks);
 
 export function renderToc(out) {
   const L = [], s = out.seed, D = out.dir.toUpperCase();
@@ -471,7 +477,7 @@ export function tocMain(argv, core) {
   const g = openGraph(o, core);
   if (g.refused) return done(boundedRefusal("toc", budget, g.refused, { ...(g.cause ? { cause: g.cause } : {}), ...(g.message ? { message: g.message } : {}) }));
   const { ctx, root } = g;
-  const { seed, list, unknowns, otherDirections } = tocStream(ctx, o.id, o.dir, core.parentOf);
+  const { seed, list, unknowns, otherDirections } = tocStream(ctx, o.id, o.dir, core.parentOf, (ids) => core.freshness(ctx, ids));
   const notes = o.alias ? [{ code: "id-alias", message: `${o.alias} is not a § identifier; read as ${o.id}` }] : [];
   if (o.dir === "up" && !list.length) notes.push({ code: "no-parent", message: `${o.id} is an H1: it has no parent` });
   const groups = {};

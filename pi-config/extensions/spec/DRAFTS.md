@@ -173,6 +173,11 @@ The machine can't tell which label is correct.
      with the record's `code` as it is at REV (`evidence-code-missing`, `input-uncommitted`);
    - gives a record with new or rewritten prose and no `authority` the label `accepted` in current,
      never in the draft (the receipt names them: `promotions[].landing.authority`);
+   - keeps, beside each promise it lands with a note, that note as the promise's kept check
+     (§tools.spec/kept-check): who, when, at REV, the record's and the words' fingerprints, each code
+     file's state there and the note's own text, in `checks/<area>.json` — never in the record, so a
+     check can never certify itself, and `paths` names the check files it wrote. A record it leaves as
+     a proposal, or one it removes, gets no check; a draft made from current carries none of current's;
    - refuses everything `promote` refuses, a declaration still holding `refresh`'s marker lines
      (`conflict-markers`) and two landing drafts changing the same file or record (`drafts-overlap`).
    Without `--write` it only answers. With `--write` it promotes every draft under the drafts lock,
@@ -181,6 +186,7 @@ The machine can't tell which label is correct.
    `draft.json` back byte for byte, and an interrupted land is put back by `recover --write` (every other
    write refuses until then, `pending-transaction`). It never commits. Its answer: `drafts` (each with
    the § it adds, changes and removes), `left`, `findings` (`{draft, id, code, message, fix}`), `counts`,
+   `checks` (each kept check it writes, `{draft, id, checked: "checked <date> by <who> at <sha7>"}`),
    `paths` (the spec files it wrote, to stage), `commitMessage` `{subject, body}`, `draftsHash` (one
    hash over every file under each draft's `spec/`, `draft.json` apart) and `sizeWarnings`, each
    landing draft's plan's size warnings as `promote` gives them (report-only: never a refusal, never

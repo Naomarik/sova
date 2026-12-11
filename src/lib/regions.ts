@@ -116,7 +116,7 @@ export const foldersEmptyNote = (below: { archive: boolean; scratch: boolean }):
   below.archive
     ? "No sessions outside your projects. The archive below has the rest."
     : below.scratch
-      ? "No sessions outside your projects and Scratch."
+      ? "No sessions outside your projects. Scratch below has the rest."
       : "No sessions outside your projects.";
 
 /** Scratch's stored choice (`sova:scratch-open`): open by default, only "0" (the user collapsed it) closes it. */

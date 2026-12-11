@@ -261,6 +261,6 @@ test("Scratch: open by default, only a stored collapse closes it", () => {
 test("empty Folders' note names only the places below that hold sessions: never the Archive for scratch ones", () => {
   assert.equal(foldersEmptyNote({ archive: true, scratch: false }), "No sessions outside your projects. The archive below has the rest.");
   assert.equal(foldersEmptyNote({ archive: true, scratch: true }), "No sessions outside your projects. The archive below has the rest.");
-  assert.equal(foldersEmptyNote({ archive: false, scratch: true }), "No sessions outside your projects and Scratch.");
+  assert.equal(foldersEmptyNote({ archive: false, scratch: true }), "No sessions outside your projects. Scratch below has the rest.");
   assert.equal(foldersEmptyNote({ archive: false, scratch: false }), "No sessions outside your projects.");
 });

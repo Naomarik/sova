@@ -242,9 +242,11 @@ chat's.
 
 The writing procedure has the chat record one note per changed promise on what it verified
 (`evidence --note`, §tools.spec/land) and names no doc-only case, which the landing picks per record
-(a test fails if it names `--doc-only` again without the draft tool's cases). It says the drafts
-become official when the branch lands, that drafts that don't fit come back to the chat to fix with
-no commit (a clash: `refresh`, §tools.spec/draft-refresh), and that where nothing lands branches the
+(a test fails if it names `--doc-only` again without the draft tool's cases). It says a decision
+that changes a promise rewrites it where it lives, never beside it as a paragraph
+(§tools.spec/rewrite-in-place). It says the drafts become official when the branch lands, that
+drafts that don't fit come back to the chat to fix with no commit (a clash: `refresh`,
+§tools.spec/draft-refresh), and that where nothing lands branches the
 chat runs `land` once before its last commit; PROMOTE.md keeps the manual path. It says the chat may
 commit its drafts on its branch, where pull requests show them, that Land sets them aside as local
 files and the default branch gets only official spec, that the chat edits a kept draft there with no
@@ -543,6 +545,20 @@ brief, when its prompt lacks the spec block, is generated from both parts by anc
 every writing rule a brief carried before the split. Its read-only commands include `where` and
 `map`.
 
+## §tools.spec/rewrite-in-place — A decision rewrites the promise it changes, where it lives
+
+When a decision changes what a promise says, the writing procedure has the chat rewrite that
+promise where it lives: its own sentence in its claim file, under its own §. The decision never sits
+beside it as another paragraph — no passage under the promise saying what was decided later, and no
+second copy of the promise elsewhere — so a reader who finds the promise finds what was decided, in
+one place. The promise's own words change; its neighbours in the same file stay as they were, and a
+decision that adds a promise writes the new one the same way, under the area it belongs to. A
+decision that only records why something is done stays a note, as before.
+
+The kept check makes one sentence of the procedure redundant — the one that had the chat set a
+record's `evidence` label to what it did by hand — and this rule takes its place, so the procedure
+holds one rule more and one sentence fewer (§tools.spec/kept-check, §tools.spec/mode-reading).
+
 ## §tools.spec/agree-source-relay — In pi, the go-ahead's message is handed to `agree`, and workers relay it
 
 While the spec minor mode is on in a session that is not a worker, every command its bash tool runs
@@ -745,7 +761,10 @@ aside again. The tool writes no Git state for it.
 `draft evidence <draft> --id '<§id>'… --by <who> --verification <text> --note --write` records the
 chat's own short note on what it verified for those promises, bound to their record and prose as
 the draft has them, with no commit and no files: allowed in a Git project, and never evidence a
-manual `promote` accepts.
+manual `promote` accepts. The landing keeps that note as the promise's kept check
+(§tools.spec/kept-check): beside the record in the spec it writes who checked it, when, at
+`<rev>`, the record's and the words' fingerprints, each code file's state at `<rev>` and the
+note's text, and its answer names each check it wrote. A record it leaves as a proposal gets none.
 
 `draft land --commit <rev> --by <who> --verification <text>` takes every draft of the project and
 every record each one changes that the current spec doesn't say yet (pending, in conflict, or
@@ -776,6 +795,33 @@ again, or after a manual promotion, changes nothing. It exits 0 when everything 
 nothing to land), 1 with the problems when anything doesn't, and 2 when it can't read the drafts.
 Its answer also lists, report-only, each size warning its drafts' promotions give (`sizeWarnings`,
 §tools.spec/declaration-cap): they never refuse a record and never change what it writes or its exit.
+
+## §tools.spec/kept-check — A promise's kept check: "verified" means someone read these words against this code
+
+A landing keeps, beside every promise it lands with a verification note, the check that note
+makes: who checked it, when, the commit it was checked at, the fingerprint of the record it checked
+and the fingerprint of the words it read (the two a note binds to, §tools.spec/land), each code
+file's state at that commit, and the note's own text, so a reader sees what was checked and not only
+that something was.
+The check is kept in the spec, beside the record, in a file the record layout never reads as a
+record and that the record's own fingerprint never covers, so a check can never certify itself and
+every reader of records and prose reads the spec as it did before.
+
+Only a landing writes a check. A draft made from current carries none of current's checks into its
+tree, so a draft can never show an old check beside new words, and each landing writes a new check
+for each promise it lands. A promise whose check's fingerprints still match the record and the words
+it reads now shows `checked <date> by <who>`, the check's day and who made it; one with no check, or
+with one that no longer matches, shows `unchecked`, so an absent or stale check never reads as a
+check. The mark prints in the label spot where a record's declared labels print: the contents
+view's line, and `read`, `where` and `map`'s claim lines with it. The landing's own answer names,
+for each promise it lands, the check it wrote, "checked <date> by <who> at <sha7>", and `check`
+counts the promises that read `checked` and those that read `unchecked`.
+
+`verified` means that check: the evidence label `verified` alone says nothing a reader can confirm.
+`check` counts the promises labelled `verified` that have no matching check, and `map` prints that
+count beside its other gap counts. A promise already labelled `verified` with no check behind it is
+left exactly as it is: no check is invented for it, its label is not rewritten and its prose is not
+changed for it, so the count makes the debt visible without pretending it was paid.
 
 ## §tools.spec/main-checkout-drafts — Drafts made on the default branch in the main checkout stay uncommitted
 
@@ -885,6 +931,36 @@ Raw manifest and claim bytes, traversal identity, safely read provenance inputs,
 states participate in cursor binding. Code contents that were not read are not
 snapshotted. Refused inputs are not reopened merely to compute a fingerprint.
 
+## §tools.spec/freshness — How stale a promise is: its own words against its own code
+
+The spec dates each promise from Git history, one promise at a time and never one claim file at a
+time: several promises share a file, so a date for the file would make an untouched neighbour read
+as new as the changed one. For every promise whose record lists code, it finds the newest commit
+that changed its own words — its own declaration's text, the H1's lede or the H2's passage, the
+exact text `read` returns — and the newest commit that changed a file its record lists. A promise
+whose own words changed at or after its code reads current. One whose code changed after its words
+reads out of date, for one of two reasons: its code moved (a file its record lists changed after its
+words did), or its code list was re-pointed while the sentence stayed (its record's `code` list
+changed after its words did). History is walked once, each commit read once and kept by commit, so
+the whole spec costs one pass, not one per promise or per claim file.
+
+The count is one overall number over the promises the view holds, never a count per area, and the
+reading ranks the out-of-date promises worst first: by how many commits changed their code or
+re-pointed their list since their own words last changed, most first, then by § id. `check` prints the counts
+(current, out of date, unknown) and at most ten of the worst, each with its § id, its reason and
+that number of commits; `map`'s overview prints the same count and the same worst few. A promise
+reads unknown, never current and never out of date, where there is no history to walk: no Git, no
+commits, a commit Git can't read, or words and files no commit holds. Unknown is a reading, not a
+failure: it is counted and named, never an error and never a change to a command's exit status, and
+a tree without Git answers unknown at exit 0. Freshness never changes `check`'s or `map`'s exit
+status either, and an out-of-date promise is a reading to report, never an error or a refusal.
+
+The label spot of a promise's line says its reading as well: in the contents view, `read`, `where`
+and `map`'s claim lines, a promise out of date reads `out of date` and one the walk couldn't date
+reads `unknown`, beside the record's labels; a current promise carries no freshness mark there. The
+walk reads commits only: words or files changed in the working tree and not committed are not a
+date.
+
 ## §tools.spec/spec-map — `map` shows every area on one page
 
 The read-only `map` command is an orientation view computed from the manifest and the claim files.
@@ -894,8 +970,12 @@ declared `authority` and `evidence` label, and how many `requires` and `embeds` 
 other areas and arrive from them. After the areas come the hubs, the ten code files the most records list, each
 with that count, and the gap counts: behaviors with no `requires` key, records with no `code`,
 passages with no prose sentence, and records with no interface token (as §tools.spec/where-lookup
-defines one). `map <namespace>` limits all of it to one namespace; a namespace with no area is
-refused. `map '§ns/name'` shows one area: its H1, then its H2s in declaration order, each with kind,
+defines one). It also counts the promises in view that read current, out of date and unknown
+(§tools.spec/freshness) and names the worst few that are out of date, at most ten, by § id, worst
+first, each with its reason and how many commits; and it counts the promises labelled `verified`
+that have no kept check (§tools.spec/kept-check), beside the gap counts. Each claim line carries
+the record's check's mark and its freshness reading in its label spot. `map <namespace>` limits
+all of it to one namespace; a namespace with no area is refused. `map '§ns/name'` shows one area: its H1, then its H2s in declaration order, each with kind,
 labels, code count, its declared `requires` count (or "uninvestigated" when it has no `requires` key)
 and how many claims require or embed it, with its agreement when it has one, as "agreed (decision) <at>
 by <by>", and whether it is built; then every `requires` or `embeds` edge that crosses the area's
@@ -1084,7 +1164,10 @@ them among the unknowns, so an area whose H2s were never investigated never read
 
 The output starts with the requested claim itself: its id, title, kind, labels, size, the number of
 code files its record lists (which `read` names), and its own "what"; for an area's H1 whose record
-carries `notOwned`, then its "doesn't own" line, as `read` shows it, on every direction. Then each neighbour gets one line, grouped under a heading per kind of link and ordered by id
+carries `notOwned`, then its "doesn't own" line, as `read` shows it, on every direction. Every
+line's label spot also carries the record's kept check and, when it reads out of date or unknown,
+its freshness reading (§tools.spec/kept-check, §tools.spec/freshness). Then each neighbour gets one
+line, grouped under a heading per kind of link and ordered by id
 (`down` keeps declaration order, and notes about an H2 come before the notes about its H1): the § id and its heading title; **what**; for `out`, `in` and
 `mentions`, **why**; and **size** in UTF-8 bytes, which is what reading it alone costs, and for an H1
 its lede's bytes and its whole file's bytes. **What** is the passage's first prose sentence after its

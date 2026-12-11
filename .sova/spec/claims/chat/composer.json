@@ -241,7 +241,9 @@
       "§app.merge-queue/strategies",
       "§chat.worktrees/place",
       "§app.project-setup/land-gate",
-      "§app.merge-queue/strict-order"
+      "§app.merge-queue/strict-order",
+      "§tools.spec/freshness",
+      "§tools.spec/kept-check"
     ],
     "code": [
       "src/components/WorktreesModal.tsx",
@@ -263,12 +265,17 @@
       "server/merge-queue-ui.test.helper.ts",
       "src/components/LandAll.tsx",
       "src/lib/land-all.ts",
-      "src/lib/land-all.test.ts"
+      "src/lib/land-all.test.ts",
+      "server/spec-freshness.ts",
+      "server/spec-freshness.test.ts",
+      "server/merge-readiness.ts",
+      "shared/protocol.ts",
+      "src/lib/worktrees.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-10T17:50Z",
-      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
+      "by": "naomarik",
+      "at": "2026-12-11T19:43Z",
+      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
     }
   },
   "§chat.composer/memory-status": {

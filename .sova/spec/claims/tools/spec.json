@@ -182,7 +182,9 @@
     "evidence": "verified",
     "requires": [
       "§tools.spec/context-packets",
-      "§tools.spec/inspection-safety"
+      "§tools.spec/inspection-safety",
+      "§tools.spec/kept-check",
+      "§tools.spec/freshness"
     ],
     "code": [
       "pi-config/extensions/spec/core/toc.mjs",
@@ -190,8 +192,15 @@
       "pi-config/extensions/spec/tests/toc.test.mjs",
       "pi-config/extensions/spec/core/README.md",
       "pi-config/extensions/spec/README.md",
-      "pi-config/extensions/spec/tests/frame.test.mjs"
-    ]
+      "pi-config/extensions/spec/tests/frame.test.mjs",
+      "pi-config/extensions/spec/core/checks.mjs",
+      "pi-config/extensions/spec/core/freshness.mjs"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-11T19:43Z",
+      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
+    }
   },
   "§tools.spec/context-packets": {
     "kind": "behavior",
@@ -347,6 +356,31 @@
       "pi-config/extensions/spec/core/README.md"
     ]
   },
+  "§tools.spec/freshness": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§tools.spec/inspection-safety"
+    ],
+    "code": [
+      "pi-config/extensions/spec/core/freshness.mjs",
+      "pi-config/extensions/spec/core/sova-spec.mjs",
+      "pi-config/extensions/spec/core/map.mjs",
+      "pi-config/extensions/spec/core/toc.mjs",
+      "pi-config/extensions/spec/core/read.mjs",
+      "pi-config/extensions/spec/core/where.mjs",
+      "pi-config/extensions/spec/tests/freshness.test.mjs",
+      "pi-config/extensions/spec/core/README.md",
+      "pi-config/extensions/spec/README.md",
+      "pi-config/extensions/spec/docs/CHANGELOG.md"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-11T19:43Z",
+      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
+    }
+  },
   "§tools.spec/git-merge": {
     "kind": "behavior",
     "authority": "accepted",
@@ -410,12 +444,43 @@
       "pi-config/extensions/spec/tests/inspection-reader.test.mjs"
     ]
   },
+  "§tools.spec/kept-check": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§tools.spec/inspection-safety"
+    ],
+    "code": [
+      "pi-config/extensions/spec/core/checks.mjs",
+      "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+      "pi-config/extensions/spec/core/sova-spec.mjs",
+      "pi-config/extensions/spec/core/graph.mjs",
+      "pi-config/extensions/spec/core/toc.mjs",
+      "pi-config/extensions/spec/core/read.mjs",
+      "pi-config/extensions/spec/core/where.mjs",
+      "pi-config/extensions/spec/core/map.mjs",
+      "pi-config/extensions/spec/tests/kept-check.test.mjs",
+      "pi-config/extensions/spec/tests/land.test.mjs",
+      "pi-config/extensions/spec/DRAFTS.md",
+      "pi-config/extensions/spec/PROMOTE.md",
+      "pi-config/extensions/spec/core/README.md",
+      "pi-config/extensions/spec/README.md",
+      "pi-config/extensions/spec/docs/CHANGELOG.md"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-11T19:43Z",
+      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
+    }
+  },
   "§tools.spec/land": {
     "kind": "behavior",
     "authority": "accepted",
     "evidence": "verified",
     "requires": [
-      "§tools.spec/promotion-integrity"
+      "§tools.spec/promotion-integrity",
+      "§tools.spec/kept-check"
     ],
     "code": [
       "pi-config/extensions/spec/core/sova-spec-draft.mjs",
@@ -423,12 +488,14 @@
       "pi-config/extensions/spec/DRAFTS.md",
       "pi-config/extensions/spec/PROMOTE.md",
       "pi-config/extensions/spec/docs/CHANGELOG.md",
-      "pi-config/extensions/spec/core/official.mjs"
+      "pi-config/extensions/spec/core/official.mjs",
+      "pi-config/extensions/spec/core/checks.mjs",
+      "pi-config/extensions/spec/tests/kept-check.test.mjs"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-12-06T11:09Z",
-      "source": "pi-session:fd53052d-b6da-49f6-a2fa-a2ecdc5c4c43#6b7e9571"
+      "at": "2026-12-11T19:43Z",
+      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
     }
   },
   "§tools.spec/main-checkout-drafts": {
@@ -466,7 +533,9 @@
       "§tools.spec/context-packets",
       "§tools.spec/field-promotion",
       "§tools.spec/census-note",
-      "§tools.spec/agree-command"
+      "§tools.spec/agree-command",
+      "§tools.spec/kept-check",
+      "§tools.spec/rewrite-in-place"
     ],
     "authority": "accepted",
     "evidence": "verified",
@@ -493,12 +562,13 @@
       "scripts/test-env.mjs",
       "pi-config/extensions/spec/docs/MODE.md",
       "server/modes/golden/cases/c21-spec-census.json",
-      "server/modes/golden/cases/c23-spec-reads-one-source.json"
+      "server/modes/golden/cases/c23-spec-reads-one-source.json",
+      "pi-config/extensions/spec/tests/kept-check.test.mjs"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-12-06T11:09Z",
-      "source": "pi-session:fd53052d-b6da-49f6-a2fa-a2ecdc5c4c43#6b7e9571"
+      "at": "2026-12-11T19:43Z",
+      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
     }
   },
   "§tools.spec/near-impact": {
@@ -636,6 +706,25 @@
       "source": "pi-session:e71bdc07-0b42-4cbc-89dd-c261c9e10dd3#0b8989b3"
     }
   },
+  "§tools.spec/rewrite-in-place": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§tools.spec/kept-check"
+    ],
+    "code": [
+      "pi-config/extensions/spec/WRITING.md",
+      "pi-config/extensions/mode/modes.test.ts",
+      "pi-config/extensions/mode/spec-mode.test.ts",
+      "pi-config/extensions/spec/docs/CHANGELOG.md"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-11T19:43Z",
+      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
+    }
+  },
   "§tools.spec/single-read": {
     "kind": "behavior",
     "authority": "accepted",
@@ -678,7 +767,9 @@
       "§tools.spec/contents-view",
       "§tools.spec/where-lookup",
       "§tools.spec/record-fields",
-      "§tools.spec/agreed-promotion"
+      "§tools.spec/agreed-promotion",
+      "§tools.spec/freshness",
+      "§tools.spec/kept-check"
     ],
     "code": [
       "pi-config/extensions/spec/core/map.mjs",
@@ -689,12 +780,14 @@
       "pi-config/extensions/spec/tests/map.test.mjs",
       "pi-config/extensions/spec/README.md",
       "pi-config/extensions/spec/tests/map-fields.test.mjs",
-      "pi-config/extensions/spec/tests/map-not-owned.test.mjs"
+      "pi-config/extensions/spec/tests/map-not-owned.test.mjs",
+      "pi-config/extensions/spec/core/freshness.mjs",
+      "pi-config/extensions/spec/core/checks.mjs"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-10-19T15:13Z",
-      "source": "pi-session:7a1fa31b-5894-46dc-af05-4e67fa0fc16a#2ba326c2"
+      "at": "2026-12-11T19:43Z",
+      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
     }
   },
   "§tools.spec/split-topics": {

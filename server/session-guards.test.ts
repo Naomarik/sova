@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { SessionSummary, TranscriptItem } from "../shared/protocol";
 import { CHAR_OFFSET_REFUSAL, OFFSET_FROM_REFUSAL, readBounds, Refusal, renderTranscript, type TranscriptSlice, writableRefusal } from "./session-guards";
-import { COMPRESSED_REFUSAL } from "./archive-compress/store";
+import { ARCHIVED_REFUSAL } from "./archived-sessions";
 
 /** M rows, row i reading `#i ` then filler; lengths vary, every 7th past the 1,000-character page cut. */
 function rowsOf(m: number): TranscriptItem[] {
@@ -204,9 +204,9 @@ describe("readBounds", () => {
 });
 
 describe("writableRefusal", () => {
-  test("a compressed chat refuses every act with its one sentence, whatever else it is; an unarchive alone reaches its route", () => {
+  test("a compressed chat is view-only: every act is refused as an archived chat's (unarchive it first), whatever else it is; an unarchive alone reaches its route", () => {
     const row = (extra: Partial<SessionSummary>) => ({ id: "c", title: "Old", path: "/s/c.jsonl", archived: true, compressed: true, ...extra }) as SessionSummary;
-    for (const extra of [{}, { overseer: true }, { workerSession: true }] as Partial<SessionSummary>[]) assert.equal(writableRefusal(row(extra)), COMPRESSED_REFUSAL);
+    for (const extra of [{}, { overseer: true }, { workerSession: true }] as Partial<SessionSummary>[]) assert.equal(writableRefusal(row(extra)), ARCHIVED_REFUSAL);
     assert.equal(writableRefusal(row({}), undefined, { unarchive: true }), null);
     assert.equal(writableRefusal(row({ compressed: undefined })), null, "an archived chat as it is takes acts as before");
   });

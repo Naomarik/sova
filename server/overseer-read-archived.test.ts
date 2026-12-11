@@ -19,13 +19,13 @@ mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 
 const { buildOverseerTools, renderPeerRead } = await import("./overseer");
 const { compressChat } = await import("./archive-compress/compress");
-const { COMPRESSED_REFUSAL, compressedAt } = await import("./archive-compress/store");
+const { compressedAt } = await import("./archive-compress/store");
 const { serverRedactor } = await import("./overseer-redact");
 const { renderTranscript } = await import("./session-guards");
 const { allRows } = await import("./transcript-rows");
 const { powersHost } = await import("./session-profile-routes");
 const { RunState, SessionLimits, sessionPowersTools, setPowersHost } = await import("./session-powers");
-const { isArchived, setArchived } = await import("./archived-sessions");
+const { ARCHIVED_REFUSAL, isArchived, setArchived } = await import("./archived-sessions");
 const { ensureChatHome } = await import("./chat-homes/root");
 const { disposeAllChats } = await import("./chat-manager");
 
@@ -190,10 +190,10 @@ describe("a secret is redacted before a row is cut", () => {
 
 describe("a compressed chat takes no act", () => {
   for (const where of ["in its home, compressed", "in the older sessions folder, compressed"] as const) {
-    test(`session_send to a chat ${where} refuses with the one sentence; nothing of it changes`, async () => {
+    test(`session_send to a chat ${where} is refused as an archived chat's ("unarchive it first"); nothing of it changes`, async () => {
       const { id } = chats[where];
       const before = untouched(where);
-      await assert.rejects(sessionSend.execute("tc", { session: id, text: "wake up" } as never, undefined, undefined, undefined as never), (err: Error) => err.message === COMPRESSED_REFUSAL);
+      await assert.rejects(sessionSend.execute("tc", { session: id, text: "wake up" } as never, undefined, undefined, undefined as never), (err: Error) => err.message === ARCHIVED_REFUSAL);
       assert.deepEqual(untouched(where), before);
       assert.equal(existsSync(paths[where]!), false, "never unpacked in place");
     });

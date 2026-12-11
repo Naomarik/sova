@@ -23,6 +23,8 @@ export interface RetireDeps {
   /** Stop its turn. */
   abort(path: string): Promise<void>;
   archive(path: string): Promise<Result>;
+  /** A scratch session: never archived here, whatever it is (only the user deletes one). Absent: none is. */
+  scratch?(path: string): boolean;
   now?(): number;
   sleep?(ms: number): Promise<void>;
   log?(line: string): void;
@@ -31,7 +33,7 @@ export interface RetireDeps {
   retryMs?: number;
 }
 
-export type RetireOutcome = "archived" | "stopped-then-archived" | "not-archived";
+export type RetireOutcome = "archived" | "stopped-then-archived" | "not-archived" | "scratch-kept";
 
 /** Wait, else stop, then archive (retried). Resolves how it ended; never throws. */
 export async function retireChat(path: string, deps: RetireDeps): Promise<RetireOutcome> {
@@ -47,6 +49,11 @@ export async function retireChat(path: string, deps: RetireDeps): Promise<Retire
       return false;
     }
   };
+  // A safeguard: a scratch session is left exactly as it is, never stopped or archived.
+  if (deps.scratch?.(path)) {
+    log(`${path} is a scratch session: left as it is`);
+    return "scratch-kept";
+  }
   const end = now() + wait;
   while (busy() && now() < end) await sleep(Math.min(poll, Math.max(1, end - now())));
   let stopped = false;
@@ -67,9 +74,10 @@ export async function retireChat(path: string, deps: RetireDeps): Promise<Retire
 
 /** The live deps: Sova's own busy check, the chat handle's abort and the archive gesture. */
 export async function liveRetireDeps(): Promise<RetireDeps> {
-  const [{ chatHandle, isSessionBusy }, { archiveSession }, { workingSubagents }] = await Promise.all([import("../chat-handle"), import("../sessions-index"), import("../live")]);
+  const [{ chatHandle, isSessionBusy }, { archiveSession, idOf }, { workingSubagents }, { isScratch }] = await Promise.all([import("../chat-handle"), import("../sessions-index"), import("../live"), import("../scratch-sessions")]);
   return {
     busy: (path) => isSessionBusy(path) || workingSubagents(path) > 0,
+    scratch: (path) => isScratch(idOf(path)),
     async abort(path) {
       await chatHandle(path)?.abort();
     },

@@ -32,12 +32,14 @@
       "server/targets.ts",
       "server/targets.test.ts",
       "server/targets.integration.test.ts",
-      "src/lib/api.ts"
+      "src/lib/api.ts",
+      "src/app.css",
+      "server/app.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T19:27Z",
-      "source": "pi-session:094dd5d5-0a99-4f65-93fd-9ba35a0a4337#85e795ff"
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     },
     "notOwned": [
       "§mesh.remote-sessions/host-picker",

@@ -58,7 +58,7 @@ export function ChatStorageSection() {
               switch
               class="settings-field"
               label="Compress old archived chats"
-              hint="Archived chats older than 60 days are compressed in the background. They stay in the Archive, marked Compressed, and can still be deleted, but no longer open."
+              hint="Archived chats older than 60 days are compressed in the background. They stay in the Archive, marked Compressed, and you can still read, unarchive and delete them."
               checked={s().autoCompress}
               disabled={saving()}
               onChange={change("autoCompress")}

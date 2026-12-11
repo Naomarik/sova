@@ -114,3 +114,10 @@ test("a list of the open scope plus what the server says it left out counts exac
   assert.equal(b.folders, a.folders);
   assert.equal(b.live, a.live);
 });
+
+test("a scratch session's folder is Sova's own, never one of your folders: counted as a session, never as a folder", () => {
+  const g = sessionsGlance([session("s", { cwd: "/state/scratch/x", scratch: true, origin: "web" }), session("t", { cwd: "/state/scratch/y", scratch: true, origin: "web" }), session("p", { cwd: "/w/app", origin: "web" })], undefined, "badge");
+  assert.equal(g.total, 3);
+  assert.equal(g.folders, 1);
+  assert.equal(g.live, 3);
+});

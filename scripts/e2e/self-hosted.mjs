@@ -48,7 +48,7 @@ function serverEnv(extra) {
 }
 
 /** `env`: settings the walkthrough asks of its server (say SOVA_SCHEDULE_TICK_MS), over the defaults below. */
-export async function selfHosted({ fakeClaude = false, label = "e2e", env = {} } = {}) {
+export async function selfHosted({ fakeClaude = false, label = "e2e", env = {}, seed = null } = {}) {
   if (!existsSync(join(ROOT, "dist", "index.html"))) throw new Error(`no built app in ${join(ROOT, "dist")}: run pnpm run build first`);
   const scratch = mkdtempSync(join(tmpdir(), `sova-${label}-`));
   const homePi = join(homedir(), ".pi");
@@ -86,6 +86,8 @@ export async function selfHosted({ fakeClaude = false, label = "e2e", env = {} }
 
   try {
     execFileSync(process.execPath, [join(ROOT, "scripts", "hermetic-agent-dir.mjs")], { cwd: ROOT, env: { ...process.env, HERMETIC_AGENT_DIR: agent }, stdio: "pipe" });
+    // Files the server reads once, at its start (say web-sessions.json): written before it starts.
+    await seed?.(agent);
     const port = await freePort();
     const extra = {
       PORT: String(port),

@@ -36,6 +36,8 @@ export interface OpenFailureSession {
   /** Archiving is Sova's gesture for sessions it started and hasn't archived (the pane's rule). */
   origin?: "web" | "external";
   archived?: boolean;
+  /** A scratch session (§app.session-list/scratch): never archived, so no Archive here. */
+  scratch?: boolean;
 }
 
 export interface OpenFailureView {
@@ -62,7 +64,8 @@ const firstLine = (s: string) => (s.split("\n", 1)[0] ?? "").trim();
 /** The chip's label rule: the target's label when the list has it, else the name (a true label too). */
 const labelOf = (name: string, targets?: readonly TargetInfo[]) => targets?.find((t) => t.name === name)?.label || name;
 /** The pane's rule: Archive is offered for web sessions that aren't already archived. */
-const canArchive = (s: OpenFailureSession | undefined) => !!s && s.origin === "web" && s.archived !== true;
+/** A scratch session is never archived (§app.session-list/scratch): its banner offers no Archive; its Delete is the Session tab's. */
+const canArchive = (s: OpenFailureSession | undefined) => !!s && s.origin === "web" && s.archived !== true && s.scratch !== true;
 
 /**
  * The banner for a session the server refused to open (WS error code "config"): what's wrong,

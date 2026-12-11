@@ -286,8 +286,9 @@ it ends, as a card in the transcript, where it stays.
   stops a running command, and its card is saved as `Stopped when the chat closed`; every open tab
   of the chat shows it stopped at once. The close waits up to 5 s for a stopped command to end and be
   saved. A command that ended during a reply and waits to be saved below it is saved before the
-  chat goes (the close stops that reply, as it would anyway). Archiving the chat also deletes the
-  files holding its commands' whole output; a chat that stops for being quiet keeps them.
+  chat goes (the close stops that reply, as it would anyway). Archiving the chat, or deleting a
+  scratch session (§app.session-list/scratch), also deletes the files holding its commands' whole
+  output; a chat that stops for being quiet keeps them.
 - **Limit: a crash loses the run.** A chat process that crashes while a command runs, or before a
   finished one was saved, loses its card: nothing of it is saved, and the card is gone once the chat
   opens again. The command itself may go on running, since nothing is left to stop it.

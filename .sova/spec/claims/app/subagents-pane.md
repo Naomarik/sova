@@ -220,7 +220,9 @@ strip, empty or not, so the strip never shifts under the reader.
   own and the path wraps below them at full width: Move into group (a small square folder icon,
   named "Move into group", opening the group menu anchored to it) and, for web sessions only, to
   its right Archive (a small square red trash icon named "Archive Session"; on an archived session
-  the same square, not red, with the undo icon, named "Unarchive Session"). Neither has words; each
+  the same square, not red, with the undo icon, named "Unarchive Session"; on a scratch session the
+  red trash is named "Delete Scratch Session" and deletes it at once, §app.session-list/scratch).
+  Neither has words; each
   is named by its `aria-label` and `title`, and each keeps a 44px touch target. Nothing that loads
   sits above them, so they don't move under a reader about to press one. Repository and Worktrees
   load after the rest, so each holds a placeholder the common case's size:

@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { SessionSummary } from "../../shared/protocol";
-import { archiveDateOpen, archiveOpen, canJoinGroup, foldersOpen, groupMembersOf, groupRefusal, inFolders, isMainThread, isOrdinarySession, isOrgSession, isOwnedSession, isProjectOwned, isTopSession, listedWithLocalProject, ORG_GROUP_REASON, sidebarRegion, storedFoldersOpen } from "./regions";
+import { SCRATCH_NO_GROUP } from "../../shared/scratch-sessions";
+import { archiveDateOpen, archiveOpen, canJoinGroup, foldersEmptyNote, foldersOpen, groupMembersOf, groupRefusal, inArchive, inFolders, inScratch, isMainThread, isOrdinarySession, isOrgSession, isOwnedSession, isProjectOwned, isTopSession, listedWithLocalProject, ORG_GROUP_REASON, isScratch, sidebarRegion, storedFoldersOpen, storedScratchOpen } from "./regions";
 import { groupSections } from "./session-groups";
 import { groupByCreation } from "./session-order";
 import { FOLDERS_KEY } from "./storage-keys";
@@ -222,4 +223,44 @@ test("Folders counts folders: a folder that only held this computer's project se
   const shown = rows.filter((r) => inFolders(r, !peer.has(r.id)));
   assert.deepEqual(shown.map((r) => r.id), ["c", "d", "peer"]);
   assert.deepEqual(groupByCreation(shown).map((g) => [g.cwd, g.sessions.length]).sort(), [["/Users/me/app", 1], ["/w/other", 2]], "2 folders, each with its own session count");
+});
+
+test("a scratch session lives only in Scratch: never Folders, a project's block, a group or the Archive", () => {
+  const at = "2026-01-01T00:00:00Z";
+  const s = (extra: Partial<SessionSummary> = {}) =>
+    ({ id: "x", path: "/s/x.jsonl", cwd: "/state/scratch/x", title: "x", createdAt: at, lastActiveAt: at, live: null, origin: "web", archived: false, scratch: true, ...extra }) as SessionSummary;
+  const scratch = s();
+  assert.equal(isScratch(scratch), true);
+  assert.equal(isScratch({}), false, "an older server sends no mark: not scratch");
+  assert.equal(inScratch(scratch), true);
+  assert.equal(inFolders(scratch, true), false);
+  assert.equal(inFolders(s({ live: { pid: 1, status: "idle" } }), true), false, "open in a terminal: still Scratch's");
+  assert.equal(inArchive(s({ archived: true })), false, "never the Archive's, even marked archived");
+  assert.equal(listedWithLocalProject(s({ project: { projectId: "p", projectName: "P", kind: "folder" } as SessionSummary["project"] }), true), false);
+  assert.equal(sidebarRegion(scratch), "scratch");
+  assert.equal(canJoinGroup(scratch), false);
+  assert.equal(groupRefusal(scratch), SCRATCH_NO_GROUP);
+  assert.deepEqual(groupMembersOf([{ ...scratch, groupId: "g" }], "g"), [], "a stale group mark draws nothing");
+  // Still an ordinary main thread: Recent, Needs you and search show it.
+  assert.equal(isOrdinarySession(scratch), true);
+  assert.equal(inScratch(s({ workerSession: true })), false, "a worker's own session is never a row");
+  // An ordinary session is untouched.
+  const plain = s({ scratch: undefined });
+  assert.equal(inScratch(plain), false);
+  assert.equal(inFolders(plain, true), true);
+  assert.equal(sidebarRegion(plain), "top");
+  assert.equal(inArchive(s({ scratch: undefined, archived: true })), true);
+});
+
+test("Scratch: open by default, only a stored collapse closes it", () => {
+  assert.equal(storedScratchOpen(null), true);
+  assert.equal(storedScratchOpen("1"), true);
+  assert.equal(storedScratchOpen("0"), false);
+});
+
+test("empty Folders' note names only the places below that hold sessions: never the Archive for scratch ones", () => {
+  assert.equal(foldersEmptyNote({ archive: true, scratch: false }), "No sessions outside your projects. The archive below has the rest.");
+  assert.equal(foldersEmptyNote({ archive: true, scratch: true }), "No sessions outside your projects. The archive below has the rest.");
+  assert.equal(foldersEmptyNote({ archive: false, scratch: true }), "No sessions outside your projects. Scratch below has the rest.");
+  assert.equal(foldersEmptyNote({ archive: false, scratch: false }), "No sessions outside your projects.");
 });

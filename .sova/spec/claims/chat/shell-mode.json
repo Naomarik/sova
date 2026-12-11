@@ -116,7 +116,8 @@
       "server/sessions-shell-only.test.ts",
       "src/lib/shell-runs.ts",
       "src/lib/code-state.ts",
-      "server/shell-output.ts"
+      "server/shell-output.ts",
+      "server/scratch-delete.test.ts"
     ],
     "agreed": {
       "by": "naomarik",

@@ -93,6 +93,7 @@ async function compressFiles(id: string, row: SessionSummary, helpers: readonly 
       const gz = `${path}.gz`;
       const tmp = `${gz}.${process.pid}.tmp`;
       const want = await sha256Of(path);
+      const mtimeMs = statSync(path).mtimeMs;
       await pipeline(createReadStream(path), createGzip({ level: zc.Z_BEST_COMPRESSION }), createWriteStream(tmp, { mode: statSync(path).mode & 0o777 }));
       const got = await sha256Of(tmp, true);
       if (got.sha256 !== want.sha256 || got.size !== want.size) {
@@ -100,7 +101,7 @@ async function compressFiles(id: string, row: SessionSummary, helpers: readonly 
         throw new Error(`${path} doesn't read back as it was`);
       }
       renameSync(tmp, gz);
-      made.push({ path, gz, size: want.size, sha256: want.sha256 });
+      made.push({ path, gz, size: want.size, sha256: want.sha256, mtimeMs });
     }
   } catch (err) {
     // Nothing of a half-done chat stays compressed: its originals are all still there.

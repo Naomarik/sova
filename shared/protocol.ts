@@ -154,6 +154,12 @@ export interface SessionSummary {
       "Moved to {to}", never runs here and has no Unarchive; `tid` names the transport (Move Back's), `path` its
       conversation there (Open There). Absent: it runs here, or an older server. */
   moved?: { to: string; peer: string; tid: string; at: string; path?: string };
+  /** A scratch session (shared/scratch-sessions.ts): started as one (POST /api/sessions { scratch: true }) or forked
+      from one, in an empty folder of Sova's own (`<stateRoot>/scratch/<uuid>`, its `cwd`). Never archived (`archived`
+      stays false), never in a group or on another computer; deleted only by hand (POST /api/sessions/delete, POST
+      /api/sessions/delete-scratch). The mark is Sova's own store (`<stateRoot>/scratch-sessions.json`, or the chat's
+      home meta), set once at creation and never cleared while the chat exists. Absent: ordinary, or an older server. */
+  scratch?: true;
   /** The user's group for this session (`SessionGroup.id`, POST /api/session-groups/assign; ids
       persist in ~/.pi/agent/sova/session-groups.json). One group at most, and purely additive:
       a grouped session stays in its region (Live & web, or the Archive) as well. Absent when it
@@ -798,6 +804,19 @@ export interface SessionsDirInfo {
 // POST /api/sessions { target, remoteCwd } -> SessionSummary   (remote session: creates the local placeholder
 //                                  ~/.pi/agent/sova/targets/<target>/<remoteCwd> and a session there; 400 bad body/
 //                                  non-absolute remoteCwd, 404 unknown target)
+// POST /api/sessions { scratch: true } -> SessionSummary   (a scratch session: `cwd` is ignored; it runs in a new empty
+//                                  folder <stateRoot>/scratch/<uuid>, and carries `scratch: true`. profile/model/thinking
+//                                  as for any start. 400 SCRATCH_LOCAL_ONLY with target/remoteCwd, scratch not a boolean)
+// POST /api/sessions/delete { path } -> ScratchDeleteResult   (deletes a scratch session at once: no recent-write wait,
+//                                  no archive first. Everything Clean Up's delete removes, plus its folder (when no other
+//                                  chat runs in it) and Claude Code's own copy of its conversation (files named by ids
+//                                  derived from its id, in every login's config dir). chat.removed goes out. 400 bad
+//                                  body/path, 404 missing, 409 { error } with the sentence of shared/scratch-sessions.ts:
+//                                  SCRATCH_ONLY (not scratch), SCRATCH_IN_TERMINAL (open in a TUI), SCRATCH_WORKING
+//                                  (mid-turn, workers working, a shell-mode command running, a helper still in use))
+// POST /api/sessions/delete-scratch {} -> ScratchDeleteAllResult   (Delete All on the Scratch heading: every scratch
+//                                  session, each by the same rule; those refused are listed with their reason. Never a
+//                                  409 for a refusal; none at all: empty lists)
 // POST /api/sessions/connect {} -> SessionSummary   (the connection agent: a new session in a fresh
 //                                  ~/.pi/agent/sova/connect/<ts>/ seeded with AGENTS.md from server/connect-agent-template.md)
 // GET  /api/targets             -> TargetInfo[]   (~/.pi/agent/targets.json; missing file → []; status from a cached,
@@ -857,7 +876,7 @@ export interface SessionsDirInfo {
 //                                  not a member, or the group is empty; 404 unknown group; 409 refused)
 // POST /api/sessions/archive { path, archived: boolean } -> SessionSummary   (sets/clears the archive mark; never
 //                                  writes the session file. 400 bad body/path, 404 missing, 409 archiving a live
-//                                  or non-web session)
+//                                  or non-web session, or a scratch one: SCRATCH_NO_ARCHIVE)
 // POST /api/sessions/cleanup { mode:"age", minAgeDays:7|30, dryRun? } | { mode:"husks", dryRun? }
 //     | { mode:"paths", paths: string[] (1–100, each validated like the archive route's path), dryRun? }
 //     + action?: "delete" | "compress" (absent: delete; anything else is a 400 "action must be delete or compress")
@@ -5407,6 +5426,17 @@ export interface SessionAlign {
   openQuestions: number;
   questionDocs: number;
   lead?: { id: string; title: string };
+}
+
+/** POST /api/sessions/delete: the scratch session whose file is gone (only once it is). */
+export interface ScratchDeleteResult {
+  deletedId: string;
+}
+
+/** POST /api/sessions/delete-scratch: what Delete All deleted, and each scratch session it left, with why. */
+export interface ScratchDeleteAllResult {
+  deletedIds: string[];
+  refused: { id: string; path: string; title: string; reason: string }[];
 }
 
 /** A chat's open alignments as its composer's waiting badge counts them (src/lib/waiting.ts waitingCounts). */

@@ -388,3 +388,51 @@ describe("Settings in a browser: edit, save, reload, invalid, reset", { timeout:
     assert.equal(await log().isChecked(), true);
   });
 });
+
+// The update dot, driven from what the page is told: GET /api/updates answered as the server does, with
+// `available` forced. The gear, the General tab and the Updates heading read one answer, so each case
+// checks all three, by their accessible names as Chrome computes them, after the section has drawn that
+// same answer (its running line), so "no dot" is never read before the answer arrived.
+describe("Settings in a browser: the update dot", { timeout: 120_000, skip }, () => {
+  async function told(available: boolean): Promise<void> {
+    await page.route("**/api/updates", async (r) => {
+      const res = await r.fetch();
+      await r.fulfill({ response: res, json: { ...(await res.json()), available } });
+    });
+    await page.goto("about:blank");
+    await page.goto(`${s.base}/#/settings/general`);
+    await dialog().locator(`section[aria-labelledby="settings-updates-title"] .settings-updates-running`).waitFor({ timeout: 30_000 });
+  }
+  /** The sidebar foot's gear (the Resource monitor button beside it shares its class). */
+  const gear = () => page.locator('.sidebar-settings[aria-label^="Settings"]');
+  const rail = () => dialog().getByRole("tablist", { name: "Settings sections" });
+  const heading = () => dialog().locator("#settings-updates-title");
+
+  test("an update available: the gear, the General tab and the Updates heading carry the dot, and the gear and tab say why", async () => {
+    try {
+      await told(true);
+      await until("the gear's name says it", async () => (await gear().getAttribute("aria-label")) === "Settings · update available");
+      assert.equal(await gear().locator(".update-dot").isVisible(), true, "no dot on the gear");
+      const tab = rail().getByRole("tab", { name: "General · update available", exact: true });
+      assert.equal(await tab.count(), 1, "the General tab isn't named \"General · update available\"");
+      assert.equal(await tab.locator(".update-dot").isVisible(), true, "no dot on the General tab");
+      assert.equal(await rail().locator(".update-dot").count(), 1, "a dot on a tab other than General");
+      assert.equal(await heading().locator(".update-dot").isVisible(), true, "no dot on the Updates heading");
+      // The dots are drawn, never read: the heading keeps its own name.
+      assert.equal(await dialog().getByRole("heading", { name: "Updates · this machine", exact: true }).count(), 1);
+    } finally {
+      await page.unroute("**/api/updates");
+    }
+  });
+
+  test("no update available: no dot anywhere, and the gear and General tab carry their plain names", async () => {
+    try {
+      await told(false);
+      assert.equal(await gear().getAttribute("aria-label"), "Settings");
+      assert.equal(await page.locator(".update-dot").count(), 0, "a dot shows with no update");
+      assert.equal(await rail().getByRole("tab", { name: "General", exact: true }).count(), 1, "the General tab's name isn't plain \"General\"");
+    } finally {
+      await page.unroute("**/api/updates");
+    }
+  });
+});

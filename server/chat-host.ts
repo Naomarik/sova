@@ -758,7 +758,24 @@ export class ChatHostRouter {
     return [...this.remotes.values()].filter((h) => !h.closed && !this.workerPaths.has(h.path));
   }
 
+  /** Opens in flight, by path: an open's start (or take-back) not done yet, so a close finds no handle. */
+  private readonly openings = new Map<string, number>();
+  opening(path: string): boolean {
+    return (this.openings.get(path) ?? 0) > 0 || this.starting.has(path);
+  }
+
   async acquire(path: string, force: boolean): Promise<ChatHandle> {
+    this.openings.set(path, (this.openings.get(path) ?? 0) + 1);
+    try {
+      return await this.open(path, force);
+    } finally {
+      const left = (this.openings.get(path) ?? 1) - 1;
+      if (left > 0) this.openings.set(path, left);
+      else this.openings.delete(path);
+    }
+  }
+
+  private async open(path: string, force: boolean): Promise<ChatHandle> {
     // A worker's or hidden chat's own file is never opened as a chat (the subagent-session refusal),
     // permanently: a browser never retries it.
     const s = await getSessionSummary(path).catch(() => null);
@@ -1323,16 +1340,26 @@ export function startChatHost(): void {
       },
     };
   });
+  /** Opens waiting for the router itself, by path: in flight as much as the router's own. */
+  const waiting = new Map<string, number>();
   setChatRouter({
     ready: () => Promise.race([boot.then(() => router?.ready()), new Promise<void>((r) => setTimeout(r, 2 * READY_WAIT_MS))]),
     get: (path) => router?.get(path),
     all: () => router?.all() ?? [],
     // Opening waits for the router itself (the server's build can take seconds to compute).
     acquire: async (path, force) => {
-      await Promise.race([boot, new Promise<void>((r) => setTimeout(r, TAKE_BACK_MAX_MS).unref?.())]);
+      waiting.set(path, (waiting.get(path) ?? 0) + 1);
+      try {
+        await Promise.race([boot, new Promise<void>((r) => setTimeout(r, TAKE_BACK_MAX_MS).unref?.())]);
+      } finally {
+        const left = (waiting.get(path) ?? 1) - 1;
+        if (left > 0) waiting.set(path, left);
+        else waiting.delete(path);
+      }
       if (!router) throw new Error("The Sova server's chat host did not start.");
       return router.acquire(path, force);
     },
+    opening: (path) => (waiting.get(path) ?? 0) > 0 || (router?.opening(path) ?? false),
     close: (path, message, opts) => (router ? router.close(path, message, opts) : Promise.resolve(false)),
     composersChanged: () => router?.composersChanged(),
     // The router itself first (as acquire), then that chat's take-back.

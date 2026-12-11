@@ -5,7 +5,7 @@
 import { type Accessor, batch, createSignal, onCleanup } from "solid-js";
 import type { OlderSummary, TranscriptItem, TranscriptRows } from "../../shared/protocol";
 import { fetchTranscriptRows } from "./api";
-import { afterRows, helloRows, type Older, OlderLoader } from "./older-rows";
+import { afterRows, helloRows, type Older, OlderLoader, SLOW_MS } from "./older-rows";
 import type { OlderRowsApi } from "../components/Thread";
 
 /** Runs `fn` when the browser is idle; Safari has no idle callback. */
@@ -72,20 +72,44 @@ export function createOlderRows(o: {
   });
   onCleanup(() => loader.reset());
 
+  /** The file's newest rows, one read at a time: the view's open read, a scroll's and a jump's
+      before the hello share the one in flight. Null when it can't be read (or the server answered
+      with a code); the next caller reads again. */
+  let tailRead: Promise<TranscriptRows | null> | null = null;
+  const readTail = (): Promise<TranscriptRows | null> =>
+    (tailRead ??= fetchTranscriptRows(o.path, { tail: true })
+      .then((r) => ("code" in r ? null : r), () => null)
+      .finally(() => {
+        tailRead = null;
+      }));
+
+  /** Before this connection's hello or snapshot (a chat that isn't running, still starting or
+      failing to), what's above the list, from the file's newest rows: lands them unless a hello
+      came meanwhile (it said it all, and newer). Never waits on the chat; slow shows past SLOW_MS.
+      Whether the view now knows. `handOn`: the loader's fetch that follows ends the slow line (its
+      own finally), so it doesn't flicker off between the two. */
+  const settle = async (handOn = false): Promise<boolean> => {
+    if (older()) return true;
+    const timer = setTimeout(() => setSlow(true), SLOW_MS);
+    const r = await readTail();
+    clearTimeout(timer);
+    if (r && !older()) land(r.items, r.older, r.olderSummary);
+    const known = !!older();
+    if (!known || !handOn) setSlow(false);
+    return known;
+  };
+
   const api: OlderRowsApi = {
     left: () => older()?.left ?? null,
     known: () => (older() ?? o.kept?.() ?? null)?.left ?? null,
-    more: () => void loader.more(),
-    // Never waits on the chat, never throws: before its hello or snapshot (a chat still starting,
-    // or failing to) the file's newest rows say what's above; a load that can't land says "stale",
-    // and a jump still "stale" on its retry says it can't land (lib/jump jumpWhenArrived).
-    load: async (target) => {
-      if (!older()) {
-        const r = await fetchTranscriptRows(o.path, { tail: true }).catch(() => null);
-        if (r && !("code" in r) && !older()) land(r.items, r.older, r.olderSummary);
-      }
-      return older() ? loader.to(target).catch(() => "stale" as const) : "stale";
+    // A failed fetch leaves the list as it is, said nowhere: the next scroll asks again.
+    more: async () => {
+      if (await settle(true)) await loader.more().catch(() => {});
     },
+    // Never waits on the chat, never throws: before its hello or snapshot the file's newest rows
+    // say what's above; a load that can't land says "stale", and a jump still "stale" on its retry
+    // says it can't land (lib/jump jumpWhenArrived).
+    load: async (target) => ((await settle()) ? loader.to(target).catch(() => "stale" as const) : "stale"),
     slow,
   };
 
@@ -118,6 +142,9 @@ export function createOlderRows(o: {
       const next = land(msg.items, msg.older, msg.olderSummary);
       if (msg.prefetch && o.prefetch !== false && next.left > 0) void loader.prefetch();
     },
+    /** The view's open read of the file's newest rows (§chat.transcript/instant-open), shared with
+        a scroll or jump made while it is in flight; null when it can't be read. Hand it to `paint`. */
+    readTail,
     /** The newest rows read from the session file before the chat has answered
         (§chat.transcript/instant-open): painted as a hello's would be, with what's above them. A
         read that lands after a hello or snapshot is ignored (false): that said it all, and newer. */

@@ -7,7 +7,8 @@
 // Server: a private hermetic one (./self-hosted.mjs: scratch agent dir, free port, the app this
 // checkout built with `pnpm run build`), unless SOVA_E2E_PORT names one already running; then
 // SOVA_E2E_AGENT names its agent dir (default <checkout>/.agent). `fakeClaude` gives the private one
-// scripts/fake-claude.mjs as its `claude`; `serverEnv` adds settings to it (say a quicker tick).
+// scripts/fake-claude.mjs as its `claude`; `serverEnv` adds settings to it (say a quicker tick);
+// `seed(agent)` writes files into its agent dir before it starts (never run for SOVA_E2E_PORT's).
 // Either way the server must write its files under that agent dir, never ~/.pi.
 //
 // Browser: this checkout's own playwright-core, launching the installed Chrome or Chromium directly
@@ -43,7 +44,7 @@ export async function installedBrowser() {
   return discoverTourBrowser();
 }
 
-export async function startWalkthrough({ label = "e2e", fakeClaude = false, serverEnv = {}, browserArgs = [] } = {}) {
+export async function startWalkthrough({ label = "e2e", fakeClaude = false, serverEnv = {}, browserArgs = [], seed = null } = {}) {
   let self = null;
   let browser = null;
   let stopped = null;
@@ -66,7 +67,7 @@ export async function startWalkthrough({ label = "e2e", fakeClaude = false, serv
   process.once("uncaughtException", crash);
   process.once("unhandledRejection", crash);
 
-  if (!process.env.SOVA_E2E_PORT) self = await selfHosted({ label, fakeClaude, env: serverEnv }).catch((err) => fail("self-hosted server", err));
+  if (!process.env.SOVA_E2E_PORT) self = await selfHosted({ label, fakeClaude, env: serverEnv, seed }).catch((err) => fail("self-hosted server", err));
   // The private server mints its own token; a pinned one would be refused.
   if (self) delete process.env.SOVA_TOKEN;
   const agent = self ? self.agent : resolve(process.env.SOVA_E2E_AGENT ?? join(ROOT, ".agent"));

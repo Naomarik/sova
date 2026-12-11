@@ -46,6 +46,8 @@ import { activeTransportOf, listTransports, publicView, readTransport, type Tran
 import { type AgentView, agentViewOf, peerPath, PROOF_HEADER, TICKET_HEADER } from "./wire";
 import { setTransportSetupRun } from "./agent-tool";
 import { serveOutsideFile } from "./outside-file";
+import { compressedAt, compressedRowAt } from "../archive-compress/store";
+import { currentView } from "../archive-compress/view";
 
 const small = bodyLimit({ maxSize: 256 * 1024, onError: (c) => c.json({ error: "Too large" }, 413) });
 const notFound = (c: Context) => c.json({ error: "Not found" }, 404);
@@ -463,10 +465,15 @@ export function mountTransport(app: Hono, mesh: Mesh): void {
     peerFetch: mesh.peerFetch,
     updateNeeded: mesh.updateNeeded,
     chat: async (path) => {
-      const s = await getSessionSummary(path);
-      return s ? { id: s.id, path: s.path, title: s.title || s.id, cwd: s.cwd, specialKind: specialKind(s), inTerminal: !!s.live, ...(s.compressed ? { compressed: true } : {}), model: s.model } : null;
+      // A compressed chat: its kept row (a start names its place), or its copy inside a read of it (the dialog's
+      // preview, server/archive-compress/view.ts). Either way it is refused as compressed (§app.transport).
+      const s = (await getSessionSummary(path)) ?? compressedRowAt(path);
+      const compressed = !!s?.compressed || !!currentView();
+      return s ? { id: s.id, path: s.path, title: s.title || s.id, cwd: s.cwd, specialKind: specialKind(s), inTerminal: !!s.live, ...(compressed ? { compressed: true } : {}), model: s.model } : null;
     },
     trackedTrees: async (path) => {
+      // A compressed chat tracks nothing it could carry: it is refused before any tree matters.
+      if (compressedAt(path) || currentView()) return [];
       const s = await getSessionSummary(path);
       const set = worktreesOf(await readBranch(path));
       return (set?.trees ?? []).filter((t) => t.status === "active").map((t) => ({ path: t.path, own: t.session === s?.id && t.how === "created" }));

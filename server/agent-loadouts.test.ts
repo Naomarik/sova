@@ -105,6 +105,8 @@ const summary = (over: Partial<SessionSummary>) => ({ id: "s-2", path: "/s/2.jso
 /** archiveSession's refusals, read from its source: each `error: "..."` (or constant) it returns. */
 function archiveRefusals(): string[] {
   const src = readFileSync(new URL("./sessions-index.ts", import.meta.url), "utf8");
+  // Its constants live in sessions-index.ts, or in the shared sentences it imports (shared/scratch-sessions.ts).
+  const consts = src + readFileSync(new URL("../shared/scratch-sessions.ts", import.meta.url), "utf8");
   const start = src.indexOf("export async function archiveSession(");
   assert.ok(start >= 0, "archiveSession not found in sessions-index.ts");
   const body = src.slice(start, src.indexOf("\n}\n", start));
@@ -112,7 +114,7 @@ function archiveRefusals(): string[] {
   for (const m of body.matchAll(/error: (?:"((?:[^"\\]|\\.)*)"|([A-Z_]+))/g)) {
     if (m[1] !== undefined) out.push(JSON.parse(`"${m[1]}"`) as string);
     else {
-      const c = new RegExp(`const ${m[2]}\\s*=\\s*\\n?\\s*"((?:[^"\\\\]|\\\\.)*)"`).exec(src);
+      const c = new RegExp(`const ${m[2]}\\s*=\\s*\\n?\\s*"((?:[^"\\\\]|\\\\.)*)"`).exec(consts);
       assert.ok(c, `archiveSession refusal ${m[2]} is not a string constant in sessions-index.ts: freeze it another way`);
       out.push(JSON.parse(`"${c[1]}"`) as string);
     }

@@ -211,7 +211,12 @@ function makeHost(id: string, label: string, opts: Partial<Host> = {}): Host {
       h.delivered.push({ path, framed });
       return h.answer;
     },
-    renderPeerRead: async (path: string) => ({ text: `read ${path}`, from: 0, total: 1, title: "t" }),
+    renderPeerRead: async (path: string, opts: { offset?: number; charOffset?: number }) => ({
+      text: `read ${path}${opts.offset !== undefined ? ` at ${opts.offset}` : ""}${opts.charOffset !== undefined ? ` char ${opts.charOffset}` : ""}`,
+      from: opts.offset ?? 0,
+      total: 1,
+      title: "t",
+    }),
     now: () => h.clock,
     sandboxOf: async (sid: string) => h.sandbox(sid),
     homedir: () => join(h.root, "home"),
@@ -856,6 +861,8 @@ describe("routes and the pane", () => {
     const res = await B.app.request("/api/peer/links/read?id=sb&items=5", {}, { meshPeer: entryOf(A) });
     assert.equal(res.status, 200);
     assert.equal(((await res.json()) as { text: string }).text, "read /sessions/sb.jsonl");
+    const at = await B.app.request("/api/peer/links/read?id=sb&from=start&offset=40&items=1&char_offset=12000", {}, { meshPeer: entryOf(A) });
+    assert.equal(((await at.json()) as { text: string }).text, "read /sessions/sb.jsonl at 40 char 12000", "offset and char_offset reach the renderer");
   });
 });
 

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ApiError } from "./api";
-import { createThenArchive, dropArchived, folderProjectHint, folderStart, folderStartedToast, hiddenRecentNote, MAX_RECENT, NEW_SESSION_TABS, newSessionCwd, offersCwd, PROJECT_TAB_START, projectAt, projectChoices, recentFolders, recentRemoteFolders, startInProject, tabsForHost, whereForHost } from "./new-session";
+import { createThenArchive, dropArchived, NEW_SCRATCH_WHERE, newFromScratch, folderProjectHint, folderStart, folderStartedToast, hiddenRecentNote, MAX_RECENT, NEW_SESSION_TABS, newSessionCwd, offersCwd, PROJECT_TAB_START, projectAt, projectChoices, recentFolders, recentRemoteFolders, startInProject, tabsForHost, whereForHost } from "./new-session";
 import type { ProjectSummary } from "../../shared/projects";
 
 test("newSessionCwd prefers the chat's own folder", () => {
@@ -286,4 +286,32 @@ test("the folder tab's project start posts the folder with the Project tab's sta
   await startInProject("prj_w", api, ui, { cwd: "/w/web", started: folderStartedToast("web", "~/web", true) });
   assert.deepEqual(inputs, [{ worktree: "later", cwd: "/w/web/server" }, { worktree: "later", cwd: "/w/web" }]);
   assert.deepEqual(toasts, ["Coding session of web started in ~/web/server.", "Coding session started in the project root."]);
+});
+
+test("a scratch session's folder is never a new session's folder: not the open one's, not as the latest", () => {
+  const at = (d: string) => `2026-01-0${d}T00:00:00Z`;
+  const rows = [
+    { cwd: "/state/scratch/a", scratch: true as const, lastActiveAt: at("3") },
+    { cwd: "/w/app", lastActiveAt: at("2") },
+  ];
+  assert.equal(newSessionCwd({ cwd: "/state/scratch/a", scratch: true }, rows), "/w/app");
+  assert.equal(newSessionCwd(null, rows), "/w/app");
+  assert.equal(newSessionCwd({ cwd: "/state/scratch/a", scratch: true }, [rows[0]!]), null);
+});
+
+test('"/new" in a scratch session starts another scratch session and leaves the source alone; elsewhere it does nothing', async () => {
+  const made: string[] = [];
+  const said: string[] = [];
+  let creates = 0;
+  const api = { create: async () => `s${++creates}` };
+  const ui = { adopt: (s: string) => void made.push(s), toast: (t: string) => void said.push(t) };
+  assert.equal(await newFromScratch({ scratch: true }, api, ui), NEW_SCRATCH_WHERE);
+  assert.deepEqual(made, ["s1"]);
+  // Not a scratch session: nothing created, the folder start runs.
+  assert.equal(await newFromScratch({}, api, ui), undefined);
+  assert.equal(await newFromScratch(null, api, ui), undefined);
+  assert.equal(creates, 1);
+  // A failed start says so and starts nothing; there is no archive call to make at all.
+  assert.equal(await newFromScratch({ scratch: true }, { create: async () => Promise.reject(new Error("Disk full.")) }, ui), null);
+  assert.deepEqual(said, ["Couldn't start a new scratch session. Disk full."]);
 });

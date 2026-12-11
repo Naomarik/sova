@@ -351,6 +351,19 @@ describe("Discard Branch…: the confirm", () => {
     assert.ok(existsSync(b.folder) && exists(`refs/heads/${b.branch}`));
   });
 
+  test("a scratch session is never archived with the branch, as its chat or as a chat in its folder; the others still are", async () => {
+    const b = branch("scratch-chats");
+    const scratchOther: DiscardChat = { id: "s3", title: "Scratch", path: "/sessions/s3.jsonl", scratch: true };
+    const plain: DiscardChat = { id: "s4", title: "Plain", path: "/sessions/s4.jsonl" };
+    const archived: string[] = [];
+    const w = world({ chat: { ...OWNER, scratch: true }, others: [scratchOther, plain], archive: async (path) => (archived.push(path), { ok: true }) });
+    const p = await previewDiscard({ root: main, ...b }, w.deps);
+    assert.equal(p.chat, null, "the scratch owner isn't the chat that goes");
+    const r = await discardBranch({ root: main, ...b }, p.digest, w.deps);
+    assert.equal(r.outcome, "discarded", r.message);
+    assert.deepEqual(archived, [plain.path], "only the ordinary chat in the folder");
+  });
+
   test("the lock is dropped after it, so the next one may run", async () => {
     const b = branch("after");
     const w = world({ chat: null });

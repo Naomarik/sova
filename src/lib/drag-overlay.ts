@@ -134,6 +134,8 @@ export interface DragInfo {
   peer: string | null;
   archive: ArchiveDrag;
   archived: boolean;
+  /** A scratch session (§app.session-list/scratch): no Archive tile at all. */
+  scratch?: boolean;
 }
 
 /** A tile's id: a group id, or one of the fixed tiles. */
@@ -162,6 +164,8 @@ export interface DropTiles {
   groups: GroupTile[];
   /** Why Archive can't take the row, or null when it archives. */
   archiveDisabled: string | null;
+  /** Whether the Archive tile is drawn: never for a scratch row, which is never archived. */
+  archiveShown: boolean;
 }
 
 export { ORG_GROUP_REASON } from "./regions";
@@ -184,6 +188,7 @@ export function dropTiles(d: DragInfo, groups: readonly SessionGroup[], counts: 
       disabled: g.id === current ? null : groupNote,
     })),
     archiveDisabled: archiveTileReason(d.archive, d.archived),
+    archiveShown: !d.scratch,
   };
 }
 
@@ -199,7 +204,7 @@ export function dropAction(tile: TileId | null, t: DropTiles): DropAction {
   if (tile === null || tile === CANCEL_TILE) return { kind: "none" };
   if (tile === NEW_TILE) return t.newDisabled ? { kind: "refused", reason: t.newDisabled } : { kind: "new" };
   if (tile === REMOVE_TILE) return t.remove ? { kind: "group", groupId: null } : { kind: "none" };
-  if (tile === ARCHIVE_TILE) return t.archiveDisabled ? { kind: "refused", reason: t.archiveDisabled } : { kind: "archive" };
+  if (tile === ARCHIVE_TILE) return !t.archiveShown ? { kind: "none" } : t.archiveDisabled ? { kind: "refused", reason: t.archiveDisabled } : { kind: "archive" };
   const g = t.groups.find((x) => x.id === tile);
   if (!g || g.current) return { kind: "none" };
   return g.disabled ? { kind: "refused", reason: g.disabled } : { kind: "group", groupId: g.id };
@@ -220,7 +225,7 @@ export function ghostTarget(tile: TileId | null, t: DropTiles, d: DragInfo): { t
   if (tile === null || tile === CANCEL_TILE) return { text: tile === null ? "Let go to cancel" : "Cancel", refused: false };
   if (tile === NEW_TILE) return t.newDisabled ? { text: "Can't drop here", refused: true } : { text: "Into a new group", refused: false };
   if (tile === REMOVE_TILE) return { text: t.remove ? `Remove from ${q(t.remove.name)}` : "Let go to cancel", refused: false };
-  if (tile === ARCHIVE_TILE) return t.archiveDisabled ? { text: "Can't archive", refused: true } : { text: "Archive", refused: false };
+  if (tile === ARCHIVE_TILE) return !t.archiveShown ? { text: "Let go to cancel", refused: false } : t.archiveDisabled ? { text: "Can't archive", refused: true } : { text: "Archive", refused: false };
   const g = t.groups.find((x) => x.id === tile);
   if (!g) return { text: "Let go to cancel", refused: false };
   if (g.current) return { text: `Already in ${q(g.name)}`, refused: true };
@@ -352,5 +357,9 @@ export function autoScrollStep(y: number, box: { top: number; bottom: number }, 
   return 0;
 }
 
-/** What opening the overlay announces. */
-export const openAnnouncement = (title: string) => `Moving “${title}”. Drop it on a group, Archive, New group, or Cancel.`;
+/** The overlay head's hint; a scratch row has no Archive to drop on. */
+export const dropHint = (archive: boolean) =>
+  archive ? "Drop it on a group or on Archive. Let go anywhere else to cancel." : "Drop it on a group. Let go anywhere else to cancel.";
+/** What opening the overlay announces; a scratch row's names no Archive. */
+export const openAnnouncement = (title: string, archive = true) =>
+  `Moving “${title}”. Drop it on a group, ${archive ? "Archive, " : ""}New group, or Cancel.`;

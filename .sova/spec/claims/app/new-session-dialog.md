@@ -74,8 +74,9 @@ opens a folder picker in place, under the field, inside the same dialog.
       <span class="field-hint">3 hidden folders are not listed.</span>  <!-- only when rows were dropped -->
     </div>
   </form>
-  <div class="modal-foot">
+  <div class="modal-foot ns-foot">  <!-- wraps at phone width, so Cancel stays on screen -->
     <button class="button button-primary" type="submit" form="ns-form">Create Session</button>
+    <button class="button" type="button" title="Starts in an empty folder of its own. Delete it when you're done.">Create Scratch Session</button>  <!-- neutral; every tab; only while the Host is this computer -->
     <span class="modal-spacer"></span>
     <button class="button button-ghost" type="button">Cancel</button>
   </div>
@@ -146,6 +147,18 @@ sidebar or by the Overseer (§workspace.groups/making-a-comparison).
   hidden while the picker is open, since Recent is there.
 - **Submitting.** Create Session posts `{cwd}`. While pending, the button shows "Creating…" and
   is `aria-disabled`. Enter inside the picker never submits.
+- **Create Scratch Session.** A second, neutral (never primary) button beside Create Session
+  starts a scratch session (§app.session-list/scratch): `POST /api/sessions` with `{scratch:
+  true}`. It ignores the Folder field and the project hint: the session runs in a fresh, empty
+  folder of Sova's own and never starts a project's coding session. It doesn't need a folder
+  chosen, so it is never disabled for lack of one. It sits in the dialog's foot, so every tab
+  (Project, This Computer, Remote) offers it, and it is offered only while the Host is this
+  computer: choosing another computer as host drops it from the foot. Its `title` says "Starts in an
+  empty folder of its own. Delete it when you're done." While it is pending it reads "Creating…"
+  and Create Session is `aria-disabled`; while Create Session or Connect is pending it is
+  `aria-disabled`. On success it opens the new session as Create Session does. A failure shows the
+  error banner "Couldn't create the scratch session. Nothing was started. {server reason}", and
+  the dialog stays.
 - **A folder in a project** (§app.projects/folder-sessions). While the Host is this one and the
   chosen folder is a listed project's root, inside it, or inside one of its worktrees as Sova names
   them (`<root's parent>/.worktrees/<root's name>-…`; the deepest root wins), a second hint line

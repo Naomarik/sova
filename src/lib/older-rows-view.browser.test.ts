@@ -13,6 +13,7 @@ g.location ??= { protocol: "http:", host: "sova.test", origin: "http://sova.test
 
 const solid = await import("solid-js");
 const { createOlderRows } = await import("./older-rows-view");
+const { SLOW_MS } = await import("./older-rows");
 
 const row = (id: string, text = "a"): TranscriptItem => ({ id, kind: "assistant-text", text });
 const held = [{ id: "u1", kind: "user", text: "q" } as TranscriptItem, row("a1:0")];
@@ -163,5 +164,128 @@ test("a load before any hello whose file read fails says stale (the jump then sa
   };
   const v = keptView();
   assert.equal(await v.rows.api.load({ entry: "u1" }), "stale");
+  v.dispose();
+});
+
+// §chat.transcript/instant-open: a scroll up before any hello (a chat that isn't running: archived,
+// or unarchived and not yet sent to; or one still starting) reads the file's newest rows itself,
+// then the chunk above; never waits on the chat.
+/** The file: newest rows u2, a2:0 with 2 above; `before` answers the rest. Resolve `gate` to answer a tail read. */
+function fileServer(o: { tailFails?: number; gate?: Promise<void> } = {}) {
+  const asked: string[] = [];
+  let fails = o.tailFails ?? 0;
+  g.fetch = async (url: string) => {
+    asked.push(String(url));
+    const q = new URL(String(url), "http://sova.test").searchParams;
+    if (q.get("tail")) {
+      await o.gate;
+      if (fails-- > 0) throw new TypeError("offline");
+      return Response.json({ items: branch.slice(2), older: 2, olderSummary: summarize(branch.slice(0, 2)) });
+    }
+    assert.equal(q.get("before"), "u2");
+    return Response.json({ items: branch.slice(0, 2), older: 0, olderSummary: summarize([]) });
+  };
+  const count = (k: string) => asked.filter((u) => u.includes(k)).length;
+  return { asked, tails: () => count("tail=1"), befores: () => count("before=") };
+}
+
+test("a scroll up with rows kept and no hello: one file read, then the chunk above; the list reaches the first row", async () => {
+  const f = fileServer();
+  const v = keptView();
+  await v.rows.api.more();
+  assert.deepEqual([f.tails(), f.befores()], [1, 1], f.asked.join(" "));
+  assert.deepEqual(v.items()!.map((it) => it.id), ["u1", "a1:0", "u2", "a2:0"]);
+  assert.equal(v.rows.whole(), true);
+  v.dispose();
+});
+
+test("scrolls (and the view's open read) made while the file read is in flight share it: one tail read", async () => {
+  let open!: () => void;
+  const f = fileServer({ gate: new Promise<void>((r) => (open = r)) });
+  const v = keptView();
+  const painted = v.rows.readTail().then((r) => r && v.rows.paint(r));
+  const scrolls = [v.rows.api.more(), v.rows.api.more()];
+  open();
+  assert.equal(await painted, true);
+  await Promise.all(scrolls);
+  assert.deepEqual([f.tails(), f.befores()], [1, 1], f.asked.join(" "));
+  assert.equal(v.rows.whole(), true);
+  v.dispose();
+});
+
+test("a hello during the scroll's file read wins: the read lands nothing over it", async () => {
+  let open!: () => void;
+  fileServer({ gate: new Promise<void>((r) => (open = r)) });
+  const v = keptView();
+  const scroll = v.rows.api.more();
+  v.rows.hello({ items: branch.map((it) => ({ ...it })), older: 0, olderSummary: summarize([]) });
+  const shown = v.items();
+  open();
+  await scroll;
+  assert.equal(v.items(), shown, "the hello's list stands");
+  assert.equal(v.rows.whole(), true);
+  v.dispose();
+});
+
+test("a hello after a row, coming after a scroll's file read landed, still continues the list", async () => {
+  const v = keptView();
+  // The read lands (tail: u2, a2:0 with 2 above); the chunk above never answers.
+  g.fetch = async (url: string) => {
+    if (new URL(String(url), "http://sova.test").searchParams.get("tail")) return Response.json({ items: branch.slice(2), older: 2, olderSummary: summarize(branch.slice(0, 2)) });
+    return new Promise<Response>(() => {});
+  };
+  void v.rows.api.more();
+  await new Promise((r) => setTimeout(r, 10));
+  assert.equal(v.rows.api.left(), 2);
+  const extra = { id: "u3", kind: "user", text: "q3" } as TranscriptItem;
+  v.rows.hello({ items: [extra], older: 4, olderSummary: summarize(branch), after: "a2:0" });
+  assert.deepEqual(v.items()!.map((it) => it.id), ["u2", "a2:0", "u3"]);
+  assert.equal(v.rows.api.left(), 2);
+  v.dispose();
+});
+
+test("a failed file read leaves the list as it was, says nothing, and the next scroll reads again", async () => {
+  const f = fileServer({ tailFails: 1 });
+  const v = keptView();
+  const before = v.items();
+  await v.rows.api.more();
+  assert.equal(v.items(), before);
+  assert.equal(v.rows.api.left(), null);
+  assert.equal(v.rows.api.slow(), false);
+  await v.rows.api.more();
+  assert.equal(f.tails(), 2);
+  assert.equal(v.rows.whole(), true);
+  v.dispose();
+});
+
+test("a slow file read shows the loading line, held through the chunk above, gone once it lands", async () => {
+  let open!: () => void;
+  fileServer({ gate: new Promise<void>((r) => (open = r)) });
+  const v = keptView();
+  const scroll = v.rows.api.more();
+  await new Promise((r) => setTimeout(r, SLOW_MS + 50));
+  assert.equal(v.rows.api.slow(), true);
+  open();
+  await scroll;
+  assert.equal(v.rows.api.slow(), false);
+  assert.equal(v.rows.whole(), true);
+  v.dispose();
+});
+
+test("a slow file read that finds nothing above the list ends the loading line too", async () => {
+  let open!: () => void;
+  const gate = new Promise<void>((r) => (open = r));
+  g.fetch = async () => {
+    await gate;
+    return Response.json({ items: branch.slice(2), older: 0, olderSummary: summarize([]) });
+  };
+  const v = keptView();
+  const scroll = v.rows.api.more();
+  await new Promise((r) => setTimeout(r, SLOW_MS + 50));
+  assert.equal(v.rows.api.slow(), true);
+  open();
+  await scroll;
+  assert.equal(v.rows.api.left(), 0);
+  assert.equal(v.rows.api.slow(), false, "no chunk to fetch: the line goes with the read");
   v.dispose();
 });

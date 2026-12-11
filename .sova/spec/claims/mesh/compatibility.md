@@ -158,6 +158,9 @@ classifies a change on its own.
 The `transcript` area's list of declared changes holds the `cards_changed` frame (§app.events/card-news) and
 the optional `id` on an extension's card raiser, declared compatible with the number kept: an older page has
 no case for the frame and passes over it, and it reads no such `id`.
+The `peer` area's holds the optional `charFrom` on a link read (§app.overseer/read-paging), declared
+compatible with the number kept: an older asking host ignores it, and an older answering host leaves
+it out, which the asking host takes as a refusal of a read within a row.
 
 Saved samples of the current version of each area run through the page's own readers, and must keep
 displaying correctly, so a breaking change declared compatible is caught. Raising a number replaces

@@ -34,6 +34,27 @@ export const SETTINGS_TAB_LABEL: Record<SettingsTab, string> = {
   experimental: "Experimental",
 };
 
+/** The tabs that need a look, each with why. */
+export type SettingsAttention = Partial<Record<SettingsTab, string>>;
+
+/** The tabs that need a look, each with why: General while an update can be installed. Pure, so the
+    gear, the tab rail, the Updates heading and tests share one answer; `lib/updates.ts` binds it to
+    the live signal. */
+export function attentionFor(updateAvailable: boolean): SettingsAttention {
+  return updateAvailable ? { general: "update available" } : {};
+}
+
+/** The Settings buttons' name: "Settings", or "Settings · <why>" naming each distinct reason once. Pure. */
+export function settingsName(attention: SettingsAttention): string {
+  const why = [...new Set(Object.values(attention).filter((w): w is string => !!w))];
+  return why.length ? `Settings · ${why.join(", ")}` : "Settings";
+}
+
+/** A Settings tab's name while it needs a look ("General · update available"), else none: its label names it. Pure. */
+export function tabName(label: string, why: string | undefined): string | undefined {
+  return why ? `${label} · ${why}` : undefined;
+}
+
 /** Accounts' provider tabs, in order (§app.provider-keys/tabs): `#/settings/accounts/<tab>`. */
 /** Accounts' provider tabs, in order. `antigravity` is listed only while Settings → Experimental's switch is on. */
 export const ACCOUNT_TABS = ["claude", "openai", "antigravity", "ollama-cloud", "deepseek", "zai", "other"] as const;

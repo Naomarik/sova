@@ -86,7 +86,7 @@ import { reuseUnchanged } from "../lib/summary-diff";
 import { FOLDERS_KEY, readKey, removeKey, writeKey } from "../lib/storage-keys";
 import { monogram, setSpine, spine } from "../lib/spine";
 import { ARCHIVE_TILE, createRowPress, type DragInfo, dropAction, dropTiles, type TileId } from "../lib/drag-overlay";
-import { bindKey, keyHint, withKey } from "../commands/keys";
+import { bindKey, keyAria, withKey } from "../commands/keys";
 import { stepSession } from "../lib/session-step";
 import { folderActive, folderOpen, folderOpenKey, readFolderOpenRaw, storedFolderOpen, writeFolderOpenRaw } from "../lib/folder-open";
 import { groupOpen as groupOpenRule, groupsRegionOpen as groupsRegionOpenRule } from "../lib/group-open";
@@ -2426,7 +2426,7 @@ export function Sidebar(props: {
           >
             <Icon name="panel-expand" />
           </button>
-          <button type="button" class="button button-icon spine-item" title={withKey("New Session", "session.new")} aria-label="New Session" aria-keyshortcuts={keyHint("session.new") || undefined} onClick={() => props.onNew()}>
+          <button type="button" class="button button-icon spine-item" title={withKey("New Session", "session.new")} aria-label="New Session" aria-keyshortcuts={keyAria("session.new")} onClick={() => props.onNew()}>
             <Icon name="plus" />
           </button>
           <button type="button" class="button button-icon spine-item" title={withKey("Search sessions", "sidebar.search")} aria-label="Search sessions" onClick={expandToSearch}>

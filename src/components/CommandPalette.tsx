@@ -1,13 +1,14 @@
 import { batch, createEffect, createMemo, createResource, createSignal, createUniqueId, For, Match, on, onCleanup, onMount, Show, Switch } from "solid-js";
 import { Portal } from "solid-js/web";
 import type { SessionSummary } from "../../shared/protocol";
-import { isKeyId, keyHint, keyRow } from "../commands/keys";
+import { isKeyId, keyAria, keyHint, keyRow } from "../commands/keys";
 import { archiveChat, archiveReasonOf, copyLastReply, focusMessageBox, openChatProject, pageHref, renameReasonOf, toggleThinking, toggleToolCalls } from "../commands/app-keys";
-import { CHAT_REASON, lastReplyOf, projectIdOf } from "../commands/chat-acts";
+import { CHAT_REASON, hasReplyOf, projectIdOf } from "../commands/chat-acts";
 import { composerOf } from "../commands/composers";
-import { isPhone, type PaletteHost, type PaletteRequest } from "../commands/palette-open";
+import { isPhone, onPaletteDismiss, type PaletteHost, type PaletteRequest } from "../commands/palette-open";
 import { listProjects } from "../lib/api";
 import { extHref } from "../lib/ext-route";
+import { formatChord, SUBMIT_CHORD, submitsDialog } from "../lib/key-bindings";
 import { groupHref } from "../lib/group-route";
 import { activeSetId, chooseKeyboardSet, editKey, keyboardSets } from "../lib/keyboard-sets";
 import { hostOf, sessionHrefOn } from "../lib/mesh";
@@ -49,7 +50,7 @@ import { renameSession } from "../lib/session-actions";
 import { groupNameOf, sessionGroups } from "../lib/session-groups";
 import { openSettings, SETTINGS_TAB_LABEL, SETTINGS_TABS, type SettingsTab } from "../lib/settings-nav";
 import { setSpine, spine } from "../lib/spine";
-import { isOpenOverlay, OVERLAY_CANDIDATES, type ElementLike } from "../lib/type-anywhere";
+import { isOpenOverlay, keyPlatform, OVERLAY_CANDIDATES, type ElementLike } from "../lib/type-anywhere";
 import { announce, hideThinking, hideTools } from "../lib/ui-state";
 import { TitleField } from "./TitleField";
 import { Icon, trapFocus, type IconName } from "./ui";
@@ -98,10 +99,11 @@ export default function CommandPalette(props: { request: PaletteRequest; host: P
   const sessionOf = (path: string | null): SessionSummary | undefined => (path ? props.host.sessions()?.find((s) => s.path === path) : undefined);
 
   /** Why the last reply can't be copied, or null: a string, so a transcript that grows while a reply streams changes
-      nothing downstream until the reason itself does. */
+      nothing downstream until the reason itself does. It asks only whether a reply is there (from the newest row
+      back), never builds the reply's text, so a streamed word costs it next to nothing. */
   const replyReason = createMemo((): string | null => {
-    const t = lastReplyOf(chatPath());
-    return t === null ? CHAT_REASON.noTranscript : t ? null : CHAT_REASON.noReply;
+    const has = hasReplyOf(chatPath());
+    return has === null ? CHAT_REASON.noTranscript : has ? null : CHAT_REASON.noReply;
   });
 
   const chat = createMemo(
@@ -167,6 +169,10 @@ export default function CommandPalette(props: { request: PaletteRequest; host: P
   createEffect(on([query, tab, mode], () => active.setIndex(activeAfter(shown(), query())), { defer: true }));
 
   const hint = (id: string | undefined): string => (id && isKeyId(id) ? keyHint(id) : "");
+  /** The row's key for a screen reader, in aria-keyshortcuts' own form; none for a sequence (commands/keys keyAria). */
+  const aria = (id: string | undefined): string | undefined => (id && isKeyId(id) ? keyAria(id) : undefined);
+  /** The key that starts a new session with what was typed: Ctrl+Enter, ⌘Enter on a Mac (a form dialog's "do it"). */
+  const submitKey = formatChord(SUBMIT_CHORD, keyPlatform.mac);
 
   // ---- closing ---------------------------------------------------------------------------------
 
@@ -183,6 +189,8 @@ export default function CommandPalette(props: { request: PaletteRequest; host: P
       focusAfterClose<HTMLElement>(to, open.at(-1) ?? null)?.focus();
     });
   };
+  // Ctrl/⌘+K pressed again closes it the same way (commands/palette-open togglePalette).
+  onCleanup(onPaletteDismiss(dismiss));
   /** Closed by a row that moves focus itself (a route, a dialog): nothing given back. */
   const leave = () => props.onClose();
   const go = (href: string) => {
@@ -437,6 +445,13 @@ export default function CommandPalette(props: { request: PaletteRequest; host: P
     }
     if (e.key === "Enter") {
       e.preventDefault();
+      if (submitsDialog(e) && mode().kind === "list") {
+        // Ctrl/⌘+Enter: a new session that starts with what was typed (§app.command-palette/picking). Tab moves focus.
+        const text = query().trim();
+        leave();
+        props.host.startNewSession(text ? { text } : {});
+        return;
+      }
       if (e.altKey) {
         const row = active.row();
         if (row) openMenu(row);
@@ -444,14 +459,6 @@ export default function CommandPalette(props: { request: PaletteRequest; host: P
       }
       const row = active.enterRow();
       if (row) run(row);
-      return;
-    }
-    if (e.key === "Tab" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && mode().kind === "list") {
-      // A new session that starts with what was typed (§app.command-palette/picking).
-      e.preventDefault();
-      const text = query().trim();
-      leave();
-      props.host.startNewSession(text ? { text } : {});
       return;
     }
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") {
@@ -510,7 +517,7 @@ export default function CommandPalette(props: { request: PaletteRequest; host: P
         data-active={active.key() === row.key ? "" : undefined}
         aria-disabled={row.disabled ? "true" : undefined}
         aria-checked={row.checked === undefined ? undefined : row.checked ? "true" : "false"}
-        aria-keyshortcuts={key() || undefined}
+        aria-keyshortcuts={aria(row.keyId)}
         onPointerMove={() => {
           if (active.key() !== row.key) active.setKey(row.key);
         }}
@@ -545,9 +552,9 @@ export default function CommandPalette(props: { request: PaletteRequest; host: P
   const emptyLine = (): string => {
     const q = query().trim();
     if (mode().kind === "sets") return q ? `No keyboard set matches “${q}”.` : "No keyboard sets yet.";
-    if (q) return `Nothing matches “${q}”. Tab starts a new session with it.`;
+    if (q) return `Nothing matches “${q}”. ${submitKey} starts a new session with it.`;
     if (tab() === "projects") return projects.error ? `Couldn't read the projects. ${(projects.error as Error).message}` : projects.loading ? "Reading the projects…" : "Sova has no projects yet.";
-    if (tab() === "sessions") return "No sessions yet. Tab starts one.";
+    if (tab() === "sessions") return `No sessions yet. ${submitKey} starts one.`;
     return "Nothing here yet.";
   };
 
@@ -719,7 +726,7 @@ export default function CommandPalette(props: { request: PaletteRequest; host: P
               Row actions <kbd>Alt+Enter</kbd>
             </span>
             <span>
-              New session with this text <kbd>Tab</kbd>
+              New session with this text <kbd>{submitKey}</kbd>
             </span>
           </Show>
         </p>

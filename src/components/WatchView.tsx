@@ -26,6 +26,7 @@ import {
   actionsFor,
   COPIED,
   copyable,
+  hasReplyText,
   lastReplyText,
   type ActionState,
   SHARE_WAIT_REASON,
@@ -164,7 +165,7 @@ export function WatchView(props: {
   // Copy the last reply (a key or the palette, commands/chat-acts): the text the last reply's own Copy takes.
   createEffect(() => {
     const path = props.path;
-    onCleanup(registerReplies(path, () => lastReplyText(items() ?? [])));
+    onCleanup(registerReplies(path, () => lastReplyText(items() ?? []), () => hasReplyText(items() ?? [])));
   });
   const watchActions: ReplyPlace = {
     builtIns: [{ id: "sova.message-actions", items(strip) {

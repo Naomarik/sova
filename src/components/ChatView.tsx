@@ -140,6 +140,7 @@ import {
   actionsFor,
   COPIED,
   copyable,
+  hasReplyText,
   lastReplyText,
   queueGoneEffect,
   queueRemoveRefusalText,
@@ -1902,7 +1903,7 @@ export function ChatView(props: {
   // Copy the last reply (a key or the palette, commands/chat-acts): the text the last reply's own Copy takes.
   createEffect(() => {
     const path = props.path;
-    onCleanup(registerReplies(path, () => lastReplyText(items() ?? [])));
+    onCleanup(registerReplies(path, () => lastReplyText(items() ?? []), () => hasReplyText(items() ?? [])));
   });
   const chatActions: ReplyPlace = {
     builtIns: [{ id: "sova.message-actions", items(strip) {

@@ -68,9 +68,21 @@ export const closePalette = (): void => {
   setRequest(null);
 };
 
-/** Ctrl/⌘+K: open on the chat on screen, focus going back to what had it; pressed again, closed. */
+/** The open palette's own closing (its Esc's: focus goes back where it was), while one is drawn. */
+let dismiss: (() => void) | null = null;
+
+/** The palette registers how it closes, as Esc closes it; returns the unregister. */
+export const onPaletteDismiss = (fn: () => void): (() => void) => {
+  dismiss = fn;
+  return () => {
+    if (dismiss === fn) dismiss = null;
+  };
+};
+
+/** Ctrl/⌘+K: open on the chat on screen, focus going back to what had it; pressed again, closed as Esc closes it (focus
+    back where it was). */
 export const togglePalette = (focused: Element | null = typeof document === "undefined" ? null : document.activeElement): void => {
-  if (request()) closePalette();
+  if (request()) (dismiss ?? closePalette)();
   else openPalette({ trigger: typeof HTMLElement !== "undefined" && focused instanceof HTMLElement ? focused : null });
 };
 

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { bindKey, defaultChordOf, disarmSequence, effectiveChord, firingRows, keyClock, KEYS, keyFires, keyHint, keyRow, nextPrefix, optionTypes, setOverrides, withKey, type KeyId, type KeyLike } from "./keys";
-import { chordsClash, findConflicts, optionTypesInField, parseChord, unavailableReason } from "../lib/key-bindings";
+import { bindKey, defaultChordOf, disarmSequence, effectiveChord, firingRows, keyAria, keyClock, KEYS, keyFires, keyHint, keyRow, nextPrefix, optionTypes, setOverrides, withKey, type KeyId, type KeyLike } from "./keys";
+import { ariaShortcut, chordsClash, findConflicts, optionTypesInField, parseChord, unavailableReason } from "../lib/key-bindings";
 import { keyPlatform } from "../lib/type-anywhere";
 import { SETTINGS_TABS } from "../lib/settings-nav";
 
@@ -747,4 +747,26 @@ test("dispatch: an unbound row runs nothing until bound; bound, its owner runs o
   } finally {
     setOverrides({});
   }
+});
+
+test("a screen reader's key: every row's chord in aria-keyshortcuts' form on each system, none for a sequence or no key, and it follows a rebind", () => {
+  for (const mac of [false, true])
+    onPlatform(mac, () => {
+      for (const r of KEYS) {
+        const chord = r.id === "compose.type" ? null : effectiveChord(r.id, mac);
+        const one = !!chord && parseChord(chord)!.length === 1;
+        assert.equal(keyAria(r.id, mac), one ? ariaShortcut(chord, mac)! : undefined, `mac=${mac} ${r.id}`);
+      }
+      assert.equal(keyAria("palette.open", mac), mac ? "Meta+K" : "Control+K");
+      assert.equal(keyAria("session.next", mac), "Alt+ArrowDown");
+      assert.equal(keyAria("go.settings", mac), undefined, "Alt+G then s has no aria form");
+      try {
+        setOverrides({ "session.new": "Mod+Alt+N" });
+        assert.equal(keyAria("session.new", mac), mac ? "Meta+Alt+N" : "Control+Alt+N", "the New Session button's key follows a rebind");
+        setOverrides({ "session.new": null });
+        assert.equal(keyAria("session.new", mac), undefined);
+      } finally {
+        setOverrides({});
+      }
+    });
 });

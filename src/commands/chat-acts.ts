@@ -23,13 +23,20 @@ export const projectIdOf = (s: Pick<SessionSummary, "project" | "org" | "project
 
 // ---- each chat view's last reply ----
 
-const replies = new Map<string, (() => string)[]>();
+interface ReplyReader {
+  text(): string;
+  has(): boolean;
+}
+const replies = new Map<string, ReplyReader[]>();
 
-/** A mounted chat view registers how to read its last reply's text ("" with none yet); returns the unregister. */
-export function registerReplies(path: string, lastReply: () => string): () => void {
-  replies.set(path, [...(replies.get(path) ?? []), lastReply]);
+/** A mounted chat view registers how to read its last reply's text ("" with none yet) and, cheaper, whether it has one
+    (lib/message-actions hasReplyText: what the palette's "Copy the last reply" row reads on every streamed update);
+    returns the unregister. */
+export function registerReplies(path: string, lastReply: () => string, hasReply: () => boolean = () => lastReply() !== ""): () => void {
+  const reader: ReplyReader = { text: lastReply, has: hasReply };
+  replies.set(path, [...(replies.get(path) ?? []), reader]);
   return () => {
-    const rest = (replies.get(path) ?? []).filter((r) => r !== lastReply);
+    const rest = (replies.get(path) ?? []).filter((r) => r !== reader);
     if (rest.length) replies.set(path, rest);
     else replies.delete(path);
   };
@@ -39,5 +46,12 @@ export function registerReplies(path: string, lastReply: () => string): () => vo
     none yet, null when no view of it is on screen. */
 export const lastReplyOf = (path: string | null): string | null => {
   const read = path ? replies.get(path)?.at(-1) : undefined;
-  return read ? read() : null;
+  return read ? read.text() : null;
+};
+
+/** Whether `path`'s chat view on screen has a reply to copy (lastReplyOf would be non-empty), without building its text:
+    null when no view of it is on screen. */
+export const hasReplyOf = (path: string | null): boolean | null => {
+  const read = path ? replies.get(path)?.at(-1) : undefined;
+  return read ? read.has() : null;
 };

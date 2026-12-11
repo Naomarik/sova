@@ -3,7 +3,7 @@
 // on screen at All, and closes it when it's open.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closePalette, openPalette, openPaletteFrom, paletteRequest, togglePalette } from "./palette-open";
+import { closePalette, onPaletteDismiss, openPalette, openPaletteFrom, paletteRequest, togglePalette } from "./palette-open";
 
 test("each '+' opens it on its own chat at Actions, and closing clears it", () => {
   closePalette();
@@ -39,4 +39,32 @@ test("the rename key opens it on that chat's title field; the other openings car
   togglePalette(null);
   assert.equal(paletteRequest()?.rename, undefined);
   closePalette();
+});
+
+test("the key closes an open palette the way Esc does: through the palette's own closing, which gives focus back", () => {
+  closePalette();
+  const closings: string[] = [];
+  const off = onPaletteDismiss(() => {
+    closings.push("esc's");
+    closePalette();
+  });
+  togglePalette(null);
+  assert.equal(closings.length, 0, "opening isn't closing");
+  togglePalette(null);
+  assert.deepEqual(closings, ["esc's"]);
+  assert.equal(paletteRequest(), null);
+  off();
+  // No palette drawn (its closing unregistered): the key still closes the request.
+  openPalette();
+  togglePalette(null);
+  assert.deepEqual(closings, ["esc's"]);
+  assert.equal(paletteRequest(), null);
+  // An older palette's unregister doesn't drop a newer one's.
+  const offOld = onPaletteDismiss(() => closings.push("old"));
+  const offNew = onPaletteDismiss(() => (closings.push("new"), closePalette()));
+  offOld();
+  openPalette();
+  togglePalette(null);
+  assert.deepEqual(closings, ["esc's", "new"]);
+  offNew();
 });

@@ -314,8 +314,12 @@ describe("an act with a big body", () => {
     assert.equal(out.status, 409, out.body);
     assert.equal(JSON.parse(out.body).code, "archived");
     assert.equal(readAssignments()[id], g.group.id, "the assignment unchanged");
+    const disguised = await app.request("/api/session-groups/assign", { method: "POST", headers: { "Content-Type": "image/png" }, body: JSON.stringify({ id, groupId: null }) });
+    assert.equal(disguised.status, 409, "a JSON body labelled as an image");
+    assert.equal(readAssignments()[id], g.group.id, "the assignment still unchanged");
     // A JSON body sent as text/plain, and one sent as a form's type: read as the route reads it.
-    for (const type of ["text/plain", "application/x-www-form-urlencoded"]) {
+    // Any label: a JSON body called an image is still read by its route as JSON.
+    for (const type of ["text/plain", "application/x-www-form-urlencoded", "image/png", "application/octet-stream", "application/pdf"]) {
       const res = await app.request("/api/sessions/draft", { method: "PUT", headers: { "Content-Type": type }, body: JSON.stringify({ path: packed.path, text: "typed" }) });
       assert.equal(res.status, 409, type);
       assert.equal((await res.json()).code, "archived", type);

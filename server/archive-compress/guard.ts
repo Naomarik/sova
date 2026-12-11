@@ -29,8 +29,10 @@ import { type CompressedView, endView, withView } from "./view";
 const ALLOWED = new Set(["/api/sessions/cleanup", "/api/sessions/archive"]);
 const OWN_ACTS = new Set(["POST /api/transport"]);
 const READS = new Set(["/api/transcript", "/api/transcript/tool"]);
-/** Bodies never read for a chat's name: raw bytes (an image upload names its chat in the query). */
-const BINARY = /^(image|audio|video)\/|^application\/(octet-stream|zip|gzip|pdf)|^multipart\//i;
+/** The one route whose body is raw bytes Sova buffers itself (an image): never read here, its chat is named in its
+    query (`?draft=`), which is checked. Every other body is read whatever its Content-Type says: the routes read
+    JSON regardless of the header, and a body that isn't JSON names nothing. */
+const RAW_BODY = new Set(["POST /api/upload"]);
 /** How deep a body is walked for names (JSON.parse's own nesting is far below anything a route takes). */
 const MAX_DEPTH = 64;
 
@@ -43,27 +45,17 @@ function namedIn(v: unknown, into: Map<string, CompressedChat>, depth = 0): void
   else if (v && typeof v === "object") for (const x of Object.values(v)) namedIn(x, into, depth + 1);
 }
 
-/** The chats a request body names, whatever its Content-Type says: routes read JSON regardless of the header. JSON
-    first (any size, chunked or not), then a form's fields; a body that is neither names none (its route can't read
-    it either). */
+/** The chats a request body names, whatever its Content-Type says (the routes read JSON regardless of the header):
+    any size, chunked or not. A body that isn't JSON names none, as its route can't read it either. */
 export function bodyNames(text: string, into: Map<string, CompressedChat> = new Map()): Map<string, CompressedChat> {
   if (!text) return into;
   let parsed: unknown;
-  let ok = false;
   try {
     parsed = JSON.parse(text);
-    ok = true;
   } catch {
-    // not JSON
+    return into;
   }
-  if (ok) namedIn(parsed, into);
-  else if (/^[^{[\s]/.test(text)) {
-    try {
-      namedIn([...new URLSearchParams(text).values()], into);
-    } catch {
-      // not a form either
-    }
-  }
+  namedIn(parsed, into);
   return into;
 }
 
@@ -161,7 +153,7 @@ export function compressedGuard(): MiddlewareHandler {
     const named = new Map<string, CompressedChat>();
     for (const values of Object.values(c.req.queries())) compressedNamed(values, named);
     // Every act's body, read as its route would read it: not only one labelled JSON.
-    if (!read && !BINARY.test(c.req.header("content-type") ?? "")) bodyNames(await c.req.raw.clone().text(), named);
+    if (!read && !RAW_BODY.has(`${c.req.method} ${c.req.path}`)) bodyNames(await c.req.raw.clone().text(), named);
     if (named.size === 0) return next();
     if (!read) return c.json({ error: ARCHIVED_REFUSAL, code: "archived" }, 409);
     // One chat per read (a read names the chat it is about); a read naming two compressed chats reads the first.

@@ -45,6 +45,12 @@ export function newSessionCwd(
   return latest?.cwd || null;
 }
 
+/** What New Session may prefill from: only sessions of the host serving the page, which is where the dialog opens.
+    A session that lives on another host (`elsewhere`) has that host's folders, never this one's. */
+export function thisHostSessions<S extends { path: string }>(current: S | null | undefined, sessions: readonly S[], elsewhere: (path: string) => boolean): { current: S | null; sessions: S[] } {
+  return { current: current && !elsewhere(current.path) ? current : null, sessions: sessions.filter((s) => !elsewhere(s.path)) };
+}
+
 /** The recent local folders a list shows: the remote placeholders out, the hidden ones out while
     Show hidden folders is off, in the order given (newest first), at most MAX_RECENT. */
 export function recentFolders(cwds: readonly string[], showHidden: boolean): string[] {
@@ -182,6 +188,33 @@ export const tabsForHost = (host: string | null, extTabs: readonly { id: `ext:${
     extension's tab stays. */
 export const whereForHost = (where: NewSessionWhere, host: string | null, extTabs: readonly { id: `ext:${string}`; label: string; icon: string }[] = []): NewSessionWhere =>
   tabsForHost(host, extTabs).some((t) => t.id === where) ? where : "local";
+/**
+ * The Host after choosing a tab (§app.new-session-dialog/extension-tab). An extension's tab that names a host takes the
+ * Host and remembers the one it replaced (`hold.before`, kept across further extension tabs); a built-in tab gives it
+ * back. A Host the person picks by hand (`hostByHand`) forgets it: nothing is given back over their choice.
+ */
+export type HostHold = { before: string | null } | null;
+export function hostForTab(cur: { host: string | null; hold: HostHold }, tab: { ext: boolean; host: string | null }): { host: string | null; hold: HostHold } {
+  if (tab.ext && tab.host !== null) return { host: tab.host, hold: cur.hold ?? { before: cur.host } };
+  if (tab.ext) return cur;
+  return cur.hold ? { host: cur.hold.before, hold: null } : cur;
+}
+export const hostByHand = (host: string | null): { host: string | null; hold: HostHold } => ({ host, hold: null });
+
+/** Each Host's own folder and target in the dialog: one Host's choice never shows on another, and coming back to a Host
+    finds what was chosen there. */
+export function hostChoices<C>(empty: () => C) {
+  const kept = new Map<string, C>();
+  const key = (h: string | null) => h ?? "";
+  return {
+    /** Keep `from`'s choice and give back `to`'s (empty when it has none yet). */
+    swap(from: string | null, choice: C, to: string | null): C {
+      kept.set(key(from), choice);
+      return kept.get(key(to)) ?? empty();
+    },
+  };
+}
+
 /** What the Project tab posts: no title, model, thinking, mode or prompt; the conversation names its worktree later. */
 export const PROJECT_TAB_START = { worktree: "later" } as const;
 

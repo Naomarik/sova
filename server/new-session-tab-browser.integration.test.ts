@@ -260,6 +260,29 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
     assert.deepEqual(peerBCreates, [], "never on the dialog's Host B");
   });
 
+  test("leaving a tab that took the Host gives it back, with this computer's own folder", async () => {
+    demoTab = { tab: { label: "Demo Box", icon: "building", host: PEER, route: "new-session" } };
+    await openNewSession();
+    await tabOf(EXT).waitFor({ timeout: 15_000 });
+    // On this computer, a folder of its own chosen: opening the picker chooses where it opens (home).
+    assert.equal(await hostSelect().inputValue(), "");
+    await dialog().locator("#ns-cwd").click();
+    await until("a folder chosen here", async () => !!(await dialog().locator("#ns-cwd").getAttribute("title")));
+    await dialog().locator("#ns-cwd").click();
+    const folder = await dialog().locator("#ns-cwd").getAttribute("title");
+    assert.ok(folder?.startsWith("/"), `a folder here to start with: ${folder}`);
+    await tabOf(EXT).click();
+    await until("the tab took the Host", async () => (await hostSelect().inputValue()) === PEER);
+    // One click on This Computer's tab (named for the Host shown: the held one) gives this computer back.
+    await dialog().locator("#ns-tab-local").click();
+    await until("the Host given back", async () => (await hostSelect().inputValue()) === "");
+    assert.equal(await hostSelect().isDisabled(), false);
+    assert.equal(await dialog().locator("#ns-tab-local").getAttribute("aria-selected"), "true");
+    assert.doesNotMatch((await dialog().locator("#ns-title").textContent()) ?? "", /Office Sova/);
+    assert.ok((await dialog().locator('[role="tab"]').allInnerTexts()).map((t) => t.trim()).includes("Project"), "this computer's tabs again, Project among them");
+    assert.equal(await dialog().locator("#ns-cwd").getAttribute("title"), folder, "the folder is this computer's, as it was");
+  });
+
   test("the extension's page opens New Session on its tab", async () => {
     demoTab = { tab: { label: "Demo Tab", icon: "wrench", route: "new-session" } };
     await page.goto("about:blank");

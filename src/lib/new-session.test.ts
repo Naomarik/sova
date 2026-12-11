@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { ApiError } from "./api";
-import { createThenArchive, dropArchived, folderProjectHint, folderStart, folderStartedToast, hiddenRecentNote, MAX_RECENT, NEW_SESSION_TABS, newSessionCwd, offersCwd, PROJECT_TAB_START, projectAt, projectChoices, recentFolders, recentRemoteFolders, startInProject, tabsForHost, whereForHost } from "./new-session";
+import { createThenArchive, dropArchived, folderProjectHint, hostByHand, hostChoices, hostForTab, thisHostSessions, folderStart, folderStartedToast, hiddenRecentNote, MAX_RECENT, NEW_SESSION_TABS, newSessionCwd, offersCwd, PROJECT_TAB_START, projectAt, projectChoices, recentFolders, recentRemoteFolders, startInProject, tabsForHost, whereForHost } from "./new-session";
 import type { ProjectSummary } from "../../shared/projects";
 
 test("newSessionCwd prefers the chat's own folder", () => {
@@ -301,4 +301,42 @@ test("the folder tab's project start posts the folder with the Project tab's sta
   await startInProject("prj_w", api, ui, { cwd: "/w/web", started: folderStartedToast("web", "~/web", true) });
   assert.deepEqual(inputs, [{ worktree: "later", cwd: "/w/web/server" }, { worktree: "later", cwd: "/w/web" }]);
   assert.deepEqual(toasts, ["Coding session of web started in ~/web/server.", "Coding session started in the project root."]);
+});
+
+test("an extension's tab takes the Host and a built-in tab gives back the one it replaced, unless picked by hand", () => {
+  const held = { ext: true, host: "office" };
+  const free = { ext: true, host: null };
+  const builtIn = { ext: false, host: null };
+  // This computer → Office Box (holds office) → This Computer's tab: back on this computer.
+  let s = hostForTab({ host: null, hold: null }, held);
+  assert.deepEqual(s, { host: "office", hold: { before: null } });
+  assert.deepEqual(hostForTab(s, builtIn), { host: null, hold: null });
+  // From a peer the person had chosen: back to that peer.
+  assert.deepEqual(hostForTab(hostForTab({ host: "peer-b", hold: null }, held), builtIn), { host: "peer-b", hold: null });
+  // Through another extension tab that names no host, the Host to give back is kept.
+  s = hostForTab(hostForTab({ host: null, hold: null }, held), free);
+  assert.deepEqual(s, { host: "office", hold: { before: null } });
+  assert.deepEqual(hostForTab(s, builtIn).host, null);
+  // A second holding tab never overwrites what to give back.
+  assert.deepEqual(hostForTab(s, { ext: true, host: "other" }).hold, { before: null });
+  // A Host picked by hand meanwhile stays: nothing is given back over it.
+  s = hostByHand("peer-b");
+  assert.deepEqual(hostForTab(s, builtIn), { host: "peer-b", hold: null });
+  // No hold: a built-in tab changes nothing.
+  assert.deepEqual(hostForTab({ host: "peer-b", hold: null }, builtIn), { host: "peer-b", hold: null });
+});
+
+test("each Host keeps its own folder and target: one Host's never shows on another", () => {
+  const c = hostChoices(() => ({ cwd: "" }));
+  assert.deepEqual(c.swap(null, { cwd: "/Users/me/app" }, "office"), { cwd: "" }, "a Host never chosen starts empty");
+  assert.deepEqual(c.swap("office", { cwd: "/var/lib/sova-host/x" }, null), { cwd: "/Users/me/app" }, "back: this computer's own folder");
+  assert.deepEqual(c.swap(null, { cwd: "/Users/me/app" }, "office"), { cwd: "/var/lib/sova-host/x" });
+});
+
+test("New Session prefills only from this host's sessions", () => {
+  const peer = (p: string) => p.startsWith("/peer-home/");
+  const local = { path: "/home/me/s1.jsonl", cwd: "/home/me/app" };
+  const remote = { path: "/peer-home/s2.jsonl", cwd: "/var/lib/sova-host/x" };
+  assert.deepEqual(thisHostSessions(remote, [remote, local], peer), { current: null, sessions: [local] }, "an open session on another host is no prefill");
+  assert.deepEqual(thisHostSessions(local, [remote, local], peer), { current: local, sessions: [local] });
 });

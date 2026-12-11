@@ -776,7 +776,7 @@ draws the tab from your answer:
 
 - `label`: 1 to 24 plain characters. `icon` (optional): a name from Sova's icons (`/icons/<name>.svg`),
   else your extension's icon. `host` (optional): a linked computer's id; choosing the tab sets the
-  dialog's Host to it and holds it there, and while that computer isn't linked or can't take a session
+  dialog's Host to it and holds it there (one of Sova's own tabs gives the earlier Host back), and while that computer isn't linked or can't take a session
   the tab is shown disabled with the reason. Leave it out for a tab that works on whatever Host is
   chosen. `route` (optional): your page's own route drawn in the tab (`/ext/<id>/#/<route>`).
 - Answer `{}` for no tab this time. Answer within 2 seconds, with at most 16 KB; a late, failed or

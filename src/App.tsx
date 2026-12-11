@@ -61,7 +61,7 @@ import type { ProjectSummary } from "../shared/projects";
 import { onListRefresh } from "./lib/list-refresh";
 import { groupMembersOf } from "./lib/regions";
 import { loadSessionGroups, sessionGroups, sessionGroupsLoaded } from "./lib/session-groups";
-import { createThenArchive, dropArchived, newSessionCwd, offersCwd } from "./lib/new-session";
+import { createThenArchive, dropArchived, newSessionCwd, offersCwd, thisHostSessions } from "./lib/new-session";
 import { showHiddenFolders } from "./lib/hidden-folders";
 import { cwdLabel } from "./lib/remote-session";
 import { startRecentPreload } from "./lib/recent-preload";
@@ -736,6 +736,12 @@ export function App() {
   const newSessionIn = (root: string) => {
     setNewSessionPrefill(root);
     setCreating(true);
+  };
+  /** The folder New Session opens on: from this host's sessions only, since the dialog opens on this host (an open
+      session on another host has that host's folders). */
+  const newSessionCwdHere = () => {
+    const here = thisHostSessions(summary(), list() ?? [], (p) => !!hostOf(p));
+    return newSessionCwd(here.current, here.sessions, (cwd) => offersCwd(cwd, showHiddenFolders()), pageProjectRoot());
   };
   /** An extension whose page asked for New Session on its own tab (§app.extensions/new-session-tab); cleared on close. */
   const [newSessionExt, setNewSessionExt] = createSignal<string | null>(null);
@@ -1786,8 +1792,8 @@ export function App() {
       <Show when={creating()}>
         <Portal>
           <NewSessionDialog
-            prefill={newSessionPrefill() ?? newSessionCwd(summary(), list() ?? [], (cwd) => offersCwd(cwd, showHiddenFolders()), pageProjectRoot()) ?? ""}
-            knownCwds={[...new Set((list() ?? []).filter((s) => !s.overseer && !s.org).map((s) => s.cwd))]}
+            prefill={newSessionPrefill() ?? newSessionCwdHere() ?? ""}
+            knownCwds={[...new Set(thisHostSessions(null, list() ?? [], (p) => !!hostOf(p)).sessions.filter((s) => !s.overseer && !s.org).map((s) => s.cwd))]}
             onCancel={() => setCreating(false)}
             onCreated={adoptCreated}
             extensions={extensions.data}

@@ -9,6 +9,10 @@ import {
   folderStart,
   folderStartedToast,
   hiddenRecentNote,
+  hostByHand,
+  hostChoices,
+  hostForTab,
+  type HostHold,
   type NewSessionWhere,
   projectAt,
   projectChoices,
@@ -135,6 +139,10 @@ export function NewSessionDialog(props: {
     prefillRemote ?? { target: null, remoteCwd: "" },
   );
   const [picking, setPicking] = createSignal(false);
+  /** Each Host's own folder and target (lib/new-session hostChoices). */
+  const choicesByHost = hostChoices(() => ({ cwd: "", place: { target: null as string | null, remoteCwd: "" } }));
+  /** The Host an extension's tab took the place of, to give back when a built-in tab is chosen (lib/new-session hostForTab). */
+  let hostHold: HostHold = null;
   const [fieldError, setFieldError] = createSignal<string | null>(null);
   const [failed, setFailed] = createSignal(false);
   const [pending, setPending] = createSignal(false);
@@ -280,11 +288,13 @@ export function NewSessionDialog(props: {
       choices made for the previous one go. */
   const chooseHost = (h: string | null) => {
     if (h === host()) return;
+    // Each Host keeps its own folder and target: what was chosen on the one left never shows on this one.
+    const back = choicesByHost.swap(host(), { cwd: cwd(), place: place() }, h);
     setHost(h);
     // Another host's tabs have no Project: the dialog moves to This Computer. An extension's tab stays.
     setWhere(whereForHost(where(), h, extTabs()));
-    setCwd("");
-    setPlace({ target: null, remoteCwd: "" });
+    setCwd(back.cwd);
+    setPlace(back.place);
     setPicking(false);
     setFieldError(null);
     setRechecks(0);
@@ -380,13 +390,14 @@ export function NewSessionDialog(props: {
   const switchTo = (w: Where) => {
     if (w === where()) return;
     const t = extTab(w);
-    if (t) {
-      if (extBlocked(t)) return;
-      // A tab that names a host sets the Host to it, and holds it there while it is shown.
-      if (t.host !== null) chooseHost(t.host === meshState()?.self.id ? null : t.host);
-      if (!mounted().includes(t.id)) setMounted([...mounted(), t.id]);
-    }
-    setWhere(w);
+    if (t && extBlocked(t)) return;
+    // A tab that names a host sets the Host to it and holds it there while it is shown; a built-in tab gives back the
+    // Host it replaced, unless the person picked one by hand meanwhile.
+    const next = hostForTab({ host: host(), hold: hostHold }, { ext: !!t, host: t && t.host !== meshState()?.self.id ? t.host : null });
+    hostHold = next.hold;
+    if (next.host !== host()) chooseHost(next.host);
+    if (t && !mounted().includes(t.id)) setMounted([...mounted(), t.id]);
+    setWhere(t ? w : whereForHost(w, host(), extTabs()));
     setPicking(false);
     setFieldError(null);
     setExtError(null);
@@ -495,7 +506,10 @@ export function NewSessionDialog(props: {
                 Host
               </label>
               <div class="select-wrap">
-                <select class="select" id="ns-host" aria-describedby="ns-host-hint" disabled={pending() || connecting() || !!heldBy()} onChange={(e) => chooseHost(e.currentTarget.value || null)}>
+                <select class="select" id="ns-host" aria-describedby="ns-host-hint" disabled={pending() || connecting() || !!heldBy()} onChange={(e) => {
+                    hostHold = hostByHand(e.currentTarget.value || null).hold;
+                    chooseHost(e.currentTarget.value || null);
+                  }}>
                   <option value="" selected={host() === null}>
                     {selfLabel()} (this host)
                   </option>

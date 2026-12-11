@@ -82,7 +82,7 @@ import { queueChatRole } from "../shared/merge-queue";
 import { opTrack } from "./stall-recorder";
 import { type JobCounts, runningJobCount, runningJobCounts } from "./background-jobs";
 import { stateRoot } from "./state-root";
-import { compressedAt, compressedChats, compressedRows } from "./archive-compress/store";
+import { compressedAt, compressedRows } from "./archive-compress/store";
 import { allMoved, movedOf } from "./transport/moved";
 import { compressChat, deleteCompressed } from "./archive-compress/compress";
 import { idlePeriod, noteCall } from "./idle-readout";
@@ -1172,8 +1172,7 @@ export async function listedSession(id: string): Promise<SessionSummary | undefi
   let path = indexedSessionPaths().get(id);
   if (path && !listedPlace(path)) path = undefined;
   path ??= (await listSessionFiles()).find((p) => idOf(p) === id);
-  // A compressed chat has no file: the row the list shows for it (§app.session-list/archive-compression).
-  if (!path) return compressedChats()[id] ? listed() : undefined;
+  if (!path) return undefined;
   const row = await listedRowOf(path);
   // None: gone, or a husk the list leaves out.
   if (!row) return undefined;
@@ -1183,7 +1182,6 @@ export async function listedSession(id: string): Promise<SessionSummary | undefi
 /** The same by file path: the row `listSessions().find((s) => s.path === path)` gives. */
 export async function listedSessionAt(path: string): Promise<SessionSummary | undefined> {
   if (handOut()) return listSessions().then((all) => all.find((s) => s.path === path));
-  if (compressedRows().has(path)) return listSessions().then((all) => all.find((s) => s.path === path));
   if (!listedPlace(path)) return undefined;
   return (await listedRowOf(path)) ?? undefined;
 }
@@ -2196,9 +2194,6 @@ export function summaryReads(): SummaryReads {
 }
 
 export async function getSessionSummary(path: string, resolveWindow?: WindowResolver, reads?: SummaryReads): Promise<SessionSummary | null> {
-  // A compressed chat (§app.session-list/archive-compression): the row it kept, as the list shows it; its file is never read for it.
-  const kept = compressedRows().get(path);
-  if (kept) return kept;
   fullSummaryCount++;
   const s = await summarize(path, resolveWindow);
   if (!s) return null;

@@ -103,6 +103,7 @@ import { meshLinks } from "./mesh/links";
 import type { PeerLinkRead } from "../shared/mesh-links";
 import { allRows } from "./transcript-rows";
 import { readablePath } from "./archive-compress/read";
+import { compressedRowAt, compressedRowOfId } from "./archive-compress/store";
 import { branchOf, joinedText, lineEntry, parsePi, readBranch } from "./harness/pi/reader";
 import { confirmedClicks } from "./overseer-copies";
 import type { HEntry, ToolSpec } from "../shared/harness";
@@ -649,9 +650,11 @@ const host: OverseerToolHost = {
   sessions: () => listSessions(),
   async session(ref) {
     const path = ref.includes("/") ? resolveSessionPath(ref) : await pathOfId(ref);
-    if (!path) return null;
+    // A compressed archived chat, by its kept row (§app.session-list/archive-compression): the Overseer reads it;
+    // every act on it goes through a route, which refuses it.
+    if (!path) return ref.includes("/") ? null : (compressedRowOfId(ref) ?? null);
     const rt = await getModelRuntime().catch(() => null);
-    return getSessionSummary(path, rt ? (r) => contextWindow(r, rt) : undefined);
+    return (await getSessionSummary(path, rt ? (r) => contextWindow(r, rt) : undefined)) ?? compressedRowAt(path) ?? null;
   },
   digest: () => attentionForWire(),
   // An archived chat compressed reads through its checked unpacked copy (§app.session-list/archive-compression).
@@ -777,7 +780,7 @@ export async function renderPeerRead(
   opts: { from?: string; items?: number; chars?: number; offset?: number } = {},
   redactor: () => Redactor = serverRedactor,
 ): Promise<PeerLinkRead> {
-  const s = await getSessionSummary(path);
+  const s = (await getSessionSummary(path)) ?? compressedRowAt(path);
   const title = s?.title ?? "Untitled";
   const items = await allRows(await readablePath(path));
   const offset = opts.offset !== undefined && Number.isInteger(opts.offset) && opts.offset >= 0 ? opts.offset : undefined;

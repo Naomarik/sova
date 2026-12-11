@@ -25,7 +25,7 @@ after(() => rmSync(scratch, { recursive: true, force: true }));
 const { buildApp } = await import("../app");
 const { app } = buildApp({ extensionEntriesOf: async () => [] });
 const { compressChat } = await import("./compress");
-const { storeFile } = await import("./store");
+const { compressedRowAt, compressedRowOfId, storeFile } = await import("./store");
 const { readablePath, readsDir, sweepReads, CompressedReadError } = await import("./read");
 const { allRows } = await import("../transcript-rows");
 const { getSessionSummary, listedSession, listedSessionAt } = await import("../sessions-index");
@@ -147,14 +147,15 @@ for (const kind of ["files", "home"] as const) {
       assert.deepEqual((await get("/api/transcript", { path })).body, before.whole, "the whole branch");
     });
 
-    test("the Overseer's lookups find it by id and path, and its rows read whole (each Overseer read resolves readablePath first)", async () => {
-      assert.equal(await pathOfId(id), path);
-      const s = await getSessionSummary(path);
-      assert.equal(s?.compressed, true);
-      assert.equal(s?.id, id);
-      assert.equal((await listedSession(id))?.path, path, "session_read's lookup by id");
-      assert.equal((await listedSessionAt(path))?.compressed, true);
-      assert.deepEqual(await allRows(await readablePath(path)), before.overseer);
+    test("the reads find it by id and path through their own opt-in; the shared lookups every writer uses still don't", async () => {
+      assert.equal(compressedRowOfId(id)?.path, path);
+      assert.equal(compressedRowAt(path)?.compressed, true);
+      assert.deepEqual(await allRows(await readablePath(path)), before.overseer, "the Overseer's rows (host.transcript reads through readablePath)");
+      // A send, a label, a queue wake… resolve through these: they find nothing, as before compression was readable.
+      assert.equal(await pathOfId(id), null);
+      assert.equal(await getSessionSummary(path), null);
+      assert.equal(await listedSession(id), undefined);
+      assert.equal(await listedSessionAt(path), undefined);
     });
 
     if (kind === "home")

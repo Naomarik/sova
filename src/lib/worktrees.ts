@@ -153,7 +153,7 @@ export function worktreesSummary(rows: (Pick<SessionWorktreeInfo, "status"> & Pa
     §tools.spec/kept-check): "9 of the promises its files carry were checked before this branch; 4 have no kept check."
     (one checked: "1 of the promises … was"; one unchecked: "1 has"). A 0 leaves its clause out, and neither number
     leaves no line. A caution only: it never holds, delays or reorders a Land, and adds no step or question. */
-export function specFreshnessLine(f: Pick<WorktreeReadiness, "specFreshness"> | undefined): string | undefined {
+export function specFreshnessLine(f: { specFreshness?: WorktreeReadiness["specFreshness"] } | undefined): string | undefined {
   const s = f?.specFreshness;
   if (!s) return undefined;
   const parts: string[] = [];

@@ -14,7 +14,7 @@ import { BranchSummaryView } from "./BranchSummary";
 import { ActionMenu } from "./ActionMenu";
 import type { LandHow, MergeUnclear } from "../../shared/merge-queue";
 import { Icon, trapFocus } from "./ui";
-import { canReviewChanges, specFreshnessLine } from "../lib/worktrees";
+import { canReviewChanges } from "../lib/worktrees";
 import { placeOf, queueLinksOf } from "../lib/branch-place";
 import { BranchPlaceLine } from "./BranchPlaceLine";
 import { ReviewChangesButton } from "./ReviewChanges";
@@ -515,7 +515,7 @@ export function WorktreeQueueRow(props: {
         <Show when={discard.partial()}>{(m) => <p class="list-meta wt-queue-error" role="alert">{m()}</p>}</Show>
       </div>
       {/* A confirm replaces the row's actions while it is open. */}
-      <LandConfirms confirm={confirm} branch={w().branch} ahead={w().mergeStats?.ahead} target={w().mergeProject?.target} how={w().mergeProject?.how} place={placeOf(w())} drafts={onlyDrafts()} busy={busy()} onLand={doLand} discard={discard} caution={row().mark?.caution} decided={row().decision ? { strict: w().queue?.order === "strict" } : undefined} firstLine={dry() && runsFirst(dry()) && !row().decision ? landFirstLine(dry()!.commit, dry()!.why) : undefined} specLine={specFreshnessLine(w().readiness)} />
+      <LandConfirms confirm={confirm} branch={w().branch} ahead={w().mergeStats?.ahead} target={w().mergeProject?.target} how={w().mergeProject?.how} place={placeOf(w())} drafts={onlyDrafts()} busy={busy()} onLand={doLand} discard={discard} caution={row().mark?.caution} decided={row().decision ? { strict: w().queue?.order === "strict" } : undefined} firstLine={dry() && runsFirst(dry()) && !row().decision ? landFirstLine(dry()!.commit, dry()!.why) : undefined} specLine={row().mark?.spec} />
       <Show when={confirm.ask() === "remove"}>
         <LandConfirmBox
           label={`Remove ${w().branch}`}

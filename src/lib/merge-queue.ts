@@ -5,7 +5,7 @@
 import type { SessionSummary, SessionWorktreeInfo, WorktreeReadiness } from "../../shared/protocol";
 import { newerWords, ordinal, type BranchPlace, type LandHow, type MergeReady } from "../../shared/merge-queue";
 import { clockTime, relativeTime } from "../../pi-config/extensions/stamp/format.ts";
-import { readinessChip } from "./worktrees";
+import { readinessChip, specFreshnessLine } from "./worktrees";
 import type { MergeEntry, MergeNote, MergeProjectInfo, MergeQueueView, MergeRun, RunStep, WorktreeQueueInfo } from "./merge-queue-types";
 import { requestChip, requestReason } from "./merge-queue-requests";
 import { DECISION_LABEL, STANDING_LINE, answeredInChat, decisionActions, openDecision, standingWords, type CardDecision, type StandingFacts } from "./merge-standing";
@@ -234,7 +234,9 @@ export function readyRowLines(r: Pick<MergeReady, "ahead" | "worktree" | "branch
   const t: MarkReading | undefined = trees?.find((x) => x.path === r.worktree) ?? trees?.find((x) => x.branch === r.branch);
   // The entry speaks for the mark and the blocker: the list is read at its commit.
   const { mark: _m, notReady: _n, ...facts } = t ?? ({ state: "ready" } as MarkReading);
-  return markLines({ ...facts, ...(r.mark ? { mark: r.mark } : {}), ...(r.notReady ? { notReady: r.notReady } : {}) }, r.ahead);
+  const spec = specFreshnessLine(t);
+  const lines = markLines({ ...facts, ...(r.mark ? { mark: r.mark } : {}), ...(r.notReady ? { notReady: r.notReady } : {}) }, r.ahead);
+  return spec ? { ...lines, spec } : lines;
 }
 
 /** The readiness readings a chat recorded by id holds (a worker's, then its top chat's), among `sessions`. */
@@ -625,7 +627,8 @@ function markOf(key: RowKey, w: QueueRowInput): Pick<QueueRow, "mark" | "reason"
   if (!r || !MARKED_ROWS.includes(key)) return {};
   // An older server's Ready to land carries no mark: its finished reading stands as the chat's say-so at that commit.
   const said = !r.mark && r.landing?.state === "ready" ? { ...r, mark: { commit: r.landing.commit, at: 0 } } : r;
-  const mark = markLines(said, w.mergeStats?.ahead);
+  const spec = specFreshnessLine(said);
+  const mark = { ...markLines(said, w.mergeStats?.ahead), ...(spec ? { spec } : {}) };
   // Landing specs keeps its own line: why the drafts don't fit.
   return key === "ready" || key === "landing-specs" || !mark.notReady ? { mark } : { mark, reason: mark.notReady };
 }

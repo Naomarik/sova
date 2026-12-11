@@ -3,6 +3,7 @@
 // shapes are the queue's (shared/merge-queue.ts) and the release's (shared/release.ts); the store that feeds this is
 // lib/landing-bar-store.ts, the drawing components/LandingBar.tsx.
 import { heldDryRunLabel } from "./dry-run";
+import { approvedAfterWords, heldByWords, heldRemovedWords, UNTIL_LANDS } from "./land-order";
 import { WAITING_FOR_USER, entryStateWords, type MergeEntry, type MergeQueueView, type MergeRun, type RunStep } from "../../shared/merge-queue";
 import type { ReleaseRecord, ReleaseStep } from "../../shared/release";
 import type { LandingQueueCut, LandingReleaseCut } from "../../shared/merge-queue";
@@ -39,8 +40,8 @@ export interface LandingSegment {
   progress?: number;
 }
 /** What the bar is about, most urgent first (a10). */
-export type LandingKind = "release-needs" | "merge-needs" | "release" | "landing" | "paused" | "done";
-const RANK: Record<LandingKind, number> = { "release-needs": 0, "merge-needs": 1, release: 2, landing: 3, paused: 4, done: 5 };
+export type LandingKind = "release-needs" | "merge-needs" | "release" | "landing" | "paused" | "held" | "done";
+const RANK: Record<LandingKind, number> = { "release-needs": 0, "merge-needs": 1, release: 2, landing: 3, paused: 4, held: 4, done: 5 };
 
 /** The one short count at the row's end: "+2", read out as its label ("2 in line", "2 waiting for the release"). */
 export interface LandingCount {
@@ -60,7 +61,7 @@ export type AnsweredEntry = Pick<MergeEntry, "id" | "branch" | "commit" | "state
     confirm), or a link to the tab that does it. */
 export type LandingAction =
   | { kind: "resume"; label: "Resume Queue"; root: string }
-  | { kind: "answer"; label: string; answer: DecisionAction; root: string; entry: AnsweredEntry; confirm: { title: string; line: string; confirm: string }; aria: string; primary?: true }
+  | { kind: "answer"; label: string; answer: DecisionAction; root: string; entry: AnsweredEntry; confirm: { title: string; line: string; confirm: string }; aria: string; primary?: true; /** The words once it went through, when the answer's own words say less (the held line's Remove: who starts next). */ done?: string }
   | { kind: "continue"; label: "Continue"; root: string; release: string; step: string; stepLabel: string }
   | { kind: "retry"; label: "Retry Step"; root: string; release: string; step: string; stepLabel: string }
   | { kind: "link"; label: string; href: string; primary?: true; place?: true; aria?: string };
@@ -302,9 +303,43 @@ const waitingCount = (q: LandingQueueCut | null): LandingCount | undefined => {
   return n ? { text: `+${n}`, label: `${n} in line` } : undefined;
 };
 
-/** Next branches in line with their estimates (a3). */
+/** Next branches in line with their estimates (a3); held behind a strict branch, what they wait for instead. */
 function nextLines(q: LandingQueueCut): LandingLine[] {
-  return q.waiting.slice(0, 3).map((e) => ({ text: `Next: ${e.branch}${e.eta && e.eta.startsInMs > 0 ? ` · starts in ~${mins(e.eta.startsInMs)}` : ""}` }));
+  return q.waiting.slice(0, 3).map((e) => ({ text: `Next: ${e.branch}${e.heldBy ? ` · ${heldByWords(e.heldBy)}` : e.eta && e.eta.startsInMs > 0 ? ` · starts in ~${mins(e.eta.startsInMs)}` : ""}` }));
+}
+
+/** The line held behind a strict branch out of line (§app.merge-queue/landing-bar-states): "Holding · {branch}",
+ *  what it waits for, the branches it holds, and Remove from Queue, which frees the line at once (after one confirm). */
+function heldBar(p: LandingProjectInput, q: LandingQueueCut, h: NonNullable<LandingQueueCut["held"]>): LandingProjectBar {
+  const next = q.waiting[0]?.branch;
+  const entry: AnsweredEntry = { id: h.entry, branch: h.branch, commit: "", state: "with-chat" };
+  const remove: LandingAction = {
+    kind: "answer",
+    label: "Remove from Queue",
+    answer: "remove",
+    root: p.root,
+    entry,
+    confirm: { title: `Remove ${h.branch} from the merge queue?`, line: `Its branch, folder, commits and drafts stay.${next ? ` The line goes on: ${next} starts next.` : ""}`, confirm: "Remove from Queue" },
+    aria: `Remove ${h.branch} from the merge queue`,
+    done: heldRemovedWords(h.branch, next),
+  };
+  const title = `Holding · ${h.branch}`;
+  const waits = `${approvedAfterWords(h.waiting)} ${UNTIL_LANDS}`;
+  return {
+    project: p.id,
+    name: p.name,
+    kind: "held",
+    tone: "warn",
+    icon: "clock",
+    title,
+    sub: stripDot(h.waitsFor),
+    count: waitingCount(q),
+    segments: [],
+    lines: [{ text: `It runs next once it's fixed; ${waits}.` }, ...nextLines(q), ...needsYouOf(q).map((e) => needsLine(e, p.id))],
+    peek: [{ text: approvedAfterWords(h.waiting) }],
+    actions: [remove, ...(h.session ? [branchChat(h.session)] : []), queue(p.id)],
+    oneLine: `${p.name} · ${title}`,
+  };
 }
 
 function landingBar(p: LandingProjectInput, q: LandingQueueCut, run: MergeRun, now: number): LandingProjectBar {
@@ -715,6 +750,7 @@ export function projectBar(p: LandingProjectInput, now: number, seen: ReadonlyMa
     if (run) return landingBar(p, q, run, now);
     if (q.trialNow) return dryRunBar(p, q, q.trialNow);
     if (q.state === "paused" || q.invalid) return pausedBar(p, q);
+    if (q.held) return heldBar(p, q, q.held);
     const done = doneBar(p, q, now, seen, out.shown);
     if (lastRel && (!done || at(rv?.last?.publish?.at) >= at(q.recent[0]?.entry.landed?.at))) return lastRel;
     return done;

@@ -116,10 +116,12 @@ export function queueStages(m: SetupMap, health?: MergeQueueHealth | null, scan:
     id: "approve",
     name: "Approved",
     line: "You press Land, or type “land it” in the branch’s chat. The approval pins that commit and its spec drafts.",
-    rule: "Only your Land, or your own words in the branch’s chat, puts a branch in line. Branches land one at a time, in the order approved.",
+    rule: "Only your Land, or your own words in the branch’s chat, puts a branch in line. Branches land one at a time, in the order approved. One that needs a fix lets the others pass while its chat fixes it; one landed in strict order holds everything approved after it until it lands or you remove it.",
     facts: [
       { label: "Trigger", value: "Your Land on a finished branch." },
       { label: "In line", value: "One branch at a time, oldest approval first." },
+      { label: "Order", value: "Let others pass (Land), or strict order (Land in Strict Order): nothing approved after it starts until it lands or you remove it." },
+      { label: "Several at once", value: "One go-ahead in a chat may queue several of its branches, in order or in any order, all or none." },
       { label: "Covers", value: "The fixes its chat makes for the queue’s requests, once the merge thread checks each." },
     ],
   });
@@ -406,7 +408,8 @@ export function eventTitle(e: QueueEvent): string {
     case "review":
       return e.what === "kit-changed" ? "This branch changed its own review" : e.what === "fixed" ? "Reviewer fixed it" : e.what === "verdict" ? "Review verdict" : "Review started";
     case "note":
-      return "Note";
+      // A chat's reorder of its own waiting branches (strict order a8): its why says who moved what.
+      return e.note === "reordered" ? "Reordered" : "Note";
     default:
       return String((e as { kind: string }).kind).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
   }

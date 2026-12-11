@@ -35,6 +35,9 @@ import { sovaNamedKind } from "../../shared/fixed-names";
 
 type Tool = ToolSpec;
 
+/** The merge verbs no agent's tool lists: Land All (merge.add-set) is the user's own click in the Worktrees box alone. */
+const USER_ONLY_MERGE_VERBS: readonly string[] = ["merge.add-set"];
+
 /** The rows of the contract's param table the tools take, in its order. */
 const TOOL_PARAMS = VERB_PARAMS.filter((p) => p.tool && !p.mergeOnly);
 
@@ -45,7 +48,7 @@ export function mergeToolParams() {
   return {
     type: "object",
     properties: {
-      verb: { type: "string", enum: [...MERGE_VERBS], description: "The merge verb." },
+      verb: { type: "string", enum: MERGE_VERBS.filter((v) => !USER_ONLY_MERGE_VERBS.includes(v)), description: "The merge verb." },
       ...Object.fromEntries(rows.map((p) => [p.tool!.name, toolSchema(p, false)])),
     },
     required: ["verb"],
@@ -88,7 +91,8 @@ const PARAMS = paramsOf([...VERBS, ...DEPLOY_VERBS], false);
     extends, resolves and retries; a run's reviewer posts merge.review). */
 const SESSION_PARAMS = (() => {
   // release.note is the operator's alone (the Releases tab): no chat's tool lists it.
-  const p = paramsOf([...VERBS, ...DEPLOY_VERBS, ...MERGE_VERBS, ...RELEASE_VERBS.filter((v) => v !== "release.note")], false);
+  // merge.add-set (Land All) is the user's own click alone, too.
+  const p = paramsOf([...VERBS, ...DEPLOY_VERBS, ...MERGE_VERBS.filter((v) => !USER_ONLY_MERGE_VERBS.includes(v)), ...RELEASE_VERBS.filter((v) => v !== "release.note")], false);
   const merge = VERB_PARAMS.filter((r) => r.tool && (r.mergeOnly || r.releaseOnly));
   return { ...p, properties: { ...p.properties, ...Object.fromEntries(merge.map((r) => [r.tool!.name, toolSchema(r, false)])) } };
 })();

@@ -234,7 +234,8 @@ export function behindWords(target: string, behind: number | undefined): string 
 
 /** The tab's opening sentence: what happens to a branch after its checks, by the way in effect. */
 export function introWords(target: string, how: LandHow | undefined): string {
-  const head = `One branch at a time, in order. Each is merged onto ${target} in a separate copy and checked there; `;
+  // The two orders a Land keeps (strict order): one sentence, before what happens to each branch.
+  const head = `One branch at a time, in the order approved: one that needs a fix lets the others pass, unless you landed it in strict order. Each is merged onto ${target} in a separate copy and checked there; `;
   switch (how ?? "local") {
     case "local":
       return `${head}${target} then moves to exactly that commit.`;

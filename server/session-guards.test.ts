@@ -104,6 +104,13 @@ describe("one row in full (items 1)", () => {
     assert.deepEqual(s.text.split("\n").slice(1), ["(row 2 of 3; next: from start, offset 2)", `ASSISTANT: ${long}`, "<<end of untrusted content>>"]);
   });
 
+  test("a page the budget leaves one row, longer than the budget, cuts it as a one-row read does and says so", () => {
+    const s = read(items, { items: 3, chars: 500, offset: 1 });
+    const [, head, body] = s.text.split("\n");
+    assert.equal(head, `(row 2 of 3; 1 more didn't fit 500 characters; cut at 500 of its ${(11 + long.length).toLocaleString("en-US")} characters, chars up to 12000 reads more; next: from start, offset 2)`);
+    assert.equal(body, `ASSISTANT: ${long.slice(0, 500 - 12)}…`);
+  });
+
   test("past the budget it is cut, with a line saying how much there is", () => {
     const s = read(items, { items: 1, chars: 1000, offset: 1 });
     const [, head, body] = s.text.split("\n");

@@ -149,12 +149,16 @@ export function renderTranscript(
   if (n === 0) return { text: wrap("(nothing to show)"), from: a, total: 0 };
   if (a >= n) return { text: wrap(`(nothing past row ${n} of ${n})`), from: a, total: n };
   const next = (b: number) => (b < n ? `; next: from start, offset ${b}` : "");
+  /** A row past the budget: its start, and the header's line saying how much of it there is. */
+  const cutRow = (i: number) => {
+    const row = whole[i]!;
+    if (row.length <= opts.chars) return { body: row, note: "" };
+    const note = `; cut at ${num(opts.chars)} of its ${num(row.length)} characters${opts.chars < 12000 ? ", chars up to 12000 reads more" : ""}`;
+    return { body: `${row.slice(0, opts.chars - 1)}…`, note };
+  };
   if (size === 1) {
     // One row, whole up to the budget (a long reply from the middle, quoted exactly).
-    const row = whole[a]!;
-    const cut = row.length > opts.chars;
-    const body = cut ? `${row.slice(0, opts.chars - 1)}…` : row;
-    const note = cut ? `; cut at ${num(opts.chars)} of its ${num(row.length)} characters${opts.chars < 12000 ? ", chars up to 12000 reads more" : ""}` : "";
+    const { body, note } = cutRow(a);
     return { text: wrap(`(row ${a + 1} of ${n}${note}${next(a + 1)})`, body), from: a, total: n };
   }
   let b = Math.min(n, a + size);
@@ -169,8 +173,11 @@ export function renderTranscript(
   }
   const fit = dropped ? `; ${dropped} more didn't fit ${num(opts.chars)} characters` : "";
   const earlier = tail && a > 0 ? `; earlier: from start, offset ${Math.max(0, a - size)}` : "";
-  const head = `(rows ${a + 1}–${b} of ${n}${fit}${earlier}${next(b)})`;
-  return { text: wrap(head, lines.slice(a, b).join("\n").slice(0, opts.chars)), from: a, total: n };
+  // One row left that is itself past the budget: cut as a one-row read cuts it, saying so.
+  const lone = b - a === 1 && lines[a]!.length > opts.chars ? cutRow(a) : null;
+  const rows = b - a === 1 ? `row ${a + 1}` : `rows ${a + 1}–${b}`;
+  const head = `(${rows} of ${n}${fit}${lone?.note ?? ""}${earlier}${next(b)})`;
+  return { text: wrap(head, lone ? lone.body : lines.slice(a, b).join("\n")), from: a, total: n };
 }
 
 /**

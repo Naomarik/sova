@@ -13,7 +13,7 @@
  * The answer's paths are put back by replacing the copy's folder (or each copied file's path) as a string: a copy's
  * path (`<state root>/compressed-reads/<id>/<hash>/…`) can't be part of any other.
  *
- * Left to their own routes: Clean Up (deletes it), Archive/Unarchive (Unarchive is the one unpack in place, Archive
+ * Left to their own routes: Clean Up (deletes it), a Transport's start (refuses it in its own words), Archive/Unarchive (Unarchive is the one unpack in place, Archive
  * of it is refused), and the transcript's reads (GET /api/transcript, /api/transcript/tool, which read through
  * readablePath). Free while nothing is compressed (the store is checked first, from memory).
  */
@@ -24,8 +24,10 @@ import { CompressedReadError, viewOf } from "./read";
 import { compressedAt, compressedChats, compressedRows, type CompressedChat } from "./store";
 import { type CompressedView, endView, withView } from "./view";
 
-/** The routes that may name a compressed chat and handle it themselves. */
+/** The routes that may name a compressed chat and handle it themselves: Clean Up, Archive/Unarchive, and a Transport's
+    start, which refuses it with its own sentence ("A compressed chat can't be transported.", §app.transport). */
 const ALLOWED = new Set(["/api/sessions/cleanup", "/api/sessions/archive"]);
+const OWN_ACTS = new Set(["POST /api/transport"]);
 const READS = new Set(["/api/transcript", "/api/transcript/tool"]);
 /** The largest JSON body read for a path. */
 const BODY_CAP = 64 * 1024;
@@ -118,7 +120,7 @@ async function readThrough(c: Context, e: CompressedChat, next: () => Promise<vo
 
 export function compressedGuard(): MiddlewareHandler {
   return async (c, next) => {
-    if (compressedRows().size === 0 || ALLOWED.has(c.req.path)) return next();
+    if (compressedRows().size === 0 || ALLOWED.has(c.req.path) || OWN_ACTS.has(`${c.req.method} ${c.req.path}`)) return next();
     const read = c.req.method === "GET" || c.req.method === "HEAD";
     if (read && READS.has(c.req.path)) return next();
     const named = new Map<string, CompressedChat>();

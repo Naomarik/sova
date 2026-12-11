@@ -318,6 +318,9 @@ export async function startTransport(b: StartBody): Promise<{ ok: true; tid: str
   const c = await d.chat(b.path);
   if (!c) return { ok: false, status: 404, error: "Session file not found" };
   if (b.mode !== "move" && b.mode !== "copy") return { ok: false, status: 400, error: "mode is move or copy" };
+  // A compressed chat (a Moved chat's safety copy included) is refused before any device is picked, in the
+  // dialog's own words (chatRefusal: a Moved row's first).
+  if (c.compressed) return { ok: false, status: 409, error: (await chatRefusal(c, { trees: [], own: null, owned: new Set() }))! };
   const peer = d.peers().find((p) => p.id === b.peer);
   if (!peer) return { ok: false, status: 400, error: "Pick one of your devices." };
   const t = await chatTrees(c);

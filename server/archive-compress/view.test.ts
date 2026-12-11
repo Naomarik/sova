@@ -76,7 +76,6 @@ const READS = (path: string, id: string): string[] => {
     `/api/playbook-runs?path=${p}`,
     `/api/claude/accounts?path=${p}`,
     `/api/baton?path=${p}`,
-    `/api/transport/preview?path=${p}`,
     `/api/sessions/profile-switch?path=${p}`,
     `/api/merge-queue/cards?session=${id}`,
     `/api/merge-queue/run-logs?session=${id}`,
@@ -248,6 +247,30 @@ describe("inside a read of a compressed chat", () => {
       await assert.rejects(withView(held.view, () => acquireChatHandle(held.view.conversation)), /That session is archived; unarchive it first\./);
     } finally {
       held.release();
+    }
+  });
+});
+
+describe("a Transport of a compressed chat", () => {
+  test("the dialog and the start both refuse it in their own words; nothing of it changes", async () => {
+    for (const [kind, id] of [["files", "019a0000-0000-7000-8000-0000000f4001"], ["home", "019a0000-0000-7000-8000-0000000f4002"]] as const) {
+      const chat = await archivedChat(kind, id);
+      await compress(chat.path);
+      const was = everything();
+      const preview = await call("GET", `/api/transport/preview?path=${encodeURIComponent(chat.path)}`);
+      assert.equal(preview.status, 200, preview.body);
+      assert.equal(JSON.parse(preview.body).refusal, "A compressed chat can't be transported.", `${kind}: the dialog`);
+      // The guard leaves the start to its route (it answers its own page-only refusal here, never the archived one)…
+      const routed = await call("POST", "/api/transport", { path: chat.path, mode: "move", peer: "nobody" });
+      assert.equal(routed.status, 403, routed.body);
+      assert.match(JSON.parse(routed.body).error, /Only you start a transport/);
+      // …and the start itself, as the page's click reaches it, refuses it in the dialog's words.
+      const { startTransport } = await import("../transport/source");
+      const start = await startTransport({ path: chat.path, mode: "move", peer: "nobody" } as Parameters<typeof startTransport>[0]);
+      assert.deepEqual(start, { ok: false, status: 409, error: "A compressed chat can't be transported." }, `${kind}: the start`);
+      assert.equal(existsSync(chat.path), false);
+      assert.ok(compressedChats()[id]);
+      assert.deepEqual(everything(), was, `${kind}: nothing written`);
     }
   });
 });

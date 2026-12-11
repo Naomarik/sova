@@ -7,6 +7,7 @@ import type { TmpAttachment } from "../shared/protocol";
 import { ATTACHMENT_TAIL, findTmpImagePaths, HOME_ATTACHMENT_TAIL, isPiClipboardName, SESSION_ID, TMP_IMAGE_PATH } from "../shared/tmp-paths";
 import { homeDirOf } from "./chat-homes/records";
 import { homesRoot, rebaseHomePath } from "./chat-homes/root";
+import { currentView } from "./archive-compress/view";
 
 // Image paths named in transcript text (pi's TUI pastes a clipboard image by writing it to /tmp
 // and inserting the path as text; replies, tool output and subagent reports then quote it). We
@@ -148,6 +149,13 @@ function placeOf(p: string): { real: string | null; depth: number } | null {
   const r = roots();
   const tail = under(p, r.root) ?? under(p, r.real);
   if (tail !== null) return ATTACHMENT_TAIL.test(tail) ? { real: r.real, depth: 2 } : null;
+  // A compressed chat's home copy, inside the read that reads it (server/archive-compress/view.ts): its folder's parent
+  // stands for the homes root.
+  const viewed = currentView()?.home?.copy;
+  if (viewed) {
+    const vtail = under(p, dirname(viewed));
+    if (vtail !== null) return HOME_ATTACHMENT_TAIL.test(vtail) ? { real: dirname(viewed), depth: 4 } : null;
+  }
   const h = roots(homesRoot());
   const htail = under(p, h.root) ?? under(p, h.real);
   return htail !== null && HOME_ATTACHMENT_TAIL.test(htail) ? { real: h.real, depth: 4 } : null;

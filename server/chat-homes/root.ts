@@ -17,6 +17,7 @@ import { devNull, homedir, hostname } from "node:os";
 import { basename, dirname, isAbsolute, join, resolve, sep } from "node:path";
 import { chatStateRoot } from "../state-root";
 import { readStore, type StoreParse, writeJsonStore } from "../state-file";
+import { belowViewHome, viewHome } from "../archive-compress/view";
 import { appendChange, onChanges, pollChanges } from "./changes";
 
 /** The override's name (harnesses and hermetic copies set it for a server). */
@@ -228,9 +229,9 @@ export function homesRootAvailable(): boolean {
 }
 
 /** A chat's home folder. String only. */
-export const chatHome = (id: string): string => join(homesRoot(), id);
+export const chatHome = (id: string): string => viewHome(id) ?? join(homesRoot(), id);
 /** A home's flat conversations folder: every conversation of the chat, under pi's own file names. */
-export const homeSessionsDir = (id: string): string => join(homesRoot(), id, "sessions");
+export const homeSessionsDir = (id: string): string => join(chatHome(id), "sessions");
 
 /** A session id that may name a home folder: pi's own id alphabet, no dots at the ends, no separators. */
 const ID_RE = /^[A-Za-z0-9](?:[A-Za-z0-9_-]*[A-Za-z0-9])?$/;
@@ -238,6 +239,9 @@ export const isHomeId = (id: string): boolean => ID_RE.test(id) && id.length <= 
 
 /** The path's parts below the homes root, or null when it isn't inside it. String only. */
 function below(p: string): string[] | null {
+  // A compressed chat's home copy, inside the read request that reads it (server/archive-compress/view.ts).
+  const viewed = belowViewHome(p);
+  if (viewed) return viewed;
   const root = homesRoot();
   if (!p.startsWith(root + sep)) return null;
   return p.slice(root.length + 1).split(sep);
@@ -257,7 +261,7 @@ export function isHomeSessionFile(p: string): boolean {
 
 /** The home holding a conversation file (`<homes>/<id>/sessions/<file>.jsonl`), or null. String only. */
 export function homeOfSessionFile(p: string): string | null {
-  return isHomeSessionFile(p) ? join(homesRoot(), homeIdOfPath(p)!) : null;
+  return isHomeSessionFile(p) ? chatHome(homeIdOfPath(p)!) : null;
 }
 
 /** Every home's `sessions/` folder, for the session feed's scoped watch (§app.session-list/live-watch-scope). */
@@ -324,6 +328,8 @@ export const homeIo = { manifestReads: 0 };
  */
 export function hasHome(id: string): boolean {
   if (!isHomeId(id)) return false;
+  // Never kept: the copy is a home only for the read request that reads it.
+  if (viewHome(id)) return true;
   const set = known();
   if (set.has(id)) return true;
   const no = notHome();

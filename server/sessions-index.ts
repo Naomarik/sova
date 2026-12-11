@@ -86,6 +86,7 @@ import { compressedAt, compressedRows } from "./archive-compress/store";
 import { allMoved, movedOf } from "./transport/moved";
 import { compressChat, deleteCompressed } from "./archive-compress/compress";
 import { idlePeriod, noteCall } from "./idle-readout";
+import { currentView, viewConversation } from "./archive-compress/view";
 
 /**
  * What another layer adds to the list (organizations: a baton session's `baton`, an org session's `org`), and
@@ -1167,6 +1168,9 @@ export const lastListedRows = (): ReadonlyMap<string, SessionSummary> => lastRow
  * files share, or a file whose header names another id, still takes a whole listing.
  */
 export async function listedSession(id: string): Promise<SessionSummary | undefined> {
+  // A compressed chat read through its copy, inside the read that reads it (server/archive-compress/view.ts).
+  const viewed = viewConversation(id);
+  if (viewed) return (await getSessionSummary(viewed)) ?? undefined;
   const listed = (): Promise<SessionSummary | undefined> => listSessions().then((all) => all.find((s) => s.id === id));
   if (handOut() || sharedIds().has(id)) return listed();
   let path = indexedSessionPaths().get(id);
@@ -1181,6 +1185,8 @@ export async function listedSession(id: string): Promise<SessionSummary | undefi
 
 /** The same by file path: the row `listSessions().find((s) => s.path === path)` gives. */
 export async function listedSessionAt(path: string): Promise<SessionSummary | undefined> {
+  const v = currentView();
+  if (v && path === v.conversation) return (await getSessionSummary(path)) ?? undefined;
   if (handOut()) return listSessions().then((all) => all.find((s) => s.path === path));
   if (!listedPlace(path)) return undefined;
   return (await listedRowOf(path)) ?? undefined;
@@ -1189,6 +1195,8 @@ export async function listedSessionAt(path: string): Promise<SessionSummary | un
 /** A session file's path for `id`, as a listing would find it, with no row built: the id index,
     else the id in the file names. Undefined when no listed file has it. */
 export async function sessionPathOfId(id: string): Promise<string | undefined> {
+  const viewed = viewConversation(id);
+  if (viewed) return viewed;
   const hit = indexedSessionPaths().get(id);
   if (hit && listedPlace(hit) && existsSafe(hit)) return hit;
   return (await listSessionFiles()).find((p) => idOf(p) === id);

@@ -97,7 +97,7 @@ async function unpackFiles(e: CompressedChat): Promise<string> {
 }
 
 /** A path inside `root` for an archive's entry name, or null for one that would leave it. */
-function inside(root: string, name: string): string | null {
+export function entryPath(root: string, name: string): string | null {
   const rel = name.replace(/\/$/, "");
   if (!rel || isAbsolute(rel) || rel.split("/").some((s) => s === ".." || s === "")) return null;
   const p = normalize(join(root, ...rel.split("/")));
@@ -125,7 +125,7 @@ async function unpackHomeNow(e: CompressedChat): Promise<string> {
         archiveSize += c.length;
       },
       onStart: (x) => {
-        const p = inside(tmp, x.name);
+        const p = entryPath(tmp, x.name);
         if (p && links.some((l) => p.startsWith(l + sep))) throw new UnpackError(`${x.name} is under a link; nothing was unpacked.`);
         if (!p) throw new UnpackError(`${x.name} would leave the chat's home; nothing was unpacked.`);
         if (x.name.endsWith("/")) {
@@ -204,4 +204,4 @@ export function unpackChat(id: string): Promise<string> {
 const unpacking = new Map<string, Promise<string>>();
 
 /** Tests only. */
-export const insideForTests = inside;
+export const insideForTests = entryPath;

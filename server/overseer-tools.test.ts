@@ -17,6 +17,7 @@ process.env.PI_CODING_AGENT_DIR = agentDir;
 const { concurrencyRefusal, overseerTools, renderTranscript, TurnLimits, BUILTIN_ALLOWED, SANDBOX_LOWER_REFUSAL, SANDBOX_LOWER_CREATE_REFUSAL } = await import("./overseer-tools");
 const { buildOverseerTools, countRunning, renderOverseerPrompt, briefDecision, BRIEF_MIN_GAP_MS, BRIEF_REPEAT_MS } = await import("./overseer");
 const { DEFAULT_CAPS, readOverseerSettings } = await import("./overseer-store");
+const { COMPRESSED_REFUSAL } = await import("./archive-compress/store");
 const { disposeAllChats } = await import("./chat-manager");
 const { historyOf } = await import("./harness/pi/reader");
 const { stateViewOf } = await import("./harness/pi/state");
@@ -314,6 +315,36 @@ describe("Brief me", () => {
     // Badge-only mode keeps the baseline current, so switching to brief later does not dump old blockers.
     const badge = briefDecision({ ...base, proactivity: "badge", current: ["old"], announced });
     assert.deepEqual(briefDecision({ ...base, current: ["old"], announced: badge.announced }).brief, []);
+  });
+});
+
+describe("a compressed chat takes no act (§app.session-list/archive-compression)", () => {
+  test("sova_send, sova_set_session and archiving refuse it with the one sentence before any route; unarchiving reaches the route", async () => {
+    const calls: string[] = [];
+    const row = { id: "z", path: "/s/z.jsonl", title: "Old work", archived: true, compressed: true } as SessionSummary;
+    const host = {
+      request: async (path: string) => {
+        calls.push(path);
+        return Response.json({ ok: true });
+      },
+      overseerId: () => "ov",
+      confirmed: () => null,
+      caps: () => DEFAULT_CAPS,
+      session: async (ref: string) => (ref === "z" ? row : null),
+      attended: () => true,
+    } as unknown as OverseerToolHost;
+    const tools = overseerTools(host, new TurnLimits());
+    const run = (name: string, params: Record<string, unknown>) =>
+      tools.find((t) => t.name === name)!.execute("tc", params as never, undefined, undefined, undefined as never).then(
+        (r) => (r.content[0] as { text: string }).text,
+        (e: Error) => `ERROR: ${e.message}`,
+      );
+    assert.equal(await run("sova_send", { session: "z", text: "wake up" }), `ERROR: ${COMPRESSED_REFUSAL}`);
+    assert.equal(await run("sova_set_session", { session: "z", title: "Renamed" }), `ERROR: ${COMPRESSED_REFUSAL}`);
+    assert.ok((await run("sova_archive", { sessions: ["z"] })).includes(COMPRESSED_REFUSAL));
+    assert.deepEqual(calls, [], "no route asked");
+    assert.match(await run("sova_archive", { sessions: ["z"], archived: false }), /unarchived/);
+    assert.deepEqual(calls, ["/api/sessions/archive"], "Unarchive goes to its route, which unpacks it");
   });
 });
 

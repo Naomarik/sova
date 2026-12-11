@@ -19,7 +19,7 @@ mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 
 const { buildOverseerTools, renderPeerRead } = await import("./overseer");
 const { compressChat } = await import("./archive-compress/compress");
-const { compressedAt } = await import("./archive-compress/store");
+const { COMPRESSED_REFUSAL, compressedAt } = await import("./archive-compress/store");
 const { serverRedactor } = await import("./overseer-redact");
 const { renderTranscript } = await import("./session-guards");
 const { allRows } = await import("./transcript-rows");
@@ -85,9 +85,12 @@ const textOf = (r: { content: { type: string; text?: string }[] }) => r.content.
 const overseerRead = buildOverseerTools().find((t) => t.name === "sova_read_session")!;
 setPowersHost(powersHost);
 const limits = new SessionLimits("reader", undefined, null);
-const profile = { id: "reader", label: "Reader", grant: ["sessions.all"] } as never;
+const profile = { id: "reader", label: "Reader", grant: ["sessions.all", "sessions.message"] } as never;
 const sessionRead = sessionPowersTools({ sessionId: "reader", cwd: "/elsewhere", title: () => "reader", profile, run: new RunState(limits), limits }, () => join(root, "actions.jsonl")).find(
   (t) => t.name === "session_read",
+)!;
+const sessionSend = sessionPowersTools({ sessionId: "reader", cwd: "/elsewhere", title: () => "reader", profile, run: new RunState(limits), limits }, () => join(root, "actions.jsonl")).find(
+  (t) => t.name === "session_send",
 )!;
 const readers = {
   sova_read_session: async (_where: string, p: Record<string, unknown>) => textOf(await overseerRead.execute("tc", p as never, undefined, undefined, undefined as never)),
@@ -183,4 +186,16 @@ describe("a secret is redacted before a row is cut", () => {
       serverRedactor().redact(renderTranscript(await allRows(path), { from: "start", offset: 1, items: 1, chars: p.chars as number, charOffset: p.char_offset as number, title: "T", id }).text);
     await assert.rejects(noPiece(afterCut));
   });
+});
+
+describe("a compressed chat takes no act", () => {
+  for (const where of ["in its home, compressed", "in the older sessions folder, compressed"] as const) {
+    test(`session_send to a chat ${where} refuses with the one sentence; nothing of it changes`, async () => {
+      const { id } = chats[where];
+      const before = untouched(where);
+      await assert.rejects(sessionSend.execute("tc", { session: id, text: "wake up" } as never, undefined, undefined, undefined as never), (err: Error) => err.message === COMPRESSED_REFUSAL);
+      assert.deepEqual(untouched(where), before);
+      assert.equal(existsSync(paths[where]!), false, "never unpacked in place");
+    });
+  }
 });

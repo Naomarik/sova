@@ -2,6 +2,7 @@ import type { HEntry } from "../shared/harness";
 import type { SessionSummary, TranscriptItem } from "../shared/protocol";
 import { alignRowText } from "./align-state";
 import { sourceOf } from "./transcript";
+import { COMPRESSED_REFUSAL } from "./archive-compress/store";
 
 /**
  * Guards every in-process session tool shares: the Overseer's sova_* tools (server/overseer-tools.ts),
@@ -33,8 +34,10 @@ export function sessionRef(raw: unknown): string {
 }
 
 /** The acts' common refusal (the Overseer's resolveWritable): never an Overseer conversation, a
-    TUI-live session or a worker's own session. Null when none applies. */
-export function writableRefusal(s: SessionSummary, self = "you never act on yourself"): string | null {
+    TUI-live session, a worker's own session or a compressed chat, which Sova only reads (an unarchive,
+    `unarchive`, is the one act that reaches its route: unarchiving unpacks it). Null when none applies. */
+export function writableRefusal(s: SessionSummary, self = "you never act on yourself", o: { unarchive?: boolean } = {}): string | null {
+  if (s.compressed && !o.unarchive) return COMPRESSED_REFUSAL;
   if (s.overseer) return `That is an Overseer conversation; ${self}.`;
   if (s.live) return `"${s.title}" is open in a terminal (pid ${s.live.pid}), so it is read-only. Point the user to it instead.`;
   if (s.workerSession) return subagentSessionRefusal(s.title);

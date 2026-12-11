@@ -668,9 +668,9 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
     return s;
   }
   /** For acts: never the Overseer itself, never a TUI-live session, never a worker's own session. */
-  async function resolveWritable(ref: unknown): Promise<SessionSummary> {
+  async function resolveWritable(ref: unknown, o: { unarchive?: boolean } = {}): Promise<SessionSummary> {
     const s = await resolve(ref);
-    const refused = writableRefusal(s);
+    const refused = writableRefusal(s, undefined, o);
     if (refused) throw new Refusal(refused);
     return s;
   }
@@ -1785,7 +1785,7 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
         let okCount = 0;
         for (const id of ids) {
           try {
-            const s = await resolveWritable(id);
+            const s = await resolveWritable(id, { unarchive: !archived });
             // Read and checked before anything changes: a dirty worktree refuses the whole session.
             let plan: WorktreePlan | undefined;
             if (cleanup) {

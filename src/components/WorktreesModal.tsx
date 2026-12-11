@@ -14,7 +14,7 @@ import { BranchSummaryView } from "./BranchSummary";
 import { ActionMenu } from "./ActionMenu";
 import type { LandHow, MergeUnclear } from "../../shared/merge-queue";
 import { Icon, trapFocus } from "./ui";
-import { canReviewChanges } from "../lib/worktrees";
+import { canReviewChanges, specFreshnessLine } from "../lib/worktrees";
 import { placeOf, queueLinksOf } from "../lib/branch-place";
 import { BranchPlaceLine } from "./BranchPlaceLine";
 import { ReviewChangesButton } from "./ReviewChanges";
@@ -203,10 +203,10 @@ export type LandConfirmKind = "land" | "strict" | "specs" | "remove" | "discard"
 export type LandConfirm = ReturnType<typeof createLandConfirm>;
 
 /** The open confirm, if any, for a row whose Land runs `onLand`. */
-export function LandConfirms(props: { confirm: LandConfirm; branch: string; ahead?: number; target?: string; how?: LandHow; place?: string; drafts?: number; busy: boolean; onLand(o?: LandOptions): void; discard?: Discard; /** A setup branch whose head has no passing dry run: the line says it runs first (§app.project-setup/land-gate). */ firstLine?: string; /** The chat's failing check reading: Land's confirm says it again. */ caution?: string; /** A decision's Land: it keeps the order and place it had (`strict`: its approval's). */ decided?: { strict: boolean } }) {
+export function LandConfirms(props: { confirm: LandConfirm; branch: string; ahead?: number; target?: string; how?: LandHow; place?: string; drafts?: number; busy: boolean; onLand(o?: LandOptions): void; discard?: Discard; /** A setup branch whose head has no passing dry run: the line says it runs first (§app.project-setup/land-gate). */ firstLine?: string; /** The promises its changed files carry, checked before this branch (§chat.composer/land-confirm): one line more, a caution that holds nothing. */ specLine?: string; /** The chat's failing check reading: Land's confirm says it again. */ caution?: string; /** A decision's Land: it keeps the order and place it had (`strict`: its approval's). */ decided?: { strict: boolean } }) {
   const words = () => {
     const w = landConfirmWords(props.branch, props.ahead, props.target, props.how, props.place, props.drafts);
-    return props.firstLine ? { ...w, line: props.firstLine } : w;
+    return { ...w, line: [props.firstLine ?? w.line, props.specLine].filter(Boolean).join(" ") };
   };
   return (
     <Switch>
@@ -515,7 +515,7 @@ export function WorktreeQueueRow(props: {
         <Show when={discard.partial()}>{(m) => <p class="list-meta wt-queue-error" role="alert">{m()}</p>}</Show>
       </div>
       {/* A confirm replaces the row's actions while it is open. */}
-      <LandConfirms confirm={confirm} branch={w().branch} ahead={w().mergeStats?.ahead} target={w().mergeProject?.target} how={w().mergeProject?.how} place={placeOf(w())} drafts={onlyDrafts()} busy={busy()} onLand={doLand} discard={discard} caution={row().mark?.caution} decided={row().decision ? { strict: w().queue?.order === "strict" } : undefined} firstLine={dry() && runsFirst(dry()) && !row().decision ? landFirstLine(dry()!.commit, dry()!.why) : undefined} />
+      <LandConfirms confirm={confirm} branch={w().branch} ahead={w().mergeStats?.ahead} target={w().mergeProject?.target} how={w().mergeProject?.how} place={placeOf(w())} drafts={onlyDrafts()} busy={busy()} onLand={doLand} discard={discard} caution={row().mark?.caution} decided={row().decision ? { strict: w().queue?.order === "strict" } : undefined} firstLine={dry() && runsFirst(dry()) && !row().decision ? landFirstLine(dry()!.commit, dry()!.why) : undefined} specLine={specFreshnessLine(w().readiness)} />
       <Show when={confirm.ask() === "remove"}>
         <LandConfirmBox
           label={`Remove ${w().branch}`}

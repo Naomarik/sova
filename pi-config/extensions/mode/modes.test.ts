@@ -552,7 +552,12 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	const words = short.split(/\s+/).length;
 	assert.ok(words <= 320, `short enough to ride every turn: growing it is a deliberate change (${words} words)`);
 	const procedureWords = writing.split(/\s+/).length;
-	assert.ok(procedureWords <= 1060, `the writing procedure, handed over once: growing it is a deliberate change (${procedureWords} words)`);
+	assert.ok(procedureWords <= 1085, `the writing procedure, handed over once: growing it is a deliberate change (${procedureWords} words)`);
+	// A decision rewrites the promise it changes where it lives (§tools.spec/rewrite-in-place); with the kept check
+	// keeping what a landing verified, the procedure no longer has the chat label a record's evidence by hand
+	// (§tools.spec/kept-check).
+	assert.match(writing, /A decision that changes what a promise says rewrites that promise where it lives, never beside it as another paragraph; one that only records why stays a note\./);
+	assert.ok(!writing.includes("`evidence` to what you did"), "the evidence label is the landing's kept check's to say, not the chat's by hand");
 });
 
 test("spec: the guide's doc-only cases are the draft tool's: each one it names is accepted, and every case the tool's rule lists is named", () => {

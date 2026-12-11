@@ -44,7 +44,8 @@ import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createInspection, declarationSpans } from "./sova-spec.mjs";
 import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
-import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER } from "./layout.mjs";
+import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonRecord, dirKindsOf } from "./layout.mjs";
+import { checkFileOf, groupChecks, mergeCheckFile, readCheckFile, writeCheckFile } from "./checks.mjs";
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), "sova-spec.mjs");
 const FORMAT = "sova-spec-draft/1";
@@ -432,7 +433,9 @@ function blobAt(root, g, oid, path) {
   if (git(root, ["cat-file", "-t", spec]).out?.trim() !== "blob") return { state: "refused", why: "not a file at that commit" };
   const r = git(root, ["cat-file", "blob", spec], true);
   if (r.status !== 0) return { state: "refused", why: "unreadable at that commit" };
-  return { state: "present", sha256: sha(r.out), bytes: r.out.length };
+  // The object id too: a kept check says which bytes it saw, and a reader compares ids without reading them again.
+  const blob = git(root, ["rev-parse", "--verify", "--quiet", spec]);
+  return { state: "present", sha256: sha(r.out), bytes: r.out.length, ...(blob.status === 0 && blob.out.trim() ? { oid: blob.out.trim() } : {}) };
 }
 
 // ---------------------------------------------------------------- draft storage
@@ -1715,6 +1718,30 @@ async function draftsHashOf(root, only = null) {
   for (const n of names) await walk(join(root, DRAFTS, n, "spec"), `${n}`);
   return { hash: sha(lines.sort().join("\n")), names };
 }
+// What a landing keeps beside each promise it made official: who checked it, when, at which commit, the record's and
+// the words' fingerprints, each code file's state there and the note itself (§tools.spec/kept-check). It is read back
+// from the spec as the landing wrote it, so the fingerprints bind what a reader finds. → the files it wrote.
+async function writeLandingChecks(root, { commit, by, at, wanted }) {
+  if (!wanted.length) return [];
+  const t = await readTree(root, SPEC);
+  const dirKinds = dirKindsOf(t.manifest);
+  const { decls } = await declsOf(root, SPEC, undefined);
+  const entries = [];
+  for (const w of wanted) {
+    const rec = recOf(t, w.id), words = decls.get(w.id)?.textSha256;
+    if (!rec || !words) continue;
+    entries.push({ id: w.id, dirKinds, check: { by, at, commit, recordSha: sha(canonRecord(rec)), wordsSha256: words, files: w.files, note: w.note } });
+  }
+  const written = [];
+  for (const [rel, updates] of groupChecks(entries)) {
+    const file = `${SPEC}/${rel}`, now = readCheckFile(root, file), text = mergeCheckFile(now?.toString("utf8"), updates);
+    if (now?.toString("utf8") === text) continue;
+    writeCheckFile(root, file, text);
+    written.push(file);
+  }
+  return written;
+}
+
 // The files a land may write (manifest.json and the claims tree), as bytes. → Map(rel → Buffer)
 async function specSnapshot(root) {
   const t = await readTree(root, SPEC, true, undefined, undefined, { raw: true });
@@ -1774,7 +1801,7 @@ async function cmdLand(root, o) {
     if (!ids.length && !meta && !files) return { name, ids: [] };
     const auth = (id) => recOf(a.prop, id)?.authority;
     if (ids.length && ids.every((id) => !a.changed.get(id).deleted && auth(id) === "candidate")) return { name, ids, left: "proposals" };
-    const problems = [], entries = [];
+    const problems = [], entries = [], checksWanted = [];
     for (const id of ids) {
       const c = a.changed.get(id);
       if (!c.deleted && auth(id) === "candidate") continue; // a proposal never lands, so it needs no note (promote's candidate-label says why it holds)
@@ -1797,6 +1824,10 @@ async function cmdLand(root, o) {
         if (missing.length) problems.push({ code: "evidence-code-missing", id, message: `${id} maps ${missing.join(", ")}, which does not exist at ${commit.slice(0, 12)}` });
         else if (!c.deleted && !inputs.some((i) => i.state === "present")) problems.push({ code: "evidence-no-code", id, message: `${id} maps no implementation file: map its code in the draft record, or make it a note` });
       }
+      // The kept check keeps each code file's state at the commit, whether the evidence is commit or doc-only
+      // (§tools.spec/kept-check). A deleted promise gets none: there is nothing left to read it against.
+      if (!c.deleted) checksWanted.push({ id, note: String(e.verification),
+        files: (docOnly ? c.code.map((p) => ({ path: p, ...blobAt(root, g, commit, p) })) : inputs).map((f) => ({ path: f.path, state: f.state, ...(f.sha256 ? { sha256: f.sha256 } : {}), ...(f.oid ? { oid: f.oid } : {}) })) });
       entries.push({ recordedAt: at, by: o.by, verification: `${o.verification} | the chat's note (${e.by}, ${e.recordedAt}): ${e.verification}`.slice(0, 8000), mode: docOnly ? "doc-only" : "commit",
         ids: [{ id, kind: c.kind, deleted: c.deleted, ...c.binding }], ...(docOnly ? {} : { commit }), inputs, landing: true });
     }
@@ -1810,7 +1841,7 @@ async function cmdLand(root, o) {
       for (const id of rids) problems.push({ code: r.code, id, message: r.message });
     }
     const isNew = (id) => recOf(a.cur, id) === undefined && !a.changed.get(id).deleted;
-    return { name, ids, entries, problems, current, plan: p,
+    return { name, ids, entries, checksWanted, problems, current, plan: p,
       added: ids.filter(isNew), changed: ids.filter((id) => !isNew(id) && !a.changed.get(id).deleted), removed: ids.filter((id) => a.changed.get(id).deleted),
       units: [...p.out.files.filter((f) => f.merge !== "unchanged" && f.merge !== "same").map((f) => `file ${f.path}`), ...p.out.records.filter((r) => r.merge !== "unchanged" && r.merge !== "same").map((r) => `record ${r.id}`)] };
   };
@@ -1858,10 +1889,20 @@ async function cmdLand(root, o) {
     const before = await specSnapshot(root);
     const landing = all.filter((s) => s.ids.length && !s.left && !s.unreadable);
     for (const s of landing) before.set(`${draftRel(s.name)}/draft.json`, (await readFileSafe(root, `${draftRel(s.name)}/draft.json`)).buf);
+    // The check files the landing may write, with what they hold now, so a failure puts those back too.
+    const wanted = landing.flatMap((s) => s.checksWanted ?? []);
+    if (wanted.length) {
+      const t = await readTree(root, SPEC, true, { raw: true }), dirKinds = dirKindsOf(t.manifest);
+      for (const w of wanted) {
+        const file = `${SPEC}/${checkFileOf(w.id, dirKinds)}`;
+        if (!before.has(file)) before.set(file, readCheckFile(root, file));
+      }
+    }
     await mkdir(join(root, LAND));
     const listed = [...before].map(([rel, buf], i) => ({ rel, i, sha256: buf ? sha(buf) : null }));
     for (const f of listed) if (f.sha256) await writeFile(join(root, LAND, `f-${f.i}`), before.get(f.rel), { flag: "wx" });
     await writeAtomic(join(root, LAND), "journal.json", JSON.stringify({ format: FORMAT, kind: "land", startedAt: at, pid: process.pid, commit, files: listed }, null, 2) + "\n");
+    let writeCheckRels = [];
     try {
       for (const s of landing) {
         const cur = await loadDraft(root, s.name);
@@ -1878,6 +1919,8 @@ async function cmdLand(root, o) {
           claims: Object.assign({}, ...p.targets.filter((t) => t.storage !== "draft").map((t) => promotionClaims(t.path, p.a.base.files.get(t.path)?.buf ?? null, p.a.prop.files.get(t.path)?.buf ?? null, p.cand.get(t.path) ?? null))) });
         await applyTxn(root, s.name, p.targets, p.cand, { before: p.a.sha, buf: Buffer.from(JSON.stringify(d, null, 2) + "\n") });
       }
+      // The landing keeps its note as the promise's check, beside the record, in files no reader takes for records.
+      writeCheckRels = await writeLandingChecks(root, { commit, by: o.by, at, wanted });
     } catch (e) {
       try { await restoreSnapshot(root, before); await rm(join(root, TXN), { recursive: true, force: true }); }
       catch (r) { throw new Fail(2, "rollback-failed", `land failed (${e.message}) and putting it back failed (${r.message}); ${LAND} is kept: run recover --write`, { pending: true }); }
@@ -1886,7 +1929,8 @@ async function cmdLand(root, o) {
       return done({ ...now, findings: [{ severity: "warn", draft: null, id: null, code: f.code, message: `${f.message}; everything it wrote was put back`, fix: "run land again; if it refuses the same way, fix what it names" }] }, { exit: f.exit, written: false, nothingToLand: false, paths: [] });
     }
     const after = await specSnapshot(root);
-    const paths = uniqSorted([...before.keys(), ...after.keys()].filter((rel) => rel.startsWith(`${SPEC}/`) && !rel.startsWith(`${DRAFTS}/`) && (before.get(rel) ? sha(before.get(rel)) : null) !== (after.get(rel) ? sha(after.get(rel)) : null)));
+    // Every spec file the landing wrote, the kept checks among them (they are not part of the spec snapshot's walk).
+    const paths = uniqSorted([...[...new Set([...before.keys(), ...after.keys()])].filter((rel) => rel.startsWith(`${SPEC}/`) && !rel.startsWith(`${DRAFTS}/`) && (before.get(rel) ? sha(before.get(rel)) : null) !== (after.get(rel) ? sha(after.get(rel)) : null)), ...writeCheckRels]);
     await rm(join(root, LAND), { recursive: true, force: true });
     return done(now, { written: true, nothingToLand: false, paths });
   });

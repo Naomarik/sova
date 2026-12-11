@@ -240,7 +240,8 @@ test("read delivers the seed and what it embeds, whole; names the notes about it
   for (const pg of small.pages.slice(1)) assert.deepEqual(pg.frame, summary, "never on a continuation");
   assert.deepEqual(json(root, ["read", "§design.rules/voice"]).frame.items.map((i) => i.id), ["§design/rules"], "not twice");
   const text = run(root, ["read", "§s.seed/edit"]).stdout;
-  assert.match(text, /── §s\/panel — Toolbar \[surface\].*embedded in §s\.seed\/edit/);
+  // The label spot now carries both marks too (§tools.spec/kept-check, §tools.spec/freshness).
+  assert.match(text, /── §s\/panel — Toolbar \[surface · unchecked · unknown\].*embedded in §s\.seed\/edit/);
   assert.match(text, /notes about it, not delivered by this read: §design\.copy\/edit-only, §design\.copy\/editor/);
   assert.match(text, /── frame: always applies, delivered once on this first page \(2 passage\(s\), \d+ B of the 12000 B cap; --no-frame drops it\)\n── §design\/rules — Ground rules \[note\]/);
   assert.match(run(root, ["read", "§s.seed/edit", "--no-frame"]).stdout, /frame: 2 passage\(s\), \d+ B of the 12000 B cap: read it with read --frame/);

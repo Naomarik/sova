@@ -17,7 +17,9 @@ import { lookCommand, graphMain, nearMain, occurs } from "./graph.mjs";
 import { mapMain } from "./map.mjs";
 import { whereMain } from "./where.mjs";
 import { splitOf, unitOf } from "./parts.mjs";
-import { assemble, readSpecGit, fixFor, isMerging, mixedFix } from "./layout.mjs";
+import { readChecks, checkMarkOf } from "./checks.mjs";
+import { freshnessReading, freshnessText } from "./freshness.mjs";
+import { ROOT_FILE, assemble, readSpecGit, fixFor, isMerging, mixedFix } from "./layout.mjs";
 
 const ID_SRC = String.raw`§[a-z][a-z-]*(?:\.[a-z][a-z-]*)?/[a-z][a-z-]*`;
 const ID_RE = new RegExp(`^${ID_SRC}$`);
@@ -416,7 +418,30 @@ function load(root, specRel) {
   ctx.claims = validateRecords(ctx);
   findings.push(...walkFindings);
   ctx.decls = scanDeclarations(root, ctx, walked);
+  // The kept checks beside it (§tools.spec/kept-check): a landing's own facts, kept where no reader takes one for a
+  // record and the record's fingerprint never covers it.
+  ctx.checks = readChecks(root, ctx.specRel);
   return linkGraph(ctx);
+}
+
+// The freshness reading for these ids (§tools.spec/freshness), computed once per invocation and kept while the same
+// graph and the same ids are asked again.
+let freshnessCache = null;
+function freshnessOf(ctx, ids) {
+  const asked = [...new Set(ids)].filter((id) => ctx.decls.has(id) && ctx.claims.has(id)).sort();
+  if (freshnessCache?.ctx === ctx && freshnessCache.key === asked.join("\n")) return freshnessCache.r;
+  const claims = new Map(), code = new Map(), recordFile = new Map();
+  for (const id of asked) {
+    const d = ctx.decls.get(id);
+    // The promise's own lines: the passage `read` returns, exactly the lines the walk dates.
+    claims.set(id, { file: d.file, lines: d.lines });
+    code.set(id, [...new Set((ctx.claims.get(id).code ?? []).map((p) => posix.normalize(toPosix(p))))]);
+    // The record's own file: beside the claim file, or the manifest in a format 1 spec.
+    recordFile.set(id, ctx.layout === 2 ? d.file.replace(/\.md$/, ".json") : `${ctx.specRel}/${ROOT_FILE}`);
+  }
+  const r = freshnessReading(ctx.root, { claims, code, recordFile });
+  freshnessCache = { ctx, key: asked.join("\n"), r };
+  return r;
 }
 
 // Cross-checks records against declarations and indexes children.
@@ -624,8 +649,21 @@ function check(ctx) {
     if (bytes > cap) overCap++;
     return { id, file: d.file, lines: d.lines, level: d.level, textSha256: sha(d.text), bytes };
   });
+  // The label spot's other half: how many promises read checked (a kept check that still binds them) or unchecked, and
+  // how many say `verified` with no check behind them (§tools.spec/kept-check). A check is never invented: the count
+  // reports the debt, it does not pay it.
+  const ids = [...ctx.claims.keys()].sort();
+  let checked = 0, unbacked = 0;
+  for (const id of ids) {
+    const mark = checkMarkOf(ctx.checks, id, ctx.claims.get(id), ctx.decls.get(id)?.text);
+    if (mark.check === "checked") checked++;
+    else if (ctx.claims.get(id).evidence === "verified") unbacked++;
+  }
+  // The reading is reported, never weighed: it changes no finding and no exit (§tools.spec/freshness).
+  const fresh = freshnessOf(ctx, ids);
   return { counts: { records: ctx.claims.size, declarations: ctx.decls.size, kinds, labels, requiresEdges: edges, codePaths: code.length, cap, overCap,
-    ...(split.down.size ? { split: { topics: split.down.size, parts: split.up.size } } : {}) }, declarations, frontier, code };
+    ...(split.down.size ? { split: { topics: split.down.size, parts: split.up.size } } : {}) }, declarations, frontier, code,
+    freshness: { counts: fresh.counts, worst: fresh.worst }, checks: { checked, unchecked: ids.length - checked, unbacked } };
 }
 
 // The most prose bytes one declaration should hold: the spec's top-level `declarationCap`, else 6,144. Counted only,
@@ -1364,6 +1402,11 @@ function human(out) {
       `labels: authority ${fmt(lb.authority)}; evidence ${fmt(lb.evidence)}; unlabeled ${lb.unlabeled} (declared, not verified)`);
     if (out.counts.cap !== undefined) L.push(`declarations over the ${out.counts.cap} B cap: ${out.counts.overCap} (draft check warns when a draft makes one cross it or grow)`);
   }
+  if (out.freshness) {
+    // A reading, never a state of the spec: it changes no finding and no exit (§tools.spec/freshness).
+    L.push(freshnessText(out.freshness.counts), ...out.freshness.worst.map((w) => `  ${w.id} ${w.reason}, ${w.commits} commit(s) since its words changed`));
+  }
+  if (out.checks) L.push(`checks: ${out.checks.checked} checked · ${out.checks.unchecked} unchecked · ${out.checks.unbacked} labelled verified with no kept check`);
   if (out.census?.mode === "changed") {
     const c = out.census;
     L.push(`changed since ${c.base.rev} (${c.base.commit.slice(0, 12)}): ${c.changed} file(s)`);
@@ -1444,7 +1487,8 @@ function packetMain(opt) {
 }
 
 // The pull commands (toc, read) live in their own modules and reach the graph only through the core's own loader.
-const pullCore = () => ({ findSpec, load, specDir, parentOf, exitOf, findings: () => findings, DEFAULT_SPEC, codeState: (root, p) => safePath(root, p).state });
+const pullCore = () => ({ findSpec, load, specDir, parentOf, exitOf, findings: () => findings, DEFAULT_SPEC, codeState: (root, p) => safePath(root, p).state,
+  freshness: (ctx, ids) => freshnessOf(ctx, ids) });
 // The look commands (map, where, graph, impact --near) also read one source file, through the core's refusal rules.
 const lookCore = () => ({ ...pullCore(), readSource: (root, rel) => readInput(root, rel) });
 

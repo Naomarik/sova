@@ -181,7 +181,7 @@ describe("tree fingerprint T: a change a test could see moves it", () => {
 
 describe("spec exclusion: exactly what landing writes, nothing more", () => {
   test("the exclusion is the claims folder and the manifest, nothing else", TO, () => {
-    expect([...SPEC_EXCLUDED].sort()).toEqual([".sova/spec/claims/", ".sova/spec/manifest.json"]);
+    expect([...SPEC_EXCLUDED].sort()).toEqual([".sova/spec/checks/", ".sova/spec/claims/", ".sova/spec/manifest.json"]);
   });
 
   test("claims and the manifest edited, added or deleted: T unmoved", TO, () => {

@@ -5,6 +5,7 @@ import { posix } from "node:path";
 import { aboutNotes } from "./fields.mjs";
 import { mask, namedIn, whatOf, whyOf, titleOf, sizeOf, kb, fingerprintOf, tokenFor, decodeToken, boundedRefusal, emit, sizeIn, isBuilt, mixedCause }
   from "./toc.mjs";
+import { marksText as marksTextFrom } from "./checks.mjs";
 
 const ID_RE = /^§[a-z][a-z-]*(?:\.[a-z][a-z-]*)?\/[a-z][a-z-]*$/;
 
@@ -79,6 +80,9 @@ export function labelsOf(rec) {
   return Object.keys(l).length ? { labels: l } : {};
 }
 export const labelText = (l) => (l ? [l.authority ?? "-", l.evidence ?? "-"].join("/") : "unlabelled");
+/** The look views' whole label spot (`map`, `where`): the declared labels, then the kept check and freshness
+    (§tools.spec/kept-check, §tools.spec/freshness) the record's line carries. */
+export const labelSpot = (labels, marks) => `${labelText(labels)}${marksTextFrom(marks)}`;
 
 // Backticked spans of a passage outside fenced code and HTML comments, the heading's included, in order.
 // → [{token, head}] where head marks a span in the heading line.

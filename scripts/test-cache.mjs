@@ -72,9 +72,10 @@ import { claimsRootOf, DEFAULT_SPEC, ROOT_FILE } from "../pi-config/extensions/s
 export const STORE_VERSION = "v1";
 /**
  * Paths landing makes official, and nothing else (a prefix ending in `/` covers a folder): the spec's
- * claims and its root file, named as the spec's own layout module names them (default claims root).
+ * claims and its root file, named as the spec's own layout module names them (default claims root), and
+ * the kept checks a landing writes beside them in `checks/` (§tools.spec/kept-check).
  */
-export const SPEC_EXCLUDED = [`${DEFAULT_SPEC}/${claimsRootOf({})}/`, `${DEFAULT_SPEC}/${ROOT_FILE}`];
+export const SPEC_EXCLUDED = [`${DEFAULT_SPEC}/${claimsRootOf({})}/`, `${DEFAULT_SPEC}/${ROOT_FILE}`, `${DEFAULT_SPEC}/checks/`];
 const MERGE_LEFTOVER = /(^|\/)\.merge_file_[^/]*$/;
 
 export function isExcluded(p) {

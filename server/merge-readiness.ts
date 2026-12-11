@@ -16,6 +16,7 @@ import { removeOffered } from "./worktree-retire-gate";
 import { removeGate } from "./cleanup-switch";
 import { type AncestorCheck, draftProofVia, type DraftsHash, draftsHash, draftsLeft } from "./spec-drafts-state";
 import { queueReadingAt } from "./nothing-left";
+import { specFreshnessOf, type SpecFreshness } from "./spec-freshness";
 import { previewDocs, previewOf } from "./docs-preview";
 import { SETUP_UNREADABLE as UNREADABLE_SETUP, TRIAL_UNREADABLE as UNREADABLE_DRY_RUN } from "./merge-queue/setup-branch";
 export { previewOf };
@@ -665,6 +666,9 @@ export interface ReadinessDeps {
   /** A served tree's branch at `head` that changes the project's setup without a passing dry run of that commit: why it
       can't land yet (server/merge-queue/setup-branch.ts); null when it isn't a setup branch or its trial passed. */
   setupUntried?: (dir: string, head: string) => Promise<string | null>;
+  /** The promises a branch's changed files carry, as Land's confirm says them (§chat.composer/land-confirm): those a
+      kept check no longer covers, and those with no kept check at all. Absent: read from the spec (server/spec-freshness). */
+  specFreshness?: (dir: string, head: string, base?: string) => Promise<SpecFreshness | undefined>;
   /** A served tree's setup branch: its dry run state at `head` (never an older commit's), with Fix on a failure;
       null when it isn't a setup branch (server/merge-queue/queue.ts dryRunOf). */
   dryRunAt?: (dir: string, branch: string, head: string, session?: string) => Promise<import("../shared/merge-queue").BranchDryRun | null>;
@@ -778,6 +782,7 @@ const defaultDeps = (): ReadinessDeps => ({
   goneStamps: true,
   inputsStamp: gitInputsStamp,
   drafts: (dir) => draftsLeft(dir, ancestorVia(execGit), draftProofVia(execGit, queueTargetOfTree), queueTargetOfTree),
+  specFreshness: (dir, head, base) => specFreshnessOf(dir, head, base),
   approvedAt: (path, branch, head) => {
     const root = linkedCheckoutOf(path);
     return !!root && !!queueReadingAt(root)?.approvedAt(branch, head);
@@ -1167,6 +1172,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     const holds = !!blockers && blockers.length === 0;
     let landing: WorktreeReadiness["landing"];
     let dryRun: WorktreeReadiness["dryRun"];
+    let specFreshness: SpecFreshness | undefined;
     let docsState: "unfit" | "pending" | undefined;
     let setupWaits = false;
     // A merged tree whose landed drafts are still in Git, or were deleted by a catch-up: settled in the background.
@@ -1195,6 +1201,9 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
         setupWaits = true;
       }
       dryRun = tf.head && tf.branch && !tf.merged && deps.dryRunAt ? ((await deps.dryRunAt(t.path, tf.branch, tf.head, s.id).catch(() => null)) ?? undefined) : undefined;
+      // Where Land is offered, its confirm says how many of the promises this branch's files carry were checked before
+      // it: a caution line, never a hold (§chat.composer/land-confirm, §tools.spec/freshness).
+      if (landing?.state === "ready" && tf.head) specFreshness = await deps.specFreshness?.(t.path, tf.head, tf.base).catch(() => undefined);
       // The commit the user approved is the queue's now: no note to its chat from here.
       const leaveAlone = !!tf.head && !!deps.approvedAt?.(t.path, tf.branch, tf.head);
       // Not marked, with work of its own: the reply may tell the user to land it all the same (q5).
@@ -1233,6 +1242,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
       ...(notReady ? { notReady } : {}),
       ...(markHeld ? { markHeld } : {}),
       ...(caution ? { caution } : {}),
+      ...(specFreshness ? { specFreshness } : {}),
       ...(chat && blockers ? { chat } : {}),
       ...(dryRun ? { dryRun } : {}),
       ...(lastCheck && (blocking || newest?.ok) ? { lastCheck: { ...(lastCheck.commit ? { commit: lastCheck.commit } : {}), at: lastCheck.at, ok: lastCheck.ok, ...(lastCheck.what ? { what: lastCheck.what } : {}), ...(lastCheck.failed ? { failed: lastCheck.failed } : {}), ...(lastCheck.unplaced ? { unplaced: true as const } : {}) } } : {}),

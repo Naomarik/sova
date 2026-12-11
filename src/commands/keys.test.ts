@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { bindKey, defaultChordOf, disarmSequence, effectiveChord, firingRows, keyClock, KEYS, keyFires, keyHint, keyRow, nextPrefix, optionTypes, setOverrides, withKey, type KeyId, type KeyLike } from "./keys";
-import { findConflicts, optionTypesInField, parseChord, unavailableReason } from "../lib/key-bindings";
+import { chordsClash, findConflicts, optionTypesInField, parseChord, unavailableReason } from "../lib/key-bindings";
 import { keyPlatform } from "../lib/type-anywhere";
 import { SETTINGS_TABS } from "../lib/settings-nav";
 
@@ -146,31 +146,40 @@ test("unbound rows: no hint, hover text without a key, and no keydown fires them
   // The conflict sweep below runs every keydown; none of them reaches an unbound row.
 });
 
-/** A distinct chord for each unbound row: Alt+Shift with a letter or digit, then Ctrl/⌘+Alt+Shift. */
+/** A distinct chord for each unbound row, on both systems at once: Alt+Shift with a letter or digit, then Ctrl/⌘+Alt+Shift,
+    leaving out every chord that clashes with a row's default on a Mac or elsewhere (read from the table, so a new default
+    can't make two rows fire). */
 const KEYS36 = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-const boundChord = (i: number) => `${i < 36 ? "Alt+Shift" : "Mod+Alt+Shift"}+${KEYS36[i % 36]}`;
+const BOUND: { chord: string; key: string; mod: boolean }[] = (() => {
+  const defaults = KEYS.flatMap((r) => [defaultChordOf(r, true), defaultChordOf(r, false)]).filter((c): c is string => !!c);
+  const pool = [false, true].flatMap((mod) => [...KEYS36].map((key) => ({ chord: `${mod ? "Mod+" : ""}Alt+Shift+${key}`, key, mod })));
+  return pool.filter((b) => !defaults.some((d) => chordsClash(b.chord, d)));
+})();
 const chordEvent = (i: number, over: Partial<KeyLike> = {}) => {
-  const k = KEYS36[i % 36]!;
-  return ev({ key: k, code: /\d/.test(k) ? `Digit${k}` : `Key${k}`, altKey: true, shiftKey: true, ctrlKey: i >= 36, ...over });
+  const { key: k, mod } = BOUND[i]!;
+  return ev({ key: k, code: /\d/.test(k) ? `Digit${k}` : `Key${k}`, altKey: true, shiftKey: true, ctrlKey: mod, ...over });
 };
 
-test("unbound rows, once bound: each fires on its key alone, one row per keydown, with its own text-field rule", () => {
+test("unbound rows, once bound: each fires on its key alone, one row per keydown, with its own text-field rule, on a Mac and elsewhere", () => {
+  assert.ok(BOUND.length >= UNBOUND.length, `${BOUND.length} free chords for ${UNBOUND.length} unbound rows`);
   try {
-    setOverrides(Object.fromEntries(UNBOUND.map((id, i) => [id, boundChord(i)])));
-    UNBOUND.forEach((id, i) => {
-      const e = chordEvent(i);
-      assert.deepEqual([...firingRows("window", e), ...firingRows("document", e)].map((r) => r.id), [id], `${id} on ${boundChord(i)}`);
-      // A Mod or Alt chord fires in a text field, unless the row keeps out of fields; on a Mac, Option+Shift+letter
-      // types there, while ⌘/Ctrl+Option+Shift fires.
-      for (const mac of [false, true])
-        onPlatform(mac, () => {
-          for (const target of [field, input, editable]) assert.equal(fires(id, chordEvent(i, { target })), !NEVER_IN_FIELD.has(id) && !(mac && i < 36), `mac=${mac} ${id} in a field`);
+    setOverrides(Object.fromEntries(UNBOUND.map((id, i) => [id, BOUND[i]!.chord])));
+    for (const mac of [false, true])
+      onPlatform(mac, () => {
+        UNBOUND.forEach((id, i) => {
+          const e = chordEvent(i);
+          assert.deepEqual([...firingRows("window", e), ...firingRows("document", e)].map((r) => r.id), [id], `mac=${mac} ${id} on ${BOUND[i]!.chord}`);
+          // A Mod or Alt chord fires in a text field, unless the row keeps out of fields; on a Mac, Option+Shift+letter
+          // types there, while ⌘/Ctrl+Option+Shift fires.
+          for (const target of [field, input, editable]) assert.equal(fires(id, chordEvent(i, { target })), !NEVER_IN_FIELD.has(id) && !(mac && !BOUND[i]!.mod), `mac=${mac} ${id} in a field`);
+          assert.equal(fires(id, chordEvent(i, { target: checkbox })), true, `mac=${mac} ${id}: a checkbox takes no text`);
         });
-      assert.equal(fires(id, chordEvent(i, { target: checkbox })), true, `${id}: a checkbox takes no text`);
-    });
-    // The defaults keep theirs: Alt+D is still Session details, Ctrl/⌘+K still the palette.
-    assert.deepEqual(firingRows("document", CHORD["details.toggle"]![0]!).map((r) => r.id), ["details.toggle"]);
-    assert.deepEqual(firingRows("document", CHORD["palette.open"]![0]!).map((r) => r.id), ["palette.open"]);
+        // The defaults keep theirs: each single-step default still fires its own row alone, as this system reports it.
+        for (const r of KEYS) {
+          if (UNBOUND.includes(r.id) || r.id === "compose.type" || !CHORD[r.id]) continue;
+          for (const e of chordsOn(r.id, mac)!) assert.deepEqual([...firingRows("window", e), ...firingRows("document", e)].map((x) => x.id), [r.id], `mac=${mac} ${r.id} on ${JSON.stringify(e)}`);
+        }
+      });
   } finally {
     setOverrides({});
   }

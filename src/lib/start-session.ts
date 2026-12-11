@@ -178,6 +178,7 @@ export function waitForStartAck(
   return new Promise((resolve) => {
     if (opts.signal?.aborted) return resolve(false);
     let done = false;
+    let stop = () => {};
     const finish = (v: boolean) => {
       if (done) return;
       done = true;
@@ -188,7 +189,10 @@ export function waitForStartAck(
     };
     const onAbort = () => finish(false);
     const timer = setTimeout(() => finish(false), opts.timeoutMs ?? START_ACK_TIMEOUT_MS);
-    const stop = listen((got) => got === id && finish(true));
     opts.signal?.addEventListener("abort", onAbort, { once: true });
+    const off = listen((got) => got === id && finish(true));
+    // An ack told at once (inside listen) has finished already: drop the listener it can't remove yet.
+    if (done) off();
+    else stop = off;
   });
 }

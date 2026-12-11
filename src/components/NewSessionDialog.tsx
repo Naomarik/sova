@@ -47,7 +47,7 @@ import {
   tabHolds,
 } from "../lib/ns-ext-tab";
 import { BUSY_RESULT, type StartRequest, startResultMessage, waitForStartAck } from "../lib/start-session";
-import { sovaStart, startBusy, startLock } from "../lib/start-session-sova";
+import { START_BUSY_WORDS, sovaStart, startBusy, startLock } from "../lib/start-session-sova";
 import { extFrameSrc } from "../lib/ext-route";
 import "../extensions.css";
 
@@ -483,7 +483,8 @@ export function NewSessionDialog(props: {
     });
     if (closed.signal.aborted || r.ok) return;
     if (r === BUSY_RESULT) postTo(id, startResultMessage(r, req.id));
-    setExtErrors({ ...extErrors(), [id]: r.error });
+    // The frame is answered "busy"; the person reads why.
+    setExtErrors({ ...extErrors(), [id]: r === BUSY_RESULT ? START_BUSY_WORDS : r.error });
     setStartingTab(null);
   };
   const onFrameMessage = (event: MessageEvent) => {
@@ -538,6 +539,7 @@ export function NewSessionDialog(props: {
       const w = frameEls.get(t.id)?.contentWindow;
       if (!w) return;
       const onKey = (e: KeyboardEvent) => {
+        touched = true;
         if (e.key === "Escape" && !e.defaultPrevented) cancel();
       };
       w.addEventListener("keydown", onKey);

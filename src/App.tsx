@@ -1259,7 +1259,8 @@ export function App() {
     const workersBusy = (s ? sessionWorking(s) > 0 : false) || !!chatWorkers[source]?.list.some((w) => w.working);
     const archivable = s?.origin === "web" && !workersBusy;
     const out = await createThenArchive(cwd, archivable ? source : null, {
-      create: createSession,
+      // One session start at a time in the page (lib/start-session-sova).
+      create: (where) => lockedStart(() => createSession(where)),
       archive: (path) => setSessionArchived(path, true),
     });
     if (!out.ok) {

@@ -31,6 +31,8 @@ import {
   GROUPS,
 } from "./keyboard-sets";
 import { defaultChordOf, type KeyId } from "../commands/keys";
+import { formatChord, movesCaret, optionTypesInField, unavailableReason } from "./key-bindings";
+import { caretWarning, rowNote } from "./keyboard-sets";
 
 const two = (): KeyboardSets => ({
   active: "laptop",
@@ -332,5 +334,62 @@ describe("the edits keep a document the server accepts", () => {
     const keep = deleteSet(chooseSet(two(), "default"), "laptop");
     assert.ok("doc" in keep && keep.doc.active === "default");
     assert.equal(chooseSet(two(), "gone").active, "laptop");
+  });
+});
+
+describe("editing and caret keys (the recorder's refusals and warnings, the row's note)", () => {
+  const plain = { id: "default", name: "Default", overrides: {} };
+  const ON_MAC = { mac: true, linux: false };
+  const OFF_MAC = [
+    { mac: false, linux: false },
+    { mac: false, linux: true },
+  ];
+
+  test("a text box's editing keys are refused for every row, with what they do there", () => {
+    const editing = ["Mod+A", "Mod+C", "Mod+V", "Mod+X", "Mod+Z", "Mod+Y", "Mod+Shift+Z", "Alt+Backspace", "Mod+Backspace", "Alt+Delete", "Mod+Shift+Delete"];
+    for (const system of [ON_MAC, ...OFF_MAC])
+      for (const row of REBINDABLE)
+        for (const chord of editing) assert.deepEqual(judgeRecording(plain, row.id, chord, system), { kind: "refused", why: unavailableReason(chord)! }, `${row.id} ${chord}`);
+    assert.deepEqual(judgeRecording(plain, "chat.copy-reply", "Mod+C"), { kind: "refused", why: "Ctrl/⌘+C copies text; Sova keeps it for that." });
+  });
+
+  test("a key that moves the caret is warned about on a row that fires in text boxes, naming the systems where it does", () => {
+    const chords = ["Alt+ArrowUp", "Alt+Shift+ArrowDown", "Mod+ArrowLeft", "Mod+Home", "Mod+End", "Alt+Home", "Mod+Alt+ArrowUp", "Alt+PageDown", "Alt+Shift+Q"];
+    for (const system of [ON_MAC, ...OFF_MAC])
+      for (const row of REBINDABLE)
+        for (const chord of chords) {
+          const where = [movesCaret(chord, true) && "a Mac", movesCaret(chord, false) && "Windows and Linux"].filter(Boolean).join(", ");
+          const want = row.textEntry !== "never" && where ? `${formatChord(chord, system.mac)} moves the caret in text boxes on ${where}; Sova takes it there for ${row.label}.` : null;
+          assert.equal(caretWarning(chord, row, system), want, `${row.id} ${chord}`);
+          const r = judgeRecording(plain, row.id, chord, system);
+          if (want && r.kind !== "same" && r.kind !== "refused") assert.ok(r.warn?.includes(want), `${row.id} ${chord}: ${JSON.stringify(r)}`);
+        }
+    assert.equal(caretWarning("Alt+ArrowUp", keyRow("chat.focus"), ON_MAC), "Alt+↑ moves the caret in text boxes on a Mac; Sova takes it there for Jump to the message box.");
+    assert.equal(caretWarning("Mod+ArrowLeft", keyRow("chat.focus"), OFF_MAC[0]!), "Ctrl+← moves the caret in text boxes on a Mac, Windows and Linux; Sova takes it there for Jump to the message box.");
+  });
+
+  test("Alt+← and Alt+→ are warned about off a Mac as the browser's Back and Forward, never refused", () => {
+    for (const system of OFF_MAC) {
+      const back = judgeRecording(plain, "nav.back", "Alt+ArrowLeft", system);
+      assert.deepEqual(back, { kind: "ok", chord: "Alt+ArrowLeft", warn: "Alt+← goes back a page in browsers on Windows and Linux: Sova takes it whenever Back can act, and the browser gets it the rest of the time." });
+      const fwd = judgeRecording(plain, "nav.forward", "Alt+ArrowRight", system);
+      assert.equal(fwd.kind === "ok" && fwd.warn, "Alt+→ goes forward a page in browsers on Windows and Linux: Sova takes it whenever Forward can act, and the browser gets it the rest of the time.");
+    }
+    // On a Mac the browser doesn't; Back keeps out of text boxes, so the caret is no matter either.
+    assert.deepEqual(judgeRecording(plain, "nav.back", "Alt+ArrowLeft", ON_MAC), { kind: "ok", chord: "Alt+ArrowLeft" });
+  });
+
+  test("the row's note: Option typing and the caret on a Mac (Next and Previous session's defaults), nothing of the kind elsewhere", () => {
+    const notes = (mac: boolean) => REBINDABLE.map((r) => [r.id, rowNote(r, defaultChordOf(r, mac), mac)] as const).filter(([, n]) => n !== null);
+    const caret = "In a text box it no longer moves the caret.";
+    assert.deepEqual(notes(true).filter(([, n]) => n === caret).map(([id]) => id), ["session.next", "session.prev"]);
+    assert.ok(notes(true).every(([id, n]) => n === caret || (n === "Not while typing in a text box." && optionTypesInField(defaultChordOf(keyRow(id), true)))));
+    assert.deepEqual(notes(false), []);
+    // A key the person gives: Ctrl+← off a Mac moves the caret there; a row that keeps out of text boxes has no note.
+    assert.equal(rowNote(keyRow("chat.focus"), "Mod+ArrowLeft", false), caret);
+    assert.equal(rowNote(keyRow("chat.focus"), "Alt+ArrowLeft", false), null);
+    assert.equal(rowNote(keyRow("chat.copy-reply"), "Alt+ArrowUp", true), null);
+    assert.equal(rowNote(keyRow("chat.focus"), "Alt+J", true), "Not while typing in a text box.");
+    assert.equal(rowNote(keyRow("chat.focus"), null, true), null);
   });
 });

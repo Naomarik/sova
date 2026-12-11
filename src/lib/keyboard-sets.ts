@@ -17,7 +17,7 @@ import { getKeyboardSets, putKeyboardSets } from "./api";
 import { onPageBack } from "./page-back";
 import { openSettings } from "./settings-nav";
 import { announce } from "./ui-state";
-import { browserUses, chordsClash, findConflicts, formatChord, normalizeChord, parseChord, unavailableReason, type KeySystem } from "./key-bindings";
+import { browserUses, chordsClash, findConflicts, firesInTextEntry, formatChord, movesCaret, normalizeChord, optionTypesInField, parseChord, unavailableReason, type KeySystem } from "./key-bindings";
 import { keyPlatform } from "./type-anywhere";
 
 export type { KeyboardSet, KeyboardSets };
@@ -104,8 +104,8 @@ export function elsewhereWarning(before: KeyboardSet, after: KeyboardSet, mac: b
 }
 
 /** What a recorded key would do to a row, before anything is saved. `warn`: this system's browsers use the key
-    themselves (browserUses), or the key would make a clash on the other system (elsewhereWarning); said before it's
-    saved, and the person may still save it. */
+    themselves (browserUses), the key moves the caret in a text box where the row would fire (caretWarning), or the key
+    would make a clash on the other system (elsewhereWarning); said before it's saved, and the person may still save it. */
 export type Recording =
   | { kind: "refused"; why: string }
   | { kind: "same" }
@@ -141,6 +141,32 @@ export function browserWarning(chord: string, row: KeyRow | undefined, system: K
   return `${formatChord(chord, system.mac)} ${use.does} in browsers on ${use.systems}: Sova takes it whenever ${row?.label ?? "this action"} can act, and the browser gets it the rest of the time.`;
 }
 
+/** Whether the row would fire in a text box on this chord: the chord holds Ctrl/⌘ or Alt and the row doesn't keep out
+    of text boxes (commands/keys firesInField, for a chord not yet saved). */
+const firesInFieldOn = (row: KeyRow | undefined, chord: string | null): boolean => !!row && row.textEntry !== "never" && firesInTextEntry(chord);
+
+/** "Alt+↑ moves the caret in text boxes on a Mac; Sova takes it there for Previous session." or null: the warning
+    before saving a key that moves the caret (lib/key-bindings movesCaret) on a row that fires in text boxes. */
+export function caretWarning(chord: string, row: KeyRow | undefined, system: KeySystem): string | null {
+  if (!firesInFieldOn(row, chord)) return null;
+  const on = [movesCaret(chord, true) && "a Mac", movesCaret(chord, false) && "Windows and Linux"].filter(Boolean);
+  if (on.length === 0) return null;
+  return `${formatChord(chord, system.mac)} moves the caret in text boxes on ${on.join(", ")}; Sova takes it there for ${row!.label}.`;
+}
+
+/**
+ * What Settings → Keyboard adds to a row's line on this system (`mac`), or null: on a Mac, an Option key that types a
+ * character fires nothing in a text box ("Not while typing in a text box."); a key that moves the caret on this system,
+ * on a row that fires in text boxes, takes that from them ("In a text box it no longer moves the caret.": on a Mac,
+ * Next and Previous session's Option+↓/↑ in the message box).
+ */
+export function rowNote(row: KeyRow, chord: string | null, mac: boolean = keyPlatform.mac): string | null {
+  if (!firesInFieldOn(row, chord)) return null;
+  if (mac && optionTypesInField(chord)) return "Not while typing in a text box.";
+  if (movesCaret(chord, mac)) return "In a text box it no longer moves the caret.";
+  return null;
+}
+
 export function judgeRecording(set: KeyboardSet, id: KeyId, raw: string, system: KeySystem = keyPlatform): Recording {
   const chord = normalizeChord(raw);
   const why = heldAltReason(raw) ?? unavailableReason(chord ?? raw) ?? (chord ? widgetKeyReason(chord) : null);
@@ -151,7 +177,7 @@ export function judgeRecording(set: KeyboardSet, id: KeyId, raw: string, system:
   const swaps = others.length === 1 && !!row && chordIn(set, row, system.mac) !== null;
   // What saving it would make on the other system, as the way out the person is offered (swap or not) saves it.
   const after = setKeyIn(set, id, chord, { swap: swaps, mac: system.mac });
-  const warning = [browserWarning(chord, row, system), elsewhereWarning(set, after, system.mac)].filter(Boolean).join(" ");
+  const warning = [browserWarning(chord, row, system), caretWarning(chord, row, system), elsewhereWarning(set, after, system.mac)].filter(Boolean).join(" ");
   const warn = warning ? { warn: warning } : {};
   if (others.length === 0) return { kind: "ok", chord, ...warn };
   return { kind: "clash", chord, others, swaps, ...warn };

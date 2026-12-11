@@ -19,6 +19,9 @@ export interface CompressedFile {
   gz: string;
   size: number;
   sha256: string;
+  /** The file's mtime when it was compressed (an Unarchive puts it back: a chat's last activity is its file's time).
+      Absent in an entry made before it was kept: the list's lastActiveAt for the conversation, the .gz's own for a helper. */
+  mtimeMs?: number;
 }
 
 export interface CompressedChat {

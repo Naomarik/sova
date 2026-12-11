@@ -69,6 +69,12 @@ async function unpackFiles(e: CompressedChat): Promise<string> {
       if (back !== f.sha256) throw new UnpackError(`${f.path} didn't write back whole; nothing was unpacked.`);
     }
     // Into place, never over a file: a link fails when the name is taken.
+    // Each file's time as it was (a chat's last activity is its conversation's mtime), set before it is in place.
+    for (const f of files) {
+      const m = made.find((x) => x.path === f.path)!;
+      const t = f.mtimeMs ?? (f.path === e.row.path ? Date.parse(e.row.lastActiveAt) : statSync(f.gz).mtimeMs);
+      if (Number.isFinite(t)) utimesSync(m.tmp, t / 1000, t / 1000);
+    }
     for (const m of made) {
       linkSync(m.tmp, m.path);
       placed.push(m.path);
@@ -176,12 +182,20 @@ async function unpackHomeNow(e: CompressedChat): Promise<string> {
  * Unpacks the compressed chat `id` back into a normal (still archived) chat, its files where they were. Returns its
  * conversation's path. Throws UnpackError, with the chat still compressed, when anything doesn't check.
  */
-export async function unpackChat(id: string): Promise<string> {
-  const e = compressedChats()[id];
-  if (!e) throw new UnpackError("That chat isn't compressed.");
-  if (e.kind === "files") return unpackFiles(e);
-  return withHomesWork(`Unpacking ${e.row.title || id}`, () => unpackHomeNow(e));
+export function unpackChat(id: string): Promise<string> {
+  // One unpack per chat at a time: a second caller (a double click, another tab, a send racing an Unarchive) shares it.
+  const running = unpacking.get(id);
+  if (running) return running;
+  const started = (async () => {
+    const e = Object.hasOwn(compressedChats(), id) ? compressedChats()[id] : undefined;
+    if (!e) throw new UnpackError("That chat isn't compressed.");
+    if (e.kind === "files") return unpackFiles(e);
+    return withHomesWork(`Unpacking ${e.row.title || id}`, () => unpackHomeNow(e));
+  })().finally(() => unpacking.delete(id));
+  unpacking.set(id, started);
+  return started;
 }
+const unpacking = new Map<string, Promise<string>>();
 
 /** Tests only. */
 export const insideForTests = inside;

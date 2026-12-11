@@ -6,7 +6,7 @@
 // agent dir and homes root; ~/.pi untouched.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -64,18 +64,22 @@ function tree(dir: string): Record<string, string> {
 const files = (t: Record<string, string>) => Object.fromEntries(Object.entries(t).filter(([k]) => k !== "/chat/meta.json"));
 
 /** An archived chat, compressed: its path, and what was there before compressing. */
-async function compressedChat(kind: "files" | "home", id: string): Promise<{ path: string; was: Record<string, string>; where: string }> {
+async function compressedChat(kind: "files" | "home", id: string): Promise<{ path: string; was: Record<string, string>; where: string; lastActiveAt: string }> {
   let path: string;
   let where: string;
   if (kind === "files") {
     path = canonicalPath(join(sessionsDir, `2026-09-28T00-00-00-000Z_${id}.jsonl`));
     where = sessionsDir;
     writeFileSync(path, conversation(id, `older ${id}`));
+    const then = new Date(Date.now() - 90 * 86_400_000);
+    utimesSync(path, then, then);
   } else {
     const home = ensureChatHome(id);
     where = home;
     path = canonicalPath(join(home, "sessions", `2026-09-28T00-00-00-000Z_${id}.jsonl`));
     writeFileSync(path, conversation(id, `homed ${id}`));
+    const then = new Date(Date.now() - 90 * 86_400_000);
+    utimesSync(path, then, then);
     writeFileSync(join(home, "sessions", "2026-09-28T00-00-01-000Z_019a0000-0000-7000-8000-0000000b0b01.jsonl"), conversation("019a0000-0000-7000-8000-0000000b0b01", "a helper"));
     mkdirSync(join(home, "shared"), { recursive: true });
     writeFileSync(join(home, "shared", "notes.md"), "kept", { mode: 0o640 });
@@ -89,7 +93,7 @@ async function compressedChat(kind: "files" | "home", id: string): Promise<{ pat
   const row = (await listSessionsAfresh()).find((r) => r.path === path)!;
   await compressChat(row, [], "user");
   assert.equal(existsSync(path), false);
-  return { path, was, where };
+  return { path, was, where, lastActiveAt: row.lastActiveAt };
 }
 
 for (const kind of ["files", "home"] as const)
@@ -109,8 +113,10 @@ for (const kind of ["files", "home"] as const)
     });
 
     test("unpacks every file as it was, then drops the compressed form, and the chat is active again", async () => {
-      const [s, r] = await post("/api/sessions/archive", { path: chat.path, archived: false });
+      // Two at once (a double click, another tab): one unpack, both answered as done.
+      const [[s, r], [s2, r2]] = await Promise.all([post("/api/sessions/archive", { path: chat.path, archived: false }), post("/api/sessions/archive", { path: chat.path, archived: false })]);
       assert.equal(s, 200, JSON.stringify(r));
+      assert.equal(s2, 200, JSON.stringify(r2));
       assert.equal(r.archived, false);
       assert.equal(r.compressed, undefined);
       assert.deepEqual(files(tree(chat.where)), files(chat.was), "every file, link and mode as it was");
@@ -122,6 +128,8 @@ for (const kind of ["files", "home"] as const)
       assert.equal(listed.length, 1, "one row");
       assert.equal(listed[0]!.compressed, undefined);
       assert.equal(listed[0]!.archived, false);
+      // To the second: a tar keeps a file's time in whole seconds.
+      assert.equal(Math.floor(Date.parse(listed[0]!.lastActiveAt) / 1000), Math.floor(Date.parse(chat.lastActiveAt) / 1000), "its last activity as it was, not now");
       assert.equal(JSON.parse(readFileSync(storeFile(), "utf8")).chats[id], undefined);
       const rows = await app.request(`/api/transcript?path=${encodeURIComponent(chat.path)}&tail=1`);
       assert.equal(rows.status, 200);

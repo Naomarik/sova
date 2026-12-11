@@ -295,6 +295,54 @@ test("Option types on a Mac: in a text field an Alt chord on a printable key fir
     assert.equal(optionTypesInField(chord), want, String(chord));
 });
 
+/** An element inside a widget of this role (an option of a list box, an item of a menu…). */
+const inRole = (role: string) => ({ tagName: "DIV", getAttribute: () => null, parentElement: { tagName: "DIV", getAttribute: (n: string) => (n === "role" ? role : null), parentElement: null } });
+/** The widgets whose navigation keys stay theirs, and places that are no such widget. */
+const NAV_WIDGETS = [
+  { tagName: "SELECT" },
+  { tagName: "INPUT", type: "range" },
+  { tagName: "INPUT", type: "radio" },
+  { tagName: "INPUT", type: "number" },
+  ...["listbox", "combobox", "menu", "menubar", "tree", "treegrid", "grid", "radiogroup", "slider", "spinbutton"].map(inRole),
+];
+const NOT_WIDGETS = [button, checkbox, field, input, editable, inRole("tablist"), inRole("toolbar"), null];
+/** Navigation keydowns, each with the chord it is. */
+const NAV_DOWNS: [string, Partial<KeyLike>][] = [
+  ["Alt+ArrowDown", { key: "ArrowDown", code: "ArrowDown", altKey: true }],
+  ["Alt+ArrowUp", { key: "ArrowUp", code: "ArrowUp", altKey: true }],
+  ["Alt+Shift+ArrowLeft", { key: "ArrowLeft", code: "ArrowLeft", altKey: true, shiftKey: true }],
+  ["Mod+Home", { key: "Home", code: "Home", ctrlKey: true }],
+  ["Alt+End", { key: "End", code: "End", altKey: true }],
+  ["Mod+PageDown", { key: "PageDown", code: "PageDown", metaKey: true }],
+  ["Alt+Enter", { key: "Enter", code: "Enter", altKey: true }],
+  ["Mod+Alt+Space", { key: " ", code: "Space", altKey: true, ctrlKey: true }],
+];
+
+test("widgets keep their navigation keys: no row fires on an arrow, Home, End, Page Up/Down, Enter or Space in a select, list, menu, grid or the like, on a Mac or not", () => {
+  const rebindable = KEYS.filter((r) => r.rebindable);
+  for (const mac of [false, true])
+    onPlatform(mac, () => {
+      for (const [chord, down] of NAV_DOWNS)
+        for (const r of rebindable)
+          try {
+            setOverrides({ [r.id]: chord });
+            for (const target of NAV_WIDGETS) assert.equal(fires(r.id, ev({ ...down, target })), false, `mac=${mac} ${r.id} on ${chord} in ${JSON.stringify(target)}`);
+            // Elsewhere the row fires by its own rules: everywhere outside a text field, and in one unless it keeps out.
+            for (const target of NOT_WIDGETS) {
+              const inField = target === field || target === input || target === editable;
+              assert.equal(fires(r.id, ev({ ...down, target })), !inField || r.textEntry !== "never", `mac=${mac} ${r.id} on ${chord} at ${JSON.stringify(target)}`);
+            }
+          } finally {
+            setOverrides({});
+          }
+      // The defaults: Alt+↓ in a dropdown is the dropdown's; a letter (Alt+N) still fires there.
+      assert.equal(fires("session.next", ev({ key: "ArrowDown", code: "ArrowDown", altKey: true, target: { tagName: "SELECT" } })), false);
+      assert.equal(fires("session.next", ev({ key: "ArrowDown", code: "ArrowDown", altKey: true, target: field })), true, "the message box still switches session");
+      // (On a Mac a number input takes Option's characters: it is a text field, Option typing's rule.)
+      for (const target of NAV_WIDGETS) assert.equal(fires("session.new", ev({ key: mac ? "Dead" : "n", code: "KeyN", altKey: true, target })), !(mac && "type" in target && target.type === "number"), JSON.stringify(target));
+    });
+});
+
 test("keys stay where they were: Alt+O and a typed character on the window (after every widget), the rest on the document", () => {
   assert.deepEqual(
     KEYS.filter((r) => r.target === "window").map((r) => r.id),

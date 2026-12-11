@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { browserUses, chordForSystem, chordFromEvent, chordsClash, cleanOverrides, findConflicts, firesInTextEntry, formatChord, normalizeChord, parseChord, stepMatches, SUBMIT_CHORD, submitsDialog, unavailableReason, type StepEvent } from "./key-bindings";
+import { ariaShortcut, browserUses, chordForSystem, chordFromEvent, chordsClash, cleanOverrides, findConflicts, firesInTextEntry, formatChord, movesCaret, normalizeChord, parseChord, stepMatches, SUBMIT_CHORD, submitsDialog, unavailableReason, type StepEvent } from "./key-bindings";
 
 const ev = (over: Partial<StepEvent>): StepEvent => ({ key: "", code: "", altKey: false, ctrlKey: false, metaKey: false, shiftKey: false, ...over });
 const matches = (chord: string, e: Partial<StepEvent>) => {
@@ -184,4 +184,91 @@ test("a form dialog's Ctrl/⌘+Enter: Ctrl or ⌘ with Enter, nothing else held,
   assert.equal(submitsDialog({ ...ev({ key: "Enter", code: "Enter", ctrlKey: true }), isComposing: true }), false);
   assert.equal(formatChord(SUBMIT_CHORD, false), "Ctrl+Enter");
   assert.equal(formatChord(SUBMIT_CHORD, true), "⌘Enter");
+});
+
+/** Every one-step chord on these keys with every mix of Ctrl/⌘, Alt and Shift. */
+const allChords = (keys: readonly string[]): string[] =>
+  keys.flatMap((k) => Array.from({ length: 8 }, (_, m) => [m & 1 && "Mod", m & 2 && "Alt", m & 4 && "Shift", k].filter(Boolean).join("+")));
+const LETTERS = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ"];
+
+test("unavailable: a text box's editing keys are refused with what they do there, and only they", () => {
+  // Ctrl/⌘ alone with A, C, V, X, Z, Y, or with Shift on Z; Backspace or Delete with Ctrl/⌘ or Alt (Shift or not).
+  const editing = new Set(["Mod+A", "Mod+C", "Mod+V", "Mod+X", "Mod+Z", "Mod+Y", "Mod+Shift+Z"]);
+  for (const c of allChords([...LETTERS, "Backspace", "Delete"])) {
+    const chord = normalizeChord(c)!;
+    const step = parseChord(chord)![0]!;
+    const want = editing.has(chord) || ((step.key === "Backspace" || step.key === "Delete") && (step.mod || step.alt));
+    const why = unavailableReason(chord);
+    assert.equal(!!why && why.endsWith("; Sova keeps it for that."), want, `${chord}: ${why}`);
+  }
+  assert.equal(unavailableReason("Mod+C"), "Ctrl/⌘+C copies text; Sova keeps it for that.");
+  assert.equal(unavailableReason("Mod+A"), "Ctrl/⌘+A selects all text; Sova keeps it for that.");
+  assert.equal(unavailableReason("Mod+Shift+Z"), "Ctrl/⌘+Shift+Z redoes typing; Sova keeps it for that.");
+  assert.equal(unavailableReason("Alt+Backspace"), "Alt+Backspace deletes text; Sova keeps it for that.");
+  assert.equal(unavailableReason("Mod+Delete"), "Ctrl/⌘+Delete deletes text; Sova keeps it for that.");
+  // A sequence that starts with one is refused too; the same letter later in a sequence is a plain key.
+  assert.ok(unavailableReason("Mod+C x")?.endsWith("Sova keeps it for that."));
+  assert.equal(unavailableReason("Alt+G c"), null);
+});
+
+test("the browser's own keys: Alt+← and Alt+→ are Back and Forward off a Mac, and nothing on one", () => {
+  for (const system of [{ mac: false, linux: false }, { mac: false, linux: true }]) {
+    assert.deepEqual(browserUses("Alt+ArrowLeft", system), { does: "goes back a page", systems: "Windows and Linux" });
+    assert.deepEqual(browserUses("Alt+ArrowRight", system), { does: "goes forward a page", systems: "Windows and Linux" });
+    for (const c of ["Alt+ArrowUp", "Alt+ArrowDown", "Alt+Shift+ArrowLeft", "Mod+ArrowLeft", "Mod+Alt+ArrowLeft", "ArrowLeft"]) assert.equal(browserUses(c, system), null, c);
+  }
+  for (const c of ["Alt+ArrowLeft", "Alt+ArrowRight"]) assert.equal(browserUses(c, { mac: true, linux: false }), null, c);
+});
+
+test("moves the caret: Option or ⌘ with an arrow on a Mac; Ctrl with an arrow, Home or End elsewhere; nothing else", () => {
+  const arrows = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+  for (const mac of [false, true])
+    for (const c of allChords([...arrows, "Home", "End", "PageUp", "Enter", "K", "1"])) {
+      const st = parseChord(c)![0]!;
+      const want = mac ? (st.alt || st.mod) && arrows.includes(st.key) : st.mod && !st.alt && (arrows.includes(st.key) || st.key === "Home" || st.key === "End");
+      assert.equal(movesCaret(c, mac), want, `mac=${mac} ${c}`);
+    }
+  for (const mac of [false, true]) for (const c of ["Mod+ArrowLeft x", "Alt+G ArrowDown", null, "nonsense+"]) assert.equal(movesCaret(c, mac), false, String(c));
+});
+
+test("aria-keyshortcuts' form: Control (Meta on a Mac), Alt, Shift, then the key as a keydown names it; none for a sequence or the + key", () => {
+  const cases: [string, string | null, string | null][] = [
+    ["Mod+K", "Control+K", "Meta+K"],
+    ["Mod+Shift+P", "Control+Shift+P", "Meta+Shift+P"],
+    ["Alt+N", "Alt+N", "Alt+N"],
+    ["Alt+Shift+1", "Alt+Shift+1", "Alt+Shift+1"],
+    ["Alt+ArrowDown", "Alt+ArrowDown", "Alt+ArrowDown"],
+    ["Alt+,", "Alt+,", "Alt+,"],
+    ["Mod+Alt+Space", "Control+Alt+Space", "Meta+Alt+Space"],
+    ["?", "?", "?"],
+    ["j", "J", "J"],
+    ["Alt+G s", null, null],
+    ["g s", null, null],
+    ["Alt++", null, null],
+  ];
+  for (const [chord, other, mac] of cases) {
+    assert.equal(ariaShortcut(chord, false), other, chord);
+    assert.equal(ariaShortcut(chord, true), mac, chord);
+  }
+  assert.equal(ariaShortcut(null, false), null);
+  // Never the display form: no arrows, no ⌘, no "then", no Ctrl.
+  for (const [chord] of cases) for (const mac of [false, true]) assert.doesNotMatch(ariaShortcut(chord, mac) ?? "", /[↑↓←→⌘]|then|Ctrl/, chord);
+});
+
+test("match: Ctrl/⌘ with a digit goes by the key's place where the layout types no digit there (a French keyboard)", () => {
+  const azerty = "&é\"'(-è_çà"; // the French digit row unshifted: 1..9, 0
+  [..."1234567890"].forEach((d, i) => {
+    const down = { key: azerty[i]!, code: `Digit${d}`, ctrlKey: true };
+    assert.equal(matches(`Mod+${d}`, down), true, `Ctrl+${azerty[i]} is Mod+${d}`);
+    assert.equal(chordFromEvent(ev(down)), `Mod+${d}`, "recorded by its place too");
+  });
+  assert.equal(matches("Mod+1", { key: "1", code: "Digit1", metaKey: true }), true, "a US layout by its digit");
+  assert.equal(matches("Mod+Shift+1", { key: "!", code: "Digit1", ctrlKey: true, shiftKey: true }), true, "Shift+1 types !");
+  assert.equal(chordFromEvent(ev({ key: "!", code: "Digit1", ctrlKey: true, shiftKey: true })), "Mod+Shift+1");
+  assert.equal(matches("Mod+1", { key: "&", code: "Digit1", ctrlKey: true, shiftKey: true }), false, "Shift still has to match");
+  assert.equal(matches("Mod+1", { key: "1", code: "Digit2", ctrlKey: true }), true, "a layout that types the digit elsewhere goes by it");
+  assert.equal(matches("Mod+2", { key: "1", code: "Digit2", ctrlKey: true }), false);
+  // A letter still goes by what an ASCII layout types: the French "," key (US M's place) is Mod+, not Mod+M.
+  assert.equal(matches("Mod+M", { key: ",", code: "KeyM", ctrlKey: true }), false);
+  assert.equal(matches("Mod+,", { key: ",", code: "KeyM", ctrlKey: true }), true);
 });

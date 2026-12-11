@@ -80,6 +80,31 @@ export function keyBelongsToTarget(target: ElementLike | null | undefined): bool
   return false;
 }
 
+/** Roles whose widgets move with the arrows, Home, End, Page Up/Down, Enter or Space (Alt+↓ opens a combo box's list). */
+const NAVIGATES = new Set(["listbox", "combobox", "menu", "menubar", "tree", "treegrid", "grid", "radiogroup", "slider", "spinbutton"]);
+/** Native controls that do the same: their implicit roles are slider, radio and spin button. */
+const NAVIGATING_INPUTS = new Set(["range", "radio", "number"]);
+/** The keys those widgets move with, as `e.key` names them. */
+const NAVIGATION_KEYS = new Set(["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Home", "End", "PageUp", "PageDown", "Enter", " "]);
+
+/**
+ * Whether a navigation key (an arrow, Home, End, Page Up/Down, Enter or Space, with any modifier) pressed on `target`
+ * belongs to the widget it was pressed in: a select, a range, radio or number input, or anything inside a list box,
+ * combo box, menu, menu bar, tree, grid, radio group, slider or spin button. Then no key row fires on it, whatever its
+ * chord (commands/keys): Alt+↓ still opens a dropdown on every system. A letter, Alt+N included, isn't one.
+ */
+export function navigationBelongsToTarget(e: { key: string; target?: unknown }): boolean {
+  if (!NAVIGATION_KEYS.has(e.key)) return false;
+  for (let el = e.target as ElementLike | null | undefined; el; el = el.parentElement) {
+    const tag = (el.tagName ?? "").toUpperCase();
+    if (tag === "SELECT") return true;
+    if (tag === "INPUT" && NAVIGATING_INPUTS.has((el.type ?? "").toLowerCase())) return true;
+    const role = el.getAttribute?.("role");
+    if (role && NAVIGATES.has(role)) return true;
+  }
+  return false;
+}
+
 const matches = (el: ElementLike, selector: string) => {
   try {
     return el.matches?.(selector) === true;

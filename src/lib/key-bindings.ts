@@ -14,10 +14,10 @@
 //
 // Matching: a step with Alt matches on `e.code` (KeyN, Digit1, Comma, ArrowDown…), so a Mac's
 // Option characters (Option+N is a dead key) and Windows layouts don't break it. Every other step
-// matches on `e.key`, as the layout types it; a Mod step falls back to `e.code` when the layout
-// types no ASCII letter there (Cyrillic). Shift must match exactly, except on a plain punctuation
-// key, where the layout decides whether Shift is needed ("?" is Shift+/ on a US layout, Shift+ß on
-// a German one).
+// matches on `e.key`, as the layout types it; a Mod step falls back to `e.code` when the layout types no ASCII
+// character there (Cyrillic), and a Mod step on a digit when it types no digit there (a French digit row's "&").
+// Shift must match exactly, except on a plain punctuation key, where the layout decides whether Shift is needed ("?"
+// is Shift+/ on a US layout, Shift+ß on a German one).
 //
 // Where a chord fires: a chord whose first step has Mod or Alt fires in a text box too (it types nothing
 // there), a sequence that starts with one included; a plain key, or a sequence that starts with one,
@@ -32,9 +32,14 @@
 //   firesInTextEntry(s)      → the rule above (stepFiresInTextEntry(step) on a chord's parsed first step)
 //   optionTypesInField(s)    → whether, on a Mac, the chord is Option on a key that types a character (a letter,
 //                              digit or punctuation): in a text box it types there and fires nothing (commands/keys)
-//   unavailableReason(s)     → why a page can't have this chord (the browser keeps it), or null
-//   browserUses(s, system)   → what this system's browsers do with the chord themselves (Alt+D off a Mac, Alt+1–9 on
-//                              Linux), or null: Settings → Keyboard warns before saving one, never refuses it
+//   unavailableReason(s)     → why a page can't have this chord (the browser keeps it, or a text box's own editing key:
+//                              Ctrl/⌘+A, C, V, X, Z, Y, Shift+Z; Backspace or Delete with Ctrl/⌘ or Alt), or null
+//   browserUses(s, system)   → what this system's browsers do with the chord themselves (Alt+D and Alt+←/→ off a Mac,
+//                              Alt+1–9 on Linux), or null: Settings → Keyboard warns before saving one, never refuses it
+//   movesCaret(s, mac)       → whether the one-step chord moves the caret in a text box on that system (Option or ⌘ with
+//                              an arrow on a Mac; Ctrl with an arrow, Home or End elsewhere): a warning, never a refusal
+//   ariaShortcut(s, mac)     → the chord in aria-keyshortcuts' form ("Control+K", "Meta+K", "Alt+ArrowDown"), or null
+//                              for a sequence (no aria form) or the "+" key
 //   chordForSystem(d, mac)   → a row's default for this system: most defaults are one chord, a few are { mac, other }
 //   findConflicts(entries)   → pairs of ids whose chords clash (the same, or one starts the other)
 //   submitsDialog(e)         → whether a keydown is Ctrl/⌘+Enter, a form dialog's "do it" from any field
@@ -209,9 +214,18 @@ export function stepMatches(step: Step, e: StepEvent): boolean {
   if (e.shiftKey !== step.shift) return false;
   if (isNamed(step.key)) return step.key === "Space" ? e.key === " " : e.key === step.key;
   if (e.key.length === 1 && e.key.toUpperCase() === step.key) return true;
-  // A Mod chord on a layout that types no ASCII letter or digit there (Cyrillic, a French digit row)
-  // goes by the key's place, as browsers do for their own shortcuts.
-  return step.mod && [...e.key].length === 1 && !/^[\x21-\x7e]$/.test(e.key) && e.code === codeOf(step.key);
+  return step.mod && byPlace(step.key, e) && e.code === codeOf(step.key);
+}
+
+/**
+ * Whether a Mod step goes by the key's place (`e.code`), as browsers do for their own shortcuts: on a digit when the
+ * layout types no digit there (a French digit row's "&" or "é", Shift+1's "!"); on a letter or punctuation when it types
+ * no ASCII character there (Cyrillic). A layout that types an ASCII character there (Dvorak's letters, a French
+ * keyboard's "," where a US one has M) goes by what it types, so one keydown is never two chords.
+ */
+function byPlace(stepKey: string, e: { key: string }): boolean {
+  if ([...e.key].length !== 1) return false;
+  return isDigit(stepKey) ? !/^[0-9]$/.test(e.key) : !/^[\x21-\x7e]$/.test(e.key);
 }
 
 const LONE = new Set(["Shift", "Control", "Alt", "Meta", "AltGraph", "CapsLock", "Fn", "FnLock", "Hyper", "Super", "OS", "NumLock", "ScrollLock", "Process", "Unidentified", "Dead", "Compose"]);
@@ -228,7 +242,9 @@ export function chordFromEvent(e: StepEvent & { isComposing?: boolean }): string
   if (e.isComposing) return null;
   const mod = e.ctrlKey || e.metaKey;
   let key: string | null = null;
-  if (e.altKey || (mod && [...e.key].length === 1 && !/^[\x21-\x7e ]$/.test(e.key))) {
+  // With Alt, or with Ctrl/⌘ where the layout types no ASCII character, or no digit on a digit key (a French digit
+  // row), the key comes from its place: the step then matches the keydown it came from (stepMatches byPlace).
+  if (e.altKey || (mod && [...e.key].length === 1 && (!/^[\x21-\x7e ]$/.test(e.key) || (/^Digit[0-9]$/.test(e.code) && !/^[0-9]$/.test(e.key))))) {
     if (/^Key[A-Z]$/.test(e.code)) key = e.code.slice(3);
     else if (/^Digit[0-9]$/.test(e.code)) key = e.code.slice(5);
     else if (isNamed(e.code)) key = e.code;
@@ -257,10 +273,17 @@ export function optionTypesInField(s: string | null | undefined): boolean {
   return !!steps && steps[0]!.alt && !steps[0]!.mod && !isNamed(steps[0]!.key);
 }
 
+/** A text box's own editing keys with Ctrl/⌘ (no Alt): what each does there. */
+const EDITING: Record<string, string> = { A: "selects all text", C: "copies text", V: "pastes", X: "cuts text", Z: "undoes typing", Y: "redoes typing" };
+const EDITING_SHIFTED: Record<string, string> = { Z: "redoes typing" };
+
 /**
  * Why a page can't have this chord, or null when it can. The browser keeps its tab and window keys
  * before a page sees them (Ctrl/⌘+W, T, N, Tab, Shift+T, Shift+N, Shift+W, ⌘Q); Tab moves focus and
- * Esc closes what is open, everywhere in Sova; a sequence's later steps are plain keys.
+ * Esc closes what is open, everywhere in Sova; a text box's editing keys stay its own (Ctrl/⌘+A, C, V, X, Z, Y,
+ * Shift+Z; Backspace or Delete with Ctrl/⌘ or Alt), since a row on one would take select all, copy, paste, undo or
+ * deleting a word from every text box, and outside one Ctrl/⌘+C copies the conversation's text; a sequence's later
+ * steps are plain keys.
  */
 export function unavailableReason(s: string | null | undefined): string | null {
   const steps = parseChord(s);
@@ -279,7 +302,10 @@ export function unavailableReason(s: string | null | undefined): string | null {
       const shifted: Record<string, string> = { T: "reopens a closed tab", N: "opens a private window", W: "closes the window", Tab: "switches tabs" };
       const what = st.shift ? shifted[st.key] : browser[st.key];
       if (what) return `${name.replace("Ctrl", "Ctrl/⌘")} ${what}: the browser keeps it, so a page never gets it.`;
+      const edits = st.shift ? EDITING_SHIFTED[st.key] : EDITING[st.key];
+      if (edits) return `${name.replace("Ctrl", "Ctrl/⌘")} ${edits}; Sova keeps it for that.`;
     }
+    if ((st.key === "Backspace" || st.key === "Delete") && (st.mod || st.alt)) return `${name.replace("Ctrl", "Ctrl/⌘")} deletes text; Sova keeps it for that.`;
     if (st.key === "Tab" && !st.mod && !st.alt) return "Tab moves between controls; Sova keeps it for that.";
     if (st.key === "Escape" && !st.mod && !st.alt) return "Esc closes dialogs and menus; Sova keeps it for that.";
   }
@@ -288,7 +314,7 @@ export function unavailableReason(s: string | null | undefined): string | null {
 
 /**
  * What this system's browsers do with the chord themselves, or null: off a Mac, Alt+D moves to the address bar (Chrome,
- * Edge and Firefox on Windows and Linux); on Linux, Alt+1–8 switch to that tab and Alt+9 to the last one. A page still
+ * Edge and Firefox on Windows and Linux) and Alt+← and Alt+→ go back and forward a page; on Linux, Alt+1–8 switch to that tab and Alt+9 to the last one. A page still
  * gets the keydown, so Sova takes it whenever its row can act and the browser gets it otherwise: a warning, not a
  * refusal. A Mac's Option chords type characters and its browsers use ⌘ for these, so a Mac has none.
  */
@@ -298,9 +324,41 @@ export function browserUses(s: string | null | undefined, system: KeySystem): { 
   const st = steps[0]!;
   if (!st.alt || st.mod || st.shift) return null;
   if (st.key === "D") return { does: "moves to the address bar", systems: "Windows and Linux" };
+  if (st.key === "ArrowLeft") return { does: "goes back a page", systems: "Windows and Linux" };
+  if (st.key === "ArrowRight") return { does: "goes forward a page", systems: "Windows and Linux" };
   if (system.linux && /^[1-8]$/.test(st.key)) return { does: `switches to tab ${st.key}`, systems: "Linux" };
   if (system.linux && st.key === "9") return { does: "switches to the last tab", systems: "Linux" };
   return null;
+}
+
+const ARROWS = ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"];
+
+/**
+ * Whether a one-step chord moves the caret in a text box (or selects with it, Shift held) on this system: on a Mac,
+ * Option or ⌘ with an arrow (by word, paragraph, line or the whole text); elsewhere Ctrl with an arrow, Home or End (by
+ * word, paragraph or the whole text). A row that fires in text boxes takes that from them (Settings → Keyboard warns, and
+ * says so on the row).
+ */
+export function movesCaret(s: string | null | undefined, mac: boolean): boolean {
+  const steps = parseChord(s);
+  if (!steps || steps.length !== 1) return false;
+  const st = steps[0]!;
+  if (mac) return (st.alt || st.mod) && ARROWS.includes(st.key);
+  return st.mod && !st.alt && (ARROWS.includes(st.key) || st.key === "Home" || st.key === "End");
+}
+
+/**
+ * A chord in aria-keyshortcuts' form, for a screen reader: modifiers as Control (Meta on a Mac, where Sova's hints read
+ * ⌘), Alt and Shift, then the key as a keydown names it ("ArrowDown", "Space", "K", "1", ","). Null for a sequence (the
+ * attribute can't say "then": a space there separates alternatives), for the "+" key (it would read as a separator),
+ * and for no chord.
+ */
+export function ariaShortcut(s: string | null | undefined, mac: boolean): string | null {
+  const steps = parseChord(s);
+  if (!steps || steps.length !== 1) return null;
+  const st = steps[0]!;
+  if (st.key === "+") return null;
+  return [st.mod && (mac ? "Meta" : "Control"), st.alt && "Alt", st.shift && "Shift", st.key].filter(Boolean).join("+");
 }
 
 const sameStep = (a: Step, b: Step) => a.key === b.key && a.mod === b.mod && a.alt === b.alt && a.shift === b.shift;

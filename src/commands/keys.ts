@@ -38,7 +38,13 @@
 //   (a letter, digit or punctuation: e.key is one printable character or an accent's "Dead",
 //   lib/type-anywhere typesCharacter) fires no row and types its character (Option+N's ˜ for ñ).
 //   Alt with a named key (the arrows, Enter, Backspace) still fires there; ⌘ or Ctrl with Option types
-//   nothing, so those chords fire too. This holds for a chord the person binds as well (optionTypes).
+//   nothing, so those chords fire too. This holds for a chord the person binds as well (optionTypes). So on a Mac
+//   Option+↑/↓ in the message box switch session (the default Alt+↑/↓) instead of moving the caret by a paragraph;
+//   Settings → Keyboard says so on the row (lib/keyboard-sets rowNote).
+// - Widgets' navigation keys: an arrow, Home, End, Page Up/Down, Enter or Space, with any modifier, pressed on a select,
+//   a range, radio or number input, or inside a list box, combo box, menu, tree, grid, radio group, slider or spin button
+//   fires no row, on every system and whatever the row's `modal` (lib/type-anywhere navigationBelongsToTarget): Alt+↓
+//   opens a dropdown there rather than the next session. A letter (Alt+N) still fires there.
 // - `composing`: whether an IME composition (`isComposing`) stops it. Only a typed character checks
 //   it; the others say "fires": a composition keydown carries key "Process", which matches no chord
 //   on e.key (an Alt chord matches on e.code, so it still fires).
@@ -61,11 +67,11 @@
 // This file stays DOM-free at import: listeners attach on the first `bindKey`.
 
 import { createSignal } from "solid-js";
-import { chordForSystem, formatChord, isLoneModifier, normalizeChord, parseChord, SEQUENCE_MS, stepFiresInTextEntry, stepMatches, type DefaultChord, type KeyOverrides, type Step } from "../lib/key-bindings";
+import { ariaShortcut, chordForSystem, formatChord, isLoneModifier, normalizeChord, parseChord, SEQUENCE_MS, stepFiresInTextEntry, stepMatches, type DefaultChord, type KeyOverrides, type Step } from "../lib/key-bindings";
 import { TABS } from "../lib/pane-tabs";
 import { SETTINGS_TAB_LABEL, SETTINGS_TABS, type SettingsTab } from "../lib/settings-nav";
 import { isTextEntry } from "../lib/text-entry";
-import { isOpenOverlay, keyBelongsToTarget, keyPlatform, OVERLAY_CANDIDATES, typesCharacter, type ElementLike } from "../lib/type-anywhere";
+import { isOpenOverlay, keyBelongsToTarget, keyPlatform, navigationBelongsToTarget, OVERLAY_CANDIDATES, typesCharacter, type ElementLike } from "../lib/type-anywhere";
 
 /** Session details' tabs in strip order: Alt+1..8 open them (Alt+Shift+1..8 off a Mac). */
 export const DETAILS_TABS = TABS.map((t) => t.label);
@@ -296,6 +302,11 @@ export function effectiveChord(id: KeyId, mac: boolean = keyPlatform.mac): strin
 /** A row's key as the person reads it: "Alt+D", "Ctrl+K" or "⌘K", "Alt+G then s"; "" when unbound (reactive). */
 export const keyHint = (id: KeyId, mac: boolean = keyPlatform.mac): string => (id === "compose.type" ? "A character" : formatChord(effectiveChord(id, mac), mac));
 
+/** A row's key for aria-keyshortcuts ("Control+K", "Meta+K", "Alt+ArrowDown"), or undefined when it has none a screen
+    reader can be told: unbound, a sequence (lib/key-bindings ariaShortcut), or compose.type (reactive). */
+export const keyAria = (id: KeyId, mac: boolean = keyPlatform.mac): string | undefined =>
+  id === "compose.type" ? undefined : (ariaShortcut(effectiveChord(id, mac), mac) ?? undefined);
+
 /** Hover text with the key: "Session details (Alt+D)", or just the text when the row is unbound (reactive). */
 export function withKey(text: string, id: KeyId, mac: boolean = keyPlatform.mac): string {
   const hint = keyHint(id, mac);
@@ -351,11 +362,13 @@ export const firesInField = (id: KeyId): boolean => {
 export const optionTypes = (e: KeyLike, mac: boolean = keyPlatform.mac): boolean =>
   mac && e.altKey && !e.ctrlKey && !e.metaKey && typesCharacter(e, true) && isTextEntry(e.target as Parameters<typeof isTextEntry>[0]);
 
-/** Whether the row's scope lets a keydown fire it (text entry, composing, Option typing on a Mac). */
+/** Whether the row's scope lets a keydown fire it (text entry, composing, Option typing on a Mac, a widget's own
+    navigation keys). */
 function scopeLets(r: KeyRow, e: KeyLike): boolean {
   const inField = firesInField(r.id);
   if (!inField && isTextEntry(e.target as Parameters<typeof isTextEntry>[0])) return false;
   if (optionTypes(e)) return false;
+  if (navigationBelongsToTarget(e)) return false;
   if (r.composing === "ignored" && e.isComposing) return false;
   return true;
 }

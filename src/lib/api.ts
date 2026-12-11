@@ -94,6 +94,7 @@ import type {
   UsageHistoryStrip,
   UsageInsight,
   WebSettings,
+  WebSettingsPatch,
   AlignSettingsInfo,
   WorktreesInsight,
   MeshCandidate,
@@ -656,7 +657,7 @@ export const getWebSettings = () => request<WebSettings>("/api/settings");
 export const getAntigravity = () => request<AntigravityInfo>("/api/settings/accounts/antigravity", { cache: "no-store" });
 /** Check Again: start agy and ask it now (no model call), then read its usage. */
 export const checkAntigravity = () => request<AntigravityInfo>("/api/settings/accounts/antigravity/check", { method: "POST" });
-export const putWebSettings = (settings: Partial<WebSettings>) =>
+export const putWebSettings = (settings: WebSettingsPatch) =>
   request<WebSettings>("/api/settings", { method: "PUT", body: JSON.stringify(settings) });
 
 /** Settings → General's Chats folder (server/chat-homes/move-routes.ts): where this computer keeps its chats. */

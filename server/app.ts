@@ -1374,16 +1374,17 @@ export function buildApp(deps: AppDeps) {
   // The playbooks catalog with each schedule's state, and the schedules' routes (server/schedule-routes.ts).
   registerScheduleRoutes(app);
 
-  // Sova's own settings (server/web-settings.ts): Settings → Alignment's review switch and
-  // Experimental's switches. GET reads the
-  // stored values, PUT replaces the known ones it carries and ignores the rest.
+  // Sova's own settings (server/web-settings.ts): Settings → Alignment's review switch and Experimental's switches,
+  // and the Team briefing switch and mode, whose value lives in the subagents extension's own file at the agent dir
+  // root (pi-config/extensions/subagents/briefing.ts) and is read here for the screen. GET reads the stored values,
+  // PUT replaces the known ones it carries and ignores the rest.
   app.get("/api/settings", (c) => c.json(readWebSettings()));
   app.put("/api/settings", async (c) => {
     let body: unknown;
     try {
       body = await c.req.json();
     } catch {
-      return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... } }" }, 400);
+      return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... }, storage?: { ... }, teamBriefing?: { ... } }" }, 400);
     }
     const wasAntigravity = readWebSettings().experimental.antigravity;
     const result = writeWebSettings(body);

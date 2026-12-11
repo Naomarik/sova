@@ -1409,7 +1409,10 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
         }
         const s = await resolve(p.session);
         const items = await host.transcript(s.path);
-        const out = renderTranscript(items, { ...bounds, title: s.title, id: s.id });
+        // Each row redacted whole before it is cut (secrets, an org's contacts); the tool's wrappers redact the result again.
+        const contact = contactRedactor();
+        const r = redactor();
+        const out = renderTranscript(items, { ...bounds, title: s.title, id: s.id, redact: (t) => contact.text(r.redact(t)) });
         return { content: text(out.text), details: { id: s.id, from: out.from, total: out.total, ...(out.charFrom !== undefined ? { charFrom: out.charFrom } : {}) } };
       }),
     },

@@ -242,7 +242,7 @@ describe("secret values in ordinary places come back redacted", () => {
     const out = textOf(await readSession.execute("tc", { session: id } as never, undefined, undefined, undefined as never));
     noLeak(out, "sova_read_session");
     assert.match(out, /USER: use \[redacted\]/);
-    assert.match(out, /ASSISTANT: The token is \[redacted\]…/, "the 1000-character cut of a longer token");
+    assert.match(out, /\nASSISTANT: The token is \[redacted\]\n/, "a token longer than a row's 1,000-character cut is redacted whole, before the row is cut");
   });
 });
 

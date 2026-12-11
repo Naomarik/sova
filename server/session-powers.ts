@@ -428,7 +428,9 @@ export function sessionPowersTools(ctx: PowersContext, actionsFile?: () => strin
         async (p) => {
           const s = await resolve(p?.session);
           const bounds = readBounds(p ?? {});
-          const out = renderTranscript(await need().transcript(s.path), { ...bounds, title: s.title, id: s.id });
+          // Each row redacted whole before it is cut; the tool's wrapper redacts the result again.
+          const r = serverRedactor();
+          const out = renderTranscript(await need().transcript(s.path), { ...bounds, title: s.title, id: s.id, redact: (t) => r.redact(t) });
           return { content: text(out.text), details: { id: s.id, from: out.from, total: out.total, ...(out.charFrom !== undefined ? { charFrom: out.charFrom } : {}) } };
         },
         (r) => log(r),

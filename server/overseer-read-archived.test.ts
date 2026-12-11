@@ -20,6 +20,9 @@ mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 const { buildOverseerTools, renderPeerRead } = await import("./overseer");
 const { compressChat } = await import("./archive-compress/compress");
 const { compressedAt } = await import("./archive-compress/store");
+const { serverRedactor } = await import("./overseer-redact");
+const { renderTranscript } = await import("./session-guards");
+const { allRows } = await import("./transcript-rows");
 const { powersHost } = await import("./session-profile-routes");
 const { RunState, SessionLimits, sessionPowersTools, setPowersHost } = await import("./session-powers");
 const { isArchived, setArchived } = await import("./archived-sessions");
@@ -137,4 +140,47 @@ describe("reading an archived chat in full", () => {
       });
     }
   }
+});
+
+describe("a secret is redacted before a row is cut", () => {
+  // A secret the server knows (a secret-named variable's value: overseer-redact.ts envSecretValues), built at runtime,
+  // set before the first read below so the shared redactor knows it.
+  const secret = ["rd", "Q7", "x2", "Lm", "9v", "Tp", "4w", "Zk", "8s", "Bn"].join("");
+  process.env.READTEST_FAKE_TOKEN = secret;
+  const id = "019a7000-0000-7000-8000-00000000ar05";
+  const path = join(agentDir, "sessions", "--w--", `2026-01-01T00-00-00-000Z_${id}.jsonl`);
+  // A user message (a chat with none is a husk no list shows), then the row: "ASSISTANT: " then filler, the secret
+  // at characters 500–519, more filler.
+  const text = `${"f".repeat(500 - 11)}${secret}${"g".repeat(600)}`;
+  writeFileSync(path, `${[{ type: "session", version: 3, id, timestamp: "2026-01-01T00:00:00.000Z", cwd: "/w" }, { type: "message", id: "u0", parentId: null, timestamp: "2026-01-01T00:00:01.000Z", message: { role: "user", content: "go" } }, { type: "message", id: "e0", parentId: "u0", timestamp: "2026-01-01T00:00:02.000Z", message: { role: "assistant", content: [{ type: "text", text }] } }].map((l) => JSON.stringify(l)).join("\n")}\n`);
+  setArchived(id, true);
+  const windows = Array.from({ length: secret.length - 7 }, (_, i) => secret.slice(i, i + 8));
+
+  // Parts that end inside the secret (start 0, every budget across it; start just before it) and start inside it.
+  const reads: { char_offset: number; chars: number }[] = [];
+  for (let chars = 500; chars <= 525; chars++) reads.push({ char_offset: 0, chars });
+  for (let c = 0; c <= 30; c++) reads.push({ char_offset: c, chars: 500 });
+  for (let c = 490; c <= 530; c++) reads.push({ char_offset: c, chars: 500 });
+  /** Every read above through `run`; fails naming the first that shows 8 characters of the secret. */
+  async function noPiece(run: (where: string, p: Record<string, unknown>) => Promise<string>): Promise<void> {
+    paths["the secret chat"] = path;
+    for (const r of reads) {
+      const out = await run("the secret chat", { session: id, offset: 1, items: 1, ...r });
+      for (const w of windows) assert.ok(!out.includes(w), `char_offset ${r.char_offset}, chars ${r.chars}: shows ${w.length} characters of the secret`);
+    }
+  }
+
+  for (const [tool, run] of Object.entries(readers)) {
+    test(`${tool}: no part shows 8 characters of it, wherever the part starts or ends`, async () => {
+      await noPiece(run);
+      // Control: the redactor knows it, and the reads saw the row.
+      assert.match(await run("the secret chat", { session: id, offset: 1, items: 1, chars: 12000 }), /f\[redacted\]g/);
+    });
+  }
+
+  test("the check catches a reader that redacts only the cut part (redaction after the cut, as before)", async () => {
+    const afterCut = async (_where: string, p: Record<string, unknown>) =>
+      serverRedactor().redact(renderTranscript(await allRows(path), { from: "start", offset: 1, items: 1, chars: p.chars as number, charOffset: p.char_offset as number, title: "T", id }).text);
+    await assert.rejects(noPiece(afterCut));
+  });
 });

@@ -93,10 +93,12 @@ const num = (n: number) => n.toLocaleString("en-US");
  * A one-row page (items 1) shows the row whole up to `chars`, past the 1,000-character cut a longer page makes;
  * a row longer than that is read in parts: `charOffset` is the character the part starts at, and the header
  * names the characters shown and the char_offset that reads on, so the parts join back into the whole row.
+ * `redact` runs over each row whole before any cut: a reader that picks where a row is cut (char_offset, chars)
+ * never gets a secret in pieces too short for the redactor to know, as redacting the cut text afterwards allows.
  */
 export function renderTranscript(
   items: TranscriptItem[],
-  opts: { from: ReadFrom; items: number; chars: number; title: string; id: string; offset?: number; charOffset?: number },
+  opts: { from: ReadFrom; items: number; chars: number; title: string; id: string; offset?: number; charOffset?: number; redact?: (row: string) => string },
 ): TranscriptSlice {
   const lines: string[] = [];
   /** Each row's whole text before the row cap: the ending view keeps its final reply whole. */
@@ -139,6 +141,7 @@ export function renderTranscript(
         break;
     }
     if (line !== null) {
+      if (opts.redact) line = opts.redact(line);
       const mark = cutMark(lines.length);
       whole.push(line);
       lines.push(line.length > ITEM_MAX ? `${line.slice(0, ITEM_MAX - mark.length - 1)}…${mark}` : line);

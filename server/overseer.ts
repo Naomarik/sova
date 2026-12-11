@@ -786,6 +786,10 @@ export async function renderPeerRead(
   const whole = (v: number | undefined) => (v !== undefined && Number.isInteger(v) && v >= 0 ? v : undefined);
   const offset = whole(opts.offset);
   const charOffset = whole(opts.charOffset);
+  // No contact of an org's roster leaves either (§app.overseer/org-projection), as no secret does: each row is
+  // redacted whole before it is cut, then the slice again.
+  const contact = contactRedactor();
+  const r = redactor();
   // An offset reads from the start (the asking host refuses it with another from).
   const slice = renderTranscript(items, {
     from: offset !== undefined ? "start" : opts.from === "start" || opts.from === "last_user" ? opts.from : "tail",
@@ -795,15 +799,14 @@ export async function renderPeerRead(
     id: s?.id ?? idOf(path),
     ...(offset !== undefined ? { offset } : {}),
     ...(charOffset !== undefined ? { charOffset } : {}),
+    redact: (t) => contact.text(r.redact(t)),
   });
-  // No contact of an org's roster leaves either (§app.overseer/org-projection), as no secret does.
-  const contact = contactRedactor();
   return {
-    text: contact.text(redactor().redact(slice.text)),
+    text: contact.text(r.redact(slice.text)),
     from: slice.from,
     total: slice.total,
     ...(slice.charFrom !== undefined ? { charFrom: slice.charFrom } : {}),
-    title: contact.text(redactor().redact(title)),
+    title: contact.text(r.redact(title)),
   };
 }
 

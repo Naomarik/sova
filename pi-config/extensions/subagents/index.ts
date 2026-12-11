@@ -3279,8 +3279,10 @@ export function registerSubagents(
 				: "  Assignments from the main thread (the work you route; never replace or cancel it):",
 			...list.flatMap((m) => [
 				`    ${m.workerId} ${m.role}:`,
+				// With the switch off a member's task came from the chat and the roster prints it as it always has:
+				// the author's line appears only for a brief the coordinator wrote (§app.teams/briefing).
 				...(m.task
-					? [`      ${assignmentLabel(m)}`, ...assignmentText(m.task, m.role).split("\n").map((line) => `      | ${line}`)]
+					? [...(m.taskFrom === "coordinator" ? [`      ${assignmentLabel(m)}`] : []), ...assignmentText(m.task, m.role).split("\n").map((line) => `      | ${line}`)]
 					: [m.unbriefed ? "      waiting for its brief: it does nothing until you send one" : "      (not known in this session; ask the member with team_msg)"]),
 				...(m.steers.length
 					? [

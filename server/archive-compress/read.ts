@@ -72,9 +72,7 @@ function planOf(e: CompressedChat, path: string): { copy: string; make: (tmp: st
       try {
         const entries = await readTarGz(archive, {
           member,
-          onMember: (c) => {
-            writeSync(fd, c);
-          },
+          onMember: (c) => writeAll(fd, c),
           onArchive: (c) => {
             archiveHash.update(c);
             archiveSize += c.length;
@@ -90,6 +88,11 @@ function planOf(e: CompressedChat, path: string): { copy: string; make: (tmp: st
   };
 }
 
+/** Every byte of `c` (a write may take fewer than it was given). */
+function writeAll(fd: number, c: Buffer): void {
+  for (let off = 0; off < c.length; ) off += writeSync(fd, c, off, c.length - off);
+}
+
 async function gunzipTo(gz: string, out: string): Promise<{ sha256: string; size: number }> {
   const h = createHash("sha256");
   let size = 0;
@@ -99,7 +102,7 @@ async function gunzipTo(gz: string, out: string): Promise<{ sha256: string; size
       for await (const c of src) {
         h.update(c);
         size += c.length;
-        writeSync(fd, c);
+        writeAll(fd, c);
       }
     });
   } finally {

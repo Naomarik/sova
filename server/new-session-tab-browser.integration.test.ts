@@ -1,14 +1,17 @@
 // An extension's tab in New Session end to end in a real browser (§app.new-session-dialog/extension-tab,
 // §app.extensions/new-session-tab, ext-contract-v1.23), against a throwaway server. The sample extension
-// (examples/extensions/new-session-tab) is listed, from a scratch copy; its backend is answered here, so each
-// test says what tab it offers.
-// A linked computer is a stand-in: the page's GET /api/mesh names one peer that works fully, and its /peer/<id>/
-// requests are answered here (refused, or passed to this same server). Chrome or Chromium must be installed.
+// (examples/extensions/new-session-tab) is installed from a scratch copy as a person installs it, and Sova runs
+// its own program (its description's backend.run, on the detached driver); each test says what tab it offers
+// through the program's tab.json in its data folder. A second extension is a stub whose answer the test holds,
+// for a tab that answers late.
+// A linked computer is a stand-in: the page's GET /api/mesh names two peers that work fully, and their
+// /peer/<id>/ requests are answered here (a create is refused; the rest of the first one's reads go to this same
+// server). Chrome or Chromium must be installed.
 //
-// SOVA_SHOTS_DIR=<folder> also saves whole-window PNGs a person reviews (1600×1000 @2x); without it nothing is
+// NS_TAB_SHOTS=<folder> also saves whole-window PNGs a person reviews (1600×1000 @2x); without it nothing is
 // written outside the scratch root.
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -20,15 +23,19 @@ import { until } from "./forms-browser.test.helper";
 import { startHermeticServer, type HermeticServer } from "./testing/hermetic-server";
 import { discoverTourBrowser } from "./tours/browser";
 import { WIRE_AREAS } from "../shared/wire-areas";
+import { START_ACK_TIMEOUT_MS, START_SESSION_ACK, START_SESSION_RESULT } from "../src/lib/start-session";
 
 const APP = await builtApp();
 const EXT = "ns-tab-demo";
+/** The stub whose tab answers when the test says. */
+const LATE = "ns-tab-late";
 const SAMPLE = join(import.meta.dirname, "..", "examples", "extensions", "new-session-tab");
-const SHOTS = process.env.SOVA_SHOTS_DIR;
+const SHOTS = process.env.NS_TAB_SHOTS;
 /** The stand-in linked computer a host-naming tab names. */
 const PEER = "peer-a1b2";
 /** A second stand-in linked computer, which only records what it is asked to create. */
 const PEER_B = "host-b";
+const peerCreates: unknown[] = [];
 const peerBCreates: unknown[] = [];
 
 const temp = chooseBrowserTemp();
@@ -37,12 +44,13 @@ let s: HermeticServer;
 let browser: Browser | undefined;
 let ctx: BrowserContext;
 let page: Page;
-const backends: Server[] = [];
-/** What each backend answers for the tab; each test sets them. */
-let demoTab: unknown = { tab: { label: "Demo Tab", icon: "wrench", route: "new-session" } };
-/** What the stand-in peer's session create does: refuse it, or pass it to this server in a folder here. */
-let peerCreate: "refuse" | "here" = "refuse";
-const peerCreates: unknown[] = [];
+let lateBackend: Server | undefined;
+/** The late stub: no tab, or a tab held until `releaseLate` (each opening asks once). */
+let lateMode: "none" | "held" = "none";
+let lateAsks = 0;
+let releaseLate: () => void = () => {};
+/** What each watched frame heard from Sova, in order (`heardBy`). */
+const heard: { frame: Frame; data: Record<string, unknown>; at: number }[] = [];
 
 const shot = async (name: string, p: Page = page) => {
   if (!SHOTS) return;
@@ -51,15 +59,11 @@ const shot = async (name: string, p: Page = page) => {
   await p.screenshot({ path: join(SHOTS, `sova-full-${name}`) });
 };
 
-async function backend(answer: () => unknown): Promise<number> {
-  const b = createServer((req, res) => {
-    const path = new URL(req.url ?? "/", "http://x").pathname;
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify(path === "/api/screens/new-session" ? answer() : { ok: true }));
-  });
-  await new Promise<void>((r) => b.listen(0, "127.0.0.1", r));
-  backends.push(b);
-  return (b.address() as AddressInfo).port;
+/** The sample program's tab for the next opening: what its tab.json says (server.mjs reads it on each ask). */
+function sampleTab(tab: { label: string; icon?: string; host?: string }): void {
+  const dir = join(s.agentDir, "sova", "extension-data", EXT);
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "tab.json"), JSON.stringify({ route: "new-session", ...tab }));
 }
 
 /** The stand-in linked computers, for every page of a browser context. */
@@ -82,12 +86,9 @@ async function standIns(c: BrowserContext): Promise<void> {
       const rest = new URL(req.url()).pathname.slice(`/peer/${PEER}`.length) + new URL(req.url()).search;
       if (req.method() === "POST" && rest === "/api/sessions") {
         peerCreates.push(req.postDataJSON());
-        if (peerCreate === "refuse") return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "No box called demo-box on Office Sova." }) });
-        // The stand-in host is this same server: the session is made here, in a folder of its own.
-        const r = await fetch(`${s.base}/api/sessions`, { method: "POST", headers: { "x-sova-token": s.token, "content-type": "application/json" }, body: JSON.stringify({ cwd: s.work }) });
-        return route.fulfill({ status: r.status, contentType: "application/json", body: await r.text() });
+        return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "No box called demo-box on Office Sova." }) });
       }
-      // Everything else the page asks the stand-in host is passed to this server.
+      // Its reads (folders, targets) are this server's.
       try {
         const r = await fetch(`${s.base}${rest}`, { method: req.method(), headers: { "x-sova-token": s.token, ...(req.postData() ? { "content-type": "application/json" } : {}) }, body: req.postData() ?? undefined });
         return route.fulfill({ status: r.status, headers: { "content-type": r.headers.get("content-type") ?? "application/json" }, body: Buffer.from(await r.arrayBuffer()) });
@@ -104,61 +105,87 @@ async function standIns(c: BrowserContext): Promise<void> {
       return route.fulfill({ status: req.method() === "POST" ? 400 : 502, contentType: "application/json", body: JSON.stringify({ error: "Host B is a stand-in." }) });
     },
   );
-  // The stand-in host's sockets go to this same server, as its requests do.
-  await c.routeWebSocket(
-    (u) => u.pathname.startsWith(`/peer/${PEER}/`),
-    (ws) => {
-      const u = new URL(ws.url());
-      const to = `${s.base.replace(/^http/, "ws")}${u.pathname.slice(`/peer/${PEER}`.length)}${u.search}`;
-      const up = new WebSocket(to, { headers: { "x-sova-token": s.token } } as unknown as string[]);
-      const held: (string | Buffer)[] = [];
-      up.onmessage = (e) => ws.send(typeof e.data === "string" ? e.data : Buffer.from(e.data as ArrayBuffer));
-      up.onopen = () => {
-        for (const m of held.splice(0)) up.send(m);
-      };
-      up.onclose = () => ws.close();
-      ws.onMessage((m) => (up.readyState === WebSocket.OPEN ? up.send(m) : held.push(m)));
-      ws.onClose(() => up.close());
-    },
-  );
 }
 
-async function signedIn(c: BrowserContext): Promise<Page> {
-  const { authCookieName } = await import("./auth");
-  await c.addCookies([{ name: authCookieName(s.agentDir), value: s.token, url: s.base }]);
-  await standIns(c);
-  return c.newPage();
+async function lateStub(): Promise<number> {
+  lateBackend = createServer((req, res) => {
+    const path = new URL(req.url ?? "/", "http://x").pathname;
+    const answer = (body: unknown) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify(body));
+    };
+    if (path !== "/api/screens/new-session") return answer({ ok: true });
+    lateAsks++;
+    if (lateMode === "none") return answer({});
+    releaseLate = () => answer({ tab: { label: "Late Tab", icon: "wrench", route: "new-session" } });
+  });
+  await new Promise<void>((r) => lateBackend!.listen(0, "127.0.0.1", r));
+  return (lateBackend.address() as AddressInfo).port;
+}
+
+/** The page's cookie and no token: a person's request, what Settings → Extensions sends. */
+const personCookie = async () => `${(await import("./auth")).authCookieName(s.agentDir)}=${s.token}`;
+async function asPerson(path: string, body: unknown): Promise<Record<string, unknown>> {
+  const r = await fetch(`${s.base}${path}`, { method: "POST", headers: { cookie: await personCookie(), "content-type": "application/json" }, body: JSON.stringify(body) });
+  return (await r.json()) as Record<string, unknown>;
 }
 
 before(async () => {
   if (skip) return;
   const keptTmpdir = process.env.TMPDIR;
   process.env.TMPDIR = (temp as { dir: string }).dir;
-  const demoPort = await backend(() => demoTab);
+  const latePort = await lateStub();
   s = await startHermeticServer({
-    env: { SOVA_DIST: APP },
+    // Its program on the detached driver: never a unit in the user's own systemd.
+    env: { SOVA_DIST: APP, SOVA_PROJECT_NO_SYSTEMD: "1" },
     prepare: ({ agentDir, scratch }) => {
-      const folder = join(scratch, "ext", EXT);
-      cpSync(SAMPLE, folder, { recursive: true });
+      cpSync(SAMPLE, join(scratch, "ext", EXT), { recursive: true });
+      const late = join(scratch, "ext", LATE);
+      cpSync(join(SAMPLE, "page"), join(late, "page"), { recursive: true });
       mkdirSync(join(agentDir, "sova"), { recursive: true });
-      const entries: unknown[] = [
-        { id: EXT, title: "New Session Tab Demo", icon: "wrench", needsContract: "1.23", folder, dist: join(folder, "page"), api: `http://127.0.0.1:${demoPort}`, screens: ["new-session"] },
-      ];
-      // Already listed at the first start: approved as they stand (§app.extensions/loader, Already in use).
+      // Already listed at the first start: approved as it stands (§app.extensions/loader, Already in use).
+      const entries = [{ id: LATE, title: "Late Tab Demo", icon: "wrench", needsContract: "1.23", folder: late, dist: join(late, "page"), api: `http://127.0.0.1:${latePort}`, screens: ["new-session"] }];
       writeFileSync(join(agentDir, "sova", "extensions.json"), JSON.stringify({ version: 1, extensions: entries }));
     },
   });
+  // The sample, added as a person adds it: Review, then Install, which starts its program.
+  const folder = join(s.scratch, "ext", EXT);
+  const review = (await asPerson("/api/extensions/inspect", { folder })) as { review?: { version: string } };
+  assert.ok(review.review, JSON.stringify(review));
+  const installed = await asPerson("/api/extensions/install", { folder, version: review.review.version });
+  assert.equal(installed.id, EXT, JSON.stringify(installed));
+  sampleTab({ label: "Demo Tab" });
+  await until("the sample's own program answers", async () => (await fetch(`${s.base}/ext/${EXT}/api/screens/new-session`, { headers: { cookie: await personCookie() } })).ok, 30_000);
   browser = await chromium.launch({ executablePath: discoverTourBrowser(), headless: true, env: { ...process.env } });
   ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2, serviceWorkers: "block" });
-  page = await signedIn(ctx);
+  const { authCookieName } = await import("./auth");
+  await ctx.addCookies([{ name: authCookieName(s.agentDir), value: s.token, url: s.base }]);
+  await standIns(ctx);
+  await ctx.exposeBinding("nsHeard", ({ frame }, data: Record<string, unknown>) => void heard.push({ frame, data, at: Date.now() }));
+  await ctx.addInitScript(OBSERVE);
+  page = await ctx.newPage();
   if (keptTmpdir === undefined) delete process.env.TMPDIR;
   else process.env.TMPDIR = keptTmpdir;
 }, { timeout: 240_000 });
 
 after(async () => {
   await browser?.close();
+  // Its program outlives the server, as every extension program does: end it here.
+  const procs = s ? join(s.agentDir, "sova", "extension-programs", "procs") : "";
+  const pids = procs && existsSync(procs) ? readdirSync(procs).filter((f) => f.endsWith(".json")).map((f) => Number(JSON.parse(readFileSync(join(procs, f), "utf8")).pid)) : [];
   await s?.stop();
-  for (const b of backends) b.close();
+  for (const pid of pids.filter((p) => Number.isInteger(p) && p > 0)) {
+    try {
+      process.kill(-pid, "SIGTERM");
+    } catch {
+      try {
+        process.kill(pid, "SIGTERM");
+      } catch {
+        // already gone
+      }
+    }
+  }
+  lateBackend?.close();
   if ("cleanup" in temp) temp.cleanup();
 });
 
@@ -167,6 +194,9 @@ const dialog = () => dialogOf(page);
 const tabOf = (id: string, p: Page = page) => dialogOf(p).locator(`#ns-tab-ext-${id}`);
 const hostSelect = () => dialog().locator("#ns-host");
 const mainButton = (p: Page = page) => dialogOf(p).locator('.modal-foot button[type="submit"]');
+/** The id of the element that has focus, and whether it is inside the dialog. */
+const focus = () => page.evaluate(() => ({ id: document.activeElement?.id ?? "", inDialog: !!document.activeElement?.closest('.modal[aria-labelledby="ns-title"]') }));
+const tabNames = async () => (await dialog().locator('[role="tab"]').allInnerTexts()).map((t) => t.trim());
 
 async function openNewSession(p: Page = page): Promise<void> {
   await p.goto("about:blank");
@@ -186,15 +216,43 @@ async function tabFrame(ready: (f: Frame) => Promise<boolean>, p: Page = page): 
 }
 const heardSova = async (f: Frame) => /Contract 23/.test((await f.locator("#where").textContent()) ?? "");
 
+/** Every frame of the page records what it hears from Sova (`heard`), from before its own scripts run, so its
+    listener is the first; once `watch(f, true)` is set the start's result stops there and the page never sees it
+    (so it never acks). */
+const OBSERVE = `addEventListener("message", (e) => {
+  if (parent === window || e.source !== parent) return;
+  window.nsHeard(e.data);
+  if (window.nsSwallowResults && e.data && e.data.type === ${JSON.stringify(START_SESSION_RESULT)}) e.stopImmediatePropagation();
+});`;
+const watch = (f: Frame, swallowResults: boolean) => f.evaluate((on) => void ((window as unknown as { nsSwallowResults: boolean }).nsSwallowResults = on), swallowResults);
+const resultIn = (f: Frame) => heard.find((h) => h.frame === f && h.data.type === START_SESSION_RESULT);
+const ack = (f: Frame, id: unknown) => f.evaluate(({ type, id }) => parent.postMessage({ type, id }, location.origin), { type: START_SESSION_ACK, id });
+
+/** On the no-host tab, the sample's form filled and Sova's button pressed; resolves with the result it heard. */
+async function startFromTab(swallow: boolean): Promise<{ frame: Frame; result: { data: Record<string, unknown>; at: number } }> {
+  sampleTab({ label: "Demo Tab" });
+  await openNewSession();
+  await tabOf(EXT).click();
+  const frame = await tabFrame(heardSova);
+  await watch(frame, swallow);
+  await frame.locator("#cwd").fill(s.work);
+  await frame.locator("#name").fill("a session");
+  await until("the button enabled by the tab", async () => (await mainButton().getAttribute("aria-disabled")) === null);
+  await mainButton().click();
+  await until("the tab heard its result", async () => !!resultIn(frame), 20_000);
+  return { frame, result: resultIn(frame)! };
+}
+
 describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => {
   test("a tab with no host: stays chosen and keeps its state across a Host change; its steps drive Sova's button; its start opens the chat", async () => {
-    demoTab = { tab: { label: "Demo Tab", icon: "wrench", route: "new-session" } };
+    sampleTab({ label: "Demo Tab" });
     await openNewSession();
     await tabOf(EXT).waitFor({ timeout: 15_000 });
-    const tabs = (await dialog().locator('[role="tab"]').allInnerTexts()).map((t) => t.trim());
+    const tabs = await tabNames();
     // With a linked computer, This Computer's tab names this host.
     assert.equal(tabs[0], "Project", "Sova's own tabs first");
     assert.ok(tabs.indexOf("Demo Tab") > tabs.indexOf("Remote") && tabs.indexOf("Remote") > 0, `after Sova's own: ${tabs.join(", ")}`);
+    assert.ok(!tabs.includes("Late Tab"), "an extension with no tab this time shows none");
     await tabOf(EXT).click();
     let frame = await tabFrame(heardSova);
     assert.equal((await mainButton().textContent())?.trim(), "Start", "the tab words Sova's main button");
@@ -218,20 +276,67 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
     await until("the tab's busy words in Sova's button", async () => (await mainButton().textContent())?.trim() === "Getting Ready…");
     assert.equal(await mainButton().getAttribute("aria-busy"), "true");
 
-    // The tab asks Sova to create the session on this computer: the dialog closes, the chat opens, composer focused.
+    // The tab asks Sova to create the session on this computer; the success answer reaches it, it acks, and only
+    // then the dialog closes and the chat opens, composer focused.
     await until("the chat opened", async () => (await dialog().count()) === 0 && page.url().includes("#/s/"), 30_000);
+    const result = resultIn(frame)?.data;
+    assert.equal(result?.ok, true, `the tab heard the success answer: ${JSON.stringify(result)}`);
+    assert.equal(result?.host, null);
+    assert.match(String(result?.id), /^demo-/, "with its request's id");
+    assert.match(String(result?.path), /\.jsonl$/);
     const composer = page.getByPlaceholder("Enter sends");
     await composer.waitFor({ timeout: 30_000 });
     await until("the composer focused", () => composer.evaluate((el) => document.activeElement === el));
   });
 
-  test("a tab that names a host sets and holds it; the peer gets the target; an error stays in the tab", async () => {
-    demoTab = { tab: { label: "Demo Box", icon: "building", host: PEER, route: "new-session" } };
-    peerCreate = "refuse";
+  test("after its success answer the dialog waits for the tab's ack, its own id only, and at most the time limit", async () => {
+    // Acked by hand: still open, Opening…, until the ack with the request's id; then at once.
+    const a = await startFromTab(true);
+    assert.equal(a.result.data.ok, true, JSON.stringify(a.result.data));
+    await ack(a.frame, "not-this-request");
+    // Shorter than the limit: what this proves is that nothing closes before the right ack.
+    await page.waitForTimeout(Math.max(0, a.result.at + 600 - Date.now()));
+    assert.equal(await dialog().count(), 1, "still open, waiting for the ack");
+    assert.equal((await mainButton().textContent())?.trim(), "Opening…");
+    assert.equal(await mainButton().getAttribute("aria-busy"), "true");
+    await ack(a.frame, a.result.data.id);
+    // Well inside what is left of the limit (about 1.4 s): the ack closed it, not the time limit.
+    await dialog().waitFor({ state: "detached", timeout: 800 });
+    await until("the chat opened", async () => page.url().includes("#/s/"), 15_000);
+
+    // Never acked: open while the limit runs, then closed and the chat opened anyway.
+    const b = await startFromTab(true);
+    await page.waitForTimeout(Math.max(0, b.result.at + START_ACK_TIMEOUT_MS - 500 - Date.now()));
+    assert.equal(await dialog().count(), 1, "open until the limit");
+    await dialog().waitFor({ state: "detached", timeout: 10_000 });
+    assert.ok(Date.now() - b.result.at >= START_ACK_TIMEOUT_MS - 500);
+    await until("the chat opened", async () => page.url().includes("#/s/"), 15_000);
+  });
+
+  test("a tab that names a host: Esc and focus stay with the dialog; it sets and holds the Host; the peer gets the target; an error stays in the tab", async () => {
+    sampleTab({ label: "Demo Box", icon: "building", host: PEER });
+    // Choosing it keeps the keyboard in the dialog, and Esc closes it.
+    await openNewSession();
+    await tabOf(EXT).click();
+    await until("the Host taken", async () => (await hostSelect().inputValue()) === PEER);
+    assert.deepEqual(await focus(), { id: `ns-tab-ext-${EXT}`, inDialog: true }, "the chosen tab keeps focus");
+    await page.keyboard.press("Escape");
+    await dialog().waitFor({ state: "detached", timeout: 5_000 });
+    // Tab goes on into the tab's page, inside the dialog; Esc pressed there closes it too.
+    await openNewSession();
+    await tabOf(EXT).click();
+    let frame = await tabFrame(heardSova);
+    await tabOf(EXT).focus();
+    await page.keyboard.press("Tab");
+    assert.equal((await focus()).inDialog, true, "Tab stays in the dialog");
+    await frame.locator("#name").focus();
+    await page.keyboard.press("Escape");
+    await dialog().waitFor({ state: "detached", timeout: 5_000 });
+
     peerCreates.length = 0;
     await openNewSession();
     await tabOf(EXT).click();
-    const frame = await tabFrame(heardSova);
+    frame = await tabFrame(heardSova);
     assert.equal(await hostSelect().inputValue(), PEER, "the Host follows the tab");
     assert.equal(await hostSelect().isDisabled(), true, "and is held there");
     assert.match((await dialog().locator("#ns-host-hint").textContent()) ?? "", /Demo Box works on Office Sova\./);
@@ -261,7 +366,7 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
   });
 
   test("leaving a tab that took the Host gives it back, with this computer's own folder", async () => {
-    demoTab = { tab: { label: "Demo Box", icon: "building", host: PEER, route: "new-session" } };
+    sampleTab({ label: "Demo Box", icon: "building", host: PEER });
     await openNewSession();
     await tabOf(EXT).waitFor({ timeout: 15_000 });
     // On this computer, a folder of its own chosen: opening the picker chooses where it opens (home).
@@ -279,23 +384,119 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
     assert.equal(await hostSelect().isDisabled(), false);
     assert.equal(await dialog().locator("#ns-tab-local").getAttribute("aria-selected"), "true");
     assert.doesNotMatch((await dialog().locator("#ns-title").textContent()) ?? "", /Office Sova/);
-    assert.ok((await dialog().locator('[role="tab"]').allInnerTexts()).map((t) => t.trim()).includes("Project"), "this computer's tabs again, Project among them");
+    assert.ok((await tabNames()).includes("Project"), "this computer's tabs again, Project among them");
     assert.equal(await dialog().locator("#ns-cwd").getAttribute("title"), folder, "the folder is this computer's, as it was");
   });
 
-  test("the extension's page opens New Session on its tab", async () => {
-    demoTab = { tab: { label: "Demo Tab", icon: "wrench", route: "new-session" } };
-    await page.goto("about:blank");
-    await page.goto(`${s.base}/#/ext/${EXT}`);
-    let own: Frame | null = null;
-    await until("its page loaded", async () => {
-      own = (await (await page.locator("iframe.ext-frame").elementHandle())?.contentFrame()) ?? null;
-      return !!own && (await own.locator("#open-tab").isVisible());
-    });
-    await own!.locator("#open-tab").click();
+  test("a tab that answers late is added after the tabs shown, and the focused tab stays put", async () => {
+    sampleTab({ label: "Demo Tab" });
+    lateMode = "held";
+    const asked = lateAsks;
+    try {
+      await openNewSession();
+      await tabOf(EXT).click();
+      await until("the late one asked", async () => lateAsks > asked);
+      assert.deepEqual(await focus(), { id: `ns-tab-ext-${EXT}`, inDialog: true });
+      const before = await tabNames();
+      releaseLate();
+      await tabOf(LATE).waitFor({ timeout: 10_000 });
+      // It comes first on the list of extensions, but it answered after the strip was drawn: last.
+      assert.deepEqual(await tabNames(), [...before, "Late Tab"]);
+      assert.deepEqual(await focus(), { id: `ns-tab-ext-${EXT}`, inDialog: true }, "the focused tab didn't move");
+      assert.equal(await tabOf(EXT).getAttribute("aria-selected"), "true");
+      // The arrows find tabs by their place now.
+      await page.keyboard.press("ArrowRight");
+      await until("the arrow reached the late tab", async () => (await focus()).id === `ns-tab-ext-${LATE}`);
+      await page.keyboard.press("ArrowLeft");
+      await until("and back", async () => (await focus()).id === `ns-tab-ext-${EXT}`);
+    } finally {
+      lateMode = "none";
+    }
+  });
+
+  test("the extension's page opens New Session on its tab, but not over a person's own choice", async () => {
+    sampleTab({ label: "Demo Tab" });
+    const ownPage = async (id: string): Promise<Frame> => {
+      await page.goto("about:blank");
+      await page.goto(`${s.base}/#/ext/${id}`);
+      let own: Frame | null = null;
+      await until("its page loaded", async () => {
+        own = (await (await page.locator("iframe.ext-frame").elementHandle())?.contentFrame()) ?? null;
+        return !!own && (await own.locator("#open-tab").isVisible());
+      });
+      return own!;
+    };
+    await (await ownPage(EXT)).locator("#open-tab").click();
     await dialog().waitFor({ timeout: 15_000 });
     await until("opened on its tab", async () => (await tabOf(EXT).getAttribute("aria-selected")) === "true");
     await tabFrame(heardSova);
+    await until("the selected tab has focus", async () => (await focus()).id === `ns-tab-ext-${EXT}`);
+    await page.keyboard.press("Escape");
+    await dialog().waitFor({ state: "detached", timeout: 5_000 });
+
+    // A tab that answers after the person chose another one: the dialog stays where they are.
+    lateMode = "held";
+    const asked = lateAsks;
+    try {
+      await (await ownPage(LATE)).locator("#open-tab").click();
+      await dialog().waitFor({ timeout: 15_000 });
+      await until("the late one asked", async () => lateAsks > asked);
+      await dialog().locator("#ns-tab-remote").click();
+      releaseLate();
+      await tabOf(LATE).waitFor({ timeout: 10_000 });
+      assert.equal(await dialog().locator("#ns-tab-remote").getAttribute("aria-selected"), "true", "no jump");
+      assert.equal(await tabOf(LATE).getAttribute("aria-selected"), "false");
+    } finally {
+      lateMode = "none";
+    }
+  });
+
+  test("the extension's page starts a session: its answer reaches the page, and nothing opens once the person left", async () => {
+    sampleTab({ label: "Demo Tab" });
+    const ownPage = async (): Promise<Frame> => {
+      await page.goto("about:blank");
+      await page.goto(`${s.base}/#/ext/${EXT}`);
+      let own: Frame | null = null;
+      await until("its page loaded", async () => {
+        own = (await (await page.locator("iframe.ext-frame").elementHandle())?.contentFrame()) ?? null;
+        return !!own && (await own.locator("#start-here").isVisible());
+      });
+      return own!;
+    };
+    let own = await ownPage();
+    await own.locator("#start-here").click();
+    await until("the chat opened", async () => page.url().includes("#/s/"), 30_000);
+    const r = resultIn(own)?.data;
+    assert.deepEqual([r?.ok, r?.id], [true, "home"], `its page heard the success answer before the chat opened: ${JSON.stringify(r)}`);
+
+    // A create still running when the person leaves the page: the session is made, but nothing pulls them to it.
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    let created = false;
+    const creates = (u: URL) => u.pathname === "/api/sessions";
+    await page.route(
+      creates,
+      async (route) => {
+        if (route.request().method() !== "POST") return route.fallback();
+        await held;
+        const res = await route.fetch();
+        created = res.ok();
+        await route.fulfill({ response: res });
+      },
+    );
+    try {
+      own = await ownPage();
+      await own.locator("#start-here").click();
+      await page.evaluate(() => (location.hash = "#/"));
+      await until("left its page", async () => (await page.locator("iframe.ext-frame").count()) === 0);
+      release();
+      await until("the session was made", async () => created, 15_000);
+      // From the answer, longer than the wait for an ack that can't come: a start that still opened would have by now.
+      await page.waitForTimeout(START_ACK_TIMEOUT_MS + 500);
+      assert.match(page.url(), /#\/$/, "the person stays where they went");
+    } finally {
+      await page.unroute(creates);
+    }
   });
 
   test("Settings → Extensions' review names the place", async () => {

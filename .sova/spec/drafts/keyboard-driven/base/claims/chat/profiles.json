@@ -1,0 +1,568 @@
+{
+  "§chat.profiles/after-first-message": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/components/ProfileChip.tsx",
+      "src/components/SessionView.tsx",
+      "src/components/Sidebar.tsx",
+      "src/components/Thread.tsx",
+      "src/lib/profile-start.ts",
+      "src/components/ChatView.tsx",
+      "src/app.css",
+      "src/lib/session-row.test.ts",
+      "src/lib/session-row.snapshot.json",
+      "src/lib/row-profile.ts",
+      "src/lib/row-profile.test.ts",
+      "src/lib/profiles.ts",
+      "src/lib/row-card.ts"
+    ],
+    "requires": [
+      "§chat.profiles/model",
+      "§chat.profiles/picker",
+      "§chat.profiles/singleton"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T17:20Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
+    }
+  },
+  "§chat.profiles/applying": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/session-profile-routes.ts",
+      "server/chat-manager.ts",
+      "server/index.ts",
+      "server/app.ts",
+      "server/session-profiles-runtime.test.ts",
+      "server/session-profile-cards.test.ts",
+      "server/default-profile.ts",
+      "server/joined-profiles.ts",
+      "src/components/ProfilePicker.tsx",
+      "shared/profiles.ts",
+      "server/session-profile.ts",
+      "server/profile-switch.ts",
+      "server/harness/pi/golden/state/G8-web-session-profile.jsonl"
+    ],
+    "requires": [
+      "§chat.profiles/model",
+      "§chat.subagent-profiles/resolution"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-24T13:41Z",
+      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+    }
+  },
+  "§chat.profiles/default": {
+    "kind": "behavior",
+    "requires": [
+      "§chat.profiles/joined",
+      "§chat.subagent-profiles/file",
+      "§chat.model-menu/saved-default"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/session-profile-routes.ts",
+      "server/subagent-profiles.ts",
+      "server/mode-state.ts",
+      "server/web-defaults.ts",
+      "server/chat-manager.ts",
+      "src/components/ProfilePicker.tsx",
+      "src/components/ProfileGrid.tsx",
+      "server/default-profile.ts",
+      "server/default-start.ts",
+      "server/profile-editor-routes.ts",
+      "server/app.ts",
+      "server/joined-profiles.test.ts",
+      "server/profile-editor.test.ts",
+      "server/session-profile-cards.test.ts",
+      "src/components/ModeMenu.tsx",
+      "src/lib/profiles.ts",
+      "src/lib/api.ts",
+      "server/project-coding-runtime.test.ts",
+      "server/default-profile-accounts.test.ts",
+      "shared/profiles.ts",
+      "src/lib/profiles-settings.ts",
+      "src/lib/profiles-settings.test.ts",
+      "src/components/ProfilesSettings.tsx",
+      "server/default-start-notes.ts",
+      "server/chat-handle.ts",
+      "server/chat-handle-remote.ts",
+      "server/chat-handle-remote.test.ts",
+      "shared/protocol.ts",
+      "src/lib/default-not-applied.ts",
+      "src/lib/default-not-applied.test.ts",
+      "src/components/ChatView.tsx",
+      "server/session-fork-routes.test.ts",
+      "server/default-start-builtin-update.test.ts",
+      "server/profile-editor.ts",
+      "src/lib/profile-switch.ts",
+      "src/lib/profile-switch.test.ts",
+      "src/lib/row-profile.ts",
+      "src/lib/profiles-draft.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T17:20Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
+    }
+  },
+  "§chat.profiles/delivery": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/chat-manager.ts",
+      "server/queue.ts",
+      "server/transcript.ts",
+      "shared/protocol.ts",
+      "src/components/Thread.tsx",
+      "src/lib/live.ts",
+      "src/components/ProfileCards.tsx",
+      "src/components/SessionTimeline.tsx",
+      "shared/senders.ts"
+    ],
+    "requires": [
+      "§chat.profiles/session-tools",
+      "§app.overseer/sent-marker"
+    ],
+    "agreed": {
+      "by": "the user (al_2 go)",
+      "at": "2026-11-09T10:27Z",
+      "source": "pi-session:01a1bdb7-6cb9-7045-be9f-f2f059380b8e#b9a60247"
+    }
+  },
+  "§chat.profiles/derived-default": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§chat.profiles/default",
+      "§chat.subagent-profiles/builtins"
+    ],
+    "code": [
+      "server/default-profile.ts",
+      "server/default-start.ts",
+      "server/coding-default-profile.ts",
+      "server/session-profile-routes.ts",
+      "pi-config/extensions/subagents/builtin-profiles.ts",
+      "pi-config/extensions/subagents/subagent-profiles.ts",
+      "server/default-profile-accounts.test.ts",
+      "server/default-start-builtin.test.ts",
+      "server/session-profile-cards.test.ts",
+      "shared/profiles.ts",
+      "src/lib/profiles-settings.ts",
+      "src/lib/profiles-settings.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-25T18:42Z",
+      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
+    }
+  },
+  "§chat.profiles/edited": {
+    "kind": "behavior",
+    "requires": [
+      "§chat.profiles/switch"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/components/ModeMenu.tsx",
+      "src/lib/mode-menu.ts",
+      "server/chat-manager.ts",
+      "shared/profile-switch.ts",
+      "server/profile-switch.integration.test.ts",
+      "src/lib/profile-switch.ts",
+      "src/lib/profile-switch.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-08T19:45Z",
+      "source": "pi-session:f599f57e-519d-4f33-9088-ed8a9cd164b5#33385786"
+    }
+  },
+  "§chat.profiles/enforcement": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/chat-manager.ts",
+      "shared/profiles.ts",
+      "server/session-profiles-runtime.test.ts",
+      "server/mcp/list.ts"
+    ],
+    "requires": [
+      "§chat.profiles/model"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-07T15:30Z",
+      "source": "pi-session:a08b61c6-6f44-4ae1-ace0-ced83f26f0b0#40313700"
+    }
+  },
+  "§chat.profiles/joined": {
+    "kind": "behavior",
+    "requires": [
+      "§chat.profiles/projects",
+      "§chat.subagent-profiles/file"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/session-profile-routes.ts",
+      "server/subagent-profiles.ts",
+      "server/profiles-store.ts",
+      "shared/profiles.ts",
+      "shared/subagent-profiles.ts",
+      "src/lib/profiles.ts",
+      "server/joined-profiles.ts",
+      "server/joined-profiles.test.ts",
+      "server/profile-editor.ts",
+      "server/profile-editor.test.ts",
+      "server/profile-editor-routes.ts",
+      "server/profile-editor-routes.test.ts",
+      "server/models.ts",
+      "server/overseer-profiles.ts",
+      "server/app.ts",
+      "src/lib/api.ts",
+      "src/lib/profiles-draft.ts",
+      "src/lib/profiles-settings.ts",
+      "src/lib/profile-joined-cards.test.ts",
+      "src/lib/profile-switch.ts",
+      "src/components/ProfileGrid.tsx",
+      "src/components/ModeMenu.tsx"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-25T18:42Z",
+      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
+    }
+  },
+  "§chat.profiles/limits": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/session-powers.ts",
+      "server/session-profiles.test.ts",
+      "server/session-profiles-runtime.test.ts",
+      "server/session-powers.integration.test.ts",
+      "pi-config/extensions/subagents/job-store.ts",
+      "pi-config/extensions/wake-nudge.ts",
+      "server/job-card-limits.test.ts"
+    ],
+    "requires": [
+      "§chat.profiles/session-tools"
+    ],
+    "agreed": {
+      "by": "omar",
+      "at": "2026-11-04T11:00Z",
+      "source": "pi-session:05fd96dc-df16-4b9a-83b9-6ddf700c2ffc#8ffa61c9"
+    }
+  },
+  "§chat.profiles/live-commit": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/index.ts",
+      "server/mesh/mesh.test.ts",
+      "server/mesh/peer-wire-test-fixtures.ts",
+      "server/mesh/app-test-fixtures.ts",
+      "server/mesh/mesh.integration.test.ts",
+      "server/app.ts"
+    ],
+    "requires": []
+  },
+  "§chat.profiles/model": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "shared/profiles.ts",
+      "server/profiles-store.ts",
+      "server/session-profile.ts",
+      "server/sessions-index.ts",
+      "server/session-profiles.test.ts",
+      "shared/protocol.ts",
+      "src/lib/summary-diff.test.ts",
+      "server/harness/state-kinds.ts",
+      "docs/profiles.md"
+    ],
+    "requires": [
+      "§chat.create-mode/per-chat-only"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-06T10:08Z",
+      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+    }
+  },
+  "§chat.profiles/older-devices": {
+    "kind": "behavior",
+    "requires": [
+      "§chat.profiles/joined",
+      "§chat.profiles/default"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "shared/profiles.ts",
+      "server/profiles-store.ts",
+      "pi-config/extensions/subagents/subagent-profiles.ts",
+      "server/profile-editor.ts",
+      "server/default-profile.ts",
+      "server/profile-editor.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-25T18:42Z",
+      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
+    }
+  },
+  "§chat.profiles/picker": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/components/ProfilePicker.tsx",
+      "src/components/ChatView.tsx",
+      "src/lib/profiles.ts",
+      "src/lib/change-rows.ts",
+      "src/lib/api.ts",
+      "src/app.css",
+      "src/components/ProfileGrid.tsx",
+      "server/session-profile-routes.ts",
+      "server/profiles-store.ts",
+      "src/lib/profile-cards.test.ts",
+      "server/session-profile-cards.test.ts",
+      "src/components/EffortRing.tsx",
+      "src/components/ModeGlyph.tsx",
+      "src/lib/mode-glyphs.ts",
+      "shared/profiles.ts",
+      "server/subagent-profiles.ts",
+      "src/lib/name-fit.ts",
+      "src/lib/name-fit.test.ts",
+      "src/components/fold-fit.ts",
+      "src/components/form/index.tsx",
+      "server/profile-editor.ts",
+      "server/profile-editor-routes.ts",
+      "src/lib/profile-joined-cards.test.ts"
+    ],
+    "requires": [
+      "§chat.profiles/model",
+      "§chat.transcript/setup-card"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-24T13:41Z",
+      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+    }
+  },
+  "§chat.profiles/playbook": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "shared/profiles.ts",
+      "server/session-profiles-runtime.test.ts",
+      "server/overseer-tools.ts",
+      "src/components/ProfilePicker.tsx"
+    ],
+    "requires": [
+      "§chat.profiles/projects",
+      "§chat.playbooks/what-gets-sent"
+    ]
+  },
+  "§chat.profiles/profile-name": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "shared/profile-limits.ts",
+      "shared/profiles.ts",
+      "server/profiles-store.ts",
+      "src/components/ProfilePicker.tsx",
+      "src/components/form/index.tsx",
+      "server/profile-editor.ts",
+      "server/profile-editor.test.ts",
+      "server/settings-limits-parity.test.ts",
+      "src/lib/profiles-settings.ts"
+    ],
+    "requires": [
+      "§chat.profiles/picker",
+      "§design.forms/limits"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-24T13:41Z",
+      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+    }
+  },
+  "§chat.profiles/projects": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/project-root.ts",
+      "server/profile-sources.ts",
+      "shared/profiles.ts",
+      "docs/profiles.md",
+      "server/profiles-store.ts",
+      "server/playbooks.ts",
+      "server/session-profiles.test.ts",
+      "server/session-profile-cards.test.ts",
+      "profiles/system/merge-thread.json",
+      "profiles/system/merge-reviewer.json",
+      "server/merge-queue/playbooks.test.ts",
+      "server/session-profile-routes.ts",
+      "server/merge-queue/thread-modes.test.ts",
+      "server/profile-editor.ts",
+      "server/profile-editor.test.ts",
+      "server/session-profile.ts",
+      "server/session-profiles-runtime.test.ts",
+      "profiles/system/release-thread.json"
+    ],
+    "requires": [
+      "§chat.profiles/model"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-24T13:41Z",
+      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+    }
+  },
+  "§chat.profiles/session-tools": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/session-powers.ts",
+      "server/session-guards.ts",
+      "server/session-profile-routes.ts",
+      "server/session-profiles-runtime.test.ts",
+      "server/session-profiles.test.ts",
+      "shared/profiles.ts"
+    ],
+    "requires": [
+      "§chat.profiles/enforcement",
+      "§app.overseer/tools"
+    ]
+  },
+  "§chat.profiles/singleton": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/session-profile.ts",
+      "server/session-profile-routes.ts",
+      "server/sessions-index.ts",
+      "src/components/ProfilePicker.tsx",
+      "server/chat-manager.ts",
+      "server/index.ts",
+      "server/app.ts",
+      "server/overseer-tools.ts",
+      "src/components/ProfileGrid.tsx"
+    ],
+    "requires": [
+      "§chat.profiles/model",
+      "§chat.profiles/applying"
+    ],
+    "agreed": {
+      "by": "omar (user)",
+      "at": "2026-10-27T08:43Z",
+      "source": "pi-session:1ae40f4c-6da9-448a-b26b-9a1e99076f16#db36b4af"
+    }
+  },
+  "§chat.profiles/switch": {
+    "kind": "behavior",
+    "requires": [
+      "§chat.subagent-profiles/resolution",
+      "§chat.mode-menu/how-a-switch-reaches-the-chat",
+      "§chat/model-menu"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/chat-manager.ts",
+      "server/subagent-profiles.ts",
+      "src/components/ModeMenu.tsx",
+      "src/lib/mode-menu.ts",
+      "src/lib/api.ts",
+      "src/components/Thread.tsx",
+      "src/components/ChatView.tsx",
+      "server/profile-switch.ts",
+      "shared/profile-switch.ts",
+      "server/harness/state-kinds.ts",
+      "shared/chat-runtime.ts",
+      "server/chat-handle.ts",
+      "server/chat-runtime/methods.ts",
+      "server/profile-switch.integration.test.ts",
+      "server/chat-runtime/trial-s6-profile-switch.integration.test.ts",
+      "src/components/ProfileSwitchLine.tsx",
+      "src/lib/chat-profile-state.ts",
+      "src/lib/profile-switch.ts",
+      "src/lib/profile-switch.test.ts",
+      "src/app.css",
+      "shared/protocol.ts",
+      "server/build-loadout.ts",
+      "server/overseer-tools.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-24T13:41Z",
+      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+    }
+  },
+  "§chat.profiles/trust": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/profile-trust.ts",
+      "server/session-profile.ts",
+      "server/session-profile-routes.ts",
+      "src/components/ProfilePicker.tsx",
+      "server/session-profiles.test.ts",
+      "src/components/ProfilesSettings.tsx",
+      "src/lib/api.ts",
+      "shared/profiles.ts",
+      "server/state-stores.test.ts"
+    ],
+    "requires": [
+      "§chat.profiles/projects",
+      "§app.access/your-click"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-29T01:51Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+    }
+  },
+  "§chat/profiles": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "shared/profiles.ts",
+      "server/joined-profiles.ts"
+    ],
+    "notOwned": [
+      "§chat/subagent-profiles",
+      "§app.settings-dialog/profiles",
+      "§chat/playbooks"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-08T22:16Z",
+      "source": "pi-session:f599f57e-519d-4f33-9088-ed8a9cd164b5#cebf8649"
+    }
+  }
+}

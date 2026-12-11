@@ -1,0 +1,272 @@
+# §app/keyboard — Sova's keys: one table, your keys, kept in keyboard sets
+> Part of the Sova design spec · [overview](../design/overview.md)
+
+Sova can be driven from the keyboard: every app-wide key is a row of one table, each row an action
+with a default key (or none), and the person can change any of them in **Settings → Keyboard**. The
+keys they choose live in **keyboard sets**: named sets of changed keys, one in force, kept by the
+server so every device and browser shows the same keys. Every place that shows a key (the command
+palette's rows, the shortcut sheet, hover text) shows the key in force, so a change shows everywhere
+at once.
+
+Owns: the key table and its rules, the app-wide keys that have no other owner (session stepping,
+the pages, New session, Session details, Changes, worktrees, Settings and the actions with no
+default key), the keyboard sets and their storage, Settings → Keyboard, and hover text that names a
+key. Not here: the command palette and the shortcut sheet (§app/command-palette), and the keys whose
+action another claim owns, which keep their claims and only take their key from this table: Alt+O
+(§app.overseer/entry-button), Ctrl/⌘+P (§chat.model-menu/keyboard), Ctrl/⌘+B and `/`
+(§app.session-list/spine), a typed character (§chat.composer/type-anywhere). Keys that belong to one
+widget (a dialog's `Esc`, the arrows in a list or menu, the message box's `Esc` and `!` / `!!`, a
+workspace's `Ctrl+Alt+←/→`, a diff's `n` / `p`, New Session's `Ctrl/⌘+Enter`, the palette's own keys)
+are not in the table and can't be changed.
+
+## §app.keyboard/table — The key table
+
+All app-wide keys are rows of one table (`src/commands/keys.ts`). A row has a group, a name, what it
+does (the shortcut sheet's line), its default key or none, and where it fires. Every row but the
+typed character can be changed.
+
+**Default keys** (`Mod` is Ctrl, or ⌘ on a Mac):
+
+| Group | Action | Default |
+|---|---|---|
+| Navigation | Command palette (§app/command-palette) | `Mod+K` |
+| Navigation | Overseer | `Alt+O` |
+| Navigation | Settings | `Alt+,` |
+| Navigation | New session | `Alt+N` |
+| Navigation | Next / previous session | `Alt+↓` / `Alt+↑` |
+| Navigation | Sessions pane | `Mod+B` |
+| Navigation | Search sessions | `/` |
+| Navigation | Keyboard shortcuts | `?` |
+| Pages | Go to Settings, Projects, the Overseer, Usage, Agents | `Alt+G` then `s`, `p`, `o`, `u`, `a` |
+| Chat | Switch model | `Mod+P` |
+| Chat | Changes | `Alt+M` |
+| Chat | Worktrees | `Alt+W` |
+| Session details | Session details | `Alt+D` on a Mac, `Alt+Shift+D` elsewhere |
+| Session details | Session, Timeline, Agents, Usage, Time Spent, Context, Sharing, Gallery tab | `Alt+1` … `Alt+8` on a Mac, `Alt+Shift+1` … `Alt+Shift+8` elsewhere |
+
+Every other row starts with no key (§app.keyboard/actions), `Next / previous session (outside a text box)` among them: it stays a row to bind, and `j`, `k` and `g` are ordinary letters until the person binds them. On each system, by default no two rows
+share a key or start one another's.
+
+- **Two defaults go by the system.** Off a Mac (Windows, Linux and every other system), browsers
+  use Alt+D for the address bar and, on Linux, Alt+1 … Alt+8 for their tabs, so there Session
+  details and its tabs default to `Alt+Shift+D` and `Alt+Shift+1` … `Alt+Shift+8`; a Mac keeps
+  `Alt+D` and `Alt+1` … `Alt+8`. The browser's own system decides, and every place that shows or
+  checks a default uses that system's: Settings → Keyboard with its Reset and Reset All Keys, a
+  clash, the palette, the shortcut sheet and hover text. Shift is part of the key: off a Mac Alt+D
+  runs neither row, and on a Mac Alt+Shift+D doesn't either. A key the person sets in a keyboard set
+  replaces the default on every system.
+
+- **A key is one step or a sequence of two** ("Alt+G then s"). The first step of a sequence waits 1.5
+  s for the second; the next key either completes a row's sequence (that row runs) or counts as
+  itself. A key that starts or completes a sequence never types; the second step is a plain key, pressed after
+  `Alt` is let go.
+- **Alt chords go by the key's place** (`KeyN`, `Digit1`, `Comma`, `ArrowDown`), so a Mac's Option
+  characters don't hide them outside a text field: Option+N runs New session there. A `Mod` chord
+  goes by the character typed, or by the key's place on a layout that types no ASCII letter there.
+- **In a text field** (any field with a caret) a key with `Mod` or `Alt` fires, and so does a
+  sequence that starts with one (`Alt+G` then a letter: off a Mac the letter goes to navigation, not
+  into the field); a plain key, or a sequence that starts with one, never does: it types there. Back, Forward and Copy the last reply never fire in a text
+  field, whatever their key (their likely keys move the caret or copy text there).
+- **On a Mac, Option types in a text field.** There, Option with a key that types a character (a
+  letter, a digit or punctuation such as the comma, or an accent key) runs no row, whatever the
+  set's key, and the field gets the character: Option+N then a letter gives ñ or ã. Option with a
+  named key (the arrows, Enter, Backspace) still runs its row there, and so does Option with `⌘` or
+  `Ctrl`. Outside a text field, and off a Mac, nothing changes.
+- **While a dialog, sheet, menu or popover is open**, no row fires but the command palette's, the
+  Overseer's, the sessions pane's, Search sessions, Keyboard shortcuts and Switch model (each owner
+  decides); and a plain key doesn't fire while focus is on a select or a list that jumps to the item
+  you type.
+- **One key press runs at most one row.** Settings → Keyboard refuses a clash before saving, Reset
+  included, warns before saving a key that would clash on the other system (a set's keys hold on
+  every system, the defaults above don't), and shows a clash a set already has on this one, with a
+  way out (§app.keyboard/settings-tab). Should two rows still share a key, only one of them runs.
+- **An owner that can't act leaves the key to the browser**: with no chat open, Session details and
+  the chat keys do nothing and the key does what it did before. With a chat open but the act
+  refused, the key says why in a toast and to screen readers ("This chat isn't in a project.").
+- A key pressed inside an extension's frame never reaches Sova: the frame keeps it.
+
+## §app.keyboard/navigation — The app keys
+
+What each default key of the table does, where no other claim owns it:
+
+- **Next / previous session** (`Alt+↓` / `Alt+↑`, also from the message box; `j` / `k` open them too once the person binds them) open the next or previous session in the sessions list as it is drawn: its regions and
+  groups in their order, folded ones skipped. With the pane not drawn (folded to the spine, or a
+  phone's other page), the list's own order. It stops at either end (a held key doesn't wrap).
+  From no session, next opens the first and previous the last. The new row is scrolled into view,
+  and focus moves with it when a session row had focus.
+- **Pages:** `Alt+G` then `s` Settings, `p` Projects, `o` the Overseer, `u` Usage, `a` Agents. On a
+  Mac, `Alt+G` in a text field types its character instead, like every Option chord there.
+- **New session** (`Alt+N`) opens New Session (§app/new-session-dialog).
+- **Settings** (`Alt+,`) opens Settings on General, as the gear does.
+- **Session details** (`Alt+D` on a Mac, `Alt+Shift+D` elsewhere; §app.keyboard/table), with a chat
+  open (a workspace's focused pane): opens Session details on that chat, or closes it when it is open
+  on it. `Alt+1` … `Alt+8` (`Alt+Shift+1` … `Alt+Shift+8` off a Mac) open it on that tab
+  (Session, Timeline, Agents, Usage, Time Spent, Context, Sharing, Gallery), never closing it.
+- **Changes** (`Alt+M`), with a chat open: the Changes viewer on its folder's uncommitted changes
+  (§chat.changes/entry).
+- **Worktrees** (`Alt+W`), with a chat open whose worktrees control shows: opens its Worktrees
+  window (§chat.composer/worktrees-control).
+
+## §app.keyboard/actions — Actions with no default key
+
+These rows start with no key: Settings → Keyboard lists them as "No key", the palette shows no key
+on them, and the shortcut sheet leaves them out until the person gives them one.
+
+| Group | Action | Does |
+|---|---|---|
+| Navigation | Back · Forward | Goes back, or forward again, in the browser's history; never in a text field |
+| Pages | Go to Overview · Organizations · Shares · Mesh | Opens that page (the Overview is the main column at `#/` from 768px up) |
+| Chat | Archive this session | Archives the open session with Undo (§app.session-list/drop-overlay) |
+| Chat | Rename this session | Opens the command palette on its title field (§app.command-palette/picking) |
+| Chat | Jump to the message box | Puts the caret in the chat's message box |
+| Chat | Hide or show tool calls · Hide or show thinking | Flips that view preference for the chat |
+| Chat | Copy the last reply | Copies the chat's last reply (§chat.transcript/message-actions); never in a text field |
+| Chat | This chat's project | Opens the page of the project the chat belongs to |
+| Chat | Attach images | Opens the chat's file picker (§chat.images/composer-attachments) |
+| Chat | Playbooks | Opens Playbooks for the chat (§chat/playbooks) |
+| Settings | Settings → {tab}, one per Settings tab | Opens Settings on that tab |
+
+Each does exactly what the palette's row of the same name does: one act, two ways in. A chat
+action that can't act says why, in the palette's words (§app.command-palette/disabled): "This chat
+has no message box on screen.", "This chat isn't in a project.", "This chat has no reply to copy
+yet.", "Only a chat open in Sova can send a playbook.", a composer's own reason, a fixed name's
+refusal, or why the session can't be archived.
+
+## §app.keyboard/sets — Keyboard sets
+
+- **A set** has a name (one line, 1–40 characters, unique whatever its case) and the keys it changes,
+  each an action and its key, or no key. An action the set doesn't change keeps the table's
+  default. Exactly one set is in force; there are at most 20.
+- **To start with** there is one set, **Default**, which changes nothing.
+- **Sova-wide, not per profile or browser:** the sets are kept by the server in `<state
+  root>/keyboard-sets.json`, so every device and browser on this server shows the same keys. They
+  aren't tied to a chat's profile (§chat/profiles).
+- **`GET /api/settings/keybindings`** answers the whole document, `{active, sets: [{id, name,
+  overrides}]}`, or the one Default set when nothing is saved. **`PUT`** replaces the whole document
+  after checking it; a refusal is one sentence the page shows ("There's already a keyboard set
+  called "Work".", "The active keyboard set must be one of the sets.") with status 400. Any caller
+  past Sova's gate may read and change them, like the other appearance settings: a key opens nothing
+  its caller couldn't open. A damaged file is kept aside and the default answered; a file a newer
+  Sova wrote is read as the default and never written over (a save says why, status 409).
+- **The page** reads the sets when the app starts, when Settings → Keyboard opens, and when the
+  window comes back to the front (another device may have changed them). It puts the set in force's
+  keys into the table at once, so the palette, the shortcut sheet and hover text follow. A change
+  shows at once; a save that fails puts back what was there.
+- **Choosing a set** in Settings → Keyboard's picker, or in the palette's Switch keyboard set…
+  (§app.command-palette/picking), makes it the set in force and saves that.
+
+## §app.keyboard/settings-tab — Settings → Keyboard
+
+A Settings tab, **Keyboard**, right after Themes in the rail (§app/settings-dialog). It saves each
+change as it is made, with no Save Changes (§app.settings-dialog/save-bar). Ways in: the rail, the
+palette's Edit keys and its "Settings → Keyboard" view, a palette row's **Change key…**
+(§app.command-palette/row-menu), and the shortcut sheet's **Edit Keys**.
+
+- **Head:** "Keyboard", then "Your keys for Sova's actions, the same on every device. Click a key to
+  change it. Esc, Tab and the arrows in dialogs and lists stay as they are."
+- **The set picker:** a select, **Keyboard set** ("The set you pick is the one in force."), showing
+  the set in force; picking another makes it the one in force ("{name} is in force now."), and the
+  rows below edit the set it shows. Beside it:
+  - **New Set** ("Make a new set from a copy of this one") asks for a name ("Name of the new set",
+    "It starts as a copy of {set}."; **Create Set**, Cancel): the new set copies the set in force's
+    keys and becomes the one in force ("Made the set {name}; it's in force now.").
+  - **Rename Set** asks for the new name ("New name"; **Rename Set**, Cancel).
+  - **Delete Set** (destructive) asks inline first: "{set} and its {n} keys changed go away. Your
+    other sets stay." [Delete Set] [Cancel]. The set in force deleted, the first set left takes
+    over ("Deleted the set {set}. {other} is in force now."). With one set left it's disabled:
+    "Sova keeps at least 1 set. Make another first."
+  - A name refused says why under the field: "Give the set a name.", "A set's name fits on one
+    line, up to 40 characters.", "There's already a set called "{name}".", "You can keep up to 20
+    sets. Delete one first." `Esc` in the name field closes it.
+- **The rows:** every action the table lets the person change, grouped **Navigation**, **Pages**,
+  **Chat**, **Session details**, **Settings**, in the table's order: the action's name, what it
+  does, and its key in the set as a button ("Alt+D", "Alt+G then s", "No key"). On a Mac, a row whose
+  key is Alt with a key that types (a letter, a digit or punctuation; §app.keyboard/table) adds "On a
+  Mac, not while typing in a text box." to what it does. **Find an action**
+  ("Find an action or a key") narrows them: every word must be in the name, what it does, its group
+  or its key. With none left: "{n} actions. None matches "{query}"."
+- **Recording.** Clicking a key ("Click, then press the new key") listens for the new one: it reads
+  "Press a key…", and screen readers hear "Press the new key for {action}. Esc cancels." The next key
+  press is the key, and nothing else on the page sees it. A key the browser keeps is judged at once;
+  a modifier alone waits for its key. Any other first key waits 1.5 s for a second, to make a
+  sequence: the button reads "{key} then…" ("Alt+G then…", "g then…"), and screen readers hear
+  "{key}. Press a second key for a sequence, or Enter to keep {key}." While it waits, the 1.5 s
+  running out, `Enter`, `Tab`, focus leaving the row or clicking the key again keeps the first key
+  alone, judged as below; `Esc` drops it ("Nothing changed."); any other key is the sequence's second
+  key, so `Enter` can't be one. **No Key** (while recording a row that has a key) leaves it with
+  none. With no first key yet, `Esc` cancels ("Nothing changed."); `Tab`, focus leaving the row,
+  clicking the key again, or picking another set end it.
+- **Judged before it's saved:**
+  - **Refused**, under the row, with why, then "{action} keeps {key}.": a key the browser keeps
+    ("Ctrl/⌘+W closes the tab: the browser keeps it, so a page never gets it." for Ctrl/⌘+W, T, N,
+    Q and Tab, and Shift with T, N, W and Tab); plain `Tab` ("Tab moves between controls; Sova keeps
+    it for that.") and `Esc`; plain `Enter`, `Space` or an arrow alone, which buttons and lists use
+    (with a modifier, or `Space` or an arrow as a sequence's second key, they're fine); a sequence's
+    second key pressed with Alt held ("Release Alt before the second key."); a second step holding
+    Ctrl or ⌘ ("Only the first key of a sequence can hold Ctrl, ⌘ or Alt.").
+  - **A browser's key**, warned, never refused: a key this system's browsers use for something of
+    their own says so under the row before it's saved, "{key} {what it does} in browsers on {systems}:
+    Sova takes it whenever {action} can act, and the browser gets it the rest of the time." Off a
+    Mac that's `Alt+D` ("moves to the address bar", on Windows and Linux); on Linux also `Alt+1` …
+    `Alt+8` ("switches to tab {n}") and `Alt+9` ("switches to the last tab"). **Use It Anyway** saves
+    it, or Cancel. When the key is also taken, the clash comes first, then the warning, then the way
+    out. A Mac warns about none of these.
+  - **A clash on the other system**, warned, never refused: a key free here that would share a key
+    with another action where the defaults differ (Session details and its tabs; a Mac against
+    Windows and Linux) says so before it's saved, "On Windows and Linux, Worktrees and Session
+    details would both be Alt+Shift+D, so one of them would do nothing there." **Use It Anyway**
+    saves it, or Cancel. It comes after a clash here and a browser's warning, and before the way
+    out.
+  - **The same key** it already has: nothing changes ("{action} keeps {key}.").
+  - **Taken**: the clash in one sentence, "Alt+, is Settings." or "g clashes with Go to Settings and
+    Go to Agents: one key starts the other.", then the way out. With exactly one other action hit
+    and a key to give, **Swap Keys** ("Swap, and {other} takes {old key}."); otherwise **Use It
+    Here** ("Use it here, and {other} loses its key."). And Cancel.
+  - **Free**: saved at once ("{action} is now {key}.").
+- **Reset** (on a row whose key differs from its default, this system's for the two that go by the
+  system; "Back to {default}" or "Back to no key") puts back the default, judged as recording the
+  default would be: free, it's saved at once ("{action} is back to {key}."); held by another action,
+  or a clash it would make on the other system, it's said under the row with the same ways out
+  (Swap Keys, Use It Here, Use It Anyway, Cancel), so no two actions end up on one key unasked.
+- **A clash already there:** a set made on another system can hold one here (a key it gave an
+  action there is this system's default for another). Each of the rows says so under it, "{key} is
+  {other}. Only one of them runs here. Taking it leaves {other} with no key on every system.", with
+  **Take It From {Other}** (in Title Case; "Take It From Both" or "Take It From All {n}" for more than
+  one), which saves that ("{other} has no key now."); the row's own key stays as it is on every
+  system.
+  **Reset All Keys** at the foot asks inline first: "The {n} keys you changed
+  in {set} go back to their defaults. Your other sets stay." [Reset All Keys] [Cancel]; with nothing
+  changed it's disabled ("Every key in {set} is its default.").
+- **Change key…** from the palette opens the tab, clears the search, brings that row into view and
+  starts recording it.
+- **Errors:** sets that can't be read show "Your keyboard sets couldn't be read." with the reason,
+  "The default keys are in force." and **Try Again**. A save that fails says "Couldn't save that.
+  {reason} Nothing changed." and puts back what was there.
+
+## §app.keyboard/hover-text — Hover text says what a button does, and its key
+
+- **Every icon-only button or link** has hover text: a `title` with the same short sentence as its
+  accessible name, saying what it does (a composer image's "Remove {file name}"). A button with words
+  keeps them as its name.
+- **A button whose action has a key names it** at the end, in brackets, as the set in force has it,
+  so a rebind shows there at once and an action with no key shows none:
+
+| Button | Hover text |
+|---|---|
+| The composer's `plus` (§chat.composer/composer-flyout) | More Actions (Ctrl+K) |
+| The model indicator | {model} · thinking {level} · Change model & thinking (Ctrl+P) |
+| The Overseer button, toolbar and spine (§app.overseer/entry-button) | Overseer (Alt+O) |
+| The sessions pane's Collapse / Expand (§app.session-list/spine) | Collapse sessions pane (Ctrl+B) |
+| The spine's Search sessions, and the session search field itself | Search sessions (/) |
+| The spine's New Session, the head's New Session ("Start a new session") | New Session (Alt+N) |
+| The Settings gear, foot and spine | Settings (Alt+,) |
+| The chat head's Session details | Session details (Alt+D) |
+| Session details' tabs (the first 8) | Timeline (Alt+2) |
+| The worktrees control (§chat.composer/worktrees-control) | This chat's worktrees: {summary} (Alt+W) |
+| Session details' Review Changes (§chat.changes/entry) | Every uncommitted change, against HEAD. Nothing is changed. (Alt+M) |
+
+  The key is never part of an accessible name: the spine's New Session is named "New Session", its
+  key in `aria-keyshortcuts`.
+  A Mac shows `⌘` for Ctrl ("More Actions (⌘K)"). Off a Mac, Session details and its tabs read
+  their default there ("Session details (Alt+Shift+D)", "Timeline (Alt+Shift+2)";
+  §app.keyboard/table).

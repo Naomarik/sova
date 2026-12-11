@@ -77,9 +77,15 @@ export const RESTORE = "sova:restore";
 export const ROUTE = "sova:route";
 /** Sova's answer to MAXIMIZE and RESTORE, posted into the iframe once applied. */
 export const MAXIMIZED = "sova:maximized";
+/** Sova's answer to OPEN_SESSION, applied or refused; a Sova without it never answers (ext-contract §3.6). */
+export const OPEN_SESSION_RESULT = "sova:open-session-result";
+
+/** The OPEN_SESSION_RESULT message: `ok`, or `ok: false` with why (`error`). */
+export const openSessionResult = (error?: string): { type: typeof OPEN_SESSION_RESULT; ok: boolean; error?: string } =>
+  error ? { type: OPEN_SESSION_RESULT, ok: false, error } : { type: OPEN_SESSION_RESULT, ok: true };
 
 export type ExtMessage =
-  | { kind: "open-session"; session: SessionSummary }
+  | { kind: "open-session"; session: SessionSummary; host?: string }
   | { kind: "maximize" }
   | { kind: "restore" }
   | { kind: "route"; hash: string };
@@ -95,12 +101,15 @@ export function parseExtMessage(
   expected: { origin: string; frame: unknown },
 ): ExtMessage | { error: string } | null {
   if (event.origin !== expected.origin || !expected.frame || event.source !== expected.frame) return null;
-  const data = event.data as { type?: unknown; session?: unknown; hash?: unknown } | null;
+  const data = event.data as { type?: unknown; session?: unknown; host?: unknown; hash?: unknown } | null;
   if (!data || typeof data !== "object") return null;
   switch (data.type) {
     case OPEN_SESSION: {
       const problem = sessionSummaryProblem(data.session);
-      return problem ? { error: `${OPEN_SESSION}: ${problem}` } : { kind: "open-session", session: data.session as SessionSummary };
+      if (problem) return { error: `${OPEN_SESSION}: ${problem}` };
+      if (data.host === undefined) return { kind: "open-session", session: data.session as SessionSummary };
+      if (!isString(data.host) || !data.host) return { error: `${OPEN_SESSION}: host must be a non-empty string when present` };
+      return { kind: "open-session", session: data.session as SessionSummary, host: data.host };
     }
     case MAXIMIZE:
       return { kind: "maximize" };

@@ -64,7 +64,7 @@ import { deliverFrames, framesDraft, postedFrames, POSTED_FRAMES_MAX } from "./w
 import { COMPOSER_HEADER, type NewSessionBody, type SessionPromptBody } from "../shared/wire-areas";
 import { mountWritingGate, refusedAnswer, writingRefused } from "./wire-gate";
 import { mountChatActions } from "./chat-actions";
-import { acquireChatHandle, type ChatHandle, chatHandle, chatHandleById, chatHandles, getModelRuntime, ModeRefusedError, setOpeningChoice } from "./chat-handle";
+import { acquireChatHandle, type ChatHandle, chatHandle, chatHandleById, chatHandles, chatStartRefusal, getModelRuntime, ModeRefusedError, setOpeningChoice } from "./chat-handle";
 import { restorePick } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { canonicalPath, resolveSessionPath, SESSIONS_DIR } from "./paths";
 import { readJsonObject } from "./json-body";
@@ -103,6 +103,8 @@ import { getGitSummary } from "./git-summary";
 import { configureCleanup, worktreesSummary } from "./worktree-cleanup";
 import { compressedGuard } from "./archive-compress/guard";
 import { isReadable, readableOrError } from "./archive-compress/read";
+import { COMPRESSED_REFUSAL, compressedAt } from "./archive-compress/store";
+import { unpackChat, UnpackError } from "./archive-compress/unpack";
 import { realRetireDeps, removeFinished, restoreRetired } from "./worktree-retire";
 import { retirementViewOf } from "./worktree-retire-view";
 import { cleanupAnswer, pendingWhileOff, removeGate, summaryWhileOff, viewWhileOff } from "./cleanup-switch";
@@ -771,6 +773,19 @@ export function buildApp(deps: AppDeps) {
     if (typeof body.archived !== "boolean") return c.json({ error: "archived must be true or false" }, 400);
     const path = resolveSessionPath(typeof body.path === "string" ? body.path : null);
     if (!path) return c.json({ error: "Invalid or missing path (must be a .jsonl under the pi sessions dir)" }, 400);
+    // Unarchive of a compressed chat unpacks it first, checked, into a normal archived chat (§app.session-list/archive-compression).
+    const packed = compressedAt(path);
+    if (packed) {
+      if (body.archived || packed.row.path !== path) return c.json({ error: COMPRESSED_REFUSAL }, 409);
+      const moving = chatStartRefusal(path);
+      if (moving) return c.json({ error: moving }, 409);
+      try {
+        await unpackChat(packed.id);
+      } catch (err) {
+        if (err instanceof UnpackError) return c.json({ error: err.message }, 409);
+        throw err;
+      }
+    }
     if (!existsSync(path)) return c.json({ error: "Session file not found" }, 404);
     const r = await archiveSession(path, body.archived);
     return r.ok ? c.json(r.summary) : c.json({ error: r.error }, r.status);

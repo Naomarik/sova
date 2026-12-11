@@ -139,6 +139,11 @@ export interface TarReadHooks {
   member?: string;
   onMember?: (chunk: Buffer) => void;
   onArchive?: (chunk: Buffer) => void;
+  /** Every entry (a folder, a file, a link) as its header is read, then a file's content chunk by chunk, then
+      its end (with its sha256): an unpack (server/archive-compress/unpack.ts). */
+  onStart?: (entry: TarEntry) => void;
+  onData?: (chunk: Buffer) => void;
+  onEnd?: (entry: TarEntry) => void;
 }
 
 /** Reads a gzipped tar back, streaming (a big home is never held in memory whole): each entry's
@@ -163,6 +168,7 @@ export async function readTarGz(file: string, hooks: TarReadHooks = {}): Promise
           cur.hash?.update(take);
           cur.pax?.push(Buffer.from(take));
           if (cur.entry && hooks.onMember && cur.entry.name === hooks.member) hooks.onMember(take);
+          if (cur.entry) hooks.onData?.(take);
           if (cur.left > 0) return;
         }
         if (cur.padLeft > 0) {
@@ -180,6 +186,7 @@ export async function readTarGz(file: string, hooks: TarReadHooks = {}): Promise
         } else if (cur.entry) {
           if (cur.hash) cur.entry.sha256 = cur.hash.digest("hex");
           out.push(cur.entry);
+          hooks.onEnd?.(cur.entry);
         }
         cur = null;
       }
@@ -209,6 +216,7 @@ export async function readTarGz(file: string, hooks: TarReadHooks = {}): Promise
       }
       else if (type === "0") cur = { entry: { name, mode, mtimeMs, size }, hash: createHash("sha256"), left: size, padLeft, pax: null };
       else throw new Error(`unexpected tar entry type ${type}`);
+      if (cur.entry) hooks.onStart?.(cur.entry);
     }
   };
   const raw = async function* (src: AsyncIterable<Buffer>) {

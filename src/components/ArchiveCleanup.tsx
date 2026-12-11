@@ -334,8 +334,8 @@ function CleanupDialog(props: {
             <p class="message-text">
               {compress()
                 ? one()
-                  ? "It stays in the Archive, marked Compressed. You can still read and delete it; Sova won't search it."
-                  : "They stay in the Archive, marked Compressed. You can still read and delete them; Sova won't search them."
+                  ? "It stays in the Archive, marked Compressed. You can still read, unarchive and delete it; Sova won't search it."
+                  : "They stay in the Archive, marked Compressed. You can still read, unarchive and delete them; Sova won't search them."
                 : one()
                   ? "This permanently deletes its transcript file — this can't be undone."
                   : "This permanently deletes their transcript files — this can't be undone."}

@@ -31,7 +31,8 @@ test("rowMenuOf: a compressed chat offers no Regenerate Title (its conversation 
 test("rowMenuOf: Archive and Move to Group refuse exactly what the drop panel refuses, in its words", () => {
   assert.deepEqual(rowMenuOf(row(), ARCHIVES, NO_NOTE).archive, { label: "Archive", act: "archive", disabled: "" });
   assert.deepEqual(rowMenuOf(row({ archived: true }), { kind: "none" }, NO_NOTE).archive, { label: "Unarchive", act: "unarchive", disabled: "" });
-  assert.equal(rowMenuOf(row({ archived: true, compressed: true }), { kind: "none" }, NO_NOTE).archive.act, null, "a compressed chat has no Unarchive");
+  assert.equal(rowMenuOf(row({ archived: true, compressed: true }), { kind: "none" }, NO_NOTE).archive.act, "unarchive", "Unarchive unpacks a compressed chat");
+  assert.equal(rowMenuOf(row({ archived: true, compressed: true, moved: { to: "Laptop" } as never }), { kind: "none" }, NO_NOTE).archive.act, null, "a moved chat's compressed safety copy: Move Back, never Unarchive");
   assert.deepEqual(rowMenuOf(row(), { kind: "blocked", reason: "its turn is running" }, NO_NOTE).archive, { label: "Archive", act: null, disabled: "Can't archive: its turn is running" });
   assert.equal(rowMenuOf(row(), { kind: "none" }, NO_NOTE).archive.disabled, "Already in the Archive.");
   const note = "Groups hold this host's sessions only. That one lives on box.";

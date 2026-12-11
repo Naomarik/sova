@@ -1,17 +1,17 @@
 /**
  * A compressed chat is never started and only read (§app.session-list/archive-compression): every /api
  * route asked about one, by a `path` in its query or its JSON body, answers 409 with the one sentence,
- * except the reads the pane makes of its rows (they read it through server/archive-compress/read.ts)
- * and Clean Up's own route, which deletes a compressed chat. Free while nothing is compressed (the store
+ * except the reads the pane makes of its rows (they read it through server/archive-compress/read.ts),
+ * Unarchive, which unpacks it (server/archive-compress/unpack.ts), and Clean Up's own route, which deletes it. Free while nothing is compressed (the store
  * is checked first, from memory).
  */
 import type { MiddlewareHandler } from "hono";
 import { resolveSessionPath } from "../paths";
 import { COMPRESSED_REFUSAL, compressedAt, compressedRows, isCompressedId } from "./store";
 
-/** The routes that may name a compressed chat: Clean Up deletes it; the transcript's rows and a tool
-    row's content are read, never written (GET only). */
-const ALLOWED = new Set(["/api/sessions/cleanup"]);
+/** The routes that may name a compressed chat: Clean Up deletes it; Unarchive unpacks it (the route refuses an
+    Archive of it); the transcript's rows and a tool row's content are read, never written (GET only). */
+const ALLOWED = new Set(["/api/sessions/cleanup", "/api/sessions/archive"]);
 const READS = new Set(["/api/transcript", "/api/transcript/tool"]);
 /** The largest JSON body read for a path. */
 const BODY_CAP = 64 * 1024;

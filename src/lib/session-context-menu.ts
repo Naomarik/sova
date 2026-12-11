@@ -50,13 +50,11 @@ export function rowMenuOf(
         resetDisabled: s.originalTitle === undefined ? "Not renamed." : "",
       };
   const moveDisabled = tiles.groupNote ?? "";
-  const archive: RowMenuModel["archive"] = s.compressed
-    ? // §app.session-list/archive-compression: a compressed chat has no Unarchive.
-      { label: "Unarchive", act: null, disabled: "It is compressed: you can read it, and it no longer runs." }
-    : s.moved
-    ? // §app.transport/moved-row: it runs on the other device now.
+  const archive: RowMenuModel["archive"] = s.moved
+    ? // §app.transport/moved-row: it runs on the other device now (its safety copy, compressed or not).
       { label: "Unarchive", act: null, disabled: `It moved to ${s.moved.to}; Move Back brings it here.` }
-    : s.archived
+    : // §app.session-list/archive-compression: Unarchive of a compressed chat unpacks it first.
+      s.archived || s.compressed
     ? { label: "Unarchive", act: "unarchive", disabled: "" }
     : drag.kind === "archive"
       ? { label: "Archive", act: "archive", disabled: "" }

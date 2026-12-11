@@ -82,7 +82,7 @@ import { queueChatRole } from "../shared/merge-queue";
 import { opTrack } from "./stall-recorder";
 import { type JobCounts, runningJobCount, runningJobCounts } from "./background-jobs";
 import { stateRoot } from "./state-root";
-import { compressedAt, compressedRows } from "./archive-compress/store";
+import { compressedAt, compressedChats, compressedRows } from "./archive-compress/store";
 import { allMoved, movedOf } from "./transport/moved";
 import { compressChat, deleteCompressed } from "./archive-compress/compress";
 import { idlePeriod, noteCall } from "./idle-readout";
@@ -1172,7 +1172,8 @@ export async function listedSession(id: string): Promise<SessionSummary | undefi
   let path = indexedSessionPaths().get(id);
   if (path && !listedPlace(path)) path = undefined;
   path ??= (await listSessionFiles()).find((p) => idOf(p) === id);
-  if (!path) return undefined;
+  // A compressed chat has no file: the row the list shows for it (§app.session-list/archive-compression).
+  if (!path) return compressedChats()[id] ? listed() : undefined;
   const row = await listedRowOf(path);
   // None: gone, or a husk the list leaves out.
   if (!row) return undefined;
@@ -1182,6 +1183,7 @@ export async function listedSession(id: string): Promise<SessionSummary | undefi
 /** The same by file path: the row `listSessions().find((s) => s.path === path)` gives. */
 export async function listedSessionAt(path: string): Promise<SessionSummary | undefined> {
   if (handOut()) return listSessions().then((all) => all.find((s) => s.path === path));
+  if (compressedRows().has(path)) return listSessions().then((all) => all.find((s) => s.path === path));
   if (!listedPlace(path)) return undefined;
   return (await listedRowOf(path)) ?? undefined;
 }

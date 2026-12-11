@@ -28,7 +28,7 @@ const { compressChat } = await import("./compress");
 const { storeFile } = await import("./store");
 const { readablePath, readsDir, sweepReads, CompressedReadError } = await import("./read");
 const { allRows } = await import("../transcript-rows");
-const { getSessionSummary } = await import("../sessions-index");
+const { getSessionSummary, listedSession, listedSessionAt } = await import("../sessions-index");
 const { pathOfId } = await import("../session-prompt");
 const { ensureChatHome } = await import("../chat-homes/root");
 const { canonicalPath } = await import("../paths");
@@ -147,11 +147,13 @@ for (const kind of ["files", "home"] as const) {
       assert.deepEqual((await get("/api/transcript", { path })).body, before.whole, "the whole branch");
     });
 
-    test("the Overseer finds it by id and reads its whole transcript", async () => {
+    test("the Overseer's lookups find it by id and path, and its rows read whole (each Overseer read resolves readablePath first)", async () => {
       assert.equal(await pathOfId(id), path);
       const s = await getSessionSummary(path);
       assert.equal(s?.compressed, true);
       assert.equal(s?.id, id);
+      assert.equal((await listedSession(id))?.path, path, "session_read's lookup by id");
+      assert.equal((await listedSessionAt(path))?.compressed, true);
       assert.deepEqual(await allRows(await readablePath(path)), before.overseer);
     });
 

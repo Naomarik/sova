@@ -175,6 +175,7 @@ import type { ShellRun } from "../../shared/protocol";
 import { HostSendNotice } from "./HostStateNotices";
 import { OverseerMemoryMenu, projectOverseerMemory } from "./OverseerMemoryMenu";
 import { type LoginControl, type SandboxControl, type ThinkingControl } from "./ComposerMenu";
+import { ArchivedBar, ARCHIVED_WORDS } from "./ArchivedBar";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { SessionSetupCard } from "./SessionSetup";
 import { toolsKeyOf } from "../lib/session-tools";
@@ -2037,7 +2038,7 @@ export function ChatView(props: {
   const blocked = (): ComposerReason | null => {
     if (hostGate()) return { icon: "attention", text: "This page can't send to that host." };
     // A compressed chat reads as any archived chat: its Unarchive unpacks it (§app.session-list/archive-compression).
-    if (archivedPane()) return { icon: "archive", text: "This session is archived. Unarchive it to send." };
+    if (archivedPane()) return { icon: "archive", text: ARCHIVED_WORDS };
     // A baton session (§app.baton/attribution): the operator writes only while holding the baton.
     const baton = batonGate();
     if (baton) return baton;
@@ -3030,13 +3031,15 @@ export function ChatView(props: {
         when={!hostGate()}
         fallback={<HostSendNotice host={hostOf(props.path)!} reading={hostGate()!} />}
       >
+      {/* An archived chat (compressed or not): the archived line and Unarchive, no composer
+          (components/ArchivedBar). Unarchive brings the composer back, its draft with it. */}
+      <Show when={!(archivedPane() && !batonGate())} fallback={<ArchivedBar busy={unarchiving()} onUnarchive={() => void unarchive()} />}>
       <Composer
         path={props.path}
         cwd={props.summary?.()?.cwd ?? null}
         blocked={blocked()}
         notice={sizeNote()}
         readOnly={batonGate()}
-        unarchive={archivedPane() && !batonGate() ? { run: () => void unarchive(), busy: unarchiving() } : null}
         commands={props.overseer ? commands().filter((c) => c.name !== "mode") : playbooksHere() ? heldRows(withPlaybookRows(commands(), pageRows()), heldBy()) : withoutPlaybookRows(commands())}
         running={live.running}
         compacting={compacting()}
@@ -3130,6 +3133,7 @@ export function ChatView(props: {
         staged={stagedText()}
         heldNotes={heldNotes()}
       />
+      </Show>
       </Show>
       <Show when={showPlaybooks() && !hostGate()}>
         <PlaybooksDialog

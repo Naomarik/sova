@@ -4,8 +4,9 @@
 //
 // An archived chat opens with no socket and reads its file's newest rows at every open, even when the
 // tab keeps rows from an earlier visit. Scrolling to its top reads the older rows from the file, before
-// and after Unarchive, and nothing starts it. A compressed chat opens the same way, its first row is
-// reached by scrolling, and its Unarchive unpacks it.
+// and after Unarchive, and nothing starts it. In the composer's place it shows only its archived line
+// and Unarchive; Unarchive brings the composer back with the draft typed before. A compressed chat
+// opens the same way, its first row is reached by scrolling, and its Unarchive unpacks it.
 //
 //   pnpm run build && node scripts/e2e/archived-scroll.mjs
 //
@@ -82,6 +83,13 @@ const [A, B, C] = made.map((c) => c.path);
 
 const listed = await whenListed(api, [A, B, C], "path");
 if (![A, B, C].every((p) => listed.get(p).archived)) throw new Error("the fixtures aren't archived");
+// Drafts typed before the chats were archived (and compressed): Unarchive brings each back in the composer.
+const DRAFT = { [A]: "a draft kept through the archive", [C]: "a draft kept through compression" };
+const putDraft = async (path, text) => {
+  const r = await fetch(`${BASE}/api/sessions/draft`, { method: "PUT", headers: { ...tokenHeaders(AGENT), "content-type": "application/json" }, body: JSON.stringify({ path, text, attachments: [] }) });
+  if (!r.ok) throw new Error(`PUT draft: ${r.status} ${await r.text()}`);
+};
+for (const p of [A, C]) await putDraft(p, DRAFT[p]);
 const compressed = await api("/api/sessions/cleanup", { mode: "paths", paths: [C], action: "compress", dryRun: false });
 if (process.env.SOVA_E2E_DEBUG) console.log(JSON.stringify(compressed));
 
@@ -92,8 +100,11 @@ await ctx.setExtraHTTPHeaders(tokenHeaders(AGENT));
 const page = await ctx.newPage();
 const asked = [];
 const sockets = [];
+/** Draft reads (GET /api/sessions/draft), by path. */
+const draftReads = [];
 page.on("request", (r) => {
   if (r.url().includes("/api/transcript?")) asked.push(new URL(r.url()));
+  if (r.method() === "GET" && r.url().includes("/api/sessions/draft?")) draftReads.push(new URL(r.url()).searchParams.get("path"));
 });
 /** Requests the server refused (409: a compressed chat's routes), and toasts shown. */
 const refused = [];
@@ -114,6 +125,15 @@ const open = async (path) => {
   await page.evaluate((h) => (location.hash = h), `#/s/${encodeURIComponent(path)}`);
 };
 /** Scrolls the transcript to its top again and again until `text` is on screen. */
+/** The archived chat's bar in the composer's place. */
+const bar = () => page.locator("[data-testid=archived-bar]");
+/** Only the bar: its line and Unarchive, no message box, attachments, model or mode. */
+async function onlyTheBar() {
+  assert((await bar().count()) === 1, "no archived bar");
+  assert((await bar().locator("button").innerText()).trim() === "Unarchive", "its button isn't Unarchive");
+  assert((await bar().innerText()).includes("This session is archived. Unarchive it to send."), "its line");
+  for (const sel of ["textarea.composer-input", ".composer-foot", ".composer-model", "form.composer-inner"]) assert((await page.locator(sel).count()) === 0, `${sel} is drawn`);
+}
 async function scrollToTop(text) {
   await until(`"${text}" after scrolling up`, async () => {
     await page.locator("section.transcript").first().evaluate((t) => t.scrollTo(0, 0));
@@ -142,8 +162,13 @@ try {
     assert(socketsTo(A) === 0, `sockets ${socketsTo(A)}`);
   });
 
-  await page.locator(".composer-actions button", { hasText: "Unarchive" }).click();
-  await until("Send in place of Unarchive", async () => (await page.locator(".composer-actions button", { hasText: "Unarchive" }).count()) === 0);
+  await check("an archived chat shows only its line and Unarchive in the composer's place", onlyTheBar);
+  await bar().locator("button").click();
+  await until("the composer back after Unarchive", async () => (await page.locator("textarea.composer-input").count()) === 1);
+  await check("Unarchive brings the composer back, with the draft typed before archiving", async () => {
+    assert((await bar().count()) === 0, "the archived bar stayed");
+    await until("the draft in the box", async () => (await page.locator("textarea.composer-input").inputValue()) === DRAFT[A]);
+  });
   await scrollToTop("question 0 of 1");
   await check("after Unarchive, scrolling up reaches its first row from the file; nothing starts it", () => {
     assert(reads(A, "before") >= 1, `before= reads ${reads(A, "before")}`);
@@ -157,9 +182,10 @@ try {
   await page.reload();
   await open(C);
   await until("the compressed chat's newest row", () => shows("answer 149 of 3"));
-  const unarchiveButton = () => page.locator(".composer-actions button", { hasText: "Unarchive" });
-  await check("a compressed chat opens as any archived one: its rows, Unarchive in place of Send, the archived reason", async () => {
-    assert((await unarchiveButton().count()) === 1, "no Unarchive in place of Send");
+  await check("a compressed chat opens as any archived one: its rows, only the archived line and Unarchive, the archived reason", async () => {
+    await onlyTheBar();
+    // No composer, so nothing asks for its draft while it is compressed.
+    assert(!draftReads.includes(C), "its draft was read before Unarchive");
     // Each disabled action says why, in an archived chat's words.
     const reasons = await page.locator(".message-action[aria-disabled=true]").evaluateAll((bs) => [...new Set(bs.map((b) => b.title))]);
     assert(reasons.length > 0 && reasons.every((t) => t === "This session is archived. Unarchive it to send."), `reasons: ${reasons.join(" | ")}`);
@@ -177,14 +203,26 @@ try {
     assert(socketsTo(C) === 0, `sockets ${socketsTo(C)}`);
   });
 
-  await unarchiveButton().click();
-  await until("Send in place of Unarchive", async () => (await unarchiveButton().count()) === 0, 60_000);
+  // At phone width: the line and Unarchive still fit the pane, Unarchive a whole touch target.
+  await page.setViewportSize({ width: 390, height: 800 });
+  await sleep(300);
+  if (process.env.SOVA_E2E_DEBUG) await page.screenshot({ path: join(import.meta.dirname, "../../.cache/e2e-archived-phone.png") });
+  await check("at phone width the bar fits: Unarchive inside the window, 44 px tall", async () => {
+    const box = await bar().locator("button").boundingBox();
+    assert(box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 800 && box.height >= 44, JSON.stringify(box));
+    assert(await bar().locator(".composer-notice-text").isVisible(), "the line is hidden");
+  });
+  await page.setViewportSize({ width: 1280, height: 820 });
+  await sleep(300);
+  await bar().locator("button").click();
+  await until("the composer back after Unarchive", async () => (await page.locator("textarea.composer-input").count()) === 1, 60_000);
   await check("Unarchive unpacks it: listed neither archived nor compressed, its rows still there, nothing started", async () => {
     const row = (await whenListed(api, [C], "path")).get(C);
     assert(!row.archived && !row.compressed, JSON.stringify({ archived: row.archived, compressed: row.compressed }));
     assert(await shows("question 0 of 3"), "the first row went");
     assert(socketsTo(C) === 0, `sockets ${socketsTo(C)}`);
-    // The pane flips in place: Send is back and no action says archived.
+    // The pane flips in place: the composer with its draft, Send, and no action says archived.
+    await until("the draft in the box", async () => (await page.locator("textarea.composer-input").inputValue()) === DRAFT[C]);
     assert((await page.locator(".composer-actions .button-primary").count()) === 1, "no Send");
     const still = await page.locator(".message-action[aria-disabled=true]").evaluateAll((bs) => bs.filter((b) => b.title.includes("archived")).length);
     assert(still === 0, `${still} actions still say archived`);

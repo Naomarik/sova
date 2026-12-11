@@ -1,7 +1,7 @@
 import { createSignal, For, Show, useContext } from "solid-js";
 import type { CardInfo } from "../../shared/transcript-cards";
 import { clockTime, tildePath } from "../lib/format";
-import { cardActionDone, cardActionLabel, cardActionRoute, cardActions, cardDecision, cardDraftsLeftOut, cardFacts, cardLabel, cardNewer, cardNotes, cardPill, cardPlaceRow, cardSha, foldedLine, isNewest, notPushed, queueRowOf, reviewNotes, reviewPointer, type CardAction, type QueueCard, type QueueCardRow } from "../lib/merge-queue-card";
+import { cardActionDone, cardActionLabel, cardActionRoute, cardActions, cardDecision, cardDraftsLeftOut, cardFacts, cardLabel, cardOrderLines, cardNewer, cardNotes, cardPill, cardPlaceRow, cardSha, foldedLine, isNewest, notPushed, queueRowOf, reviewNotes, reviewPointer, type CardAction, type QueueCard, type QueueCardRow } from "../lib/merge-queue-card";
 import { findingPlace, kindWord, reviewRowCardId } from "../lib/merge-review-card";
 import { ensureRendered, transcriptRoot } from "../lib/jump";
 import { leaveReviewJump } from "../lib/review-jump";
@@ -48,7 +48,7 @@ function Folded(props: { row: QueueCardRow }) {
     <details class="disclosure transcript-card-revision mq-card-folded" data-branch={props.row.card.branch}>
       <summary class="disclosure-summary">
         <Icon name="chevron-right" small class="icon-twist" />
-        <span class="disclosure-label text-mono">{foldedLine(props.row.card.branch, props.row.revision)}</span>
+        <span class="disclosure-label text-mono">{foldedLine(props.row.card.branch, props.row.revision, props.row.card)}</span>
         <span class="disclosure-preview">· earlier copy</span>
       </summary>
       <div class="disclosure-body">
@@ -210,6 +210,10 @@ function Body(props: { data: QueueCard; readOnly?: boolean }) {
             )}
           </Show>
         </p>
+      </Show>
+      {/* Its place in land order and its order; the strict branch holding the line says so (live, in place). */}
+      <Show when={!props.readOnly}>
+        <For each={cardOrderLines(d())}>{(l) => <p class="text-caption mq-card-line mq-card-order">{l}</p>}</For>
       </Show>
       <Show when={d().state === "unattributed" && d().waitingRuling}>
         <p class="text-caption mq-card-line">{WAITING_RULING_LINE}</p>

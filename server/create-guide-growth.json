@@ -580,6 +580,7 @@
    "project.verb.merge.live": "scripts",
    "project.verb.merge.events": "scripts",
    "project.verb.merge.history": "scripts",
+   "project.verb.merge.add-set": "scripts",
    "project.verb.merge.test": "scripts",
    "project.verb.merge.names": "scripts",
    "project.setup.get": "scripts",

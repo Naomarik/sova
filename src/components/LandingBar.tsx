@@ -273,7 +273,7 @@ function createAnswerFlow(actions: () => LandingAction[]) {
         setNote({ text: no, tone: "error" });
         announce(no);
       } else {
-        const words = answerDone(a.answer, a.entry.branch, r.entry);
+        const words = a.done ?? answerDone(a.answer, a.entry.branch, r.entry);
         setAnswered(new Set([...answered(), answeredKey(a)]));
         // The card's line says it (a toast would cover the phone sheet's buttons); the live region reads it out.
         setNote({ text: words, tone: "done" });

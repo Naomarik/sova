@@ -541,9 +541,9 @@
       "§app.project-setup/trial"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T00:28Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "by": "user",
+      "at": "2026-12-10T18:16Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
     }
   },
   "§site.docs/merge-queue-settings": {
@@ -1178,9 +1178,9 @@
       "site/src/content/docs/worktrees-and-changes.md"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T00:29Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "by": "user",
+      "at": "2026-12-10T18:16Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
     }
   },
   "§site/docs": {

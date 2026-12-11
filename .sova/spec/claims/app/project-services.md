@@ -892,7 +892,9 @@ answering the one result shape with its own `merge` key (§app.project-services/
 
 - **Reads**: `merge.status` (a project, or one entry, which narrows the view to it, the queue's
   history too, read-only: §app.merge-queue/history; the queue's view, its state and why it is paused, the
-  current run, the waiting line with estimates, what needs the user, what needs a fix, recent
+  current run, the waiting line with estimates, each entry's order and, while a strict branch holds
+  the line, the hold (its branch, since when, how many wait behind it, §app.merge-queue/strict-order),
+  what needs the user, what needs a fix, recent
   landings with their runs, the target's and pushed heads, and the test checks flagged broken on the
   target) and `merge.logs` (a run, optionally one step and a line count), and `merge.events` (a
   project, optionally narrowed to an entry, a run or a branch, and how many: the queue's recorded
@@ -912,11 +914,14 @@ answering the one result shape with its own `merge` key (§app.project-services/
   release-only checks in the merge copy, merging and saving nothing; and a verb that stops a running
   dry run (Stop Dry Run), by its id or the project's running one (§app.project-setup/trial).
 - **The user's**: `merge.add` (a branch or checkout, its commit by default the head, and the options
-  without its specs and without review: §app.merge-queue/approve; on a finished branch blocked for
+  without its specs, without review and strict order, Land in Strict Order: §app.merge-queue/approve; on a finished branch blocked for
   something its chat can fix it records Approved · waiting for a fix; on Out of tries it is Land, a
-  new standing approval), `merge.cancel` (an entry: one in line, checking or waiting is taken out of
+  new standing approval), `merge.add-set` (Land All and Land All in Order, §app.merge-queue/land-set:
+  two or more worktrees of one project, `checkouts`, in the order they land, the commit each was
+  shown at, `commits`, and `strict` for in order; one set, all or none), `merge.cancel` (an entry: one in line, checking or waiting is taken out of
   the line; one back with its chat, approved and waiting for a fix, paused or waiting for the user's
-  decision is Remove from Queue, cancelled as "removed by you", deleting nothing), `merge.pause` and
+  decision is Remove from Queue, cancelled as "removed by you", deleting nothing; on a strict entry
+  holding the line it frees the line at once, §app.merge-queue/strict-order), `merge.pause` and
   `merge.resume` (a project, with an optional why), and `merge.answer` (an entry waiting for the
   user's decision: `accept` a resolution, `land-anyway` over a failure whose owner can't be told,
   `try-again` for such a failure, `land` for a fix that needs the user's OK or drafts changed
@@ -964,7 +969,7 @@ answering the one result shape with its own `merge` key (§app.project-services/
 The user's verbs are the operator's, and pass only on the user's own click in Sova's page or a
 proven click from another of their computers.
 
-The Land, Cancel, Remove from Queue, Pause, Resume, Accept, Land Anyway, Try Again, Start Fresh,
+The Land, Land All, Cancel, Remove from Queue, Pause, Resume, Accept, Land Anyway, Try Again, Start Fresh,
 Clear, Clear All, Run Dry Run, Run Dry Run Again and Stop Dry Run actions are catalogue commands pointing at these verbs
 (§app/commands). Send Back, Land This Commit Again, Land Newest Commit and Send Answer are retired
 from every screen. Catalogue ids are append-only (§app.commands/catalogue): the verbs' entries

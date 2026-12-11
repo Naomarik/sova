@@ -535,9 +535,9 @@
       "§app.project-services/merge-callers"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-08T23:30Z",
-      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
+      "by": "user",
+      "at": "2026-12-10T18:16Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
     },
     "code": [
       "server/merge-queue/routes.ts",
@@ -574,7 +574,8 @@
       "server/read-only-requests.test.ts",
       "server/project-verb-params.test.ts",
       "server/project-services/slim-tools-verbs.test.ts",
-      "server/merge-queue/rulings.ts"
+      "server/merge-queue/rulings.ts",
+      "server/merge-queue/routes-add-set.test.ts"
     ]
   },
   "§app.project-services/on-merge": {

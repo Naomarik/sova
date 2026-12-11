@@ -96,9 +96,12 @@ by argument list with no shell, locally only (a remote session refuses it).
   byte for byte. A merge that can't run anyway gets no docs commit. With `withoutDocs: true`, which
   its description says to pass only on the user's word, nothing is made official, the drafts are
   left behind in the folder and the spec warnings name them.
-- **land** `{path?}`: records the user's go-ahead, typed in this chat ("land it", "merge it"), to
+- **land** `{path?}` (or several worktrees, with the set's order and each one's position,
+  §chat.worktrees/land-set): records the user's go-ahead, typed in this chat ("land it", "merge it"), to
   land the worktree's branch, which approves it in the project's merge queue
-  (§app.merge-queue/approve, §chat.worktrees/landing-answers). It is taken
+  (§app.merge-queue/approve, §chat.worktrees/landing-answers). One that says "in strict order"
+  ("land it in strict order") records it strict (§app.merge-queue/strict-order); any other lets
+  others pass. It is taken
   only when the user's newest message in the chat says to land or merge (a message that says not
   to, such as "don't merge it" or "not yet", is refused), and only when the user typed that message
   themselves: one the Overseer, a baton or another session sent is refused
@@ -134,7 +137,13 @@ by argument list with no shell, locally only (a remote session refuses it).
   work is finished and committed the agent calls `done` before telling the user it is finished, with
   `unchecked` naming what it didn't verify, then does what the landing note says; that it calls
   `undone` at once if it then finds a problem; and that a new commit of real work clears the mark, so
-  it calls `done` again once that work is finished. `merge`'s refusal into the queue's target says:
+  it calls `done` again once that work is finished. They also say that one go-ahead may cover several branches,
+  the agent judging which: it lands only those it marked done, all in one `worktree land` with
+  `paths` in landing order, each after the branches it builds on, `strict` when a later one needs an
+  earlier one in first and `any` when they are independent, the user's own words overriding its
+  choice, then tells the user what was queued, in which order, and each branch it left out and why;
+  and that `worktree reorder` puts the chat's waiting branches in a new order whenever it sees a
+  better one, only among the places they already hold (§chat.worktrees/land-set). `merge`'s refusal into the queue's target says:
   "When the work is finished, mark it with worktree done, then tell the user they can type "land it"
   here (or press Land)."
 - **done** `{path?, unchecked?}`: marks the worktree's branch done at its head commit, the chat's
@@ -157,9 +166,12 @@ by argument list with no shell, locally only (a remote session refuses it).
   conversation for it.
 - **undone** `{path?}`: takes the mark back; the branch reads as unmarked at once. A branch with no
   mark answers so, changing nothing.
+- **reorder** `{paths, order?}`: puts the chat's own branches waiting in the merge queue in a new
+  order, or switches a set between in order and any order, with no new word from the user
+  (§chat.worktrees/land-set, §app.merge-queue/reorder).
 - **list**: the set with each worktree's status.
 
-`detach`, `merge`, `land`, `done` and `undone` take the worktree's path or its branch name. Every answer lists the
+`detach`, `merge`, `land`, `done`, `undone` and `reorder` take the worktree's path or its branch name. Every answer lists the
 resulting set.
 
 The tool never removes a worktree: `detach` deletes nothing and `merge` leaves the worktree where it
@@ -192,7 +204,8 @@ is. A branch with nothing left retires by itself once nothing is using it
 - A decision's held note (§chat.merge-queue/decision) reaches the chat in the same turn as the
   user's own answer: the user's message counts as their own word, and the note never does. When the
   user's message carries the held note (its last block, starting `[merge-queue held note`), only
-  the user's own words before it are read for "land it", "without its specs" and "skip review";
+  the user's own words before it are read for "land it", "without its specs", "skip review" and
+  the order ("in strict order", "in order", "any order", "land A then B");
   a "land it" only the note contains records nothing.
 - It never looks past that message to an older one: only the newest user message counts.
 - The merge queue applies the same rule again (§app.merge-queue/typed-check): it counts the go-ahead
@@ -201,6 +214,47 @@ is. A branch with nothing left retires by itself once nothing is using it
   the action, or one whose message fails a rule, is never queued.
 - The same holds in a repository the merge queue doesn't serve, where `land` merges plainly
   (§chat.worktrees/tool): a message the user didn't type merges nothing.
+
+## §chat.worktrees/land-set — `worktree land` for several branches, their order, and `reorder`
+
+**One message, several branches.** Any typed go-ahead may cover several of the chat's branches: the
+chat judges from the user's words how many ("land it", "land them", "land all", "land feat/a and
+feat/b"), and no plain message is refused for covering more than one. A go-ahead for several covers
+only the branches the chat has marked done (`worktree done`, §chat.worktrees/ready-to-land): the
+queue refuses a set with one not marked done at the commit it lands, or under it
+(§app.merge-queue/land-set). The chat commits what is left on them first, as for one branch, and
+tells the user which of its branches it left out and why (not marked done, uncommitted files, a
+temporary commit).
+
+**The chat decides the order.** It gives each branch its position, 1st, 2nd, …, putting a branch
+after the branches it builds on, and marks the set **in order** (each strict, holding the ones
+after it until it lands or you remove it, §app.merge-queue/strict-order) or **any order** (each lets
+others pass). The user's words win over its choice: "in order", "in strict order" or "one after another" make the set
+in order, "any order" or "let others pass" any order (said with the verb, never in "it looks in
+order"), and "land A then B" puts B after A, in order, the branches named taking the places they
+had. For one branch, only the user's words make it strict ("land it in strict order"); a plain
+"land it" lets others pass, whatever order the chat passes.
+
+**One action, one record.** The chat lands the set in one `worktree land` call naming each worktree
+(`paths`, at most 20, 1st first) and the set's order (`strict` or `any`). The typed-word rules hold
+for the message as for one branch (§chat.worktrees/land-own-word), and each worktree must be one the
+chat tracks, not on the main branch, with no uncommitted files, all in one repository: one that
+fails refuses the whole call, with its reason, recording nothing. The answer names each branch's
+place ("2nd feat/a · after feat/b") with its commit, and the order, and says they go to the
+queue together, whole or not at all (§app.merge-queue/land-set). It writes one go-ahead record
+naming the set (§chat.worktrees/landing-answers).
+
+**Reorder.** `worktree reorder` names two or more of the chat's own branches waiting in the merge
+queue, in their new order, and may switch a set one go-ahead queued between in order and any order;
+it needs no word from the user, and records one entry, with its own id, that the queue checks
+against this answer. Naming one branch is refused ("Only the user's own word makes one branch hold
+the line. Nothing changed."). The queue moves them only among the places they already hold
+(§app.merge-queue/reorder); a reorder it refuses is told to the chat at its next turn.
+
+**Where the queue doesn't serve the repository**, `land` of several merges them into the main
+branch one after another in their positions, as `merge` would, stopping at the first that can't
+merge; the order words change nothing else there, and `reorder` answers "No merge queue serves this
+repo, so there is no line to reorder. Nothing changed."
 
 ## §chat.worktrees/landing-note — How each repository lands, told per turn
 
@@ -561,7 +615,10 @@ on a new folder and the hold for a test copy on a no-commit branch don't apply. 
 
 **In the merge queue** (§app/merge-queue) a worktree's chip and line read its entry's state instead,
 in the words the composer's worktrees control uses (§chat.composer/worktrees-control): Queued · 2nd
-(with "starts in ~N min · takes ~N min"), Checking, Conflict, Behaviour differs, Needs you, Can't
+(with "starts in ~N min · takes ~N min", and its place, "Lands 2nd · after {branch}", or "starts
+once {branch} lands or you remove it" behind a strict branch holding the line, "Strict order"
+on a strict branch's row at all times while its entry stands, and "Holding: {n} approved after
+it wait" on one out of the line holding others, §chat.merge-queue/land-order), Checking, Conflict, Behaviour differs, Needs you, Can't
 tell whose failure, Out of tries, Drafts changed, Approved · waiting for a fix, Approved · dry run first (with its
 place), a dry run's own states (§app.merge-queue/dry-runs), Back with the chat
 ("try {n} of 3"), Waiting for the merge thread, Paused: you stopped the chat, and Landed with its
@@ -572,7 +629,7 @@ reading, with Land and "1 newer commit not included" under it. A landed entry wi
 branch (the Overseer's rows) stays Landed; with real newer commits it keeps that line, and Land where
 the queue serves the repository: nothing of its own says otherwise. **The row's
 action** is the modal's, from the same row: Land (with its menu, Discard Branch… last,
-§app.merge-queue/discard-branch), which asks once before it queues
+§app.merge-queue/discard-branch, and Land in Strict Order, §app.merge-queue/strict-order), which asks once before it queues
 anything, its confirmation right-aligned under the row (§chat.composer/land-confirm), laid out as
 the modal's rows are (§chat.composer/worktrees-control, "Row layout"), on Ready, Drafts changed, Drafts
 to land, Out of tries, a row of real work reading Not marked done, Landing specs,
@@ -590,6 +647,13 @@ so (§chat.composer/worktrees-control); the row keeps Review Changes and its wor
 chips. A row's Review Changes, first among its actions, is the modal's own button: the branch as it
 is now against the branch it lands on, its uncommitted files included and marked as uncommitted; a
 merged branch shows what its landing or merge brought in (§chat.changes/entry).
+
+**Land All**, as in the modal (§chat.composer/worktrees-control): the section's rows in the queue
+come first in landing order, then its Ready to land rows in the order they would land after them,
+then the rest; with two or more ready, **Land All ({n})** with its ▾ menu holding **Land All in
+Order** sits under the rows, above View Merge Queue. Either asks once, its confirmation under the
+rows in Land All's place, as the modal's does (§chat.composer/land-confirm), and queues the set all
+or none on the user's own click.
 
 ## §chat.worktrees/place — A branch's place
 
@@ -1326,7 +1390,8 @@ reads the branch's **newest commit**, never an older one's state as its current 
 
 Sova keeps the user's go-ahead typed in a branch's own chat in `<state root>/landing.json`,
 outside every repository. That chat's `worktree land` (§chat.worktrees/tool) records it for the
-branch at its head commit, marked as typed in the owner's chat, with or without specs, with or
+branch at its head commit (one record naming the whole set when it lands several,
+§chat.worktrees/land-set), marked as typed in the owner's chat, with or without specs, with or
 without review, and as a pull or merge request when the words asked for one
 (§app.merge-queue/strategies), as the user said; the newest 200 are kept. Each one also keeps the branch's spec
 drafts as they were: their names and one hash over the files under each draft's `spec/` (its
@@ -1343,7 +1408,9 @@ typed-word rule as the tool (§chat.worktrees/land-own-word); each recorded answ
 (§app.merge-queue/typed-check). Then it turns it into an approval of that branch at
 that commit, exactly as a Land would be (§app.merge-queue/approve): the same pinned commit and
 drafts, the same refusals. With or without specs, with or without review, and a pull or merge
-request come from the user's words in that message, never from the record. A go-ahead the queue
+request come from the user's words in that message, never from the record; the order and each
+branch's position come from the tool's answer in the saved conversation, never from the record
+alone, and a set is queued whole or not at all (§app.merge-queue/land-set). A go-ahead the queue
 refuses (one the chat's conversation doesn't show: "{branch} at {sha} couldn't be queued to land:
 Sova found no "land it" typed by the user in this chat for that commit. They can type it here
 again, or press Land."; uncommitted files, nothing to land, a repository

@@ -6,6 +6,8 @@ import { NO_WORKTREES, type WorktreeChip, worktreeChips } from "../lib/worktrees
 import { queueRow, rowsSummary } from "../lib/merge-queue";
 import { noteMergeChanged } from "../lib/merge-queue-client";
 import { WorktreeQueueRow, type QueueWorktree } from "./WorktreesModal";
+import { worktreeOrder } from "../lib/land-all";
+import { createLandAll, LandAllButton, LandAllConfirm } from "./LandAll";
 import { queueLinksOf } from "../lib/branch-place";
 import { absoluteTime, firstLine, timelineEntries } from "../lib/spend";
 import { archivedProjectOf, unarchivedProjectOf } from "../lib/drag-archive";
@@ -599,6 +601,7 @@ function Bone(props: { width: string }) {
     always agree), plus Review Changes and the pane's own chips. */
 function WorktreesSection(props: { rows: QueueWorktree[]; path: string; cwd?: string; labelId: string }) {
   const summary = () => (props.rows.length ? rowsSummary(props.rows.map((w) => queueRow(w))) : NO_WORKTREES);
+  const landAll = createLandAll(() => props.rows, noteMergeChanged);
   return (
     <section class="stack-2" aria-labelledby={props.labelId}>
       <h3 class="text-eyebrow" id={props.labelId}>
@@ -607,8 +610,15 @@ function WorktreesSection(props: { rows: QueueWorktree[]; path: string; cwd?: st
       <p class="usage-note">{summary()}</p>
       <Show when={props.rows.length > 0}>
         <ul class="list worktree-list wt-queue-list">
-          <For each={props.rows}>{(w) => <WorktreeRow worktree={w} path={props.path} cwd={props.cwd} />}</For>
+          {/* In land order, as the composer's Worktrees window lists them (lib/land-order). */}
+          <For each={worktreeOrder(props.rows)}>{(w) => <WorktreeRow worktree={w} path={props.path} cwd={props.cwd} />}</For>
         </ul>
+        <LandAllConfirm state={landAll} />
+        <Show when={landAll.shown()}>
+          <div class="worktree-land-all">
+            <LandAllButton state={landAll} />
+          </div>
+        </Show>
         <Show when={queueLinksOf(props.rows).length}>
           <div class="button-row">
             <For each={queueLinksOf(props.rows)}>

@@ -5,7 +5,7 @@ import type { TranscriptItem } from "../../shared/protocol";
 import type { CardInfo } from "../../shared/transcript-cards";
 import { outsideCardRowId, placeOutsideCards } from "./transcript-placement";
 
-export function createOutsideCardRows(items: Accessor<TranscriptItem[] | null | undefined>, outsideCards: Accessor<CardInfo[]>): Accessor<TranscriptItem[] | null | undefined> {
+export function createOutsideCardRows(items: Accessor<TranscriptItem[] | null | undefined>, outsideCards: Accessor<CardInfo[]>, rankOf?: (card: CardInfo) => number | null): Accessor<TranscriptItem[] | null | undefined> {
   const outsideById = createMemo(() => new Map(outsideCards().map((c) => [c.id, c] as const)));
   /** Each outside card's row, one object for its life: the thread keys its rows by object, so a fresh
       one per update (a merge card's every step) drew the card anew, at its estimate for a frame, and
@@ -36,6 +36,6 @@ export function createOutsideCardRows(items: Accessor<TranscriptItem[] | null | 
     const outside = outsideCards();
     const ids = new Set(outside.map((c) => outsideCardRowId(c.id)));
     for (const id of outsideRows.keys()) if (!ids.has(id)) outsideRows.delete(id);
-    return list && outside.length ? placeOutsideCards(list, outside, outsideRow) : list;
+    return list && outside.length ? placeOutsideCards(list, outside, outsideRow, rankOf) : list;
   });
 }

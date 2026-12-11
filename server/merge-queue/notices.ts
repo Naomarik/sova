@@ -27,7 +27,7 @@ export function noticeText(kind: MergeNoticeKind, e: MergeEntry, extra: { run?: 
       if (newer) lines.push(`${newer[0]!.toUpperCase()}${newer.slice(1)}: Land again to bring ${e.newerCommits === 1 ? "it" : "them"} in.`);
       const thread = e.notes.find((n) => n.kind === "thread" || n.kind === "operator");
       if (thread) lines.push(`Note: ${thread.text}`);
-      for (const n of e.notes.filter((x) => x.kind !== "thread" && x.kind !== "operator")) lines.push(`${n.kind === "flaky" ? "Flaky" : n.kind === "master-red" ? `Red on ${e.target} too` : n.kind === "review" ? "Review" : n.kind === "resolved" ? "Resolved" : "Note"}: ${n.text}`);
+      for (const n of e.notes.filter((x) => x.kind !== "thread" && x.kind !== "operator" && x.kind !== "reordered")) lines.push(`${n.kind === "flaky" ? "Flaky" : n.kind === "master-red" ? `Red on ${e.target} too` : n.kind === "review" ? "Review" : n.kind === "resolved" ? "Resolved" : "Note"}: ${n.text}`);
       if (e.landed?.pushed === "not-pushed" && e.landed.pushWhy) lines.push(`Not pushed: ${e.landed.pushWhy}.`);
       return lines.join("\n");
     }

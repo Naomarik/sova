@@ -1,5 +1,5 @@
 import type { HEntry } from "../../shared/harness";
-import { newestUserMessage, type RequestVia, SENT_MARKERS, typedGoAhead } from "../../pi-config/extensions/worktrees/landing.ts";
+import { landingSetOf, type LandOrder, newestUserMessage, reorderOf, type RequestVia, sameSet, SENT_MARKERS, type SetBranch, typedGoAhead, userOrder } from "../../pi-config/extensions/worktrees/landing.ts";
 import { isWithin } from "../../pi-config/extensions/worktrees/state.ts";
 import { stateView } from "../harness/state-view";
 import { WORKTREES } from "../harness/state-kinds";
@@ -10,12 +10,19 @@ import { WORKTREES } from "../harness/state-kinds";
  * step it names is in the conversation (the `worktree` tool's own result for that branch and commit, not an error) and
  * the user's newest message before that step is their own typed word, read by the very rules the tool applied
  * (landing.ts `newestUserMessage`, `typedGoAhead`). The flags it lands with are the message's, never the record's.
+ * A go-ahead may cover several branches: the record names the set, and the step is the result naming exactly that set
+ * (each branch at its commit). Its landing order and its order (in order / any order) are the one thing taken from the
+ * chat's own action, from that result, never from the record; the user's words override both (landing.ts `userOrder`).
+ * A result of the older single-branch shape still counts, as a set of one.
+ *
+ * A reorder (the chat's own `worktree reorder`) needs no user word: its step is the result with the record's id and
+ * set, and the new order and its order come from that result alone.
  *
  * One rule per KIND of recorded step (how to find it, which typed rule applies): `land` today; another kind plugs in
  * beside it, and the stores that keep steps pending or used (ingest.ts) don't know kinds apart.
  */
 
-export type StepKind = "land";
+export type StepKind = "land" | "reorder";
 
 /** What the user's words asked for. */
 export interface TypedWord {
@@ -24,10 +31,19 @@ export interface TypedWord {
   via?: RequestVia;
 }
 
-/** The record's claim: a branch at one commit. */
+/** The record's claim: a branch at one commit; a set of them (the 1st being `branch`); a reorder's id. */
 export interface StepClaim {
   branch: string;
   commit: string;
+  set?: readonly SetBranch[];
+  id?: string;
+}
+
+/** The landing a verified go-ahead asks for: its branches in landing order (1st first), and its order (undefined: let
+ *  others pass). Taken from the tool's result, then the user's words over it. */
+export interface TypedLanding {
+  set: SetBranch[];
+  order?: LandOrder;
 }
 
 export interface KindRule {
@@ -42,17 +58,35 @@ const isRec = (v: unknown): v is Record<string, unknown> => typeof v === "object
 export const STEP_KINDS: Readonly<Record<StepKind, KindRule>> = {
   land: {
     findStep(history, claim) {
-      for (let i = history.length - 1; i >= 0; i--) {
-        const h = history[i]!;
-        if (h.kind !== "tool-result" || h.tool !== "worktree" || h.isError === true || !isRec(h.details)) continue;
-        const landing = h.details.landing;
-        if (isRec(landing) && landing.branch === claim.branch && landing.commit === claim.commit) return i;
-      }
-      return -1;
+      const want = claim.set ?? [claim];
+      return findResult(history, (d) => {
+        const got = landingSetOf(d.landing);
+        return !!got && sameSet(got.set, want);
+      });
     },
     typed: (text) => typedGoAhead(text),
   },
+  reorder: {
+    findStep(history, claim) {
+      return findResult(history, (d) => {
+        const got = reorderOf(d.reorder);
+        return !!got && got.id === claim.id && !!claim.set && sameSet(got.set, claim.set);
+      });
+    },
+    // A reorder is the chat's own: no user word is asked of it.
+    typed: () => null,
+  },
 };
+
+/** The newest `worktree` result on the branch, not an error, whose details `match`: its index, -1 when none. */
+function findResult(history: readonly HEntry[], match: (details: Record<string, unknown>) => boolean): number {
+  for (let i = history.length - 1; i >= 0; i--) {
+    const h = history[i]!;
+    if (h.kind !== "tool-result" || h.tool !== "worktree" || h.isError === true || !isRec(h.details)) continue;
+    if (match(h.details)) return i;
+  }
+  return -1;
+}
 
 /** A step the queue took, once: its kind, the claim and the user message it rests on (the entry's id). */
 export interface UsedStep {
@@ -63,7 +97,8 @@ export interface UsedStep {
 }
 
 export type StepVerdict =
-  | { ok: true; step: UsedStep; word: TypedWord }
+  /** `steps`: one per branch of a set (the 1st is `step`); `landing`: a set's order, or an order the words said. */
+  | { ok: true; step: UsedStep; word: TypedWord; steps?: UsedStep[]; landing?: TypedLanding }
   /** No such step in the conversation (yet: the tool's result is written after its record). */
   | { ok: false; why: "no result" }
   | { ok: false; why: "not typed" }
@@ -103,7 +138,32 @@ export function verifyStep(kind: StepKind, history: readonly HEntry[], claim: St
   if (newest.sentBy) return { ok: false, why: "sent", sentBy: newest.sentBy };
   const word = rule.typed(newest.text);
   if (!word) return { ok: false, why: "not typed" };
-  return { ok: true, step: { kind, branch: claim.branch, commit: claim.commit, message: user.id }, word: { withoutSpecs: word.withoutSpecs, withoutReview: word.withoutReview, ...(word.via ? { via: word.via } : {}) } };
+  const step: UsedStep = { kind, branch: claim.branch, commit: claim.commit, message: user.id };
+  const flags: TypedWord = { withoutSpecs: word.withoutSpecs, withoutReview: word.withoutReview, ...(word.via ? { via: word.via } : {}) };
+  // The order and the landing order: the chat's, from its result (never the record's), then the user's words over it.
+  const found = history[at]!;
+  const result = landingSetOf(found.kind === "tool-result" && isRec(found.details) ? found.details.landing : null) ?? { set: [{ branch: claim.branch, commit: claim.commit }] };
+  const { branches, order } = userOrder(result.set, result.order, typedGoAhead(newest.text) ?? {});
+  if (branches.length === 1 && !order) return { ok: true, step, word: flags };
+  const steps: UsedStep[] = branches.map((b) => ({ kind, branch: b.branch, commit: b.commit, message: step.message }));
+  return { ok: true, step: steps.find((s) => s.branch === claim.branch) ?? step, word: flags, ...(branches.length > 1 ? { steps } : {}), landing: { set: branches, ...(order ? { order } : {}) } };
+}
+
+export type ReorderVerdict = { ok: true; step: UsedStep; reorder: TypedLanding } | { ok: false; why: "no result" | "one branch" };
+
+/**
+ * A chat's reorder (`worktree reorder`): its result with the record's id naming the same branches, on the chat's active
+ * branch. The new order and its order are the result's. Switching the order needs two branches or more (the chat alone
+ * never makes one branch strict: that is the user's word). The step is the result itself (its entry's id), taken once.
+ */
+export function verifyReorder(history: readonly HEntry[], claim: StepClaim): ReorderVerdict {
+  if (!claim.id || !claim.set) return { ok: false, why: "no result" };
+  const at = STEP_KINDS.reorder.findStep(history, claim);
+  const h = at >= 0 ? history[at]! : null;
+  if (!h || typeof h.id !== "string" || h.kind !== "tool-result" || !isRec(h.details)) return { ok: false, why: "no result" };
+  const r = reorderOf(h.details.reorder)!;
+  if (r.set.length < 2) return { ok: false, why: "one branch" };
+  return { ok: true, step: { kind: "reorder", branch: r.set[0]!.branch, commit: r.set[0]!.commit, message: h.id }, reorder: { set: r.set, ...(r.order ? { order: r.order } : {}) } };
 }
 
 /**

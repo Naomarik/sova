@@ -96,6 +96,13 @@ interface Req {
   note?: string;
   withoutSpecs?: boolean;
   withoutReview?: boolean;
+  /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set:
+   *  Land All in Order (each strict, holding the ones after it). */
+  strict?: boolean;
+  /** merge.add-set: the worktrees Land All queues, in the order they land. */
+  checkouts?: string[];
+  /** merge.add-set: the commit each of `checkouts` was shown at, in the same order. */
+  commits?: string[];
   via?: string;
   chat?: string;
   checks?: string[];
@@ -141,6 +148,9 @@ const KEYS: Record<keyof Req, "string" | "boolean" | "number" | "seq" | "strings
   note: "string",
   withoutSpecs: "boolean",
   withoutReview: "boolean",
+  strict: "boolean",
+  checkouts: "strings",
+  commits: "strings",
   via: "string",
   chat: "string",
   checks: "strings",
@@ -312,6 +322,19 @@ async function gated(deps: MergerDeps, verb: MergeVerb, root: string): Promise<G
   return deps.queues.get(root);
 }
 
+/** Land All's project: the one project every worktree it names is in; refused when they are in different ones. */
+async function setRoot(deps: MergerDeps, checkouts: readonly string[]): Promise<string> {
+  let root: string | null = null;
+  for (const c of checkouts) {
+    if (!isAbsolute(c)) throw new MergeFailure("invalid-request", `${c}: name each worktree by its absolute path`);
+    const r = await deps.rootOf(c);
+    if (!r) throw new MergeFailure("not-found", `no project at ${c}`);
+    if (root && r !== root) throw new MergeFailure("invalid-request", "Land All lands the worktrees of one project at a time");
+    root = r;
+  }
+  return root!;
+}
+
 /** The queue a request is about: its project, or the one holding its entry or run. */
 async function queueFor(deps: MergerDeps, verb: MergeVerb, req: Req, caller: Caller): Promise<Gated> {
   if (req.project) {
@@ -340,6 +363,8 @@ async function queueFor(deps: MergerDeps, verb: MergeVerb, req: Req, caller: Cal
     const root = await deps.rootOf(req.checkout);
     if (root) return gated(deps, verb, root);
   }
+  // Land All: its worktrees name the project, and all of them are in the one project.
+  if (verb === "merge.add-set" && req.checkouts?.length) return gated(deps, verb, await setRoot(deps, req.checkouts));
   if (caller.kind === "session" && caller.root) return gated(deps, verb, caller.root);
   if ((caller.kind === "project-overseer" || caller.kind === "assistant") && caller.root) return gated(deps, verb, caller.root);
   throw new MergeFailure("invalid-request", `${verb}: name the project (an absolute path inside it)${verb === "merge.status" || verb === "merge.add" ? "" : ", the entry or the run"}`);
@@ -393,7 +418,7 @@ function authorize(deps: MergerDeps, verb: MergeVerb, caller: Caller, root: stri
     if (sid && caller.kind === "session" && !deps.isThreadChat?.(root, sid) && !deps.isReviewerChat?.(sid)) return;
     throw new MergeFailure("forbidden", RESPOND_IS_THE_CHATS);
   }
-  if (verb === "merge.add" || verb === "merge.answer" || verb === "merge.cancel" || verb === "merge.pause" || verb === "merge.resume" || verb === "merge.fresh" || verb === "merge.clear")
+  if (verb === "merge.add" || verb === "merge.add-set" || verb === "merge.answer" || verb === "merge.cancel" || verb === "merge.pause" || verb === "merge.resume" || verb === "merge.fresh" || verb === "merge.clear")
     throw new MergeFailure("forbidden", "only the user lands, cancels, pauses, answers or sets up the checks: their Land button or their own word in the branch's chat");
   if (verb === "merge.review") throw new MergeFailure("forbidden", "only the run's reviewer posts its review");
   throw new MergeFailure("forbidden", `only the project's merge thread calls ${verb}`);
@@ -536,11 +561,29 @@ async function dispatch(deps: MergerDeps, verb: MergeVerb, req: Req, q: ProjectQ
         ...(req.commit ? { commit: req.commit } : {}),
         ...(req.withoutSpecs ? { withoutSpecs: true } : {}),
         ...(req.withoutReview ? { withoutReview: true } : {}),
+        ...(req.strict ? { order: "strict" as const } : {}),
         ...(req.via ? { via: viaOf(req.via) } : {}),
         ...(req.chat ? { chat: req.chat, session: req.chat } : {}),
         by: "land-button",
       });
       return { changed: r.changed, report: { entry: r.entry, view: await viewOf() } };
+    }
+    case "merge.add-set": {
+      // Land All in the Worktrees box (the user's own click): one set, all or none, in the order the confirm showed.
+      const checkouts = req.checkouts ?? [];
+      if (checkouts.length < 2) throw new MergeFailure("invalid-request", "Land All names two or more worktrees, in the order they land");
+      if (req.commits && req.commits.length !== checkouts.length) throw new MergeFailure("invalid-request", "Land All names one commit per worktree, in the same order");
+      for (const c of checkouts) if (!isAbsolute(c) || (await deps.rootOf(c)) !== q.root) throw new MergeFailure("invalid-request", `${c} isn't a worktree of ${q.root}`);
+      const r = await q.addSet(
+        checkouts.map((checkout, i) => ({
+          checkout,
+          ...(req.commits?.[i] ? { commit: req.commits[i] } : {}),
+          ...(req.chat ? { chat: req.chat, session: req.chat } : {}),
+          by: "land-button" as const,
+        })),
+        { order: req.strict ? "in-order" : "any" },
+      );
+      return { changed: r.changed, report: { entries: r.entries, ...(r.entries[0] ? { entry: r.entries[0] } : {}), view: await viewOf() } };
     }
     case "merge.cancel": {
       const e = await q.cancel(need(req.entry, "entry"), req.note);

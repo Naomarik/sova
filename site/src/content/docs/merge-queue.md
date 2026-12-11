@@ -20,11 +20,12 @@ Changes**, and a finished one reads Ready to merge.
 A branch enters the queue only on your word, in one of two ways:
 
 - **Land**: in the composer's worktrees control, on the branch's row in the session pane's
-  Worktrees section, or on the project's **Merge Queue** tab. Its menu also holds **Land Without
-  Review** (when the project has a review) and **Land Without Its Specs…**, which leaves the
-  branch's spec drafts behind.
-- **Typing "land it"** (or "merge it") in the branch's own chat. "land it without its specs" and
-  "land it, skip review" are taken as said. Only your own typed message counts: one the Overseer,
+  Worktrees section, or on the project's **Merge Queue** tab. Its menu also holds **Land in Strict
+  Order** (see [Landing order](#landing-order)), **Land Without Review** (when the project has a
+  review) and **Land Without Its Specs…**, which leaves the branch's spec drafts behind. The
+  confirmation under the row says in one line which order the Land uses.
+- **Typing "land it"** (or "merge it") in the branch's own chat. "land it in strict order", "land it
+  without its specs" and "land it, skip review" are taken as said. Only your own typed message counts: one the Overseer,
   a baton or another chat sent never does.
 
 Land approves exactly the commit the screen showed you. Work you do on the branch after that isn't
@@ -41,8 +42,52 @@ branch joins the line at once, and the merge thread takes the conflict.
 decision only you can make. While it stands, the queue and the branch's chat fix landing problems
 between them, and you never press Land again for their fixes.
 
-Branches run one at a time, in the order you approved them, and each row shows its place: "Queued
-· 2nd", with when it starts and how long it takes.
+## Landing order
+
+Branches run one at a time, in the order you approved them. Each row and card shows its place, counted
+from the branch being checked: "Lands 2nd · after feat/a", with when it starts and how long it takes.
+The worktrees control beside the composer and a chat's merge queue cards list its branches in the
+order they land, and move when one lands, is removed or is reordered.
+
+Every Land keeps its place in one of two ways while its chat fixes something:
+
+- **Let others pass** (Land, "land it"): the branches behind it go first, and it rejoins the line once
+  it's fixed.
+- **Strict order** (**Land in Strict Order**, "land it in strict order"): from your Land until it lands
+  or you remove it, nothing approved after it starts, whatever it waits for: its chat, the merge
+  thread, or you. Once it's back, it runs first.
+
+While a branch in strict order holds the line, the queue reads **Holding**. Where the branch being
+checked would show, a **Holding** card names the branch, what it waits for ("back with its chat · try 1 of 3 ·
+Integration failed"), that it runs next once it's fixed, and **Remove from Queue**, which frees the line
+at once; the landing bar says the same ("Holding · feat/a"). The branches behind it read "starts once
+feat/a lands or you remove it" instead of an estimate, and its own card and row read "Holding: 2
+approved after it wait until it lands or you remove it". A branch in strict order says **Strict order**
+on its row and card whether or not it is holding anything, a branch of an in-order set too. If the
+line stays held for 20 minutes with branches waiting, you're told once. A release still goes ahead of a
+held line, dry runs still run, and a request open on GitHub or GitLab holds nothing.
+
+**Several branches at once.** A go-ahead typed in a chat may cover several of its branches marked done
+("land them all"); the chat names any it left out, and why. It decides their order, putting a branch
+after the ones it builds on, and queues them as a set, **in order** (each in strict order, holding the
+next) or **any order**. Your own words win: "in order", "any order", "land feat/a then feat/b". The set
+joins the line after everything already in it, each branch with its own card, marked In order or Any
+order. The queue takes the whole set or none of it, and the chat is told which branch couldn't go, and
+why.
+
+**Land All.** With 2 or more branches Ready to land, the worktrees control beside the composer and the
+session pane's Worktrees section show **Land All (N)** under the list; its menu holds **Land All in
+Order**. The list already shows the ready branches in the order they would land, after the ones already
+in line: the one its chat marked done first goes first. Either asks once: it lists the branches 1st,
+2nd and so on, with arrows to move each earlier or later, says in one line which order it uses, and
+names the branches it leaves out and why (not marked done, uncommitted files…). **Land All** queues
+them as a set in any order; **Land All in Order** queues them in order, each holding the ones after it
+until it lands or you remove it. All of them go in, or none do: a refusal names the branch and why.
+Only your own click lands them; no chat can.
+
+A chat may reorder its own waiting branches at any time, but only among the places its own branches
+already hold, never ahead of another chat's. Each move is noted on the cards and in the queue's
+activity: "Notes chat reordered: feat/b now lands before feat/a".
 
 ## What happens to it
 
@@ -69,7 +114,7 @@ Branches run one at a time, in the order you approved them, and each row shows i
    Settings → Merge Queue).
 
 The branch's chat gets one card for its branch, from Land on, updated in place as it moves:
-"Queued · 2nd", "Checking · 4 of 7 steps", "Back with the chat · try 2 of 3 · Unit tests failed",
+"Queued" with "Lands 2nd · after feat/a", "Checking · 4 of 7 steps", "Back with the chat · try 2 of 3 · Unit tests failed",
 "Waiting for the merge thread". It moves to the bottom of the chat only when the branch lands or a
 decision waits for you. The Landed card lists the chat's fixes that landed with your Land. The
 worktree stays where it is: automatic cleanup ships switched off, so a finished one stays until

@@ -34,6 +34,7 @@ import { createOfferControls, OfferContext, OfferTray } from "./OfferCard";
 import { CardContext, createCardControls } from "../lib/card-controls";
 import { cardPicksLabel, cardPicksMessage } from "../lib/card-picks";
 import { createOutsideCardRows } from "../lib/outside-card-rows";
+import { cardInfoRank } from "../lib/merge-queue-card";
 import { createMergeCards } from "../lib/merge-cards";
 import type { OfferCard } from "../../shared/session-offers";
 import { SettingsCardContext } from "./SettingsChangeCard";
@@ -2020,7 +2021,7 @@ export function ChatView(props: {
   });
   const heldNotes = () => [...(heldDecision() ? [heldComposerLine(heldDecision()!.branch, heldDecision()!.place)] : []), ...(threadAsk() ? [heldAskLine(threadAsk()!.question)] : [])];
   /** The thread's rows with the cards raised from outside the chat placed where they were raised (lib/transcript-placement). */
-  const threadItems = createOutsideCardRows(items, outsideCards);
+  const threadItems = createOutsideCardRows(items, outsideCards, cardInfoRank);
   /** Show in Chat for an offer card (§chat.composer/waiting-dialog): its `offer` call's row (the
       jump's highlight included), else the card where it stands (the tray at the thread's end). */
   const jumpToOffer = (card: OfferCard) => {

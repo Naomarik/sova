@@ -5,6 +5,7 @@ import { pendingWhileOff, viewWhileOff } from "../cleanup-switch";
 import { queueQuietWork } from "./card-port";
 import { copyShapeOf } from "./copy";
 import { hostProblem } from "./host-sendback";
+import { heldLine, HOLDING_STATES, isStrict, mayStart, permuteSlots, rankOf, strictBarrier, strictPlan, waitsForWords } from "./strict";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
@@ -17,6 +18,7 @@ import {
   type LandingQueueCut,
   type MergeAnswer,
   type MergeApproval,
+  type MergeLandSet,
   type MergeChatAnswer,
   type MergeReviewRecord,
   type MergeChatRequest,
@@ -138,6 +140,11 @@ export const PUSH_WAITS_NEXT_LANDING = "not pushed yet: goes out with the next l
 export const PUSH_HELD_NAMES = "push held: private names not set up yet";
 /** How long the merge thread's hold (merge.hold) lasts unless it is set again or cleared. */
 export const HOLD_MS = 5 * 60_000;
+/** A line held this long by a strict entry out of line, with branches waiting: the user is told, once (q3). */
+export const HELD_NOTICE_MS = 20 * 60_000;
+/** The held line's one notice. */
+export const heldNoticeWords = (branch: string, waiting: number, mins: number, waitsFor: string): string =>
+  `${branch} has held ${waiting} branch${waiting === 1 ? "" : "es"} in strict order for ${mins} min (${waitsFor}). They start once it lands, or Remove it from the queue to let them go on.`;
 
 /**
  * Branches Sova cuts for its own work, never yours to land, by their exact shape: a conformance run's two scratch copies
@@ -322,6 +329,8 @@ export interface QueueDeps {
   now?: () => number;
   /** A machine failure's retry waits this long (default 60 s). */
   retryDelayMs?: number;
+  /** How long a held line waits before its one notice (default HELD_NOTICE_MS; tests shorten it). */
+  heldNoticeMs?: number;
   /** A conflict waits this long for the thread's judgement before it is handed back (default 20 min). */
   conflictWaitMs?: number;
   /** A failure blamed on the branch waits this long for the thread's diagnosis before it goes back without one, and a
@@ -404,6 +413,38 @@ export interface AddRequest {
   at?: string;
   /** Typed "open a PR" / "open an MR": this approval opens that request, whatever the project's setting. */
   via?: "github-pr" | "gitlab-mr";
+  /** "Land in Strict Order" / "land it in strict order" (§app.merge-queue/run): nothing approved after it starts
+   *  until it lands or is removed. Absent: let others pass. */
+  order?: "strict";
+  /** The approval this one stands in for (a decision's Land after Out of tries): its rank, order and set are kept. */
+  inherit?: MergeApproval;
+}
+
+/** A Land checked and ready to record (prepareAdd → finishAdd). */
+interface PreparedAdd {
+  req: AddRequest;
+  branch: string;
+  commit: string;
+  tip: string;
+  wt: string | undefined;
+  head: string;
+  target: string;
+  approval: MergeApproval;
+  dryRunFirst: boolean;
+  /** addSet: the set it belongs to (each item's place and the set's order). */
+  set?: MergeLandSet;
+}
+
+/** A set refused whole (addSet): the branch that couldn't be queued, and why. Nothing of the set was queued. */
+export class MergeSetRefused extends MergeFailure {
+  constructor(
+    readonly branch: string,
+    readonly why: string,
+    size: number,
+    code: MergeFailure["code"] = "invalid-request",
+  ) {
+    super(code, `${branch} can't be queued: ${why.replace(/\.+$/, "")}. None of the ${size} branches was queued.`);
+  }
 }
 
 /** A pick as the queue tells picks apart: its check and its selection. */
@@ -456,6 +497,26 @@ export const agentsHoldFor = (
   trialNow: MergeQueueView["trialNow"],
   hold: AgentCpuHold | null,
 ): AgentCpuHold | null => (v.current || trialNow ? hold : null);
+
+/** A reorder in words: "feat/b now lands before feat/a" (one pair swapped), else the new order. */
+export function reorderWords(before: readonly string[], after: readonly string[]): string {
+  const moved = after.filter((b, i) => before[i] !== b);
+  if (moved.length === 2 && after.length >= 2) {
+    const i = after.indexOf(moved[0]!);
+    const j = after.indexOf(moved[1]!);
+    return `${after[Math.min(i, j)]} now lands before ${after[Math.max(i, j)]}`;
+  }
+  return `now landing ${after.map((b, i) => `${b} ${ordinal(i + 1)}`).join(", ")} of its branches`;
+}
+
+/** A new approval of an entry keeps the old one's approval rank, its strict order (unless the new one says strict
+ *  itself) and the set it came in. */
+function inheritApproval(old: MergeApproval, next: MergeApproval, set?: MergeLandSet): void {
+  if (old.rank !== undefined) next.rank = old.rank;
+  if (old.order === "strict") next.order = "strict";
+  const s = set ?? old.set;
+  if (s) next.set = s;
+}
 
 export class ProjectQueue {
   readonly store: QueueStore;
@@ -516,7 +577,8 @@ export class ProjectQueue {
   /** What merge.restart reads (restart.ts): anything queued or checking (or a run, trial or landing going on), the
    *  release holding the queue, and the newest landing. */
   restartFacts(): { busy: boolean; release: boolean; landed: { id: string; branch: string } | null } {
-    const busy = !!this.current || !!this.trying || !!this.landing || this.q.entries.some((e) => e.state === "queued" || e.state === "checking");
+    // A line held by a strict entry out of line counts as quiet (only queued entries free to start keep it busy).
+    const busy = !!this.current || !!this.trying || !!this.landing || this.q.entries.some((e) => e.state === "checking") || this.startableQueued().length > 0;
     const l = this.newestLanded();
     return { busy, release: !!this.q.release, landed: l ? { id: l.id, branch: l.branch } : null };
   }
@@ -559,10 +621,13 @@ export class ProjectQueue {
   }
 
   /** What a queued entry waits behind now, in words; null: nothing (its run is about to start). */
-  private behindWords(e: Entry, i: number, line: readonly Entry[]): string | null {
+  private behindWords(e: Entry, i: number, line: readonly Entry[], heldBy?: ReadonlyMap<string, Entry>): string | null {
     const p = this.q.paused;
     if (p) return `the queue is paused: ${p.why.split("\n")[0]!.slice(0, 160)}`;
     if (this.q.release && !e.release) return this.waitingWords().replace(/^waits for /, "");
+    // Strict order: held behind a strict branch out of line until it lands or is removed.
+    const holder = (heldBy ?? strictPlan(this.q.entries).heldBy).get(e.id);
+    if (holder) return `${holder.branch}, which is being fixed`;
     if (this.current && this.current.entry !== e.id) {
       const cur = this.entry(this.current.entry);
       return i === 0 ? `${cur?.branch ?? "another branch"}'s run` : `${line[i - 1]!.branch}, ahead of it in line (${cur?.branch ?? "another branch"} is checking)`;
@@ -578,8 +643,9 @@ export class ProjectQueue {
     const said = this.q.waitingSaid ?? {};
     const next: Record<string, string> = {};
     const line = this.queued();
+    const { heldBy } = strictPlan(this.q.entries);
     line.forEach((e, i) => {
-      const behind = this.behindWords(e, i, line);
+      const behind = this.behindWords(e, i, line, heldBy);
       if (!behind) return;
       next[e.id] = behind;
       if (said[e.id] === behind) return;
@@ -678,7 +744,45 @@ export class ProjectQueue {
       this.save();
     }
     // Entries with their chats are looked at again: a fix the merge thread wasn't told of, a block that went away.
-    if (this.q.entries.some((e) => e.state === "with-chat" || !!e.fix)) this.armFixTimer();
+    if (this.q.entries.some((e) => e.state === "with-chat" || !!e.fix)) this.armFixTimer();    // A line held since before the restart: its one notice comes when due (never again once told).
+    this.trackHeld();
+  }
+
+  // ---- strict order: the held line (§app.merge-queue/run) ----------------------------------------------------
+
+  private heldTimerFor: string | null = null;
+
+  /**
+   * Keeps the held line's time on its strict entry (`heldLine.since`, cleared once it holds nothing) and tells the user
+   * once when it held branches HELD_NOTICE_MS (`heldLine.told`, kept, so a restart neither repeats nor loses it). Runs
+   * at every save; changes only entry fields the save then writes.
+   */
+  private trackHeld(): void {
+    const h = heldLine(this.q.entries);
+    for (const e of this.q.entries) if (e.heldLine && e !== h?.holder) delete e.heldLine;
+    if (!h) return;
+    const e = h.holder;
+    if (!e.heldLine) {
+      e.heldLine = { since: this.iso() };
+      this.log(`${e.branch} (strict order) holds ${h.waiting.length} branch${h.waiting.length === 1 ? "" : "es"} while it is out of line`);
+    }
+    if (e.heldLine.told) return;
+    const due = Date.parse(e.heldLine.since) + (this.deps.heldNoticeMs ?? HELD_NOTICE_MS);
+    if (this.now() >= due) {
+      e.heldLine.told = this.iso();
+      const n = h.waiting.length;
+      const mins = Math.round((this.now() - Date.parse(e.heldLine.since)) / 60_000);
+      this.deps.alert?.({ title: `The merge queue is held · ${this.root.split("/").pop() ?? this.root}`, body: heldNoticeWords(e.branch, n, mins, waitsForWords(e)), tag: `sova:merge-held:${this.id}:${e.id}:${e.heldLine.since}` }, this.root);
+      this.record({ kind: "note", note: "held-long", by: "queue", entry: e.id, branch: e.branch, why: heldNoticeWords(e.branch, n, mins, waitsForWords(e)) } as MergeEventInput);
+      return;
+    }
+    const key = `${e.id}:${e.heldLine.since}`;
+    if (this.heldTimerFor === key) return;
+    this.heldTimerFor = key;
+    this.later(due - this.now() + 10, () => {
+      if (this.heldTimerFor === key) this.heldTimerFor = null;
+      void this.serial(async () => this.save()).catch((err) => this.log(`held notice failed: ${err instanceof Error ? err.message : err}`));
+    });
   }
 
   get target(): string {
@@ -727,6 +831,7 @@ export class ProjectQueue {
   save(): void {
     this.viewCache = null;
     this.fullPending = true;
+    this.trackHeld();
     this.sayWaiting();
     const settled = this.settledCache || this.swept.size ? new Set(this.settled().keys()) : undefined;
     this.store.write(this.q, { ...(settled ? { settled } : {}), now: this.iso() });
@@ -872,6 +977,11 @@ export class ProjectQueue {
   }
   queued(): Entry[] {
     return this.q.entries.filter((e) => e.state === "queued").sort((a, b) => a.seq - b.seq);
+  }
+  /** Queued entries strict order lets start (a strict entry out of line holds every one approved after it). */
+  private startableQueued(): Entry[] {
+    const barrier = strictBarrier(this.q.entries);
+    return this.queued().filter((e) => mayStart(e, barrier));
   }
   currentRun(): MergeRun | null {
     return this.current?.run ?? null;
@@ -1133,6 +1243,7 @@ export class ProjectQueue {
       root: v.root,
       target: v.target,
       state: v.state,
+      ...(v.held ? { held: v.held } : {}),
       ...(v.paused ? { paused: v.paused } : {}),
       ...(d.invalid ? { invalid: d.invalid } : {}),
       served,
@@ -1887,6 +1998,14 @@ export class ProjectQueue {
   }
 
   private async addNow(req: AddRequest): Promise<{ entry: MergeEntry; changed: boolean }> {
+    const p = await this.prepareAdd(req);
+    const s = await this.setAsideFor(p);
+    if (s) throw new MergeFailure("busy", s);
+    return this.finishAdd(p);
+  }
+
+  /** Everything that may refuse a Land, before anything is recorded or changed (addSet runs it for every branch first). */
+  private async prepareAdd(req: AddRequest): Promise<PreparedAdd> {
     {
       let branch = req.branch?.replace(/^refs\/heads\//, "");
       // A queue copy named by its folder is refused, but after "nothing to land" below (it says nothing about the project).
@@ -1948,7 +2067,9 @@ export class ProjectQueue {
         ...(req.withoutReview ? { withoutReview: true as const } : {}),
         // The user's one Land stands until the branch lands, they remove it, or it waits for their decision (al_3).
         ...(req.by !== "release" ? { standing: true as const, userCommit: commit } : {}),
+        ...(req.order === "strict" && req.by !== "release" ? { order: "strict" as const } : {}),
       };
+      if (req.inherit) inheritApproval(req.inherit, approval);
       // How it lands, pinned now (a later settings edit never redirects it); local is recorded as nothing, as before.
       const how = effectiveHow(d.def?.merge?.land, this.store.dir).effective;
       if (how !== "local") approval.how = how;
@@ -1968,19 +2089,45 @@ export class ProjectQueue {
         const a = await host.adapter.auth(host.repo);
         if (!a.ok) throw new MergeFailure("invalid-request", a.why);
       }
+      return { req, branch, commit, tip, wt, head, target, approval, dryRunFirst };
+    }
+  }
+
+  /** The set-aside's busy tests, read only (addSet asks every folder before setting any aside): why, else null. */
+  private async folderBusy(p: PreparedAdd): Promise<string | null> {
+    if (!p.wt || p.commit !== p.tip || !existsSync(join(p.wt, ".sova/spec"))) return null;
+    const head = (await this.git(["rev-parse", "--verify", "-q", "HEAD"], p.wt)).stdout.trim();
+    if (head && head !== p.commit) return `${p.wt} moved to ${head.slice(0, 7)} since Land read ${p.commit.slice(0, 7)}: the folder is busy, try again`;
+    const lock = (await this.git(["rev-parse", "--git-path", "index.lock"], p.wt)).stdout.trim();
+    if (lock && existsSync(lock.startsWith("/") ? lock : join(p.wt, lock))) return `${p.wt} is busy (git is at work there): try again`;
+    return null;
+  }
+
+  /** Land's set-aside of the branch's committed drafts (below); a busy folder: why it refuses the Land, else null. */
+  private async setAsideFor(p: PreparedAdd): Promise<string | null> {
+    const { wt, commit, tip, head, approval } = p;
+    {
       // The moment Land is pressed (al_1 q6), once nothing refuses it: the branch's own committed drafts are set aside on
       // the branch (worktrees/set-aside.ts), and that commit is what lands, by every route (Land Without Its Specs too:
       // the draft stays in the folder, not landed). Only for the branch's tip in its own folder (at rest: refused above
       // with uncommitted files); a busy folder refuses the Land whole; anything else is left to the run's safety net.
       if (wt && commit === tip) {
         const s = await this.setAside(wt, head, commit);
-        if (s.kind === "busy") throw new MergeFailure("busy", s.why);
+        if (s.kind === "busy") return s.why;
         if (s.kind === "set-aside") {
-          commit = s.commit;
-          approval.commit = commit;
-          if (approval.standing) approval.userCommit = commit;
+          p.commit = s.commit;
+          approval.commit = s.commit;
+          if (approval.standing) approval.userCommit = s.commit;
         }
       }
+      return null;
+    }
+  }
+
+  /** Records a prepared Land: in line (or with its chat, blocked), its card raised. Refuses nothing. */
+  private async finishAdd(p: PreparedAdd): Promise<{ entry: MergeEntry; changed: boolean }> {
+    const { req, branch, commit, wt, head, target, approval, dryRunFirst } = p;
+    {
       const drafts = !req.withoutSpecs && wt ? await this.branchDrafts(wt, commit) : undefined;
       if (drafts) approval.drafts = { hash: drafts.hash, names: drafts.names };
       // Land Again on a branch whose request is published or waiting to be (al_3 b1): the same entry goes back in line,
@@ -1988,6 +2135,8 @@ export class ProjectQueue {
       const onHost = this.q.entries.find((e) => e.branch === branch && (e.state === "requested" || e.state === "request-review" || e.state === "closed") && e.request);
       if (onHost && !this.q.entries.some((e) => e.branch === branch && ENTRY_OPEN.includes(e.state))) {
         onHost.commit = commit;
+        if (p.set) approval.set = p.set;
+        approval.rank = ++this.q.seq;
         onHost.approval = approval;
         if (req.session) onHost.session = req.session;
         if (wt) onHost.worktree = wt;
@@ -2009,6 +2158,8 @@ export class ProjectQueue {
         if (same && (open.state === "queued" || open.state === "checking")) return { entry: this.withPosition(open), changed: false };
         if (open.state === "queued") {
           open.commit = commit;
+          // A new approval of a waiting entry keeps its place in line and its approval rank, and a strict one its order.
+          inheritApproval(open.approval, approval, p.set);
           open.approval = approval;
           if (dryRunFirst) {
             open.standing = { phase: "dry-run", ...(this.trying?.trial?.commit === commit ? { run: this.trying.trial.run } : {}) };
@@ -2028,10 +2179,17 @@ export class ProjectQueue {
           this.current.voidWhy = "superseded";
           this.current.ac.abort();
         }
+        // A strict entry replaced by a new approval of its branch keeps its rank and order: it still holds the line,
+        // and once in line it runs first (it holds the place it had).
+        if (isStrict(open)) inheritApproval(open.approval, approval, p.set);
+        // Any other keeps its approval rank (approved again is no later approval than its first): never held behind
+        // a strict branch approved after its first Land.
+        else if (open.approval.rank !== undefined) approval.rank = open.approval.rank;
         open.state = "cancelled";
         open.reason = "approved again";
         open.updatedAt = this.iso();
       }
+      if (p.set && !approval.set) approval.set = p.set;
       // Nothing in line and nothing running: a move of the target from outside since is simply taken (there is no run
       // to void); from here on, a move is flagged.
       if (!this.current && !this.q.entries.some((x) => x.state === "queued" || x.state === "checking")) this.q.knownTarget = head;
@@ -2052,6 +2210,7 @@ export class ProjectQueue {
         updatedAt: this.iso(),
         seq: ++this.q.seq,
       };
+      approval.rank ??= e.seq;
       // Land on a finished branch blocked only for what its chat can fix (uncommitted files, its failing check where the
       // queue's checks run no tests, drafts that don't fit): Approved · waiting for a fix. It joins the line by itself
       // once nothing blocks it (al_3 q7).
@@ -2068,8 +2227,8 @@ export class ProjectQueue {
       } else if (dryRunFirst) e.standing = { phase: "dry-run", ...(this.trying?.trial?.commit === commit ? { run: this.trying.trial.run } : {}) };
       if (dryRunFirst) this.supersedeTrials(branch, commit);
       this.q.entries.push(e);
-      // Approved again while checking: the newer commit goes first.
-      if (open && this.current?.entry === open.id && !blocked) this.toFront(e);
+      // Approved again while checking: the newer commit goes first; a strict one replaced keeps its first place.
+      if (((open && (this.current?.entry === open.id || isStrict(open))) || (req.inherit && isStrict(e))) && !blocked) this.toFront(e);
       this.save();
       if (blocked) {
         this.deps.notify?.("approved", this.withPosition(e), { root: this.root, press: e.approval.at });
@@ -2082,6 +2241,144 @@ export class ProjectQueue {
       this.kickSoon();
       return { entry: this.withPosition(e), changed: true };
     }
+  }
+
+  /**
+   * One go-ahead covering several branches (§chat.worktrees/land-own-word): `items` in landing order. "in-order": each
+   * strict, holding the next; "any": each item's own order. All or nothing: every branch is checked first, and one that
+   * can't be queued refuses the set whole (MergeSetRefused names it); nothing of it is queued. The set joins the line
+   * after everything already in it.
+   */
+  addSet(items: AddRequest[], o: { order: "in-order" | "any" }): Promise<{ entries: MergeEntry[]; changed: boolean }> {
+    return this.serial(async () => {
+      if (!items.length) throw new MergeFailure("invalid-request", "name the branches to land");
+      const size = items.length;
+      const preps: PreparedAdd[] = [];
+      for (const req of items) {
+        const r: AddRequest = o.order === "in-order" ? { ...req, order: "strict" } : req;
+        try {
+          preps.push(await this.prepareAdd(r));
+        } catch (err) {
+          if (err instanceof MergeFailure) throw new MergeSetRefused(await this.setItemName(req), err.message, size, err.code);
+          throw err;
+        }
+      }
+      preps.forEach((p, i) => {
+        if (preps.findIndex((x) => x.branch === p.branch) !== i) throw new MergeSetRefused(p.branch, "it is named twice", size);
+      });
+      // Every folder at rest before any branch's drafts are set aside: a refused set changes no branch.
+      for (const p of preps) {
+        const why = await this.folderBusy(p);
+        if (why) throw new MergeSetRefused(p.branch, why, size, "busy");
+      }
+      for (const p of preps) {
+        const why = await this.setAsideFor(p);
+        if (why) throw new MergeSetRefused(p.branch, why, size, "busy");
+      }
+      const id = newId("ms");
+      const entries: MergeEntry[] = [];
+      let changed = false;
+      for (const [i, p] of preps.entries()) {
+        if (size > 1) p.set = { id, order: o.order, place: i + 1, size };
+        try {
+          const r = await this.finishAdd(p);
+          entries.push(r.entry);
+          changed ||= r.changed;
+        } catch (err) {
+          // Never half a set: the ones already recorded leave the line again.
+          for (const e of entries) {
+            const x = this.entry(e.id);
+            if (!x || !ENTRY_OPEN.includes(x.state)) continue;
+            x.state = "cancelled";
+            x.reason = "its set couldn't be queued whole";
+            x.updatedAt = this.iso();
+          }
+          this.save();
+          throw new MergeSetRefused(p.branch, err instanceof Error ? err.message : String(err), size);
+        }
+      }
+      if (size > 1) {
+        const first = entries[0]!;
+        this.record({ kind: "note", note: "set", by: "user", entry: first.id, branch: first.branch, why: `One go-ahead queued ${size} branches ${o.order === "in-order" ? "in order" : "in any order"}: ${entries.map((e) => e.branch).join(", ")}.` });
+      }
+      return { entries: entries.map((e) => this.withPosition(this.entry(e.id) ?? (e as Entry))), changed };
+    });
+  }
+
+  /** A set item's name in a refusal: its branch, the branch its folder is on (Land All names folders), else the folder. */
+  private async setItemName(req: AddRequest): Promise<string> {
+    if (req.branch) return req.branch.replace(/^refs\/heads\//, "");
+    if (!req.checkout) return "a branch";
+    const r = await this.git(["symbolic-ref", "--quiet", "--short", "HEAD"], req.checkout).catch(() => null);
+    return r && r.code === 0 && r.stdout.trim() ? r.stdout.trim() : req.checkout;
+  }
+
+  /**
+   * The chat reorders its own waiting branches (a8, q6): `branches`, each a queued entry of `session`, take the line
+   * places and approval ranks those same entries hold, in the new order; never ahead of another chat's. `order`
+   * switches them to strict ("in-order") or let others pass ("any"). Recorded in the activity.
+   */
+  reorder(session: string, o: { branches: string[]; order?: "in-order" | "any"; by?: string }): Promise<{ entries: MergeEntry[]; moved: boolean }> {
+    return this.serial(async () => {
+      if (!o.branches.length) throw new MergeFailure("invalid-request", "name the branches to reorder");
+      const line = this.queued();
+      const list = o.branches.map((b) => {
+        const e = line.find((x) => x.branch === b);
+        if (!e) {
+          const open = this.q.entries.find((x) => x.branch === b && ENTRY_OPEN.includes(x.state));
+          throw new MergeFailure("invalid-request", !open ? `${b} isn't in the merge queue` : open.state === "checking" ? `${b} is being checked now: only waiting branches move` : `${b} isn't waiting in line (${open.reason ?? open.state}): only waiting branches move`);
+        }
+        if (e.session !== session) throw new MergeFailure("forbidden", `${b} isn't this chat's branch: a chat reorders only its own`);
+        if (e.release) throw new MergeFailure("invalid-request", `${b} is a release's: it isn't reordered`);
+        return e;
+      });
+      if (new Set(list).size !== list.length) throw new MergeFailure("invalid-request", "a branch is named twice");
+      // The chat alone never makes one branch strict (or lets one pass): an order is set over two or more, and only on a
+      // set the user's one go-ahead queued together (q2: strict otherwise comes only from the user's Land or words).
+      if (o.order && list.length < 2) throw new MergeFailure("invalid-request", "an order is set over two or more of the chat's waiting branches");
+      if (o.order && !list.every((e) => e.approval.set && e.approval.set.id === list[0]!.approval.set?.id)) throw new MergeFailure("invalid-request", "only branches one go-ahead queued together switch between in order and any order; the order of a Land is the user's");
+      const before = [...list].sort((a, b) => a.seq - b.seq);
+      const slots = permuteSlots(before, list);
+      let moved = false;
+      for (const e of list) {
+        const slot = slots.get(e.id)!;
+        if (e.seq !== slot.seq || rankOf(e) !== slot.rank) moved = true;
+        e.seq = slot.seq;
+        e.approval.rank = slot.rank;
+      }
+      let switched = false;
+      // The set's order switches whole (each strict, holding the next; or any order); its places follow the line.
+      if (o.order) {
+        const sid = list[0]!.approval.set!.id;
+        for (const e of this.q.entries.filter((x) => x.approval.set?.id === sid && ENTRY_OPEN.includes(x.state))) {
+          const was = e.approval.order;
+          if (o.order === "in-order") e.approval.order = "strict";
+          else delete e.approval.order;
+          if (was !== e.approval.order || e.approval.set!.order !== o.order) switched = true;
+          e.approval.set = { ...e.approval.set!, order: o.order };
+        }
+      }
+      for (const id of new Set(list.map((e) => e.approval.set?.id).filter((x): x is string => !!x))) {
+        const members = this.q.entries.filter((e) => e.approval.set?.id === id && ENTRY_OPEN.includes(e.state)).sort((a, b) => rankOf(a) - rankOf(b));
+        members.forEach((e, i) => (e.approval.set = { ...e.approval.set!, place: i + 1 }));
+      }
+      if (moved || switched) {
+        const who = o.by ?? "Its chat";
+        const flipped = moved ? reorderWords(before.map((e) => e.branch), list.map((e) => e.branch)) : "";
+        const how = switched ? `${list.map((e) => e.branch).join(", ")} now land${list.length === 1 ? "s" : ""} ${o.order === "in-order" ? "in strict order" : "letting others pass"}` : "";
+        const now = this.iso();
+        const text = `${who} reordered: ${[flipped, how].filter(Boolean).join("; ")}`;
+        // Noted on each moved entry (its cards and rows, latest wins) and in the activity.
+        for (const e of list) {
+          e.updatedAt = now;
+          e.notes = [...e.notes.filter((n) => n.kind !== "reordered"), { kind: "reordered", text: text.slice(0, NOTE_MAX), at: now }];
+        }
+        this.record({ kind: "note", note: "reordered", by: "chat", entry: list[0]!.id, branch: list[0]!.branch, why: `${text}.` });
+        this.save();
+        this.kickSoon();
+      }
+      return { entries: list.map((e) => this.withPosition(e)), moved: moved || switched };
+    });
   }
 
   /** A copy of the entry with its place in line (queued). */
@@ -2114,7 +2411,10 @@ export class ProjectQueue {
       const removable = e.state === "needs-fix" || e.state === "with-chat" || (!!e.approval.standing && !e.release && (REMOVABLE.includes(e.state) || e.state === "queued" || e.state === "checking"));
       if (removable) {
         const inLine = e.state === "queued" || e.state === "checking";
-        if (inLine) this.idleOwed = e.id;
+        // A strict entry out of line holding branches: Remove frees the line at once.
+        const holding = isStrict(e) && HOLDING_STATES.includes(e.state) && this.queued().some((x) => !x.release && rankOf(x) > rankOf(e));
+        if (inLine || holding) this.idleOwed = e.id;
+        delete e.heldLine;
         if (this.current?.entry === e.id) {
           this.current.voidWhy = "cancelled";
           this.current.ac.abort();
@@ -2134,7 +2434,7 @@ export class ProjectQueue {
         this.save();
         this.deps.notify?.("removed", e, { root: this.root });
         this.releaseEvent(e, "cancelled");
-        if (inLine) this.kickSoon();
+        if (inLine || holding) this.kickSoon();
         return e;
       }
       if (isFinal(e)) throw new MergeFailure("invalid-request", `${e.branch} is ${e.state === "landed" ? "landed" : e.state === "cancelled" ? "already cancelled" : "handed back already"}`);
@@ -3578,7 +3878,7 @@ export class ProjectQueue {
       e.reason = "landed again by you";
       e.updatedAt = this.iso();
       this.save();
-      const r = await this.addNow({ branch: e.branch, by: "land-button", ...(e.session ? { session: e.session } : {}), ...(e.approval.withoutSpecs ? { withoutSpecs: true } : {}), ...(e.approval.withoutReview ? { withoutReview: true } : {}), ...(e.approval.via ? { via: e.approval.via } : {}) });
+      const r = await this.addNow({ branch: e.branch, by: "land-button", ...(e.session ? { session: e.session } : {}), ...(e.approval.withoutSpecs ? { withoutSpecs: true } : {}), ...(e.approval.withoutReview ? { withoutReview: true } : {}), ...(e.approval.via ? { via: e.approval.via } : {}), inherit: e.approval });
       return r.entry;
     }
     // fix-ok / drafts-changed: the fix's commit (the newest Fixed answer's), else the commit as pinned.
@@ -3703,7 +4003,8 @@ export class ProjectQueue {
     delete e.newerCommits;
     delete e.ruling;
     this.clearRulingTimer(e.id);
-    if (front) this.toFront(e);
+    // Strict order: a strict entry back in line runs first (it held the line meanwhile); let others pass rejoins at the end.
+    if (front || isStrict(e)) this.toFront(e);
     else {
       e.state = "queued";
       e.seq = ++this.q.seq;
@@ -4668,7 +4969,8 @@ export class ProjectQueue {
   private wakeIdle(): void {
     if (!this.idleOwed || this.stopped || this.current || this.trying || this.landing) return;
     // A conflict the thread is judging holds the idle back; one waiting for a thread that isn't there doesn't.
-    if (this.q.entries.some((e) => e.state === "queued" || e.state === "checking" || (e.state === "conflict" && e.fix?.request !== CONFLICT_WAIT))) return;
+    // A line held by a strict entry out of line (nothing checking, nothing may start) is quiet: idle.
+    if (this.q.entries.some((e) => e.state === "checking" || (e.state === "conflict" && e.fix?.request !== CONFLICT_WAIT)) || this.startableQueued().length) return;
     const last = this.entry(this.idleOwed);
     this.idleOwed = null;
     if (!last) return;
@@ -4790,7 +5092,9 @@ export class ProjectQueue {
     if (this.held()) return;
     const head = await this.targetHead();
     if (!head) return;
-    const line = this.releaseLine(this.queued());
+    // Strict order: nothing approved after an open strict entry starts until it lands or is removed (a release's go).
+    const barrier = strictBarrier(this.q.entries);
+    const line = this.releaseLine(this.queued()).filter((e) => mayStart(e, barrier));
     if (this.q.knownTarget && head !== this.q.knownTarget) {
       if (line.length) {
         this.pauseNow("master-moved", `${this.q.target} moved outside the queue (${this.q.knownTarget.slice(0, 7)} → ${head.slice(0, 7)}): resume once that is intended`);

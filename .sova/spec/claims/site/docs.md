@@ -233,7 +233,8 @@ one worked example of a mode with a tool, a command and a hook.
 ## §site.docs/worktrees-and-changes — Worktrees and changes (`/docs/worktrees-and-changes/`)
 
 How a session keeps track of the git worktrees it works in (where workers may start, merging and
-cleaning up, Land only where the project's queue is set up and on, and the project modes a chat in a worktree reads), and how you read what changed as
+cleaning up, Land only where the project's queue is set up and on, Land All and Land All in Order
+for the branches Ready to land, and the project modes a chat in a worktree reads), and how you read what changed as
 numbered steps.
 
 ## §site.docs/needs-you — Needs you (`/docs/needs-you/`)
@@ -459,7 +460,17 @@ up and on, and everywhere else a branch keeps its state, facts, summary and Revi
 project's queue off and on (Turn it off: kept on this computer, a confirm when branches are in line,
 which are all removed with nothing deleted, never queued again on Turn On);
 the two ways to land a branch (Land, with its menu, and "land it" typed in the branch's own chat,
-your own words only) and what Land refuses; one branch at a time in approval order; the merge in a
+your own words only) and what Land refuses; one branch at a time in approval order; the two orders,
+let others pass (Land, a plain "land it": a branch sent back rejoins the end and the rest go on) and
+strict (Land in Strict Order, "land it in strict order": nothing approved after it starts until it
+lands or you remove it, the line reading Holding, its card and row "Holding: {n} approved after it
+wait", Strict order shown on it at all times, Remove from Queue freeing it, one notification after
+20 minutes), with no project setting; several branches from one message, queued in order or any
+order as one set, whole or not at all, which their chat may reorder among its own places; Land All
+(N) and Land All in Order under a chat's worktrees once 2 or more are Ready to land, the ready ones
+listed in the order they would land, one confirm with arrows to rearrange, the order in one line and
+the ones left out with why, all or none, your own click only; and
+the landing order each card and Worktrees row shows; the merge in a
 copy, the checks, the optional review and landing exactly the tested commit, or a pull or merge
 request; the branch's card in its chat; whose failure a red check is; that one Land stands while the queue
 sends problems back to the branch's chat by itself and the chat's checked fixes go back in line,

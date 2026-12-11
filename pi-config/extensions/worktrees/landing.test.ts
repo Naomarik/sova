@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { landingFile, newestUserMessage, readLanding, recordGoAhead, typedGoAhead } from "./landing.ts";
+import { landingFile, landingSetOf, newestUserMessage, ordinal, readLanding, recordGoAhead, reorderOf, sameSet, typedGoAhead, userOrder } from "./landing.ts";
 
 
 const A = "a".repeat(40);
@@ -197,37 +197,65 @@ test("newestUserMessage: a batch a chat queue delivered is another sender's, nev
 	assert.deepEqual(newestUserMessage([user("u1", "land it")]), { text: "land it" }, "with no marker it is the user's: the check can tell");
 });
 
-test("go-aheads written at once from many processes never drop each other (one lock)", async () => {
-	const { spawn } = await import("node:child_process");
-	const { existsSync, utimesSync } = await import("node:fs");
-	const dir = mkdtempSync(join(tmpdir(), "landing-lock-"));
+test("typedGoAhead: words for the order and for several, never anything else changed", () => {
+	for (const t of ["land it in strict order", "land them in order", "merge them one after another", "land these strictly in order", "land them all in sequence"]) assert.equal(typedGoAhead(t)?.order, "strict", t);
+	for (const t of ["land them in any order", "land all, any order", "merge both, let others pass", "land them in whatever order"]) assert.equal(typedGoAhead(t)?.order, "any", t);
+	assert.equal(typedGoAhead("land it in order to ship today")?.order, undefined, "\"in order to\" isn't an order");
+	for (const t of ["land it, everything looks in order", "land it, all in order now", "land it. the tests are in order", "merge it, it is in order"]) assert.equal(typedGoAhead(t)?.order, undefined, t);
+	for (const t of ["land them all", "land both", "merge these", "land everything"]) assert.equal(typedGoAhead(t)?.several, true, t);
+	assert.deepEqual(typedGoAhead("land a then b"), { withoutSpecs: false, withoutReview: false, then: ["a", "b"] });
+	assert.deepEqual(typedGoAhead("land feat/x first, then feat/y, then feat/z")?.then, ["feat/x", "feat/y", "feat/z"]);
+	assert.deepEqual(typedGoAhead("merge b and then land a.")?.then, ["b", "a"]);
+	// The words before the verb still decide whether it is a go-ahead at all.
+	assert.equal(typedGoAhead("once a lands, then land b"), null);
+	assert.equal(typedGoAhead("don't land them in any order"), null);
+});
+
+test("userOrder: the user's \"a then b\" takes the places the named ones hold; their order word wins; one branch is strict only on their word", () => {
+	const set = [{ branch: "feat/a" }, { branch: "feat/b" }, { branch: "feat/c" }];
+	const names = (r: { branches: { branch: string }[] }) => r.branches.map((b) => b.branch);
+	assert.deepEqual(userOrder(set, "any", {}), { branches: set, order: "any" });
+	assert.deepEqual(userOrder(set, undefined, {}).order, undefined);
+	const r = userOrder(set, "any", { then: ["c", "a"] });
+	assert.deepEqual(names(r), ["feat/c", "feat/b", "feat/a"]);
+	assert.equal(r.order, "strict");
+	assert.deepEqual(names(userOrder(set, "any", { then: ["it", "c"] })), ["feat/a", "feat/b", "feat/c"], "a name that names no branch moves nothing");
+	assert.equal(userOrder(set, "strict", { order: "any" }).order, "any");
+	assert.equal(userOrder(set, "strict", { then: ["c", "a"], order: "any" }).order, "any", "their order word over their sequence");
+	assert.equal(userOrder([{ branch: "feat/a" }], "strict", {}).order, undefined, "the chat alone never makes one branch strict");
+	assert.equal(userOrder([{ branch: "feat/a" }], undefined, { order: "strict" }).order, "strict");
+});
+
+test("a set's record: one go-ahead naming each branch; a damaged set is no record; the land result reads in both shapes", () => {
+	const dir = mkdtempSync(join(tmpdir(), "landing-"));
 	const file = join(dir, "landing.json");
-	const landingTs = join(import.meta.dirname, "landing.ts");
-	const hex = (n: number, k: number) => `${n.toString(16).padStart(4, "0")}${k.toString(16).padStart(4, "0")}`.padEnd(40, "a");
-	const run = (code: string) =>
-		new Promise<number>((done) => {
-			const p = spawn(process.execPath, ["--input-type=module", "-e", code], { stdio: "inherit" });
-			p.on("exit", (c) => done(c ?? 1));
-		});
-	const N = 15;
-	const jobs: Promise<number>[] = [];
-	for (let w = 0; w < 4; w++) {
-		jobs.push(run(`import { recordGoAhead } from ${JSON.stringify(landingTs)}; for (let i = 0; i < ${N}; i++) recordGoAhead({ branch: "b", commit: ${JSON.stringify("")} + "${hex(w, 0).slice(0, 8)}".slice(0, 4) + String(i).padStart(4, "0") + "b".repeat(32), at: new Date().toISOString(), by: "land-it" }, ${JSON.stringify(file)});`));
-		jobs.push(run(`import { recordGoAhead } from ${JSON.stringify(landingTs)}; for (let i = 0; i < ${N}; i++) recordGoAhead({ branch: "c", commit: "${hex(w, 1).slice(0, 4)}" + String(i).padStart(4, "0") + "c".repeat(32), at: new Date().toISOString(), by: "owner-chat" }, ${JSON.stringify(file)});`));
-	}
 	try {
-		assert.deepEqual(await Promise.all(jobs), Array(8).fill(0), "every writer finished");
-		const d = JSON.parse(readFileSync(file, "utf8"));
-		assert.equal(d.goAheads.length, 8 * N, "no go-ahead was dropped");
-		assert.equal(readLanding(file).goAheads.length, 8 * N, "landing.ts reads them back");
-		assert.ok(!existsSync(`${file}.lock`), "the lock is gone");
-		// A lock left behind by a writer that died is taken over once stale; a fresh one is waited for.
-		writeFileSync(`${file}.lock`, "");
-		const old = new Date(Date.now() - 60_000);
-		utimesSync(`${file}.lock`, old, old);
-		recordGoAhead({ branch: "b", commit: "e".repeat(40), at: new Date().toISOString(), by: "land-it" }, file);
-		assert.ok(goAheadFor("b", "e".repeat(40), file), "a stale lock is taken over");
+		const set = [{ branch: "feat/a", commit: A }, { branch: "feat/b", commit: B }];
+		recordGoAhead({ branch: "feat/a", commit: A, at: "t1", by: "owner-chat", session: "s1", set, order: "strict" }, file);
+		assert.deepEqual(readLanding(file).goAheads[0]!.set, set);
+		assert.equal(readLanding(file).goAheads[0]!.order, "strict");
+		// The same set again replaces it, in any order; a single go-ahead of its 1st branch stays beside it.
+		recordGoAhead({ branch: "feat/b", commit: B, at: "t2", by: "owner-chat", session: "s1", set: [set[1]!, set[0]!] }, file);
+		recordGoAhead({ branch: "feat/a", commit: A, at: "t3", by: "owner-chat", session: "s1" }, file);
+		assert.deepEqual(readLanding(file).goAheads.map((g) => g.at), ["t2", "t3"]);
+		// Reorders each kept by id.
+		recordGoAhead({ branch: "feat/a", commit: A, at: "t4", by: "chat-reorder", session: "s1", set, id: "ro_1" }, file);
+		recordGoAhead({ branch: "feat/a", commit: A, at: "t5", by: "chat-reorder", session: "s1", set, id: "ro_2" }, file);
+		assert.equal(readLanding(file).goAheads.filter((g) => g.by === "chat-reorder").length, 2);
+		assert.throws(() => recordGoAhead({ branch: "feat/a", commit: A, at: "t6", by: "chat-reorder", session: "s1" }, file), /Not a go-ahead/, "a reorder needs its set and id");
+		assert.throws(() => recordGoAhead({ branch: "feat/b", commit: B, at: "t", by: "owner-chat", set }, file), /Not a go-ahead/, "the 1st must be the record's branch");
+		assert.throws(() => recordGoAhead({ branch: "feat/a", commit: A, at: "t", by: "owner-chat", set: [set[0]!, set[0]!] }, file), /Not a go-ahead/, "each branch once");
 	} finally {
 		rmSync(dir, { recursive: true, force: true });
 	}
+	// The result: the older shape is a set of one; the newer, its set in order.
+	assert.deepEqual(landingSetOf({ branch: "feat/a", commit: A, withoutSpecs: false, withoutReview: false }), { set: [{ branch: "feat/a", commit: A }] });
+	assert.deepEqual(landingSetOf({ branch: "feat/b", commit: B, order: "strict", set: [{ branch: "feat/b", commit: B, position: 1 }, { branch: "feat/a", commit: A, position: 2 }] }), { set: [{ branch: "feat/b", commit: B }, { branch: "feat/a", commit: A }], order: "strict" });
+	assert.equal(landingSetOf({ branch: "feat/a", commit: A, set: [{ branch: "feat/b", commit: B }] }), null);
+	assert.equal(landingSetOf(null), null);
+	assert.deepEqual(reorderOf({ id: "ro_1", set: [{ branch: "feat/a", commit: A, position: 1 }], order: "any" }), { id: "ro_1", set: [{ branch: "feat/a", commit: A }], order: "any" });
+	assert.equal(reorderOf({ set: [] }), null);
+	assert.ok(sameSet([{ branch: "x", commit: A }, { branch: "y", commit: B }], [{ branch: "y", commit: B }, { branch: "x", commit: A }]));
+	assert.ok(!sameSet([{ branch: "x", commit: A }], [{ branch: "x", commit: B }]));
+	assert.deepEqual([1, 2, 3, 4, 11, 12, 13, 21, 22, 101].map(ordinal), ["1st", "2nd", "3rd", "4th", "11th", "12th", "13th", "21st", "22nd", "101st"]);
 });

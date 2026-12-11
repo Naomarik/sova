@@ -320,9 +320,41 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-01T18:55Z",
-      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#b020fe5e"
+      "at": "2026-12-10T12:36Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#368bdb4a"
     }
+  },
+  "§chat.worktrees/land-set": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§chat.worktrees/tool",
+      "§chat.worktrees/land-own-word",
+      "§chat.worktrees/ready-to-land",
+      "§chat.worktrees/landing-answers",
+      "§app.merge-queue/strict-order",
+      "§app.merge-queue/land-set",
+      "§app.merge-queue/reorder"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-10T17:50Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
+    },
+    "code": [
+      "pi-config/extensions/worktrees/index.ts",
+      "pi-config/extensions/worktrees/index.test.ts",
+      "pi-config/extensions/worktrees/landing.ts",
+      "pi-config/extensions/worktrees/landing.test.ts",
+      "pi-config/extensions/worktrees/landing.integration.test.ts",
+      "server/merge-queue/typed-word.ts",
+      "server/merge-queue/typed-word.test.ts",
+      "server/merge-queue/typed-word.test.helper.ts",
+      "server/merge-queue/typed-check.ts",
+      "server/merge-queue/ingest.ts",
+      "server/merge-queue/ingest-typed.test.ts"
+    ],
+    "evidence": "verified"
   },
   "§chat.worktrees/landing-answers": {
     "kind": "behavior",
@@ -350,7 +382,9 @@
       "server/merge-queue/typed-word.ts",
       "server/merge-queue/typed-check.ts",
       "server/merge-queue/ingest-typed.test.ts",
-      "server/worktree-queue.integration.test.ts"
+      "server/worktree-queue.integration.test.ts",
+      "server/merge-queue/typed-word.test.ts",
+      "server/merge-queue/typed-word.test.helper.ts"
     ],
     "requires": [
       "§chat.worktrees/tool",
@@ -358,8 +392,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-01T18:55Z",
-      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#b020fe5e"
+      "at": "2026-12-10T12:36Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#368bdb4a"
     }
   },
   "§chat.worktrees/landing-note": {
@@ -646,7 +680,7 @@
   "§chat.worktrees/pane-queue": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "requires": [
       "§chat.worktrees/pane",
       "§chat.composer/worktrees-control",
@@ -668,12 +702,18 @@
       "shared/merge-queue.ts",
       "src/components/ReviewChanges.tsx",
       "server/merge-queue-ui.integration.test.ts",
-      "src/lib/merge-standing.ts"
+      "src/lib/merge-standing.ts",
+      "src/lib/land-order.ts",
+      "src/lib/land-order.test.ts",
+      "src/components/LandAll.tsx",
+      "src/lib/land-all.ts",
+      "src/lib/land-all.test.ts",
+      "server/merge-queue-strict-ui.integration.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-01T21:22Z",
-      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
+      "by": "user",
+      "at": "2026-12-10T17:50Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
     }
   },
   "§chat.worktrees/place": {
@@ -907,7 +947,8 @@
     "requires": [
       "§chat.worktrees/entry",
       "§app.merge-queue/approve",
-      "§app.project-setup/land-gate"
+      "§app.project-setup/land-gate",
+      "§chat.worktrees/land-set"
     ],
     "authority": "accepted",
     "evidence": "verified",
@@ -938,12 +979,13 @@
       "pi-config/README.md",
       "pi-config/extensions/worktrees/set-aside.ts",
       "pi-config/extensions/worktrees/set-aside.test.ts",
-      "shared/merge-queue.ts"
+      "shared/merge-queue.ts",
+      "pi-config/extensions/worktrees/landing.integration.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-06T11:09Z",
-      "source": "pi-session:fd53052d-b6da-49f6-a2fa-a2ecdc5c4c43#6b7e9571"
+      "by": "user",
+      "at": "2026-12-10T12:36Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#368bdb4a"
     }
   },
   "§chat.worktrees/workers": {

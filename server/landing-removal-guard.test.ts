@@ -3,8 +3,10 @@
 // chat (AGENTS.md, Landing). The old ways are gone: the Landing card in a branch's chat, the Merge Captain's
 // rows card and its Land All, Not Yet / Not Now for landing, Go on an Overseer card's Ready to land row
 // (sova_land), the captain's merge round (its playbook, round.mjs, its profile and the merge-ready trigger) and
-// the files they kept (landing-queue.json, landing-shown.json). This guard fails when any tracked file names
-// one of them again, outside the history (changelogs, the spec tools' story) and the product spec, whose
+// the files they kept (landing-queue.json, landing-shown.json). The words "Land All" are today's again: Land All in
+// the Worktrees box queues the chat's ready branches as one set through the merge queue, on the user's own click, so
+// the phrase alone no longer names the captain's way (its card, its rounds and the captain itself stay gone below).
+// This guard fails when any tracked file names one of them again, outside the history (changelogs, the spec tools' story) and the product spec, whose
 // drafts carry their own removal. Each hit names the file, line and phrase.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
@@ -18,7 +20,6 @@ const SELF = "server/landing-removal-guard.test.ts";
 /** Gone everywhere, tests included: nothing may still show, name or exercise them. */
 const GONE: readonly [string, RegExp][] = [
   ["the Landing card", /\bLanding cards?\b/],
-  ["Land All", /\bLand All\b/],
   ["Overseer Go on a Ready to land row", /\bOverseer Go\b|\bGo on (?:a|an Overseer card's) Ready to land row/],
   ["sova_land", /\bsova_land\b/],
   ["the captain's landing queue file", /\blanding-queue\.json\b/],
@@ -66,7 +67,7 @@ test("the scan reads the repository (it cannot pass by reading nothing)", () => 
 });
 
 test("each rule catches its phrase, in source and, for the gone-everywhere ones, in tests too", () => {
-  for (const line of ["Press Land It on the Landing card.", "Land All", "Overseer Go", "Go on a Ready to land row", "call sova_land", "landing-queue.json", "landing-shown.json", "Merge Without Specs…", "the merge captain lands it", ".sova/playbooks/merge-round/PLAYBOOK.md"])
+  for (const line of ["Press Land It on the Landing card.", "Overseer Go", "Go on a Ready to land row", "call sova_land", "landing-queue.json", "landing-shown.json", "Merge Without Specs…", "the merge captain lands it", ".sova/playbooks/merge-round/PLAYBOOK.md"])
     assert.ok(hits("server/x.ts", line).length > 0, line);
   for (const line of ["the Merge Captain", "merge-captain", "the merge round", "when: merge-ready", "Land It", "round.mjs"]) {
     assert.ok(hits("server/x.ts", line).length > 0, `source: ${line}`);
@@ -76,7 +77,7 @@ test("each rule catches its phrase, in source and, for the gone-everywhere ones,
   assert.ok(hits("server/x.test.ts", "the Landing card").length > 0, "never the gone ones, even in a test");
   // Today's words pass.
   assert.deepEqual(hits("server/x.ts", "Sova's own project keeps <state root>/merge-round.json"), [], "the names file keeps its name");
-  for (const line of ['Press Land, or type "land it" in this chat.', "the merge queue lands it", "Landing specs · docs don't fit", "Ready to land", "Not Now"])
+  for (const line of ['Press Land, or type "land it" in this chat.', "the merge queue lands it", "Landing specs · docs don't fit", "Ready to land", "Not Now", "Land All (3)", "Land All in Order"])
     assert.deepEqual(hits("server/x.ts", line), [], line);
 });
 

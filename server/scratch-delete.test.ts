@@ -178,3 +178,13 @@ test("Delete All deletes every scratch session it may and lists the working one 
 test("a scratch folder is never offered as a folder to start in", () => {
   assert.deepEqual(recentCwds([{ cwd: "/a", scratch: true }, { cwd: "/b" }], "/overseer", () => true), ["/b"]);
 });
+
+test("Clean Up by age may take a scratch session: its mark and folder go with it", async () => {
+  const { cleanupSessions } = await import("./sessions-index");
+  const s = chat({ agoMs: 40 * 86_400_000 });
+  const r = await cleanupSessions({ mode: "age", minAgeDays: 30, dryRun: false });
+  assert.ok(r.deletedIds.includes(s.id), JSON.stringify(r));
+  assert.equal(existsSync(s.path), false);
+  assert.equal(isScratch(s.id), false);
+  assert.equal(existsSync(s.cwd), false);
+});

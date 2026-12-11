@@ -46,7 +46,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `session.read` | Read Transcript | looks | `GET /api/transcript` | sessions |
 | `session.senders.get` | Show Who Typed | looks | `GET /api/sessions/senders` | sessions |
 | `session.create` | New Session | changes | `POST /api/sessions` | sessions |
-| `session.scratch.create` | New Scratch Session | changes | `POST /api/sessions` | sessions |
+| `session.scratch.create` | Create Scratch Session | changes | `POST /api/sessions` | sessions |
 | `session.scratch.delete` | Delete Scratch Session | changes | `POST /api/sessions/delete` | sessions |
 | `session.scratch.delete-all` | Delete All Scratch Sessions | changes | `POST /api/sessions/delete-scratch` | sessions |
 | `session.title.set` | Rename Session | changes | `POST /api/sessions/title` | sessions |

@@ -74,7 +74,7 @@ export const SESSION_ENTRIES: CommandEntry[] = [
   },
   {
     id: "session.scratch.create",
-    label: "New Scratch Session",
+    label: "Create Scratch Session",
     summary: "A new scratch session on this computer, in an empty folder of its own; it is never archived and goes only when you delete it.",
     effect: "changes",
     params: {

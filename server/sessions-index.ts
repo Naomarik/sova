@@ -7,7 +7,7 @@ import { readSavedCopy, type SavedRecord, SUMMARY_VERSION, writeSavedCopy } from
 import { type FileHandle, lstat, open, readdir, rm, stat, unlink } from "node:fs/promises";
 import { removeChatSharedFolder } from "../pi-config/extensions/sandbox/shared-folder.ts";
 import { runsOfChat } from "./playbook-runs/store";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { OVERSEER_ENTRY, type SessionSummary, type SessionTags } from "../shared/protocol";
 import { activityOf, type LiveRecord, type RawLiveRecord, readLive, readOwnLiveRecords, workerCountsOf, workingSubagents } from "./live";
 import { extraSessionRoots, LIVE_DIR, resolveSessionPath, sessionPathShape, SESSIONS_DIR } from "./paths";
@@ -30,7 +30,7 @@ import { dropGroupAssignments, readAssignments } from "./session-groups";
 import { draftCounts, draftPreview, dropDrafts, readDrafts } from "./drafts";
 import { dropSessionTitles, memoSessionTitleRecords, readSessionTitleRecords, type StoredTitle } from "./session-titles";
 import { removeSessionAttachments } from "./attachments";
-import { chatHandle, closeChat, cwdOverride, getModelRuntime, heldChatState, isSessionBusy, pendingDialogCount, shellInFlight } from "./chat-handle";
+import { chatHandle, chatOpening, closeChat, cwdOverride, getModelRuntime, heldChatState, isSessionBusy, pendingDialogCount, shellInFlight } from "./chat-handle";
 import { isUnread, isViewing, readSeen, turnErrorShows } from "./seen";
 import { contextWindow } from "./models";
 import { parseTargetCwd } from "./targets";
@@ -2451,9 +2451,11 @@ async function dropScratchRest(id: string, cwd: string | undefined, helperIds: r
 /** Whether a chat still runs in this scratch folder (a fork shares its source's): any listed chat, and every other
     scratch session by its own file's header, whether listed yet or not. */
 async function folderStillUsed(dir: string): Promise<boolean> {
-  if ([...cache.values()].some((e) => e.summary.cwd === dir)) return true;
+  // Compared as resolved paths: a header may name the same folder another way (a trailing separator, a `.`).
+  const same = (cwd: string | undefined): boolean => !!cwd && resolve(cwd) === resolve(dir);
+  if ([...cache.values()].some((e) => same(e.summary.cwd))) return true;
   const paths = await pathsOfIds(scratchIds());
-  for (const p of paths.values()) if ((await summarize(p).catch(() => null))?.cwd === dir) return true;
+  for (const p of paths.values()) if (same((await summarize(p).catch(() => null))?.cwd)) return true;
   return false;
 }
 
@@ -2462,7 +2464,8 @@ async function folderStillUsed(dir: string): Promise<boolean> {
 function scratchDeleteRefusal(id: string, path: string, live: ReadonlyMap<string, unknown>): string | null {
   if (!isScratch(id)) return SCRATCH_ONLY;
   if (live.has(path)) return SCRATCH_IN_TERMINAL;
-  if (isSessionBusy(path) || workingSubagents(path) > 0 || shellInFlight(path)) return SCRATCH_WORKING;
+  // A chat still starting has no handle a close could reach: its process would run on with its file and folder gone.
+  if (isSessionBusy(path) || chatOpening(path) || workingSubagents(path) > 0 || shellInFlight(path)) return SCRATCH_WORKING;
   if (helperFilesOfChat(id, path).some((f) => live.has(f) || isSessionBusy(f) || workingSubagents(f) > 0 || shellInFlight(f))) return SCRATCH_WORKING;
   return null;
 }
@@ -2492,11 +2495,11 @@ export type ScratchDeleteOutcome = { ok: true; id: string } | { ok: false; statu
  * wait). Refused with its sentence when it isn't scratch, is open in a terminal, or its agent, a helper or a shell-mode
  * command is working. An older chat's helpers (a homed chat's go with its home) are deleted with it.
  */
-export async function deleteScratchSession(path: string, live: ReadonlyMap<string, unknown> = readLive()): Promise<ScratchDeleteOutcome> {
+export async function deleteScratchSession(path: string): Promise<ScratchDeleteOutcome> {
   const head = await summarize(path).catch(() => null);
   if (!head) return { ok: false, status: 404, error: "Session file not found" };
   const id = idOf(path);
-  const why = scratchDeleteRefusal(id, path, live);
+  const why = scratchDeleteRefusal(id, path, readLive());
   if (why) return { ok: false, status: 409, error: why };
   // An older chat's helpers are deleted one by one below; a homed chat's go with its home. Either way their ids are
   // read now, while their files are there, so Claude Code's copies of their conversations go too.
@@ -2506,9 +2509,11 @@ export async function deleteScratchSession(path: string, live: ReadonlyMap<strin
     // Its helpers (none working: checked above) stop first and are waited for, so none writes into a home being removed.
     await workerStopper?.(id, "its scratch session was deleted").catch(() => undefined);
     await closeChat(path, "Scratch session deleted; its runtime was closed.");
-    // A send that slipped in before the close is a working agent: checked again.
-    const again = scratchDeleteRefusal(id, path, live);
+    // A send that slipped in before the close is a working agent: checked again, against who holds it now.
+    const again = scratchDeleteRefusal(id, path, readLive());
     if (again) return { ok: false, status: 409, error: again };
+    // What an ordinary chat loses at archive (markArchived), read once its chat closed: its commands' full-output files.
+    await removeOutputFiles(path);
     const keepUntil = Date.now() + KEEP_WAIT_MS;
     for (const h of helpers) {
       await closeChat(h, "Its scratch session was deleted; its runtime was closed.").catch(() => undefined);
@@ -2516,6 +2521,8 @@ export async function deleteScratchSession(path: string, live: ReadonlyMap<strin
       if (hs) await deleteSessionFile({ path: h, id: idOf(h), worker: true, cwd: undefined, keepUntil }).catch(() => undefined);
     }
     await deleteSessionFile({ path, id, worker: head.workerSession, cwd: head.cwd, keepUntil, helperIds });
+    // And its shared folder (a homed chat's went with its home).
+    removeSharedFolder(id);
     dropGroupAssignments([id]);
     flushSavedRemovals();
     return { ok: true, id };
@@ -2533,12 +2540,12 @@ export async function deleteAllScratch(): Promise<ScratchDeleteAllResult> {
   const refused: ScratchDeleteAllResult["refused"] = [];
   if (!ids.length) return { deletedIds, refused };
   const paths = await pathsOfIds(ids);
-  const live = readLive();
   for (const id of ids) {
     const path = paths.get(id);
     // No file found for the mark (not walked yet, or gone): left as it is, never unmarked here.
     if (!path) continue;
-    const r = await deleteScratchSession(path, live);
+    // Who holds it is read as each is reached: one opened in a terminal while earlier ones went is refused.
+    const r = await deleteScratchSession(path);
     if (r.ok) deletedIds.push(r.id);
     else {
       const title = (await listedSessionAt(path).catch(() => undefined))?.title ?? "Untitled";

@@ -12,13 +12,15 @@ process.env.PI_CODING_AGENT_DIR = agentDir; // before the modules below compute 
 process.env.SOVA_CHAT_HOMES = join(agentDir, "chat-homes");
 const claudeOwn = join(agentDir, "claude-own");
 process.env.CLAUDE_CONFIG_DIR = claudeOwn;
+process.env.SOVA_SHARED_BASE = join(agentDir, "shared"); // an un-homed chat's shared folder, never the real home's
 const sessionsDir = join(agentDir, "sessions", "--tmp-scratch--");
 const liveDir = join(agentDir, "sessions", "live");
 mkdirSync(sessionsDir, { recursive: true });
 mkdirSync(liveDir, { recursive: true });
 
-const { archiveSession, deleteAllScratch, deleteScratchSession, getSessionSummary, recentCwds } = await import("./sessions-index");
-const { isScratch, makeScratchFolder, markScratch, scratchIds } = await import("./scratch-sessions");
+const { archiveSession, deleteAllScratch, deleteScratchSession, getSessionSummary, recentCwds, setWorkerStopper } = await import("./sessions-index");
+const { isScratch, isScratchFolder, makeScratchFolder, markScratch, removeScratchFolder, scratchIds, scratchRoot } = await import("./scratch-sessions");
+const { chatSharedFolder } = await import("../pi-config/extensions/sandbox/shared-folder.ts");
 const { isArchived } = await import("./archived-sessions");
 const { addWebSession } = await import("./web-sessions");
 const { canonicalPath } = await import("./paths");
@@ -32,7 +34,7 @@ afterEach(() => {
 
 let n = 0;
 /** A web-started chat with a user message in `cwd`, last written `agoMs` ago; scratch unless told otherwise. */
-function chat(o: { cwd?: string; agoMs?: number; scratch?: boolean } = {}): { id: string; path: string; cwd: string } {
+function chat(o: { cwd?: string; agoMs?: number; scratch?: boolean; extra?: object[] } = {}): { id: string; path: string; cwd: string } {
   const id = `01a26400-0000-7000-8000-${String(++n).padStart(12, "0")}`;
   const cwd = o.cwd ?? (o.scratch === false ? "/tmp" : makeScratchFolder());
   const path = join(sessionsDir, `2026-12-11T00-00-00-000Z_${id}.jsonl`);
@@ -41,6 +43,7 @@ function chat(o: { cwd?: string; agoMs?: number; scratch?: boolean } = {}): { id
     `${[
       JSON.stringify({ type: "session", version: 3, id, timestamp: "2026-12-11T00:00:00.000Z", cwd }),
       JSON.stringify({ type: "message", id: "m1", parentId: null, timestamp: "2026-12-11T00:00:01.000Z", message: { role: "user", content: "hi" } }),
+      ...(o.extra ?? []).map((e) => JSON.stringify(e)),
     ].join("\n")}\n`,
   );
   const at = new Date(Date.now() - (o.agoMs ?? 10_000));
@@ -213,4 +216,69 @@ test("Clean Up by age may take a scratch session: its mark and folder go with it
   assert.equal(existsSync(s.path), false);
   assert.equal(isScratch(s.id), false);
   assert.equal(existsSync(s.cwd), false);
+});
+
+test("the folder guard: only a direct child of the scratch root is a scratch folder; nothing else is ever removed", () => {
+  const root = scratchRoot();
+  const inside = makeScratchFolder();
+  const sibling = mkdtempSync(join(agentDir, "beside-scratch-"));
+  const deep = join(inside, "b");
+  mkdirSync(deep, { recursive: true });
+  writeFileSync(join(sibling, "keep.txt"), "x");
+  for (const [what, dir] of [["a sibling", sibling], ["the parent", agentDir], ["the scratch root itself", root], ["<root>/a/b", deep], ["nothing", ""]] as const) {
+    assert.equal(isScratchFolder(dir), false, what);
+    assert.equal(removeScratchFolder(dir), false, what);
+  }
+  assert.equal(existsSync(join(sibling, "keep.txt")) && existsSync(deep) && existsSync(root), true, "each stays");
+  assert.equal(isScratchFolder(inside), true);
+});
+
+test("a scratch-marked chat whose folder is outside the scratch root: Delete leaves that folder and what is in it", async () => {
+  const outside = mkdtempSync(join(agentDir, "users-folder-"));
+  writeFileSync(join(outside, "work.txt"), "the user's");
+  const s = chat({ cwd: outside });
+  assert.deepEqual(await deleteScratchSession(s.path), { ok: true, id: s.id });
+  assert.equal(existsSync(s.path), false);
+  assert.equal(existsSync(join(outside, "work.txt")), true);
+});
+
+test("an ordinary chat in a scratch folder (named another way) keeps it when the scratch session there is deleted", async () => {
+  const s = chat();
+  // The same folder, as a header may name it: with a trailing separator.
+  const plain = chat({ cwd: `${s.cwd}/`, scratch: false });
+  assert.equal((await getSessionSummary(plain.path))?.cwd, `${s.cwd}/`, "the ordinary chat is listed");
+  assert.equal((await deleteScratchSession(s.path)).ok, true);
+  assert.equal(existsSync(s.cwd), true, "the ordinary chat still runs there");
+  assert.equal(existsSync(plain.path), true);
+});
+
+test("Delete removes what an ordinary chat loses at archive: its commands' full-output files and its shared folder", async () => {
+  const outDir = mkdtempSync(join(agentDir, "out-"));
+  const full = join(outDir, "pi-bash-00112233445566aa.log");
+  writeFileSync(full, "a long output");
+  const s = chat({ extra: [{ type: "message", id: "b1", parentId: "m1", timestamp: "2026-12-11T00:00:02.000Z", message: { role: "bashExecution", command: "seq 1 100000", output: "99999\n100000", exitCode: 0, cancelled: false, truncated: true, fullOutputPath: full, timestamp: 1 } }] });
+  const shared = chatSharedFolder(s.id);
+  mkdirSync(shared, { recursive: true });
+  writeFileSync(join(shared, "brief.md"), "a brief");
+  assert.deepEqual(await deleteScratchSession(s.path), { ok: true, id: s.id });
+  assert.equal(existsSync(full), false, "its full-output file goes");
+  assert.equal(existsSync(shared), false, "its shared folder goes");
+});
+
+test("Delete All reads who holds each session as it reaches it: one opened in a terminal mid-run is refused and kept", async () => {
+  const a = chat();
+  const b = chat();
+  // Between a's delete and b's: a terminal opens b (the stopper runs at the start of each delete).
+  setWorkerStopper(async (sid) => {
+    if (sid === a.id) live("other.json", process.ppid, b.path, 0);
+  });
+  try {
+    const r = await deleteAllScratch();
+    assert.ok(r.deletedIds.includes(a.id), JSON.stringify(r));
+    assert.deepEqual(r.refused.filter((x) => x.id === b.id).map((x) => x.reason), [SCRATCH_IN_TERMINAL]);
+    assert.equal(existsSync(b.path), true);
+    assert.equal(isScratch(b.id), true);
+  } finally {
+    setWorkerStopper(null);
+  }
 });

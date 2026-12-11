@@ -8,7 +8,7 @@ import { isMainThread, isOrdinarySession, sidebarRegion } from "./regions";
 export interface SessionsGlance {
   /** Main threads, archived and org sessions included (the opening's "{n} sessions"). */
   total: number;
-  /** Distinct folders of those. */
+  /** Distinct folders of those, a scratch session's left out (Sova's own folder, never yours). */
   folders: number;
   /** Open: in a terminal, or a web session not archived, whether Folders or its project's block lists it; never an org
       session nor a project's own build. */
@@ -40,7 +40,8 @@ export function sessionsGlance(
   const eligible = main.filter(recentEligible).sort(byRecentActivity);
   return {
     total: main.length + (leftOut?.[0] ?? 0),
-    folders: new Set(main.map((s) => s.cwd)).size + (leftOut?.[1] ?? 0),
+    // A scratch session's folder is Sova's own (as Folders and the folder picker see it), never one of yours.
+    folders: new Set(main.filter((s) => !s.scratch).map((s) => s.cwd)).size + (leftOut?.[1] ?? 0),
     live: main.filter((s) => { const r = sidebarRegion(s); return r === "top" || r === "scratch"; }).length,
     working: main.filter((s) => s.activity?.state === "working" || (!s.live && !!s.busy)).length,
     needsYou: shown ? rows.length : 0,

@@ -526,6 +526,8 @@ export interface ChatRouter {
   takenBack?(path: string): Promise<void>;
   /** How its chats run (undefined: still starting). */
   driver?(): "systemd" | "detached" | undefined;
+  /** Whether an open of this path's chat is in flight (its start or take-back not done yet): no handle to close yet. */
+  opening?(path: string): boolean;
 }
 let router: ChatRouter | null = null;
 export function setChatRouter(r: ChatRouter | null): void {
@@ -573,6 +575,11 @@ export async function closeChat(path: string, message: string, opts: CloseOpts =
 export function isSessionBusy(path: string): boolean {
   const h = chatHandle(path);
   return !!h && h.mirror.running;
+}
+
+/** An open of this chat is in flight: its process may be starting, with no handle a close could reach yet. */
+export function chatOpening(path: string): boolean {
+  return router?.opening?.(path) ?? false;
 }
 
 /** This server holds the chat and a command from shell mode runs in it, or ran and isn't saved yet

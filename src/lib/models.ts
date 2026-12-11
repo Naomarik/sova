@@ -104,3 +104,5 @@ export const modelByRef = (ref: string | null | undefined, host?: string | null)
  */
 export const thinkingLevelsFor = (ref: string | null | undefined, host?: string | null): string[] =>
   modelByRef(ref, host)?.thinkingLevels ?? [];
+/** The provider's display name for a model the list holds (an Antigravity model's agy name), or null. */
+export const modelNameFor = (ref: string | null | undefined, host?: string | null): string | null => modelByRef(ref, host)?.name ?? null;

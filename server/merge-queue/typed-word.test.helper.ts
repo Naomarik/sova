@@ -48,9 +48,30 @@ export class Convo {
     return this.add({ type: "message", message: { role: "toolResult", toolCallId: call, toolName: o.tool ?? "worktree", content: [{ type: "text", text: o.isError ? "refused" : `Queued ${branch}` }], details, isError: o.isError === true, timestamp: 0 } });
   }
 
+  /** `worktree land` over several branches, as the tool writes it: `details.landing` names the 1st and the whole set,
+   *  each at its place, and the order the chat chose. */
+  landSet(set: readonly { branch: string; commit: string }[], order?: "strict" | "any", o: { isError?: boolean } = {}): string {
+    const call = `call_${this.n + 1}`;
+    this.add({ type: "message", message: { role: "assistant", content: [{ type: "toolCall", id: call, name: "worktree", arguments: { action: "land", paths: set.map((b) => b.branch), ...(order ? { order } : {}) } }], provider: "stub", model: "stub", api: "stub", stopReason: "toolUse", timestamp: 0 } });
+    const landing = { branch: set[0]!.branch, commit: set[0]!.commit, withoutSpecs: false, withoutReview: false, ...(order ? { order } : {}), set: set.map((b, i) => ({ ...b, position: i + 1 })) };
+    return this.add({ type: "message", message: { role: "toolResult", toolCallId: call, toolName: "worktree", content: [{ type: "text", text: o.isError ? "refused" : `Queued ${set.length} branches` }], details: o.isError ? {} : { landing, trees: [] }, isError: o.isError === true, timestamp: 0 } });
+  }
+
+  /** `worktree reorder`, as the tool writes it: `details.reorder` with its id, the new order and the order. */
+  reorder(id: string, set: readonly { branch: string; commit: string }[], order?: "strict" | "any"): string {
+    const call = `call_${this.n + 1}`;
+    this.add({ type: "message", message: { role: "assistant", content: [{ type: "toolCall", id: call, name: "worktree", arguments: { action: "reorder", paths: set.map((b) => b.branch) } }], provider: "stub", model: "stub", api: "stub", stopReason: "toolUse", timestamp: 0 } });
+    return this.add({ type: "message", message: { role: "toolResult", toolCallId: call, toolName: "worktree", content: [{ type: "text", text: "Asked" }], details: { reorder: { id, set: set.map((b, i) => ({ ...b, position: i + 1 })), ...(order ? { order } : {}) }, trees: [] }, isError: false, timestamp: 0 } });
+  }
+
   /** The chat's tracked worktrees (the worktrees extension's entry). */
   tracks(path: string, branch: string, how: "created" | "attached" = "created"): string {
     return this.add({ type: "custom", customType: "worktrees", data: { version: 1, trees: [{ path, branch, base: "0".repeat(40), status: "active", session: this.id, how, at: 0 }] } });
+  }
+
+  /** The chat's tracked worktrees, several at once (the entry is a whole snapshot: the newest wins). */
+  tracksAll(trees: readonly { path: string; branch: string }[]): string {
+    return this.add({ type: "custom", customType: "worktrees", data: { version: 1, trees: trees.map((t) => ({ path: t.path, branch: t.branch, base: "0".repeat(40), status: "active", session: this.id, how: "created", at: 0 })) } });
   }
 
   /** Continue from `id` (a rewind: what follows is a new branch beside the old one). */

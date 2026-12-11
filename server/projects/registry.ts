@@ -93,6 +93,14 @@ export function rebuildFromFolders(): RegistryEntry[] {
 
 let cache: { mtimeMs: number; entries: RegistryEntry[] } | null = null;
 
+/** Whether every read since this server started found the projects list whole (or none): a damaged, rebuilt, newer
+    or unreadable one isn't proof of which projects exist, nor is the rebuild that follows it. */
+let readWhole = true;
+export function registryReadsWhole(): boolean {
+  readRegistry();
+  return readWhole;
+}
+
 /**
  * The registered standalone projects, re-read when the file changed. Missing: none. Damaged: kept aside, and the list
  * rebuilt from the project folders and saved. Newer or unreadable: none here (re-read every call, so a fixed file
@@ -105,6 +113,7 @@ export function readRegistry(): RegistryEntry[] {
   } catch {}
   if (!cache || cache.mtimeMs !== mtimeMs) {
     const r = readStore(indexFile(), parseRegistry, { label: "projects list" });
+    if (r.state !== "ok" && r.state !== "missing") readWhole = false;
     if (r.state === "ok") cache = { mtimeMs, entries: r.value };
     else if (r.state === "missing") cache = { mtimeMs, entries: [] };
     else if (r.state === "damaged" && r.aside) {

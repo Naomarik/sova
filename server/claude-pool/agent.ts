@@ -5,9 +5,9 @@ import {
   ACCOUNTS_DIR_NAME,
   LOCAL_DEVICE_ID,
   PICKS_DIR_NAME,
+  claudeConfigDirEnv,
   clearLeaving,
   clearLoginPick,
-  credentialsMtime,
   isLoginId,
   loginDir,
   markLeaving,
@@ -20,12 +20,13 @@ import {
   readLoginPicks,
   readLoginUse,
   readWants,
+  readiness,
   updateAccounts,
   type ClaudeLoginIdentity,
   type LeavingReason,
 } from "../../pi-config/extensions/claude-code/accounts.ts";
-import type { KeychainOptions } from "../../pi-config/extensions/claude-code/keychain.ts";
-import type { ClaudePoolInfo, ClaudePoolLogin } from "../../shared/protocol";
+import { deleteKeychainItem, keychainApplies, keychainItemState, readKeychainItemText, type KeychainOptions } from "../../pi-config/extensions/claude-code/keychain.ts";
+import type { ClaudeLoginStanding, ClaudePoolInfo, ClaudePoolLogin } from "../../shared/protocol";
 import { writeFileAtomic } from "../sync/logins-stores";
 import {
   activateStaged,
@@ -35,6 +36,7 @@ import {
   dropStaged,
   hasCredentials,
   hasStaged,
+  loginFilesWith,
   plausibleFiles,
   readLoginFiles,
   stageLoginFiles,
@@ -42,7 +44,33 @@ import {
   INCOMING_DIR_NAME,
   type LoginFiles,
 } from "./creds";
-import { emptyDoc, mergeDocs, newPoolLogin, parseDoc, plausible, poolOrder, reg, sameDoc, standingNow, type PoolDoc, type PoolLogin, type PoolStanding, type PoolUsage } from "./doc";
+import {
+  accountLimitNow,
+  cantMoveNow,
+  emptyDoc,
+  livePullFor,
+  mergeDocs,
+  mergeReg,
+  MAX_POOL_SKEW_MS,
+  newPoolLogin,
+  parseDoc,
+  plausible,
+  poolOrder,
+  reg,
+  reservedFor,
+  returnAskState,
+  returnAskedAt,
+  expireReturnAsk,
+  sameDoc,
+  standingNow,
+  RETURN_ASK_TTL_MS,
+  type PoolCantMoveReason,
+  type PoolDoc,
+  type PoolLogin,
+  type PoolStanding,
+  type PoolUsage,
+  type Reg,
+} from "./doc";
 import { readJournal, setOp, type JournalOp } from "./journal";
 
 /**
@@ -79,8 +107,22 @@ export interface ReturnRequest {
   standing: PoolStanding | null;
   identity: ClaudeLoginIdentity | null;
   addedAt: number;
+  /** The login's pull register as the sender has it (a chat's pull it is returning for), so the keeper keeps it for the requester even before gossip brings it. Older keepers ignore it. */
+  pullFor?: Reg<string | null>;
 }
 export type ReturnReply = { ok: true; doc: PoolDoc } | { refused: string; superseded?: boolean };
+
+/** How this device reaches a login's holder: itself, up, offline, or kept apart by a grant (§mesh.peers/grants). */
+export type HolderReach = "self" | "up" | "offline" | "not-shared" | "denied";
+/** Why a chat's pull of a login can't be asked. */
+export type PullRefusal = "unknown" | "here" | "free" | "offline" | "not-shared" | "denied" | "pinned" | "off" | "standing" | "cant-hand-over" | "no-keeper";
+/** A chat's pull of a login, as this device sees it (`pullStatus`). */
+export type PullStatus =
+  | { state: "none" }
+  | { state: "asked"; at: number }
+  | { state: "reserved" }
+  | { state: "here" }
+  | { state: "failed"; why: "offline" | "not-shared" | "denied" | "cant-hand-over" | "expired" | "taken"; detail?: PoolCantMoveReason };
 
 export interface PoolPeer {
   readonly id: string;
@@ -98,8 +140,12 @@ export interface PoolAgentOptions {
   self: () => string;
   selfLabel?: () => string;
   peers: () => PoolPeer[];
-  /** Peer labels and up-state, for the view and for "stuck". */
-  peerInfo?: () => Array<{ id: string; label: string; up: boolean }>;
+  /**
+   * Peer labels and up-state, for the view and for "stuck". `shared: false`: this device doesn't
+   * share logins with it; `denied`: it refuses this device's pool calls (it doesn't share logins
+   * with this device). Absent: shared.
+   */
+  peerInfo?: () => Array<{ id: string; label: string; up: boolean; shared?: boolean; denied?: boolean }>;
   /** Claude Code's own directory here (a login's shared links point into it). */
   defaultClaudeDir: string;
   /** false: this device syncs API keys only and never holds a subscription login. */
@@ -186,6 +232,23 @@ export function clearPicksOf(agentDir: string, sessionId: string): void {
   for (const id of names) if (isLoginId(id)) clearLoginPick(agentDir, id, sessionId);
 }
 
+/** A pull register a returning holder sent, when it is one a real edit could have written (doc.ts bounds). */
+function sentPull(v: unknown, now: number): Reg<string | null> | null {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return null;
+  const r = v as Record<string, unknown>;
+  const value = r.value;
+  if (!(value === null || (typeof value === "string" && /^[a-z0-9][a-z0-9-]{0,63}$/.test(value)))) return null;
+  if (typeof r.at !== "number" || !Number.isFinite(r.at) || r.at < 0 || r.at > now + MAX_POOL_SKEW_MS) return null;
+  if (typeof r.by !== "string" || r.by.length > 64) return null;
+  return { value, at: r.at, by: r.by };
+}
+
+/** A pool standing as the wire shows it. */
+function wireStanding(s: PoolStanding | null, now: number): ClaudeLoginStanding {
+  if (s?.kind === "limit") return { state: "limited", until: s.until ?? now, ...(s.window ? { window: s.window } : {}) };
+  return s?.kind === "auth" ? { state: "auth" } : { state: "ready" };
+}
+
 export class PoolAgent {
   private readonly o: Required<Pick<PoolAgentOptions, "idleMs" | "offerTtlMs" | "freeWaitMs" | "quickCutMs" | "slowCutMs" | "tickMs" | "procScanMs" | "syncMs">> & PoolAgentOptions;
   private readonly now: () => number;
@@ -226,6 +289,7 @@ export class PoolAgent {
   async start(): Promise<void> {
     this.heartbeat();
     this.migrate();
+    this.dropOwnPulls();
     await this.tick();
     if (this.o.tickMs > 0) {
       this.timer = setInterval(() => void this.tick(), this.o.tickMs);
@@ -236,6 +300,17 @@ export class PoolAgent {
       this.syncTimer.unref?.();
     }
     void this.syncAll();
+  }
+
+  /**
+   * A chat's pull lives in its server's memory: after a restart nothing here waits for it, so this
+   * device's own pull marks go (the Return they rode on stays; the login then lands plain Free).
+   */
+  dropOwnPulls(): void {
+    const now = this.now();
+    this.updateDoc((doc) => {
+      for (const l of Object.values(doc.logins)) if (l.pullFor.value === this.self) l.pullFor = reg(null, now, this.self);
+    });
   }
 
   stop(): void {
@@ -415,6 +490,7 @@ export class PoolAgent {
       this.expireOffers();
       this.sweepIncoming();
       this.publishUsage();
+      this.expireAsks();
       this.followDoc();
     } catch (err) {
       this.log(`tick: ${(err as Error).message}`);
@@ -508,9 +584,17 @@ export class PoolAgent {
       const l = doc.logins[id];
       if (!l || l.removed.value || !l.enabled.value) return false;
       if (l.holder.device !== this.self || !l.holder.free) return false;
-      if (reg.get(id)?.device !== null || !hasCredentials(this.o.agentDir, id)) return false;
+      if (reg.get(id)?.device !== null) return false;
+      // A keychain-only one (kept here by a keeper Mac) goes only where it was asked for: a pin or a pull.
+      if (!hasCredentials(this.o.agentDir, id)) {
+        if (!(req.only === id && this.keychainOnly(id))) return false;
+        // Its item couldn't be read since it was pinned or pulled: not read again until asked again.
+        if (cantMoveNow(l) && l.cantMove.at >= Math.max(l.pin.at, l.pullFor.at)) return false;
+      }
       if (journal.ops[id] || this.busyIds.has(id)) return false;
       if (l.pin.value && l.pin.value !== asker) return false;
+      const kept = reservedFor(doc, id, now);
+      if (kept && kept !== asker && l.pin.value !== asker) return false;
       if (standingNow(doc, id, now)) return false;
       if (req.excludeLogins?.includes(id)) return false;
       const account = l.identity?.accountUuid;
@@ -534,10 +618,23 @@ export class PoolAgent {
     if (!id) return { none: "no free login" };
     this.busyIds.add(id);
     try {
-      const files = await readLoginFiles(join(this.o.agentDir, ACCOUNTS_DIR_NAME, id));
+      const read = await this.readMovable(id);
+      if (!("files" in read)) {
+        this.log(`could not offer ${id}: ${read.failed}`);
+        // A keeper Mac that can't read the item: every device is told why (at this hold), as a holder tells it.
+        const reason = read.failed;
+        if (reason !== "none") {
+          this.updateDoc((d) => {
+            const l = d.logins[id];
+            if (l && l.holder.device === this.self) l.cantMove = reg({ seq: l.holder.seq, reason }, this.now(), this.self);
+          });
+        }
+        return { none: "its sign-in could not be read" };
+      }
+      const files = read.files;
       const login = this.doc().logins[id]!;
       const seq = login.holder.seq + 1;
-      setOp(this.o.stateDir, id, { op: "lend", state: "offered", peer: asker, seq, requestId: req.requestId, at: this.now(), credentialsHash: credentialsHash(files.credentials) });
+      setOp(this.o.stateDir, id, { op: "lend", state: "offered", peer: asker, seq, requestId: req.requestId, at: this.now(), credentialsHash: credentialsHash(files.credentials), ...("itemMtime" in read ? { itemMtime: read.itemMtime } : {}) });
       this.crash("lend-offered");
       this.log(`offered ${id} to ${asker}`);
       return { offer: { id, seq, files, identity: login.identity, addedAt: login.addedAt } };
@@ -613,7 +710,7 @@ export class PoolAgent {
       if (op.state === "offered") {
         // Nothing here may have run on it since the offer (the mesh was off meanwhile, say):
         // a changed copy would make the staged one stale.
-        const text = credentialsText(this.o.agentDir, req.id);
+        const text = await this.credentialsNow(req.id);
         if (!text || credentialsHash(text) !== op.credentialsHash || this.use(req.id).inUse) {
           setOp(this.o.stateDir, req.id, undefined);
           return { cancelled: "the login changed here since the offer" };
@@ -637,6 +734,8 @@ export class PoolAgent {
       if (l && l.holder.seq < op.seq) l.holder = { device: op.peer, free: false, seq: op.seq, at: this.now() };
     });
     this.crash("lend-deleting");
+    // The receiver stored its copy: a Mac's keychain item goes too (the op stays until it has).
+    if (!(await this.dropKeychainItem(id, op))) return;
     deleteLoginFiles(this.o.agentDir, id);
     setOp(this.o.stateDir, id, undefined);
     this.log(`lent ${id} to ${op.peer}`);
@@ -748,6 +847,7 @@ export class PoolAgent {
     this.updateDoc((doc) => {
       const l = doc.logins[id];
       if (l && l.holder.seq < op.seq) l.holder = { device: this.self, free: false, seq: op.seq, at: this.now() };
+      if (l) this.pullDone(l);
     });
     setOp(this.o.stateDir, id, undefined);
     this.pendingIdentity.delete(id);
@@ -782,19 +882,26 @@ export class PoolAgent {
     this.updateDoc((d) => {
       const l = d.logins[id]!;
       l.holder = { device: this.self, free: false, seq: l.holder.seq + 1, at: this.now() };
+      this.pullDone(l);
     });
     this.log(`took ${id} (kept here)`);
     return id;
   }
 
-  /** A free login pinned to this device, ready, at a reachable keeper: take it. */
+  /** This device's pull of `l` arrived: the request is done (it no longer keeps the login anywhere). */
+  private pullDone(l: PoolLogin): void {
+    if (l.pullFor.value === this.self) l.pullFor = reg(null, this.now(), this.self);
+  }
+
+  /** A free login pinned to this device, or kept at the keeper for this device's pull, ready, at a reachable keeper: take it. */
   private async takePinned(): Promise<void> {
     if (!this.canHold() || this.borrowing) return;
     const doc = this.doc();
     const now = this.now();
     for (const id of poolOrder(doc)) {
       const l = doc.logins[id]!;
-      if (l.pin.value !== this.self || !l.holder.free || !l.enabled.value || standingNow(doc, id, now)) continue;
+      const ours = l.pin.value === this.self || reservedFor(doc, id, now) === this.self;
+      if (!ours || !l.holder.free || !l.enabled.value || standingNow(doc, id, now)) continue;
       if (l.holder.device !== doc.keeper.value) continue;
       await this.borrow({ requestId: randomBytes(8).toString("hex"), only: id });
       return;
@@ -822,9 +929,10 @@ export class PoolAgent {
         // read) is the truth here; bring the document in line.
         this.updateDoc((d) => { const x = d.logins[id]!; x.holder = { device: this.self, free: kept, seq: x.holder.seq + 1, at: now }; });
       }
-      // Its sign-in is only in this Mac's keychain, which the pool can't move: it stays held here.
+      // Its sign-in is only in this Mac's keychain: it moves only when asked (Return, a pin
+      // elsewhere, a chat's pull), never by itself (idle, a limit, a sign-in failure, a new keeper).
       if (this.keychainOnly(id)) {
-        if (kept || readLeaving(this.o.agentDir, id)) this.stayHere(id, "its sign-in is in the macOS keychain");
+        this.decideKeychainOnly(id, l, doc, kept, now);
         continue;
       }
       if (kept) {
@@ -834,7 +942,7 @@ export class PoolAgent {
       }
       const mark = readLeaving(this.o.agentDir, id);
       if (mark) { this.leave(id, "return", mark.reason); continue; }
-      if (l.returnAsk.value !== null && l.returnAsk.value >= l.holder.seq) { this.leave(id, "return", "user"); continue; }
+      if (returnAskState(l, now) === "live") { this.leave(id, "return", "user"); continue; }
       if (l.pin.value && l.pin.value !== this.self) { this.leave(id, "return", "pin"); continue; }
       if (l.pin.value === this.self) continue;
       const use = this.use(id);
@@ -845,6 +953,29 @@ export class PoolAgent {
       if (this.picked(id)) continue;
       if (!use.busy && now - last >= this.o.idleMs) this.leave(id, "return", "idle");
     }
+  }
+
+  /**
+   * A keychain-only login here (a Mac): it leaves for a live Return (or pull) or a pin elsewhere,
+   * unless this hold already reported it can't hand it over since that request (a new Return tries
+   * again). Any other leaving mark is called off. Kept free here (this Mac is the keeper), it stays
+   * free only while pinned to, or kept for a pull of, another device; else it is used here again.
+   */
+  private decideKeychainOnly(id: string, l: PoolLogin, doc: PoolDoc, kept: boolean, now: number): void {
+    const why = "its sign-in is in the macOS keychain";
+    if (kept) {
+      const keptFor = (l.pin.value && l.pin.value !== this.self) || (reservedFor(doc, id, now) ?? this.self) !== this.self;
+      if (!keptFor || doc.keeper.value !== this.self) this.stayHere(id, why);
+      return;
+    }
+    const blocked = cantMoveNow(l) && l.cantMove.by === this.self ? l.cantMove.at : undefined;
+    const since = (at: number) => blocked === undefined || at > blocked;
+    const asked = returnAskState(l, now) === "live" && since(l.returnAsk.at) ? "user"
+      : l.pin.value && l.pin.value !== this.self && since(l.pin.at) ? "pin"
+      : undefined;
+    const mark = readLeaving(this.o.agentDir, id);
+    if (asked) this.leave(id, "return", asked);
+    else if (mark) this.stayHere(id, why);
   }
 
   /** Mark the login leaving and journal the drain; nothing picks it from here on. */
@@ -867,7 +998,8 @@ export class PoolAgent {
   }
 
   private async progressLeave(id: string, op: Extract<JournalOp, { op: "leave" }>): Promise<void> {
-    if (op.kind === "return" && op.state !== "deleting" && this.keychainOnly(id)) return this.stayHere(id, "its sign-in is in the macOS keychain");
+    // A keychain-only login leaves only when asked (Return, a pin): a move for any other reason is called off.
+    if (op.kind === "return" && op.state !== "deleting" && op.reason !== "user" && op.reason !== "pin" && this.keychainOnly(id)) return this.stayHere(id, "its sign-in is in the macOS keychain");
     if (op.state === "draining") {
       // A fresh process list before a cut or a hand-over, never the tick's minute-old one.
       this.procs = undefined;
@@ -884,12 +1016,12 @@ export class PoolAgent {
       }
       if (op.kind === "drop") {
         setOp(this.o.stateDir, id, { ...op, state: "deleting" });
-        return this.finishLeave(id);
+        return this.finishLeave(id, { ...op, state: "deleting" });
       }
       const doc = this.doc();
       const keeper = doc.keeper.value;
       const l = doc.logins[id];
-      if (!l) return this.finishLeave(id);
+      if (!l) return this.finishLeave(id, op);
       if (keeper === this.self || !keeper) {
         if (!keeper) return; // nowhere to go yet; stays leaving, unused
         this.keepHere(id, op.reason);
@@ -900,7 +1032,7 @@ export class PoolAgent {
       return this.send(id, { ...op, state: "sending", peer: keeper, seq: l.holder.seq });
     }
     if (op.state === "sending") return this.send(id, op);
-    if (op.state === "deleting") return this.finishLeave(id);
+    if (op.state === "deleting") return this.finishLeave(id, op);
   }
 
   /**
@@ -908,8 +1040,18 @@ export class PoolAgent {
    * files only, so it can't leave (§app.claude-logins/macos-keychain). Never true elsewhere, where
    * nothing is asked.
    */
-  private keychainOnly(id: string): boolean {
-    return !hasCredentials(this.o.agentDir, id) && credentialsMtime(loginDir(this.o.agentDir, id), this.o.keychain) !== undefined;
+  private keychainOnly(id: string, fresh = false): boolean {
+    if (hasCredentials(this.o.agentDir, id)) return false;
+    // Only a positive "not found" says there is no item: a failed query (a timeout, a busy system)
+    // counts as keychain-only, so a blip never lets the login go by itself or be dropped as empty.
+    return this.keychainItem(id, fresh).state !== "absent";
+  }
+  private keychainItem(id: string, fresh = false) {
+    return keychainItemState(this.keychainDir(id), { ...this.o.keychain, fresh });
+  }
+  /** The CLAUDE_CONFIG_DIR a login here runs with: it names the login's keychain item. */
+  private keychainDir(id: string): string | undefined {
+    return claudeConfigDirEnv(loginDir(this.o.agentDir, id), this.o.keychain?.env ?? process.env);
   }
 
   /** Call off any move of a keychain-only login: held and used here again (its standing still counts). */
@@ -940,6 +1082,20 @@ export class PoolAgent {
     this.log(`${id} is free again (${reason})`);
   }
 
+  /**
+   * A login this device holds, as its spawns read it: this host's own standing (an auth mark lasts
+   * until its credentials, file or keychain item, change; its reason kept for the chip's hover), not
+   * the login's own pool standing, which only learns it when the login is handed on and can be stale
+   * for one taken back from free. Ready here still shows a limit the pool knows for another login of
+   * the same account. Accounts shows it, as the Usage page does (§app.claude-logins/accounts-tab).
+   */
+  private heldStanding(doc: PoolDoc, id: string, state: ReturnType<typeof readAccountsState>, now: number): ClaudeLoginStanding {
+    const r = readiness(state.logins[id], loginDir(this.o.agentDir, id), now, this.o.keychain);
+    if (r.state === "auth") return { state: "auth", ...(r.message ? { message: r.message } : {}) };
+    if (r.state === "limited") return { state: "limited", until: r.until, ...(r.window ? { window: r.window } : {}) };
+    return wireStanding(accountLimitNow(doc, id, now), now);
+  }
+
   /** What this device knows of a login's standing, to hand on with it: undefined = nothing to say. */
   private localStanding(id: string): PoolStanding | null | undefined {
     const s = readAccountsState(this.o.agentDir).logins[id];
@@ -958,35 +1114,119 @@ export class PoolAgent {
     const peer = this.o.peers().find((p) => p.id === target);
     if (!peer) return;
     const l = doc.logins[id];
-    let files: LoginFiles;
-    try {
-      files = await readLoginFiles(join(this.o.agentDir, ACCOUNTS_DIR_NAME, id));
-    } catch (err) {
-      if (!hasCredentials(this.o.agentDir, id)) { setOp(this.o.stateDir, id, { ...op, state: "deleting" }); return this.finishLeave(id); }
-      throw err;
+    // A keychain item is read only when the keeper is there to take it (not once per tick while it is away).
+    if (!hasCredentials(this.o.agentDir, id) && this.reach(target) === "offline") return;
+    const read = await this.readMovable(id);
+    if (!("files" in read)) {
+      if (read.failed === "none") { setOp(this.o.stateDir, id, { ...op, kind: "drop", state: "deleting" }); return this.finishLeave(id, { ...op, kind: "drop", state: "deleting" }); }
+      return this.cantHandOver(id, read.failed);
+    }
+    const files = read.files;
+    if ("itemMtime" in read) {
+      // Saved before it goes, so a restart still knows what was sent. An earlier attempt's reading
+      // is kept: a copy sent then may be the one the keeper stored.
+      op = { ...op, itemMtime: op.itemMtime !== undefined ? op.itemMtime : read.itemMtime };
+      setOp(this.o.stateDir, id, op);
     }
     let reply: ReturnReply;
     try {
-      reply = await peer.giveBack({ id, seq: op.seq ?? l?.holder.seq ?? 0, files, standing: this.localStanding(id) ?? null, identity: l?.identity ?? null, addedAt: l?.addedAt ?? this.now() });
+      reply = await peer.giveBack({ id, seq: op.seq ?? l?.holder.seq ?? 0, files, standing: this.localStanding(id) ?? null, identity: l?.identity ?? null, addedAt: l?.addedAt ?? this.now(), ...(l && l.pullFor.at > 0 ? { pullFor: l.pullFor } : {}) });
     } catch {
       return; // the keeper is away: the login waits here, unused, and goes when it is back
     }
     if ("refused" in reply) {
-      if (reply.superseded) { setOp(this.o.stateDir, id, { ...op, kind: "drop", state: "deleting" }); return this.finishLeave(id); }
+      if (reply.superseded) { setOp(this.o.stateDir, id, { ...op, kind: "drop", state: "deleting" }); return this.finishLeave(id, { ...op, kind: "drop", state: "deleting" }); }
       this.log(`return of ${id} refused: ${reply.refused}`);
       return;
     }
     this.mergeIn(reply.doc, peer.id);
     setOp(this.o.stateDir, id, { ...op, state: "deleting" });
     this.crash("return-deleting");
-    return this.finishLeave(id);
+    return this.finishLeave(id, { ...op, state: "deleting" });
   }
 
-  private finishLeave(id: string): void {
+  private async finishLeave(id: string, op: Extract<JournalOp, { op: "leave" }>): Promise<void> {
     this.registryDrop(id);
+    // A Mac's keychain item goes with the files; until it has, the op stays ("deleting") and is tried again.
+    if (!(await this.dropKeychainItem(id, op))) return;
     deleteLoginFiles(this.o.agentDir, id);
     setOp(this.o.stateDir, id, undefined);
     this.log(`${id} left this device`);
+  }
+
+  // ---- a Mac's keychain-only login on the move (§app.claude-logins/macos-keychain) ------------
+
+  /**
+   * A login's files as they travel: its `.credentials.json`, or on a Mac with no file, its keychain
+   * item's text verbatim (read once, here, for this move; never logged or kept). `failed: "none"`:
+   * it has no sign-in here at all; otherwise why the keychain item could not be read.
+   */
+  private async readMovable(id: string): Promise<{ files: LoginFiles; itemMtime?: number | null } | { failed: "none" | PoolCantMoveReason }> {
+    const dir = loginDir(this.o.agentDir, id);
+    if (hasCredentials(this.o.agentDir, id)) {
+      try {
+        return { files: await readLoginFiles(dir) };
+      } catch (err) {
+        if (hasCredentials(this.o.agentDir, id)) throw err;
+      }
+    }
+    const found = this.keychainItem(id, true);
+    if (found.state === "absent") return { failed: "none" };
+    if (found.state === "unknown") return { failed: "keychain-unreadable" };
+    const configDir = this.keychainDir(id);
+    const writtenAt = found.mtime;
+    const item = await readKeychainItemText(configDir, this.o.keychain);
+    if ("failed" in item) return { failed: `keychain-${item.failed}` };
+    return { files: await loginFilesWith(dir, item.text), itemMtime: writtenAt ?? null };
+  }
+
+  /** The login's credentials text now (file, or keychain item), to compare against an offer's. */
+  private async credentialsNow(id: string): Promise<string | undefined> {
+    const text = credentialsText(this.o.agentDir, id);
+    if (text !== undefined || !this.keychainOnly(id)) return text;
+    const item = await readKeychainItemText(this.keychainDir(id), this.o.keychain);
+    return "text" in item ? item.text : undefined;
+  }
+
+  /**
+   * The login has moved on (its receiver stored its copy) or is dropped: delete its keychain item on
+   * a Mac, so one refresh token never has two live copies. True when this step is done (the item is
+   * gone, kept on purpose, or no keychain applies); false to try again.
+   *
+   * After a send (a return, a lend) it is deleted only when the op saved when the item sent had been
+   * written and the item is still that one. Rewritten since (a refresh here), or with no saved reading
+   * (an op from before readings were saved, or attributes that didn't say), it is kept: the copy that
+   * moved may hold a spent token, and the live one is never destroyed. A drop (removed, superseded)
+   * sent nothing and deletes it.
+   */
+  private async dropKeychainItem(id: string, op: JournalOp): Promise<boolean> {
+    if (!keychainApplies(this.o.keychain)) return true;
+    const sent = op.op === "lend" || (op.op === "leave" && op.kind === "return");
+    if (sent) {
+      const item = this.keychainItem(id, true);
+      if (item.state === "absent") return true;
+      if (item.state === "unknown") {
+        this.log(`${id}: its keychain item could not be checked yet; trying again`);
+        return false;
+      }
+      const was = "itemMtime" in op ? op.itemMtime : undefined;
+      if (typeof was !== "number" || item.mtime !== was) {
+        this.log(`${id}: its keychain item may have changed since it was sent; kept on this Mac, the copy that moved may need signing in again`);
+        return true;
+      }
+    }
+    const gone = await deleteKeychainItem(this.keychainDir(id), this.o.keychain);
+    if (!gone) this.log(`${id}: its keychain item could not be deleted yet; trying again`);
+    return gone;
+  }
+
+  /** The keychain item could not be read for a move: the login stays held here, and every device is told why (at this hold). */
+  private cantHandOver(id: string, reason: PoolCantMoveReason): void {
+    this.updateDoc((doc) => {
+      const l = doc.logins[id];
+      if (l && l.holder.device === this.self) l.cantMove = reg({ seq: l.holder.seq, reason }, this.now(), this.self);
+    });
+    this.stayHere(id, `it could not be handed over: ${reason}`);
   }
 
   /** POST /api/peer/claude-pool/return (at the keeper): store it, then take it over as free. */
@@ -1013,6 +1253,8 @@ export class PoolAgent {
         const cur = d.logins[req.id] ?? newPoolLogin({ addedAt: req.addedAt, identity: req.identity, enabled: true, device: this.self, free: true, seq: req.seq, now });
         cur.holder = { device: this.self, free: true, seq: Math.max(cur.holder.seq, req.seq) + 1, at: now };
         cur.standing = reg(req.standing, now, from);
+        const pull = sentPull(req.pullFor, now);
+        if (pull) cur.pullFor = mergeReg(cur.pullFor, pull);
         d.logins[req.id] = cur;
       });
       this.log(`${req.id} returned by ${from}`);
@@ -1090,6 +1332,18 @@ export class PoolAgent {
     });
   }
 
+  /**
+   * Returns (and pulls) asked 20 minutes ago or more and never carried out are rewritten as expired
+   * (doc.ts expireReturnAsk), so a holder on an older build, which has no expiry, never carries one
+   * out later. Any device does it; they all write the same.
+   */
+  private expireAsks(): void {
+    const now = this.now();
+    const doc = this.doc();
+    if (!Object.values(doc.logins).some((l) => expireReturnAsk(structuredClone(l), now))) return;
+    this.updateDoc((d) => { for (const l of Object.values(d.logins)) expireReturnAsk(l, now); });
+  }
+
   /** Staged copies with no journal op are leftovers of a cancelled borrow: delete them. */
   private sweepIncoming(): void {
     const dir = join(this.o.agentDir, ACCOUNTS_DIR_NAME, INCOMING_DIR_NAME);
@@ -1117,12 +1371,110 @@ export class PoolAgent {
     this.updateDoc((doc) => { doc.logins[id]!.pin = reg(device, this.now(), this.self); });
     return true;
   }
-  /** "Return" pressed: asks the holder at its current holder seq (no clock involved), so a later hold is not affected. */
+  /**
+   * "Return" pressed: asks the holder at its current holder seq, so a later hold is not affected; it
+   * lives RETURN_ASK_TTL_MS. It replaces a chat's pull of the login (the login comes back free).
+   */
   askReturn(id: string): boolean {
     const l = this.doc().logins[id];
     if (!l || l.holder.free) return false;
-    this.updateDoc((doc) => { doc.logins[id]!.returnAsk = reg(l.holder.seq, this.now(), this.self); });
+    const now = this.now();
+    this.updateDoc((doc) => {
+      doc.logins[id]!.returnAsk = reg(l.holder.seq, now, this.self);
+      doc.logins[id]!.pullFor = reg(null, now, this.self);
+    });
     return true;
+  }
+
+  /** How this device reaches a device of the pool (§mesh.peers/grants: the pool goes with the logins grant). */
+  reach(device: string): HolderReach {
+    if (device === this.self) return "self";
+    const p = (this.o.peerInfo?.() ?? this.o.peers().map((x) => ({ id: x.id, label: x.id, up: true }))).find((x) => x.id === device) as
+      | { up: boolean; shared?: boolean; denied?: boolean }
+      | undefined;
+    if (p?.shared === false) return "not-shared";
+    if (p?.denied) return "denied";
+    return p?.up ? "up" : "offline";
+  }
+
+  /**
+   * Why Return, or a pin to `pin`, can't reach the login's holder: it is kept apart from this device
+   * by a grant (the request would never be sent). Null when it can be asked (or nothing is held).
+   */
+  moveRefusal(id: string, pin?: string | null): string | null {
+    const l = this.doc().logins[id];
+    if (!l || l.holder.free || pin === null || pin === l.holder.device) return null;
+    const reach = this.reach(l.holder.device);
+    const name = this.label(l.holder.device);
+    if (reach === "not-shared") return `This device doesn't share logins with ${name}, so it can't ask for this login.`;
+    if (reach === "denied") return `${name} doesn't share logins with this device, so it can't ask for this login.`;
+    return null;
+  }
+
+  /**
+   * A chat here picked a login another device holds: ask that holder to return it (as Return does,
+   * so every holder build honours it) and keep it for this device once it is back at the keeper. Live
+   * RETURN_ASK_TTL_MS; this device's tick takes it when it is free and kept for it (`takePinned`).
+   */
+  askPull(id: string): { ok: true } | { refused: PullRefusal } {
+    const doc = this.doc();
+    const l = doc.logins[id];
+    const now = this.now();
+    if (!l || l.removed.value) return { refused: "unknown" };
+    if (l.holder.device === this.self && !l.holder.free) return { refused: "here" };
+    if (!l.enabled.value) return { refused: "off" };
+    if (l.pin.value && l.pin.value !== this.self) return { refused: "pinned" };
+    if (standingNow(doc, id, now)) return { refused: "standing" };
+    if (!doc.keeper.value) return { refused: "no-keeper" };
+    if (l.holder.free) return { refused: "free" };
+    const reach = this.reach(l.holder.device);
+    if (reach !== "up") return { refused: reach === "self" ? "here" : reach };
+    if (cantMoveNow(l)) return { refused: "cant-hand-over" };
+    this.updateDoc((d) => {
+      d.logins[id]!.returnAsk = reg(l.holder.seq, now, this.self);
+      d.logins[id]!.pullFor = reg(this.self, now, this.self);
+    });
+    return { ok: true };
+  }
+
+  /**
+   * This device's pull withdrawn: not yet let go by its holder, the Return is withdrawn too; already
+   * free at the keeper, it simply stays free for anyone. False when this device has no pull of it.
+   */
+  cancelPull(id: string): boolean {
+    const l = this.doc().logins[id];
+    if (!l || l.pullFor.value !== this.self) return false;
+    const now = this.now();
+    this.updateDoc((d) => {
+      const x = d.logins[id]!;
+      if (!x.holder.free && x.returnAsk.at === x.pullFor.at && x.returnAsk.by === this.self) x.returnAsk = reg(null, now, this.self);
+      x.pullFor = reg(null, now, this.self);
+    });
+    return true;
+  }
+
+  /** Where this device's pull of a login stands. */
+  pullStatus(id: string): PullStatus {
+    const doc = this.doc();
+    const l = doc.logins[id];
+    const now = this.now();
+    if (!l || l.removed.value) return { state: "none" };
+    if (l.holder.device === this.self && !l.holder.free) return { state: "here" };
+    if (l.pullFor.value !== this.self) return { state: "none" };
+    if (!livePullFor(l, now)) return { state: "failed", why: "expired" };
+    if (l.holder.free) {
+      if (reservedFor(doc, id, now) !== this.self) return { state: "asked", at: l.pullFor.at };
+      // Kept for this device by a keeper Mac that couldn't read it for the lend.
+      const cant = cantMoveNow(l);
+      return cant && l.cantMove.at >= l.pullFor.at ? { state: "failed", why: "cant-hand-over", detail: cant.reason } : { state: "reserved" };
+    }
+    // Held elsewhere: by the holder asked, or (it moved on since) by another device.
+    if (l.returnAsk.value === null || l.returnAsk.value < l.holder.seq) return { state: "failed", why: "taken" };
+    const cant = cantMoveNow(l);
+    if (cant && l.cantMove.at >= l.pullFor.at) return { state: "failed", why: "cant-hand-over", detail: cant.reason };
+    const reach = this.reach(l.holder.device);
+    if (reach === "offline" || reach === "not-shared" || reach === "denied") return { state: "failed", why: reach };
+    return { state: "asked", at: l.pullFor.at };
   }
   setLabel(id: string, label: string | null): void {
     this.updateDoc((doc) => { const l = doc.logins[id]; if (l) l.label = reg(label, this.now(), this.self); });
@@ -1158,30 +1510,49 @@ export class PoolAgent {
 
   // ---- the view (Settings → Accounts, the Mesh page) ------------------------------------------
 
+  private label(id: string): string {
+    if (id === this.self) return this.o.selfLabel?.() ?? id;
+    return this.o.peerInfo?.().find((p) => p.id === id)?.label ?? id;
+  }
+
   view(): ClaudePoolInfo {
     const doc = this.doc();
     const now = this.now();
-    const peers = this.o.peerInfo?.() ?? this.o.peers().map((p) => ({ id: p.id, label: p.id, up: true }));
+    const peers = (this.o.peerInfo?.() ?? this.o.peers().map((p) => ({ id: p.id, label: p.id, up: true }))).map(({ id, label, up }) => ({ id, label, up }));
     const label = (id: string): string => id === this.self ? (this.o.selfLabel?.() ?? id) : peers.find((p) => p.id === id)?.label ?? id;
     const up = (id: string): boolean => id === this.self || (peers.find((p) => p.id === id)?.up ?? false);
     const journal = readJournal(this.o.stateDir);
+    const state = readAccountsState(this.o.agentDir);
     const logins: ClaudePoolLogin[] = poolOrder(doc).map((id) => {
       const l = doc.logins[id]!;
-      const standing = standingNow(doc, id, now);
+      const standing = l.holder.device === this.self && !l.holder.free ? this.heldStanding(doc, id, state, now) : wireStanding(standingNow(doc, id, now), now);
       const op = journal.ops[id];
       const staysHere = l.holder.device === this.self && this.keychainOnly(id);
+      const reach = this.reach(l.holder.device);
+      const access = reach === "not-shared" || reach === "denied" ? reach : undefined;
+      const cant = cantMoveNow(l);
+      // A request the holder answered with "can't hand it over" is spent: Return is offered again.
+      const ask = cant && l.cantMove.at >= returnAskedAt(l) ? null : returnAskState(l, now);
+      const pullFor = livePullFor(l, now);
+      const reserved = reservedFor(doc, id, now);
       return {
         id,
         ...(l.label.value ? { label: l.label.value } : {}),
         identity: l.identity && planLabel(l.identity) ? { ...l.identity, planLabel: planLabel(l.identity) } : l.identity,
         addedAt: l.addedAt,
         enabled: l.enabled.value,
-        holder: { device: l.holder.device, label: label(l.holder.device), free: l.holder.free, stuck: !l.holder.free && !up(l.holder.device), since: l.holder.at },
+        holder: { device: l.holder.device, label: label(l.holder.device), free: l.holder.free, stuck: !l.holder.free && !access && !up(l.holder.device), since: l.holder.at, ...(access ? { access } : {}) },
         pin: l.pin.value,
-        standing: standing?.kind === "limit" ? { state: "limited", until: standing.until ?? now, ...(standing.window ? { window: standing.window } : {}) } : standing?.kind === "auth" ? { state: "auth" } : { state: "ready" },
+        standing,
         ...(l.usage.value ? { usage: { ...l.usage.value, at: l.usage.at } } : {}),
         ...(op ? { moving: { op: op.op, state: op.state, ...(op.op === "leave" ? { reason: op.reason } : {}), ...("peer" in op && op.peer ? { peer: op.peer } : {}) } } : {}),
-        ...(staysHere ? { staysHere: true as const } : !l.holder.free && l.returnAsk.value !== null && l.returnAsk.value >= l.holder.seq ? { returnAsked: true } : {}),
+        ...(staysHere ? { staysHere: true as const } : {}),
+        ...(ask === "live" ? { returnAsked: true } : ask === "expired" ? { returnExpired: true as const } : {}),
+        ...(ask ? { returnAskedAt: returnAskedAt(l) } : {}),
+        ...(pullFor && !l.holder.free && ask === "live" ? { pullFor } : {}),
+        ...(reserved ? { reservedFor: reserved } : {}),
+        // Kept free by a keeper Mac: a pin (or pull) newer than its report asks it again (as lendable reads it).
+        ...(cant && (!l.holder.free || l.cantMove.at >= Math.max(l.pin.at, l.pullFor.at)) ? { cantHandOver: { reason: cant.reason, at: l.cantMove.at } } : {}),
       };
     });
     const devices = [{ id: this.self, label: label(this.self), up: true, self: true }, ...peers.map((p) => ({ ...p, self: false }))].map((d) => ({

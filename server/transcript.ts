@@ -1,4 +1,5 @@
 import { APPROVAL_PENDING, MCP_LIST, MCP_NOTE, SHELL_CLOSED, SHELL_RUN } from "./harness/state-kinds";
+import { SETUP_NOTE } from "../shared/setup-start";
 import { mcpNamesOf, mcpToolOfRow, type McpNames } from "./mcp/tool-names";
 import {
   EAGER_TOOLS,
@@ -848,6 +849,9 @@ function entryRows(h: HEntry, fallbackId: string, state?: { model?: string; stop
           return [it];
         }
       }
+      // A Setup chat's instructions (§app.project-setup/chat): one row the page folds under its opening line, never
+      // read as a report however long it is.
+      if (h.noteType === SETUP_NOTE) return [item(id, "info", h, contentText(h.content))];
       // Sova's headless /btw (pi-config/extensions/btw): the question and answer in its details.
       if (h.noteType === "btw-note") {
         const btw = btwRow(id, h, h.details);

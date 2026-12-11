@@ -36,7 +36,7 @@ function codingSessions(builds: EngineBuildsReader = readEngineBuilds): Map<stri
 export const projectCodingIds = (): Set<string> => new Set(codingSessions().keys());
 
 export function projectSessionLookup(builds?: EngineBuildsReader): ProjectSessionLookup {
-  const projects = new Map(listProjects().map((p) => [p.id, p]));
+  const projects = new Map(listProjects({ icons: false }).map((p) => [p.id, p]));
   if (!projects.size) return { of: () => undefined };
   let coding: Map<string, { projectId: string; row: StatechartBuildRow }> | null = null;
   const currents = new Map<string, string | null>();

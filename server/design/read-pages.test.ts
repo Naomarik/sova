@@ -13,6 +13,7 @@ after(() => rmSync(process.env.PI_CODING_AGENT_DIR!, { recursive: true, force: t
 const { mainDesignTools } = await import("./tools");
 const { versionsLine } = await import("./versions");
 const { installPageReaderSandbox } = await import("./page-paths");
+const { canonicalize } = await import("../../pi-config/extensions/sandbox/policy.ts");
 const { existsSync, readFileSync, statSync } = await import("node:fs");
 const store = await import("./store");
 
@@ -74,7 +75,8 @@ test("a reader whose sandbox can see the design folder gets the file; one whose 
   const ctx = { sessionId: "main-chat", cwd: "/cwd", branch: () => [] };
   const setPageReaderSandboxForTest = (box: (() => unknown) | null) => installPageReaderSandbox(box ? async () => box() as never : null);
   const tmpDir = join(process.env.PI_CODING_AGENT_DIR!, "session-tmp");
-  const policy = (hidden: string[]) => ({ on: true, policy: { hidden, tmpDir } }) as never;
+  // Hidden paths resolved, as the sandbox's resolvePolicy holds them (the reader checks the page's resolved path).
+  const policy = (hidden: string[]) => ({ on: true, policy: { hidden: hidden.map(canonicalize), tmpDir } }) as never;
   setPageReaderSandboxForTest(() => ({ on: false }));
   assert.ok((await read("A2", ctx)).includes(`File: ${file("A", 2)}\n`), "sandbox off");
   setPageReaderSandboxForTest(() => policy([join(process.env.PI_CODING_AGENT_DIR!, "auth.json")]));

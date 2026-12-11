@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { Duplex } from "node:stream";
 import { after, afterEach, test } from "node:test";
 import { CHAT_WIRE_PROTO, CHAT_WIRE_MIN_PROTO, DEFAULT_RUNTIME_SETTINGS, type ExitCause } from "../shared/chat-runtime-wire";
+import type { StartBoostCpu } from "./chat-host";
 
 const agentDir = mkdtempSync(join(tmpdir(), "sova-chat-host-router-"));
 process.on("exit", () => rmSync(agentDir, { recursive: true, force: true }));
@@ -19,7 +20,8 @@ mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 const cwd = join(agentDir, "cwd");
 mkdirSync(cwd, { recursive: true });
 
-const { ChatHostRouter } = await import("./chat-host");
+const { ChatHostRouter, NoProcess, workerStartError } = await import("./chat-host");
+const { SlowStartError, START_BUDGET_MS } = await import("./chat-runtime/start-budget");
 const { ChatRuntimeHost } = await import("./chat-runtime/host");
 const { Link, awaitFrame } = await import("./chat-runtime/link");
 const { FakeDriver } = await import("./chat-runtime/fake-driver");
@@ -107,10 +109,24 @@ afterEach(async () => {
 });
 
 type Connect = typeof import("./chat-runtime/link").connectLink;
+/** The agents' CPU as a start sees it, recorded instead of systemd (server/agent-cpu.ts boostStart & co). */
+function fakeCpu(): { cpu: StartBoostCpu; calls: string[]; resets: string[][] } {
+  const calls: string[] = [];
+  const resets: string[][] = [];
+  return {
+    calls,
+    resets,
+    cpu: {
+      boostStart: async (unit) => void calls.push(`boost ${unit}`),
+      endStartBoost: async (unit) => void calls.push(`end ${unit}`),
+      resetStartBoosts: async (units) => void resets.push([...units]),
+    },
+  };
+}
 /** `wrap`: the router's connect seen through it (a link that misbehaves). */
 /** `sup`: the supervisor's own knobs (its clock, idle time, exit wait). */
 /** `deps`: the router's test-only waits; `openTrail`: each in-process chat host's open trail. */
-function setup(o: { bun?: string | null; build?: string; gen?: { id: string; dir: string; live: boolean }; resumes?: ResumeCall[]; wrap?: (c: Connect) => Connect; sup?: { now?: () => number; idleMs?: number; exitWaitMs?: number }; later?: boolean; deps?: { bootWaitMs?: number; openWaitMs?: number; slowStartMs?: number }; openTrail?: ConstructorParameters<typeof ChatRuntimeHost>[0]["openTrail"] } = {}) {
+function setup(o: { bun?: string | null; build?: string; gen?: { id: string; dir: string; live: boolean }; resumes?: ResumeCall[]; wrap?: (c: Connect) => Connect; sup?: { now?: () => number; idleMs?: number; exitWaitMs?: number; cpuSeconds?: (pid: number) => number | null }; later?: boolean; deps?: { bootWaitMs?: number; openWaitMs?: number; slowStartMs?: number; startBudgetMs?: number; cpuSampleMs?: number; cpuWindowMs?: number }; openTrail?: ConstructorParameters<typeof ChatRuntimeHost>[0]["openTrail"]; cpu?: StartBoostCpu } = {}) {
   const driver = new FakeDriver();
   // Its own records and socket paths: a later router takes back only these units.
   const dir = mkdtempSync(join(agentDir, "sup-"));
@@ -160,7 +176,7 @@ function setup(o: { bun?: string | null; build?: string; gen?: { id: string; dir
   // every test: the real one would act on the shared in-flight markers.
   const resumes = o.resumes ?? [];
   const resumeCrashed = (path: string, since: number, _before: unknown, done?: () => void) => void resumes.push({ path, since, ...(done ? { done } : {}) });
-  const router = new ChatHostRouter(++epoch, o.build ?? "b1", { driver, connect: o.wrap ? o.wrap(connect) : connect, supervisor: { ...supervisor, ...o.sup }, bun: "bun" in o ? () => o.bun ?? null : anyBun, ...(o.gen ? { gen: o.gen } : {}), resumeCrashed, ...o.deps });
+  const router = new ChatHostRouter(++epoch, o.build ?? "b1", { driver, connect: o.wrap ? o.wrap(connect) : connect, supervisor: { ...supervisor, ...o.sup }, bun: "bun" in o ? () => o.bun ?? null : anyBun, ...(o.gen ? { gen: o.gen } : {}), resumeCrashed, ...(o.cpu ? { cpu: o.cpu } : {}), ...o.deps });
   made.routers.push(router);
   // The next server: a router over the same units (a restart), with a higher epoch.
   // `delayMs`: each of its connects takes that long first (a slow take-back).
@@ -171,6 +187,7 @@ function setup(o: { bun?: string | null; build?: string; gen?: { id: string; dir
       supervisor,
       bun: anyBun,
       resumeCrashed,
+      ...(o.cpu ? { cpu: o.cpu } : {}),
     });
     made.routers.push(next);
     return next;
@@ -887,10 +904,11 @@ const deathsOf = (t: { supervisor: { deathsFile(): string } }) =>
     .split("\n")
     .map((l) => JSON.parse(l) as { detail?: string });
 
-test("a start that never says ready: the server's log and the stopped chat's record name the step it was stuck in; the error is unchanged", async () => {
+test("a start that never says ready while its process lives is slow, not broken code: the step is logged, the person is told why, and no older code starts", async () => {
   let t: ReturnType<typeof setup>;
   t = setup({
-    deps: { bootWaitMs: 150 },
+    deps: { bootWaitMs: 150, cpuSampleMs: 5, cpuWindowMs: 0 },
+    sup: { cpuSeconds: () => Date.now() / 1000 }, // alive and using CPU: only slow
     wrap: () =>
       stuckRuntime(() => t.driver, {
         state: "booting",
@@ -903,16 +921,171 @@ test("a start that never says ready: the server's log and the stopped chat's rec
   const s = session();
   const { lines, result } = await routerLog(() => t.router.acquire(s.path, false));
   assert.equal(result.status, "rejected");
-  assert.equal((result as PromiseRejectedResult).reason.message, "This chat's process didn't start: it could not start its process (The chat process didn't answer (hello) in time.)");
+  const reason = (result as PromiseRejectedResult).reason as Error & { name?: string };
+  assert.equal(reason.name, "SlowStartError", "a live process out of budget is a slow start, never a failed process");
+  assert.match(reason.message, /^Its process was still starting after \d+ s\.$/);
   const said = lines.find((l) => l.includes(`${s.id}: not ready after`));
   assert.match(said ?? lines.join("\n"), /: not ready after \d+\.\d s; stuck in extensions start for 1\.\d s \(answered after \d+\.\d s\)$/);
+  // Its unit still runs: the slow start is stopped and recorded as the loss it is, never as broken code on older code.
   const detail = deathsOf(t).at(-1)?.detail ?? "";
   assert.match(detail, /^no hello: The chat process didn't answer \(hello\) in time\.; stuck in extensions start for 1\.\d s \(answered after \d+\.\d s\)$/);
 });
 
+test("a start whose link ends at once while its process lives is a failed process, not a slow start", async () => {
+  let t: ReturnType<typeof setup>;
+  // The hello never comes: the link is closed by the chat 10 ms in, its process still up.
+  t = setup({
+    deps: { cpuSampleMs: 5, cpuWindowMs: 0 },
+    sup: { cpuSeconds: () => Date.now() / 1000 },
+    wrap: () =>
+      (async (sock: string, opts: never) => {
+        const c = await (t.connect as unknown as (s: string, o: never) => Promise<{ link: InstanceType<typeof Link>; hello: object }>)(sock, opts);
+        setTimeout(() => c.link.close({ reason: "lost" }), 10);
+        return { link: c.link, hello: { ...c.hello, state: "booting" } };
+      }) as never,
+  });
+  const s = session();
+  const { result } = await routerLog(() => t.router.acquire(s.path, false));
+  assert.equal(result.status, "rejected");
+  const reason = (result as PromiseRejectedResult).reason as Error & { name?: string };
+  assert.notEqual(reason.name, "SlowStartError", "a quick link end is no slow start, whatever the CPU");
+  assert.match(reason.message, /This chat's process didn't start: it could not start its process/);
+});
+
+test("a live process that used no CPU while it never answered is not slow either: a process waiting on a lock is a failed start", async () => {
+  let t: ReturnType<typeof setup>;
+  t = setup({ deps: { bootWaitMs: 150, cpuSampleMs: 5, cpuWindowMs: 0 }, sup: { cpuSeconds: () => 1 }, wrap: () => stuckRuntime(() => t.driver, { state: "booting" }) });
+  const s = session();
+  const { result } = await routerLog(() => t.router.acquire(s.path, false));
+  assert.equal(result.status, "rejected");
+  const reason = (result as PromiseRejectedResult).reason as Error & { name?: string };
+  assert.notEqual(reason.name, "SlowStartError");
+  assert.match(reason.message, /This chat's process didn't start: it could not start its process/);
+});
+
+test("one deadline: a hello that says booting late gets only what is left of the 60 s, not a fresh boot wait", async () => {
+  let t: ReturnType<typeof setup>;
+  t = setup({
+    deps: { startBudgetMs: 400, bootWaitMs: 400, cpuSampleMs: 5, cpuWindowMs: 0 },
+    sup: { cpuSeconds: () => Date.now() / 1000 },
+    wrap: () =>
+      (async (sock: string, opts: never) => {
+        await new Promise((r) => setTimeout(r, 200)); // the socket answers 200 ms in, still booting
+        return (stuckRuntime(() => t.driver, { state: "booting" }) as unknown as (s: string, o: never) => Promise<unknown>)(sock, opts);
+      }) as never,
+  });
+  const s = session();
+  const t0 = Date.now();
+  const { result } = await routerLog(() => t.router.acquire(s.path, false));
+  const took = Date.now() - t0;
+  assert.equal(result.status, "rejected");
+  assert.equal(((result as PromiseRejectedResult).reason as Error & { name?: string }).name, "SlowStartError");
+  assert.ok(took >= 380 && took < 600, `failed at the one 400 ms deadline, not 200 + 400 (${took} ms)`);
+});
+
+test("one start budget: the socket gets all 60 s, and a late answer inside it is no caller's failure", async () => {
+  let retryForMs: number | undefined;
+  const t = setup({
+    wrap: (c) =>
+      ((sock: string, opts: never) => {
+        retryForMs = (opts as unknown as { retryForMs?: number }).retryForMs;
+        return c(sock, opts);
+      }) as never,
+  });
+  const s = session();
+  await t.router.acquire(s.path, false);
+  assert.equal(START_BUDGET_MS, 60_000, "the one value every start wait uses");
+  assert.ok(retryForMs !== undefined && retryForMs > START_BUDGET_MS - 1_000 && retryForMs <= START_BUDGET_MS, `a socket still loading its code may take what the one deadline has left (${retryForMs} of ${START_BUDGET_MS})`);
+});
+
+test("a process that ends before it answers fails at once, never after the start budget", async () => {
+  let t: ReturnType<typeof setup>;
+  // A socket that never answers: only the process's end can end this start.
+  t = setup({ wrap: () => (async () => new Promise(() => {})) as never });
+  const s = session();
+  const opening = t.router.acquire(s.path, false).then(
+    (h) => ({ ok: true as const, h }),
+    (err: Error) => ({ ok: false as const, err }),
+  );
+  for (let i = 0; i < 100 && t.driver.started.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+  assert.equal(t.driver.started.length, 1, "its start is in flight");
+  const t0 = Date.now();
+  t.driver.die(t.driver.started[0]!.unit);
+  const outcome = await Promise.race([opening, new Promise<null>((r) => setTimeout(() => r(null), 3_000))]);
+  assert.ok(outcome, "the start was answered, not left to the budget");
+  assert.ok(Date.now() - t0 < 3_000, `answered at once (${Date.now() - t0} ms), never 60 s`);
+  assert.equal(outcome.ok, false);
+  assert.match(outcome.ok ? "" : outcome.err.message, /This chat's process didn't start: it could not start its process \(its process ended before it answered\)/);
+  t.router.detach();
+});
+
+test("a starting unit gets a head start, and its usual weight back once its hello says ready", async () => {
+  const f = fakeCpu();
+  const t = setup({ cpu: f.cpu });
+  const s = session();
+  const h = await t.router.acquire(s.path, false);
+  const unit = t.driver.started[0]!.unit;
+  assert.deepEqual(f.calls, [`boost ${unit}`, `end ${unit}`], "boosted from its start, ended at ready");
+  assert.equal(h.where, "process");
+  t.router.detach();
+});
+
+test("a start that fails gives the head start back too (a process that ended, a slow hello)", async () => {
+  // Its process ends before it answers.
+  const dead = fakeCpu();
+  let deadT: ReturnType<typeof setup>;
+  deadT = setup({ cpu: dead.cpu, wrap: () => (async () => new Promise(() => {})) as never });
+  const deadOpen = deadT.router.acquire(session().path, false).catch((err: Error) => err);
+  for (let i = 0; i < 100 && deadT.driver.started.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+  deadT.driver.die(deadT.driver.started[0]!.unit);
+  await deadOpen;
+  const unit1 = deadT.driver.started[0]!.unit;
+  assert.deepEqual(dead.calls, [`boost ${unit1}`, `end ${unit1}`], "a dead process's start ends its head start");
+  // Its hello never says ready while it lives.
+  const slow = fakeCpu();
+  let slowT: ReturnType<typeof setup>;
+  slowT = setup({ cpu: slow.cpu, deps: { bootWaitMs: 100, cpuSampleMs: 5, cpuWindowMs: 0 }, sup: { cpuSeconds: () => Date.now() / 1000 }, wrap: () => stuckRuntime(() => slowT.driver, { state: "booting" }) });
+  await slowT.router.acquire(session().path, false).catch(() => {});
+  const unit2 = slowT.driver.started[0]!.unit;
+  assert.deepEqual(slow.calls, [`boost ${unit2}`, `end ${unit2}`], "a slow start ends its head start too");
+  deadT.router.detach();
+  slowT.router.detach();
+});
+
+test("a worker's failed start tells its agent the cause once, the hold once, and to try again shortly", async () => {
+  const slow = new SlowStartError("banner text", { chatId: "c", unit: "u", pid: 1, seconds: 60, answeredAfter: 0, stuck: null, holding: true, cores: 21 });
+  assert.equal(
+    workerStartError(slow, { step: "mr_1", max: 28, cores: 21 }).message,
+    "The worker's process did not start: it was still starting after 60 s. The merge queue is checking a branch, so agents get at most 21 cores. Try again shortly.",
+    "the hold clause once, never twice",
+  );
+  const dead = new NoProcess("its process ended before it answered");
+  assert.equal(workerStartError(dead, null).message, "The worker's process did not start: its process ended before it answered. Try again shortly.");
+  assert.equal(workerStartError(new Error("other"), null).message, "other", "anything else is its own error");
+});
+
+test("a server's start resets the head start of every chat it takes back", async () => {
+  const f = fakeCpu();
+  const t = setup({ cpu: f.cpu });
+  const s = session();
+  await t.router.acquire(s.path, false);
+  const unit = t.driver.started[0]!.unit;
+  t.router.detach();
+  const next = t.again();
+  try {
+    next.start();
+    await next.ready();
+    assert.equal(next.get(s.path)?.where, "process", "taken back");
+    assert.deepEqual(f.resets, [[unit]], "its unit's weight is set back at this server's start");
+  } finally {
+    next.detach();
+  }
+});
+
 test("a start on older code reports no step: the record says so", async () => {
   let t: ReturnType<typeof setup>;
-  t = setup({ deps: { bootWaitMs: 100 }, wrap: () => stuckRuntime(() => t.driver, { state: "booting" }) });
+  // Alive but using no CPU: not the slow-start rule, so the old failed start (no older code here).
+  t = setup({ deps: { bootWaitMs: 100 }, sup: { cpuSeconds: () => 0 }, wrap: () => stuckRuntime(() => t.driver, { state: "booting" }) });
   const s = session();
   const { lines, result } = await routerLog(() => t.router.acquire(s.path, false));
   assert.equal(result.status, "rejected");
@@ -920,17 +1093,51 @@ test("a start on older code reports no step: the record says so", async () => {
   assert.match(deathsOf(t).at(-1)?.detail ?? "", /; no step reported \(answered after \d+\.\d s\)$/);
 });
 
-test("an open that never answers: the server's log names the step the open was in; the error is unchanged", async () => {
+test("an open that never answers while the process lives and uses CPU is a slow start: no older code, and the head start lasts through the open", async () => {
+  const events: { what: string; at: number }[] = [];
+  const cpu = {
+    boostStart: async () => void events.push({ what: "boost", at: Date.now() }),
+    endStartBoost: async () => void events.push({ what: "end", at: Date.now() }),
+    resetStartBoosts: async () => {},
+  };
   let t: ReturnType<typeof setup>;
-  t = setup({ deps: { openWaitMs: 150 }, wrap: () => stuckRuntime(() => t.driver, { state: "ready", opening: [{ t: "boot", phase: "opening", step: "extensions start", stepMs: 0, totalMs: 300 }] }) });
+  t = setup({
+    cpu,
+    deps: { openWaitMs: 150, cpuSampleMs: 5, cpuWindowMs: 0 },
+    sup: { cpuSeconds: () => Date.now() / 1000 },
+    wrap: () => stuckRuntime(() => t.driver, { state: "ready", opening: [{ t: "boot", phase: "opening", step: "extensions start", stepMs: 0, totalMs: 300 }] }),
+  });
   const s = session();
+  const t0 = Date.now();
   const { lines, result } = await routerLog(() => t.router.acquire(s.path, false));
   assert.equal(result.status, "rejected");
-  assert.equal((result as PromiseRejectedResult).reason.message, "This chat's process didn't start: it did not open in its process (The chat process didn't answer (opened) in time.)");
+  const reason = (result as PromiseRejectedResult).reason as Error & { name?: string };
+  assert.equal(reason.name, "SlowStartError", "a live process using CPU whose open ran out is slow, never broken code");
+  assert.match(reason.message, /still starting after \d+ s/);
+  assert.equal(t.driver.started.length, 1, "one process, never a fallback start on older code");
+  assert.deepEqual(events.map((e) => e.what), ["boost", "end"], "the head start is given and ended");
+  assert.ok(events[1]!.at - t0 >= 130, `the head start lasted through the open wait (${events[1]!.at - t0} ms), not ended at ready`);
   assert.match(
     lines.find((l) => l.includes(`${s.id}: its open got no answer`)) ?? lines.join("\n"),
     /: its open got no answer after \d+\.\d s \(The chat process didn't answer \(opened\) in time\.\): stuck in extensions start for 0\.\d s$/,
   );
+});
+
+test("an open that never answers on a live process that used no CPU is still the old failed open: no older code here", async () => {
+  let t: ReturnType<typeof setup>;
+  t = setup({
+    deps: { openWaitMs: 150, cpuSampleMs: 5, cpuWindowMs: 0 },
+    sup: { cpuSeconds: () => 1 }, // alive but flat: waiting, not working
+    wrap: () => stuckRuntime(() => t.driver, { state: "ready", opening: [{ t: "boot", phase: "opening", step: "extensions start", stepMs: 0, totalMs: 300 }] }),
+  });
+  const s = session();
+  const { lines, result } = await routerLog(() => t.router.acquire(s.path, false));
+  assert.equal(result.status, "rejected");
+  const reason = (result as PromiseRejectedResult).reason as Error & { name?: string };
+  assert.notEqual(reason.name, "SlowStartError", "a process that used no CPU is a hang, not a slow start");
+  assert.equal(reason.message, "This chat's process didn't start: it did not open in its process (The chat process didn't answer (opened) in time.)");
+  assert.equal(t.driver.started.length, 1, "no older code exists here: nothing to start");
+  assert.match(lines.find((l) => l.includes(`${s.id}: it did not open in its process`)) ?? lines.join("\n"), /no older code to start it on/);
 });
 
 test("a chat's open names its steps in order, and its server hears them; a fast start adds no line to the server's log, a slow one adds one", async () => {

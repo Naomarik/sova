@@ -6,7 +6,15 @@ import { agentRoot, stateRoot } from "../state-root";
 import { loginKindsPin } from "../sync/logins-merge";
 import { PoolAgent, type CommitReply, type LendReply, type PoolPeer, type ReturnReply } from "./agent";
 import { parseDoc, type PoolDoc } from "./doc";
-import { sharesWith } from "../mesh/access";
+import { answerDenied, sharesWith } from "../mesh/access";
+
+/** A peer refused a pool call with `X-Sova-Mesh: denied`: it doesn't share logins with this host. */
+class PoolDenied extends Error {
+  constructor(readonly peerId: string) {
+    super(`${peerId} doesn't share logins with this host`);
+    this.name = "PoolDenied";
+  }
+}
 
 /**
  * The pool of Claude logins on the mesh (§app.claude-logins/pool). While the mesh is OFF nothing
@@ -44,6 +52,7 @@ function httpPeer(mesh: MeshApi, id: string): PoolPeer {
     });
     if (!res.ok) {
       await res.body?.cancel();
+      if (answerDenied(mesh, id, "sync.logins", res)) throw new PoolDenied(id);
       throw new Error(`${path}: HTTP ${res.status}`);
     }
     return (await res.json()) as T;
@@ -82,7 +91,15 @@ export function mountClaudePool(app: Hono, mesh: MeshApi, paths: PoolPaths = def
   const canHold = () => (loginKindsPin() ?? (mesh.settings().loginKinds === "api-keys" ? "api-keys" : "all")) !== "api-keys";
   // Each peer's last known up-state: onPeerUp, and every pool call's outcome (the 60 s exchange included).
   const upNow = new Map<string, boolean>();
-  const peerInfo = () => mesh.peers().map((p) => ({ id: p.id, label: p.label, up: upNow.get(p.id) === true }));
+  // Peers whose last pool call answered `denied` (they don't share logins with this host).
+  const deniedNow = new Set<string>();
+  const peerInfo = () => mesh.peers().map((p) => ({
+    id: p.id,
+    label: p.label,
+    up: upNow.get(p.id) === true,
+    ...(sharesWith(mesh, p.id, "sync.logins") ? {} : { shared: false }),
+    ...(deniedNow.has(p.id) ? { denied: true } : {}),
+  }));
   // The pool goes with the logins grant (§mesh.peers/grants): this host never borrows from, lends to
   // or gossips with a peer it doesn't share logins with, and to the pool that peer reads as away.
   const poolPeers = () => mesh.peers().filter((p) => sharesWith(mesh, p.id, "sync.logins"));
@@ -94,7 +111,7 @@ export function mountClaudePool(app: Hono, mesh: MeshApi, paths: PoolPaths = def
       stateDir: paths.stateDir(),
       self: () => mesh.self().id,
       selfLabel: () => mesh.self().label,
-      peers: () => poolPeers().map((p) => trackingPeer(httpPeer(mesh, p.id), upNow)),
+      peers: () => poolPeers().map((p) => trackingPeer(httpPeer(mesh, p.id), upNow, deniedNow)),
       peerInfo,
       defaultClaudeDir: paths.claudeDir(),
       canHold,
@@ -107,6 +124,7 @@ export function mountClaudePool(app: Hono, mesh: MeshApi, paths: PoolPaths = def
     current?.stop();
     current = null;
     upNow.clear();
+    deniedNow.clear();
   });
   mesh.onPeerUp((id) => {
     upNow.set(id, true);
@@ -114,7 +132,7 @@ export function mountClaudePool(app: Hono, mesh: MeshApi, paths: PoolPaths = def
     const peer = poolPeers().find((p) => p.id === id);
     if (!agent || !peer) return;
     // Pull what changed while it was away, then retry any step that waited for it.
-    void agent.syncWith(trackingPeer(httpPeer(mesh, id), upNow)).then(() => agent.tick());
+    void agent.syncWith(trackingPeer(httpPeer(mesh, id), upNow, deniedNow)).then(() => agent.tick());
   });
 
   const notFound = (c: Context) => c.json({ error: "Not found" }, 404);
@@ -180,6 +198,8 @@ export function mountClaudePool(app: Hono, mesh: MeshApi, paths: PoolPaths = def
     const pin = ((await body(c)) as { pin?: unknown } | undefined)?.pin;
     const known = [mesh.self().id, ...mesh.peers().map((p) => p.id)];
     if (pin !== null && (typeof pin !== "string" || !known.includes(pin))) return c.json({ error: "Expected { pin } naming a device, or null" }, 400);
+    const kept = agent.moveRefusal(c.req.param("id"), pin as string | null);
+    if (kept) return c.json({ error: kept }, 409);
     if (!agent.setPin(c.req.param("id"), pin as string | null)) return c.json({ error: "No such login in the pool" }, 404);
     void agent.tick();
     return c.json(agent.view(), 200, { "Cache-Control": "no-store" });
@@ -187,6 +207,8 @@ export function mountClaudePool(app: Hono, mesh: MeshApi, paths: PoolPaths = def
   app.post("/api/claude/pool/:id/return", (c) => {
     const agent = browser(c);
     if (agent instanceof Response) return agent;
+    const kept = agent.moveRefusal(c.req.param("id"));
+    if (kept) return c.json({ error: kept }, 409);
     if (!agent.askReturn(c.req.param("id"))) return c.json({ error: "That login is not held by any device" }, 409);
     void agent.tick();
     return c.json(agent.view(), 200, { "Cache-Control": "no-store" });
@@ -205,15 +227,18 @@ function testTimings(env: NodeJS.ProcessEnv = process.env): { idleMs?: number; q
   return { ...(idle ? { idleMs: idle } : {}), ...(cut ? { quickCutMs: cut, slowCutMs: cut } : {}), ...(tick ? { tickMs: tick } : {}) };
 }
 
-/** Record each call's outcome as the peer's up-state (for "Stuck on …"). */
-function trackingPeer(peer: PoolPeer, up: Map<string, boolean>): PoolPeer {
+/** Record each call's outcome as the peer's up-state (for "Stuck on …"), and whether it refused this host the logins grant. */
+function trackingPeer(peer: PoolPeer, up: Map<string, boolean>, denied: Set<string>): PoolPeer {
   const wrap = <A extends unknown[], R>(fn: (...a: A) => Promise<R>) => async (...a: A): Promise<R> => {
     try {
       const r = await fn(...a);
       up.set(peer.id, true);
+      denied.delete(peer.id);
       return r;
     } catch (err) {
-      up.set(peer.id, false);
+      // A `denied` answer is an answer: the peer is up, it only keeps its logins from this host.
+      up.set(peer.id, err instanceof PoolDenied);
+      if (err instanceof PoolDenied) denied.add(peer.id);
       throw err;
     }
   };

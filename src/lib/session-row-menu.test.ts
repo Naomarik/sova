@@ -142,6 +142,25 @@ test("a session on another host shows no extension rows: an extension is this ho
   assert.ok(drawMenu({ ...remote, row: row(session()) }, [tickets]).includes("File Issue"), "the same session on this host does");
 });
 
+test("on another host's row Move to Group… is off, saying why in the session list's words; this host's row is unchanged", () => {
+  const { noteHost, resetHosts, setMeshState } = mesh;
+  setMeshState({ enabled: true, self: { id: "desk", label: "", hostname: "desk" }, peers: [{ id: "mac", label: "MacBook", state: "up" } as never], sync: [], frontDoor: null });
+  try {
+    noteHost("/peer/sessions/g.jsonl", "mac");
+    const html = drawMenu({ row: row(session({ path: "/peer/sessions/g.jsonl" })), ctx: ctx(), archive: null });
+    const item = /<[^>]*aria-label="Move “Fix the build” into a group"[^>]*>/.exec(html)?.[0] ?? "";
+    const reason = "Groups hold this host's sessions only. That one lives on MacBook.";
+    assert.match(item, /aria-disabled="true"/);
+    assert.ok(item.includes(`title="${reason}"`), item);
+    assert.ok(html.includes(`<span class="popover-item-desc">${reason}</span>`), "said before the press");
+    const want = JSON.parse(readFileSync(SNAPSHOT, "utf8")) as Record<string, string>;
+    assert.equal(drawMenu(CASES.plain!), want.plain, "this host's row: exactly the snapshot");
+  } finally {
+    setMeshState(null);
+    resetHosts();
+  }
+});
+
 test("extension rows come after every one of Sova's items, one group per extension, headed by its title", () => {
   const html = drawMenu(CASES.plain!, [tickets, notes]);
   assert.deepEqual(labels(html), ["Session Details", "Open Subagents", "Rename…", "Regenerate Title", "Reset to Original Title", "Move to Group…", "Archive", "Copy Path", "File Issue", "Pin Note"]);

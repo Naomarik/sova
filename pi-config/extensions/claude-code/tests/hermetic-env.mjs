@@ -33,7 +33,7 @@ fs.mkdirSync(path.join(home, ".pi", "agent"), { recursive: true, mode: 0o700 });
 process.env.HOME = home;
 process.env.USERPROFILE = home;
 // Everything under test resolves the home through os.homedir(). A runtime where it ignores the HOME
-// just set (Bun 1.4.2) would point every "throwaway" path at the real home: refuse to run at all.
+// just set (Bun 1.4.2–1.4.4) would point every "throwaway" path at the real home: refuse to run at all.
 if (os.homedir() !== home) {
 	if (!inherited) fs.rmSync(root, { recursive: true, force: true });
 	throw new Error(`hermetic-env: os.homedir() is ${os.homedir()}, not the throwaway HOME ${home}. This runtime ignores an in-process HOME change, so the tests would touch the real home. Set HOME in the environment before the runtime starts: run Bun through \`pnpm test\` (scripts/run-tests.mjs).`);

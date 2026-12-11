@@ -30,7 +30,7 @@ export const TOOL_RUN_KINDS: readonly ToolRunKind[] = ["tool", "worker-wait"];
 /** Tools that wait on the calling session's own workers, by their name without a server prefix. */
 export const WORKER_WAIT_TOOLS: ReadonlySet<string> = new Set(["agent_wait"]);
 
-/** The Slim tools setting's folded agent tool (pi-config/extensions/subagents/slim.ts FOLD_AGENT_TOOL): its `wait` op waits too. */
+/** A main chat's folded agent tool (pi-config/extensions/subagents/slim.ts FOLD_AGENT_TOOL): its `wait` op waits too. */
 const FOLDED_WAIT = { tool: "agent_ops", op: "wait" } as const;
 
 /** A call's kind by its tool's name (and, for a folded call, its `op` argument): a wait on workers, or any other tool. */

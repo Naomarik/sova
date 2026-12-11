@@ -89,7 +89,8 @@ describe("sova_archive with worktrees: remove", () => {
       caps: () => DEFAULT_CAPS,
       session: async (ref: string) => sessions[ref] ?? null,
       attended: () => true,
-      worktrees: archiveWorktrees(async (path) => branches[path] ?? []),
+      // The service as it runs, but over a stand-in process list (none running): never this host's own processes.
+      worktrees: archiveWorktrees(async (path) => branches[path] ?? [], undefined, (d, p, exclude) => retireNow(d, p, exclude, { ...realRetireDeps(), processes: async () => [] })),
     } as unknown as OverseerToolHost;
     const tool = overseerTools(host, new TurnLimits()).find((t) => t.name === "sova_archive")!;
     const call = (params: Record<string, unknown>) =>

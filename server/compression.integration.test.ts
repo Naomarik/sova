@@ -39,11 +39,6 @@ const sessionPath = join(sessionsDir, "2026-09-28T00-00-00-000Z_01a0aaaa-0000-70
 
 const { app, server } = await import("./index");
 const { AUTH_COOKIE, sovaToken } = await import("./auth");
-// Whether a ws server here can negotiate permessage-deflate at all (not on Bun 1.4.2: docs/bun-quirks.md,
-// ws-deflate). Where it can't, the same requests must still deliver the snapshot whole, uncompressed.
-// Awaited before any test or hook is registered: a top-level await between registrations lets the
-// runner finish the tests so far and run `after` early.
-const deflate = await (await import("./runtime-quirks")).wsNegotiatesDeflate();
 // The real-socket requests below pass the main listener's gate as a browser would: with the cookie.
 const AUTH = { Cookie: `${AUTH_COOKIE}=${sovaToken()}` };
 if (!server.listening) await new Promise((r) => server.once("listening", r));
@@ -100,14 +95,6 @@ describe("WebSocket permessage-deflate", () => {
     const plain = await watchSnapshot(false, TAILSCALE);
     const deflated = await watchSnapshot(true, TAILSCALE);
     assert.equal(plain.extensions, "");
-    if (!deflate) {
-      // No deflate here: the offer is declined and the snapshot arrives whole, uncompressed.
-      assert.equal(deflated.extensions, "");
-      assert.deepEqual(deflated.msg, plain.msg);
-      assert.equal((deflated.msg as { items: TranscriptItem[] }).items.length, 40);
-      assert.ok(deflated.bytesRead > deflated.length, `uncompressed: read ${deflated.bytesRead} ≥ its ${deflated.length}-byte frame`);
-      return;
-    }
     assert.match(deflated.extensions, /^permessage-deflate/);
     assert.match(deflated.extensions, /server_no_context_takeover/);
     assert.match(deflated.extensions, /client_no_context_takeover/);
@@ -124,8 +111,7 @@ describe("WebSocket permessage-deflate", () => {
     const direct = await watchSnapshot(true);
     assert.equal(direct.extensions, "");
     assert.ok(direct.bytesRead > direct.length, "sent uncompressed");
-    // Where a ws server can't deflate (above), a proxied client gets no extension either.
-    const proxied = deflate ? /^permessage-deflate/ : /^$/;
+    const proxied = /^permessage-deflate/;
     assert.match((await watchSnapshot(true, { "X-Forwarded-For": "100.64.0.7" })).extensions, proxied);
     assert.match((await watchSnapshot(true, { "Tailscale-User-Login": "someone@example.com" })).extensions, proxied);
   });

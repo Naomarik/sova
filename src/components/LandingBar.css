@@ -57,7 +57,7 @@
   line-height: var(--lh-caption);
   color: var(--color-ink-muted);
 }
-.landing-count { flex: none; padding-block: 0; font-variant-numeric: tabular-nums; }
+.landing-count { flex: none; font-variant-numeric: tabular-nums; }
 .landing-chevron { flex: none; align-self: center; color: var(--color-ink-muted); transition: transform var(--dur-fast) var(--ease-standard); }
 .landing-chevron-open { transform: rotate(180deg); }
 

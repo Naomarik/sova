@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DesignBrief, DesignBriefQuestion, DesignSetup } from "../../shared/design";
-import { answerLine, coordinatorChangeLine, assetsOfRun, assetKindWord, briefStatus, imageUsed, kindChoices, parseShotWords, shotWordsToSave, pickIsRecommended, runScreenshots, screenUseOf, shotWordsText, usedCount, recommendedPick, setupLinks, stagedAnswers, startLabel, withLinkUse } from "./design-brief";
+import { answerLine, coordinatorChangeLine, assetsOfRun, assetKindWord, briefStatus, imageUsed, kindChoices, parseShotWords, shotWordsToSave, pickIsRecommended, picturesLine, runScreenshots, screenUseOf, shotWordsText, usedCount, recommendedPick, setupLinks, stagedAnswers, startLabel, withLinkUse } from "./design-brief";
 
 const q = (id: string, over: Partial<DesignBriefQuestion> = {}): DesignBriefQuestion => ({
   id,
@@ -185,4 +185,23 @@ test("a long role and feel are kept whole through the words editor: nothing is c
   const w = { feel, colors: [{ hex: "#8e88ff", role }] };
   assert.deepEqual(parseShotWords(shotWordsText(w)), w);
   assert.deepEqual(shotWordsToSave(shotWordsText(w).replace("Dense", "Quiet")), { feel: feel.replace("Dense", "Quiet"), colors: [{ hex: "#8e88ff", role }] });
+});
+
+test("the line under the brief's images says what each designer gets, what goes in words, and who reads no pictures", () => {
+  const seeing = { ref: "a/see", name: "See", design: true, coordinator: true, vision: true, route: "tool" as const };
+  const blind = { ref: "a/blind", name: "Blind", design: true, coordinator: false, vision: false, route: "tool" as const };
+  const two = [{ name: "Minimal", on: true }, { name: "Bold", on: true }];
+  const pics = (names: string[], words: string[] = []) => ({ names, words });
+  assert.equal(picturesLine(pics(["logo", "hero", "shot"]), setup({ models: [seeing], directions: two })), "3 pictures go to each designer.");
+  assert.equal(picturesLine(pics(["logo"]), setup({ models: [seeing] })), "1 picture goes to each designer.");
+  assert.equal(picturesLine(pics(["logo", "hero"], ["big"]), setup({ models: [seeing], directions: two })), "2 pictures go to each designer · 1 as a description, over the size limit.");
+  assert.equal(picturesLine(pics(["logo", "hero"], ["a", "b"]), setup({ models: [seeing, blind], directions: two })), "2 pictures go to each designer · 2 as descriptions, over the size limit · 2 designers read no pictures.");
+  assert.equal(picturesLine(pics(["logo"]), setup({ models: [seeing, blind] })), "1 picture goes to each designer · 1 designer reads no pictures.");
+  assert.equal(picturesLine(pics([], ["huge"]), setup({ models: [seeing] })), "Over the size limit, the image goes as a description.");
+  assert.equal(picturesLine(pics(["logo", "hero"]), setup({ models: [blind], directions: two })), "None of the 2 designers reads pictures, so all 2 images go as descriptions.");
+  assert.equal(picturesLine(pics(["logo"]), setup({ models: [blind] })), "The designer reads no pictures, so the image goes as a description.");
+  // Nothing kept, nothing worked out yet, or no design set up: no line.
+  assert.equal(picturesLine(pics([]), setup()), "");
+  assert.equal(picturesLine(undefined, setup()), "");
+  assert.equal(picturesLine(pics(["logo"]), setup({ directions: [] })), "");
 });

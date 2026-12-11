@@ -14,11 +14,12 @@ import { rowsOf } from "./transcript";
 export type InputAction = "playbook" | "review" | "picks" | "command" | "no-words" | "regenerate" | "pressed";
 
 // Exact words, each held to the function that composes it by message-input.test.ts: shared/playbooks.ts
-// playbookTurnText, src/lib/align-review.ts reviewRequestMessage, src/lib/align-picks.ts acceptAllMessage and
-// picksMessage, shared/transcript-cards.ts cardPickLine.
+// playbookTurnText, src/lib/align-review.ts reviewRequestMessage, src/lib/align-picks.ts acceptAllMessage,
+// goAheadMessage and picksMessage, shared/transcript-cards.ts cardPickLine.
 const PLAYBOOK_RE = /^Playbook: .+ — .+\nEvery relative path in this playbook is relative to that directory; read its files as the playbook directs\.\n/;
 const REVIEW_RE = /^al_\d+: run the adversarial \w+ review now \(align review, phase \w+\), whatever the rule says\.$/;
 const ACCEPT_ALL_RE = /^al_\d+: go with your recommendations for every open question, and go ahead\.$/;
+const GO_AHEAD_RE = /^al_\d+: go ahead\.$/;
 /** A slash command that left a message in the chat, as the file keeps it. */
 const COMMAND_RE = /^(?:\/[a-z][\w:-]*(?:\s|$)|<skill\b)/i;
 const PICK_LINE_RE = /^(?:al_\d+: (?:take your recommendation on [^\n]+\.(?: My answers: [^\n]+\.)?|my answers: [^\n]+\.)|cd_\d+: [^\n]+\.)$/;
@@ -33,7 +34,7 @@ export function inputActionOf(text: string): InputAction | null {
   if (COMMAND_RE.test(t)) return "command";
   if (PLAYBOOK_RE.test(t)) return "playbook";
   if (REVIEW_RE.test(t)) return "review";
-  if (ACCEPT_ALL_RE.test(t)) return "picks";
+  if (ACCEPT_ALL_RE.test(t) || GO_AHEAD_RE.test(t)) return "picks";
   const lines = t.split("\n").filter((l) => l.trim());
   return lines.length > 0 && lines.every((l) => PICK_LINE_RE.test(l.trim())) ? "picks" : null;
 }

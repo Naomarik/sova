@@ -116,8 +116,13 @@ says that it isn't.
 - **A background job** (§app/background-jobs) has left its chat's unit, so it is measured with its
   job unit's whole cgroup and charged through the job's record (`descendant`) to the chat that left
   it, as that worker of its parent session when a worker did, whether or not that chat is running.
-  It is never counted as escaped or unattributed, and it falls under Tools and work. The list of
-  running jobs is re-read at most every 10 s; a job's processes, every tick.
+  It is never counted as escaped or unattributed, and it falls under Tools and work. Running jobs
+  are listed from what Sova follows (else re-read at most every 10 s); a job's processes, every tick.
+- **The merge queue's checks** (§app.load-priority/checks) run outside the server's unit while the
+  agents' CPU ceiling is on, in `sova-checks.slice`. While the ceiling is on, on a server that can
+  place them there, that slice's whole cgroup, the scopes under it included, is measured every
+  tick as a group of its own, **Merge queue checks**, charged to no session and never counted as
+  escaped or unattributed; its processes fall under Tools and work.
 - **Sova's memory, four ways.** Every measured process falls in exactly one part, so the four
   add up to Sova's memory (`memory.total`): **Backend**, the server and its usage helper (the
   server's long-lived child running `server/usage-helper/main.ts`, which is never Not attributed);
@@ -157,6 +162,12 @@ button, focus returning to the opener. Under 768px the same markup is a sheet wi
   context line the RAM still available — swap (a ghost meter saying so when the machine has none;
   absent on macOS, which reports no per-process swap), CPU pressure, and the server's event-loop
   p99. Where no process can be listed, the memory meter is the server's own ("Server memory").
+  While a merge queue step holds the agents back (§app.load-priority/checks), a muted line under
+  the meters says so, the same line the Merge Queue's checking row shows (§app.merge-queue/view):
+  "Agents may use at most K cores while this runs.", K being the cores the hold leaves the agents,
+  three quarters of the agents' CPU limit, exactly ("21 cores" for 28, "0.75 cores" for 1). It
+  comes and goes with the readings: the first one after the hold is lifted has none. With the limit
+  off, or where it can't apply, no line shows.
 - **Sova memory, split.** Under the meters, one row of four figures that add up to Sova memory:
   **Backend** ("server and helper"), **Sova runtime** ("3 chats"), **Claude Code** ("2 CLIs") and
   **Tools and work**.
@@ -178,7 +189,8 @@ button, focus returning to the opener. Under 768px the same markup is a sheet wi
   process count, expanding to its heaviest tools), then its workers — backend, status, how long
   idle, process count, CPU%, memory, swap, and the same split in its caption ("runtime 120 MB ·
   Claude Code 150 MB") — each expanding to its heaviest descendants. After the sessions come
-  **Workers of no known session**, **Escaped processes** (under a unit: each with who it is
+  **Workers of no known session**, **Merge queue checks** ("under the agents' CPU limit", while any
+  runs there, §app.resource-monitor/attribution), **Escaped processes** (under a unit: each with who it is
   charged to, how, and its cwd) and **Not attributed**. A picked moment shows each group's total
   as that tick recorded it, without the parts. Idle workers are summed above the table ("2 idle workers hold 600 MB; 2
   working."). A heuristic match carries a **Guess** chip, its reason in the chip's title. Under
@@ -257,7 +269,11 @@ button, focus returning to the opener. Under 768px the same markup is a sheet wi
 - **The event loop never waits long:** `stat`, `statm` and `status` reads are synchronous into one reused
   buffer, in batches of 48 that yield between them. Reads that can hang on a stuck process (argv,
   environment, `cwd`) are asynchronous. The event-loop delay is sampled at 200 ms resolution: by the runtime's histogram where it measures
-  whole timer intervals, else by a timer-drift sampler (§app.server-runtime/quirks).
+  whole timer intervals, else by a timer-drift sampler (§app.server-runtime/quirks). Which one is
+  decided once, at start: a 10 ms histogram's first 20 samples, waited for up to 10 s, measure whole
+  intervals only if the quickest of them is at least half the interval, so a busy machine at start
+  can't pass a histogram that measures only lateness, which would read every delay under 200 ms as
+  0. Until it answers, and where it has no answer by then, the drift sampler is used.
 - **The stall recorder runs under this budget too** (§app.resource-monitor/stall-recorder). On the
   main thread it costs a beat a second and a JS sampler at 10 Hz, emptied every 30 s; its log and
   `/proc` reads are on a thread of its own, but for the one `exit` line, and it reads no `smaps` or
@@ -297,19 +313,28 @@ those modules load is recorded too, and can have no stacks: the sampler starts a
 - **What only a watched stall has.** The operations, RSS trail, CPU per thread and, on Linux, how
   the main thread spent the time (`class`: `spinning`, `starved` or `blocked`) come from the
   watchdog. A stall that ends before it looks gets a `stall` line from the main thread alone:
-  bounds, memory after and stacks. Where there is no `/proc` the watchdog has the board and RSS.
+  bounds, memory after and stacks. Where there is no `/proc` the watchdog has the board and RSS,
+  and on macOS the footprint.
 - **Stacks** are the commonest JS stacks of the stall, from the runtime's sampler at 10 Hz where the
   runtime has one, and they reach the log **only after the stall ends**: only the main thread can
   read them.
-- **A memory rung** is RSS reaching **3 GiB, then each doubling** (6, 12, 24, 48 GiB and on), read
-  once a second. One `memory` line names the rung with the climb behind it, and the main thread
-  answers with `memory-detail`: its heap, object types and stacks, when it is free to. RSS jumping
-  several rungs at once writes one line, naming the highest crossed; the ladder starts over when RSS is
-  under 2.25 GiB at least 10 minutes after the last crossing. At 3 GiB or more, `mem` follows each
-  5% move, at most one per 5 s.
+- **A memory rung** is the process's memory reaching **3 GiB, then each doubling** (6, 12, 24, 48
+  GiB and on), read once a second. That memory is RSS, except on macOS under Bun, where it is the
+  process's footprint, the figure Activity Monitor shows as Memory: what it holds in RAM plus what
+  macOS compressed or swapped out of it, so a server squeezed for memory still crosses its rungs.
+  Wherever the footprint can't be read it is RSS: for the whole run when the server starts under
+  Node or its first read fails (the `boot` line's `memoryFigure` says `footprint` or `rss`); a
+  read that fails on one tick keeps the last footprint read. One `memory`
+  line names the rung with the climb behind it, and the main thread answers with `memory-detail`:
+  its heap, object types and stacks, when it is free to. Memory jumping several rungs at once
+  writes one line, naming the highest crossed; the ladder starts over when it is under 2.25 GiB at
+  least 10 minutes after the last crossing. At 3 GiB or more, `mem` follows each 5% move, at most
+  one per 5 s. `memory` and `mem` lines carry both readings (`rssBytes`, and `footprintBytes` where
+  one was read); a stall's own figures and trail stay RSS.
 - **Also on the log:** `boot`, `head` (the commit), `hour` (one line per hour of uptime: beat
-  lateness p50, p99 and max, stalls, peak RSS), `shutdown` when the server's shutdown begins, and
-  `exit`, the process's last line, which the main thread writes itself.
+  lateness p50, p99 and max, stalls, peak RSS, and the footprint's peak where one was read),
+  `shutdown` when the server's shutdown begins, and `exit`, the process's last line, which the
+  main thread writes itself.
 - **The log is capped.** `<stateRoot>/stalls/stalls.jsonl` stops at **1 MiB** and moves to
   `stalls.1.jsonl`, replacing the older one, so about 2 MiB at most; only a final `exit` line can
   sit past 1 MiB, until the next write moves the file. A line stops at **32 KiB**:
@@ -330,7 +355,7 @@ those modules load is recorded too, and can have no stacks: the sampler starts a
   gets the same: there is one sampler per process, and the profiler keeps it. One attached later
   isn't noticed.
 - **The sampler stands down.** It stops for good, until the next start, when the main thread answers
-  a `memory` line naming 6 GiB or more, so RSS jumping past 6 GiB from under 3 GiB stops it at once.
+  a `memory` line naming 6 GiB or more, so memory jumping past 6 GiB from under 3 GiB stops it at once.
   A stall still delays that answer. Once it has stopped, a stall has no stacks.
 - **When it fails, the server goes on.** A watchdog that can't start, errors or exits stops the
   recorder: `failed`. A write that throws, as on a full disk, says `failed` for the rest of the run;
@@ -341,3 +366,26 @@ those modules load is recorded too, and can have no stacks: the sampler starts a
   figures come from the monitor's last tick, so during a stall they are as old as that tick; the
   record says how old. A received SIGTERM isn't seen, only the handler starting. A main thread that never
   comes back leaves the sampler's buffer growing, slowly and unemptied, with no measured figure.
+
+## §app.resource-monitor/idle-readout — What the server does while idle, as counts
+
+The server counts the background work it does, so that when its idle use creeps up the cause can be
+read off rather than hunted for. `GET /api/monitor/idle` answers the counts since the server's
+process started, never reset (read it twice and take the difference), with that process's own
+processor time:
+
+- **Session list:** how many times the list was built and handed out, how many listings a kept list
+  answered, how many rows were kept and how many built again, each build that kept no row by its
+  cause, and the session feed's comparisons and checks; which changes started a listing afresh, and
+  where in Sova's code each one that keeps no row came from.
+- **Helper programs:** every child process the server started, by program, by `git` and
+  `systemctl` subcommand, and by the line of Sova's code that started it.
+- **Re-reads:** bytes read by each named reader, and how many reads.
+- **Timers:** for each of the server's named periodic passes, how many times it did work.
+
+It reports **counts only**. Every name in it is fixed text from Sova's code or a place in Sova's own
+source, never a chat's title, path or content, a command line's arguments or a user's file name. It
+answers only on this machine: never to a linked machine (§mesh/peers), whatever it is granted.
+Reading it changes nothing and starts no list build. The counting is in memory: it adds no timer
+and no file, and starts again from zero when the server restarts. Nothing in the interface shows it,
+and it is no command in the catalogue: it is for you, and for an agent looking into a slow server.

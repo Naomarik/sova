@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, w
 import { join } from "node:path";
 import { designLabel, isDesignLabel, type DesignChatView, type DesignCoordinatorView, type DesignRecord, type DesignRun, type DesignRunPhase, DESIGN_ASK_ABOVE, DESIGN_BATCH_DEFAULT, DESIGN_BATCH_MAX, DESIGN_CONCURRENT } from "../../shared/design";
 import { agentRoot } from "../state-root";
+import type { DesignPicture } from "./pictures";
 
 interface DiskState {
   v: 1;
@@ -54,6 +55,11 @@ export interface DesignInternal {
   sentKeys?: string[];
   /** A design the Creative Director added with no parents: its first message is the launched brief, then its instructions. */
   fromBrief?: true;
+  /** A design added after Start: its own picture set, in order, in place of its run's. */
+  pictures?: DesignPicture[];
+  /** The images given to it by name: those named when it was made (design_new's images) and sent to it since
+      (design_send's). A fresh session of it, and a design made from it, gets them again. */
+  added?: string[];
 }
 
 export const designRoot = (): string => join(agentRoot(), "design");

@@ -1,8 +1,9 @@
 # §app/provider-keys — Provider keys in Settings → Accounts
 > Part of the Sova design spec · [overview](../design/overview.md)
 
-Settings → Accounts has one tab per provider: **Claude**, **OpenAI**, **Ollama Cloud**,
-**DeepSeek**, **Z.ai** and **Other provider**. Each tab answers one question: can Sova's chats
+Settings → Accounts has one tab per provider: **Claude**, **OpenAI**, **Antigravity** (only while
+its Experimental switch is on: no key, a status of Google's own program and its usage,
+§app.antigravity-provider/sign-in), **Ollama Cloud**, **DeepSeek**, **Z.ai** and **Other provider**. Each tab answers one question: can Sova's chats
 use this provider here, and with which key or sign-in. The Claude tab keeps the Claude logins
 (§app.claude-logins/accounts-tab) and the OpenAI tab the ChatGPT subscription sign-in
 (§app.openai-login/section), unchanged, each with a pay-as-you-go API key below them
@@ -17,14 +18,15 @@ show or remove one (§app.provider-keys/your-click).
 
 ## §app.provider-keys/tabs — The provider tabs
 
-- Accounts opens a row of provider tabs above its panel, in the order Claude, OpenAI, Ollama
-  Cloud, DeepSeek, Z.ai, Other provider. Each tab carries its status mark: the status chip's tone
+- Accounts opens a row of provider tabs above its panel, in the order Claude, OpenAI,
+  Antigravity (only while Settings → Experimental's Antigravity (Google) switch is saved on,
+  §app.antigravity-provider/sign-in), Ollama Cloud, DeepSeek, Z.ai, Other provider. Each tab carries its status mark: the status chip's tone
   (§app.provider-keys/key-tab) as a small dot, and for Claude and OpenAI their sign-ins' standing;
   the tab's accessible name says it in words ("DeepSeek: Connected").
 - On a phone (the folded sheet) the tabs are one row that scrolls sideways under a swipe, never
   wrapping, each with its status mark; the open tab scrolls into view.
 - Accounts opens on the provider tab last open in this browser (Claude the first time).
-- `#/settings/accounts/<provider>` (`claude`, `openai`, `ollama-cloud`, `deepseek`, `zai`,
+- `#/settings/accounts/<provider>` (`claude`, `openai`, `antigravity`, `ollama-cloud`, `deepseek`, `zai`,
   `other`) opens Settings at Accounts on that tab, as `#/settings/<tab>` does
   (§app.settings-dialog/outreach). The Mesh page's Claude login line opens the Claude tab.
 

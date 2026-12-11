@@ -4,6 +4,7 @@ import { ASK_KINDS, type AskKind, type DecisionProviderId, TURN_OUTCOMES, type T
 import type { Answer } from "./decide";
 import { stateRoot } from "./state-root";
 import { splitOut, withHome } from "./chat-homes/records";
+import { statStamp } from "./stamp-memo";
 
 /**
  * The per-turn outcomes (§app.decisions/attention-signals): every turn card's answers, kept by
@@ -62,7 +63,30 @@ function load(file: string): OutcomesFile {
   return { version: 1, sessions: withHome(data.sessions, "signals", FIELD) };
 }
 
+/** The server-wide file as last parsed, by its (mtime, size): read again only when another write moved it. */
+let held: { file: string; stamp: string; sessions: OutcomesFile["sessions"] } | null = null;
+
+/** A copy of `sessions` a caller may change: its own map and its own lists (the records are never changed in place). */
+const copyOf = (sessions: OutcomesFile["sessions"]): OutcomesFile["sessions"] => {
+  const out: OutcomesFile["sessions"] = Object.create(null);
+  for (const [id, list] of Object.entries(sessions)) out[id] = [...list];
+  return out;
+};
+
+/** The file's records: parsed once and held while its stamp stands. Each caller gets its own copy (it may change it). */
 function loadFile(file: string): OutcomesFile {
+  const stamp = statStamp(file);
+  if (stamp !== "-" && held?.file === file && held.stamp === stamp) return { version: 1, sessions: copyOf(held.sessions) };
+  const out = parseFile(file);
+  if (stamp !== "-") held = { file, stamp, sessions: copyOf(out.sessions) };
+  return out;
+}
+
+/** Parses of the server-wide file (tests, measurement). */
+export const turnOutcomesStats = { parsed: 0 };
+
+function parseFile(file: string): OutcomesFile {
+  turnOutcomesStats.parsed++;
   const out: OutcomesFile = { version: 1, sessions: Object.create(null) };
   try {
     const v = JSON.parse(readFileSync(file, "utf8"));
@@ -78,8 +102,8 @@ function loadFile(file: string): OutcomesFile {
   return out;
 }
 
-/** Nothing is held in memory: every read is of the files. A home's write that failed is logged (a background record),
-    and the server-wide file is left as it was. */
+/** The server-wide file is held parsed while its stamp stands (loadFile); the homes' records are read as withHome reads
+    them. A home's write that failed is logged (a background record), and the server-wide file is left as it was. */
 function write(file: string, data: OutcomesFile, only?: string): void {
   let split: { legacy: OutcomesFile["sessions"]; legacyChanged: boolean };
   try {
@@ -97,6 +121,9 @@ function writeFile(file: string, data: OutcomesFile): void {
     const tmp = `${file}.${process.pid}.tmp`;
     writeFileSync(tmp, JSON.stringify(data));
     renameSync(tmp, file);
+    // What this write left is what is held: no parse of it again.
+    const stamp = statStamp(file);
+    held = stamp === "-" ? null : { file, stamp, sessions: copyOf(data.sessions) };
   } catch (err) {
     console.warn("[turn-outcomes] write failed:", err instanceof Error ? err.message : String(err));
   }

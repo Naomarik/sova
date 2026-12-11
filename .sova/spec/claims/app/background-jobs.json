@@ -11,8 +11,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-07T03:59Z",
-      "source": "pi-session:01a1b2d6-bea7-73d4-9fe9-b82dc23ae834#98dba469"
+      "at": "2026-12-08T05:31Z",
+      "source": "pi-session:2336cfe9-1781-4aaf-9e21-56d6c36df1d5#40f01816"
     },
     "code": [
       "pi-config/extensions/subagents/job-store.ts",
@@ -26,7 +26,9 @@
       "scripts/chat-runtime-trial/run.mjs",
       "pi-config/extensions/subagents/wake-nudge-jobs.test.ts",
       "server/background-jobs-ends.test.ts",
-      "server/chat-runtime/trial-jobs-tj6.integration.test.ts"
+      "server/chat-runtime/trial-jobs-tj6.integration.test.ts",
+      "server/background-jobs-follow.test.ts",
+      "server/background-jobs-request.integration.test.ts"
     ],
     "evidence": "verified"
   },
@@ -38,9 +40,9 @@
       "§app.chat-processes/supervision"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-04T14:17Z",
-      "source": "pi-session:05fd96dc-df16-4b9a-83b9-6ddf700c2ffc#a22a19ea"
+      "by": "user",
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     },
     "code": [
       "server/background-jobs-capture.ts",
@@ -56,7 +58,10 @@
       "server/chat-runtime/trial-jobs-tj2.integration.test.ts",
       "server/chat-runtime/trial-jobs-tj4.integration.test.ts",
       "scripts/chat-runtime-trial/run.mjs",
-      "server/chat-runtime/trial-jobs-tj5.integration.test.ts"
+      "server/chat-runtime/trial-jobs-tj5.integration.test.ts",
+      "server/background-jobs-request.ts",
+      "server/background-jobs-request.test.ts",
+      "server/background-jobs-request.integration.test.ts"
     ],
     "evidence": "verified"
   },
@@ -67,9 +72,9 @@
       "§app.background-jobs/keeping"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-04T10:59Z",
-      "source": "pi-session:05fd96dc-df16-4b9a-83b9-6ddf700c2ffc#8ffa61c9"
+      "by": "user",
+      "at": "2026-12-08T05:31Z",
+      "source": "pi-session:2336cfe9-1781-4aaf-9e21-56d6c36df1d5#40f01816"
     },
     "code": [
       "pi-config/extensions/subagents/job-store.ts",
@@ -81,7 +86,8 @@
       "server/chat-runtime/trial-jobs-tj2.integration.test.ts",
       "scripts/chat-runtime-trial/run.mjs",
       "server/background-jobs-ends.test.ts",
-      "pi-config/extensions/subagents/wake-nudge-jobs.test.ts"
+      "pi-config/extensions/subagents/wake-nudge-jobs.test.ts",
+      "server/background-jobs-follow.test.ts"
     ],
     "evidence": "verified"
   },
@@ -136,9 +142,9 @@
       "§app.subagents-pane/tabs"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-04T11:02Z",
-      "source": "pi-session:05fd96dc-df16-4b9a-83b9-6ddf700c2ffc#a22a19ea"
+      "by": "user",
+      "at": "2026-12-09T14:38Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     },
     "code": [
       "src/components/BackgroundJobs.tsx",
@@ -156,7 +162,8 @@
       "src/lib/background-jobs.test.ts",
       "src/lib/background-jobs.browser.test.ts",
       "server/sessions-index-jobs.test.ts",
-      "src/lib/session-row.test.ts"
+      "src/lib/session-row.test.ts",
+      "src/lib/session-row.snapshot.json"
     ],
     "evidence": "verified"
   },

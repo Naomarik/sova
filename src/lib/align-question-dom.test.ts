@@ -69,6 +69,7 @@ const answer = (blocked: string | null) => ({
   tickBlocked: () => blocked,
   goBlocked: () => null,
   goWithRecommendations() {},
+  goAhead() {},
 });
 
 const draw = (ctx: unknown): string =>

@@ -8,7 +8,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { spawn, spawnSync } from "node:child_process";
+import { processFacts, setProcessFactsForTest } from "../process-facts/process-facts.ts";
 import {
 	ACCOUNTS_DEV_ENV, ClaudeLogins, LEASES_DIR_NAME, LEASE_STALE_MS, readLoginUse, DEFAULT_LIMIT_COOLDOWN_MS, SHARED_ENTRIES, accountsPath, claudeBaseEnv, claudeJsonPath,
 	defaultClaudeDir, deviceOrder, ensureLoginDir, groupByAccount, OWN_PROJECTS_DIR_NAME, OWN_DEFAULT_DIR_NAME, ownDefaultTarget, DEFAULT_LOGIN_ID,
@@ -524,22 +524,30 @@ test("classifier: one api_retry is not yet a failure, and the synthetic error me
 	assert.equal(d.isFailureMessage({ type: "assistant", message: { model: "claude-opus-5-5", content: [{ type: "text", text: "usage limit reached is a phrase" }] } }), false, "a real answer mentioning limits is an answer");
 });
 
-test("leases: a dead owner's lease counts only through a live claude on that login; a reused pid or a lease left unwritten counts for nothing", { skip: process.platform !== "linux" }, async () => {
+test("leases: a dead owner's lease counts only through a live claude on that login; a reused pid or a lease left unwritten counts for nothing", async () => {
 	const agentDir = fs.mkdtempSync(path.join(os.tmpdir(), "claude-accounts-leases-"));
 	const id = "l-1ea5e001";
 	const dir = loginDir(agentDir, id);
 	const leases = path.join(dir, LEASES_DIR_NAME);
 	fs.mkdirSync(leases, { recursive: true });
 	const now = Date.now();
-	const dead = spawnSync(process.execPath, ["-e", "0"]).pid!;
+	// No process is started: a pid no system hands out is the dead owner, and two live ones stand in, through the
+	// process facts, for its claude (this test's parent: named claude, on the login, started before the lease) and for
+	// an unrelated process its pid went to (this test's own).
+	const dead = 0x3fffffff;
+	const orphan = process.ppid;
+	const real = processFacts();
+	setProcessFactsForTest({
+		...real,
+		program: (pid) => (pid === orphan ? { comm: "/opt/claude/bin/claude", ageSec: 60 } : pid === process.pid ? { comm: "bun", ageSec: 1 } : null),
+		envOf: (pid) => (pid === orphan ? { CLAUDE_CONFIG_DIR: dir } : pid === process.pid ? { CLAUDE_CONFIG_DIR: path.join(agentDir, "another") } : null),
+	});
 	const lease = (owner: number, children: number[], at = now) =>
 		fs.writeFileSync(path.join(leases, `${owner}.json`), JSON.stringify({ v: 1, owner, users: 1, busy: 1, children, lastActiveAt: at, at }));
-	const orphan = spawn(process.execPath, ["-e", "setTimeout(() => {}, 20000)"], { env: { ...process.env, CLAUDE_CONFIG_DIR: dir }, stdio: "ignore" });
 	try {
-		await new Promise((r) => setTimeout(r, 100));
 		// The owner died, its claude runs on: the login is still in use, and that claude is the one to stop.
-		lease(dead, [orphan.pid!]);
-		assert.deepEqual(readLoginUse(agentDir, id), { inUse: true, busy: false, lastActiveAt: now, children: [orphan.pid] });
+		lease(dead, [orphan]);
+		assert.deepEqual(readLoginUse(agentDir, id), { inUse: true, busy: false, lastActiveAt: now, children: [orphan] });
 		// The owner died and its child's pid now belongs to another process (this test's): nothing.
 		lease(dead, [process.pid]);
 		assert.deepEqual(readLoginUse(agentDir, id), { inUse: false, busy: false, lastActiveAt: 0, children: [] });
@@ -550,7 +558,7 @@ test("leases: a dead owner's lease counts only through a live claude on that log
 		lease(process.pid, [], now);
 		assert.equal(readLoginUse(agentDir, id, undefined, now).busy, true, "a fresh lease of a live owner holds the login");
 	} finally {
-		orphan.kill();
+		setProcessFactsForTest(null);
 		fs.rmSync(agentDir, { recursive: true, force: true });
 	}
 });

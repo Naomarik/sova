@@ -14,7 +14,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join } from "node:path";
 import type { MergeLive, MergeRestart, MergeRestartPlan } from "../../shared/merge-queue";
 import { onlyVersionBumped, restartPlan } from "../restart-paths";
-import { type Proc, runProc } from "./copy";
+import type { Proc } from "./copy";
+import { runInLimit } from "./cpu-limit";
 import type { Git } from "./guard";
 import type { ProjectQueue } from "./queue";
 
@@ -44,7 +45,7 @@ export interface RestartDeps {
   runsAs: (unit: string) => Promise<boolean>;
   /** Restart `unit` a few seconds from now; null: scheduled, else why not (self-host.ts scheduleRestart). */
   schedule: (unit: string) => Promise<string | null>;
-  /** Run a command in the main checkout (default runProc, the process env). */
+  /** Run a command in the main checkout (default runInLimit: runProc under the agents' CPU limit while it is on; the process env). */
   run?: (argv: string[], cwd: string, timeoutMs: number) => Promise<Proc>;
   now?: () => number;
 }
@@ -170,7 +171,8 @@ async function dropRestartOutcome(q: RestartQueue, entry: string): Promise<void>
 
 /** merge.restart (see the file's comment). Never throws for what it finds: its outcome says it. */
 export async function restartSelf(q: RestartQueue, deps: RestartDeps): Promise<MergeRestart> {
-  const run = deps.run ?? ((argv, cwd, timeoutMs) => runProc(argv, { cwd, env: process.env as Record<string, string>, timeoutMs }));
+  // The install and page build run under the agents' CPU limit while it is on (cpu-limit.ts), as the checks do.
+  const run = deps.run ?? ((argv, cwd, timeoutMs) => runInLimit(argv, { cwd, env: process.env as Record<string, string>, timeoutMs, label: "build" }));
   if (deps.checkout() !== q.root) return { outcome: "nothing", why: `Sova doesn't run from ${q.root}: this project's merge thread restarts nothing` };
   const facts = q.restartFacts();
   if (facts.busy) return { outcome: "nothing", why: "something is queued or checking: another Idle follows" };

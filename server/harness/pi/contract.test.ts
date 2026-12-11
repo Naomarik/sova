@@ -904,6 +904,8 @@ describe("pi contract", () => {
     put("repo/sub/CLAUDE.md");
     put("repo/sub/AGENTS.override.md");
     symlinkSync(join(at, "repo"), join(at, "link"));
+    // A disk that ignores case (macOS's default) finds repo's AGENTS.MD under pi's first-listed name, AGENTS.md.
+    const upper = existsSync(join(at, "repo", "AGENTS.md")) ? "AGENTS.md" : "AGENTS.MD";
     const listed = async (cwd: string) => {
       const seen: string[][] = [];
       const loader = new DefaultResourceLoader({ cwd, agentDir: join(at, "agent"), noExtensions: true, noSkills: true, agentsFilesOverride: (base: { agentsFiles: { path: string }[] }) => (seen.push(base.agentsFiles.map((f) => f.path)), base) } as never);
@@ -916,12 +918,12 @@ describe("pi contract", () => {
     };
     assert.deepEqual(
       await listed(join(at, "repo", "sub")),
-      [join(at, "agent", "AGENTS.md"), join(at, "AGENTS.md"), join(at, "repo", "AGENTS.MD"), join(at, "repo", "sub", "AGENTS.override.md")],
+      [join(at, "agent", "AGENTS.md"), join(at, "AGENTS.md"), join(at, "repo", upper), join(at, "repo", "sub", "AGENTS.override.md")],
       "the agent dir's first, then every folder up to the root, outermost first, each its first name",
     );
     assert.deepEqual(
       await listed(join(at, "link", "sub")),
-      [join(at, "agent", "AGENTS.md"), join(at, "AGENTS.md"), join(at, "link", "AGENTS.MD"), join(at, "link", "sub", "AGENTS.override.md")],
+      [join(at, "agent", "AGENTS.md"), join(at, "AGENTS.md"), join(at, "link", upper), join(at, "link", "sub", "AGENTS.override.md")],
       "a linked cwd is walked as typed, never by its real path",
     );
     // A nested linked worktree, as git writes it: its .git file names a git dir whose commondir is the main checkout's.
@@ -1568,6 +1570,49 @@ describe("pi contract", () => {
     } finally {
       lockfile.lock = lock;
     }
+  });
+
+  test("P54 no-retry-no-compaction: pi auto-retries a retryable error after asking getRetrySettings and compacts by getCompactionSettings(model); with both getters answering off for an antigravity-cli session there is one request, no auto_retry_start, and other providers keep both", async () => {
+    const { noRetryOnAntigravity } = await import("./antigravity.ts");
+    /** One prompt on `provider`, whose every request fails with a retryable error: provider calls, retries, compaction. */
+    const run = async (provider: string, patch: boolean) => {
+      const runtime = await ModelRuntime.create({ authPath: join(dir, `p54-${provider}-${patch}-auth.json`), modelsPath: null, refreshOnCreate: false });
+      let calls = 0;
+      const streamSimple = (model: any) => {
+        calls++;
+        const stream = pi.ai.createAssistantMessageEventStream();
+        const usage = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalTokens: 0, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } };
+        const message = { role: "assistant", content: [], api: model.api, provider: model.provider, model: model.id, usage, stopReason: "error", errorMessage: "503 Service Unavailable: overloaded", timestamp: Date.now() };
+        queueMicrotask(() => (stream.push({ type: "start", partial: message }), stream.push({ type: "error", reason: "error", error: message }), stream.end(message)));
+        return stream;
+      };
+      runtime.registerProvider(provider, {
+        name: provider, baseUrl: "http://127.0.0.1:9", apiKey: "stub", api: `${provider}-api`, streamSimple,
+        models: [{ id: "m", name: "m", input: ["text"], reasoning: false, contextWindow: 100_000, maxTokens: 1_000, cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 } }],
+      } as never);
+      const settingsManager = SettingsManager.inMemory({ retry: { enabled: true, maxRetries: 2, baseDelayMs: 1, maxAgentDelayMs: 5 } } as never);
+      const cwd = join(dir, `p54-${provider}-${patch}`);
+      mkdirSync(cwd, { recursive: true });
+      const resourceLoader = new DefaultResourceLoader({ cwd, agentDir: dir, settingsManager });
+      await resourceLoader.reload();
+      const { session } = await createAgentSession({ cwd, agentDir: dir, modelRuntime: runtime, model: runtime.getModel(provider, "m"), sessionManager: SessionManager.inMemory(cwd), settingsManager, resourceLoader, noTools: "builtin" as const });
+      if (patch) noRetryOnAntigravity(settingsManager, () => session.model);
+      let retries = 0;
+      session.subscribe((e: any) => {
+        if (e.type === "auto_retry_start") retries++;
+      });
+      await session.bindExtensions({});
+      await session.prompt("hello").catch(() => undefined);
+      const compaction = settingsManager.getCompactionSettings(session.model as never).enabled;
+      session.dispose();
+      return { calls, retries, compaction };
+    };
+    const control = await run("antigravity-cli", false);
+    assert.ok(control.retries >= 1 && control.calls >= 2, `fixed?: pi no longer retries a 503 on its own (${JSON.stringify(control)}); the retry half may go`);
+    assert.equal(control.compaction, true, "the control: compaction is on by default");
+    assert.deepEqual(await run("antigravity-cli", true), { calls: 1, retries: 0, compaction: false }, "an Antigravity chat: one request, no retry, no compaction");
+    const other = await run("faux-other", true);
+    assert.ok(other.retries >= 1 && other.compaction, `any other provider keeps both: ${JSON.stringify(other)}`);
   });
 
   test("P49 session-id-in-file-name: create, an id minted in memory, and forkFrom name the file <timestamp>_<id>.jsonl in the folder given, the id being the header's, and touch no other folder", () => {

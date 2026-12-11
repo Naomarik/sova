@@ -110,7 +110,9 @@ granted both settings and sessions (§mesh.sync/categories), and the settings sw
 hosts, each passing on what it took at its next exchange with that peer (its 5-minute reconcile, the
 peer coming back up, or a settings save), so the page warns that a category can reach the peer through any other host that shares it
 with that peer. The Claude login pool (§app.claude-logins/pool) goes with the logins grant: a peer
-without it neither borrows from nor lends to this host, and to that peer this host reads as away.
+without it neither borrows from nor lends to this host, and each reads the other as not shared:
+none can ask the other for a login it holds. The Sync logins switch says how many of the pool's
+logins the peer holds and that they can't be asked back while it is off (§mesh.ui/page).
 
 Defaults:
 - With no `mesh-access.json`, and for any peer the file doesn't list, a peer has `full`, exactly

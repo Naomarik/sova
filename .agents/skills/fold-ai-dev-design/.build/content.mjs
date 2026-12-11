@@ -398,7 +398,7 @@ const SPECS = {
     head: ['Step', 'Size', 'Line height', 'Usage'],
     rows: [['display-xl', 'Page title. One per page.'], ['display-l', 'Section opener.'], ['heading-m', 'Card group heading, modal title.'],
            ['heading-s', 'Card title, list section header.'], ['body', 'Everything else.'], ['caption', 'Metadata, hints, timestamps.'],
-           ['mono', 'IDs, paths, diffs, counts.'], ['micro', 'Eyebrow labels and chips only. Never a sentence.']]
+           ['mono', 'IDs, paths, diffs, counts.'], ['micro', 'Eyebrow labels only. Never a sentence. Chip text is its own size, set by `.chip`.']]
       .map(([n, u]) => [`\`${n}\``, `\`${token(`--fs-${n}`)}\``, `\`${token(`--lh-${n}`)}\``, u]),
     prose: [
       `**Weights:** regular \`${token('--fw-regular')}\` · medium \`${token('--fw-medium')}\` · semibold \`${token('--fw-semibold')}\` · display \`${token('--fw-display')}\` (display sizes only). Nothing else is on-system.`,
@@ -410,7 +410,7 @@ const SPECS = {
   spacing: {
     head: ['Token', 'Value', 'Band'],
     rows: [...[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => [`\`--space-${n}\``, `\`${token(`--space-${n}`)}\``,
-             n === 1 ? 'Inside a control: icon to label, chip padding'
+             n === 1 ? 'Inside a control: icon to label'
            : n <= 5 ? 'Product surfaces — gaps, padding, rows'
            : n === 6 ? 'Section breaks (`hr` margin)'
            : 'One idea on the screen only — an empty state']),

@@ -2,7 +2,7 @@
   "§app.claude-logins/accounts-tab": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "src/components/AccountsSettings.tsx",
       "src/components/SettingsDialog.tsx",
@@ -25,16 +25,19 @@
       "server/settings-limits-parity.test.ts",
       "src/components/form/index.tsx",
       "src/components/ProviderKeys.tsx",
-      "pi-config/extensions/subagents/builtin-profiles.ts"
+      "pi-config/extensions/subagents/builtin-profiles.ts",
+      "server/claude-pool/agent.ts",
+      "server/claude-pool/agent.test.ts",
+      "server/claude-pool/doc.ts"
     ],
     "requires": [
       "§app.claude-logins/add-remove",
       "§app.claude-logins/device-order"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "by": "user",
+      "at": "2026-12-09T20:16Z",
+      "source": "pi-session:0d7961e5-2c36-4c4e-b925-c62b2d0545a1#1fba05d6"
     }
   },
   "§app.claude-logins/active-login": {
@@ -60,9 +63,9 @@
       "pi-config/extensions/usage-status/fetch.test.ts"
     ],
     "agreed": {
-      "by": "omar (user)",
-      "at": "2026-10-27T08:43Z",
-      "source": "pi-session:1ae40f4c-6da9-448a-b26b-9a1e99076f16#db36b4af"
+      "by": "user",
+      "at": "2026-12-09T20:16Z",
+      "source": "pi-session:0d7961e5-2c36-4c4e-b925-c62b2d0545a1#1fba05d6"
     }
   },
   "§app.claude-logins/add-remove": {
@@ -83,7 +86,12 @@
       "scripts/fake-claude.mjs",
       "server/claude-pool/agent.ts",
       "server/app.ts"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-08T03:54Z",
+      "source": "pi-session:922ec1cd-d402-4228-afba-7a88c582c064#3af1c479"
+    }
   },
   "§app.claude-logins/borrow-return": {
     "kind": "behavior",
@@ -104,12 +112,15 @@
       "server/claude-pool/pool-test-fixtures.ts",
       "server/claude-pool/agent.integration.test.ts",
       "scripts/claude-pool-e2e/run.mjs",
-      "scripts/fake-claude.mjs"
+      "scripts/fake-claude.mjs",
+      "server/claude-pool/doc.ts",
+      "server/claude-pool/doc.test.ts",
+      "shared/protocol.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-10-24T04:43Z",
-      "source": "pi-session:7f908742-ede6-496f-8c6c-d2b6a83e2aa5#8fa54616"
+      "by": "user",
+      "at": "2026-12-09T20:16Z",
+      "source": "pi-session:0d7961e5-2c36-4c4e-b925-c62b2d0545a1#1fba05d6"
     }
   },
   "§app.claude-logins/cli-status": {
@@ -295,8 +306,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-24T11:20Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+      "at": "2026-12-09T20:16Z",
+      "source": "pi-session:0d7961e5-2c36-4c4e-b925-c62b2d0545a1#1fba05d6"
     }
   },
   "§app.claude-logins/macos-keychain": {
@@ -332,12 +343,16 @@
       "src/lib/claude-pool.ts",
       "src/lib/claude-pool.test.ts",
       "server/claude-pool/pool-test-fixtures.ts",
-      "server/claude-pool/agent.integration.test.ts"
+      "server/claude-pool/agent.integration.test.ts",
+      "server/claude-pool/creds.ts",
+      "server/claude-pool/doc.ts",
+      "server/claude-pool/doc.test.ts",
+      "server/claude-pool/journal.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-05T17:58Z",
-      "source": "pi-session:01a1ac90-4675-77e8-b78d-582f796d19ae#e68fe904"
+      "at": "2026-12-09T20:15Z",
+      "source": "pi-session:0d7961e5-2c36-4c4e-b925-c62b2d0545a1#1fba05d6"
     }
   },
   "§app.claude-logins/migration": {
@@ -375,8 +390,14 @@
       "server/claude-pool/agent.integration.test.ts",
       "scripts/claude-pool-e2e/run.mjs",
       "server/app.ts",
-      "server/claude-pool/doc.test.ts"
-    ]
+      "server/claude-pool/doc.test.ts",
+      "shared/wire-areas.json"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T20:15Z",
+      "source": "pi-session:0d7961e5-2c36-4c4e-b925-c62b2d0545a1#1fba05d6"
+    }
   },
   "§app.claude-logins/project-login": {
     "kind": "behavior",
@@ -554,12 +575,15 @@
       "server/claude-pool/agent.test.ts",
       "server/claude-pool/pool-test-fixtures.ts",
       "server/claude-pool/agent.integration.test.ts",
-      "src/lib/claude-login.test.ts"
+      "src/lib/claude-login.test.ts",
+      "src/lib/claude-pool.ts",
+      "src/lib/claude-pool.test.ts",
+      "server/claude-login-state.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-24T11:20Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+      "at": "2026-12-09T20:16Z",
+      "source": "pi-session:0d7961e5-2c36-4c4e-b925-c62b2d0545a1#1fba05d6"
     }
   },
   "§app.claude-logins/switch-queue": {
@@ -578,8 +602,14 @@
       "src/components/Composer.tsx",
       "server/claude-login-state.test.ts",
       "src/components/ChatView.tsx",
-      "src/design/base.css"
-    ]
+      "src/design/base.css",
+      "shared/wire-areas.json"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T20:16Z",
+      "source": "pi-session:0d7961e5-2c36-4c4e-b925-c62b2d0545a1#1fba05d6"
+    }
   },
   "§app/claude-logins": {
     "kind": "surface",

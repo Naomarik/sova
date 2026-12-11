@@ -64,12 +64,15 @@ ordinary chat you can talk to.
 The release commit goes through the merge queue first in line. It runs the project's usual checks,
 then the checks the release settings add, and lands on the main branch **without a push**. A
 failed check holds Publish: the chat fixes it with a new commit, or you cancel the release. Nothing overrides
-a failed check.
+a failed check. A release skips none of the checks it runs; it leaves out only the release checks you
+turned off at Start, and a leak check of the project's own while its scan for private names and
+secrets is off.
 
 ## Publish
 
 Once every step before it is done or skipped, the checks passed, the notes are written and the
-version is set, the release reads **Ready to publish** and Needs you lists it. **Publish**, after a
+version is set (and, for a project that pushes with its scan set to names and secrets, its private
+names are set up), the release reads **Ready to publish** and Needs you lists it. **Publish**, after a
 confirm, does it all or nothing: it makes the numbered tag at the release commit with the notes as
 its message, moves the channel (such as `stable`) to it, and pushes the main branch, the tag and the
 channel to `origin` in one step. A project with no `origin` tags and moves its channel on this

@@ -12,13 +12,14 @@
 
 .share-people { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
 .share-person { gap: var(--space-1); padding-inline-end: var(--space-1); }
-/* The chip's remove control: a 44px target around a small mark, drawn inside the chip's height. */
+/* The chip's remove control: a 44px target around a small mark, drawn inside the chip's 14px
+   inner height (28px less 7px above and below). */
 .share-person-remove {
   display: inline-grid;
   place-items: center;
   width: 28px;
   height: 28px;
-  margin: -6px -2px -6px 0;
+  margin: -7px -2px -7px 0;
   padding: 0;
   border: 0;
   border-radius: var(--r-full);

@@ -73,7 +73,7 @@ export function projectHold(projectId: string, ref: string): Hold | undefined {
  */
 export function heldAttention(): AttentionItem[] {
   const out: AttentionItem[] = [];
-  const projects = new Map(listProjects().map((p) => [p.id, p]));
+  const projects = new Map(listProjects({ icons: false }).map((p) => [p.id, p]));
   for (const engine of openEngineIds()) {
     for (const h of engineHeldActs(engine)) {
       const p = projects.get(h.projectId);

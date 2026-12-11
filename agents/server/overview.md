@@ -33,7 +33,7 @@ watcher, the price seed and the share listener. The pi harness boundary has its 
 - `sova-runtime.service` lives in `~/.config/systemd/user/` (`Restart=always`). Its ExecStart is
   `scripts/start-server.sh` (Bun); `node --import tsx server/index.ts` on a unit not yet switched.
   Without a watcher, the process keeps the code it loaded at start.
-- Chats, workers (pi or claude-code, from agent_spawn/team_create), team members and hidden chats run
+- Chats, workers (pi or claude-code, from the spawn and team-create ops), team members and hidden chats run
   in processes of their own (§app/chat-processes) and keep running through a restart; the webapp
   reconnects. A permanent stop of the server doesn't stop them either: each exits on its own once it
   has been idle with no server for its idle time. To stop them for good (a teardown, a removed install),
@@ -43,7 +43,11 @@ watcher, the price seed and the share listener. The pi harness boundary has its 
   the launchd example in docs/running-as-a-service.md), and every restart rule holds. Its restart is
   `launchctl kickstart -k gui/$(id -u)/sova-runtime`; the `apply` verb of the adopted slot 0 runs it 3 s later
   from a process detached from the server (the Running Copies tab offers no Apply). `sova-project apply` of Sova's own slot 0 is refused. Pid and state: `launchctl print gui/$(id -u)/sova-runtime`; start time:
-  `ps -o lstart= -p <pid>`; log: `~/Library/Logs/sova-runtime.log`.
+  `ps -o lstart= -p <pid>`; log: `~/Library/Logs/sova-runtime.log`. Each server log line starts with its UTC
+  time (`server/log-time.ts`) wherever its stream isn't systemd's journal, which stamps lines itself (the fd is
+  compared with `JOURNAL_STREAM`, which a child of a unit inherits).
+- A server log line that can repeat many times a second (a mesh listener failing in a loop) goes through
+  `server/repeat-log.ts`: written once, then once a minute with how many times it came.
 - The claude-code bridge's `globalThis` singleton is a `Symbol.for` registry entry in each chat's
   process: a chat gets a bridge from new code only when it reloads onto that code.
 
@@ -57,13 +61,13 @@ its restart): [agents/extensions/overview.md](../extensions/overview.md).
 
 ### Runtime: Bun; Node on request
 
-The server runs on Bun (`bun server/index.ts`, Bun 1.4.2, pinned in `mise.toml`), and on Node
+The server runs on Bun (`bun server/index.ts`, Bun 1.4.4, pinned in `mise.toml`), and on Node
 (`node --import tsx server/index.ts`) only when asked for. One module decides,
 `server/runtime-choice.ts` (node builtins only, run as a plain `node` script by the launcher).
 
 - **See what runs:** `GET /api/health` → `runtime: {name, version, chosen}`: `name` is this process
   (`process.versions.bun`), `chosen` what the environment asked for at its start. The start log line
-  names it too (`sova server on http://… (bun 1.4.2)`).
+  names it too (`sova server on http://… (bun 1.4.4)`).
 - **Asking for Node:** `SOVA_RUNTIME=node` in the environment, or `--node` as the launcher's first
   argument (it then sets `SOVA_RUNTIME=node`). Anything else = Bun. No setting file and no Settings
   picker: a `runtime.json` in the state root is ignored.
@@ -92,8 +96,8 @@ The server runs on Bun (`bun server/index.ts`, Bun 1.4.2, pinned in `mise.toml`)
 - **Bun quirks:** the registry is `docs/bun-quirks.md` (each quirk's Bun version, upstream issue,
   workaround, canary and repro). Workarounds live only in `server/runtime-quirks.ts`, probe the
   behaviour and never name a runtime. Every WebSocket in `server/` is built with its
-  `cappedWebSocketServer` / `cappedWebSocket` (ws `maxPayload` and `handshakeTimeout` aren't enforced
-  on Bun; Sova enforces both itself). How tests run on Bun: [agents/testing/overview.md](../testing/overview.md).
+  `cappedWebSocketServer` / `cappedWebSocket` (each socket holds its `maxPayload` itself, whatever
+  ws does). How tests run on Bun: [agents/testing/overview.md](../testing/overview.md).
   A `mise.toml` change needs `mise trust <worktree>` again.
 - **Chat processes run without Bun's GC timer:** `chatEnv` puts `BUN_GC_TIMER_DISABLE=1` in each
   chat's environment (`server/chat-runtime/gc-timer.ts`; an idle chat spent most of its CPU on that
@@ -137,8 +141,8 @@ The server runs on Bun (`bun server/index.ts`, Bun 1.4.2, pinned in `mise.toml`)
 ### The stall recorder
 
 `server/stall-recorder*.ts` keeps the record of a long stall or a memory spike, for afterwards. It
-starts first (`server/stall-recorder-boot.ts` is `server/index.ts`'s first import, so it may import
-nothing heavy) and writes `<state root>/stalls/stalls.jsonl`, 1 MiB then rotated to `stalls.1.jsonl`;
+starts first (`server/stall-recorder-boot.ts` is `server/index.ts`'s first import after the log's clock,
+`server/log-time-boot.ts`, so it may import nothing heavy) and writes `<state root>/stalls/stalls.jsonl`, 1 MiB then rotated to `stalls.1.jsonl`;
 `/api/monitor`'s `stalls` is its last few records in a line each.
 
 - **Nothing on a stalled main thread runs**, so what must be seen during a stall is a thread's job
@@ -154,9 +158,44 @@ nothing heavy) and writes `<state root>/stalls/stalls.jsonl`, 1 MiB then rotated
 - **A name on the board is a route pattern or fixed text**, never a value from a request, session
   or file. `opTrack("name", fn)` names an operation; `opNote(name, bytes)` a large read or frame;
   `stallGauge(name, read)` a count read on the monitor's tick. Each is cheap and can't throw.
+- **The memory ladder weighs RSS, and on macOS under Bun the physical footprint** (`server/phys-footprint.ts`:
+  libSystem's `proc_pid_rusage` through `bun:ffi`, read by the watchdog), which counts what macOS compressed or
+  swapped out of the process; RSS leaves that out, so a Mac short of memory read 2 GB of RSS for an 11 GB server.
+  Where the footprint can't be read (Node, or a first read that fails) the ladder keeps RSS.
 - `SOVA_STALL_RECORDER=off` turns it off, `SOVA_STALL_STACKS=off` keeps it without the sampler.
 - The watcher follows imports, and `stall-recorder-worker.ts` is loaded by URL: the dev watcher
   doesn't restart on an edit to it alone.
+
+### The idle read-out (`server/idle-readout*.ts`)
+
+`GET /api/monitor/idle` answers what the server did while nobody asked, in counts since its start (never reset:
+read twice, take the difference): list builds and their causes, store bumps by kind and source line, the feed's
+diffs, every child process (by program, git/systemctl subcommand and the source lines that started it), bytes by
+named reader, and how often each named periodic pass did work. Read-only, counts only, no chat content; this
+machine's own door only (`classifyRequest`: `never`), no screen, no catalogue entry.
+
+- Child processes are counted with no help from the caller: `installSpawnCounter` (index.ts) wraps `Bun.spawn` and
+  `Bun.spawnSync`, which every `node:child_process` call reaches on Bun. `Bun.$` is not counted.
+- A periodic pass that did work calls `noteTimerWork("<name>")`; a named read `noteRead("<name>", bytes)`. Names are
+  string literals (`FixedName`), fixed text as on the stall recorder's board. pi-config code counts through
+  `globalThis[Symbol.for("sova.idle-readout.v1")]`, a no-op in a chat's process.
+- An idle timer's period goes through `idlePeriod(ms)`: the test knob `SOVA_IDLE_TICK_SCALE` shortens it for the
+  standing idle check (`server/idle-zero.integration.test.ts`, testing guide). Keep a new or reworked idle timer's
+  period through it.
+- Measuring: `node scripts/idle-measure.mjs` (a hermetic server on `scripts/idle-fixture.mjs`'s synthetic history;
+  CPU from /proc and the counters that moved, with no client, one feed client and one browser tab).
+
+### The list's read threads (`server/session-scan*.ts`)
+
+The session list reads each changed file in one pass (`session-scan.ts` `scanFile`: head, tail window,
+outline, align and worker marks), on a small pool of threads (`session-scan-pool.ts`; half the cores, 1
+to 4; `SOVA_LIST_SCAN_WORKERS=<n>`, `0` keeps every read on the main thread). Files under 64 KB, and
+grown files whose align scan holds stored entries, are read on the main thread; a thread that can't
+start or fails hands its reads to the main thread. `session-scan.ts` and what it imports stay pure (no
+state root, no stores: kept preview labels come in with the job). Its records must stay the old passes'
+byte for byte: `session-scan.test.ts` holds it to `session-scan.legacy.test.helper.ts`.
+- `session-scan-worker.ts` is loaded by URL, like the stall recorder's: restart the dev server by hand
+  after an edit to it alone.
 
 ### State files (`server/state-file.ts`)
 

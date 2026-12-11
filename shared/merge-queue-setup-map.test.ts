@@ -42,6 +42,7 @@ const EDITS: [string, Record<string, unknown>, SetupChange["stage"]][] = [
   ["how it lands", { ...base, squash: true }, "land"],
   ["the push", { ...base, push: false }, "push"],
   ["reuse", { ...base, reuse: false }, "copy"],
+  ["regenerated files added", { ...base, regenerate: { paths: ["gen/**"], run: ["node", "gen.mjs"] } }, "merge"],
 ];
 
 // Each field the screen draws for a check, and a definition edit that changes only it (id is the check itself: an
@@ -91,4 +92,23 @@ test("an addition read backwards is a removal", () => {
     assert.equal(setupChanges(a, b)[0]!.tag, "add", what);
     assert.equal(setupChanges(b, a)[0]!.tag, "remove", what);
   }
+});
+
+test("regenerated files (merge.regenerate): absent leaves the setup as it was; each part is one change on the merge stage, in words", () => {
+  const plain = setupMapOf(def(base), facts());
+  // A project that never set it keeps its setup version: no field, so the hash is the one it had.
+  assert.equal("regenerate" in plain, false);
+  const regen = { paths: ["gen/**"], run: ["node", "gen.mjs"] };
+  const a = setupMapOf(def({ ...base, regenerate: regen }), facts());
+  assert.deepEqual(a.regenerate, { paths: ["gen/**"], run: "node gen.mjs" });
+  assert.notEqual(a.hash, plain.hash);
+  assert.deepEqual(setupChanges(plain, a), [{ tag: "add", stage: "merge", name: "Regenerated files", detail: "A conflict only in gen/** settles itself: node gen.mjs rebuilds them" }]);
+  assert.deepEqual(setupChanges(a, plain), [{ tag: "remove", stage: "merge", name: "Regenerated files", detail: "Every conflict goes to the merge thread" }]);
+  const edits: [string, Record<string, unknown>, string][] = [
+    ["paths", { ...regen, paths: ["gen/**", "schema/*.json"] }, "gen/** → gen/**, schema/*.json"],
+    ["run", { ...regen, run: ["pnpm", "gen"] }, "node gen.mjs → pnpm gen"],
+  ];
+  for (const [what, edit, detail] of edits) assert.deepEqual(setupChanges(a, setupMapOf(def({ ...base, regenerate: edit }), facts())), [{ tag: "change", stage: "merge", name: "Regenerated files", detail }], what);
+  // Its time limit isn't drawn on the map: no change.
+  assert.deepEqual(setupChanges(a, setupMapOf(def({ ...base, regenerate: { ...regen, timeout: 600 } }), facts())), []);
 });

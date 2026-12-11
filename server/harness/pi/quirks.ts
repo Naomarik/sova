@@ -744,14 +744,28 @@ export const PI_QUIRKS: readonly PiQuirk[] = [
     name: "docs-section",
     kind: "semantic",
     relies:
-      "pi's system prompt carries its pointer to its own documentation as the prompt section named `docs` (BuildSystemPromptOptions.sections), built from getReadmePath, getDocsPath and getExamplesPath; a `docs` section an extension sets in the base options (P39) or a run's options replaces that text whole. Slim tools' fold form (foldPiDocs, through modeCtx) writes a shorter `docs` from the same three getters.",
+      "pi's system prompt carries its pointer to its own documentation as the prompt section named `docs` (BuildSystemPromptOptions.sections), built from getReadmePath, getDocsPath and getExamplesPath; a `docs` section an extension sets in the base options (P39) or a run's options replaces that text whole. Every main chat Sova hosts (the slim-tools flag) gets a shorter `docs` written from the same three getters (foldPiDocs, through modeCtx).",
     pi: ["BuildSystemPromptOptions.sections", "getReadmePath", "getDocsPath", "getExamplesPath"],
     where: [
       { file: "server/harness/pi/modes.ts", symbol: "foldPiDocs" },
       { file: "server/harness/pi/modes.ts", symbol: "modeCtx" },
     ],
     canary: "P53 docs-section: pi's docs pointer is the prompt section named docs, naming getReadmePath, getDocsPath and getExamplesPath, and a docs section set in the base options replaces it",
-    retireWhen: "pi lets an extension shorten its docs pointer through an option, or Slim tools' fold form goes",
+    retireWhen: "pi lets an extension shorten its docs pointer through an option, or Sova stops shortening it",
+  },
+  {
+    id: "P54",
+    name: "no-retry-no-compaction",
+    kind: "monkey-patch",
+    relies:
+      "pi decides an auto-retry at each failed reply from settingsManager.getRetrySettings() (AgentSession._willRetryAfterAgentEnd and _prepareRetry) and an automatic compaction from settingsManager.getCompactionSettings(model); both are read on the runtime's own settings object at each decision. Replacing the two getters there to answer enabled:false while the session's model is on provider antigravity-cli keeps pi from retrying a broken Antigravity reply (a retry would replay it into a fresh conversation, which Google's terms rule out) and from compacting one (no replay in this version), and writes nothing to settings.json.",
+    pi: ["SettingsManager.getRetrySettings", "SettingsManager.getCompactionSettings", "AgentSession._willRetryAfterAgentEnd", "AgentSession._prepareRetry", "auto_retry_start"],
+    where: [
+      { file: "server/harness/pi/antigravity.ts", symbol: "noRetryOnAntigravity" },
+      { file: OPEN, symbol: "openPiSession" },
+    ],
+    canary: "P54 no-retry-no-compaction: pi auto-retries a retryable error after asking getRetrySettings and compacts by getCompactionSettings(model); with both getters answering off for an antigravity-cli session there is one request, no auto_retry_start, and other providers keep both",
+    retireWhen: "pi takes retry and compaction settings per provider or per session, or Antigravity chats get a replay-free retry and compaction of their own",
   },
   {
     id: "T1",

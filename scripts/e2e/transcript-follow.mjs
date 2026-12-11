@@ -24,11 +24,10 @@
 // provider is always on; agents/extensions/claude-code/overview.md, "Testing Claude logins without
 // Anthropic").
 //
-// By default it hosts its own server (scripts/e2e/self-hosted.mjs): a scratch agent dir built like
-// dev:hermetic's, a free port, the fake `claude` first on its PATH and a fixture login as
-// CLAUDE_CONFIG_DIR; stopped, with its chats, and removed at the end (or on Ctrl-C). Nothing to
-// start first but the build; the live checks then always run, and a server whose claude isn't the
-// fake fails them. It drives that server through the playwright skill's own browser.
+// Its own server and browser come from scripts/e2e/start.mjs: a private server (scripts/e2e/self-hosted.mjs)
+// with the fake `claude` first on its PATH and a fixture login as CLAUDE_CONFIG_DIR, stopped, with its
+// chats, and removed at the end (or on Ctrl-C). Nothing to start first but the build; the live checks
+// then always run, and a server whose claude isn't the fake fails them.
 //
 //   pnpm run build && pnpm run e2e:transcript-follow
 //
@@ -37,33 +36,16 @@
 // checks, which are skipped without the fake, never passed): SOVA_E2E_PORT=<its port>, and
 // SOVA_E2E_AGENT, its agent dir when it isn't this worktree's .agent. The fixtures go into that dir.
 //
-// Env: SOVA_E2E_CDP, a browser already running (CDP URL) instead of starting one.
+// The browser: see scripts/e2e/start.mjs (SOVA_E2E_CHROMIUM, SOVA_E2E_CDP).
 
-import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
 import { tokenHeaders } from "../sova-token.mjs";
 import { whenListed } from "./listed.mjs";
-import { selfHosted } from "./self-hosted.mjs";
+import { startWalkthrough } from "./start.mjs";
 
-const ROOT = resolve(import.meta.dirname, "../..");
-/** The server this run starts and stops itself, unless SOVA_E2E_PORT names one already running. */
-const SELF = process.env.SOVA_E2E_PORT ? null : await selfHosted({ fakeClaude: true, label: "e2e-follow" }).catch((err) => {
-  console.error(`self-hosted server: ${err.message}`);
-  process.exit(2);
-});
-// Its own token file, never a SOVA_TOKEN meant for another server.
-if (SELF) delete process.env.SOVA_TOKEN;
-const AGENT = SELF ? SELF.agent : resolve(process.env.SOVA_E2E_AGENT ?? join(ROOT, ".agent"));
-const PORT = SELF ? SELF.port : Number(process.env.SOVA_E2E_PORT);
-const BASE = `http://127.0.0.1:${PORT}`;
-/** Before every exit: the self-hosted server, its chats and its dir go. */
-const exit = async (code) => {
-  await SELF?.stop();
-  process.exit(code);
-};
-const SKILL = join(ROOT, ".agents/skills/playwright/scripts");
+const RUN = await startWalkthrough({ label: "e2e-follow", fakeClaude: true });
+const { agent: AGENT, port: PORT, base: BASE, browser } = RUN;
 
 let passed = 0;
 const failures = [];
@@ -92,19 +74,6 @@ const api = async (path) => {
   return r.json();
 };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
-
-// ---- preflight: the server is the hermetic one on AGENT ----
-try {
-  const d = await api("/api/settings/decisions");
-  assert(d.file.startsWith(AGENT + "/"), `the server on ${PORT} writes ${d.file}, not into ${AGENT}: give its agent dir as SOVA_E2E_AGENT, or unset SOVA_E2E_PORT to host one`);
-} catch (err) {
-  console.error(`preflight: ${err.message}`);
-  await exit(2);
-}
-if (!existsSync(join(SKILL, "node_modules", "playwright"))) {
-  console.error(`preflight: no playwright in ${SKILL}/node_modules — run npm ci there, or symlink another checkout's`);
-  await exit(2);
-}
 
 // ---- the fixtures: long sessions ending in alignment cards (and one without) ----
 
@@ -218,25 +187,6 @@ function shortRows(file, tag) {
     return JSON.stringify(e);
   });
   return lines.concat(added).join("\n") + "\n";
-}
-
-// ---- the browser ----
-
-const { chromium } = createRequire(join(SKILL, "package.json"))("playwright");
-let cdpPort = null;
-let cdp = process.env.SOVA_E2E_CDP;
-let browser;
-try {
-  if (!cdp) {
-    const started = execFileSync(join(SKILL, "start-browser.sh"), ["--headless"], { cwd: SKILL, stdio: ["ignore", "pipe", "pipe"] }).toString();
-    cdpPort = /PW_PORT=(\d+)/.exec(started)?.[1];
-    if (!cdpPort) throw new Error(`start-browser.sh printed no PW_PORT:\n${started}`);
-    cdp = `http://127.0.0.1:${cdpPort}`;
-  }
-  browser = await chromium.connectOverCDP(cdp);
-} catch (err) {
-  console.error(`browser: ${err?.message ?? err}`);
-  await exit(2);
 }
 
 /** Every frame, once that frame's own callbacks (the transcript's settle) have run: how far the
@@ -467,7 +417,7 @@ try {
   if (!/fake/i.test(fake.version ?? "")) {
     const why = `the server's claude isn't scripts/fake-claude.mjs (${JSON.stringify(fake)})`;
     // A server of its own was started with the fake: anything else is a failure, never a skip.
-    if (SELF) for (const name of LIVE) await check(name, () => assert(false, why));
+    if (RUN.self) for (const name of LIVE) await check(name, () => assert(false, why));
     else for (const name of LIVE) skip(name, `${why}: start it with PATH="$(scripts/fake-claude-path.sh):$PATH" (see this file's head)`);
   } else {
     const liveCwd = join(AGENT, "e2e-follow-live-cwd");
@@ -556,6 +506,7 @@ try {
         const msg = host ? (host.querySelector(".message") ?? host.firstElementChild)?.getBoundingClientRect() : null;
         return {
           gap: Math.round(t.scrollHeight - t.scrollTop - t.clientHeight),
+          top: Math.round(t.scrollTop),
           pill: pill.hasAttribute("data-shown") ? pill.textContent : null,
           marked: msg ? { top: Math.round(msg.top - box.top), below: Math.round(msg.bottom - box.bottom), h: Math.round(msg.height) } : null,
         };
@@ -565,26 +516,35 @@ try {
     /** A tab whose chat sockets' server frames can be held (`gate.holding`) and let through later
         (`gate.release()`), so a switch back is caught between its rows and its chat's hello. */
     const heldPage = async () => {
-      const gate = { holding: false, held: [], sockets: 0 };
+      const gate = { holding: false, held: [], reads: [], sockets: 0 };
+      // The chat's frames first, then any file read held with them (it lands after the hello, as a slow one would).
       gate.release = () => {
         gate.holding = false;
         for (const send of gate.held.splice(0)) send();
+        for (const go of gate.reads.splice(0)) go();
       };
       const { ctx, page } = await newPage({
-        before: (ctx) =>
-          ctx.routeWebSocket(/\/ws\/chat/, (ws) => {
+        before: async (ctx) => {
+          await ctx.route(
+            (url) => url.pathname === "/api/transcript" && url.searchParams.get("tail") === "1",
+            (route) => (gate.holding ? gate.reads.push(() => void route.continue().catch(() => {})) : void route.continue().catch(() => {})),
+          );
+          await ctx.routeWebSocket(/\/ws\/chat/, (ws) => {
             gate.sockets++;
             const server = ws.connectToServer();
             ws.onMessage((m) => server.send(m));
             server.onMessage((m) => (gate.holding ? gate.held.push(() => ws.send(m)) : ws.send(m)));
             ws.onClose(() => server.close().catch(() => {}));
             server.onClose(() => ws.close().catch(() => {}));
-          }),
+          });
+        },
       });
       return { ctx, page, gate };
     };
-    /** A running chat (one fake turn done), shown, then left for another and come back to with its
-        chat's frames held: the rows kept from the visit show at the end, following, its hello held. */
+    /** A running chat (one fake turn done), shown, then left for another while it takes a turn of its
+        own, and come back to with its chat's frames and its file read held: the rows kept from the
+        visit show at the end, following; the hello, held, brings the turn's rows (past 1.5 s the
+        socket names no row, so its hello is the whole one, §chat.transcript/instant-open). */
     const connecting = async () => {
       const { ctx, page, gate } = await heldPage();
       const [mine, other] = [await liveSession(), await liveSession()];
@@ -599,6 +559,13 @@ try {
       await sleep(300);
       await openPath(page, other);
       await still(page);
+      // The turn while away: sent as a script would, its answer in the file before the reader comes back.
+      const answers = () => (readFileSync(mine, "utf8").match(/Fake answer from login/g) ?? []).length;
+      const was = answers();
+      const r = await fetch(`${BASE}/api/sessions/prompt`, { method: "POST", headers: { ...tokenHeaders(AGENT), "content-type": "application/json" }, body: JSON.stringify({ path: mine, text: "a turn while the reader is away" }) });
+      assert(r.ok, `the turn while away wasn't sent: ${r.status} ${await r.text()}`);
+      for (let k = 0; k < 225 && answers() <= was; k++) await sleep(200);
+      assert(answers() > was, "the turn while away never answered within 45 s");
       const sockets = gate.sockets;
       gate.holding = true;
       await openPath(page, mine);
@@ -629,7 +596,8 @@ try {
         const mutations = await page.evaluate(() => window.__mut);
         assert(mutations > 0, `the hello changed nothing in the transcript (${mutations} mutations): the check compared nothing`);
         assert(before.pill && Math.abs(before.gap - 40) <= 3, `a 40px scroll up didn't stop following: ${JSON.stringify({ before, afterHello: after, mutations })}`);
-        assert(after.pill && Math.abs(after.gap - before.gap) <= 1, `the hello moved the view (${mutations} mutations): ${JSON.stringify({ before, after })}`);
+        // The hello's rows land below the view: the view itself stays where the reader put it.
+        assert(after.pill && Math.abs(after.top - before.top) <= 1 && after.gap > before.gap, `the hello moved the view (${mutations} mutations): ${JSON.stringify({ before, after })}`);
       } finally {
         gate.release();
         await ctx.close();
@@ -639,6 +607,7 @@ try {
     await check(LIVE[4], async () => {
       const { ctx, page, gate } = await connecting();
       try {
+        const start = await view(page);
         for (let k = 0; k < 30; k++) {
           await page.mouse.wheel(0, -10);
           if (k === 4) gate.release();
@@ -648,7 +617,8 @@ try {
         const s = await view(page);
         const mutations = await page.evaluate(() => window.__mut);
         assert(mutations > 0, `the hello changed nothing in the transcript (${mutations} mutations): the check compared nothing`);
-        assert(s.pill && Math.abs(s.gap - 300) <= 5, `wanted 300px from the end with Jump to Latest: ${JSON.stringify(s)}`);
+        // 300px above where it started, the hello's rows landing below it, with Jump to Latest.
+        assert(s.pill && Math.abs(start.top - 300 - s.top) <= 5, `wanted 300px up from ${start.top} with Jump to Latest: ${JSON.stringify(s)}`);
       } finally {
         gate.release();
         await ctx.close();
@@ -731,7 +701,8 @@ try {
       await openPath(page, mine);
       await still(page);
       await sendText(page, `[fake-slow 120000] ${lines(8, "running")}`);
-      await sleep(1500);
+      // The turn running before the next message, so that one queues (a chat's start can be slow on a busy machine).
+      await page.waitForFunction(() => document.getElementById("transcript")?.textContent.includes("Working…"), null, { timeout: 45000 });
       await sendText(page, `QUEUED-MARK ${lines(6, "queued follow-up")}`);
       await sleep(1500);
       await toEnd(page);
@@ -762,7 +733,15 @@ try {
       await openPath(page, mine);
       await still(page);
       await sendText(page, `[fake-slow 3000] ${lines(10, "mid-turn")}`);
-      await sleep(1200);
+      // Left mid-turn: once the turn shows it runs (a chat's start can be slow on a busy machine); it ends while away.
+      await page.waitForFunction(() => document.getElementById("transcript")?.textContent.includes("Working…"), null, { timeout: 45000 });
+      // The view following the turn's new row down to the end (the frame after it is drawn), up to 5 s.
+      await page
+        .waitForFunction(() => {
+          const t = document.getElementById("transcript");
+          return t.scrollHeight - t.scrollTop - t.clientHeight < 2 && !t.parentElement.querySelector(".jump-latest[data-shown]");
+        }, null, { timeout: 5000 })
+        .catch(() => {});
       const before = await view(page);
       assert(before.gap < 2 && !before.pill, `before leaving: ${JSON.stringify(before)}`);
       await openPath(page, other);
@@ -1040,13 +1019,7 @@ try {
   });
   await ctx.close();
 } finally {
-  await browser.close().catch(() => {});
-  if (cdpPort) {
-    try {
-      execFileSync(join(SKILL, "stop-browser.sh"), [], { cwd: SKILL, env: { ...process.env, PW_PORT: cdpPort }, stdio: "ignore" });
-    } catch {}
-  }
-  await SELF?.stop();
+  await RUN.stop();
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed${skipped.length ? `, ${skipped.length} skipped (not passed)` : ""}`);

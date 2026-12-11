@@ -7,7 +7,10 @@ import { claudeName } from "./catalog.ts";
 // Code versions, copied as data into tests/fixtures/claude-tables: the expected answer is Claude
 // Code's own display_name, which the rule never reads.
 const DIR = new URL("./tests/fixtures/claude-tables/", import.meta.url);
-const tables = readdirSync(DIR).map((f) => JSON.parse(readFileSync(new URL(f, DIR), "utf8")) as { version: string; rows: string[] });
+// In version order: a folder's listing order isn't sorted on every file system.
+const tables = readdirSync(DIR)
+	.map((f) => JSON.parse(readFileSync(new URL(f, DIR), "utf8")) as { version: string; rows: string[] })
+	.sort((a, b) => a.version.localeCompare(b.version, "en", { numeric: true }));
 const field = (row: string, re: RegExp) => re.exec(row)?.[1];
 const rowsOf = (t: { rows: string[] }) => t.rows.map((r) => ({ id: field(r, /id:"([^"]+)"/)!, name: field(r, /display_name:"([^"]+)"/)!, firstParty: field(r, /first_party:"([^"]+)"/)! }));
 /** `claude-3-5-sonnet`: the old word order, which the rule leaves unnamed on purpose. */

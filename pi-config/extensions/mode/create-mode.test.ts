@@ -6,6 +6,7 @@ import test from "node:test";
 import { orchestrates } from "./state.ts";
 import { CREATE_INSTRUCTIONS } from "./create/guide.ts";
 import { buildDelegateAlignBridge, buildDelegatePrompt, composePrompt, DEFAULT_ROUTES, statusLabel } from "./prompt.ts";
+import { foldToolNames } from "./slim-tools.ts";
 
 test("orchestrates: Delegate and Create, and only they", () => {
 	assert.deepEqual(["normal", "delegate", "create"].filter((m) => orchestrates(m as never)), ["delegate", "create"]);
@@ -14,8 +15,9 @@ test("orchestrates: Delegate and Create, and only they", () => {
 test("the composed prompt is Delegate's block, the align bridge, then Create's block, in that order, with Delegate's unchanged", () => {
 	const delegate = composePrompt({ mode: "delegate", strict: false, minorModes: ["align"] }, DEFAULT_ROUTES)!;
 	const create = composePrompt({ mode: "create", strict: false, minorModes: ["align"] }, DEFAULT_ROUTES)!;
-	const block = buildDelegatePrompt(DEFAULT_ROUTES);
-	const bridge = buildDelegateAlignBridge();
+	// As a main chat's section names them: its folded helper tools (agent_ops, team_ops).
+	const block = foldToolNames(buildDelegatePrompt(DEFAULT_ROUTES));
+	const bridge = foldToolNames(buildDelegateAlignBridge());
 	assert.ok(delegate.includes(block) && delegate.includes(bridge));
 	assert.ok(!delegate.includes(CREATE_INSTRUCTIONS), "Delegate has no Create block");
 	const at = [create.indexOf(block), create.indexOf(bridge), create.indexOf(CREATE_INSTRUCTIONS)];

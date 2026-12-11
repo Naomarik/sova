@@ -37,7 +37,7 @@ import { closedDoor, EXTENSION_CARD_DOORS } from "./extension-doors";
 import { cardRunHeaders, cardSenderHeaders, type PressSender } from "./extension-sender";
 import { CARD_SENDER_PREFIX } from "../shared/senders";
 import { checkoutRootOf } from "../pi-config/extensions/mode/project-discovery.ts";
-import { sessionsChanged } from "./list-generation";
+import { sessionIdsChanged, sessionsChanged } from "./list-generation";
 import { projectRootOf } from "./project-root";
 import { stateRoot } from "./state-root";
 import { homeDirOf, homeGeneration, homeOf, homeRecordDirs, noteHomeFileWritten } from "./chat-homes/records";
@@ -352,7 +352,8 @@ function saveRecord(rec: SessionRecord): void {
   noteHomeFileWritten(rec.sessionId, "cards");
   const open = openOf(rec);
   openIndex.put(rec.sessionId, open.length ? open : undefined, homeOf(rec.sessionId));
-  sessionsChanged();
+  // This chat's cards: no other row reads them.
+  sessionIdsChanged([rec.sessionId]);
 }
 
 /** Tests: forget what was read. */

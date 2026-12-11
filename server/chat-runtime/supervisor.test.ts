@@ -56,6 +56,23 @@ function make(driver: FakeDriver, extra: Partial<SupervisorDeps> = {}) {
 
 const chat = { chatId: "c1", sessionPath: "/s/c1.jsonl", cwd: "/w" };
 
+test("a start's death watch: activating may still come up, a live unit is not gone, and one that ended says why", async () => {
+  const d = new FakeDriver();
+  const { sup } = make(d);
+  d.slowNextStart = true;
+  const rec = await sup.start(chat);
+  assert.equal(rec.pid, null, "still activating, no main process yet");
+  assert.equal(await sup.goneWhy("c1"), null, "activating is never a dead process");
+  assert.equal(await sup.alive(rec.unit), true);
+  d.activate(rec.unit);
+  assert.equal(await sup.goneWhy("c1"), null, "live");
+  assert.equal(await sup.alive(rec.unit), true);
+  d.die(rec.unit);
+  assert.match((await sup.goneWhy("c1"))!, /^its process ended before it answered$/);
+  assert.equal(await sup.alive(rec.unit), false);
+  assert.match((await sup.goneWhy("never-tracked"))!, /ended before it answered/, "a chat this server does not run can't answer");
+});
+
 test("a chat starts as its own unit, is recorded with its pid, socket and epoch, and counts as the server's own", async () => {
   const d = new FakeDriver();
   const { sup, owned, launched } = make(d);
@@ -782,8 +799,9 @@ test("an idle close's 30 s run out with pid1 still the unit's main process, and 
   assert.deepEqual(await d.status(first.unit), { state: "active", pid: 4242 });
 });
 
-test("a start held by a close still going after 10 s is refused as still closing, at 10 s, starting nothing", async () => {
-  const { d, time, sup } = await hungIdleChat();
+test("a start held by a close still going after the start budget is refused as still closing, at the budget, starting nothing", async () => {
+  // Its stop lands only after the budget: the close is still going the whole 60 s the start waits.
+  const { d, time, sup } = await hungIdleChat({ slowMs: 40_000 });
   sup.noteIdle("c1", true);
   clock += 30 * 60_000;
   const ticking = sup.tick();
@@ -791,8 +809,8 @@ test("a start held by a close still going after 10 s is refused as still closing
   await time.advance(1_000);
   const t0 = clock;
   const reopening = watchOutcome(sup.start(chat));
-  await time.advance(10_500);
-  assert.ok(reopening.done, `refused within the 10 s wait (waited ${clock - t0} ms)`);
+  await time.advance(60_500);
+  assert.ok(reopening.done, `refused within the 60 s wait (waited ${clock - t0} ms)`);
   assert.match(reopening.error?.message ?? "", /still closing/);
   assert.equal(d.started.length, 1, "nothing started");
   await time.advance(20_000);
@@ -800,10 +818,10 @@ test("a start held by a close still going after 10 s is refused as still closing
   assert.equal(d.started.length, 1);
 });
 
-test("a reopen of a chat whose exited process's stop takes over 10 s to land is refused, never started under the stop", async () => {
+test("a reopen of a chat whose exited process's stop takes over the start budget to land is refused, never started under the stop", async () => {
   let reopening: ReturnType<typeof watchOutcome<unknown>> | null = null;
   const { d, time, sup, sent } = await hungIdleChat({
-    slowMs: 12_000,
+    slowMs: 62_000,
     // pid1 has exited and its link's end forgot it: no record holds the reopen, only the close in flight.
     during: async () => {
       await sup.check("c1");
@@ -815,13 +833,17 @@ test("a reopen of a chat whose exited process's stop takes over 10 s to land is 
   clock += 30 * 60_000;
   const ticking = sup.tick();
   await time.flush();
+  // The exit wait runs out at 30 s, the slow stop begins and the reopen starts waiting then; its 60 s end at 90 s.
   await time.advance(31_000);
-  await ticking;
-  assert.ok(sent.landed);
+  assert.equal(sent.landed, false, "the stop is still on its way");
+  await time.advance(60_000);
   const r = reopening as ReturnType<typeof watchOutcome<unknown>> | null;
   assert.ok(r?.done, "the reopen was answered");
-  assert.match(r!.error?.message ?? "", /still closing/, "refused at 10 s, while the stop was still on its way");
+  assert.match(r!.error?.message ?? "", /still closing/, "refused at the start budget, while the stop was still on its way");
   assert.equal(d.started.length, 1, "no process was started under the late stop");
+  await time.advance(5_000);
+  await ticking;
+  assert.ok(sent.landed);
 });
 
 test("awaitExit (a reload, a worker stop) holds a start of the chat too: its late stop never reaches the new process", async () => {
@@ -1026,7 +1048,7 @@ test("waitUnlocked: free at once, free after a while, or still held after 10 s",
 });
 
 test("knobs: slice, test driver, idle minutes and the Claude cap from the server's env", () => {
-  assert.deepEqual(supervisorConfig({}), { slice: "sova-chats.slice", driver: "systemd", idleMs: 30 * 60_000, claudeIdleMax: 4 });
+  assert.deepEqual(supervisorConfig({}), { slice: "sova-agents-chats.slice", driver: "systemd", idleMs: 30 * 60_000, claudeIdleMax: 4 });
   assert.deepEqual(supervisorConfig({ SOVA_CHAT_SLICE: "sovatest.slice", SOVA_CHAT_DRIVER: "detached", SOVA_CHAT_IDLE_MIN: "0.05", SOVA_CHAT_CLAUDE_IDLE_MAX: "1" }), {
     slice: "sovatest.slice",
     driver: "detached",
@@ -1160,9 +1182,9 @@ test("chat units: the chats' slice, a 30 s stop, no Restart=, and the env in a 0
     calls.push([file, ...args]);
     return { code: 0, stdout: "", stderr: "" };
   };
-  await chatDriver({ slice: "sova-chats.slice", driver: "systemd" }, exec).start({ unit: "sova-chat-abc123-c1", argv: ["/b/bun", "e.ts"], cwd: "/w", env: { SECRET_API_KEY: "s3cr'et", A: "x y" } });
+  await chatDriver({ slice: "sova-agents-chats.slice", driver: "systemd" }, exec).start({ unit: "sova-chat-abc123-c1", argv: ["/b/bun", "e.ts"], cwd: "/w", env: { SECRET_API_KEY: "s3cr'et", A: "x y" } });
   const run = calls.find((c) => c[0] === "systemd-run")!;
-  assert.ok(run.includes("--slice=sova-chats.slice"));
+  assert.ok(run.includes("--slice=sova-agents-chats.slice"));
   assert.ok(run.includes("--property=KillMode=mixed") && run.includes("--property=TimeoutStopSec=30"));
   assert.ok(!run.some((a) => a.startsWith("--property=Restart")), "no Restart=");
   assert.ok(!run.some((a) => a.includes("s3cr")), "no env value in argv");
@@ -1173,7 +1195,7 @@ test("chat units: the chats' slice, a 30 s stop, no Restart=, and the env in a 0
   assert.ok(chatDriver({ slice: "sovatest.slice", driver: "systemd" }, exec) && systemdRunArgv({ unit: "u", argv: ["x"], cwd: "/", env: {} }, undefined, { slice: "sovatest.slice" }).includes("--slice=sovatest.slice"));
   // Project services keep their units as they were.
   const svc = systemdRunArgv({ unit: "u", argv: ["x"], cwd: "/", env: { A: "1" } });
-  assert.ok(svc.includes("--slice=sova-services.slice") && svc.includes("--property=Restart=on-failure") && svc.includes("--setenv=A=1") && svc.includes("--property=TimeoutStopSec=15"));
+  assert.ok(svc.includes("--slice=sova-agents-services.slice") && svc.includes("--property=Restart=on-failure") && svc.includes("--setenv=A=1") && svc.includes("--property=TimeoutStopSec=15"));
   assert.equal(envFileText({ "BAD-NAME": "1", NL: "a\nb", Q: 'a"$`\\\'' }), `Q="a\\"\\$\\\`\\\\'"\n`);
 });
 

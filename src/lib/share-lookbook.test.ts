@@ -81,7 +81,9 @@ test("the version on show: the one asked for while it is there, else the newest"
   assert.equal(versionShown(d, 2), 2);
   // version 3 is past the snapshot's cut: not on the wire, so never shown
   assert.equal(versionShown(d, 3), 4);
-  assert.match(versionOption(d.versions[1]!), /^Version 2 · Nov 2, /);
+  assert.equal(versionOption(d.versions[1]!, "UTC"), "Version 2 · Nov 2, 10:00 AM");
+  assert.equal(versionOption({ n: 7, at: "2026-11-03T14:06:00.000Z" }, "UTC"), "Version 7 · Nov 3, 2:06 PM");
+  assert.equal(versionOption({ n: 7, at: "2026-11-03T14:06:00.000Z" }, "America/New_York"), "Version 7 · Nov 3, 9:06 AM", "the viewer's own zone");
   assert.equal(versionOption({ n: 1, at: "nonsense" }), "Version 1");
 });
 

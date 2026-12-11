@@ -326,7 +326,15 @@
     "session.labels.get",
     "session.senders.get",
     "project.merge-queue.switch.set",
-    "session.worktree.mark"
+    "session.worktree.mark",
+    "project.merge-queue.scan.set",
+    "project.merge-queue.scan.clear",
+    "settings.search.get",
+    "settings.search.set",
+    "settings.search.local.start",
+    "project.verb.merge.history",
+    "project.merge-queue.history-summary",
+    "project.verb.merge.add-set"
   ],
   "retired": [
     "settings.agents.get",

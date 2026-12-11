@@ -12,15 +12,19 @@
 //     SOVA_*, PI_*, CLAUDE* or *_API_KEY / *_AUTH_TOKEN variables;
 //   - the price fetch, usage poll and update check off, chats on the detached driver from this tree.
 // stop() stops the server, every chat process it left (scripts/stop-chats.ts, then any process that
-// still names this agent dir), and the stand-in, then reports what changed in the sentinel home.
+// still names this agent dir), and the stand-in, then reports what changed in the sentinel home. It never
+// blocks this process (stop-chats runs asynchronously, the process listing reads asynchronously): a
+// test may await other servers' boots beside it, and those boots are timed.
 //
 // Node builtins only and erasable TypeScript only: scripts/sova-scenario.mjs loads it through Node's
 // type stripping, the integration tier through Bun.
-import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { createHash, randomBytes } from "node:crypto";
-import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
 import { join, relative, resolve } from "node:path";
+import { processFacts } from "../../pi-config/extensions/process-facts/process-facts.ts";
 import { builtinHelpers } from "../../pi-config/extensions/subagents/builtin-profiles.ts";
 
 const ROOT = resolve(import.meta.dirname, "..", "..");
@@ -39,6 +43,9 @@ export interface HermeticServerOptions {
       stops there, so a folder inside a checkout (its gitignored .cache) never makes the root a repository. A
       sandboxed command on Linux needs one off /tmp: bwrap gives it a private /tmp, hiding a root there. */
   root?: string;
+  /** Called once the agent dir is written and before the server first boots: seed it (the idle fixture,
+      scripts/idle-fixture.mjs). `chatHomes` is the server's SOVA_CHAT_HOMES (not made yet). */
+  prepare?: (dirs: { scratch: string; agentDir: string; chatHomes: string; work: string; home: string }) => unknown;
 }
 
 export interface HermeticServer {
@@ -201,20 +208,34 @@ async function killAndWait(child: ChildProcess, ms: number): Promise<void> {
   }
 }
 
-/** Linux: pids whose environment names this agent dir (chats that outlived stop-chats). */
-function pidsNaming(agent: string): number[] {
-  if (process.platform !== "linux") return [];
-  const want = `PI_CODING_AGENT_DIR=${agent}`;
+/** Pids whose environment names this agent dir (chats that outlived stop-chats, a git the server started), from one
+    look at this user's processes' environments (process-facts.ts: /proc on Linux, `ps -E` on macOS). */
+const naming = (envs: Map<number, Record<string, string>> | null, agent: string): number[] => {
   const out: number[] = [];
-  for (const d of readdirSync("/proc")) {
-    if (!/^\d+$/.test(d) || Number(d) === process.pid) continue;
-    try {
-      if (readFileSync(`/proc/${d}/environ`, "utf8").split("\0").includes(want)) out.push(Number(d));
-    } catch {
-      // gone, or not ours to read
-    }
-  }
+  for (const [pid, env] of envs ?? []) if (pid !== process.pid && env.PI_CODING_AGENT_DIR === agent) out.push(pid);
   return out;
+};
+/** The same, read synchronously: for this process's exit, which can't wait. */
+const pidsNaming = (agent: string): number[] => naming(processFacts().environments(), agent);
+/** The same, without blocking: stop() runs while other servers in this process boot, and their boot time is measured. */
+const pidsNamingAsync = async (agent: string): Promise<number[]> => naming(await processFacts().environmentsAsync(), agent);
+
+/** Run `bun scripts/stop-chats.ts` for `agent` without blocking this process: done when it exits, or at `ms` with a
+    SIGTERM to it (its environment names the agent dir, so the listing after it ends it if that didn't). */
+function stopChats(agent: string, env: Record<string, string>, ms: number): Promise<void> {
+  return new Promise((done) => {
+    const c = spawn("bun", [join(ROOT, "scripts", "stop-chats.ts"), "--agent-dir", agent], { cwd: ROOT, env, stdio: "ignore" });
+    const timer = setTimeout(() => {
+      c.kill("SIGTERM");
+      end();
+    }, ms);
+    const end = () => {
+      clearTimeout(timer);
+      done();
+    };
+    c.once("exit", end);
+    c.once("error", end);
+  });
 }
 
 const signalPid = (pid: number, sig: NodeJS.Signals): void => {
@@ -344,15 +365,14 @@ export async function startHermeticServer(opts: HermeticServerOptions = {}): Pro
     (stopped ??= (async () => {
       watchdog?.kill("SIGKILL");
       if (server) await killAndWait(server, 30_000);
-      if (existsSync(join(agent, "sova"))) {
-        spawnSync("bun", [join(ROOT, "scripts", "stop-chats.ts"), "--agent-dir", agent], { cwd: ROOT, env, stdio: "ignore", timeout: 60_000 });
-      }
+      // Nothing here blocks this process: a test awaits other servers' boots beside this stop, and times them.
+      if (existsSync(join(agent, "sova"))) await stopChats(agent, env, 60_000);
       // What outlived stop-chats (a chat, a git the server started): SIGTERM, then SIGKILL after TERM_GRACE_MS.
-      await terminatePids(pidsNaming(agent));
+      await terminatePids(await pidsNamingAsync(agent));
       await killAndWait(mock, 5000);
       live.delete(agent);
       const changes = homeChanges();
-      if (!opts.keep && changes.length === 0) rmSync(scratch, { recursive: true, force: true });
+      if (!opts.keep && changes.length === 0) await rm(scratch, { recursive: true, force: true });
       return changes;
     })());
 
@@ -393,8 +413,13 @@ export async function startHermeticServer(opts: HermeticServerOptions = {}): Pro
       ...(process.env.SOVA_QUICK_TUNNEL ? { SOVA_QUICK_TUNNEL: process.env.SOVA_QUICK_TUNNEL } : {}),
       // And its SOVA_CLOUDFLARED=off: the server never finds an installed cloudflared; a tunnel test passes its fake.
       ...(process.env.SOVA_CLOUDFLARED ? { SOVA_CLOUDFLARED: process.env.SOVA_CLOUDFLARED } : {}),
+      // No container engine, ever (server/web/local-engine.ts): the runner's SOVA_SEARCH_ENGINES="" is dropped with every
+      // SOVA_* above, and a test server must never run the machine's docker or podman (podman writes ~/.local/share/containers
+      // into the sentinel home); a test that drives the local search service passes its stand-in engine in opts.env.
+      SOVA_SEARCH_ENGINES: process.env.SOVA_SEARCH_ENGINES ?? "",
       ...(opts.env ?? {}),
     };
+    await opts.prepare?.({ scratch, agentDir: agent, chatHomes: join(scratch, "chat-homes"), work, home });
     const bootTimeout = opts.bootTimeoutMs ?? 30_000;
     /** Spawn the server on `port` (0: a free one) and wait for its first healthy answer. */
     const boot = async (port: number): Promise<{ base: string; bootMs: number }> => {

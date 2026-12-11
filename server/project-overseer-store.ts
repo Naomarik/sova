@@ -1,4 +1,5 @@
 import { closeSync, existsSync, openSync, readFileSync, readSync, statSync } from "node:fs";
+import { ANTIGRAVITY_OVERSEER_REFUSAL, modelCapabilities } from "../shared/antigravity";
 import { basename, dirname, isAbsolute, join } from "node:path";
 import { lineEntry } from "./harness/pi/reader";
 import { PROJECT_OVERSEER } from "./harness/state-kinds";
@@ -272,6 +273,7 @@ export function mergePoPatch(current: ProjectOverseerSettings, body: unknown): P
     if (v === undefined) continue;
     if (v !== null && typeof v !== "string") throw new OrgError(`${k} must be a string or null`);
     if (typeof v === "string" && v.trim().length > 200) throw new OrgError(`${k} must be at most 200 characters`);
+    if (k === "model" && typeof v === "string" && !modelCapabilities(v.trim()).overseer) throw new OrgError(ANTIGRAVITY_OVERSEER_REFUSAL);
     next[k] = typeof v === "string" && v.trim() ? v.trim() : null;
   }
   // Projects have no coding mode (§app.project-overseer/coding-mode): a patch naming one is refused, never ignored.

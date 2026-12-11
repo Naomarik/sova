@@ -8,6 +8,7 @@ import { copyText } from "../lib/ui-state";
 import { TextField } from "./form";
 import { Chip, CopyButton } from "./ui";
 import "./TransportAgentCard.css";
+import { pollReads } from "../lib/request-gate";
 
 /** How often a working agent's card reads its transport again. */
 const POLL_MS = 3_000;
@@ -36,6 +37,8 @@ const STATE: Record<"working" | "ready" | "needs-you", { word: string; tone: "ac
 export function TransportAgentCard(props: { card: TransportAgentNote }) {
   const [view, setView] = createSignal<TransportView | null>(null);
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** The follow-up reads: background reads, one waiting at most. */
+  const reads = pollReads();
   let gone = false;
   const read = async () => {
     const t = await transportOf(props.card.tid).catch(() => null);
@@ -44,11 +47,12 @@ export function TransportAgentCard(props: { card: TransportAgentNote }) {
     const a = t?.ext?.agent;
     const c = t?.side === "destination" ? t.ext?.copy : undefined;
     const under = t && t.state !== "cancelled" && (!a || a.state === "working" || c?.state === "starting");
-    if (under) timer = setTimeout(() => void read(), POLL_MS);
+    if (under) timer = setTimeout(() => void reads.run(async () => read()), POLL_MS);
   };
   onMount(() => void read());
   onCleanup(() => {
     gone = true;
+    reads.stop();
     clearTimeout(timer);
   });
   const agent = () => view()?.ext?.agent ?? null;

@@ -13,6 +13,7 @@ import type { EntryId, HBlock, HEntry, HHeader, HUsage, SessionRead } from "../.
 import { stripImageNotes } from "../../../shared/image-note";
 import { PARSE_SLICE_MS, parseJsonl, parseJsonlYielding, type JsonObject } from "../../jsonl";
 import { messageContextTokens } from "./usage";
+import { noteRead } from "../../idle-readout";
 
 /** A raw pi entry, as parsed from its line. */
 export type Entry = JsonObject;
@@ -510,7 +511,9 @@ export function strictBranchTo(file: PiFile, cutEntryId: string | null): HEntry[
 
 /** A session file's active branch as HEntries. */
 export async function readBranch(path: string): Promise<HEntry[]> {
-  return (await parsePiBranchYielding(await readFile(path, "utf8"))).branch;
+  const text = await readFile(path, "utf8");
+  noteRead("transcript whole read", text.length);
+  return (await parsePiBranchYielding(text)).branch;
 }
 
 /** The active branch as far as the file's last `maxBytes` show it (the first, cut line dropped): a recent

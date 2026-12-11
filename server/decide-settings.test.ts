@@ -222,6 +222,11 @@ describe("routes", () => {
     const rt = createDecisionRuntime({ fetch: fakeJev().f, llm: noLlm });
     assert.equal((await saveDecisions({ version: 1 }, sources, rt)).status, 400);
     assert.equal((await saveDecisions({ ...decisionDefaults(), fallback: { backend: "pi", model: "prov/gone", effort: "off" } }, sources, rt)).status, 400);
+    // No background job on an Antigravity model, even one Delegate's discovery lists.
+    const listing = { ...sources, piModels: async () => [...(await sources.piModels()), { ref: "antigravity-cli/gemini-4-neon", id: "gemini-4-neon", provider: "antigravity-cli", thinkingLevels: ["low", "high"] }] } as typeof sources;
+    const agy = await saveDecisions({ ...decisionDefaults(), fallback: { backend: "pi", model: "antigravity-cli/gemini-4-neon", effort: "low" } }, listing, rt);
+    assert.equal(agy.status, 400);
+    assert.match(JSON.stringify(agy.body), /Antigravity models don't take background jobs/);
     const r = await saveDecisions({ ...decisionDefaults(), features: { attention: true, tags: false } }, sources, rt);
     assert.equal(r.status, 200);
     assert.match((r.body as { warnings: string[] }).warnings.join(" "), /No Jev key is stored/);

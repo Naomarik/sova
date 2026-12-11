@@ -107,6 +107,12 @@ export const composeWithPicks = (picks: Picks, text: string): string => [picksMe
  */
 export const acceptAllMessage = (doc: string): string => `${doc}: go with your recommendations for every open question, and go ahead.`;
 
+/**
+ * The card's "Begin", once nothing is left to answer: the go-ahead alone (accept_all with no open
+ * question is refused, so acceptAllMessage can't serve).
+ */
+export const goAheadMessage = (doc: string): string => `${doc}: go ahead.`;
+
 // ---- The store: in memory per session path, like the drafts map; never persisted. ----------
 
 const [picksByPath, setPicksByPath] = createSignal<Record<string, Picks>>({});

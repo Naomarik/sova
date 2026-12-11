@@ -157,8 +157,8 @@
 /* One idea. */
 .ideas-detail { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-5); }
 .ideas-back { align-self: flex-start; gap: var(--space-1); margin-left: calc(var(--space-2) * -1); }
-.ideas-detail-head { display: flex; align-items: flex-start; gap: var(--space-3); }
-.ideas-detail-head .chip { flex: none; margin-top: 3px; }
+.ideas-detail-head { --chip-line: calc(var(--fs-heading-m) * var(--lh-heading-m)); display: flex; align-items: flex-start; gap: var(--space-3); }
+.ideas-detail-head .chip { flex: none; margin-top: var(--chip-first-line); }
 .ideas-detail-title {
   flex: 1;
   min-width: 0;

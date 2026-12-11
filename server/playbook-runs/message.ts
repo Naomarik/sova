@@ -94,8 +94,9 @@ export function runBlock(plan: PlaybookPlan, folder: string, opts: { contents: C
 }
 
 /**
- * The message as the chat's tools name it: a chat on the Slim tools fold form has agent_ops and team_ops in place of
- * the agent_* and team_* tools, so it reads `team_ops create`; any other chat (no such tool active) gets `text` as is.
+ * The message as the chat's tools name it: a main chat has agent_ops and team_ops in place of the agent_* and team_*
+ * tools, so it reads `team_ops create`; a chat with neither active (one an older Sova started, which keeps the long
+ * names until it reloads) gets `text` as is.
  */
 export const namedForChat = (text: string, activeTools: readonly string[] | undefined): string =>
   activeTools?.some((t) => t === "agent_ops" || t === "team_ops") ? foldToolNames(text) : text;

@@ -93,7 +93,7 @@ a.owner-row:focus-visible { outline: var(--focus-ring); outline-offset: calc(var
 .owner-row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
 .owner-row-title { font-weight: var(--fw-medium); color: var(--color-ink); }
 .owner-row-go { flex: none; align-self: center; color: var(--color-ink-muted); }
-.owner-row .chip { align-self: flex-start; margin-top: 2px; }
+.owner-row .chip { align-self: flex-start; margin-top: var(--chip-first-line); }
 .owner-row-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 
 /* A project card on the home page: the whole card is one link. */

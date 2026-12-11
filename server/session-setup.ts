@@ -127,16 +127,26 @@ export interface SetupApprovals {
 const approvalsMod = async () => import("./approvals");
 const scanCache = new Map<string, { at: number; scan: FolderScan }>();
 
-/** The folder's list for a chat in `cwd`, with its scan (null when it can't be read). */
+/** The folder's list for a chat in `cwd`, with its scan (null when it can't be read). The card's scan reads only the
+    chat's own checkout and the folder's main one (setupScanCheckouts), and is kept per checkout: two cards in one
+    worktree share it, while a card in another worktree never takes this one's rows. When the folder has no full scan
+    yet it is left being read in the background (ensureFolderScan), so a save joins that read, not a click. */
 async function approvalsOfFolder(cwd: string, fresh: boolean, now: () => number): Promise<SetupApprovals | null> {
   try {
     const m = await approvalsMod();
     const lookup = await m.approvalLookupForCwd(cwd);
-    const hit = scanCache.get(lookup.folder.key);
+    const scope = m.setupScanCheckouts(lookup, cwd);
+    const key = `${lookup.folder.key}\0${scope.join("\0")}`;
+    const hit = scanCache.get(key);
     let scan: FolderScan | null = !fresh && hit && now() - hit.at < SETUP_TTL_MS ? hit.scan : null;
     if (!scan) {
-      scan = await m.folderQuickScan(lookup.folder, fresh ? { fresh: true } : {}).catch(() => null);
-      if (scan) scanCache.set(lookup.folder.key, { at: now(), scan });
+      scan = await m.folderQuickScan(lookup.folder, { ...(fresh ? { fresh: true } : {}), scope }).catch(() => null);
+      if (scan) {
+        // Keyed per checkout, so a card in each worktree makes its own entry: drop the ones too old to answer with.
+        for (const [k, v] of scanCache) if (now() - v.at >= SETUP_TTL_MS) scanCache.delete(k);
+        scanCache.set(key, { at: now(), scan });
+        m.ensureFolderScan(lookup.folder, {}, scan);
+      }
     }
     // The scan is the folder's; a chat whose own folder isn't looked below (the home folder, a project's or not:
     // server/skill-descent.ts) is never shown a subfolder's rows.
@@ -401,7 +411,9 @@ export async function getSessionSetup(sessionPath: string, opts: { fresh?: boole
   }
   const mcp = await (deps.mcp ?? mcpSetup)({ path: sessionPath, cwd: folder.cwd, off: sw.off }).catch(() => undefined);
   await loadApprovalsSync().catch(() => null);
-  const approvals = await Promise.resolve((deps.approvals ?? ((cwd, fresh) => approvalsOfFolder(cwd, fresh, now)))(folder.cwd, !!opts.fresh)).catch(() => null);
+  const approvals = await Promise.resolve()
+    .then(() => (deps.approvals ?? ((cwd, fresh) => approvalsOfFolder(cwd, fresh, now)))(folder.cwd, !!opts.fresh))
+    .catch(() => null);
   const pristine = await Promise.resolve((deps.pristine ?? isPristineSession)(sessionPath)).catch(() => false);
   return { ...withApprovals(withSwitches(folder, sw), approvals, sw, pristine), ...(mcp ? { mcp } : {}) };
 }

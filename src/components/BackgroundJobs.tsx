@@ -1,6 +1,7 @@
 import { onCleanup, onMount, Show } from "solid-js";
 import type { BackgroundJob } from "../../shared/protocol";
 import { fetchSessionJobs, stopSessionJob } from "../lib/api";
+import { pollReads } from "../lib/request-gate";
 import { createJobsState, jobKey, jobRowText } from "../lib/background-jobs";
 import { ForKey } from "../lib/for-key";
 import { home, toast } from "../lib/ui-state";
@@ -17,10 +18,12 @@ export function BackgroundJobsSection(props: { path: string; now: number; labelI
   const state = createJobsState(() => props.path, { list: fetchSessionJobs, stop: stopSessionJob, failed: (t) => toast(t) });
   onMount(() => {
     void state.read();
+    const reads = pollReads();
     const timer = setInterval(() => {
-      if (document.visibilityState === "visible") void state.read();
+      if (document.visibilityState === "visible") void reads.run(() => state.read());
     }, POLL_MS);
     onCleanup(() => {
+      reads.stop();
       state.dispose();
       clearInterval(timer);
     });

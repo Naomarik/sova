@@ -17,7 +17,7 @@
       "§chat.images/composer-attachments"
     ],
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "src/components/ChatView.tsx",
       "src/components/Composer.tsx",
@@ -31,8 +31,7 @@
       "src/components/EffortRing.tsx",
       "src/lib/run-status.ts",
       "src/components/WorktreesControl.tsx",
-      "src/shell-mode.css",
-      "src/commands/keys.ts"
+      "src/shell-mode.css"
     ],
     "agreed": {
       "by": "user",
@@ -85,7 +84,7 @@
   "§chat.composer/composer-flyout": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "server/chat-manager.ts",
       "server/index.ts",
@@ -104,7 +103,8 @@
       "src/components/ModelPickButton.tsx",
       "src/design/base.css",
       "src/lib/effort.test.ts",
-      "src/commands/keys.ts"
+      "src/lib/model-panel.ts",
+      "src/lib/model-panel.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -191,8 +191,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-10-31T13:22Z",
-      "source": "pi-session:9bf178cf-ac0e-4c07-b96e-64387c1097fc#cd59540b"
+      "at": "2026-12-09T20:15Z",
+      "source": "pi-session:af97b588-cc58-4cbb-a9d9-03a449b07715#9c887b49"
     }
   },
   "§chat.composer/known-on-switch": {
@@ -230,7 +230,7 @@
   "§chat.composer/land-confirm": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "requires": [
       "§chat.composer/worktrees-control",
       "§chat.worktrees/pane",
@@ -238,7 +238,8 @@
       "§app.merge-queue/approve",
       "§app.merge-queue/strategies",
       "§chat.worktrees/place",
-      "§app.project-setup/land-gate"
+      "§app.project-setup/land-gate",
+      "§app.merge-queue/strict-order"
     ],
     "code": [
       "src/components/WorktreesModal.tsx",
@@ -250,12 +251,22 @@
       "server/merge-queue/wire.ts",
       "src/components/ProjectSessionsTab.tsx",
       "src/components/SessionList.tsx",
-      "src/components/AgentsView.tsx"
+      "src/components/AgentsView.tsx",
+      "src/lib/merge-queue-client.ts",
+      "src/lib/merge-queue-requests.ts",
+      "src/lib/merge-queue-requests.test.ts",
+      "src/lib/land-order.ts",
+      "src/lib/land-order.test.ts",
+      "server/merge-queue-strict-ui.integration.test.ts",
+      "server/merge-queue-ui.test.helper.ts",
+      "src/components/LandAll.tsx",
+      "src/lib/land-all.ts",
+      "src/lib/land-all.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T09:42Z",
-      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#19917415"
+      "at": "2026-12-10T17:50Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
     }
   },
   "§chat.composer/memory-status": {
@@ -355,12 +366,10 @@
       "§app.subagents-pane/shell-a-third-column",
       "§workspace.groups/the-group-composer",
       "§workspace.groups/keyboard",
-      "§chat.shell-mode/box",
-      "§app.keyboard/table",
-      "§app.keyboard/navigation"
+      "§chat.shell-mode/box"
     ],
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "src/lib/type-anywhere.ts",
       "src/lib/type-anywhere.test.ts",
@@ -373,13 +382,12 @@
       "package.json",
       "src/lib/shell-mode.ts",
       "src/lib/shell-box.ts",
-      "src/lib/shell-box.browser.test.ts",
-      "src/lib/key-bindings.ts"
+      "src/lib/shell-box.browser.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-10T08:22Z",
-      "source": "pi-session:46b3d3b4-a487-4bc2-9f65-8d21ac8a0c93#107a32a0"
+      "by": "naomarik",
+      "at": "2026-11-07T13:31Z",
+      "source": "pi-session:01a1b2ec-ac6a-73d4-9fe9-b83cb85cdc7f#f856a549"
     }
   },
   "§chat.composer/waiting-badge": {
@@ -405,8 +413,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T16:32Z",
-      "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#7ecbb1f5"
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§chat.composer/waiting-dialog": {
@@ -457,12 +465,13 @@
       "§chat.worktrees/place",
       "§chat.worktrees/nothing-left",
       "§app.merge-queue/dry-runs",
-      "§app.merge-queue/fix"
+      "§app.merge-queue/fix",
+      "§chat.merge-queue/land-order"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-01T21:20Z",
-      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
+      "by": "user",
+      "at": "2026-12-10T17:50Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
     },
     "code": [
       "src/components/WorktreesControl.tsx",
@@ -503,7 +512,16 @@
       "src/lib/ready-mark.ts",
       "src/lib/ready-mark.test.ts",
       "src/lib/ready-mark-row.test.ts",
-      "src/lib/worktrees.test.ts"
+      "src/lib/worktrees.test.ts",
+      "src/lib/worktrees-control.test.ts",
+      "public/icons/check-double.svg",
+      "src/lib/land-order.ts",
+      "src/lib/land-order.test.ts",
+      "server/merge-queue-strict-ui.integration.test.ts",
+      "server/merge-queue-ui.test.helper.ts",
+      "src/components/LandAll.tsx",
+      "src/lib/land-all.ts",
+      "src/lib/land-all.test.ts"
     ]
   },
   "§chat/composer": {

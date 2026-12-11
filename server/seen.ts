@@ -1,7 +1,7 @@
 import { join } from "node:path";
 import { stateRoot } from "./state-root";
 import { readStore, writeJsonStore, type StoreParse } from "./state-file";
-import { sessionsChanged } from "./list-generation";
+import { ownStoreWrite, sessionIdsChanged } from "./list-generation";
 import { homesGeneration, splitOut, withHome } from "./chat-homes/records";
 
 /**
@@ -64,8 +64,9 @@ export function markSeen(id: string, at = Date.now(), file = seenFile()): void {
     next[id] = at;
     // The home's write, then the server-wide file's; the memo only after both: a throw keeps the old stamp.
     const { legacy, legacyChanged } = splitOut(next, "seen", "seen.json", { only: id });
-    if (legacyChanged) writeJsonStore(file, legacy);
-    sessionsChanged();
+    if (legacyChanged) ownStoreWrite(file, () => writeJsonStore(file, legacy));
+    // Only this chat's row reads its stamp.
+    sessionIdsChanged([id]);
     cache = { file, at: Date.now(), gen: homesGeneration(), map: next };
   } catch (err) {
     console.warn("[seen] write failed:", err instanceof Error ? err.message : String(err));
@@ -81,7 +82,8 @@ export function trackViewer(id: string, delta: 1 | -1): void {
   const n = Math.max(0, (viewing.get(id) ?? 0) + delta);
   if (n === 0) viewing.delete(id);
   else viewing.set(id, n);
-  sessionsChanged();
+  // Only this chat's row reads whether it is on screen.
+  sessionIdsChanged([id]);
   markSeen(id);
 }
 

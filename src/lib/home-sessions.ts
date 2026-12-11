@@ -23,10 +23,13 @@ export interface SessionsGlance {
   last: SessionSummary | null;
 }
 
+/** `leftOut`: the main threads and the extra folders a list of the open scope leaves out (lib/summary-diff
+    `archivedGlance`), added to its total and folders; null with every row held. */
 export function sessionsGlance(
   list: readonly SessionSummary[],
   digest: Pick<AttentionDigest, "items"> | undefined,
   proactivity: OverseerProactivity | undefined,
+  leftOut: readonly [number, number] | null = null,
 ): SessionsGlance {
   const main = list.filter(isMainThread);
   // Needs you, Folders and Recent never hold an organization's session (§app.session-list/organizations).
@@ -36,8 +39,8 @@ export function sessionsGlance(
   // Recent's first row: its rule also takes the operator's own project coding sessions (lib/recent).
   const eligible = main.filter(recentEligible).sort(byRecentActivity);
   return {
-    total: main.length,
-    folders: new Set(main.map((s) => s.cwd)).size,
+    total: main.length + (leftOut?.[0] ?? 0),
+    folders: new Set(main.map((s) => s.cwd)).size + (leftOut?.[1] ?? 0),
     live: main.filter((s) => sidebarRegion(s) === "top").length,
     working: main.filter((s) => s.activity?.state === "working" || (!s.live && !!s.busy)).length,
     needsYou: shown ? rows.length : 0,

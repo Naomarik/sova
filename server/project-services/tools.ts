@@ -6,6 +6,7 @@ import type { HookCtx, ToolCtx, ToolSpec } from "../../shared/harness";
 import type { ClickChoice } from "../../shared/overseer-card";
 import { parseBlockTags } from "../../shared/playbook-delivery";
 import { playbookDirsIn } from "../../shared/playbooks";
+import { SETUP_NOTE } from "../../shared/setup-start";
 import { readServed, SERVED_FILE_NAME, servedKey } from "../../pi-config/extensions/worktrees/served.ts";
 import { CONTRACT_FILE, DEPLOY_READ_VERBS, DEPLOY_VERBS, exitOf, MERGE_READ_VERBS, MERGE_VERBS, READ_VERBS, RELEASE_READ_VERBS, RELEASE_VERBS, VERB_PARAMS, VERBS, type VerbParam, type VerbResult } from "../../shared/project-contract";
 import { redactingTool, serverRedactor, type Redactor } from "../overseer-redact";
@@ -23,7 +24,6 @@ import { approvedLeftover, LEFTOVER_CLICK_REFUSAL } from "../overseer-copies";
 import { findLeftovers, LEFTOVER_UNSUPPORTED, leftoverLine, stopLeftover, type LeftoverHost } from "./leftovers";
 import { registerInstanceNote, resultNote, sandboxedOf, sessionNote, type WorkerFlags } from "./note";
 import { readRegistry, registryFile } from "./store";
-import type { SlimTools } from "../../pi-config/extensions/mode/slim-tools.ts";
 import { sovaNamedKind } from "../../shared/fixed-names";
 
 /**
@@ -35,6 +35,9 @@ import { sovaNamedKind } from "../../shared/fixed-names";
 
 type Tool = ToolSpec;
 
+/** The merge verbs no agent's tool lists: Land All (merge.add-set) is the user's own click in the Worktrees box alone. */
+const USER_ONLY_MERGE_VERBS: readonly string[] = ["merge.add-set"];
+
 /** The rows of the contract's param table the tools take, in its order. */
 const TOOL_PARAMS = VERB_PARAMS.filter((p) => p.tool && !p.mergeOnly);
 
@@ -45,7 +48,7 @@ export function mergeToolParams() {
   return {
     type: "object",
     properties: {
-      verb: { type: "string", enum: [...MERGE_VERBS], description: "The merge verb." },
+      verb: { type: "string", enum: MERGE_VERBS.filter((v) => !USER_ONLY_MERGE_VERBS.includes(v)), description: "The merge verb." },
       ...Object.fromEntries(rows.map((p) => [p.tool!.name, toolSchema(p, false)])),
     },
     required: ["verb"],
@@ -88,7 +91,8 @@ const PARAMS = paramsOf([...VERBS, ...DEPLOY_VERBS], false);
     extends, resolves and retries; a run's reviewer posts merge.review). */
 const SESSION_PARAMS = (() => {
   // release.note is the operator's alone (the Releases tab): no chat's tool lists it.
-  const p = paramsOf([...VERBS, ...DEPLOY_VERBS, ...MERGE_VERBS, ...RELEASE_VERBS.filter((v) => v !== "release.note")], false);
+  // merge.add-set (Land All) is the user's own click alone, too.
+  const p = paramsOf([...VERBS, ...DEPLOY_VERBS, ...MERGE_VERBS.filter((v) => !USER_ONLY_MERGE_VERBS.includes(v)), ...RELEASE_VERBS.filter((v) => v !== "release.note")], false);
   const merge = VERB_PARAMS.filter((r) => r.tool && (r.mergeOnly || r.releaseOnly));
   return { ...p, properties: { ...p.properties, ...Object.fromEntries(merge.map((r) => [r.tool!.name, toolSchema(r, false)])) } };
 })();
@@ -429,12 +433,14 @@ export async function projectVerbsOffered(ctx: HookCtx, prompt?: string): Promis
   if (prompt && (await startsSetupPlaybook(prompt))) return true;
   for (const h of ctx.branch()) {
     if (h.kind === "user" && (await startsSetupPlaybook(h.blocks.map((b) => (b.type === "text" ? b.text : "")).join("")))) return true;
+    // A Setup chat's instructions come as its hidden note, not its first message (§app.project-setup/context).
+    if (h.kind === "note" && h.noteType === SETUP_NOTE && typeof h.content === "string" && (await startsSetupPlaybook(h.content))) return true;
   }
   return false;
 }
 
 /** The inline extension every ordinary hosted session gets (server/chat-manager.ts). */
-export function projectVerbsExtension(engine: () => ProjectEngine, workerFlags?: WorkerFlags, slim: SlimTools = "off") {
+export function projectVerbsExtension(engine: () => ProjectEngine, workerFlags?: WorkerFlags, slim = false) {
   return {
     name: "sova-project-verbs",
     hidden: true,
@@ -494,10 +500,10 @@ export function sessionVerbsTool(engine: () => ProjectEngine, workerFlags?: Work
   return { ...t, execute: execute as unknown as Tool["execute"] };
 }
 
-// ---- the Slim tools form of an ordinary chat's tool -----------------------------------------------------
+// ---- an ordinary main chat's form of the tool (its slim form) -----------------------------------------------
 
-/** The verbs an ordinary chat may call (the merger, releaser and deployer refuse it every other one): the Slim tools
-    forms list only these. Sova's own chats (the merge thread, its reviewers, the release chat) keep the whole tool. */
+/** The verbs an ordinary chat may call (the merger, releaser and deployer refuse it every other one): an ordinary main
+    chat's tool lists only these. Sova's own chats (the merge thread, its reviewers, the release chat) keep the whole tool. */
 export const ORDINARY_CHAT_VERBS: readonly string[] = [
   ...VERBS.filter((v) => v !== "share"),
   ...DEPLOY_READ_VERBS,
@@ -509,7 +515,7 @@ export const ORDINARY_CHAT_VERBS: readonly string[] = [
 ];
 
 /** The params those verbs take (tool names), in the contract table's order. */
-const ORDINARY_CHAT_ROWS = new Set("project instance checkout branch from services restart lines keep_data resources ref select endpoint link target commit deploy entry run step checks answer request drafts choices text release".split(" "));
+const ORDINARY_CHAT_ROWS = new Set("project instance checkout branch from services restart lines keep_data resources ref select endpoint link target commit deploy entry run step before since until checks answer request drafts choices text release".split(" "));
 
 /** `fold`'s description: what an ordinary chat may do, each verb once, nothing it would only be refused; the merge,
     release and deploy verbs in one line (a merge queue request's note says how to answer it with merge.respond; their
@@ -534,19 +540,19 @@ const FOLD_ROW_TEXT: Record<string, string> = {
   select: "test: selectors appended to the project's test command (files, namespaces, test names); none runs the whole suite.",
 };
 
-/** The form of a main chat's `project_verbs`: Sova's own chats (the merge thread, its reviewers, the release chat, by
-    their Sova profile) keep the whole tool whatever the setting; every other chat takes the setting's form. */
-export function sessionVerbsForm(profile: Parameters<typeof sovaNamedKind>[0], slim: SlimTools): SlimTools {
-  return sovaNamedKind(profile) ? "off" : slim;
+/** Whether a main chat's `project_verbs` lists only its verbs (slimSessionVerbs): every ordinary chat; Sova's own chats
+    (the merge thread, its reviewers, the release chat, by their Sova profile) keep the whole tool. */
+export function sessionVerbsSlim(profile: Parameters<typeof sovaNamedKind>[0]): boolean {
+  return !sovaNamedKind(profile);
 }
 
 /**
- * An ordinary chat's `project_verbs` in the Slim tools `fold` form (pi-config/extensions/mode/slim-tools.ts): the same
- * tool, listing only the verbs it may call and the params they take. `off`: the spec as given, byte for byte. The chat's
- * own process applies it (it knows the chat's profile): never to Sova's own chats, which keep the whole tool.
+ * An ordinary main chat's `project_verbs`: the same tool, listing only the verbs it may call and the params they take.
+ * `slim` false: the spec as given, byte for byte (a worker, and Sova's own chats). The chat's own process applies it (it
+ * knows the chat's profile).
  */
-export function slimSessionVerbs<T extends { description: string; parameters: unknown }>(spec: T, slim: SlimTools): T {
-  if (slim === "off") return spec;
+export function slimSessionVerbs<T extends { description: string; parameters: unknown }>(spec: T, slim: boolean): T {
+  if (!slim) return spec;
   const params = spec.parameters as { properties: Record<string, Record<string, unknown>> } & Record<string, unknown>;
   const properties: Record<string, unknown> = { verb: { ...params.properties.verb, enum: [...ORDINARY_CHAT_VERBS] } };
   for (const [key, schema] of Object.entries(params.properties)) {

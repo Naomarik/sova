@@ -55,6 +55,7 @@ import {
 } from "../lib/session-shares";
 import { openSettings } from "../lib/settings-nav";
 import { mergeEarlier, shareHref } from "../lib/share-slice";
+import { pollReads } from "../lib/request-gate";
 import { DELETE_LINK, DELETE_THIS_LINK, deleteLinkConfirm, LINK_GONE } from "../lib/link-delete";
 import { SessionThread } from "../share/SessionShareApp";
 import type { DesignUrls } from "../share/lookbook-model";
@@ -334,8 +335,12 @@ function ManageShare(props: {
   onMount(() => {
     done.focus();
     void readActivity();
-    const tick = setInterval(() => document.visibilityState === "visible" && void readActivity(), ACTIVITY_MS);
-    onCleanup(() => clearInterval(tick));
+    const poll = pollReads();
+    const tick = setInterval(() => document.visibilityState === "visible" && void poll.run(readActivity), ACTIVITY_MS);
+    onCleanup(() => {
+      poll.stop();
+      clearInterval(tick);
+    });
   });
 
   /** A recipient action's failure, said on that recipient's row. */

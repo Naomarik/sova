@@ -1,7 +1,7 @@
 import { createResource, createSignal, Show } from "solid-js";
 import { agentCoresRule, type AgentCpuState } from "../../shared/agent-cpu";
 import { check } from "../../shared/form-rules";
-import { coresWord, driftLine, firstCeiling, savedLine } from "../lib/agent-cpu";
+import { coresWord, driftLine, firstCeiling, MERGE_QUEUE_HINT, savedLine } from "../lib/agent-cpu";
 import { getAgentCpu, setAgentCpu } from "../lib/api";
 import { announce, toast } from "../lib/ui-state";
 import { NumberField, Toggle } from "./form";
@@ -10,7 +10,8 @@ import { NumberField, Toggle } from "./form";
  * Settings → General's **Agents' CPU · this computer** (server/agent-cpu.ts): an off-by-default ceiling
  * on the CPU all agents together may use, "Agents may use at most N of M cores". Saved at once: the
  * switch when flipped, the number when it is committed (Enter or leaving the box), never per keystroke.
- * Where it can't apply (macOS, no systemd user manager) the switch is disabled and the hint says why.
+ * Where it can't apply (no systemd user manager, a copy that isn't the installed service) the switch is disabled and the
+ * hint says why.
  */
 export function AgentCpuSection() {
   const [state, { mutate }] = createResource(getAgentCpu);
@@ -73,7 +74,7 @@ export function AgentCpuSection() {
               label="Limit agents' CPU"
               hint={
                 s().available
-                  ? "Off by default. On, all agents together, with their background jobs and project services, may use at most the cores you set. The Sova server isn't limited."
+                  ? `Off by default. On, all agents together, with their background jobs, project services and the merge queue's checks, may use at most the cores you set. ${MERGE_QUEUE_HINT} The Sova server isn't limited.`
                   : s().why
               }
               checked={s().maxCores !== null}

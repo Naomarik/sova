@@ -142,6 +142,30 @@ is.
 - **The workers go on.** Nothing is stopped or cancelled. Anything they finish afterwards reaches
   the chat as usual, the same way as after a wait times out (§app.teams/wait-completion).
 
+## §app.teams/kill — agent_kill stops workers by id, by a list of ids, by run, or all
+
+This holds for every subagent worker, teamed or not. A main chat calls it as `agent_ops {op: "kill"}`
+(§app.teams/slim-tools), whose op line reads `kill {id | ids | group | all: true, reason?}`.
+
+- **One selector.** A call names workers by `id`, by `ids` (a list of worker IDs or names, as `agent_wait` takes),
+  by `group` (a run), or `all: true`. `id` and `ids` may be given together: they are merged, and a worker named
+  more than once (by ID and by name, say) is stopped once and listed once. Naming workers together with `group`
+  or `all`, or none of them, is refused: "Provide exactly one of id (or ids), group, or all:true."
+- **Each named worker.** A named worker not yet ended (running, idle or stopping) is stopped as a single-id kill
+  stops it, with the call's `reason`, and the call returns once its child has ended. One already ended is reported,
+  never stopped again; this holds for a single `id` too. The result has one line per worker, grouped by outcome:
+  stopped (its ID, name and new status), already finished (with its status), not running (restored) for a worker
+  restored from an earlier session with no process (it can still be resumed), failed to stop (with the error), or
+  unknown (with the lookup's error; a name shared by several workers is reported here too, asking for an ID).
+  The tool's description names all five outcomes. The result's data keeps them apart as its lines do: a restored
+  worker is listed as not running, never among the already finished.
+- **One bad id stops nothing else.** An unknown ID, or a worker that fails to stop, never keeps the others from
+  stopping. The call fails only when no named worker was stopped, found already ended or found not running (all
+  were unknown or failed to stop): its error has one line per ID, "<id> — failed to stop: <error>" or "<id> —
+  unknown: <error>", written as the result writes those lines.
+  A call whose only bad ID is its only ID fails with that ID's own error, unchanged, as it always has.
+- `group` and `all` are unchanged: they list each worker they name as killed with its status, ended ones included.
+
 ## §app.teams/inbox — Each member's inbox: queued, never refused or lost
 
 Every team message and every Sova notice to a team member becomes an **item** in that member's
@@ -307,24 +331,31 @@ started by anything else. Direct instructions (the main chat's `agent_steer`, th
 delivered nothing it asks for is refused: it lifts the gate for the rest of that turn. A member
 that ends its turn without calling a tool cannot be stopped; that is an accepted limit.
 
-## §app.teams/slim-tools — The agent and team tools with Slim tools on
+## §app.teams/slim-tools — A main chat's agent and team tools: `agent_ops` and `team_ops`
 
-With Settings → Experimental → Slim tools on (§app.settings-dialog/slim-tools), read at the chat's start or reload,
-a hosted chat's 13 `agent_*` and `team_*` tools become two, `agent_ops` and `team_ops`. Off registers today's tools
-exactly: same names, text, schemas, snippets and guidelines.
+Every main chat Sova hosts (§app.settings-dialog/slim-tools) has two agent and team tools, `agent_ops` and
+`team_ops`, from its start or reload; there is no setting that gives it the 13 `agent_*` and `team_*` tools instead.
+Those 13 stay registered, hidden from the chat: the two tools run them, Sova's own Overseer calls four of them
+(spawn, steer, transcript, list) by name, and their texts are the ops' guides. Elsewhere in this spec an
+`agent_*` or `team_*` name stands for the op a main chat calls (`agent_spawn` is `agent_ops` spawn). Workers and
+team members have no agent or team tools, as before, and the Overseer, which Sova starts without the slim forms
+(§app.settings-dialog/slim-tools), keeps its tools as they were. A chat an older Sova started with the 13 keeps them until it
+starts again or reloads.
 
-- **Two tools, one op each.** Each takes an `op` (the old tool's name without its prefix: `agent_ops` spawn is
-  `agent_spawn`, `team_ops` create is `team_create`) and that tool's fields, and accepts exactly the arguments today's
-  tool accepts (the same checks, then today's schema). `{op: "guide", about}` returns an op's full rules as text. A bad
+- **Two tools, one op each.** Each takes an `op` (the underlying tool's name without its prefix: `agent_ops` spawn is
+  `agent_spawn`, `team_ops` create is `team_create`) and that tool's fields, and accepts exactly the arguments the
+  underlying tool accepts (the same checks, then its schema). `{op: "guide", about}` returns an op's full rules as text. A bad
   call (an unknown op, a field the op doesn't take, today's refusals) answers with its reason, then that op's guide.
 - **Names the chat reads.** Results name the folded ops, and so does every message Sova sends the chat: a worker's
   wake, a team's question, report or notice, a returned item, /team's planning message and a playbook run's start
-  message name `agent_ops <op>` and `team_ops <op>`, never a tool the chat doesn't have. Off, every message is
-  today's, the same text. A report's "for more" line and a question's answer line read the same on screen in
-  either form: the transcript takes `[Use agent_ops transcript for more.]` as it takes `[Use agent_transcript for
+  message name `agent_ops <op>` and `team_ops <op>`, never a tool the chat doesn't have (a spawn or
+  team member refused because its model is turned off says to search `agent_ops models` again,
+  §app.settings-dialog/models; a chat still running
+  with the 13 from an older Sova is named its own tools). A report's "for more" line and a question's answer line
+  read the same on screen in either form: the transcript takes `[Use agent_ops transcript for more.]` as it takes `[Use agent_transcript for
   more.]`, a flag that leaves the report's body (§chat.transcript/transcript-items).
 - **On screen.** The transcript and the Timeline mark a folded spawn or team creation as they mark `agent_spawn` and
-  `team_create`, and a folded wait counts as a wait on workers.
+  `team_create` (which older chats' histories still hold), and a folded wait counts as a wait on workers.
 - **A Claude Code chat's replay.** When a Claude Code chat's history is folded into one message
   (§app.claude-code-provider/continuity), the result of an `agent_ops` wait or transcript op keeps as much as an
   `agent_wait` or `agent_transcript` result does (a worker's report, at most 48,000 characters), the op read from

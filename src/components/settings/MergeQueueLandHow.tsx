@@ -79,7 +79,7 @@ export function MergeQueueLandHow(props: { project: string; target: string; sett
         <span class="mqs-value mq-landhow-effect" data-testid="landhow-in-effect">
           {inEffectWords(s())}
         </span>
-        <Show when={s().from === "computer" && !props.readOnly} fallback={<span class="mqs-tag">{s().from === "project" ? "Project file" : "Set by Sova"}</span>}>
+        <Show when={s().from === "computer" && !props.readOnly} fallback={<span class="chip mqs-tag">{s().from === "project" ? "Project file" : "Set by Sova"}</span>}>
           <button type="button" class="button button-sm button-ghost" disabled={busy()} aria-busy={busy() ? "true" : undefined} onClick={() => void clear()}>
             Clear Override
           </button>

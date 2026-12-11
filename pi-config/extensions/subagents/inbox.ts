@@ -197,19 +197,23 @@ function applyOp(items: Map<string, InboxItem>, raw: unknown): void {
 	}
 }
 
+/** Fold one JSONL line into kept items: a torn or unknown line changes nothing. For a reader that folds
+    only what a file appended, which keeps its items map between reads (server/team-inbox.ts). */
+export function foldItemsLine(items: Map<string, InboxItem>, line: string): void {
+	if (!line.trim()) return;
+	let raw: unknown;
+	try {
+		raw = JSON.parse(line);
+	} catch {
+		return;
+	}
+	applyOp(items, raw);
+}
+
 /** Fold one file's text: a torn or unknown line is skipped. Pure; never throws. */
 export function foldItemsText(text: string): Map<string, InboxItem> {
 	const items = new Map<string, InboxItem>();
-	for (const line of text.split("\n")) {
-		if (!line.trim()) continue;
-		let raw: unknown;
-		try {
-			raw = JSON.parse(line);
-		} catch {
-			continue;
-		}
-		applyOp(items, raw);
-	}
+	for (const line of text.split("\n")) foldItemsLine(items, line);
 	return items;
 }
 

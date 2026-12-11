@@ -14,7 +14,7 @@ after(() => rmSync(agentDir, { recursive: true, force: true }));
 
 const { applyAlignCall } = await import("../pi-config/extensions/mode/align.ts");
 const { entryOf, normalizeEntries, normalizeEntry } = await import("./transcript");
-const { readAlignScan, sessionAlignOf } = await import("./align-state");
+const { openAlignOf, readAlignScan, sessionAlignOf } = await import("./align-state");
 const { cachedAlignScan, getSessionSummary, listSessions, releaseOldScans } = await import("./sessions-index");
 const { OLD_SCAN_MS } = await import("./old-scans");
 const { canonicalPath } = await import("./paths");
@@ -105,6 +105,20 @@ describe("sessionAlignOf: the session list's counts", () => {
       { ops: [{ op: "accept_all" }] },
     ])[1]!.doc!;
     assert.deepEqual(sessionAlignOf([confirmed]), { openDocs: 1, openQuestions: 0, questionDocs: 0 }, "open but asking nothing: no lead");
+  });
+});
+
+describe("openAlignOf: the row glyph's count, by the composer's rule", () => {
+  test("every open alignment and its open questions; a done one is not counted; all decided is 0 questions; none open is no field", () => {
+    assert.deepEqual(openAlignOf([answered.doc!, second.doc!]), { alignments: 2, questions: 2 });
+    assert.deepEqual(openAlignOf([answered.doc!, finished.doc!]), { alignments: 1, questions: 1 }, "al_2 done: not counted");
+    const confirmed = calls([
+      { ops: [{ op: "create", title: "C", summary: "s", questions: [Q("x")] }] },
+      { ops: [{ op: "accept_all" }] },
+    ])[1]!.doc!;
+    assert.deepEqual(openAlignOf([confirmed]), { alignments: 1, questions: 0 }, "open, every question decided: its dot, no number");
+    assert.equal(openAlignOf([finished.doc!]), undefined);
+    assert.equal(openAlignOf([]), undefined);
   });
 });
 
@@ -287,6 +301,72 @@ describe("SessionSummary.align: only while the session waits on the user, with a
   });
 });
 
+describe("SessionSummary.alignOpen: the composer's count, with none of align's gates", () => {
+  const line = (e: unknown) => `${JSON.stringify(e)}\n`;
+  const user = (id: string, parentId: string, content: string) => ({ type: "message", id, parentId, message: { role: "user", content } });
+  const mode = (id: string, parentId: string, minorModes: string[]) => ({ type: "custom", id, parentId, customType: "mode", data: { mode: "normal", active: { version: 1, mode: "normal", strict: false, minorModes } } });
+
+  test("the user speaking after the last align result ends align (Needs you) but not alignOpen; done ends both", async () => {
+    const a = result(created, "u1");
+    const path = session("open-moved-on", [a]);
+    let s = await getSessionSummary(path);
+    assert.equal(s?.align?.openQuestions, 2);
+    assert.deepEqual(s?.alignOpen, { alignments: 1, questions: 2 });
+    appendFileSync(path, line(user("u2", a.id, "never mind, fix the login bug")));
+    s = await getSessionSummary(path);
+    assert.equal(s?.align, undefined, "moved on: out of Needs you");
+    assert.deepEqual(s?.alignOpen, { alignments: 1, questions: 2 }, "still open: still counted");
+    const b = result(second, "u2");
+    const c = result(answered, b.id);
+    appendFileSync(path, line(b) + line(c));
+    assert.deepEqual((await getSessionSummary(path))?.alignOpen, { alignments: 2, questions: 2 }, "a second alignment: two dots; q1 of al_1 decided");
+    const done = calls([
+      { ops: [{ op: "create", title: "Export", summary: "Download a session.", questions: [Q("Format"), Q("Zip")] }] },
+      { ops: [{ op: "create", title: "Pane", summary: "Show workers.", questions: [Q("Cap")] }] },
+      { doc: "al_1", ops: [{ op: "accept_all" }, { op: "status", to: "done" }] },
+      { doc: "al_2", ops: [{ op: "drop_alignment", reason: "gone" }] },
+    ]);
+    appendFileSync(path, line(result(done[2], c.id)) + line(result(done[3], `r${seq}`)));
+    s = await getSessionSummary(path);
+    assert.equal(s?.alignOpen, undefined, "done and dropped: nothing open");
+    assert.equal(s?.align, undefined);
+  });
+
+  test("align off on the branch ends align but not alignOpen", async () => {
+    const a = result(created, "u1");
+    const path = session("open-align-off", [mode("m0", "u1", ["align"]), { ...a, parentId: "m0" }, mode("m1", a.id, [])]);
+    const s = await getSessionSummary(path);
+    assert.equal(s?.align, undefined, "align off");
+    assert.deepEqual(s?.alignOpen, { alignments: 1, questions: 2 });
+  });
+
+  test("equals the composer's waiting badge (src/lib/waiting.ts waitingCounts over the transcript's fold) on the same file, at every step", async () => {
+    const web = await import("../src/lib/align");
+    const { waitingCounts } = await import("../src/lib/waiting");
+    const steps = calls([
+      { ops: [{ op: "create", title: "A", summary: "s", questions: [Q("x"), Q("y")] }] },
+      { ops: [{ op: "create", title: "B", summary: "s", questions: [Q("z")] }] },
+      { doc: "al_1", ops: [{ op: "decide", q: "q1", decision: "no" }] },
+      { doc: "al_1", ops: [{ op: "drop_question", q: "q2", reason: "later" }] },
+      { doc: "al_2", ops: [{ op: "accept_all" }] },
+      { doc: "al_1", ops: [{ op: "add", questions: [Q("w")] }] },
+      { doc: "al_2", ops: [{ op: "status", to: "done" }] },
+      { doc: "al_1", ops: [{ op: "drop_alignment", reason: "gone" }] },
+    ]);
+    const entries: ReturnType<typeof result>[] = [];
+    let parent = "u1";
+    for (const [i, d] of steps.entries()) {
+      const e = result(d, parent);
+      parent = e.id;
+      entries.push(e);
+      const path = session(`open-composer-${i}`, entries);
+      const c = waitingCounts(web.foldAlignRows(normalizeEntries(entries)), 0);
+      const want = c.alignments > 0 ? { alignments: c.alignments, questions: c.open } : undefined;
+      assert.deepEqual((await getSessionSummary(path))?.alignOpen, want, `step ${i + 1}`);
+    }
+  });
+});
+
 describe("SessionSummary.align", () => {
   test("present while an alignment is open, from the file alone; gone once every alignment is done or dropped", async () => {
     const a = result(created, "u1");
@@ -425,7 +505,7 @@ describe("a file untouched 30+ days: its align scan keeps the answer, not the st
     releaseOldScans();
     assert.ok(cachedAlignScan(path)?.entries, "under 30 days: kept");
     releaseOldScans(Date.now() + OLD_SCAN_MS);
-    assert.deepEqual(cachedAlignScan(path), { size: readFileSync(path).length, found: true, summary: before.align }, "the answer alone");
+    assert.deepEqual(cachedAlignScan(path), { size: readFileSync(path).length, found: true, summary: before.align, open: before.alignOpen }, "the answers alone");
     assert.deepEqual(await getSessionSummary(path), before, "the list's summary is unchanged");
     appendFileSync(path, line(result(answered, a.id)));
     const grown = await getSessionSummary(path);

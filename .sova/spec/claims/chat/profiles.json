@@ -9,7 +9,14 @@
       "src/components/Sidebar.tsx",
       "src/components/Thread.tsx",
       "src/lib/profile-start.ts",
-      "src/components/ChatView.tsx"
+      "src/components/ChatView.tsx",
+      "src/app.css",
+      "src/lib/session-row.test.ts",
+      "src/lib/session-row.snapshot.json",
+      "src/lib/row-profile.ts",
+      "src/lib/row-profile.test.ts",
+      "src/lib/profiles.ts",
+      "src/lib/row-card.ts"
     ],
     "requires": [
       "§chat.profiles/model",
@@ -17,9 +24,9 @@
       "§chat.profiles/singleton"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-24T13:59Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "by": "user",
+      "at": "2026-12-09T17:20Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
     }
   },
   "§chat.profiles/applying": {
@@ -96,12 +103,14 @@
       "server/default-start-builtin-update.test.ts",
       "server/profile-editor.ts",
       "src/lib/profile-switch.ts",
-      "src/lib/profile-switch.test.ts"
+      "src/lib/profile-switch.test.ts",
+      "src/lib/row-profile.ts",
+      "src/lib/profiles-draft.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-25T18:42Z",
-      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
+      "at": "2026-12-09T17:20Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
     }
   },
   "§chat.profiles/delivery": {
@@ -292,8 +301,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "at": "2026-12-06T10:08Z",
+      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
     }
   },
   "§chat.profiles/older-devices": {

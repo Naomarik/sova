@@ -44,6 +44,13 @@ import {
   passesHostFilter,
   downPeerIds,
   listedWhileDown,
+  hostScope,
+  hostFilterLabel,
+  activeHostFilter,
+  chooseHostFilter,
+  storedHostFilter,
+  HOST_FILTER_KEY,
+  meshPeers,
   SELF_FILTER,
   meshRetryDelay,
   helloChange,
@@ -287,6 +294,85 @@ test("a down peer's rows are listed nowhere unless the host filter names it; eve
   assert.equal(listedWhileDown("laptop", "laptop", down), true, "chosen in the host filter: its rows show");
   for (const host of [null, "vps", "desk", "old"]) assert.equal(listedWhileDown(host, null, down), true, `${host} is listed`);
   assert.equal(listedWhileDown("laptop", null, downPeerIds([peer("laptop", "up")])), true, "answering again: back everywhere");
+});
+
+/** A page's storage for one test: what `chooseHostFilter` writes, read back. */
+function withStorage(run: (store: Map<string, string>) => void): void {
+  const store = new Map<string, string>();
+  const g = globalThis as { localStorage?: unknown };
+  const was = g.localStorage;
+  g.localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  };
+  try {
+    run(store);
+  } finally {
+    g.localStorage = was;
+    chooseHostFilter(null);
+    setMeshState(null);
+    resetHosts();
+  }
+}
+
+test("the host filter is one store for the page: a choice reads back at once everywhere and is remembered", () => {
+  withStorage((store) => {
+    const desk = { id: "desk", label: "Desk", hostname: "desk.local" };
+    setMeshState({ enabled: true, self: desk, peers: [{ ...peer("laptop", "up"), label: "MacBook" }], sync: [], frontDoor: null });
+    assert.equal(activeHostFilter(), null, "All by default");
+    chooseHostFilter("laptop");
+    // No storage event: a reader of the store (the session list, the board) sees it in the same tick.
+    assert.equal(storedHostFilter(), "laptop");
+    assert.equal(activeHostFilter(), "laptop");
+    assert.equal(store.get(HOST_FILTER_KEY), "laptop", "remembered across reloads");
+    assert.equal(hostFilterLabel("laptop"), "MacBook", "a peer by its label");
+    chooseHostFilter(SELF_FILTER);
+    assert.equal(activeHostFilter(), SELF_FILTER);
+    assert.equal(hostFilterLabel(SELF_FILTER), "Desk", "this host as the host menu names it");
+    chooseHostFilter("vps");
+    assert.equal(activeHostFilter(), null, "a host no longer known reads as All");
+    assert.equal(store.get(HOST_FILTER_KEY), "vps", "without touching the store");
+    chooseHostFilter(null);
+    assert.equal(store.has(HOST_FILTER_KEY), false, "All is the absence");
+    chooseHostFilter("laptop");
+    setMeshState({ enabled: false, self: desk, peers: [peer("laptop", "up")], sync: [], frontDoor: null });
+    assert.equal(activeHostFilter(), null, "mesh off: never a filter");
+  });
+});
+
+test("the board lists what the session list does, narrowed by the one host filter: a down peer only when named", () => {
+  withStorage(() => {
+    const here = row("/here/a.jsonl");
+    const lap = [row("/lap/b.jsonl"), row("/lap/c.jsonl")];
+    const vps = [row("/vps/d.jsonl")];
+    notePeerSessions("laptop", lap.map((s) => s.path));
+    notePeerSessions("vps", vps.map((s) => s.path));
+    const all = joinHostLists([here], new Map([["laptop", lap], ["vps", vps]]));
+    const paths = (rows: readonly SessionSummary[]) => rows.map((s) => s.path).sort();
+    // Every filter, with the laptop down and then answering: what the board shows, written by hand.
+    const want: Record<"down" | "up", [string | null, string[]][]> = {
+      down: [
+        [null, ["/here/a.jsonl", "/vps/d.jsonl"]],
+        [SELF_FILTER, ["/here/a.jsonl"]],
+        ["laptop", ["/lap/b.jsonl", "/lap/c.jsonl"]],
+        ["vps", ["/vps/d.jsonl"]],
+      ],
+      up: [
+        [null, ["/here/a.jsonl", "/lap/b.jsonl", "/lap/c.jsonl", "/vps/d.jsonl"]],
+        [SELF_FILTER, ["/here/a.jsonl"]],
+        ["laptop", ["/lap/b.jsonl", "/lap/c.jsonl"]],
+        ["vps", ["/vps/d.jsonl"]],
+      ],
+    };
+    for (const state of ["down", "up"] as const) {
+      setMeshState({ enabled: true, self: { id: "desk", label: "", hostname: "desk" }, peers: [peer("laptop", state), peer("vps", "up")], sync: [], frontDoor: null });
+      for (const [filter, board] of want[state]) {
+        chooseHostFilter(filter);
+        assert.deepEqual(paths(hostScope(all, activeHostFilter(), meshPeers())), board, `laptop ${state}, filter ${filter}`);
+      }
+    }
+  });
 });
 
 test("GET /api/mesh is asked again only after a failure that may pass", () => {

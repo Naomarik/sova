@@ -1,7 +1,7 @@
 import { homedir } from "node:os";
 import { type BranchPlace } from "../../shared/merge-queue";
 import { shortestTail } from "../../shared/tell-apart";
-import { servedKey } from "../../pi-config/extensions/worktrees/served.ts";
+import { servedKey } from "./served-key";
 import { folderMatcher } from "../project-folder";
 import type { ProjectOf } from "../project-root";
 

@@ -169,6 +169,11 @@ start as Start Sender (§app.outreach/overseer-sender).
   that state has held. At server start, every 60 seconds, and after each save of Settings →
   Outreach or of an organization's pick, it reads every sender in use (the default, each
   organization's pick, each added number) and forgets the readings of senders no longer in use.
+  The every-60-seconds read runs only while a sender is in use: with none, nothing is read on a
+  clock, the sender settings included, until a save of Settings → Outreach or of an organization's
+  pick puts one in use, and the read every 60 seconds starts again from then. A sender put in use
+  by a hand edit of `outreach.json` (no save in Sova) is picked up at the next such save or at a
+  restart.
 - A send's readiness and the strip's come from that reading (§app.outreach/send), read afresh first.
 - **Needs you.** One act-tier item per sender, kind `whatsapp-down`, of no session, id
   `whatsapp-sender:<entry id>`, titled "WhatsApp sending", "Settings → Outreach" as where, "WhatsApp

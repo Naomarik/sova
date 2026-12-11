@@ -5,6 +5,7 @@ import { isPermanentClose } from "./socket";
 
 test("isPermanentClose: only codes no reconnect can fix", () => {
   assert.equal(isPermanentClose(4422), true, "config: the session's cwd is gone");
+  assert.equal(isPermanentClose(4423), true, "a start that was only slow: the person's next send is the retry");
   assert.equal(isPermanentClose(4500), false, "internal: transient, safe to retry");
   assert.equal(isPermanentClose(4409), false, "busy: the view closes it itself, with its own copy");
   assert.equal(isPermanentClose(1006), false, "abnormal close: a dropped link, keep retrying");

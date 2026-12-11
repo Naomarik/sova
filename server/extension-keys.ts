@@ -294,6 +294,9 @@ export interface KeySyncClock {
   watch(onChange: () => void): (() => void) | null;
 }
 
+/** After the manifest folder's watch starts, when the manifest is read again (see realClock). */
+const WATCH_SETTLE_MS = [50, 500];
+
 export const realClock = (file: () => string = extensionsFile): KeySyncClock => ({
   every(fn, ms) {
     const t = setInterval(fn, ms);
@@ -309,7 +312,17 @@ export const realClock = (file: () => string = extensionsFile): KeySyncClock => 
         if (f == null || String(f) === name) onChange();
       });
       w.on("error", () => {});
-      return () => w.close();
+      // A new watch isn't live at once: on macOS Bun remakes its one FSEvents stream for it, and a
+      // write made meanwhile is reported to no watch. So the manifest is read again once it is.
+      const settles = WATCH_SETTLE_MS.map((ms) => {
+        const t = setTimeout(onChange, ms);
+        t.unref?.();
+        return t;
+      });
+      return () => {
+        for (const t of settles) clearTimeout(t);
+        w.close();
+      };
     } catch {
       return null;
     }

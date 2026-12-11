@@ -8,7 +8,7 @@ import { isTopicBatch } from "../shared/topic-message";
 import type { Answer } from "./decide";
 import { joinedText, lineEntry } from "./harness/pi/reader";
 import { stateRoot } from "./state-root";
-import { sessionsChanged } from "./list-generation";
+import { changedIds, ownStoreWrite, sessionIdsChanged } from "./list-generation";
 import { homesGeneration, splitOut, withHome } from "./chat-homes/records";
 
 /**
@@ -151,10 +151,13 @@ function readStore(file = tagsFile()): Store {
     the file's; the cache only after both, so a throw (the route's 500) keeps what was there. */
 function update(fn: (s: Store) => boolean, file = tagsFile(), only?: string): Store {
   const next = load(file);
+  // A change replaces a session's record, never edits it in place: a shallow copy is what it was.
+  const before = { ...next.sessions };
   if (fn(next)) {
     const { legacy, legacyChanged } = splitOut(next.sessions, "meta", FIELD, { only });
-    if (legacyChanged) writeJsonStore(file, { version: TAGS_VERSION, ...(next.liveSince !== undefined ? { liveSince: next.liveSince } : {}), sessions: legacy });
-    sessionsChanged();
+    if (legacyChanged) ownStoreWrite(file, () => writeJsonStore(file, { version: TAGS_VERSION, ...(next.liveSince !== undefined ? { liveSince: next.liveSince } : {}), sessions: legacy }));
+    // A row reads only its own record.
+    sessionIdsChanged(changedIds(before, next.sessions));
   }
   cache = { file, at: Date.now(), gen: homesGeneration(), store: next };
   return next;

@@ -50,7 +50,8 @@
       "server/index.ts",
       "scripts/run-tests.mjs",
       "server/testing/hermetic-server.ts",
-      "package.json"
+      "package.json",
+      "pi-config/extensions/process-facts/process-facts.ts"
     ]
   },
   "§app/git-cleanup": {

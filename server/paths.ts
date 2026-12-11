@@ -1,18 +1,12 @@
 import { realpathSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
-import { isHomeSessionFile, rebaseHomePath } from "./chat-homes/root";
+import { canonicalDeep, isHomeSessionFile, rebaseHomePath } from "./chat-homes/root";
 import { agentRoot } from "./state-root";
 
-function canonical(p: string): string {
-  try {
-    return realpathSync(p);
-  } catch {
-    return p; // missing: keep the literal path
-  }
-}
-
-/** Canonical (symlink-free) sessions dir, so every path derived from it is canonical too. */
-export const SESSIONS_DIR = canonical(join(agentRoot(), "sessions"));
+/** Canonical (symlink-free) sessions dir, so every path derived from it is canonical too. Resolved through its
+    nearest existing folder, so a sessions dir not made yet under a linked agent dir (macOS: /var is /private/var)
+    is spelled as its files will resolve, not as written. */
+export const SESSIONS_DIR = canonicalDeep(join(agentRoot(), "sessions"));
 export const LIVE_DIR = join(SESSIONS_DIR, "live");
 
 /**
@@ -80,7 +74,8 @@ export function resolveSessionPath(raw: string | undefined | null): string | nul
   return real.endsWith(".jsonl") && isInsideSessions(real) ? real : null;
 }
 
-/** Canonicalize a path we produced ourselves (e.g. SessionManager.create output). */
+/** Canonicalize a path we produced ourselves (e.g. SessionManager.create output); a file not written yet is
+    resolved through its nearest existing folder, so it has the spelling it will have once written. */
 export function canonicalPath(p: string): string {
-  return canonical(resolve(p));
+  return canonicalDeep(p);
 }

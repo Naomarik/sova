@@ -402,6 +402,16 @@ export function claudeLoginStanding(l: UsageClaudeLogin, now: number, reading: U
   return { tone: "success", text: "Ready" };
 }
 
+/**
+ * Whether a login's card offers Open Settings beside its chip: exactly when the chip reads "Sign in
+ * again" (a signed-in login, or Claude Code's own, whose standing says sign in again). The button opens
+ * Settings → Accounts → Claude, where Accounts offers what it has for that login (Sign In Again for a
+ * pool login, Clear everywhere); it signs nothing in itself.
+ */
+export function claudeLoginOpensSettings(l: UsageClaudeLogin): boolean {
+  return l.standing.state === "auth" && (l.signedIn || l.id === "default");
+}
+
 /** Why an account card has no meters, when that is about its login rather than the provider's answer. */
 export function claudeLoginNote(l: UsageClaudeLogin): string | null {
   if (l.usage.windows.length > 0) return null;

@@ -476,9 +476,9 @@
       "scenarios/row-place.json"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-01T21:27Z",
-      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
+      "by": "user",
+      "at": "2026-12-09T19:31Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
     }
   },
   "§app.extensions/serving": {

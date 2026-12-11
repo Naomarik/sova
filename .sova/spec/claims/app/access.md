@@ -295,7 +295,7 @@ every chat.
 | A chat's design images | `POST /api/design/assets/own`, `POST /api/design/assets/signed-in-consent`, `PATCH /api/design/images/:name`, `POST /api/design/images/:name/describe` | Bringing your own image in, the yes to capturing a signed-in page, an image's kind or note, and **Describe Again**, on the Lookbook card (§chat.design-mode/own-images, §chat.design-mode/link-sign-in, §chat.design-mode/brief-images) |
 | A playbook run's Start, and its defaults | `POST /api/playbook-runs/:run/start`, `/defaults` | **Start**, **Save as My Defaults** on its card (§chat.playbooks/start) |
 | Linking a computer an extension proposed, or giving it more access | `POST /api/mesh/proposals/:id/confirm` and `/decline` | **Link Computer**, **Give Access** or **Decline** in Sova's own dialog (§mesh.lan/proposal-dialog) |
-| Landing a branch, answering the merge queue, and taking a branch off it | every merge verb on the user's route but the reads and `merge.try` (`merge.add`, `merge.answer`, `merge.cancel`, pause, resume, Start Fresh, clear, setup, and the merge thread's `merge.restart`, `merge.test` and `merge.names`…: `POST /api/project-services/merge.*` and the queue's own routes), the Overseer's coding-worktree Merge (`POST /api/projects/:pid/overseer/worktrees/merge`) and Merge Branch on a proposed run (`POST /api/projects/:pid/runtime/merge`) | **Land**, a decision's answers (Accept, Land Anyway, Try Again, Land) and **Remove from Queue** or **Cancel**, on the branch's card, its Worktrees rows, the Merge Queue tab or the landing bar; or the person's own words in the branch's chat ("land it", §chat.worktrees/land-own-word, and an answer sent from its message box, §chat.merge-queue/decision); **Merge Branch** on the project page's coding worktree rows and on a proposed run |
+| Landing a branch, answering the merge queue, and taking a branch off it | every merge verb on the user's route but the reads and `merge.try` (`merge.add`, `merge.answer`, `merge.cancel`, pause, resume, Start Fresh, clear, setup, and the merge thread's `merge.restart`, `merge.test` and `merge.names`…: `POST /api/project-services/merge.*` and the queue's own routes), the Overseer's coding-worktree Merge (`POST /api/projects/:pid/overseer/worktrees/merge`) and Merge Branch on a proposed run (`POST /api/projects/:pid/runtime/merge`) | **Land**, **Land All** and **Land All in Order** (a chat's Worktrees modal and session pane), a decision's answers (Accept, Land Anyway, Try Again, Land) and **Remove from Queue** or **Cancel**, on the branch's card, its Worktrees rows, the Merge Queue tab or the landing bar; or the person's own words in the branch's chat ("land it", §chat.worktrees/land-own-word, and an answer sent from its message box, §chat.merge-queue/decision); **Merge Branch** on the project page's coding worktree rows and on a proposed run |
 
 - **Who is refused.** A request with the Overseer's sender mark, a chat's key, the token in a header
   (a script, a chat's terminal, a tool), an extension's key, a mesh peer, or a request with no mark
@@ -367,8 +367,7 @@ roads, and the written exceptions.
   (§chat.composer/message-limit), whoever sends it. A `/ws/chat` socket, the page's, a script's
   or a chat's, and one reached from a linked computer that dialled in (§mesh/lan), takes a message
   of exactly that size; the first message over it ends the socket, and nothing it carried from
-  then on reaches the chat. The close is 1009, except on a Bun listener (this computer's own, or its
-  peer listener), where Bun's own 16 MiB ceiling drops it first with 1006.
+  then on reaches the chat. The close is 1009.
   `POST /api/chat/frames`, `POST /api/chat/action`, `POST /api/sessions` (a first message),
   `POST /api/sessions/prompt` and `POST /api/session-groups/:id/prompt` answer a body over the limit
   plus 64 KiB of room for the request around the message with 413 "That message is too big to send
@@ -551,8 +550,8 @@ network lets its devices connect; it never signs them in: each still pairs once 
   has no range of its own is listed with the range its routes cover, or as "range unknown: add it
   below" when none can be read. Sova finds all of this from the operating system's own interface
   tables and routes, and Tailscale's own local API when it answers, on Linux and macOS, with nothing
-  installed and no other VPN program asked; it looks again every 30 seconds, so the list follows
-  networks as they come up and go down.
+  installed and no other VPN program asked. It looks again when a page asks and its last look is
+  over 5 s old (waiting up to 1 s), and every 30 s while a range is trusted.
 - **Trusting one.** **Trust…** on a listed network, or **Trust Range…** after typing one in **Add a
   range** (such as `10.224.0.0/22`), opens a confirmation naming the range, how many addresses it
   holds and what a device there may then do: reach this Sova's unlock screen and pair with a code.
@@ -580,7 +579,9 @@ network lets its devices connect; it never signs them in: each still pairs once 
   trusted ranges and asks for this Sova's sign-in. It closes a moment after the copy stops, and at
   once, with Sova's own listener there, on Stop Trusting or when the network goes down; a change of
   the network's ranges applies to it at once too.
-- **Until Stop Trusting.** Trust is kept in `<state root>/trusted-networks.json` (mode 0600) and lasts
+- **Until Stop Trusting.** Trust is kept in `<state root>/trusted-networks.json` (mode 0600; a hand
+  edit applies within about 100 ms, also when its folder didn't exist yet; should Sova lose its watch
+  on the file, it watches it again within 30 s and applies an edit made meanwhile then) and lasts
   across restarts until **Stop Trusting**. It follows the network: while its VPN is down Sova does
   not listen there and the row reads **Trusted · waiting** with why, and when it comes back Sova
   listens again on its own, retrying a listener it couldn't open every 15 seconds.

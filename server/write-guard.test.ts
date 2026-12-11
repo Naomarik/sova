@@ -4,7 +4,7 @@
 // refuses; a TUI-live session refuses whatever was recorded.
 // Throwaway PI_CODING_AGENT_DIR in the OS temp dir; ~/.pi is never read or written.
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, realpathSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -18,7 +18,7 @@ const liveDir = join(agentDir, "sessions", "live");
 mkdirSync(sessionsDir, { recursive: true });
 mkdirSync(liveDir, { recursive: true });
 
-const { ForeignWriteGuard, markOwnedStat, recentForeignWriteAgeSec } = await import("./write-guard");
+const { ForeignWriteGuard, markOwned, markOwnedStat, ownedWriteReading, recentForeignWriteAgeSec, setOwnedLockForTest } = await import("./write-guard");
 const { canonicalPath } = await import("./paths");
 const { acquireChat, BusyError } = await import("./chat-manager");
 
@@ -127,4 +127,71 @@ test("owned writes are recorded under a lock: a dead writer's lock is cleared, a
   const after = JSON.parse(readFileSync(owned, "utf8"));
   assert.deepEqual([after[a].size, after[b].size], [3, 2], "both records kept");
   assert.equal(existsSync(lock), false, "the lock is let go");
+});
+
+const ownedFile = () => join(agentDir, "sova", "owned-writes.json");
+const readOwned = () => JSON.parse(readFileSync(ownedFile(), "utf8")) as Record<string, { size: number; mtimeMs: number; at: number }>;
+/** The file's stat, set back 10 s so a later write's mtime is certainly newer however coarse the clock. */
+function backdatedStat(path: string) {
+  const t = new Date(Date.now() - 10_000);
+  utimesSync(path, t, t);
+  const st = statSync(path);
+  return { size: st.size, mtimeMs: st.mtimeMs };
+}
+
+test("a stale verified stat never replaces a newer record of the same file: the chat still opens", () => {
+  const path = session();
+  const before = backdatedStat(path); // what a guard verified, seconds before the append below
+  appendFileSync(path, line("f1"));
+  markOwned(path); // the append is ours, recorded at once
+  markOwnedStat(path, before); // the guard's older reading arrives afterwards, stamped now
+  assert.equal(readOwned()[path]!.size, statSync(path).size, "the newer size is kept");
+  assert.equal(recentForeignWriteAgeSec(path), null, "the file as it is reads as ours");
+});
+
+test("a deletion replaces any record, however new", () => {
+  const path = session();
+  markOwned(path);
+  assert.ok(readOwned()[path]);
+  rmSync(path);
+  markOwned(path); // the file is gone: its record goes
+  assert.equal(readOwned()[path], undefined);
+});
+
+test("when the lock wait gives up, the unlocked write keeps the records made while it waited, and a newer one wins", () => {
+  const a = session();
+  const b = session();
+  const st = backdatedStat(a);
+  try {
+    setOwnedLockForTest(() => {
+      // Another process records meanwhile, during what would be the 2 s wait: a file of its own,
+      // and a newer stat of `a` than the one being recorded here.
+      const now = readOwned();
+      writeFileSync(ownedFile(), JSON.stringify({ ...now, [b]: { size: 9, mtimeMs: 9, at: Date.now() }, [a]: { size: 99, mtimeMs: st.mtimeMs + 5_000, at: Date.now() } }));
+      return null; // the wait gave up
+    });
+    markOwnedStat(a, st);
+  } finally {
+    setOwnedLockForTest(null);
+  }
+  const after = readOwned();
+  assert.equal(after[b]?.size, 9, "the record made during the wait is kept");
+  assert.equal(after[a]?.size, 99, "the newer record of a stands over the stale one");
+  // And an incoming stat newer than the kept one still replaces it on the same path.
+  setOwnedLockForTest(() => null);
+  try {
+    markOwnedStat(a, { size: 100, mtimeMs: st.mtimeMs + 6_000 });
+  } finally {
+    setOwnedLockForTest(null);
+  }
+  assert.equal(readOwned()[a]?.size, 100);
+});
+
+test("the refusal's log reading names the recorded stat and the file's stat now", () => {
+  const path = session();
+  markOwnedStat(path, { size: 7, mtimeMs: 70 });
+  const st = statSync(path);
+  const reading = ownedWriteReading(path);
+  assert.match(reading, /recorded \{"size":7,"mtimeMs":70,"at":\d+\}/);
+  assert.ok(reading.includes(`file now ${JSON.stringify({ size: st.size, mtimeMs: st.mtimeMs })}`), reading);
 });

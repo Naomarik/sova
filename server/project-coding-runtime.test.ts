@@ -460,6 +460,44 @@ describe("a project's coding sessions", async () => {
     rmSync(husk);
   });
 
+  test("Set Up with a Chat (§app.project-setup/context, /start): its instructions as a hidden note the model reads, no worktree note, nothing sent on a set-up part", async () => {
+    const { SETUP_NOTE, parseSetupStart } = await import("../shared/setup-start");
+    const { convertToLlm } = await import("@earendil-works/pi-coding-agent");
+    // Its own project, releases set up on master; a key for the model so its session can be made. Opened quietly from
+    // the Releases tab, nothing is sent, so no model request is ever made.
+    const root = join(tmp, "src", "setup");
+    mkdirSync(join(root, ".sova"), { recursive: true });
+    writeFileSync(join(root, ".sova", "project.json"), `${JSON.stringify({ version: 1, release: { playbook: ".sova/playbook-config/release" } })}\n`);
+    git(root, "init", "-q", "-b", "master");
+    git(root, "-c", "user.email=t@example.invalid", "-c", "user.name=T", "-c", "commit.gpgsign=false", "add", "-A");
+    git(root, "-c", "user.email=t@example.invalid", "-c", "user.name=T", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init");
+    const sp = await orgs.addProject(org.id, { name: "Setup", root });
+    const authFile = join(agentDir, "auth.json");
+    writeFileSync(authFile, JSON.stringify({ zai: { type: "api_key", key: "test-key-never-sent" } }));
+    try {
+      const res = await serverApp.request(`/api/projects/${sp.id}/setup`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ from: "releases", model: "zai/glm-5.3" }) });
+      const made = (await res.json()) as { path: string; sessionId: string; worktree?: { branch: string }; error?: string };
+      assert.equal(res.status, 201, made.error);
+      const all = readFileSync(made.path, "utf8").trim().split("\n").map((l) => JSON.parse(l));
+      const notes = all.filter((e) => e.type === "custom_message" && e.customType === SETUP_NOTE);
+      assert.equal(notes.length, 1, "one note");
+      assert.equal(all.filter((e) => e.type === "custom_message" && e.customType === po.CODING_WORKTREE_NOTE).length, 0, "no visible worktree note: the note carries its paragraph");
+      const text = String(notes[0].content);
+      assert.ok(text.includes(po.codingWorktreeParagraph({ branch: made.worktree!.branch, target: "master" })));
+      assert.deepEqual(parseSetupStart(text), { line: "Setup chat started from the Releases tab", projectId: sp.id });
+      assert.ok(!text.includes("## The flow"), "the playbook named, never inlined");
+      assert.match(text, /Do nothing until they write/);
+      assert.ok(!all.some((e) => e.type === "message"), "quiet: nothing sent, no turn");
+      // The model reads it at its first turn: in the context, as a user message.
+      const chat = await acquireChat(made.path);
+      const llm = convertToLlm(piSession(chat).sessionManager.buildSessionContext().messages);
+      assert.ok(llm.some((m) => m.role === "user" && JSON.stringify(m.content).includes("## This project")), JSON.stringify(llm).slice(0, 400));
+      await disposeHeldChat(made.path, "test: done");
+    } finally {
+      rmSync(authFile, { force: true });
+    }
+  });
+
   test("a session Sova cuts a worktree for tracks it as its own: the `worktrees` entry its tool would write, in the file before its runtime opens", async () => {
     const { worktreesOf } = await import("./worktrees-state");
     const { readBranch } = await import("./harness/pi/reader");
@@ -519,7 +557,7 @@ describe("a project's coding sessions", async () => {
     const { currentLinkOrigin, extensionFlagsFor } = await import("./chat-manager");
     assert.ok(currentLinkOrigin(), "the listener's origin is known, so ordinary runtimes get the link flag too");
     assert.deepEqual([...extensionFlagsFor(plainRoot, false, true)], [], "the project overseer and baton sessions: none, not even the always-on Claude Code provider");
-    assert.deepEqual([...extensionFlagsFor(plainRoot, false, false).keys()], ["claude-code-provider", "sova-link", "sova-link-token", "sova-link-tools"], "an ordinary session keeps them, the provider with no setting at all");
+    assert.deepEqual([...extensionFlagsFor(plainRoot, false, false).keys()], ["claude-code-provider", "slim-tools", "sova-link", "sova-link-token", "sova-link-tools"], "an ordinary session keeps them, the provider and the slim tools with no setting at all");
     assert.equal(extensionFlagsFor(plainRoot, false, false).get("sova-link-tools"), "legacy", "an ordinary session: only the link tools its transcript already declares");
     assert.equal(extensionFlagsFor(plainRoot, false, false, "member").get("sova-link-tools"), "member");
   });

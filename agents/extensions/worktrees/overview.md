@@ -4,14 +4,14 @@ alsoUpdate: ["pi-config/extensions/worktrees/README.md"]
 ---
 # worktrees
 
-The git worktrees a session works in: the parent agent's `worktree` tool (create, attach, detach, merge, land, done, undone, list),
+The git worktrees a session works in: the parent agent's `worktree` tool (create, attach, detach, merge, land, reorder, done, undone, list),
 kept in the session's `worktrees` entry. Workers may start only in the session cwd or an active tracked worktree,
 and each merge becomes a card.
 
 ## What lives here
 
 - [`README.md`](../../../pi-config/extensions/worktrees/README.md).
-- Tests: `cd pi-config/extensions/worktrees && node --test state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts mark.test.ts && node tests/run.mjs`.
+- Tests: `cd pi-config/extensions/worktrees && node --test state.test.ts git.test.ts spec.test.ts landing.test.ts landing.integration.test.ts served.test.ts mark.test.ts own-drafts.test.ts set-aside.test.ts safety-net.test.ts && node tests/run.mjs`.
 
 ## What Sova relies on
 
@@ -27,6 +27,24 @@ and each merge becomes a card.
   commit; else a refusal kind `detached | on-base-branch | no-history | no-base`) and
   `REVIEW_LIMITS` (git timeout, file cap, patch and untracked caps). `server/git-diff.ts` and
   show-changes' `git.ts` both import them (§chat.changes/endpoint, §chat.changes/show-changes-tool).
+- `own-drafts.ts` (builtins only, git through a passed runner): which spec drafts are a branch's own (`ownDrafts`:
+  carried uncommitted, or added or changed since it left the target; never a draft the target already has, even one
+  the branch edits) and which conflicts a landing resolves itself (`draftsOnly`, `nonDraftConflicts`: draft files
+  alone). The one rule for every landing to the main branch: `spec.ts` `landDocs` and `git.ts`
+  `mergeKeepingTargetDrafts` use it, and Sova's merge queue imports it (`server/merge-queue/`), so a change to it is
+  a change to both: run the queue's tests too.
+- `set-aside.ts` (builtins only, git through a passed runner that applies `env`): `setAsideDrafts`, the one step
+  every landing to the main branch takes first: the draft folders tracked at the branch's head that the target doesn't
+  track leave Git in one guarded plumbing commit ("Spec drafts set aside for landing: <names>"), the files kept in the
+  folder with an untracked self-ignoring `.gitignore` (`*`); busy (nothing changed) when the head moved or the index is
+  locked. The queue's Land and `plainMerge` (`force`, so an uncommitted draft edit is taken) call it; the queue imports it.
+- `git.ts` `mainBranch`: the one rule for which branch is the main one (the queue's target, else origin's HEAD
+  branch, else `master`, else `main`); `plainMerge` and the merge report use it (`defaultTarget`, master else main,
+  stays for the tool's other defaults, so a project without a spec behaves as before).
+- `git.ts` `mergeWorktree` into the main branch (`targetDrafts`), after `plainMerge` set the drafts aside: a branch
+  whose drafts still differ from the merge base's gets a merge commit keeping the target's spec drafts folder
+  (`mergeKeepingTargetDrafts`), less an old draft the branch removed whole (q8); an old draft it edited is left out and
+  named (`draftsLeftOut`, `leftOutText`). A branch whose history carried drafts never fast-forwards the target.
 - `spec.ts`: when a merge is recorded, it adds the landing's spec warnings to the merge note (changed files no claim
   maps, draft records left behind, hand-resolved §, orphaned evidence), in any project with a spec, mode on or off.
 
@@ -36,9 +54,14 @@ and each merge becomes a card.
   `typedGoAhead`, and never one a sent marker names, `newestUserMessage`, §chat.worktrees/land-own-word); Sova's
   merge queue reads each new record once and approves the branch at that commit only when the named chat's saved
   conversation bears it out (`server/merge-queue/ingest.ts`, `typed-word.ts`, `typed-check.ts`): the tool's own `land`
-  result (`details.landing` with that branch and commit) on its active branch, the user's newest message before it read
-  by those same two functions, a chat working on the branch, each message taken once. So the result's
-  `details.landing` shape and both functions are a contract with the queue: change them together.
+  result (`details.landing` with that branch and commit, or with exactly the record's `set` of branches) on its active
+  branch, the user's newest message before it read by those same two functions, a chat working on every branch, each
+  message taken once. A set's landing order and `order` come from that result (never the record), the user's words over
+  them (`userOrder`); a set is queued whole or not at all, and only with each branch marked done. `worktree reorder`
+  writes a `by: "chat-reorder"` record whose `details.reorder` result (`{id, set, order?}`) the queue checks the same
+  way, with no user word. So the results' `details.landing` and `details.reorder` shapes, `landingSetOf`, `reorderOf`,
+  `userOrder` and both functions are a contract with the queue (`typed-word.ts`, `typed-check.ts`, `ingest.ts`): change
+  them together; the older single-branch result shape stays readable (a chat keeps its code until it reloads).
   Older records of other kinds stay readable. Only in a repo the merge queue serves: there `worktree merge` into the
   queue's target is refused; in any other repo `merge` into main is plain and `land` is that same plain merge, recording nothing.
 - `mark.ts` (builtins only): `worktree done` / `undone`, the chat's own word that a branch's work is finished. The tool
@@ -60,13 +83,12 @@ and each merge becomes a card.
 (AGENTS.md's worktree rule) and tracks it, so workers may start there. The dev watcher doesn't watch this directory: an edit reaches a running server only at
 its restart.
 
-- Slim tools fold (the setting is [modes](../../modes/overview.md)'s): at `session_start` a `fold` chat gets the
-  `worktree` tool again with `WORKTREE_FOLD_DESCRIPTION` and `worktreeParameters(true)`, the same guidelines and
-  execute; off registers it once, as today.
+- One form, the slim one (`WORKTREE_DESCRIPTION`, `WORKTREE_GUIDELINES`, `worktreeParameters`), whatever the
+  `slim-tools` flag says: workers never load this extension, so only main chats and the pi terminal read it.
 
 ## When you change it, also update
 
-- The tool's description or a parameter: its fold form (`WORKTREE_FOLD_DESCRIPTION`, `worktreeParameters`) too.
+- The tool's description, guidelines or a parameter: run `server/modes/slim-tools-budget.test.ts` (a main chat's size).
 
 - The entry or the merge card's details: the README and Sova's readers in the same branch.
 - `git.ts`'s `reviewBase`, `mergedReviewBase` or `REVIEW_LIMITS`: show-changes' tests too
@@ -77,3 +99,4 @@ its restart.
 - `served.ts`'s file shape or name: its writer (`server/merge-queue/served.ts`) in the same branch.
 - `mark.ts`'s route or shapes: the server's mark route in the same branch.
 - `spec.ts`: [modes/spec](../../modes/spec/overview.md) (its MODE.md row).
+- `own-drafts.ts` or `set-aside.ts`: the merge queue's use of it (`server/merge-queue/`) in the same branch.

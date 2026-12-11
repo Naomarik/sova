@@ -47,11 +47,29 @@ function send(v: Viewer, msg: SessionShareServerMessage): void {
   if (v.socket.readyState === v.socket.OPEN) v.socket.send(JSON.stringify(msg));
 }
 
+/** Told after any page opens or closes (server/share/session-live.ts arms its timers while any is open). */
+const viewerListeners = new Set<() => void>();
+export function onViewersChanged(fn: () => void): () => void {
+  viewerListeners.add(fn);
+  return () => viewerListeners.delete(fn);
+}
+function viewersChanged(): void {
+  for (const fn of viewerListeners) {
+    try {
+      fn();
+    } catch (err) {
+      console.warn(`[session-share] a viewer listener failed: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+}
+/** Open pages on every share. */
+export const openViewerCount = (): number => [...viewers.values()].reduce((n, set) => n + set.size, 0);
+
 function drop(v: Viewer): void {
   const set = viewers.get(v.key.shareId);
-  if (!set) return;
-  set.delete(v);
+  if (!set?.delete(v)) return;
   if (!set.size) viewers.delete(v.key.shareId);
+  viewersChanged();
 }
 
 /** The one frame a page may send, strictly: `{"t":"vis","on":<boolean>}` and nothing more. */
@@ -82,6 +100,7 @@ export function addViewer(key: ViewerKey, socket: WebSocket, opts: { tab?: strin
   }
   const v: Viewer = { key: { ...key }, socket, visible: true, openedAt: Date.now() };
   set.add(v);
+  viewersChanged();
   let visit: VisitHandle | null = null;
   try {
     visit = socketOpened({ via: "session", shareId: key.shareId, recipientId: key.recipientId }, { tab: opts.tab, userAgent: opts.userAgent });
@@ -177,4 +196,5 @@ export function sweepViewers(check: (key: ViewerKey) => { ok: true } | { ok: fal
 /** Forget every viewer without closing anything (tests). */
 export function resetViewers(): void {
   viewers.clear();
+  viewersChanged();
 }

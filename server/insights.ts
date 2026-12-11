@@ -1373,8 +1373,35 @@ export async function getMemberInbox(
   return one ? { ok: true, body: one } : { ok: false, status: 404, error: "No such item in this inbox" };
 }
 
-/** `path` must already be validated with resolveSessionPath(). Never throws. */
-export async function getSessionInsight(path: string): Promise<SessionInsight> {
+/** Each path's build in progress, and the one that follows it for callers who came during it (as
+    rowsOf and sessionFacts keep theirs). */
+const insightReads = new Map<string, { running: Promise<SessionInsight>; next?: Promise<SessionInsight> }>();
+/** Builds made since the server started: tests read it to see two concurrent calls build once. */
+let builds = 0;
+export const sessionInsightsBuilt = (): number => builds;
+
+/**
+ * `path` must already be validated with resolveSessionPath(). Never throws.
+ *
+ * One build per path at a time. A caller who arrives during one waits for the next build, shared by all
+ * who came during that build: the running build may have stat'ed the file before this caller's change to
+ * it, so its answer could be older than the change the caller acts on. Never two builds at once, and the
+ * next ask after a build settles starts fresh.
+ */
+export function getSessionInsight(path: string): Promise<SessionInsight> {
+  const read = insightReads.get(path);
+  if (read) return (read.next ??= read.running.then(() => getSessionInsight(path)));
+  const started = {
+    running: buildSessionInsight(path).finally(() => {
+      if (insightReads.get(path) === started) insightReads.delete(path);
+    }),
+  };
+  insightReads.set(path, started);
+  return started.running;
+}
+
+async function buildSessionInsight(path: string): Promise<SessionInsight> {
+  builds++;
   const facts = await sessionFacts(path);
   let live: RawLiveRecord | undefined;
   try {

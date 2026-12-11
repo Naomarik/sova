@@ -32,7 +32,7 @@ function cookies(header: string | undefined): Record<string, string[]> {
   return out;
 }
 
-/** Marked: the recorder header; for a socket handshake (browsers add no headers there) also the copy-bound marker cookie, exactly. */
+/** Marked: the recorder header; for a socket handshake (some browsers add no headers there) also the copy-bound marker cookie, exactly. */
 async function standIn(marker: string) {
   const counts = { requests: 0, unmarked: 0, frames: 0, upgrades: {} as Record<string, number>, perSize: {} as Record<string, number>, watchCookies: [] as Record<string, string[]>[], phase: "-", marked: [] as string[], unmarkedHits: [] as string[] };
   // Every request or upgrade without the recorder header, with what Chromium said it was.

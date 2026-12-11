@@ -647,6 +647,9 @@ test("the rulings: each moment names merge.rule's rulings, and what is the user'
   assert.match(cant, /You may try one other approach: merge\.rule \{entry: "mq_9", ruling: "try-again"/);
   const cant2 = eventText({ kind: "chat-answer", entry: entry("mq_9"), request: "rq_7", answer: "cant", text: "no way", otherTried: true });
   assert.match(cant2, /You already tried another approach for it: raise it to the user/);
+  // Nothing on the branch to fix: the thread may check it again as it is, before the other approach only.
+  assert.match(cant, /merge\.rule \{entry: "mq_9", ruling: "check-again", text: <why nothing needs fixing>\}/);
+  assert.doesNotMatch(cant2, /check-again/, "after the other approach a Can't is the user's");
   const needs = eventText({ kind: "chat-answer", entry: entry("mq_9"), request: "rq_7", answer: "needs-you", text: "which wording?" });
   assert.match(needs, /you can't overrule it/);
 });

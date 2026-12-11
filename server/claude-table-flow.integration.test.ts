@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { startHermeticServer, type HermeticServer } from "./testing/hermetic-server";
+import { pathWithoutClaude } from "./testing/path-without-claude";
 
 const ROOT = join(import.meta.dirname, "..");
 const fixture = JSON.parse(readFileSync(join(ROOT, "pi-config/extensions/claude-code/tests/fixtures/claude-tables/2.1.321.json"), "utf8")) as { rows: string[]; latestPerFamily: string };
@@ -54,9 +55,6 @@ exec node ${JSON.stringify(FAKE)} "$@"
 const table = (rows: string[], latestValue: string) => `const T=[${rows.join(",")}];var c={latest_per_family:${latestValue}};`;
 const withModels = (...ids: string[]) => table([...fixture.rows, ...ids.map(rowFor)], latest(ids.at(-1)!));
 
-/** PATH with no `claude` but the stand-in's folder first: removing the file leaves none at all. */
-const PATH = [dir, ...(process.env.PATH ?? "").split(":").filter((d) => d && !existsSync(join(d, "claude")))].join(":");
-
 let s: HermeticServer | undefined;
 after(async () => {
   await s?.stop();
@@ -92,6 +90,8 @@ const probes = (id: string) => (existsSync(probeLog) ? readFileSync(probeLog, "u
 test("a model arrives, waits on its test, survives a bad table and restarts, and leaves when the table drops it", async () => {
   writeFileSync(failMark, "");
   install(withModels(NEXT));
+  // No `claude` but the stand-in's, first: removing its file leaves none at all.
+  const PATH = pathWithoutClaude({ standIn: dir });
   s = await startHermeticServer({ extensions: ["claude-code"], env: { PATH, SOVA_MODELS_FETCH: "on", SOVA_CLAUDE_TABLE: "on", SOVA_CLAUDE_TABLE_POLL_MS: "100" } });
 
   // Learned at start; the login has expired, so it is in the lists and no default moves to it.

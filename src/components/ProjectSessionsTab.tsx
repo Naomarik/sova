@@ -3,6 +3,7 @@ import type { CodingWorktree, ProjectWorktrees } from "../../shared/project-over
 import type { AttentionDigest, CodingWorktreeHold, SessionSummary } from "../../shared/protocol";
 import { type AgentsAnswer, ApiError, codingWorktreeHold, getUsageSessions, getSessionSummaryById, mergeCodingWorktree, removeCodingWorktree, removeCodingWorktreeAnyway, startProjectCoding } from "../lib/api";
 import { codingRows, rowGestures, type CodingRow } from "../lib/coding-worktrees";
+import { pollReads } from "../lib/request-gate";
 import { ForKey } from "../lib/for-key";
 import { relativeTime, tildePath } from "../lib/format";
 import { queueRow } from "../lib/merge-queue";
@@ -173,8 +174,13 @@ export function SessionsTab(props: {
   createEffect(
     on(spendKey, (key) => {
       void readSpends(key);
-      const t = setInterval(() => void readSpends(key), USAGE_POLL_MS);
-      onCleanup(() => clearInterval(t));
+      // The minute's re-read is a background read (one waiting at most); the effect's own first read is a click's.
+      const reads = pollReads();
+      const t = setInterval(() => void reads.run(() => readSpends(key)), USAGE_POLL_MS);
+      onCleanup(() => {
+        reads.stop();
+        clearInterval(t);
+      });
     }),
   );
 

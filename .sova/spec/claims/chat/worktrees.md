@@ -9,7 +9,9 @@ It works the same in the TUI and in Sova, for sessions Sova holds and sessions i
 One shared answer says whether a branch has anything of its own left to land
 (§chat.worktrees/nothing-left). Once a branch has nothing left to land and nothing is using it, Sova
 retires the branch and its folder by itself (§chat.worktrees/retirement), through one removal step
-(§chat.worktrees/cleanup).
+(§chat.worktrees/cleanup). A branch may commit its spec drafts; Land sets them aside on it, and only
+the official spec they make ever reaches the main branch, never a draft
+(§chat.worktrees/drafts-never-land).
 
 ## §chat.worktrees/entry — The set lives in the session
 
@@ -66,18 +68,40 @@ by argument list with no shell, locally only (a remote session refuses it).
   branch's (§app.project-setup/land-gate), refused below. Which it is, the
   tool reads from Sova's shared answer at that moment (§app.merge-queue/served), never from what it
   read when the chat started. Any other merge needs no recorded
-  go-ahead. In a project with a spec, the worktree's spec drafts become
-  official first, on its branch: the draft tool's `land --write` at the branch's head (§tools.spec/land),
-  then one commit of exactly the spec files it wrote, with its message and the trailer
-  `Sova-Spec-Landing: worktree-tool`, and the answer says so with its counts. Drafts that don't fit
-  (`land` refuses), uncommitted changes in the spec, or a docs commit that would clash with the
-  target stop the merge with what to fix and nothing changed: the docs commit is taken back and
-  the drafts read as they did. A merge that can't run anyway gets no docs commit. With
-  `withoutDocs: true`, which its description says to pass only on the user's word, the drafts are
-  left behind and the spec warnings name them.
-- **land** `{path?}`: records the user's go-ahead, typed in this chat ("land it", "merge it"), to
+  go-ahead. In a project with a spec, the branch's own spec drafts (by the queue's own rule,
+  §chat.worktrees/drafts-never-land: a draft the target already tracks is never landed, read or
+  changed), committed or not, become official first, on its branch: the draft tool's `land --write`
+  at the branch's head naming each of them (`--draft`, §tools.spec/land), then one commit of exactly
+  the official spec files it wrote, never a draft, with its message and the trailer
+  `Sova-Spec-Landing: worktree-tool`, and the answer says so with its counts. Into the repository's
+  main branch (the one rule of §chat.worktrees/drafts-never-land) the branch's own drafts in Git are
+  first set aside on it, whatever `withoutDocs` says, in the one guarded commit "Spec drafts set
+  aside for landing: <names>", so each lands as it is on disk, an uncommitted edit of a landed draft
+  included; each own draft it made official then stays in the folder as a local file, out of Git,
+  marked landed in its own `draft.json`. The answer names the drafts set aside, says they are kept in
+  the folder as local files so the target gets only the official spec, and that a kept draft is
+  edited where it is, with no commit, and the next merge makes the newer text official. A folder that
+  is busy at that moment (a commit arrived, or git is at work there) stops the merge with nothing
+  changed: "Nothing was merged: … Try the merge again." A branch whose commits carried drafts is
+  merged into the main branch with a merge commit, never a fast-forward; one whose drafts still differ
+  from the target's gets a merge commit made beside the checkout and then fast-forwarded into it, its
+  `.sova/spec/drafts/` exactly the target's less an old draft the branch removed whole, and a
+  conflict only in spec drafts never stops it. An edit of an old draft the target already has is
+  left out, and the answer says "Its change to <names> was left out: old drafts on main are only
+  changed there." Into another branch, an own draft whose `draft.json` Git tracks keeps that file as
+  committed and its landing's mark in the worktree's receipt store (§app.merge-queue/land). Drafts
+  that don't fit (`land` refuses), uncommitted changes in the spec outside the drafts (whatever the
+  drafts), or a docs commit that would clash with the target stop the merge with what to fix and
+  nothing changed: the docs commit and the set-aside are taken back and the drafts read as they did,
+  byte for byte. A merge that can't run anyway gets no docs commit. With `withoutDocs: true`, which
+  its description says to pass only on the user's word, nothing is made official, the drafts are
+  left behind in the folder and the spec warnings name them.
+- **land** `{path?}` (or several worktrees, with the set's order and each one's position,
+  §chat.worktrees/land-set): records the user's go-ahead, typed in this chat ("land it", "merge it"), to
   land the worktree's branch, which approves it in the project's merge queue
-  (§app.merge-queue/approve, §chat.worktrees/landing-answers). It is taken
+  (§app.merge-queue/approve, §chat.worktrees/landing-answers). One that says "in strict order"
+  ("land it in strict order") records it strict (§app.merge-queue/strict-order); any other lets
+  others pass. It is taken
   only when the user's newest message in the chat says to land or merge (a message that says not
   to, such as "don't merge it" or "not yet", is refused), and only when the user typed that message
   themselves: one the Overseer, a baton or another session sent is refused
@@ -113,7 +137,13 @@ by argument list with no shell, locally only (a remote session refuses it).
   work is finished and committed the agent calls `done` before telling the user it is finished, with
   `unchecked` naming what it didn't verify, then does what the landing note says; that it calls
   `undone` at once if it then finds a problem; and that a new commit of real work clears the mark, so
-  it calls `done` again once that work is finished. `merge`'s refusal into the queue's target says:
+  it calls `done` again once that work is finished. They also say that one go-ahead may cover several branches,
+  the agent judging which: it lands only those it marked done, all in one `worktree land` with
+  `paths` in landing order, each after the branches it builds on, `strict` when a later one needs an
+  earlier one in first and `any` when they are independent, the user's own words overriding its
+  choice, then tells the user what was queued, in which order, and each branch it left out and why;
+  and that `worktree reorder` puts the chat's waiting branches in a new order whenever it sees a
+  better one, only among the places they already hold (§chat.worktrees/land-set). `merge`'s refusal into the queue's target says:
   "When the work is finished, mark it with worktree done, then tell the user they can type "land it"
   here (or press Land)."
 - **done** `{path?, unchecked?}`: marks the worktree's branch done at its head commit, the chat's
@@ -136,9 +166,12 @@ by argument list with no shell, locally only (a remote session refuses it).
   conversation for it.
 - **undone** `{path?}`: takes the mark back; the branch reads as unmarked at once. A branch with no
   mark answers so, changing nothing.
+- **reorder** `{paths, order?}`: puts the chat's own branches waiting in the merge queue in a new
+  order, or switches a set between in order and any order, with no new word from the user
+  (§chat.worktrees/land-set, §app.merge-queue/reorder).
 - **list**: the set with each worktree's status.
 
-`detach`, `merge`, `land`, `done` and `undone` take the worktree's path or its branch name. Every answer lists the
+`detach`, `merge`, `land`, `done`, `undone` and `reorder` take the worktree's path or its branch name. Every answer lists the
 resulting set.
 
 The tool never removes a worktree: `detach` deletes nothing and `merge` leaves the worktree where it
@@ -171,7 +204,8 @@ is. A branch with nothing left retires by itself once nothing is using it
 - A decision's held note (§chat.merge-queue/decision) reaches the chat in the same turn as the
   user's own answer: the user's message counts as their own word, and the note never does. When the
   user's message carries the held note (its last block, starting `[merge-queue held note`), only
-  the user's own words before it are read for "land it", "without its specs" and "skip review";
+  the user's own words before it are read for "land it", "without its specs", "skip review" and
+  the order ("in strict order", "in order", "any order", "land A then B");
   a "land it" only the note contains records nothing.
 - It never looks past that message to an older one: only the newest user message counts.
 - The merge queue applies the same rule again (§app.merge-queue/typed-check): it counts the go-ahead
@@ -181,6 +215,47 @@ is. A branch with nothing left retires by itself once nothing is using it
 - The same holds in a repository the merge queue doesn't serve, where `land` merges plainly
   (§chat.worktrees/tool): a message the user didn't type merges nothing.
 
+## §chat.worktrees/land-set — `worktree land` for several branches, their order, and `reorder`
+
+**One message, several branches.** Any typed go-ahead may cover several of the chat's branches: the
+chat judges from the user's words how many ("land it", "land them", "land all", "land feat/a and
+feat/b"), and no plain message is refused for covering more than one. A go-ahead for several covers
+only the branches the chat has marked done (`worktree done`, §chat.worktrees/ready-to-land): the
+queue refuses a set with one not marked done at the commit it lands, or under it
+(§app.merge-queue/land-set). The chat commits what is left on them first, as for one branch, and
+tells the user which of its branches it left out and why (not marked done, uncommitted files, a
+temporary commit).
+
+**The chat decides the order.** It gives each branch its position, 1st, 2nd, …, putting a branch
+after the branches it builds on, and marks the set **in order** (each strict, holding the ones
+after it until it lands or you remove it, §app.merge-queue/strict-order) or **any order** (each lets
+others pass). The user's words win over its choice: "in order", "in strict order" or "one after another" make the set
+in order, "any order" or "let others pass" any order (said with the verb, never in "it looks in
+order"), and "land A then B" puts B after A, in order, the branches named taking the places they
+had. For one branch, only the user's words make it strict ("land it in strict order"); a plain
+"land it" lets others pass, whatever order the chat passes.
+
+**One action, one record.** The chat lands the set in one `worktree land` call naming each worktree
+(`paths`, at most 20, 1st first) and the set's order (`strict` or `any`). The typed-word rules hold
+for the message as for one branch (§chat.worktrees/land-own-word), and each worktree must be one the
+chat tracks, not on the main branch, with no uncommitted files, all in one repository: one that
+fails refuses the whole call, with its reason, recording nothing. The answer names each branch's
+place ("2nd feat/a · after feat/b") with its commit, and the order, and says they go to the
+queue together, whole or not at all (§app.merge-queue/land-set). It writes one go-ahead record
+naming the set (§chat.worktrees/landing-answers).
+
+**Reorder.** `worktree reorder` names two or more of the chat's own branches waiting in the merge
+queue, in their new order, and may switch a set one go-ahead queued between in order and any order;
+it needs no word from the user, and records one entry, with its own id, that the queue checks
+against this answer. Naming one branch is refused ("Only the user's own word makes one branch hold
+the line. Nothing changed."). The queue moves them only among the places they already hold
+(§app.merge-queue/reorder); a reorder it refuses is told to the chat at its next turn.
+
+**Where the queue doesn't serve the repository**, `land` of several merges them into the main
+branch one after another in their positions, as `merge` would, stopping at the first that can't
+merge; the order words change nothing else there, and `reorder` answers "No merge queue serves this
+repo, so there is no line to reorder. Nothing changed."
+
 ## §chat.worktrees/landing-note — How each repository lands, told per turn
 
 A chat Sova runs (not a merge thread or a reviewer) learns how each repository it works in lands
@@ -188,7 +263,8 @@ from a hidden line in its turn, never from its tool's fixed wording: one line fo
 repository and one for each repository of the worktrees it tracks. The block starts "From Sova
 (not the user's words; nothing to answer):". It is said at the chat's first turn and again only
 when a repository's answer changes (§app.merge-queue/served), never at every turn; after Sova
-restarts, each chat hears its lines once more.
+restarts, each chat hears its lines once more. A Setup chat's block may also carry the line telling it
+to read its changed manual again (§app.project-setup/chat).
 - A repository the queue serves: "Landing note for {root}: branches reach {target} only through Sova's merge queue.
   Never merge into {target} yourself. When the user types "land it" or "merge it" here, commit
   what's left and call worktree land (it queues the branch; the queue checks and lands it). When a
@@ -321,12 +397,14 @@ worktree's status becomes `merged`. In a project with a spec (`.sova/spec/`), th
 in its answer, and its card's message carries the merge line alone; a merge seen after a turn says
 them in its message. They are: the changed files no claim maps (spec any whose change a user
 sees); a draft with records never promoted, in the worktree or in another worktree whose branch
-the merge brings in, said once per draft in a session and again when its pending § change (the
+the merge brings in, never one the merged worktree's branch didn't make (a draft the target already
+tracks, §chat.worktrees/drafts-never-land), said once per draft in a session and again when its pending § change (the
 merge made the worktree's own drafts official first, so its own left are ones the merge was told to
 leave: into a branch other than the repository's default, copy the draft into that branch's
 worktree so it lands with it; into the default branch, master or main: they didn't land with the
-code, and stay in the worktree's drafts folder until they land with a fresh branch from the default
-branch, never on it directly; another session's land when its worktree's branch lands); a merge
+code, and stay in the worktree's drafts folder, out of Git, until that branch's next merge lands them
+(or, the branch gone, a fresh branch from the default branch), never on it directly; another
+session's land when its worktree's branch lands); a merge
 commit that resolved § by hand (they differ from both parents); and that the spec warnings could
 not be computed.
 No line names the § the merge changed, deleted or renamed, or the § whose mapped code changed
@@ -405,7 +483,8 @@ just those drafts.
 - the head is on the target;
 - every commit the target doesn't have is a merge;
 - the head is exactly the commit that landed: an entry's approved commit, or one the queue moved the
-  target to or the host merged;
+  target to or the host merged, or, for a branch the host merged, the head Sova pushed for it (the
+  approved commit with its spec docs on top, §app.merge-queue/publish);
 - its only commits past a landing are merges on top of it, a landing the host squashed included;
 - merging it would change nothing: a trial merge leaves the target's tree as it is.
 
@@ -414,7 +493,8 @@ nothing keeps that answer once the target moves on, even if the same merge would
 the target stays at that commit the trial still decides. Those heads are kept in
 `<state root>/nothing-left.json`, the newest 5,000.
 
-**Spec drafts not proved landed always count as something left**, whatever git says. A draft is
+**Spec drafts not proved landed always count as something left**, whatever git says. A draft the
+target already tracks is never the branch's (§chat.worktrees/drafts-never-land), so it never counts. A draft is
 proved landed when it has a landing receipt (§app.merge-queue/land), when it matches the target now
 (§tools.spec/draft-official), or when it matches the target at the commit that landed it: the commit
 whose subject says it landed that draft (`Spec: land draft <name> at …`, the newest 3 of them), or the
@@ -437,6 +517,16 @@ left of its code. It reads No commits yet on its row, never Landed or Merged. On
 proved landed has something left whatever else it reads, so a chat drafting before its first commit
 shows Drafts to land, with Land, and is on Ready to land. A branch fast-forwarded to the target, whose
 head moved past its base with no commit of its own, reads Merged.
+
+## §chat.worktrees/drafts-reading — Reading a branch's drafts never holds up the server
+
+The spec drafts that §chat.worktrees/nothing-left counts are read again for a folder only when a
+file its answer rests on moved; otherwise its last answer stands. Answers are kept for up to 2,000
+folders, more than the worktrees one machine holds, and past that the folder asked about longest
+ago is forgotten first, one at a time, never all at once (which made the next pass read every folder
+again). A folder whose drafts must be read again is read in a turn of its own, never back to back
+with another's, so when many are asked at once (every branch after a start) other work runs
+between them: a click, a request, a reply. The answer each folder gets is unchanged.
 
 ## §chat.worktrees/pane — The Worktrees section
 
@@ -525,7 +615,10 @@ on a new folder and the hold for a test copy on a no-commit branch don't apply. 
 
 **In the merge queue** (§app/merge-queue) a worktree's chip and line read its entry's state instead,
 in the words the composer's worktrees control uses (§chat.composer/worktrees-control): Queued · 2nd
-(with "starts in ~N min · takes ~N min"), Checking, Conflict, Behaviour differs, Needs you, Can't
+(with "starts in ~N min · takes ~N min", and its place, "Lands 2nd · after {branch}", or "starts
+once {branch} lands or you remove it" behind a strict branch holding the line, "Strict order"
+on a strict branch's row at all times while its entry stands, and "Holding: {n} approved after
+it wait" on one out of the line holding others, §chat.merge-queue/land-order), Checking, Conflict, Behaviour differs, Needs you, Can't
 tell whose failure, Out of tries, Drafts changed, Approved · waiting for a fix, Approved · dry run first (with its
 place), a dry run's own states (§app.merge-queue/dry-runs), Back with the chat
 ("try {n} of 3"), Waiting for the merge thread, Paused: you stopped the chat, and Landed with its
@@ -536,7 +629,7 @@ reading, with Land and "1 newer commit not included" under it. A landed entry wi
 branch (the Overseer's rows) stays Landed; with real newer commits it keeps that line, and Land where
 the queue serves the repository: nothing of its own says otherwise. **The row's
 action** is the modal's, from the same row: Land (with its menu, Discard Branch… last,
-§app.merge-queue/discard-branch), which asks once before it queues
+§app.merge-queue/discard-branch, and Land in Strict Order, §app.merge-queue/strict-order), which asks once before it queues
 anything, its confirmation right-aligned under the row (§chat.composer/land-confirm), laid out as
 the modal's rows are (§chat.composer/worktrees-control, "Row layout"), on Ready, Drafts changed, Drafts
 to land, Out of tries, a row of real work reading Not marked done, Landing specs,
@@ -554,6 +647,13 @@ so (§chat.composer/worktrees-control); the row keeps Review Changes and its wor
 chips. A row's Review Changes, first among its actions, is the modal's own button: the branch as it
 is now against the branch it lands on, its uncommitted files included and marked as uncommitted; a
 merged branch shows what its landing or merge brought in (§chat.changes/entry).
+
+**Land All**, as in the modal (§chat.composer/worktrees-control): the section's rows in the queue
+come first in landing order, then its Ready to land rows in the order they would land after them,
+then the rest; with two or more ready, **Land All ({n})** with its ▾ menu holding **Land All in
+Order** sits under the rows, above View Merge Queue. Either asks once, its confirmation under the
+rows in Land All's place, as the modal's does (§chat.composer/land-confirm), and queues the set all
+or none on the user's own click.
 
 ## §chat.worktrees/place — A branch's place
 
@@ -601,7 +701,7 @@ with no clause has no second line, and with no main folder known it names the ta
 **Beside a branch's name.** Where one line names a branch and says something about it, the place goes
 right after the branch, in one form: `{branch} in {place}`. The merge queue's requests in the
 transcript (§chat.merge-queue/requests), the "not sent yet" note above the message box
-(§chat.merge-queue/decision), the hover of a sidebar session row's branch status
+(§chat.merge-queue/decision), the hover of a sidebar session row's worktree count
 (§app.session-list/content-rules "Row line 3") and the Overseer's roundup rows that show a branch
 (§app.overseer/roundup) use it. With no place known (a card written before the line, a read that
 failed) such a line names the branch alone.
@@ -629,7 +729,12 @@ note, §chat.composer/worktrees-control):
   spec and the drafts were never promoted again, or the branch landed without its specs, is still
   merged, but it has something left and its reason never says plain Merged: it reads "Code landed ·
   2 spec drafts not landed", the count of those drafts. Drafts proved landed stay in the folder and
-  never read that way.
+  never read that way, nor does a draft the target already tracks, which is never the branch's
+  (§chat.worktrees/drafts-never-land). A draft set aside at Land is out of Git, so the landing's
+  mark in its `draft.json` never makes the tree read as changed, and one a landing still found in
+  Git keeps its mark outside the tracked tree (§app.merge-queue/land). Each reading of a merged
+  tree also lets Sova settle its landed drafts (§chat.worktrees/drafts-never-land), at most once a
+  minute per folder.
 - **stale** — merged, but the tree has uncommitted changes while nothing runs in the session:
   never "merged". A branch with no commit of its own is never merged, dirty or not.
 - **in progress** — the tree has three or more uncommitted files (or, merged, any uncommitted
@@ -703,7 +808,8 @@ Routine follow-ups, also mechanical:
   only its version, still asks for one, though the merge thread doesn't restart for it. The next
   start clears it.
 - **not pushed** — the merge's commit is not yet on the target's `origin` branch. Said in the
-  badge's `title`, never counted as a follow-up.
+  `title` (the row's worktrees, and the badge's on a `restart pending` row), never counted as a
+  follow-up.
 - **cleanup** — merged worktrees still tracked active.
 
 Git is read in the background, at most every 20 seconds per session while the file doesn't change,
@@ -749,9 +855,12 @@ rows carry the same answer for a merged one.
 its branch merged into its base (the merged rule above without the clean tree), clean or not, or,
 its folder gone, whether it reads merged by the removed rule above (`merged: true`). A merged tree
 with uncommitted changes carries it while its own state stays stale or in progress, as above: the
-Session tab's chip, the badge and the attention digest still read that state. The session row no
-longer counts merged worktrees: it shows the chat's branch status instead
-(§app.session-list/content-rules "Row line 3", §chat.composer/worktrees-control).
+Session tab's chip, the badge and the attention digest still read that state. The session row
+counts merged worktrees again, as landed: it shows how many of its worktrees haven't landed, one
+mark per branch state, and a landed mark that counts the branches reading Landed, Merged or
+Landed · cleaned up, each counted over the chat's own rows by the chat's own rule
+(§app.session-list/content-rules "Row line 3", §chat.composer/worktrees-control). A merged
+tree with uncommitted changes reads Stale there and is not counted as landed.
 
 **The row's badge** (§app.session-list/anatomy) is one short phrase from the session's worktrees,
 the first that holds: "ready" (a worktree reads Ready to land or Done; never one Not marked done)
@@ -760,12 +869,17 @@ the first that holds: "ready" (a worktree reads Ready to land or Done; never one
 worktree is in progress or stale, "restart pending", the follow-up count ({n} = only the
 §app.decisions/merge-followup answer when it names small or significant work; leftover worktrees
 — cleanup — are said only in the `title`, never counted), and "merged". **The row writes only the
-two its branch status cannot**: "restart pending", and the follow-up count as "{n} follow-up(s)",
-after the status — never "merged", and never the ready phrase, which the status and its words
-carry. An **empty leftover
+one its branch status cannot**: "restart pending", after the branch status and the row's other facts (§app.session-list/content-rules
+"Row line 3") — never the
+follow-up count, never "merged", and never the ready phrase, which the status and its words carry.
+The follow-up check still runs and its answer still travels with the row (§app.decisions/merge-followup):
+what it finds is the "Open work ({weight}): {cue}" line in the `title` below and in the row's
+details card while that is on (§app.session-list/hover-card), and, when significant, the digest's "Merged with open work" item, never a count on the row, so it never
+changes a row's height. An **empty leftover
 worktree** — no commit of its own, a clean tree, nothing running — never changes the badge. Its `title` names each worktree with its state ("feat/a: ready to land,
 19 commits ahead", or landing specs, done, not marked done) and every
-routine follow-up in words, one line each; a marked branch something holds reads "marked done ·
+routine follow-up in words, one line each (on the row: the worktrees' `title`, and the badge's own
+on a `restart pending` row); a marked branch something holds reads "marked done ·
 can't land yet" (or "marked done · checking its docs") there, never in progress or not marked done.
 The session's `readiness` travels with its row in the session list (`SessionSummary.readiness`),
 so the Overseer reads the same answer. An open offer card (§chat.offers/card) is no reply that
@@ -785,7 +899,8 @@ step reads too, when it is marked landed: it carries the receipt of a queue land
 is on the receipt's target, or when it matches the target at the commit that landed it
 (§chat.worktrees/nothing-left). A draft edited after its landing counts as not promoted again, as does
 one none of these proves, and a draft that rule can't read. The
-line is the first line of the badge's `title` (§app.session-list/anatomy) and travels with the
+line is the first line of the badge's `title` on a `restart pending` row, follows the branches in
+the row's worktrees `title` (§app.session-list/anatomy), and travels with the
 row (`SessionSummary.readiness.status`).
 
 Routine session-list and merge-readiness refreshes never run a spec tool, including for idle
@@ -993,7 +1108,9 @@ on a branch with newer commits it is neither tried again nor counted as docs tha
 in them still needs its chat's own short verification note (the draft tool's `evidence --note`,
 §tools.spec/land) before the head counts as Ready to land. Once per head commit and set of drafts
 (their files and verification notes alike, so a note added later is tried again), Sova tries the
-drafts the way the landing will (the draft tool's `land` without writing, in a process of its own
+branch's own drafts the way the landing will (the draft tool's `land` without writing, naming each
+of them with `--draft`, so a draft the target already carries never holds it or answers for it,
+§chat.worktrees/drafts-never-land; in a process of its own
 for at most a minute, never holding up readiness), on a head whose own code facts hold whatever
 else its chat is doing (open questions, a turn running, workers busy), and keeps the answer per
 worktree, head and drafts; until it has answered, the head isn't Ready to land yet, and a head its
@@ -1024,6 +1141,133 @@ the entry back in line by itself (§app.merge-queue/standing-approval); no Land 
 edit that leaves something unfit keeps it with the chat. A branch sent back for any other reason is
 never Ready to land at the sent-back commit; a newer commit is. "land it" typed in its chat is still
 the user's approval of the head at that moment, with its drafts as they are then.
+
+## §chat.worktrees/drafts-never-land — Spec drafts are set aside at Land, never landed on the main branch
+
+While a branch is in progress, a spec draft is an ordinary file of it: a chat may commit its drafts
+there, and a pushed branch or a pull request shows them among its changes, for review. Only the
+official spec a draft produces ever reaches the main branch; the draft itself never does. The main
+branch is the one others land into, by one rule for the queue, the chat's own merge, readiness and
+the safety net (§chat.worktrees/drafts-safety-net): the merge queue's target, else the branch `origin`'s HEAD names, else
+`master`, else `main`.
+
+**On the main branch itself.** In the project's main checkout on the default branch, drafts stay
+uncommitted, on this computer only. Every other worktree of the repository sees its drafts as
+ordinary files of its branch (§tools.spec/main-checkout-drafts). A chat working there makes its
+drafts official with the draft tool's `land --commit HEAD` before its last commit, and commits the
+spec files it names (§tools.spec/mode-reading).
+
+**Nothing is added to the project.** For any of this, Sova commits no ignore rule for drafts and
+adds no tracked file, Git setting or `info/exclude` line to the project: each ignore file it writes
+is untracked and ignores itself. A project without a spec, or one whose drafts Git never tracks,
+gets no extra commit, ref move or network call from any of this.
+
+Its parts:
+- §chat.worktrees/drafts-set-aside — Land sets the branch's drafts aside
+- §chat.worktrees/drafts-after-landing — What a landing leaves on the main branch and in the folder
+- §chat.worktrees/drafts-safety-net — Landed drafts still in Git, or deleted by a catch-up, are settled
+
+## §chat.worktrees/drafts-set-aside — Land sets the branch's drafts aside
+
+**Which drafts are the branch's.** A draft the target already tracks is never the branch's own,
+even one the branch edits. Of the others, a branch's own drafts are the ones Git doesn't track and
+each one the branch adds or changes since its merge base with the target. Only those are set aside,
+made official when it lands, tried for Ready to land (§chat.worktrees/landing-specs) and counted as
+drafts left to land (§chat.worktrees/nothing-left). When git can't tell them, Land or the run stops
+with that, never reading it as none.
+
+**Set aside at Land.** When the branch is sent to land, Sova takes out of Git, on the branch, the
+own drafts its head tracks that the target doesn't, in one commit whose only change is their
+removal: "Spec drafts set aside for landing: <names>". The files stay in the chat's folder. Each
+draft folder is kept out of Git by an untracked `.gitignore` of `*` of its own, which ignores itself
+too, so the folder reads clean and a kept draft never counts as an uncommitted file. That happens:
+- through the merge queue, when the user's Land (the button, or `worktree land` on their typed
+  go-ahead, §chat.worktrees/tool) is accepted for the branch's tip. The set-aside commit is then
+  the approved commit that lands, by every way of landing: a merge commit, one commit, a pull or
+  merge request, or a pushed branch. The same holds for Land Without Its Specs, and for a checked
+  fix the queue re-pins at the branch's tip (§app.merge-queue/send-back);
+- in a repository the queue doesn't serve, by the chat's own merge into the main branch
+  (§chat.worktrees/tool), just before it makes the drafts official.
+The commit takes nothing else from the folder: it is made in a private index, and it moves the
+branch only while the branch is still at the head Sova read. Then only those folders leave the
+folder's own index. If the chat commits in that same instant, or git is at work there (its index is
+locked), nothing changes, and Land is refused with the reason "… is busy (git is at work there): its
+spec drafts couldn't be set aside, try again". An old draft the main branch already has is never set
+aside. A project without a spec, or a branch with no draft folder in Git that the target lacks
+(Sova's own project, whose drafts Git ignores), gets no commit and no git write.
+
+**Committed or not.** The queue's Land still refuses a branch with uncommitted files, a draft never
+committed included (§app.merge-queue/approve): the chat commits it first, and Land then sets it
+aside. The chat's own merge takes the branch's drafts committed or not.
+
+## §chat.worktrees/drafts-after-landing — What a landing leaves on the main branch and in the folder
+
+**What reaches the main branch.** After a landing, the main branch's `.sova/spec/drafts/` holds
+exactly what it held before, apart from an old draft the branch removed (below). No draft folder of
+the branch's arrives, and each draft the main branch already had stays byte for byte as it was. What
+the drafts say arrives only as official spec, in the landing's docs commit. A queue landing that
+still meets drafts in Git leaves them out all the same (§app.merge-queue/run): an approved commit
+below the branch's tip, or a re-pinned fix whose set-aside met a busy folder. The branch's own draft edits never
+enter the merge, so Git can never carry one onto another file (an edit of a landed draft onto the
+official claim it became). A conflict only in files under `.sova/spec/drafts/` never stops a
+landing: Sova keeps the target's side and goes on, and it never reaches the merge thread, the chat
+or the user as a conflict (§app.merge-queue/conflicts). Without a queue, a branch whose commits
+carried drafts is merged into the main branch with a merge commit, never a fast-forward. So no
+commit on the main branch's own line ever holds a draft.
+
+**Pull and merge requests.** Sova pushes the branch exactly as the chat's folder has it, with the
+set-aside commit and the spec docs commit, never a copy only the host has
+(§app.merge-queue/publish). The request shows the official spec change and the set-aside, and the
+drafts' own commits stay in its history. Whichever way the host merges it (a merge commit, a squash
+or a rebase), no draft reaches the target. Once merged, the branch reads Merged, a squash or rebase
+included. A request someone merges on the host without Land doesn't pass through Sova: the drafts it
+brings to the main branch are left there like any old draft.
+
+**After it lands.** The drafts stay in the chat's folder, out of Git, marked landed in their own
+`draft.json` (§app.merge-queue/land), and the folder reads plainly Merged
+(§chat.worktrees/readiness). Taking the main branch's newer work into the branch with plain git (a
+merge or a pull) leaves them as they are. To change the spec again, the chat edits the kept draft
+where it is, with no commit. Land Again makes the newer text official with no new set-aside, never
+as a clash with the draft's own landing. It is still refused when something else changed the same
+promise on the main branch since (§tools.spec/land). After Land Without Its Specs, the draft stays
+in the folder, not landed, and the branch still has it to land: a later Land makes it official. A
+kept draft put back in Git on purpose (`git add -f`) loses its ignore file at the draft tool's next
+write to it, and the next Land sets it aside again (§tools.spec/draft-hygiene). A kept draft is a
+local file: it isn't on other computers, later pushes don't carry it, and checking out in that
+folder a commit from before the set-aside replaces it with the committed text.
+
+**Old drafts on the main branch.** Sova itself never removes, re-promotes, sets aside or counts as a
+branch's own a draft the project committed to its main branch earlier (by hand, or brought by an
+older landing). A branch that removes one whole has that removal land. A branch that edits one has
+the edit left out, by every route, and the landing says so. The queue's landed card, and a pushed
+or requested branch's card, reads "Its change to <names> was left out: old drafts on main are only
+changed there." The chat's own merge says the same in its answer. Before a pushed or requested
+branch is published, Sova puts the target's version of that draft back on the branch, in the spec
+docs commit or, with none, in a commit of its own ("Old spec drafts left as the main branch has
+them: <names>"). The chat's folder then shows the target's version, and the edit stays in the
+branch's history.
+
+## §chat.worktrees/drafts-safety-net — Landed drafts still in Git, or deleted by a catch-up, are settled
+
+Some branches still carry landed drafts in Git: an older commit of theirs
+landed, or a re-pinned fix's set-aside met a busy folder. On other branches a catch-up deleted a landed draft from
+the folder. Sova settles both. It runs right after a queue landing, after the host merges a request,
+on each reading of a merged branch folder (at most once a minute per folder) and at the end of each
+run of the chat that tracks the worktree. It acts only once the folder is at rest: nothing
+uncommitted, and no merge in progress. It touches only drafts proved landed: a landing receipt whose
+commit the main branch contains, or recorded promotions whose commit of the draft the main branch
+contains.
+- A landed draft still in Git, last changed by a commit the main branch doesn't hold (after a
+  one-commit landing), is set aside with the same guarded commit. A busy folder waits for the next
+  time.
+- After a merge-commit landing the main branch holds that commit, so the draft is left in Git. A
+  set-aside there would make the next catch-up stop at a conflict. Instead a plain catch-up deletes
+  the branch's copy cleanly, and Sova then puts it back as the branch last had it, untracked, with
+  its own ignore file. It puts back only a deletion a merge or pull brought, read from the branch's
+  reflog: a draft the chat removed itself stays removed.
+- A request or pushed branch whose approved commit still carries its own drafts has them set aside
+  in the chat's folder before anything is published, waiting while that folder isn't clean.
+A folder without `.sova/spec` costs one check that the folder exists.
 
 ## §chat.worktrees/blocks-landing — What still blocks landing, and why a branch isn't back in line
 
@@ -1146,7 +1390,8 @@ reads the branch's **newest commit**, never an older one's state as its current 
 
 Sova keeps the user's go-ahead typed in a branch's own chat in `<state root>/landing.json`,
 outside every repository. That chat's `worktree land` (§chat.worktrees/tool) records it for the
-branch at its head commit, marked as typed in the owner's chat, with or without specs, with or
+branch at its head commit (one record naming the whole set when it lands several,
+§chat.worktrees/land-set), marked as typed in the owner's chat, with or without specs, with or
 without review, and as a pull or merge request when the words asked for one
 (§app.merge-queue/strategies), as the user said; the newest 200 are kept. Each one also keeps the branch's spec
 drafts as they were: their names and one hash over the files under each draft's `spec/` (its
@@ -1163,7 +1408,9 @@ typed-word rule as the tool (§chat.worktrees/land-own-word); each recorded answ
 (§app.merge-queue/typed-check). Then it turns it into an approval of that branch at
 that commit, exactly as a Land would be (§app.merge-queue/approve): the same pinned commit and
 drafts, the same refusals. With or without specs, with or without review, and a pull or merge
-request come from the user's words in that message, never from the record. A go-ahead the queue
+request come from the user's words in that message, never from the record; the order and each
+branch's position come from the tool's answer in the saved conversation, never from the record
+alone, and a set is queued whole or not at all (§app.merge-queue/land-set). A go-ahead the queue
 refuses (one the chat's conversation doesn't show: "{branch} at {sha} couldn't be queued to land:
 Sova found no "land it" typed by the user in this chat for that commit. They can type it here
 again, or press Land."; uncommitted files, nothing to land, a repository
@@ -1465,7 +1712,10 @@ is removed:
 - no process is running in it: no live process's working directory or open file is inside it, this
   server's own direct git children aside (a git with any other parent counts), no live
   record under its own `.agent/sessions/live` names a process still alive, and a process list that
-  can't be read counts against it;
+  can't be read counts against it. The same holds are read on both systems: on Linux each process's
+  folder and open files from `/proc`; on macOS one `lsof` of this user's processes asking for the same
+  (each one's folder and open files, never the program file it runs or the libraries it loads, which
+  `/proc` doesn't list as open files either), with no check of each file on disk;
 - it isn't locked, it has no uncommitted change or untracked file (a skip-worktree or assume-unchanged
   file counts, so a sparse-checkout worktree holds until someone clears it), and no other registered
   worktree, nor the main checkout, is inside its folder;
@@ -1599,13 +1849,17 @@ Readiness (§chat.worktrees/readiness) reads each worktree's uncommitted changes
 and a reading stands for a while before it is read again:
 
 - **10 seconds** while the session is running: a turn, or working subagents.
-- **5 minutes** while the session is idle and the tree's last answer was **merged** (merged and
-  clean). A hand edit in an idle merged tree can therefore take up to 5 minutes to read "Stale ·
-  merged, with uncommitted changes".
-- An idle session's other trees are read again with the session, every 5 minutes
-  (§app/idle-git-cache, "Idle sessions"). A hand edit in an idle tree that isn't merged can
-  therefore also take up to 5 minutes to show, as "In progress · 3 uncommitted files" or as a
-  caveat on ready.
+- **Until something moves or someone looks** while the session is idle, merged or not: nothing
+  reads an idle session's trees again on a timer (§app/idle-git-cache, "Idle sessions"). An edit
+  made through a chat shows at once (below). A hand edit made outside any chat in an idle tree
+  shows when someone looks: opening the chat, opening its Worktrees window
+  (§chat.composer/worktrees-control), its Session tab's Worktrees section or `sova_session`'s Merge
+  facts, then reads "Stale · merged, with uncommitted changes", "In progress · 3 uncommitted
+  files" or a caveat on ready. Until then its row may still read as it did.
+- **Land reads the tree again when it is pressed**, before it approves, never from a stored
+  reading, so a hand edit nobody has looked at yet is found then and Land refuses the uncommitted
+  files as it always does (§app.merge-queue/approve): nothing lands on an old reading. A Land refused
+  that way reads that tree again for every session that tracks it, so their rows say so too.
 - Whatever the lifetime, a commit, `git add`, a checkout or a branch switch in the tree ends the
   reading at once: the tree's index and HEAD are part of what it was read from. While the session
   feed runs (§app.decisions/push), such a change, or its base branch moving, is noticed within
@@ -1616,8 +1870,9 @@ and a reading stands for a while before it is read again:
   look, the Session tab's or the session list's, reads the tree as removed ("Landed · cleaned up").
 - A change of the session's file or of its row (its running state, last activity, TUI presence,
   archived flag, open questions or attention answer) reads every tree's changes again at once.
-- An explicit look at the session's worktrees (the Session tab's Worktrees section, or
-  `sova_session`'s Merge facts) re-reads every tree's changes when one of its readings may have
-  stood the 5 minutes, or when the session is idle with its trees checked without Git
-  (§app/idle-git-cache) and its answer is 10 seconds old: that look returns the answer it has at once, and the re-read shows on the next one. A look at an archived, idle session re-reads them under its own rule
+- An explicit look at the session's worktrees (the Session tab's Worktrees section,
+  `sova_session`'s Merge facts, opening the chat or its Worktrees window) re-reads every tree's
+  changes when the session is idle and its answer is 10 seconds old: that look returns the answer
+  it has at once, and the re-read reaches the row and the open window when it answers
+  (§app.decisions/push). A look at an archived, idle session re-reads them under its own rule
   (§app/idle-git-cache, "Archived-idle exception").

@@ -5,7 +5,7 @@ import { createSignal } from "solid-js";
  * App state so a control deep in a pane — the mode menu's "Configure Delegate" — can open Settings
  * straight at the screen it's about, without threading a callback through every pane between.
  */
-export const SETTINGS_TABS = ["general", "models", "accounts", "mcp-servers", "extensions", "alignment", "profiles", "overseer", "notifications", "decisions", "summaries", "memory", "organizations", "merge-queue", "themes", "keyboard", "mesh", "public-links", "outreach", "voice", "experimental"] as const;
+export const SETTINGS_TABS = ["general", "models", "accounts", "mcp-servers", "search", "extensions", "alignment", "profiles", "overseer", "notifications", "decisions", "summaries", "memory", "organizations", "merge-queue", "themes", "keyboard", "mesh", "public-links", "outreach", "voice", "experimental"] as const;
 export type SettingsTab = (typeof SETTINGS_TABS)[number];
 /** Each tab's name as the rail says it (SettingsDialog's TABS; settings-nav.test.ts holds the two
     together): for places that list Settings' tabs without loading the dialog, as the command palette. */
@@ -14,6 +14,7 @@ export const SETTINGS_TAB_LABEL: Record<SettingsTab, string> = {
   models: "Models",
   accounts: "Accounts",
   "mcp-servers": "MCP Servers",
+  search: "Search",
   extensions: "Extensions",
   alignment: "Alignment",
   profiles: "Profiles",
@@ -34,7 +35,8 @@ export const SETTINGS_TAB_LABEL: Record<SettingsTab, string> = {
 };
 
 /** Accounts' provider tabs, in order (§app.provider-keys/tabs): `#/settings/accounts/<tab>`. */
-export const ACCOUNT_TABS = ["claude", "openai", "ollama-cloud", "deepseek", "zai", "other"] as const;
+/** Accounts' provider tabs, in order. `antigravity` is listed only while Settings → Experimental's switch is on. */
+export const ACCOUNT_TABS = ["claude", "openai", "antigravity", "ollama-cloud", "deepseek", "zai", "other"] as const;
 export type AccountTab = (typeof ACCOUNT_TABS)[number];
 const [accountTab, setAccountTab] = createSignal<AccountTab | null>(null);
 /** The provider tab the last openSettings asked Accounts for; null = the one last open in this browser. */

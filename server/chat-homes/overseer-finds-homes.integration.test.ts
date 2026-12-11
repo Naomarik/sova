@@ -5,10 +5,11 @@
 // its process restarted with the new folder, and (b) on a server whose folder is set explicitly: SOVA_CHAT_HOMES to a
 // folder that isn't the default, and SOVA_CHAT_HOMES_ROOT, a chat process's own variable a server drops at boot.
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, rmSync } from "node:fs";
+import { readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { authCookieName } from "../auth";
+import { chatProcessEnvs } from "../testing/chat-process-env";
 import { startHermeticServer, type HermeticServer } from "../testing/hermetic-server";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -38,20 +39,9 @@ function client(s: HermeticServer) {
 }
 type Call = ReturnType<typeof client>["call"];
 
-/** Each chat process of this server, by its session id: the SOVA_CHAT_HOMES_ROOT it was started with. */
+/** Each chat process of this server, by its session id: the SOVA_CHAT_HOMES_ROOT it was started with (testing/chat-process-env.ts). */
 function chatProcessRoots(agentDir: string, serverPid: number): Map<string, string> {
-  const out = new Map<string, string>();
-  for (const d of readdirSync("/proc").filter((n) => /^\d+$/.test(n) && Number(n) !== serverPid && Number(n) !== process.pid)) {
-    try {
-      const vars = readFileSync(`/proc/${d}/environ`, "utf8").split("\0");
-      const id = vars.find((v) => v.startsWith("SOVA_CHAT_ID="))?.slice("SOVA_CHAT_ID=".length);
-      if (!vars.includes(`PI_CODING_AGENT_DIR=${agentDir}`) || !id) continue;
-      out.set(id, vars.find((v) => v.startsWith("SOVA_CHAT_HOMES_ROOT="))?.slice("SOVA_CHAT_HOMES_ROOT=".length) ?? "");
-    } catch {
-      // ended, or not ours
-    }
-  }
-  return out;
+  return new Map([...chatProcessEnvs(agentDir, serverPid).values()].map((env) => [env.SOVA_CHAT_ID!, env.SOVA_CHAT_HOMES_ROOT ?? ""]));
 }
 
 const replies = async (call: Call, path: string) =>

@@ -5,6 +5,7 @@ import { SERVICES_LOG_LINES } from "../../shared/services-view";
 import { runProjectVerb } from "../lib/api";
 import { refusalLine } from "../lib/services-view";
 import { trapFocus } from "./ui";
+import { pollReads } from "../lib/request-gate";
 
 /** Re-read while open: a copy's logs move as it runs. */
 const LOGS_POLL_MS = 3_000;
@@ -25,9 +26,12 @@ export function ServiceLogsDrawer(props: { projectId: string; instance: string; 
   const [error, setError] = createSignal<string | null>(null);
   let box: HTMLPreElement | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  /** The log follow: a background read, one waiting at most. */
+  const reads = pollReads();
   let closed = false;
   onCleanup(() => {
     closed = true;
+    reads.stop();
     clearTimeout(timer);
   });
 
@@ -47,7 +51,7 @@ export function ServiceLogsDrawer(props: { projectId: string; instance: string; 
     }
     if (closed) return;
     if (atBottom && box) queueMicrotask(() => box && (box.scrollTop = box.scrollHeight));
-    timer = setTimeout(() => void read(), LOGS_POLL_MS);
+    timer = setTimeout(() => void reads.run(async () => read()), LOGS_POLL_MS);
   };
   void read();
 

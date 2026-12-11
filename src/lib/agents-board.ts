@@ -399,12 +399,21 @@ export function boardTotals(rows: readonly BoardRow[], trees: Iterable<readonly 
   };
 }
 
-/** "2 working · 5 live · $3.40 today · 3 unmerged": the head's line; the spend only when reported. */
-export function totalsLine(t: BoardTotals): string {
+/**
+ * "2 working · 5 live · $3.40 today · 3 unmerged": the head's line; the spend only when reported. Working and live
+ * count every row on the board; the spend and unmerged are this host's only. `here` says so: left out, the board shows
+ * this host's rows alone and the line reads as ever; a name, the board mixes in other hosts' rows and this host's part
+ * is named ("2 working · 3 live · on flow: $3.40 today · 3 unmerged"); `false`, the board is narrowed to another host
+ * and this host's part is left out.
+ */
+export function totalsLine(t: BoardTotals, here?: string | false): string {
   const parts = [`${t.working} working`, `${t.live} live`];
-  if (t.spendToday !== null) parts.push(`${money(t.spendToday)} today`);
-  if (t.unmerged !== null) parts.push(`${t.unmerged} unmerged`);
-  return parts.join(" · ");
+  if (here === false) return parts.join(" · ");
+  const own: string[] = [];
+  if (t.spendToday !== null) own.push(`${money(t.spendToday)} today`);
+  if (t.unmerged !== null) own.push(`${t.unmerged} unmerged`);
+  if (own.length && here) own[0] = `on ${here}: ${own[0]}`;
+  return [...parts, ...own].join(" · ");
 }
 
 /** `$1,240.00`; under a cent reads `<$0.01` rather than a zero that isn't one. */
@@ -416,8 +425,18 @@ export function money(usd: number): string {
 // ---------------------------------------------------------------------------
 // Worktrees
 
-/** The comma-joined `paths` the worktrees request names: the rendered rows, in order. "" = none. */
-export const worktreePathsKey = (rows: readonly Pick<BoardRow, "session">[]): string => rows.map((r) => r.session.path).join(",");
+/** The rows this host reads worktrees and spend for: never another host's (`remote`), whose readings this host
+    doesn't have. */
+export const hereRows = <R extends Pick<BoardRow, "session">>(rows: readonly R[], remote: (path: string) => boolean): R[] =>
+  rows.filter((r) => !remote(r.session.path));
+
+/** The comma-joined `paths` the worktrees request names: the rendered rows on this host, in order. "" = none. */
+export const worktreePathsKey = (rows: readonly Pick<BoardRow, "session">[], remote: (path: string) => boolean): string =>
+  hereRows(rows, remote).map((r) => r.session.path).join(",");
+
+/** The comma-joined session ids the spend request names: the rendered rows on this host. "" = none. */
+export const spendIdsKey = (rows: readonly Pick<BoardRow, "session">[], remote: (path: string) => boolean): string =>
+  hereRows(rows, remote).map((r) => r.session.id).join(",");
 
 // ---------------------------------------------------------------------------
 // Tokens a minute (§app.insights/session-token-rate)
@@ -494,7 +513,7 @@ export interface RateCell {
  */
 export function rateCell(s: Pick<SessionSummary, "live">, rate: RowRate | undefined, opts: { reported: boolean; remote: boolean }): RateCell {
   const tui = s.live !== null && s.live !== undefined;
-  if (opts.remote) return { figure: null, title: "On another host: its tokens aren't counted here." };
+  if (opts.remote) return { figure: null, title: "On another host: its tokens and spend aren't counted here." };
   if (rate && rate.five > 0) {
     const partial = rate.partial || tui;
     const d = denseCount;

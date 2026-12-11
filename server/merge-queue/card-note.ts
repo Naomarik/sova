@@ -18,6 +18,12 @@ export function setRetireNoteSource(fn: ((session: string) => string | null) | n
   oneShot = fn;
 }
 
+let setup: ((session: string) => Promise<string | null>) | null = null;
+/** The Setup chat's (server/projects/setup-chat.ts): read the changed setup manual again, told once (§app.project-setup/chat). */
+export function setSetupNoteSource(fn: ((session: string) => Promise<string | null>) | null): void {
+  setup = fn;
+}
+
 /** wire.ts at start (null at stop): where the lines come from. */
 export function setMergeCardNoteSource(fn: ((session: string, since: string | null) => string | null) | null): void {
   source = fn;
@@ -49,7 +55,13 @@ export async function withMergeCardNote(cards: string | null, session: string, s
   } catch {
     told = null;
   }
-  const said = [lines, told].filter(Boolean).join("\n");
+  let reread: string | null = null;
+  try {
+    reread = session && setup ? await setup(session) : null;
+  } catch {
+    reread = null;
+  }
+  const said = [lines, told, reread].filter(Boolean).join("\n");
   const blocks = [cards, said ? `${LANDING_LINES_LEAD}\n${said}` : null, mq ? `${MERGE_QUEUE_NOTE_LEAD}\n${mq}` : null].filter((b): b is string => !!b);
   return blocks.length ? blocks.join("\n") : null;
 }

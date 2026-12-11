@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { DetachedDriver, HOURLY_LIMIT, RESTART_BURST, RESTART_SEC, restartTickMs, STABLE_RUN_SEC } from "./drivers";
-import { type ProcEntry, type ProcTable, psTable, realSyncExec } from "./proctable";
+import { hostProcTable, type ProcEntry, type ProcTable, psTable, realSyncExec } from "./proctable";
 import { procsDir } from "./store";
 
 /** A process's group, and whether it is gone (no such process, or a zombie not reaped yet): /proc on Linux, else `ps`. */
@@ -165,6 +165,106 @@ test("the detached driver's restart watch: a crash is started again; a clean exi
   assert.equal(st.gaveUp, true);
   assert.equal(st.detail, "failed 5 times in a row and stopped retrying; it waits to be started again");
   await d.stop(loop);
+});
+
+test("detached restart watch, where the start's look runs ps (off Linux): a run that fails before its record is written is still started again; a stopped one is not", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-detached-early-exit-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const base = hostProcTable();
+  const reaped = (pid: number) => {
+    try {
+      process.kill(pid, 0);
+      return false;
+    } catch {
+      return true;
+    }
+  };
+  // The first look at each new pid (the start's own, before its record is written) answers only once that process has
+  // ended and its exit was told (it is reaped), or after 300 ms for one that lives: a slow ps, as macOS's can be.
+  const seen = new Set<number>();
+  const table: ProcTable = {
+    kind: base.kind,
+    sessions: base.sessions,
+    list: () => base.list(),
+    get: (pid) => base.get(pid),
+    startOf: (pid) => base.startOf(pid),
+    look: async (pids) => {
+      const fresh = (pids ?? []).filter((p) => !seen.has(p));
+      for (const p of fresh) seen.add(p);
+      for (let i = 0; i < 30 && fresh.some((p) => !reaped(p)); i++) await sleep(10);
+      return base;
+    },
+  };
+  const d = new DetachedDriver(1_000, { table, restart: true, restartMs: 100, procsDir: () => join(root, "procs"), logsDir: () => join(root, "logs") });
+  const env = { PATH: process.env.PATH ?? "" };
+  const unit = `sova-svc-test-${process.pid}-early`;
+  // Fails at once on its first run, stays up on the next.
+  const mark = join(root, "ran-once");
+  const script = `const fs=require('fs');if(!fs.existsSync(${JSON.stringify(mark)})){fs.writeFileSync(${JSON.stringify(mark)},'');process.exit(3)}setInterval(()=>{},1000)`;
+  await d.start({ unit, argv: [process.execPath, "-e", script], cwd: tmpdir(), env });
+  const first = (JSON.parse(readFileSync(join(root, "procs", `${unit}.json`), "utf8")) as { pid: number }).pid;
+  assert.ok(reaped(first), "its first run ended before its start had written the record");
+  let st = await d.status(unit);
+  for (let i = 0; i < 100 && !(st.state === "active" && st.pid !== first); i++) st = (await sleep(25), await d.status(unit));
+  assert.equal(st.state, "active", "started again");
+  assert.notEqual(st.pid, first);
+  await d.tick();
+  assert.equal(d.watching, false, "its new run is this server's own: the watch stands down");
+
+  await d.stop(unit);
+  // The stopped run's exit may be told after the stop returned: wait until it was (reaped), then look.
+  for (let i = 0; i < 100 && !reaped(st.pid!); i++) await sleep(10);
+  await sleep(50);
+  assert.equal(d.watching, false, "a stop never arms the watch");
+  assert.deepEqual(await d.tick(), []);
+  assert.equal((await d.status(unit)).state, "missing", "a stop is never undone");
+});
+
+test("detached restart watch: it stands only while something could need it; a run this server started arms it at its end, an adopted run is watched while it lives", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-detached-idle-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const dirs = { procsDir: () => join(root, "procs"), logsDir: () => join(root, "logs") };
+  const env = { PATH: process.env.PATH ?? "" };
+  const argv = [process.execPath, "-e", "setInterval(()=>{},1000)"];
+  const restarted = async (drv: DetachedDriver, unit: string, first: number) => {
+    let st = await drv.status(unit);
+    for (let i = 0; i < 100 && !(st.state === "active" && st.pid !== first); i++) st = (await sleep(25), await drv.status(unit));
+    assert.equal(st.state, "active", "started again");
+    assert.notEqual(st.pid, first);
+    return st.pid!;
+  };
+
+  const d = new DetachedDriver(1_000, { restart: true, restartMs: 100, ...dirs });
+  await d.adopt();
+  assert.equal(d.watching, false, "no unit: no watch");
+  const own = `sova-svc-test-${process.pid}-own`;
+  await d.start({ unit: own, argv, cwd: tmpdir(), env });
+  assert.equal(d.watching, false, "a run this server started tells its own end: no watch");
+  const first = (await d.status(own)).pid!;
+  process.kill(first, "SIGKILL");
+  for (let i = 0; i < 100 && !d.watching; i++) await sleep(10);
+  assert.equal(d.watching, true, "its end arms the watch");
+  await restarted(d, own, first);
+  await d.tick();
+  assert.equal(d.watching, false, "started again and nothing else to watch: the watch stands down");
+  await d.stop(own);
+
+  // A run from an earlier server (started by a driver that is gone, here one with no restart watch): adopted, it
+  // has no exit to hear, so the new server's watch stands while it lives, and its death is still seen.
+  const earlier = new DetachedDriver(1_000, { restart: false, ...dirs });
+  const adopted = `sova-svc-test-${process.pid}-adopted`;
+  await earlier.start({ unit: adopted, argv, cwd: tmpdir(), env });
+  const next = new DetachedDriver(1_000, { restart: true, restartMs: 100, ...dirs });
+  await next.adopt();
+  assert.equal(next.watching, true, "an adopted run: watched");
+  await next.tick();
+  assert.equal(next.watching, true, "still watched while it lives");
+  const old = (await next.status(adopted)).pid!;
+  process.kill(old, "SIGKILL");
+  await restarted(next, adopted, old);
+  await next.tick();
+  assert.equal(next.watching, false, "its new run is this server's own: the watch stands down");
+  await next.stop(adopted);
 });
 
 test("detached restart watch at the production ratio: a service that runs a moment and fails gives up, stays failed through a server restart, and a start clears it", async () => {

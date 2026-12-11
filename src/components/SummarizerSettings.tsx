@@ -2,6 +2,7 @@ import { createEffect, createResource, For, on, Show } from "solid-js";
 import type { DelegateOptions, SummarizerBackend, SummarizerSettingsInfo } from "../../shared/protocol";
 import { getSummarizerSettings } from "../lib/api";
 import { liveDelegateOptions } from "../lib/claude-catalog";
+import { forBackgroundJobs } from "../../shared/antigravity";
 import { tildePath } from "../lib/format";
 import { ensureModelPolicy, type ModelPolicy } from "../lib/model-policy";
 import {
@@ -48,7 +49,7 @@ export function SummarizerSettingsSection() {
 
   /** The settings once loaded. A resource in its error state throws when read, so this never reads it then. */
   const loaded = (): SummarizerSettingsInfo | undefined => (info.error ? undefined : info());
-  const known = (): DelegateOptions | undefined => (options.state === "ready" ? options() : undefined);
+  const known = (): DelegateOptions | undefined => (options.state === "ready" ? forBackgroundJobs(options()) : undefined);
   const currentPolicy = (): ModelPolicy | null => (policy.state === "ready" ? (policy() ?? null) : null);
   const locked = () => saving() || !!loaded()?.unreadable;
 

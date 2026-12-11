@@ -654,7 +654,9 @@ user row.
   "disallowed" | "waiting"}}` and `{setting: "context-files", files: {<context file key>: "approved" |
   "disallowed" | "waiting"}}` (only the items it changes; one the project's scan doesn't find is
   refused), `{setting: "mode", id, text | null}`, `{setting: "offers", file |
-  null}`, `{setting: "services", file | null}` (null removes the file). Each is checked exactly as
+  null}`, `{setting: "services", file | null}` (null removes the file; one that changes `merge.scan`
+  is refused, "Only you change the private names and secrets scan: change it yourself in Settings →
+  Merge Queue.", §app.merge-queue/scan-setting). Each is checked exactly as
   Sova reads it; the first problem is the refusal and nothing is written. Moving the project's
   folder and archiving it are refused: they are yours on the project page, archiving with its own
   confirm. File edits need the project root in Git ("The project folder isn't a Git repository, so

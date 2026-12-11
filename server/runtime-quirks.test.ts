@@ -1,9 +1,28 @@
-// The runtime quirk workarounds' logic, in-process: messageBytes, and slicingFetch over a body made
-// in-process. Real sockets (the caps, the handshake timeout, slicingFetch over HTTP) and the
+// The runtime quirk workarounds' logic, in-process: messageBytes, slicingFetch over a body made
+// in-process, and the event-loop probe's judgement. Real sockets (the caps, the handshake timeout, slicingFetch over HTTP) and the
 // event-loop sampler's timing: runtime-quirks.integration.test.ts.
 import { strict as assert } from "node:assert";
 import { describe, test } from "node:test";
-import { messageBytes, slicingFetch } from "./runtime-quirks";
+import { LOOP_PROBE_SAMPLES, messageBytes, samplesSpanIntervals, slicingFetch } from "./runtime-quirks";
+
+describe("samplesSpanIntervals (the event-loop probe's judgement, 10 ms resolution)", () => {
+  // Measured readings (ms): Node's quickest of 20 samples sits at 9-10 even under load; Bun's
+  // lateness-only samples read a quickest of 0.01-0.1 ms, quiet or busy, while a busy Bun's median
+  // reached ~11 ms, which fooled the old median judgement.
+  const ms = (count: number, minMs: number) => ({ count, min: minMs * 1e6 });
+  test("Node's samples span the interval; Bun's, quiet or busy, don't", () => {
+    for (const minMs of [9.2, 10.07, 10.2]) assert.equal(samplesSpanIntervals(ms(20, minMs)), true, `node min ${minMs}`);
+    for (const minMs of [0.04, 0.1, 0.01, 0.06]) assert.equal(samplesSpanIntervals(ms(20, minMs)), false, `bun min ${minMs}`);
+  });
+  test("the edge is half the interval; too few samples answer no", () => {
+    assert.equal(samplesSpanIntervals(ms(LOOP_PROBE_SAMPLES, 5)), true);
+    assert.equal(samplesSpanIntervals(ms(LOOP_PROBE_SAMPLES, 4.99)), false);
+    assert.equal(samplesSpanIntervals(ms(LOOP_PROBE_SAMPLES - 1, 10)), false);
+    assert.equal(samplesSpanIntervals(ms(0, 10)), false);
+    assert.equal(samplesSpanIntervals(ms(20, 10), 20), true);
+    assert.equal(samplesSpanIntervals(ms(20, 9.9), 20), false);
+  });
+});
 
 describe("messageBytes", () => {
   test("counts every form a runtime hands a message over in", () => {

@@ -94,9 +94,17 @@ export function ContextTab(props: {
   const shown = createMemo(() => (everyone() ? EVERYONE : target()));
   /** A picked worker's own reply-end signal: its replies don't move the parent's file. */
   const workerKey = createMemo(() => workerReplyKey(pickable().find((w) => w.sessionFile === target())));
+  /** The target of the last read: the first read of a target is a click (opening the tab, picking a chat);
+      the same target again because the file changed is a background refresh. */
+  let lastTarget: string | null = null;
   const [view] = createResource(
     () => (everyone() ? null : `${props.changed}\u0002${workerKey()}\u0001${target()}`),
-    (key) => fetchSessionContextView(key.slice(key.indexOf("\u0001") + 1)),
+    (key) => {
+      const at = key.slice(key.indexOf("\u0001") + 1);
+      const background = at === lastTarget;
+      lastTarget = at;
+      return fetchSessionContextView(at, background);
+    },
   );
   const ok = createMemo(() => {
     const v = view.latest;

@@ -2,7 +2,7 @@
   "§app.load-priority/ceiling": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "verified",
     "requires": [
       "§app.access/your-click",
       "§app.load-priority/cpu-share",
@@ -10,9 +10,9 @@
       "§chat.create-mode/settings-cards"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-16T18:39Z",
-      "source": "pi-session:a6acd616-a231-459f-bd68-f5bb4a996942#80590cfa"
+      "by": "user",
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     },
     "code": [
       "server/agent-cpu.ts",
@@ -28,22 +28,72 @@
       "server/sova-settings.ts",
       "pi-config/extensions/mode/create/safety.md",
       "server/create-guide-growth.json",
-      "server/page-only.ts"
+      "server/page-only.ts",
+      "server/agent-cpu-mac/index.ts",
+      "server/agent-cpu-off.test.ts",
+      "server/agent-cpu-off.integration.test.ts",
+      "server/index.ts",
+      "server/project-services/drivers.ts",
+      "server/project-services/leftovers.ts",
+      "server/chat-host.ts",
+      "server/chat-runtime/supervisor.ts",
+      "server/agent-cpu-mac/sessions.ts",
+      "server/merge-queue/cpu-limit.ts"
     ]
+  },
+  "§app.load-priority/checks": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.load-priority/ceiling",
+      "§app.load-priority/cpu-share",
+      "§app.merge-queue/run",
+      "§app.merge-queue/time-limit",
+      "§chat.merge-queue/sova-restart"
+    ],
+    "code": [
+      "server/merge-queue/cpu-limit.ts",
+      "server/merge-queue/cpu-limit.test.ts",
+      "server/merge-queue/cpu-limit.integration.test.ts",
+      "server/merge-queue/scenarios-cpu-limit.integration.test.ts",
+      "server/agent-cpu.ts",
+      "server/agent-cpu.test.ts",
+      "server/merge-queue/copy.ts",
+      "server/merge-queue/checks.ts",
+      "server/merge-queue/run.ts",
+      "server/merge-queue/restart.ts",
+      "server/merge-queue/resolve-content.ts",
+      "server/agent-cpu-mac/index.ts",
+      "server/agent-cpu-mac/throttler.ts",
+      "server/agent-cpu-off.test.ts",
+      "server/agent-cpu-off.integration.test.ts",
+      "server/agent-slices.ts",
+      "server/agent-cpu-hold.integration.test.ts",
+      "server/agent-cpu-hold-server.integration.test.ts",
+      "shared/agent-cpu.ts",
+      "src/lib/cpu-hold.ts",
+      "src/lib/cpu-hold.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
+    },
+    "evidence": "verified"
   },
   "§app.load-priority/cpu-share": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "verified",
     "requires": [
       "§app/chat-processes",
       "§app/background-jobs",
       "§app/project-services"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-16T18:39Z",
-      "source": "pi-session:a6acd616-a231-459f-bd68-f5bb4a996942#80590cfa"
+      "by": "user",
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     },
     "code": [
       "server/agent-cpu.ts",
@@ -51,8 +101,66 @@
       "server/index.ts",
       "package.json",
       "scripts/run-tests.mjs",
-      "server/testing/hermetic-server.ts"
+      "server/testing/hermetic-server.ts",
+      "server/create-settings-cards.test.ts",
+      "server/agent-cpu-off.test.ts",
+      "server/agent-cpu-off.integration.test.ts",
+      "server/agent-slices.ts",
+      "server/agent-cpu-hold.integration.test.ts",
+      "server/agent-cpu-hold-server.integration.test.ts",
+      "server/chat-runtime/supervisor.ts",
+      "server/background-jobs-capture.ts",
+      "server/project-services/drivers.ts",
+      "server/project-services/adapters.ts",
+      "server/project-services/deploy.ts",
+      "server/project-services/routes.ts",
+      "scripts/test-env.mjs"
     ]
+  },
+  "§app.load-priority/mac": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.load-priority/ceiling",
+      "§app.load-priority/checks",
+      "§app.merge-queue/time-limit"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
+    },
+    "code": [
+      "server/agent-cpu-mac/index.ts",
+      "server/agent-cpu-mac/libproc.ts",
+      "server/agent-cpu-mac/qos.ts",
+      "server/agent-cpu-mac/sessions.ts",
+      "server/agent-cpu-mac/throttler.ts",
+      "server/agent-cpu-mac-libproc.test.ts",
+      "server/agent-cpu-mac-qos.test.ts",
+      "server/agent-cpu-mac-qos.integration.test.ts",
+      "server/agent-cpu-mac-sessions.test.ts",
+      "server/agent-cpu-mac-throttler.test.ts",
+      "server/agent-cpu-mac.integration.test.ts",
+      "server/agent-cpu-mac-server.integration.test.ts",
+      "server/agent-cpu.ts",
+      "server/agent-cpu.test.ts",
+      "server/process-priority.ts",
+      "server/project-services/drivers.ts",
+      "server/project-services/adapters.ts",
+      "server/project-services/leftovers.ts",
+      "server/chat-runtime/supervisor.ts",
+      "server/merge-queue/cpu-limit.ts",
+      "server/merge-queue/cpu-limit.test.ts",
+      "server/merge-queue/copy.ts",
+      "server/index.ts",
+      "server/background-jobs-request.ts",
+      "server/agent-cpu-off.test.ts",
+      "server/agent-cpu-off.integration.test.ts",
+      "server/chat-host.ts",
+      "server/create-guide-growth.json"
+    ],
+    "evidence": "reviewed"
   },
   "§app.load-priority/workers": {
     "kind": "behavior",
@@ -69,15 +177,18 @@
       "server/chat-manager.ts",
       "server/tours/runner.ts",
       "server/background-jobs-request.ts",
-      "server/chat-handle.ts"
+      "server/chat-handle.ts",
+      "server/agent-cpu-mac/qos.ts",
+      "server/project-services/drivers.ts",
+      "server/chat-runtime/supervisor.ts"
     ],
     "requires": [
       "§app/tours"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-04T10:59Z",
-      "source": "pi-session:05fd96dc-df16-4b9a-83b9-6ddf700c2ffc#8ffa61c9"
+      "by": "user",
+      "at": "2026-12-04T05:00Z",
+      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
     }
   },
   "§app/load-priority": {
@@ -95,6 +206,11 @@
     "notOwned": [
       "§app/chat-processes",
       "§app/resource-monitor"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-03T22:28Z",
+      "source": "pi-session:7e70fd23-ffdc-4a93-8f81-e3340dca0581#8d4deb47"
+    }
   }
 }

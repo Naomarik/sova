@@ -27,8 +27,13 @@ at its cheapest effort.
   that feeds a design is **Planning**, not Investigation; unsure between
   Routine and Complex, it picks Complex.
 - A user's explicit choice for a task (backend, model or effort) wins over the
-  profile. The model policy (`model-policy.json`) still applies at spawn, and a
-  spawn it refuses is reported, not rerouted.
+  profile. The model policy (`model-policy.json`) still applies at spawn: when
+  it refuses a model the user named, the orchestrator looks the user's words up
+  again in `agent_models` (which lists only allowed models); exactly one allowed
+  match runs and the user is told which copy, several or none are asked about.
+  A profile's own routing keeps its fallback-or-ask rule. A model the policy
+  refuses is never named in the agent's instructions: a turned-off fallback
+  reads as none, a turned-off primary as turned off in the user's settings.
 - The main thread stays the only voice to the user and **verifies every worker
   result** (reads diffs, runs tests) regardless of worker effort.
 
@@ -597,7 +602,11 @@ The catalogue's second tool-backed entry is the Lookbook: `vis_guide {kind:"look
 tool itself, only while vis is on. `design-guide.ts` (node builtins
 only) reads `vis/lookbook-directions.md` for the 20 styles (one `- Name: definition` line each, or the
 module refuses to load) and `design/` for a design session's system prompt (`session/`) and the
-coordinator's (`coordinator.md`). Nothing autoloads for these sessions (no skills, no context files). A run's design skills are only those the user
+coordinator's (`coordinator.md`). A session's task part is `session/task-screenshot.md` only when a Rebuild
+screenshot or a found screen is among its pictures, `task-description.md` when that screen reaches a model that reads
+no pictures as words, `task-pictures.md` when it gets pictures none of which is a screen to rebuild (page images,
+a screenshot for its feel), else `task-create.md`; `brief.md`'s PICTURES part says how the message numbers and names
+them. Nothing autoloads for these sessions (no skills, no context files). A run's design skills are only those the user
 names with `lookbook`'s `skills`, listed in each run's messages by Sova: the Creative Director reads them with pi's `read`,
 its one built-in, and a design session only through the served `design_skill` reader, at any point while it writes
 (SKILL.md first, then the files for the part it has reached). A session's prompt (`session/delivery-tool.md`) leaves

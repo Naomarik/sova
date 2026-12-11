@@ -123,6 +123,13 @@ export function readDecisionSettings(file = decisionsFile()): DecisionSettings {
   return value;
 }
 
+const settingsListeners = new Set<() => void>();
+/** Hear each write of the Decisions settings (a feature switched on: the background passes catch up then). */
+export function onDecisionSettingsWritten(fn: () => void): () => void {
+  settingsListeners.add(fn);
+  return () => settingsListeners.delete(fn);
+}
+
 export function writeDecisionSettings(settings: DecisionSettings, file = decisionsFile()): void {
   mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.${process.pid}.tmp`;
@@ -130,6 +137,13 @@ export function writeDecisionSettings(settings: DecisionSettings, file = decisio
   renameSync(tmp, file);
   sessionsChanged();
   cache = undefined;
+  for (const fn of settingsListeners) {
+    try {
+      fn();
+    } catch (err) {
+      console.error("[decide-settings] a listener failed", err);
+    }
+  }
 }
 
 const expand = (p: string, home: string) => (p === "~" ? home : p.startsWith("~/") ? join(home, p.slice(2)) : p);

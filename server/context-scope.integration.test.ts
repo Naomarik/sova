@@ -176,7 +176,7 @@ test("workers are scoped from their own folder: one whose parent has no entry, a
   const parentPath = sessionFile(proj);
   const parent = await cm.acquireChat(parentPath);
   const from = starts.length;
-  await turn(parent, [{ name: "agent_spawn", arguments: { prompt: "do it", name: "w", model: "scripted/scripted", wake: false } }], "spawn");
+  await turn(parent, [{ name: "agent_ops", arguments: { op: "spawn", prompt: "do it", name: "w", model: "scripted/scripted", wake: false } }], "spawn");
   assert.equal(starts.length, from + 1, "one worker started");
   const spec = starts[from]!.spec as (typeof starts)[number]["spec"] & { loadout?: unknown };
   assert.equal(spec.loadout, undefined, "its parent has no entry, so it is handed none");

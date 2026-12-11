@@ -113,7 +113,7 @@ shell string is accepted anywhere: every command is an argv array of non-empty s
   the remote the queue fetches from and pushes to; absent: `origin`, §app.merge-queue/project-shapes),
   `squash` (optional boolean, absent: false: under Merge locally, land each branch as one commit,
   §app.merge-queue/strategies),
-  `checks`: 1 to 30 checks `{id, label, run: argv, timeout?, rerun?, requires?, optional?, needsSelect?, perSelector?, cwd?, env?, report?, rerunTest?}` in the
+  `checks`: 1 to 30 checks `{id, label, run: argv, timeout?, rerun?, requires?, optional?, needsSelect?, perSelector?, cwd?, env?, report?, rerunTest?, leakScan?}` in the
   order they run (`perSelector: true`: folder rules hitting it with different selections run it once
   per selection, §app.merge-queue/rules; `cwd`: the folder it runs in, relative to the checkout and
   inside it, absent the checkout's root; `env`: variables of its own, never a `SOVA_*` name; `report`:
@@ -121,21 +121,28 @@ shell string is accepted anywhere: every command is an argv array of non-empty s
   `rerunTest`: argv appended once per failing test to rerun it by name, `${test}` its name; such a
   rerun counts a test passed only when its report lists it as run and passed (a JUnit or TAP case, or
   `passedTests` in `SOVA_OUT`),
-  §app.merge-queue/project-shapes) (`optional: true`: not required; it runs only when the merge thread picks it;
+  §app.merge-queue/project-shapes) (`leakScan`, an optional boolean, absent false; `true`: the project's own leak check, left out while
+  its scan for private names and secrets is off, §app.merge-queue/scan-setting) (`optional: true`: not required; it runs only when the merge thread picks it;
   `needsSelect: true`: the merge thread's pick of it must name its selection, §app.merge-queue/checks) (ids unique; `run` a template argv that may also read `${merge.base}`, `${merge.tip}` and
   `${merge.target}`; `rerun: true` when its failures name test files and `run` plus those files
   reruns only them (a check that is the project's `test.run` with selection flags after it is rerun
   as `test.run` plus the files, §app.merge-queue/blame); `requires` the services started in the merge copy first), or `"none"` (the
   project has no automated tests; its landings say "No checks declared"); `install` (optional,
   `{run: argv, inputs: [checkout files], timeout?}`: run in the merge copy when a branch changes
-  one of its `inputs`, as an offline install); and `review` (optional): the folder of the project's
+  one of its `inputs`, as an offline install); `regenerate` (optional, `{paths: [globs], run: argv,
+  timeout?}`: the files the project rebuilds and the one command that rebuilds them, at most 50
+  globs, `timeout` in seconds, default 120, at most 1800; refused when a glob matches one of
+  `install.inputs` or `.sova/project.json`, §app.merge-queue/regenerate); and `review` (optional): the folder of the project's
   review kit, relative to the checkout (§app.merge-queue/review); `land` (optional: `local`,
   `github-pr`, `gitlab-mr` or `push-branch`; absent: `local`), the project's way of landing, which
   this computer's own choice overrides (§app.merge-queue/strategies); and `request` (optional): the
   folder of the project's request kit (§app.merge-queue/request-kit); and `reuse` (optional boolean,
   absent: true): whether checks may reuse passes from identical code (§app.merge-queue/checks),
   `false` making every check run every file; and `deleteBranches` (optional boolean, absent: false): whether
-automatic cleanup deletes a landed branch as well as its folder (§chat.worktrees/retirement). `rules` (optional, at most 100, and only beside a list of `checks`): the folder rules, each
+automatic cleanup deletes a landed branch as well as its folder (§chat.worktrees/retirement); and `scan`
+  (optional: `"names-and-secrets"`, `"secrets-only"` or `"off"`, anything else refused with the
+  definition; absent: names and secrets): the queue's scan for private names
+  and secrets, which this computer's own choice overrides (§app.merge-queue/scan-setting). `rules` (optional, at most 100, and only beside a list of `checks`): the folder rules, each
   `{paths: [globs], check, select?, why}` (`why` 1–200 characters; no `select` item starts with
   `-`), §app.merge-queue/rules; a rule naming an undeclared check, or a `needsSelect` check with no
   `select`, is refused with the definition. `reviewFixes` (optional boolean, absent: false; only
@@ -275,7 +282,9 @@ the check `supervisor`: the adapter's id, what it reads, and why it was chosen (
 probe's answer).
 
 - **systemd**: each `cmd` service is a transient user unit
-  `sova-svc-<state hash>-<instance id>-<service>` in `sova-services.slice`, started with
+  `sova-svc-<state hash>-<instance id>-<service>` in the agents' services slice
+  `sova-agents-services.slice` (§app.load-priority/cpu-share; one an earlier server started runs on
+  in the old `sova-services.slice` until it is started again), started with
   `systemd-run --user` by argv, outside the Sova server's own cgroup, so it survives a restart of the
   server, and started again 2 s after it fails (`Restart=on-failure`), within the restart limit
   below. Its logs are the unit's
@@ -297,8 +306,13 @@ probe's answer).
   it created. A process that starts a session of its own escapes the stop; without session ids, so
   does an orphan that left for a process group of its own. systemd has no such gap. While the server
   runs, a unit that ends with a failure (an exit other than 0, or one the server did not see) is
-  started again after 2 s, within the restart limit below. Meanwhile its
-  status is `activating` (auto-restart), as with systemd. Hooks run the same way and are waited for;
+  started again 2 s after it ended, within the restart limit below. Meanwhile, and whenever restarts
+  are on and its last run failed, its status is `activating` (auto-restart), as with systemd. A unit
+  this server process started itself is heard ending at once (only its current run's end counts: an
+  older run's late exit marks nothing, nor does the exit of a unit being stopped); the server looks
+  at its units on a clock (every second) only while one could end without its hearing (a unit
+  adopted from an earlier server process, which it didn't start) or one waits for its restart, and
+  with neither it looks at nothing on a clock. Hooks run the same way and are waited for;
   whatever they leave behind is killed with them. Which process listens on a port is read from
   `/proc` on Linux, else from `lsof`.
 
@@ -316,7 +330,13 @@ Sova's server enforces it itself: from its start (once it knows its supervisor, 
 pass, §app.project-services/reconcile) for as long as it runs, it watches every service unit of its
 own copies (its own state hash only; never a unit another Sova started) and stops the unit that
 reached the limit, whatever start limit the unit was started with, so a service is held to it from
-its first failure. With systemd, a look that cannot read its units' state says so in the server
+its first failure. With systemd 254 or later on Linux it hears each of its own units start and end (from its
+services slice's control-group folder, with no helper program) and looks 250 ms after, at a start
+by hand, and every second while a unit fails or is in a try; with nothing failing it makes no look.
+Where it can't hear them (systemd before 254 or a version it can't read, a unit running outside
+that slice, or the watch failing), it says so in the server log, once, and looks every 10 s (every
+second while a unit fails or is in a try), as before; when it hears them again it says so once and
+looks once. With the detached driver the count comes from the unit's own record, with no look. With systemd, a look that cannot read its units' state says so in the server
 log, once, and again once it can. A unit started under older settings (before
 Nov 12 systemd units carried `StartLimitIntervalSec=10s` and `StartLimitBurst=5`, which a service
 that crashes in 0.4 s and waits 2 s never trips) is held to the same rule. It counts failures from
@@ -841,7 +861,8 @@ it, and the Overseers' `sova_project_verbs` is outside this rule.
   - a copy is registered for the project (§app.project-services/instances);
   - the chat is running a playbook that proposes setup, one whose frontmatter says `proposes:
     definition`, `deploy`, `release` or `pipeline` (§app.project-runtime/verb-playbooks), however it
-    was started, by hand included.
+    was started, by hand included, or a Setup chat, whose hidden note names Sova's setup playbook
+    (§app.project-setup/context).
 
   A chat whose folder is on another computer is not offered it, whatever that folder holds.
 - **With none of these.** A new chat opens without the tool, at no cost, and the tool count in its
@@ -871,12 +892,16 @@ answering the one result shape with its own `merge` key (§app.project-services/
 
 - **Reads**: `merge.status` (a project, or one entry, which narrows the view to it, the queue's
   history too, read-only: §app.merge-queue/history; the queue's view, its state and why it is paused, the
-  current run, the waiting line with estimates, what needs the user, what needs a fix, recent
+  current run, the waiting line with estimates, each entry's order and, while a strict branch holds
+  the line, the hold (its branch, since when, how many wait behind it, §app.merge-queue/strict-order),
+  what needs the user, what needs a fix, recent
   landings with their runs, the target's and pushed heads, and the test checks flagged broken on the
   target) and `merge.logs` (a run, optionally one step and a line count), and `merge.events` (a
   project, optionally narrowed to an entry, a run or a branch, and how many: the queue's recorded
   events, newest first, the history's included, §app.merge-queue/activity; a read any chat on the
-  project may call). The page reads the same events by entry, run, branch, who acted or kind, paged
+  project may call; `before`, an event, pages back to the events older than it), and `merge.history`
+  (a project and optionally a period, `since` and `until`, by default the last 30 days: the queue's
+  counted history, §app.merge-queue/history-summary; a read any chat on the project may call). The page reads the same events by entry, run, branch, who acted or kind, paged
   back from an event (`GET /api/merge-queue/projects/<project>/events`).
 - **Setting it up**: `merge.setup` (a project's checks, one test command with its time and what
   starts first, or no automated tests; a test run tries them, called **Test run of the checks** on
@@ -889,15 +914,20 @@ answering the one result shape with its own `merge` key (§app.project-services/
   release-only checks in the merge copy, merging and saving nothing; and a verb that stops a running
   dry run (Stop Dry Run), by its id or the project's running one (§app.project-setup/trial).
 - **The user's**: `merge.add` (a branch or checkout, its commit by default the head, and the options
-  without its specs and without review: §app.merge-queue/approve; on a finished branch blocked for
+  without its specs, without review and strict order, Land in Strict Order: §app.merge-queue/approve; on a finished branch blocked for
   something its chat can fix it records Approved · waiting for a fix; on Out of tries it is Land, a
-  new standing approval), `merge.cancel` (an entry: one in line, checking or waiting is taken out of
+  new standing approval), `merge.add-set` (Land All and Land All in Order, §app.merge-queue/land-set:
+  two or more worktrees of one project, `checkouts`, in the order they land, the commit each was
+  shown at, `commits`, and `strict` for in order; one set, all or none), `merge.cancel` (an entry: one in line, checking or waiting is taken out of
   the line; one back with its chat, approved and waiting for a fix, paused or waiting for the user's
-  decision is Remove from Queue, cancelled as "removed by you", deleting nothing), `merge.pause` and
+  decision is Remove from Queue, cancelled as "removed by you", deleting nothing; on a strict entry
+  holding the line it frees the line at once, §app.merge-queue/strict-order), `merge.pause` and
   `merge.resume` (a project, with an optional why), and `merge.answer` (an entry waiting for the
   user's decision: `accept` a resolution, `land-anyway` over a failure whose owner can't be told,
-  `try-again` for such a failure, or `land` for a fix that needs the user's OK or drafts changed
-  beyond fitting; there is no `send-back`, and no `land-anyway` over a review), `merge.reply` (a
+  `try-again` for such a failure, `land` for a fix that needs the user's OK or drafts changed
+  beyond fitting, or `check-again`, Check Again, on an entry whose Land stands while its chat's
+  Can't waits for the merge thread, or waiting as "can't be settled without you": back in line as
+  it is, at the front, its run counting one try if it fails, §app.merge-queue/needs-user; there is no `send-back`, and no `land-anyway` over a review), `merge.reply` (a
   merge thread's question by its id and the user's answer: §chat.merge-queue/asks), `merge.fresh` (a
   project: Start Fresh, §chat.merge-queue/thread-life) and `merge.clear` (a queue chat's id, or
   `all`: §app.merge-queue/chats).
@@ -915,7 +945,10 @@ answering the one result shape with its own `merge` key (§app.project-services/
   ruling and the text: `chat-fixes` with its diagnosis (on a blocking review, optional: the
   thread's note, §chat.merge-queue/thread-powers, §app.merge-queue/send-back), `try-again`, also its
   other approach after a
-  "Can't", or `needs-user` with the question and at most 4 choices, on a failure, a blocking review
+  "Can't", `check-again` with why, only while a chat's "Can't" that nothing on the branch needs
+  fixing waits for the thread (the entry back in line as it is, at the front, at the newest commit
+  its Land covers, its run counting one try if it fails,
+  §app.merge-queue/standing-approval), or `needs-user` with the question and at most 4 choices, on a failure, a blocking review
   or a "Can't", §app.merge-queue/needs-user; and, naming the request, `checked` or `beyond` for a
   fix, with what it changes beyond the request, §app.merge-queue/standing-approval), `merge.retry`
   (a project paused for the machine, or an entry whose user's Land still stands, put back in line
@@ -936,7 +969,7 @@ answering the one result shape with its own `merge` key (§app.project-services/
 The user's verbs are the operator's, and pass only on the user's own click in Sova's page or a
 proven click from another of their computers.
 
-The Land, Cancel, Remove from Queue, Pause, Resume, Accept, Land Anyway, Try Again, Start Fresh,
+The Land, Land All, Cancel, Remove from Queue, Pause, Resume, Accept, Land Anyway, Try Again, Start Fresh,
 Clear, Clear All, Run Dry Run, Run Dry Run Again and Stop Dry Run actions are catalogue commands pointing at these verbs
 (§app/commands). Send Back, Land This Commit Again, Land Newest Commit and Send Answer are retired
 from every screen. Catalogue ids are append-only (§app.commands/catalogue): the verbs' entries
@@ -1386,11 +1419,11 @@ Each verbs tool's own description says who ships through it: the project oversee
 `deploy.rollback` is the operator's; a coding session's, that it never ships or asks; the global Overseer's,
 that shipping is the operator's and `deploy.request` raises it.
 
-## §app.project-services/slim-tools — `project_verbs` with Slim tools on
+## §app.project-services/slim-tools — An ordinary main chat's `project_verbs`: only what it may call
 
-With Settings → Experimental's Slim tools on, as the chat started (§app.settings-dialog/slim-tools), an ordinary main
+Every main chat Sova hosts takes the slim forms (§app.settings-dialog/slim-tools), so an ordinary main
 chat's `project_verbs` lists only the verbs it may call (the instance verbs but share, the deploy reads, the merge
 reads, merge.try, merge.stop-try, merge.respond, the release reads) and the params they take, in plain words, with a
 description naming only those. Sova's own chats (the merge thread, its reviewers, the release chat, by their Sova
-profile) keep the whole tool whatever the setting, and so do workers. The server still declares and runs the whole
-tool; the chat's own process, which knows its profile, narrows the declaration. Off is today's tool, byte for byte.
+profile) keep the whole tool, and so do workers and team members, word for word as before. The server still declares
+and runs the whole tool; the chat's own process, which knows its profile, narrows the declaration.

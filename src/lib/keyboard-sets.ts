@@ -14,6 +14,7 @@ import { createSignal } from "solid-js";
 import { cleanSetName, MAX_SETS, type KeyboardSet, type KeyboardSets } from "../../shared/keyboard-sets";
 import { defaultChordOf, KEYS, setOverrides, type KeyGroup, type KeyId, type KeyRow } from "../commands/keys";
 import { getKeyboardSets, putKeyboardSets } from "./api";
+import { onPageBack } from "./page-back";
 import { openSettings } from "./settings-nav";
 import { announce } from "./ui-state";
 import { browserUses, chordsClash, findConflicts, formatChord, normalizeChord, parseChord, unavailableReason, type KeySystem } from "./key-bindings";
@@ -323,9 +324,9 @@ let saving = 0;
 
 /** Read the sets from the server and put the active set's keys in force. A read while a save is in flight is dropped
     (the save's answer is newer). */
-export async function loadKeyboardSets(): Promise<KeyboardSets | null> {
+export async function loadKeyboardSets(background = false): Promise<KeyboardSets | null> {
   if (saving > 0) return doc();
-  const next = await getKeyboardSets();
+  const next = await getKeyboardSets(background);
   if (saving === 0) show(next);
   return doc();
 }
@@ -378,17 +379,16 @@ export function editKey(id?: KeyId): void {
 let started = false;
 const RELOAD_GAP_MS = 2000;
 
-/** Once per page (App): load the sets, and read them again whenever the window comes back to the front. */
+/** Once per page (App): load the sets, and read them again, as a background read, whenever the page comes back
+    to the front (lib/page-back). */
 export function startKeyboardSets(): void {
   if (started || typeof window === "undefined") return;
   started = true;
-  let last = 0;
-  const reload = () => {
-    if (document.visibilityState === "hidden" || Date.now() - last < RELOAD_GAP_MS) return;
+  let last = Date.now();
+  loadKeyboardSets().catch(() => {}); // the keys in force stay as they were
+  onPageBack(() => {
+    if (Date.now() - last < RELOAD_GAP_MS) return;
     last = Date.now();
-    loadKeyboardSets().catch(() => {}); // the keys in force stay as they were
-  };
-  reload();
-  window.addEventListener("focus", reload);
-  document.addEventListener("visibilitychange", reload);
+    loadKeyboardSets(true).catch(() => {});
+  });
 }

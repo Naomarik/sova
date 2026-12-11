@@ -19,31 +19,23 @@
 //   - a jump that lands at the end leaves following off: what lands there after doesn't move the view.
 //
 // Writes a fixture session (odd-sized images, a table whose rows wrap far past their estimate, a
-// path attachment served over HTTP) into the hermetic agent dir and drives a hermetic server —
-// `pnpm run dev:hermetic` in THIS worktree, which serves the built app (`pnpm run build` first) on
-// 4810 — through the playwright skill's own browser.
+// path attachment served over HTTP) into its own server's agent dir and drives it in a browser,
+// both from scripts/e2e/start.mjs (SOVA_E2E_PORT, SOVA_E2E_AGENT, SOVA_E2E_CHROMIUM, SOVA_E2E_CDP
+// there).
 //
-//   pnpm run build && pnpm run dev:hermetic        # in one terminal
-//   pnpm run e2e:jump-settle                       # in another
+//   pnpm run build && pnpm run e2e:jump-settle
 //
-// Env: SOVA_E2E_PORT (default 4810); SOVA_E2E_AGENT, the server's agent dir when it isn't this
-// worktree's .agent; SOVA_E2E_CDP, a browser already running (CDP URL) instead of starting one;
-// SOVA_E2E_ONLY, run only the checks whose name holds it. The playwright skill needs its
-// node_modules (`npm ci` in .agents/skills/playwright/scripts, or a symlink to another checkout's).
+// Env: SOVA_E2E_ONLY, run only the checks whose name holds it.
 
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { join, resolve } from "node:path";
+import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { deflateSync } from "node:zlib";
 import { tokenHeaders } from "../sova-token.mjs";
 import { whenListed } from "./listed.mjs";
+import { startWalkthrough } from "./start.mjs";
 
-const ROOT = resolve(import.meta.dirname, "../..");
-const AGENT = resolve(process.env.SOVA_E2E_AGENT ?? join(ROOT, ".agent"));
-const PORT = Number(process.env.SOVA_E2E_PORT ?? 4810);
-const BASE = `http://127.0.0.1:${PORT}`;
-const SKILL = join(ROOT, ".agents/skills/playwright/scripts");
+const RUN = await startWalkthrough({ label: "e2e-jump-settle" });
+const { agent: AGENT, port: PORT, base: BASE, browser } = RUN;
 
 let passed = 0;
 const failures = [];
@@ -67,19 +59,6 @@ const api = async (path) => {
   if (!r.ok) throw new Error(`GET ${path}: ${r.status}`);
   return r.json();
 };
-
-// ---- preflight: the server is the hermetic one on AGENT ----
-try {
-  const d = await api("/api/settings/decisions");
-  assert(d.file.startsWith(AGENT + "/"), `the server on ${PORT} writes ${d.file}, not into ${AGENT}: start this worktree's hermetic server (pnpm run dev:hermetic)`);
-} catch (err) {
-  console.error(`preflight: ${err.message}`);
-  process.exit(2);
-}
-if (!existsSync(join(SKILL, "node_modules", "playwright"))) {
-  console.error(`preflight: no playwright in ${SKILL}/node_modules — run npm ci there, or symlink another checkout's`);
-  process.exit(2);
-}
 
 // ---- the fixture ----
 
@@ -175,17 +154,6 @@ writeFileSync(attachment, png(700, 420));
 }
 
 // ---- the browser ----
-
-const { chromium } = createRequire(join(SKILL, "package.json"))("playwright");
-let cdpPort = null;
-let cdp = process.env.SOVA_E2E_CDP;
-if (!cdp) {
-  const started = execFileSync(join(SKILL, "start-browser.sh"), ["--headless"], { cwd: SKILL, stdio: ["ignore", "pipe", "pipe"] }).toString();
-  cdpPort = /PW_PORT=(\d+)/.exec(started)?.[1];
-  if (!cdpPort) throw new Error(`start-browser.sh printed no PW_PORT:\n${started}`);
-  cdp = `http://127.0.0.1:${cdpPort}`;
-}
-const browser = await chromium.connectOverCDP(cdp);
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -421,12 +389,7 @@ try {
   }
   await check("1440: the reader's wheel while the row is held moves the view, and the hold lets go", () => wheelTakesIt(DESKTOP, `u${FAR}`));
 } finally {
-  await browser.close().catch(() => {});
-  if (cdpPort) {
-    try {
-      execFileSync(join(SKILL, "stop-browser.sh"), [], { cwd: SKILL, env: { ...process.env, PW_PORT: cdpPort }, stdio: "ignore" });
-    } catch {}
-  }
+  await RUN.stop();
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`);

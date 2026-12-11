@@ -475,8 +475,29 @@ export function registryRouteChanged(): void {
   seeAll();
   ackedAssets = null;
   if (viaGatewayPeer()) void refreshThenPush();
+  armRefresher();
   void kick();
 }
+
+/** The minute's refresher stands only while this host is routed through a gateway that is a peer: unrouted, it
+    would read the setting every minute for nothing. A route change (the setting, or the gateway joining or leaving
+    the peers, which the ingress's recheck reports) re-judges it. */
+function armRefresher(): void {
+  const want = started && viaGatewayPeer() !== null;
+  if (want && !refresher) {
+    refresher = setInterval(() => {
+      if (viaGatewayPeer()) void refreshThenPush();
+      else armRefresher();
+    }, REFRESH_MS);
+    refresher.unref();
+  } else if (!want && refresher) {
+    clearInterval(refresher);
+    refresher = null;
+  }
+}
+
+/** Whether the minute's refresher stands (tests). */
+export const registryRefreshArmed = (): boolean => refresher !== null;
 
 /** Ask the gateway again; when it now lists `s` or `p` and didn't before, those links are owed. */
 async function refreshThenPush(): Promise<void> {
@@ -500,6 +521,7 @@ export function startRegistryPush(): void {
     // meshApi hooks can't be removed, so it's added once and checks `started` itself.
     meshApi.onPeerUp((peerId) => {
       if (started && viaGatewayPeer()?.id === peerId) {
+        armRefresher();
         // A gateway that came back is asked again; what it last stated stays in effect (the
         // preview address reads it) until that answer replaces it, and the push follows it.
         void refreshThenPush().finally(() => void kick());
@@ -507,10 +529,7 @@ export function startRegistryPush(): void {
     });
   }
   if (outbox.dirty) setDirty(true);
-  refresher = setInterval(() => {
-    if (viaGatewayPeer()) void refreshThenPush();
-  }, REFRESH_MS);
-  refresher.unref();
+  armRefresher();
   if (viaGatewayPeer()) {
     void refreshThenPush();
     void kick();

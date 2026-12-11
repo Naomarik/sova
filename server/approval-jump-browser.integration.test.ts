@@ -14,7 +14,7 @@ import { join } from "node:path";
 import { describe, test } from "node:test";
 import { assertOwnRepo, formsBrowser, until } from "./forms-browser.test.helper";
 
-const h = formsBrowser("sova-approval-jump-browser-", { width: 1280, height: 720 });
+const h = formsBrowser({ width: 1280, height: 720 });
 
 const api = async (method: string, path: string, body?: unknown) => {
   const r = await fetch(`${h.s.base}${path}`, { method, headers: { "x-sova-token": h.s.token, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });

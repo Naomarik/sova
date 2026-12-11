@@ -128,9 +128,8 @@ placeholder must never be read as a local folder.
 
 ## §chat.playbooks/entry-point — Entry point
 
-The command palette has a **Playbooks** action, after Attach images (§app.command-palette/rows);
-`Ctrl/⌘+K` opens the palette, and so does the composer's `plus`, on its Actions tab. The Playbooks
-key (no key by default, §app.keyboard/actions) opens the dialog the same way. It closes the palette and
+The Commands palette's This chat group has a **Playbooks** row, after Hide thinking
+(§app.command-palette/rows); the composer's `plus` opens the palette. It closes the palette and
 opens the dialog on step 1, or on step 2 of the playbook you left text in (below).
 
 - **Only a chat open in Sova sends one** (`ChatView` passes `onPlaybooks`). In a watch view (a
@@ -847,7 +846,10 @@ scorer judges the reply by the case's checks.
   `team_create`), and a lookup of a tool's rules is set aside, so one case judges both forms alike.
 - **Each arm's size.** A script counts each arm's tool definitions and system text, at
   characters / 3, from a fresh chat in the arm's modes on its test copy, and adds a fixed 2,700 tokens for
-  the web-access tools when the copy declares none, since a real chat carries them.
+  web tools only when the copy's chat declares none, since the campaign's bar counts the retired
+  web add-on's tools a real default chat carried when the bar was set; a copy whose chat
+  declares Sova's own Search and Read (§app.web-search/descriptions) counts them as they are and adds
+  nothing.
 
 ## §chat.playbooks/pi-upgrade — The pi upgrade playbook
 

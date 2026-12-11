@@ -129,6 +129,16 @@ export interface MergeFix {
 
 export const MERGE_TRIES = 3;
 
+/** Check Again (§app.merge-queue/needs-user): the user's Land stands and its chat answered Can't, the Can't waiting for
+ *  the merge thread or raised to the user as "can't be settled without you". The queue's gate and every button read this
+ *  one test. Pure. */
+export function checkAgainOffered(e: { state: string; approval?: { standing?: boolean }; decision?: Pick<MergeDecision, "answered" | "cantSettle"> | null; ruling?: { cant?: unknown } | null }): boolean {
+  if (!e.approval?.standing) return false;
+  const d = e.decision && !e.decision.answered ? e.decision : null;
+  if (d) return e.state === "needs-user" && !!d.cantSettle;
+  return e.state === "with-chat" && !!e.ruling?.cant;
+}
+
 // ---- al_3: decisions, the user's only (§app.merge-queue/needs-user, §chat.merge-queue/decision) -----------------
 
 /** What the decision is about. */
@@ -150,7 +160,7 @@ export type MergeDecisionKind =
   | "private-names";
 
 /** A click on a decision, acted on the queue directly (merge.answer, the user's own click only). */
-export type MergeDecisionAction = "accept" | "land-anyway" | "try-again" | "land" | "remove" | "allow" | "send-back" | "ask-thread";
+export type MergeDecisionAction = "accept" | "land-anyway" | "try-again" | "land" | "remove" | "allow" | "send-back" | "ask-thread" | "check-again";
 
 /** One decision waiting for the user (state `needs-user`): a question, choices that fill the chat's message box, and
  *  the queue's note held until the user answers there. */
@@ -224,6 +234,37 @@ export interface MergeApproval {
   blocked?: true;
   /** It already conflicted with the target at the Land: that conflict's send-back to the chat counts no try. */
   conflictAtLand?: true;
+  /** "Land in Strict Order" / "land it in strict order": from the approval until it lands or is removed, nothing
+   *  approved after it starts, whatever it waits for; back in line, it runs first. Absent: let others pass. */
+  order?: "strict";
+  /** The approval's rank in the order approvals were made: given once (Land, a typed go-ahead), kept by a new approval
+   *  of the same entry, never moved by a send-back; only the chat's own reorder permutes ranks among its waiting
+   *  entries. Strict order is decided from it, never from the line's place. Absent: approved before ranks were kept. */
+  rank?: number;
+  /** One typed go-ahead covering several branches (a set): its id, in order (each strict, holding the next) or any
+   *  order, this branch's place in it (1-based) and how many it holds. */
+  set?: MergeLandSet;
+}
+
+/** A set of branches one go-ahead queued together (§chat.worktrees/land-own-word). */
+export interface MergeLandSet {
+  id: string;
+  order: "in-order" | "any";
+  place: number;
+  size: number;
+}
+
+/** A strict entry out of line holding the branches approved after it (MergeQueueView.held). */
+export interface MergeHeldLine {
+  entry: string;
+  branch: string;
+  session?: string;
+  /** When it started holding (ISO). */
+  since: string;
+  /** How many queued branches it holds. */
+  waiting: number;
+  /** What it waits for, in words ("back with its chat · try 1 of 3 · Integration failed"). */
+  waitsFor: string;
 }
 
 /** A branch published by the queue (a request, or the branch pushed alone), on its entry. */
@@ -238,6 +279,8 @@ export interface MergeRequestInfo {
   url?: string;
   /** The last tip pushed to origin's `branch`: Land Again adds on top of it (fast-forward, never forced). */
   publishedHead?: string;
+  /** Old spec drafts of the target the branch edited: what was published leaves that edit out (al_1 q8). */
+  draftsLeftOut?: string[];
   /** What the host last said, and when. */
   facts?: import("./merge-queue-hosts").HostFactsWire;
   checkedAt?: string;
@@ -270,7 +313,11 @@ export type MergeNoteKind =
   /** The thread resolved a conflict judged to change no behaviour: what it resolved and why that is safe. */
   | "resolved"
   /** The project declares no automated tests: it landed after a clean merge alone. */
-  | "no-checks";
+  | "no-checks"
+  /** A conflict confined to the files the project regenerates was settled by its regenerate command (regenerate.ts). */
+  | "regenerated"
+  /** Its chat reordered its waiting branches ("{chat} reordered: feat/b now lands before feat/a"); latest wins. */
+  | "reordered";
 export interface MergeNote {
   kind: MergeNoteKind;
   text: string;
@@ -446,7 +493,7 @@ export interface MergeEntry {
   notes: MergeNote[];
   /** landed: where master went. `via` "host": the host merged the request (`sha` is the host's commit, which may be a
    *  squash or rebase of what Sova checked). */
-  landed?: { sha: string; from: string; at: string; pushed: PushState; pushWhy?: string; via?: "host"; /** Landed as one commit (merge.squash): the pinned commit itself isn't on the target. */ oneCommit?: true };
+  landed?: { sha: string; from: string; at: string; pushed: PushState; pushWhy?: string; via?: "host"; /** Landed as one commit (merge.squash): the pinned commit itself isn't on the target. */ oneCommit?: true; /** Old spec drafts of the target the branch edited: the edit was left out (al_1 q8). */ draftsLeftOut?: string[] };
   /** Landing by request or by push (approval.how not local): what was published, and the host's request. */
   request?: MergeRequestInfo;
   /** Estimates (ms): when it should start from now, and how long its run takes. */
@@ -504,6 +551,18 @@ export interface MergeEntry {
   failure?: BranchFailure;
   /** Fix / Fix in New Chat on that failure. Derived when the view is read. Additive. */
   fixOffer?: FixOffer;
+  /** Its place in the landing order (checking first, then 1st, 2nd…) and the branch landing just before it. Derived when
+   *  the view is read: on checking and queued entries, and on a strict entry out of line (it runs first once back);
+   *  absent elsewhere, so a landed or removed entry never shows a stale place. Additive. */
+  lands?: { place: number; after?: string };
+  /** A strict entry out of line: how many queued branches it holds. Derived. Additive. */
+  holding?: number;
+  /** A queued entry held behind a strict branch out of line: that branch; it has no eta (it starts once that branch
+   *  lands or is removed). Derived. Additive. */
+  heldBy?: string;
+  /** A strict entry out of line holding branches (stored): since when, and when the user was told it held them 20 min
+   *  (once, kept so a restart neither repeats nor loses it). */
+  heldLine?: { since: string; told?: string };
   /** A setup branch's dry run at this entry's commit. Derived when the view is read. Additive. */
   dryRun?: BranchDryRun;
   /** State unattributed, before any decision: the merge thread is ruling on whose failure it is (ruling.unattributed);
@@ -569,6 +628,7 @@ export type RunStepKind =
   | "copy" // the merge copy reset to the target's head (git reset/clean)
   | "setup" // the project's setup steps in the copy
   | "install" // an offline dependency install when the branch changes a lockfile
+  | "regenerate" // a conflict confined to the project's regenerated files, rebuilt by its command (merge.regenerate)
   | "merge" // the pinned commit merged onto the target's head (or the thread's resolution taken)
   | "docs" // the spec drafts made official in the copy, before any check
   | "check" // one check (required, trigger or picked)
@@ -844,7 +904,8 @@ export type MergeEvent =
   | (MergeEventBase<"run-started"> & { fingerprint: string; base: string; commit: string; sameAs?: string })
   /** A run voided and the entry put back in line; `count`: that cause's count on the entry now. */
   | (MergeEventBase<"run-restarted"> & { cause: RestartCause; count: number })
-  | (MergeEventBase<"run-ended"> & { verdict: RunVerdict; blame?: Blame })
+  /** `files`: a conflict's files, whole (absent on conflicts recorded before they were kept: the `why` lists a few). */
+  | (MergeEventBase<"run-ended"> & { verdict: RunVerdict; blame?: Blame; files?: string[] })
   /** A run step ended (`step` its plan step, `runStep` its own id). */
   | (MergeEventBase<"step-ended"> & { runStep: string; result: StepResult; ms: number })
   /** The merge thread's pick (beside its `ruled` event, act extend); `late`: after the run started (q9). */
@@ -1093,6 +1154,12 @@ export interface MergeQueueView {
   off?: true;
   /** The run checking now. */
   current?: MergeRun;
+  /** The agents' CPU hold while a step of this queue's run (a dry run's included) checks: the checks go first and
+   *  chats, their jobs and services together may use at most `cores`. Absent when no step runs under the limit here
+   *  (the limit is off, or can't apply), and from a server that predates it. */
+  hold?: import("./agent-cpu").AgentCpuHold;
+  /** A strict entry out of line holds the branches approved after it: the queue reads Held. Additive. */
+  held?: MergeHeldLine;
   /** Entries in state `checking`: the one whose run is `current`, or one tested and held (a paused landing). */
   checking: MergeEntry[];
   /** Queued entries in line order (`position` 1…). */
@@ -1113,6 +1180,10 @@ export interface MergeQueueView {
   /** The private names interview (§chat.merge-queue/names-interview): answered with a list, answered "No private
    *  names" (an empty list), or not yet (pushes wait; one click answers it). Absent: the project doesn't push. */
   names?: "answered" | "none" | "unanswered";
+  /** The project's "Scan for private names and secrets" setting in effect, when it isn't names and secrets (the
+   *  default): "secrets-only" matches no private names and nothing waits for the interview (`names` is absent); "off"
+   *  scans nothing, and runs have no such step. Additive. */
+  scan?: "secrets-only" | "off";
   /** The reviewer chat running now, for the head's "Review running · <branch> · Open" (a retry: its current attempt). */
   reviewing?: { run: string; branch: string; session: string; path: string; attempt: number; startedAt: string };
   /** The queue's chats, newest first: the current thread, earlier ones, every reviewer chat (the History section). */
@@ -1149,7 +1220,7 @@ export interface MergeQueueView {
 
 /** A project's queue as the landing bar starts from it (GET /api/merge-queue/landing-summary): the view's fields the bar
  *  reads, `recent` and `waitingOnHost` cut to the newest few. A whole MergeQueueView (the `merge_queue` feed frame) is one too. */
-export type LandingQueueCut = Pick<MergeQueueView, "project" | "root" | "target" | "state" | "paused" | "invalid" | "served" | "off" | "current" | "checking" | "waiting" | "needsYou" | "recent" | "waitingOnHost" | "release" | "reviewing" | "heads" | "trialNow" | "trialsWaiting" | "at">;
+export type LandingQueueCut = Pick<MergeQueueView, "project" | "root" | "target" | "state" | "held" | "paused" | "invalid" | "served" | "off" | "current" | "checking" | "waiting" | "needsYou" | "recent" | "waitingOnHost" | "release" | "reviewing" | "heads" | "trialNow" | "trialsWaiting" | "at">;
 
 /** A dry run waiting for the merge copy (Run Dry Run pressed while it was busy). Stop Dry Run cancels it. */
 export interface MergeTrialWaiting {
@@ -1217,8 +1288,11 @@ export interface MergeUnclear {
   why?: string;
 }
 
-export type WorktreeQueueInfo = Pick<MergeEntry, "id" | "state" | "position" | "commit" | "reason" | "newerCommits" | "newerRewritten" | "newerBlocked" | "eta" | "notes" | "landed" | "conflict" | "review" | "unclear" | "request" | "settled" | "redrafted" | "standing" | "decision" | "tries" | "failure" | "fixOffer" | "dryRun" | "waitingRuling"> & {
+export type WorktreeQueueInfo = Pick<MergeEntry, "id" | "state" | "position" | "commit" | "reason" | "newerCommits" | "newerRewritten" | "newerBlocked" | "eta" | "notes" | "landed" | "conflict" | "review" | "unclear" | "request" | "settled" | "redrafted" | "standing" | "decision" | "tries" | "failure" | "fixOffer" | "dryRun" | "waitingRuling" | "lands" | "holding" | "heldBy"> & {
   project: string;
+  /** Strict order and the set it came in (the entry's approval). */
+  order?: "strict";
+  set?: MergeLandSet;
   /** The target this entry lands on. */
   target?: string;
   run?: string;
@@ -1402,13 +1476,13 @@ export interface WorktreeMergeProject {
  * merge.note    {entry, note}                                 → entry (empty note clears the thread's)
  * merge.extend  {entry, checks, select?, why, note?}          → entry (adds picks; never drops)
  * merge.resolve {entry, verdict, files?, ours, theirs, proposal, commit?, note?}  → entry (the thread's judgement)
- * merge.answer  {entry, answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread, matches?, why?}  → entry (the user's own click)
+ * merge.answer  {entry, answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again, matches?, why?}  → entry (the user's own click)
  * merge.rule    {entry, ruling, text?, choices?, request?, note?}                 → entry (the thread's ruling)
  * merge.review  {run, verdict, text?}                         → entry (the review step's verdict)
  * merge.retry   {project | entry, note?}                      → view (rerun after a machine pause)
  * merge.try     {project?, branch? | commit?, checks?}        → trial + run (a setup branch's checks on its head; saves nothing)
  */
-export const MERGE_ANSWERS = ["accept", "land-anyway", "try-again", "land", "allow", "send-back", "ask-thread"] as const;
+export const MERGE_ANSWERS = ["accept", "land-anyway", "try-again", "land", "allow", "send-back", "ask-thread", "check-again"] as const;
 export type MergeAnswer = (typeof MERGE_ANSWERS)[number];
 
 /**
@@ -1440,8 +1514,12 @@ export interface MergeHistoryRow {
 export interface MergeReport {
   /** merge.events: a page of recorded changes. */
   events?: MergeEventsPage;
+  /** merge.history: the queue's counted summary over a period (§app.merge-queue/history-summary). */
+  digest?: import("./merge-digest").MergeDigest;
   view?: MergeQueueView;
   entry?: MergeEntry;
+  /** merge.add-set (Land All): every entry of the set, in the order they land. */
+  entries?: MergeEntry[];
   /** merge.status {entry} of an entry only the history holds (read-only). */
   history?: MergeHistoryRow;
   run?: MergeRun;
@@ -1646,6 +1724,13 @@ export interface MergeCard {
   state: MergeEntryState;
   position?: number;
   eta?: MergeEntry["eta"];
+  /** Strict order (§app.merge-queue/run): its landing place, what it holds or waits behind (the view's), its order
+   *  and set (its approval's). Live, never stored stale: absent once it isn't in the landing order. Additive. */
+  lands?: MergeEntry["lands"];
+  holding?: number;
+  heldBy?: string;
+  order?: "strict";
+  set?: MergeLandSet;
   reason?: string;
   newerCommits?: number;
   newerRewritten?: true;
@@ -1673,6 +1758,8 @@ export interface MergeCard {
   decision?: MergeDecision;
   /** Back with its chat under the user's standing Land: where it stands (the entry's `standing`). */
   standing?: MergeStanding;
+  /** Check Again is offered: its chat answered Can't (checkAgainOffered). Set when the card is filled. Additive. */
+  checkAgain?: true;
   /** The standing approval's tries (the entry's). */
   tries?: MergeEntry["tries"];
   /** Landed: the checked fixes that landed after the user's Land, oldest first (al_3 q6). */
@@ -1835,3 +1922,8 @@ export interface MergeThreadAsk {
   onTab?: true;
   answered?: { at: string; by: "chat" | "operator"; session?: string };
 }
+
+/** A landing's words for the old spec drafts whose change by the branch was left out (al_1 q8): the landing card's
+ *  line, the chat's landed line and the worktree merge's result say the same. null when none. */
+export const draftsLeftOutWords = (names: readonly string[] | undefined): string | null =>
+  names?.length ? `Its change to ${names.join(", ")} was left out: old drafts on main are only changed there.` : null;

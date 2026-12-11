@@ -360,8 +360,11 @@ or malformed size as its type's default. A `size` an older file's `default` hold
 size once, when `sizes` names none for it, before anything rewrites the default; the default is
 written without it from then on. `GET /api/settings/memory` and `PUT /api/settings/memory` read and
 replace the summarizer and the sizes (a PUT without `sizes` keeps the stored ones, and one without
-`default` keeps the stored default); the write is atomic, a size outside 8–512 KB is refused, and a
-model the policy refuses or that can't be verified saves with a warning.
+`default` keeps the stored default); the write is atomic, a size outside 8–512 KB is refused, a
+summarizer on an Antigravity model is refused (§app.antigravity-provider/no-background-jobs), and a
+model the policy refuses or that can't be verified saves with a warning. A chat on an Antigravity
+model offers no memory type: the menu shows it disabled with its reason
+(§app.antigravity-provider/lifetime).
 
 ## §chat.memory/help — How memory works
 

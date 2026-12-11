@@ -79,11 +79,15 @@ terminal has the session open, `new` makes a new one) and a `meshNeed`.
   `project.verb.release.abandon`, `project.verb.release.withdraw`, `mcp.servers.list`,
   `mcp.server.status`, `project.verb.release.note`, `project.coding.start`, `project.icon.get`,
   `project.icon.upload`, `project.icon.letters`, `project.icon.remove`,
-  `project.merge-queue.landing-summary`, `project.glance`, `session.job.list`,
+  `project.merge-queue.landing-summary`, `project.merge-queue.history-summary` (the queue's counted
+  history, §app.merge-queue/history-summary), `project.glance`, `session.job.list`,
   `session.job.stop`, `session.pairs.list`, `session.pairs.unpair`, `session.pairs.resume`,
   `attention.dismiss`, `attention.undismiss`, `project.copies.running`, `usage.time`,
   `project.merge-queue.dry-run.start`, `project.merge-queue.dry-run.stop`, `project.merge-queue.fix`,
-  `project.merge-queue.fix.new-chat`, `project.verb.merge.stop-try`.
+  `project.merge-queue.fix.new-chat`, `project.verb.merge.stop-try`, `settings.search.get`,
+  `settings.search.set`, `settings.search.local.start`, `project.verb.merge.add-set`.
+  `project.verb.merge.add-set` is Land All and Land All in Order, the verb `merge.add-set`
+  (§app.merge-queue/land-set), passing only on your own click (§app.access/your-click).
   `project.merge-queue.dry-run.start` is Run Dry Run and Run Dry Run Again, `project.merge-queue.dry-run.stop`
   Stop Dry Run (§app.merge-queue/dry-runs), `project.merge-queue.fix` and `project.merge-queue.fix.new-chat`
   Fix and Fix in New Chat (§app.merge-queue/fix), and `project.verb.merge.stop-try` the verb
@@ -91,6 +95,9 @@ terminal has the session open, `new` makes a new one) and a `meshNeed`.
   `chats-folder.get`, `chats-folder.preview`, `chats-folder.move` and `chats-folder.cancel` are the
   Chats folder row, its dialog's preview, Move Chats and Cancel Move (§app.chat-homes/chats-folder);
   the move and its cancel pass only on your own click (§app.access/your-click).
+  `project.merge-queue.scan.set` and `project.merge-queue.scan.clear` set the scan for private names
+  and secrets (in the project file or as this computer's override) and clear this computer's override
+  (§app.merge-queue/scan-setting); both pass only on your own click in the page.
   `attention.dismiss` and `attention.undismiss` are Needs you's Dismiss and its Undo
   (§app.session-list/needs-you-dismiss), `meshNeed` `full`.
   The `project.verb.*` ids are made from the verb lists of `shared/project-contract.ts`, so a new

@@ -5,6 +5,7 @@ import {
   DESIGN_COORDINATOR_PROMPT,
   DESIGN_DEFAULT_DIRECTION_SETS,
   DESIGN_DIRECTIONS,
+  DESIGN_LAYOUTS,
   DESIGN_PAGE_END,
   DESIGN_PAGE_START,
   designSessionPrompt,
@@ -88,7 +89,7 @@ test("every default set names a real direction, among 20 distinct ones", () => {
 });
 
 describe("a design session's prompt", () => {
-  const prompts = (["none", "screenshot", "description"] as const).flatMap((reference) =>
+  const prompts = (["none", "screenshot", "description", "pictures"] as const).flatMap((reference) =>
     (["tool", "reply"] as const).flatMap((delivery) =>
       DESIGN_DIRECTIONS.map((d) => ({ delivery, direction: d, text: designSessionPrompt({ label: "AB", direction: d.name, reference, delivery }) })),
     ),
@@ -107,6 +108,22 @@ describe("a design session's prompt", () => {
     assert.equal(DESIGN_PAGE_START, DESIGN_PAGE_OPEN);
     assert.equal(DESIGN_PAGE_END, DESIGN_PAGE_CLOSE);
     for (const p of prompts) assert.equal(p.text.includes(DESIGN_PAGE_START), p.delivery === "reply");
+  });
+
+  test("only a page to rebuild is called one: pictures for the page or its feel are never the page being rebuilt", () => {
+    const prompt = (reference: "none" | "screenshot" | "description" | "pictures", layout?: string) => designSessionPrompt({ label: "A", direction: "Minimalist", reference, delivery: "tool", ...(layout ? { layout } : {}) });
+    const layout = DESIGN_LAYOUTS[0]!.name;
+    for (const l of [undefined, layout]) {
+      assert.match(prompt("screenshot", l), /page you are rebuilding/);
+      assert.doesNotMatch(prompt("pictures", l), /page you are rebuilding/);
+      assert.match(prompt("pictures", l), /none of the pictures in the message is one to rebuild/);
+    }
+  });
+
+  test("every designer is told how its pictures are numbered, and that a later message may bring more", () => {
+    const text = designSessionPrompt({ label: "A", direction: "Minimalist", reference: "none", delivery: "tool" });
+    assert.match(text, /PICTURES:/);
+    assert.match(text, /LATER MESSAGES:[\s\S]*pictures/);
   });
 
   test("an unknown direction is refused, never sent blank", () => {

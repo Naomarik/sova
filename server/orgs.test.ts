@@ -417,3 +417,14 @@ describe("About this organization (§app.organizations/about)", () => {
     assert.equal(orgs.readOrgAbout(org.id), about);
   });
 });
+
+test("one Projects list read stats the org index once for all its projects; outside one, each read stats it", async () => {
+  const { inOneProjectsRead } = await import("./projects/contributions");
+  const before = orgs.orgIndexWork.stats;
+  inOneProjectsRead(() => {
+    for (let i = 0; i < 5; i++) orgs.readIndex();
+  });
+  assert.equal(orgs.orgIndexWork.stats - before, 1);
+  for (let i = 0; i < 3; i++) orgs.readIndex();
+  assert.equal(orgs.orgIndexWork.stats - before, 4, "outside a list read: as before, each read stats the file");
+});

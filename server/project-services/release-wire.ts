@@ -132,7 +132,7 @@ export async function releaseAttentionItems(): Promise<AttentionItem[]> {
   const r = current;
   if (!r) return [];
   const { listProjects } = await import("../projects/spaces");
-  const projects = listProjects();
+  const projects = listProjects({ icons: false });
   return releaseItems(r.attentionFacts(), (root) => {
     const p = projects.find((x) => x.root === root);
     return p ? { id: p.id, name: p.name || p.id } : null;

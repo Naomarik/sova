@@ -24,7 +24,7 @@ writeFileSync(
   join(agentDir, "extensions", "fake-tools.ts"),
   `export default function (pi) {
   const reg = (name) => pi.registerTool({ name, label: name, description: name, parameters: { type: "object", properties: {}, additionalProperties: true }, execute: async () => ({ content: [{ type: "text", text: name }], details: {} }) });
-  for (const n of ["agent_spawn", "agent_list", "team_create", "link_send", "web_search", "wake_nudge", "worktree"]) reg(n);
+  for (const n of ["agent_spawn", "agent_list", "team_create", "link_send", "web_search", "web_fetch", "wake_nudge", "worktree"]) reg(n);
   // An extension that later re-registers and re-activates bash, as the sandbox does.
   pi.on("session_start", () => {
     pi.registerTool({ name: "bash", label: "bash", description: "sandboxed bash", parameters: { type: "object", properties: {} }, execute: async () => ({ content: [{ type: "text", text: "ran" }], details: {} }) });
@@ -44,7 +44,7 @@ const cwd = join(agentDir, "cwd");
 mkdirSync(cwd, { recursive: true });
 
 await import("./testing/in-process-chats"); // chats open in this process (the server hosts none)
-const { acquireChat, disposeAllChats, heldChat } = await import("./chat-manager");
+const { acquireChat, disposeAllChats, disposeHeldChat, heldChat, setWorkerSpec } = await import("./chat-manager");
 const { canonicalPath } = await import("./paths");
 const { archiveSession, getSessionSummary } = await import("./sessions-index");
 const { normalizeEntries } = await import("./transcript");
@@ -201,15 +201,83 @@ describe("removals hold in the runtime (excludeTools)", () => {
     assert.ok(shell.includes("bash"), "shell: bash");
     for (const t of ["edit", "write"]) assert.ok(!shell.includes(t), `shell: no ${t}`);
     for (const t of ["bash", "edit", "write"]) assert.ok(fix.includes(t), `fixer: ${t}`);
-    for (const active of [shell, fix]) for (const t of ["agent_spawn", "team_create", "web_search", "worktree", "wake_nudge"]) assert.ok(!active.includes(t), `no ${t}`);
+    for (const active of [shell, fix]) for (const t of ["agent_spawn", "team_create", "web_search", "search_web", "read_link", "worktree", "wake_nudge"]) assert.ok(!active.includes(t), `no ${t}`);
   });
 
-  test("a Default session is exactly as before: every tool, and no session tools", async () => {
+  test("a Default session is exactly as before: every tool but the look-alike web tools, and no session tools", async () => {
     const chat = await acquireChat(makeSession(), true);
     const active = piSession(chat).getActiveToolNames();
-    for (const t of ["bash", "edit", "write", "agent_spawn", "web_search"]) assert.ok(active.includes(t), t);
+    for (const t of ["bash", "edit", "write", "agent_spawn", "search_web", "read_link"]) assert.ok(active.includes(t), t);
+    for (const t of ["web_search", "web_fetch"]) assert.ok(!active.includes(t), `no ${t}`);
     assert.ok(!active.some((t) => t.startsWith("session_")));
     for (const t of ["grep", "find", "ls"]) assert.ok(!active.includes(t), `${t}: pi's own default set, unchanged`);
+  });
+
+  test("Search and Read: a new chat has both; a profile without Web has neither; a chat that started without them never gains them", async () => {
+    const fresh = piSession(await acquireChat(makeSession(), true)).getActiveToolNames();
+    for (const t of ["search_web", "read_link"]) assert.ok(fresh.includes(t), `new chat: ${t}`);
+    const noWeb = piSession(await acquireChat(makeSession({ ...(parseProfile({ id: "no-web", label: "No web", icon: "grid", remove: ["web"], grant: [] }) as object), source: "project", project: cwd, projectName: "cwd" }), true));
+    for (const t of ["search_web", "read_link", "web_search"]) {
+      assert.ok(!noWeb.getActiveToolNames().includes(t), `Web off: no ${t}`);
+      assert.ok(!noWeb.getAllTools().some((d) => d.name === t), `Web off: ${t} not even in the registry`);
+    }
+    // A chat already talking when Search and Read came (its transcript declared neither): its tool set stays as it was.
+    const old = piSession(await acquireChat(makeSession(undefined, cwd, true), true)).getActiveToolNames();
+    for (const t of ["search_web", "read_link"]) assert.ok(!old.includes(t), `old chat: no ${t}`);
+    assert.ok(old.includes("bash"), "the rest of its tools as before");
+    assert.ok(old.includes("web_search") && old.includes("web_fetch"), "from before pi recorded its tools: nothing taken away");
+  });
+
+  test("the look-alike web tools: a new chat never gets them, whatever its Web setting, and a chat keeps what it started with through reloads", async () => {
+    const LOOKALIKES = ["web_search", "web_fetch", "fetch_content", "get_search_content", "source_check"];
+    const none = (chat: Chat, what: string) => {
+      for (const t of LOOKALIKES) {
+        assert.ok(!piSession(chat).getActiveToolNames().includes(t), `${what}: no ${t}`);
+        assert.ok(!piSession(chat).getAllTools().some((d) => d.name === t), `${what}: ${t} not even in the registry`);
+      }
+    };
+    const reopen = async (path: string) => {
+      await disposeHeldChat(path, "reload");
+      return acquireChat(path, true);
+    };
+    /** A system entry declaring these tools, as pi records a request's loadout. */
+    const declared = (path: string, ...names: string[]) => {
+      const lines = readFileSync(path, "utf8").trim().split("\n");
+      const tools = names.map((name) => ({ name, description: name, parameters: { type: "object", properties: {} } }));
+      lines.splice(1, 0, JSON.stringify({ type: "message", id: `sys-${names.join("-")}`, parentId: null, timestamp: "2026-09-30T00:00:00.050Z", message: { role: "system", content: "", sections: {}, toolsAdded: tools, timestamp: 0 } }));
+      writeFileSync(path, lines.join("\n") + "\n");
+      return path;
+    };
+    // A new chat: none. Its first request declares Search and Read alone, and a reload still gives none.
+    const freshPath = makeSession();
+    const fresh = await acquireChat(freshPath, true);
+    none(fresh, "new chat");
+    fakeRuns(fresh);
+    await fresh.acceptPrompt("hello", undefined, "server").turn;
+    await piSession(fresh).waitForIdle();
+    const { transcriptTools } = await import("./harness/pi/system-replay");
+    const recorded = transcriptTools(readFileSync(freshPath, "utf8"));
+    assert.ok(recorded.added.has("search_web") && recorded.added.has("read_link"), "its request declared Search and Read");
+    for (const t of LOOKALIKES) assert.ok(!recorded.added.has(t), `its request declared no ${t}`);
+    none(await reopen(freshPath), "the same chat after a reload");
+    // A transcript that declared Search, Read and web_fetch keeps web_fetch, through reloads.
+    const kept = declared(makeSession(undefined, cwd, true), "read", "bash", "search_web", "read_link", "web_fetch");
+    assert.ok(piSession(await acquireChat(kept, true)).getActiveToolNames().includes("web_fetch"), "a chat that started with web_fetch keeps it");
+    assert.ok(piSession(await reopen(kept)).getActiveToolNames().includes("web_fetch"), "and after a reload");
+    // A transcript that declared Search and Read alone, reloaded: none.
+    none(await acquireChat(declared(makeSession(undefined, cwd, true), "read", "bash", "search_web", "read_link"), true), "a chat that started without them");
+    // Web off: none, from a new chat on.
+    const noWeb = { ...(parseProfile({ id: "no-web", label: "No web", icon: "grid", remove: ["web"], grant: [] }) as object), source: "project", project: cwd, projectName: "cwd" };
+    none(await acquireChat(makeSession(noWeb), true), "Web off");
+    // A Lookbook session, even one whose loadout names an extension that registers them: none.
+    for (const kind of ["design", "worker"] as const) {
+      const path = makeSession();
+      setWorkerSpec(path, { kind, parent: { sessionId: "p", path: "/p.jsonl", workerId: "ag_01" }, cwd, model: null, thinking: null, builtins: kind === "design" ? [] : null, extensions: [join(agentDir, "extensions", "fake-tools.ts")], flags: {}, appendSystemPrompt: null, env: {}, agentDir: null, lowered: true } as never);
+      const w = await acquireChat(path, true);
+      assert.ok(piSession(w).getActiveToolNames().includes("agent_spawn") || kind === "design", `${kind}: its named extension loaded`);
+      none(w, kind);
+      setWorkerSpec(path, null);
+    }
   });
 });
 

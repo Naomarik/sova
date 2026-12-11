@@ -831,7 +831,10 @@ every chat that offers project modes offers them too, in every project.
 
 The `memory` row is in a chat's minor modes only while that chat's `mode` message carries `memory`
 (its type, and the size Settings gives that type, which a chat whose runtime can run memory sends, §chat.memory/where);
-a chat whose message has none lists the other minor modes and no memory row. It is the last minor
+a chat whose message has none lists the other minor modes and no memory row. Where it is listed in a chat on
+an Antigravity model, the row is shown `aria-disabled`, its description "Not in Antigravity chats:
+memory rewrites what the model is sent, and agy keeps the conversation itself.", with no chevron
+(§app.antigravity-provider/lifetime). It is the last minor
 row, after `vis`, a checkbox like the others: clicking it turns memory on or off and keeps the
 menu open. Its description is the chosen type's row description and, while memory is on, its detail
 line names the type ("UniiChat — by Victor Taelin", "Zoomable compaction — Sova").
@@ -904,12 +907,13 @@ choose between a team (`team_create`) and separate workers (`agent_spawn`):
   (§chat.alignment-review/route) and the spec writer stay single separate workers, as before.
 - **Any doubt.** Anything else, or any doubt, is a team, and an unrelated concern with parts of its
   own gets its own team.
-- **The tools say the same.** `team_create`'s guideline, which a chat's model has in every major
-  mode, says to use a team when the user asks for one, or when parts change the same files or
+- **The tools say the same.** `team_create`'s guideline, which a main chat reads in `team_ops`'s guide for
+  create (its description says to read an op's guide before the op's first use), says to use a team when the user asks for one, or when parts change the same files or
   interfaces, stack on each other, feed each other findings, or have a checker sending findings
   straight to builders. `agent_spawn`'s says to use it for one focused job, or a batch of focused
   jobs that don't depend on each other.
-  `team_create`'s own text says every team gets a coordinator and a monitor from Sova, so the chat
+  `team_ops`'s description says Sova adds a coordinator and a monitor to every team, and `team_create`'s
+  own text says the same, so the chat
   names only the members who do the work, and each team runs 2 more workers than it names, so small
   independent jobs are cheaper as separate workers; members share the filesystem and agree shared
   files and interfaces by message; a member's `team_ask` goes to its coordinator, or to the chat
@@ -918,6 +922,28 @@ choose between a team (`team_create`) and separate workers (`agent_spawn`):
   works with and on what; and every member names its work kind, which picks its model
   (§teams.defaults/member-kinds). `team_add`'s text, `/team`'s planning message and Delegate's
   instructions (and their variant for a chat with no helper profile) say to name a kind too.
+- **Turned-off models are never named.** Delegate's instructions, and the spec writer's, the
+  alignment reviewer's (§chat.alignment-review/route) and a team's texts for its coordinator,
+  monitor and members' kinds (§teams.defaults/member-kinds, §teams.defaults/coordinator), never
+  name a model turned off in Settings → Models (§app.settings-dialog/models), nor give spawn
+  arguments for it. A profile line whose fallback is turned off reads as one with no fallback
+  ("…; no fallback."; the spec writer's "…; no fallback — if it fails, ask the user."). A
+  turned-off primary reads "This is the configured FALLBACK: the primary is turned off in the
+  user's model settings. …", and with no fallback that can run, "NO AVAILABLE WORKER (the primary
+  is turned off in the user's model settings; no fallback is set)." A model that can't run for another reason (not offered, not
+  verified, an effort it doesn't take, out of usage) keeps its name and reason. Sova's notices to
+  the user name it in full.
+- **A refused model the user named.** A backend, model or effort the user names for a task wins
+  over the profile. Delegate's instructions (and their variant for a chat with no helper profile,
+  "that choice wins;") go on: "the user's model settings still apply at spawn: when they refuse a
+  model the user named, search agent_models again with the user's own words (it lists only allowed
+  models): exactly one allowed match, start on it and tell the user which copy you used; several
+  or none, ask the user, listing only allowed models." A spawn, `team_create` or `team_add`
+  refused because its model is turned off says the same in its refusal, after the policy's
+  sentence (§app.settings-dialog/models), and adds that a model a subagent profile routed keeps its
+  own rule. That rule stands: retry once on the fallback listed for the profile, else ask the
+  user which model to use, with the reason, never one of the agent's own. Under a profile, this is
+  the only case where an agent moves a refused spawn to another model on its own.
 - **Plan steps.** What asks an agent for a plan's steps never asks for them in order; it asks which
   can run at the same time. That holds for an alignment's approach steps (§chat.alignment/document),
   in the `align` tool, its import file and the align block, and for a feature chat's plan

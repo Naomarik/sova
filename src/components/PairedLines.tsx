@@ -1,6 +1,7 @@
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import type { PairView } from "../../shared/protocol";
 import { listPairs, resumePairing, unpairChats } from "../lib/api";
+import { pollReads } from "../lib/request-gate";
 import { pairFoldOf, pairLinesOf } from "../lib/pair-lines";
 import { Banner } from "./ui";
 
@@ -28,8 +29,12 @@ export function PairedLines(props: { sessionId: string | undefined }) {
   const { pairs, load } = pairLinesOf(id, async (sid) => (await listPairs(sid)).pairs, () => setError(null));
   const fold = pairFoldOf(id, pairs);
   const listId = `pair-list-${++lists}`;
-  const timer = setInterval(() => void load(), REFRESH_MS);
-  onCleanup(() => clearInterval(timer));
+  const poll = pollReads();
+  const timer = setInterval(() => void poll.run(load), REFRESH_MS);
+  onCleanup(() => {
+    poll.stop();
+    clearInterval(timer);
+  });
   const run = async (pairing: string, f: (id: string) => Promise<unknown>) => {
     setBusy(pairing);
     setError(null);

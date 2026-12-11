@@ -94,7 +94,7 @@ member the chat names runs on its work kind's model, a planning or investigation
 and a member named with neither a kind nor a model is refused); the
 coordinator (sees every assignment and the roster, steers by role, answers members' questions, the
 one voice back to the user's chat with `team_report` and `team_ask`, its questions reaching a
-working chat after its current step and ending an `agent_wait`, its own result starting a turn only
+working chat after its current step and ending a wait on workers (`agent_ops` wait), its own result starting a turn only
 once no member works, successors and handover notes, a team with no live coordinator reporting to
 the chat directly); the monitor (context wrap-up, the
 usage pause and resume with an early resume refused, no checks while the team is idle); watching a
@@ -171,9 +171,12 @@ Director takes the change in, a late skill not found reported by your chat,
 §chat.design-mode/skills); a Screenshots section on pasted screenshots (only your own
 images can be one, the helper marks the kind and you can change it; up to 8 measured colours as
 swatches with hex values; words for designers drafted by a helper, tuned by the Creative Director,
-yours always winning; Rebuild This Screen or Just Its Feel before Start, at most 4 reference
-pictures a design with Rebuild screenshots first and the rest as words only; every designer gets
-the words, and a screenshot is never put in the page, §chat.design-mode/own-images,
+yours always winning; Rebuild This Screen or Just Its Feel before Start, a designer that reads
+pictures getting every kept picture with no count limit (a Just Its Feel screenshot with the
+Creative Director's note on how to use it, and only a rebuild with a screen to rebuild), the size
+guard sending the last ones in words only and the brief's line saying how many go each way;
+pictures added after Start going only to the designs named; every designer gets the words, and a
+screenshot is never put in the page, §chat.design-mode/own-images,
 §chat.design-mode/brief-start); and working with designs: statuses and cost, a page
 being written (in one go or in steps, as the designer chooses, adding to it, changing an earlier
 part or reading it back, the tile following what it has written and redrawing in place when an
@@ -230,7 +233,8 @@ one worked example of a mode with a tool, a command and a hook.
 ## §site.docs/worktrees-and-changes — Worktrees and changes (`/docs/worktrees-and-changes/`)
 
 How a session keeps track of the git worktrees it works in (where workers may start, merging and
-cleaning up, Land only where the project's queue is set up and on, and the project modes a chat in a worktree reads), and how you read what changed as
+cleaning up, Land only where the project's queue is set up and on, Land All and Land All in Order
+for the branches Ready to land, and the project modes a chat in a worktree reads), and how you read what changed as
 numbered steps.
 
 ## §site.docs/needs-you — Needs you (`/docs/needs-you/`)
@@ -262,6 +266,21 @@ switch, Cancel Move and Resume Move, the old folder kept; a missing Chats folder
 list; a folder the environment sets can't be changed; only your own click; old archived chats
 compressed after 60 days, kept in the Archive marked Compressed, never opened, the switch that turns
 the pass off and Clean Up's Compress; the change log keeping a long list cheap.
+
+## §site.docs/web-search — Web search (`/docs/web-search/`)
+
+A Features page: Search and Read, the two tools Sova serves itself in place of the old add-on, for
+every chat and worker whose profile keeps Web, outside the chat's sandbox, and look-alike web tools
+(Omarchy's `web_search` and `web_fetch`) never given to a new chat, the terminal's pi keeping them; Search's list, Exa first
+and the local search service when Exa can't, the plain reason when neither can; a researched answer
+on request, sources required, Claude on this computer's logins then OpenAI on the ChatGPT sign-in;
+Read by what a link points at (a page, a PDF, a YouTube video's captions, GitHub, an image, anything
+else refused), a refused or textless page failing with the fix the chat tells you (switch the local
+service on, or why it isn't running), missing helpers named, long pages in parts and find, public addresses only; web text
+fenced as untrusted and Sova's own lines unforgeable; one deadline per call and Stop; the local
+search service (off until turned on, built here, started on first use, never in the way, local and
+locked down); Settings → Search's switch, state, engine, sources and helpers; chats from before
+keeping their tools, a look-alike they started with included.
 
 ## §site.docs/transport — Transport a chat to another device (`/docs/transport/`)
 
@@ -441,7 +460,17 @@ up and on, and everywhere else a branch keeps its state, facts, summary and Revi
 project's queue off and on (Turn it off: kept on this computer, a confirm when branches are in line,
 which are all removed with nothing deleted, never queued again on Turn On);
 the two ways to land a branch (Land, with its menu, and "land it" typed in the branch's own chat,
-your own words only) and what Land refuses; one branch at a time in approval order; the merge in a
+your own words only) and what Land refuses; one branch at a time in approval order; the two orders,
+let others pass (Land, a plain "land it": a branch sent back rejoins the end and the rest go on) and
+strict (Land in Strict Order, "land it in strict order": nothing approved after it starts until it
+lands or you remove it, the line reading Holding, its card and row "Holding: {n} approved after it
+wait", Strict order shown on it at all times, Remove from Queue freeing it, one notification after
+20 minutes), with no project setting; several branches from one message, queued in order or any
+order as one set, whole or not at all, which their chat may reorder among its own places; Land All
+(N) and Land All in Order under a chat's worktrees once 2 or more are Ready to land, the ready ones
+listed in the order they would land, one confirm with arrows to rearrange, the order in one line and
+the ones left out with why, all or none, your own click only; and
+the landing order each card and Worktrees row shows; the merge in a
 copy, the checks, the optional review and landing exactly the tested commit, or a pull or merge
 request; the branch's card in its chat; whose failure a red check is; that one Land stands while the queue
 sends problems back to the branch's chat by itself and the chat's checked fixes go back in line,
@@ -451,7 +480,8 @@ that needs your OK, Drafts changed) with its answers, from the card's buttons or
 box; the Merge Queue tab; dry runs of a branch that changes the project's pipeline settings, in a few
 lines linking to their own page (§site.docs/dry-runs); the merge thread and the queue's own chats;
 setting it up and
-Settings → Merge Queue, linking to its own page (§site.docs/merge-queue-settings); each run's page; the freeze while a release is open. Screenshots of the Merge Queue tab, a run's page and the branch's card in its chat, once captured.
+Settings → Merge Queue, linking to its own page (§site.docs/merge-queue-settings); each run's page; the freeze while a release is open; the private names
+and secrets scan and its three settings, names and secrets, secrets only or off (§app.merge-queue/scan-setting). Screenshots of the Merge Queue tab, a run's page and the branch's card in its chat, once captured.
 
 ## §site.docs/dry-runs — Dry runs (`/docs/dry-runs/`)
 
@@ -475,7 +505,8 @@ project's Settings tab row); each row's tag (Project file, This computer, Set by
 project-file values are read from the main branch, not the folder; the groups (Landing, Checks with
 reuse of passes, Before the checks, Review, Merge thread, Request, Where it checks) and Open Folder;
 what can be changed there (how it lands and where it is kept, the two models, push, review, each
-check's time limit, reruns and when it runs, reuse) and that the rest changes in a branch; saving
+check's time limit, reruns and when it runs, reuse, and the scan for private names and secrets with
+its three positions, where it is kept and Clear Override, §app.merge-queue/scan-setting) and that the rest changes in a branch; saving
 (a computer value at once; a project-file change gathered, confirmed and saved as one commit on the
 main branch, unchecked, pushed with the next landing; waiting for a running branch or an open
 release, with Cancel Save; blocked by an uncommitted edit; never dropped silently; a request or

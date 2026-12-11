@@ -21,6 +21,7 @@ import {
   PINGS_MISSED_MAX,
   protoCompatible,
 } from "../../shared/chat-runtime-wire";
+import { START_BUDGET_MS } from "./start-budget";
 
 export type HelloFrame = FrameOf<"hello">;
 
@@ -64,6 +65,8 @@ export class Link {
   compatible = true;
   /** The protocol the peer speaks (its hello's or control's): a proto-1 peer gets no stage-3 frames. */
   peerProto = CHAT_WIRE_PROTO;
+  /** The pid the chat's hello said, on the server's side of a link it dialled (connectLink); null otherwise. */
+  peerPid: number | null = null;
   /** The state the last `hello` this side sent on the link said; null before its first. */
   saidState: HelloFrame["state"] | null = null;
   private readonly log: (line: string) => void;
@@ -227,6 +230,9 @@ export interface ServeLinkOptions extends LinkOptions {
   onControl(link: Link, control: ControlFrame): void;
   /** How long a connection may take to send `control` before it is closed. */
   controlWithinMs?: number;
+  /** Whether a new connection is served now; false closes it before its hello, as a chat no server can reach. Test
+      only: the chat-runtime trial's unreachable chat (host.ts SOVA_CHAT_TEST_CUT_LINK_AT). Absent: always. */
+  accepting?(): boolean;
 }
 
 export interface LinkServer {
@@ -249,9 +255,13 @@ export async function serveLink(sockPath: string, opts: ServeLinkOptions): Promi
   let epoch = 0;
   const log = opts.log ?? ((l: string) => console.error(`[chat-link] ${l}`));
   const server: Server = createServer((socket) => {
+    if (opts.accepting && !opts.accepting()) {
+      socket.destroy();
+      return;
+    }
     const link = new Link(socket, opts);
     link.send({ t: "hello", proto: CHAT_WIRE_PROTO, minProto: CHAT_WIRE_MIN_PROTO, epoch, ...opts.hello() });
-    const timer = setTimeout(() => link.close({ reason: "closed" }), opts.controlWithinMs ?? 10_000);
+    const timer = setTimeout(() => link.close({ reason: "closed" }), opts.controlWithinMs ?? START_BUDGET_MS);
     timer.unref?.();
     void link.closed.then(() => clearTimeout(timer));
     const off = link.on("control", (control) => {
@@ -363,6 +373,7 @@ export async function connectLink(sockPath: string, opts: ConnectLinkOptions): P
     });
     link.compatible = protoCompatible(hello.proto, hello.minProto);
     link.peerProto = hello.proto;
+    link.peerPid = typeof hello.pid === "number" && hello.pid > 0 ? hello.pid : null;
     link.send({
       t: "control",
       proto: CHAT_WIRE_PROTO,

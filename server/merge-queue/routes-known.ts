@@ -3,6 +3,8 @@ import type { MergeQueueView } from "../../shared/merge-queue";
 import type { MergeFlakyTest, MergeHistoryPage, MergeQueueHealth } from "../../shared/merge-queue-health";
 import { pageOnlyRefusal } from "../page-only";
 import { HISTORY_PAGE_MAX } from "./health";
+import type { MergeDigest } from "../../shared/merge-digest";
+import { DIGEST_MAX_DAYS, periodOf } from "./digest";
 
 /**
  * The queue's known state and numbers (REST, not verbs, so the merge thread's tool never gains them): Clean Run and
@@ -13,6 +15,8 @@ import { HISTORY_PAGE_MAX } from "./health";
  *   POST /api/merge-queue/projects/:project/flaky/fix {key}          Fix in New Chat on one of them
  *   GET  /api/merge-queue/projects/:project/history?branch=&before=&limit=   a page of the history, newest first
  *   GET  /api/merge-queue/projects/:project/health?days=             the health summary over the last days
+ *   GET  /api/merge-queue/projects/:project/history-summary?days=|since=&until=   the counted summary (merge.history's,
+ *        without the runs' failures): the Merge Queue tab's weekly readout (days=7)
  *
  * Refusals answer {error: {code, message}} with 400, 403 (not the user's page), 404 or 409.
  */
@@ -22,6 +26,7 @@ export interface KnownQueue {
   readonly flaky: { list(): MergeFlakyTest[]; get(key: string): MergeFlakyTest | undefined };
   historyPage(o: { branch?: string; before?: string; limit?: number }): MergeHistoryPage;
   health(days?: number): MergeQueueHealth;
+  digest(o: { since: string; until: string; runs?: boolean }): MergeDigest;
 }
 
 export interface FlakyFixAnswer {
@@ -37,6 +42,7 @@ export interface KnownRouteDeps {
   notPage?: (c: Context) => string | null;
   /** Fix in New Chat on a flaky test: a fresh coding chat on a new branch from the target, told the test and its runs. */
   fixFlaky?: (projectId: string, key: string) => Promise<FlakyFixAnswer>;
+  now?: () => number;
 }
 
 const STATUS: Record<string, 400 | 403 | 404 | 409> = { "invalid-request": 400, "not-found": 404, busy: 409, forbidden: 403 };
@@ -116,6 +122,21 @@ export function registerMergeKnownRoutes(app: Hono<any>, deps: KnownRouteDeps): 
     const q = await queue(c);
     if (q instanceof Response) return q;
     return c.json(q.health(days));
+  });
+
+  // The counted summary (§app.merge-queue/history-summary) the weekly readout draws: the same count merge.history answers.
+  app.get("/api/merge-queue/projects/:project/history-summary", async (c) => {
+    const raw = c.req.query("days");
+    const days = raw === undefined ? undefined : Number(raw);
+    if (days !== undefined && (!Number.isInteger(days) || days < 1 || days > DIGEST_MAX_DAYS)) return c.json({ error: { code: "invalid-request", message: `"days" is a whole number from 1 to ${DIGEST_MAX_DAYS}` } }, 400);
+    const now = (deps.now ?? Date.now)();
+    const end = periodOf(undefined, c.req.query("until"), now);
+    if (typeof end === "string") return c.json({ error: { code: "invalid-request", message: end } }, 400);
+    const period = periodOf(days !== undefined ? new Date(Date.parse(end.until) - days * 86_400_000).toISOString() : c.req.query("since"), end.until, now);
+    if (typeof period === "string") return c.json({ error: { code: "invalid-request", message: period } }, 400);
+    const q = await queue(c);
+    if (q instanceof Response) return q;
+    return c.json(q.digest(period));
   });
 }
 

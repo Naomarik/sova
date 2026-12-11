@@ -792,7 +792,8 @@ The allowed public paths also include token-scoped reads for visible bound tour 
   to 4 joined by `|`, run without a shell (quotes group words; `;`, `&`, `>`, `<`, `` ` ``, `$(`,
   parentheses and line breaks are refused). Commands: `ls`, `file`, `wc`, `head`, `tail`, `cat`,
   `grep`, `jq`, `sort`, `uniq`, `cut`, `unzip` (only `-l`, `-p`, `-Z`, `-Z1`), `tar` (only `-tf`,
-  `-tvf`, `-xOf`: listing, or members to the output; run with `--force-local`). Each command's
+  `-tvf`, `-xOf`: listing, or members to the output; the archive is passed as `./<file>`, so
+  neither GNU tar nor macOS's bsdtar ever takes a `host:file` name for a remote one). Each command's
   options are its own allowlist (never one that reads or writes another file, runs a program or
   names a directory: grep `-f`, jq `-f`, `-L`, `--rawfile`, `--slurpfile` and `import`/`include`,
   sort `-o`, `-T`, `--compress-program`, a second `uniq` file); every other word that names a file

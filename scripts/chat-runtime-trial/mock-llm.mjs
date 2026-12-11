@@ -203,7 +203,16 @@ const server = createServer(async (req, res) => {
     usage(500, 10);
   };
   let started = false;
-  const call = (name, args) => {
+  // A main chat Sova hosts has the folded agent_ops / team_ops in place of the 13 agent_* / team_* tools (the
+  // slim-tools flag): a scripted call to one of those goes through its fold, as a model's would (agent_ops {op, …}).
+  const offered = new Set((ask.tools ?? []).map((t) => t.function?.name ?? t.name));
+  const folded = (name, args) => {
+    const m = /^(agent|team)_(spawn|models|list|transcript|steer|kill|wait|resume|create|add|eject|succeed)$/.exec(name);
+    const fold = m && `${m[1]}_ops`;
+    return m && !offered.has(name) && offered.has(fold) ? [fold, { op: m[2], ...args }] : [name, args];
+  };
+  const call = (rawName, rawArgs) => {
+    const [name, args] = folded(rawName, rawArgs);
     if (!started) chunk({ role: "assistant", content: "" });
     chunk({ tool_calls: [{ index: 0, id: `call_${id}`, type: "function", function: { name, arguments: "" } }] });
     chunk({ tool_calls: [{ index: 0, function: { arguments: JSON.stringify(args) } }] });

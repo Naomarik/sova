@@ -4,11 +4,14 @@ import type { SetupStatus } from "../../../shared/setup-chat";
 import { getSetupHistory, mergeSetupProposal } from "../../lib/api";
 import { relativeTime } from "../../lib/format";
 import { noteMergeChanged } from "../../lib/merge-queue-client";
-import { CHANGE_WORD, changedStages, queueStages, releaseStages, type Stage } from "../../lib/pipeline";
+import { CHANGE_WORD, changedStages, queueStages, releaseStages, scanLevelOf, type Stage } from "../../lib/pipeline";
 import { projectSessionHref, type PipelineScope } from "../../lib/projects-route";
 import { announce, toast } from "../../lib/ui-state";
 import type { SetupPoll } from "../SetupChat";
 import { ToneChip } from "./PipelineParts";
+
+/** Each change's tag color: the solid chip's tone. */
+const CHANGE_TONE: Record<SetupChange["tag"], string> = { add: "chip-accent", change: "chip-info", remove: "chip-error" };
 
 export interface ProposalState {
   state: "none" | "drafting" | "ready";
@@ -92,7 +95,7 @@ export function ProposalView(props: { projectId: string; scope: PipelineScope; m
   const m = () => props.map;
   const v = () => m()?.version?.n ?? 0;
   const changes = () => (m()?.changes ?? []).filter((c) => (props.scope === "releases" ? c.stage === "release" : c.stage !== "release"));
-  const stagesOf = (x: SetupMap) => (props.scope === "releases" ? releaseStages(x) : queueStages(x));
+  const stagesOf = (x: SetupMap) => (props.scope === "releases" ? releaseStages(x) : queueStages(x, undefined, scanLevelOf(x, m()?.scanHere)));
   const [confirming, setConfirming] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const chat = () => props.setup.data()?.chat;
@@ -168,7 +171,7 @@ export function ProposalView(props: { projectId: string; scope: PipelineScope; m
                   {(c) => (
                     <li class="pl-change">
                       <div class="pl-change-top">
-                        <span class={`pl-change-tag is-${c.tag}`}>{CHANGE_WORD[c.tag]}</span>
+                        <span class={`chip chip-solid ${CHANGE_TONE[c.tag]} pl-change-tag`}>{CHANGE_WORD[c.tag]}</span>
                         <p class="pl-change-name">{c.name}</p>
                       </div>
                       <p class="pl-change-why">{c.detail}</p>

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { parsePsLook, type AsyncExec } from "../../pi-config/extensions/process-facts/process-facts.ts";
 import { hostPortOwner, lsofPortOwner, parseLsofListen, parsePs, procReadEnv, psTable, unitMembers, type ProcEntry, type SyncExec } from "./proctable";
 
 const e = (pid: number, ppid: number, pgid: number, sid: number | null = null, zombie = false): ProcEntry => ({ pid, ppid, pgid, sid, zombie });
@@ -88,4 +89,101 @@ test("process-table reads run in UTC and the C locale, whatever the caller's: a 
   assert.equal(env.TZ, "UTC");
   assert.equal(env.LC_ALL, "C");
   assert.equal(env.PATH, "/usr/bin", "the rest is the caller's");
+});
+
+test("a look's lines: the columns, then the start time folded as a single read folds it, with or without a session column", () => {
+  assert.deepEqual(parsePsLook("  100     1   100 Ss   Wed Oct  1 12:00:00 2026\n 101 100 100 Z Thu Oct  2 01:02:03 2026\nbad line\n", false), [
+    { entry: e(100, 1, 100), start: "Wed Oct 1 12:00:00 2026" },
+    { entry: e(101, 100, 100, null, true), start: "Thu Oct 2 01:02:03 2026" },
+  ]);
+  assert.deepEqual(parsePsLook(" 100 1 100 Ss 100 Wed Oct  1 12:00:00 2026\n", true), [{ entry: e(100, 1, 100, 100), start: "Wed Oct 1 12:00:00 2026" }]);
+});
+
+/** A `ps` run asynchronously that answers only when released, so a test sees what waits on it. */
+function heldPs(withSid: boolean, rows: string): { exec: AsyncExec; calls: string[][]; release(): void } {
+  const calls: string[][] = [];
+  let open!: () => void;
+  const gate = new Promise<void>((r) => (open = r));
+  const exec: AsyncExec = async (file, args) => {
+    calls.push([file, ...args]);
+    await gate;
+    const cols = args[args.indexOf("-o") + 1]!;
+    if (cols === "sid=") return withSid ? { code: 0, stdout: " 4242\n" } : { code: 1, stdout: "" };
+    assert.ok(cols.endsWith(",lstart="), `columns ${cols}`);
+    if (!args.includes("-p")) return { code: 0, stdout: rows };
+    const want = args[args.indexOf("-p") + 1]!.split(",");
+    const lines = rows.split("\n").filter((l) => want.includes(l.trim().split(/\s+/)[0]!));
+    // ps exits 1 when a pid it was asked for is gone.
+    return { code: lines.length === want.length ? 0 : 1, stdout: lines.join("\n") };
+  };
+  return { exec, calls, release: () => open() };
+}
+
+test("a look runs ps without blocking: one run gives a moment's entries and start times; nothing runs synchronously", async () => {
+  const rows = "  1 0 1 Ss Mon Oct 13 02:00:00 2026\n 100 1 100 Ss Wed Oct  1 12:00:00 2026\n 101 100 100 S Wed Oct  1 12:00:01 2026\n";
+  const ps = heldPs(false, rows);
+  const t = psTable(() => assert.fail("a look never runs a program synchronously"), 4242, ps.exec);
+  const a = t.look!();
+  const scoped = t.look!([100, 999]);
+  await Promise.resolve();
+  ps.release();
+  const [whole, one] = await Promise.all([a, scoped]);
+  assert.equal(ps.calls.filter((c) => c.includes("sid=")).length, 1, "the session column is probed once, without blocking too");
+  assert.equal(whole.kind, "ps");
+  assert.equal(whole.sessions, false);
+  assert.deepEqual(whole.list().map((x) => x.pid), [1, 100, 101]);
+  assert.deepEqual(whole.get(101), e(101, 100, 100));
+  assert.equal(whole.startOf(100), "Wed Oct 1 12:00:00 2026", "the same start a single read folds to, so a record compares equal");
+  assert.deepEqual(ps.calls.find((c) => c.includes("-p") && !c.includes("sid=")), ["ps", "-ww", "-o", "pid=,ppid=,pgid=,stat=,lstart=", "-p", "100,999"]);
+  assert.deepEqual(one.list().map((x) => x.pid), [100], "a scoped ps that exits 1 for a gone pid keeps what it listed");
+  assert.equal(one.get(999), null);
+  assert.equal(one.startOf(999), null);
+});
+
+test("a look asked for while another runs is never answered from that earlier run: it shows what changed since", async () => {
+  let rows = " 100 1 100 Ss Wed Oct  1 12:00:00 2026\n";
+  const gates: (() => void)[] = [];
+  const exec: AsyncExec = async (_file, args) => {
+    if (args.includes("sid=")) return { code: 1, stdout: "" };
+    const at = rows; // ps reads the table when it starts
+    await new Promise<void>((r) => gates.push(r));
+    return { code: 0, stdout: at };
+  };
+  const t = psTable(() => assert.fail("synchronous"), 4242, exec);
+  const before = t.look!();
+  await new Promise((r) => setImmediate(r));
+  rows = ""; // the process ended after the first look began
+  const after = t.look!();
+  await new Promise((r) => setImmediate(r));
+  gates.forEach((g) => g());
+  assert.deepEqual((await before).list().map((e) => e.pid), [100]);
+  assert.deepEqual((await after).list(), [], "the later look ran ps of its own");
+});
+
+test("a look where ps has a session column reads it; a whole table ps can't read is a failed read, never an empty table", async () => {
+  const linux = heldPs(true, " 100 1 100 Ss 100 Wed Oct  1 12:00:00 2026\n");
+  linux.release();
+  const t = await psTable(() => assert.fail("synchronous"), 4242, linux.exec).look!([100]);
+  assert.equal(t.sessions, true);
+  assert.deepEqual(t.get(100), e(100, 1, 100, 100));
+  await assert.rejects(psTable(() => assert.fail("synchronous"), 4242, async () => ({ code: 127, stdout: "" })).look!(), /ps could not be read/);
+});
+
+/** A scoped look whose `ps` answers `answer` (the session probe says no session column). */
+const scopedLook = (answer: { code: number; stdout: string; stderr?: string }) =>
+  psTable(() => assert.fail("synchronous"), 4242, async (_f, args) => (args.includes("sid=") ? { code: 1, stdout: "" } : answer)).look!([4242, 777]);
+const self = " 4242 1 4242 Ss Wed Oct  1 12:00:00 2026\n";
+
+test("a scoped look that ps refuses (macOS: exit 1, an error, no rows) is a failed read, never every pid gone", async () => {
+  await assert.rejects(scopedLook({ code: 1, stdout: "", stderr: "ps: process id too large: 999999\n" }), /process id too large/);
+});
+
+test("a scoped look keeps its rows when a pid is gone: Linux exits 1 silently, macOS exits 0", async () => {
+  const linux = await scopedLook({ code: 1, stdout: self, stderr: "" });
+  assert.deepEqual(linux.list().map((x) => x.pid), [4242]);
+  assert.equal(linux.get(777), null);
+  const mac = await scopedLook({ code: 0, stdout: self, stderr: "" });
+  assert.deepEqual(mac.list().map((x) => x.pid), [4242]);
+  assert.equal(mac.get(777), null);
+  assert.deepEqual((await scopedLook({ code: 1, stdout: "" })).list(), [], "every pid gone, silently: an empty table");
 });

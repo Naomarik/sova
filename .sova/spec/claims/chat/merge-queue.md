@@ -87,10 +87,15 @@ approval, when:
   merge base, it rules whether the fix changes only what was asked and decides nothing of the user's
   (§app.merge-queue/standing-approval).
 - **a chat answered "Can't" or "Needs you".** On "Can't" it may try one other approach before it
-  raises it to the user (§app.merge-queue/needs-user); a "Needs you" it can't overrule.
+  raises it to the user (§app.merge-queue/needs-user); when the chat says nothing on the branch
+  needs fixing (a flaky test, a failure the target has too) and the thread agrees, it may instead
+  put the entry back in line as it is, at the front (`merge.rule` `check-again`, with why), its run
+  counting one try if it fails, the same failure twice still stopping it (§app.merge-queue/standing-approval, "Nothing to fix"); a
+  "Needs you" it can't overrule.
 - **the queue paused.**
 - **the queue has nothing left to check** (§app.merge-queue/empty).
-- **a project that pushes has no private names** (§chat.merge-queue/names-interview).
+- **a project that pushes has no private names**, while its scan matches names
+  (§chat.merge-queue/names-interview).
 
 A replaced thread keeps its merge verbs for an hour, to finish its turn (one replaced by Start Fresh
 doesn't, §chat.merge-queue/thread-life). A new thread's title is "Merge thread · {project folder} ·
@@ -147,7 +152,9 @@ grants no session powers, and the Overseer can't start it.
 
 ## §chat.merge-queue/names-interview — The names interview
 
-When a project that pushes has no private names yet, Sova holds its pushes
+When a project that pushes has no private names yet, and its scan for private names and secrets is
+set to names and secrets (§app.merge-queue/scan-setting: under secrets only or off nothing waits for
+the names and no interview starts), Sova holds its pushes
 and calls the thread with the project's names file and target. The thread first has Sova run the
 name finder (`merge.names {action: "discover"}`, §chat.merge-queue/thread-sandbox). It then asks the user with `merge.ask`, naming the newest landed
 entry so that branch's chat asks them (§chat.merge-queue/asks), never in its own chat, what must
@@ -325,7 +332,10 @@ them (§chat.composer/worktrees-control).
 approved: after what was then the transcript's last row. It follows the chat by revisions, as a
 follow card does (§chat.transcript-cards/placement):
 - **In place** while the branch waits, is checked and is fixed by its chat: "Approved · waiting for
-  a fix", its place in line ("Queued · 2nd"), the estimate, "Checking · 4 of 7 steps", "Back with
+  a fix", its place in line ("Queued · 2nd", or "Queued" with "Lands 2nd · after feat/a",
+  §chat.merge-queue/land-order), the estimate (or "starts once {branch} lands or you remove it" behind
+  a strict branch holding the line), "Holding: {n} approved after it wait until it lands or you remove it." ("1 approved after it
+  waits") on a strict one out of the line, a reorder's note, "Checking · 4 of 7 steps", "Back with
   the chat · try 2 of 3 · Unit tests failed", "Waiting for the merge thread", "Paused: you stopped
   the chat", the chat's answers (§chat.merge-queue/answers) and the merge thread's diagnosis. These
   updates change the card where it stands and never move it or the rows above it: it is never
@@ -336,8 +346,9 @@ follow card does (§chat.transcript-cards/placement):
   nothing to land, and on the host Request ready,
   Requested, Pushed and Closed. A request's host state changes in place. A conflict the merge thread
   is still judging, and everything sent back to the chat, stays in place. The newest revision is the
-  full card; each earlier one folds to one line ("feat/x · Queued 2nd · earlier copy") that opens to
-  show it as it was, read-only and with no actions. The newest copy is always where the reader is.
+  full card; each earlier one folds to one line ("feat/x · Queued · earlier copy") that opens to
+  show it as it was, read-only and with no actions. A folded copy names no place in line, and no
+  card of a branch that landed or left the queue shows one: a place is only ever the live one. The newest copy is always where the reader is.
 - A restart of the server never adds a revision twice: each outcome's revision is recorded with the
   queue's own records, once per entry, outcome and run.
 
@@ -355,7 +366,8 @@ that line stays as it was: none is added to it. While queued it says "starts in 
   card, §chat.merge-queue/review-card), the
   reason once when the push didn't happen ("Push held: {why}." when the queue's reason already says
   it is held, else "Not pushed: {why}.", or "Not pushed: this project doesn't push from the
-  queue."), and "1 newer commit not included" with **Land Again** only when the branch's commits past
+  queue."), "Its change to {names} was left out: old drafts on main are only changed there." when
+  the branch edited old spec drafts the target has (§chat.worktrees/drafts-after-landing), and "1 newer commit not included" with **Land Again** only when the branch's commits past
   the approval hold real work (§app.merge-queue/after-approval): a catch-up merge on top says nothing
   and offers nothing. **Review Changes** opens the changes viewer on exactly what landed: from the target
   before the landing to the landed commit, in the project's repository, even once the worktree is
@@ -394,7 +406,9 @@ Beside Queued, Checking and Landed (§chat.merge-queue/chat-card), the card read
   §app.merge-queue/requests); then a **Landed** revision once the host merged it ("Merged on GitHub.
   Sova checked it merged with {target}; GitHub's merge is final."), or "Closed on GitHub" with
   **Land Again**. Push branch only ends at **Pushed**. Land Again also shows on an open request or a
-  pushed branch once the branch has newer commits that hold real work.
+  pushed branch once the branch has newer commits that hold real work. A Pushed or requested card
+  whose branch edited old spec drafts the target has says "Its change to {names} was left out: old
+  drafts on main are only changed there." (§chat.worktrees/drafts-after-landing).
 - **Back with the chat** (in place) gives the reason with **See Why**, "try {n} of 3" (none for a
   conflict that was already there at the Land, which costs no try), and lists the failing checks
   ("Unit tests · 1 failed") with their failing tests and a link to each log, or the conflicting
@@ -414,10 +428,18 @@ Beside Queued, Checking and Landed (§chat.merge-queue/chat-card), the card read
   (§app.merge-queue/conflicts), or a Can't tell whose failure it is still ruling on before any
   question reaches the user (§app.merge-queue/needs-user: "Can't tell whose failure: the merge thread
   is judging it; it asks you if it can't tell.", never Land Anyway or Try Again): the chat's answer,
-  and Remove from Queue only. Once the thread is
+  and Remove from Queue only; while it is the chat's Can't the thread is judging, also **Check
+  Again** (§app.merge-queue/needs-user), which puts the entry back in line as it is, at the front,
+  and says "Checking again · try {n} of 3" in place, moving on to Queued. Once the thread is
   back and has checked the fix it reads "Fix checked · back in line".
 - **Approved · waiting for a fix** (in place), for a finished branch the user landed while blocked
   (§app.merge-queue/approve): what blocks it, and Remove from Queue.
+- **Strict order** (in place, §app.merge-queue/strict-order): a strict branch's card, one of a set
+  in order included, carries "Strict order" at all times while its entry stands, on its place line
+  ("Lands 2nd · after feat/a · Strict order", a set's "Strict order · In order · 2 of 3"), and while
+  it checks or is out of the line; out of the line, whatever state it is in, it adds "Holding: {n} approved after it wait until it lands or you remove it.". A card held behind it reads
+  "Queued" with "starts once {branch} lands or you remove it" in place of its estimate. Remove from
+  Queue on the holding card frees the line.
 - **Approved · dry run first** (in place), for a setup branch the user landed before a dry run of its
   head passed (§app.project-setup/land-gate): its place, why it needs one, "Your Land stands: it lands
   by itself once its dry run passes.", and Remove from Queue; while its dry run runs, "Dry run running ·
@@ -435,10 +457,12 @@ Beside Queued, Checking and Landed (§chat.merge-queue/chat-card), the card read
   "approved" revision.
 
 Land on the card approves the commit the card shows; Land Again and Out of tries' Land approve the
-branch's head.
+branch's head. A decision's Land and Out of tries' Land keep the branch's place and order
+(§app.merge-queue/approve); Land Again lets others pass.
 - **Decisions** (§chat.merge-queue/decision), each a new revision at the bottom: **Behaviour
   differs** shows both sides, the question, its choices and the proposal, with **Accept** when there
-  is a proposal; **Needs you** shows the question and its choices; **Can't tell whose failure**
+  is a proposal; **Needs you** shows the question and its choices, and, when it came from a chat's
+  Can't ("can't be settled without you"), **Check Again** (§app.merge-queue/needs-user); **Can't tell whose failure**
   names the check that failed on the merge and on the target alone, with its log, and offers **Land
   Anyway** and **Try Again** (§app.merge-queue/blame); **Out of tries** gives the reason with
   **Land** (§app.merge-queue/tries); a fix that needs your OK says why, with **Land**
@@ -447,11 +471,41 @@ branch's head.
   a decision answered in words is answered from the chat's message box.
 
 Apart from a Private names decision's Send Back, there is no Send Back, Send Back to Chat, Land This
-Commit Again or Land Newest Commit on any card. Land, Land Again, Accept, Land Anyway, Try Again and
-Remove from Queue are the same actions as the composer's modal and the pane, kept in sync with them;
+Commit Again or Land Newest Commit on any card. Land, Land Again, Accept, Land Anyway, Try Again, Check
+Again and Remove from Queue are the same actions as the composer's modal and the pane, kept in sync with them;
 Allow, Send Back and Ask the Merge Thread are the same answers as the Merge Queue tab's run view. They are catalogue commands over the merge
 verbs (§app.project-services/merge-verbs): they act on the queue directly, never type into the chat,
 and count only as the user's own click in Sova's page (§app.access/your-click).
+
+## §chat.merge-queue/land-order — The landing order, on the cards and the worktrees control
+
+A chat with several branches in the queue sees in which order they land, and why each waits.
+
+**Sorted by landing order.** The composer's Worktrees modal (§chat.composer/worktrees-control) and
+the session pane's Worktrees rows (§chat.worktrees/pane) put the chat's branches in the queue in the
+order they will land: the one checking first, then a strict one out of the line that holds others
+(it runs next once it's ready), then those in line by their place, 1st, 2nd, …; then the rows that
+read Ready to land, in the order they would land after those, the order Land All queues them in:
+the one its chat marked done first goes first, then the order the chat tracks them in
+(§chat.composer/worktrees-control); then the other rows in their own order. Queue cards raised at the same point of the chat (a set's, which appear at
+once, §app.merge-queue/land-set) are in the same order, trading only their own slots, never moving
+the rows above them (§chat.merge-queue/chat-card).
+
+**Each says its place.** A branch in line reads "Lands {nth} · after {branch}", {branch} being the
+one that lands just before it, its own chat's or another's ("Lands 1st" with nothing before it),
+and its pill then reads "Queued" with no number of its own; the one checking reads Checking. The
+place line ends with the order's mark: "Strict order", for a set "Any order · 3 together", and for
+a set in order both, "Strict order · In order · 2 of 3". A strict branch, one of a set queued in
+order included, shows "Strict order" on its rows and its card at all times while its entry stands,
+in line, checking or out of the line alike. A strict branch out of the line that holds others
+reads "Holding: {n} approved after it wait" on its rows ("1 approved after it waits") and
+"Holding: {n} approved after it wait until it lands or you remove it." on its card, and each branch it holds reads "starts once {branch} lands or you
+remove it" in place of an estimate (§app.merge-queue/strict-order).
+
+**Live.** Places change as the queue moves, on a landing, a Remove from Queue, a branch going back
+in line and a reorder, with no reload. A reorder's note shows on each card and row it moved, "Its
+chat reordered: {branch} now lands before {other}" (§app.merge-queue/reorder). A landed or removed
+branch's card, and every earlier copy once its branch left the line, shows no place.
 
 ## §chat.merge-queue/review-card — Review found issues: a blocking review's own card
 
@@ -541,7 +595,8 @@ the queue turns down for that reason, said as below.
   the same block as Landed below, and a typed "land it" also reads it in `worktree land`'s answer:
   "{branch} at {sha} is in line to land on {target}. Leave it alone until it lands: don't merge {target}
   into it. The queue handles any conflict and asks for any fix it needs. Real new commits are fine: they
-  stay on the branch as new work for a later Land."
+  stay on the branch as new work for a later Land." A set gives one such line per branch; its
+  places and order are in `worktree land`'s own answer (§chat.worktrees/land-set).
 
 - **Landed and Drafts changed don't start a turn.** The chat's model reads one hidden line at its
   next turn, in a block of the chat's card note (so chats started before this shipped get it too).
@@ -589,6 +644,11 @@ the queue turns down for that reason, said as below.
 - **A question from the merge thread** is a decision, once per question (§chat.merge-queue/asks):
   its note is held until the user answers, and says their own message is the answer, which Sova
   passes to the merge thread: nothing for the chat to relay.
+- **A set or a reorder the queue refuses** is told to the model the same way: for a set, "{branch}
+  can't be queued: {why}. None of the {n} branches was queued.", or "None of {branches} was queued to
+  land: …" when the set itself fails (not typed, not marked done, not served)
+  (§app.merge-queue/land-set); for a reorder, "Sova's merge queue didn't reorder your branches:
+  {why}. The line is as it was." (§app.merge-queue/reorder).
 - **A typed "land it" the queue refuses** is told to the model the same way, as a hidden line, though
   `worktree land` had answered that it was queued: "{branch} at {sha} couldn't be queued to land: Nothing
   to land: everything on this branch is already on {target}." for a branch with nothing left. A
@@ -706,17 +766,27 @@ answers that, §chat.merge-queue/asks). The answer shows on the branch's card, i
 
 - **Fixed**, with what changed: a commit (its id), drafts, or both. The merge thread checks the fix
   (§app.merge-queue/standing-approval); a drafts-only fix makes no commit, and Sova re-pins the
-  approval's drafts once the fix is checked. A checked fix goes back in line by itself.
+  approval's drafts once the fix is checked. Drafts the chat changed between the request and its
+  answer count as part of the fix even when the answer names only a commit: Sova records it as a
+  commit and drafts and tells the merge thread so, which judges them as only made fit. A checked
+  fix goes back in line by itself. A conflict's request asks for the merge and for drafts that fit
+  in one go, and one Fixed answer covers both (§app.merge-queue/conflicts).
 - **Needs you: <question, options>**: something only the user can decide
   (§app.merge-queue/needs-user). It becomes a decision on the card (§chat.merge-queue/decision); the
   merge thread can't overrule it.
 - **Can't: <why>**: goes to the merge thread first, which may try one other approach, then raises it
-  to the user as "can't be settled without you" (§app.merge-queue/needs-user).
+  to the user as "can't be settled without you" (§app.merge-queue/needs-user). A chat that finds
+  nothing on the branch to fix (a flaky test, a failure the target has too) answers Can't and says
+  so, never Fixed with no change: the merge thread may then put the entry back in line as it is, and
+  the user has Check Again (§app.merge-queue/standing-approval, "Nothing to fix").
 
 A chat that ends its turn without answering a request it was sent leaves the entry back with the
 chat; a new commit it makes is not a fix until it answers. Sova reads what a Fixed answer changed
 itself (the commit it names, else the branch's head, and the drafts by their hash), and refuses one
-when nothing changed since the request. An entry that landed, was removed or waits for the user's
+when nothing changed since the request, except over a checked fix held out of line: a Fixed with
+nothing new is then taken ("{sha} is checked already: it goes back in line by itself once nothing
+blocks it") and the entry goes back in line at once when nothing blocks it any more
+(§app.merge-queue/back-in-line). An entry that landed, was removed or waits for the user's
 decision takes no answer. Before Land, the requests that say what still blocks a finished branch or
 that its drafts don't fit (§chat.worktrees/blocks-landing, §chat.worktrees/landing-specs) are
 answered the same way; a Can't on the drafts one shows on the chip ("can't land them: <why>").
@@ -750,7 +820,7 @@ Merge Queue tab's Needs you (§app.merge-queue/view) and in the landing bar
   words; the held note folds under it, "Merge queue · {branch} · sent with your answer". The
   decision is then answered: the card moves back to in-place updates ("Back with the chat") and the
   tab's and landing bar's Needs you drop it.
-- **Queue answers act at once.** Accept, Land Anyway, Try Again, Land and Remove from Queue on a
+- **Queue answers act at once.** Accept, Land Anyway, Try Again, Check Again, Land and Remove from Queue on a
   decision, and **Allow**, **Send Back** and **Ask the Merge Thread** on a Private names decision
   (§app.merge-queue/names-step), act on the queue directly, like the other card actions and as the
   Merge Queue tab's run view does (in the landing bar, after one confirmation in its card,
@@ -793,7 +863,8 @@ Sova itself runs from, and only to that project's merge thread or the operator.
   same file rule (§chat.worktrees/readiness), file by file, so a release commit may still show there.
 - **When.** Only on the queue's Idle (§app.merge-queue/empty), and once: `merge.restart` plans from
 the commit Sova started on to the target's head, with the file rule above. It does nothing while
-anything is queued or checking; the thread waits for the next Idle. When nothing needs it, nothing
+anything is checking or can start; the thread waits for the next Idle. Entries held behind a strict
+branch can't start, so a held line doesn't stop it (§app.merge-queue/strict-order). When nothing needs it, nothing
 happens. `merge.live {project}` tells the thread, without reaching Sova's port, the commit Sova runs
 and when it started, the target's head and the plan between them, and the Idle message carries the
 live commit too.
@@ -801,14 +872,16 @@ live commit too.
   and restarts nothing. The release's hold lifting at Publish or Cancel Release sends Idle again, and the
   thread catches up then. A release's own commit is never a reason to restart: trying a release
   live stays the operator's Apply (§app.release/sova).
-- **Page files only:** it runs `pnpm run build` in the main checkout and restarts nothing; on a
+- **Page files only:** it runs `pnpm run build` in the main checkout (inside the agents' CPU limit
+  while it is on, §app.load-priority/checks) and restarts nothing; on a
   failure the note says "The page build failed after landing {branch}: {first error line}." When a
   page build passes after an earlier one failed, the failure line goes from the landing's note and
   nothing is added, so the note carries no stale outcome. Open tabs offer the newer page.
 - **A restart, in order:**
   1. It holds the queue's new starts (`merge.hold`, §app.merge-queue/empty).
   2. In the main checkout it runs `pnpm install --frozen-lockfile` when an install file changed,
-     then `pnpm run build`. If either fails, nothing restarts, the hold is cleared, and the answer
+     then `pnpm run build` (both inside the agents' CPU limit while it is on,
+     §app.load-priority/checks). If either fails, nothing restarts, the hold is cleared, and the answer
      and the note say "Not restarted: {install|build} failed after landing {branch}: {first error
      line}."
   3. Otherwise it renews the hold, so it still holds new starts when the restart is scheduled,

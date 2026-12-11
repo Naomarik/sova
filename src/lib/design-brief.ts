@@ -2,7 +2,7 @@
 import type { DesignBrief, DesignBriefQuestion, DesignLink, DesignLinkUse, DesignRun, DesignSetup } from "../../shared/design";
 import type { DesignAsset, DesignAssetCatalogue, DesignShotWords } from "../../shared/design-assets";
 import { DESIGN_ASSET_KINDS, kindAllowed, screenshotsInUse, SHOT_COLORS_LIMIT } from "../../shared/design-assets";
-import { designBriefBlock, designLinksIn, runOwnImage } from "../../shared/design";
+import { designBriefBlock, designLinksIn, designPlan, runOwnImage } from "../../shared/design";
 import { recommendedOption } from "./align";
 import { claudeModelName } from "./format";
 
@@ -117,6 +117,28 @@ export const screenUseOf = (brief: Pick<DesignBrief, "screenUse"> | undefined, h
 
 /** Whose the screenshot's choice is, for its row: "" for the user's own click or none. */
 export const screenUseBy = (brief: Pick<DesignBrief, "screenUse"> | undefined, name: string): string => (brief?.screenUse?.[name]?.by === "coordinator" ? "The Creative Director's pick" : "");
+
+const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n === 1 ? one : many}`;
+
+/** The line under the brief's images before Start: how many pictures each designer gets, how many go as words because
+    of the message's size limit, and how many designers read no pictures. "" when no image is kept or no design is set up.
+    `pictures` is the server's split of the kept images (absent: not worked out yet); the designers are the setup's, as
+    ticked now. */
+export function picturesLine(pictures: Pick<DesignBrief, "pictures">["pictures"], setup: Pick<DesignSetup, "models" | "directions" | "layouts" | "combine" | "pairSeed">): string {
+  if (!pictures) return "";
+  const sent = pictures.names.length;
+  const words = pictures.words.length;
+  if (sent + words === 0) return "";
+  const items = designPlan(setup).items;
+  if (!items.length) return "";
+  const blind = items.filter((i) => !setup.models.find((m) => m.ref === i.model)?.vision).length;
+  const all = sent + words === 1 ? "the image goes as a description" : `all ${sent + words} images go as descriptions`;
+  if (blind === items.length) return `${items.length === 1 ? "The designer reads no pictures" : `None of the ${items.length} designers reads pictures`}, so ${all}.`;
+  const parts = sent === 0 ? [`Over the size limit, ${all}`] : [`${plural(sent, "picture")} ${sent === 1 ? "goes" : "go"} to each designer`];
+  if (sent && words) parts.push(`${words} as ${words === 1 ? "a description" : "descriptions"}, over the size limit`);
+  if (blind) parts.push(`${plural(blind, "designer")} ${blind === 1 ? "reads" : "read"} no pictures`);
+  return `${parts.join(" · ")}.`;
+}
 
 /** The one line under an image: what's said about it, or where its description stands. */
 export function assetStateLine(a: DesignAsset): string {

@@ -37,7 +37,7 @@ Inter for what a person reads, JetBrains Mono for what a machine produced. The m
 | `body` | `14.5px` | `1.55` | Everything else. |
 | `caption` | `12.5px` | `1.45` | Metadata, hints, timestamps. |
 | `mono` | `12.5px` | `1.5` | IDs, paths, diffs, counts. |
-| `micro` | `11px` | `1.3` | Eyebrow labels and chips only. Never a sentence. |
+| `micro` | `11px` | `1.3` | Eyebrow labels only. Never a sentence. Chip text is its own size, set by `.chip`. |
 
 **Weights:** regular `400` · medium `530` · semibold `600` · display `640` (display sizes only). Nothing else is on-system.
 

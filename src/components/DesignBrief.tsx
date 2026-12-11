@@ -720,7 +720,7 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
                       {(name) => <Show when={shotOf(name)}>{(a) => <BriefShot asset={a()} run={props.run} store={props.store} use={screenUseOf(brief(), shotUses(), name)} onUse={(use) => setShotUse(name, use)} onOpen={() => setOpenImage(name)} />}</Show>}
                     </For>
                     <Show when={imageLinks().length > 0 || runAssets().length > 0}>
-                      <DesignBriefImages run={props.run} store={props.store} catalogue={catalogue()} onOpen={setOpenImage} />
+                      <DesignBriefImages run={props.run} store={props.store} catalogue={catalogue()} onOpen={setOpenImage} setup={setup.draft()} />
                     </Show>
                   </Show>
                 </div>

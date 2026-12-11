@@ -93,8 +93,9 @@ export function tourAttachmentPaths(session: string, branch: readonly HEntry[]):
   }))];
 }
 function backupFile(workspace: string, path: string, bytes: Uint8Array): TourBackupFile {
+  // The workspace's own folders may sit below a link (macOS: /var is /private/var); a link inside it never passes.
   const target = containedPath(workspace, path), base = realpathSync(workspace), actual = realpathSync(target), rel = relative(base, actual);
-  if (actual !== resolve(target) || !rel || isAbsolute(rel) || rel === ".." || rel.startsWith(`..${sep}`)) throw new Error(TOUR_BACKUP_WARNING);
+  if (actual !== join(base, relative(resolve(workspace), target)) || !rel || isAbsolute(rel) || rel === ".." || rel.startsWith(`..${sep}`)) throw new Error(TOUR_BACKUP_WARNING);
   const header = Buffer.from(`blob ${bytes.byteLength}\0`);
   const oid = (algorithm: string) => createHash(algorithm).update(header).update(bytes).digest("hex");
   return { path: rel.split(sep).join("/"), sha1: oid("sha1"), sha256: oid("sha256") };

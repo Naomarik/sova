@@ -3,7 +3,8 @@
  * why it needs you or its summary, the third line; its activity (tokens a minute, else when it was last active), age
  * and spend; its branches in words, with Land on the one that reads Ready to land; Session details and the ⋯ menu; then
  * no facts line (workers and teams are in Session details). A page brings what is its own through `page`: the project page its third
- * line, its branches' queue reading, its Land, its ⋯ items and their notes.
+ * line, its branches' queue reading, its Land, its ⋯ items and their notes. On the board, another host's session names
+ * its host before the project and has no spend, no tokens a minute, no Land and no branch summary: those are this host's.
  */
 import { createMemo, type JSX, Show } from "solid-js";
 import type { WorktreeStatus } from "../../shared/protocol";
@@ -17,7 +18,7 @@ import {
   spendLine,
 } from "../lib/agents-board";
 import { archiveBlockReason } from "../lib/archive-block";
-import { hostOf } from "../lib/mesh";
+import { hostOf, sessionHrefOn } from "../lib/mesh";
 import { isFinished, isQuiet, rowLand } from "../lib/project-sessions";
 import { rowContext } from "../lib/row-context";
 import { renameSession } from "../lib/session-actions";
@@ -28,8 +29,8 @@ import { summaryLineOf, summaryTitleOf } from "../lib/summary-row";
 import { localRunning } from "../lib/ui-state";
 import type { ActionMenuApi } from "./ActionMenu";
 import { BranchLines, createRowLand, QUIET_TITLE, SessionActivity, SessionLine, SessionRow, type SessionListState, SessionTitle, TitleLine } from "./SessionList";
+import { HostMark, hostClause } from "./HostMark";
 import { RowMenu } from "./SessionRowMenu";
-import { sessionHref } from "./Sidebar";
 import { TitleField } from "./TitleField";
 import { Icon } from "./ui";
 import { RowGlyph } from "./WaitingGlyph";
@@ -79,6 +80,8 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
   const s = () => r().session;
   const now = () => props.ctx.now;
   const detailsOpen = () => props.ctx.detailsPath === s().path;
+  /** The host it lives on, when that is another one (the board's rows only: a project page brings its own). */
+  const host = createMemo(() => (props.page ? null : hostOf(s().path)));
   /** Archive/Unarchive: only for what you started in Sova, or already archived; the reason when it can't. */
   const archive = () => {
     const x = s();
@@ -88,7 +91,7 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
   };
   const saveTitle = async (title: string | null) => {
     props.ctx.setRenaming(null);
-    if (await renameSession(s(), title)) props.ctx.onRefresh();
+    if (await renameSession(s(), title)) props.ctx.onRefresh(s().path);
   };
   /** Its tokens a minute: redrawn only when the words change. */
   const rate = createMemo(() => rateCell(s(), props.ctx.rateOf(s().id), { reported: props.ctx.tokensReported, remote: hostOf(s().path) !== null }), undefined, {
@@ -102,16 +105,17 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
   /** The activity cell's title: the quiet words, and why no figure shows (no output lately, another host, a terminal pi). */
   const activityTitle = () => [quiet() ? QUIET_TITLE : "", rate().figure ? "" : rate().title, `Last active ${s().lastActiveAt}`].filter(Boolean).join("\n");
   // Land, driven by the branch's own facts, with its confirm; never while the session works. Its commits past its base
-  // come from the worktrees poll on the board, from the branch read on the project page.
+  // come from the worktrees poll on the board, from the branch read on the project page. Never on another host's row:
+  // Land names a folder on disk, and this host's queue would act on its own folder of that name.
   const land = createRowLand({
-    ready: () => (working() ? undefined : rowLand(r().branches)),
+    ready: () => (working() || host() ? undefined : rowLand(r().branches)),
     ...(props.page?.land ?? {
       ahead: (b) => props.ctx.treesOf?.(s().path)?.find((t) => t.exists && t.branch === b.branch)?.ahead,
       onLanded: () => props.ctx.onRefresh(),
     }),
   });
   /** The activity cell's third line: what the session and its workers have spent, "$0.29 spent". */
-  const spent = () => spendLine(props.ctx.spendOf(s().id));
+  const spent = () => (host() ? null : spendLine(props.ctx.spendOf(s().id)));
   /** Why it needs you: in place of the summary, where the page lists it under Needs you. */
   const why = () => ((props.page ? props.page.needsYou : r().state === "needs-you") ? r().reason : null);
 
@@ -127,10 +131,11 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
             <Show
               when={props.ctx.renaming(s().path)}
               fallback={
-                <SessionTitle title={s().title} href={sessionHref(s().path)} hover={s().originalTitle ? `${s().title}\nOriginally ${quoted(s().originalTitle!)}` : s().title}>
+                <SessionTitle title={s().title} href={sessionHrefOn(hostOf(s().path), s().path)} hover={s().originalTitle ? `${s().title}\nOriginally ${quoted(s().originalTitle!)}` : s().title}>
                   {s().title}
                   {/* The group's name shows the state; this says it to a screen reader. */}
                   <span class="visually-hidden">, {props.page ? props.page.stateWord : rowStateWord(r(), props.group)}</span>
+                  <Show when={host()}>{(h) => <span class="visually-hidden">{hostClause(h())}</span>}</Show>
                 </SessionTitle>
               }
             >
@@ -160,7 +165,22 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
           >
             {(w) => <SessionLine text={w()} title={w()} class="board-reason" />}
           </Show>
-          <Show when={props.page} fallback={<SessionLine kind="by" text={props.whereLine} title={s().cwd} class="board-where" />}>
+          <Show
+            when={props.page}
+            fallback={
+              <Show when={host()} fallback={<SessionLine kind="by" text={props.whereLine} title={s().cwd} class="board-where" />}>
+                {/* Another host's session: its host first, drawn as the session list draws it, then where it belongs. */}
+                {(h) => (
+                  <span class="psess-by board-where board-where-host">
+                    <HostMark host={h()} />
+                    <span class="board-where-text" title={s().cwd}>
+                      {props.whereLine}
+                    </span>
+                  </span>
+                )}
+              </Show>
+            }
+          >
             {(p) => p().by}
           </Show>
         </>
@@ -186,8 +206,8 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
           now={now()}
           path={s().path}
           cwd={s().cwd}
-          tracked={(b) => !!s().branches?.some((x) => x.branch === b && x.exists)}
-          onChanged={() => (props.page ? props.page.onBranchesChanged() : props.ctx.onRefresh())}
+          tracked={(b) => !host() && !!s().branches?.some((x) => x.branch === b && x.exists)}
+          onChanged={() => (props.page ? props.page.onBranchesChanged() : props.ctx.onRefresh(s().path))}
         />
       }
       actions={

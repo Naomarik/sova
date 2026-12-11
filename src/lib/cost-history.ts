@@ -251,6 +251,7 @@ export function byCost<T extends Pick<UsageSpend, "usd" | "tokens">>(rows: reado
 
 const PROVIDER_NAMES: Record<string, string> = {
   "claude-code-cli": "Claude Code",
+  "antigravity-cli": "Antigravity",
   anthropic: "Anthropic",
   "openai-codex": "Codex",
   openai: "OpenAI",

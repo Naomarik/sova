@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { backgroundJobRefusal } from "../shared/antigravity";
 import { dirname, join } from "node:path";
 import { agentRoot } from "./state-root";
 import { canonicalClaudeId, latestClaude } from "../pi-config/extensions/claude-code/catalog.ts";
@@ -126,10 +127,14 @@ export function parseSummarizerSettings(raw: unknown): SummarizerSettings | { er
   if (extra.length) return { error: `Unknown field ${extra.map((k) => JSON.stringify(k)).join(", ")}. ${shape}` };
   const primary = parseChoice(raw.primary, "primary");
   if ("error" in primary) return primary;
+  const primaryRefused = backgroundJobRefusal(primary, "Primary");
+  if (primaryRefused) return { error: primaryRefused };
   if (!("fallback" in raw)) return { error: `fallback is required (null for none). ${shape}` };
   if (raw.fallback === null) return { primary, fallback: null };
   const fallback = parseChoice(raw.fallback, "fallback");
   if ("error" in fallback) return fallback;
+  const fallbackRefused = backgroundJobRefusal(fallback, "Fallback");
+  if (fallbackRefused) return { error: fallbackRefused };
   if (fallback.backend === primary.backend && fallback.model === primary.model)
     return { error: "The fallback is the same as the primary. Choose another model, or no fallback." };
   return { primary, fallback };

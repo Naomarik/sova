@@ -153,7 +153,9 @@ sockets already read as the visit's tab).
   `shared/wire-v1.ts`); the server and the browser use the same two. The one exception is a measured
   reply's timing (`reply`, §app.insights/reply-timing-hover), which comes from the reply-timing store
   rather than from wire 1. It rides wire 2 only: on its entry's first row, and in the live reply's
-  `message.end`, where the chat tags the wire-1 frame and `fromV1` maps the tag. Wire 1 drops it. A wire-1 event the live view
+  `message.end`, where the chat tags the wire-1 frame and `fromV1` maps the tag. Wire 1 drops it,
+  and so does every light row (`GET /api/transcript?view=light`): a light row reads the same for
+  as long as its row set stands (§app.subagents-pane/session-rows), and a timing can come after its row. A wire-1 event the live view
   ignores maps to nothing.
 - **An older peer still reads.** A browser that asked for wire 2 and got wire 1 (an older server
   ignores the parameter) maps the frames and rows itself, through those same functions, and shows

@@ -46,7 +46,7 @@ export class FakeDriver implements Driver {
     return this.table.get(unit)?.status ?? { state: "missing", pid: null };
   }
   async signal() {}
-  owns() {
+  owns(_unit: string, _pid: number) {
     return false;
   }
   pids() {

@@ -100,7 +100,7 @@ export function StageDetail(props: { stage: Pick<Stage, "name" | "rule" | "facts
                 </span>
                 <div>
                   <p class="pl-who-name">
-                    {w.name} <span class="pl-who-scope">{w.scope}</span>
+                    {w.name} <span class="chip pl-who-scope">{w.scope}</span>
                   </p>
                   <p class="pl-who-desc">{w.desc}</p>
                 </div>

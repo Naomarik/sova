@@ -90,7 +90,7 @@ async function parentAndWorker(tag: string, c: { cwd: string; dir: string }, mod
   try {
     await r.switch({ projectModes: [modeId] });
     parent = await callWhere(r, tool);
-    await r.prompt("spawn", { toolCall: { name: "agent_spawn", arguments: { prompt: "do the task", name: `w-${tag}`, model: "scripted/scripted" } } }, { text: "ok" });
+    await r.prompt("spawn", { toolCall: { name: "agent_ops", arguments: { op: "spawn", prompt: "do the task", name: `w-${tag}`, model: "scripted/scripted" } } }, { text: "ok" });
   } finally {
     await r.dispose();
   }

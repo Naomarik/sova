@@ -26,6 +26,9 @@ Memory is the last row of the mode menu's minor modes, after vis (see
 chat's model. The row is there only in a chat whose runtime can run memory. While memory is on, the
 row's detail line names the type, such as "UniiChat — by Victor Taelin".
 
+A chat on an Antigravity model shows the row turned off, with why: memory rewrites what the model is
+sent, and Google's program keeps the conversation itself.
+
 A switch sends the model no note. It changes the history the model is sent from the next turn, and
 adds three tools: `zoom`, `date` and `recall`.
 
@@ -124,7 +127,8 @@ Nothing in the outline changes memory.
 ## Settings → Memory
 
 Settings → Memory picks the summarizer: a backend, model and effort, with an optional fallback.
-The default is Claude Code's Haiku 5.5 at low effort, with no fallback. With the fallback off,
+The default is Claude Code's Haiku 5.5 at low effort, with no fallback. An Antigravity model can't be
+the summarizer. With the fallback off,
 summaries wait while the primary can't run. A change applies from each chat's next summary, and
 waits for Save Changes like the rest of Settings.
 

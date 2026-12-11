@@ -125,6 +125,44 @@ test("DOM: rule over phase × newest — newest dropped/done folds to a closed l
   }
 });
 
+test("DOM: rule over phase × open questions × newest × answer context — the foot's one go button", () => {
+  const q = doc().questions[0]!;
+  const decided = { ...q, decision: { text: "1 per hour", by: "user" as const, at: "2026-02-01T00:00:00.000Z" } };
+  const sets = { none: [], answered: [decided], open: [q, decided] };
+  const ctx = (d: AlignDocInfo, newest: boolean) => ({
+    on: () => true,
+    current: () => (newest ? d : { ...d, rev: d.rev + 1 }),
+    picked: () => false,
+    toggle() {},
+    pickedOption: () => undefined,
+    pick() {},
+    tickBlocked: () => null,
+    goBlocked: () => null,
+    goWithRecommendations() {},
+    goAhead() {},
+    review: () => false,
+  });
+  for (const phase of ["open", "implementing", "done", "dropped"] as const) {
+    for (const [set, questions] of Object.entries(sets)) {
+      for (const context of [false, true]) {
+        for (const newest of [false, true]) {
+          const d = doc({ phase, questions });
+          const html = renderToString(() =>
+            solid.createComponent(AlignAnswerContext.Provider, { value: context ? ctx(d, newest) : null, get children() { return solid.createComponent(AlignDocCard as never, { doc: d } as never); } }),
+          );
+          const answering = context && newest && phase !== "done" && phase !== "dropped";
+          const want = !answering ? null : set === "open" ? "Go With Recommendations" : phase === "open" ? "Begin" : null;
+          const got = ["Go With Recommendations", "Begin"].filter((label) => html.includes(`>${label}</button>`));
+          const where = `${phase}, ${set}, context ${context}, newest ${newest}`;
+          assert.deepEqual(got, want ? [want] : [], where);
+          assert.equal(html.includes("card-foot"), want !== null, `${where}: a foot only with its button`);
+          if (want === "Begin") assert.match(html, />Begin<\/button><span class="align-doc-foot-hint"[^>]*>Or type what to change below\.<\/span>/, where);
+        }
+      }
+    }
+  }
+});
+
 test("DOM: the fold is per render — a fresh render is open again, nothing persists", () => {
   const first = draw(AlignDocCard, { doc: doc() });
   const second = draw(AlignDocCard, { doc: doc() });

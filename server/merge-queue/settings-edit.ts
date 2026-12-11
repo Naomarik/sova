@@ -3,6 +3,8 @@ import type { MergeSettingsChange } from "../../shared/merge-queue-settings";
 import { HOOK_TIMEOUT_MAX, parseDefinition } from "../../shared/project-contract";
 import type { LandHow } from "../../shared/merge-queue";
 import { isLandHow } from "./strategy";
+import { isScanLevel } from "../../shared/merge-queue-settings";
+import { SCAN_WORDS as SCAN_LEVEL_WORDS } from "./scan-level";
 // Temporary (migrations/manifest.json: playbook-config-old-place).
 import { configDirOfAsync } from "../../migrations/playbook-config-old-place/index.mjs";
 
@@ -20,7 +22,11 @@ export class SettingsEditError extends Error {}
 /** How it lands, in a commit message's words. */
 const LAND_WORDS: Record<LandHow, string> = { local: "merging locally", "github-pr": "pull request on GitHub", "gitlab-mr": "merge request on GitLab", "push-branch": "pushing the branch only" };
 
-const EDITABLE = new Set(["push", "review", "checks", "land", "reuse", "deleteBranches", "squash"]);
+const EDITABLE = new Set(["push", "review", "checks", "land", "reuse", "deleteBranches", "squash", "scan"]);
+
+/** A change to the private names and secrets scan that isn't the user's own save in Settings → Merge Queue (a settings
+ *  card, the Overseer's or a chat's): refused with where they click. */
+export const SCAN_NOT_HERE = "Only you change the private names and secrets scan: change it yourself in Settings → Merge Queue.";
 
 /** The kit folder `review: on` sets back (§chat.playbooks/playbook-config). */
 export const REVIEW_KIT_DIR = ".sova/playbook-config/review";
@@ -171,6 +177,8 @@ export function applyToData(raw: Record<string, unknown>, c: MergeSettingsChange
   else if (c.deleteBranches === true) merge.deleteBranches = true;
   if (c.squash === false) delete merge.squash;
   else if (c.squash === true) merge.squash = true;
+  if (c.scan === "names-and-secrets") delete merge.scan;
+  else if (c.scan !== undefined) merge.scan = c.scan;
   if (c.checks) {
     const list = merge.checks as Record<string, unknown>[];
     for (const [id, ch] of Object.entries(c.checks)) {
@@ -195,6 +203,7 @@ export function changeWords(c: MergeSettingsChange): string {
   if (c.reuse !== undefined) parts.push(`reuse passes from identical code ${c.reuse ? "on" : "off"}`);
   if (c.deleteBranches !== undefined) parts.push(`delete branches ${c.deleteBranches ? "on" : "off"}`);
   if (c.squash !== undefined) parts.push(`one commit per branch ${c.squash ? "on" : "off"}`);
+  if (c.scan !== undefined) parts.push(`scan for private names and secrets: ${SCAN_LEVEL_WORDS[c.scan]}`);
   for (const [id, ch] of Object.entries(c.checks ?? {})) {
     const w: string[] = [];
     if (ch.timeoutSec !== undefined) w.push(`${Math.round(ch.timeoutSec / 60)} min`);
@@ -207,13 +216,14 @@ export function changeWords(c: MergeSettingsChange): string {
 
 /** Whether the change asks for nothing. Pure. */
 export const isEmptyChange = (c: MergeSettingsChange): boolean =>
-  c.push === undefined && c.review === undefined && c.land === undefined && c.reuse === undefined && c.deleteBranches === undefined && c.squash === undefined && !Object.values(c.checks ?? {}).some((x) => x.timeoutSec !== undefined || x.rerun !== undefined || x.optional !== undefined);
+  c.push === undefined && c.review === undefined && c.land === undefined && c.reuse === undefined && c.deleteBranches === undefined && c.squash === undefined && c.scan === undefined && !Object.values(c.checks ?? {}).some((x) => x.timeoutSec !== undefined || x.rerun !== undefined || x.optional !== undefined);
 
-/** A change from a request body, checked. Pure. */
-export function parseChange(v: unknown): MergeSettingsChange {
+/** A change from a request body, checked. Pure. `scan`: the scan setting may be changed (only the user's own save in
+ *  Settings → Merge Queue says so); else a change naming it is refused (SCAN_NOT_HERE). */
+export function parseChange(v: unknown, opts: { scan?: boolean } = {}): MergeSettingsChange {
   if (!v || typeof v !== "object" || Array.isArray(v)) throw new SettingsEditError("changes is an object: {push?, review?, checks?}");
   const o = v as Record<string, unknown>;
-  for (const k of Object.keys(o)) if (!EDITABLE.has(k)) throw new SettingsEditError(`"${k}" can't be changed here (push, review, land, reuse, deleteBranches, squash and each check's timeout, rerun and optional can)`);
+  for (const k of Object.keys(o)) if (!EDITABLE.has(k)) throw new SettingsEditError(`"${k}" can't be changed here (push, review, land, reuse, deleteBranches, squash, scan and each check's timeout, rerun and optional can)`);
   const out: MergeSettingsChange = {};
   if (o.push !== undefined) {
     if (typeof o.push !== "boolean") throw new SettingsEditError("push is true or false");
@@ -234,6 +244,11 @@ export function parseChange(v: unknown): MergeSettingsChange {
   if (o.squash !== undefined) {
     if (typeof o.squash !== "boolean") throw new SettingsEditError("squash is true or false");
     out.squash = o.squash;
+  }
+  if (o.scan !== undefined) {
+    if (!opts.scan) throw new SettingsEditError(SCAN_NOT_HERE);
+    if (!isScanLevel(o.scan)) throw new SettingsEditError('scan is "names-and-secrets", "secrets-only" or "off"');
+    out.scan = o.scan;
   }
   if (o.land !== undefined) {
     if (!isLandHow(o.land)) throw new SettingsEditError('land is "local", "github-pr", "gitlab-mr" or "push-branch"');
@@ -320,6 +335,7 @@ export function editSettingsText(text: string, c: MergeSettingsChange, opts: { k
     if (c.reuse === false) m.push(`"reuse": false`);
     if (c.deleteBranches === true) m.push(`"deleteBranches": true`);
     if (c.squash === true) m.push(`"squash": true`);
+    if (c.scan !== undefined && c.scan !== "names-and-secrets") m.push(`"scan": ${JSON.stringify(c.scan)}`);
     if (m.length) out = splice(out, setMember(out, obj(out, []), "merge", `{${m.join(", ")}}`));
   } else {
     if (find(root, "merge")!.value.t !== "obj") throw new SettingsEditError("the merge section isn't an object");
@@ -334,6 +350,8 @@ export function editSettingsText(text: string, c: MergeSettingsChange, opts: { k
     else if (c.deleteBranches === true) out = splice(out, setMember(out, obj(out, ["merge"]), "deleteBranches", "true"));
     if (c.squash === false) out = splice(out, removeMember(out, obj(out, ["merge"]), "squash"));
     else if (c.squash === true) out = splice(out, setMember(out, obj(out, ["merge"]), "squash", "true"));
+    if (c.scan === "names-and-secrets") out = splice(out, removeMember(out, obj(out, ["merge"]), "scan"));
+    else if (c.scan !== undefined) out = splice(out, setMember(out, obj(out, ["merge"]), "scan", JSON.stringify(c.scan)));
     for (const id of ids) {
       const ch = c.checks![id]!;
       const at = ["merge", "checks", { check: id }];
@@ -350,7 +368,7 @@ export function editSettingsText(text: string, c: MergeSettingsChange, opts: { k
   } catch {
     throw new SettingsEditError("the edit didn't leave valid JSON");
   }
-  const want = hasMerge || c.push !== undefined || c.review === true || (c.land !== undefined && c.land !== "local") || c.reuse === false || c.deleteBranches === true || c.squash === true ? applyToData(raw, c, kitDir) : raw;
+  const want = hasMerge || c.push !== undefined || c.review === true || (c.land !== undefined && c.land !== "local") || c.reuse === false || c.deleteBranches === true || c.squash === true || (c.scan !== undefined && c.scan !== "names-and-secrets") ? applyToData(raw, c, kitDir) : raw;
   if (!isDeepStrictEqual(after, want)) throw new SettingsEditError("the edit didn't come out as asked");
   try {
     parseDefinition(out);

@@ -130,33 +130,71 @@
    CHIP / BADGE
    Status is round. A chip is never a button — if it does something, it's a
    button that happens to be small.
+
+   There is one chip. Every status pill, tag and count is this block, and
+   nothing outside it sizes, pads or nudges a chip: one that looks off is
+   fixed here, never on its own screen. Its measurements are its own, off the
+   type and space scales on purpose: 16px tall, 6px sides, 5px from dot to
+   word, a 4px dot, semibold mono caps at 9.5px. The text is 1.5px under
+   --fs-micro and never below 9.5px, so it follows a larger text size and
+   never shrinks under its floor.
    ============================================================================= */
 
 .chip {
+  --chip-h: 16px;
+  /* A row that top-aligns (its text may wrap) puts its chip on the first
+     line's capitals with `margin-top: var(--chip-first-line)`: the line's
+     middle, less the 1px the capitals sit above it. The line is body text
+     unless the row sets `--chip-line` to its own line height. */
+  --chip-first-line: calc((var(--chip-line, calc(var(--fs-body) * var(--lh-body))) - var(--chip-h)) / 2 - 1px);
   display: inline-flex;
   align-items: center;
-  gap: var(--space-2);
-  padding: var(--space-1) var(--space-3);
+  gap: 5px;
+  height: var(--chip-h);
+  padding: 0 6px;
   border: var(--stroke-thin) solid var(--color-border);
   border-radius: var(--r-full);
   background: var(--color-surface);
   color: var(--color-ink-2);
   font-family: var(--font-mono);
-  font-size: var(--fs-micro);
-  letter-spacing: .05em;
+  font-size: max(9.5px, calc(var(--fs-micro) - 1.5px));
+  font-weight: var(--fw-semibold);
+  letter-spacing: .08em;
   text-transform: uppercase;
-  line-height: 1.6;
+  line-height: 1;
   white-space: nowrap;
+  flex: none;
 }
 
 /* Status is never conveyed by hue alone — the dot is structural, and the label
-   always says the word. */
+   always says the word. A dot standing alone keeps its own size; inside a chip
+   it is 4px. */
 .chip-dot {
   width: 6px;
   height: 6px;
   border-radius: var(--r-full);
   background: currentColor;
   flex: none;
+}
+.chip > .chip-dot { width: 4px; height: 4px; }
+
+/* A label in the middle in every mono face. Flex centers the line box, and
+   where the capitals sit in it is each face's own. A chip of a dot and words only
+   becomes one inline box trimmed to cap height and baseline, padded back to
+   16px, with the dot on the cap-height middle; a chip holding an icon, a link
+   or a control keeps the flex layout. Without text-box support the flex chip
+   stays, right on the default face. */
+@supports (text-box: trim-both cap alphabetic) {
+  .chip:not(:has(> :not(.chip-dot))) {
+    display: inline-block;
+    padding-block: calc((var(--chip-h) - 2 * var(--stroke-thin) - 1cap) / 2);
+    text-box: trim-both cap alphabetic;
+  }
+  .chip:not(:has(> :not(.chip-dot))) > .chip-dot {
+    display: inline-block;
+    vertical-align: calc((1cap - 4px) / 2);
+    margin-inline-end: 5px;
+  }
 }
 
 .chip-success { color: var(--status-success); }
@@ -169,6 +207,7 @@
 .chip-solid.chip-warn    { background: var(--status-warn-bg);    border-color: transparent; }
 .chip-solid.chip-error   { background: var(--status-error-bg);   border-color: transparent; }
 .chip-solid.chip-info    { background: var(--status-info-bg);    border-color: transparent; }
+.chip-solid.chip-accent  { background: var(--color-accent-tint); border-color: transparent; }
 
 .chip-count {
   font-variant-numeric: tabular-nums;

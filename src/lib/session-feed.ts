@@ -81,7 +81,9 @@ export const sessionFeedUrl = () => `${location.protocol === "https:" ? "wss:" :
  * when the server says the list changed beyond the marks — a session a TUI just started, one that
  * went away, a live/busy flip — which no poll would catch: the list is otherwise re-read only on
  * focus, while a row is busy with the feed down, and after this tab's own actions. A reconnect
- * re-reads it too: the list may have changed while the socket was down.
+ * re-reads it too, through `onReconnect` when given (App's return read, which one read sent just before
+ * covers: coming back to the page reopens the socket and focuses the window at once): the list may have
+ * changed while the socket was down.
  *
  * It also carries the Overseer's state and the attention digest, each pushed whole when it changes
  * (no snapshot on connect): every open tells the `onFeedPush` listeners to read both once.
@@ -90,7 +92,7 @@ export const sessionFeedUrl = () => `${location.protocol === "https:" ? "wss:" :
  * sends the changed rows instead of `list_changed`, and the list re-reads only when it can't follow
  * them (lib/list-rows.ts); one that doesn't is read the old way.
  */
-export function openSessionFeed(refreshList: () => void): void {
+export function openSessionFeed(refreshList: () => void, onReconnect?: () => void): void {
   const nudges = createNudgeThrottle(refreshList);
   const following = rows;
   readList = () => nudges.nudge();
@@ -106,7 +108,8 @@ export function openSessionFeed(refreshList: () => void): void {
       setOverlay(EMPTY_OVERLAY);
       setInflight(null);
       if (isReconnect) {
-        nudges.nudge();
+        if (onReconnect) onReconnect();
+        else nudges.nudge();
         // A group change while the socket was down was never pushed.
         void loadSessionGroups();
       }

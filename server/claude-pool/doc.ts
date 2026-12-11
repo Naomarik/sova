@@ -44,6 +44,13 @@ export interface PoolUsage {
   sevenDay?: number;
   sevenDayResetsAt?: number;
 }
+/** Why a holder couldn't hand a login over (its macOS keychain item could not be read). */
+export type PoolCantMoveReason = "keychain-locked" | "keychain-timeout" | "keychain-unreadable";
+export interface PoolCantMove {
+  /** The holder seq it was written at: it says nothing of any later hold. */
+  seq: number;
+  reason: PoolCantMoveReason;
+}
 export interface PoolLogin {
   addedAt: number;
   identity: ClaudeLoginIdentity | null;
@@ -55,6 +62,14 @@ export interface PoolLogin {
   returnAsk: Reg<number | null>;
   usage: Reg<PoolUsage | null>;
   removed: Reg<boolean>;
+  /**
+   * A chat's pick asked for it (written with `returnAsk`, the same stamp): the device the return is
+   * for. The keeper keeps it for that device once returned, while the request is live. Absent on older
+   * builds' documents (parsed as unset).
+   */
+  pullFor: Reg<string | null>;
+  /** Written only by the holder: why it couldn't hand the login over at that holder seq. */
+  cantMove: Reg<PoolCantMove | null>;
   holder: PoolHolder;
 }
 export interface PoolDoc {
@@ -96,6 +111,8 @@ export function mergeLogin(a: PoolLogin, b: PoolLogin): PoolLogin {
     returnAsk: mergeReg(a.returnAsk, b.returnAsk),
     usage: mergeReg(a.usage, b.usage),
     removed: mergeReg(a.removed, b.removed),
+    pullFor: mergeReg(a.pullFor, b.pullFor),
+    cantMove: mergeReg(a.cantMove, b.cantMove),
     holder: mergeHolder(a.holder, b.holder),
   };
 }
@@ -115,9 +132,9 @@ export const MAX_SEQ_STEP = 10_000;
 /** The largest holder counter taken for a login new to this device. */
 const MAX_NEW_SEQ = 2 ** 32;
 
-const REG_FIELDS = ["label", "enabled", "pin", "standing", "returnAsk", "usage", "removed"] as const;
+const REG_FIELDS = ["label", "enabled", "pin", "standing", "returnAsk", "usage", "removed", "pullFor", "cantMove"] as const;
 /** A new login's field before anyone set it (what `newPoolLogin` leaves unset). */
-const UNSET: { [K in (typeof REG_FIELDS)[number]]: PoolLogin[K]["value"] } = { label: null, enabled: true, pin: null, standing: null, returnAsk: null, usage: null, removed: false };
+const UNSET: { [K in (typeof REG_FIELDS)[number]]: PoolLogin[K]["value"] } = { label: null, enabled: true, pin: null, standing: null, returnAsk: null, usage: null, removed: false, pullFor: null, cantMove: null };
 
 /**
  * A peer's document with what no real edit could have written replaced, field by field, before it
@@ -184,6 +201,13 @@ function isUsage(x: unknown): x is PoolUsage | null {
   const u = x as Record<string, unknown>;
   return ["fiveHour", "sevenDay", "fiveHourResetsAt", "sevenDayResetsAt"].every((k) => u[k] === undefined || (typeof u[k] === "number" && Number.isFinite(u[k])));
 }
+const CANT_MOVE_REASONS: readonly PoolCantMoveReason[] = ["keychain-locked", "keychain-timeout", "keychain-unreadable"];
+function isCantMove(x: unknown): x is PoolCantMove | null {
+  if (x === null) return true;
+  if (!x || typeof x !== "object" || Array.isArray(x)) return false;
+  const c = x as Record<string, unknown>;
+  return Number.isSafeInteger(c.seq) && (c.seq as number) >= 0 && CANT_MOVE_REASONS.includes(c.reason as PoolCantMoveReason);
+}
 const isOrder = (x: unknown): x is string[] => Array.isArray(x) && x.length <= 256 && x.every((id) => typeof id === "string" && LOGIN_ID_RE.test(id));
 
 function parseIdentity(v: unknown): ClaudeLoginIdentity | null {
@@ -215,7 +239,10 @@ export function parseLogin(v: unknown): PoolLogin | null {
   const usage = parseReg(l.usage, isUsage);
   const removed = parseReg(l.removed, isBool);
   if (!holder || !isTime(l.addedAt) || !label || !enabled || !pin || !standing || !returnAsk || !usage || !removed) return null;
-  return { addedAt: l.addedAt, identity: parseIdentity(l.identity), label, enabled, pin, standing, returnAsk, usage, removed, holder };
+  // Fields newer builds added: absent (an older peer's document) or unreadable reads as unset.
+  const pullFor = parseReg(l.pullFor, nullableDevice) ?? reg(null, 0, "");
+  const cantMove = parseReg(l.cantMove, isCantMove) ?? reg(null, 0, "");
+  return { addedAt: l.addedAt, identity: parseIdentity(l.identity), label, enabled, pin, standing, returnAsk, usage, removed, pullFor, cantMove, holder };
 }
 
 /** A document as a peer (or the file) has it: null when its shape is wrong. Bad logins are dropped. */
@@ -249,8 +276,72 @@ export function newPoolLogin(opts: { addedAt: number; identity: ClaudeLoginIdent
     returnAsk: reg(null, 0, ""),
     usage: reg(null, 0, ""),
     removed: reg(false, 0, ""),
+    pullFor: reg(null, 0, ""),
+    cantMove: reg(null, 0, ""),
     holder: { device: opts.device, free: opts.free ?? false, seq: opts.seq ?? 1, at },
   };
+}
+
+// ---- Return and a chat's pull: how long a request lives -------------------------------------
+
+/**
+ * A Return (or a chat's pull) not carried out within this long is dropped: no holder starts it
+ * later, and every device offers Return again. The longest a return may take once started is the
+ * slow drain (15 minutes).
+ */
+export const RETURN_ASK_TTL_MS = 20 * 60_000;
+
+/**
+ * The Return asked of the login's current holder: `live` while it may still be carried out,
+ * `expired` once RETURN_ASK_TTL_MS passed (never carried out after), null when none was asked of
+ * this hold (or it is free).
+ */
+export function returnAskState(l: PoolLogin, now: number): "live" | "expired" | null {
+  if (l.holder.free || l.returnAsk.value === null) return null;
+  if (l.returnAsk.by === EXPIRED_BY) return l.returnAsk.value + 1 === l.holder.seq ? "expired" : null;
+  if (l.returnAsk.value < l.holder.seq) return null;
+  return now - l.returnAsk.at < RETURN_ASK_TTL_MS ? "live" : "expired";
+}
+
+/** When the Return of `returnAskState` was asked (an expired one keeps its ask time). */
+export const returnAskedAt = (l: PoolLogin): number => (l.returnAsk.by === EXPIRED_BY ? l.returnAsk.at - 1 : l.returnAsk.at);
+
+/**
+ * The `by` of a Return rewritten once expired. The rewrite is the same on every device (value one
+ * below the holder seq it asked, stamped 1 ms after the ask: it outranks only that ask, never a real
+ * one made since, which a device that hadn't heard of it may still be expiring), so any device may
+ * write it and they all agree; an older build, which has no expiry, never carries it out (it asks an
+ * earlier hold), and every device still reads it as expired at that hold.
+ */
+export const EXPIRED_BY = "expired";
+
+/** Rewrite an expired Return of the current hold as above; true when it changed. */
+export function expireReturnAsk(l: PoolLogin, now: number): boolean {
+  const ask = l.returnAsk;
+  if (l.holder.free || ask.value === null || ask.by === EXPIRED_BY || ask.value < l.holder.seq || now - ask.at < RETURN_ASK_TTL_MS) return false;
+  l.returnAsk = reg(Math.max(0, ask.value - 1), ask.at + 1, EXPIRED_BY);
+  return true;
+}
+
+/** The device a live pull is for (asked under RETURN_ASK_TTL_MS ago), else null. */
+export function livePullFor(l: PoolLogin, now: number): string | null {
+  return l.pullFor.value !== null && now - l.pullFor.at < RETURN_ASK_TTL_MS ? l.pullFor.value : null;
+}
+
+/** Free at the keeper and kept for a live pull: the device it is kept for, else null. */
+export function reservedFor(doc: PoolDoc, id: string, now: number): string | null {
+  const l = doc.logins[id];
+  if (!l || !l.holder.free || l.holder.device !== doc.keeper.value) return null;
+  return livePullFor(l, now);
+}
+
+/**
+ * The holder's own report that it can't hand the login over, for its current hold only (held, or
+ * kept free by a keeper Mac that couldn't read it for a lend).
+ */
+export function cantMoveNow(l: PoolLogin): PoolCantMove | null {
+  const c = l.cantMove.value;
+  return c && c.seq === l.holder.seq && l.cantMove.by === l.holder.device ? c : null;
 }
 
 /** The pool's order: `order` first (known, not removed), then the rest by age; each account's logins together. */
@@ -261,13 +352,20 @@ export function poolOrder(doc: PoolDoc): string[] {
   return groupByAccount([...listed, ...ids.filter((id) => !listed.includes(id))], (id) => doc.logins[id]?.identity?.accountUuid);
 }
 
-/** A login's standing now: a limit shared by its whole account (any login of it limited until later). */
+/** A login's standing now: its own, else a limit shared by its whole account (any login of it limited until later). */
 export function standingNow(doc: PoolDoc, id: string, now: number): PoolStanding | null {
   const login = doc.logins[id];
   if (!login) return null;
   const own = login.standing.value;
   if (own?.kind === "auth") return own;
   if (own?.kind === "limit" && (own.until ?? 0) > now) return own;
+  return accountLimitNow(doc, id, now);
+}
+
+/** The account-wide part only: a limit the pool knows for another login of the same account, until later; never the login's own. */
+export function accountLimitNow(doc: PoolDoc, id: string, now: number): PoolStanding | null {
+  const login = doc.logins[id];
+  if (!login) return null;
   const account = login.identity?.accountUuid;
   if (!account) return null;
   for (const other of Object.values(doc.logins)) {

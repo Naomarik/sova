@@ -9,35 +9,19 @@
 //
 //   pnpm run build && pnpm run e2e:shell-bar
 //
-// By default it hosts its own server (scripts/e2e/self-hosted.mjs). Against one already running
-// (say `pnpm run dev:hermetic`): SOVA_E2E_PORT=<its port>, SOVA_E2E_AGENT its agent dir when it
-// isn't this worktree's .agent. SOVA_E2E_SHOTS=<dir> also writes {phone,desktop}-{one,two,collapsed}.png
-// there. SOVA_E2E_CDP, a browser already running (CDP URL); SOVA_E2E_CHROMIUM, a Chromium binary to
-// launch directly instead of the skill's start-browser.sh.
+// Its own server and browser come from scripts/e2e/start.mjs (SOVA_E2E_PORT, SOVA_E2E_AGENT,
+// SOVA_E2E_CHROMIUM, SOVA_E2E_CDP there). SOVA_E2E_SHOTS=<dir> also writes
+// {phone,desktop}-{one,two,collapsed}.png there.
 
-import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, utimesSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
+import { mkdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { tokenHeaders } from "../sova-token.mjs";
 import { whenListed } from "./listed.mjs";
-import { selfHosted } from "./self-hosted.mjs";
+import { startWalkthrough } from "./start.mjs";
 
-const ROOT = resolve(import.meta.dirname, "../..");
-const SELF = process.env.SOVA_E2E_PORT ? null : await selfHosted({ label: "e2e-shell-bar" }).catch((err) => {
-  console.error(`self-hosted server: ${err.message}`);
-  process.exit(2);
-});
-if (SELF) delete process.env.SOVA_TOKEN;
-const AGENT = SELF ? SELF.agent : resolve(process.env.SOVA_E2E_AGENT ?? join(ROOT, ".agent"));
-const PORT = SELF ? SELF.port : Number(process.env.SOVA_E2E_PORT);
-const BASE = `http://127.0.0.1:${PORT}`;
+const RUN = await startWalkthrough({ label: "e2e-shell-bar" });
+const { agent: AGENT, port: PORT, base: BASE, browser } = RUN;
 const SHOTS = process.env.SOVA_E2E_SHOTS ? resolve(process.env.SOVA_E2E_SHOTS) : null;
-const SKILL = join(ROOT, ".agents/skills/playwright/scripts");
-const exit = async (code) => {
-  await SELF?.stop();
-  process.exit(code);
-};
 
 let passed = 0;
 const failures = [];
@@ -61,28 +45,6 @@ const api = async (path) => {
   return r.json();
 };
 
-try {
-  const d = await api("/api/settings/decisions");
-  assert(d.file.startsWith(AGENT + "/"), `the server on ${PORT} writes ${d.file}, not into ${AGENT}`);
-} catch (err) {
-  console.error(`preflight: ${err.message}`);
-  await exit(2);
-}
-/** Playwright: the skill's, else the copy this checkout installed (playwright-core). */
-function loadPlaywright() {
-  if (existsSync(join(SKILL, "node_modules", "playwright"))) return createRequire(join(SKILL, "package.json"))("playwright");
-  try {
-    return createRequire(join(ROOT, "package.json"))("playwright-core");
-  } catch {
-    return null;
-  }
-}
-const playwright = loadPlaywright();
-if (!playwright) {
-  console.error(`preflight: no playwright in ${SKILL}/node_modules nor playwright-core in this checkout`);
-  await exit(2);
-}
-
 // ---- fixture: one plain session in a folder of its own ----
 const cwd = join(AGENT, "e2e-shell-bar-cwd");
 mkdirSync(cwd, { recursive: true });
@@ -104,27 +66,6 @@ writeFileSync(
 utimesSync(file, new Date(t0), new Date(t0));
 const [[, summary]] = [...(await whenListed(api, [ID]))];
 const HASH = `#/s/${encodeURIComponent(summary.path)}`;
-
-// ---- the browser ----
-const { chromium } = playwright;
-let cdpPort = null;
-let browser;
-try {
-  if (process.env.SOVA_E2E_CHROMIUM) browser = await chromium.launch({ executablePath: process.env.SOVA_E2E_CHROMIUM, args: ["--no-sandbox"] });
-  else {
-    let cdp = process.env.SOVA_E2E_CDP;
-    if (!cdp) {
-      const started = execFileSync(join(SKILL, "start-browser.sh"), ["--headless"], { cwd: SKILL, stdio: ["ignore", "pipe", "pipe"] }).toString();
-      cdpPort = /PW_PORT=(\d+)/.exec(started)?.[1];
-      if (!cdpPort) throw new Error(`start-browser.sh printed no PW_PORT:\n${started}`);
-      cdp = `http://127.0.0.1:${cdpPort}`;
-    }
-    browser = await chromium.connectOverCDP(cdp);
-  }
-} catch (err) {
-  console.error(`browser: ${err?.message ?? err}`);
-  await exit(2);
-}
 
 /** A command that runs a minute unless stopped, its output one line a second. */
 const loop = (name) => `for i in $(seq 1 60); do echo ${name} line $i; sleep 1; done`;
@@ -166,7 +107,8 @@ try {
   for (const [name, device] of sizes) {
     console.log(`${name}:`);
     const ctx = await browser.newContext({ serviceWorkers: "block", ...device });
-    await ctx.setExtraHTTPHeaders(tokenHeaders(AGENT));
+    // No token header: the page signs in as Sova's own page does (the cookie a loopback navigation is handed);
+    // a page sending the token is a script's, and a script's socket runs no command (§chat.shell-mode/who).
     const page = await ctx.newPage();
     try {
       await page.goto(`${BASE}/${HASH}`);
@@ -212,13 +154,7 @@ try {
     }
   }
 } finally {
-  await browser.close().catch(() => {});
-  if (cdpPort) {
-    try {
-      execFileSync(join(SKILL, "stop-browser.sh"), [], { cwd: SKILL, env: { ...process.env, PW_PORT: cdpPort }, stdio: "ignore" });
-    } catch {}
-  }
-  await SELF?.stop();
+  await RUN.stop();
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed`);

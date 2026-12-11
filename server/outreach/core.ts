@@ -70,12 +70,29 @@ function wireReceipts(): void {
 const WATCH_MS = 60_000;
 let watch: NodeJS.Timeout | null = null;
 
-/** Read every sender in use (§app.outreach/sender-health), and forget the readings of the ones no longer in use. */
+/** Read every sender in use (§app.outreach/sender-health), and forget the readings of the ones no longer in use.
+    The minute's watch stands only while a sender is in use: each call (start, the minute, a save of Settings →
+    Outreach or of an organization's pick) arms or clears it, so with no sender nothing is read. */
 export async function watchSenders(): Promise<void> {
   const targets = targetsInUse();
   keepReadings(new Set(targets.map((t) => t.id)));
+  armWatch(targets.length > 0);
   await Promise.all(targets.map((t) => whatsapp.status(t).catch(() => {})));
 }
+
+function armWatch(inUse: boolean): void {
+  if (inUse && !watch && started) {
+    watch = setInterval(() => void watchSenders(), WATCH_MS);
+    watch.unref?.();
+  } else if (!inUse && watch) {
+    clearInterval(watch);
+    watch = null;
+  }
+}
+
+let started = false;
+/** Whether the minute's sender watch stands (tests). */
+export const senderWatchArmed = (): boolean => watch !== null;
 
 /**
  * At server start: receipts of earlier sends find their log lines as soon as a sender replays them,
@@ -84,11 +101,8 @@ export async function watchSenders(): Promise<void> {
  */
 export function startOutreach(): void {
   wireReceipts();
+  started = true;
   void watchSenders();
-  if (!watch) {
-    watch = setInterval(() => void watchSenders(), WATCH_MS);
-    watch.unref?.();
-  }
 }
 
 /** Read a sender's status again when its last reading is older than `maxAgeMs` (a send, the strip). */

@@ -44,7 +44,8 @@
       "server/merge-readiness.ts",
       "server/merge-readiness.test.ts",
       "server/session-branches.test.ts",
-      "server/merge-queue/wire.ts"
+      "server/merge-queue/wire.ts",
+      "src/components/Sidebar.tsx"
     ],
     "requires": [
       "§app.decisions/attention-signals",
@@ -57,8 +58,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-07T16:57Z",
-      "source": "pi-session:01a1b63e-6ef3-71fd-af21-1389de50cc23#e142ea9f"
+      "at": "2026-12-09T14:38Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§app.decisions/attention-signals": {
@@ -78,17 +79,24 @@
       "server/link-delivery.test.ts",
       "server/test-wait.ts",
       "server/app.ts",
-      "server/merge-readiness.ts"
+      "server/merge-readiness.ts",
+      "server/session-events.ts",
+      "server/decide-availability.ts",
+      "server/decide-availability.test.ts",
+      "src/components/Sidebar.tsx",
+      "src/lib/signals.ts",
+      "src/lib/signals.test.ts"
     ],
     "requires": [
       "§app.decisions/interface",
       "§app.decisions/privacy",
-      "§app.overseer/seen"
+      "§app.overseer/seen",
+      "§app.session-list/live-watch-scope"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-01T21:20Z",
-      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
+      "by": "user",
+      "at": "2026-12-09T17:19Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
     }
   },
   "§app.decisions/backfill": {
@@ -163,12 +171,16 @@
       "server/session-feed-rows.test.ts",
       "server/session-feed-rows.parity.test.ts",
       "server/list-rows-merge.test.ts",
-      "server/session-list-consumers.parity.test.ts"
+      "server/session-list-consumers.parity.test.ts",
+      "server/sessions-list-route.test.ts",
+      "src/lib/summary-diff.test.ts",
+      "server/restart-paths.ts",
+      "server/session-feed-saved.test.ts"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-02T12:59Z",
-      "source": "pi-session:01a18cb0-f0e4-7660-9a5a-04c677298d6a#b28c43e2"
+      "by": "user",
+      "at": "2026-12-06T16:31Z",
+      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
     },
     "requires": [
       "§app.session-list/listing-reuse"
@@ -186,7 +198,9 @@
       "server/index.ts",
       "server/app.ts",
       "server/merge-readiness.ts",
-      "server/harness/pi/golden/expected/synthetic/align-merge/readiness-scan.json"
+      "server/harness/pi/golden/expected/synthetic/align-merge/readiness-scan.json",
+      "src/lib/readiness.ts",
+      "src/lib/row-card.ts"
     ],
     "requires": [
       "§app.decisions/interface",
@@ -196,8 +210,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-02T22:41Z",
-      "source": "pi-session:01a18cc7-de77-77ee-b9d9-74931ef12371#107e6fc0"
+      "at": "2026-12-09T17:20Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
     }
   },
   "§app.decisions/merge-go-asks": {
@@ -319,9 +333,9 @@
       "§app.decisions/list-rows"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T10:11Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1f69c8e"
+      "by": "user",
+      "at": "2026-12-08T02:45Z",
+      "source": "pi-session:2336cfe9-1781-4aaf-9e21-56d6c36df1d5#40f01816"
     }
   },
   "§app.decisions/session-tags": {
@@ -354,12 +368,20 @@
       "server/attention.ts",
       "server/overseer.ts",
       "server/attention-signals.test.ts",
-      "server/attention.test.ts"
+      "server/attention.test.ts",
+      "src/components/Sidebar.tsx",
+      "src/lib/signals.ts",
+      "src/lib/signals.test.ts"
     ],
     "requires": [
       "§app.decisions/attention-signals",
       "§app.overseer/attention-digest"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T14:38Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+    }
   },
   "§app.decisions/worker-report": {
     "kind": "behavior",

@@ -14,6 +14,7 @@ export type ChipTone = "success" | "warn" | "error" | undefined;
 export const ACCOUNT_TAB_LABELS: Record<AccountTab, string> = {
   claude: "Claude",
   openai: "OpenAI",
+  antigravity: "Antigravity",
   "ollama-cloud": "Ollama Cloud",
   deepseek: "DeepSeek",
   zai: "Z.ai",

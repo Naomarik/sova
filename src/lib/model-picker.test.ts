@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ModelInfo } from "../../shared/protocol";
-import { initialActive, matchModels, modelCount, onlyProvider, pickerGroups, providersOf, type PickerGroup } from "./model-picker";
+import { initialActive, matchModels, modelCount, onlyProvider, pickerGroups, pickerModelName, providerLabel, providersOf, type PickerGroup } from "./model-picker";
 
 const m = (ref: string, favorite = false): ModelInfo => {
   const [provider, id] = [ref.slice(0, ref.indexOf("/")), ref.slice(ref.indexOf("/") + 1)];
@@ -90,4 +90,22 @@ test("a step starts on the current provider or model, else its first row", () =>
 test("counts read as words", () => {
   assert.equal(modelCount(1), "1 model");
   assert.equal(modelCount(20), "20 models");
+});
+
+test("Antigravity's group is named Antigravity and its models by agy's own names; ids, refs and other providers unchanged", () => {
+  const agy = (id: string, name?: string): ModelInfo => ({ ...m(`antigravity-cli/${id}`), ...(name ? { name } : {}) });
+  const list = [agy("gemini-4-neon", "Gemini 4 Neon"), agy("claude-opus-5-5", "Claude Opus 5.5"), m("claude-code-cli/claude-opus-5-5"), agy("gemini-4-carbon")];
+  assert.equal(providerLabel("antigravity-cli"), "Antigravity");
+  assert.equal(providerLabel("zai"), "zai");
+  assert.equal(pickerModelName(list[0]!), "Gemini 4 Neon");
+  assert.equal(pickerModelName(list[1]!), "Claude Opus 5.5", "agy's name, not Claude Code's catalog name");
+  assert.equal(pickerModelName(list[2]!), "Opus 5.5", "Claude Code's model keeps its catalog name");
+  assert.equal(pickerModelName(list[3]!), null, "no name reported: the id alone");
+  assert.equal(pickerModelName(m("zai/glm-5")), null);
+  const searched = pickerGroups(list, { kind: "providers" }, "opus", null);
+  assert.deepEqual(keys(searched), [
+    ["Antigravity", ["m:antigravity-cli/claude-opus-5-5"]],
+    ["claude-code-cli", ["m:claude-code-cli/claude-opus-5-5"]],
+  ]);
+  assert.deepEqual(keys(pickerGroups(list, { kind: "providers" }, "Neon", null)), [["Antigravity", ["m:antigravity-cli/gemini-4-neon"]]], "found by agy's name too");
 });

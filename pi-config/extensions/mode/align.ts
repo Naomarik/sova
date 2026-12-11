@@ -114,7 +114,11 @@ export interface AlignBlocker {
 /** One phase's entry: its state, a one-line reason, who reviewed, and the blockers it found. */
 export interface AlignReviewEntry {
 	state: AlignReviewState;
+	/** The reason as the user reads it (the card, the TUI, /align export). */
 	reason: string;
+	/** The same reason as the agent reads it, when it differs: a model the user's settings turned off is never named to
+	    the agent (the echo, the hidden note, `get`). Absent: the agent reads `reason` (agentReviewReason). */
+	agentReason?: string;
 	/** "backend · model · effort" of the reviewer, once one was chosen. */
 	model?: string;
 	/** ISO timestamp of the last change. */
@@ -506,7 +510,7 @@ export const CHANGE_REQUEST_TEXT = "Marked as a change request.";
  */
 export function marksChangeRequest(args: unknown): boolean {
 	const ops = isRecord(args) && Array.isArray(args.ops) ? (args.ops as unknown[]) : [];
-	// The Slim tools forms' guide op (align-slim.ts) reads rules, like get: it marks nothing.
+	// The align tool's guide op (align-slim.ts) reads rules, like get: it marks nothing.
 	return ops.some((o) => isRecord(o) && typeof o.op === "string" && o.op !== "get" && o.op !== "guide");
 }
 
@@ -633,8 +637,10 @@ export interface AlignReviewerSlot {
 	via: "primary" | "fallback" | "none";
 	/** While on the primary: the fallback that may be tried once if the spawn fails, else null. */
 	retry: AlignWorker | null;
-	/** Why it is off its primary (fallback or none). */
+	/** Why it is off its primary (fallback or none), as the user reads it: the card's status. */
 	reason?: string;
+	/** The same, as the agent reads it (routing.ts agentSlotReason): a model the user's settings turned off is never named. */
+	agentReason?: string;
 }
 
 export interface AlignReviewEnv {
@@ -1052,7 +1058,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 	if (doc && changed) details.doc = doc;
 	const lines = doc ? echoLines(after, doc.id, changed ? details.line : "") : [gets.length === 0 ? "No open alignments on this branch." : ""];
 	if (!doc) lines.push(...otherDocsLine(after, undefined));
-	const body = gets.length > 0 ? `\n\n${gets.map(toMarkdown).join("\n\n---\n\n")}` : "";
+	const body = gets.length > 0 ? `\n\n${gets.map((doc) => toMarkdown(doc, true)).join("\n\n---\n\n")}` : "";
 	const more = extra.length > 0 ? `\n\n${extra.join("\n\n")}` : "";
 	return { details, text: `${marked}${lines.filter((l) => l !== "").join("\n")}${body}${more}`.trim() };
 }
@@ -1095,8 +1101,14 @@ function applyReview(d: AlignDocument, o: Record<string, unknown>, where: string
 			const slot = review.reviewer();
 			need(slot !== null, `${where}: this chat's subagent profile names no reviewer (Reviewer: None); record {op: "review", phase: "${phase}", state: "skipped", reason: "no reviewer configured"} instead`);
 			if (slot!.use === null) {
-				record({ state: "incomplete", reason: `no reviewer can run: ${slot!.reason ?? "primary and fallback unavailable"}`, at: env.now });
-				extra.push(`The ${phase} review is INCOMPLETE: no reviewer can run (${slot!.reason ?? "primary and fallback unavailable"}). Do not ask the user for a model; continue the work and say in your report that the ${phase} review could not run.`);
+				// The card names every model; the agent's copy names none the user's settings turned off.
+				record({
+					state: "incomplete",
+					reason: `${NO_REVIEWER}: ${slot!.reason ?? "primary and fallback unavailable"}`,
+					...(slot!.agentReason ? { agentReason: `${NO_REVIEWER}: ${slot!.agentReason}` } : {}),
+					at: env.now,
+				});
+				extra.push(`The ${phase} review is INCOMPLETE: no reviewer can run (${slot!.agentReason ?? slot!.reason ?? "primary and fallback unavailable"}). Do not ask the user for a model; continue the work and say in your report that the ${phase} review could not run.`);
 				return;
 			}
 			record({ state: "running", reason, model: workerLine(slot!.use!), at: env.now });
@@ -1385,6 +1397,10 @@ function normBlocker(v: unknown): AlignBlocker | undefined {
 function normReviewEntry(v: unknown): AlignReviewEntry | undefined {
 	if (!isRecord(v) || !(ALIGN_REVIEW_STATES as readonly unknown[]).includes(v.state) || !nonEmpty(v.reason) || !str(v.at)) return undefined;
 	const e: AlignReviewEntry = { state: v.state as AlignReviewState, reason: v.reason, at: v.at };
+	if (v.agentReason !== undefined) {
+		if (!nonEmpty(v.agentReason)) return undefined;
+		e.agentReason = v.agentReason;
+	}
 	if (v.model !== undefined) {
 		if (!nonEmpty(v.model)) return undefined;
 		e.model = v.model;
@@ -1565,9 +1581,25 @@ export function docLine(doc: AlignDocument): string {
 	return `${doc.id} "${doc.title}" · ${alignStatusWord(alignStatus(doc))} · ${openText(doc)}`;
 }
 
-/** "Implementation review: 2 blocking", "Plan reviewed · 1 constraint added", …: one phase's verdict line, as the card reads it. */
-export function reviewVerdictLine(phase: AlignReviewPhase, entry: AlignReviewEntry): string {
+/** What Sova records when neither reviewer can run; its detail is the route's reason. */
+const NO_REVIEWER = "no reviewer can run";
+
+/**
+ * A review entry's reason as the agent reads it: its agentReason, else its reason, except that a "no reviewer can run"
+ * entry recorded before agentReason existed drops its detail, which may name a model the user's settings turned off.
+ */
+export function agentReviewReason(entry: AlignReviewEntry): string {
+	if (entry.agentReason !== undefined) return entry.agentReason;
+	return entry.state === "incomplete" && entry.reason.startsWith(`${NO_REVIEWER}:`) ? NO_REVIEWER : entry.reason;
+}
+
+/**
+ * "Implementation review: 2 blocking", "Plan reviewed · 1 constraint added", …: one phase's verdict line, as the card
+ * reads it; `forAgent`: with the agent's reason (agentReviewReason), for what the agent reads.
+ */
+export function reviewVerdictLine(phase: AlignReviewPhase, entry0: AlignReviewEntry, forAgent = false): string {
 	const Phase = reviewPhaseName(phase);
+	const entry = forAgent ? { ...entry0, reason: agentReviewReason(entry0) } : entry0;
 	switch (entry.state) {
 		case "skipped":
 			return `${Phase} review skipped: ${entry.reason}`;
@@ -1586,13 +1618,14 @@ export function reviewVerdictLine(phase: AlignReviewPhase, entry: AlignReviewEnt
 	}
 }
 
-/** The record as text lines: each phase's verdict (with the model), then each open blocker and its check. Empty without one. */
-export function reviewLines(doc: Pick<AlignDocument, "review">): string[] {
+/** The record as text lines: each phase's verdict (with the model), then each open blocker and its check. Empty without one.
+    `forAgent`: the agent's reasons (the echo and the hidden note); the TUI's card reads the user's. */
+export function reviewLines(doc: Pick<AlignDocument, "review">, forAgent = false): string[] {
 	const out: string[] = [];
 	for (const phase of ALIGN_REVIEW_PHASES) {
 		const entry = doc.review?.[phase];
 		if (!entry) continue;
-		out.push(`${reviewVerdictLine(phase, entry)}${entry.model ? ` (${entry.model})` : ""}`);
+		out.push(`${reviewVerdictLine(phase, entry, forAgent)}${entry.model ? ` (${entry.model})` : ""}`);
 		for (const b of entry.blockers ?? []) if (!b.closed) out.push(`  ${reviewPhaseName(phase).toLowerCase()} ${b.id} open: ${b.title} — check: ${b.check}`);
 	}
 	return out;
@@ -1615,7 +1648,7 @@ function echoLines(docs: readonly AlignDocument[], id: string, line: string): st
 	const head = `${docLine(doc)} · v${doc.rev}${line ? ` · ${line}` : ""}`;
 	const out = [head, ...openQuestionsOf(doc).map(questionLine)];
 	if (doc.phase === "dropped" && doc.droppedWhy) out.push(`  dropped: ${doc.droppedWhy}`);
-	out.push(...reviewLines(doc).map((l) => `  ${l}`));
+	out.push(...reviewLines(doc, true).map((l) => `  ${l}`));
 	return [...out, ...otherDocsLine(docs, id)];
 }
 
@@ -1647,7 +1680,7 @@ export function alignStateNote(docs: readonly AlignDocument[], afterCompaction =
 			else if (afterCompaction) lines.push(`  ${q.id} ${q.topic}: dropped — ${oneLine(q.dropped!.why)}`);
 		}
 		if (alignStatus(doc) === "implementing") lines.push("  (implementing: set status done when the work is finished and verified)");
-		lines.push(...reviewLines(doc).map((l) => `  ${l}`));
+		lines.push(...reviewLines(doc, true).map((l) => `  ${l}`));
 	}
 	return lines.join("\n");
 }
@@ -1708,8 +1741,8 @@ export function changeLine(changes: readonly AlignChange[]): string {
 	return parts.join(" · ");
 }
 
-/** The whole document as markdown: `get`, `/align export`, the TUI viewer. */
-export function toMarkdown(doc: AlignDocument): string {
+/** The whole document as markdown: `get` (`forAgent`: the agent's review reasons), `/align export`, the TUI viewer. */
+export function toMarkdown(doc: AlignDocument, forAgent = false): string {
 	const style = doc.style ? ` · ${ALIGN_DOC_STYLE_LABELS[doc.style]} style` : "";
 	const out = [`## ${doc.id}: ${doc.title}`, "", `_${doc.summary}_`, "", `Status: ${alignStatusWord(alignStatus(doc))} · ${openText(doc)} · v${doc.rev}${style}`];
 	if (doc.visual) out.push("", ...visualMarkdown(doc.visual));
@@ -1740,7 +1773,7 @@ export function toMarkdown(doc: AlignDocument): string {
 		for (const phase of ALIGN_REVIEW_PHASES) {
 			const entry = doc.review[phase];
 			if (!entry) continue;
-			out.push("", `- ${reviewVerdictLine(phase, entry)}${entry.model ? ` (${entry.model})` : ""}`);
+			out.push("", `- ${reviewVerdictLine(phase, entry, forAgent)}${entry.model ? ` (${entry.model})` : ""}`);
 			for (const b of entry.blockers ?? [])
 				out.push(`  - ${b.id}: ${b.title} — check: ${b.check}${b.closed ? ` — closed by ${b.closed.by}: ${b.closed.evidence}` : " — open"}`);
 		}

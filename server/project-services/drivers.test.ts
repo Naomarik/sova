@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import { DetachedDriver, parseShow, parseShowMany, parseUsUtc, RESTART_BURST, RESTART_SEC, SLICE, STABLE_RUN_SEC, startLimitIntervalSec, sliceCgroupPath, SystemdDriver, systemdRunArgv, unitCgroupPids, userManagerCgroup, type Exec } from "./drivers";
 import type { ProcEntry, ProcTable } from "./proctable";
+import { idleCounters } from "../idle-readout";
 
 process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), "sova-drivers-"));
 after(() => rmSync(process.env.PI_CODING_AGENT_DIR!, { recursive: true, force: true }));
@@ -12,7 +13,7 @@ after(() => rmSync(process.env.PI_CODING_AGENT_DIR!, { recursive: true, force: t
 test("systemd-run argv: a transient user unit in the services slice, env sorted, argv after --", () => {
   const a = systemdRunArgv({ unit: "sova-svc-abc123-p-1-web", argv: ["node", "server.js", "--port", "4010"], cwd: "/w", env: { B: "2", A: "x y" } });
   // No --collect: a service that gave up stays loaded as failed (start-limit-hit), so a server restart still sees it.
-  assert.deepEqual(a.slice(0, 6), ["--user", "--unit=sova-svc-abc123-p-1-web", "--slice=sova-services.slice", "--quiet", "--working-directory=/w", "--property=StandardInput=null"]);
+  assert.deepEqual(a.slice(0, 6), ["--user", "--unit=sova-svc-abc123-p-1-web", "--slice=sova-agents-services.slice", "--quiet", "--working-directory=/w", "--property=StandardInput=null"]);
   assert.ok(a.includes("--property=KillMode=mixed") && a.includes("--property=Restart=on-failure"));
   assert.ok(a.includes("--property=RestartSec=2") && a.includes("--property=StartLimitIntervalSec=310") && a.includes("--property=StartLimitBurst=5"), "its own start limit, sized from RestartSec and the stable run");
   assert.ok(a.indexOf("--setenv=A=x y") < a.indexOf("--setenv=B=2"), "env in a fixed order");
@@ -195,6 +196,141 @@ test("detached: a recorded pid now someone else's (another start) is never signa
   process.kill = realKill;
 });
 
+test("detached, where reading the table runs a program (ps, off Linux): status, start, stop and the restart watch read it through looks that don't block", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-detached-look-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const procs = join(root, "procs");
+  mkdirSync(procs, { recursive: true });
+  const record = (unit: string, pid: number, start = "S0") =>
+    writeFileSync(join(procs, `${unit}.json`), JSON.stringify({ pid, start, clock: "ps", argv: ["true"], cwd: root, env: {}, at: "" }));
+  let entries: ProcEntry[] = [{ pid: 6000, ppid: 1, pgid: 6000, sid: null, zombie: false }];
+  const starts = new Map([[6000, "S0"]]);
+  const looks: (number[] | undefined)[] = [];
+  const blocking = () => assert.fail("a synchronous read of a table that runs a program");
+  const table: ProcTable = {
+    kind: "ps",
+    get sessions(): boolean {
+      return blocking();
+    },
+    list: blocking,
+    get: blocking,
+    startOf: blocking,
+    look: async (pids) => {
+      looks.push(pids);
+      const now = entries.filter((e) => !pids || pids.includes(e.pid));
+      return { kind: "ps", sessions: false, list: () => now, get: (pid) => now.find((e) => e.pid === pid) ?? null, startOf: (pid) => (now.some((e) => e.pid === pid) ? (starts.get(pid) ?? null) : null) };
+    },
+  };
+  const sent: [number, string][] = [];
+  const realKill = process.kill;
+  process.kill = ((pid: number, sig: NodeJS.Signals) => {
+    sent.push([pid, sig]);
+    entries = entries.filter((e) => e.pid !== pid);
+    return true;
+  }) as typeof process.kill;
+  try {
+    const d = new DetachedDriver(200, { table, procsDir: () => procs, logsDir: () => join(root, "logs"), restart: true });
+    record("u", 6000);
+    assert.deepEqual(await d.status("u"), { state: "active", pid: 6000 });
+    assert.deepEqual(looks.at(-1), [6000], "a status looks at the recorded pid alone");
+    starts.set(6000, "S9");
+    assert.equal((await d.status("u")).state === "active", false, "a later process on the pid is not the unit");
+    starts.set(6000, "S0");
+    await d.start({ unit: "u", argv: ["true"], cwd: root, env: {} });
+    assert.deepEqual(await d.tick(), [], "the watch: the live unit is left as it is");
+    await d.stop("u");
+    assert.deepEqual(sent, [[6000, "SIGTERM"]]);
+    assert.ok(looks.some((p) => p === undefined), "a stop's members come from a look at the whole table");
+  } finally {
+    process.kill = realKill;
+  }
+});
+
+test("detached: a look ps could not read is never every process gone: the decision reads the table itself", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-detached-failed-look-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const procs = join(root, "procs");
+  mkdirSync(procs, { recursive: true });
+  writeFileSync(join(procs, "u.json"), JSON.stringify({ pid: 6100, start: "S0", clock: "ps", argv: ["true"], cwd: root, env: {}, at: "" }));
+  let entries: ProcEntry[] = [{ pid: 6100, ppid: 1, pgid: 6100, sid: null, zombie: false }];
+  const table: ProcTable = {
+    kind: "ps",
+    sessions: false,
+    list: () => entries,
+    get: (pid) => entries.find((e) => e.pid === pid) ?? null,
+    startOf: (pid) => (entries.some((e) => e.pid === pid) ? "S0" : null),
+    look: () => Promise.reject(new Error("ps could not be read (exit 1: ps: process id too large: 999999)")),
+  };
+  const sent: [number, string][] = [];
+  const realKill = process.kill;
+  process.kill = ((pid: number, sig: NodeJS.Signals) => {
+    sent.push([pid, sig]);
+    entries = entries.filter((e) => e.pid !== pid);
+    return true;
+  }) as typeof process.kill;
+  try {
+    const d = new DetachedDriver(200, { table, procsDir: () => procs, logsDir: () => join(root, "logs"), restart: true });
+    assert.deepEqual(await d.status("u"), { state: "active", pid: 6100 }, "a live unit stays active");
+    assert.deepEqual(await d.tick(), [], "the watch starts no second copy");
+    await d.stop("u");
+    assert.deepEqual(sent, [[6100, "SIGTERM"]], "a stop still finds the unit's processes");
+  } finally {
+    process.kill = realKill;
+  }
+});
+
+test("detached: a stop or a start of a unit while the restart watch's look of it runs is left to stand: the watch starts nothing", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-detached-race-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const procs = join(root, "procs");
+  mkdirSync(procs, { recursive: true });
+  // A dead unit due a restart now (restartMs 0); its program never runs, whatever the watch does.
+  const record = (pid: number) =>
+    writeFileSync(join(procs, "u.json"), JSON.stringify({ pid, start: "S0", clock: "ps", argv: ["/nonexistent/sova-never-run"], cwd: root, env: {}, at: "" }));
+  let hold: Promise<void> | null = null;
+  let entered: () => void = () => {};
+  const empty: ProcTable = { kind: "ps", sessions: false, list: () => [], get: () => null, startOf: () => null };
+  const table: ProcTable = {
+    ...empty,
+    look: async () => {
+      const h = hold;
+      hold = null; // only the watch's first look waits
+      if (h) {
+        entered();
+        await h;
+      }
+      return empty;
+    },
+  };
+  const d = new DetachedDriver(200, { table, procsDir: () => procs, logsDir: () => join(root, "logs"), restart: true, restartMs: 0 });
+  /** Hold the next look; resolves once the watch is inside it, with its release. */
+  const held = (): { inside: Promise<void>; release: () => void } => {
+    let release!: () => void;
+    hold = new Promise<void>((r) => (release = r));
+    const inside = new Promise<void>((r) => (entered = r));
+    return { inside, release };
+  };
+
+  record(6000);
+  let h = held();
+  const pass = d.tick();
+  await h.inside;
+  await d.stop("u");
+  assert.equal(existsSync(join(procs, "u.json")), false, "the stop removed the record");
+  h.release();
+  assert.deepEqual(await pass, [], "the watch started nothing after the stop");
+  assert.equal(existsSync(join(procs, "u.json")), false);
+
+  record(6000);
+  h = held();
+  const again = d.tick();
+  await h.inside;
+  record(6001); // a start meanwhile wrote its own record
+  h.release();
+  assert.deepEqual(await again, [], "no second copy beside the start's");
+  assert.match(readFileSync(join(procs, "u.json"), "utf8"), /"pid":6001/);
+});
+
 test("detached, with session ids: a process in the session of a recorded pid now someone else's is not the unit's", () => {
   const root = mkdtempSync(join(tmpdir(), "sova-detached-own-"));
   after(() => rmSync(root, { recursive: true, force: true }));
@@ -213,16 +349,51 @@ test("detached, with session ids: a process in the session of a recorded pid now
   assert.equal(d.owns("u", 7001), true, "the unit's own");
 });
 
+test("detached: a unit's record unchanged since the last read is never read again (one stat a look); a rewrite or removal is seen at the next look", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-detached-memo-"));
+  after(() => rmSync(root, { recursive: true, force: true }));
+  const procs = join(root, "procs");
+  mkdirSync(procs, { recursive: true });
+  const file = join(procs, "u.json");
+  // Written whole by a rename, as the driver writes it.
+  const write = (pid: number) => {
+    writeFileSync(`${file}.tmp`, JSON.stringify({ pid, start: "S0", clock: "procfs", argv: ["true"], cwd: root, env: { BIG: "x".repeat(4000) }, at: "" }));
+    renameSync(`${file}.tmp`, file);
+  };
+  write(7000);
+  const entries: ProcEntry[] = [7000, 7100].map((pid) => ({ pid, ppid: 1, pgid: pid, sid: pid, zombie: false }));
+  const table: ProcTable = { kind: "procfs", sessions: true, list: () => entries, get: (pid) => entries.find((e) => e.pid === pid) ?? null, startOf: () => "S0" };
+  const d = new DetachedDriver(200, { table, procsDir: () => procs, logsDir: () => join(root, "logs") });
+  const reads = () => idleCounters().reads["detached unit records"]?.count ?? 0;
+  const r0 = reads();
+  // A supervisor's 30 passes over the chat (its own look, and the driver's status every 15th).
+  for (let i = 0; i < 30; i++) {
+    assert.equal(d.owns("u", 7000), true);
+    if (i % 15 === 0) assert.equal((await d.status("u")).pid, 7000);
+  }
+  assert.equal(reads() - r0, 1, "read once");
+  write(7100);
+  assert.equal(d.owns("u", 7000), false, "the rewrite is seen at once");
+  assert.equal((await d.status("u")).pid, 7100);
+  assert.equal(reads() - r0, 2);
+  rmSync(file);
+  assert.equal((await d.status("u")).state, "missing", "a removed record is gone at once");
+  write(7000);
+  assert.equal(d.owns("u", 7000), true);
+  assert.equal(reads() - r0, 3);
+});
+
 test("sliceCgroupPath: a dash in a slice's name is a level, as systemd nests it", () => {
   assert.equal(sliceCgroupPath("sova-services.slice"), "sova.slice/sova-services.slice");
-  assert.equal(sliceCgroupPath(SLICE), "sova.slice/sova-services.slice");
+  assert.equal(sliceCgroupPath("sova-agents-services.slice"), "sova.slice/sova-agents.slice/sova-agents-services.slice");
+  assert.equal(sliceCgroupPath(SLICE), "sova.slice/sova-agents.slice/sova-agents-services.slice");
   assert.equal(sliceCgroupPath("app.slice"), "app.slice");
   assert.equal(sliceCgroupPath("a-b-c.slice"), "a.slice/a-b.slice/a-b-c.slice");
   assert.equal(sliceCgroupPath("-.slice"), "");
   assert.equal(sliceCgroupPath(""), "");
 });
 
-test("unitCgroupPids: a services-slice unit is found where systemd puts it (sova.slice/sova-services.slice), not in a flat sova-services.slice", () => {
+test("unitCgroupPids: a services-slice unit is found where systemd puts it (sova.slice/sova-agents.slice/sova-agents-services.slice), not in a flat one", () => {
   const root = mkdtempSync(join(tmpdir(), "sova-cgroup-"));
   try {
     const manager = join(root, "user.slice", "user-1000.slice", "user@1000.service");
@@ -231,11 +402,17 @@ test("unitCgroupPids: a services-slice unit is found where systemd puts it (sova
     assert.equal(userManagerCgroup(1000, root), manager);
     assert.equal(userManagerCgroup(1001, root), null, "no manager for that user");
     const unit = "sova-svc-abc123-p-1-web.service";
-    const nested = join(manager, "sova.slice", "sova-services.slice", unit);
+    const nested = join(manager, "sova.slice", "sova-agents.slice", "sova-agents-services.slice", unit);
     mkdirSync(nested, { recursive: true });
     writeFileSync(join(nested, "cgroup.procs"), "4242\n4243\n\n");
     assert.deepEqual(unitCgroupPids(unit, manager), [4242, 4243]);
-    // The old, wrong place alone finds nothing: a flat sova-services.slice is not where systemd puts it.
+    // A unit of an earlier server, still in the ceiling's old services leaf, is found there too.
+    const old = join(manager, "sova.slice", "sova-services.slice", unit);
+    mkdirSync(old, { recursive: true });
+    writeFileSync(join(old, "cgroup.procs"), "99\n");
+    rmSync(nested, { recursive: true, force: true });
+    assert.deepEqual(unitCgroupPids(unit, manager), [99], "the legacy services leaf is read as well");
+    // The old, wrong place alone finds nothing: a flat slice is not where systemd puts it.
     const flat = join(root, "flat", "user@1000.service");
     mkdirSync(join(flat, "sova-services.slice", unit), { recursive: true });
     writeFileSync(join(flat, "sova-services.slice", unit, "cgroup.procs"), "77\n");

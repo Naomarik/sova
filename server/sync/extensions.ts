@@ -54,6 +54,9 @@ export interface ExtensionSyncOptions {
 
 type Stored = Record<string, { at: number; entries: ExtensionEntry[] }>;
 
+/** After the manifest's watch starts, when the list is compared with the one read before it. */
+const SETTLE_CHECKS_MS = [50, 500];
+
 const isDir = (p: string | undefined) => {
   if (!p) return false;
   try {
@@ -152,6 +155,7 @@ export class ExtensionSync {
 
   private watcher: FSWatcher | null = null;
   private debounce: NodeJS.Timeout | undefined;
+  private settles: NodeJS.Timeout[] = [];
 
   /**
    * Watch this host's manifest (its folder: editors and installers replace files) and push the
@@ -160,16 +164,34 @@ export class ExtensionSync {
   start(manifestPath: string, debounceMs = 500): void {
     if (this.watcher) return;
     const name = basename(manifestPath);
+    const listed = () => JSON.stringify(this.published().entries);
+    let seen = listed();
+    const changed = () => {
+      clearTimeout(this.debounce);
+      this.debounce = setTimeout(() => {
+        seen = listed();
+        void this.notifyAll();
+      }, debounceMs);
+      this.debounce.unref?.();
+    };
     try {
       this.watcher = watch(dirname(manifestPath), { persistent: false }, (_e, f) => {
         if (f !== null && f !== name) return;
-        clearTimeout(this.debounce);
-        this.debounce = setTimeout(() => void this.notifyAll(), debounceMs);
-        this.debounce.unref?.();
+        changed();
       });
       this.watcher.on("error", () => {});
     } catch {
       this.watcher = null; // no folder yet: peer-up and the reconcile still carry changes
+      return;
+    }
+    // A new watch isn't live at once (on macOS, FSEvents misses writes in its first moments): an
+    // edit made meanwhile is told from the list read before watching, and pushed as any other.
+    for (const ms of SETTLE_CHECKS_MS) {
+      const t = setTimeout(() => {
+        if (this.watcher && listed() !== seen) changed();
+      }, ms);
+      t.unref?.();
+      this.settles.push(t);
     }
   }
 
@@ -177,6 +199,7 @@ export class ExtensionSync {
     this.watcher?.close();
     this.watcher = null;
     clearTimeout(this.debounce);
+    for (const t of this.settles.splice(0)) clearTimeout(t);
   }
 
   async syncAll(): Promise<void> {

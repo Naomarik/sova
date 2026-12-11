@@ -311,6 +311,7 @@ test("startIngress: not routed binds nothing; routed never binds loopback or a w
   setting = { version: 1, route: "off" };
   await ingress.startIngress();
   assert.equal(ingress.ingressInfo(), null);
+  assert.equal(ingress.ingressRecheckArmed(), false, "not routed: no peers poll");
   ingress.stopIngress();
   const prev = process.env.SOVA_PEER_HOST;
   setting = VIA;
@@ -319,6 +320,7 @@ test("startIngress: not routed binds nothing; routed never binds loopback or a w
   console.warn = () => {};
   try {
     await ingress.startIngress();
+    assert.equal(ingress.ingressRecheckArmed(), true, "routed: the peers poll runs");
     const info = ingress.ingressInfo();
     for (const a of info?.addresses ?? []) assert.ok(!/^(127\.|::1$|0\.0\.0\.0$|::$)/.test(a), `bound ${a}`);
   } finally {
@@ -326,6 +328,64 @@ test("startIngress: not routed binds nothing; routed never binds loopback or a w
     console.warn = quiet;
     if (prev === undefined) delete process.env.SOVA_PEER_HOST;
     else process.env.SOVA_PEER_HOST = prev;
+  }
+});
+
+test("startIngress: a route written to the setting file by hand applies at once, with no poll while unrouted", async () => {
+  const { publicLinksFile } = await import("./public-links");
+  const { mkdirSync: mk, writeFileSync: wf } = await import("node:fs");
+  const { dirname: dn } = await import("node:path");
+  setting = { version: 1, route: "off" };
+  await ingress.startIngress();
+  const quiet = console.warn;
+  console.warn = () => {};
+  try {
+    assert.equal(ingress.ingressRecheckArmed(), false);
+    // The stand-in reads the route; the file's write is what the watch hears.
+    setting = VIA;
+    mk(dn(publicLinksFile()), { recursive: true });
+    wf(publicLinksFile(), JSON.stringify({ version: 1 }));
+    for (let i = 0; i < 300 && !ingress.ingressRecheckArmed(); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(ingress.ingressRecheckArmed(), true, "the hand-written route is applied: routed, the peers poll runs");
+    // Sova's own writes (a verified time, the last known address) leave the route as it was: no re-apply, no loop.
+    const applied = ingress.ingressApplies;
+    for (let i = 0; i < 3; i++) {
+      wf(publicLinksFile(), JSON.stringify({ version: 1, verifiedAt: i }));
+      await new Promise((r) => setTimeout(r, 150));
+    }
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(ingress.ingressApplies, applied, "writes that keep the route re-apply nothing");
+    setting = { version: 1, route: "off" };
+    wf(publicLinksFile(), JSON.stringify({ version: 1, route: "off" }));
+    for (let i = 0; i < 300 && ingress.ingressRecheckArmed(); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(ingress.ingressRecheckArmed(), false, "and cleared by hand, it stops");
+  } finally {
+    ingress.stopIngress();
+    console.warn = quiet;
+  }
+});
+
+test("startIngress: a lost watch of the setting's folder comes back by itself; a route written meanwhile applies then", async () => {
+  const { publicLinksFile } = await import("./public-links");
+  const { failFolderWatchesForTest, setFolderRearmForTest } = await import("./folder-follow");
+  const { dirname: dn } = await import("node:path");
+  setting = { version: 1, route: "off" };
+  setFolderRearmForTest(50);
+  await ingress.startIngress();
+  const quiet = console.warn;
+  console.warn = () => {};
+  try {
+    assert.equal(ingress.ingressRecheckArmed(), false);
+    failFolderWatchesForTest(dn(publicLinksFile()));
+    setting = VIA;
+    mkdirSync(dn(publicLinksFile()), { recursive: true });
+    writeFileSync(publicLinksFile(), JSON.stringify({ version: 1 }));
+    for (let i = 0; i < 300 && !ingress.ingressRecheckArmed(); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(ingress.ingressRecheckArmed(), true, "the route written while the watch was lost applies once it stands again");
+  } finally {
+    ingress.stopIngress();
+    setFolderRearmForTest(null);
+    console.warn = quiet;
   }
 });
 

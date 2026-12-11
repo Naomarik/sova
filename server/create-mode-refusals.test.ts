@@ -15,6 +15,7 @@ import { codingModeChoice, codingModeSwitch, hostDefaultMode } from "./project-c
 import { parseConfigure } from "./sessions-configure";
 import { CREATE_INSTRUCTIONS } from "../pi-config/extensions/mode/create/guide.ts";
 import { buildDelegateAlignBridge, buildDelegatePrompt, composePrompt, DEFAULT_ROUTES } from "../pi-config/extensions/mode/prompt.ts";
+import { foldToolNames } from "../pi-config/extensions/mode/slim-tools.ts";
 
 const dir = mkdtempSync(join(tmpdir(), "create-mode-"));
 after(() => rmSync(dir, { recursive: true, force: true }));
@@ -72,7 +73,8 @@ describe("a chat's switch", () => {
 describe("the prompt", () => {
   test("is Delegate's block, the align bridge, then Create's block, in that order; Delegate's own has no Create", () => {
     const create = composePrompt({ mode: "create", strict: false, minorModes: ["align"] }, DEFAULT_ROUTES)!;
-    const at = [buildDelegatePrompt(DEFAULT_ROUTES), buildDelegateAlignBridge(), CREATE_INSTRUCTIONS].map((block) => create.indexOf(block));
+    // A main chat's section names its folded helper tools (agent_ops, team_ops).
+    const at = [foldToolNames(buildDelegatePrompt(DEFAULT_ROUTES)), foldToolNames(buildDelegateAlignBridge()), CREATE_INSTRUCTIONS].map((block) => create.indexOf(block));
     assert.ok(at.every((i) => i >= 0), `all three are there: ${at}`);
     assert.deepEqual([...at].sort((a, b) => a - b), at);
     assert.ok(!composePrompt({ mode: "delegate", strict: false, minorModes: ["align"] }, DEFAULT_ROUTES)!.includes(CREATE_INSTRUCTIONS));

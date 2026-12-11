@@ -5,7 +5,8 @@ import { tmpdir } from "node:os";
 import { test } from "node:test";
 import { publishWakes, readWakeRecords, wakesCancelledBefore } from "../pi-config/extensions/subagents/wake-store.ts";
 import { cancelChatWakes } from "./wake-keeper-live";
-import { CONFIRM_MS, LEAD_MS, TRY_GAPS_MS, WakeKeeper, type WakeKeeperDeps, type WakeWorker } from "./wake-keeper";
+import { chatEndedUntold, CONFIRM_MS, LEAD_MS, onChatEndedUntold, TRY_GAPS_MS, WAKE_HOMES_PASS_MS, WakeHomes, WakeKeeper, wakeRecordsOf, type WakeKeeperDeps, type WakeWorker } from "./wake-keeper";
+import { idleCounters } from "./idle-readout";
 
 const PATH = "/sessions/chat.jsonl";
 
@@ -295,5 +296,171 @@ test("archiving cancels for good, its workers' nudges with it, ended workers inc
   assert.equal(wakesCancelledBefore(t.dir, "chat"), 777);
   assert.equal(wakesCancelledBefore(t.dir, "w1"), 777);
   assert.equal(wakesCancelledBefore(t.dir, "other"), 0);
+  t.cleanup();
+});
+
+test("a wakes folder is read again only when it changed: a record published, replaced or removed; a missing one costs nothing to parse", async () => {
+  const root = mkdtempSync(join(tmpdir(), "sova-wake-memo-"));
+  try {
+    const dir = join(root, "wakes");
+    const reads = () => idleCounters().reads["wake records"]?.count ?? 0;
+    const settle = () => new Promise((r) => setTimeout(r, 80));
+    const r0 = reads();
+    assert.deepEqual(wakeRecordsOf(dir), [], "missing: none");
+    assert.equal(reads(), r0, "and nothing read");
+    const store = { dir, sessionId: "chat", path: PATH };
+    publishWakes(store, "nudges", [{ id: "a", at: 1 }], 0);
+    await settle();
+    assert.deepEqual(wakeRecordsOf(dir).map((r) => r.items.map((i) => i.id)), [["a"]]);
+    const r1 = reads();
+    for (let i = 0; i < 3; i++) assert.deepEqual(wakeRecordsOf(dir), readWakeRecords(dir), "unchanged: the same records");
+    assert.equal(reads(), r1, "an unchanged folder is not read again");
+    publishWakes(store, "nudges", [{ id: "b", at: 2 }], 0);
+    await settle();
+    assert.deepEqual(wakeRecordsOf(dir).map((r) => r.items.map((i) => i.id)), [["b"]], "a replaced record is read");
+    publishWakes(store, "nudges", [], 0);
+    await settle();
+    assert.deepEqual(wakeRecordsOf(dir), [], "a removed one is gone");
+    publishWakes(store, "nudges", [{ id: "c", at: 3 }], 0);
+    assert.deepEqual(wakeRecordsOf(dir).map((r) => r.items.map((i) => i.id)), [["c"]], "read at once after its write");
+  } finally {
+    rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test("homes with no wakes cost nothing per tick: one counted pass, then only folders known to hold wakes; a wake written in any home still fires on time", async () => {
+  const { mkdirSync } = await import("node:fs");
+  const t = rig();
+  const homesRoot = join(t.root, "homes");
+  const homes = Array.from({ length: 200 }, (_, i) => join(homesRoot, `h${i}`));
+  for (const h of homes) mkdirSync(join(h, "sessions"), { recursive: true });
+  let stats = 0;
+  const exists = (dir: string) => {
+    stats++;
+    return existsSync(dir);
+  };
+  const index = new WakeHomes({ stateDir: () => t.dir, homes: () => homes, homeOf: (p) => (p.startsWith(homesRoot + "/") ? join(homesRoot, p.slice(homesRoot.length + 1).split("/")[0]!) : null), now: () => t.r.now, exists });
+  const keeper = new WakeKeeper({ ...t.deps, dirs: () => index.dirs() });
+  await keeper.tick();
+  assert.equal(stats, homes.length, "the first tick walks every home once");
+  stats = 0;
+  for (let i = 0; i < 5; i++) {
+    t.r.now += 10_000;
+    await keeper.tick();
+  }
+  assert.equal(stats, 0, "later ticks walk no home: the cost doesn't grow with the chats");
+  // A chat in home 137 schedules a nudge and settles: its event names its session file.
+  const home = homes[137]!;
+  const path = join(home, "sessions", "c.jsonl");
+  put(join(home, "wakes"), [{ id: "n1", at: t.r.now + 1000 }], { path, id: "c137" });
+  index.note(path);
+  assert.equal(stats, 1, "one stat for the chat that told");
+  t.r.now += 1000;
+  await keeper.tick();
+  assert.deepEqual(t.r.calls, [`open ${path}`], "its wake fires on time");
+  // A chat whose process died: the death tells of its home (chat-host's died → chatEndedUntold), no pass.
+  const crashed = homes[99]!;
+  const crashedPath = join(crashed, "sessions", "x.jsonl");
+  put(join(crashed, "wakes"), [{ id: "nx", at: t.r.now + 1000 }], { path: crashedPath, id: "c99" });
+  const off = onChatEndedUntold((p) => index.note(p));
+  chatEndedUntold(crashedPath);
+  off();
+  t.r.now += 1000;
+  await keeper.tick();
+  assert.ok(t.r.calls.includes(`open ${crashedPath}`), "a crashed chat's wake fires on time");
+  // One nothing told of: found by the next full pass, which is counted.
+  const other = homes[42]!;
+  put(join(other, "wakes"), [{ id: "n2", at: t.r.now + WAKE_HOMES_PASS_MS }], { path: join(other, "sessions", "d.jsonl"), id: "c42" });
+  const passes = () => idleCounters().timers["wake keeper sweep"] ?? 0;
+  const p0 = passes();
+  t.r.now += WAKE_HOMES_PASS_MS;
+  await keeper.tick();
+  assert.equal(passes(), p0 + 1, "the safety pass is counted");
+  assert.ok(t.r.calls.includes(`open ${join(other, "sessions", "d.jsonl")}`), "and finds it");
+  // One this process wrote (a background job's end card for a closed chat): followed at once, no pass, no event.
+  const third = homes[7]!;
+  const thirdPath = join(third, "sessions", "e.jsonl");
+  put(join(third, "wakes"), [{ id: "n3", at: t.r.now + 1000 }], { path: thirdPath, id: "c7" });
+  index.follow(join(third, "wakes"));
+  t.r.now += 1000;
+  await keeper.tick();
+  assert.ok(t.r.calls.includes(`open ${thirdPath}`), "a folder this process wrote fires on time");
+  t.cleanup();
+});
+
+test("an empty wakes folder is skipped while no process of its home runs; a write any chat tells of, Sova's own, or one by a running chat that tells nothing (older code) still fires on time", async () => {
+  const { mkdirSync } = await import("node:fs");
+  const t = rig();
+  const homesRoot = join(t.root, "homes");
+  const homes = Array.from({ length: 30 }, (_, i) => join(homesRoot, `h${i}`));
+  for (const h of homes) mkdirSync(join(h, "wakes"), { recursive: true }); // each has a folder, none a record
+  const busy = new Set<string>();
+  const homeOf = (p: string) => (p.startsWith(homesRoot + "/") ? join(homesRoot, p.slice(homesRoot.length + 1).split("/")[0]!) : null);
+  const index = new WakeHomes({ stateDir: () => t.dir, homes: () => homes, homeOf, now: () => t.r.now, busy: () => busy });
+  const keeper = new WakeKeeper({ ...t.deps, dirs: () => index.dirs(), swept: (d, n) => index.swept(d, n) });
+  const checks = () => idleCounters().reads["wake folders checked"]?.count ?? 0;
+  const tick = async () => {
+    const c0 = checks();
+    await keeper.tick();
+    return checks() - c0;
+  };
+  // A running chat's home (its process may be on older code, which tells nothing of a write).
+  const runningHome = homes[3]!;
+  busy.add(join(runningHome, "wakes"));
+  assert.equal(await tick(), homes.length + 1, "the pass's tick reads every home's folder once, and the state root's");
+  for (let i = 0; i < 3; i++) {
+    t.r.now += 10_000;
+    assert.equal(await tick(), 2, "then only the state root's and the running chat's home: the empty idle folders cost nothing");
+  }
+  // The running chat writes a nudge and tells nothing: found at the next tick, as today.
+  const runningPath = join(runningHome, "sessions", "r.jsonl");
+  put(join(runningHome, "wakes"), [{ id: "r1", at: t.r.now + LEAD_MS + 10_000 }], { path: runningPath, id: "c3" });
+  busy.clear(); // then its process ends, unheard (no close, no death told)
+  t.r.now += 10_000;
+  await keeper.tick();
+  assert.deepEqual(t.r.calls, [`open ${runningPath}`], "its nudge fires on time");
+
+  // A chat of a skipped home starts (a process on older code): its folder is followed again at the next tick.
+  const oldHome = homes[11]!;
+  const oldPath = join(oldHome, "sessions", "o.jsonl");
+  busy.add(join(oldHome, "wakes"));
+  t.r.now += 10_000;
+  await keeper.tick();
+  put(join(oldHome, "wakes"), [{ id: "o1", at: t.r.now + 1000 }], { path: oldPath, id: "c11" });
+  busy.clear();
+  t.r.now += 1000;
+  await keeper.tick();
+  assert.ok(t.r.calls.includes(`open ${oldPath}`), "an older chat's silent write in a skipped home fires on time");
+
+  // A chat that tells of its write (its wakes event, a settle, a close): followed at once.
+  const toldHome = homes[20]!;
+  const toldPath = join(toldHome, "sessions", "n.jsonl");
+  put(join(toldHome, "wakes"), [{ id: "n1", at: t.r.now + 1000 }], { path: toldPath, id: "c20" });
+  index.note(toldPath);
+  t.r.now += 1000;
+  await keeper.tick();
+  assert.ok(t.r.calls.includes(`open ${toldPath}`), "a told write in a skipped home fires on time");
+
+  // Sova's own write (a background job's end card): followed at once.
+  const jobHome = homes[25]!;
+  const jobPath = join(jobHome, "sessions", "j.jsonl");
+  put(join(jobHome, "wakes"), [{ id: "j1", at: t.r.now + 1000 }], { path: jobPath, id: "c25" });
+  index.follow(join(jobHome, "wakes"));
+  t.r.now += 1000;
+  await keeper.tick();
+  assert.ok(t.r.calls.includes(`open ${jobPath}`), "Sova's own write in a skipped home fires on time");
+  t.cleanup();
+});
+
+test("with no way to tell which homes have a process, no wakes folder is ever skipped", async () => {
+  const { mkdirSync } = await import("node:fs");
+  const t = rig();
+  const homes = Array.from({ length: 5 }, (_, i) => join(t.root, "homes", `h${i}`));
+  for (const h of homes) mkdirSync(join(h, "wakes"), { recursive: true });
+  const index = new WakeHomes({ stateDir: () => t.dir, homes: () => homes, homeOf: () => null, now: () => t.r.now });
+  const keeper = new WakeKeeper({ ...t.deps, dirs: () => index.dirs(), swept: (d, n) => index.swept(d, n) });
+  await keeper.tick();
+  t.r.now += 10_000;
+  assert.equal(index.dirs().length, homes.length + 1, "every folder still followed");
   t.cleanup();
 });

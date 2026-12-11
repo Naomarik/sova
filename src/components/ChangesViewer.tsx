@@ -706,7 +706,8 @@ function TreeItem(props: {
             <StatusMark status={r().file.status} />
             <span class="changes-row-name text-mono">{r().name}</span>
             <Show when={r().file.uncommitted}>
-              <span class="changes-uncommitted text-caption" title="Not committed yet: Land takes commits only">
+              <span class="chip chip-solid chip-warn changes-uncommitted" title="Not committed yet: Land takes commits only">
+                <i class="chip-dot" />
                 uncommitted
               </span>
             </Show>

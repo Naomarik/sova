@@ -8,6 +8,7 @@ rule here is the server's; where your words and Sova's facts disagree, Sova's fa
 | Yours | What for |
 |---|---|
 | `project_verbs` reads: `status`, `logs`, `doctor`, `merge.status`, `merge.logs`, `release.status`, `release.logs`, `deploy.status`, `deploy.logs` | the current state, every run's and trial's log |
+| `merge.history {since?, until?}`, `merge.events {entry?, run?, branch?, lines?, before?}` | the queue's past, read-only, for a **landing review** (`review.md`): `merge.history` is Sova's counted summary of a period (default the last 30 days; every number names its branches, entries and runs); `merge.events` is the event memory it counts from (an entry's, a run's, a branch's or the queue's, newest first; `before` a seq pages back) |
 | `merge.try {branch?, checks?}` | a **trial**: every merge check of your branch's head, plus its release checks that are new or changed (or named in `checks`), run in the merge copy, saving nothing (below) |
 | `deploy.check {ref: <your branch>}` | proves a deploy recipe offline: it parses, every program resolves, every host value and env credential is set on this host (by presence). Runs nothing on a target. At most 3 per change |
 | `create` / `up` / `apply` / `test` / `down` on your own worktree's copy, `conform {ref}` | measuring commands with the project's services running; proving a services change |
@@ -43,8 +44,9 @@ reaches the target any other way; a check that's red on the target alone holds n
 shown.
 
 **The run, per branch, in order:** copy (forced to the target's newest commit) → merge (a conflict
-goes to the merge thread's judgement) → `setup` steps on the merged tree → `install` when the branch
-changes one of its inputs → spec drafts made official (projects with a spec) → the required checks,
+goes to the merge thread's judgement, unless it lies wholly in the project's regenerated files: below) →
+`setup` steps on the merged tree → `install` when the branch changes one of its inputs → the
+regenerate step, only when the merge conflicted in regenerated files alone → spec drafts made official (projects with a spec) → the required checks,
 in declaration order, with the review beside them → reruns of a red check to place the blame →
 land (fast-forward + push, or publish the branch / open the request).
 
@@ -60,6 +62,21 @@ blocking). Can't be told (a rerun that ran no test): it waits for the user. A se
 the target too is the machine's: retried once, then the queue pauses. So a check must report what it
 ran (`SOVA_OUT`), and fail only for real.
 
+**Regenerated files** (`merge.regenerate`, read from the target's definition): files the project never
+writes by hand (a generated client, a schema dump, a built index) and the one command that rebuilds
+them. When every conflicted file of a landing (spec drafts aside) matches its `paths`, the queue takes
+the target's side of them, finishes the merge, runs `setup` and the install as usual, then the
+command with the conflicted paths, and goes on to the checks with the step "Regenerate conflicted
+files" and a landing note ("Conflicts in {n} generated files settled by regenerating them: …"). It
+keeps the result only when the command exits 0, nothing is left unmerged and nothing outside `paths`
+changed since setup and the install; the merge commit then holds every declared file as built (one
+that setup or the install rebuilt too, a codegen postinstall, included), so it is what the checks
+see. **A mixed conflict is never regenerated**: one hand-written file among the conflicted ones,
+or any failure, and the run takes the usual conflict path (the merge thread's judgement), with the
+step's log on the run. The queue knows nothing about particular files: the project names them, and
+the command is the project's own (usually a `.sova/bin/` script). A lockfile is never a regenerated
+file: the install runs offline, so `paths` matching an `install` input is refused.
+
 **Optional checks** run only when something adds them for a branch: the project's folder rules
 (`merge.rules`, which Sova applies itself at the start of every run, read from the branch being landed:
 shown as Triggered with the rule's reason), or the merge thread's judgement on top. A check worth running
@@ -72,7 +89,11 @@ calls for), never a usage error, or no trial of the project can pass.
 after a leak scan of what would be pushed with the project's private names. **Until the project's
 private names are set up, pushes are held** ("push held: private names not set up yet"): the merge
 thread asks the user for them through a branch's chat. Say so in your plan for a project that
-pushes.
+pushes. That is the default, **names and secrets**; the project's "Scan for private names and
+secrets" (`merge.scan`) can also be **secrets only** (no names looked for, nothing held for them) or
+**off** (no scan before a push or a request, and the run has no "Private names and secrets" step).
+The user sets it in Settings → Merge Queue, or asks you to write it in the project file; a choice
+saved on this computer wins over the file's.
 
 **Review.** With `merge.review`, a fresh read-only reviewer chat reads each branch with the kit
 while the checks run: `ok`, `notes` or `blocking` (the entry waits for the user).
@@ -99,8 +120,19 @@ trial and its run (`mr_…`) and goes on in the background.
   or changed** against the target's release section, or **named** in the trial's `checks`
   (`merge.try {checks: ["release-site"]}`); every other one is listed in the wake as "not run
   (unchanged release check; name it in checks to run it)". A
-  failed check is rerun once: a pass then is noted flaky. No install step, no spec land, no review,
+  failed check is rerun once: a pass then is noted flaky. No install step (but the one before the
+  regenerate command's rehearsal, below), no spec land, no review,
   no blame.
+- With `merge.regenerate`, after the setup steps and the offline install (`merge.install`, when
+  declared, so the command sees the packages the lockfile names, as on a landing) it runs the
+  command on the up-to-date copy with every
+  tracked file matching `paths` as its paths: it must exit 0 and **change nothing**, and the declared
+  files as built after setup, the install and the command must be the committed ones ("The regenerate
+  command changes {files} on an up-to-date copy", "… fails (exit n)", "… ran past its time limit
+  (n s)" or "{files} as committed differ from what setup, the install and the regenerate command
+  build" fails the trial). A command
+  that rewrites a file it was given differently each time (a timestamp, an unordered list) can't
+  settle a conflict: fix the command, never the check.
 - So a setup that changes what a release check depends on without changing the check itself (its
   script, a service it requires, a setup step) names that check for the trial. Never name every
   release check by habit: each can take up to 30 minutes and holds the merge copy.
@@ -127,7 +159,11 @@ trial and its run (`mr_…`) and goes on in the background.
   its diff changes the `services`, `merge`, `release` or `deploy` sections of `.sova/project.json`, or
   files of the release playbook folder; Land on it is refused ("This setup branch has no passing trial
   at {sha7}: run a trial of it first.") until a trial of its exact head passed. A newer commit needs
-  a new trial.
+  a new trial. The setup's other files (`.sova/bin/` scripts, everything under
+  `.sova/playbook-config/`, the review and request kits, a script a pipeline command runs) are listed
+  as the setup's own on the proposal, never "Outside the setup", but alone they need no trial: the
+  landing runs the branch's copy of them itself. A branch that only adds a conflict rule or a failure
+  hint to the merge thread's notes lands on Land like any branch.
 - A failed check is fixed on the branch (the command, a setup step, its time limit, a service it
   needs), committed, and tried again. A check that fails on the target as it is today is the
   project's own red: say so; never weaken or drop a check to make a trial pass without the user's

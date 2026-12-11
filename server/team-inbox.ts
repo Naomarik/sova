@@ -2,9 +2,10 @@
 // extension is the only writer of each member's `items.jsonl`; this server only folds those files,
 // with the extension's own fold (pi-config/extensions/subagents/inbox.ts, node builtins only), and
 // never writes, renames or compacts them.
-import { stat, readFile } from "node:fs/promises";
+import { stat } from "node:fs/promises";
 import { join } from "node:path";
-import { foldItemsText, isOpen, type InboxItem } from "../pi-config/extensions/subagents/inbox.ts";
+import { foldItemsLine, isOpen, type InboxItem } from "../pi-config/extensions/subagents/inbox.ts";
+import { AppendedFile } from "./appended-file";
 import { homeDirOf } from "./chat-homes/records";
 import type { TeamInboxBody, TeamInboxCounts, TeamInboxItemInfo, TeamInboxView, TeamInfo } from "../shared/protocol";
 
@@ -28,10 +29,21 @@ export function mailboxRootOf(agentDir: string, sessionId: string | null): strin
 }
 export const itemsFileOf = (root: string, teamId: string, workerId: string): string => join(root, teamId, workerId, "items.jsonl");
 
-/** The folded files, by path, kept while their size and mtime stay the same: the pane polls every
-    3 s and a busy team's file only grows. Bounded so a server that browses many sessions forgets. */
-const cache = new Map<string, { size: number; mtimeMs: number; ino: number; items: InboxItem[] }>();
+/** What one file's fold keeps between polls: its items map for appending into, the list it last answered,
+    and the stat it was read against (the same size, mtime and inode means nothing to read). */
+interface Cached {
+  file: AppendedFile;
+  items: Map<string, InboxItem>;
+  list: InboxItem[];
+  stamp: { dev: number; ino: number; size: number; mtimeMs: number };
+}
+/** The folded files, by path, kept while the file still starts and ends with what was folded: the pane
+    polls every 3 s and a busy team's file only grows, so a poll folds only the lines appended since its
+    last look (server/appended-file.ts), and a file that shrank or was replaced is folded whole again.
+    Bounded so a server that browses many sessions forgets. */
+const cache = new Map<string, Cached>();
 const CACHE_MAX = 256;
+const sameStat = (a: Cached["stamp"], b: Cached["stamp"]): boolean => a.dev === b.dev && a.ino === b.ino && a.size === b.size && a.mtimeMs === b.mtimeMs;
 
 /** One member's folded items, oldest id first; null when the member has no items file. Never throws:
     an unreadable file reads as none, a torn or unknown line is skipped by the fold. */
@@ -45,18 +57,33 @@ export async function readItems(file: string): Promise<InboxItem[] | null> {
   }
   if (!st.isFile()) return null;
   const hit = cache.get(file);
-  if (hit && hit.size === st.size && hit.mtimeMs === st.mtimeMs && hit.ino === st.ino) return hit.items;
-  let text: string;
+  // Nothing about the file moved: answer the list the last read made, without opening it.
+  if (hit && sameStat(hit.stamp, st)) {
+    cache.delete(file);
+    cache.set(file, hit);
+    return hit.list;
+  }
+  const fold: Cached = hit ?? {
+    file: new AppendedFile(),
+    items: new Map<string, InboxItem>(),
+    list: [],
+    stamp: { dev: st.dev, ino: st.ino, size: st.size, mtimeMs: st.mtimeMs },
+  };
   try {
-    text = await readFile(file, "utf8");
+    const read = await fold.file.read(file, (line) => foldItemsLine(fold.items, line), { onReset: () => fold.items.clear() });
+    // A torn last line is applied for this answer only as far as its ops go (they are idempotent: a
+    // later read folds the same line once it is newline-ended).
+    if (read.tail.trim()) foldItemsLine(fold.items, read.tail);
   } catch {
+    cache.delete(file);
     return null;
   }
-  const items = [...foldItemsText(text).values()];
+  fold.list = [...fold.items.values()];
+  fold.stamp = { dev: st.dev, ino: st.ino, size: st.size, mtimeMs: st.mtimeMs };
   cache.delete(file);
-  cache.set(file, { size: st.size, mtimeMs: st.mtimeMs, ino: st.ino, items });
+  cache.set(file, fold);
   if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value!);
-  return items;
+  return fold.list;
 }
 
 export function countsOf(items: InboxItem[]): TeamInboxCounts {

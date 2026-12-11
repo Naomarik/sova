@@ -26,9 +26,11 @@ export const outsideCardRowId = (cardId: string): string => `card:${cardId}`;
  * Cards raised from outside the chat (§chat.transcript-cards/raise-command), each placed after the
  * rows of the entry that was the transcript's last when it was raised (`after`; null: before every
  * row). One whose entry isn't on screen (above the rows loaded, or off this branch) stands by its
- * time instead: after every row older than it. Nothing moves once placed; the list never reorders.
+ * time instead: after every row older than it. Nothing moves once placed, with one exception: `rankOf` ranks cards
+ * raised at the same point (a chat's merge queue cards from one go-ahead), and those stand in rank order among the
+ * places they hold there (land order, which moves when a branch lands, is removed or is reordered).
  */
-export function placeOutsideCards<T extends { id: string; at?: string }, C extends { id: string; at: string; after?: string | null }>(items: readonly T[], cards: readonly C[], rowOf: (card: C) => T): T[] {
+export function placeOutsideCards<T extends { id: string; at?: string }, C extends { id: string; at: string; after?: string | null }>(items: readonly T[], cards: readonly C[], rowOf: (card: C) => T, rankOf?: (card: C) => number | null): T[] {
   if (!cards.length) return items as T[];
   const lastOfEntry = new Map<string, number>();
   items.forEach((it, i) => {
@@ -52,18 +54,33 @@ export function placeOutsideCards<T extends { id: string; at?: string }, C exten
     }
     return last;
   };
-  const after = new Map<number, T[]>();
+  const byPoint = new Map<number, C[]>();
   for (const card of [...cards].sort((a, b) => Date.parse(a.at) - Date.parse(b.at))) {
     const i = atIndex(card);
-    const list = after.get(i) ?? [];
-    list.push(rowOf(card));
-    after.set(i, list);
+    const list = byPoint.get(i) ?? [];
+    list.push(card);
+    byPoint.set(i, list);
   }
+  // Cards raised at one point that have a rank (a chat's merge queue cards, in land order) take the places those cards
+  // hold there, in rank order; every other card keeps its place.
+  const after = new Map<number, T[]>();
+  for (const [i, list] of byPoint) after.set(i, (rankOf ? inRankOrder(list, rankOf) : list).map(rowOf));
   const out: T[] = [...(after.get(-1) ?? [])];
   items.forEach((it, i) => {
     out.push(it);
     const rows = after.get(i);
     if (rows) out.push(...rows);
   });
+  return out;
+}
+
+/** The cards in place order, with the ranked ones permuted among their own places by rank (stable). */
+function inRankOrder<C>(list: readonly C[], rankOf: (card: C) => number | null): C[] {
+  const ranks = list.map(rankOf);
+  const slots = ranks.flatMap((r, i) => (r === null ? [] : [i]));
+  if (slots.length < 2) return [...list];
+  const sorted = [...slots].sort((a, b) => ranks[a]! - ranks[b]! || a - b);
+  const out = [...list];
+  slots.forEach((slot, k) => (out[slot] = list[sorted[k]!]!));
   return out;
 }

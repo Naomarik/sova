@@ -63,6 +63,26 @@ const textOf = (r: { error: boolean; content: Content }) => ({ error: r.error, t
 const run = async (shellPath: string | undefined, command: string) => textOf(await exec(shellPath, command));
 
 /**
+ * A run as the requirement reads it: the error flag and each stream's own lines, in order. pi's bash reads
+ * stdout and stderr on two pipes, so how the two interleave in its text is a race (seen: "one, error,
+ * three" and "one, three, error" from the same command, 2 in 25 runs); within one stream the order holds.
+ * `errLines` are the command's stderr lines, from a run with stdout discarded on its first line (line
+ * numbers kept); every other line is stdout's.
+ */
+const byStream = (r: { error: boolean; text: string }, errLines: string[]) => {
+  const left = [...errLines];
+  const out: string[] = [];
+  const err: string[] = [];
+  for (const line of r.text.split("\n")) {
+    const i = left.indexOf(line);
+    if (i >= 0) left.splice(i, 1), err.push(line);
+    else out.push(line);
+  }
+  return { error: r.error, out, err };
+};
+const stderrOf = async (shellPath: string | undefined, command: string) => (await run(shellPath, `exec >/dev/null; ${command}`)).text.split("\n");
+
+/**
  * The same call through the extension, as pi drives it: tool_call on the call's own arguments, the
  * tool, then tool_result. A chat that keeps jobs (a store, a unit prefix), with nothing left to keep.
  */
@@ -91,7 +111,12 @@ describe("background jobs: a marked call runs as the unmarked one", { skip: proc
       for (const c of COMMANDS) {
         const plain = await run(shell, c);
         const marked = await runMarked(shell, c);
-        assert.deepEqual(marked, plain, `marked ${JSON.stringify(c)}`);
+        const errLines = await stderrOf(shell, c);
+        assert.deepEqual(byStream(marked, errLines), byStream(plain, errLines), `marked ${JSON.stringify(c)}`);
+        if (c.includes("foo_not_a_command_zz")) {
+          const { out, err } = byStream(plain, errLines);
+          assert.deepEqual([out.filter((l) => /^(one|three)$/.test(l)), err.filter((l) => l.includes("foo_not_a_command_zz")).length], [["one", "three"], 1], "the streams are told apart");
+        }
       }
       const seen = await run(shell, markedCommand(`printenv ${JOB_CALL_ENV}`, "0123abcd"));
       assert.equal(seen.text.trim(), "0123abcd", "what the call starts carries its mark");

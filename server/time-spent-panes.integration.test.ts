@@ -6,7 +6,6 @@
 // SOVA_TIME_SPENT_DIST=<dir>: drive a build made elsewhere (by hand, to show a tree without the rule fails).
 // Chrome or Chromium must be installed (as the tour tests: nothing is downloaded).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { after, before, test } from "node:test";
@@ -14,23 +13,19 @@ import type { Browser, Page } from "playwright-core";
 import type { SessionGroup, SessionSummary } from "../shared/protocol";
 import { tourPngFixture } from "../shared/tour-fixtures";
 import { launchTourBrowser } from "./tours/browser";
-import { scratchRoot } from "./test-scratch";
+import { builtApp } from "./built-app.test.helper";
 
-const ROOT = join(import.meta.dirname, "..");
 const ORIGIN = "http://sova.test";
 const A = "/w/sessions/a.jsonl";
 const B = "/w/sessions/b.jsonl";
 const T0 = Date.now();
 const iso = (minAgo: number) => new Date(T0 - minAgo * 60_000).toISOString();
-let dist = "";
+// SOVA_TIME_SPENT_DIST=<dir>: drive a build made elsewhere.
+/** This tree's app, built once for every file that serves it (built-app.test.helper.ts). */
+const dist = process.env.SOVA_TIME_SPENT_DIST || (await builtApp());
 let browser: Browser;
 
 before(async () => {
-  dist = process.env.SOVA_TIME_SPENT_DIST || join(scratchRoot("sova-time-spent-"), "dist");
-  if (!process.env.SOVA_TIME_SPENT_DIST) {
-    const r = spawnSync(process.execPath.includes("bun") ? "node" : process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-  }
   browser = await launchTourBrowser();
 });
 after(async () => {

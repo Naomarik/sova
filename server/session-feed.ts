@@ -1,8 +1,10 @@
 import type { SessionFeedMessage, SessionMarks, SessionSummary } from "../shared/protocol";
 import { randomBytes } from "node:crypto";
-import { rowEntry, rowsDigest } from "../src/lib/summary-diff";
+import { archivedGlance, inOpenScope, rowEntry, rowsDigest } from "../src/lib/summary-diff";
 import { attentionChanged } from "./attention-memo";
-import { feedConnected, feedHeard, listInputsMoved } from "./list-generation";
+import { feedConnected, feedHeard, listGeneration, listInputsMoved } from "./list-generation";
+import { idlePeriod, noteTimerWork } from "./idle-readout";
+import { opTrack } from "./stall-recorder";
 
 /**
  * The session feed: WS /ws/watch?feed=sessions (shared/protocol.ts SessionFeedMessage). The server
@@ -155,6 +157,38 @@ export function listChanged(prev: ReadonlyMap<string, string>, next: ReadonlyMap
   return false;
 }
 
+/** A list read's answer: its body and the version whose diff finished before it. */
+export interface Snapshot<T> {
+  body: T;
+  epoch: string;
+  version: number;
+}
+
+/** What a snapshot read is asked with. */
+export interface SnapshotOptions {
+  /** The connection this read answers. One already given up (aborted) when its turn comes is dropped, never read for. */
+  signal?: AbortSignal;
+  /** Which list a read wants (§app.session-list/list-reads): asks waiting at a turn's start that name the same key
+      share that turn's one read; asks of different keys never do (a repeat read is never answered by a rebuild of
+      every row). None: the same as every other keyless ask. */
+  key?: string;
+  /** When the request arrived, stamped before the call (the route's stamp): the turn's read is made with the latest
+      arrival among the asks waiting for it, so it started after each of them asked. Default: now. */
+  arrived?: number;
+}
+
+/** A read waiting for the feed's next chain turn, which answers it from the turn's one read for its key. */
+interface PendingRead {
+  key: string;
+  /** When its request arrived (or the call, without one): the turn reads with the latest of these. */
+  arrived: number;
+  read: (arrived: number) => Promise<unknown>;
+  signal?: AbortSignal;
+  answer(body: unknown, version: { epoch: string; version: number }): void;
+  drop(): void;
+  fail(err: unknown): void;
+}
+
 /** A rows socket's label filter (server/session-labels.ts LabelPairs): equal filters, equal `key`. */
 export interface FeedLabelFilter {
   key: string;
@@ -195,10 +229,13 @@ export interface SessionFeedOptions {
   /** Frames a joining listener gets after its marks, when there is something to say (an extension's waiting mesh
       proposals, §mesh.lan/proposals): none at all otherwise. */
   joinFrames?: () => SessionFeedMessage[];
+  /** The list from the saved copy while it stands in after a start (sessions-index savedListing), else null: the
+      feed's first run then starts from it (§app.session-list/saved-listing). */
+  saved?: () => Promise<SessionSummary[] | null>;
 }
 
 /** Once a minute: re-diffs are change-driven, this only catches what no source tells of. */
-export const SAFETY_NET_MS = 60_000;
+export const SAFETY_NET_MS = idlePeriod(60_000);
 
 export class SessionFeed {
   private readonly clients = new Set<Send>();
@@ -232,6 +269,8 @@ export class SessionFeed {
   private unwatch: (() => void) | null = null;
   /** When the last re-diff started (the min gap counts from it). */
   private lastStart = 0;
+  /** The watch stays armed with no listener (watchAlways): it starts with the server, not with a first window. */
+  private always = false;
   /** Set while the feed itself announces a change, so its own announcement is no new change. */
   private announcing = false;
   /** Re-diffs run (tests, measurement). */
@@ -240,7 +279,16 @@ export class SessionFeed {
   private heard = 0;
   /** `stamps.now()` at the last signal: a list stamped no higher started before that signal. */
   private signal = 0;
-  private last: { heard: number; at: number; list: SessionSummary[] } | null = null;
+  private last: { heard: number; at: number; generation: number; list: SessionSummary[] } | null = null;
+  /** Reads waiting for the chain's next turn, and whether one is scheduled (snapshot). */
+  private reads: PendingRead[] = [];
+  private readsScheduled = false;
+  /** The base is the saved copy's list, not yet checked: joins and saved reads answer from it, and no comparison
+      runs but the one shared check (`checking`). */
+  private seeded: SessionSummary[] | null = null;
+  private checking: Promise<void> | null = null;
+  /** Checks of a seeded base run (tests, measurement). */
+  checks = 0;
   constructor(private readonly opts: SessionFeedOptions) {}
 
   get size(): number {
@@ -264,20 +312,17 @@ export class SessionFeed {
     this.joining++;
     if (!this.timer) {
       // A new run: a list read while no one listened (its version this run's 0 too) is never taken
-      // for this run's baseline, which may differ from it.
-      this.epochId = newEpoch();
+      // for this run's baseline, which may differ from it. A base seeded from the saved copy is this run's own.
+      if (!this.seeded) this.epochId = newEpoch();
       this.timer = setInterval(() => {
         this.checkDue = true;
-        // The safety net is for a change no source tells of: no list or row is kept past it.
-        listInputsMoved();
+        noteTimerWork("feed safety net");
+        // The safety net is for a change no source tells of: no kept list stands past it (nudge), and its build stats
+        // what a row reads from outside (session files, row stores), building again only the rows those moved.
         this.nudge(0);
       }, this.opts.intervalMs ?? SAFETY_NET_MS);
       this.timer.unref?.();
-      try {
-        this.unwatch = this.opts.watch?.(() => this.nudge()) ?? null;
-      } catch (err) {
-        console.warn("[session-feed] watch failed:", err instanceof Error ? err.message : String(err));
-      }
+      this.arm();
     }
     const held: SessionFeedMessage[] = [];
     this.held.add(held);
@@ -285,7 +330,8 @@ export class SessionFeed {
     if (filter) this.joiningFilters.add(filter);
     this.run(async () => {
       try {
-        await this.diff(true);
+        // After a start, a join takes the saved copy's list as it stands (one shared check follows), never a build of its own.
+        if (!(await this.seedFromSaved())) await opTrack("feed diff", () => this.diff(true));
       } finally {
         this.joining--;
         this.held.delete(held);
@@ -326,14 +372,15 @@ export class SessionFeed {
     const gap = this.lastStart + (this.opts.minGapMs ?? 1000) - Date.now();
     this.pending = setTimeout(() => {
       this.pending = null;
-      this.run(() => this.diff());
+      this.run(() => opTrack("feed diff", () => this.diff()));
     }, Math.max(delayMs, gap, 0));
     this.pending.unref?.();
   }
 
-  /** The last re-diff's list while nothing has signalled a change since it started and it is younger
-      than two safety nets (one renews it every period), else null: a timer that wants the list (the merge board) reads this
-      instead of building one while nothing changes. Never while no client listens. */
+  /** The last re-diff's list while nothing has signalled a change since it started (nor bumped the list generation,
+      which the feed's watch hears as a signal too) and it is younger than two safety nets (one renews it every
+      period), else null: a timer that wants the list (the merge board) reads this instead of building one while
+      nothing changes, and so does a window's repeat read (GET /api/sessions?again=1). Never while no client listens. */
   cleanList(now = Date.now()): Promise<SessionSummary[]> | null {
     const rows = this.cleanRows(now);
     return rows ? Promise.resolve([...rows]) : null;
@@ -342,7 +389,7 @@ export class SessionFeed {
   /** cleanList's rows themselves (the same array while it stays clean, so a memo can match it). */
   cleanRows(now = Date.now()): readonly SessionSummary[] | null {
     const l = this.last;
-    if (!l || this.clients.size === 0 || this.pending || l.heard !== this.heard || now - l.at >= 2 * (this.opts.intervalMs ?? SAFETY_NET_MS)) return null;
+    if (!l || this.clients.size === 0 || this.pending || l.heard !== this.heard || l.generation !== listGeneration() || now - l.at >= 2 * (this.opts.intervalMs ?? SAFETY_NET_MS)) return null;
     return l.list;
   }
 
@@ -358,33 +405,203 @@ export class SessionFeed {
     for (const send of this.clients) send(msg);
   }
 
-  /** A list read for GET /api/sessions with the version it is at: run in turn with the re-diffs, so
-      no re-diff is halfway while the version is read. The list read starts after that version's
-      diff, so every later `rows` frame is at least as fresh as what it returns. */
-  snapshot<T>(read: () => Promise<T>): Promise<{ body: T; epoch: string; version: number }> {
-    return new Promise((resolve, reject) => {
+  /**
+   * A list read for GET /api/sessions with the version it is at: run in turn with the re-diffs, so
+   * no re-diff is halfway while the version is read. The list read starts after that version's
+   * diff, so every later `rows` frame is at least as fresh as what it returns.
+   *
+   * Every read waiting when a turn starts is answered by ONE read of its kind in that turn
+   * (§app.session-list/list-builds): two windows' first reads, a first read and its page's resend, or
+   * the repeat reads of a return to the page and a second device, arriving behind a slow one, cost one
+   * build of that kind, never one build each. A first read and a repeat read (`again=1`) never share an
+   * answer, so a repeat read is never answered by a rebuild of every row. The read is the ask with the
+   * LATEST arrival, made with that arrival as its basis, so the one answer started after every ask
+   * waiting for it asked (the latest PUSHED is not that: a saved read waits a turn of its own before it
+   * asks). An ask that arrives while that read runs is the next turn's.
+   *
+   * A request the page has given up on (`signal` aborted) is dropped at its turn, never read for:
+   * the page sent again instead (§app.session-list/list-reads, LIST_STALL_MS). Its promise resolves
+   * null; every other ask of its turn still gets the turn's answer.
+   */
+  snapshot<T>(read: (arrived: number) => Promise<T>): Promise<Snapshot<T>>;
+  snapshot<T>(read: (arrived: number) => Promise<T>, opts: SnapshotOptions): Promise<Snapshot<T> | null>;
+  snapshot<T>(read: (arrived: number) => Promise<T>, opts: SnapshotOptions = {}): Promise<Snapshot<T> | null> {
+    // A read that didn't ask for saved rows waits for the check of a seeded base, and is at its version or later.
+    if (this.seeded && this.checking) return this.checking.then(() => this.snapshot(read, opts));
+    return new Promise<Snapshot<T> | null>((resolve, reject) => {
+      this.reads.push({
+        key: opts.key ?? "",
+        arrived: opts.arrived ?? Date.now(),
+        read,
+        signal: opts.signal,
+        answer: (body, version) => resolve({ body: body as T, ...version }),
+        drop: () => resolve(null),
+        fail: reject,
+      });
+      if (this.readsScheduled) return;
+      this.readsScheduled = true;
       this.run(async () => {
-        const { epoch, version } = this.listVersion;
-        try {
-          resolve({ body: await read(), epoch, version });
-        } catch (err) {
-          reject(err);
-        }
+        await opTrack("feed reads", () => this.readsTurn(), (n) => n);
       });
     });
   }
 
+  /** One chain turn's reads, by key: the asks waiting when it started, one read each, made with the latest arrival
+      among its live asks, and the version read before them. Asks that arrive while these read are the next turn's,
+      never part of a read that began before they did. Returns how many reads it ran. */
+  private async readsTurn(): Promise<number> {
+    const reads = this.reads;
+    this.reads = [];
+    this.readsScheduled = false;
+    const version = this.listVersion;
+    const groups = new Map<string, PendingRead[]>();
+    for (const r of reads) {
+      const group = groups.get(r.key);
+      if (group) group.push(r);
+      else groups.set(r.key, [r]);
+    }
+    let ran = 0;
+    for (const group of groups.values()) {
+      const live: PendingRead[] = [];
+      for (const r of group) {
+        if (r.signal?.aborted) r.drop();
+        else live.push(r);
+      }
+      if (!live.length) continue;
+      // The latest arrival (the later pushed on a tie): the one answer is no older than what any of them asked for.
+      const basis = live.reduce((a, r) => (r.arrived >= a.arrived ? r : a));
+      try {
+        const body = await basis.read(basis.arrived);
+        for (const r of live) r.answer(body, version);
+        ran++;
+      } catch (err) {
+        for (const r of live) r.fail(err);
+      }
+    }
+    return ran;
+  }
+
+  /**
+   * GET /api/sessions?saved=1 after a start (§app.decisions/list-rows): the saved copy's list and the version it is
+   * at, seeding the feed from it when nothing is compared yet; null once a check (or any comparison) set the base.
+   */
+  async savedSnapshot(): Promise<{ body: SessionSummary[]; epoch: string; version: number } | null> {
+    if (!this.opts.saved) return null;
+    if (!this.seeded && this.base === null) {
+      await new Promise<void>((done) =>
+        this.run(async () => {
+          try {
+            await this.seedFromSaved();
+          } finally {
+            done();
+          }
+        }),
+      );
+    }
+    const seeded = this.seeded;
+    if (!seeded) return null;
+    const { epoch, version } = this.listVersion;
+    return { body: [...seeded], epoch, version };
+  }
+
+  /** Seeds an empty base from the saved copy and starts the one check, or says the base is already seeded. False
+      when the base was set otherwise or no saved list stands. Runs in the chain. */
+  private async seedFromSaved(): Promise<boolean> {
+    if (this.seeded) return true;
+    if (this.base !== null || !this.opts.saved) return false;
+    let list: SessionSummary[] | null = null;
+    try {
+      list = await this.opts.saved();
+    } catch (err) {
+      console.warn("[session-feed] the saved list failed:", err instanceof Error ? err.message : String(err));
+    }
+    if (!list || this.base !== null) return false;
+    // A new epoch: no version of an earlier run (another server's, before the restart) is ever read against it.
+    this.epochId = newEpoch();
+    this.version = 0;
+    this.sent = diffMarks(new Map(), list).next;
+    this.rows = new Map(list.map((s) => [s.path, rowSignature(s)]));
+    this.diffRowsOf(list);
+    this.last = null;
+    this.seeded = list;
+    this.check();
+    return true;
+  }
+
+  /** The one check of a seeded base: a full build outside the chain (joins and saved reads answer meanwhile), then
+      its differences as one comparison, with `rows_check` after its `rows`. Signals heard meanwhile compare again. */
+  private check(): void {
+    if (this.checking) return;
+    this.checks++;
+    this.diffs++;
+    const heard = this.heard;
+    const signal = this.signal;
+    const at = Date.now();
+    this.lastStart = at;
+    const generation = listGeneration();
+    this.checking = (async () => {
+      let list: SessionSummary[] | null = null;
+      try {
+        list = await this.opts.list({ join: false });
+      } catch (err) {
+        console.warn("[session-feed] the check failed:", err instanceof Error ? err.message : String(err));
+      }
+      await new Promise<void>((done) =>
+        this.run(async () => {
+          try {
+            if (!this.seeded) return;
+            this.seeded = null;
+            if (list) {
+              this.checkDue = true;
+              await this.apply(list, heard, signal, at, generation);
+            } else await this.diff(true);
+          } finally {
+            done();
+          }
+        }),
+      );
+      this.checking = null;
+      if (this.heard !== heard) this.nudge(0);
+    })();
+  }
+
   /** Settles once every queued diff has run (tests). */
   idle(): Promise<void> {
-    return this.chain;
+    return this.checking ? this.checking.then(() => this.chain) : this.chain;
+  }
+
+  /**
+   * Arms the watch now and keeps it armed when the last listener leaves (the server, at its start): what it hears
+   * still drops a kept list and keeps rows (sessions-index's tracker), and the background passes that read sessions
+   * hear it (server/session-events.ts), so nothing needs to scan the list on a clock with no window open. With no
+   * listener nothing is compared: a change is only heard.
+   */
+  watchAlways(): void {
+    this.always = true;
+    this.arm();
+  }
+
+  private arm(): void {
+    if (this.unwatch) return;
+    try {
+      this.unwatch = this.opts.watch?.(() => this.nudge()) ?? null;
+    } catch (err) {
+      console.warn("[session-feed] watch failed:", err instanceof Error ? err.message : String(err));
+    }
+  }
+
+  /** Stops everything, the watch an always-armed feed keeps included (a feed configured again replaces it). */
+  dispose(): void {
+    this.always = false;
+    this.stop();
   }
 
   stop(): void {
     if (this.timer) clearInterval(this.timer);
     if (this.pending) clearTimeout(this.pending);
     this.timer = this.pending = null;
-    const unwatch = this.unwatch;
-    this.unwatch = null;
+    const unwatch = this.always ? null : this.unwatch;
+    if (!this.always) this.unwatch = null;
     try {
       unwatch?.();
     } catch {
@@ -399,6 +616,7 @@ export class SessionFeed {
     this.labelled = false;
     this.version = 0;
     this.checkDue = false;
+    this.seeded = null;
   }
 
   /** The rows frames of one re-diff: a `rows` delta when any row changed (or `list_changed` when
@@ -414,11 +632,17 @@ export class SessionFeed {
     const prev = this.base;
     const { upsert, remove, next } = diffRows(prev ?? new Map(), list);
     this.base = next;
+    // What a scope=open read counts of the rows it leaves out, at this version (labels never move a row in or out of it).
+    const held = (): { archived: number; glance: [number, number] } => {
+      const g = archivedGlance(next.values());
+      return { archived: g.archive, glance: [g.main, g.folders] };
+    };
     if (prev && (upsert.length || remove.length)) {
       const from = this.version++;
       if (this.rowClients.size) {
+        const counts = held();
         const frame = (rows: SessionSummary[]): SessionFeedMessage => {
-          const msg: SessionFeedMessage = { type: "rows", epoch: this.epochId, from, to: this.version, upsert: rows, remove };
+          const msg: SessionFeedMessage = { type: "rows", epoch: this.epochId, from, to: this.version, upsert: rows, remove, ...counts };
           const big = rows.length + remove.length > ROWS_MAX_ROWS || JSON.stringify(msg).length > ROWS_MAX_BYTES;
           return big ? { type: "list_changed" } : msg;
         };
@@ -439,9 +663,17 @@ export class SessionFeed {
     if (this.checkDue && prev) {
       this.checkDue = false;
       if (this.rowClients.size) {
-        const check = (rows: Iterable<SessionSummary>): SessionFeedMessage => ({ type: "rows_check", epoch: this.epochId, version: this.version, digest: rowsDigest(rows) });
+        const counts = held();
+        const check = (rows: SessionSummary[]): SessionFeedMessage => ({
+          type: "rows_check",
+          epoch: this.epochId,
+          version: this.version,
+          digest: rowsDigest(rows),
+          open: rowsDigest(rows.filter(inOpenScope)),
+          ...counts,
+        });
         if (!this.labelled) {
-          const msg = check(next.values());
+          const msg = check([...next.values()]);
           for (const send of this.rowClients) send(msg);
         } else this.sendCut((f) => check([...next.values()].map((r) => lab!.project(r, f))));
       }
@@ -469,17 +701,26 @@ export class SessionFeed {
 
   private async diff(force = false): Promise<void> {
     if (this.clients.size === 0 && !force) return;
-    this.lastStart = Date.now();
+    // A seeded base compares only in its one check, which a signal heard meanwhile follows.
+    if (this.seeded) return;
+    const at = Date.now();
+    this.lastStart = at;
     this.diffs++;
     const heard = this.heard;
     const signal = this.signal;
+    const generation = listGeneration();
     // A listener's snapshot is read fresh: no re-diff would follow it (nudge needs a client). With
     // no stamps to tell an early list by, nor is any other.
     const list = await this.opts.list({ join: !force && !!this.opts.stamps });
+    await this.apply(list, heard, signal, at, generation);
+  }
+
+  /** One comparison of `list` with the base: marks, list_changed, rows frames and `after` frames. */
+  private async apply(list: SessionSummary[], heard: number, signal: number, at: number, generation: number): Promise<void> {
     // A shared list that started before the last signal hasn't told that change: compare again (a
     // nudge, so it isn't clean either). The next list is a newer one, so this ends, at the latest at
     // a build of the feed's own.
-    this.last = { heard, at: this.lastStart, list };
+    this.last = { heard, at, generation, list };
     if (this.opts.stamps && this.opts.stamps.listed() <= signal) this.nudge(0);
     const { changes, next } = diffMarks(this.sent, list);
     this.sent = next;
@@ -515,7 +756,7 @@ let shared: SessionFeed | null = null;
 
 /** The server's one feed; `list` is bound once at startup (index.ts), so this module imports no store. */
 export function configureSessionFeed(opts: SessionFeedOptions): SessionFeed {
-  shared?.stop();
+  shared?.dispose();
   shared = new SessionFeed(opts);
   return shared;
 }

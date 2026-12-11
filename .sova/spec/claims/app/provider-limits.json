@@ -137,12 +137,18 @@
       "src/lib/api.ts",
       "src/components/ChatView.tsx",
       "src/components/Sidebar.tsx",
-      "src/components/SubagentPane.tsx"
+      "src/components/SubagentPane.tsx",
+      "src/lib/session-row.test.ts"
     ],
     "requires": [
       "§app.provider-limits/queue",
       "§app.subagents-pane/worker-rows"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T19:36Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
+    }
   },
   "§app/provider-limits": {
     "kind": "surface",

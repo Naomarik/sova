@@ -4,6 +4,124 @@ What changed in each Sova release, newest first: the highlights, written by hand
 list. The install command installs the newest release (the `stable` tag); `SOVA_REF=vX.Y.Z` installs
 or keeps one release. How a release is cut: [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## v0.21.0 — 2026-12-10
+
+New session rows with a details card on hover, every mesh host's sessions on the Agents board, and
+a run of fixes for freezes and lost messages on a busy server. 47 commits on the main line since
+v0.20.1 (25 merged branches). The highlights:
+
+- **Session rows.** Rows in the sidebar have a new look: one lead mark, the composer's glyph at row
+  size on the right with a dot per open alignment, a slim left column for a reply in progress and
+  subagents, and a narrow time column. Each branch mark takes its state's tone, and a green double
+  check counts the branches that have landed. A chat on a profile other than the default names it.
+  **Settings → General → Session details on hover** (off by default, kept per browser) opens a card
+  with the session's details when the mouse rests on a sidebar row.
+- **Agents board across hosts.** The Agents board lists the sessions of every connected mesh host,
+  as the session list does, with the same host filter shared by both.
+- **Turned-off models stay out of sight.** A model you turned off is never named to an agent:
+  delegation, the spec writer, team planning and the reviewer route around it, and Sova's notice
+  says when a chat moved to its fallback.
+- **Claude logins across devices.** A free login that its keeper Mac can't hand over reads "Stays
+  on {device}" in the login picker and can't be picked, instead of a borrow that waits 30 s and
+  fails; Settings → Accounts says the keeper couldn't hand it over, and why.
+- **No lost messages.** A message you send while a chat's link drops is sent again once it is back,
+  or handed back to its pane saying it may have arrived or wasn't sent; a Stop while the link is
+  down hands back what that pane sent, so nothing you stopped runs after the reconnect.
+- **Fewer freezes.** The session pane fetches only the transcript rows after the ones it holds, and
+  a paged chat survives a fork, rewind or shell marker without re-reading the file. Background
+  refreshes share four of the browser's connections so a click never waits behind them. The session
+  list, spec drafts, gone worktrees and the merge queue's Ready list each read their files once, not
+  over and over. On macOS, memory is weighed by its real footprint and the process table is read
+  without blocking.
+- **Smaller things.** An alignment card's Begin sends the go-ahead once nothing is left to answer.
+  Read reports a page it can't read as a failure that names the fix. Lookbook designers get the
+  run's pictures by name and role. Chips draw one shared shape in every code font. On macOS, a
+  merge queue check that wants CPU goes first while the agents keep a quarter of it.
+
+**Going back to v0.20.1:** nothing in your settings, chats or chat homes changes format; v0.20.1
+runs as before. The hover card's switch is a browser setting v0.20.1 ignores.
+
+## v0.20.1 — 2026-12-09
+
+A quieter server at rest, Bun 1.4.4, Claude sign-in fixes, and a merge queue week with a landing
+review. 30 commits on the main line since v0.20.0 (16 merged branches). The highlights:
+
+- **Quieter when idle.** With nothing happening, the server now does close to no work: background
+  jobs, project services, chat supervisors, schedules, tours, coding-session rows, project git and
+  the session list follow events instead of polling every few seconds, and re-read a file only when
+  it changed. Schedules run on one timer set to the next due time. A paused schedule comes back on
+  its own once what paused it clears.
+- **Bun 1.4.4.** Sova now runs on Bun 1.4.4; an update fetches it into the install's `.bun/`. A
+  chat message over the 16 MiB cap is refused the same way on every connection.
+- **Claude sign-in.** Sova reads the sign-in link newer Claude Code versions print (on its own
+  line or as a terminal hyperlink). Settings → Accounts shows this device's standing for a login it
+  holds, beside its account's limit from elsewhere, and the button beside a Sign in again chip says
+  Open Settings.
+- **Merge queue.** The Merge Queue tab has a week: branches landed, how many needed more than one
+  Land, Land to landed, and how long cards waited on you, each opening to its branches. Ask the
+  Setup chat how landing is going (**Review How Landing Is Going**) for a landing review built
+  from the queue's counted history. A project may name the files it regenerates and the command
+  that rebuilds them (Settings → Merge Queue shows them): a conflict only in those files then
+  settles itself. The Setup chat starts calmly, with its instructions out of view (Show What the
+  Chat Was Told). Fixes: no more false "Land again" cards, one request after a conflict, and
+  Check Again, or a fix answered Fixed with nothing new, puts the branch back in line.
+- **Sturdier.** One unreadable session no longer stops the message labeller's pass. A remembered
+  worktree folder that is gone is looked up again. Merge queue cards never show an older view over
+  a newer one.
+
+**Going back to v0.20.0:** nothing in your settings, chats or chat homes changes format; v0.20.0
+runs as before, on Bun 1.4.2. It ignores a project's regenerated files, so a conflict in them goes
+back to being the branch's to fix.
+
+## v0.20.0 — 2026-12-07
+
+Sova's own web search, chats on your Google AI plan through Antigravity (experimental), a link menu
+that opens a running copy's ports from your other devices, holding or going back to a chosen
+release, and a merge queue you can switch off per project. 77 commits on the main line since
+v0.19.0 (40 merged branches). The highlights:
+
+- **Web search is Sova's own.** Chats search the web and read links with two tools Sova serves
+  itself, **Search** and **Read**, in place of the `pi-web-access` add-on, which Sova no longer
+  installs. Search needs no key or install. Read takes web pages, PDFs, YouTube videos, GitHub and
+  images. A researched answer runs on this computer's Claude logins, or on your ChatGPT sign-in when
+  Claude can't. A new **Settings → Search** tab shows where results come from and has one switch:
+  a **local search service** Sova builds and runs in a Docker or Podman container (off by default),
+  which takes over when the public search is busy. Chats started before the upgrade keep their old
+  tool set without web tools; only new chats get Search and Read.
+- **Antigravity (experimental).** With **Settings → Experimental → Antigravity (Google)** on, chats,
+  workers and team members can run on your Google AI plan through Google's `agy` program (1.5.1 or
+  later), installed and signed in by you. Off, the default, nothing changes and `agy` never runs.
+  The **Slim tools** switch is gone from Experimental: every main chat now has the short
+  `agent_ops` and `team_ops` tools.
+- **Links.** Links in a chat open in your own browser from Sova's app window, and a link menu
+  (right-click, or hold on a phone) offers Open Link and Copy Link. A running copy's **Open**
+  buttons and port links open from another device too: Sova carries the port over Tailscale or a
+  network you trust, and the menu offers one row per network.
+- **Updates: hold a release.** **Settings → Updates → Update from** has **A specific release**: pick
+  one of the 10 newest from a list, and Sova holds it (automatic upgrades stay off). You can move
+  forward to it or, on an installed copy, go back to it behind a strong confirm that copies your
+  settings files to `updates/before-<job>/` first.
+- **Merge queue.** A project's queue can be turned off; it then lands nothing and offers no Land.
+  The private names and secrets scan has its own setting. A branch is ready to land on its chat's
+  done mark and exact git facts; a failing check reading in the chat is now a caution, not a hold.
+  A typed "land it" counts only when the chat's saved conversation shows you typed it. A leftover
+  git lock in the merge copy no longer stalls a run.
+- **Lists and rows.** The session list loads faster on a cold start and after a restart. Rows on
+  the Agents board and a project's Sessions tab share one look, with a context ring before the
+  title and no model or worker line; the spend moves to the Activity column. **Needs you** starts
+  collapsed, with one-line rows. Alignment cards link each question to its findings and steps.
+- **Sturdier.** Sova's state files survive a crash or damage: a damaged one is set aside and
+  reported, never read as empty. Dropped live connections on a phone reconnect when you come back
+  to the page. Chat messages are capped at 16 MiB, and the composer keeps an oversized draft. The
+  first page load is smaller. Making or widening a public link or session share needs your own
+  click. The agents' CPU limit, when off, runs none of its parts, and on macOS it is offered on
+  desktop installs only. Pairings take their note limit from Settings (80 each way by default).
+
+**Going back to v0.19.0:** v0.19.0 installs `pi-web-access` again. Chats started on v0.20.0 have no
+web tools there, and Antigravity chats can't send. The held release and the Search tab's switch are
+ignored. Nothing in your chats or chat homes changes format. Back up `~/.pi/agent/sova/` first to
+keep v0.20.0's settings as they were.
+
 ## v0.19.0 — 2026-11-27
 
 Chat homes, Transport to another device, compression of old archived chats, extensions that can

@@ -6,7 +6,7 @@ import { localRequest } from "../mesh/proxy";
 import { onTrustedListener } from "../networks/live";
 import { canonicalIp } from "../share/security";
 import { pageFrameRefusal, yourClickBody, yourClickRefusal } from "../page-only";
-import { carryPort, forwarderAt, linkNetworksView, reachState, type RequestPlace } from "./carry";
+import { carryPort, forwarderAt, linkNetworksFresh, reachState, type RequestPlace } from "./carry";
 import { safeTo, TICKET_PATH } from "./forwarder";
 
 // Localhost links opened from another device: the page's read of this computer's networks, the act that makes a
@@ -100,9 +100,9 @@ a{color:LinkText}
 }
 
 export function registerLinkReachRoutes(app: Hono<any>): void {
-  app.get(LINK_NETWORKS_PATH, (c) => {
+  app.get(LINK_NETWORKS_PATH, async (c) => {
     c.header("Cache-Control", "no-store");
-    return notHere(c) ?? c.json(linkNetworksView(placeOf(c)));
+    return notHere(c) ?? c.json(await linkNetworksFresh(placeOf(c)));
   });
 
   app.post(REACH_PATH, async (c) => {

@@ -106,8 +106,8 @@ written before (a bookmark, a server's sentence, a card) keep working.
   waiting, then the finished ones (a build merged per git, a folder session that is neither live nor
   an unarchived web session) folded into one quiet "{n} done" line at the end of the list, which
   opens them in place (closed by default, memory only). The project heading starts with a small
-  arrow that folds and unfolds its sessions, set on its rows' rail axis, and the guide line
-  running from it down that rail folds an unfolded project too (§app.session-list/guide-lines): open by default, the choice kept in memory for the
+  arrow that folds and unfolds its sessions, and the guide line running from it down beside its
+  rows folds an unfolded project too (§app.session-list/guide-lines): open by default, the choice kept in memory for the
   page's life (as each Done is), and forced open while a search is on. When you move to a session
   among its rows (a click, a link, a notification, or loading the page on it) a
   folded project, and its Done if the session is there, opens for that visit without changing the
@@ -349,7 +349,8 @@ listening ports, both below); it lands nothing and changes nothing.
     measured as the monitor measures a chat's process (§app.resource-monitor/lightness-budget: no
     `smaps`, no PSS, nothing spawned). A unit is looked for where systemd puts it: a copy's or a
     shared service's unit in Sova's services slice, which systemd nests in Sova's own slice
-    (`sova.slice/sova-services.slice/<unit>` under the user manager), and an adopted unit in
+    (`sova.slice/sova-agents.slice/sova-agents-services.slice/<unit>` under the user manager, or
+    `sova.slice/sova-services.slice/<unit>` for one an earlier server started), and an adopted unit in
     `app.slice` or at the manager's top. So a copy that runs, its process alive, never counts 0.
   - **Sova's own server is left out.** The unit Sova's own project adopts as its main checkout's
     copy (`sova-runtime.service`), and whatever unit the server making this read runs in, are never

@@ -3,7 +3,8 @@
 // goes back to the composer.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closeHandsBack, composerWait, CONNECTING, errorHandsBack, TOO_BIG_CLOSE, heldWhileAsleep, holdsSends, NOT_CONNECTED, RECONNECTING, WAIT_START, WakeQueue, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitAtOpen, waitOnWake, waitReason, type ChatWait } from "./chat-wait";
+import { closeHandsBack, composerWait, CONNECTING, errorHandsBack, TOO_BIG_CLOSE, heldWhileAsleep, holdsSends, mayWake, NOT_CONNECTED, RECONNECTING, STARTING_SLOW, WAIT_START, WakeQueue, slowStartReason, waitOnClose, waitOnHello, waitOnOpen, waitOnSleep, waitOnStatus, waitAtOpen, waitOnWake, waitReason, type ChatWait } from "./chat-wait";
+import { CHAT_SLOW_START_CLOSE_CODE } from "../../shared/protocol";
 import { UnackedSends } from "./unacked-sends";
 
 /** The first connection, open and helloed. */
@@ -24,6 +25,16 @@ test("the connecting and reconnecting words are the note's: quiet in the compose
   assert.equal(CONNECTING.soft, true);
   assert.equal(RECONNECTING.soft, undefined);
   assert.equal(NOT_CONNECTED.quiet, undefined, "giving up is said in the composer, as before");
+  assert.equal(STARTING_SLOW.quiet, true, "the slow-start note is said by the eye; the composer's reason is for assistive technology");
+  assert.match(STARTING_SLOW.text, /^Starting is slower than usual: the merge queue is checking a branch and its checks go first\.$/);
+});
+
+test("a slow start says why in both the note and the composer's quiet reason, and only until the hello", () => {
+  assert.equal(slowStartReason(CONNECTING, { slow: true, ready: false }), STARTING_SLOW, "the note and the composer's reason swap together");
+  assert.equal(slowStartReason(CONNECTING, { slow: false, ready: false }), CONNECTING);
+  assert.equal(slowStartReason(CONNECTING, { slow: true, ready: true }), CONNECTING, "a hello lands: the slow start is over");
+  assert.equal(slowStartReason({ icon: "attention", text: "This page can't send to that host." }, { slow: true, ready: false })?.text, "This page can't send to that host.", "a spoken reason is never covered");
+  assert.equal(slowStartReason(null, { slow: true, ready: false }), null, "nothing to say once the chat is ready or asleep");
 });
 
 test("a start that fails for now: the connection ends before its hello, its own sends go back, the wait reads Reconnecting", () => {
@@ -309,4 +320,27 @@ test("first connect: the server's start failure before the hello hands back that
   const w = waitOnOpen(waitAtOpen(false));
   assert.equal(errorHandsBack(w), 1);
   assert.equal(errorHandsBack(waitOnHello(w)), null);
+});
+
+test("a slow start's close reads asleep: no socket, and the person's next send wakes it", () => {
+  const w = waitOnHello(waitOnOpen(WAIT_START));
+  const slept = waitOnClose(w, CHAT_SLOW_START_CLOSE_CODE)!;
+  assert.equal(slept.asleep, true, "no socket until something needs the chat");
+  assert.equal(slept.ready, false);
+  assert.equal(waitReason("closed", slept), null, "the composer has no reason against sending");
+  assert.equal(mayWake(slept, false), true, "Send, a model switch or the tab coming to the front is the retry");
+  assert.equal(holdsSends(slept, 0), true, "what is typed now is kept for the connection that wakes it");
+  for (const code of [1000, 1001, 1006, 4422, 4500]) assert.equal(waitOnClose(w, code), null, `close ${code} is the socket's to retry`);
+});
+
+test("a start given up as slow drops the reads that waited on it; sends typed after it are the retry", () => {
+  const readers = new WakeQueue();
+  let ran = 0;
+  let dropped = 0;
+  readers.hold(() => ran++, { dropped: () => dropped++ });
+  const slept = waitOnClose(waitOnHello(waitOnOpen(WAIT_START)), CHAT_SLOW_START_CLOSE_CODE)!;
+  assert.equal(slept.asleep, true);
+  readers.drop(); // what ChatView's giveUpStart does when the close says the start is over
+  assert.deepEqual([ran, dropped], [0, 1], "a menu's list is refused, never left loading");
+  assert.equal(holdsSends(slept, 0), true, "what the person types next is kept for the wake, not handed back");
 });

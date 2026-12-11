@@ -5,6 +5,7 @@ import type { EffectiveModel, MergeQueueSettings, MergeSettingsChange, MergeSett
 import { settingsWaitingWords } from "../../shared/merge-queue-settings";
 import { pickLabel } from "./model-pick";
 import { modelLabel } from "./format";
+import { SCAN_LABEL } from "./merge-queue-scan";
 
 /** Each row's tag: where the value lives. */
 export const SOURCE_TAG: Record<SettingSource, string> = { project: "Project file", computer: "This computer", sova: "Set by Sova" };
@@ -138,6 +139,7 @@ export function changeLines(ch: MergeSettingsChange, s: MergeQueueSettings): str
   if (ch.squash !== undefined) lines.push(ch.squash ? "One commit per branch: on" : "One commit per branch: off");
   if (ch.review !== undefined) lines.push(ch.review ? "Review each landing: on" : "Review each landing: off");
   if (ch.reuse !== undefined) lines.push(ch.reuse ? "Reuse passes from identical code: on" : "Reuse passes from identical code: off");
+  if (ch.scan !== undefined) lines.push(`Scan for private names and secrets: ${SCAN_LABEL[ch.scan].toLowerCase()}`);
   for (const c of s.checks.list) {
     const x = ch.checks?.[c.id];
     if (!x) continue;

@@ -13,6 +13,10 @@ function fakeSup() {
     ["a", recOf("a", "u-a")],
     ["b", recOf("b", "u-b")],
   ]);
+  /** Replacement units a test says have ended (a dead boot, not a slow one): every other unit still runs. */
+  const dead = new Set<string>();
+  /** What the fake supervisor says the replacement's process used: rising while it starts, flat when it hung. */
+  let cpuAt: (() => number) | null = null;
   let n = 0;
   const sup: RolloutSupervisor = {
     record: (id) => recs.get(id),
@@ -36,8 +40,10 @@ function fakeSup() {
       calls.push(`unlocked ${path}`);
       return true;
     },
+    alive: async (unit) => !dead.has(unit),
+    cpuSeconds: () => (cpuAt ? cpuAt() : 0),
   };
-  return { sup, calls, recs };
+  return { sup, calls, recs, dead, setCpu: (f: (() => number) | null) => void (cpuAt = f) };
 }
 
 function make(over: Partial<RolloutDeps> = {}) {
@@ -92,7 +98,8 @@ test("a chat asking again the moment its refused reload says older gets a reload
 
 test("a Reload now that joins a chat's queued automatic reload makes it a Reload now: the halt after another chat's failure doesn't skip it", async () => {
   let boots = 0;
-  const { r, calls } = make({ waitReady: async () => (boots++ === 0 ? { ok: false, error: "no hello in 30 s" } : { ok: true }) });
+  const { r, calls, dead } = make({ waitReady: async () => (boots++ === 0 ? { ok: false, error: "no hello in 30 s" } : { ok: true }) });
+  dead.add("u-a-r1"); // the replacement died booting
   const first = r.request("a", { auto: true }); // fails to boot: the automatic rollout halts
   const queued = r.request("b", { auto: true }); // queued behind it, automatic
   const pressed = r.request("b", { auto: false }); // the pane's Reload now joins it
@@ -106,13 +113,14 @@ test("a Reload now joining a reload already under way doesn't make that chat's n
   let release!: () => void;
   const gate = new Promise<void>((r) => (release = r));
   let boots = 0;
-  const { r } = make({
+  const { r, dead } = make({
     waitReady: async () => {
       if (boots++ === 0) return { ok: false, error: "no hello in 30 s" }; // a: halts the automatic rollout
       await gate; // b's Reload now is under way until released
       return { ok: true };
     },
   });
+  dead.add("u-a-r1");
   assert.equal(await r.request("a", { auto: true }), "failed");
   const running = r.request("b", { auto: false });
   await new Promise((ok) => setTimeout(ok, 10));
@@ -125,13 +133,69 @@ test("a Reload now joining a reload already under way doesn't make that chat's n
 
 test("a replacement that fails to boot halts the automatic rollout; Reload Now still tries", async () => {
   let boots = 0;
-  const { r, calls, codes } = make({ waitReady: async () => (boots++ === 0 ? { ok: false, error: "no hello in 30 s" } : { ok: true }) });
+  const { r, calls, codes, dead } = make({ waitReady: async () => (boots++ === 0 ? { ok: false, error: "no hello in 30 s" } : { ok: true }) });
+  dead.add("u-a-r1");
   assert.equal(await r.request("a", { auto: true }), "failed");
   assert.deepEqual(calls, ["start-rep a", "stop u-a-r1"], "the old process is kept");
   assert.deepEqual(codes, ["a:reloading", "a:failed:no hello in 30 s: Error: cannot find module"]);
   assert.match(r.halted!, /no hello/);
   assert.equal(await r.request("b", { auto: true }), "halted", "no further automatic reload");
   assert.equal(await r.request("b", { auto: false }), "reloaded", "an explicit one still runs");
+});
+
+test("a replacement still running after its boot budget is slow, not broken code: its unit is stopped, the old process kept, and nothing halts", async () => {
+  let boots = 0;
+  const { r, calls, codes, setCpu } = make({
+    cpuSampleMs: 5,
+    cpuWindowMs: 0,
+    // Its unit still runs (every unit this fake's supervisor doesn't say is dead) and used CPU: only slow.
+    waitReady: async () => {
+      if (boots++ > 0) return { ok: true };
+      await new Promise((done) => setTimeout(done, 30));
+      return { ok: false, error: "no hello in 60 s" };
+    },
+  });
+  setCpu(() => Date.now() / 1000);
+  assert.equal(await r.request("a", { auto: true }), "refused");
+  assert.deepEqual(calls, ["start-rep a", "stop u-a-r1"], "the slow replacement goes, the old process stays");
+  assert.deepEqual(codes, ["a:reloading", "a:older"], "older, never a failed reload");
+  assert.equal(r.halted, null, "a slow start halts nothing");
+  assert.equal(await r.request("b", { auto: true }), "reloaded", "the next reload still runs");
+});
+
+test("a replacement alive but using no CPU is a failed reload: a process waiting on a lock is no slow start", async () => {
+  const { r, calls, codes } = make({
+    cpuSampleMs: 5,
+    cpuWindowMs: 0,
+    waitReady: async () => {
+      await new Promise((done) => setTimeout(done, 30));
+      return { ok: false, error: "no hello in 60 s" };
+    },
+  });
+  assert.equal(await r.request("a", { auto: true }), "failed");
+  assert.deepEqual(calls, ["start-rep a", "stop u-a-r1"], "the replacement goes");
+  assert.deepEqual(codes, ["a:reloading", "a:failed:no hello in 60 s: Error: cannot find module"]);
+  assert.match(r.halted!, /no hello/);
+});
+
+test("two slow replacements in a row halt the automatic rollout: a boot loop that spins CPU is not an endless load", async () => {
+  const { r, setCpu, codes, calls } = make({
+    cpuSampleMs: 5,
+    cpuWindowMs: 0,
+    waitReady: async () => {
+      await new Promise((done) => setTimeout(done, 30));
+      return { ok: false, error: "no hello in 60 s" };
+    },
+  });
+  setCpu(() => Date.now() / 1000); // alive and using CPU: slow, not a hang
+  assert.equal(await r.request("a", { auto: true }), "refused", "one slow replacement: the chat stays where it runs");
+  assert.equal(await r.request("b", { auto: true }), "failed", "the second in a row halts");
+  assert.match(r.halted!, /ran out of time while using CPU/);
+  assert.deepEqual(codes.slice(-2), ["b:older", "b:failed:the new code's starts ran out of time while using CPU (no hello in 60 s)"]);
+  assert.equal(await r.request("c", { auto: true }), "halted", "no further automatic reload");
+  const asked = calls.filter((c) => c === "start-rep a").length;
+  await r.request("a", { auto: false });
+  assert.equal(calls.filter((c) => c === "start-rep a").length, asked + 1, "an explicit Reload now still tries");
 });
 
 test("an open that fails on the replacement: it goes as an expected end, the lock is waited for, the router keeps the chat in the server, and the rollout halts", async () => {
@@ -173,7 +237,7 @@ test("the halt names the new code; unused code is collected once a run of reload
   const lines: string[] = [];
   let collected = 0;
   let boots = 0;
-  const { r } = make({
+  const { r, dead } = make({
     waitReady: async () => (boots++ === 2 ? { ok: false, error: "exit 3" } : { ok: true }),
     codeId: () => "gen-b",
     collect: async () => void collected++,
@@ -181,6 +245,7 @@ test("the halt names the new code; unused code is collected once a run of reload
   });
   await Promise.all([r.request("a", { auto: true }), r.request("b", { auto: true })]);
   await new Promise((done) => setTimeout(done, 0));
+  dead.add("u-a-r3"); // a's third replacement dies booting
   assert.equal(collected, 1, "once, after the run of two");
   assert.equal(await r.request("a", { auto: false }), "failed");
   await new Promise((done) => setTimeout(done, 0));

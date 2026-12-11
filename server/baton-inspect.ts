@@ -168,7 +168,9 @@ export function checkStage(argv: readonly string[], view: string): string[] {
     checkPath(view, file);
     if (file === "-") throw new InspectRefusal(`Name the archive: ${cmd} ${mode} <file>.`);
     for (const m of members) if (m.startsWith("-")) throw new InspectRefusal(`After the archive come only member names, never an option: ${m}`);
-    return cmd === "tar" ? ["tar", "--force-local", mode.startsWith("-") ? mode : `-${mode}`, file, ...members] : ["unzip", mode, file, ...members];
+    // tar's archive as `./<file>`: a "/" before any ":" keeps GNU tar from taking `host:file` for a
+    // remote archive (what its --force-local does, which bsdtar refuses); bsdtar never goes remote.
+    return cmd === "tar" ? ["tar", mode.startsWith("-") ? mode : `-${mode}`, `./${file}`, ...members] : ["unzip", mode, file, ...members];
   }
   const spec = SPECS[cmd];
   if (!spec) throw new InspectRefusal(`Not an allowed command: ${cmd}. Allowed: ${INSPECT_COMMANDS.join(", ")}.`);

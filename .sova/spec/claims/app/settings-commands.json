@@ -6,7 +6,8 @@
     "code": [
       "shared/commands/other.ts",
       "shared/commands-ids.json",
-      "server/commands-settings.test.ts"
+      "server/commands-settings.test.ts",
+      "server/web/search-settings-routes.ts"
     ],
     "requires": [
       "§app.commands/catalogue"

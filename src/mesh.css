@@ -80,6 +80,12 @@
 .host-menu-text > .icon { flex: none; color: var(--color-ink-muted); }
 .host-menu-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .host-menu-count { flex: none; margin-left: auto; font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+/* The same menu on a page's bar (the Agents board): a secondary button that sizes to its words, the count after the
+   host in caption muted; a long host name cuts first. */
+.host-menu-on-bar { max-width: 100%; }
+.host-menu-bar { max-width: 100%; gap: var(--space-2); font-weight: var(--fw-regular); }
+.host-menu-bar .host-menu-text { min-width: 0; }
+.host-menu-bar .host-menu-count { margin-left: 0; }
 .host-menu-option-text { flex-direction: row; align-items: center; gap: var(--space-1); }
 .host-filter-up { color: var(--status-success); }
 .host-filter-skewed { color: var(--status-warn); }
@@ -246,6 +252,9 @@
   line-height: var(--lh-caption);
   color: var(--color-ink-2);
 }
+.mesh-sync-meta.mesh-access-warn { color: var(--status-warn); }
+/* Turning Sync logins off for a host that holds pool logins waits for this (§mesh.ui/page). */
+.mesh-access-confirm { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) 0; }
 .mesh-access-theirs { display: flex; flex-direction: column; gap: 2px; padding-top: var(--space-2); border-top: 1px solid var(--color-border); }
 .mesh-access-preset,
 .mesh-add-preset { max-width: 360px; }

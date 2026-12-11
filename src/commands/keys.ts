@@ -446,6 +446,8 @@ const onWindow = (e: KeyboardEvent) => dispatch("window", e);
 const onDocument = (e: KeyboardEvent) => dispatch("document", e);
 
 function sync() {
+  // No page (Solid's server render, a test): an owner binds nothing, as on a page no key is pressed.
+  if (typeof window === "undefined" || typeof document === "undefined") return;
   const want = { window: false, document: false };
   for (const id of bound.keys()) want[keyRow(id).target] = true;
   if (want.window !== attached.window) {

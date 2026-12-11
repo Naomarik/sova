@@ -9,3 +9,8 @@
 .mq-landhow-save { display: grid; gap: var(--space-2); padding: var(--space-3); border-radius: var(--r-lg); background: var(--color-sunken); }
 .mq-landhow-warn { color: var(--status-warn); }
 .mq-landhow > p { margin: 0; }
+/* Scan for private names and secrets (MergeQueueScan.tsx): its three radios sit as a list under the row's head, each
+   label beside its box, the hint after it. */
+.mq-scan-choices { display: grid; }
+.mq-scan-choices > .toggle { justify-content: flex-start; align-items: flex-start; padding: var(--space-2) 0; }
+.mq-scan-choices > .toggle > .toggle-box { margin-top: 2px; }

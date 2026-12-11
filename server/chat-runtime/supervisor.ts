@@ -10,6 +10,10 @@ import { stateRoot } from "../state-root";
 import { GC_TIMER_OFF } from "./gc-timer";
 import { writeGitCleanupConfig } from "../../pi-config/extensions/sandbox/env.ts";
 import { gitCleanupConfigPath } from "../git-no-background";
+import { idlePeriod, noteCall, noteTimerWork } from "../idle-readout";
+import { UNIT_LOOK_DELAY_MS, type UnitWatch, type UnitWatchFactory } from "../project-services/unit-watch";
+import { REAL_TREE, sliceTree } from "../agent-slices";
+import { START_BUDGET_MS } from "./start-budget";
 
 /**
  * The chat supervisor (al_3 stage 2, design §3): starts an ordinary chat's process as a systemd
@@ -24,16 +28,17 @@ import { gitCleanupConfigPath } from "../git-no-background";
  * all chat processes bounded, as the in-process bridge does for its own.
  */
 
-export const CHAT_SLICE = "sova-chats.slice";
+/** The chats' slice: the agents' parent's chats leaf (server/agent-slices.ts), `sova-agents-chats.slice`. */
+export const CHAT_SLICE = REAL_TREE.chats;
 /** Systemd's stop grace for a chat: SIGTERM to the chat process, then SIGKILL to the whole unit. */
 export const CHAT_STOP_SEC = 30;
 export const IDLE_STOP_MIN = 30;
 /** Idle Claude CLI children kept across all chat processes (the bridge's own `maxIdleSessions`). */
 export const CLAUDE_IDLE_MAX = 4;
 const LOG_TAIL = 20;
-/** How long an accepted drain, or a predecessor still exiting, is waited for. */
+/** How long an accepted drain, or a predecessor's process, is waited for: its own named wait, not the start budget. */
 const EXIT_WAIT_MS = 30_000;
-const PREDECESSOR_WAIT_MS = 10_000;
+const PREDECESSOR_WAIT_MS = START_BUDGET_MS;
 /** A Claude child asked to go that the mirror still shows idle after this counts again. */
 const REAP_WAIT_MS = 30_000;
 /** How often, and how far apart, a unit's log is read again when it does not yet say how the unit ended. */
@@ -41,6 +46,8 @@ const JOURNAL_RETRIES = 4;
 const JOURNAL_RETRY_MS = 750;
 /** At most this long between two asks of the service manager about a chat whose process looks fine. */
 export const RECONCILE_MS = 30_000;
+/** Node/Bun `setTimeout` clamps delays above 2^31 - 1 ms (~24.85 days) to 1 ms. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
 const REPO_ROOT = resolve(import.meta.dirname, "..", "..");
 
 export const chatsRoot = () => join(stateRoot(), "chats");
@@ -74,7 +81,7 @@ export function supervisorConfig(env: NodeJS.ProcessEnv = process.env): Supervis
     return Number.isFinite(n) && n >= 0 ? n : dflt;
   };
   return {
-    slice: env.SOVA_CHAT_SLICE?.trim() || CHAT_SLICE,
+    slice: sliceTree(env).chats,
     driver: env.SOVA_CHAT_DRIVER?.trim() === "detached" ? "detached" : "systemd",
     idleMs: Math.round(num(env.SOVA_CHAT_IDLE_MIN, IDLE_STOP_MIN) * 60_000),
     claudeIdleMax: Math.floor(num(env.SOVA_CHAT_CLAUDE_IDLE_MAX, CLAUDE_IDLE_MAX)),
@@ -102,7 +109,7 @@ export async function chooseChatHost(deps: { env?: NodeJS.ProcessEnv; platform?:
 /** The driver chats run under: systemd units in the chats' slice, env in a 0600 file, never restarted by
     systemd; or detached sessions recorded under `chats/procs` and `chats/logs`. */
 export function chatDriver(config: Pick<SupervisorConfig, "slice" | "driver"> = supervisorConfig(), exec: Exec = realExec): Driver {
-  if (config.driver === "detached") return new DetachedDriver(CHAT_STOP_SEC * 1000, { restart: false, procsDir: () => join(chatsRoot(), "procs"), logsDir: () => join(chatsRoot(), "logs") });
+  if (config.driver === "detached") return new DetachedDriver(CHAT_STOP_SEC * 1000, { restart: false, procsDir: () => join(chatsRoot(), "procs"), logsDir: () => join(chatsRoot(), "logs"), cpuLimit: "agent" });
   return new SystemdDriver(exec, { slice: config.slice, timeoutStopSec: CHAT_STOP_SEC, restart: false, envFile: chatEnvFile });
 }
 
@@ -201,6 +208,8 @@ export const CHAT_PROCESS_ENV = [
   "SOVA_CLAUDE_LOGIN_CONTEXT",
   // SPEC_CORE_ENV: the spec tools of the copy a chat runs on.
   "SOVA_SPEC_CORE",
+  // CPU_NOTES_ENV (server/agent-cpu-mac/sessions.ts): the agents' CPU limit was on at the chat's launch (macOS).
+  "SOVA_CPU_NOTES",
 ] as const;
 
 /**
@@ -393,6 +402,8 @@ export interface SupervisorDeps {
   claudeIdleMax?: number;
   /** How long to wait for a started unit's main process, an accepted drain's exit, a predecessor's. */
   startWaitMs?: number;
+  /** A process's processor time in seconds (default processCpuSeconds): a start that is alive and using CPU is only slow. */
+  cpuSeconds?: (pid: number) => number | null;
   exitWaitMs?: number;
   predecessorWaitMs?: number;
   pollMs?: number;
@@ -400,6 +411,13 @@ export interface SupervisorDeps {
   workdir?: string;
   /** Where the watch reads a chat's process itself (`/proc`, Linux only): elsewhere every tick asks the driver. */
   platform?: NodeJS.Platform;
+  /** Every start and end of this state root's chat units, told as it happens (project-services/unit-watch.ts over the
+      chats' slice), used with systemd on Linux. While it is armed the watch runs on those events and on the chats' own
+      deadlines (an idle close, a Claude child's release waited for), never every `watch(ms)`, and asks the driver
+      about a chat only once after the events armed; lost, it runs every `watch(ms)` again until they are back. */
+  unitWatch?: UnitWatchFactory;
+  /** The watch's timers (default setTimeout and setInterval, unref'd); tests step them. */
+  timer?: (ms: number, fn: () => void) => () => void;
   now?: () => number;
   sleep?: (ms: number) => Promise<void>;
   log?: (line: string) => void;
@@ -425,6 +443,36 @@ interface Tracked {
 const isUp = (s: UnitStatus) => s.state === "active" || s.state === "activating";
 /** The unit and its main process are gone (a deactivating unit still has its pid). */
 const isGone = (s: UnitStatus) => !isUp(s) && s.pid === null;
+
+/** Ticks per second of /proc's utime/stime: USER_HZ, 100 on every Linux Sova runs on (as boot-steps.ts). */
+const USER_HZ = 100;
+
+/**
+ * A process's processor time in seconds, or null when it can't be read: /proc on Linux, `ps -o time` elsewhere.
+ * A start that is alive and using CPU is only slow, never broken code; one that is alive but uses none (waiting
+ * on a lock or a socket) is not the CPU's fault and keeps the old handling (§app.chat-processes/supervision).
+ */
+export function processCpuSeconds(pid: number, platform: NodeJS.Platform = process.platform, exec: SyncExec = realSyncExec, root = "/proc"): number | null {
+  if (!Number.isInteger(pid) || pid <= 0) return null;
+  if (platform === "linux") {
+    let stat: string;
+    try {
+      stat = readFileSync(join(root, String(pid), "stat"), "utf8");
+    } catch {
+      return null;
+    }
+    // "pid (comm) state ...": comm may hold spaces and parens, so the fields count from the last ")".
+    const fields = stat.slice(stat.lastIndexOf(")") + 2).split(" ");
+    const utime = Number(fields[11]); // field 14 overall
+    const stime = Number(fields[12]); // field 15 overall
+    return Number.isFinite(utime) && Number.isFinite(stime) ? (utime + stime) / USER_HZ : null;
+  }
+  const r = exec("ps", ["-o", "time=", "-p", String(pid)]);
+  if (r.code !== 0) return null;
+  const m = /^(?:(\d+)-)?(\d+):(\d+)(?:\.(\d+))?$/.exec(r.stdout.trim());
+  if (!m) return null;
+  return Number(m[1] ?? 0) * 86_400 + Number(m[2]) * 60 + Number(m[3]) + Number(`0.${m[4] ?? "0"}`);
+}
 
 /** The cause a chat process logged on its way out (`[chat-runtime] exit <cause> (pid <n>)`, main.ts),
     for process `pid`: an end it announced even when no server was linked to hear its `exit` frame. */
@@ -485,6 +533,7 @@ export class ChatSupervisor {
   private readonly claudeMax: number;
   private readonly now: () => number;
   private readonly sleep: (ms: number) => Promise<void>;
+  private readonly cpuOf: (pid: number) => number | null;
   private readonly log: (line: string) => void;
   constructor(private readonly deps: SupervisorDeps) {
     this.regDir = deps.registryDir ?? registryDir;
@@ -496,6 +545,7 @@ export class ChatSupervisor {
     this.claudeMax = deps.claudeIdleMax ?? CLAUDE_IDLE_MAX;
     this.now = deps.now ?? Date.now;
     this.sleep = deps.sleep ?? ((ms) => new Promise((r) => setTimeout(r, ms)));
+    this.cpuOf = deps.cpuSeconds ?? ((pid) => processCpuSeconds(pid));
     this.log = deps.log ?? ((l) => console.log(`[chat-supervisor] ${l}`));
     for (const [id, c] of preclaimed) this.claims.set(id, c);
     preclaimed.clear();
@@ -550,6 +600,8 @@ export class ChatSupervisor {
     }
     const t: Tracked = { rec, releasePid, idleSince: null, draining: false, claude: "none", claudeIdleSince: 0, reaping: null, connected, lostDetail: null };
     this.chats.set(rec.chatId, t);
+    this.plan();
+    this.pollIfNeeded();
     return t;
   }
 
@@ -559,6 +611,48 @@ export class ChatSupervisor {
   }
   record(chatId: string): ChatRecord | undefined {
     return this.chats.get(chatId)?.rec;
+  }
+
+  /**
+   * Why chat `chatId`'s process can no longer answer (its unit is gone, its main process ended), or null
+   * while it may still start. A start races its answer against this (§app.chat-processes/supervision): a
+   * process that already ended fails at once, never after the start's budget. `activating` with no main
+   * process yet is not gone: a slow unit may still come up.
+   */
+  async goneWhy(chatId: string): Promise<string | null> {
+    const t = this.chats.get(chatId);
+    if (!t) return "its process ended before it answered";
+    const st = await this.deps.driver.status(t.rec.unit);
+    if (!isGone(st)) return null;
+    const how = st.exit !== undefined && st.exit !== null ? ` (exit ${st.exit})` : st.signal ? ` (${st.signal})` : "";
+    return `its process ended before it answered${how}`;
+  }
+
+  /** Chat `chatId`'s process's processor time in seconds, or null when it has no process yet or it can't be read. */
+  async cpuOfChat(chatId: string): Promise<number | null> {
+    const t = this.chats.get(chatId);
+    return this.cpuSeconds(t?.rec.pid ?? null);
+  }
+
+  /** A process's processor time in seconds, or null when it can't be read (rollout's replacement, which the
+      supervisor doesn't track as a chat). */
+  cpuSeconds(pid: number | null): number | null {
+    if (!pid) return null;
+    try {
+      return this.cpuOf(pid);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Whether `unit` still runs (a reload replacement that is only slow is no code failure). A status that can't
+      be read counts as running: never taken for broken code on a doubt. */
+  async alive(unit: string): Promise<boolean> {
+    try {
+      return !isGone(await this.deps.driver.status(unit));
+    } catch {
+      return true;
+    }
   }
 
   /** Wait until `unit` and its main process are gone; false when it is still there after `ms`. */
@@ -617,8 +711,9 @@ export class ChatSupervisor {
     }
   }
 
-  /** Start `unit` for `chat` and wait for its main process; the record is the caller's to write. */
-  private async spawn(chat: ChatLaunch, unit: string, sock: string): Promise<ChatRecord> {
+  /** Start `unit` for `chat` and wait for its main process (until `until`, the start's one deadline, when given);
+      the record is the caller's to write. */
+  private async spawn(chat: ChatLaunch, unit: string, sock: string, until?: number): Promise<ChatRecord> {
     const { argv, env, build, nice, workdir } = this.deps.launch({ ...chat, unit, sock, epoch: this.deps.epoch });
     // What a unit's env file can't carry is dropped there: said once per name, so a missing variable is visible.
     for (const [k, v] of Object.entries(env))
@@ -636,9 +731,10 @@ export class ChatSupervisor {
       this.dropEnv(unit);
       throw err;
     }
-    const until = this.now() + (this.deps.startWaitMs ?? 10_000);
+    const budget = this.deps.startWaitMs ?? START_BUDGET_MS;
+    const end = this.now() + (until === undefined ? budget : Math.max(0, Math.min(budget, until - this.now())));
     let st = await this.deps.driver.status(unit);
-    while (st.pid === null && st.state === "activating" && this.now() < until) {
+    while (st.pid === null && st.state === "activating" && this.now() < end) {
       await this.sleep(50);
       st = await this.deps.driver.status(unit);
     }
@@ -649,9 +745,11 @@ export class ChatSupervisor {
   /**
    * Start chat `chat.chatId` in a unit of its own; a chat already running is returned as it is. A
    * previous process of the chat still exiting (it said `closed`, `archived` or `reload`) is waited
-   * for, up to 10 s, until its unit and the session's writer lock are free.
+   * for, up to its own wait, until its unit and the session's writer lock are free. `until`: the
+   * start's one deadline (the caller uses it for the socket and the boot too), so the pid wait never
+   * runs past it.
    */
-  async start(chat: ChatLaunch): Promise<ChatRecord> {
+  async start(chat: ChatLaunch, opts: { until?: number } = {}): Promise<ChatRecord> {
     // A close of its previous process still waited for (it may stop the unit by name): done first,
     // whether or not that process is still tracked (a link's end forgets it as soon as it exits).
     if (!(await this.closed(chat.chatId, this.deps.predecessorWaitMs ?? PREDECESSOR_WAIT_MS)))
@@ -676,7 +774,7 @@ export class ChatSupervisor {
     this.write({ ...chat, unit, pid: null, sock, epoch: this.deps.epoch, startedAt: new Date(this.now()).toISOString() });
     let rec: ChatRecord;
     try {
-      rec = await this.spawn(chat, unit, sock);
+      rec = await this.spawn(chat, unit, sock, opts.until);
     } catch (err) {
       this.spawning.delete(unit);
       // The record before this start (a death to deliver, say) stays as it was.
@@ -687,7 +785,10 @@ export class ChatSupervisor {
     this.write(rec);
     this.track(rec, false);
     this.spawning.delete(unit);
+    // The driver said it is up with its main process (spawn's wait): as fresh as a check.
     if (rec.pid === null) await this.check(chat.chatId);
+    else this.statusAt.set(chat.chatId, this.now());
+    this.plan();
     return rec;
   }
 
@@ -727,6 +828,8 @@ export class ChatSupervisor {
     rmSync(this.file(chatId), { force: true });
     const ended = t?.rec.unit ?? unit;
     if (ended) this.dropEnv(ended);
+    this.plan();
+    this.pollIfNeeded();
   }
 
   /** Whether `unit` may still run, or start, a process of ours: tracked, starting, or a replacement not yet
@@ -1026,6 +1129,7 @@ export class ChatSupervisor {
     if (!idle) t.idleSince = null;
     // A later `since` while idle: a turn too short for any mirror to show it running.
     else if (t.idleSince === null || (since !== undefined && since > t.idleSince)) t.idleSince = since ?? this.now();
+    this.plan();
   }
 
   /** Chat `chatId`'s Claude CLI child: none, idle (kept for the next turn) or busy (never reaped). */
@@ -1036,6 +1140,7 @@ export class ChatSupervisor {
     t.claude = state;
     t.reaping = null;
     this.capClaude();
+    this.plan();
   }
 
   /** Beyond the cap, the idle Claude children idle longest are let go; busy ones never. */
@@ -1103,7 +1208,7 @@ export class ChatSupervisor {
     const pid = t.rec.pid;
     if (!pid || (this.deps.platform ?? process.platform) !== "linux") return false;
     const at = this.statusAt.get(chatId);
-    if (at === undefined || this.now() - at >= RECONCILE_MS) return false;
+    if (at === undefined || (this.now() - at >= RECONCILE_MS && !this.toldOf(t, at))) return false;
     try {
       return this.deps.driver.owns(t.rec.unit, pid) && (this.deps.isChatProcess ?? chatProcessAlive)(pid);
     } catch {
@@ -1113,14 +1218,21 @@ export class ChatSupervisor {
 
   /** One pass of the watch: deaths are reported, and chats idle for the whole idle time are asked to close. */
   async tick(): Promise<void> {
-    if (this.ticking) return;
+    if (this.ticking) {
+      this.tickAgain = true;
+      return;
+    }
     this.ticking = true;
+    this.tickAgain = false;
+    if (this.chats.size > 0) noteTimerWork("chat supervisor watch");
     try {
       for (const [id, t] of [...this.chats]) {
         if (t.lostDetail !== null) {
           await this.lost(id, t.lostDetail);
           continue;
         }
+        // Each chat this pass looks at (the read-out bounds the driver's reads by it).
+        noteCall("chat supervisor chat look");
         if (t.draining || (!this.looksUp(id, t) && (await this.check(id)) !== "up")) continue;
         if (t.reaping !== null && this.now() - t.reaping >= REAP_WAIT_MS) {
           t.reaping = null;
@@ -1131,6 +1243,9 @@ export class ChatSupervisor {
     } finally {
       this.ticking = false;
     }
+    // A unit started or ended during the pass: another follows it.
+    if (this.tickAgain && this.told()) this.soon(UNIT_LOOK_DELAY_MS);
+    else this.plan();
   }
 
   // ---- reload replacements (rollout.ts) ---------------------------------------------------------
@@ -1142,14 +1257,14 @@ export class ChatSupervisor {
    * earlier server life runs as that life's replacement, and a counter alone would name its live unit and
    * socket again.
    */
-  async startReplacement(chatId: string): Promise<ChatRecord> {
+  async startReplacement(chatId: string, until?: number): Promise<ChatRecord> {
     const t = this.chats.get(chatId);
     if (!t) throw new Error(`chat ${chatId} has no process`);
     const suffix = `-r${this.deps.epoch.toString(36)}-${++this.replacements}`;
     const unit = this.unitOf(chatId, suffix);
     let rep: ChatRecord;
     try {
-      rep = await this.spawn({ chatId, sessionPath: t.rec.sessionPath, cwd: t.rec.cwd }, unit, this.sockOf(chatId, suffix));
+      rep = await this.spawn({ chatId, sessionPath: t.rec.sessionPath, cwd: t.rec.cwd }, unit, this.sockOf(chatId, suffix), until);
     } finally {
       this.spawning.delete(unit);
     }
@@ -1199,16 +1314,162 @@ export class ChatSupervisor {
     if (before && before !== rep.unit) this.dropEnv(before);
   }
 
-  private timer: NodeJS.Timeout | null = null;
-  /** Run the watch every `ms` until `unwatch`. */
-  watch(ms = 2_000): void {
-    if (this.timer) return;
-    this.timer = setInterval(() => void this.tick().catch((err) => this.log(`watch: ${(err as Error).message}`)), ms);
-    this.timer.unref();
+  /** Stops the watch's poll (every `watch(ms)`), while it polls. */
+  private timer: (() => void) | null = null;
+  private watchMs = 2_000;
+  private watching = false;
+  private tickAgain = false;
+  /** The chat units' events, while the watch runs with them (systemd on Linux). */
+  private events: UnitWatch | null = null;
+  /** Since when the events have been armed without a break: a chat the driver said was up since then, in a unit the
+      events cover, ends only with an event. Null while they are not armed. */
+  private armedSince: number | null = null;
+  /** The watch's next pass while it runs on events, and when it is due. */
+  private due: { at: number; cancel: () => void } | null = null;
+
+  /**
+   * Run the watch until `unwatch`: on the chat units' events where they are armed (see SupervisorDeps.unitWatch),
+   * else every `ms`.
+   */
+  watch(ms = idlePeriod(2_000)): void {
+    if (this.watching) return;
+    this.watching = true;
+    this.watchMs = ms;
+    const linux = (this.deps.platform ?? process.platform) === "linux";
+    if (this.deps.unitWatch && this.deps.driver.id === "systemd" && linux) {
+      this.events = this.deps.unitWatch({
+        onChange: (units) => {
+          if (!units.length || units.some((u) => u.startsWith(this.prefix))) this.soon(UNIT_LOOK_DELAY_MS);
+        },
+        onArmed: (armed, why) => this.armed(armed, why),
+      });
+      if (this.events.armed) {
+        this.armedSince = this.now();
+        // Each chat asked about once under the events (what ended before they armed), then only on an event.
+        this.soon(0);
+        return;
+      }
+      this.log(`watch: no chat unit events here${this.events.why ? ` (${this.events.why})` : ""}; it looks every ${ms / 1000} s while a chat runs`);
+    }
+    this.pollIfNeeded();
   }
   unwatch(): void {
-    if (this.timer) clearInterval(this.timer);
+    this.watching = false;
+    this.stopPoll();
+    this.due?.cancel();
+    this.due = null;
+    this.events?.close();
+    this.events = null;
+    this.armedSince = null;
+  }
+  /** The poll runs while the watch polls (no unit events) and a chat is tracked: with none, nothing to look at, so no
+      timer; the next chat tracked (a start, an adoption, a reload's repoint) starts it again. */
+  private pollIfNeeded(): void {
+    if (this.watching && !this.told() && this.chats.size > 0) this.poll();
+    else this.stopPoll();
+  }
+  private poll(): void {
+    if (this.timer) return;
+    const pass = () => void this.tick().catch((err) => this.log(`watch: ${(err as Error).message}`));
+    if (this.deps.timer) {
+      const timer = this.deps.timer;
+      let cancel = () => {};
+      const next = () => {
+        cancel = timer(this.watchMs, () => {
+          next();
+          pass();
+        });
+      };
+      next();
+      this.timer = () => cancel();
+      return;
+    }
+    const h = setInterval(pass, this.watchMs);
+    h.unref();
+    this.timer = () => clearInterval(h);
+  }
+  private stopPoll(): void {
+    this.timer?.();
     this.timer = null;
+  }
+  private armed(armed: boolean, why: string): void {
+    if (!this.watching) return;
+    if (armed) {
+      this.log(`watch: chat unit events are back (${why}); it runs on them again`);
+      this.stopPoll();
+      this.armedSince = this.now();
+      this.soon(0);
+    } else {
+      this.log(`watch: chat unit events stopped (${why}); it looks every ${this.watchMs / 1000} s until they are back`);
+      this.armedSince = null;
+      this.due?.cancel();
+      this.due = null;
+      this.pollIfNeeded();
+    }
+  }
+  /** The watch runs on the units' events now. */
+  private told(): boolean {
+    return this.armedSince !== null && !!this.events?.armed;
+  }
+  /** Whether chat `t`'s end would be told: the driver said it was up (`at`) since the events armed, in a unit they cover. */
+  private toldOf(t: Tracked, at: number): boolean {
+    return this.told() && at >= this.armedSince! && this.events!.covers(t.rec.unit);
+  }
+  /** A pass within `ms` (one due sooner stands; one under way is followed by another). */
+  private soon(ms: number): void {
+    if (!this.told()) return;
+    if (this.ticking) {
+      this.tickAgain = true;
+      return;
+    }
+    const at = this.now() + ms;
+    if (this.due && this.due.at <= at) return;
+    this.schedule(at);
+  }
+  private schedule(at: number): void {
+    this.due?.cancel();
+    const timer =
+      this.deps.timer ??
+      ((ms: number, fn: () => void) => {
+        const h = setTimeout(fn, ms);
+        h.unref();
+        return () => clearTimeout(h);
+      });
+    const now = this.now();
+    const wait = Math.min(MAX_TIMER_MS, Math.max(0, at - now));
+    const fireAt = now + wait;
+    const due = {
+      at: fireAt,
+      cancel: timer(wait, () => {
+        if (this.due === due) this.due = null;
+        if (fireAt < at && this.now() < at) {
+          this.plan();
+          return;
+        }
+        void this.tick().catch((err) => this.log(`watch: ${(err as Error).message}`));
+      }),
+    };
+    this.due = due;
+  }
+  /**
+   * While the watch runs on events: its next pass at the soonest of each chat's own deadline (its idle close, a
+   * Claude child's release waited for), or a poll's `ms` for a chat the events can't speak for yet (no main process
+   * known, not asked about since they armed, in a unit they don't cover, a lost one's stop to retry). None: no pass
+   * until an event. Never cancels a pass already planned.
+   */
+  private plan(): void {
+    if (!this.told() || this.ticking) return;
+    const now = this.now();
+    let next = Number.POSITIVE_INFINITY;
+    for (const [id, t] of this.chats) {
+      const at = this.statusAt.get(id);
+      if (t.lostDetail !== null || !t.rec.pid || at === undefined || !this.toldOf(t, at)) next = Math.min(next, now + this.watchMs);
+      if (t.reaping !== null) next = Math.min(next, t.reaping + REAP_WAIT_MS);
+      if (this.idleMs > 0 && !t.rec.exiting && !t.draining && t.idleSince !== null) next = Math.min(next, t.idleSince + this.idleMs);
+    }
+    // A pass planned sooner stands (an event's among them); one planned later than needed is only a pass that finds nothing.
+    if (next === Number.POSITIVE_INFINITY || (this.due && this.due.at <= next)) return;
+    this.schedule(Math.max(next, now));
   }
 
   /** At server shutdown: stop watching and let go of the chats, which keep running. Their pids stay

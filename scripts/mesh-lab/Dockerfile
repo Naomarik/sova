@@ -11,7 +11,7 @@
 ARG NODE_IMAGE=node:25.2.1-bookworm-slim
 ARG TAILSCALE_IMAGE=tailscale/tailscale:v1.102.5
 # The server runs on Bun (scripts/start-server.sh); keep the tag on the version mise.toml pins.
-ARG BUN_IMAGE=oven/bun:1.4.2-debian
+ARG BUN_IMAGE=oven/bun:1.4.4-debian
 
 FROM ${TAILSCALE_IMAGE} AS tailscale
 FROM ${BUN_IMAGE} AS bun

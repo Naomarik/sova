@@ -24,17 +24,11 @@ The rules:
 
 | Quirk | Bun | Upstream issue | Workaround | Canary | Repro |
 |---|---|---|---|---|---|
-| resolver-case | 1.4.2 | TBD | by design: no siblings that differ only by case (`src/vis/kinds/chart/Parts.tsx` → `PartsView.tsx`); `server/sibling-case.test.ts` keeps it so | `resolver-case` | `repros/resolver-case/` |
-| homedir | 1.4.2 | TBD | `pnpm test` (`scripts/run-tests.mjs`, Bun) sets the throwaway HOME in the environment before bun starts; `hermetic-env.mjs` refuses to run when `os.homedir()` doesn't follow it | `homedir` | `repros/homedir.mjs` |
-| ws-max-payload | 1.4.2 | TBD | `cappedWebSocketServer` / `cappedWebSocket` / `enforceMaxPayload` in `server/runtime-quirks.ts`, used by every WebSocket in `server/` | `ws-max-payload` | `repros/ws-max-payload.mjs` |
-| ws-socket | 1.4.2 | TBD | by design: `server/compression.test.ts` counts bytes through a TCP relay instead of `ws._socket.bytesRead` | `ws-socket` | `repros/ws-socket.mjs` |
-| ws-deflate | 1.4.2 | TBD | none: remote sockets go uncompressed (local browsers never get deflate anyway); `wsNegotiatesDeflate` in `server/runtime-quirks.ts` tells `server/compression.test.ts` which behaviour to assert | `ws-deflate` | `repros/ws-deflate.mjs` |
-| fetch-refused | 1.4.2 | TBD | `connectionRefused` / `errorCode` in `server/runtime-quirks.ts` (classify by code: `ECONNREFUSED` or `ConnectionRefused`, own or cause's), used by `server/extensions.ts` | `fetch-refused` | `repros/fetch-refused-error.mjs` |
-| assert-throws-empty | 1.4.2 | TBD | test-only: `server/mesh/address-identity.test.ts` doesn't pass `""` as the message | `assert-throws-empty` | `repros/assert-throws-empty-message.mjs` |
-| ws-handshake-timeout | 1.4.2 | TBD | `cappedWebSocket` in `server/runtime-quirks.ts`: its own timer, 50 ms after ws's, emits ws's error and terminates the socket | `ws-handshake-timeout` | `repros/ws-handshake-timeout.mjs` |
-| fetch-read-size | 1.4.2 | TBD (and pi-ai upstream) | `useSlicedProviderReads` / `slicingFetch` in `server/runtime-quirks.ts`, installed once in `server/chat-manager.ts` (skips google-* adapters, which refuse a custom fetch) | `fetch-read-size` | `repros/pi-ai-runaway-tool-call.mjs` |
-| event-loop-delay | 1.4.2 | TBD | `loopDelaySampler` in `server/runtime-quirks.ts` (used by `server/resource-monitor.ts`) | `event-loop-delay` | `repros/event-loop-delay.mjs` |
-| ws-stream | 1.4.2 | TBD | `streamWebSocketServer` / `streamWebSocket` in `server/runtime-quirks.ts` (the pure-JS ws inside the package, on both runtimes), used for WebSockets inside a LAN host's HTTP/2 streams | `ws-stream` | `repros/ws-stream.mjs` |
+| resolver-case | 1.4.2–1.4.4 | TBD | by design: no siblings that differ only by case (`src/vis/kinds/chart/Parts.tsx` → `PartsView.tsx`); `server/sibling-case.test.ts` keeps it so | `resolver-case` | `repros/resolver-case/` |
+| homedir | 1.4.2–1.4.4 | TBD | `pnpm test` (`scripts/run-tests.mjs`, Bun) sets the throwaway HOME in the environment before bun starts; `hermetic-env.mjs` refuses to run when `os.homedir()` doesn't follow it | `homedir` | `repros/homedir.mjs` |
+| assert-throws-empty | 1.4.2–1.4.4 | TBD | test-only: `server/mesh/address-identity.test.ts` doesn't pass `""` as the message | `assert-throws-empty` | `repros/assert-throws-empty-message.mjs` |
+| fetch-read-size | 1.4.2–1.4.4 | TBD (and pi-ai upstream) | `useSlicedProviderReads` / `slicingFetch` in `server/runtime-quirks.ts`, installed once in `server/chat-manager.ts` (skips google-* adapters, which refuse a custom fetch) | `fetch-read-size` | `repros/pi-ai-runaway-tool-call.mjs` |
+| event-loop-delay | 1.4.2–1.4.4 | TBD | `loopDelaySampler` in `server/runtime-quirks.ts` (used by `server/resource-monitor.ts`) | `event-loop-delay` | `repros/event-loop-delay.mjs` |
 
 ### resolver-case
 
@@ -56,72 +50,6 @@ bun's environment. It also clears `PI_CODING_AGENT_DIR`, `CLAUDE_CONFIG_DIR`, th
 other variables the preload clears. The preload keeps that home. If `os.homedir()` still
 disagrees, it throws before any test runs, on any runtime. Never run a Bun test any other way.
 Never rely on setting HOME in-process in code meant to run on Bun.
-
-### ws-max-payload
-
-Bun replaces the `ws` package with its own shim, which ignores `maxPayload`. On Node, a message
-over the cap closes the socket with 1009. On Bun, the listener gets the whole message. Sova's
-public share sockets depend on the 1 KB cap (§app.baton/share-listener,
-§app.session-share/presence, §mesh.public/routing). Every WebSocket in `server/` is therefore
-built through `cappedWebSocketServer` or `cappedWebSocket`. Each accepted or dialed socket then
-checks the cap itself: the first message over it closes with 1009 (or calls the caller's
-`onOversize`; a share hop ends as "lost"). No listener sees that message or any after it. The
-default cap is ws's own, 100 MiB. This check needs no probe and runs on both runtimes. Where ws
-enforces the cap first, as on Node, it never fires. A new WebSocket in `server/` must use these
-factories, or its cap holds on Node only.
-
-Bun's shim server also has a ceiling of its own, 16 MiB (16,777,216 bytes), whatever `maxPayload`
-says: its `node:http` Server is `Bun.serve` with a `websocket` handler that names no
-`maxPayloadLength`, so uWS's default applies, and nothing in `node:http` or `ws` options changes it.
-A message over it never reaches JS: Bun drops the connection with close 1006 (no close frame), never
-1009. Measured on Bun 1.4.2 (16 MiB delivered; 16.1, 17, 33 and 100 MiB each dropped with 1006).
-The shim's client has no such ceiling, nor has the pure-JS server (`streamWebSocketServer`, see
-ws-stream), even on Bun's own `node:http` upgrade sockets: both delivered 33 MiB, where the pure-JS
-server's own `maxPayload` closes with 1009. Sova's chat cap (`CHAT_FRAME_MAX_BYTES` in
-`shared/chat-frame.ts`) is therefore 16 MiB, so the same size is accepted on every road; one byte
-over it is 1009 on Node and on the dial-out stream server, and 1006 on a Bun main or peer listener.
-The page's composer refuses a message over the cap before sending it.
-
-### ws-socket
-
-A `ws` WebSocket has no `_socket` under Bun. This is a private field of the ws package. Sova's
-runtime code doesn't read it. One test read `_socket.bytesRead` to compare compressed and plain
-transfers. It now counts the bytes that cross a small TCP relay.
-
-### ws-deflate
-
-A ws server under Bun never negotiates permessage-deflate, whatever its `perMessageDeflate`
-options, and whether the client is Bun's or Node's ws. The data is still correct. **The cost:** on
-a Bun server, `/ws/chat` and `/ws/watch` send to remote clients uncompressed. That covers a phone
-over the tailnet, anything behind a proxy and mesh peers. A session's whole-transcript snapshot is
-then several times larger on the wire. A browser on the server's own machine is unaffected: it is
-never offered deflate anyway (`isDirectLocal` in `server/compression.ts`, used by `server/ws.ts`).
-There is no workaround, because Sova can't compress below the shim. `wsNegotiatesDeflate()`
-(`server/runtime-quirks.ts`) probes whether a ws server here can negotiate it.
-`server/compression.test.ts` asserts each runtime's behaviour: compressed where the probe says
-yes; where it says no, the offer is declined and the snapshot still arrives whole, uncompressed.
-
-### ws-handshake-timeout
-
-A ws client's `handshakeTimeout` never fires on Bun. When a peer accepts the TCP connection and
-never answers the upgrade, the socket stays connecting forever. A mesh hop to a wedged peer then
-never answers 502, and neither does an extension's WebSocket proxy. `cappedWebSocket` arms its
-own timer 50 ms after ws's, so on Node ws's timer always fires first. If the handshake has no
-answer yet (open, upgrade or unexpected-response) when it fires, it emits ws's own error
-("Opening handshake has timed out") and terminates the socket. Bun's terminate reports extra
-errors and a second close, so after the timeout the factory passes on only its own error and one
-close. bench reported that Bun's client never emits `unexpected-response`. In my probe, a peer
-that answered the upgrade with a 503 did get `unexpected-response` (503) on Bun, followed by
-close 1002, so the timer treats it as an answer.
-
-### fetch-refused
-
-A refused fetch shows up differently on the two runtimes. On Node (undici) it is a `TypeError`
-"fetch failed" whose `cause.code` is `ECONNREFUSED`. On Bun it carries `code: "ConnectionRefused"`
-on the error itself, with no cause and different wording. The extensions health check names a
-refused backend "connection refused". It read Node's shape only, so on Bun the card said
-"ConnectionRefused" instead. `connectionRefused(err)` and `errorCode(err)` classify the error by
-its code, its own or its cause's, never by its message.
 
 ### assert-throws-empty
 
@@ -148,34 +76,55 @@ a google-* adapter (pi-ai's Google adapters throw on a custom fetch). With it, t
 Bun is back under the 250 ms bound. `repros/pi-ai-runaway-tool-call.mjs` is the repro for pi-ai
 upstream, and it shows both behaviours on either runtime.
 
-
-### ws-stream
-
-A LAN host's requests reach it inside HTTP/2 CONNECT streams (§mesh.lan/reverse-channel), so a
-WebSocket there runs over a plain stream, not a socket the runtime accepted or dialed. Bun's `ws`
-shim can't do that: its server's `handleUpgrade` reads Bun's own server internals off the socket and
-throws a TypeError on any other stream, and its client ignores `createConnection` and dials the URL's
-host itself. The pure-JS implementation the `ws` package ships (`lib/websocket.js`,
-`lib/websocket-server.js`, loaded by path because `require.resolve("ws")` returns the shim's builtin
-id on Bun) does both on either runtime, and enforces `maxPayload` and `handshakeTimeout` itself.
-`streamWebSocketServer` and `streamWebSocket` use it on both runtimes, with no probe: on Node it is
-what `ws` is anyway. The capped checks still apply.
-
 ### event-loop-delay
 
 `perf_hooks.monitorEventLoopDelay` on Node records each timer interval: the resolution plus the
 lateness. Bun's records only the lateness. The resource monitor subtracts the resolution, as
 Node's documentation implies, so on Bun every reading came out 0. `loopDelaySampler(resolution)`
-runs a one-time probe of about 60 ms: does a 10 ms histogram's median include the interval? Where
-it does, the sampler uses the histogram. Elsewhere it uses a timer-drift sampler that records each
+runs a one-time probe: a 10 ms histogram gathers 20 samples (about 200 ms; it gives up after 10 s
+and answers no), and the probe asks whether even the quickest of them includes the interval, at
+least 5 ms. Not the median: on a busy machine lateness alone lifts Bun's median past 5 ms, while its
+quickest sample stays under 0.1 ms and Node's stays near 10 ms. Where it does, the sampler uses the
+histogram. Elsewhere it uses a timer-drift sampler that records each
 interval in Node's form. Until the probe answers, the drift sampler is used, so the first readings
 are never empty.
+
+## Fixed upstream
+
+Bun 1.4.4's built-in `ws` is the ws package's own code, not the shim it was up to 1.4.2, and its
+refused fetch now carries `ECONNREFUSED`. These quirks' canaries failed on 1.4.4 (each still held on
+1.4.2), so their canaries, rows and repros are gone. What each one leaves behind:
+
+- **ws-max-payload.** `maxPayload` is enforced on both runtimes (1009), and the shim server's own
+  16 MiB ceiling (a message over it dropped with 1006) is gone. `cappedWebSocketServer`,
+  `cappedWebSocket` and `enforceMaxPayload` stay: every WebSocket in `server/` is still built
+  through them, so a socket's cap holds whatever ws does, and where ws enforces it first the check
+  never fires. Sova's chat cap (`CHAT_FRAME_MAX_BYTES` in `shared/chat-frame.ts`) stays 16 MiB; it
+  was set to that ceiling and could now rise.
+- **ws-handshake-timeout.** ws's own `handshakeTimeout` fires on Bun: one error ("Opening handshake
+  has timed out"), one close. `cappedWebSocket`'s own timer and its close de-duplication are gone.
+- **ws-deflate.** A ws server on Bun negotiates permessage-deflate, so `/ws/chat` and `/ws/watch`
+  send to remote clients compressed, as on Node. The `wsNegotiatesDeflate` probe is gone;
+  `server/compression.integration.test.ts` asserts compression on both runtimes.
+- **fetch-refused.** A refused fetch carries `code: "ECONNREFUSED"` (its own; Node puts it on the
+  cause). `connectionRefused` no longer accepts `ConnectionRefused`; it still reads the code, its
+  own or its cause's.
+- **ws-socket.** A ws WebSocket has `_socket` again. `server/compression.integration.test.ts` still
+  counts bytes through a TCP relay; nothing in runtime code read it.
+- **ws-stream.** The built-in `ws` upgrades a request on a plain stream. `streamWebSocketServer` and
+  `streamWebSocket` keep the pure-JS ws inside the package, by design, on both runtimes.
 
 ## Other differences (no workaround in runtime code)
 
 These differ between the runtimes but need nothing in `server/runtime-quirks.ts`. They have no
 canary because they are test-harness or tooling facts, not bugs Sova works around.
 
+- **A same-tick write goes out before a destroy (Bun 1.4.4).** `res.writeHead(…)`, `res.write(…)`
+  then `res.destroy()` in one tick sends the headers and the partial body on Bun 1.4.4, then cuts the
+  connection: the client gets a chunked response with no last chunk, which ends in the response's own
+  error ("aborted"). Node (and Bun 1.4.2) send nothing and the request errors ("socket hang up").
+  Either way nothing passes for a whole response (`offlineResponse` in `server/share/offline.ts`); a
+  test client must listen on the response's `error` too (`server/share-offline.integration.test.ts`).
 - **NODE_TEST_CONTEXT is unset under `bun test`.** `server/usage-helper/price-book.ts` turns its price
   refresh off when it sees Node's runner. Under `bun test` it would fetch models.dev, and the mesh
   tests' "no outbound request" checks would fail. The Bun runner sets `SOVA_PRICES_FETCH=off`.

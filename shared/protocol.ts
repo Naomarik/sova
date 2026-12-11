@@ -13,14 +13,13 @@ import type { LookbookRow } from "./lookbook-words";
 import type { LinkedAgentInfo } from "./mesh-links";
 import type { Permit } from "./overseer-grants";
 import type { OverseerCard } from "./overseer-card";
-import type { SlimTools } from "../pi-config/extensions/mode/slim-tools";
-export type { SlimTools };
 import type { PlaybookSpec } from "./playbook-format";
 import type { ReplyTiming, RowFacts, SovaEvent, SovaPart } from "./harness-wire";
 import type { OwnerRequestCard } from "./project-assistant";
 import type { TransportAgentNote } from "./transport-agent-card";
 import type { CardInfo } from "./transcript-cards";
 import type { ChatProfileState } from "./profile-switch";
+import type { AgentCpuHold } from "./agent-cpu";
 export type { ChatProfileState, ProfileSwitchResult, ProfileSwitchTarget } from "./profile-switch";
 export type { WakeInfo };
 /** release.start's body beyond `project` (Release with Options, the operator's alone; none: a plain start), and what
@@ -782,7 +781,19 @@ export interface SessionsDirInfo {
 // REST (JSON)
 //
 // GET  /api/sessions/dir        -> SessionsDirInfo
-// GET  /api/sessions            -> SessionSummary[]
+// GET  /api/sessions            -> SessionSummary[]   (every session; X-Sova-List-Version while the feed runs.
+//                                  ?scope=open: without workers' sessions, nor archived rows no org or project
+//                                  owns, unless live (src/lib/summary-diff.ts inOpenScope): a window's first read.
+//                                  What it left out, counted (archivedGlance): X-Sova-Archived-Count: <archive>,
+//                                  X-Sova-Archived-Glance: <main>,<folders>.
+//                                  ?again=1: the caller already holds a list, so the list the server holds answers
+//                                  instead of a build of every row; without it a window's load reads it afresh.
+//                                  ?saved=1 (src/lib/summary-diff.ts LIST_SAVED_QUERY, a window's first read, never
+//                                  with again=1): from a server start until its first full check of every session
+//                                  file, the rows from its saved copy at once, marked `X-Sova-List-Saved: 1`
+//                                  (LIST_SAVED_HEADER) beside X-Sova-List-Version at the feed's seeded version; the
+//                                  check's differences follow on the rows socket as `rows`, then `rows_check`.
+//                                  Otherwise ignored; every read without it waits for that check)
 // POST /api/sessions { cwd }    -> SessionSummary   (creates a NEW empty webapp-owned session)
 // POST /api/sessions { target, remoteCwd } -> SessionSummary   (remote session: creates the local placeholder
 //                                  ~/.pi/agent/sova/targets/<target>/<remoteCwd> and a session there; 400 bad body/
@@ -1168,15 +1179,15 @@ export interface StorageWebSettings {
   autoCompress: boolean;
 }
 
-/** Settings → Experimental's settings. Adversarial review moved to `alignment.review`, the Claude Code provider
-    is always on, and Sova always runs chat modes: an old file's `claudeCodeProvider`, `adversarialReview` and
-    `sovaModes` are ignored here. A new boolean switch is a key here and in server/web-settings.ts EXPERIMENTAL_KEYS. */
+/** Settings → Experimental's switches, each a boolean, off unless stored `true`. Adversarial review moved to
+    `alignment.review`, the Claude Code provider is always on, Sova always runs chat modes and every main chat it hosts
+    gets the slim tools: an old file's `claudeCodeProvider`, `adversarialReview`, `sovaModes` and `slimTools` are
+    ignored here. A new switch is a key here and in server/web-settings.ts EXPERIMENTAL_KEYS. */
 export interface ExperimentalSettings {
-  /** Slim tools (pi-config/extensions/mode/slim-tools.ts), a toggle: which form a chat's tools take, `off` (the
-      default: today's tools) or `fold` (on). A hosted chat reads it at each start and reload (the `slim-tools`
-      extension flag, set only when not `off`), never mid-conversation; anything stored that is not one of these
-      (the earlier experiment's `bare` and `rules` among them) reads `off`. */
-  slimTools: SlimTools;
+  /** Antigravity (Google): chats, workers and team members may run on the models of Google's own `agy` program
+      (provider `antigravity-cli`, shared/antigravity.ts). Off by default; off, no Antigravity model is listed and
+      agy is never started. */
+  antigravity: boolean;
 }
 
 /** Settings → Alignment's switch stored in Sova's settings. */
@@ -1282,6 +1293,12 @@ export interface ClaudePoolHolder {
   stuck: boolean;
   /** When it got there (the holder's clock). */
   since: number;
+  /**
+   * Another device kept apart from this one by a grant (§mesh.peers/grants), so Return and a pin can't
+   * reach it: `not-shared`, this device doesn't share logins with it; `denied`, it doesn't share logins
+   * with this device (it refuses this device's pool calls). Absent: shared both ways as far as known.
+   */
+  access?: "not-shared" | "denied";
 }
 export interface ClaudePoolLogin {
   id: string;
@@ -1292,14 +1309,30 @@ export interface ClaudePoolLogin {
   holder: ClaudePoolHolder;
   /** "Always give this login to" that device. */
   pin: string | null;
-  /** As the login's last holder reported it. */
+  /** Held here (not free): this device's own standing, as its spawns read it (an auth mark keeps its reason in
+      `message`), else a limit the pool knows for another login of its account. Otherwise as its last holder
+      reported it, or a limit shared by its account. */
   standing: ClaudeLoginStanding;
   usage?: { fiveHour?: number; fiveHourResetsAt?: number; sevenDay?: number; sevenDayResetsAt?: number; at: number };
   /** A move this device has under way for it (its own journal). */
   moving?: { op: "lend" | "borrow" | "leave"; state: string; reason?: string; peer?: string };
-  /** Return was asked and the holder has not returned it yet. */
+  /** Return (or a chat's pull) was asked of its current holder less than 20 minutes ago and is not carried out yet. */
   returnAsked?: boolean;
-  /** Held by this Mac with its sign-in only in the macOS keychain, which the pool can't move: it never leaves (§app.claude-logins/macos-keychain). */
+  /** Return (or a chat's pull) was asked of its current holder 20 minutes ago or more and never carried out: dropped, never carried out later. */
+  returnExpired?: true;
+  /** When that Return (live or expired) was asked (the asker's clock). */
+  returnAskedAt?: number;
+  /** A live Return that is a chat's pull: the device it is for (the keeper keeps the login for it once back). */
+  pullFor?: string;
+  /** Free at the keeper and kept for that device's pull (less than 20 minutes since it was asked). */
+  reservedFor?: string;
+  /** Its holder reported it couldn't hand it over, at its current hold (a new Return tries again). */
+  cantHandOver?: { reason: "keychain-locked" | "keychain-timeout" | "keychain-unreadable"; at: number };
+  /**
+   * Held by this Mac with its sign-in only in the macOS keychain: it never goes back by itself (idle, a
+   * limit, a failed sign-in), only when asked: Return, a pin to another device, or a chat's pull
+   * (§app.claude-logins/macos-keychain).
+   */
   staysHere?: true;
 }
 export interface ClaudePoolInfo {
@@ -1437,6 +1470,10 @@ export interface ChatClaudeLogin {
   /** A pick waiting for the running reply to end, or being applied (a borrow in flight)
       (§app.claude-logins/switch-queue). */
   pending?: { id: string; name: string };
+  /** A pick of a login another device holds (`from`, its name), while that device is asked for it: the
+      chat keeps running on its own login meanwhile; on arrival it becomes `pending`. Never with
+      `pending` (§app.claude-logins/switch-queue). Absent otherwise; an older client shows nothing. */
+  pulling?: { id: string; name: string; from: string };
   /** Not recorded yet, and the login shown is the chat's project's (`project`) or its organization's
       for its projects (`org`) (§app.claude-logins/project-login). Absent otherwise. */
   source?: "project" | "org";
@@ -1487,6 +1524,9 @@ export interface ModelInfo {
       independent of any session, so two models can be compared by it;
       ContextInfo.window cannot, because it describes one session's current model. */
   contextWindow?: number;
+  /** The provider's own display name for it, when that says more than its id: today only Antigravity's models, by
+      the names agy reports ("Gemini 4 Neon"). Absent everywhere else (Claude Code's names come from its catalog). */
+  name?: string;
 }
 
 // GET  /api/settings/models/check -> ModelCheckStatus (Settings → Models' line under Ollama Cloud)
@@ -2050,6 +2090,63 @@ export interface SessionTitleSettingsInfo {
   /** Why each configured model can't run right now, by slot; a slot that can run is absent. */
   unusable?: { primary?: string; fallback?: string };
   /** Absolute path of the file, for the footnote. */
+  file: string;
+}
+
+// GET  /api/settings/search -> SearchSettingsInfo (<state root>/search-settings.json; missing reads off)
+// PUT  /api/settings/search { localService: boolean } -> SearchSettingsInfo (strict; 400 bad body).
+//      On: saved, and the image is built in the background when missing. Off: saved, the container removed.
+// POST /api/settings/search/local/start -> SearchSettingsInfo: try starting the local service now (after a
+//      Can't start, without the minute's wait); answers when the try ends. 409 while the switch is off.
+/** Settings → Search (§app.web-search/settings): the local search service's switch. */
+export interface SearchSettings {
+  version: 1;
+  /** The local search service (sharp-search in a container), default off. */
+  localService: boolean;
+}
+/** The local search service's phase: `ready` is on, built, and not started yet (it starts at the first call that needs it). */
+export type LocalSearchPhase = "off" | "building" | "ready" | "starting" | "running" | "cant-start";
+export type ContainerEngineKind = "docker" | "podman";
+export interface LocalSearchState {
+  on: boolean;
+  phase: LocalSearchPhase;
+  /** Why it can't start (phase `cant-start`): one plain line. */
+  why?: string;
+  /** The engine it runs on, or null when none works (or none was probed yet). */
+  engine: { kind: ContainerEngineKind; version: string } | null;
+  /** Each engine in the order tried; null before the first look. `found`: the program is there and wasn't asked (the
+      service is off: no engine runs then); `works`/`no-access`: it was asked. */
+  engines: { kind: ContainerEngineKind; state: "works" | "found" | "missing" | "no-access"; version?: string; why?: string }[] | null;
+  /** The container's fixed name. */
+  container: string;
+  /** Sova is working on it now (checking the engine, building, starting, or stopping a build). */
+  busy: boolean;
+  /** When the phase last changed (ms since the epoch; 0 = not since the server started). */
+  since: number;
+}
+export type SearchSourceId = "exa" | "local" | "claude" | "openai";
+export interface SearchSourceInfo {
+  id: SearchSourceId;
+  label: string;
+  /** What it is used for, in a few words. */
+  role: string;
+  available: boolean;
+  /** Why not, when it isn't. */
+  why?: string;
+}
+export type WebHelperName = "pdftotext" | "yt-dlp" | "gh";
+export interface WebHelperInfo {
+  name: WebHelperName;
+  /** What it reads ("PDFs", "YouTube transcripts", "GitHub issues and pull requests"). */
+  reads: string;
+  found: boolean;
+}
+export interface SearchSettingsInfo {
+  settings: SearchSettings;
+  local: LocalSearchState;
+  sources: SearchSourceInfo[];
+  helpers: WebHelperInfo[];
+  /** Absolute path of the settings file, for the footnote. */
   file: string;
 }
 
@@ -2992,6 +3089,13 @@ export type ChatCodeState = "current" | "older" | "reloading" | "failed";
     older bundle, which doesn't know `closed`, stays down too instead of reopening the chat. */
 export const CHAT_CLOSED_CLOSE_CODE = 4422;
 
+/**
+ * The close code of a chat socket whose start failed only for being slow (§app.chat-processes, §chat.transcript/states):
+ * the person's next send, or Reconnect, tries again — the socket never does, so one 60 s attempt is the budget and a
+ * tab does not bank a second. src/lib/socket.ts PERMANENT_CLOSE lists it, like 4422.
+ */
+export const CHAT_SLOW_START_CLOSE_CODE = 4423;
+
 export type ChatServerMessage =
   /** First message after connect: current transcript + live state + context fill.
       thinking = the session's active thinking level (one of off…max), clamped to its model. */
@@ -3020,6 +3124,10 @@ export type ChatServerMessage =
       has its own agent and folder: not the Overseer, a project overseer or assistant, or a gathering
       session); absent where it doesn't, and from servers that predate shell mode. */
   | { type: "hello"; items: TranscriptItem[]; isStreaming: boolean; isCompacting?: boolean; model: string | null; thinking: string; context: ContextInfo | null; older?: number; olderSummary?: OlderSummary; prefetch?: boolean; alignReview?: boolean; live?: HelloLive; after?: string; cwdFallback?: CwdFallback; shell?: ShellRun[]; shellMode?: true }
+  /** Before its hello, while this chat is still starting and the start is slow because a merge queue step holds the
+      agents' CPU (§chat.transcript/instant-open): the note over the transcript's end says why. Additive: an older
+      server never sends it, and a fast start never does. */
+  | { type: "start_slow" }
   /** Which code a chat in its own process runs (§app.chat-processes/code-pickup). Sent after the
       hello when not current, and to every client on each change; none received = current. A chat
       hosted in the server sends it only to answer `reload_code`. See ChatCodeState. */
@@ -3189,6 +3297,10 @@ export type ChatServerMessage =
       provider?: string;
       /** With `provider`: the model ref that turn actually ran (§chat.subagent-profiles/limit-row), even when it differs from the chat's profile's. */
       model?: string;
+      /** On a `refused` naming a send: it was written to the chat's process, whose link dropped and didn't come back in
+          time, so the chat may already have it (§chat.transcript/instant-open). The page takes its row away as it
+          puts the text back. Additive: an older page shows the message and keeps the row until the next hello. */
+      maybeSent?: true;
     }
   /** The context files and skills this chat's folder decides changed (§chat.context-approval/live): re-read
       GET /api/sessions/context with fresh=1. Never at hello. Additive. */
@@ -3253,9 +3365,13 @@ export interface OlderSummary {
  *   entry's row (or the explanation's report row) up to that row, for a jump; the range starts
  *   earlier when that row is a tool result (its call comes with it) or inside a baton wrap-up;
  * - `from=…` alone: from that row to the end (a view refreshing the rows it holds).
- * `view=light` instead: the whole branch as `{ items, context }`, each row without what only the
- * thread draws (a reply's text, a tool's output, image bytes, a report's body), for the session
- * pane: every row stays, in order, with its kind, time and counts.
+ * `view=light` instead: the whole branch as `{ items, context }` (LightTranscript), each row without what
+ * only the thread draws (a reply's text, a tool's output, image bytes, a report's body), for the session
+ * pane: every row stays, in order, with its kind, time and counts. A light row never carries a measured
+ * reply's timing (`facts.reply`): the pane draws none, and it is the one row fact that can arrive after the
+ * row it belongs to, which would leave the rows a page holds behind a fresh answer. With
+ * `after=<row id>&set=<the row set its copy came from>`, only the rows after that one — unless the row set
+ * was built again since or the id isn't on the branch, and then the whole branch, `whole` saying which.
  * `leaf=<entry id>` is the last entry the client's list renders: an id the file holds that is no
  * longer on the active branch (a rewind) answers 409 `{ code: "moved" }`, as does a `before` row
  * that isn't in the list; the client then starts again from a fresh tail. A `from`/`explain`
@@ -3271,6 +3387,26 @@ export interface TranscriptRows {
   /** `tail=1` and `from` alone (the answers that reach the end): the context fill, as the
       whole-branch response carries it. */
   context?: ContextInfo | null;
+}
+
+/**
+ * GET /api/transcript?view=light[&after=<row id>&set=<row set's version>] — the light view of a session's
+ * active branch (`TranscriptRows`' comment), for the session pane: every row in order, without what only
+ * the thread draws. With `after`, only the rows after that one (`whole: false`), when `set` names the row
+ * set the page's copy came from: then the rows it holds still read as they did. The whole branch comes
+ * back (`whole: true`) when that row set was built again since (a rewind, a fork, a fact that makes
+ * earlier rows read differently) or the id isn't on the branch. An older page sends neither and gets the
+ * whole branch, as it always did, with a `set` it may carry back.
+ */
+export interface LightTranscript {
+  items: TranscriptItem[];
+  context: ContextInfo | null;
+  /** The row set these rows were built from: an opaque version of it, which an `after=` ask carries back.
+      Absent from an older host, whose answer is always the whole branch. */
+  set?: string;
+  /** Whether `items` is the whole branch (`true`) or only the rows after the ask's row (`false`). Absent
+      from an older host: its answer is the whole branch. */
+  whole?: boolean;
 }
 
 export interface HistoryMessage {
@@ -5273,6 +5409,14 @@ export interface SessionAlign {
   lead?: { id: string; title: string };
 }
 
+/** A chat's open alignments as its composer's waiting badge counts them (src/lib/waiting.ts waitingCounts). */
+export interface SessionAlignOpen {
+  /** Open (not done or dropped) alignments on the active branch: one dot each on the row's glyph. */
+  alignments: number;
+  /** Their open (undecided, not dropped) questions: the glyph's number; 0 when every one is decided. */
+  questions: number;
+}
+
 // Declaration merge: what SessionSummary gains beyond its core fields. `signals`, `workerSignals`
 // and `tags` are overlays listSessions sets from the stores, never from the (mtime,size) cache;
 // `align` is read from the file itself and cached with the summary. Absent = not classified,
@@ -5287,6 +5431,13 @@ export interface SessionSummary {
       `questionDocs` = the open alignments that have open questions; `lead` = the last-touched of
       those, for the wording. */
   align?: SessionAlign;
+  /** The session row's glyph count (its number and dots), by the composer's rule: every open alignment
+      on the active branch and its open questions, for as long as the alignment is open, with none of
+      `align`'s gates (align on, waiting on the user), so it stays while the chat replies, is open, or
+      the user has spoken since. Folded with `align` from the same read (server/align-state.ts) and cached
+      with the summary. Absent when no alignment is open, and from older servers. `align`, not this,
+      drives Needs you and push. */
+  alignOpen?: SessionAlignOpen;
   signals?: SessionSignals;
   /** Worker checks of this session's subagents: how many look stuck; details are in the attention
       digest. (A worker that ended in an error is the digest's deterministic "worker-error".) */
@@ -5534,17 +5685,26 @@ export type SessionFeedMessage =
       stopping with its last listener, starts a new one); `version` counts its row changes. GET
       /api/sessions names the version its body is at in `X-Sova-List-Version: <epoch>:<version>`.
       A client that gets any other first frame is talking to a server without rows (it re-reads
-      on `list_changed`). Additive: a socket without `rows=1` never gets it. */
+      on `list_changed`). Additive: a socket without `rows=1` never gets it. After a server start,
+      until its first full check, it names the version of the saved copy's list (GET /api/sessions
+      ?saved=1); that check's differences are one `rows` frame (or `list_changed`), then `rows_check`. */
   | { type: "rows_hello"; epoch: string; version: number }
   /** On a rows socket instead of `list_changed`: the rows that changed between versions `from`
       and `to` (= from + 1), whole (`upsert`, new or changed on any field a row shows), and the
       paths that left the list (`remove`). The client applies it only at version `from`, sorts by
       lastActiveAt, and re-reads the list on a gap or an epoch it doesn't hold. A change too big for
-      one frame (over ROWS_MAX_ROWS rows or ROWS_MAX_BYTES) comes as `list_changed` instead. */
-  | { type: "rows"; epoch: string; from: number; to: number; upsert: SessionSummary[]; remove: string[] }
+      one frame (over ROWS_MAX_ROWS rows or ROWS_MAX_BYTES) comes as `list_changed` instead.
+      Versions number the whole list, whichever scope a client read (GET /api/sessions?scope=open):
+      a client holding only the open scope (src/lib/summary-diff.ts inOpenScope) drops an upserted row
+      outside it. `archived` and `glance` ([main, folders]): archivedGlance over the list at `to`, the
+      X-Sova-Archived-Count and X-Sova-Archived-Glance of a scope=open read at that version; absent
+      from older servers. */
+  | { type: "rows"; epoch: string; from: number; to: number; upsert: SessionSummary[]; remove: string[]; archived?: number; glance?: [number, number] }
   /** On a rows socket once a minute: the digest (src/lib/summary-diff.ts rowsDigest) of the list at
-      `version`. A client at that version whose own digest differs re-reads the list. */
-  | { type: "rows_check"; epoch: string; version: number; digest: string }
+      `version`. A client at that version whose own digest differs re-reads the list. `open`: the
+      same digest over the open scope's rows only (inOpenScope), which a client holding only those
+      compares; `archived` and `glance` as on `rows`. All absent from older servers. */
+  | { type: "rows_check"; epoch: string; version: number; digest: string; open?: string; archived?: number; glance?: [number, number] }
   /** The session groups changed (a group made, renamed, reordered or deleted, or a session put into
       or taken out of one, by any client or the Overseer: server/session-groups.ts writes it). No
       payload: the client re-reads GET /api/session-groups and the list. Never on connect. Additive:
@@ -6059,6 +6219,14 @@ export interface MonitorSnapshot {
   escaped: MonitorBucket;
   /** Server descendants not charged to any session or worker (e.g. esbuild, git probes). */
   unattributed: MonitorBucket;
+  /** The merge queue's and releases' checks (and the page build after a landing) running in
+      systemd's `sova-checks.slice`, under the agents' CPU limit: its whole cgroup. Absent when this
+      server places no checks there (the limit can't apply here). */
+  checks?: MonitorBucket;
+  /** The hold a running merge queue step places on the agents' CPU (shared/agent-cpu.ts AgentCpuHold): the checks go
+      first, and chats, their background jobs and project services together may use at most `cores`. Absent when no
+      step runs under the limit (nothing is held). Additive. */
+  hold?: AgentCpuHold;
   /** The heaviest processes this tick by CPU, at most 10, across everything measured. */
   topProcs: MonitorProc[];
   sampler: MonitorSampler;
@@ -6099,7 +6267,7 @@ export interface MonitorPoint {
   load1: number;
   /** Server event-loop max delay, ms. */
   loopMaxMs: number;
-  /** Per group (session, "escaped", "unattributed", "server"): [cpuPct, rssBytes]. */
+  /** Per group (session, "escaped", "unattributed", "checks", "server"): [cpuPct, rssBytes]. */
   groups: Record<string, [number, number]>;
   /** Per group, then per worker id: [cpuPct, rssBytes] of the worker's whole subtree. */
   workers: Record<string, Record<string, [number, number]>>;

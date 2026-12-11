@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, statSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { assertTourBrowserTempPath } from "../server/tours/browser";
@@ -42,5 +43,22 @@ test("macOS: a root under /tmp, and what's made below it, is this process's own 
   } finally {
     rmSync(control, { recursive: true, force: true });
     rmSync(root, { recursive: true, force: true });
+  }
+});
+
+// /tmp is /private/tmp and /var is /private/var on a Mac: a root spelled with the link made every test that
+// compares a path it made with one Sova resolved fail there. A folder reached through a link stands in for them.
+test("macOS: a root is spelled without links; Linux keeps the spelling it was given", () => {
+  const scratch = realpathSync(mkdtempSync(join(tmpdir(), "sova-root-link-")));
+  try {
+    mkdirSync(join(scratch, "real"));
+    symlinkSync(join(scratch, "real"), join(scratch, "linked"));
+    const mac = makeTestRoot(join(scratch, "linked"), "darwin");
+    assert.ok(mac.startsWith(join(scratch, "real") + "/"), mac);
+    assert.equal(realpathSync(mac), mac);
+    const linux = makeTestRoot(join(scratch, "linked"), "linux");
+    assert.ok(linux.startsWith(join(scratch, "linked") + "/"), linux);
+  } finally {
+    rmSync(scratch, { recursive: true, force: true });
   }
 });

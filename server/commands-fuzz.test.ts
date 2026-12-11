@@ -76,11 +76,47 @@ function treeHash(dir: string, skip: readonly string[] = []): string {
   walk(dir);
   return h.digest("hex");
 }
+/** Each name under `dir` with its kind, mode and a hash of its bytes or link: two of them differ where a write landed. */
+function treeFiles(dir: string): Map<string, string> {
+  const out = new Map<string, string>();
+  const walk = (d: string) => {
+    let names: string[];
+    try { names = readdirSync(d).sort(); } catch { return; }
+    for (const n of names) {
+      const p = join(d, n);
+      const st = lstatSync(p);
+      const bytes = st.isSymbolicLink() ? readlinkSync(p) : st.isFile() ? readFileSync(p) : "";
+      out.set(p, `${st.mode}:${createHash("sha256").update(bytes).digest("hex")}`);
+      if (st.isDirectory()) walk(p);
+    }
+  };
+  walk(dir);
+  return out;
+}
+/** The paths added, removed or changed between two snapshots: what a failure names. */
+function changedFiles(before: Map<string, string>, now: Map<string, string>): string[] {
+  return [...new Set([...before.keys(), ...now.keys()])].filter((p) => before.get(p) !== now.get(p)).map((p) => p.slice(root.length + 1)).sort();
+}
 const repoRoot = join(import.meta.dirname, "..");
 /** This checkout's changed and untracked files (git is allowed in the unit tier). */
-const gitDirt = () => execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: repoRoot, encoding: "utf8" });
-/** What lies outside the scratch root that a stray write could reach: the HOME and this checkout. */
-const outsideState = () => `${treeHash(homedir(), [root, join(homedir(), ".cache"), join(homedir(), ".bun")])}\n${gitDirt()}`;
+/** Source a person edits while the suite runs (a test, a page, a note): never what a route writes, so a change to it
+    is left out. What a stray write would make is still seen: a file named by a fuzz value (`fuzz`, `sentinel.jsonl`,
+    `evil.txt`), a state or settings file (.sova/, .pi/, JSON), anything at the top or in another folder. */
+const EDITED_SOURCE = /^(?:src|server|shared|scripts|agents|docs|pi-config|site|notes)\/.+\.(?:tsx?|mts|mjs|js|css|md)$/;
+/** A path holding a value this file sends (BAD, the anchors, the fixtures): kept even where it looks like source. */
+const FUZZ_NAMED = /fuzz|sentinel|outside|passwd|proto|polluted|no-such|zzunknown|anchor|evil/i;
+const gitDirt = () =>
+  execFileSync("git", ["status", "--porcelain", "--untracked-files=all"], { cwd: repoRoot, encoding: "utf8" })
+    .split("\n")
+    .filter((l) => {
+      const p = l.slice(3).replace(/^"|"$/g, "");
+      return l && !(EDITED_SOURCE.test(p) && !FUZZ_NAMED.test(p));
+    })
+    .join("\n");
+/** What lies outside the scratch root that a stray write could reach: the HOME and this checkout. Left out: the
+    caches Bun writes as it loads code (~/.cache and ~/.bun; macOS: ~/Library/Caches, its transpiler cache). */
+const runtimeCaches = [join(homedir(), ".cache"), join(homedir(), ".bun"), ...(process.platform === "darwin" ? [join(homedir(), "Library", "Caches")] : [])];
+const outsideState = () => `${treeHash(homedir(), [root, ...runtimeCaches])}\n${gitDirt()}`;
 
 // ---- requests -------------------------------------------------------------------------------------
 
@@ -286,6 +322,9 @@ const VALIDATE_ONLY: Record<string, string> = {
   "design.remove": "acts on a design only a model session makes; server/design/batch.test.ts covers it",
   "design.restore": "acts on a design only a model session makes; server/design/batch.test.ts covers it",
   "session.send": "starts a chat process for the turn",
+  "settings.search.get": "probes the container engines (docker, podman), programs; server/web/search-settings-routes.test.ts covers it",
+  "settings.search.set": "turning the local search service on or off runs the container engine; server/web/search-settings-routes.test.ts covers it",
+  "settings.search.local.start": "starts the local search service's container; server/web/search-settings-routes.test.ts covers it",
   "transport.preview": "acts across two devices of a mesh; server/transport/*.test.ts and the lab cover it",
   "transport.list": "acts across two devices of a mesh; server/transport/*.test.ts and the lab cover it",
   "transport.get": "acts across two devices of a mesh; server/transport/*.test.ts and the lab cover it",
@@ -340,6 +379,8 @@ const VALIDATE_ONLY: Record<string, string> = {
   "project.merge-queue.fix.new-chat": "a valid call needs a started queue with a failure holding a branch up, and starts a coding chat, which the unit tier's app doesn't start",
   "project.merge-queue.land-how.set": "a valid call needs the server's merge queue started on a git project, which the unit tier's app doesn't start",
   "project.merge-queue.land-how.clear": "a valid call needs the server's merge queue started on a git project, which the unit tier's app doesn't start",
+  "project.merge-queue.scan.set": "a valid call needs the server's merge queue started on a git project, which the unit tier's app doesn't start",
+  "project.merge-queue.scan.clear": "a valid call needs the server's merge queue started on a git project, which the unit tier's app doesn't start",
   "project.merge-queue.branch-summary.retry": "a valid call needs the server's merge queue started with a branch whose summary failed, which the unit tier's app doesn't start",
   // The merge thread's Run Logs chip reads and cleans a started queue's run folders (server/merge-queue/run-logs.test.ts).
   "project.merge-queue.run-logs": "a valid call needs the server's merge queue started on a git project, which the unit tier's app doesn't start",
@@ -352,6 +393,7 @@ const VALIDATE_ONLY: Record<string, string> = {
   "project.merge-queue.flaky.fix": "a valid call starts a coding chat for one of a started queue's flaky tests, which the unit tier's app doesn't start",
   "project.merge-queue.history": "a valid call reads a started queue's history, which the unit tier's app doesn't start",
   "project.merge-queue.health": "a valid call reads a started queue's history and runs, which the unit tier's app doesn't start",
+  "project.merge-queue.history-summary": "a valid call counts a started queue's event memory, which the unit tier's app doesn't start",
   "project.merge-queue.events": "a valid call reads a started queue's event memory, which the unit tier's app doesn't start",
   "project.folder.list": "a valid call needs a registered project with git history (folder-read.test.ts covers it)",
   "project.folder.read": "a valid call needs a registered project with git history (folder-read.test.ts covers it)",
@@ -1154,10 +1196,18 @@ describe("every entry, bad input", () => {
     assert.deepEqual(stale, []);
   });
 
-  test("a 4xx with a sentence, never an unlisted 5xx, nothing written outside the scratch root", async () => {
-    const before = outsideState();
-    const results: Result[] = [];
-    for (const c of COMMANDS) {
+  // One test per entry, each judged on its own answers (a known row is judged only where its case ran),
+  // so a busy machine slows each a little rather than one test of every entry past the per-test limit.
+  // (bun doesn't stop a test past its limit: the single test this was went on registering projects and
+  // sessions, and those writes landed inside a later looks fixture's before/after hash.)
+  // What only the whole run can say (nothing outside the scratch root changed, no pollution, how many
+  // cases ran) is checked once, after the last entry.
+  let before = "";
+  let cases = 0;
+  test("the outside state, before any case", () => void (before = outsideState()));
+  for (const c of COMMANDS) {
+    test(`${c.id}: a 4xx with a sentence, never an unlisted 5xx`, async () => {
+      const results: Result[] = [];
       for (const { anchor: a0, refuse, kind, onlyWrongTypes } of anchors(c)) {
         const anchor = await settle(a0);
         const b = built(c, { ...fill(c), ...anchor }, "anchor");
@@ -1168,13 +1218,17 @@ describe("every entry, bad input", () => {
           results.push({ id: c.id, case: name, status: a.status, body: a.body, mustRefuse: refuse && !ACCEPTS[`${c.id} | ${name}`], ...(k.wrongType && kind !== "refused" ? { wrongType: true, baseline } : {}) });
         }
       }
-    }
-    assert.deepEqual(judge(results, KNOWN, TYPE_ACCEPTS), []);
-    assert.equal(polluted(), false, "Object.prototype was polluted");
+      cases += results.length;
+      assert.deepEqual(judge(results, KNOWN, TYPE_ACCEPTS), []);
+      assert.equal(polluted(), false, "Object.prototype was polluted");
+    });
+  }
+  test("nothing written outside the scratch root, by any entry's cases", () => {
+    assert.ok(before, "the outside state was taken first");
     assert.equal(readFileSync(join(outside, "sentinel.jsonl"), "utf8"), "{}\n");
     assert.deepEqual(readdirSync(outside).sort(), ["sentinel.jsonl"]);
     assert.equal(outsideState(), before, "something outside the scratch root changed");
-    assert.ok(results.length > 1000, `${results.length} cases`);
+    assert.ok(cases > 1000, `${cases} cases`);
   });
 });
 
@@ -1183,12 +1237,13 @@ describe("valid fixtures, with effect oracles", () => {
     test(id, async () => {
       const c = COMMANDS.find((e) => e.id === id)!;
       const values = await settle(f.values());
-      const before = treeHash(root);
+      const before = treeFiles(root);
       const r = built(c, values, "valid");
       const a = await sendTo(app, r.method, r.url, r.raw);
       assert.equal(a.status, f.status, JSON.stringify(a.body).slice(0, 300));
-      const changed = treeHash(root) !== before;
-      if (c.effect === "looks") assert.equal(changed, false, `${id} is a looks entry, yet its valid call changed the state root`);
+      const diff = changedFiles(before, treeFiles(root));
+      const changed = diff.length > 0;
+      if (c.effect === "looks") assert.deepEqual(diff, [], `${id} is a looks entry, yet its valid call changed the state root`);
       else {
         assert.equal(changed, true, `${id} changes, yet its valid call changed nothing on disk`);
         assert.ok(f.oracle, `${id} changes, so it needs an oracle`);

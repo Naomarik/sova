@@ -1,20 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { tourEditionAssetsFixture, tourEditionFixture } from "../../shared/tour-fixtures";
 import { TourStore } from "./store";
-import { TourShares } from "./shares";
+import { TOUR_SHARES_FILE, TourShares } from "./shares";
 import { TourJobStore } from "./job";
 import { TourPrivateStore } from "./private";
 import { markTourSessionDeleted } from "./deleted";
-import { startTourSweep, sweepMissingTourOwners, tourOwnerStates } from "./sweep";
-import { forgetTourOwner, readKnownTourOwner, rememberTourOwner, scanTourOwnerFiles, tourOwnerPath } from "./ownership";
+import { startTourSweep, sweepMissingTourOwners, tourOwnerStates, tourSweepCounters } from "./sweep";
+import { captureTourOwnerRoots, currentTourOwnerRoot, forgetTourOwner, knownTourOwnerState, readKnownTourOwner, rememberTourOwner, scanTourOwnerFiles, tourOwnerPath } from "./ownership";
 import { extraSessionRoots, setExtraSessionRoots, SESSIONS_DIR } from "../paths";
 import { digest } from "./assets";
 import { randomUUID } from "node:crypto";
 import { stateRoot } from "../state-root";
+import { idleCounters } from "../idle-readout";
+import { chatHome, ensureChatHome, homeSessionsDir, homesRoot } from "../chat-homes/root";
 
 const at = "2026-01-02T03:04:05.000Z";
 function setup() {
@@ -321,4 +323,269 @@ test("startup failure leaves durable route-denial authority; periodic retry remo
     assert.equal(JSON.stringify(warnings).includes(secret), false); assert.equal(warnings.length, 1); assert.deepEqual(warnings[0], [], "warning callback receives no exception, path, token or id");
     await control.stop(); assert.equal(canceled, true); tick(); await control.run(); assert.equal(attempts, 2);
   } finally { stop(); f.close(); }
+});
+test("the regular pass reads only recorded owner files: a full scan runs once per chat it can't settle, then stops until that chat's recorded state changes", async () => {
+  // Each case: what the chat's owner looks like, then [full scans, orphan notes, unknown] after 4 passes a minute apart.
+  const cases: { name: string; make(f: ReturnType<typeof setup>, roots: { path: string; flat: boolean }[]): Promise<void>; expect: [number, number, number] }[] = [
+    { name: "every owner recorded and in place", expect: [0, 0, 0], make: async (f, roots) => { f.publish("kept"); f.header("kept"); assert.equal(await rememberTourOwner("kept", join(f.sessions, "fixture_kept.jsonl"), { root: f.state, sessionRoots: roots }), true); } },
+    { name: "no owner record, transcript found by the scan", expect: [1, 0, 0], make: async f => { f.publish("found"); f.header("found"); } },
+    { name: "no owner record and no transcript anywhere (stuck since boot)", expect: [1, 1, 1], make: async f => { f.publish("orphan"); } },
+    { name: "owner recorded under a folder no longer visible (a detached organization)", expect: [1, 1, 1], make: async (f, roots) => {
+      const gone = join(f.root, "detached-org-sessions"); mkdirSync(gone); f.publish("detached");
+      const file = join(gone, "fixture_detached.jsonl"); writeFileSync(file, JSON.stringify({ type: "session", version: 3, id: "detached", timestamp: at, cwd: f.root }) + "\n");
+      assert.equal(await rememberTourOwner("detached", file, { root: f.state, sessionRoots: [...roots, { path: gone, flat: true }] }), true);
+    } },
+    { name: "recorded file gone while a visible folder is missing (the scan is never complete)", expect: [1, 1, 1], make: async (f, roots) => { f.publish("incomplete"); await f.knownAbsent("incomplete"); roots.push({ path: join(f.root, "missing-project-sessions"), flat: true }); } },
+  ];
+  for (const c of cases) {
+    const f = setup(); try {
+      const roots = [{ path: f.sessions, flat: true }];
+      await c.make(f, roots);
+      let clock = Date.parse(at), notes = 0, removed = 0; const unknown: number[] = [];
+      const before = tourSweepCounters().fullScans;
+      const control = startTourSweep({ ...f.options, sessionRoots: roots, now: () => clock, schedule: () => () => {}, orphaned: (...args: unknown[]) => { assert.deepEqual(args, []); notes++; }, cleanup: async () => { removed++; } });
+      unknown.push((await control.first).unknown);
+      for (let pass = 0; pass < 3; pass++) { clock += 60_000; unknown.push((await control.run()).unknown); }
+      await control.stop();
+      assert.deepEqual([tourSweepCounters().fullScans - before, notes, unknown.at(-1)], c.expect, c.name);
+      assert.equal(removed, 0, `${c.name}: nothing is cleaned without a confirmed absence`);
+      assert.ok(unknown.every(n => n === c.expect[2]), `${c.name}: every pass reads the same`);
+    } finally { f.close(); }
+  }
+});
+test("a settled chat is checked again when its recorded reading changes: back in view, or its file gone", async () => {
+  const f = setup(); try {
+    const roots = [{ path: f.sessions, flat: true }], hidden = join(f.root, "detached-org-sessions"); mkdirSync(hidden);
+    f.publish("returns"); const file = join(hidden, "fixture_returns.jsonl");
+    writeFileSync(file, JSON.stringify({ type: "session", version: 3, id: "returns", timestamp: at, cwd: f.root }) + "\n");
+    assert.equal(await rememberTourOwner("returns", file, { root: f.state, sessionRoots: [...roots, { path: hidden, flat: true }] }), true);
+    let clock = Date.parse(at), removed = 0; const scans = () => tourSweepCounters().fullScans, start = scans();
+    const control = startTourSweep({ ...f.options, sessionRoots: roots, now: () => clock, schedule: () => () => {}, orphaned: () => {}, removedAbsent: () => {}, cleanup: async id => { removed++; await f.cleanup(id); } });
+    assert.equal((await control.first).unknown, 1); assert.equal(scans() - start, 1, "one scan settles it");
+    clock += 60_000; await control.run(); assert.equal(scans() - start, 1, "settled: no second scan");
+    roots.push({ path: hidden, flat: true });
+    clock += 60_000; const back = await control.run();
+    assert.equal(back.unknown, 0, "its folder is visible again: present from its recorded file alone"); assert.equal(scans() - start, 1);
+    unlinkSync(file);
+    clock += 60_000; assert.equal((await control.run()).removed, 0, "first sighting of the absence");
+    clock += 60_000; assert.equal((await control.run()).removed, 1, "confirmed a minute later and cleaned");
+    assert.ok(scans() - start <= 4, `an absence is confirmed with fresh scans, a bounded few (${scans() - start})`);
+    const after = scans(); clock += 60_000; await control.run(); assert.equal(scans(), after, "nothing left to scan for"); assert.equal(removed, 1);
+    await control.stop();
+  } finally { f.close(); }
+});
+test("a recorded owner file is read without listing its folder; only an absence needs the folder listed", async () => {
+  const f = setup(); try {
+    f.publish("listed"); f.header("listed");
+    assert.equal(await rememberTourOwner("listed", join(f.sessions, "fixture_listed.jsonl"), { root: f.state, sessionRoots: f.options.sessionRoots }), true);
+    const owner = readKnownTourOwner("listed", f.state); assert.equal(owner.status, "known"); if (owner.status !== "known") return;
+    chmodSync(f.sessions, 0o300); // Searchable and writable, not listable.
+    assert.equal(await knownTourOwnerState(owner.owner, f.options.sessionRoots), "present", "present needs the file and its header, not a listing");
+    unlinkSync(owner.owner.file);
+    assert.equal(await knownTourOwnerState(owner.owner, f.options.sessionRoots), "unknown", "an unlistable folder never proves the file is gone");
+    chmodSync(f.sessions, 0o700);
+    assert.equal(await knownTourOwnerState(owner.owner, f.options.sessionRoots), "missing", "positive control: a listable folder does");
+  } finally { if (existsSync(f.sessions)) chmodSync(f.sessions, 0o700); f.close(); }
+});
+test("an unchanged recorded owner file has its header read once; a change to the file reads it again", async () => {
+  const f = setup(); try {
+    const roots = [{ path: f.sessions, flat: true }];
+    for (const id of ["read-a", "read-b"]) { f.publish(id); f.header(id); assert.equal(await rememberTourOwner(id, join(f.sessions, `fixture_${id}.jsonl`), { root: f.state, sessionRoots: roots }), true); }
+    const headers = () => idleCounters().reads["tour owner headers"]?.count ?? 0;
+    let clock = Date.parse(at);
+    const control = startTourSweep({ ...f.options, now: () => clock, schedule: () => () => {}, cleanup: async () => { assert.fail("nothing is cleaned"); } });
+    const work = () => idleCounters().timers["tour owner sweep"] ?? 0;
+    await control.first; const start = headers(), worked = work();
+    for (let pass = 0; pass < 3; pass++) { clock += 60_000; assert.equal((await control.run()).unknown, 0); }
+    assert.equal(headers() - start, 0, "three passes over two unchanged files read no header");
+    assert.equal(work() - worked, 0, "a pass that only stats recorded files is not counted as work");
+    appendFileSync(join(f.sessions, "fixture_read-a.jsonl"), JSON.stringify({ type: "message" }) + "\n");
+    clock += 60_000; await control.run();
+    assert.equal(headers() - start, 1, "the file that grew is read again, the other is not");
+    assert.equal(work() - worked, 1, "positive control: the pass that read a header is");
+    writeFileSync(join(f.sessions, "fixture_read-b.jsonl"), JSON.stringify({ type: "session", version: 3, id: "someone-else", timestamp: at, cwd: f.root }) + "\n");
+    clock += 60_000; assert.equal((await control.run()).unknown, 1, "a header rewritten in place is read and no longer proves the owner");
+    await control.stop();
+  } finally { f.close(); }
+});
+test("a settled chat is searched again when a session folder appears or comes back", async () => {
+  const f = setup(); try {
+    const missing = join(f.root, "project-sessions"), roots = [{ path: f.sessions, flat: true }, { path: missing, flat: true }];
+    f.publish("waits"); await f.knownAbsent("waits");
+    let clock = Date.parse(at), removed = 0; const scans = () => tourSweepCounters().fullScans, start = scans();
+    const control = startTourSweep({ ...f.options, sessionRoots: roots, now: () => clock, schedule: () => () => {}, orphaned: () => {}, removedAbsent: () => {}, cleanup: async id => { removed++; await f.cleanup(id); } });
+    await control.first; clock += 60_000; await control.run();
+    assert.equal(scans() - start, 1, "a missing folder leaves the scan incomplete: settled after one");
+    mkdirSync(missing);
+    clock += 60_000; await control.run(); assert.equal(removed, 0, "the folder is back: searched again, a first sighting");
+    clock += 60_000; await control.run(); assert.equal(removed, 1, "confirmed a minute later, as before the ledger");
+    await control.stop();
+  } finally { f.close(); }
+});
+test("the server's own pass sees a chat home's owner by asking that one home, the same answer the full root list gives", async () => {
+  const f = setup(), original = extraSessionRoots(), id = `home-owner-${randomUUID()}`, gone = `gone-home-${randomUUID()}`;
+  try {
+    mkdirSync(SESSIONS_DIR, { recursive: true }); setExtraSessionRoots(() => [f.sessions]);
+    ensureChatHome(id); ensureChatHome(gone); rmSync(chatHome(gone), { recursive: true, force: true });
+    const file = join(homeSessionsDir(id), `fixture_${id}.jsonl`); mkdirSync(homeSessionsDir(id), { recursive: true });
+    writeFileSync(file, JSON.stringify({ type: "session", version: 3, id, timestamp: at, cwd: f.root }) + "\n");
+    // The rule: for each kind of folder, the one-folder answer is the full list's.
+    const listed = captureTourOwnerRoots();
+    for (const path of [SESSIONS_DIR, f.sessions, homeSessionsDir(id), homeSessionsDir(gone), chatHome(id), join(f.root, "elsewhere")])
+      assert.deepEqual(currentTourOwnerRoot(path), listed.find(root => root.path === path), path);
+    f.publish(id); assert.equal(await rememberTourOwner(id, file, { root: f.state }), true);
+    chmodSync(homesRoot(), 0o100); // Homes can be entered, not listed: a pass that listed them could not see this owner.
+    assert.equal(captureTourOwnerRoots().some(root => root.path === homeSessionsDir(id)), false, "positive control: the listing misses the home");
+    const result = await sweepMissingTourOwners({ root: f.state, warning: () => {}, cleanup: async () => { assert.fail("nothing is cleaned"); } });
+    assert.deepEqual([result.checked, result.unknown], [1, 0], "present from its own home, without listing the homes");
+  } finally { chmodSync(homesRoot(), 0o700); setExtraSessionRoots(() => original); rmSync(chatHome(id), { recursive: true, force: true }); f.close(); }
+});
+test("a pass keeps its state folders' readings only while each folder holds still; every kind of change shows on the next pass", async () => {
+  // Each change, made after a pass that kept the readings, against what the next pass must see.
+  const changes: { name: string; change(f: ReturnType<typeof setup>): Promise<void> | void; sees(r: { checked: number; removed: number }, removed: string[]): void }[] = [
+    { name: "a new job's chat", change: f => { f.jobs.save({ v: 1, id: "new-job", tourId: "tour-new", sessionId: "job-chat", title: "Recording", phase: "queued", completed: 0, total: 2, createdAt: at, updatedAt: at }); }, sees: r => assert.equal(r.checked, 2) },
+    { name: "a new tour folder's chat", change: f => { f.publish("published-chat"); }, sees: r => assert.equal(r.checked, 2) },
+    { name: "a new owner record", change: async f => { f.header("recorded-chat"); assert.equal(await rememberTourOwner("recorded-chat", join(f.sessions, "fixture_recorded-chat.jsonl"), { root: f.state, sessionRoots: f.options.sessionRoots }), true); }, sees: r => assert.equal(r.checked, 2) },
+    { name: "an owner record removed", change: f => { forgetTourOwner("kept", f.state); }, sees: r => assert.equal(r.checked, 0) },
+    { name: "a deletion marker", change: f => { markTourSessionDeleted(f.state, "kept"); }, sees: (r, removed) => { assert.equal(r.removed, 1); assert.deepEqual(removed, ["kept"]); } },
+  ];
+  const original = extraSessionRoots();
+  for (const c of changes) {
+    const f = setup(); try {
+      setExtraSessionRoots(() => [f.sessions]);
+      f.header("kept"); assert.equal(await rememberTourOwner("kept", join(f.sessions, "fixture_kept.jsonl"), { root: f.state, sessionRoots: f.options.sessionRoots }), true);
+      const folders = ["tours", "tour-jobs", "tour-deleted", "tour-owners"].map(name => join(f.state, name));
+      for (const path of folders) mkdirSync(path, { recursive: true });
+      // Every folder last changed well before: a change now moves its time even on a coarse clock. The pass's
+      // clock runs 3 s ahead, so each folder has held still for 2 s (its change time can't be set back).
+      const past = new Date(Date.now() - 60_000); for (const path of folders) utimesSync(path, past, past);
+      const removed: string[] = [];
+      const pass = () => sweepMissingTourOwners({ root: f.state, now: () => Date.now() + 3000, scans: { settled: new Map() }, warning: () => {}, orphaned: () => {}, cleanup: async id => { removed.push(id); await f.cleanup(id); } });
+      assert.deepEqual(await pass(), { checked: 1, removed: 0, unknown: 0, failed: 0 }, `${c.name}: the kept pass`);
+      await c.change(f);
+      c.sees(await pass(), removed);
+    } finally { setExtraSessionRoots(() => original); f.close(); }
+  }
+});
+test("tour-shares.json is memoized while unchanged and still, and invalidated on change", async () => {
+  const f = setup();
+  let shareReads = 0;
+  const origSessions = TourShares.prototype.sessions;
+  TourShares.prototype.sessions = function () { shareReads++; return origSessions.call(this); };
+  try {
+    const pass = (now: () => number) => sweepMissingTourOwners({ ...f.options, now, cleanup: async () => { assert.fail("nothing is cleaned"); } });
+    // Missing tour-shares.json returns [] from lstat ENOENT without reading TourShares.
+    assert.deepEqual(await pass(() => Date.now() + 3000), { checked: 0, removed: 0, unknown: 0, failed: 0 });
+    assert.equal(shareReads, 0, "ENOENT skips TourShares.sessions()");
+    const addShare = (id: string) => {
+      const e = f.publish(id), preview = f.shares.previewFor(e);
+      f.shares.create(e.sessionId, e.manifest.id, e.manifest.editionId, preview.previewId, new Date(Date.now() + 60_000).toISOString());
+      f.store.deleteSession(id); f.header(id);
+    };
+    addShare("share-kept");
+    // Within the 2 s stillness guard: not cached.
+    assert.equal((await pass(Date.now)).checked, 1);
+    assert.equal(shareReads, 1);
+    assert.equal((await pass(Date.now)).checked, 1);
+    assert.equal(shareReads, 2, "not cached while younger than 2 s");
+    // Past the 2 s stillness guard: first pass populates memo, second hits it.
+    assert.equal((await pass(() => Date.now() + 3000)).checked, 1);
+    assert.equal(shareReads, 3);
+    assert.equal((await pass(() => Date.now() + 3000)).checked, 1);
+    assert.equal(shareReads, 3, "unchanged tour-shares.json hits the memo");
+    // Modifying tour-shares.json invalidates the memo and surfaces the new session.
+    addShare("share-added");
+    const after = await pass(() => Date.now() + 3000);
+    assert.equal(after.checked, 2, "new share session seen after change");
+    assert.equal(after.failed, 0);
+    assert.equal(shareReads, 4, "changed tour-shares.json re-reads once");
+    assert.equal((await pass(() => Date.now() + 3000)).checked, 2);
+    assert.equal(shareReads, 4, "unchanged again hits the memo");
+  } finally { TourShares.prototype.sessions = origSessions; f.close(); }
+});
+test("tour-shares.json fails closed and is never cached when corrupt, unreadable, or symlinked", async () => {
+  const origSessions = TourShares.prototype.sessions;
+  // 1. Corrupt JSON
+  {
+    const f = setup(); let shareReads = 0;
+    TourShares.prototype.sessions = function () { shareReads++; return origSessions.call(this); };
+    try {
+      writeFileSync(join(f.state, TOUR_SHARES_FILE), "{ not json");
+      const pass = () => sweepMissingTourOwners({ ...f.options, now: () => Date.now() + 3000 });
+      assert.equal((await pass()).failed, 1, "corrupt tour-shares.json fails closed");
+      assert.equal((await pass()).failed, 1, "corrupt failure is never cached");
+      assert.equal(shareReads, 2, "throwing reads are re-attempted on every pass");
+    } finally { TourShares.prototype.sessions = origSessions; f.close(); }
+  }
+  // 2. Unreadable file (chmod 0o000 after a cached read)
+  {
+    const f = setup(); const sharesPath = join(f.state, TOUR_SHARES_FILE);
+    try {
+      const e = f.publish("share-chmod"), preview = f.shares.previewFor(e);
+      f.shares.create(e.sessionId, e.manifest.id, e.manifest.editionId, preview.previewId, new Date(Date.now() + 60_000).toISOString());
+      f.store.deleteSession("share-chmod"); f.header("share-chmod");
+      const pass = () => sweepMissingTourOwners({ ...f.options, now: () => Date.now() + 3000 });
+      assert.equal((await pass()).failed, 0, "initial valid read succeeds and caches");
+      chmodSync(sharesPath, 0o000);
+      assert.equal((await pass()).failed, 1, "chmod 0o000 invalidates memo and fails closed");
+      assert.equal((await pass()).failed, 1, "unreadable failure is never cached");
+    } finally { if (existsSync(sharesPath)) chmodSync(sharesPath, 0o600); f.close(); }
+  }
+  // 3. Symlinked tour-shares.json
+  {
+    const f = setup(); let shareReads = 0;
+    TourShares.prototype.sessions = function () { shareReads++; return origSessions.call(this); };
+    try {
+      const target = join(f.root, "outside-shares.json");
+      writeFileSync(target, JSON.stringify({ version: 1, links: [] }));
+      symlinkSync(target, join(f.state, TOUR_SHARES_FILE));
+      const pass = () => sweepMissingTourOwners({ ...f.options, now: () => Date.now() + 3000 });
+      assert.equal((await pass()).failed, 1, "symlinked tour-shares.json fails closed");
+      assert.equal((await pass()).failed, 1, "symlinked tour-shares.json is never cached");
+      assert.equal(shareReads, 2, "symlink falls through to TourShares.sessions() each pass");
+    } finally { TourShares.prototype.sessions = origSessions; f.close(); }
+  }
+});
+test("a state folder's reading taken within 2 s of its change is never kept: each such pass reads the folder again", async () => {
+  const f = setup();
+  let jobReads = 0;
+  const origList = TourJobStore.prototype.list;
+  TourJobStore.prototype.list = function () { jobReads++; return origList.call(this); };
+  try {
+    f.jobs.save({ v: 1, id: "job-a", tourId: "tour-a", sessionId: "job-chat", title: "Recording", phase: "queued", completed: 0, total: 2, createdAt: at, updatedAt: at });
+    f.header("job-chat");
+    const pass = (now: () => number) => sweepMissingTourOwners({ ...f.options, now, cleanup: async () => { assert.fail("nothing is cleaned"); } });
+    // The folder changed just now: a second change in the same clock tick could leave its stamp as it was, so the
+    // reading isn't kept however often the stamp matches.
+    const reads = () => { const before = jobReads; return () => jobReads - before; };
+    let read = reads(); await pass(Date.now); await pass(Date.now);
+    assert.equal(read(), 2, "young: read on each pass");
+    // Held still past 2 s (the pass's clock ahead): kept from the first such pass on.
+    read = reads(); await pass(() => Date.now() + 3000); await pass(() => Date.now() + 3000);
+    assert.equal(read(), 1, "still: read once, then kept");
+  } finally { TourJobStore.prototype.list = origList; f.close(); }
+});
+test("a kept deletion-marker reading never outlives its state root becoming a link, though the marker folder itself stands", async () => {
+  const f = setup(), real = join(f.root, "state-real");
+  try {
+    f.publish("marked");
+    markTourSessionDeleted(f.state, "marked");
+    const markers = join(f.state, "tour-deleted"), past = new Date(Date.now() - 60_000);
+    utimesSync(markers, past, past);
+    const cleaned: string[] = [];
+    const pass = (cleanup: (id: string) => Promise<void>) => sweepMissingTourOwners({ root: f.state, candidates: async () => ["marked"], owners: async ids => new Map(ids.map(id => [id, "present" as const])), now: () => Date.now() + 3000, warning: () => {}, cleanup });
+    // The first pass keeps the folder's reading ("marked" is deleted) and its cleanup fails, so the tours stay.
+    const first = await pass(async () => { throw new Error("cleanup failed"); });
+    assert.equal(first.failed, 1, "the marker was read as deleted and its cleanup attempted");
+    const stamp = (s: { dev: number; ino: number; mtimeMs: number; ctimeMs: number }) => `${s.dev}:${s.ino}:${s.mtimeMs}:${s.ctimeMs}`;
+    const before = stamp(lstatSync(markers));
+    // The state root becomes a link to where it now is: the marker's status is unknown (a link on the way), while the
+    // marker folder, reached through the link, keeps its exact stamp.
+    renameSync(f.state, real); symlinkSync(real, f.state);
+    assert.equal(stamp(lstatSync(markers)), before, "the marker folder's stamp stands");
+    const second = await pass(async id => { cleaned.push(id); });
+    assert.deepEqual(cleaned, [], "never cleaned on the kept reading");
+    assert.equal(second.removed, 0);
+    assert.equal(second.unknown, 1, "the marker reads as unknown");
+  } finally { f.close(); }
 });

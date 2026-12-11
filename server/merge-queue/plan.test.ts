@@ -109,6 +109,15 @@ describe("what a plan says", () => {
     assert.deepEqual([step(p, "install")!.will, step(p, "install")!.why], ["run", "pnpm-lock.yaml changed"]);
   });
 
+  test("a conflict confined to regenerated files plans the step that settles it, after the install and before the docs; none otherwise", () => {
+    const p = planOf(facts({ regenerate: { files: ["gen/a.ts", "gen/b.ts"] } }), AT).plan;
+    const ids = p.steps.map((s) => s.id);
+    assert.deepEqual(step(p, "regenerate"), { id: "regenerate", kind: "regenerate", label: "Regenerate conflicted files", will: "run", why: "it conflicts only in generated files: gen/a.ts, gen/b.ts" });
+    assert.ok(ids.indexOf("install") < ids.indexOf("regenerate") && ids.indexOf("regenerate") < ids.indexOf("docs"));
+    assert.equal(step(planOf(facts(), AT).plan, "regenerate"), undefined);
+    assert.notEqual(p.fingerprint, planOf(facts(), AT).plan.fingerprint);
+  });
+
   test("a project that declares no tests says so as a step; a request landing has no main-folder or push step", () => {
     const none = planOf(facts({ def: { version: 1, merge: { checks: "none" } } as unknown as ProjectDef }), AT).plan;
     assert.equal(step(none, "checks")!.will, "skip");

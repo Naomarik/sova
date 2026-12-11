@@ -31,6 +31,7 @@ installs with `install.sh` alone, without the web app.
 | `extensions/mode/` | Not a pi extension (no `index.ts`; pi skips it, `install.sh` doesn't link it): the texts, rules and settings files of Sova's per-session modes, which Sova's own engine runs (a plain pi terminal has no modes): normal, delegate and create, plus minor modes. Delegate orchestrates workers by four profiles — planning, investigation, routine and complex implementation — each a configurable backend/model/effort with an optional fallback (`mode-delegate.json`); the `spec` minor mode can hand its spec writing to one such worker (`mode-spec.json`); the `align` minor mode's Eagerness, writing style and Visuals live in `mode-align.json` |
 | `extensions/spec/` | Not a pi extension (no `index.ts`; pi skips it): standalone `.sova/spec` tools that the `spec` minor mode in `extensions/mode/` tells the agent to run. `core/sova-spec.mjs` is read-only; `core/sova-spec-draft.mjs` keeps proposed documentation in full-copy drafts and promotes the implemented, verified part, plus decisions (notes, sections, agreed records not built yet) and `embeds`/`core`/`notOwned`-only changes (not on an agreed record that maps code) on doc-only evidence, writing only with `--write`; `core/sova-spec-review.mjs` records review evidence, and writes only under `.sova/spec/reviews/` and only with `--write` or `record` |
 | `extensions/state-file/` | Not a pi extension (no `index.ts`; pi skips it, `install.sh` doesn't link it): `state-file.ts` (node built-ins only), the atomic writer the extensions' state files go through, which they import as a sibling. A write goes to a temp file `<file>.<pid>.<8 hex>.tmp` beside the target, then a rename, so a reader sees the old file or the new one; no fsync unless asked (`durable`). Sova's server keeps its own copy; `parity-cases.json` is the behaviour both share, run by `parity.ts` from each copy's tests |
+| `extensions/process-facts/` | Not a pi extension (no `index.ts`; pi skips it, `install.sh` doesn't link it): `process-facts.ts` (node built-ins only), what Sova reads about running processes (start time, memory, session, program name, environment, cwd, which process holds a port): `/proc` on Linux, `ps` and `lsof` elsewhere, and an in-process stand-in in Sova's unit tests on macOS. The server and `claude-code/accounts.ts` import it as a sibling |
 | `extensions/sessions/` | Live pi sessions on this machine find each other through a filesystem presence registry; ships the `pi-sessions` CLI (`bin/pi-sessions.ts`) and the record schema (`public/SCHEMA.md`) |
 | `extensions/link/` | The tools of a session Sova has linked with sessions on other mesh hosts (`link_members`, `link_send`, `link_inbox`, and the file tools `link_offer`, `link_accept`, `link_decline`, `link_offers`): registered in a link member session the Overseer creates (Sova's `sova-link-tools` flag `member`) from its first request, and in any other session Sova hosts once Sova's `sova:link-live` hook says it is in a live link (at its next request, mid-run included; withdrawn at a compaction in no live link); none in a TUI, a worker or a session in no link; every call goes to the session's own Sova host, which moves the files |
 | `extensions/remote/` | `--target <name>`: runs the session's tools on an ssh / AWS-SSM / docker / incus target from `targets.json`; inert without the flag. Its `argv.ts` is imported by Sova |
@@ -45,7 +46,7 @@ installs with `install.sh` alone, without the web app.
 | `extensions/wake-nudge.ts` | Lets the model schedule one-shot wakeups |
 | `extensions/working-subagent-count.ts` | Busy subagent and team-member counts on the "Working" line and in an idle widget |
 | `sandbox-policy/` | Templates of the sandbox policy (`<platform>/policy.json` + `CLAUDE.md`), copied (never linked) into the agent dir by `install.sh` |
-| `install.sh` | Merges `settings.json` into `~/.pi/agent/settings.json`, symlinks the other config files and every `extensions/*` directory but `mode` and `state-file`, and every single-file `extensions/*.ts` extension into `~/.pi/agent`, and `pi-sessions` into `~/.local/bin` |
+| `install.sh` | Merges `settings.json` into `~/.pi/agent/settings.json`, symlinks the other config files and every `extensions/*` directory but `mode`, `state-file` and `process-facts`, and every single-file `extensions/*.ts` extension into `~/.pi/agent`, and `pi-sessions` into `~/.local/bin` |
 
 Each extension directory has its own README with usage and verification steps.
 `claude-code` only works alongside `subagents` and needs an installed,
@@ -55,11 +56,14 @@ model discovery is requested. `subagents` also provides session-scoped coordinat
 owned paths, a native roster/transcript workspace with direct follow-up and redirect
 controls, and a status widget. See [docs/native-teams.md](docs/native-teams.md). Teams
 stop with this Pi session; they do not provide peer-to-peer worker messaging.
-Under Sova, a chat with Settings → Experimental's Slim tools on (the `slim-tools`
-extension flag, `fold`) declares the agent and team tools as two, `agent_ops` and
-`team_ops`, each taking an `op` (`spawn`, `create`, …) and a `guide` op with that op's
-full rules; `align`, `worktree` and `show_changes` take shorter forms, each rule said
-once. The pi terminal never sets the flag, so it keeps today's tools.
+Under Sova, every main chat gets the slim tools (the `slim-tools` extension flag,
+`fold`): the agent and team tools are declared as two, `agent_ops` and `team_ops`,
+each taking an `op` (`spawn`, `create`, …) and a `guide` op with that op's full
+rules; `align`, `worktree` and `show_changes` take shorter forms, each rule said once.
+Workers and team members get no flag and keep the long `show_changes`, `vis_guide`
+and mode texts. The pi terminal never sets the flag either, so it keeps the 13
+`agent_*`/`team_*` tools and the long `show_changes` and `vis_guide`; its `worktree`
+tool is the short one, as everywhere.
 
 ## Pinned packages
 
@@ -70,7 +74,6 @@ so `pi update --extensions` leaves them alone. To move one, run
 
 | Package | Pinned | Notes |
 | --- | --- | --- |
-| `npm:pi-web-access` | 0.29.0 | Web search and fetch tools |
 | `npm:pi-powerline-footer` | 0.17.1 | Extension entry disabled |
 | `git:github.com/tmustier/pi-extensions` | commit `09706a7` | Only the usage extension is selected, and it is currently toggled off |
 | `npm:pi-btw` → local fork | 0.4.1 | Forked into `extensions/btw/`; degrades on headless hosts instead of going silent |
@@ -94,9 +97,9 @@ A copy of this directory can live anywhere. `install.sh` resolves its own
 location, and the links it creates point at the real path of the copy.
 
 For each of `keybindings.json`, `models.json`, `vision-delegate.json`, every
-`extensions/*/` directory but `mode` and `state-file`, and every `extensions/*.ts` file, `install.sh`
-creates a symlink in the agent directory. `extensions/mode` and `extensions/state-file` are
-no pi extensions, and `extension-toggle` (the old `/extensions` command) is gone: a link to any
+`extensions/*/` directory but `mode`, `state-file` and `process-facts`, and every `extensions/*.ts` file,
+`install.sh` creates a symlink in the agent directory. `extensions/mode`, `extensions/state-file` and
+`extensions/process-facts` are no pi extensions, and `extension-toggle` (the old `/extensions` command) is gone: a link to any
 of them an older version made is removed (`--links` too), and `--check` fails on one.
 It also links
 `extensions/sessions/bin/pi-sessions.ts` to `~/.local/bin/pi-sessions`. An
@@ -106,7 +109,7 @@ touched. The agent directory is `$PI_AGENT_DIR`, else `$PI_CODING_AGENT_DIR`,
 else `~/.pi/agent`.
 
 A new extension is not loaded until it is linked. Its imports of siblings
-(`../worktrees/state.ts`, `../mode/`, `../state-file/state-file.ts`) resolve inside
+(`../worktrees/state.ts`, `../mode/`, `../state-file/state-file.ts`, `../process-facts/process-facts.ts`) resolve inside
 this directory, linked or not: pi loads each extension from its real path, not the
 link's.
 `install.sh --links` refreshes only the extension links: it links what is
@@ -203,7 +206,7 @@ cd extensions/usage-status && node --test --import ../claude-code/tests/hermetic
 cd extensions/remote && node --test --import ../claude-code/tests/hermetic-env.mjs argv.test.ts index.test.ts channel.test.ts connection.test.ts
 cd extensions/link && node --test --import ../claude-code/tests/hermetic-env.mjs client.test.ts && node tests/run.mjs
 cd extensions/sandbox && node --test --import ./tests/redteam-home.mjs tests/*.unit.test.ts tests/unit/*.unit.test.ts tests/unit/darwin-seatbelt-browser.integration.test.ts tests/unit/shadow-prune.integration.test.ts && node tests/run.mjs && node tests/broken-profile.mjs
-cd extensions/worktrees && node --test --import ../claude-code/tests/hermetic-env.mjs state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts mark.test.ts && node tests/run.mjs
+cd extensions/worktrees && node --test --import ../claude-code/tests/hermetic-env.mjs state.test.ts git.test.ts spec.test.ts landing.test.ts landing.integration.test.ts served.test.ts mark.test.ts own-drafts.test.ts set-aside.test.ts safety-net.test.ts && node tests/run.mjs
 cd extensions/show-changes && node --test --import ../claude-code/tests/hermetic-env.mjs details.test.ts git.test.ts coverage.test.ts folders.test.ts && node tests/run.mjs
 cd extensions/explain && node tests/run.mjs && node tests/smoke.mjs
 cd extensions/topic-outline && node test.mjs

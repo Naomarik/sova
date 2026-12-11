@@ -1,15 +1,12 @@
 /**
- * The align tool's words for the Slim tools setting (slim-tools.ts), and the parts today's description shares with
- * them. Pure text over align.ts's op table (node builtins only).
+ * The align tool's words (align-tool.ts registers it). Pure text over align.ts's op table (node builtins only).
  *
- * - `off`: today's tool (align-tool.ts builds ALIGN_TOOL_DESCRIPTION and ALIGN_REVIEW_DESCRIPTION from the parts below,
- *   byte for byte as before).
- * - `fold`: the compact tool: one flat op object, every field described once in the schema, and a short
- *   op → fields table in the description (alignCompactDescription); `{"op": "guide"}` returns the full per-op rules
- *   (alignGuideText), and a refused call carries its op's rules (alignRefusalRules). applyAlignCall's per-op field
- *   check stays the gate, so a refusal is still atomic and names the field.
+ * The compact tool, the one form every main chat gets: one flat op object, every field described once in the schema,
+ * and a short op → fields table in the description (alignCompactDescription); `{"op": "guide"}` returns the full
+ * per-op rules (alignGuideText), and a refused call carries its op's rules (alignRefusalRules). applyAlignCall's per-op
+ * field check stays the gate, so a refusal is still atomic and names the field.
  *
- * Every form carries, always: the review decision rule, the Complex criteria, the skip record's shape, and that the
+ * With review it carries, always: the review decision rule, the Complex criteria, the skip record's shape, and that the
  * card's Review Plan / Review Implementation or /review start one (ALIGN_REVIEW_RULE). Only the how-to-review
  * paragraphs (ALIGN_REVIEW_HOW_TO, ALIGN_REVIEW_PHASE_HOW_TO) move into the result of `review` state running.
  */
@@ -25,12 +22,7 @@ export interface AlignSlimForm {
 /** The slim forms' extra op: the full rules, as text; touches no alignment. Never in ALIGN_OPS (applyAlignCall refuses it). */
 export const ALIGN_GUIDE_OP = "guide";
 
-// ── Parts today's description is built from (align-tool.ts) ────────────────────────────────────────────
-
-export const ALIGN_INTRO =
-	"Record alignments with the user: one document per concern (id al_N) with a title, a one-line summary, findings (f1, f2…), approach steps (a1…), rejected alternatives (x1…), technical notes (t1…) and questions for the user (q1…), each question carrying your recommendation. Ids are assigned in order and never change or get reused.";
-
-export const ALIGN_MARK = `The mark is {"ops": [{"op": "change_request"}]} (alone, or as the first op of a call). Any other prompt is answered in chat with no align call.`;
+// ── The rules' parts ───────────────────────────────────────────────────────────────────────────────────
 
 export const ALIGN_ANSWERS =
 	"The user's answers: decide each question they answered, in their words; accept only the questions they told you to take your recommendation on (accept_all only when they said it for every open one); leave every other question open. Never set status implementing while a question is open.";

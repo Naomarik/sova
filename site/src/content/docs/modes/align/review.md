@@ -82,6 +82,9 @@ each with evidence and a check that tells right from wrong.
   moves the alignment back to Implementing.
 - If neither the reviewer nor its fallback can run, or the review fails, it's recorded as
   **incomplete** and the work continues. Nobody is asked.
+- A model you turned off in Settings → Models counts as one that can't run: the reviewer goes to
+  its fallback, and the agent says so once. The card names the turned-off model; the agent is never
+  told its name.
 
 ## On the card
 

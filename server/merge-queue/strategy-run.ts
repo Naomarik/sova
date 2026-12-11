@@ -5,7 +5,7 @@ import { type Git, isAncestor, revParse } from "./guard";
 import { checkRequestText, draftRequest, type Drafter, loadRequestKit, type RequestInput, signed } from "./hosts/request-kit";
 import { HOST_NAME, type HostAdapter, NO_HOST_WORDS, NO_ORIGIN_WORDS, type HostKind, type HostRepo, hostOfHow, type RequestFacts, wireFacts } from "./hosts/types";
 import { firstParents } from "./land";
-import { fetchTarget, promoteDocs, pushBranch } from "./publish";
+import { fetchTarget, promoteDocs, pushBranch, pushedWithoutDrafts } from "./publish";
 import type { RequestHow } from "./strategy";
 
 /**
@@ -35,6 +35,9 @@ export interface PublishCtx {
   host: Hosting | null;
   /** The remote it publishes to (merge.remote); absent: origin. */
   remote?: string;
+  /** The project's scan setting in effect (scan-level.ts): off publishes unscanned, secrets only matches no names.
+   *  Absent: names and secrets. */
+  scan?: import("../../shared/merge-queue-settings").ScanLevel;
 }
 
 /** Where a request strategy's host is: origin's repo, when it's that host's. */
@@ -130,13 +133,17 @@ export async function publishEntry(ctx: PublishCtx, o: PublishInput, intent: (st
     if (!a.ok) return { kind: "refused", why: a.why, blame: "setup" };
   }
   if (o.tip !== o.mergeSha && o.chatIdle && !(await o.chatIdle())) return { kind: "wait", why: `the chat working on ${o.branch} is busy: the spec docs commit waits until it is idle` };
-  const p = await promoteDocs(ctx.git, ctx.root, { branch: o.branch, commit: o.commit, mergeSha: o.mergeSha, tip: o.tip, runId: o.runId, worktree: o.worktree });
+  const p = await promoteDocs(ctx.git, ctx.root, { branch: o.branch, commit: o.commit, mergeSha: o.mergeSha, tip: o.tip, runId: o.runId, worktree: o.worktree, base: o.base });
   if (p.kind === "wait") return p;
   if (p.kind === "refused") return { kind: "refused", why: p.why, blame: "branch" };
-  const head = p.head;
+  // The branch is pushed exactly as the chat's folder has it, its drafts set aside at Land (publish.ts): a head that
+  // would still bring drafts to the target is the branch's to fix, never pushed.
+  const out = await pushedWithoutDrafts(ctx.git, ctx.root, { branch: o.branch, head: p.head, base: o.base, target: ctx.target });
+  if ("why" in out) return { kind: "refused", why: out.why, blame: "branch" };
+  const head = out.sha;
   intent("push", head);
   const texts = o.text ? [{ label: "the request's title", text: o.text.title }, { label: "the request's description", text: o.text.body }] : undefined;
-  const pushed = await pushBranch(ctx.git, ctx.root, { branch: o.branch, tip: head, base: o.base, namesFile: ctx.namesFile, ...(ctx.allowFile ? { allowFile: ctx.allowFile } : {}), ...(ctx.holdFile ? { holdFile: ctx.holdFile } : {}), ...(texts ? { texts } : {}), ...(ctx.remote ? { remote: ctx.remote } : {}) });
+  const pushed = await pushBranch(ctx.git, ctx.root, { branch: o.branch, tip: head, base: o.base, namesFile: ctx.namesFile, ...(ctx.allowFile ? { allowFile: ctx.allowFile } : {}), ...(ctx.holdFile ? { holdFile: ctx.holdFile } : {}), ...(texts ? { texts } : {}), ...(ctx.remote ? { remote: ctx.remote } : {}), ...(ctx.scan ? { scan: ctx.scan } : {}) });
   if (pushed.state === "refused") {
     const textHit = !!pushed.hits?.length && pushed.hits.every((h) => h.startsWith("the request's"));
     const branchHit = !!pushed.hits?.length && !textHit;
@@ -257,7 +264,7 @@ export async function publishSettings(ctx: PublishCtx, o: { how: RequestHow; fil
   }
   if (!(await revParse(ctx.git, ctx.root, commit))) return { state: "refused", why: "the settings commit wasn't made" };
   const texts = [{ label: "the request's title", text: o.message }, { label: "the request's description", text: o.body }];
-  const pushed = await pushBranch(ctx.git, ctx.root, { branch, tip: commit, base, namesFile: ctx.namesFile, ...(ctx.allowFile ? { allowFile: ctx.allowFile } : {}), ...(ctx.holdFile ? { holdFile: ctx.holdFile } : {}), texts, ...(ctx.remote ? { remote: ctx.remote } : {}) });
+  const pushed = await pushBranch(ctx.git, ctx.root, { branch, tip: commit, base, namesFile: ctx.namesFile, ...(ctx.allowFile ? { allowFile: ctx.allowFile } : {}), ...(ctx.holdFile ? { holdFile: ctx.holdFile } : {}), texts, ...(ctx.remote ? { remote: ctx.remote } : {}), ...(ctx.scan ? { scan: ctx.scan } : {}) });
   if (pushed.state === "refused") return { state: "refused", why: pushed.why };
   if (o.how === "push-branch" || !ctx.host) return { state: "pushed", branch, commit };
   const r = await openOrFind(ctx.host, { head: branch, base: ctx.target, text: { title: o.message, body: o.body }, pushedHead: commit });

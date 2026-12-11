@@ -43,7 +43,8 @@ Each alignment has an id (`al_1`, `al_2`…), a title and a one-line summary of 
 - **Rejected** (`x1`, `x2`…): alternatives it turned down, each with why.
 - **Questions** (`q1`, `q2`…): what it needs you to decide. A question has a topic, the ask,
   optional context, optional options lettered a, b, c…, each with a one-line consequence of picking it, and a
-  **recommendation** with its reason.
+  **recommendation** with its reason. A question can name the findings it rests on and the approach
+  steps its answer shapes.
 - **Technical notes** (`t1`, `t2`…): the files, code and technical detail that a plan written for
   someone who doesn't read code leaves out of the other fields.
 
@@ -108,7 +109,9 @@ decided and dropped ones fold to one line with their outcome. **Technical notes*
 the Approach; **Findings** and **Rejected** start folded at the bottom. Past Aligning, a chip shows
 the status. A visual is drawn under its question's context, or the alignment's under the summary,
 and each alignment names its writing style in its header ("Project manager style"; an
-older one may name none).
+older one may name none). A question with links has one quiet line under it that opens to the
+findings and steps it names, each a link to its place on the card; an approach step that waits on
+open questions shows a muted "waits on q2" pill whose popover links to them.
 When the agent decides a request needs no alignment, it shows one line instead:
 "No alignment needed", with why.
 
@@ -122,6 +125,9 @@ In a chat Sova runs with align on, the newest card of an open alignment can be a
 - **Go With Recommendations** sends one message: take every open recommendation, and go ahead. It
   waits while a turn runs, and while the composer holds a draft ("Send or clear your draft
   first.").
+- **Begin** takes its place once nothing is left to answer (or there never was a question) and
+  building hasn't started: it sends `al_N: go ahead.` as your message. It waits on the same things,
+  and it's gone once the alignment is implementing. To change something instead, type it below.
 
 None of these change the alignment directly. They write an ordinary message for the agent to
 record, exactly as if you had typed it.
@@ -139,14 +145,18 @@ and **Show in Chat** to jump to its card.
 When the agent's latest alignment change came after your last message and questions are open, the
 session is **waiting on your answers**:
 
-- Its row in the session list shows the number of open questions.
 - It's listed in **Needs you** at the top of the sidebar. Hover the row for the reason, "3 open questions in al_3 {title}".
 - It can send a phone notification, **Open questions**, on by default. See
   [Needs you](/docs/needs-you/).
 
 Once you've replied and the agent moved on without touching an alignment, or you turn align off,
-the questions stay on the card and the badge but leave the row, Needs you and notifications. Once
-the session's branch is merged, they leave Needs you too.
+the questions stay on the card and the badge but leave Needs you and notifications. Once the
+session's branch is merged, they leave Needs you too.
+
+Whether or not it waits on you, a session's row shows its open questions as the number in the
+glyph at the row's right, with a dot under it for each open alignment, the same count as the badge.
+Hover the glyph to read it in words. It never clears on a visit: it goes only as questions are
+decided.
 
 Only your own messages count as a reply. A message from the Overseer or an extension doesn't, and
 neither does an answer on a transcript card or an offer: pressing one while the session waits sends

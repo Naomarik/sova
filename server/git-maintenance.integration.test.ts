@@ -3,15 +3,15 @@
 // registered, run the way git's own timer runs it, brings the loose count below gc.auto. A
 // throwaway HOME and global config; the scheduler itself is never started.
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { Policy } from "../pi-config/extensions/sandbox/backend.ts";
 import { findExecutable, LinuxBwrapBackend, runCapture } from "../pi-config/extensions/sandbox/backends/linux-bwrap.ts";
 import { scrubEnv } from "../pi-config/extensions/sandbox/env.ts";
-import { syncGitMaintenance, type GitRun } from "./git-maintenance";
+import { hostGitProcesses, recoverStaleLocks, syncGitMaintenance, type GitRun } from "./git-maintenance";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "sova-gitmaint-int-")));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -71,4 +71,45 @@ test("loose objects from a sandboxed commit are packed away by the registered ma
   timer();
   const left = loose(repo);
   assert.ok(left < GC_AUTO_DEFAULT, `${left} loose objects left after two daily runs (made ${made})`);
+});
+
+// The real process table (on Linux /proc; on macOS ps, lsof and ps -E): a git running in the repository, or in one of
+// its worktrees, keeps a cut-off run's stale lock; once it ends, the lock goes.
+test("a running git keeps a stale maintenance lock, read from this host's own process table; once it ends the lock goes", { timeout: 60_000 }, async () => {
+  const home = join(tmp, "home-procs");
+  mkdirSync(home);
+  const env: Record<string, string> = { PATH: process.env.PATH ?? "", HOME: home, GIT_CONFIG_GLOBAL: join(home, ".gitconfig"), GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0" };
+  const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+  const a = join(home, "a");
+  mkdirSync(a);
+  sh(a, "init", "-q", "-b", "main");
+  sh(a, "-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "commit", "-q", "--allow-empty", "-m", "init");
+  const wt = join(home, "a-wt");
+  sh(a, "worktree", "add", "-q", "-b", "wt", wt);
+  const lock = join(a, ".git", "objects", "maintenance.lock");
+  writeFileSync(lock, "");
+  const old = (Date.now() - 2 * 60 * 60_000) / 1000;
+  utimesSync(lock, old, old);
+  const logs: string[] = [];
+  const deps = { git: async () => ({ code: 0, stdout: "", stderr: "" }), recordPath: join(home, "rec.json"), log: (l: string) => logs.push(l) };
+  const real: GitRun = async (args, cwd) => ({ code: 0, stdout: sh(cwd, ...args), stderr: "" });
+  assert.notEqual(hostGitProcesses(), null, "this host's process table is readable");
+  for (const cwd of [a, wt]) {
+    // A git that keeps running (it waits on its stdin) with its working folder there.
+    const git = spawn("git", ["cat-file", "--batch"], { cwd, env, stdio: ["pipe", "ignore", "ignore"] });
+    try {
+      for (let i = 0; i < 100 && !hostGitProcesses()?.some((g) => g.pid === git.pid); i++) await new Promise((r) => setTimeout(r, 50));
+      const seen = hostGitProcesses()?.find((g) => g.pid === git.pid);
+      assert.ok(seen, "the running git is seen");
+      assert.equal(realpathSync(seen.cwd), realpathSync(cwd), "with its working folder");
+      assert.deepEqual(await recoverStaleLocks(a, { ...deps, git: real }), [], cwd);
+      assert.equal(existsSync(lock), true);
+    } finally {
+      git.stdin?.end();
+      git.kill();
+      await new Promise((r) => git.once("exit", r));
+    }
+  }
+  assert.deepEqual(await recoverStaleLocks(a, { ...deps, git: real }), [lock], logs.join("\n"));
+  assert.equal(existsSync(lock), false);
 });

@@ -1,3 +1,4 @@
+import { sliceTree } from "../agent-slices";
 import { DetachedDriver, DriverError, realExec, SystemdDriver, type Driver, type DriverId, type Exec, type OnceSpec, type RunOnceResult, type UnitSpec, type UnitStatus } from "./drivers";
 
 /**
@@ -15,8 +16,8 @@ export interface Adapter {
 }
 
 export const ADAPTERS: readonly Adapter[] = [
-  { id: "systemd", summary: "systemd transient user units in sova-services.slice", make: ({ exec }) => new SystemdDriver(exec) },
-  { id: "detached", summary: "portable detached sessions (any Unix)", make: () => new DetachedDriver(15_000, { restart: true }) },
+  { id: "systemd", summary: "systemd transient user units in sova-agents-services.slice", make: ({ exec }) => new SystemdDriver(exec, { slice: sliceTree().services }) },
+  { id: "detached", summary: "portable detached sessions (any Unix)", make: () => new DetachedDriver(15_000, { restart: true, cpuLimit: "agent" }) },
   { id: "launchd", summary: "launchd agents (macOS)", make: null },
 ];
 

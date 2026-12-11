@@ -4,9 +4,10 @@
  * spawn (with its read-only tools) and that prompt. The session adds only what the alignment can't
  * know (the diff base, the changed files, its test results) and passes it to agent_spawn.
  *
- * Builtins-free and pi-free: imports only align.ts's types and helpers.
+ * Builtins-free and pi-free: imports only align.ts's types and helpers, and routing.ts's turned-off wording.
  */
 import { optionLetter, questionState, recommendedOption, reviewPhaseName, workerLine, type AlignDocument, type AlignReviewerSlot, type AlignReviewPhase, type AlignWorker } from "./align.ts";
+import { TURNED_OFF } from "./routing.ts";
 
 /** The reviewer's tools: read and search only, enforced by the spawn's `tools` allowlist. */
 export const REVIEWER_TOOLS: Record<string, readonly string[]> = {
@@ -74,6 +75,9 @@ export function reviewerPrompt(doc: AlignDocument, phase: AlignReviewPhase): str
 	return parts.join("\n\n");
 }
 
+/** A primary the user's model settings turned off, as the agent reads it: never by name (routing.ts agentSlotReason). */
+const PRIMARY_OFF = `the primary is ${TURNED_OFF}`;
+
 const spawnArgs = (w: AlignWorker): string => `backend "${w.backend}", model "${w.model}", effort "${w.effort}", tools ${JSON.stringify(reviewerTools(w.backend))}`;
 
 /** What a started review's result tells the session: the worker, its tools, and the prompt to pass. */
@@ -81,7 +85,7 @@ export function reviewStartText(doc: AlignDocument, phase: AlignReviewPhase, slo
 	const use = slot.use!;
 	const who =
 		slot.via === "fallback"
-			? `Spawn the reviewer on the configured FALLBACK — the primary is unavailable (${slot.reason ?? "unavailable"}); say so once in your reply: ${spawnArgs(use)}.`
+			? `Spawn the reviewer on the configured FALLBACK — ${slot.agentReason === PRIMARY_OFF ? PRIMARY_OFF : `the primary is unavailable (${slot.agentReason ?? slot.reason ?? "unavailable"})`}; say so once in your reply: ${spawnArgs(use)}.`
 			: `Spawn the reviewer with agent_spawn: ${spawnArgs(use)}.${slot.retry ? ` If that spawn fails because its model is unavailable, retry once with ${spawnArgs(slot.retry)} and say so; pass model "${workerLine(slot.retry)}" with the verdict.` : " No fallback: if the spawn fails, record the verdict incomplete with why."}`;
 	const fill =
 		phase === "diff"

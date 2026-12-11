@@ -469,6 +469,27 @@ test("not routed: a mint pushes nothing and has no warning from the push", async
   }
 });
 
+test("the minute's refresher stands only while routed through a gateway that is a peer, re-judged at each route change", async () => {
+  clearStores();
+  setting = { version: 1, route: "off" };
+  push.startRegistryPush();
+  assert.equal(push.registryRefreshArmed(), false, "not routed: nothing is read each minute");
+  setting = VIA;
+  push.registryRouteChanged();
+  assert.equal(push.registryRefreshArmed(), true, "routed: the gateway is asked again each minute");
+  peers = [OTHER];
+  push.registryRouteChanged(); // the ingress's recheck: the gateway left the peers
+  assert.equal(push.registryRefreshArmed(), false, "a gateway that is no peer: nothing to ask");
+  peers = [GATEWAY, OTHER];
+  push.registryRouteChanged();
+  assert.equal(push.registryRefreshArmed(), true);
+  push.stopRegistryPush();
+  assert.equal(push.registryRefreshArmed(), false, "stopped: no refresher");
+  push.startRegistryPush();
+  assert.equal(push.registryRefreshArmed(), true, "a routed start arms it");
+  await push.pushNow();
+});
+
 test("stopRegistryPush unsubscribes: a later mint pushes nothing", async () => {
   clearStores();
   push.startRegistryPush();

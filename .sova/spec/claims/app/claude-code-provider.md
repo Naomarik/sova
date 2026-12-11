@@ -17,7 +17,9 @@ other, and the CLI never starts, connects to or reads a server of its own.
 Each call's history is the one pi hands the provider after its extensions' `context` hooks have
 run, so whatever an extension adds to a chat (tools, rewritten context, modes) reaches Claude Code
 chats too. Claude Code workers run the same way: each is a pi worker on this provider, so the tools
-it calls are Sova's too (§app.subagents-pane/claude-code-workers).
+it calls are Sova's too (§app.subagents-pane/claude-code-workers). Requests that reach the bridge at
+once each get their own answer, a session runs one turn at a time, and no turn waits forever on a
+silent Claude process (§app.claude-code-provider/concurrent-requests).
 
 ## §app.claude-code-provider/continuity — When the Claude process restarts
 
@@ -64,12 +66,34 @@ reduced to its newer lines.
 
 ## §app.claude-code-provider/oneshot-uncached — One-off summaries skip the prompt cache
 
-A one-shot request on the bridge (pi's compaction and branch summaries: no tools, under a session
-id no pi session announced) runs its child with Claude Code's prompt caching off
+A one-shot request on the bridge (every request with no session id, such as a nested completion an
+extension makes, and pi's compaction and branch summaries: no tools, under a session id no pi
+session announced) runs on a child of its own, disposed once its answer is read, with Claude Code's prompt caching off
 (`DISABLE_PROMPT_CACHING=1` in its environment), since its input is read once and never again:
 it is sent as plain input instead of being written to the cache, which costs more. Its spend is
 recorded as before. A chat's own children, workers and the topic outline's `claude -p` keep the
 cache as they are.
+
+## §app.claude-code-provider/concurrent-requests — Requests at once each get their own answer
+
+Several requests can reach the bridge at once without a pi session id of their own (a model call an
+extension or Sova makes beside a chat's turn, such as a nested completion), and a new request can
+arrive for a session whose earlier turn hasn't finished. Neither crosses answers or hangs:
+
+- **No session id, its own process.** A request with no session id belongs to no conversation: it
+  runs as a one-shot on a Claude process of its own (§app.claude-code-provider/oneshot-uncached),
+  which is stopped once its answer is read. Concurrent ones each get the answer to their own prompt;
+  an answer never reaches another request's caller, and one request's prompt is never folded into
+  another's.
+- **One turn at a time per session.** A session's Claude process runs one turn at a time: a second
+  turn for the same session waits until the first has ended, then runs with its own answer, never
+  taking over the first's process or its replies. A turn still waiting when the session is closed
+  ends with an error saying so.
+- **Stop ends a waiting turn.** A turn stopped while it waits for its session ends at once and never
+  reaches the Claude process; the turn before it is not disturbed.
+- **Silence ends a turn.** A turn whose Claude process sends nothing at all for 10 minutes ends in an
+  error ("Claude Code sent nothing for 600 s; the request was ended"), and that process is stopped;
+  the next turn starts a new one. A turn that keeps streaming, however long, is never cut by this.
 
 ## §app.claude-code-provider/invalid-tool-input — A tool call whose arguments are not valid JSON
 
@@ -136,8 +160,9 @@ Settings → Accounts' status line says the CLI could not be run (§app.claude-l
 
 Sova's own `<agent dir>/sova/settings.json` no longer holds a provider switch: a stored
 `experimental.claudeCodeProvider` is ignored, never written and never required. Its `experimental`
-object is a set of named boolean switches Sova knows (none right now: adversarial review moved to
-`alignment.review`, §chat.alignment-review/flag), each off unless stored `true`.
+object is a set of named boolean switches Sova knows (today one, `antigravity`, Antigravity (Google),
+§app.antigravity-provider/switch; adversarial review moved to `alignment.review`,
+§chat.alignment-review/flag), each off unless stored `true`.
 `PUT /api/settings` takes `{experimental?: {...}, alignment?: {review?}}`: each part present must be
 an object and a known key a boolean (else 400), an unknown key is ignored, and a body that is not an
 object is a 400. The write re-reads the file and replaces only the known keys the request carries,
@@ -259,7 +284,8 @@ first usable login (§app.claude-logins/spawn-selection). The call is a one-shot
 ## §app.claude-code-provider/model-names — One name for each Claude model
 
 Wherever Sova shows a Claude model (under any provider: `claude-code-cli`, `claude-code`,
-`anthropic`), it shows its name: "Opus 5.5", "Sonnet 5.5", "Fable 5.2", "Haiku 4.5". That
+`anthropic`; not `antigravity-cli`, whose models show the Antigravity program's own names,
+§app.antigravity-provider/catalog), it shows its name: "Opus 5.5", "Sonnet 5.5", "Fable 5.2", "Haiku 4.5". That
 holds for the chat model picker and the composer's model chip, Settings' model selects, the session
 header, the session list's rows and the assistant's author line, worker rows and their transcripts
 in the session pane, the Agents page, the Usage and Costs tables, the subagent profile footprint and

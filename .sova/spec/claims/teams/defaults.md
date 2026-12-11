@@ -79,7 +79,11 @@ seeding/fallback input.
   refused as its members on that model would be.
 - **What the result says.** One line per member Sova added: role, backend/model/effort, and
   whether it is the primary, the fallback (with the primary's denial), or the chat's own model
-  (because the settings name none, or with both tuples' denials).
+  (because the settings name none, or with both tuples' denials). A primary or fallback turned off
+  in Settings → Models is never named there, nor in `/team`'s planning line for the role: a
+  turned-off primary reads "its primary is turned off in the user's model settings" (or "… for
+  subagents …"), a turned-off fallback as none ("no fallback is configured"; the planning line:
+  "on this chat's own model (its primary is turned off …, and no fallback is set)").
 - **It does no implementation.** Its header says so: it routes and unblocks the work the main
   thread assigned, verifies and reports, and never edits files itself. It keeps
   `team_roster`/`team_steer` and gains `team_report` and `team_succeed`; it still cannot add or
@@ -148,8 +152,18 @@ mode, not only Delegate. There is no separate model for members: a profile has n
   §teams.defaults/runtime-fallback), the member runs on the kind's fallback. When the fallback can't
   run either, or there is none, the team doesn't start: the chat asks the user which model to use, as
   Delegate does.
+- **A turned-off model named for a member.** A member, or a whole team, given a model turned off in
+  Settings → Models is refused as a spawn is: the refusal tells the chat to search `agent_models`
+  again with the name the user gave, start on the one allowed match and tell the user which copy,
+  or ask the user, listing only allowed models (§chat.mode-menu/delegate-teams).
 - **What the result says.** The `team_create` or `team_add` result says, for each member, which kind
-  and model it got, and whether that was the fallback (with why the model couldn't run).
+  and model it got, and whether that was the fallback (with why the model couldn't run). A model
+  turned off in Settings → Models is never named there, in the kind's refusal, nor in the planning
+  message's line for its kind: a turned-off primary reads "its primary is turned off in the user's
+  model settings" ("… turned off for subagents …" when only workers are kept from it), as in
+  "(fallback; its primary is turned off in the user's model settings)" or "- routine (Routine
+  implementation): its primary is turned off in the user's model settings, no fallback", and a
+  turned-off fallback reads as none ("fallback: no fallback is set").
 - **Planning and investigation members don't edit.** A Planning & specs or Investigation member is
   told in its prompt not to edit files, and so is every successor of one.
 - **Successors.** A member's successor (§teams.defaults/handover) has the same kind and runs on that
@@ -505,7 +519,9 @@ again while the team runs, not only when a coordinator or monitor starts.
 - **No fallback.** When the role has no fallback, or the fallback fails the spawn checks, nothing
   is started. A monitor is stopped, so it no longer wakes the coordinator: the routing
   coordinator gets one `notice` item and the main chat one displayed `team-notice` message that
-  starts no turn, both naming the primary, the reason and that no fallback could run. A
+  starts no turn, both naming the primary, the reason and that no fallback could run; a fallback
+  turned off in Settings → Models is not named ("its fallback is turned off in the user's model
+  settings", or "… for subagents …"). A
   coordinator is not stopped; the main chat gets one such `team-notice` naming `agent_kill` and
   `team_succeed`, and that turn's completion is not sent. Either is said once per member; later
   failures of that member are routed as before.

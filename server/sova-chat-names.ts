@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { stateRoot } from "./state-root";
 import { readStore, writeJsonStore, type StoreParse } from "./state-file";
 import { cleanSessionTitle } from "./session-titles";
-import { sessionsChanged } from "./list-generation";
+import { ownStoreWrite, sessionIdsChanged } from "./list-generation";
 import { homesGeneration, splitOut, withHome } from "./chat-homes/records";
 import type { SovaNamedKind } from "../shared/fixed-names";
 
@@ -96,9 +96,10 @@ export function setSovaChatName(id: string, kind: SovaNamedKind, raw: string): b
   next[id] = { kind, name };
   // The home's write, then the file's; memory only after both: a throw means the name wasn't saved.
   const { legacy, legacyChanged } = splitOut(next, "meta", FIELD, { only: id });
-  if (legacyChanged) writeJsonStore(file(), { version: NAMES_VERSION, names: legacy });
+  if (legacyChanged) ownStoreWrite(file(), () => writeJsonStore(file(), { version: NAMES_VERSION, names: legacy }));
   names = next;
   loadedFrom = file();
-  sessionsChanged();
+  // Only this chat's row reads its name.
+  sessionIdsChanged([id]);
   return true;
 }

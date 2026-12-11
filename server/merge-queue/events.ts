@@ -145,6 +145,24 @@ export class MergeEventLog {
     return this.tail;
   }
 
+  /** Every event filed in `month` (YYYY-MM) or later, in file order (the history summary's read). */
+  readFrom(month: string): MergeEvent[] {
+    return this.months()
+      .filter((m) => m >= month)
+      .flatMap((m) => this.readMonth(m));
+  }
+
+  /** The first event ever recorded (null: none), read once. */
+  first(): MergeEvent | null {
+    if (this.firstEvent !== undefined) return this.firstEvent;
+    for (const m of this.months()) {
+      const e = this.readMonth(m)[0];
+      if (e) return (this.firstEvent = e);
+    }
+    return null;
+  }
+  private firstEvent: MergeEvent | undefined;
+
   /** A page of events matching `q`, newest first, the whole memory read (history included): newest months first,
    *  stopping once the page is full. */
   read(q: EventQuery = {}): MergeEventsPage {

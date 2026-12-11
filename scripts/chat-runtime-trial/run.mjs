@@ -78,6 +78,9 @@
 //               on two sockets runs once; frames POSTed by a page that went (/api/chat/frames) run the
 //               same way, a repeat once; a refusal (its model turned off, its folder unreachable) with no socket
 //               left goes back as the session's saved draft
+//     tlost     §chat.transcript/instant-open "a chat whose link drops": a send the chat took whose answer the dropped
+//               link lost is sent again after the relink, acknowledged again, run once; one whose chat stays
+//               unreachable past the wait comes back saying it may have arrived, and the chat holds it once
 //     t21rx     F14/F15: Reload now and a prompt at once, either order: refused back by clientId and run once
 //               when sent again, or taken first and reloaded at the reply's end; never lost or doubled
 //     tw1-tw8   wake nudges with no tab (§chat/wake-nudges): on time, a busy chat, Sova off at the due
@@ -133,7 +136,7 @@
 import { execFileSync } from "node:child_process";
 import { appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, realpathSync, rmSync, statSync, symlinkSync, unlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import {
   CRASH_RESUME_TEXT,
   KNOBS,
@@ -161,14 +164,21 @@ import {
   tokenOf,
   userBus,
 } from "./lib.mjs";
-import { alive, ancestors, cgroupOf, cmdOf, darwin, info, niceOf, tree, withEnv } from "./procs.mjs";
+import { alive, ancestors, cgroupDirOf, cgroupOf, cmdOf, darwin, info, niceOf, tree, withEnv } from "./procs.mjs";
+
+/** A code root of the trial's own (SOVA_CHAT_CODE_ROOT), in the checkout's gitignored .cache: on the checkout's
+ *  filesystem, so a copy's node_modules is hardlinked, and visible to sandboxed chats (never /tmp, private under
+ *  bwrap). Never under node_modules: a code copy (the product's, extension-deps.integration.test.ts's) walks all
+ *  of node_modules, and met a trial's root there being made or removed in parallel (ENOENT). A copy's modules
+ *  resolve through its own node_modules link, wherever the root is. */
+const trialCodeRoot = (name) => join(ROOT, ".cache", `sova-chat-code-${name}`);
 
 const argv = process.argv.slice(2);
 const opt = (name, fallback) => {
   const i = argv.indexOf(`--${name}`);
   return i >= 0 && argv[i + 1] !== undefined ? argv[i + 1] : fallback;
 };
-const ALL = ["t1", "t1b", "t1c", "t1d", "t1e", "t2", "t3", "t4", "t4fail", "t6", "t7", "t8", "t9", "t10", "t11", "t11b", "t11c", "t12a", "t12b", "t12c", "t12d", "t13", "t14", "t15", "t16", "t17", "t17c", "t18", "t18b", "t19", "t19n", "t20", "t21", "t21c", "t21h", "t21l", "t21r", "t21rx", "tsend", "t23", "t24", "t25", "t27", "trestart", "tdefault", "tmcp", "tserverless", "tstopchats", "tw1", "tw2", "tw3", "tw4", "tw5", "tw6", "tw7", "tw8", "tj1", "tj2", "tj3", "tj4", "tj5", "tj6", "tj6b", "hermetic", "tyourclick", "tprofile"];
+const ALL = ["t1", "t1b", "t1c", "t1d", "t1e", "t2", "t3", "t4", "t4fail", "t6", "t7", "t8", "t9", "t10", "t11", "t11b", "t11c", "t12a", "t12b", "t12c", "t12d", "t13", "t14", "t15", "t16", "t17", "t17c", "t18", "t18b", "t19", "t19n", "t20", "t21", "t21c", "t21h", "t21l", "t21r", "t21rx", "tsend", "tlost", "t23", "t24", "t25", "t27", "trestart", "tdefault", "tmcp", "tserverless", "tstopchats", "tw1", "tw2", "tw3", "tw4", "tw5", "tw6", "tw7", "tw8", "tj1", "tj2", "tj3", "tj4", "tj5", "tj6", "tj6b", "hermetic", "tyourclick", "tprofile"];
 const valued = new Set(["--port", "--scratch", "--slice", "--model", "--auth", "--mode", "--driver"]);
 const asked = argv.filter((a, i) => !a.startsWith("--") && !valued.has(argv[i - 1]));
 for (const a of asked) if (![...ALL, "plumbing", "serve", "real", "all"].includes(a)) (console.error(`unknown check ${a}; checks: ${ALL.join(" ")} real`), process.exit(2));
@@ -332,10 +342,13 @@ async function restart(changes) {
   await healthy(base, undefined, () => srv.gone?.() ?? null);
   R.note(`server restarted: pid ${before} → ${srv.pid()}${changes ? ` (${JSON.stringify(changes)})` : ""}`);
 }
+/** The agents' jobs leaf this trial's server runs its jobs in (server/agent-slices.ts: the tree's own names when a copy
+    sets them, the machine's `sova-agents-jobs.slice` otherwise). */
+const JOBS_LEAF = process.env.SOVA_JOBS_SLICE || `${(process.env.SOVA_AGENTS_SLICE || "sova-agents.slice").replace(/\.slice$/, "")}-jobs.slice`;
 /** A kept background job's process (§app.background-jobs/keeping): what a Sova stop leaves running. */
 const inJobsSlice = (pid) => {
   try {
-    return readFileSync(`/proc/${pid}/cgroup`, "utf8").includes("/sova-jobs.slice/");
+    return readFileSync(`/proc/${pid}/cgroup`, "utf8").includes(`/${JOBS_LEAF}/`);
   } catch {
     return false;
   }
@@ -679,6 +692,60 @@ async function t3() {
   R.check(!chatPid(path) || !alive(chatPid(path)), `t3: nothing started it again on its own (${chatPid(path)})`);
   s2.close();
   await nextServer();
+}
+
+/** §chat.transcript/instant-open "a chat whose link drops", over real chat processes. The chat's test cut
+    (SOVA_CHAT_TEST_CUT_LINK_AT, server/chat-runtime/host.ts) takes a marked send and drops its link before the
+    acknowledgement reaches the server; `+away` keeps the chat unreachable past the server's relink wait (15 s). */
+async function tlost() {
+  await teardown();
+  await boot({ extra: { SOVA_CHAT_TEST_CUT_LINK_AT: "TLOST", SOVA_CHAT_TEST_AWAY_MS: "20000" } });
+  const open = async () => {
+    const { path } = await c.api("/api/sessions", { method: "POST", body: JSON.stringify({ cwd: proj }) });
+    const s = await chat(c, path);
+    s.send({ type: "set_model", ref: "trial/m1" });
+    await s.until((m) => m.type === "model" || m.type === "error", 15000, "set_model answer");
+    return { path, s };
+  };
+  const answersTo = (s, id) => s.got.filter((m) => (m.type === "send_ack" || m.type === "error") && m.clientId === id);
+  const hellosAfter = (s, from) => s.got.slice(from).filter((m) => m.type === "hello").length;
+  const doneTurn = async (path, marker) => {
+    for (let i = 0; i < 120 && !turnAssistants(path, marker).some((m) => m.stopReason && m.stopReason !== "toolUse"); i++) await sleep(500);
+  };
+
+  // (a) The link is back at once: the send goes again, the chat acknowledges what it took, and it runs once.
+  const a = await open();
+  const aFrom = a.s.got.length;
+  a.s.send({ type: "prompt", text: "TLOST-A say ok", clientId: "tlost-a" });
+  const ackA = await a.s.until((m) => (m.type === "send_ack" || m.type === "error") && m.clientId === "tlost-a", 60000, "tlost-a's answer").catch(() => null);
+  R.check(ackA?.type === "send_ack", `tlost: a send whose acknowledgement the dropped link lost is acknowledged after the relink (${JSON.stringify(ackA)?.slice(0, 160)})`);
+  const helloAt = a.s.got.findIndex((m, i) => i >= aFrom && m.type === "hello");
+  const ackAt = a.s.got.indexOf(ackA);
+  R.check(helloAt >= 0 && helloAt < ackAt, `tlost: the pane hears the relinked chat's hello before the acknowledgement, so its row reads Sending… until then (hello at ${helloAt}, ack at ${ackAt})`);
+  await doneTurn(a.path, "TLOST-A");
+  await sleep(1500);
+  R.check(userEntriesWith(a.path, "TLOST-A") === 1, `tlost: the send runs once (${userEntriesWith(a.path, "TLOST-A")} user entries)`);
+  R.check(answersTo(a.s, "tlost-a").length === 1, `tlost: one answer reaches the pane (${answersTo(a.s, "tlost-a").length})`);
+  a.s.close();
+
+  // (b) The chat stays unreachable past the wait: the pane gets the text back, saying it may have arrived; once the
+  // chat is back it holds the message once, and nothing sends it again.
+  const b = await open();
+  const bFrom = b.s.got.length;
+  const sentAt = Date.now();
+  b.s.send({ type: "prompt", text: "TLOST+away B say ok", clientId: "tlost-b" });
+  const back = await b.s.until((m) => (m.type === "send_ack" || m.type === "error") && m.clientId === "tlost-b", 60000, "tlost-b's answer").catch(() => null);
+  const waited = Date.now() - sentAt;
+  R.check(back?.type === "error" && back.code === "refused" && back.maybeSent === true && /may have arrived/.test(back.message ?? ""), `tlost: unreachable past the wait, the send comes back saying it may have arrived (${JSON.stringify(back)?.slice(0, 200)})`);
+  R.check(waited >= 14000 && waited < 20000, `tlost: it comes back after the relink wait, not before and not after the chat is back (${waited} ms)`);
+  const backAt = b.s.got.indexOf(back);
+  await b.s.until((m) => m.type === "hello", 40000, "the hello once the chat is back", backAt + 1).catch(() => null);
+  R.check(backAt >= bFrom && hellosAfter(b.s, backAt + 1) >= 1, "tlost: the chat links again once it is reachable, and the pane hears its hello");
+  await doneTurn(b.path, "TLOST+away");
+  await sleep(1500);
+  R.check(userEntriesWith(b.path, "TLOST+away") === 1, `tlost: after the relink the chat holds exactly one entry for it (${userEntriesWith(b.path, "TLOST+away")})`);
+  R.check(answersTo(b.s, "tlost-b").length === 1, `tlost: one answer reaches the pane (${answersTo(b.s, "tlost-b").length})`);
+  b.s.close();
 }
 
 /** §chat.transcript/send-while-starting, end to end over real chat processes. */
@@ -2671,10 +2738,9 @@ async function t25() {
   relink(rootReal, clone);
   try {
     // The copies go on the checkout's filesystem (hardlinked node_modules, cloned files), never in the
-    // scratch on tmpfs (~350 MB a copy there): in the worktree's node_modules, which Git ignores, bun
-    // test never walks and the sandbox can write (the copy of node_modules skips it). This server's
-    // alone, so it collects there (SOVA_CHAT_CODE_GC=on); removed at the end.
-    const codeDir = join(ROOT, "node_modules", ".cache", `sova-chat-code-${tag}`);
+    // scratch on tmpfs (~350 MB a copy there): in trialCodeRoot. This server's alone, so it collects
+    // there (SOVA_CHAT_CODE_GC=on); removed at the end.
+    const codeDir = trialCodeRoot(tag);
     rmSync(codeDir, { recursive: true, force: true });
     const codes = () => {
       try {
@@ -2902,7 +2968,7 @@ async function t25() {
     await teardown();
   } finally {
     relink(clone, rootReal);
-    rmSync(join(ROOT, "node_modules", ".cache", `sova-chat-code-${tag}`), { recursive: true, force: true });
+    rmSync(trialCodeRoot(tag), { recursive: true, force: true });
   }
   // Torn down above (before the links went back); a server again only for a check after this one.
   if (anotherCheck) await boot();
@@ -2920,7 +2986,7 @@ async function t27() {
   const src = existsSync(join(ROOT, ".trial-repo")) ? readFileSync(join(ROOT, ".trial-repo"), "utf8").trim() : ROOT;
   const rev = existsSync(join(ROOT, ".trial-rev")) ? readFileSync(join(ROOT, ".trial-rev"), "utf8").trim() : execFileSync("git", ["-C", ROOT, "rev-parse", "HEAD"], { encoding: "utf8" }).trim();
   const clone = join(scratch, "t27-clone");
-  const codeDir = join(ROOT, "node_modules", ".cache", `sova-chat-code-t27-${tag}`);
+  const codeDir = trialCodeRoot(`t27-${tag}`);
   rmSync(clone, { recursive: true, force: true });
   rmSync(codeDir, { recursive: true, force: true });
   const git = (...a) => execFileSync("git", ["-C", clone, "-c", "user.name=trial", "-c", "user.email=trial@example.invalid", ...a], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
@@ -3145,8 +3211,9 @@ async function tmcp() {
     const t0 = Date.now();
     const s = await chat(c, path, 40000);
     const openMs = Date.now() - t0;
-    // The chat's start is the rest of it: well under the 10 s the unanswered ask held it for.
-    R.check(openMs < 9000, `tmcp: the new chat opened in ${(openMs / 1000).toFixed(1)} s, under the 10 s an unanswered ask takes`);
+    // How long it took is only noted: a busy machine's chat start can pass any fixed bound. Whether the
+    // open waited on the list is the log check below (an unanswered ask writes that line).
+    R.note(`tmcp: the new chat opened in ${(openMs / 1000).toFixed(1)} s`);
     const said = procLogOf(path, { unit: record(path)?.unit, pid: chatPid(path) });
     R.check(!/ask mcp\.list unanswered/.test(said), `tmcp: its log has no unanswered MCP list ask`, said.split("\n").filter((l) => /unanswered/.test(l)).join("; ").slice(0, 300));
     const tools = await c.api(`/api/sessions/tools?path=${encodeURIComponent(path)}`);
@@ -3753,7 +3820,7 @@ async function tw8() {
 
 
 // Background jobs (§app/background-jobs, the plan's a11): systemd only (a chat's unit and the jobs slice),
-// a short idle stop, the job keeper ticking each second.
+// a short idle stop, the job keeper polling what no watch follows each second.
 const JOB_KNOBS = { ...WAKE_KNOBS, SOVA_JOBS_TICK_MS: "1000" };
 const jobsRoot = () => join(agent, "sova", "background-jobs");
 const jobsOf = (path) => {
@@ -3806,8 +3873,7 @@ async function tj1() {
   const failed = await turn(a, `[call bash ${JSON.stringify({ command: `sleep 300 > ${f2} 2>&1 & false` })}]`);
   const unitProcs = () => {
     try {
-      const cg = readFileSync(`/proc/${chatPid(a.path)}/cgroup`, "utf8").trim().slice(3);
-      return readFileSync(join("/sys/fs/cgroup", cg, "cgroup.procs"), "utf8").split("\n").filter(Boolean).map((p) => {
+      return readFileSync(join(cgroupDirOf(chatPid(a.path)), "cgroup.procs"), "utf8").split("\n").filter(Boolean).map((p) => {
         let env = "";
         try {
           env = readFileSync(`/proc/${p}/environ`, "utf8").split("\0").find((l) => l.startsWith("SOVA_JOB_CALL=")) ?? "-";
@@ -3827,8 +3893,10 @@ async function tj1() {
   const after = join(scratch, "tj1-after");
   const dead = await turn(a, `[call bash ${JSON.stringify({ command: `(sleep 5; echo x; touch ${after}) &` })}]`);
   R.check(/has no output file and will die the first time it writes/.test(fullText(dead[0])), `tj1: a job with no output file is flagged (${fullText(dead[0]).slice(-200)})`);
+  // Kept: a job is made only for what was still running at the call's return. Its processes aren't read here: it is
+  // meant to die about 5 s after it started, which a slow turn can outlast; its recorded end is waited for below.
   const j3 = jobById(a.path, "j3");
-  R.check(j3?.noOutput === true && jobPids(j3).length > 0, "tj1: alive at return, and kept");
+  R.check(j3?.kind === "kept" && j3.noOutput === true, `tj1: alive at return, and kept (${JSON.stringify(j3 && { kind: j3.kind, noOutput: j3.noOutput })})`);
 
   const pid = chatPid(a.path);
   a.s.close();
@@ -3837,7 +3905,9 @@ async function tj1() {
   // The dead-pipe job dies at its first write; its end brings the chat back with its card.
   await wakeWait(() => jobCards(a.path, "j3").length > 0, 40000);
   R.check(!existsSync(after), "tj1: its first write killed it: the file after the write never appeared");
-  R.check(jobById(a.path, "j3")?.ended?.how === "exited", `tj1: recorded as ended (${JSON.stringify(jobById(a.path, "j3")?.ended)})`);
+  const j3end = jobById(a.path, "j3")?.ended;
+  R.check(j3end?.how === "exited", `tj1: recorded as ended (${JSON.stringify(j3end)})`);
+  R.check(j3 && j3end && j3end.at >= j3.startedAt, `tj1: its recorded end follows its keeping (${j3?.startedAt} → ${j3end?.at})`);
   R.check(/no output file/.test(fullText(jobCards(a.path, "j3")[0])), "tj1: its card says it had no output file");
   await sleep(2000); // two keeper ticks: a second card would be on the branch by now
   R.check(jobCards(a.path, "j3").length === 1, "tj1: one card");
@@ -3881,8 +3951,9 @@ async function tj2() {
   const over = await turn(a, `[call bash ${JSON.stringify({ command: `SOVA_TJ2=over sleep 300 > ${f1}.2 2>&1 &` })}]`);
   R.check(/already keeps 1 background jobs, so it wasn't kept/.test(fullText(over[0])), `tj2: past the limit the result says so (${fullText(over[0]).slice(-220)})`);
   R.check(jobsOf(a.path).length === 1, "tj2: no record for it");
-  const unit = readFileSync(`/proc/${chatPid(a.path)}/cgroup`, "utf8").trim().split("/").pop();
-  const overPid = Number(readFileSync(join("/sys/fs/cgroup", readFileSync(`/proc/${chatPid(a.path)}/cgroup`, "utf8").trim().slice(3), "cgroup.procs"), "utf8").split("\n").filter(Boolean).find((p) => { try { return readFileSync(`/proc/${p}/environ`, "utf8").includes("SOVA_TJ2=over"); } catch { return false; } }));
+  const unitDir = cgroupDirOf(chatPid(a.path));
+  const unit = basename(unitDir);
+  const overPid = Number(readFileSync(join(unitDir, "cgroup.procs"), "utf8").split("\n").filter(Boolean).find((p) => { try { return readFileSync(`/proc/${p}/environ`, "utf8").includes("SOVA_TJ2=over"); } catch { return false; } }));
   R.check(overPid > 0, "tj2: it stays in the chat's unit");
   // A crash: the chat's own process killed.
   const pid = chatPid(a.path);
@@ -4064,8 +4135,7 @@ async function tj5() {
     const pid = chatPid(w.path);
     if (!pid) return 0;
     try {
-      const cg = readFileSync(`/proc/${pid}/cgroup`, "utf8").trim().slice(3);
-      return Number(readFileSync(join("/sys/fs/cgroup", cg, "cgroup.procs"), "utf8").split("\n").filter(Boolean).find((p) => { try { return readFileSync(`/proc/${p}/environ`, "utf8").includes("SOVA_TJ5=inflight"); } catch { return false; } }) ?? 0);
+      return Number(readFileSync(join(cgroupDirOf(pid), "cgroup.procs"), "utf8").split("\n").filter(Boolean).find((p) => { try { return readFileSync(`/proc/${p}/environ`, "utf8").includes("SOVA_TJ5=inflight"); } catch { return false; } }) ?? 0);
     } catch {
       return 0;
     }
@@ -4188,7 +4258,7 @@ async function jobWakesWorker(name, idleMs) {
 const tj6 = () => jobWakesWorker("tj6", 120000);
 const tj6b = () => jobWakesWorker("tj6b", 4000);
 
-const table = { tyourclick, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };
+const table = { tyourclick, t1: () => t1(), t1b, t1c, t1d, t1e, t2, t3, t4, t4fail, t6, t7, t8, t9, t10, t11, t11b, t11c, t12a, t12b, t12c, t12d, t13, t14, t15, t16, t17: () => t17(), t17c: () => t17(true), t18, t18b, t19, t19n, t20, t21, t21c, t21h, t21l, t21r: () => t21r(), t21rx: () => t21r("either"), tsend, tlost, t23, t24, t25, t27, trestart, tdefault, tmcp, tserverless, tstopchats, tw1, tw2, tw3, tw4, tw5, tw6, tw7, tw8, tj1, tj2, tj3, tj4, tj5, tj6, tj6b, hermetic, tprofile, plumbing, serve, real: () => t1(opt("model")) };
 let code = 0;
 let finished = null;
 /** Stops the server, every chat process and the mock, and writes results.json; once. */

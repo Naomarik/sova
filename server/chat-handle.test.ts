@@ -337,14 +337,14 @@ test("an ordinary chat is served its offer tool last, from its snapshot; a chat 
     return canonicalPath(path);
   };
   const names = (decls: { name: string }[]) => decls.map((d) => d.name);
-  // No offers file: what servedToolsFor serves, and nothing more.
+  // No offers file: what servedToolsFor serves (a new chat: Search and Read too), and nothing more.
   const plain = at("01a0-offers-plain", cwd);
-  assert.deepEqual(names(await servedToolsForChat(plain, "01a0-offers-plain", () => undefined, null)), names(servedToolsFor(plain, "01a0-offers-plain", () => undefined, false)));
+  assert.deepEqual(names(await servedToolsForChat(plain, "01a0-offers-plain", () => undefined, null)), names(servedToolsFor(plain, "01a0-offers-plain", () => undefined, false, true, true)));
   write(["alpha"]);
   const withOffers = at("01a0-offers-yes", project);
   const decls = await servedToolsForChat(withOffers, "01a0-offers-yes", () => undefined, null);
   assert.equal(decls.at(-1)!.name, "offer", "last, after every tool a chat had before");
-  assert.deepEqual(names(decls).slice(0, -1), names(servedToolsFor(withOffers, "01a0-offers-yes", () => undefined, false)));
+  assert.deepEqual(names(decls).slice(0, -1), names(servedToolsFor(withOffers, "01a0-offers-yes", () => undefined, false, true, true)));
   // Its reopen reads the snapshot, whatever the file says now.
   write(["alpha", "charlie"]);
   const again = await servedToolsForChat(withOffers, "01a0-offers-yes", () => undefined, null);

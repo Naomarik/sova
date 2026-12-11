@@ -25,7 +25,9 @@ export const CAPABILITY_TOOLS: Record<Removable, readonly string[]> = {
   shell: ["bash", "background_job"],
   edit: ["edit", "write"],
   workers: ["agent_*", "team_*"],
-  web: ["web_search", "fetch_content", "get_search_content", "source_check"],
+  // Sova's own Search and Read (server/web/tools.ts WEB_TOOL_NAMES), then the retired pi-web-access add-on's,
+  // so a chat from before it went keeps Web off when its profile says so.
+  web: ["search_web", "read_link", "web_search", "fetch_content", "get_search_content", "source_check"],
   worktrees: ["worktree"],
   timers: ["wake_nudge"],
   // No fixed names: it applies where a chat's list is made, so a chat on the profile lists no server (§chat.profiles/capabilities).
@@ -37,7 +39,7 @@ export const CAPABILITY_TOOLS: Record<Removable, readonly string[]> = {
 export const KNOWN_REMOVABLE_TOOLS = [
   "agent_spawn", "agent_resume", "agent_models", "agent_list", "agent_transcript", "agent_steer", "agent_kill", "agent_wait",
   "team_create", "team_add", "team_eject", "team_succeed", "team_list",
-  // The Slim tools setting's own (pi-config/extensions/subagents/slim.ts SLIM_ADDED_TOOLS): fold's two tools,
+  // A main chat's folded tools (pi-config/extensions/subagents/slim.ts SLIM_ADDED_TOOLS): fold's two tools,
   // registered at session_start, so never in the registry a runtime's removals are computed from.
   "agent_ops", "team_ops",
 ] as const;

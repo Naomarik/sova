@@ -24,7 +24,7 @@ export function deployItems(facts: readonly DeployAttention[], projectOf: (root:
 /** Every deploy item on this host. */
 export async function deployAttentionItems(): Promise<AttentionItem[]> {
   const { listProjects } = await import("../projects/spaces");
-  const projects = listProjects();
+  const projects = listProjects({ icons: false });
   return deployItems(deployAttention(), (root) => {
     const p = projects.find((x) => x.root === root);
     return p ? { id: p.id, name: p.name || p.id } : null;

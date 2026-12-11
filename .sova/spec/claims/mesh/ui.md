@@ -30,7 +30,16 @@ While the mesh is on, each peer's line also carries "What {peer} can see here" (
 preset, and a list of every capability, each with its switch and what it means in plain words. Sessions
 says it can run commands on this machine. Each sync category warns that it can still reach the peer
 through another host that shares it. Logins lists each login with its own switch, and says that turning
-one off cannot recall a copy already sent. A change is saved at once. Beside it, "What this host can see
+one off cannot recall a copy already sent. A change is saved at once, except turning Sync logins off (the switch, or a preset without it)
+for a peer that holds any of the Claude login pool's logins (in use there, or kept free as the
+keeper, §app.claude-logins/pool): that first says inline "{peer} holds {n} Claude login(s). While
+Sync logins is off, it/they can't come back to this device." with **Cancel** and **Turn Off Sync
+Logins**, the control staying as it was until confirmed. While it is off, the same fact stays in
+view, in warning tone: under the switch ("{peer} holds {n} Claude login(s). While this is off,
+it/they can't come back to this device.") and on the host's line outside the access panel ("Sync
+logins is off for {peer}, so the {n} Claude login(s) it holds can't come back to this device."). A
+peer that holds none gets none of this. The page never changes the switch by itself. Beside "What
+{peer} can see here", "What this host can see
 on {peer}" is read-only, learned from that peer's answers. The add-peer form has the preset choice too,
 `presence` unless the user picks more. When `mesh-access.json` can't be read, the page says so, and that
 every peer gets hello only until it is fixed.

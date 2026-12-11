@@ -34,7 +34,7 @@ file differs from the main branch's, a line says so.
 
 - **Landing**: how a branch lands, the branch it lands into, whether to push after each landing
   (only when it merges locally), whether private names are set up (their count, never the
-  names), and **Delete branches when cleaning up**, off by default: off, automatic cleanup removes a
+  names), **Scan for private names and secrets** (below), and **Delete branches when cleaning up**, off by default: off, automatic cleanup removes a
   landed branch's folder and keeps the branch; on, it removes the branch too, and its last commit
   stays restorable. **One commit per branch**, off by default and only when it merges locally: on,
   each branch lands as one commit on top of the main branch instead of a merge commit (still exactly
@@ -44,8 +44,10 @@ file differs from the main branch's, a line says so.
   identical code**, on by default: a test file that already passed on exactly this code isn't run
   again, and a few are re-checked at each landing; reruns and releases always run in full. And the
   longest a check may run, 30 minutes.
-- **Before the checks**: the setup steps and the install step, and that a failed setup is tried
-  again once after 60 seconds.
+- **Before the checks**: the setup steps and the install step, that a failed setup is tried
+  again once after 60 seconds, and, when the project names them, its **Regenerated files**: their
+  paths, the command that rebuilds them and its time limit. A conflict only in those files settles
+  itself.
 - **Review**: whether each landing is reviewed, the review's instructions, its model, and its time
   limit (20 minutes, tried twice, then the queue pauses).
 - **Merge thread**: its model, its instructions (Sova's method first, then the project's own), and
@@ -69,6 +71,16 @@ branch, and opens a file to read. It only reads; nothing in it runs.
   model new chats use. A change applies from the next review or the next fresh merge thread; one
   already running keeps its model.
 - **Push after each landing**, on or off.
+- **Scan for private names and secrets**: what the queue scans before it pushes a landing or
+  publishes a request. **Names and secrets** (the default) looks for keys and tokens and the
+  project's private names, and holds pushes until those names are set up. **Secrets only** looks
+  for keys and tokens; the names aren't matched and nothing waits for them. **Off** scans nothing
+  the project pushes or publishes: the run has no Private names and secrets step, and a check the project marks `leakScan: true` is left out. Each check is
+  told the setting in `SOVA_LEAK_SCAN`, so a leak check of the project's own can follow it too. Like How it lands, you keep it on **This computer
+  only** or in the **Project file**; this computer's choice wins, and **Clear Override** removes
+  it. It applies from the next run; a scan already waiting for you stays until you answer it. Only
+  you change it, here or by asking the project's Setup chat; any other chat is told where to click.
+  A leak that has been pushed can't be taken back, so keep the scan on unless you are sure.
 - **Review each landing**, on or off.
 - Each check's **time limit** (at most 30 minutes), whether it **reruns failed files**, and whether it
   runs **every time** or **only when picked**.
@@ -77,7 +89,8 @@ branch, and opens a file to read. It only reads; nothing in it runs.
   cleanup, and the confirm says so.
 - **One commit per branch**, on or off, in the project's file, under Merge locally.
 
-Everything else only reads here: the check commands, setup, install and the instruction folders.
+Everything else only reads here: the check commands, setup, install, the regenerated files and the
+instruction folders.
 Change those in a branch, and Land it, so the queue tests the change.
 
 ## Saving a change

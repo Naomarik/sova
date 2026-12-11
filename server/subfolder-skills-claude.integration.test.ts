@@ -90,7 +90,8 @@ test("a Claude Code chat's shell command: nothing", async () => {
 test("a Claude Code worker a chat started: its read's result reaches its model with the skills", async () => {
   const inner = '{\\"path\\":\\"deep/d.txt\\"}';
   // The stand-in's own pattern ends at the first `}]`, so the worker's closing bracket is escaped here.
-  const parent = await send(`[fake-tool agent_spawn {"prompt":"[fake-tool read ${inner}\\u005d","backend":"claude-code","model":"claude-haiku-5-5","wake":false}]`);
+  // A main chat spawns through its folded agent tool (agent_ops spawn).
+  const parent = await send(`[fake-tool agent_ops {"op":"spawn","prompt":"[fake-tool read ${inner}\\u005d","backend":"claude-code","model":"claude-haiku-5-5","wake":false}]`);
   assert.match(parent.reply, /Started 1 background/, parent.reply);
   let reply = "";
   for (const end = Date.now() + 60_000; Date.now() < end && !reply; await sleep(250)) {

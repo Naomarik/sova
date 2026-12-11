@@ -288,6 +288,21 @@ test("parents: a live record beats a file, the first of each wins, and no sessio
   assert.equal(skipsItself.parents().parentOf(self.path), selfFile.path, "a record listing itself is passed over for the next");
 });
 
+test("parents: the same live records listed in another order (a heartbeat's rename) are the same answer, the same object", async () => {
+  const worker = session([marker()]);
+  const a = session();
+  const b = session();
+  const rec = (sessionFile: string, pid: number) => ({ sessionFile, pid, rec: { presence: { workers: [{ id: "ag_01", sessionFile: worker.path }] } } });
+  let order = [rec(a.path, 1), rec(b.path, 2)];
+  const ws = scanner(() => order);
+  await ws.refresh([worker.path, a.path, b.path]);
+  const first = ws.parents();
+  order = [order[1]!, order[0]!];
+  assert.equal(ws.parents(), first, "reordered: the listing keeps its rows");
+  order = [rec(a.path, 1)];
+  assert.notEqual(ws.parents(), first, "a record gone: a new answer");
+});
+
 test("parents: the parent's live name wins, its last entry if several; else the file's heading", async () => {
   const worker = session([marker()]);
   const parent = session([complete(`### ag_01 (from the heading) — done\nSession: ${worker.path}\nModel: m\nreport`)]);

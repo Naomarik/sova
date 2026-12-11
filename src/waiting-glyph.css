@@ -53,3 +53,6 @@
   text-anchor: middle;
   font-variant-numeric: tabular-nums;
 }
+/* The sidebar's sigil (design G) draws a dot per open alignment under the ring, as the composer's glyph does; the
+   Agents board's draws none. */
+.row-glyph-dot { fill: var(--color-ink); }

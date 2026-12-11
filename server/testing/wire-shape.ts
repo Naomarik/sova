@@ -28,6 +28,7 @@ export const AREA_ROOTS: Record<AreaId, AreaRoot[]> = {
   transcript: [
     [PROTOCOL, "TranscriptItem"],
     [PROTOCOL, "TranscriptRows"],
+    [PROTOCOL, "LightTranscript"],
     [PROTOCOL, "ChatServerMessage"],
     [PROTOCOL, "WatchServerMessage"],
     [PROTOCOL, "V1EventFrame"],

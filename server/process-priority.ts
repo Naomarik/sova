@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { lowerPriority, parseNice, reniceLine, WORKER_NICE, withPriorityPrefix } from "../pi-config/extensions/subagents/priority.ts";
+import { chatSessionLine } from "./agent-cpu-mac/sessions";
 import { stateRoot } from "./state-root";
 
 /**
@@ -51,7 +52,18 @@ export function installWorkerNice(): void {
   const g = globalThis as Record<symbol, unknown>;
   g[WORKER_NICE] = () => readWorkerNice();
   g[LOWER_WORKER] = (pid: number) => lowerPriority(pid);
-  g[TOOL_COMMAND_PREFIX] = (prefix: string | undefined) => withPriorityPrefix(prefix);
+  g[TOOL_COMMAND_PREFIX] = (prefix: string | undefined) => hostedCommandPrefix(prefix);
+}
+
+/**
+ * A hosted chat's tool command prefix: on macOS under the agents' CPU limit, the line that notes the command's
+ * session for the throttler (server/agent-cpu-mac/sessions.ts) first, then the renice line, then the configured
+ * prefix. Read per command.
+ */
+export function hostedCommandPrefix(prefix: string | undefined, session: string | undefined = chatSessionLine()): string | undefined {
+  const p = withPriorityPrefix(prefix);
+  if (!session) return p;
+  return p ? `${session}\n${p}` : session;
 }
 
 /**
@@ -61,5 +73,5 @@ export function installWorkerNice(): void {
  */
 export function lowerToolCommands(settings: { getShellCommandPrefix(): string | undefined }): void {
   const own = settings.getShellCommandPrefix.bind(settings);
-  settings.getShellCommandPrefix = () => withPriorityPrefix(own());
+  settings.getShellCommandPrefix = () => hostedCommandPrefix(own());
 }

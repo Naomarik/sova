@@ -162,7 +162,7 @@ test("into the default branch, the landing's own draft is reported as kept for a
 		put(r.tree, "src/list.ts", "v2 links\n");
 		sh(r.tree, "commit", "-qam", "links, spec deferred");
 		const rep = await merge(r, { onDefault: true });
-		assert.deepEqual(texts(rep).filter((w) => w.startsWith("draft links")), [`draft links has 1 unpromoted record (§app.list/mark): it didn't land with the code; the draft stays in ${r.tree}/.sova/spec/drafts/links until it lands with a fresh branch from the default branch (copy it into that worktree's .sova/spec/drafts/), never on it directly`]);
+		assert.deepEqual(texts(rep).filter((w) => w.startsWith("draft links")), [`draft links has 1 unpromoted record (§app.list/mark): it didn't land with the code; the draft stays in ${r.tree}/.sova/spec/drafts/links, out of Git, and lands with that branch's next merge (or, the branch gone, with a fresh branch from the default branch: copy it into that worktree's .sova/spec/drafts/), never on the default branch directly`]);
 		assert.ok(!texts(rep).some((w) => /promote (it|them) now|so promote/.test(w)), "never asks to promote on the default branch");
 	} finally {
 		r.done();

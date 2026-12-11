@@ -4,6 +4,7 @@ import { formatSpent, type SpentLine, spentView } from "../lib/time-spent-view";
 import { keepTimeSpentRead, lastTimeSpentRead, TIME_SPENT_READ_MS } from "../lib/time-spent-section";
 import { noteTimeSpentRefused, timeSpentLive, timeSpentReadDone, timeSpentReadStart } from "../lib/time-spent";
 import { ApiError, fetchTimeSpent } from "../lib/api";
+import { pollReads } from "../lib/request-gate";
 import { Icon } from "./ui";
 
 /**
@@ -133,7 +134,9 @@ function TimeSpentBody(props: { path: string }) {
   };
   const visible = () => document.visibilityState === "visible";
   void read();
-  const reads = setInterval(() => visible() && void read(), TIME_SPENT_READ_MS);
+  // The refresh is a background read (one waiting at most); the open and a return to the tab read at once.
+  const poll = pollReads();
+  const reads = setInterval(() => visible() && void poll.run(read), TIME_SPENT_READ_MS);
   const ticks = setInterval(() => visible() && setNow(Date.now()), 1000);
   const onVisible = () => {
     if (visible()) void read();
@@ -141,6 +144,7 @@ function TimeSpentBody(props: { path: string }) {
   document.addEventListener("visibilitychange", onVisible);
   onCleanup(() => {
     run++;
+    poll.stop();
     clearInterval(reads);
     clearInterval(ticks);
     document.removeEventListener("visibilitychange", onVisible);

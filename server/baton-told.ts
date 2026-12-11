@@ -46,8 +46,8 @@ function overseerIdFromLog(orgId: string, projectId: string, sessionId: string, 
   const spawner = str(data["sova/spawnedBy"]) || placementSid(orgId, projectId);
   try {
     const row = hostOf(orgId)
-      .log.rows({ session: spawner })
-      .find((r) => (r.event === "gather/start" || r.event === "baton/start") && isObj(r.envelope) && r.envelope.sessionId === sessionId);
+      .log.rows({ session: spawner, events: ["gather/start", "baton/start"] })
+      .find((r) => isObj(r.envelope) && r.envelope.sessionId === sessionId);
     const id = row && isObj(row.envelope) ? str(row.envelope.overseerId) : "";
     return id || undefined;
   } catch {

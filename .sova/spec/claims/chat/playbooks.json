@@ -71,8 +71,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-02T15:28Z",
-      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+      "at": "2026-12-09T13:11Z",
+      "source": "pi-session:1e3afdb0-c87d-46fb-aea4-ee75e5614177#3605f52d"
     }
   },
   "§chat.playbooks/align-first": {
@@ -270,15 +270,14 @@
   "§chat.playbooks/entry-point": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "src/components/ComposerMenu.tsx",
       "src/components/ChatView.tsx",
       "src/components/Composer.tsx",
       "src/commands/composers.ts",
       "src/lib/palette.ts",
-      "src/components/CommandPalette.tsx",
-      "src/commands/app-keys.ts"
+      "src/components/CommandPalette.tsx"
     ],
     "agreed": {
       "by": "naomarik",

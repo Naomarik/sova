@@ -415,7 +415,7 @@ test("asking: a worker gets its parent's fixed list and mode, context files incl
     await asking(false);
     await decide({});
     const from = starts.length;
-    await turn(parent, [{ name: "agent_spawn", arguments: { prompt: "do it", name: "w", model: "scripted/scripted", wake: false } }], "spawn");
+    await turn(parent, [{ name: "agent_ops", arguments: { op: "spawn", prompt: "do it", name: "w", model: "scripted/scripted", wake: false } }], "spawn");
     assert.equal(starts.length, from + 1, "one worker started");
     const spec = starts[from]!.spec as typeof starts[number]["spec"] & { loadout?: { asking?: boolean } };
     assert.equal(spec.loadout?.asking, true);

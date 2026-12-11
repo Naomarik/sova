@@ -92,3 +92,25 @@ test("Last active is Recent's first row: the operator's own build counts, live s
   assert.equal(g.last?.id, "k");
   assert.equal(g.live, 3, "a, b and c: the build lives in its project's block");
 });
+
+test("a list of the open scope plus what the server says it left out counts exactly what the whole list counts", async () => {
+  const { archivedGlance, inOpenScope } = await import("./summary-diff");
+  const whole = [
+    ...list,
+    session("arch-new-folder", { archived: true, origin: "web", cwd: "/w/only-archived" }),
+    session("arch-same-folder", { archived: true, origin: "web", cwd: "/w/b" }),
+    session("arch-two-in-one", { archived: true, cwd: "/w/old" }),
+    session("arch-two-in-one-b", { archived: true, cwd: "/w/old" }),
+    session("worker-ended", { workerSession: true, cwd: "/w/worker-only" }),
+    session("org-archived", { archived: true, org: { orgId: "o1" } as SessionSummary["org"], cwd: "/w/org" }),
+    session("live-archived", { archived: true, live: { pid: 2, status: "idle" } as SessionSummary["live"], cwd: "/w/live" }),
+  ];
+  const g = archivedGlance(whole);
+  const open = whole.filter(inOpenScope);
+  assert.ok(open.length < whole.length);
+  const a = sessionsGlance(whole, undefined, undefined);
+  const b = sessionsGlance(open, undefined, undefined, [g.main, g.folders]);
+  assert.equal(b.total, a.total);
+  assert.equal(b.folders, a.folders);
+  assert.equal(b.live, a.live);
+});

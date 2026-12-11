@@ -28,6 +28,7 @@ import { getSessionSummary, indexedSessionPaths } from "./sessions-index";
 import { validateNewSessionCwd } from "./targets";
 import { addWebSession } from "./web-sessions";
 import { worktreesOf } from "./worktrees-state";
+import { forgetBuildWorktrees, rememberBuildWorktree, rememberedBuildWorktree } from "./build-worktree-paths";
 import { markOwned } from "./write-guard";
 import { asksToConfirmBrief } from "./project-coding-mode";
 
@@ -209,14 +210,37 @@ export async function withWorktreePath<Row extends StatechartBuildRow>(row: Row,
   if (!row.worktree) return null;
   if (row.worktree.path) return row as Row & { worktree: WorktreeRecord };
   if (row.adoptedAt) {
+    // Read from its conversation once, then remembered on this host (build-worktree-paths.ts).
+    // A remembered folder that is gone is looked up again (its session may have made it again elsewhere), unless
+    // Remove Worktree removed it: a finished build's conversation is never read for it.
+    const kept = rememberedBuildWorktree(row.sessionId, row.worktree.branch);
+    if (kept && (row.removed || existsSync(kept))) return { ...row, worktree: { ...row.worktree, path: kept } };
     const own = await ownTreeOf(row.sessionId, row.worktree.branch);
-    if (own) return { ...row, worktree: { ...row.worktree, path: own.path } };
+    if (!own && kept) return { ...row, worktree: { ...row.worktree, path: kept } };
+    if (own) {
+      rememberBuildWorktree(row.sessionId, row.worktree.branch, own.path);
+      return { ...row, worktree: { ...row.worktree, path: own.path } };
+    }
   }
   if (top === undefined) {
     const repo = await gitRootOf(root);
     top = "reason" in repo ? root : repo.top;
   }
   return { ...row, worktree: { ...row.worktree, path: worktreePathOf(top, row.worktree.branch) } };
+}
+
+/** At server start, once every engine that may hold a build is open (`engines`: each registered project's and
+    org's): the remembered worktrees of builds no engine holds any more (their project gone) are forgotten, so
+    build-worktrees.json never only grows. Nothing is forgotten unless the list of engines is known whole (`whole`:
+    the projects list and the org index each read cleanly, or are absent) and every one of them opened: a build of an
+    engine that is damaged, unlisted or didn't open is unknown, never gone; so is one in an engine that reports a
+    problem (a snapshot that didn't load is not listed). */
+export function pruneBuildWorktrees(engines: readonly string[], whole: boolean): string[] {
+  if (!whole || engines.some((e) => !isOrgHostOpen(e))) return [];
+  if (openEngineIds().some((e) => hostOf(e).problems().length > 0)) return [];
+  const held = new Set<string>();
+  for (const engine of openEngineIds()) for (const s of hostOf(engine).sessions("build")) held.add(str(s.data.sessionId));
+  return forgetBuildWorktrees((id) => held.has(id));
 }
 
 // ---- starting one ------------------------------------------------------------------------------------
@@ -398,6 +422,36 @@ const slugTitle = (sessionId: string, d: Record<string, unknown>): string => {
   return readSessionTitles()[sessionId] || given || prompt.split(/\s+/).slice(0, 8).join(" ") || str(d.title);
 };
 
+/** Starts whose worktree note is given another way (the Setup chat's hidden note carries the paragraph), by project and
+ *  title: each mark skips one note. */
+const noteGivenElsewhere = new Map<string, number>();
+const noteKey = (projectId: string, title: string) => `${projectId}\0${cleanSessionTitle(title)}`;
+
+/** The next promptless start of `projectId` titled `title` gets no visible worktree note: its caller gives the chat the
+ *  same paragraph out of view (§app.project-setup/context). Returns the undo, for a start that failed. */
+export function worktreeNoteElsewhere(projectId: string, title: string): () => void {
+  const k = noteKey(projectId, title);
+  noteGivenElsewhere.set(k, (noteGivenElsewhere.get(k) ?? 0) + 1);
+  let undone = false;
+  return () => {
+    if (undone) return;
+    undone = true;
+    const n = (noteGivenElsewhere.get(k) ?? 0) - 1;
+    if (n > 0) noteGivenElsewhere.set(k, n);
+    else noteGivenElsewhere.delete(k);
+  };
+}
+
+/** Takes one mark for this build: true when its note is given elsewhere. */
+function takeNoteElsewhere(projectId: string, title: string): boolean {
+  const k = noteKey(projectId, title);
+  const n = noteGivenElsewhere.get(k) ?? 0;
+  if (!n) return false;
+  if (n > 1) noteGivenElsewhere.set(k, n - 1);
+  else noteGivenElsewhere.delete(k);
+  return true;
+}
+
 /** A note goes in only between turns (a running turn refuses it): now, or when the session's running turn settles. */
 async function noteBetweenTurns(path: string, sessionId: string, text: string): Promise<void> {
   const chat = await acquireChatHandle(path);
@@ -474,8 +528,9 @@ export function registerBuildEffects(host: OrgHostApi, engine: string): void {
   // New Coding Session: nothing is sent (the operator writes the first message); the commit paragraph goes in first, as a note.
   // An adopted worktree's (worktree "later") may be adopted mid-turn, by the page's read: its note goes in once the turn ends.
   host.effects.register("worktree-note", async (e) => {
-    const { sessionId } = sessionOf(host, e);
+    const { d, projectId, sessionId } = sessionOf(host, e);
     if (seeded.has(sessionId)) return {};
+    if (str(d.title) && takeNoteElsewhere(projectId, str(d.title))) return {};
     await noteBetweenTurns(pathOrThrow(sessionId), sessionId, str(e.text));
     return {};
   });
@@ -642,15 +697,39 @@ async function commonDirOf(dir: string): Promise<string | null> {
   return r.code === 0 && r.stdout.trim() ? canonicalPath(r.stdout.trim()) : null;
 }
 
+/** Each build session's last reading of its `worktrees` entry, with the file's stamp then: a conversation is read
+    whole, so it is read again only once its file changed (a `later` build waiting to adopt is asked on each page read). */
+const treesRead = new Map<string, { stamp: string; trees: WorktreesActive | undefined }>();
+const TREES_READ_MAX = 512;
+export const sessionTreesStats = { reads: 0, kept: 0 };
+
 /** A build's session's tracked worktrees (its `worktrees` entry), read from its file on this host. */
 async function sessionTrees(sessionId: string): Promise<WorktreesActive | undefined> {
   const path = buildSessionPath(sessionId);
   if (!path) return undefined;
+  let stamp: string;
   try {
-    return worktreesOf(await readBranch(path));
+    const st = statSync(path, { bigint: true });
+    stamp = `${st.ino}:${st.size}:${st.mtimeNs}`;
   } catch {
     return undefined;
   }
+  const hit = treesRead.get(path);
+  if (hit && hit.stamp === stamp) {
+    sessionTreesStats.kept++;
+    return hit.trees;
+  }
+  sessionTreesStats.reads++;
+  let trees: WorktreesActive | undefined;
+  try {
+    trees = worktreesOf(await readBranch(path));
+  } catch {
+    return undefined;
+  }
+  treesRead.delete(path);
+  treesRead.set(path, { stamp, trees });
+  if (treesRead.size > TREES_READ_MAX) treesRead.delete(treesRead.keys().next().value!);
+  return trees;
 }
 
 /** The tree its session recorded for `branch` (whatever its status since: a detach after adoption changes nothing). */
@@ -694,7 +773,9 @@ export async function adoptWorktree(projectId: string, sid: string, sessionId: s
       if ("reason" in repo) return false;
       target = repo.branch;
     }
-    return (await host.act(sid, "worktree/adopted", { branch: tree.branch, base: tree.base, target }, SYSTEM)).taken;
+    const taken = (await host.act(sid, "worktree/adopted", { branch: tree.branch, base: tree.base, target }, SYSTEM)).taken;
+    if (taken) rememberBuildWorktree(sessionId, tree.branch, tree.path);
+    return taken;
   } catch (err) {
     console.warn(`[build] ${sessionId}: its worktree was not adopted: ${err instanceof Error ? err.message : String(err)}`);
     return false;
@@ -747,9 +828,15 @@ export async function probeBuild(projectId: string, sid: string, row: BuildRow, 
   await host.act(sid, "git/probe", payload, SYSTEM);
 }
 
+/** Tests: forget every reading of a conversation's worktrees (a restart's memory). */
+export function forgetSessionTreesForTest(): void {
+  treesRead.clear();
+}
+
 /** Tests: forget the session files made here. */
 export function resetBuildsForTest(): void {
   fresh.clear();
+  treesRead.clear();
   seeded.clear();
   waiters.clear();
 }

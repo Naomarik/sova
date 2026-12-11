@@ -450,7 +450,7 @@ Rewind is two steps, in the row, with no modal. The first press turns the row's 
 **Rewind Here** (destructive, focused) beside **Cancel** (ghost), and an `.input-row-note` says
 "This message and every reply after it leave the branch. The session file keeps them." Esc
 cancels without closing the pane. The Timeline is the one place to rewind from the browser: the
-command palette has no Undo last turn (§app.command-palette/rows).
+composer's Commands dialog has no Undo last turn (§app.command-palette/rows).
 
 While one rewind is in flight its button reads "Rewinding…" with `aria-busy`, and every other
 row is disabled ("A rewind is already in progress.").
@@ -467,6 +467,7 @@ hidden**:
 | Open in a terminal (TUI-live) | "This session is open in a terminal, so Sova won't write to it." |
 | Watching, or no chat open here | "Only a chat open in Sova can rewind." |
 | A rewind is in flight | "A rewind is already in progress." |
+| A chat on an Antigravity model (§app.antigravity-provider/lifetime) | "Antigravity chats can't go back to an earlier message: agy keeps the conversation itself." |
 
 Streaming refuses; it never auto-aborts. Stopping is the user's call, and a rewind that silently
 killed a running turn and its workers would be the surprise. The server enforces all of this

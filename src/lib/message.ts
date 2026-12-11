@@ -67,7 +67,7 @@ export function argsSummary(args: unknown, name?: string): string {
 /** The tools that start a subagent or a team: the Timeline marks each. */
 export const SPAWN_TOOLS: ReadonlySet<string> = new Set(["agent_spawn", "team_create"]);
 
-/** The Slim tools setting's folded agent and team tools, and the op of each that starts a worker or a team
+/** A main chat's folded agent and team tools, and the op of each that starts a worker or a team
     (pi-config/extensions/subagents/slim.ts FOLD_AGENT_TOOL, FOLD_TEAM_TOOL; spelled again: this file imports no pi-config). */
 export const FOLD_SPAWN_OPS: Readonly<Record<string, string>> = { agent_ops: "spawn", team_ops: "create" };
 

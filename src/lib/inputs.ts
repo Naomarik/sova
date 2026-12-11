@@ -1,6 +1,7 @@
 // The session pane's Timeline with "Inputs Only" on: this session's user messages on the active
 // branch, each able to rewind the chat to just before it. Pure decisions only — which rows, when a
 // row may act, the two-step confirm — so the component just renders them.
+import { ANTIGRAVITY_REWIND_REASON } from "../../shared/antigravity";
 import type { RewindRefusal, TranscriptItem } from "../../shared/protocol";
 import { isInput } from "./turn";
 import { wakeTitle } from "../../shared/wake";
@@ -19,14 +20,15 @@ export type RewindResult = { ok: true; text: string } | { ok: false; reason: Rew
     TranscriptItem id, which is the session entry id. */
 export interface RewindControl {
   path: string;
-  /** Reactive: "streaming" while a turn is in flight, "compacting" during a compaction, else null. */
-  blocked(): "streaming" | "compacting" | null;
+  /** Reactive: "streaming" while a turn is in flight, "compacting" during a compaction, "not-offered" in a chat whose
+      model can't go back in its conversation (an Antigravity chat, shared/antigravity.ts), else null. */
+  blocked(): "streaming" | "compacting" | "not-offered" | null;
   rewind(entryId: string): Promise<RewindResult>;
 }
 
 /** Why the pane's rewind is off right now. "live" and "no-chat" are the pane's own, from a missing
     control: the session is open in a terminal, or isn't an open chat here. */
-export type RewindBlock = "streaming" | "compacting" | "live" | "no-chat";
+export type RewindBlock = "streaming" | "compacting" | "not-offered" | "live" | "no-chat";
 
 /** One user message on the branch. */
 export interface InputRow {
@@ -167,6 +169,7 @@ export function stepRewind(phase: RewindPhase, step: RewindStep): RewindPhase {
 const BLOCK_REASON: Record<RewindBlock, string> = {
   streaming: "Stop the current turn first.",
   compacting: "Wait for the compaction to finish.",
+  "not-offered": ANTIGRAVITY_REWIND_REASON,
   live: "This session is open in a terminal, so Sova won't write to it.",
   "no-chat": "Only a chat open in Sova can rewind.",
 };

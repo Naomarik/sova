@@ -1,8 +1,8 @@
-import { execFile } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { TOUR_LIMITS, isTourFile, isTourOrigin, normalizeTourScript, tourSignInOrigins, type TourFailure, type TourScript, type TourSignInRequirement, type TourSize, type TourStep } from "../../shared/tour";
+import { processFacts } from "../../pi-config/extensions/process-facts/process-facts.ts";
 import { hostProcTable } from "../project-services/proctable";
 import { resolveTourTarget } from "../project-services/tour-target";
 import { assertTourCoverage, tourAsset, tourScriptDigest } from "./checks";
@@ -276,12 +276,10 @@ export async function runTourAttempt(options: TourAttemptOptions): Promise<TourA
     } else if (pids.size) {
       // macOS has no procfs. One bounded asynchronous batch, never one synchronous ps per PID.
       sampling = true;
-      execFile("ps", ["-o", "rss=", "-p", [...pids].join(",")], { encoding: "utf8", timeout: 2000, maxBuffer: 1_048_576, env: { ...process.env, LC_ALL: "C" } }, (error, stdout) => {
+      void processFacts().rssOfAsync([...pids]).then((rss) => {
         sampling = false;
         if (stopping || proc.exitCode !== null || proc.signalCode !== null) return;
-        const values = stdout.trim().split(/\s+/).filter(Boolean).map(Number);
-        if (error || !values.length || values.some(v => !Number.isFinite(v) || v < 0)) { stop(new Error("Recording could not enforce its process-memory budget on this host.")); return; }
-        const rss = values.reduce((total, value) => total + value * 1024, 0);
+        if (rss === null) { stop(new Error("Recording could not enforce its process-memory budget on this host.")); return; }
         peakRssBytes = Math.max(peakRssBytes, rss);
         if (rss > 1536 * 1024 * 1024) stop(new Error("Recording exceeded its 1.5 GiB process-memory budget. Split the tour and retry."));
       });

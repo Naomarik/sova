@@ -62,3 +62,32 @@ export function replaySystem(branch: readonly HEntry[], replay: Replay, cutAt: s
     tools: replay.getCurrentTools(messages),
   };
 }
+
+/**
+ * A session file's text, read for the tools it declared: every name a system entry added (whatever its branch), and
+ * whether it has started (a system entry or an answer recorded; a chat from before pi recorded its tools counts),
+ * and whether any system entry was recorded at all (`recorded`: false for such an older chat). Lines cut mid-append are
+ * skipped. Cheap: only lines naming a system or assistant message are parsed.
+ */
+export function transcriptTools(text: string): { started: boolean; recorded: boolean; added: Set<string> } {
+  let started = false;
+  let recorded = false;
+  const added = new Set<string>();
+  for (const line of text.split("\n")) {
+    if (!line.includes('"system"') && !line.includes('"assistant"')) continue;
+    let entry: { type?: unknown; message?: { role?: unknown; toolsAdded?: unknown } };
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const role = entry?.type === "message" ? entry.message?.role : undefined;
+    if (role === "assistant") started = true;
+    if (role !== "system") continue;
+    started = true;
+    recorded = true;
+    const tools = entry.message?.toolsAdded;
+    if (Array.isArray(tools)) for (const t of tools) if (t && typeof t === "object" && typeof (t as { name?: unknown }).name === "string") added.add((t as { name: string }).name);
+  }
+  return { started, recorded, added };
+}

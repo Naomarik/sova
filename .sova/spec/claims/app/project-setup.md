@@ -6,7 +6,9 @@ one place: the project's **Setup chat**. It is one standing chat per project, se
 merge thread (§chat.merge-queue/thread). It reads the project, asks the user only what the
 project can't tell it, draws the plan, proves the proposed checks with a dry run on its own branch, and
 proposes the whole setup (the merge queue's checks, the releases and the deploy targets) on that
-branch for the user to land. It is the only way to set a project up: there is no form, and nothing
+branch for the user to land. On a project already set up it opens quietly, with the current setup
+and choices (§app.project-setup/opening), and, asked, reviews how landing is going
+(§app.project-setup/landing-review). It is the only way to set a project up: there is no form, and nothing
 it does is saved until the user lands or merges its branch. It works for any project, whatever its
 language, build, test runner, services, CI or hosting, Sova's own included.
 
@@ -33,12 +35,40 @@ project gets it, Sova's own included; a project whose every part is set up gets 
 
 **One chat, opened, never doubled.** Set Up with a Chat and Change Setup start the project's Setup
 chat when it has none, and otherwise open the one it has: a second press never starts a second chat.
-They say which part the user came from, so the chat starts there. Settings → Merge Queue's button
+They say which part the user came from, so the chat starts there. A new Setup chat **starts at
+once**, with its instructions out of view (§app.project-setup/context) and a short kickoff as its
+first message ("Set up how branches land (the merge checks).", "Set up releases.", "Set up
+deploys.", "Set up this project's pipeline.", or the note it was started with, such as the
+Overseer's why), when the part the user came from isn't set up, when nothing of the project is set
+up, or when it was started with a note. Otherwise it **opens quietly**: it does no work when it
+opens, and Sova shows the opening view instead (§app.project-setup/opening), where the user says
+what they want. When the instructions can't be written, the chat says so: "The Setup chat started,
+but its instructions couldn't be written. Start Fresh to try again.". Settings → Merge Queue's button
 closes Settings once the chat opens, never before, so a refusal stays readable where it was pressed. Each is a catalogue command over the route that does it (§app/commands).
 Starting is refused, with the reason shown where the button is, when the project is archived, when
 its folder isn't on this computer ("{name}'s folder is on {target}: setup runs only on a local
 folder.", "{name}'s folder {root} is missing on this host."), and when no model for it is offered
 (§app.project-setup/chat).
+
+## §app.project-setup/opening — A set-up project's Setup chat opens quietly, with choices
+
+A new Setup chat on a project already set up does no work when it opens: no turn runs until the user
+sends a message. Until then the empty conversation shows Sova's own opening, read from the project's
+definition and the queue's counted history, with no model involved:
+- **the current setup** in 3 lines: how branches land (the target, its checks, and the review when
+  there is one), releases (its version scheme and steps) and deploys (its targets), each part not
+  set up said so;
+- **one line of landing health** for the last 30 days, from the queue's counted history
+  (§app.merge-queue/history-summary): branches landed, how many needed more than one Land, the
+  typical time from Land to landed and the hours cards waited on the user ("Last 30 days: nothing
+  landed." when none has);
+- **choices**: **Review How Landing Is Going**, **Change the Merge Checks**, **Change Releases or
+  Deploy** and **Draw the Current Setup**. A choice fills the message box with a sentence the user
+  may edit, and focuses it, as a merge decision's choices do (§chat.merge-queue/decision); nothing
+  is sent until the user sends.
+
+A landing review is asked for here, in words or with its choice; there is no other button for it
+(§app.project-setup/landing-review).
 
 ## §app.project-setup/chat — One standing Setup chat per project
 
@@ -59,8 +89,23 @@ the branch and its proposal stay, and the next Set Up with a Chat or Change Setu
 that same branch and proposal, never refusing it as already running. No path leaves the user to
 remove a worktree by hand.
 
+**What the chat was told stays out of view.** The conversation opens with one short line, "Setup
+chat started from {place}" (the Merge Queue tab, Settings → Merge Queue, the Releases tab, the
+Deploy tab; "Setup chat started" when it names none), with **Show What the Chat Was Told** (Hide
+What the Chat Was Told while open), which opens the instructions and project facts it
+was given (§app.project-setup/context). A Setup chat started before this draws its old long first
+message folded under the same line.
+
+**A standing chat picks up new instructions.** When its manual (Sova's setup playbook and its
+references, and the project's own setup notes) changed since the Setup chat last read it, Sova tells
+the chat, out of view, in the hidden block that opens its next turn ("From Sova (not the user's
+words…", §chat.worktrees/landing-note), to read it again before its next change, as
+the merge thread is told (§chat.merge-queue/thread): once per change, and once for a chat started
+before Sova kept track of what it read.
+
 **A chat whose instructions moved starts fresh by itself.** When the open Setup chat's playbook
-folder, the one its first message names, no longer exists (a chat started before Sova's own
+folder, the one Sova recorded for it when it started (for an older chat, the one its first message
+names), no longer exists (a chat started before Sova's own
 playbooks moved to `system-playbooks/`, §chat.playbooks/system-playbooks), Set Up with a Chat and
 Change Setup don't reopen it: they take Start Fresh's path without asking, archiving it and starting
 a new Setup chat that carries on in the same worktree, setup branch and proposal when it has commits
@@ -98,9 +143,13 @@ running.
 
 ## §app.project-setup/context — What the chat knows when it starts
 
-Its first message is Sova's setup playbook (`system-playbooks/project-setup/`, Sova's own,
-§chat.playbooks/system-playbooks), then which
-part the user came from. The playbook has it read the project's own setup notes when the project
+It is told Sova's setup playbook (`system-playbooks/project-setup/`, Sova's own,
+§chat.playbooks/system-playbooks), which part the user came from and the project's facts (the
+project, its current setup, its earlier setup chats and the user's note) out of view: a hidden note
+before its first turn, never a visible first message, holding the playbook's head lines, "read
+PLAYBOOK.md and follow it" and those facts; the user sees them only through Show What the Chat Was
+Told (§app.project-setup/chat). Nothing in them has it act before the user asks: no order to
+summarise or draw the setup first. The playbook has it read the project's own setup notes when the project
 has them (its `.sova/playbook-config/project-setup/PLAYBOOK.md`, else, for a project set up before
 the move, its old `.sova/playbooks/project-setup/PLAYBOOK.md` until 0.18.0,
 §chat.playbooks/playbook-config), which win where the two differ, never
@@ -122,7 +171,8 @@ Before it proposes anything, the chat reads the project: its test and build comm
 each takes (by running them in its own copy), the services they need (a database, a queue, a
 browser), its CI, its version tags, files holding a version, its changelog, its release scripts and
 tag-triggered automation, its remotes and where it is hosted. On a project already set up it reads
-the current setup from the target's head first.
+the current setup from the target's head first. Asked how landing is going, it reads the queue's counted
+history and its events before anything else (§app.project-setup/landing-review).
 
 It asks the user only what the project can't tell it, as alignment questions, each with the answer
 it suggests and why (§chat.alignment/tool), and waits for the answers rather than guess. The release
@@ -133,6 +183,36 @@ built files go; §app.release/maker); the deploy half asks what the Project depl
 read-only checks, verify, rollback; §app.project-runtime/deploy-playbook). A part the user doesn't
 want (no releases, no deploy) is left out, and the chat says so.
 
+## §app.project-setup/landing-review — A landing review, asked for in the Setup chat
+
+**Asked for, never started by itself.** The user asks the Setup chat how landing is going (in words
+or with Review How Landing Is Going, §app.project-setup/opening). The chat reads the queue's counted
+history (`merge.history`, §app.merge-queue/history-summary), opens the worst cases it names (their
+entries, events, runs and logs; at most 3 per section and 15 in all), and reads the target's merge
+section, the merge thread's notes and the folder rules.
+
+**The review.** It writes a **Landing review**: the headline numbers; repeat Lands; conflicts by file;
+tests failing on the target; flaky tests; checks the merge thread added by hand; waits and pauses;
+what the checks cost; then **Setup can fix** and **Not setup's to fix**, with a **Brief for a coding
+chat** for each test fix. Every finding names the
+branches and runs it rests on. It changes nothing, and asks the user which fixes to write.
+
+**From finding to setup change.** What setup can fix, each written only once the user picks it:
+- conflicts in generated files: declare them regenerated, with the command that rebuilds them (a
+  `.sova/bin/` script where the user agreed, §app.merge-queue/regenerate);
+- conflicts in hand-written lists: a conflict rule in the merge thread's notes
+  (§chat.merge-queue/thread);
+- a check the merge thread adds by hand again and again: a folder rule (§app.merge-queue/rules);
+- a failing or flaky test: a failure hint, tighter blame settings, and a ready brief for a coding
+  chat to fix the test; never taking a test out, and never a list of known failing tests in the
+  queue;
+- time limits and long waits: limits from the measured times, a slow check made optional with a rule;
+- a failing setup step: its inputs.
+Each fix cites the cases behind it, is shown first, goes on the setup branch with a dry run
+(§app.project-setup/trial; none for a change to the merge thread's notes alone), and lands only on
+the user's Land (§app.project-setup/land-gate). It never declares a hand-written file or an install
+input regenerated, and never writes a fix the user didn't pick.
+
 ## §app.project-setup/drawing — The plan, drawn before it is written
 
 Before writing the proposal, the chat draws the plan in the chat (a `vis` drawing,
@@ -140,13 +220,15 @@ Before writing the proposal, the chat draws the plan in the chat (a `vis` drawin
 - **each approved branch**: what happens to it, from approval to landing, with the real commands of
   each check, its time limit, what starts first, and how it lands; the folder rules as a row of their
   own (each rule's paths, check and selection, §app.merge-queue/rules), noting each optional check no
-  rule names;
+  rule names; and, after the install, the regenerate step when the project declares one ("A conflict
+  only in {globs}: regenerate with {command}", §app.merge-queue/regenerate);
 - **each release step**, in order, marked **Sova**, **Before Publish**, **After Publish** or **Held
   for you**;
 - **each deploy target**: its steps, its verify and its rollback.
 
-On a project already set up, its first message draws the current setup the same way, read from the
-target's head. A Change Setup redraws the plan with what changes marked.
+On a project already set up, it draws the current setup the same way, read from the target's head,
+only when asked (Draw the Current Setup, §app.project-setup/opening), never as the first thing it
+does. A Change Setup redraws the plan with what changes marked.
 
 ## §app.project-setup/trial — Dry runs of a setup branch
 
@@ -188,6 +270,10 @@ runs, from setup on and with logs:
   rule or required services differ), and any check whose required service the branch adds or changes
   (§app.project-setup/land-gate), with the services they require started from the branch's definition
   in the copy's own slot, so a script or service the branch adds is part of the dry run;
+- the regenerate step the branch declares or changes (§app.merge-queue/regenerate), after setup and
+  install: its command over every tracked file matching its `paths` must exit 0 and change nothing
+  on this up-to-date copy, and the declared files as built after setup, the install and the command
+  must be the committed ones, else the dry run fails with the step's log;
 - the release-only checks its `release` section declares (§app.release/settings) that are new or
   changed against the target's, or that the chat or the operator names for this dry run.
 
@@ -314,7 +400,12 @@ the proposal's card): its Proposal view puts the proposed setup beside the one i
 the chat's changes live, as it writes them; its confirm is this proposal's Land (or Merge Branch),
 which waits, reading Drafting, while the chat's working copy differs from the proposal's committed
 head (§app.merge-queue/explainer). Under **What it brings in** it lists every file the branch changes
-against its target ("Changes {n} files against {target}"), the setup's own files first; any other
+against its target ("Changes {n} files against {target}"), the setup's own files first: the
+pipeline sections of `.sova/project.json`, the release playbook folder, everything under `.sova/bin/`
+and `.sova/playbook-config/`, the review and request kit folders the merge section names, and any
+file a merge, release or deploy command runs (its program, or the script an interpreter runs; the
+regenerate command's included), of which only
+what the land gate counts needs a dry run (§app.project-setup/land-gate); any other
 file is marked **Outside the setup**, with "{n} outside the setup, which Land (or Merge Branch)
 brings in too.", so nothing lands unseen. **Review Changes** shows the branch in full
 (§chat.changes/viewer). Each shows **Land** (on a project the queue serves) or **Merge
@@ -402,8 +493,15 @@ The Setup chat may:
 - use the project verbs on its own copies, as any project chat with the tool does
   (§app.project-services/callers); it is always offered the tool (§app.project-services/tool-offered);
 - start dry runs with `merge.try`, for its own project only, and stop one it started;
-- read the queue, releases and deploys (`merge.status`, `merge.logs`, `release.status`,
-  `deploy.status`, `deploy.logs`) and prove a recipe offline with `deploy.check`;
+- set the project's scan for private names and secrets (`merge.scan`) in its setup proposal, which
+  lands only at the user's confirm (§app.merge-queue/scan-setting); it never suggests turning it
+  down unasked;
+- read the queue, releases and deploys (`merge.status`, `merge.logs`, `merge.events`,
+  `merge.history`, `release.status`, `deploy.status`, `deploy.logs`) and prove a recipe offline
+  with `deploy.check`; a landing review only reads, and changes nothing until the user picks the
+  fixes to write (§app.project-setup/landing-review);
+- write, on its setup branch, a script under `.sova/bin/` for the regenerate step where the user
+  agreed to one (§app.merge-queue/regenerate);
 - ask the user with align.
 
 It may never land, approve, push, tag, publish, start a release or deploy. It is refused, as every
@@ -421,8 +519,8 @@ Its playbook says the same, and says it never commits outside its setup branch.
 
 ## §app.project-setup/sova — Sova's own setup
 
-Sova's own project is already set up, so it shows Change Setup only. Its Setup chat's first message
-draws Sova's current queue, release and deploy setup from the target's head
-(§app.project-setup/drawing), and a change goes through the same branch, dry run and Land as any
+Sova's own project is already set up, so it shows Change Setup only. Its Setup chat opens quietly,
+as any set-up project's does (§app.project-setup/opening), and draws Sova's current queue, release
+and deploy setup from the target's head only when asked (§app.project-setup/drawing); a change goes through the same branch, dry run and Land as any
 project's. It is how Sova's own pipeline settings are changed beyond the values Settings → Merge
 Queue saves (§app.merge-queue/settings-save).

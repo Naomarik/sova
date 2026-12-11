@@ -22,7 +22,7 @@ describe("parseChatClientMessage", () => {
 });
 
 describe("caps", () => {
-  test("a chat message may carry 16 MiB (Bun's own server ceiling, docs/bun-quirks.md ws-max-payload); a read-only socket 4 KiB", () => {
+  test("a chat message may carry 16 MiB; a read-only socket 4 KiB", () => {
     assert.equal(CHAT_FRAME_MAX_BYTES, 16 * 1024 * 1024);
     assert.equal(WATCH_FRAME_MAX_BYTES, 4 * 1024);
   });

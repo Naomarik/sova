@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
-import { ExplainRuns, MAX_LIVE, WORKER_NAME, explainPolicy, failureWakeText, oneLineError, wakeMessage, wakeText, webAccessExtension, type ExplainHost } from "./explain.ts";
+import { ExplainRuns, MAX_LIVE, WORKER_NAME, explainPolicy, failureWakeText, oneLineError, wakeMessage, wakeText, childHasWeb, type ExplainHost } from "./explain.ts";
 import { parentIdentity } from "./identity.ts";
 import { buildChildPrompt, bylineText } from "./prompt.ts";
 import {
@@ -510,14 +510,12 @@ test("the parent identity prefers the session manager and falls back to the envi
 	assert.deepEqual(parentIdentity({ getSessionId: () => { throw new Error("replaced"); }, getSessionFile: () => undefined }, {} as NodeJS.ProcessEnv), { id: "unknown" });
 });
 
-test("web search is offered only when pi already installed it", () => {
-	const root = tmp();
-	try {
-		assert.equal(webAccessExtension({ PI_AGENT_DIR: root } as NodeJS.ProcessEnv), undefined);
-		const dir = join(root, "npm", "node_modules", "pi-web-access");
-		mkdirSync(dir, { recursive: true });
-		assert.equal(webAccessExtension({ PI_AGENT_DIR: root } as NodeJS.ProcessEnv), dir);
-	} finally {
-		rmSync(root, { recursive: true, force: true });
-	}
+test("the child has web only when Sova hosts it and the parent has Search or Read", () => {
+	assert.equal(childHasWeb(true, ["read", "search_web", "read_link"]), true);
+	assert.equal(childHasWeb(true, ["read", "read_link"]), true);
+	// The parent's Web is off, or it is a chat from before Search and Read (the retired add-on's names don't count).
+	assert.equal(childHasWeb(true, ["read", "bash", "web_search", "fetch_content"]), false);
+	assert.equal(childHasWeb(true, undefined), false);
+	// A plain pi terminal: nothing serves them.
+	assert.equal(childHasWeb(false, ["search_web", "read_link"]), false);
 });

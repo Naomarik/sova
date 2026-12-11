@@ -124,6 +124,8 @@ export {
 import { fetchSessionTimings } from "./reply-facts";
 import { moveHold } from "./chat-homes/move-root";
 import { rebaseHomePath } from "./chat-homes/root";
+import { webTools } from "./web/tools";
+import { webOffered, type WebOwner } from "./web/offered";
 
 export { failureReply, refusalOf };
 
@@ -736,8 +738,10 @@ export async function fileSnapshot(path: string, w: Partial<ServerToolCtxWire> &
 /** The server-hosted tools of an ordinary chat in a process of its own, hosted here: their
     declarations go to the chat in its `open`, in loadout order. `known`: the title the chat reports
     (its pi session name, often none), used only when the session's display title can't be read. */
-export function servedToolsFor(chatId: ChatId, sessionId: string, known: () => string | undefined, powers = false, plain = !powers): ServerToolDecl[] {
+export function servedToolsFor(chatId: ChatId, sessionId: string, known: () => string | undefined, powers = false, plain = !powers, web = false): ServerToolDecl[] {
   const specs: ToolSpec[] = [sessionVerbsTool(() => projectEngine()), queuePushTool({ sessionId: () => sessionId, title: () => senderTitle(chatId, known) }), ...tourTools(sessionId, chatId), jobTool({ path: chatId })];
+  // Search and Read, when this chat is offered them (server/web/offered.ts: a new chat, or one that started with them).
+  if (web) specs.push(...webTools({ path: chatId, sessionId }));
   // Declared for a plain chat only; its extension keeps them active only while vis is on.
   if (plain) specs.push(...mainDesignTools(() => ({ sessionId, path: chatId }), () => chatHandle(chatId)?.mirror.cwd ?? ""));
   // Declared for a plain chat only: a special kind's own tool of this name (a project overseer's) must keep answering.
@@ -759,10 +763,11 @@ const servedWorkerFlags = new Map<ChatId, Record<string, string | true>>();
 
 /** The server-hosted tools of a worker or team member (WorkerKind "worker", never a hidden chat), hosted
     here: `project_verbs`, under an ordinary session's rules (§app.project-services/callers), and
-    `background_job` under the worker's own confinement, read from its launch flags (§app.background-jobs/request). */
-export function servedWorkerTools(chatId: ChatId, spec?: Pick<WorkerSpec, "flags" | "parent">): ServerToolDecl[] {
+    `background_job` under the worker's own confinement, read from its launch flags (§app.background-jobs/request);
+    Search and Read when `web` names its session (server/web/offered.ts workerWeb). */
+export function servedWorkerTools(chatId: ChatId, spec?: Pick<WorkerSpec, "flags" | "parent">, web?: WebOwner | null): ServerToolDecl[] {
   if (spec) servedWorkerFlags.set(chatId, spec.flags);
-  const specs: ToolSpec[] = [sessionVerbsTool(() => projectEngine(), spec?.flags), jobTool({ path: chatId, ...(spec ? { worker: { flags: spec.flags, workerId: spec.parent.workerId } } : {}) })];
+  const specs: ToolSpec[] = [sessionVerbsTool(() => projectEngine(), spec?.flags), jobTool({ path: chatId, ...(spec ? { worker: { flags: spec.flags, workerId: spec.parent.workerId } } : {}) }), ...(web ? webTools({ path: chatId, sessionId: web.sessionId }) : [])];
   serveTools(chatId, specs);
   return specs.map(declOfTool);
 }
@@ -780,7 +785,9 @@ export function servedCoordinatorTools(chatId: ChatId, parentSessionId: string):
  * (§chat.offers/tool). Last in the list, so a chat with none declares exactly what it did before.
  */
 export async function servedToolsForChat(chatId: ChatId, sessionId: string, known: () => string | undefined, kind: string | null): Promise<ServerToolDecl[]> {
-  const decls = servedToolsFor(chatId, sessionId, known, kind === "powers", kind === null);
+  // Search and Read: an ordinary or powers chat only (never a special kind), when its transcript allows (q6).
+  const web = (kind === null || kind === "powers") && (await webOffered(chatId));
+  const decls = servedToolsFor(chatId, sessionId, known, kind === "powers", kind === null, web);
   if (kind !== null && kind !== "powers") return decls;
   // Then its `card` tool when its snapshot has a type the agent may raise (§chat.transcript-cards/card-tool), and a
   // Transport agent's own `transport_setup` (§app.transport/agent), for that chat only.
@@ -795,6 +802,13 @@ export function servedDesignSessionTools(chatId: ChatId, spec: Pick<WorkerSpec, 
   const label = designLabelOf(spec.parent.workerId);
   if (!label) return [];
   const specs = sessionDesignTools({ sessionId: spec.parent.sessionId, path: spec.parent.path }, label);
+  serveTools(chatId, specs);
+  return specs.map(declOfTool);
+}
+
+/** Search and Read alone, for a hidden chat whose fork policy and parent allow them (server/web/offered.ts workerWeb). */
+export function servedHiddenWebTools(chatId: ChatId, web: WebOwner): ServerToolDecl[] {
+  const specs = webTools({ path: chatId, sessionId: web.sessionId });
   serveTools(chatId, specs);
   return specs.map(declOfTool);
 }

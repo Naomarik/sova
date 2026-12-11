@@ -3,7 +3,13 @@
     "kind": "note",
     "authority": "accepted",
     "evidence": "reviewed",
-    "core": true
+    "core": true,
+    "code": [
+      "src/design/base.css",
+      "src/app.css",
+      "src/components/row-hover-card.css",
+      "src/lib/branch-status.test.ts"
+    ]
   },
   "§design.ground-rules/icons": {
     "kind": "note",
@@ -42,13 +48,16 @@
       "src/project-icon.css",
       "public/icons/usage-coin.svg",
       "public/icons/agents-working.svg",
-      "src/components/CommandPalette.tsx"
+      "public/icons/check-double.svg"
     ]
   },
   "§design.ground-rules/motion": {
     "kind": "note",
     "authority": "accepted",
-    "evidence": "verified"
+    "evidence": "verified",
+    "code": [
+      "src/design/base.css"
+    ]
   },
   "§design.ground-rules/text-fit": {
     "kind": "behavior",

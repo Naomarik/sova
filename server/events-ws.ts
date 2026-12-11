@@ -223,5 +223,10 @@ export function upgradeEventsSocket(req: IncomingMessage, socket: Duplex, head: 
     return;
   }
   const search = new URL(req.url ?? "/", "http://localhost").searchParams;
-  wss.handleUpgrade(req, socket, head, (ws) => serveEvents(ws, search, hub));
+  wss.handleUpgrade(req, socket, head, (ws) => {
+    // Where ws enforces the cap itself a frame over it closes the socket 1009 and reports here; with
+    // no listener that error would escape as an uncaught exception.
+    ws.on("error", (err) => console.warn(`[ws] /ws/events: ${err instanceof Error ? err.message : String(err)}`));
+    serveEvents(ws, search, hub);
+  });
 }

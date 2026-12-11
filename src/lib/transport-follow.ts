@@ -4,10 +4,11 @@
 import { createSignal } from "solid-js";
 import { type TransportView, transportOf, transportsOf } from "./transport-api";
 import { announce, toast } from "./ui-state";
+import { pollEvery } from "./request-gate";
 
 const POLL_MS = 1_500;
 const [byTid, setByTid] = createSignal<ReadonlyMap<string, TransportView>>(new Map());
-const timers = new Map<string, ReturnType<typeof setInterval>>();
+const timers = new Map<string, () => void>();
 
 const over = (t: TransportView) => t.state === "done" || t.state === "cancelled" || t.state === "needs-you";
 
@@ -32,7 +33,7 @@ export function putTransport(t: TransportView): void {
 }
 
 function stopPolling(tid: string): void {
-  clearInterval(timers.get(tid));
+  timers.get(tid)?.();
   timers.delete(tid);
 }
 
@@ -42,11 +43,7 @@ export function followTransport(t: TransportView): void {
   if (over(t) || timers.has(t.tid)) return;
   timers.set(
     t.tid,
-    setInterval(() => {
-      void transportOf(t.tid)
-        .then(putTransport)
-        .catch(() => {});
-    }, POLL_MS),
+    pollEvery(() => transportOf(t.tid).then(putTransport).catch(() => {}), POLL_MS),
   );
 }
 

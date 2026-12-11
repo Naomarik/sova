@@ -44,6 +44,7 @@ export const DECISION_ACTION_LABEL: Record<DecisionAction, string> = {
   allow: "Allow",
   "send-back": "Send Back",
   "ask-thread": "Ask the Merge Thread",
+  "check-again": "Check Again",
 };
 
 /** A decision's answers on the queue, in order, Remove from Queue always last and once. */

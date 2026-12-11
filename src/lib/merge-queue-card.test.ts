@@ -1,7 +1,7 @@
 // The merge queue's card in a branch's chat: its words, its actions, its rows and their folding.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { cardActionDone, cardActionLabel, cardActionRoute, cardActions, cardDecision, cardFacts, cardPill, foldedLine, isNewest, notPushed, queueCardRows, queueRowOf, cardNewer, cardPlaceRow, mergeQueueBatchLabel, type CardAction, type CardRoute, type QueueCard } from "./merge-queue-card";
+import { cardActionDone, cardActionLabel, cardActionRoute, cardActions, cardDecision, cardFacts, cardInfoRank, cardOrderLines, cardPill, foldedLine, isNewest, notPushed, queueCardRows, queueRowOf, cardNewer, cardPlaceRow, mergeQueueBatchLabel, type CardAction, type CardRoute, type QueueCard } from "./merge-queue-card";
 import { MERGE_ANSWERS } from "../../shared/merge-queue";
 import { DECISION_ACTION_LABEL, DECISION_LABEL } from "./merge-standing";
 import { placeFold, placeLine } from "./branch-place";
@@ -208,4 +208,48 @@ test("the batch row names its one branch in its place, or counts several", () =>
   assert.equal(label(note("feat/x"), note("feat/x", "~/code/tools")), "Merge queue · feat/x in ~/code/tools · 2 requests");
   assert.equal(label(note("feat/x")), "Merge queue · feat/x · 1 request");
   assert.equal(label(note("feat/x", "A"), note("feat/y", "B")), "Merge queue · 2 branches · 2 requests");
+});
+
+test("Check Again: offered once the chat answered Can't, on the card back with its chat and on the Can't-raised decision; answered on the queue", () => {
+  const withChat = card({ state: "with-chat", standing: { phase: "waiting-thread", answer: { kind: "cant", why: "nothing to fix: flaky", at: "2026-11-02T10:00:00Z" } } });
+  assert.deepEqual(cardActions(withChat), ["remove"], "the card carries no Check Again until the queue says it is offered");
+  assert.deepEqual(cardActions({ ...withChat, checkAgain: true }), ["check-again", "remove"]);
+  assert.deepEqual(cardActions(card({ state: "checking", checkAgain: true })), ["remove"], "only while back with its chat");
+  const decision: NonNullable<QueueCard["decision"]> = { id: "dc_2", kind: "needs-you", question: "feat/x's chat can't fix it: flaky.", choices: [], raisedBy: "chat", cantSettle: true, actions: ["check-again"], at: "2026-11-02T10:00:00Z" };
+  assert.deepEqual(cardActions(card({ state: "needs-user", decision })), ["check-again", "remove"]);
+  assert.equal(cardActionLabel("check-again"), "Check Again");
+  assert.deepEqual(cardActionRoute("check-again", false), { verb: "answer", answer: "check-again" }, "never a Land");
+  assert.deepEqual(cardActionRoute("check-again", true), { verb: "answer", answer: "check-again" });
+  assert.equal(cardActionDone("check-again", "feat/x", { used: 1, max: 3 }), "feat/x · Checking again · try 2 of 3.");
+});
+
+test("land order on the card: its place, its order mark, what holds it; never on a landed card or its folded copies", () => {
+  const set = { id: "ls_1", order: "in-order" as const, place: 2, size: 3 };
+  const queued = card({ state: "queued", position: 1, lands: { place: 2, after: "feat/a" }, set, eta: { startsInMs: 60_000, takesMs: 120_000 } });
+  assert.deepEqual(cardOrderLines(queued), ["Lands 2nd · after feat/a · Strict order · In order · 2 of 3"]);
+  assert.equal(cardPill(queued).label, "Queued", "the place is the order line's, counted from the checking one");
+  assert.equal(cardPill(card({ state: "queued", position: 2 })).label, "Queued · 2nd", "an older server's card keeps its place in the pill");
+  // Held behind a strict branch: what it waits for, and no estimate.
+  const behind = card({ state: "queued", lands: { place: 3, after: "feat/b" }, heldBy: "feat/strict", eta: { startsInMs: 60_000, takesMs: 120_000 } });
+  assert.deepEqual(cardOrderLines(behind), ["Lands 3rd · after feat/b · starts once feat/strict lands or you remove it"]);
+  assert.ok(!cardFacts(behind).some((f) => f.text.startsWith("starts in")));
+  // The strict branch holding the line.
+  const holding = card({ state: "with-chat", order: "strict", holding: 2, lands: { place: 1 } });
+  assert.deepEqual(cardOrderLines(holding), ["Lands 1st · Strict order", "Holding: 2 approved after it wait until it lands or you remove it."]);
+  // Landed: no place, and its earlier queued copy drops the frozen one.
+  const landed = card({ state: "landed", order: "strict" });
+  assert.deepEqual(cardOrderLines(landed), []);
+  assert.equal(foldedLine("feat/x", { state: "queued", position: 2 }, landed), "feat/x · Queued");
+  assert.equal(foldedLine("feat/x", { state: "queued", position: 2 }, card({ state: "queued", position: 2 })), "feat/x · Queued 2nd", "still in line at that place on an older server");
+});
+
+test("a chat's cards rank by land order: only the newest revision, checking first, the holding one next", () => {
+  const rows = queueCardRows([
+    card({ id: "me_q", state: "queued", lands: { place: 3 } }),
+    card({ id: "me_c", state: "checking", lands: { place: 1 } }),
+    card({ id: "me_h", state: "with-chat", holding: 1 }),
+    card({ id: "me_l", state: "landed" }),
+  ]);
+  assert.deepEqual(rows.map((r) => cardInfoRank(r)), [3, 0, 0.5, null]);
+  assert.equal(cardInfoRank({ type: "project.other", data: {} }), null);
 });

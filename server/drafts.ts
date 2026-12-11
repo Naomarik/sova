@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 import { stateRoot } from "./state-root";
 import { checkTmpImage } from "./attachments";
-import { sessionsChanged } from "./list-generation";
+import { changedIds, ownStoreWrite, sessionIdsChanged } from "./list-generation";
 
 /**
  * Persistent composer drafts, keyed by session id (GET/PUT /api/sessions/draft). A draft on a
@@ -107,9 +107,12 @@ let drafts = load();
 function save(next: Record<string, Draft>): void {
   mkdirSync(dirname(FILE), { recursive: true });
   const tmp = `${FILE}.${process.pid}.tmp`;
-  writeFileSync(tmp, JSON.stringify({ version: 1, drafts: next }), { mode: 0o600 });
-  renameSync(tmp, FILE);
-  sessionsChanged();
+  ownStoreWrite(FILE, () => {
+    writeFileSync(tmp, JSON.stringify({ version: 1, drafts: next }), { mode: 0o600 });
+    renameSync(tmp, FILE);
+  });
+  // Only the rows whose drafts moved (against what this process held, so another process's change read with it too).
+  sessionIdsChanged(changedIds(drafts, next));
   drafts = next;
 }
 

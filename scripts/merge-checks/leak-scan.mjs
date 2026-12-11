@@ -6,6 +6,9 @@
 // `<state root>/merge-round.json`. As a merge check (SOVA_VERB=merge), a missing file scans for
 // secrets alone and notes that the push is held; otherwise it fails closed (exit 2). An empty list is an answer (no
 // private names): secrets only, nothing held.
+// SOVA_LEAK_SCAN (set by the merge queue for each check: the project's "Scan for private names and secrets" setting on
+// this computer): "off" skips the scan (exit 0, reported skipped); "secrets-only" scans for secrets alone, no names
+// file read and nothing held; absent or "names-and-secrets" is the scan above.
 // Node builtins only.
 //
 //   node scripts/merge-checks/leak-scan.mjs [--range <a>..<b>] [--repo <dir>] [--names <file>]
@@ -35,6 +38,13 @@ const report = (rep) => {
   if (!out) return;
   try { writeFileSync(out, `${JSON.stringify(rep)}\n`); } catch { /* best effort */ }
 };
+const level = process.env.SOVA_LEAK_SCAN || "names-and-secrets";
+if (level === "off") {
+  console.log("skipped: the private names and secrets scan is turned off for this project on this computer.");
+  report({ passed: 0, failed: 0, skipped: "the private names and secrets scan is turned off for this project" });
+  process.exit(0);
+}
+const secretsOnly = level === "secrets-only";
 if (!range) {
   try {
     execFileSync("git", ["rev-parse", "--verify", "-q", `refs/remotes/origin/${target}^{commit}`], { cwd: repo, stdio: "ignore" });
@@ -65,7 +75,8 @@ const asCheck = process.env.SOVA_VERB === "merge";
 const notes = [];
 let raw = "";
 let names = [];
-try {
+if (secretsOnly) notes.push("private names aren't matched for this project: scanned for secrets only");
+else try {
   raw = readFileSync(settingsFile, "utf8");
 } catch {
   if (!asCheck) stop(`${settingsFile} is missing, so the private names can't be checked.`);

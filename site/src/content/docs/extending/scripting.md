@@ -118,14 +118,17 @@ refusal says where to click.
 | Approving a project tool | **Approve and Turn On** in that chat's mode menu |
 | Trusting a project's or an extension's cards | **Trust {name}'s Cards** on the card |
 | Adding, approving or changing an extension | Settings → Extensions |
-| Restarting or updating Sova | **Restart Sova** and the update controls in Settings → General, or Apply on the Sova project's Branches tab |
+| Sharing a session by public link, and editing a share | **Create Links** on the share page, and the Share sheet's add, relink, update, Extend and edits (its title, Follow live, Save Slice, its start) |
+| Making or extending a preview link | **New Preview** and Extend on the project page's Previews card |
+| Restarting or updating Sova | **Restart Sova** and the update controls in Settings → General (the Sova project's Running Copies tab offers no Apply) |
 | The merge queue's Land, a decision's answers, Cancel and Remove from Queue | Those buttons in Sova's page, or your own words in the branch's chat |
 | A Lookbook's brief | **Start**, **Edit**, **Go With Recommendations** or **Send Answers**, **Keep My Prompt** or **Rewrite It**, a link's use, an image's Use tick and **Not This Screen**, on the Lookbook's brief |
 | Answering a Lookbook Creative Director's question | The question on the Creative Director's card (starting or stopping a copy, opening a site, a sign-in or more than 12 designs in a turn), and images pasted into its box |
 | A Lookbook's images | Bringing your own image in, the yes to capturing a signed-in page, an image's kind or note, and **Describe Again**, on the Lookbook card |
 
 Only the widening closes. Turning a power off, raising a sandbox, turning a mode off, turning on a mode at
-a version already approved and turning a card owner's trust off stay open to scripts.
+a version already approved, turning a card owner's trust off and turning a public link off (removing a
+share's recipient, Stop Sharing, a preview's Turn Off) stay open to scripts.
 
 **Apply and Approve** on a Settings change card is your click too, and the same goes for Apply itself and
 for approving a project mode's hooks.
@@ -134,7 +137,7 @@ Project tool approval has one other road: when the Overseer turns a project mode
 the mode's tools and commands, never its hooks. In a turn you started, it can also turn a Project Overseer
 power on. See [The Overseer](/docs/overseer/#what-it-can-do).
 
-A schedule on another of your computers can be approved from this page, and that computer's Sova project
+A schedule or a session share on another of your computers can be approved from this page, and that computer's Sova project
 can be applied from it, with proof of your click carried across the link between the computers. Anything else that belongs to another computer is approved on that
 computer's own page.
 

@@ -2,7 +2,7 @@
 // (§app.claude-logins/pool): pure, no I/O.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { emptyDoc, mergeDocs, MAX_POOL_SKEW_MS, MAX_SEQ_STEP, newPoolLogin, plausible, reg, type PoolDoc } from "./doc";
+import { cantMoveNow, emptyDoc, mergeDocs, MAX_POOL_SKEW_MS, MAX_SEQ_STEP, newPoolLogin, parseDoc, plausible, reg, reservedFor, returnAskState, RETURN_ASK_TTL_MS, sameDoc, type PoolDoc } from "./doc";
 
 const L1 = "l-000000a1";
 const L2 = "l-000000a2";
@@ -108,5 +108,57 @@ describe("a peer's implausible stamps", () => {
     const ba = mergeDocs(b, plausible(a, b, NOW).doc);
     assert.deepEqual(ab, ba);
     assert.deepEqual(mergeDocs(ab, plausible(ab, ab, NOW).doc), ab);
+  });
+});
+
+describe("fields newer builds added (pullFor, cantMove): an older peer's document still works both ways", () => {
+  test("a login without them parses as unset, merges to ours, and the merge is the same whichever side it starts from", () => {
+    const mine = ours();
+    mine.logins[L1]!.pullFor = reg("e", NOW, "e");
+    mine.logins[L1]!.cantMove = reg({ seq: 5, reason: "keychain-locked" }, NOW, "d");
+    // What an older build sends: every field it knows, none of the new ones.
+    const old = JSON.parse(JSON.stringify(mine)) as Record<string, any>;
+    delete old.logins[L1].pullFor;
+    delete old.logins[L1].cantMove;
+    old.logins[L1].label = reg("renamed", NOW + 1, "old");
+    const theirs = parseDoc(old)!;
+    assert.ok(theirs.logins[L1], "the login is kept");
+    assert.deepEqual([theirs.logins[L1]!.pullFor, theirs.logins[L1]!.cantMove], [reg(null, 0, ""), reg(null, 0, "")]);
+    const merged = mergeDocs(mine, plausible(theirs, mine, NOW).doc);
+    assert.deepEqual([merged.logins[L1]!.pullFor.value, merged.logins[L1]!.cantMove.value?.reason, merged.logins[L1]!.label.value], ["e", "keychain-locked", "renamed"]);
+    assert.ok(sameDoc(merged, mergeDocs(plausible(theirs, mine, NOW).doc, mine)));
+    assert.ok(sameDoc(merged, parseDoc(JSON.parse(JSON.stringify(merged)))!), "a round trip through the file changes nothing (no endless push)");
+  });
+
+  test("an unreadable new field reads as unset; the login and its other fields stay", () => {
+    const raw = JSON.parse(JSON.stringify(ours())) as Record<string, any>;
+    raw.logins[L1].pullFor = { value: "NOT A DEVICE!", at: NOW, by: "x" };
+    raw.logins[L1].cantMove = { value: { seq: 5, reason: "the keychain said: secret" }, at: NOW, by: "d" };
+    const doc = parseDoc(raw)!;
+    assert.equal(doc.logins[L1]!.label.value, "work");
+    assert.deepEqual([doc.logins[L1]!.pullFor.value, doc.logins[L1]!.cantMove.value], [null, null]);
+  });
+
+  test("a Return lives 20 minutes at its hold; a pull keeps the login at the keeper for that long; a can't-move report holds for its hold only", () => {
+    const doc = ours();
+    const l = doc.logins[L1]!;
+    assert.equal(RETURN_ASK_TTL_MS, 20 * 60_000);
+    assert.equal(returnAskState(l, NOW), null);
+    l.returnAsk = reg(5, NOW, "k");
+    assert.equal(returnAskState(l, NOW + RETURN_ASK_TTL_MS - 1), "live");
+    assert.equal(returnAskState(l, NOW + RETURN_ASK_TTL_MS), "expired");
+    l.cantMove = reg({ seq: 5, reason: "keychain-timeout" }, NOW, "d");
+    assert.equal(cantMoveNow(l)?.reason, "keychain-timeout");
+    l.cantMove = reg({ seq: 5, reason: "keychain-timeout" }, NOW, "k");
+    assert.equal(cantMoveNow(l), null, "only the holder's own report counts");
+    l.cantMove = reg({ seq: 5, reason: "keychain-timeout" }, NOW, "d");
+    l.holder = { device: "k", free: true, seq: 6, at: NOW };
+    assert.equal(cantMoveNow(l), null, "a later hold: stale");
+    assert.equal(returnAskState(l, NOW), null, "free: nothing to return");
+    l.pullFor = reg("e", NOW, "e");
+    assert.equal(reservedFor(doc, L1, NOW + RETURN_ASK_TTL_MS - 1), "e");
+    assert.equal(reservedFor(doc, L1, NOW + RETURN_ASK_TTL_MS), null);
+    l.holder = { device: "d", free: true, seq: 7, at: NOW };
+    assert.equal(reservedFor(doc, L1, NOW), null, "free elsewhere than at the keeper: not kept");
   });
 });

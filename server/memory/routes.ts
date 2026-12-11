@@ -11,6 +11,7 @@ import { projectOverseerOfPath, projectOverseerPaths, readPoSettings } from "../
 import type { ChatHandle } from "../chat-handle";
 import type { DelegateSources } from "../delegate";
 import { delegateOptions } from "../delegate";
+import { forBackgroundJobs } from "../../shared/antigravity";
 import { MemoryEngine } from "./engine";
 import { zoomableLines } from "./chat";
 import { choiceOf, memorySettingsInfo, overseerMemoryOf, type OverseerMemoryInForce, type OverseerMemorySetting, patchOverseerMemory, putMemorySettings } from "./settings";
@@ -136,7 +137,7 @@ export function registerMemoryRoutes(app: Hono, deps: MemoryRouteDeps): void {
   });
 
   app.get("/api/settings/memory", (c) => c.json(memorySettingsInfo()));
-  app.get("/api/settings/memory/options", async (c) => c.json(await delegateOptions(deps.sources)));
+  app.get("/api/settings/memory/options", async (c) => c.json(forBackgroundJobs(await delegateOptions(deps.sources))));
   app.put("/api/settings/memory", async (c) => {
     let body: unknown;
     try {

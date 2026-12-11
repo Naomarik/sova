@@ -405,6 +405,14 @@ export function ownExtensions(extensions: readonly Resolved[], pm: PmFacts, o: O
     seen.add(mapped);
     out.push({ ...r, path: mapped, ...(name ? { name } : {}) });
   }
+  // pi finds the agent dir's own extensions in the order the disk lists its folder, which most disks (APFS, ext4)
+  // don't keep by name: they load by folder name, the same on every disk, the order what is added below assumes. The
+  // sort is stable, so the entries of one folder keep theirs.
+  const isUser = (r: Resolved) => r.metadata?.source === "auto" && r.metadata?.scope === "user";
+  const userAt = out.flatMap((r, i) => (isUser(r) ? [i] : []));
+  const key = (r: Resolved & { name?: string }) => r.name ?? autoName(r) ?? "";
+  const byName = userAt.map((i) => out[i]!).sort((a, b) => (key(a) < key(b) ? -1 : key(a) > key(b) ? 1 : 0));
+  userAt.forEach((at, k) => (out[at] = byName[k]!));
   const added: (Resolved & { name: string })[] = [];
   const meta = { source: "auto", scope: "user", origin: "top-level", baseDir: resolve(agentDir) };
   if (!mode) added.push({ path: entry, enabled: true, metadata: meta, name: MODE_DIR });

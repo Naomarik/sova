@@ -432,8 +432,8 @@ export const visCheckTool: ToolSpec<any, VisCheckDetails> = {
   },
 };
 
-/** vis_check's Slim tools form (fold): one line, plain fields; registered at session_start only
-    when the chat's `slim-tools` flag is not off, so an off chat keeps the declaration above. */
+/** vis_check's slim form: one line, plain fields; registered at session_start when the chat has the `slim-tools` flag,
+    which Sova sets on every main chat it hosts (a runtime without it keeps the declaration above). */
 export const visCheckSlimTool: ToolSpec<any, VisCheckDetails> = {
   ...visCheckTool,
   description: `Check a draft vis html, svg or wireframe fence body (title:/caption: lines included) before you post it: whether it draws, its size (aim under ${FRAME_SOFT_CHARS} chars; over ${FRAME_HARD_CHARS} won't draw), cramped wireframe text.`,
@@ -476,7 +476,7 @@ export function visCheckExtension(host: () => VisCheckHost | null) {
         }
       };
       pi.on("session_start", async (_e, ctx) => {
-        // The Slim tools form, before the sync: flags are read only from session_start on.
+        // The slim form, before the sync: flags are read only from session_start on.
         if (slimToolsOf(pi) !== "off") pi.registerTool(toPiTool(visCheckSlimTool));
         syncTool(toolCtx(ctx));
       });

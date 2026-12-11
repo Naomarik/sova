@@ -821,8 +821,9 @@ other_sova_copy() { # <link target> <name>
 		grep -Eq '^[[:space:]]*"name"[[:space:]]*:[[:space:]]*"sova"' "$r/package.json"
 }
 # The pi-config folders that are no pi extension: mode (the texts and rules Sova's own modes read from this copy)
-# and state-file (a module of atomic file writes the extensions import), as pi-config/install.sh's not_linked says.
-not_linked=" mode state-file "
+# and state-file and process-facts (modules the extensions import: atomic file writes, what Sova reads about running
+# processes), as pi-config/install.sh's not_linked says.
+not_linked=" mode state-file process-facts "
 if $extensions; then
 	ext_src=$dir/pi-config/extensions
 	ext_dst=$agent/extensions
@@ -877,7 +878,7 @@ if $extensions; then
 		[ -L "$dst" ] || continue
 		current=$(readlink "$dst")
 		case "$current" in
-			"$ext_src"/mode | "$ext_src"/state-file) rm -f "$dst"; say "removed $dst (${current##*/} is no pi extension in this version)" ;;
+			"$ext_src"/mode | "$ext_src"/state-file | "$ext_src"/process-facts) rm -f "$dst"; say "removed $dst (${current##*/} is no pi extension in this version)" ;;
 			"$ext_src"/*) [ -e "$dst" ] || { rm -f "$dst"; say "removed $dst (gone from this version)"; } ;;
 		esac
 	done

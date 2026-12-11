@@ -96,6 +96,10 @@ The brief a design session gets:
 - When the run has skills, tells the designer to open each skill's `SKILL.md` first, then to consult
   any other file when it reaches the part that file covers, at any point while it builds, and to
   copy the rules and tokens it uses into the page (§chat.design-mode/skills).
+- Tells the designer how to use the pictures it is given by each one's role: the screen to rebuild,
+  a feel to follow as its words say, or an image the page may show by its short
+  name; a screenshot is never put in the page (§chat.design-mode/brief-start). Pictures that reach it
+  later come the same way.
 - Tells the designer to draw any imagery it isn't given (§chat.design-mode/page-images) in the page,
   since a prototype may load only Google Fonts
   (§chat.design-mode/prototype-frame).
@@ -131,6 +135,8 @@ The guide also tells the main chat:
   (§chat.design-mode/own-images).
 - **Efforts.** That each designer may get an effort, Low unless named
   (§chat.design-mode/model-picker).
+- **Pictures after Start.** That a picture it passes on after Start reaches only the designs your
+  words name, after their current work (§chat.design-mode/coordinator).
 
 ## §chat.design-mode/setup-card — Setup comes first, on a card
 
@@ -286,7 +292,11 @@ checkbox on every row.
   under a provider the same request names (another model given with its provider, or a group), else
   the one under the provider of the model the chat itself runs on, else the first in the picker's
   order. So a chat on Z.ai asking for `glm-5.3-flash` ticks Z.ai's and not Ollama Cloud's. The
-  Creative Director's name resolves the same way.
+  Creative Director's name resolves the same way. A bare id never ticks or picks an Antigravity
+  model, even in a chat on Antigravity: only its full ref (`antigravity-cli/<id>`) does, so a
+  design's model, a tick or the Creative Director lands on the user's Google plan only when named
+  so. A bare id only Antigravity offers is refused: "{id} is an Antigravity model here: name it by
+  its full ref, antigravity-cli/{id}, to run a design on it." (§app.antigravity-provider/catalog).
 - **Only providers that can run now.** As the user decided, a provider is left off the card when
   Sova knows it can't run right now: its sign-in has stopped working, its key is refused, it has no key or
   sign-in, or it is Ollama on this computer and that isn't running (checked when the card's list is
@@ -426,6 +436,10 @@ default, ask above 12, stop at 24".
   model and its effort (§chat.design-mode/model-picker): a higher effort counts as costing more, by
   a rough multiplier per level, so the same plan at High estimates more than at Low. It is worked
   out again on every change to the card, yours or the main chat's (§chat.design-mode/setup-card).
+- **The estimate counts pictures.** Each picture a designer that reads pictures is sent at Start
+  adds to that design's estimate as input: about 1,200 tokens, counted twice since it is read again
+  with later steps (§chat.design-mode/brief-start). The brief's estimate follows the brief's
+  picture line (§chat.design-mode/brief-images).
 - **Efforts hold too.** Start launches each design at the effort its model has on the card, and the
   main chat's changes before Start (§chat.design-mode/setup-card) are held to the same rows the
   card offers and the same limits.
@@ -567,7 +581,9 @@ Ollama Cloud models deliver a tool's whole content in one piece at the end, afte
 minutes, but they do stream ordinary reply text. As the user decided: "Stream them through their
 reply". Their pages grow live like every other model's.
 
-A design session on a model marked as not streaming tool content (today Ollama Cloud's and Google's)
+A design session on a model marked as not streaming tool content (today Ollama Cloud's, Google's and
+Antigravity's, `antigravity-cli`, whose program hands a tool call's arguments over whole,
+§app/antigravity-provider)
 writes its page between markers in
 its reply, and that page reaches the tile the same way a tool's does. It still finishes with
 `design_hand_in`. The reply text carrying the page is kept out of what's shown as its transcript.
@@ -904,9 +920,9 @@ labelled by who sent it, and the Creative Director's chat shows it.
 - **What is kept.** Each Full Prompt revision, whole, and whether it was the Creative Director's or
   yours; each Start, with the revision it launched and each design's style, layout and model; every
   message a design was given: who sent it (you in its chat or through Refine, the Creative Director,
-  your main chat, or Sova asking for a fix), when, the words as sent, whether it started a fresh
-  session from the saved page, and the version it led to; each new design, what it was made from and
-  its instructions; and each start again, stop (with its still), removal and restore. Never a page's
+  your main chat, or Sova asking for a fix), when, the words as sent, the pictures sent with it by
+  name (and any that went as descriptions, over the size limit), whether it started a fresh session from the saved page, and the version it led to; each new
+  design, what it was made from, its instructions and its pictures; and each start again, stop (with its still), removal and restore. Never a page's
   code. A message is recorded before its session has it, and one never delivered leaves no item.
 - **Kept with the chat.** It lives in the chat's design folder (§chat.design-mode/storage) and is
   deleted with the chat. It keeps up to 400 items and about 2 million characters; past that the
@@ -916,8 +932,9 @@ labelled by who sent it, and the Creative Director's chat shows it.
 - **Prompt items in the Creative Director's chat.** They sit in time order among its messages, each
   folded to a line and opening to its full text: "Full Prompt · revision 2 · by the Creative
   Director" (or "yours") with what changed from the previous revision; "Started A, B and C" with each
-  one's style, layout and model; "To B · from you" ("your Refine", "from the Creative Director", "from
-  Sova", "passed on by the main chat") with the version it led to; "D made from A and C" with its
+  one's style, layout and model and the pictures they were sent; "To B · from you" ("your Refine",
+  "from the Creative Director", "from Sova", "passed on by the main chat") with the pictures sent with
+  it and the version it led to; "D made from A and C" with its
   instructions; and started again, Stopped, Removed and Restored. The Creative Director's own tool
   steps for these fold into their items, so nothing shows twice.
 - **In the command list** as **Read Lookbook History** (§chat.design-mode/commands).
@@ -1020,20 +1037,29 @@ HTML they generate would be the issue."
   or Every Mix, and how many designs that makes. It reads these with `design_status`, which takes a
   design or one version by name ("A", "A11", "A11, B") and refuses one that isn't there by naming
   what is, and each hand-in, and each Stop, Remove or Restore of yours, reaches it as a note that
-  doesn't start a turn. Of a page's captured images and of your
-  other images it holds the descriptions, never the images (§chat.design-mode/describers). A
-  screenshot you paste it sees itself when its model can read pictures
-  (§chat.design-mode/own-images).
+  doesn't start a turn. Of a page's captured images it holds the descriptions
+  (§chat.design-mode/describers). Each image you paste, or the main chat hands over, it is shown on
+  the turn it arrives when its model can read pictures, and it can look at any of the chat's images
+  again by name with `design_images` (§chat.design-mode/own-images).
 - **What it can do.** Write the brief's summary, Full Prompt and questions with `design_brief`
   (§chat.design-mode/brief-layers, §chat.design-mode/brief-questions), and there each screenshot's
   kind, its Rebuild This Screen or Just Its Feel choice and its words for designers
   (§chat.design-mode/own-images), add a design, from others or from the brief, on any model you may
   use, with `design_new`, after listing those models with `design_models`
-  (§chat.design-mode/new-from-parents), send a design a message with `design_send {label, text}`,
-  rewrite its own card with `coordinator_card`, and look at a design or a screen with `design_browse`,
+  (§chat.design-mode/new-from-parents), send a design a message with `design_send {label, text,
+  images}`, rewrite its own card with `coordinator_card`, and look at a design or a screen with `design_browse`,
   which returns pictures on demand: of a design, any version by name and any of its views, at desktop
   or phone width, each with the same header a read gives (§chat.design-mode/version-reads,
   §chat.design-mode/views).
+- **Pictures after Start.** As the user decided, an image that comes after Start (one you paste,
+  one the main chat hands over, or a file it adds with `design_images`, which works after Start too)
+  goes only to the designs your or its words name, never to every design: `design_send` and
+  `design_new` take `images`, the chat's images by short name, and a name the chat doesn't have is
+  refused by naming the ones it has. Each waits for that design's current work and never interrupts
+  it (§chat.design-mode/delivery). The designer gets the picture with its short name, its
+  description and whether its page may show it (a screenshot stays a reference, never in the page);
+  a designer whose model can't read pictures gets the description, or a line saying none is ready
+  yet. The size guard of Start holds here too (§chat.design-mode/brief-start).
 - **Stop, Remove, Restore and Start Again only when you ask.** As the user decided, it stops
   (`design_stop`), removes (`design_remove`), restores (`design_restore`) or starts again
   (`design_start_again`) a design only on a turn your own words woke: your message in its box, the
@@ -1193,7 +1219,8 @@ on what it does as designs land: "No note, it reads when asked".
 - **It passes things on word for word.** If you tell the main chat "tell B to go darker", it uses
   `lookbook {op:"tell", text}`, which forwards your words to the Creative Director and returns only an
   acknowledgement. An image attached to your message goes with it by reference
-  (§chat.design-mode/own-images). A skill to add or take off is never passed on in words: until Start
+  (§chat.design-mode/own-images); after Start the Creative Director sends it on to the designs your
+  words name (§chat.design-mode/coordinator). A skill to add or take off is never passed on in words: until Start
   on the brief it changes the run's skills with `lookbook {op:"edit"}`, and Sova tells the Creative
   Director (§chat.design-mode/skills). Only when the edit's answer says the Creative Director couldn't
   be told does the main chat pass the change on with `tell`.
@@ -1285,6 +1312,11 @@ screen.
 - **With a layout,** the designer keeps the screen's content and purpose and arranges them as the
   layout says (§chat.design-mode/layouts), so you see your own screen as a Dashboard, a Split Screen
   and so on.
+
+A run is a rebuild only when it has a screen: the found screen, or a screenshot set to Rebuild This
+Screen. Pictures with no screen among them (a logo, a Just Its Feel screenshot, a page's images)
+never make the designers rebuild a page; they design it new and use the pictures as they are told
+(§chat.design-mode/brief-start).
 
 On Use Its Images, a design model that can't read images gets a written outline of the page instead
 of the screenshot (§chat.design-mode/link-modes). Of a pasted screenshot, a design model that can't
@@ -1397,15 +1429,38 @@ told in the box.
   the screenshot's real titles, figures and sample data. Its style and
   layout stay in that session's own standing instructions, never in the Full Prompt, so one shared prompt becomes as many different
   designs as were asked for.
+- **The pictures themselves.** As the user decided, a designer whose model can read pictures gets the
+  run's pictures themselves, attached to its first message with no tool to fetch them, not only their
+  words. Sova builds one picture set for the run at Start, in this order: the Rebuild This Screen
+  screenshots, the Just Its Feel screenshots, the found screen's shots (none when its link is on Just
+  Its Feel), your own images, then the images captured from a link on Use Its Images. Every designer
+  gets the same set, and an image you untick under Use goes to none of them. The message numbers the
+  pictures and ties each to its short name and its role: the screen to rebuild, its feel, or an image
+  the page may show, with its words wherever the message doesn't already list that image. Each is the picture Sova draws for a model to read (at most 1024 pixels on its
+  long side) or the found screen's saved shot, never the full-size original, and it is read again
+  from the chat's images whenever a message carries it.
+- **No count limit, only a size guard.** As the user decided, a designer gets every picture the
+  brief keeps, however many. The only limit is size: one message's words and pictures together stay
+  under about 3.5 MB, so no model's message limit turns it away. From the first picture that doesn't
+  fit, it and the rest of the order go in words only, and the designer's message names them. A
+  picture Sova can't read goes in words only too, named as one no picture of could be read, and the
+  ones after it still go. A designer whose model reads no pictures is told so, with each picture's
+  words.
 - **The screen's picture.** On Use Its Images it also goes to designers that can read images. On Just
-  Its Feel it doesn't, so they can't copy the layout.
-- **A screenshot's picture.** A designer that can read pictures also gets the picture of each Rebuild
-  This Screen screenshot attached to its first message, with no tool to fetch it. A Just Its Feel
-  screenshot and an unticked one reach no designer as a picture, and an unticked one not as words
-  either. A design gets at most 4 reference pictures: each ticked Rebuild This Screen screenshot
-  keeps one of the 4, the found screen's shots fill the rest and come first in order, and a Rebuild
-  screenshot past the cap is named in every designer's message as coming in words only. A design
-  revived after a restart keeps what it was given.
+  Its Feel it doesn't, so they can't copy the layout: a link on Just Its Feel reaches designers in
+  words only.
+- **A screenshot's picture.** A Rebuild This Screen screenshot comes as the screen to rebuild. As the
+  user decided, a Just Its Feel screenshot comes as a picture too, "with whatever text the Creative
+  Director gives it based on my prompt": with its words for designers, which the Creative Director
+  writes from your request (§chat.design-mode/own-images), and never as the screen to rebuild unless
+  those words say so. An unticked
+  screenshot reaches no designer, as a picture or in words.
+- **A rebuild only with a screen.** A designer is given the task of rebuilding a page only when a
+  Rebuild This Screen screenshot or the found screen is among its pictures; a logo, a mood or a
+  page's images alone never make its page a rebuild (§chat.design-mode/rebuilds).
+- **Kept on a restart.** A design revived after a restart, or started fresh from its saved page,
+  gets its pictures again, the ones sent to it after Start included
+  (§chat.design-mode/new-from-parents).
 - **Nothing about a screenshot is cut.** What the Creative Director and the designers receive about a
   pasted screenshot (its feel, its colours' roles, its description) reaches them whole, never
   shortened.
@@ -1418,10 +1473,11 @@ A link is optional, and each link is used one of three ways.
 
 - **No link.** Designers draw every picture.
 - **Use Its Images.** Its images are captured and described (§chat.design-mode/capture,
-  §chat.design-mode/describers), shown on the brief, and designers use the ones you keep. Using the
+  §chat.design-mode/describers), shown on the brief, and designers use the ones you keep; a designer
+  that can read pictures gets the kept ones as pictures (§chat.design-mode/brief-start). Using the
   screen as a reference with every image unticked is this mode too.
 - **Just Its Feel.** The page is looked at, no images are downloaded or handed over, and designers get
-  a description of the look in words. As the user decided: "On Just Its Feel, the link's look leads
+  a description of the look in words, never a picture of the page. As the user decided: "On Just Its Feel, the link's look leads
   over a design's direction." Each design's direction still shapes how it interprets that look.
 - **Not a Reference.** A link that is part of what's being designed, such as where a button goes, is
   never opened, captured or described. The Creative Director can set it so when your words only point at
@@ -1471,8 +1527,14 @@ They need no site approval, and the limit of 8 MB per image applies.
 - **Added and taken off on Setup.** A picture the main chat adds to a run on Setup shows on the
   card's Images row (§chat.design-mode/setup-card) and is described as any other. Taking one off
   removes it from that run only: it stays among the chat's images in Page Assets
-  (§chat.design-mode/gallery). Of your images other than
-screenshots, the Creative Director holds the description, never the image itself.
+  (§chat.design-mode/gallery).
+- **The Creative Director is shown them.** A Creative Director whose model can read pictures is shown
+  each image you paste, or the main chat hands over, on the turn it arrives (at most 6 in one
+  message), and can look again at any of the chat's images by name; one that can't works from their
+  descriptions.
+- **The designers get them as pictures.** A designer whose model can read pictures gets your images
+  themselves from Start (§chat.design-mode/brief-start). One added after Start goes only to the
+  designs the Creative Director sends it to (§chat.design-mode/coordinator).
 
 **A screenshot is a reference.** As the user decided, a screenshot you paste is shown to the
 Creative Director and the designers as a reference, never put into a page. **Screenshot** is a kind
@@ -1481,8 +1543,9 @@ first, then the Creative Director's, then the describing helper's (§chat.design
 
 - **Rebuild This Screen or Just Its Feel.** Each screenshot gets its own choice, as a link does
   (§chat.design-mode/link-modes). **Rebuild This Screen** rebuilds what it shows
-  (§chat.design-mode/rebuilds); on **Just Its Feel** nobody gets the picture, only its words. A click
-  of yours beats the Creative Director's choice.
+  (§chat.design-mode/rebuilds); on **Just Its Feel** a designer that can read pictures gets the
+  picture with its words for designers, never as the screen to rebuild
+  (§chat.design-mode/brief-start). A click of yours beats the Creative Director's choice.
 - **The Creative Director sees it.** A Creative Director whose model can read pictures gets the
   screenshot itself on the turn it is pasted, and can look at it again later, as after a restart or a
   change of model.
@@ -1522,7 +1585,8 @@ return data to the Creative Director: what kind each image is, what it shows, wh
 redesign should use it. For a screenshot you pasted, the same call also drafts a short feel and names
 the role of each measured colour, a starting point for the Creative Director's words for designers
 (§chat.design-mode/own-images). The Creative Director judges which images suit the brief from those
-words alone, except a screenshot it can see.
+words, and from the pictures it is shown or looks at itself when its model can read them
+(§chat.design-mode/coordinator).
 
 - **Not on any board.** Helpers take no design seats, never appear on the Agents tab, and can't be
   opened to chat with.
@@ -1543,6 +1607,10 @@ own, which brings back the Creative Director's or the first draft's), and its **
 or **Just Its Feel** choice. A page's captured image can't be set to Screenshot. A kind you pick beats the Creative
 Director's and the helper's.
 
+Before Start, one line under the grid says how many pictures go to each designer, how many go in
+words only because of the size guard, and how many designers read no pictures
+(§chat.design-mode/brief-start).
+
 Unticking an image needs no rewrite of the Full Prompt, because Sova adds the image list at Start.
 Images keep the same name for the life of the chat, so a page made from them keeps working even if
 you later stop using one.
@@ -1551,8 +1619,9 @@ you later stop using one.
 
 A designer writes only an image's short name. Sova puts the real picture in when it shows the page,
 inside the page's sealed frame, so the seal of §chat.design-mode/prototype-frame doesn't change, and
-a model that can't read pictures uses the real images too. The designer's memory, its edits, the main
-chat's reading of a page and the Creative Director never hold the picture's data.
+a model that can't read pictures uses the real images too. A designer that can read pictures is
+shown the image itself (§chat.design-mode/brief-start) and still writes only its short name; its
+page, its edits and the main chat's reading of a page never hold the picture's data.
 
 A page naming an image the chat doesn't have is refused, with the valid names. While a page using
 captured images is being written, those spots show a plain placeholder, never a broken-image icon.
@@ -1640,6 +1709,9 @@ what the main chat passes on all reach a session the same way, and in the order 
 - **Not to a design set aside.** A message to a stopped design is refused until it is started again,
   and one to a removed design until it is restored (§chat.design-mode/stop-remove).
 - **Never a duplicate.** A retry of one message delivers it once.
+- **Pictures go with their words.** A message that carries pictures (§chat.design-mode/coordinator)
+  delivers them with its words, waiting like any other message; a session that has ended gets them
+  in the first message of its fresh session.
 - **Stays here.** What you do here doesn't wake the main chat. Sova's web app never writes the session
   file itself.
 
@@ -1663,6 +1735,14 @@ launched, so combining earlier designs while a brief is open waits until after S
 - **Effort.** As the user decided, it runs at the effort you named ("on high"), else at the effort
   that model has on the run's Setup card when it was ticked there (Low unless you or the main chat
   chose another, §chat.design-mode/model-picker), else at the model's usual default.
+- **Its pictures.** A design from the brief gets the run's picture set, as Start's designs did
+  (§chat.design-mode/brief-start), and any images the Creative Director names in `images`. A design
+  from parents gets the run's Rebuild This Screen screenshots and found screen, the pictures of the
+  images its parents' pages use, each picture a parent was given by name (named when it was made, or
+  sent after its start), never a parent's whole Start set, then any images the Creative Director
+  names in `images`. The pictures a design is given by name, when it is made or after its start, are
+  kept on its record, so a fresh session started from its saved page, and a design made from it, get
+  them again.
 
 ## §chat.design-mode/commands — The actions are in the command list
 

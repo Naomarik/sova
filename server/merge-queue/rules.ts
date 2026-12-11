@@ -13,26 +13,8 @@ import { parseDefinition } from "../../shared/project-contract";
 import { NO_BACKGROUND_CLEANUP } from "../git-no-background";
 import { gitProc } from "./copy";
 
-/** A glob as a RegExp: `**` any depth (including none), `*` within one folder, `?` one character. */
-export function globRe(glob: string): RegExp {
-  let re = "";
-  for (let i = 0; i < glob.length; i++) {
-    const c = glob[i]!;
-    if (c === "*") {
-      if (glob[i + 1] === "*") {
-        i++;
-        if (glob[i + 1] === "/") {
-          i++;
-          re += "(?:.*/)?";
-        } else re += ".*";
-      } else re += "[^/]*";
-    } else if (c === "?") re += "[^/]";
-    else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
-  }
-  return new RegExp(`^${re}$`);
-}
-
-export const globMatches = (globs: readonly string[], path: string): boolean => globs.some((g) => globRe(g).test(path));
+export { globMatches, globRe } from "../../shared/project-contract";
+import { globMatches } from "../../shared/project-contract";
 
 /** One rule as one line: "statecharts/**, scripts/statecharts*.mjs → statecharts". */
 export function ruleWords(r: MergeRuleDecl): string {

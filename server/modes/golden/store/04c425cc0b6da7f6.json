@@ -1,0 +1,155 @@
+{
+ "op": {
+  "type": "string",
+  "enum": [
+   "spawn",
+   "models",
+   "list",
+   "transcript",
+   "steer",
+   "kill",
+   "wait",
+   "resume",
+   "guide"
+  ]
+ },
+ "about": {
+  "type": "string",
+  "enum": [
+   "spawn",
+   "models",
+   "list",
+   "transcript",
+   "steer",
+   "kill",
+   "wait",
+   "resume"
+  ]
+ },
+ "prompt": {
+  "type": "string",
+  "description": "Self-contained task: the worker never sees this conversation."
+ },
+ "name": {
+  "type": "string"
+ },
+ "backend": {
+  "type": "string"
+ },
+ "backendOptions": {
+  "type": "object"
+ },
+ "count": {
+  "type": "integer",
+  "default": 1
+ },
+ "model": {
+  "type": "string"
+ },
+ "effort": {
+  "type": "string",
+  "enum": [
+   "off",
+   "minimal",
+   "low",
+   "medium",
+   "high",
+   "xhigh",
+   "max"
+  ]
+ },
+ "tools": {
+  "type": "array",
+  "items": {
+   "type": "string"
+  }
+ },
+ "systemPrompt": {
+  "type": "string"
+ },
+ "agentType": {
+  "type": "string"
+ },
+ "cwd": {
+  "type": "string"
+ },
+ "wake": {
+  "type": "boolean"
+ },
+ "extensions": {
+  "type": "array",
+  "items": {
+   "type": "string"
+  }
+ },
+ "fork": {
+  "type": "boolean"
+ },
+ "mcpServers": {
+  "type": "array",
+  "items": {
+   "type": "string"
+  }
+ },
+ "useWorktreeConfig": {
+  "type": "boolean"
+ },
+ "agents": {
+  "anyOf": [
+   {
+    "type": "array",
+    "items": {
+     "type": "object"
+    }
+   },
+   {
+    "type": "string"
+   }
+  ],
+  "description": "Several workers: a list of {prompt, …} objects, each taking the fields above; name, count, fork and agentType go inside each."
+ },
+ "groupLabel": {
+  "type": "string"
+ },
+ "query": {
+  "type": "string"
+ },
+ "limit": {
+  "type": "integer"
+ },
+ "full": {
+  "type": "boolean"
+ },
+ "offset": {
+  "type": "integer"
+ },
+ "message": {
+  "type": "string"
+ },
+ "mode": {
+  "type": "string",
+  "enum": [
+   "redirect",
+   "followUp"
+  ]
+ },
+ "ids": {
+  "type": "array",
+  "items": {
+   "type": "string"
+  }
+ },
+ "group": {
+  "type": "string"
+ },
+ "all": {
+  "type": "boolean"
+ },
+ "reason": {
+  "type": "string"
+ },
+ "timeoutSeconds": {
+  "type": "number",
+  "default": 600
+ }
+}

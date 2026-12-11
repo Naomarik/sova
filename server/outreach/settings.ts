@@ -5,6 +5,7 @@ import { problemOf } from "../../shared/form-rules";
 import { NUMBER_NAME_RULE, SOCKET_RULE } from "../../shared/outreach-limits";
 import { ENTRY_ID, labelProblem, NUMBER_ID, type LocalNumber, type OutreachFile, type OutreachPatch, type SenderRoute } from "../../shared/outreach";
 import { agentRoot, stateRoot } from "../state-root";
+import { noteRead } from "../idle-readout";
 
 /**
  * `<stateRoot>/outreach.json` (§app.outreach/sender-route): how this host reaches the WhatsApp
@@ -143,8 +144,10 @@ export function readOutreachState(): { file: OutreachFile; problem?: string } {
   try {
     text = readFileSync(outreachFile(), "utf8");
   } catch {
+    noteRead("outreach settings", 0);
     return { file: { ...OFF } };
   }
+  noteRead("outreach settings", text.length);
   try {
     return { file: parseOutreach(JSON.parse(text)) };
   } catch (err) {

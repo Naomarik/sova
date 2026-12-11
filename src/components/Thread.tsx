@@ -37,7 +37,7 @@ import { Banner, Chip, Icon } from "./ui";
 import { cardFold, confirmAnswer, isBriefText } from "../lib/overseer";
 import type { MessageActionItem } from "./MessageActions";
 import { type MessageStrip, sameStrip, stripsByRow } from "../lib/message-actions";
-import { backWords } from "../lib/error-feed";
+import { startErrorBody } from "../lib/error-feed";
 import type { ReplyPlace } from "../lib/reply-place";
 import { ReplyPlaceView } from "./ReplyPlace";
 import { InfoRow } from "./InfoRow";
@@ -123,7 +123,7 @@ export function StartError(props: { message: string; back: number }) {
     <Banner
       tone="error"
       title="This chat didn't start."
-      body={`${props.message.replace(/\.$/, "")}.${backWords(props.back, " ")}${props.back > 0 ? " Send again to retry." : ""}`}
+      body={startErrorBody(props.message, props.back)}
     />
   );
 }

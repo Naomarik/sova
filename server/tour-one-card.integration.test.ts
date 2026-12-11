@@ -6,7 +6,6 @@
 // one becomes its line; a second live call for the same tour moves the card again, never two.
 // Chrome or Chromium must be installed (as the tour tests: nothing is downloaded).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, normalize } from "node:path";
 import { after, before, test } from "node:test";
@@ -15,21 +14,16 @@ import type { SessionSummary, TranscriptItem } from "../shared/protocol";
 import type { SovaEvent } from "../shared/harness-wire";
 import type { TourCardDetails } from "../shared/tour";
 import { launchTourBrowser } from "./tours/browser";
-import { scratchRoot } from "./test-scratch";
+import { builtApp } from "./built-app.test.helper";
 
-const ROOT = join(import.meta.dirname, "..");
 const ORIGIN = "http://sova.test";
 const PATH = "/w/sessions/tour-chat.jsonl";
-let dist = "";
+// SOVA_TOUR_CARD_DIST=<dir>: drive a build made elsewhere (by hand, to show a tree without the fix fails).
+/** This tree's app, built once for every file that serves it (built-app.test.helper.ts). */
+const dist = process.env.SOVA_TOUR_CARD_DIST || (await builtApp());
 let browser: Browser;
 
 before(async () => {
-  // SOVA_TOUR_CARD_DIST=<dir>: drive a build made elsewhere (by hand, to show a tree without the fix fails).
-  dist = process.env.SOVA_TOUR_CARD_DIST || join(scratchRoot("sova-tour-one-card-"), "dist");
-  if (!process.env.SOVA_TOUR_CARD_DIST) {
-    const r = spawnSync(process.execPath.includes("bun") ? "node" : process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "build", "--outDir", dist, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, encoding: "utf8" });
-    assert.equal(r.status, 0, r.stderr);
-  }
   browser = await launchTourBrowser();
 });
 after(async () => {

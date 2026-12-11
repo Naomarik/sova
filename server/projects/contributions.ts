@@ -6,6 +6,7 @@ import type { Envelope } from "../org-envelope";
 import type { ProjectOverseerPaths } from "../project-overseer-store";
 import type { Hold } from "../statecharts";
 import type { ActResult } from "../org-host";
+import { noteCall } from "../idle-readout";
 
 /**
  * What another layer adds to a project (design: "What crosses the seam"). The project layer reads
@@ -202,6 +203,28 @@ export function releasedNotDoneOf(engine: string, hold: Hold, out: ActResult): {
   return null;
 }
 export const reservedRoots = (): string[] => parts.flatMap((p) => p.reservedRoots?.() ?? []);
+/** One read of the Projects list (listProjects): what every project of it asks alike (the org index's stamp) is read
+    once in it, not once per project. Only for that synchronous call: outside it each read is its own. */
+let oneRead: Map<string, unknown> | null = null;
+export function inOneProjectsRead<T>(fn: () => T): T {
+  if (oneRead) return fn();
+  oneRead = new Map();
+  try {
+    return fn();
+  } finally {
+    oneRead = null;
+  }
+}
+/** `read()`, once per key within one Projects list read (inOneProjectsRead); every time outside one. */
+export function sharedInProjectsRead<T>(key: string, read: () => T): T {
+  if (!oneRead) return read();
+  if (oneRead.has(key)) return oneRead.get(key) as T;
+  // Counted exactly (the idle read-out): one a key a list read, never one a project.
+  noteCall("projects list shared read");
+  const v = read();
+  oneRead.set(key, v);
+  return v;
+}
 export function spaceOf(engine: string, projectId: string): ProjectSpace {
   for (const p of parts) {
     const s = p.space?.(engine, projectId);

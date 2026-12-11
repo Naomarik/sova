@@ -1,5 +1,5 @@
 ---
-watches: ["scripts/run-tests.mjs", "scripts/test-env.mjs", "scripts/test-cache.mjs", "scripts/test-groups.mjs", "scripts/test-tier-guard.mjs", "scripts/test-changed.mjs", "scripts/test-sentinel.mjs", "scripts/test-temp-root.mjs", "scripts/hermetic-agent-dir.mjs", "pi-config/extensions/claude-code/tests/hermetic-env.mjs", "server/test-scratch.ts", "scripts/sova-scenario.mjs", "server/testing/hermetic-server.ts"]
+watches: ["scripts/run-tests.mjs", "scripts/test-env.mjs", "scripts/test-cache.mjs", "scripts/test-groups.mjs", "scripts/test-tier-guard.mjs", "scripts/test-changed.mjs", "scripts/test-sentinel.mjs", "scripts/test-temp-root.mjs", "scripts/hermetic-agent-dir.mjs", "pi-config/extensions/claude-code/tests/hermetic-env.mjs", "server/test-scratch.ts", "scripts/sova-scenario.mjs", "server/testing/hermetic-server.ts", "server/built-app.test.helper.ts"]
 alsoUpdate: ["agents/testing/overview.md"]
 ---
 # Testing
@@ -172,6 +172,12 @@ environment every runner starts in, and the hermetic dev server.
   model on its own. A bare link left topic-outline's 3 s debounce, so a file still running 3 s after
   a turn spawned `claude` (a tier-guard failure only on slow runs). `server/outline-no-claude.test.ts`
   proves both.
+- **No real Antigravity.** The same folder holds a stand-in `agy` (`scripts/fake-agy.mjs`, agy 1.5.21–1.5.25's
+  ACP as measured on the real program; its header lists the prompt directives that drive it: a tool
+  call, a built-in attempt, a crash mid-turn, a slow or limited turn). mise's tool paths, which every
+  test's PATH carries, hold the user's real, signed-in `agy`: a test that found it would spend the
+  user's Google plan. `FAKE_AGY_RECORD=<file>` logs each run's argv, environment names (never values)
+  and every request, so a test reads what Google's program would have been sent.
 
 ### Passes already proven aren't run again (§app.server-runtime/test-reuse)
 
@@ -247,7 +253,10 @@ environment every runner starts in, and the hermetic dev server.
   session's long `TMPDIR` fails them. On macOS the runner does this itself: when `TMPDIR` is too long
   for those sockets (the default is), each file's root goes under `/tmp` (`scripts/test-temp-root.mjs`),
   with its group set to the runner's own (a folder under `/tmp` otherwise takes its group, wheel, and
-  `server/mesh/lan-handoff.ts` refuses it), removed when the file ends or the runner stops. A runner killed by SIGKILL leaves its roots
+  `server/mesh/lan-handoff.ts` refuses it), removed when the file ends or the runner stops. On macOS
+  every root, `/tmp` or `TMPDIR`, is spelled with its links resolved (`/private/tmp/…`, `/private/var/…`),
+  as on Linux, so a path a test made and the one Sova resolved are spelled alike. That hides no Sova bug
+  about links: a test of a path check makes a folder reached through a link itself (`symlinkSync`). A runner killed by SIGKILL leaves its roots
   (`/tmp/sova-test-home-*`) until macOS clears `/tmp`. If `/tmp` can't be written, the long `TMPDIR`
   stays, and those tests are refused.
 - `scripts/mac-mic-launch-check.ts` is in no tier and matches no glob: it starts the Mac's real Chrome
@@ -257,6 +266,16 @@ environment every runner starts in, and the hermetic dev server.
 - The runner kills any one file after 300 s (`TEST_FILE_LIMIT_MS`), the per-file cap, under the
   integration tier's load too. Each browser launch costs seconds: split a growing Chrome file by
   scenario (as `runner-signin`, `-landed` and `-inplace` are) rather than raising its test timeouts.
+- **A test that serves this tree's frontend never runs `vite build` itself**: it awaits
+  `builtApp()` (`server/built-app.test.helper.ts`; `builtApp("share")` for the share page) at the
+  file's top level. One build per source state goes to `.cache/test-dist/<mode>-<hash>/` (gitignored)
+  and every file reuses it, built once while files running in parallel wait on its lock. The hash
+  covers every file the bundle read, plus `public/` and the installed packages, so an edit to any of
+  them builds again. `.cache/test-dist/builds.log` has one line per build. The folder is only read:
+  copy it to change files (as `merge-card-page` does). Awaiting it in `before()` won't do: Bun
+  ignores a hook's `timeout` option and stops every hook at the runner's 60 s, which a build on a
+  busy machine passes. A module's own load has no limit but the file's, and the build keeps its own
+  deadline (240 s, waiting included).
 - Shared stand-in sites and probes are `*.integration.fixture.ts` beside the tests (not test files, so
   no glob matches them). Test code shared by test files is a `*.test.helper.ts`: no glob runs it, the
   product line count leaves it out, and `server/test-helpers.test.ts` fails if a product file imports
@@ -281,6 +300,26 @@ environment every runner starts in, and the hermetic dev server.
   every login is skipped and only the agent dir's own default login is used, often expired. Set each login's
   `"device"` to `"local"` in the copy.
 
+### Browser walkthroughs (`scripts/e2e/*.mjs`)
+
+- Scripts that drive the built app in a real browser, run by hand (`pnpm run build && node
+  scripts/e2e/<name>.mjs`, or its `pnpm run e2e:<name>`) and by the merge queue's optional `e2e` check
+  (`scripts/merge-checks/e2e.mjs`: one `pnpm run build`, then each walkthrough a `merge.rules` entry in
+  `.sova/project.json` selects). They are no test files: the runner never starts them.
+- **One starter**, `scripts/e2e/start.mjs` (`startWalkthrough`): each walkthrough gets a private
+  hermetic server of its own (`scripts/e2e/self-hosted.mjs`: scratch agent dir, free port, removed at
+  the end, its chats stopped) and a browser launched directly through this checkout's `playwright-core`.
+  The browser is the computer's Chrome or Chromium, found as the tours find theirs
+  (`discoverTourBrowser`: `SOVA_TOUR_BROWSER`, then PATH), or `SOVA_E2E_CHROMIUM`. Nothing comes from
+  the playwright skill's `node_modules`, `start-browser.sh`, port 4810 or a server started by hand: a
+  fresh copy with only `pnpm install` done runs them. `SOVA_E2E_PORT` (+ `SOVA_E2E_AGENT`) points one at
+  a server already running, and `SOVA_E2E_CDP` at a browser already running. A setup failure exits 2.
+- The page signs in as Sova's own page does: no `x-sova-token` header on the browser context (a loopback
+  navigation is handed the cookie). A page that sends the token is a script's to the server, and every
+  page-only act (a shell command, Approve Schedule) is refused. Node-side fixture calls send the token.
+- Set aside: `scripts/e2e/SET-ASIDE.md` lists each walkthrough that fails at a cause beyond a small
+  repair, with why. No landing rule should select one.
+
 ### Ratchets and scenarios (the commands work)
 
 Each is data a change may regenerate only on purpose, never to hide a regression; review the diff.
@@ -303,6 +342,11 @@ Each is data a change may regenerate only on purpose, never to hide a regression
   model, sentinel HOME) and drives it only through `scripts/sova.mjs`. The step format is in
   `scripts/sova-scenario.mjs`'s header; `pnpm run scenario [<file>…]` runs them by hand. A new
   scenario file is picked up with no other change.
+- **The standing idle check** (`server/idle-zero.integration.test.ts`, integration): a hermetic server on the idle
+  fixture (`scripts/idle-fixture.mjs`), timer periods scaled by `SOVA_IDLE_TICK_SCALE`, two idle windows (no
+  client, one feed client); every counter of the idle read-out that moves must be named by a `KNOWN` entry, each
+  naming the branch that removes it. Remove your entry when your change removes the work; `SOVA_IDLE_STRICT=1`
+  fails on any branch-named entry that still matches. New idle work is the bug, not a reason for a new entry.
 - **A sandboxed command on a hermetic server, on Linux.** `startHermeticServer` puts its scratch root
   (home, agent dir, work folder) in the OS temp dir, and bwrap gives a confined command a private
   `/tmp`: there the sandbox's probe refuses ("wrote outside the policy"). A test that runs a command
@@ -357,6 +401,7 @@ A change that adds no behaviour needs no new test.
 | a test reads a new environment switch | add it to `TEST_SWITCHES` in `scripts/test-env.mjs` (`RECORDS_NOTHING` if it names files outside the tree) |
 | a test reads the checkout's own spec documents (`.sova/spec/claims/**`, `manifest.json`) | take that path off `SPEC_EXCLUDED` in `scripts/test-cache.mjs`, or the test's pass is reused across a landing's spec commit |
 | a test reads this checkout's git history through a child program or a shell | run git directly from the test, so the tier guard sees it and the file always runs |
+| add a browser walkthrough (`scripts/e2e/*.mjs`) | bring it up through `startWalkthrough` (`scripts/e2e/start.mjs`); select it in `.sova/project.json` `merge.rules`; a set-aside one goes in `scripts/e2e/SET-ASIDE.md` |
 
 While working: `pnpm test` constantly, `pnpm test:int --changed` before asking to land. Landing (the
 merge queue) runs `pnpm test`, then `pnpm test:int -- --landing` (the everyday set plus the slow

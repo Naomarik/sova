@@ -8,7 +8,11 @@ import { conformer } from "./conform";
 import { SelectedDriver } from "./adapters";
 import { attentionChanged } from "../attention-memo";
 import { Deployer } from "./deploy";
+import { sliceTree } from "../agent-slices";
 import { ProjectEngine } from "./engine";
+import { sessionsChanged } from "../list-generation";
+import { READ_ONLY_VERBS } from "../read-only-requests";
+import { RESTART_PRUNES_SYSTEMD, sliceUnitWatch } from "./unit-watch";
 
 /**
  * The verbs' routes (§app.project-services/callers): `POST /api/project-services/<verb>` runs one
@@ -22,7 +26,8 @@ let deployer: Deployer | null = null;
 /** The server's one engine (its supervisor adapter chosen at first use, server/project-services/adapters.ts). */
 export function projectEngine(): ProjectEngine {
   if (!engine) {
-    engine = new ProjectEngine({ driver: new SelectedDriver() });
+    // The restart-limit watch looks at each service unit's start and end, told by its slice's cgroup folder (Linux).
+    engine = new ProjectEngine({ driver: new SelectedDriver(), unitWatch: (h) => sliceUnitWatch({ slice: sliceTree().services, prefix: () => engine!.unitPrefix(), minSystemd: RESTART_PRUNES_SYSTEMD }, h) });
     engine.conformer = conformer(engine);
     const d = (deployer = new Deployer(engine));
     // A deploy that ended may be the digest's to list (§app.project-services/deploy-status).
@@ -64,6 +69,8 @@ export function registerProjectServiceRoutes(app: Hono<any>): void {
     // The merge queue's acts too: only the page takes them (§app.access/your-click), whatever the request says of itself.
     const notPage = (verb === "apply" || pageOnlyMergeVerb(verb)) && (await notPageNorProven(c, raw));
     const r = await projectEngine().run(verb, body, { kind: "operator", ...(fromChat ? { fromChat: true as const } : {}), ...(fromCard ? { fromCard: true as const } : {}), ...(notPage ? { notPage: true } : {}) });
+    // A read that changed something after all (its own word): the next listing is built afresh, as for any write.
+    if (READ_ONLY_VERBS.has(verb) && (r as { changed?: unknown }).changed === true) sessionsChanged();
     return c.json(r, httpStatusOf(r) as 200);
   });
 }

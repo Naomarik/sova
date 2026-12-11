@@ -17,6 +17,7 @@ import { performance } from "node:perf_hooks";
 import { Worker } from "node:worker_threads";
 import type { MonitorStalls } from "../shared/protocol";
 import { ActivityBoard, foldTraces, type FoldedStack, type SampledTrace, type StallEnd, type StallSummary } from "./stall-recorder-core";
+import { noteOpBytes } from "./idle-readout";
 
 const BEAT_MS = 1000;
 const STALL_MS = 2000;
@@ -303,6 +304,7 @@ export function opTrack<T>(name: string, fn: () => T, count?: (result: Awaited<T
 
 /** Note a thing by name and size in bytes: a read, a frame. Only a large one lands in the recent ring, in KB. */
 export function opNote(name: string, bytes: number): void {
+  noteOpBytes(name, bytes);
   if (rec && bytes >= LARGE_BYTES) quietly(() => rec?.board.event(name, ds(), bytes / 1024));
 }
 

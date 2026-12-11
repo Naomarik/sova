@@ -83,12 +83,14 @@ const SESSION_TASK = {
 	none: modelText("session/task-create.md"),
 	screenshot: modelText("session/task-screenshot.md"),
 	description: modelText("session/task-description.md"),
+	pictures: modelText("session/task-pictures.md"),
 };
 /** A rebuild with a layout keeps the page's purpose and content and arranges it as the layout says. */
 const SESSION_TASK_LAYOUT: Record<keyof typeof SESSION_TASK, string> = {
 	none: SESSION_TASK.none,
 	screenshot: modelText("session/task-screenshot-layout.md"),
 	description: modelText("session/task-description-layout.md"),
+	pictures: SESSION_TASK.pictures,
 };
 const SESSION_LAYOUT = modelText("session/layout.md");
 const SESSION_DELIVERY = {
@@ -106,7 +108,10 @@ export interface DesignSessionPromptOptions {
 	direction: string;
 	/** A name from DESIGN_LAYOUTS; absent: the designer arranges its own page. */
 	layout?: string;
-	/** What the first message carries as the page to rebuild: nothing, screenshots, or a text outline (no vision). */
+	/**
+	 * What the first message carries: nothing, the page to rebuild as pictures (a Rebuild screenshot or a found screen
+	 * among them), a text outline of it (no vision), or pictures none of which is a page to rebuild (page images, feel).
+	 */
 	reference: keyof typeof SESSION_TASK;
 	/** `reply` for a model marked no-tool-stream. */
 	delivery: keyof typeof SESSION_DELIVERY;

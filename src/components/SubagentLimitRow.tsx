@@ -9,6 +9,7 @@ import { openProfiles } from "../lib/settings-nav";
 import { useHostScope } from "../lib/host-scope";
 import { announce } from "../lib/ui-state";
 import { Banner } from "./ui";
+import { pollReads } from "../lib/request-gate";
 
 /**
  * The limit row (§chat.subagent-profiles/limit-row): under a turn error that ended on a usage limit,
@@ -53,11 +54,18 @@ export function SubagentLimitRow(props: { path: string; message: string; provide
   createEffect(() => {
     if (!provider() || !listing.error) return;
     let tries = 0;
+    const reads = pollReads();
     const timer = setInterval(() => {
-      if (++tries > 3) return clearInterval(timer);
-      void refetch();
+      if (++tries > 3) {
+        reads.stop();
+        return clearInterval(timer);
+      }
+      void reads.run(async () => refetch());
     }, 1500);
-    onCleanup(() => clearInterval(timer));
+    onCleanup(() => {
+      reads.stop();
+      clearInterval(timer);
+    });
   });
   const [busy, setBusy] = createSignal<string | null>(null);
   const [error, setError] = createSignal<{ title: string; body: string } | null>(null);

@@ -67,6 +67,10 @@ show it:
 - **Inline an icon's SVG.** An `<img>` follows neither `currentColor` nor the theme.
 - **Outside the app, `tokens.css` loads before `fold-ai-dev.css`.** Without it, the components
   render unstyled.
+- **A hand-rolled pill, or a local nudge on a chip, compiles and drifts.** There is one chip:
+  every status pill, tag and count is `.chip`, never a span with its own radius and padding, and
+  no screen gives a chip its own size, padding, `vertical-align` or margin to line it up. If a chip
+  looks off, fix `.chip` (`reference/components/chip.md`).
 
 ## How to use
 
@@ -245,7 +249,10 @@ on-system.
 | `body` | 14.5px | 1.55 | Everything else. |
 | `caption` | 12.5px | 1.45 | Metadata, hints, timestamps. |
 | `mono` | 12.5px | 1.5 | IDs, paths, diffs, counts. |
-| `micro` | 11px | 1.3 | Eyebrow labels and chips only. Never a sentence. |
+| `micro` | 11px | 1.3 | Eyebrow labels only. Never a sentence. |
+
+Chip text is the one size below this scale: 1.5px under `micro`, never below 9.5px, set by
+`.chip` alone (`reference/components/chip.md`).
 
 Sizes are px, not rem: this is a dense product UI, and rem drift across nested containers costs
 more than it buys. **Sizes and weights are the same in both themes** — no per-theme type
@@ -437,7 +444,7 @@ comments): `yes`, `no`, or `partial` with what is missing.
 | Component | Variants | Sizes | Key rule | Ported |
 |---|---|---|---|---|
 | Button | primary, secondary, destructive, ghost, icon, split | sm 36 · md 44 · lg 52 | One primary per view. Destructive outlined, never filled. A split joins an action and its ▾ menu. | partial — no `.button-lg` |
-| Chip | success, warn, error, info, accent, solid, count | one | Status is round. A dot *and* the word — never hue alone. | yes |
+| Chip | success, warn, error, info, accent, solid, count | 16px | Status is round. A dot *and* the word — never hue alone. One chip: every status pill, tag and count uses it, never sized or nudged on its screen. | yes |
 | Input | text, textarea, mono, invalid | md 44 | Label always present; placeholder is never the label. A field is a column unless you say `.field-row`. | partial — no `.field-row`; no `.input-invalid` rule (invalid is styled through `.input[aria-invalid="true"]`, not the class) |
 | Select | select, combobox | md 44 | Options are 44px targets too. | partial — no combobox (`.combobox-list`, `.combobox-option`) |
 | Toggle | checkbox, radio, switch | 18px box / 40px switch | The label row is the target, not the 18px box. | partial — no `.toggle-radio`; Sova's switch adds a mixed state (an indeterminate input: knob halfway, a dash in it) and `.toggle-held` (set but not in force: drawn disabled, still pressable), and draws its track's edge as an inset ring so the knob's 4px inset is exact |

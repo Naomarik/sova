@@ -79,7 +79,11 @@ describe("clean land", () => {
     const b = fx.branch("b", { "b.txt": "b\n" });
     const ea = await h.add({ branch: a.branch });
     const eb = await h.add({ branch: b.branch });
-    assert.equal((await h.view()).waiting.find((x) => x.id === eb.id)?.position ?? 1, (await h.view()).current ? 1 : 2, "b waits its turn in line");
+    // One view: b's place counts only a still waiting ahead of it. Whether a is checking, landing (its run over,
+    // `current` already empty) or done, b is never ahead of a.
+    const line = (await h.view()).waiting;
+    const pos = (id: string) => line.find((x) => x.id === id)?.position;
+    assert.equal(pos(eb.id) ?? 1, pos(ea.id) ? 2 : 1, "b waits its turn in line");
     const la = await h.waitEntry(ea.id, settled);
     const lb = await h.waitEntry(eb.id, settled);
     assert.equal(la.state, "landed");

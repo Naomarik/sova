@@ -11,7 +11,7 @@ export const REPORT_MIN_CHARS = 200;
 const HEADER = /^### (\S+) \((.*)\) — (\S+)(?: · task (\S+))?\s*$/;
 /** Older subagents builds: "Subagent ag_01 (ui-review) finished its task." / "… was killed." */
 const OLD_HEADER = /^Subagent (\S+) \((.*)\) (finished its task|was killed)\.\s*$/;
-/** Either form of the tool's name: a chat on the Slim tools fold form is told `agent_ops transcript`. */
+/** Either form of the tool's name: a main chat (its folded tools) is told `agent_ops transcript`. */
 const TRAILER = /\n?\[Use agent_(?:transcript|ops transcript) for more\.\]\s*$/;
 
 export function isReport(customType: string, text: string): boolean {

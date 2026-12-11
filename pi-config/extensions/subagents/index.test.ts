@@ -7,7 +7,7 @@ import { visibleWidth } from "@earendil-works/pi-tui";
 import { createAgentSession, DefaultResourceLoader, SessionManager, SettingsManager } from "@earendil-works/pi-coding-agent";
 import { fauxAssistantMessage, fauxProvider, fauxToolCall, validateToolArguments } from "@earendil-works/pi-ai";
 import * as os from "node:os";
-import { CLAUDE_CODE_EXTENSION, MARKER_EXTENSION, MODEL_LEVELS_EXTENSION, OWN_MODE_EXTENSION, PROVIDER_LIMITS_EXTENSION, SPEC_CORE_DIR, SPEC_WORKER_EXTENSION, SPEC_HOOK_STATE, MEMBER_EXTENSION, PROJECT_TOOLS_WORKER_EXTENSION, REMOTE_EXTENSION, registerSubagents, boundedText, installedPackageDir, resolveExtensionSource, type SubagentsOptions } from "./index.ts";
+import { CLAUDE_CODE_EXTENSION, MARKER_EXTENSION, MODEL_LEVELS_EXTENSION, OWN_MODE_EXTENSION, PROVIDER_LIMITS_EXTENSION, SPEC_CORE_DIR, SPEC_WORKER_EXTENSION, SPEC_HOOK_STATE, MEMBER_EXTENSION, PROJECT_TOOLS_WORKER_EXTENSION, REMOTE_EXTENSION, registerSubagents, boundedText, installedPackageDir, resolveExtensionSource, isRetiredWebSource, RETIRED_WEB_NOTE, type SubagentsOptions } from "./index.ts";
 import { CLAUDE_PROVIDER_FLAG } from "../claude-code/provider/index.ts";
 import { claudeOffer } from "../claude-code/catalog.ts";
 import { placeholderDir } from "../remote/argv.ts";
@@ -29,6 +29,7 @@ import { WAKE_FOOTER } from "./delivery.ts";
 import { legacyProfile, NO_HELPER_PROFILE_ENV } from "./subagent-profiles.ts";
 import { readTeamDefaults } from "./team-defaults.ts";
 import { slimForms } from "./slim.ts";
+import { RELOOKUP_RULE } from "./policy.ts";
 
 // These tests are about the team machinery: a chat with no helper profile unless its agent dir's default names
 // one (freshAgentDir's "off" names none). Routing tests write their own profile.
@@ -785,6 +786,7 @@ test("model policy disables providers and models for spawns, teams and discovery
 		// Disabled pi model: explicit picks, and the inherited parent model, are rejected with a reason.
 		writePolicy([], ["test/model"]);
 		await assert.rejects(h.call("agent_spawn", { prompt: "explicit", model: "test/model", wake: false }), /test\/model is disabled as a subagent model/);
+		await assert.rejects(h.call("agent_spawn", { prompt: "explicit", model: "test/model", wake: false }), (e: Error) => e.message.includes(RELOOKUP_RULE), "the refusal tells the agent to look the user's name up again");
 		await assert.rejects(h.call("agent_spawn", { prompt: "inherits parent", wake: false }), /test\/model is disabled as a subagent model/);
 
 		// Disabled provider: any model of that provider is rejected, and hidden from discovery.
@@ -801,6 +803,7 @@ test("model policy disables providers and models for spawns, teams and discovery
 		await assert.rejects(h.call("agent_spawn", { prompt: "explicit model", backend: "claude-code", model: "claude-sonnet-5-5", wake: false }), /Backend claude-code is disabled/);
 		writePolicy([], ["claude-code/claude-opus-5-5"]);
 		await assert.rejects(h.call("agent_spawn", { prompt: "opus gone", backend: "claude-code", model: "Claude-Opus-5-5", wake: false }), /claude-opus-5-5 is disabled/i, "the policy matches whatever the case; the catalog id runs");
+		await assert.rejects(h.call("agent_spawn", { prompt: "opus gone", backend: "claude-code", model: "claude-opus-5-5", wake: false }), (e: Error) => e.message.includes(RELOOKUP_RULE));
 		await h.call("agent_spawn", { prompt: "sonnet stays", backend: "claude-code", model: "claude-sonnet-5-5", wake: false });
 		assert.equal(h.workers.at(-1).model, "claude-code-cli/claude-sonnet-5-5");
 		models = await h.call("agent_models", { backend: "claude-code" });
@@ -811,6 +814,11 @@ test("model policy disables providers and models for spawns, teams and discovery
 		await assert.rejects(
 			h.call("team_create", { name: "blocked", objective: "o", members: [{ role: "r", prompt: "p", backend: "claude-code", model: "claude-sonnet-5-5" }] }),
 			/claude-sonnet-5-5 is disabled/,
+		);
+		await assert.rejects(
+			h.call("team_create", { name: "blocked", objective: "o", members: [{ role: "r", prompt: "p", backend: "claude-code", model: "claude-sonnet-5-5" }] }),
+			(e: Error) => e.message.includes(RELOOKUP_RULE),
+			"a team create refused for a member's model carries the same rule",
 		);
 
 		// Nothing but the two allowed controls ever started.
@@ -1736,6 +1744,84 @@ test("kill selectors are exclusive and termination is awaited", async () => {
 	}
 });
 
+test("kill by ids stops every listed worker, merges id with ids, and reports unknown and finished ones without stopping the rest", async () => {
+	const h = harness();
+	try {
+		await h.call("agent_spawn", { prompt: "x", count: 5 });
+		h.workers[3].status = "done";
+		await assert.rejects(h.call("agent_kill", { ids: ["ag_01"], group: "run_01" }), /exactly one of id \(or ids\), group, or all:true/);
+		const r = await h.call("agent_kill", { id: "ag_01", ids: ["ag_02", "ag_99", "ag_01", "ag_04", "nobody"] });
+		assert.deepEqual(h.workers.map((w) => w.status), ["killed", "killed", "running", "done", "running"]);
+		assert.deepEqual(r.details.killed, ["ag_01", "ag_02"]);
+		assert.deepEqual(r.details.alreadyFinished, ["ag_04"]);
+		assert.deepEqual(r.details.unknown.map((u: any) => u.id), ["ag_99", "nobody"]);
+		const text = r.content[0].text as string;
+		assert.match(text, /^ag_01 \(.*\) — killed\nag_02 \(.*\) — killed\nag_04 \(.*\) — already finished \(done\)\nag_99 — unknown: No such subagent: ag_99 \(unavailable\)/);
+		assert.match(text, /\nnobody — unknown: No such subagent: nobody\./);
+		// Every named id unknown: the call fails, naming each; a single unknown id fails with its own error, as before.
+		await assert.rejects(h.call("agent_kill", { ids: ["ag_98", "ag_99"] }), /ag_98 — unknown: No such subagent: ag_98[^]*\nag_99 — unknown: No such subagent: ag_99/);
+		await assert.rejects(h.call("agent_kill", { id: "ag_99" }), /^Error: No such subagent: ag_99 \(unavailable\)/);
+		assert.deepEqual(h.workers.map((w) => w.status), ["killed", "killed", "running", "done", "running"], "no unknown id stopped anything");
+	} finally {
+		await h.close();
+	}
+});
+
+test("kill by ids reports a worker that fails to stop without skipping the others, and fails only when none was stopped", async () => {
+	const h = harness();
+	try {
+		await h.call("agent_spawn", { prompt: "x", count: 4 });
+		const boom = Object.assign(new Error("kill failure"), { name: "KillError" });
+		const kill = h.workers[1].kill;
+		h.workers[1].kill = async () => { throw boom; };
+		const r = await h.call("agent_kill", { ids: ["ag_01", "ag_02", "ag_03"] });
+		assert.deepEqual(h.workers.map((w) => w.status), ["killed", "running", "killed", "running"]);
+		assert.deepEqual(r.details.killed, ["ag_01", "ag_03"]);
+		assert.deepEqual(r.details.failed, [{ id: "ag_02", error: "kill failure" }]);
+		assert.match(r.content[0].text, /\nag_02 — failed to stop: kill failure$/);
+		// A lone failure is its own error, unwrapped; a whole failed call labels each id with its reason.
+		await assert.rejects(h.call("agent_kill", { ids: ["ag_02"] }), (e) => e === boom);
+		await assert.rejects(h.call("agent_kill", { id: "ag_02" }), (e) => e === boom);
+		await assert.rejects(h.call("agent_kill", { ids: ["ag_02", "ag_99"] }), /^Error: ag_02 — failed to stop: kill failure\nag_99 — unknown: No such subagent: ag_99/);
+		h.workers[3].kill = async () => { throw new Error("second failure"); };
+		await assert.rejects(h.call("agent_kill", { ids: ["ag_02", "ag_04"] }), /^Error: ag_02 — failed to stop: kill failure\nag_04 — failed to stop: second failure$/);
+		assert.deepEqual(h.workers.map((w) => w.status), ["killed", "running", "killed", "running"]);
+		// Empty list (only if schema validation is bypassed): a clear refusal, never an empty message.
+		await assert.rejects(h.callRaw("agent_kill", { ids: [] }), /No subagent named/);
+		h.workers[1].kill = h.workers[3].kill = kill; // shutdown stops them
+	} finally {
+		await h.close();
+	}
+});
+
+test("kill by ids stops a worker named by id and by name once, and a single id on an ended worker is reported, not stopped", async () => {
+	const h = harness();
+	try {
+		await h.call("agent_spawn", { prompt: "x", count: 3 });
+		let stops = 0;
+		const kill = h.workers[0].kill;
+		h.workers[0].kill = async function (this: any, ...args: any[]) { stops++; return kill.apply(this, args); };
+		const r = await h.call("agent_kill", { id: "ag_01", ids: [h.workers[0].name] });
+		assert.equal(stops, 1);
+		assert.deepEqual(r.details.killed, ["ag_01"]);
+		assert.equal(r.content[0].text.split("\n").length, 1);
+		// Already ended: reported, no second stop.
+		const again = await h.call("agent_kill", { id: "ag_01" });
+		assert.equal(stops, 1);
+		assert.deepEqual(again.details.killed, []); assert.deepEqual(again.details.alreadyFinished, ["ag_01"]);
+		assert.match(again.content[0].text, /^ag_01 \(.*\) — already finished \(killed\)$/);
+		// A restored worker (no process, resumable) reads as not running, never finished.
+		h.workers[1].status = "restored";
+		h.workers[1].isFinished = () => true;
+		const restored = await h.call("agent_kill", { id: "ag_02" });
+		assert.deepEqual(restored.details.killed, []); assert.deepEqual(restored.details.notRunning, ["ag_02"]);
+		assert.equal(restored.details.alreadyFinished, undefined, "a restored worker is never listed as already finished");
+		assert.match(restored.content[0].text, /^ag_02 \(.*\) — not running \(restored\)$/);
+	} finally {
+		await h.close();
+	}
+});
+
 test("shutdown awaits children and suppresses late notifications", async () => {
 	const h = harness();
 	await h.call("agent_spawn", { prompt: "x" });
@@ -1952,6 +2038,30 @@ test("child extensions: uninstalled remote sources and missing paths fail, this 
 			/do not nest/,
 		);
 		assert.equal(h.workers.length, 1);
+	} finally {
+		await h.close();
+	}
+});
+
+test("the retired pi-web-access add-on, named by a spawn or a team member, is left out with a note: never loaded, never a failure", async () => {
+	for (const source of ["npm:pi-web-access", "npm:pi-web-access@0.10.2", " npm:pi-web-access ", "/home/u/.pi/agent/npm/node_modules/pi-web-access", "/x/pi-web-access/"])
+		assert.equal(isRetiredWebSource(source), true, source);
+	for (const source of ["npm:pi-web-access-extra", "npm:@scope/pi-web-access", "./pi-web-access.ts", "npm:other"]) assert.equal(isRetiredWebSource(source), false, source);
+	const h = harness();
+	try {
+		const own = path.join(path.dirname(new URL(import.meta.url).pathname), "..", "explain", "prompt.ts");
+		const r = await h.call("agent_spawn", { agents: [{ prompt: "alone", extensions: ["npm:pi-web-access"] }, { prompt: "beside", extensions: ["npm:pi-web-access@1.0.0", own] }] });
+		assert.match(r.content[0].text, new RegExp(RETIRED_WEB_NOTE.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+		const [alone, beside] = h.workers.slice(-2);
+		assert.equal(alone.extensions.some((e: string) => e.includes("pi-web-access")), false);
+		assert.equal(beside.extensions.some((e: string) => e.includes("pi-web-access")), false);
+		assert.ok(beside.extensions.includes(own), "the other sources still load");
+		// Nothing of it is kept for a resume either.
+		const plain = await h.call("agent_spawn", { prompt: "plain" });
+		assert.doesNotMatch(plain.content[0].text, /pi-web-access/);
+		const team = await h.call("team_create", { name: "Web", objective: "o", members: [{ role: "reader", prompt: "p", extensions: ["npm:pi-web-access"] }] });
+		assert.ok(team.content[0].text.includes(RETIRED_WEB_NOTE));
+		assert.equal(h.workers.some((w: { extensions: string[] }) => w.extensions.some((e) => e.includes("pi-web-access"))), false);
 	} finally {
 		await h.close();
 	}
@@ -3681,21 +3791,26 @@ test("team defaults pick the fallback when the primary cannot run, else the chat
 	const p = coordinatedHarness({ ...DEFAULTS_FILE, monitor: { ...DEFAULTS_FILE.monitor, fallback: { backend: "pi", model: "test/model" } } });
 	try {
 		const r2 = await registerAgain(p, policyFile);
-		assert.match(r2, /Sova added the monitor "monitor" on pi\/test\/model \(fallback; primary claude-code\/claude-haiku-4-5\/medium refused: .*claude-haiku-4-5/);
+		assert.match(r2, /Sova added the monitor "monitor" on pi\/test\/model \(fallback; its primary is turned off for subagents in the user's model settings\)/);
+		assert.doesNotMatch(r2, /claude-haiku-4-5/, "a turned-off primary is never named to the agent");
 	} finally { await p.cleanup(); }
 	// The policy refuses the chat's own model too: the team is refused as members on that model would be.
 	fs.writeFileSync(policyFile, JSON.stringify({ version: 1, disabledProviders: [], disabledModels: ["test/model"] }));
 	const own = coordinatedHarness();
 	try {
 		const refused = await registerAgain(own, policyFile).then(() => "", (e: Error) => e.message);
-		assert.match(refused, /test\/model/, "the policy's own denial of the chat's model");
+		// The profile routes the member's kind to that model: refused by the kind's route, which never names a turned-off model.
+		assert.match(refused, /^Team not created: dev's kind Routine implementation can't run here \(its primary is turned off for subagents in the user's model settings; fallback: no fallback is set\)\. Ask the user/, "the policy's own denial of the chat's model");
+		assert.doesNotMatch(refused, /test\/model/, "a turned-off model is never named in a profile's route");
 		assert.doesNotMatch(refused, /Sova added/);
 		assert.equal(own.appended.filter((e) => e.customType === "subagents-team-v1").length, 0);
 		const member = await (async () => {
 			const m = harness(eventBus(), { mailboxRoot: path.join(own.root, "mail3"), agentDir: own.agentDir, policyFile, setTimer: (() => ({})) as any });
 			try { return await m.call("agent_spawn", { prompt: "p" }).then(() => "", (e: Error) => e.message); } finally { await m.close(); }
 		})();
-		assert.ok(member && refused.includes(member.replace(/^Error: /, "").split("\n")[0].replace(/\.$/, "")), `refused with a member's own denial: ${member} / ${refused}`);
+		// A worker spawned on that model itself is refused with the spawn refusal: its name and the look-it-up-again rule.
+		assert.match(member, /test\/model is disabled as a subagent model by user settings\./);
+		assert.ok(member.includes(RELOOKUP_RULE), member);
 	} finally { await own.cleanup(); fs.rmSync(policyDir, { recursive: true, force: true }); }
 });
 
@@ -4627,11 +4742,37 @@ test("member kinds: a denial the model settings word as a sentence reads as one 
 	try {
 		const created = (await h.callRaw("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build", kind: "routine" }] })).content[0].text;
 		const line = created.split("\n").find((l: string) => l.startsWith("dev: "));
-		assert.match(line, /^dev: Routine implementation on pi\/test\/model\/medium \(fallback; primary pi\/test\/fast\/low can't run: [^\n]*agent_models lists the allowed ones; subagent profile "Claude"\)\.$/);
+		// A turned-off primary is never named to the agent: its rule alone.
+		assert.match(line, /^dev: Routine implementation on pi\/test\/model\/medium \(fallback; its primary is turned off for subagents in the user's model settings; subagent profile "Claude"\)\.$/);
 		assert.doesNotMatch(created, /\.;/);
+		assert.doesNotMatch(created, /test\/fast/, "the turned-off model is never named");
 		h.setRoutes({ complex: { primary: { backend: "pi", model: "test/fast", effort: "high" }, fallback: null } });
 		const refused = await h.callRaw("team_add", { team: "Crew", members: [{ role: "hard", prompt: "p", kind: "complex" }] }).then(() => "", (e: Error) => e.message);
-		assert.match(refused, /^Members not added: hard's kind Complex implementation can't run here \(primary pi\/test\/fast\/high: [^\n]*agent_models lists the allowed ones; fallback: no fallback is set\)\. Ask the user/);
+		assert.match(refused, /^Members not added: hard's kind Complex implementation can't run here \(its primary is turned off for subagents in the user's model settings; fallback: no fallback is set\)\. Ask the user/);
+		assert.doesNotMatch(refused, /test\/fast/);
+		// A turned-off fallback reads as none: the kind on its primary says no fallback, and with the primary out too it is refused as if none were set.
+		h.setRoutes({ complex: { primary: { backend: "pi", model: "test/nope", effort: "high" }, fallback: { backend: "pi", model: "test/fast", effort: "high" } } });
+		const noFallback = await h.callRaw("team_add", { team: "Crew", members: [{ role: "hard", prompt: "p", kind: "complex" }] }).then(() => "", (e: Error) => e.message);
+		assert.match(noFallback, /^Members not added: hard's kind Complex implementation can't run here \(primary pi\/test\/nope\/high: unknown model test\/nope in this session's registry; fallback: no fallback is set\)\. Ask the user/);
+		assert.doesNotMatch(noFallback, /test\/fast/);
+	} finally { await h.cleanup(); fs.rmSync(policyDir, { recursive: true, force: true }); }
+});
+
+test("the /team planning text never names a model the user's settings turned off: a primary by its rule, a fallback as none", async () => {
+	const policyDir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagents-plan-policy-"));
+	const policyFile = path.join(policyDir, "policy.json");
+	// Routine's primary and every test/model fallback off; the monitor's primary (no fallback) off.
+	fs.writeFileSync(policyFile, JSON.stringify({ version: 1, disabledProviders: [], disabledModels: ["test/fast", "test/model", "claude-code/claude-haiku-4-5"] }));
+	const h = await kindsHarness({}, policyFile);
+	try {
+		await h.commands.get("team").handler("ship the parser", h.ctx);
+		const text: string = h.messages.at(-1)[0].content;
+		assert.match(text, /the monitor "monitor" on this chat's own model \(its primary is turned off for subagents in the user's model settings, and no fallback is set\)/);
+		assert.match(text, /the coordinator "coordinator" on claude-code\/claude-opus-5-5\/medium and/, "an allowed primary is named as before");
+		assert.match(text, /^ {2}- routine \(Routine implementation\): its primary is turned off for subagents in the user's model settings, no fallback$/m);
+		assert.match(text, /^ {2}- investigation \(Investigation\): pi\/test\/look\/low, no fallback; told not to edit$/m, "a turned-off fallback reads as none");
+		assert.match(text, /^ {2}- complex \(Complex implementation\): pi\/test\/deep\/xhigh, no fallback$/m);
+		for (const off of ["test/fast", "test/model", "claude-haiku-4-5"]) assert.ok(!text.includes(off), `the planning text names ${off}`);
 	} finally { await h.cleanup(); fs.rmSync(policyDir, { recursive: true, force: true }); }
 });
 
@@ -5918,8 +6059,8 @@ const FALLBACK_FILE = {
 	monitor: { ...DEFAULTS_FILE.monitor, primary: MONITOR_PRIMARY, fallback: { backend: "claude-code", model: "claude-sonnet-5-5", effort: "low" } },
 };
 /** A coordinated harness whose registry also knows the Ollama model the monitor's primary names. */
-function fallbackHarness(file: unknown = FALLBACK_FILE) {
-	const h = coordinatedHarness(file);
+function fallbackHarness(file: unknown = FALLBACK_FILE, policyFile?: string) {
+	const h = coordinatedHarness(file, policyFile ? { policyFile } : {});
 	h.ctx.modelRegistry.find = (p: string, m: string) => ((p === "test" && m === "model") || (p === "ollama-cloud" && m === "deepseek-v4.1-flash") ? { provider: p, id: m } : undefined);
 	return h;
 }
@@ -6039,6 +6180,25 @@ test("runtime fallback: with no fallback the dead monitor is stopped and said on
 		await h.tick(60);
 		assert.equal(notices().length, 2, "once per member");
 	} finally { await h.cleanup(); }
+});
+
+test("runtime fallback: a fallback the user's settings turned off is never named; the dead monitor is stopped as with none", async () => {
+	const policyDir = fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagents-failover-policy-"));
+	const policyFile = path.join(policyDir, "policy.json");
+	fs.writeFileSync(policyFile, JSON.stringify({ version: 1, disabledProviders: [], disabledModels: ["claude-code/claude-sonnet-5-5"] }));
+	const h = fallbackHarness(FALLBACK_FILE, policyFile);
+	try {
+		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build" }] });
+		const monitor = h.worker("ag_03");
+		failTurn(monitor, OLLAMA_MONTHLY);
+		await waitFor(() => monitor.status === "killed", "the monitor stopped");
+		await h.tick(60);
+		const body = at(itemsOf(h, "ag_01"), 0).body;
+		assert.match(body, /Monitor monitor \(ag_03\) in team_01 stopped: its primary pi\/ollama-cloud\/deepseek-v4\.1-flash\/low hit its monthly usage limit \(429: .*\), and its fallback is turned off for subagents in the user's model settings\./);
+		const notice: string = (at(h.parentMessages("team-notice"), 0) as any[])[0].content;
+		for (const text of [body, notice]) assert.ok(!text.includes("claude-sonnet-5-5"), `the turned-off fallback is never named: ${text}`);
+		assert.equal(h.workers.length + h.created.length, 3, "nothing started on it");
+	} finally { await h.cleanup(); fs.rmSync(policyDir, { recursive: true, force: true }); }
 });
 
 test("runtime fallback: a team with all 24 seats taken still gets the successor", async () => {

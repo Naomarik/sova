@@ -11,12 +11,15 @@ const E = "ep1";
 const hello = (version: number, epoch = E): SessionFeedMessage => ({ type: "rows_hello", epoch, version });
 const delta = (from: number, upsert: SessionSummary[], remove: string[] = [], epoch = E): SessionFeedMessage => ({ type: "rows", epoch, from, to: from + 1, upsert, remove });
 const marks: SessionFeedMessage = { type: "marks", full: true, sessions: [] };
+/** The running-requests count the server sends the moment a socket connects, before the feed's hello. */
+const inflight: SessionFeedMessage = { type: "llm_inflight", inflight: { count: 0, approximate: 0, partial: false, gaps: [] } };
 
 function make() {
   const published: SessionSummary[][] = [];
   let refetches = 0;
-  const lr = new ListRows({ refetch: () => refetches++, publish: (r) => published.push(r) });
-  return { lr, published, refetches: () => refetches };
+  let restarts = 0;
+  const lr = new ListRows({ refetch: () => refetches++, publish: (r) => published.push(r), restartedDuringRead: () => restarts++ });
+  return { lr, published, refetches: () => refetches, restarts: () => restarts };
 }
 
 /** A tab that read the list at version 0 and opened its socket at version 0. */
@@ -212,4 +215,185 @@ test("a lost rows_hello seen first as a rows_check re-reads too; reads without a
   const asked = u.refetches();
   u.lr.message(delta(0, [row("b", 2)]));
   assert.equal(u.refetches(), asked, "no read loop once reads proved unversioned");
+});
+
+describe("ListRows holding the open scope (scope=open)", () => {
+  /** A tab whose first read was the open scope at version 0. */
+  function openSynced(rows: SessionSummary[]) {
+    const held: number[] = [];
+    const published: SessionSummary[][] = [];
+    let refetches = 0;
+    const lr = new ListRows({ refetch: () => refetches++, publish: (r) => published.push(r), heldBack: (n) => held.push(n) });
+    lr.fetchStarted();
+    lr.socketOpened();
+    lr.message(hello(0));
+    lr.snapshot(rows, { epoch: E, version: 0 }, "open");
+    return { lr, held, published, refetches: () => refetches };
+  }
+
+  test("an upsert out of the scope (archived now, or a helper's own session) leaves the rows held; one in it joins; a remove of a path not held is nothing", () => {
+    const a = row("a", 1);
+    const t = openSynced([a]);
+    assert.equal(t.lr.held, "open");
+    t.lr.message(delta(0, [row("a", 3, { archived: true })]));
+    assert.deepEqual(t.published.at(-1)!.map((s) => s.id), []);
+    t.lr.message(delta(1, [row("w", 4, { workerSession: true, origin: "external" })]));
+    assert.deepEqual(t.published.at(-1)!.map((s) => s.id), []);
+    t.lr.message(delta(2, [row("live", 5, { archived: true, live: { pid: 1 } as never })]));
+    assert.deepEqual(t.published.at(-1)!.map((s) => s.id), ["live"], "a live archived row stays on top, so it is held");
+    t.lr.message(delta(3, [], ["/s/gone.jsonl"]));
+    assert.deepEqual(t.published.at(-1)!.map((s) => s.id), ["live"]);
+    assert.equal(t.refetches(), 0);
+  });
+
+  test("a frame's archived count is what the scope leaves out at its version", () => {
+    const t = openSynced([row("a", 1)]);
+    t.lr.message({ ...delta(0, [row("a", 3, { archived: true })]), archived: 7 } as SessionFeedMessage);
+    assert.deepEqual(t.held, [7]);
+  });
+
+  test("rows_check compares the open digest; a server without one isn't checked; the full digest is not the open scope's", () => {
+    const rows = [row("a", 1), row("b", 2)];
+    const t = openSynced(rows);
+    t.lr.message({ type: "rows_check", epoch: E, version: 0, digest: "whole-list-digest", open: rowsDigest(rows), archived: 3 });
+    assert.equal(t.refetches(), 0);
+    assert.deepEqual(t.held, [3]);
+    t.lr.message({ type: "rows_check", epoch: E, version: 0, digest: "whole-list-digest" });
+    assert.equal(t.refetches(), 0, "no open digest: nothing to compare");
+    t.lr.message({ type: "rows_check", epoch: E, version: 0, digest: rowsDigest(rows), open: rowsDigest([rows[0]!]) });
+    assert.equal(t.refetches(), 1, "the open digest differs: re-read");
+  });
+
+  test("a full read replaces the open scope; an older full read crossing a newer open one still asks for the rows it owes", () => {
+    const t = openSynced([row("a", 1)]);
+    t.lr.message(delta(0, [row("b", 2)]));
+    t.lr.fetchStarted();
+    t.lr.snapshot([row("a", 1), row("z", 0, { archived: true })], { epoch: E, version: 0 }, "all");
+    assert.equal(t.lr.held, "open", "the older read stands down");
+    assert.equal(t.refetches(), 1);
+    t.lr.fetchStarted();
+    t.lr.snapshot([row("a", 1), row("b", 2), row("z", 0, { archived: true })], { epoch: E, version: 1 }, "all");
+    assert.equal(t.lr.held, "all");
+    t.lr.message(delta(1, [row("a", 3, { archived: true })]));
+    assert.deepEqual(t.published.at(-1)!.map((s) => s.id).sort(), ["a", "b", "z"], "holding every row, an archived upsert stays");
+  });
+});
+
+describe("ListRows after a server start: the saved list first, then the check", () => {
+  test("a saved answer is held and followed: the check's rows frame updates only the changed rows, and its rows_check ends provisional", () => {
+    const a = row("a", 1);
+    const b = row("b", 2);
+    const t = make();
+    t.lr.fetchStarted();
+    t.lr.socketOpened();
+    t.lr.message(hello(5)); // the feed's base is the saved list, under the start's epoch
+    const shown = t.lr.snapshot([b, a], { epoch: E, version: 5 }, "all", true);
+    assert.deepEqual(shown.map((s) => s.id), ["b", "a"]);
+    assert.equal(t.lr.provisional, true);
+    assert.equal(t.refetches(), 0, "a saved answer at the feed's version needs no read");
+    // The check: "a" changed while Sova was down.
+    t.lr.message(delta(5, [row("a", 3)]));
+    assert.deepEqual(t.published.at(-1)!.map((s) => s.id), ["a", "b"]);
+    assert.equal(t.published.at(-1)![1], b, "an unchanged row keeps its identity");
+    assert.equal(t.lr.provisional, true);
+    const rows = t.published.at(-1)!;
+    t.lr.message({ type: "rows_check", epoch: E, version: 6, digest: rowsDigest(rows) });
+    assert.equal(t.lr.provisional, false);
+    assert.equal(t.refetches(), 0);
+  });
+
+  test("a check too big for a frame (list_changed) re-reads, and the read's answer (not saved) ends provisional", () => {
+    const t = make();
+    t.lr.fetchStarted();
+    t.lr.socketOpened();
+    t.lr.message(hello(5));
+    t.lr.snapshot([row("a", 1)], { epoch: E, version: 5 }, "all", true);
+    t.lr.message({ type: "list_changed" });
+    assert.equal(t.refetches(), 1);
+    assert.equal(t.lr.provisional, true);
+    t.lr.fetchStarted();
+    t.lr.snapshot([row("a", 1), row("z", 9)], { epoch: E, version: 6 });
+    assert.equal(t.lr.provisional, false);
+  });
+
+  test("no rows socket: a saved answer stays provisional until a later read lands (the caller's safety net)", () => {
+    const t = make();
+    t.lr.fetchStarted();
+    t.lr.snapshot([row("a", 1)], { epoch: E, version: 5 }, "all", true);
+    assert.equal(t.lr.provisional, true);
+    t.lr.message({ type: "list_changed" }); // legacy: left to the caller
+    assert.equal(t.lr.provisional, true);
+    t.lr.fetchStarted();
+    t.lr.snapshot([row("a", 1)], { epoch: E, version: 6 });
+    assert.equal(t.lr.provisional, false);
+  });
+});
+
+test("a window holding a list sees a server start as a hello of another epoch: restarted, until the next read lands", () => {
+  const t = synced([row("a", 1)]);
+  assert.equal(t.lr.restarted, false);
+  t.lr.socketClosed();
+  t.lr.socketOpened();
+  t.lr.message(hello(0)); // same epoch: a reconnect, not a start
+  assert.equal(t.lr.restarted, false);
+  t.lr.socketClosed();
+  t.lr.socketOpened();
+  t.lr.message(hello(7, "ep2"));
+  assert.equal(t.lr.restarted, true);
+  assert.equal(t.refetches(), 1);
+  t.lr.fetchStarted();
+  t.lr.snapshot([row("a", 1), row("b", 2)], { epoch: "ep2", version: 7 }, "all", true);
+  assert.equal(t.lr.restarted, false);
+  assert.equal(t.lr.provisional, true, "a saved answer after a start is provisional though rows were held");
+});
+
+test("a frame that isn't the list's before rows_hello (the running-requests count, sent on connect) leaves the socket's kind open", () => {
+  const t = make();
+  t.lr.fetchStarted();
+  t.lr.snapshot([row("a", 1)], { epoch: E, version: 0 });
+  t.lr.socketOpened();
+  assert.equal(t.lr.message(inflight), false);
+  assert.equal(t.lr.message(hello(0)), true);
+  assert.equal(t.lr.following, true);
+  // The next delta follows on: no read.
+  t.lr.message(delta(0, [row("b", 2)]));
+  assert.deepEqual(t.published.at(-1)!.map((s) => s.id), ["b", "a"]);
+  assert.equal(t.refetches(), 0);
+});
+
+test("a server start seen after the running-requests count still marks the next read as a first read", () => {
+  const t = synced([row("a", 1)]);
+  t.lr.socketClosed();
+  t.lr.socketOpened();
+  t.lr.message(inflight);
+  t.lr.message(hello(4, "ep2"));
+  assert.equal(t.lr.restarted, true);
+  assert.equal(t.refetches(), 1);
+});
+
+test("a reconnect's read sent before the hello names a server start: the host is told, so it sends that read as a first read", () => {
+  const t = synced([row("a", 1)]);
+  t.lr.socketClosed();
+  t.lr.socketOpened();
+  t.lr.fetchStarted(); // the reconnect's read (again=1), out before the hello
+  t.lr.message(hello(0)); // same epoch: no start
+  assert.equal(t.restarts(), 0);
+  t.lr.socketClosed();
+  t.lr.socketOpened();
+  t.lr.message(hello(3, "ep2"));
+  assert.equal(t.restarts(), 1);
+  assert.equal(t.lr.restarted, true);
+  assert.equal(t.refetches(), 0, "a read is out: the host replaces it, nothing more is asked");
+});
+
+test("a first read answered before any socket joined is at an epoch the first hello replaces: no server start, the re-read says again", () => {
+  const t = make();
+  t.lr.fetchStarted();
+  t.lr.snapshot([row("a", 1)], { epoch: "before-listeners", version: 0 }, "open", false);
+  t.lr.socketOpened();
+  t.lr.message(inflight);
+  t.lr.message(hello(0));
+  assert.equal(t.lr.restarted, false);
+  assert.equal(t.restarts(), 0);
+  assert.equal(t.refetches(), 1);
 });

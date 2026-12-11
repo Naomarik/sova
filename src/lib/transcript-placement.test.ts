@@ -76,6 +76,23 @@ test("a card raised from outside stands after its entry's rows, by its time when
   assert.equal(placeOutsideCards(rows, [], row), rows, "no card: the same list");
 });
 
+test("cards raised at one point with a rank stand in rank order among their own places; the others keep theirs", async () => {
+  const { placeOutsideCards } = await import("./transcript-placement");
+  const rows = [{ id: "e1", at: "2026-01-01T00:00:01Z" }, { id: "e2", at: "2026-01-01T00:00:05Z" }];
+  const row = (c: { id: string }) => ({ id: `card:${c.id}` });
+  const rank: Record<string, number | null> = { a: 3, b: null, c: 2, d: 0, late: 1 };
+  const cards = [
+    { id: "a", at: "2026-01-01T00:00:02Z", after: "e1" },
+    { id: "b", at: "2026-01-01T00:00:02.1Z", after: "e1" },
+    { id: "c", at: "2026-01-01T00:00:02.2Z", after: "e1" },
+    { id: "d", at: "2026-01-01T00:00:02.3Z", after: "e1" },
+    { id: "late", at: "2026-01-01T00:00:06Z", after: "e2" },
+  ];
+  const ids = placeOutsideCards(rows, cards, row, (c) => rank[c.id] ?? null).map((r) => r.id);
+  assert.deepEqual(ids, ["e1", "card:d", "card:b", "card:c", "card:a", "e2", "card:late"], "ranked ones sorted among their own places, never past another point");
+  assert.deepEqual(placeOutsideCards(rows, cards, row).map((r) => r.id), ["e1", "card:a", "card:b", "card:c", "card:d", "e2", "card:late"], "no rank: the order they were raised");
+});
+
 test("a card row matches the card kind; a follow card's revisions share a key and only the newest draws whole", () => {
   const card = (id: string, rev: number, key = "k") => ({ id, type: "project.plan", title: "Plan", draws: "checklist", answerMode: "at-once", placement: "follow", key, revision: rev, data: { title: "P", items: [{ text: "a", done: false }] }, at: "2026-01-01T00:00:00Z", by: { kind: "script" }, after: null, state: "open" });
   const items = [

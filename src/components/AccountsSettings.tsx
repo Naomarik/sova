@@ -15,8 +15,9 @@ import {
   startClaudeLogin,
 } from "../lib/api";
 import { type AccountGroup, accountGroups, addedText, type LoginFacts, loginName, moveAccount, moveLogin, sharedQuotaText } from "../lib/claude-login-groups";
-import { holderChip, movingText, poolActions, usageText } from "../lib/claude-pool";
+import { accountUsage, holderChip, movingText, poolActions } from "../lib/claude-pool";
 import { stampTime } from "../lib/format";
+import { closeSettings } from "../lib/settings-nav";
 import { LOGIN_NAME_RULE } from "../../shared/account-limits";
 import { problemOf } from "../../shared/form-rules";
 import { Select, TextField, Toggle } from "./form";
@@ -291,12 +292,6 @@ interface LoginActions {
   usedBy?: Record<string, string[]>;
 }
 
-/** "5h 42% · weekly 18%" of the account's latest published reading (its logins share one quota). */
-function accountUsage(logins: readonly ClaudePoolLogin[]): string | undefined {
-  const latest = logins.filter((l) => usageText(l)).sort((a, b) => b.usage!.at - a.usage!.at)[0];
-  return latest ? usageText(latest) : undefined;
-}
-
 /**
  * The pool (§app.claude-logins/pool, mesh on): every login of every device, one block per
  * account, each login with where it is (this device, another, Free, Stuck), its pin, and the
@@ -308,6 +303,10 @@ function PoolLogins(props: LoginActions & {
   onSignIn: (id: string) => void;
 }) {
   const deviceLabel = (id: string) => props.pool.devices.find((d) => d.id === id)?.label ?? id;
+  // A minute clock: a usage figure goes when its window resets, a return request when it expires, with the page left open.
+  const [now, setNow] = createSignal(Date.now());
+  const tick = setInterval(() => setNow(Date.now()), 60_000);
+  onCleanup(() => clearInterval(tick));
   const groups = (): AccountGroup<ClaudePoolLogin>[] => accountGroups(props.pool.logins, loginFacts);
   const order = (ids: string[] | null) => {
     if (ids) props.act("order", () => putClaudePoolOrder(ids));
@@ -362,7 +361,7 @@ function PoolLogins(props: LoginActions & {
                 index={gi()}
                 total={groups().length}
                 busy={props.busy}
-                usage={accountUsage(group.logins)}
+                usage={accountUsage(group.logins, now())}
                 onMove={(by) => order(moveAccount(groups(), gi(), by, loginFacts))}
               >
                 <For each={group.logins}>
@@ -410,6 +409,19 @@ function PoolLogins(props: LoginActions & {
                                 onClick={() => props.act(`return-${l.id}`, () => returnClaudePoolLogin(l.id))}
                               >
                                 Return
+                              </button>
+                            </Show>
+                            <Show when={acts().openMesh}>
+                              <button
+                                type="button"
+                                class="button button-sm"
+                                title={`The Mesh page, where ${deviceLabel(l.holder.device)}'s Sync logins switch is.`}
+                                onClick={() => {
+                                  closeSettings();
+                                  location.hash = "#/mesh";
+                                }}
+                              >
+                                Open Mesh
                               </button>
                             </Show>
                             <Show when={acts().signIn}>

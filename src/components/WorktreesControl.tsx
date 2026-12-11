@@ -2,13 +2,15 @@ import { createMemo, createSignal, onCleanup, Show } from "solid-js";
 import { keyChatPath } from "../commands/app-keys";
 import { controlWords, queueRow, rowsSummary } from "../lib/merge-queue";
 import { bindKey, withKey } from "../commands/keys";
+import { openWorktreesWindow } from "../lib/worktree-looks";
 import { Icon } from "./ui";
 import { WorktreesModal, type QueueWorktree } from "./WorktreesModal";
 
 /**
  * The composer status row's worktrees control, just left of "N inputs": a branch icon, a dot when
- * something is ready, needs a fix or waits for you, and the one most useful fact ("2 ready"). It opens
- * the Worktrees modal. Hidden while the chat tracks none.
+ * something is ready, needs a fix or waits for you, and the one most useful fact ("2 ready"). When every
+ * branch has landed, the green double check in place of the branch icon and "N landed". It opens the
+ * Worktrees modal. Hidden while the chat tracks none.
  */
 export function WorktreesControl(props: { rows: QueueWorktree[]; title: string; class?: string; onChanged?(): void; sessionPath?: string; cwd?: string }) {
   const [open, setOpen] = createSignal(false);
@@ -21,10 +23,12 @@ export function WorktreesControl(props: { rows: QueueWorktree[]; title: string; 
   onCleanup(
     bindKey("chat.worktrees", () => {
       if (!props.sessionPath || props.sessionPath !== keyChatPath() || !words()) return false;
-      setOpen(true);
+      openWorktreesWindow(setOpen, props.onChanged);
       return true;
     }),
   );
+  /** Its name: its words, then the breakdown when it says more ("11 landed (8 landed · 3 merged)"). */
+  const said = (text: string) => (summary() === text ? text : `${text} (${summary()})`);
   return (
     <Show when={words()}>
       {(c) => (
@@ -34,11 +38,13 @@ export function WorktreesControl(props: { rows: QueueWorktree[]; title: string; 
             class={`run-status-link run-status-worktrees${props.class ? ` ${props.class}` : ""}`}
             aria-haspopup="dialog"
             aria-expanded={open() ? "true" : "false"}
-            aria-label={`Worktrees: ${summary()}`}
-            title={withKey(`This chat's worktrees: ${summary()}`, "chat.worktrees")}
-            onClick={() => setOpen(true)}
+            aria-label={`Worktrees: ${c().landed ? said(c().text) : summary()}`}
+            title={withKey(`This chat's worktrees: ${c().landed ? said(c().text) : summary()}`, "chat.worktrees")}
+            onClick={() => openWorktreesWindow(setOpen, props.onChanged)}
           >
-            <Icon name="branch" small />
+            <Show when={c().landed} fallback={<Icon name="branch" small />}>
+              <Icon name="check-double" small class="wt-landed-mark" />
+            </Show>
             <Show when={c().dot}>{(d) => <span class={`wt-dot wt-dot-${d()}`} aria-hidden="true" />}</Show>
             {/* Narrow, the count alone; the words stay in its name. */}
             <span class="text-num run-status-wide">{c().text}</span>

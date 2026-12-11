@@ -15,7 +15,7 @@ process.env.PI_CODING_AGENT_DIR = agentDir; // before the modules below compute 
 const sessionsDir = join(agentDir, "sessions", "--tmp-worktrees-test--");
 mkdirSync(sessionsDir, { recursive: true });
 
-const { WorktreeInsights, execGit, pickBase, sumNumstat, worktreeStamp, driverStamp, shellWords, MAX_CACHED, dependencyWork } = await import("./worktrees");
+const { WorktreeInsights, execGit, pickBase, sumNumstat, worktreeStamp, gitInputsStamp, driverStamp, shellWords, MAX_CACHED, dependencyWork, layoutWork } = await import("./worktrees");
 type Runner = typeof execGit;
 
 const ENV = { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
@@ -789,6 +789,50 @@ test("worktreeStamp: an untracked file leaves it; add, commit and a branch switc
   assert.equal(worktreeStamp(plain), null);
   git(r, "worktree", "remove", "--force", wt);
   assert.equal(worktreeStamp(wt), "gone");
+});
+
+test("a linked worktree's layout: its .git file is read again only when it changes, and the answer follows it", () => {
+  const r = repo("layout");
+  const wt = feature(r, "feat-layout", ["x"]);
+  const settled = dependencyWork.settledMs;
+  dependencyWork.settledMs = -60_000; // every file here counts as settled
+  try {
+    const first = worktreeStamp(wt);
+    assert.ok(first && first !== "gone");
+    const reads = layoutWork.reads;
+    assert.equal(worktreeStamp(wt), first);
+    assert.equal(worktreeStamp(wt), first);
+    assert.equal(layoutWork.reads, reads, "nothing moved: the .git file's stat stands, no read");
+    const dotGit = join(wt, ".git");
+    const text = readFileSync(dotGit, "utf8");
+    writeFileSync(dotGit, "not a gitdir line\n");
+    assert.equal(worktreeStamp(wt), null, "a .git file rewritten is read again: its answer follows it");
+    writeFileSync(dotGit, text);
+    assert.equal(worktreeStamp(wt), first, "written back, it names the worktree again");
+    assert.ok(layoutWork.reads > reads);
+    git(r, "worktree", "remove", "--force", wt);
+    assert.equal(worktreeStamp(wt), "gone");
+  } finally {
+    dependencyWork.settledMs = settled;
+  }
+});
+
+test("gitInputsStamp: one pass's shared reads give each tree its own answer; the next pass sees a base move", () => {
+  const r = repo("inputs");
+  const a = feature(r, "feat-in-a", ["a"]);
+  const b = feature(r, "feat-in-b", ["b"]);
+  const alone = [gitInputsStamp(a, "master"), gitInputsStamp(b, "master")];
+  const pass = new Map<string, unknown>();
+  assert.deepEqual([gitInputsStamp(a, "master", pass), gitInputsStamp(b, "master", pass)], alone, "shared reads, same answers");
+  assert.notEqual(alone[0], alone[1]);
+  writeFileSync(join(r, "c.txt"), "c\n");
+  git(r, "add", "c.txt");
+  git(r, "commit", "-q", "-m", "base moves");
+  assert.equal(gitInputsStamp(a, "master", pass), alone[0], "within the pass its stamps are as old as the pass");
+  const next = new Map<string, unknown>();
+  assert.notEqual(gitInputsStamp(a, "master", next), alone[0], "the next pass sees master move");
+  assert.notEqual(gitInputsStamp(b, "master", next), alone[1]);
+  assert.equal(gitInputsStamp(a, "master"), gitInputsStamp(a, "master", next));
 });
 
 /** A repository whose a.txt conflicts between master and `name`, merged through driver `drv`. */

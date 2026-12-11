@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { backgroundJobRefusal } from "../shared/antigravity";
 import { appendFileSync, chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import type { OutreachPatch } from "../shared/outreach";
@@ -276,7 +277,11 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
   memory: {
     files: () => [memoryFile()],
     read: () => memorySettingsInfo().settings,
-    check: (v) => errorOf(parseMemorySettings(v)),
+    check: (v) => {
+      const parsed = parseMemorySettings(v);
+      if ("error" in parsed) return parsed.error;
+      return backgroundJobRefusal(parsed.summarizer.primary, "Memory summarizer primary") ?? backgroundJobRefusal(parsed.summarizer.fallback, "Memory summarizer fallback");
+    },
     write: async (v) => errorOf(await putMemorySettings(v, sources())),
   },
   "summaries.model": {
@@ -335,7 +340,10 @@ export const SOVA_ADAPTERS: Record<SovaSettingId, Adapter> = {
   decisions: {
     files: () => [decisionsFile()],
     read: () => readDecisionSettings(),
-    check: (v) => errorOf(parseDecisionSettings(v)),
+    check: (v) => {
+      const parsed = parseDecisionSettings(v);
+      return "error" in parsed ? parsed.error : backgroundJobRefusal(parsed.fallback, "Fallback model");
+    },
     async write(v) {
       const r = await saveDecisions(v, sources());
       return r.status === 200 ? null : errorOf(r.body);

@@ -77,7 +77,22 @@ export const STOP_GRACE_MS = 5_000;
  */
 export function runProc(
   argv: string[],
-  opts: { cwd: string; env: Record<string, string>; timeoutMs?: number; signal?: AbortSignal; log?: (chunk: string) => void; graceMs?: number },
+  opts: {
+    cwd: string;
+    env: Record<string, string>;
+    timeoutMs?: number;
+    signal?: AbortSignal;
+    log?: (chunk: string) => void;
+    graceMs?: number;
+    /** Called once, when the time limit or the abort first kills the group (cpu-limit.ts stops its scope then: a
+        process that left the group, still holding the output, goes too). */
+    onKill?: () => void;
+    /** Called with the group's leader once it has started (cpu-limit.ts hands it to the macOS throttler). */
+    onSpawn?: (pid: number) => void;
+    /** Called right after each SIGTERM to the group (cpu-limit.ts continues what the macOS throttler paused, so it
+        acts on it). */
+    afterTerm?: () => void;
+  },
 ): Promise<Proc> {
   const started = Date.now();
   return new Promise((done) => {
@@ -96,6 +111,7 @@ export function runProc(
       take(why);
       return done({ code: 127, timedOut: false, aborted: false, ms: Date.now() - started, out });
     }
+    if (child.pid) opts.onSpawn?.(child.pid);
     let timedOut = false;
     let aborted = false;
     // With graceMs, the group gets SIGTERM first and SIGKILL only if it is still there after it:
@@ -109,10 +125,16 @@ export function runProc(
         /* gone */
       }
     };
+    let killed = false;
     const kill = () => {
+      if (!killed) {
+        killed = true;
+        opts.onKill?.();
+      }
       if (!opts.graceMs) return signalGroup("SIGKILL");
       if (hard) return;
       signalGroup("SIGTERM");
+      opts.afterTerm?.();
       hard = setTimeout(() => signalGroup("SIGKILL"), opts.graceMs);
     };
     const timer = opts.timeoutMs ? setTimeout(() => ((timedOut = true), kill()), opts.timeoutMs) : null;

@@ -4,7 +4,9 @@
 // (CLAUDE_CONFIG_DIR). Nothing in ~/.pi, the worktree's .agent or the user's systemd is touched:
 // chats run as detached processes recorded in the scratch dir, from this checkout.
 //
-//   const sova = await selfHosted({ fakeClaude: true });   // { base, port, agent, stop }
+//   const sova = await selfHosted({ fakeClaude: true });   // { base, port, agent, log, stop }
+//
+// Walkthroughs reach it through ./start.mjs (startWalkthrough), which adds the browser.
 //   try { … } finally { await sova.stop(); }
 //
 // `stop()` (also run on SIGINT and SIGTERM) stops the server, then every chat it started
@@ -30,6 +32,12 @@ const freePort = () =>
     });
   });
 
+/** The Bun this checkout runs its server with (server/runtime-choice.ts), never a guess from PATH. */
+export const runtimeBun = () => execFileSync(process.execPath, [join(ROOT, "server", "runtime-choice.ts"), "launch"], { cwd: ROOT, encoding: "utf8" }).split("\n")[1]?.trim() || "bun";
+
+/** Stops every chat a server on `agent` recorded (scripts/stop-chats.ts); throws when that fails. */
+export const stopChats = (agent) => execFileSync(runtimeBun(), [join(ROOT, "scripts", "stop-chats.ts"), "--agent-dir", agent], { cwd: ROOT, stdio: "ignore", env: serverEnv({}) });
+
 /** The server's env: the caller's, minus anything that names a real login, key, agent dir or Sova knob. */
 function serverEnv(extra) {
   const keep = new Set(["SOVA_RUNTIME", "SOVA_BUN", "SOVA_NODE"]);
@@ -39,7 +47,8 @@ function serverEnv(extra) {
   return { ...env, ...extra };
 }
 
-export async function selfHosted({ fakeClaude = false, label = "e2e" } = {}) {
+/** `env`: settings the walkthrough asks of its server (say SOVA_SCHEDULE_TICK_MS), over the defaults below. */
+export async function selfHosted({ fakeClaude = false, label = "e2e", env = {} } = {}) {
   if (!existsSync(join(ROOT, "dist", "index.html"))) throw new Error(`no built app in ${join(ROOT, "dist")}: run pnpm run build first`);
   const scratch = mkdtempSync(join(tmpdir(), `sova-${label}-`));
   const homePi = join(homedir(), ".pi");
@@ -62,8 +71,7 @@ export async function selfHosted({ fakeClaude = false, label = "e2e" } = {}) {
       // Chats outlive their server (§app.chat-processes): stop the ones it recorded, through its records.
       if (existsSync(agent)) {
         try {
-          const bun = execFileSync(process.execPath, [join(ROOT, "server", "runtime-choice.ts"), "launch"], { cwd: ROOT, encoding: "utf8" }).split("\n")[1]?.trim() || "bun";
-          execFileSync(bun, [join(ROOT, "scripts", "stop-chats.ts"), "--agent-dir", agent], { cwd: ROOT, stdio: "ignore", env: serverEnv({}) });
+          stopChats(agent);
         } catch (err) {
           console.error(`self-hosted: stop-chats failed (${String(err?.message ?? err).split("\n")[0]}); chats of ${agent} may still run`);
         }
@@ -102,6 +110,7 @@ export async function selfHosted({ fakeClaude = false, label = "e2e" } = {}) {
     }
     // Its chat homes (server/chat-homes/root.ts) in the scratch too.
     extra.SOVA_CHAT_HOMES = join(scratch, "chat-homes");
+    Object.assign(extra, env);
     const fd = openSync(log, "a");
     child = spawn(join(ROOT, "scripts", "start-server.sh"), [], { cwd: ROOT, env: serverEnv(extra), stdio: ["ignore", fd, fd] });
     closeSync(fd);
@@ -115,7 +124,7 @@ export async function selfHosted({ fakeClaude = false, label = "e2e" } = {}) {
       if (Date.now() > until) throw new Error(`${base}: no /api/health answer within 60 s`);
       await sleep(250);
     }
-    return { base, port, agent, stop };
+    return { base, port, agent, log, stop };
   } catch (err) {
     let tail = "";
     try {

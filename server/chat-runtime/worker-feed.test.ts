@@ -189,6 +189,18 @@ describe("LinkWorkerHost", () => {
     assert.deepEqual(await pending, { queued: true });
   });
 
+  test("an op a linked server answers late is never timed out: the wait counts only while no server is there", async () => {
+    const host = new LinkWorkerHost(() => 20);
+    const a = fakeLink();
+    host.linked(a.link);
+    // A worker's start may take the server's whole 60 s start budget; the op waits for its answer, not 20 ms.
+    const p = host.bind({ sessionId: "s", path: "/p" }).start({ key: "k" } as never);
+    const op = a.sent.find((f) => f.t === "wk")!;
+    await new Promise((r) => setTimeout(r, 100));
+    a.recv({ t: "wk.result", id: op.id, ok: true, result: { chatId: "w1" } } as never);
+    assert.deepEqual(await p, { chatId: "w1" });
+  });
+
   test("with no server for the wait, an op fails as not run", async () => {
     const host = new LinkWorkerHost(() => 20);
     await assert.rejects(host.bind({ sessionId: "s", path: "/p" }).abort("w"), new RegExp(NOT_RUN_NO_SERVER.slice(0, 20)));

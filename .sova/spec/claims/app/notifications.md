@@ -121,6 +121,12 @@ The merge queue sends its own notifications outside the delivery loop's kinds
   per check until a later run lifts its flag. Its title is "The merge queue needs you · {project
   folder}", its body "{flag line}. Branches skip it until it's fixed: start a chat to fix it.", its
   tag `sova:merge-broken:{project id}:{check}`, and a tap opens the project's Merge Queue tab.
+- **A strict branch holding the line** (§app.merge-queue/strict-order) is sent the same way once the
+  line has been held 20 minutes with a branch waiting behind it, exactly once per hold, whatever
+  restarts come between. Its title is "The merge queue is held · {project folder}", its body
+  "{branch} has held {n} branches in strict order for {m} min ({what it waits for}). They start once
+  it lands, or Remove it from the queue to let them go on.", its tag
+  `sova:merge-held:{queue}:{entry id}:{hold start}`, and a tap opens the project's Merge Queue tab.
 - **The queue paused itself** (§app.merge-queue/pausing) is sent the same way, once per pause.
   Its title is "The merge queue paused · {project folder}", its body the reason, and a tap opens the
   project's Merge Queue tab. A pause the user made sends nothing.

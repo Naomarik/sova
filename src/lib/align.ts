@@ -30,6 +30,17 @@ export const isOpenDoc = (doc: AlignDocInfo): boolean => doc.phase !== "done" &&
 export const openCount = (doc: AlignDocInfo): number => doc.questions.filter((q) => questionStateOf(q) === "open").length;
 export const liveCount = (doc: AlignDocInfo): number => doc.questions.filter((q) => !q.dropped).length;
 
+/**
+ * The one go button an alignment card's foot draws, given whether the card takes answers (its
+ * newest revision, in a chat that does): Go With Recommendations while a question is open; Begin
+ * once none is (or there never were any) and building hasn't started; otherwise none.
+ */
+export function footGo(doc: AlignDocInfo, answering: boolean): "recommendations" | "begin" | null {
+  if (!answering || !isOpenDoc(doc)) return null;
+  if (openCount(doc) > 0) return "recommendations";
+  return doc.phase === "open" ? "begin" : null;
+}
+
 /** An option's letter, "a" for the first: the user answers "q3 option a" as "3a". Past z, its number. */
 export const optionLetter = (i: number): string => (i < 26 ? String.fromCharCode(97 + i) : String(i + 1));
 

@@ -27,7 +27,7 @@ branch, never from your folder. Without the section, the project's releases aren
 | `scheme` | How a version is checked: `semver` (X.Y.Z), `calver` (YYYY.MM, an optional day and number) or `none` | `semver` |
 | `channels` | Up to 3 moving tags Publish moves to the new release, such as `stable` | none |
 | `commit` | `true`: the release makes a commit that lands through the queue. `false`: it tags the main branch as it stands, and commits nothing | `true` |
-| `checks` | Up to 20 checks only a release runs, after the queue's usual ones: a merge check's id, or a check declared here | none |
+| `checks` | Up to 20 checks only a release runs, after the queue's usual ones: a merge check's id, or a check declared here. `leakScan: true` marks the project's own leak check, left out while the project's [scan for private names and secrets](/docs/merge-queue-settings/) is off on this computer | none |
 | `quietMin` | Minutes without word from the release chat before Needs you says so, 5 to 1,440 | 30 |
 
 No key names a remote. Publish pushes to `origin` when the project has one and its merge settings

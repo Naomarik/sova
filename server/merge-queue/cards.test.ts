@@ -13,7 +13,7 @@ import { withMergeCardNote, setMergeCardNoteSource } from "./card-note";
 import { MergeCards } from "./cards";
 import { noticeText } from "./notices";
 import { sh } from "./testing/queue-kit";
-import type { QueueDeps } from "./queue";
+import { viewSeqOf, type QueueDeps } from "./queue";
 import { makeKit, until, untilAborted } from "./testing/queue-kit";
 import { typedGoAhead } from "../../pi-config/extensions/worktrees/landing.ts";
 
@@ -41,14 +41,15 @@ function cardKit(o: { placed?: () => string; deps?: Partial<QueueDeps>; threadAn
     ...(o.threadAnswers !== undefined ? { threadAnswers: o.threadAnswers } : {}),
     deps: {
       notify: (kind, e, extra) => {
+        cards.noteNotice(e.id, extra.seq);
         k.notices.push({ kind, branch: e.branch, ...(e.session ? { session: e.session } : {}) });
         // As wire.ts: a request that is no outcome of its own goes to the chat as itself.
         if (extra.request && kind !== "needs-fix" && kind !== "sent-back") return track(cards.request(e, extra.request, extra.run));
         track(kind === "approved" ? cards.approved(e, extra.root) : cards.outcome(kind as never, e, { ...(extra.run ? { run: extra.run } : {}), root: extra.root, ...(extra.request ? { request: extra.request } : {}) }));
       },
-      publish: (v: MergeQueueView) => {
+      publish: (v: MergeQueueView, seq?: number) => {
         k.views.push(v);
-        track(cards.sync(v));
+        track(cards.sync(v, seq));
       },
       ...o.deps,
     },
@@ -117,6 +118,36 @@ describe("a branch's card in its own chat", () => {
       assert.equal(t.cards.cardsOf("s1").find((c) => c.entry === old.entry.id)!.place, undefined);
       await t.cards.request(old.entry, { id: "rq_aaaaaaaaaaaa", kind: "blocked", entry: old.entry.id, branch: "feat/old", text: "x", at: "" });
       assert.equal(t.wakes.at(-1)!.info && (t.wakes.at(-1)!.info as { place?: string }).place, "Renamed", "the request still names it");
+    } finally {
+      await t.k.done();
+    }
+  });
+
+  test("a view taken before a change never overwrites the card after it, whether it arrives after the change's notice or after a newer view", async () => {
+    const t = cardKit();
+    try {
+      const q = await t.k.q();
+      await q.pause("hold");
+      t.k.repo.branch("feat/a", { "a.txt": "a\n" });
+      const { entry } = await q.add({ branch: "feat/a", by: "land-button", session: "s1" });
+      await t.settle();
+      // Taken while it waits in line; delivered late, as a view built slowly (or a sync slowed by git) is.
+      const before = await q.view({ fresh: true });
+      assert.equal(before.waiting[0]?.id, entry.id);
+      await q.cancel(entry.id);
+      await until(async () => (await t.settle(), t.cards.cardsOf("s1")[0]!.revisions.some((r) => r.kind === "removed")), "removed revision");
+      const removed = () => t.cards.cardsOf("s1")[0]!;
+      assert.equal(removed().state, "cancelled");
+      // After the notice: the older view leaves the card as the notice left it.
+      await t.cards.sync(before, viewSeqOf(before));
+      assert.equal(removed().state, "cancelled", "not back to queued after the notice");
+      assert.equal(removed().position, undefined);
+      // After a newer view: the same.
+      const after = await q.view({ fresh: true });
+      await t.cards.sync(after, viewSeqOf(after));
+      await t.cards.sync(before, viewSeqOf(before));
+      assert.equal(removed().state, "cancelled", "not back to queued after a newer view");
+      assert.deepEqual(removed().revisions.map((r) => r.kind), ["approved", "removed"]);
     } finally {
       await t.k.done();
     }
@@ -295,6 +326,30 @@ describe("a branch's card in its own chat", () => {
   test("a branch pushed for its request: its chat is told it went to the project's remote, never a remote named origin it may not have", () => {
     const e = { branch: "feat/x", target: "master", commit: "a".repeat(40), notes: [], request: { publishedHead: "b".repeat(40) } } as never as MergeEntry;
     assert.equal(noticeText("pushed", e), "feat/x passed Sova's checks and was pushed to the project's remote at bbbbbbb; open its request on the host.");
+  });
+
+  test("Check Again on the card once its chat answered Can't (§chat.merge-queue/card-states), and gone once it is back in line", async () => {
+    const t = cardKit({ deps: { thread: (ev) => ev.kind === "chat-answer" } });
+    try {
+      const q = await t.k.q();
+      let runs = 0;
+      t.k.run.set(() => (++runs === 1 ? ({ verdict: "failed", blame: "branch", why: "unit failed: src/a.test.ts", failedSteps: [] } as never) : {}));
+      t.k.repo.branch("feat/flake", { "x.txt": "x\n" });
+      const { entry } = await q.add({ branch: "feat/flake", by: "land-button", session: "s1" });
+      await until(async () => (await t.k.entry(entry.id)).state === "with-chat", "with-chat");
+      await t.settle();
+      await t.cards.sync(await q.view());
+      assert.equal(t.cards.cardsOf("s1")[0]!.checkAgain, undefined, "not before the chat's Can't");
+      const rq = (await t.k.entry(entry.id)).requests!.at(-1)!;
+      await q.respond(rq.id, "s1", { answer: "cant", text: "nothing to fix: flaky" });
+      await t.cards.sync(await q.view());
+      assert.equal(t.cards.cardsOf("s1")[0]!.checkAgain, true);
+      await q.answer(entry.id, "check-again");
+      await t.cards.sync(await q.view());
+      assert.equal(t.cards.cardsOf("s1")[0]!.checkAgain, undefined, "back in line: nothing to check again");
+    } finally {
+      await t.k.done();
+    }
   });
 
   test("an entry sent back before Send Back was retired (no standing Land): its words say it needs the user's Land again, never a button that is gone", () => {
@@ -617,6 +672,22 @@ describe("the hidden line reaches the chat with its card note", () => {
       assert.equal(await withMergeCardNote("Card c1: chose A.", "s1", null), "Card c1: chose A.");
     } finally {
       setMergeCardNoteSource(null);
+    }
+  });
+
+  test("the Setup chat's reread line goes with the landing lines, out of view; a failing source says nothing", async () => {
+    const { setSetupNoteSource } = await import("./card-note");
+    const { setupRereadFor } = await import("../projects/setup-chat");
+    try {
+      setSetupNoteSource(async (s) => (s === "s1" ? "The setup manual changed since you read it." : null));
+      assert.equal(await withMergeCardNote(null, "s1", null), "From Sova (not the user's words; nothing to answer):\nThe setup manual changed since you read it.");
+      assert.equal(await withMergeCardNote(null, "s2", null), null);
+      setSetupNoteSource(async () => {
+        throw new Error("x");
+      });
+      assert.equal(await withMergeCardNote("Card c1: chose A.", "s1", null), "Card c1: chose A.");
+    } finally {
+      setSetupNoteSource(setupRereadFor);
     }
   });
 });

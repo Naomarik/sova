@@ -8,10 +8,12 @@ import { MergeFailure, type MergeQueues, type ProjectQueue } from "./queue";
 import { registerLiveMergeSettingsRoutes } from "./settings-routes";
 import { registerLiveMergeSwitchRoutes } from "./switch-routes";
 import { registerLiveMergeLandingRoutes } from "./routes-landing";
+import { registerLiveMergeScanRoutes } from "./scan-routes";
 import { registerLiveMergeKnownRoutes } from "./routes-known";
 import { registerLiveRunLogsRoutes } from "./run-logs-routes";
 import { registerLiveSetupMapRoutes } from "./setup-map";
 import { registerLiveMergeEventsRoutes } from "./routes-events";
+import { periodOf } from "./digest";
 import { NOT_SERVED, QUEUE_OFF } from "./served";
 import type { MergeNamesReport } from "../../shared/merge-queue";
 import type { Proc } from "./copy";
@@ -74,7 +76,7 @@ export interface MergerDeps {
   now?: () => number;
 }
 
-const THREAD_VERBS: readonly MergeVerb[] = ["merge.status", "merge.logs", "merge.events", "merge.note", "merge.extend", "merge.resolve", "merge.retry", "merge.ask", "merge.hold", "merge.rule", "merge.restart", "merge.test", "merge.names"];
+const THREAD_VERBS: readonly MergeVerb[] = ["merge.status", "merge.logs", "merge.events", "merge.history", "merge.note", "merge.extend", "merge.resolve", "merge.retry", "merge.ask", "merge.hold", "merge.rule", "merge.restart", "merge.test", "merge.names"];
 const REVIEWER_VERBS: readonly MergeVerb[] = ["merge.status", "merge.logs", "merge.review"];
 
 interface Req {
@@ -86,9 +88,21 @@ interface Req {
   run?: string;
   step?: string;
   lines?: number;
+  /** merge.events: only events older than this seq (page back). */
+  before?: number;
+  /** merge.history: the period, ISO dates or date-times (default the last 30 days to now). */
+  since?: string;
+  until?: string;
   note?: string;
   withoutSpecs?: boolean;
   withoutReview?: boolean;
+  /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set:
+   *  Land All in Order (each strict, holding the ones after it). */
+  strict?: boolean;
+  /** merge.add-set: the worktrees Land All queues, in the order they land. */
+  checkouts?: string[];
+  /** merge.add-set: the commit each of `checkouts` was shown at, in the same order. */
+  commits?: string[];
   via?: string;
   chat?: string;
   checks?: string[];
@@ -118,7 +132,7 @@ interface Req {
   matches?: string[];
 }
 
-const KEYS: Record<keyof Req, "string" | "boolean" | "number" | "strings" | "map"> = {
+const KEYS: Record<keyof Req, "string" | "boolean" | "number" | "seq" | "strings" | "map"> = {
   project: "string",
   ask: "string",
   branch: "string",
@@ -128,9 +142,15 @@ const KEYS: Record<keyof Req, "string" | "boolean" | "number" | "strings" | "map
   run: "string",
   step: "string",
   lines: "number",
+  before: "seq",
+  since: "string",
+  until: "string",
   note: "string",
   withoutSpecs: "boolean",
   withoutReview: "boolean",
+  strict: "boolean",
+  checkouts: "strings",
+  commits: "strings",
   via: "string",
   chat: "string",
   checks: "strings",
@@ -178,10 +198,12 @@ function parse(body: unknown, verb = ""): Req {
         ? Array.isArray(v) && v.length <= 50 && v.every((x) => typeof x === "string" && x.length > 0 && x.length <= 500)
         : want === "number"
           ? typeof v === "number" && Number.isInteger(v) && v > 0 && v <= 5000
+          : want === "seq"
+          ? typeof v === "number" && Number.isSafeInteger(v) && v > 0
           : want === "string"
             ? typeof v === "string" && v.length <= stringMax(k)
             : typeof v === "boolean";
-    if (!ok) throw new MergeFailure("invalid-request", `"${k}" must be ${want === "map" ? `an object of file texts by path (at most ${CONTENTS_MAX_FILES})` : want === "strings" ? "a list of names" : want === "number" ? "a whole number (1–5000)" : typeof v === "string" ? `at most ${stringMax(k)} characters` : `a ${want}`}`);
+    if (!ok) throw new MergeFailure("invalid-request", `"${k}" must be ${want === "map" ? `an object of file texts by path (at most ${CONTENTS_MAX_FILES})` : want === "strings" ? "a list of names" : want === "number" ? "a whole number (1–5000)" : want === "seq" ? "an event's seq (a whole number from 1)" : typeof v === "string" ? `at most ${stringMax(k)} characters` : `a ${want}`}`);
     out[k] = v;
   }
   return out as Req;
@@ -300,6 +322,19 @@ async function gated(deps: MergerDeps, verb: MergeVerb, root: string): Promise<G
   return deps.queues.get(root);
 }
 
+/** Land All's project: the one project every worktree it names is in; refused when they are in different ones. */
+async function setRoot(deps: MergerDeps, checkouts: readonly string[]): Promise<string> {
+  let root: string | null = null;
+  for (const c of checkouts) {
+    if (!isAbsolute(c)) throw new MergeFailure("invalid-request", `${c}: name each worktree by its absolute path`);
+    const r = await deps.rootOf(c);
+    if (!r) throw new MergeFailure("not-found", `no project at ${c}`);
+    if (root && r !== root) throw new MergeFailure("invalid-request", "Land All lands the worktrees of one project at a time");
+    root = r;
+  }
+  return root!;
+}
+
 /** The queue a request is about: its project, or the one holding its entry or run. */
 async function queueFor(deps: MergerDeps, verb: MergeVerb, req: Req, caller: Caller): Promise<Gated> {
   if (req.project) {
@@ -328,6 +363,8 @@ async function queueFor(deps: MergerDeps, verb: MergeVerb, req: Req, caller: Cal
     const root = await deps.rootOf(req.checkout);
     if (root) return gated(deps, verb, root);
   }
+  // Land All: its worktrees name the project, and all of them are in the one project.
+  if (verb === "merge.add-set" && req.checkouts?.length) return gated(deps, verb, await setRoot(deps, req.checkouts));
   if (caller.kind === "session" && caller.root) return gated(deps, verb, caller.root);
   if ((caller.kind === "project-overseer" || caller.kind === "assistant") && caller.root) return gated(deps, verb, caller.root);
   throw new MergeFailure("invalid-request", `${verb}: name the project (an absolute path inside it)${verb === "merge.status" || verb === "merge.add" ? "" : ", the entry or the run"}`);
@@ -381,7 +418,7 @@ function authorize(deps: MergerDeps, verb: MergeVerb, caller: Caller, root: stri
     if (sid && caller.kind === "session" && !deps.isThreadChat?.(root, sid) && !deps.isReviewerChat?.(sid)) return;
     throw new MergeFailure("forbidden", RESPOND_IS_THE_CHATS);
   }
-  if (verb === "merge.add" || verb === "merge.answer" || verb === "merge.cancel" || verb === "merge.pause" || verb === "merge.resume" || verb === "merge.fresh" || verb === "merge.clear")
+  if (verb === "merge.add" || verb === "merge.add-set" || verb === "merge.answer" || verb === "merge.cancel" || verb === "merge.pause" || verb === "merge.resume" || verb === "merge.fresh" || verb === "merge.clear")
     throw new MergeFailure("forbidden", "only the user lands, cancels, pauses, answers or sets up the checks: their Land button or their own word in the branch's chat");
   if (verb === "merge.review") throw new MergeFailure("forbidden", "only the run's reviewer posts its review");
   throw new MergeFailure("forbidden", `only the project's merge thread calls ${verb}`);
@@ -409,6 +446,9 @@ function recordAct(deps: MergerDeps, verb: MergeVerb, req: Req, q: ProjectQueue,
         return;
       case "merge.events":
         if (thread) q.noteThreadRead(`events of ${req.entry ?? req.run ?? req.branch ?? "the queue"}`);
+        return;
+      case "merge.history":
+        if (thread) q.noteThreadRead("the queue's history summary");
         return;
       case "merge.logs":
         if (thread) q.noteThreadRead(`log of ${report.run?.id ?? req.run ?? req.entry ?? "a run"}${req.step ? ` step ${req.step}` : ""}`);
@@ -463,6 +503,7 @@ const historyRun = (h: import("../../shared/merge-queue").MergeHistoryRow | null
 
 async function dispatch(deps: MergerDeps, verb: MergeVerb, req: Req, q: ProjectQueue, caller: Caller): Promise<{ changed: boolean; report: MergeReport }> {
   const by = caller.kind === "operator" ? ("operator" as const) : ("thread" as const);
+  const now = deps.now ?? Date.now;
   const viewOf = async () => q.view();
   // An entry only the history holds is read-only: every verb that would change it refuses, naming the history.
   if (req.entry && !MERGE_READ_VERBS.includes(verb)) q.refuseHistory(req.entry);
@@ -487,8 +528,15 @@ async function dispatch(deps: MergerDeps, verb: MergeVerb, req: Req, q: ProjectQ
     }
     case "merge.events": {
       // The event memory (§app.merge-queue/activity): an entry's, a run's, a branch's or the queue's, newest first.
-      const events = q.events({ ...(req.entry ? { entry: req.entry } : {}), ...(req.run ? { run: req.run } : {}), ...(req.branch ? { branch: req.branch } : {}), limit: req.lines ?? 50 });
+      const events = q.events({ ...(req.entry ? { entry: req.entry } : {}), ...(req.run ? { run: req.run } : {}), ...(req.branch ? { branch: req.branch } : {}), ...(req.before ? { before: req.before } : {}), limit: req.lines ?? 50 });
       return { changed: false, report: { events } };
+    }
+    case "merge.history": {
+      // The queue's counted summary over a period (§app.merge-queue/history-summary): read-only, every number with its
+      // branches and runs.
+      const period = periodOf(req.since, req.until, now());
+      if (typeof period === "string") throw new MergeFailure("invalid-request", period);
+      return { changed: false, report: { digest: q.digest({ ...period, runs: true }) } };
     }
     case "merge.logs": {
       const runId = req.run ?? (req.entry ? (q.entry(req.entry)?.run ?? historyRun(q.historyEntry(req.entry))) : undefined);
@@ -513,11 +561,29 @@ async function dispatch(deps: MergerDeps, verb: MergeVerb, req: Req, q: ProjectQ
         ...(req.commit ? { commit: req.commit } : {}),
         ...(req.withoutSpecs ? { withoutSpecs: true } : {}),
         ...(req.withoutReview ? { withoutReview: true } : {}),
+        ...(req.strict ? { order: "strict" as const } : {}),
         ...(req.via ? { via: viaOf(req.via) } : {}),
         ...(req.chat ? { chat: req.chat, session: req.chat } : {}),
         by: "land-button",
       });
       return { changed: r.changed, report: { entry: r.entry, view: await viewOf() } };
+    }
+    case "merge.add-set": {
+      // Land All in the Worktrees box (the user's own click): one set, all or none, in the order the confirm showed.
+      const checkouts = req.checkouts ?? [];
+      if (checkouts.length < 2) throw new MergeFailure("invalid-request", "Land All names two or more worktrees, in the order they land");
+      if (req.commits && req.commits.length !== checkouts.length) throw new MergeFailure("invalid-request", "Land All names one commit per worktree, in the same order");
+      for (const c of checkouts) if (!isAbsolute(c) || (await deps.rootOf(c)) !== q.root) throw new MergeFailure("invalid-request", `${c} isn't a worktree of ${q.root}`);
+      const r = await q.addSet(
+        checkouts.map((checkout, i) => ({
+          checkout,
+          ...(req.commits?.[i] ? { commit: req.commits[i] } : {}),
+          ...(req.chat ? { chat: req.chat, session: req.chat } : {}),
+          by: "land-button" as const,
+        })),
+        { order: req.strict ? "in-order" : "any" },
+      );
+      return { changed: r.changed, report: { entries: r.entries, ...(r.entries[0] ? { entry: r.entries[0] } : {}), view: await viewOf() } };
     }
     case "merge.cancel": {
       const e = await q.cancel(need(req.entry, "entry"), req.note);
@@ -754,6 +820,7 @@ export function registerMergeCardRoutes(app: import("hono").Hono): void {
   registerLiveMergeSwitchRoutes(app);
   // How a branch lands (al_3): Update Local Main, a request's Publish, How it lands (routes-landing.ts).
   registerLiveMergeLandingRoutes(app);
+  registerLiveMergeScanRoutes(app);
   // The merge thread's Run Logs chip: the run folders' size and Clean Logs (run-logs-routes.ts).
   registerLiveRunLogsRoutes(app);
   // The queue screen's Setup, Proposal and Setup history views: the setup in force and the Setup chat's, live (setup-map.ts).

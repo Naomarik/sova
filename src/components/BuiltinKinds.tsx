@@ -45,6 +45,8 @@ import { ApprovalPendingRow } from "./ApprovalPendingRow";
 import { AlignRow } from "./AlignDocCard";
 import { LookbookHistoryItem } from "./LookbookHistory";
 import type { LookbookHistoryRow } from "../../shared/lookbook-words";
+import type { SetupStart } from "../../shared/setup-start";
+import { SetupStartRow } from "./SetupStart";
 
 /**
  * The views of Sova's own transcript cards, moved onto the card toolkit one kind at a time
@@ -69,6 +71,7 @@ export const BUILTIN_VIEWS = {
   "profile-mark": ProfileMarkRow,
   "lookbook-item": (props: KindViewProps<LookbookHistoryRow>) => <LookbookHistoryItem row={props.value} />,
   lookbook: (props: KindViewProps<NonNullable<TranscriptItem["lookbook"]>>) => <LookbookMessage row={props.value} time={props.item.at} images={props.item.images} attachments={props.item.attachments} />,
+  "setup-start": (props: KindViewProps<SetupStart>) => <SetupStartRow start={props.value} text={props.item.text ?? ""} time={props.item.at} />,
   brief: (props: KindViewProps) => <BriefRow text={props.item.text ?? ""} time={props.item.at} />,
   "playbook-run": (props: KindViewProps<RunMessageInfo>) => <PlaybookRunMessage run={props.value} text={props.item.text ?? ""} time={props.item.at} />,
   // A playbook's card where it was opened: the value is its run's id (lib/playbook-card-rows).

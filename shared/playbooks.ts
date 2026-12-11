@@ -30,6 +30,16 @@ export function playbookTurnText(playbook: Pick<PlaybookInfo, "title" | "dir" | 
   return own ? `${head}\n---\n\n${own}\n` : head;
 }
 
+/**
+ * A playbook named, not inlined: `playbookTurnText`'s two head lines, then one line telling the chat to read its
+ * PLAYBOOK.md from disk and follow it (`who`: what the chat is, before that order). `playbookDirsIn` reads the folder
+ * from it as from a whole turn. The Setup chat's hidden note starts with it (§app.project-setup/context).
+ */
+export function playbookPointerText(playbook: Pick<PlaybookInfo, "title" | "dir">, who = ""): string {
+  const read = `Read ${playbook.dir.replace(/\/+$/, "")}/PLAYBOOK.md now and follow it, with the references it names.`;
+  return `Playbook: ${playbook.title} — ${playbook.dir}\n${PATHS_LINE}\n\n${who.trim() ? `${who.trim()} ${read}` : read}`;
+}
+
 /** The folder each playbook sent in `text` names: `playbookTurnText`'s two head lines, at the message's start or after a fire's line. */
 export function playbookDirsIn(text: string): string[] {
   const lines = text.split(/\r?\n/);

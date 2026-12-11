@@ -1,6 +1,6 @@
 import { open } from "node:fs/promises";
 import type { HBlock, HEntry } from "../shared/harness";
-import type { SessionAlign } from "../shared/protocol";
+import type { SessionAlign, SessionAlignOpen } from "../shared/protocol";
 import {
   alignResultOf,
   docLine,
@@ -17,7 +17,7 @@ import { isLinkMessage } from "../shared/link-message";
 import { isTopicBatch } from "../shared/topic-message";
 import { parseWakeNudge } from "../shared/wake";
 import { BranchScan, lineHead, lineMay, toHEntry } from "./harness/pi/reader";
-import { stateViewOf } from "./harness/pi/state";
+import { stateViewOf } from "./harness/pi/state-view-of";
 import { isSessionlessSender } from "../shared/senders";
 import { isCardPicksOnly } from "../shared/transcript-cards";
 import { MODE, OVERSEER_SENT, SESSION_SENT } from "./harness/state-kinds";
@@ -41,6 +41,15 @@ export function sessionAlignOf(docs: readonly AlignDocument[]): SessionAlign | u
     questionDocs: asking.length,
     ...(lead ? { lead: { id: lead.id, title: lead.title } } : {}),
   };
+}
+
+/** SessionSummary.alignOpen from a branch's documents: every open alignment and its open questions, as
+    the composer's waiting badge counts them (src/lib/waiting.ts waitingCounts), with none of the
+    waiting rule's gates (waitingAlignOf); undefined when none is open. */
+export function openAlignOf(docs: readonly AlignDocument[]): SessionAlignOpen | undefined {
+  const open = openDocsOf(docs);
+  if (open.length === 0) return undefined;
+  return { alignments: open.length, questions: open.reduce((n, doc) => n + openQuestionsOf(doc).length, 0) };
 }
 
 /** A branch's open alignments (not done or dropped), each with its open and live (not dropped)
@@ -118,7 +127,8 @@ export function alignmentText(entries: readonly unknown[], opts: { doc?: string;
 }
 
 /** The bytes every `align` tool result carries (JSON.stringify writes no space after the colon). */
-const MARKER = Buffer.from('"toolName":"align"');
+export const ALIGN_MARKER = Buffer.from('"toolName":"align"');
+const MARKER = ALIGN_MARKER;
 const CHUNK = 256 * 1024;
 
 /**
@@ -126,7 +136,7 @@ const CHUNK = 256 * 1024;
  * fold and the "waiting" rule read (an align result's details, an align-doc or mode entry's data,
  * whether it is the user's own prompt). Everything else is its type and ids.
  */
-interface ScanEntry {
+export interface ScanEntry {
   type: string;
   id?: string;
   parentId?: string | null;
@@ -149,6 +159,8 @@ export interface AlignScan {
   found: boolean;
   /** The fold's answer at `size` (only computed once `found`). */
   summary: SessionAlign | undefined;
+  /** The same fold's open alignments by the composer's rule (openAlignOf), at `size`. Absent when none is open. */
+  open?: SessionAlignOpen;
   /** Once found: the file's entries so far, compact. */
   entries?: ScanEntry[];
 }
@@ -156,7 +168,7 @@ export interface AlignScan {
 /** The scan without its stored entries: the same answer, but the next read of the grown file starts
     from the beginning (readAlignScan). The scan itself when it holds none. */
 export function leanAlignScan(scan: AlignScan): AlignScan {
-  return scan.entries ? { size: scan.size, found: scan.found, summary: scan.summary } : scan;
+  return scan.entries ? { size: scan.size, found: scan.found, summary: scan.summary, ...(scan.open ? { open: scan.open } : {}) } : scan;
 }
 
 /** Whether [from, size) of the file contains the marker, reading raw bytes (no JSON parse). */
@@ -195,7 +207,7 @@ const blockText = (b: HBlock): string => {
 
 /** A line as a ScanEntry, or null for a blank or malformed one. Most lines need only their place in
     the tree (lineHead), so most are never JSON-parsed. */
-function compactLine(line: string): ScanEntry | null {
+export function compactLine(line: string): ScanEntry | null {
   const head = lineHead(line);
   const wanted =
     lineMay(line, { tool: "align" }) || lineMay(line, { state: "align-doc" }) || lineMay(line, { state: "mode" }) || lineMay(line, { state: OVERSEER_SENT.type }) || lineMay(line, { state: SESSION_SENT.type }) || lineMay(line, "user");
@@ -233,7 +245,7 @@ function compactLine(line: string): ScanEntry | null {
  * (a `sova-session-sent` mark with a sender id starting `ext:`, §app.extensions/name-badge). Nor a card's or an offer's
  * answer: a press's message (`card:`) or a message that is only gathered picks, so the question stays open and asked.
  */
-export function waitingAlignOf(branch: readonly ScanEntry[]): SessionAlign | undefined {
+export function waitingAlignOf(branch: readonly ScanEntry[], docs?: readonly AlignDocument[]): SessionAlign | undefined {
   const view = stateViewOf(branch);
   const active = view.latest(MODE)?.data.active;
   if (active && !active.minorModes.includes("align")) return undefined;
@@ -246,7 +258,15 @@ export function waitingAlignOf(branch: readonly ScanEntry[]): SessionAlign | und
     else if (alignResultOf(e)?.doc) lastDoc = i;
   });
   if (lastDoc < lastUser) return undefined;
-  return sessionAlignOf(foldAlignments(branch).docs);
+  return sessionAlignOf(docs ?? foldAlignments(branch).docs);
+}
+
+/** A branch's two list answers from one fold: `summary` (waitingAlignOf, what Needs you and push read)
+    and `open` (openAlignOf, the row glyph's count), as an AlignScan carries them. */
+export function alignAnswersOf(branch: readonly ScanEntry[]): Pick<AlignScan, "summary" | "open"> {
+  const docs = foldAlignments(branch).docs;
+  const open = openAlignOf(docs);
+  return { summary: waitingAlignOf(branch, docs), ...(open ? { open } : {}) };
 }
 
 /** A neutral entry as the extension's fold reads it (pi's entry shape): an `align` result or an `align-doc`
@@ -289,7 +309,7 @@ export async function readAlignScan(path: string, size: number, prev: AlignScan 
       scan.items = prev.entries;
     }
     await scan.grow(path, size);
-    return { size: scan.size, found: true, summary: waitingAlignOf(scan.branch()), entries: scan.items };
+    return { size: scan.size, found: true, ...alignAnswersOf(scan.branch()), entries: scan.items };
   } catch {
     return { size, found: false, summary: undefined };
   }

@@ -1,0 +1,344 @@
+[
+ {
+  "name": "read",
+  "description": "@491fc972ef0356ca",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "path"
+   ],
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "Path to the file to read (relative or absolute)"
+    },
+    "offset": {
+     "type": "number",
+     "description": "Line number to start reading from (1-indexed)"
+    },
+    "limit": {
+     "type": "number",
+     "description": "Maximum number of lines to read"
+    }
+   }
+  },
+  "constrainedSampling": {
+   "type": "json_schema",
+   "strict": "prefer"
+  }
+ },
+ {
+  "name": "bash",
+  "description": "@478d9ffb376862b1",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "command"
+   ],
+   "properties": {
+    "command": {
+     "type": "string",
+     "description": "Shell command to execute"
+    },
+    "timeout": {
+     "type": "number",
+     "description": "Timeout in seconds (optional, no default timeout)"
+    }
+   }
+  },
+  "constrainedSampling": {
+   "type": "json_schema",
+   "strict": "prefer"
+  }
+ },
+ {
+  "name": "edit",
+  "description": "@b5267b50ea0f1f04",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "path",
+    "edits"
+   ],
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "Path to the file to edit (relative or absolute)"
+    },
+    "edits": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "oldText",
+       "newText"
+      ],
+      "properties": {
+       "oldText": {
+        "type": "string",
+        "description": "Exact text for one targeted replacement. It must be unique in the original file and must not overlap with any other edits[].oldText in the same call."
+       },
+       "newText": {
+        "type": "string",
+        "description": "Replacement text for this targeted edit."
+       }
+      }
+     },
+     "description": "One or more targeted replacements. Each edit is matched against the original file, not incrementally. Do not include overlapping or nested edits. If two changes touch the same block or nearby lines, merge them into one edit instead."
+    }
+   }
+  },
+  "constrainedSampling": {
+   "type": "json_schema",
+   "strict": "prefer"
+  }
+ },
+ {
+  "name": "write",
+  "description": "Write content to a file. Creates the file if it doesn't exist, overwrites if it does. Automatically creates parent directories.",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "path",
+    "content"
+   ],
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "Path to the file to write (relative or absolute)"
+    },
+    "content": {
+     "type": "string",
+     "description": "Content to write to the file"
+    }
+   }
+  },
+  "constrainedSampling": {
+   "type": "json_schema",
+   "strict": "prefer"
+  }
+ },
+ {
+  "name": "project_verbs",
+  "description": "@d841dffcb8811793",
+  "parameters": {
+   "type": "object",
+   "properties": "@24ed768ece2d665a",
+   "required": [
+    "verb"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "queue_push",
+  "description": "Push a short note to a topic. Use only when told which topic; never guess one.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "topic": {
+     "type": "string",
+     "description": "The topic you were told to use."
+    },
+    "text": {
+     "type": "string",
+     "description": "The note. One line is best."
+    }
+   },
+   "required": [
+    "topic",
+    "text"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "search_web",
+  "description": "Search the web for pages: titles, links and snippets. answer:true writes a researched answer with sources instead (slower). help:true gives the full guide.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "query": {
+     "type": "string",
+     "description": "What to search for"
+    },
+    "limit": {
+     "type": "integer",
+     "description": "Results, 1-15 (default 6)"
+    },
+    "answer": {
+     "type": "boolean",
+     "description": "Write a researched answer"
+    },
+    "help": {
+     "type": "boolean",
+     "description": "Return the guide"
+    }
+   }
+  }
+ },
+ {
+  "name": "read_link",
+  "description": "Read one link: a web page, PDF, YouTube transcript, GitHub repo, file or issue, or an image. Long text comes in parts; the footer gives the next offset. help:true gives the full guide.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "url": {
+     "type": "string",
+     "description": "The http(s) link"
+    },
+    "offset": {
+     "type": "integer",
+     "description": "Character to start at"
+    },
+    "find": {
+     "type": "string",
+     "description": "Text to find: returns matching passages"
+    },
+    "help": {
+     "type": "boolean",
+     "description": "Return the guide"
+    }
+   }
+  }
+ },
+ {
+  "name": "spec",
+  "description": "@c7d79fc694bf9ff4",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "op": {
+     "type": "string",
+     "enum": [
+      "where",
+      "map",
+      "toc",
+      "read",
+      "impact"
+     ]
+    },
+    "query": {
+     "type": "string",
+     "description": "where: the words, path or name; map: a namespace"
+    },
+    "dir": {
+     "type": "string",
+     "enum": [
+      "out",
+      "in",
+      "down",
+      "up",
+      "mentions"
+     ],
+     "description": "toc: which links (default out)"
+    },
+    "whole": {
+     "type": "boolean",
+     "description": "read: the whole claim"
+    },
+    "noFrame": {
+     "type": "boolean",
+     "description": "read: without the frame (every read after the first)"
+    },
+    "near": {
+     "type": "boolean",
+     "description": "impact: what relies on it, nearest first"
+    },
+    "cursor": {
+     "type": "string",
+     "description": "The previous answer's next cursor"
+    },
+    "root": {
+     "type": "string",
+     "description": "Project root (default your working directory): it or a folder below it, or a worktree you track"
+    },
+    "draft": {
+     "type": "string",
+     "description": "A draft's name, read instead of the current spec"
+    }
+   },
+   "required": [
+    "op"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "agent_ops",
+  "description": "@d87924c9ba17b18f",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "op"
+   ],
+   "properties": "@04c425cc0b6da7f6",
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "team_ops",
+  "description": "@b27f1fcd82034457",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "op"
+   ],
+   "properties": "@ac250b5e2e511c68",
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "zoom",
+  "description": "@9fb1f34e406e16f8",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "n": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "How many messages the line covers (a power of 2)"
+    }
+   },
+   "required": [
+    "id",
+    "n"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "date",
+  "description": "The date and time of message id in the memory view.",
+  "parameters": {
+   "type": "object",
+   "properties": {},
+   "required": [
+    "id"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "recall",
+  "description": "@477e826208c0f88b",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "words": {
+     "type": "string",
+     "description": "Space-separated; all in one message."
+    },
+    "before": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Only messages below this id, to look at older ones."
+    }
+   },
+   "required": [
+    "words"
+   ],
+   "additionalProperties": false
+  }
+ }
+]

@@ -11,6 +11,10 @@
         "title": "Export"
       }
     },
+    "open": {
+      "alignments": 1,
+      "questions": 2
+    },
     "entries": [
       {
         "type": "session",
@@ -511,6 +515,10 @@
         "title": "Export"
       }
     },
+    "open": {
+      "alignments": 1,
+      "questions": 2
+    },
     "entries": [
       {
         "type": "session",
@@ -1010,6 +1018,10 @@
         "id": "al_1",
         "title": "Export"
       }
+    },
+    "open": {
+      "alignments": 1,
+      "questions": 2
     },
     "entries": [
       {

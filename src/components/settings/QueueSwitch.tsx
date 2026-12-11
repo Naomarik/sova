@@ -101,7 +101,7 @@ export function QueueSwitchRow(props: { projectId: string; on: boolean; onChange
           }} />
         </span>
         <span class="mqs-end">
-          <span class="mqs-tag">{SWITCH_TAG}</span>
+          <span class="chip mqs-tag">{SWITCH_TAG}</span>
         </span>
       </div>
       <TurnOffConfirm sw={sw} />

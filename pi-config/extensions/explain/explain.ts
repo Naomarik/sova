@@ -33,11 +33,10 @@ import {
 	type BackgroundForkSpec,
 } from "../subagents/fork/background.ts";
 import { copyForFork, forkable, sweepStale } from "../subagents/fork/copy.ts";
-import type { ForkPolicy } from "../subagents/fork/mirror.ts";
+import { WEB_TOOLS, type ForkPolicy } from "../subagents/fork/mirror.ts";
 import type { WorkerHost } from "../subagents/worker-host.ts";
 import { buildChildPrompt } from "./prompt.ts";
 import {
-	agentDir,
 	ensureStoreDir,
 	entryData,
 	explanationsRoot,
@@ -64,13 +63,11 @@ export function explainPolicy(storeDir: string): ForkPolicy {
 }
 
 /**
- * Web search/fetch for the child, but only if the package pi already installed
- * for this user is sitting there: the point is "trivially available", never an
- * install on the critical path of a slash command.
+ * Whether the child can search the web: Sova serves it Search and Read (`WEB_TOOLS`) when it hosts the run and the
+ * parent has them itself (its Web capability on, and a chat started with them); a plain pi terminal has neither.
  */
-export function webAccessExtension(env: NodeJS.ProcessEnv = process.env): string | undefined {
-	const dir = join(agentDir(env), "npm", "node_modules", "pi-web-access");
-	return existsSync(dir) ? dir : undefined;
+export function childHasWeb(hosted: boolean, parentTools: readonly string[] | undefined): boolean {
+	return hosted && Boolean(parentTools?.some((name) => WEB_TOOLS.includes(name)));
 }
 
 /** At most this many explanations run at once; each one is a whole pi process. */
@@ -243,13 +240,14 @@ export class ExplainRuns {
 
 		const forkSession = forkable(request.parentSessionFile) ? this.copyParent(request.parentSessionFile, id, env) : undefined;
 		const sessionDir = join(explanationsRoot(env), FORK_DIR, id);
-		const webAccess = webAccessExtension(env);
+		const host = this.host.workerHost?.();
+		const webSearch = childHasWeb(Boolean(host), request.parentTools);
 		const task = buildChildPrompt({
 			...known,
 			dir,
 			indexPath: `${dir}/index.html`,
 			metaPath: `${dir}/meta.json`,
-			webSearch: Boolean(webAccess),
+			webSearch,
 			forked: Boolean(forkSession),
 			...(request.parentTools ? { parentTools: request.parentTools } : {}),
 		});
@@ -259,7 +257,7 @@ export class ExplainRuns {
 		try {
 			handle = start(
 				{
-					host: this.host.workerHost?.(),
+					host,
 					kind: "explain",
 					parent: { sessionId: request.parentSessionId, path: request.parentSessionFile ?? "" },
 					sessionDir,
@@ -273,7 +271,6 @@ export class ExplainRuns {
 					...(forkSession ? { forkSession } : {}),
 					// Only a forked child has the parent's conversation to resume.
 					...(forkSession && request.claudeFork ? { claudeFork: request.claudeFork } : {}),
-					...(webAccess ? { extensions: [webAccess] } : {}),
 				},
 				{ onSettled: (result) => this.finish(id, result) },
 			);
@@ -284,7 +281,7 @@ export class ExplainRuns {
 		this.runs.set(id, { known, dir, handle, sessionDir, ...(forkSession ? { forkCopy: forkSession } : {}) });
 		// Only now: a refused spawn threw above and must leave no phantom running row.
 		this.record(runningEntryData(known));
-		return { id, dir, forked: Boolean(forkSession), webSearch: Boolean(webAccess) };
+		return { id, dir, forked: Boolean(forkSession), webSearch };
 	}
 
 	/** Validate the store, record the entry, wake the parent. Never throws. */

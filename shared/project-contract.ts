@@ -12,10 +12,10 @@ export type Verb = (typeof VERBS)[number];
 export const DEPLOY_VERBS = ["deploy.check", "deploy.plan", "deploy.run", "deploy.status", "deploy.logs", "deploy.rollback", "deploy.request"] as const;
 export type DeployVerb = (typeof DEPLOY_VERBS)[number];
 /** The merge queue's verbs (shared/merge-queue.ts): a project's queue, its entries and runs, never an instance. */
-export const MERGE_VERBS = ["merge.status", "merge.logs", "merge.add", "merge.cancel", "merge.pause", "merge.resume", "merge.note", "merge.extend", "merge.resolve", "merge.answer", "merge.review", "merge.retry", "merge.setup", "merge.ask", "merge.reply", "merge.fresh", "merge.clear", "merge.hold", "merge.try", "merge.restart", "merge.live", "merge.test", "merge.names", "merge.rule", "merge.respond", "merge.stop-try", "merge.events"] as const;
+export const MERGE_VERBS = ["merge.status", "merge.logs", "merge.add", "merge.cancel", "merge.pause", "merge.resume", "merge.note", "merge.extend", "merge.resolve", "merge.answer", "merge.review", "merge.retry", "merge.setup", "merge.ask", "merge.reply", "merge.fresh", "merge.clear", "merge.hold", "merge.try", "merge.restart", "merge.live", "merge.test", "merge.names", "merge.rule", "merge.respond", "merge.stop-try", "merge.events", "merge.history", "merge.add-set"] as const;
 export type MergeVerb = (typeof MERGE_VERBS)[number];
 /** The merge verbs that change nothing. */
-export const MERGE_READ_VERBS: readonly MergeVerb[] = ["merge.status", "merge.logs", "merge.live", "merge.events"];
+export const MERGE_READ_VERBS: readonly MergeVerb[] = ["merge.status", "merge.logs", "merge.live", "merge.events", "merge.history"];
 /** The release verbs (shared/release.ts): a project's release in progress and its history, never an instance. */
 export const RELEASE_VERBS = ["release.status", "release.logs", "release.request", "release.start", "release.step", "release.notes", "release.continue", "release.retry", "release.publish", "release.abandon", "release.withdraw", "release.note"] as const;
 export type ReleaseVerb = (typeof RELEASE_VERBS)[number];
@@ -100,10 +100,17 @@ export const VERB_PARAMS: readonly VerbParam[] = [
   // The merge verbs' own keys (shared/merge-queue.ts). On no generic tool: the merge thread's tool lists them.
   { wire: "entry", type: "string", mergeOnly: true, tool: { name: "entry", description: "merge.*: a queue entry, by its id (mq_…; merge.status lists them)." }, cli: { flag: "entry", description: "A merge queue entry id" } },
   { wire: "run", type: "string", mergeOnly: true, tool: { name: "run", description: "merge.logs/merge.review: a run, by its id (mr_…)." }, cli: { flag: "run", description: "A merge run id" } },
+  { wire: "before", type: "integer", mergeOnly: true, tool: { name: "before", description: "merge.events: only events older than this seq (page back: the previous page's last seq).", minimum: 1 }, cli: { flag: "before", description: "merge.events: events older than this seq" } },
+  { wire: "since", type: "string", mergeOnly: true, tool: { name: "since", description: "merge.history: the period's start, an ISO date (2026-12-01) or date-time (default 30 days before until)." }, cli: { flag: "since", description: "merge.history: the period's start (ISO date)" } },
+  { wire: "until", type: "string", mergeOnly: true, tool: { name: "until", description: "merge.history: the period's end, an ISO date or date-time, not included (default now)." }, cli: { flag: "until", description: "merge.history: the period's end (ISO date)" } },
   { wire: "step", type: "string", mergeOnly: true, tool: { name: "step", description: "merge.logs: one step of the run, by its id (default every step's tail)." }, cli: { flag: "step", description: "A run step id" } },
   { wire: "note", type: "string", mergeOnly: true, tool: { name: "note", description: "merge.note (and every merge verb the merge thread calls): the entry's note, short free text shown on its row (at most 300 characters; empty clears it)." }, cli: { flag: "note", description: "A note on the entry" } },
   { wire: "withoutSpecs", type: "boolean", mergeOnly: true, cli: { flag: "without-specs", description: "Land without its spec drafts" } },
   { wire: "withoutReview", type: "boolean", mergeOnly: true, cli: { flag: "without-review", description: "Land without the review step" } },
+  { wire: "strict", type: "boolean", mergeOnly: true, cli: { flag: "strict", description: "merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it)" } },
+  // merge.add-set (Land All in the Worktrees box): the user's own click only, on no agent's tool.
+  { wire: "checkouts", type: "list", mergeOnly: true, cli: { flag: "checkouts", description: "merge.add-set: the worktrees to land, comma-separated, in the order they land" } },
+  { wire: "commits", type: "list", mergeOnly: true, cli: { flag: "commits", description: "merge.add-set: the commit each worktree lands at, in the same order (default each head)" } },
   { wire: "chat", type: "string", mergeOnly: true, cli: { flag: "chat", description: "The chat the approval was given in" } },
   { wire: "via", type: "string", mergeOnly: true, cli: { flag: "via", description: "merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed \"open a PR\")" } },
   { wire: "checks", type: "list", mergeOnly: true, tool: { name: "checks", description: "merge.extend {entry, checks, why, select}: check ids from the project's merge section to add to this entry's run (never removes one); send each pick's select with it; merge.try: release check ids to run although unchanged." }, cli: { flag: "checks", description: "Check ids, comma-separated" } },
@@ -117,7 +124,7 @@ export const VERB_PARAMS: readonly VerbParam[] = [
     type: "string",
     mergeOnly: true,
     tool: { name: "answer", description: "merge.respond (the branch's chat, answering a merge queue request by its id): fixed | needs-you | cant." },
-    cli: { flag: "answer", description: "merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant" },
+    cli: { flag: "answer", description: "merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant" },
   },
   { wire: "request", type: "string", mergeOnly: true, tool: { name: "request", description: "merge.respond / merge.rule: a merge queue request, by its id (rq_…, in the merge queue's note)." }, cli: { flag: "request", description: "A merge queue request id" } },
   { wire: "drafts", type: "boolean", mergeOnly: true, tool: { name: "drafts", description: "merge.respond with fixed: you changed the branch's spec drafts (that needs no commit)." }, cli: { flag: "drafts", description: "merge.respond: the fix changed spec drafts" } },
@@ -128,9 +135,9 @@ export const VERB_PARAMS: readonly VerbParam[] = [
     tool: {
       name: "ruling",
       description:
-        "merge.rule (the merge thread's): chat-fixes (text: your diagnosis, sent to the branch's chat) | try-again (back in line; after a chat's Can't, text: the other approach, once) | needs-user (text: the question, choices: its options; only for what is the user's) | checked | beyond (a chat's fix, by its request: only what was asked, or text: what more it changes).",
+        "merge.rule (the merge thread's): chat-fixes (text: your diagnosis, sent to the branch's chat) | try-again (back in line; after a chat's Can't, text: the other approach, once) | check-again (after a chat's Can't that nothing on the branch needs fixing, text: why you agree: back in line as it is, counting one try) | needs-user (text: the question, choices: its options; only for what is the user's) | checked | beyond (a chat's fix, by its request: only what was asked, or text: what more it changes).",
     },
-    cli: { flag: "ruling", description: "merge.rule: chat-fixes | try-again | needs-user | checked | beyond" },
+    cli: { flag: "ruling", description: "merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond" },
   },
   { wire: "choices", type: "list", mergeOnly: true, tool: { name: "choices", description: "merge.rule / merge.resolve with needs-user, merge.respond with needs-you: the options for the user, short, at most 4 (each fills the chat's message box when picked)." }, cli: { flag: "choices", description: "Choices, comma-separated" } },
   { wire: "command", type: "string", mergeOnly: true, cli: { flag: "command", description: "merge.setup: the project's one test command" } },
@@ -169,7 +176,7 @@ export const VERB_FLAGS: { readonly instance: readonly string[]; readonly deploy
   release: ["project", "release", "tag", "step", "state", "summary", "detail", "facts", "text", "commit", "why", "lines", "confirm", "dismiss"],
   instance: ["project", "instance", "checkout", "branch", "from", "slot", "services", "restart", "lines", "keep-data", "resources", "ref", "select", "endpoint", "days", "link", "confirm"],
   deploy: ["project", "target", "commit", "ref", "plan", "deploy", "why", "lines", "override-tests", "override-dirty", "confirm", "dismiss"],
-  merge: ["project", "branch", "checkout", "commit", "entry", "run", "step", "lines", "note", "without-specs", "without-review", "chat", "via", "checks", "select", "why", "verdict", "files", "ours", "theirs", "proposal", "answer", "text", "command", "commands", "none", "takes-min", "requires", "dry-run", "ask", "action", "request", "drafts", "ruling", "choices", "matches"],
+  merge: ["project", "branch", "checkout", "commit", "entry", "run", "step", "lines", "before", "since", "until", "note", "without-specs", "without-review", "strict", "checkouts", "commits", "chat", "via", "checks", "select", "why", "verdict", "files", "ours", "theirs", "proposal", "answer", "text", "command", "commands", "none", "takes-min", "requires", "dry-run", "ask", "action", "request", "drafts", "ruling", "choices", "matches"],
 };
 
 export const ERROR_CODES = [
@@ -359,6 +366,9 @@ export interface MergeCheckDecl {
   requires: string[];
   optional?: true;
   needsSelect?: true;
+  /** A leak scan of the project's own (Sova's "Leak scan"): left out of every run while the project's private names
+   *  and secrets scan is off on this computer (merge.scan, server/merge-queue/scan-level.ts), as the built-in step is. */
+  leakScan?: true;
   /** Takes one selection per run: folder rules hitting it with different selections run it once per selection,
    *  instead of once with every selection joined. */
   perSelector?: true;
@@ -390,6 +400,10 @@ export interface MergeDecl {
   land?: import("./merge-queue").LandHow;
   request?: string;
   reuse?: boolean;
+  /** The queue's "Private names and secrets" scan (§app.merge-queue/names-step): "secrets-only" matches no private
+   *  names and nothing waits for the names interview; "off" skips the scan everywhere it runs. Absent: names and
+   *  secrets. This computer's own choice wins over it (server/merge-queue/scan-level.ts). */
+  scan?: (typeof MERGE_SCAN_LEVELS)[number];
   /** Automatic cleanup deletes a landed branch as well as its folder (§chat.worktrees/retirement). Absent: false. */
   deleteBranches?: boolean;
   /** The reviewer may fix what it finds itself (a shell and edit tools, in a folder of its own at the branch's commit):
@@ -403,7 +417,15 @@ export interface MergeDecl {
   remote?: string;
   /** Landing by merging locally: the branch lands as one commit on the target (a squash) instead of a merge commit. */
   squash?: boolean;
+  /** Files the project regenerates (§app.merge-queue/regenerate): when EVERY file a merge conflicts in (spec drafts
+   *  aside) matches `paths`, the run takes the target's side of them, finishes the merge, runs setup and the install as
+   *  usual, then `run` with the conflicted paths (appended, and in SOVA_REGENERATE_PATHS), and keeps the result only
+   *  when nothing outside `paths` changed. Read from the target's definition only. Absent: every conflict goes the
+   *  usual way. */
+  regenerate?: { paths: string[]; run: Argv; timeout: number };
 }
+/** At most this many globs in `merge.regenerate.paths`. */
+export const REGENERATE_PATHS_MAX = 50;
 
 /** One folder rule: a changed path matching one of `paths` (globs relative to the repository root: `**` any depth,
  *  `*` within a folder, `?` one character) adds the merge check `check` to the run, narrowed by `select` (appended to
@@ -556,13 +578,14 @@ export const DEFINITION_KEYS = {
   rollback: [["steps"], ["none"]],
   credential: ["name", "kind", "check"],
   requires: ["tests"],
-  merge: ["target", "push", "checks", "install", "review", "land", "request", "reuse", "deleteBranches", "rules", "remote", "squash", "reviewFixes"],
-  mergeCheck: ["id", "label", "run", "timeout", "rerun", "requires", "optional", "needsSelect", "perSelector", "cwd", "env", "report", "rerunTest"],
+  merge: ["target", "push", "checks", "install", "review", "land", "request", "reuse", "deleteBranches", "rules", "remote", "squash", "reviewFixes", "scan", "regenerate"],
+  mergeCheck: ["id", "label", "run", "timeout", "rerun", "requires", "optional", "needsSelect", "perSelector", "cwd", "env", "report", "rerunTest", "leakScan"],
   mergeReport: [["junit"], ["tap"]],
   mergeRule: ["paths", "check", "select", "why"],
   mergeInstall: ["run", "inputs", "timeout"],
+  mergeRegenerate: ["paths", "run", "timeout"],
   release: ["playbook", "tag", "scheme", "channels", "commit", "checks", "quietMin"],
-  releaseCheck: ["id", "label", "run", "timeout", "rerun", "requires"],
+  releaseCheck: ["id", "label", "run", "timeout", "rerun", "requires", "leakScan"],
 } as const;
 const K = DEFINITION_KEYS;
 
@@ -973,6 +996,8 @@ const REMOTE_NAME = /^[A-Za-z0-9_][A-Za-z0-9._-]{0,63}$/;
 export const remoteOf = (def: { merge?: { remote?: string } } | null | undefined): string => def?.merge?.remote ?? "origin";
 /** `merge.land`'s values (shared/merge-queue.ts LandHow). */
 export const MERGE_LAND_HOWS = ["local", "github-pr", "gitlab-mr", "push-branch"] as const;
+/** `merge.scan`'s values (shared/merge-queue-settings.ts ScanLevel); absent reads "names-and-secrets". */
+export const MERGE_SCAN_LEVELS = ["names-and-secrets", "secrets-only", "off"] as const;
 
 function mergeDecl(v: unknown, services: readonly ServiceDecl[]): MergeDecl {
   const o = obj(v, "$.merge");
@@ -1000,6 +1025,7 @@ function mergeDecl(v: unknown, services: readonly ServiceDecl[]): MergeDecl {
       if (x.optional !== undefined && typeof x.optional !== "boolean") throw new DefinitionError(`${path}.optional`, "must be true or false");
       if (x.needsSelect !== undefined && typeof x.needsSelect !== "boolean") throw new DefinitionError(`${path}.needsSelect`, "must be true or false");
       if (x.perSelector !== undefined && typeof x.perSelector !== "boolean") throw new DefinitionError(`${path}.perSelector`, "must be true or false");
+      if (x.leakScan !== undefined && typeof x.leakScan !== "boolean") throw new DefinitionError(`${path}.leakScan`, "must be true or false");
       const requires = strList(x.requires, `${path}.requires`);
       for (const r of requires) if (!services.some((s) => s.name === r)) throw new DefinitionError(`${path}.requires`, `names no service "${r}"`);
       const cwd = x.cwd === undefined ? "." : relPath(x.cwd, `${path}.cwd`, true);
@@ -1026,7 +1052,7 @@ function mergeDecl(v: unknown, services: readonly ServiceDecl[]): MergeDecl {
         rerunTest = argv(x.rerunTest, `${path}.rerunTest`);
         if (!rerunTest.some((a) => a.includes("${test}"))) throw new DefinitionError(`${path}.rerunTest`, "must hold ${test} (the failing test's name)");
       }
-      return { id, label: typeof x.label === "string" ? x.label.trim() : id, run: argv(x.run, `${path}.run`), timeout: timeout(x.timeout, `${path}.timeout`, TEST_TIMEOUT_DEFAULT, HOOK_TIMEOUT_MAX), rerun: x.rerun === true, requires, ...(x.optional === true ? { optional: true as const } : {}), ...(x.needsSelect === true ? { needsSelect: true as const } : {}), ...(x.perSelector === true ? { perSelector: true as const } : {}), ...(cwd !== "." ? { cwd } : {}), ...(Object.keys(env).length ? { env } : {}), ...(report ? { report } : {}), ...(rerunTest ? { rerunTest } : {}) };
+      return { id, label: typeof x.label === "string" ? x.label.trim() : id, run: argv(x.run, `${path}.run`), timeout: timeout(x.timeout, `${path}.timeout`, TEST_TIMEOUT_DEFAULT, HOOK_TIMEOUT_MAX), rerun: x.rerun === true, requires, ...(x.optional === true ? { optional: true as const } : {}), ...(x.needsSelect === true ? { needsSelect: true as const } : {}), ...(x.perSelector === true ? { perSelector: true as const } : {}), ...(cwd !== "." ? { cwd } : {}), ...(Object.keys(env).length ? { env } : {}), ...(report ? { report } : {}), ...(rerunTest ? { rerunTest } : {}), ...(x.leakScan === true ? { leakScan: true as const } : {}) };
     });
     if (!out.checks.some((c) => !c.optional)) throw new DefinitionError("$.merge.checks", "at least one check is required (not optional)");
     if (new Set(out.checks.map((c) => c.id)).size !== out.checks.length) throw new DefinitionError("$.merge.checks", "check ids must be unique");
@@ -1038,6 +1064,7 @@ function mergeDecl(v: unknown, services: readonly ServiceDecl[]): MergeDecl {
     if (!inputs.length) throw new DefinitionError("$.merge.install.inputs", "name the files whose change needs the install (a lockfile)");
     out.install = { run: argv(x.run, "$.merge.install.run"), inputs, timeout: timeout(x.timeout, "$.merge.install.timeout", HOOK_TIMEOUT_DEFAULT, HOOK_TIMEOUT_MAX) };
   }
+  if (o.regenerate !== undefined) out.regenerate = regenerateDecl(o.regenerate, out.install);
   if (o.review !== undefined) out.review = relPath(o.review, "$.merge.review", true);
   if (o.land !== undefined) {
     if (typeof o.land !== "string" || !(MERGE_LAND_HOWS as readonly string[]).includes(o.land)) throw new DefinitionError("$.merge.land", `must be one of ${MERGE_LAND_HOWS.map((h) => `"${h}"`).join(", ")}`);
@@ -1066,7 +1093,51 @@ function mergeDecl(v: unknown, services: readonly ServiceDecl[]): MergeDecl {
     if (typeof o.squash !== "boolean") throw new DefinitionError("$.merge.squash", "must be true or false");
     out.squash = o.squash;
   }
+  if (o.scan !== undefined) {
+    if (typeof o.scan !== "string" || !(MERGE_SCAN_LEVELS as readonly string[]).includes(o.scan)) throw new DefinitionError("$.merge.scan", `must be one of ${MERGE_SCAN_LEVELS.map((h) => `"${h}"`).join(", ")}`);
+    out.scan = o.scan as (typeof MERGE_SCAN_LEVELS)[number];
+  }
   return out;
+}
+
+/** A repository path glob as a RegExp: `**` any depth (including none), `*` within one folder, `?` one character.
+ *  The one reading of the merge section's path globs (folder rules, regenerated files). Pure. */
+export function globRe(glob: string): RegExp {
+  let re = "";
+  for (let i = 0; i < glob.length; i++) {
+    const c = glob[i]!;
+    if (c === "*") {
+      if (glob[i + 1] === "*") {
+        i++;
+        if (glob[i + 1] === "/") {
+          i++;
+          re += "(?:.*/)?";
+        } else re += ".*";
+      } else re += "[^/]*";
+    } else if (c === "?") re += "[^/]";
+    else re += c.replace(/[.+^${}()|[\]\\]/g, "\\$&");
+  }
+  return new RegExp(`^${re}$`);
+}
+
+/** Whether `path` matches one of `globs`. */
+export const globMatches = (globs: readonly string[], path: string): boolean => globs.some((g) => globRe(g).test(path));
+
+/** `merge.regenerate`: globs of generated files and the one command that rebuilds them. A lockfile (an install input)
+ *  is never one (the install runs offline, from what the target has), nor the definition itself. */
+function regenerateDecl(v: unknown, install: MergeDecl["install"]): NonNullable<MergeDecl["regenerate"]> {
+  const x = obj(v, "$.merge.regenerate");
+  keysOnly(x, K.mergeRegenerate, "$.merge.regenerate");
+  if (!Array.isArray(x.paths) || !x.paths.length) throw new DefinitionError("$.merge.regenerate.paths", "must be a non-empty list of path globs");
+  if (x.paths.length > REGENERATE_PATHS_MAX) throw new DefinitionError("$.merge.regenerate.paths", `at most ${REGENERATE_PATHS_MAX} globs`);
+  const paths = x.paths.map((p, i) => ruleGlob(p, `$.merge.regenerate.paths[${i}]`));
+  for (const [i, g] of paths.entries()) {
+    const re = globRe(g);
+    const input = (install?.inputs ?? []).find((f) => re.test(f));
+    if (input) throw new DefinitionError(`$.merge.regenerate.paths[${i}]`, `"${g}" matches ${input}, an install input: a lockfile is never regenerated (the install runs offline)`);
+    if (re.test(CONTRACT_FILE)) throw new DefinitionError(`$.merge.regenerate.paths[${i}]`, `"${g}" matches the project definition (${CONTRACT_FILE}): name only the generated files`);
+  }
+  return { paths, run: argv(x.run, "$.merge.regenerate.run"), timeout: timeout(x.timeout, "$.merge.regenerate.timeout", HOOK_TIMEOUT_DEFAULT, HOOK_TIMEOUT_MAX) };
 }
 
 /** A folder rule's path glob: relative to the repository root, inside it, no empty segment. */
@@ -1176,9 +1247,10 @@ function releaseDecl(v: unknown, merge: MergeDecl | undefined, services: readonl
       if (merged.some((m) => m.id === id)) throw new DefinitionError(`${path}.id`, `"${id}" is a merge check's id: name it as a string instead`);
       if (x.label !== undefined && (typeof x.label !== "string" || !x.label.trim() || x.label.length > 60)) throw new DefinitionError(`${path}.label`, "must be a short label (1 to 60 characters)");
       if (x.rerun !== undefined && typeof x.rerun !== "boolean") throw new DefinitionError(`${path}.rerun`, "must be true or false");
+      if (x.leakScan !== undefined && typeof x.leakScan !== "boolean") throw new DefinitionError(`${path}.leakScan`, "must be true or false");
       const requires = strList(x.requires, `${path}.requires`);
       for (const r of requires) if (!services.some((s) => s.name === r)) throw new DefinitionError(`${path}.requires`, `names no service "${r}"`);
-      checks.push({ id, label: typeof x.label === "string" ? x.label.trim() : id, run: argv(x.run, `${path}.run`), timeout: timeout(x.timeout, `${path}.timeout`, TEST_TIMEOUT_DEFAULT, HOOK_TIMEOUT_MAX), rerun: x.rerun === true, requires });
+      checks.push({ id, label: typeof x.label === "string" ? x.label.trim() : id, run: argv(x.run, `${path}.run`), timeout: timeout(x.timeout, `${path}.timeout`, TEST_TIMEOUT_DEFAULT, HOOK_TIMEOUT_MAX), rerun: x.rerun === true, requires, ...(x.leakScan === true ? { leakScan: true as const } : {}) });
     }
     if (new Set(checks.map((c) => c.id)).size !== checks.length) throw new DefinitionError("$.release.checks", "each check once");
   }
@@ -1317,6 +1389,10 @@ export function parseDefinition(text: string): ProjectDef {
     for (const [j, a] of (def.merge.install?.run ?? []).entries()) {
       const bad = unknownVars(a, vars);
       if (bad) throw new DefinitionError(`$.merge.install.run[${j}]`, bad);
+    }
+    for (const [j, a] of (def.merge.regenerate?.run ?? []).entries()) {
+      const bad = unknownVars(a, mv);
+      if (bad) throw new DefinitionError(`$.merge.regenerate.run[${j}]`, bad);
     }
   }
   if (def.deploy) {

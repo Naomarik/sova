@@ -2,6 +2,7 @@
 // §chat.composer/memory-status, §app.subagents-pane/memory-outline). Pure, so each string is tested
 // against the state it must not be said in.
 
+import { ANTIGRAVITY_MEMORY_REASON, modelCapabilities } from "../../shared/antigravity";
 import type { ChatMemoryChoice, MemoryLine, MemoryMessageKind, MemoryOutline, MemoryStatus, MemoryType, MemoryTypeInfo } from "../../shared/protocol";
 import { MEMORY_SIZES, MEMORY_TYPE_INFO, memoryTypeInfo } from "../../shared/memory";
 
@@ -85,8 +86,10 @@ export function outlineHeading(o: MemoryOutline, types?: readonly MemoryTypeInfo
   return [o.on ? name : `${name}, off`, lines, `${kbOf(o.bytes)} of ${o.size} KB`].join(" · ");
 }
 
-/** The sentence over the lines, or null when the lines speak for themselves. */
-export function outlineNote(o: MemoryOutline): string | null {
+/** The sentence over the lines, or null when the lines speak for themselves. `model`: the chat's, when known; a chat
+    on a model that takes no memory (Antigravity) says so, in the mode menu's words. */
+export function outlineNote(o: MemoryOutline, model?: string | null): string | null {
+  if (!o.on && !modelCapabilities(model).memory) return ANTIGRAVITY_MEMORY_REASON;
   if (!o.on) return "Memory is off, so the model sees the whole chat. These lines are kept for when it's back on.";
   if (o.status.state === "preparing")
     return `Preparing memory: ${ofMessages(o.status.done, o.status.total)}. Until it's ready the model sees the chat as usual.`;

@@ -3,41 +3,33 @@
 // §app.overseer/head-layout, §chat.schedules/where-shown), and the composer's run-status row has two
 // ends (§app.overseer/confirm).
 //
-// Drives a hermetic server — `pnpm run dev:hermetic` in THIS worktree (`pnpm run build` first), with
-// SOVA_SCHEDULE_TICK_MS=2000 so the keeper is quick — through the playwright skill's own browser
-// (start-browser.sh: an isolated Chromium on a freshly claimed CDP port, stopped at the end). It
-// seeds, inside that server's agent dir only: a throwaway git project (in the OS temp dir) whose
-// playbook has a `when:` line, so the keeper lists a schedule that needs approval; and, in the
-// hermetic Overseer's own file, one input, one open card (c_1) and one standing rule (r_1) adopted
-// from it with one use. No model runs and no prompt is sent. The script refuses a server whose
-// files live anywhere but the expected agent dir, and never one under ~/.pi.
+// Drives its own hermetic server, with SOVA_SCHEDULE_TICK_MS=2000 so the keeper is quick, in a
+// browser, both from scripts/e2e/start.mjs (SOVA_E2E_PORT, SOVA_E2E_AGENT, SOVA_E2E_CHROMIUM,
+// SOVA_E2E_CDP there; a server named by SOVA_E2E_PORT needs that tick itself). It seeds, inside that
+// server's agent dir only: a throwaway git project (in the OS temp dir) whose playbook has a `when:`
+// line, so the keeper lists a schedule that needs approval; and, in the hermetic Overseer's own
+// file, one input, one open card (c_1) and one standing rule (r_1) adopted from it with one use. No
+// model runs and no prompt is sent. The starter refuses a server whose files live anywhere but the
+// expected agent dir, and one under ~/.pi.
 //
-//   pnpm run build && SOVA_SCHEDULE_TICK_MS=2000 pnpm run dev:hermetic    # in one terminal
-//   node scripts/e2e/overseer-schedules-menu.mjs                         # in another
+//   pnpm run build && node scripts/e2e/overseer-schedules-menu.mjs
 //
-// Env: SOVA_E2E_PORT (default 4810); SOVA_E2E_AGENT, the server's agent dir when it isn't
-// <worktree>/.agent (a sandbox that mounts .agent read-only runs a copy elsewhere; still never
-// ~/.pi); SOVA_E2E_SHOTS, a folder for screenshots; SOVA_E2E_CHROMIUM, a Chromium binary to launch
-// directly when start-browser.sh cannot run (its state lives in /tmp). The playwright skill needs its node_modules
-// (`npm ci` in .agents/skills/playwright/scripts, or a symlink to another checkout's).
+// Env: SOVA_E2E_SHOTS, a folder for screenshots.
 //
 // Not driven here: a turn's end (it needs a model). The dot follows the chat's one autonomy reading,
 // which ChatView also refreshes at each turn's end; the script checks that the head makes no reading
 // of its own (one /api/overseer/autonomy request per poll) and that the dot follows that poll.
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
-import { createRequire } from "node:module";
-import { homedir, tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { tokenHeaders } from "../sova-token.mjs";
+import { startWalkthrough } from "./start.mjs";
 
-const ROOT = resolve(import.meta.dirname, "../..");
-const AGENT = resolve(process.env.SOVA_E2E_AGENT ?? join(ROOT, ".agent"));
-const PORT = Number(process.env.SOVA_E2E_PORT ?? 4810);
-const BASE = `http://127.0.0.1:${PORT}`;
+const RUN = await startWalkthrough({ label: "e2e-osm", serverEnv: { SOVA_SCHEDULE_TICK_MS: "2000" } });
+const { agent: AGENT, port: PORT, base: BASE, browser } = RUN;
 const SHOTS = process.env.SOVA_E2E_SHOTS ?? null;
-const SKILL = join(ROOT, ".agents/skills/playwright/scripts");
 
 let passed = 0;
 const failures = [];
@@ -65,24 +57,6 @@ const api = async (path, init) => {
   if (!r.ok) throw new Error(`${init?.method ?? "GET"} ${path}: ${r.status} ${await r.text().catch(() => "")}`);
   return r.json();
 };
-
-// ---- preflight: the server is this worktree's hermetic one ----
-const realPi = resolve(homedir(), ".pi");
-if (AGENT === realPi || AGENT.startsWith(realPi + "/")) {
-  console.error(`preflight: ${AGENT} is under ~/.pi: refusing to seed the real state`);
-  process.exit(2);
-}
-try {
-  const d = await api("/api/settings/decisions");
-  assert(d.file.startsWith(AGENT + "/"), `the server on ${PORT} writes ${d.file}, not into ${AGENT}: start this worktree's hermetic server (pnpm run dev:hermetic), or name its dir in SOVA_E2E_AGENT`);
-} catch (err) {
-  console.error(`preflight: ${err.message}`);
-  process.exit(2);
-}
-if (!existsSync(join(SKILL, "node_modules", "playwright"))) {
-  console.error(`preflight: no playwright in ${SKILL}/node_modules — run npm ci there, or symlink another checkout's`);
-  process.exit(2);
-}
 
 // ---- seed: a project whose playbook has a schedule ----
 const project = mkdtempSync(join(tmpdir(), "sova-e2e-osm-"));
@@ -147,25 +121,10 @@ assert(ovPath.startsWith(AGENT + "/"), `the Overseer's file ${ovPath} is outside
   utimesSync(ovPath, old, old);
 }
 
-const skillRequire = createRequire(join(SKILL, "package.json"));
-const { chromium } = skillRequire("playwright");
-// SOVA_E2E_CHROMIUM=<binary>: launch it directly (temp profile under TMPDIR) instead of
-// start-browser.sh, whose port claims and profiles live in /tmp, for a sandbox where /tmp is read-only.
-const DIRECT = process.env.SOVA_E2E_CHROMIUM ?? null;
-let cdpPort = null;
-if (!DIRECT) try {
-  const started = execFileSync(join(SKILL, "start-browser.sh"), ["--headless"], { cwd: SKILL, stdio: ["ignore", "pipe", "pipe"] }).toString();
-  cdpPort = /PW_PORT=(\d+)/.exec(started)?.[1];
-  if (!cdpPort) throw new Error(`start-browser.sh printed no PW_PORT:\n${started}`);
-} catch (err) {
-  await cleanup();
-  throw err;
-}
-let browser = null;
-
 try {
-  browser = DIRECT ? await chromium.launch({ executablePath: DIRECT, headless: true }) : await chromium.connectOverCDP(`http://127.0.0.1:${cdpPort}`);
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, colorScheme: "dark", extraHTTPHeaders: tokenHeaders(AGENT) });
+  // No token header: the page signs in as Sova's own page does (the cookie a loopback navigation is
+  // handed). A page sending the token is a script's, and only the user approves a schedule.
+  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, colorScheme: "dark" });
   const page = await context.newPage();
   if (SHOTS) mkdirSync(SHOTS, { recursive: true });
   const shot = async (name) => {
@@ -237,8 +196,10 @@ try {
     );
   const checkEnds = async (what) => {
     const parts = await rowParts();
-    const right = parts.filter((x) => /run-status-(running|cards|align|inputs)/.test(x.cls));
-    assert(right.length >= 2, `${what}: expected the card chip and inputs on the right, got ${JSON.stringify(parts.map((x) => x.text))}`);
+    // The right end: "N of M running" when it shows, then Inputs (no card chip: the waiting badge counts cards).
+    const right = parts.filter((x) => /run-status-(running|inputs)/.test(x.cls));
+    assert(right.length >= 1, `${what}: expected Inputs at the right end, got ${JSON.stringify(parts.map((x) => x.text))}`);
+    eq(parts.filter((x) => /run-status-(cards|align)/.test(x.cls)).length, 0, `${what}: card or alignment chips in the row`);
     assert(/run-status-inputs/.test(right.at(-1).cls), `${what}: the last part is ${JSON.stringify(right.at(-1).text)}, not inputs`);
     assert(Math.abs(right.at(-1).right - right.at(-1).end) <= 1, `${what}: inputs ends ${right.at(-1).end - right.at(-1).right}px short of the row's end`);
     for (let i = 1; i < right.length; i++) {
@@ -410,11 +371,8 @@ try {
   });
   await shot("1280-earlier-conversation-head");
 } finally {
-  await browser?.close().catch(() => {});
-  try {
-    if (cdpPort) execFileSync(join(SKILL, "stop-browser.sh"), [], { cwd: SKILL, env: { ...process.env, PW_PORT: cdpPort }, stdio: "ignore" });
-  } catch {}
   await cleanup();
+  await RUN.stop();
 }
 
 console.log(`\n${passed} passed, ${failures.length} failed${failures.length ? `: ${failures.join("; ")}` : ""}`);

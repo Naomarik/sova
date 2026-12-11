@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { stateRoot } from "./state-root";
 import { readStore, writeJsonStore } from "./state-file";
 import { parseIdList } from "./archived-sessions";
-import { sessionsChanged } from "./list-generation";
+import { ownStoreWrite, sessionIdsChanged } from "./list-generation";
 import { homesGeneration, splitOutSet, withHomeSet } from "./chat-homes/records";
 
 /** Persistent set of session ids spawned via POST /api/sessions (SessionSummary.origin = "web"). */
@@ -17,8 +17,9 @@ const load = (): Set<string> => withHomeSet(loadFile(), "meta", FIELD);
     a throw means nothing was saved here, and it keeps the old set. */
 function save(next: Set<string>, only: string): void {
   const { legacy, legacyChanged } = splitOutSet(next, "meta", FIELD, only);
-  if (legacyChanged) writeJsonStore(file(), [...legacy]);
-  sessionsChanged();
+  if (legacyChanged) ownStoreWrite(file(), () => writeJsonStore(file(), [...legacy]));
+  // Only this chat's row reads its origin.
+  sessionIdsChanged([only]);
   ids = next;
   idsGen = homesGeneration();
 }

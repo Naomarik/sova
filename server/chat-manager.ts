@@ -1,4 +1,5 @@
 import { CREATE_SETTINGS_TOOL, createSettingsTool } from "./create-settings-tool";
+import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, modelCapabilities } from "../shared/antigravity";
 import { randomUUID } from "node:crypto";
 import { closeSync, existsSync, openSync, readFileSync, readSync } from "node:fs";
 import { homedir } from "node:os";
@@ -40,7 +41,8 @@ import { claudeSpawnModels, WorkerContextReader, withWorkerContext } from "./wor
 import { resumeWorker, type ResumeOutcome } from "./worker-resume";
 import { applySandbox, onSandboxAppend, sandboxInfo, sandboxMessage, type SandboxHost } from "./sandbox-state";
 import type { SandboxState } from "../pi-config/extensions/sandbox/state.ts";
-import { chatClaudeLogin, claudeLoginAfterHello, claudeLoginMessage, isClaudeLoginEntry, LoginPick, loginName } from "./claude-login-state";
+import { chatClaudeLogin, chooseLogin, claudeLoginAfterHello, claudeLoginMessage, hostLoginPool, isClaudeLoginEntry, LoginPick, loginName, pullStep, type LoginPool } from "./claude-login-state";
+
 import { rowsOfEntry } from "./transcript";
 import { encodedRows, rowsOfBranch } from "./transcript-rows";
 import { isShellMessage, onWire, onWire1, rowFor, withRows, type ReplyLookup } from "./wire-rows";
@@ -77,7 +79,7 @@ import { attachStreamGuard, capsFor, type StreamTrip } from "./stream-guard";
 import { targetOfCwd } from "./targets";
 import { cwdFallbackNote, inHeldPartialFolder, probeFolder, retiredFallbackFacts, type CwdFallback } from "./session-cwd";
 import { sovaToken } from "./auth";
-import { ForeignWriteGuard, markOwned, markOwnedStat, recentForeignWriteAgeSec } from "./write-guard";
+import { ForeignWriteGuard, markOwned, markOwnedStat, ownedWriteReading, recentForeignWriteAgeSec } from "./write-guard";
 import { monitorExtension } from "./resource-monitor";
 import { SHELL_GUARD_FACTORY } from "./shell-guard-extension";
 import { forkCacheExtension } from "../pi-config/extensions/subagents/fork/cache.ts";
@@ -122,11 +124,12 @@ import type { ProjectModeRef } from "../shared/project-modes";
 import { overseerMemoryOf, type OverseerMemoryInForce, parseOverseerMemory, saveDefaultMemoryType } from "./memory/settings";
 import { MEMORY_TOOLS } from "../shared/memory";
 import { projectEngine } from "./project-services/routes";
-import { projectVerbsExtension, projectVerbsOffered, sessionInstanceNote, sessionVerbsForm, slimSessionVerbs } from "./project-services/tools";
-import type { SlimTools } from "../pi-config/extensions/mode/slim-tools.ts";
+import { projectVerbsExtension, projectVerbsOffered, sessionInstanceNote, sessionVerbsSlim, slimSessionVerbs } from "./project-services/tools";
 import { offeredToolExtension, servedToolsExtension, servedVisToolsExtension } from "./served-tools";
 import { specCodingTool } from "./spec-coding-tool";
 import { BACKGROUND_JOB_TOOL } from "./background-jobs-request";
+import { WEB_TOOL_NAMES, webTools } from "./web/tools";
+import { lookalikesHidden, LOOKALIKE_WEB_TOOLS, webOffered } from "./web/offered";
 import { withSandboxNote } from "./sandbox-note";
 import { JOB_CARDS_ENV } from "./background-jobs";
 /** wake-nudge.ts of this code copy: a worker with no wake_nudge of its own still delivers its jobs' end cards (cards only). */
@@ -153,7 +156,7 @@ const playbookCardNoteHere = async (sessionId: string): Promise<string | null> =
 const cardNoteHere = async (sessionId: string, since: string | null): Promise<string | null> =>
   (await import("./merge-queue/card-note")).withMergeCardNote((await import("./transcript-cards")).cardNoteFor(sessionId, since), sessionId, since);
 import { noteUsageSession, registerUsageSession, resolveUsageAttribution } from "../pi-config/extensions/llm-inflight/attribution.ts";
-import { reviewSaved, slimToolsSaved } from "./web-settings";
+import { reviewSaved } from "./web-settings";
 import { visToolsWanted } from "../pi-config/extensions/mode/minor.ts";
 import { alignForPick } from "./align-settings";
 import { agentRoot, stateRoot } from "./state-root";
@@ -161,6 +164,9 @@ import { ARCHIVED_REFUSAL } from "./archived-sessions";
 import { SendKeys } from "./send-keys";
 import { UserTurns } from "./user-turns";
 import { markBackground } from "../pi-config/extensions/provider-limits/gate.ts";
+
+/** How often a chat's pull of a login from another device checks whether it has arrived. */
+const PULL_POLL_MS = 2_000;
 
 const GUARD_POLL_MS = 3000;
 const PERF_KINDS_SET: ReadonlySet<string> = new Set(["main", "worker", "overseer"]);
@@ -276,8 +282,10 @@ export const markRunResuming = (path: string): void => runRecorder.markResuming(
  *   (§chat.alignment-review/flag, §chat.alignment/visuals; ALIGN_LAUNCH, alignLaunchOf), so a chat keeps
  *   what it began with across every later start. Without a record (a caller with no chat), the review
  *   switch as saved now, and no Visuals flag (the extension then reads mode-align.json itself).
- * - Slim tools (pi-config/extensions/mode/slim-tools.ts): Settings → Experimental's value as saved
- *   at this start, read again at every start and reload, never recorded; `off` sets no flag.
+ * - slim tools (pi-config/extensions/mode/slim-tools.ts): always, so every main chat's extensions register their
+ *   slim forms (agent_ops and team_ops, show_changes, vis_guide and vis_check, pi's docs section); a special
+ *   loadout (the Overseer) is started without it, and a worker's launch never goes through here: both keep the
+ *   long forms.
  */
 /** The merge thread's sandbox flags: On, read-only level, the cwd never writable. */
 export const MERGE_THREAD_FLAGS = { sandboxOn: true, sandboxReadOnly: true, cwdNotWritable: true } as const satisfies Partial<OpenFlags>;
@@ -289,8 +297,7 @@ function sessionFlags(cwd: string, outline = true, linkTools: "member" | "legacy
   flags.claudeCode = true;
   if (launch ? launch.review : reviewSaved()) flags.review = true;
   if (launch) flags.alignVisuals = launch.visuals;
-  const slim = slimToolsSaved();
-  if (slim !== "off") flags.slimTools = slim;
+  flags.slimTools = true;
   if (linkOrigin) flags.link = { origin: linkOrigin, token: linkToken ?? sovaToken(), tools: linkTools };
   return flags;
 }
@@ -931,9 +938,9 @@ const specToolExtension = () => servedToolsExtension("sova-spec", [specCodingToo
 
 /** project_verbs and its instance note, in a chat that is offered it (§app.project-services/tool-offered): served when the server declared it, else in this process.
     Beside them, in every chat and worker, the sandbox note a confined agent gets (server/sandbox-note.ts), from a worker's own launch flags. */
-/* `slim`: an ordinary main chat's Slim tools form, which lists only the verbs it may call (slimSessionVerbs); the
-   server's declaration stays the whole tool, narrowed here where the chat's profile is known. */
-const projectVerbsLoad = (path: string, workerFlags?: Record<string, string | true> | null, workerEnv?: Record<string, string> | null, slim: SlimTools = "off") =>
+/* `slim`: an ordinary main chat's form, which lists only the verbs it may call (slimSessionVerbs); the server's
+   declaration stays the whole tool, narrowed here where the chat's profile is known. A worker keeps the whole tool. */
+const projectVerbsLoad = (path: string, workerFlags?: Record<string, string | true> | null, workerEnv?: Record<string, string> | null, slim = false) =>
   withSandboxNote(
     offeredToolExtension(
       servedDecls
@@ -945,6 +952,14 @@ const projectVerbsLoad = (path: string, workerFlags?: Record<string, string | tr
     { workerFlags: workerFlags ?? null, env: workerEnv ?? null },
     { verbsOffered: (ctx) => projectVerbsOffered(ctx) },
   );
+
+/** A build's removals with the look-alike web tools added (server/web/offered.ts LOOKALIKE_WEB_TOOLS), each once. */
+const withLookalikes = (removed: readonly string[], lookalikes: readonly string[]): string[] => (lookalikes.length ? [...new Set([...removed, ...lookalikes])] : [...removed]);
+
+/** Search and Read by name (server/web/tools.ts). */
+const isWebTool = (name: string): boolean => (WEB_TOOL_NAMES as readonly string[]).includes(name);
+/** A worker chat's Search and Read, when the server served them: one extension, else nothing. */
+const servedWebLoad = (path: string) => (servedDecls?.some((d) => isWebTool(d.name)) ? [servedToolsExtension("sova-web", servedSpecs(path, isWebTool))] : []);
 
 /** A Lookbook's hidden sessions: the Creative Director, the designers and the describing helpers. */
 const isLookbookKind = (kind: WorkerSpec["kind"]): boolean => kind === "design" || kind === "design-coordinator" || kind === "design-describer";
@@ -961,8 +976,9 @@ export function workerExtensionFactories(w: Pick<WorkerSpec, "kind"> & { builtin
   const files = !w.builtins || w.builtins.some((t) => LOADING_TOOLS.has(t)) ? [deeperContextExtension({ skills: !w.builtins || w.builtins.includes("read") || w.builtins.includes("bash"), inProject })] : [];
   // A design session or coordinator has only the tools the server serves it: every one it was declared.
   if (isLookbookKind(w.kind) && servedDecls) return [SHELL_GUARD_FACTORY, servedToolsExtension(`sova-${w.kind}`, servedSpecs(path, () => true))];
-  // A hidden chat keeps no job: nothing would deliver its card or stop it.
-  if (w.kind !== "worker") return [SHELL_GUARD_FACTORY, ...files];
+  // A hidden chat keeps no job: nothing would deliver its card or stop it. A fork whose policy allows the web
+  // (an /explain worker) has Search and Read when the server served them.
+  if (w.kind !== "worker") return [SHELL_GUARD_FACTORY, ...files, ...servedWebLoad(path)];
   // Only what the chat named: a worker's list is fixed at its start and kept when it resumes (§app.mcp/who-gets).
   const mcp = w.mcp ? normalizeChatList(w.mcp) : null;
   return [
@@ -975,6 +991,8 @@ export function workerExtensionFactories(w: Pick<WorkerSpec, "kind"> & { builtin
     projectVerbsLoad(path, w.flags ?? null, w.env ?? null),
     // background_job: a job under the worker's own confinement, run by the server (§app.background-jobs/request).
     ...(servedDecls && (!w.builtins || w.builtins.includes("bash")) ? [servedToolsExtension("sova-background-job", servedSpecs(path, (n) => n === BACKGROUND_JOB_TOOL))] : []),
+    // Search and Read, when the server served them (a worker of a chat that has them, server/web/offered.ts).
+    ...servedWebLoad(path),
     // spec: the read-only spec look-up, last of all so nothing else moves. By its duty, never by its built-ins:
     // any other worker with no file tools keeps it.
     ...(decodeMemberContext(w.env?.[MEMBER_ENV])?.duty === "monitor" ? [] : [specToolExtension()]),
@@ -1367,6 +1385,10 @@ class ChatSession {
       `true` once acknowledged, `false` while still being taken. One sent again (a view coming back,
       a second tab, a retry) never runs twice. Bounded, oldest out. */
   private readonly takenSends = new Map<string, boolean>();
+  /** A send still being taken when its id came again (its pane linked to this chat anew, the first pane's link gone):
+      its answer goes to the one that asked last, so a send sent again is never left unanswered
+      (§chat.transcript/instant-open). Bounded like takenSends. */
+  private readonly sendAskers = new Map<string, ChatClient>();
   /** The browser messages waiting behind a model switch or a rewind still under way, in arrival
       order (§chat.transcript/send-while-starting); null when none is. */
   private behind: Promise<void> | null = null;
@@ -3240,14 +3262,14 @@ class ChatSession {
 
   /** This chat's Claude login with its waiting pick, as every tab is told it. */
   loginMessage(): ChatServerMessage {
-    const msg = claudeLoginMessage(this.harness.branch(), undefined, { pending: this.loginPending, cwd: this.harness.cwd || undefined });
+    const msg = claudeLoginMessage(this.harness.branch(), undefined, { pending: this.loginPending, pulling: this.loginPick.pulling, cwd: this.harness.cwd || undefined });
     this.noteLogin(msg.login);
     return msg;
   }
 
   /** The `claude_login` message every hello is followed by (claudeLoginAfterHello). */
   private loginAfterHello(): ChatServerMessage {
-    const msg = claudeLoginAfterHello(this.harness.branch(), undefined, { pending: this.loginPending, cwd: this.harness.cwd || undefined }); // the branch's newest entry
+    const msg = claudeLoginAfterHello(this.harness.branch(), undefined, { pending: this.loginPending, pulling: this.loginPick.pulling, cwd: this.harness.cwd || undefined }); // the branch's newest entry
     this.noteLogin(msg.login);
     return msg;
   }
@@ -3267,10 +3289,47 @@ class ChatSession {
       if (!this.claudeLoginCommand()) throw new Error("This chat's runtime has no /claude-login command. Turn on Claude Code models, then reopen the chat.");
     }
     const busy = this.harness.isRunning() || this.isCompacting() || !!this.starting;
-    const outcome = this.loginPick.choose(login === null ? null : { id: login, name: loginName(login) }, current, busy);
-    if (outcome === "landing") throw new Error("A switch of Claude login is already landing. Pick again once it has.");
-    if (outcome === "cancelled" || outcome === "queued") this.broadcast(this.loginMessage());
+    // A login another device holds is asked of it (§app.claude-logins/switch-login); one that can't be says why.
+    let outcome: ReturnType<typeof chooseLogin>;
+    try {
+      outcome = chooseLogin(this.loginPick, this.loginPool, login === null ? null : { id: login, name: loginName(login) }, current, busy);
+    } catch (err) {
+      if (!this.loginPick.pulling) this.stopPullWatch();
+      this.broadcast(this.loginMessage()); // a pull the refused pick replaced is gone
+      throw err;
+    }
+    if (this.loginPick.pulling) this.startPullWatch();
+    else this.stopPullWatch();
+    if (outcome === "cancelled" || outcome === "queued" || outcome === "pulling") this.broadcast(this.loginMessage());
     if (outcome === "apply") void this.applyLoginPick();
+  }
+
+  /** This chat's view of the pool for its pulls (tests put their own). */
+  loginPool: LoginPool = hostLoginPool;
+  private pullTimer?: ReturnType<typeof setInterval>;
+  private startPullWatch(): void {
+    if (this.pullTimer) return;
+    this.pullTimer = setInterval(() => this.checkPull(), PULL_POLL_MS);
+    this.pullTimer.unref?.();
+  }
+  private stopPullWatch(): void {
+    if (this.pullTimer) clearInterval(this.pullTimer);
+    this.pullTimer = undefined;
+  }
+
+  /**
+   * A pull under way, checked every PULL_POLL_MS (§app.claude-logins/switch-queue): once the login
+   * is here it becomes the waiting pick, applied now when idle, else when the reply ends; a failure
+   * drops it, leaves the chat on its login and says why in the banner.
+   */
+  checkPull(now = Date.now()): void {
+    if (this.disposed) return this.stopPullWatch();
+    const outcome = pullStep(this.loginPick, this.loginPool, now);
+    if (!this.loginPick.pulling) this.stopPullWatch();
+    if (outcome === null) return;
+    if (outcome !== "arrived") this.broadcast({ type: "error", code: "internal", message: `${LOGIN_UNCHANGED} ${outcome.failed}.` });
+    if (outcome === "arrived" && !(this.harness.isRunning() || this.isCompacting() || !!this.starting)) void this.applyLoginPick();
+    else this.broadcast(this.loginMessage());
   }
 
   /**
@@ -4008,7 +4067,16 @@ class ChatSession {
   private ackSend(client: ChatClient, clientId: string | undefined, queued: boolean): void {
     if (!clientId) return;
     this.takenSends.set(clientId, true);
-    client.send({ type: "send_ack", clientId, queued });
+    this.askerOf(client, clientId).send({ type: "send_ack", clientId, queued });
+  }
+
+  /** Who hears the answer to send `clientId`: the client that asked last while it was being taken, else `client`.
+      Asked once: the answer settles it. */
+  private askerOf(client: ChatClient, clientId: string | undefined): ChatClient {
+    if (!clientId) return client;
+    const last = this.sendAskers.get(clientId);
+    this.sendAskers.delete(clientId);
+    return last && this.clients.has(last) ? last : client;
   }
 
   /** Whether a prompt or steer by this id was taken (or is being taken) already: a taken one is
@@ -4021,6 +4089,12 @@ class ChatSession {
       return false;
     }
     if (taken) client.send({ type: "send_ack", clientId, queued: this.queue.snapshot().some((it) => it.id === clientId) });
+    else {
+      // Still being taken: its answer (an acknowledgement or a refusal) comes to this asker.
+      this.sendAskers.delete(clientId);
+      this.sendAskers.set(clientId, client);
+      if (this.sendAskers.size > TAKEN_SENDS_MAX) this.sendAskers.delete(this.sendAskers.keys().next().value!);
+    }
     return true;
   }
 
@@ -4065,7 +4139,7 @@ class ChatSession {
       // Refused before it was taken: the same id may be sent again.
       if (clientId && this.takenSends.get(clientId) === false) this.takenSends.delete(clientId);
       const code = errorCode(err);
-      client.send({ type: "error", code, message: err instanceof Error ? err.message : String(err), ...(clientId ? { clientId } : {}) });
+      this.askerOf(client, clientId).send({ type: "error", code, message: err instanceof Error ? err.message : String(err), ...(clientId ? { clientId } : {}) });
     };
     if (this.disposed) {
       // A prompt comes back to the draft first; the reconnect alone would drop it in silence.
@@ -4340,6 +4414,11 @@ class ChatSession {
    * pane by the hello that describes the branch before it.
    */
   private async compact(client: ChatClient, id: string, instructions: string | undefined): Promise<void> {
+    // A chat whose model is never compacted (an Antigravity chat: agy keeps the conversation, shared/antigravity.ts).
+    if (!modelCapabilities(this.harness.model()?.ref).compact) {
+      client.send({ type: "compact_refused", id, reason: "cancelled", message: ANTIGRAVITY_COMPACT_REFUSAL });
+      return;
+    }
     const memory = this.memoryAvailable() ? this.memory.choice() : undefined;
     if (memory?.on && memory.type === "uniichat") {
       client.send({ type: "compact_refused", id, reason: "cancelled", message: MEMORY_COMPACTION_REFUSAL });
@@ -4387,6 +4466,11 @@ class ChatSession {
    * session_tree too), with the workers snapshot between them. Only the requester gets the text back.
    */
   private async rewind(client: ChatClient, id: string, entryId: string): Promise<void> {
+    // A chat whose model can't go back in its conversation (Antigravity): refused before anything is written.
+    if (!modelCapabilities(this.harness.model()?.ref).editFrom) {
+      client.send({ type: "rewind_refused", id, entryId, reason: "internal", message: ANTIGRAVITY_REWIND_REASON });
+      return;
+    }
     const outcome = await this.harness.rewindTo(entryId, {
       guard: () => {
         assertNotLive(this.path);
@@ -4421,6 +4505,7 @@ class ChatSession {
   private async regenerate(client: ChatClient, id: string, entryId: string): Promise<void> {
     const refuse = (reason: RegenerateRefusal, message: string) =>
       client.send({ type: "regenerate_refused", id, entryId, reason, message });
+    if (!modelCapabilities(this.harness.model()?.ref).editFrom) return refuse("internal", ANTIGRAVITY_REWIND_REASON);
     const target = resolveRegenerate(this.harness.branch(), entryId);
     if (!target.ok) return refuse(target.reason, target.message);
     try {
@@ -4619,6 +4704,10 @@ class ChatSession {
         .then(() => this.keepQueued((it) => !!it.baton))
         .catch((err) => console.warn(`[chat] queued messages not kept at close: ${err instanceof Error ? err.message : String(err)}`));
     this.disposed = true;
+    // A pull under way ends with the chat's runtime: withdrawn, so nothing moves for a chat no longer here.
+    const pull = this.loginPick.failed();
+    this.stopPullWatch();
+    if (pull) this.loginPool.cancel(pull.id);
     for (const t of this.helloHeld.values()) clearTimeout(t);
     this.helloHeld.clear();
     this.memoryRef?.dispose();
@@ -4763,6 +4852,7 @@ const LISTENER_NAME: Record<ChatLifecycleEvent["type"], string> = {
   topicEntered: "topic-entered",
   topicGone: "topic-gone",
   compacted: "compacted",
+  wakes: "wakes",
 };
 /** Listeners run inside the event, each on its own: one that throws is logged and the rest still run. */
 export function onChatEvent(fn: (event: ChatLifecycleEvent) => void): () => void {
@@ -5129,8 +5219,12 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
     // with the keys of the sends they came from (§app.chat-processes/worker-instructions).
     if (worker) {
       const b = workerBuild(worker, path, inProject);
+      // A worker loads only the extensions it names, so it rarely has a look-alike; one that does keeps it only if its
+      // transcript started with it (a hidden fork's copy of its parent's declarations answers as its parent's does).
+      const lookalikes = (await lookalikesHidden(path)) ? LOOKALIKE_WEB_TOOLS : [];
       return {
         ...b,
+        exclude: (present) => withLookalikes(b.exclude(present), lookalikes),
         // Sova's engine's handle, in a worker whose list has a mode slot (Sova's engine is there; the bridge only listens).
         loader: { ...b.loader, extensionFactories: [...(b.loader.extensionFactories ?? []), modesBridgeExtension((handle) => (modes.handle = handle))] },
         built: (session) => (sendKeys.watch(session), b.built?.(session)),
@@ -5206,6 +5300,12 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
     const offerSpecs: ToolSpec[] = special ? [] : servedDecls ? servedSpecs(path, (n) => n === OFFER_TOOL) : await (await import("./session-offers-tool")).sessionOfferTools(read.id, path, cwd);
     // The card tool, the same way, when the snapshot has a type the agent may raise (§chat.transcript-cards/card-tool).
     const cardSpecs: ToolSpec[] = special ? [] : servedDecls ? servedSpecs(path, (n) => n === CARD_TOOL) : await (await import("./transcript-cards-tool")).sessionCardTools(read.id, path, cwd);
+    // Search and Read, served (declared with the open when it is offered them) or, in this process, when its
+    // transcript allows (server/web/offered.ts: a new chat, or one that started with them).
+    const webSpecs: ToolSpec[] = special ? [] : servedDecls ? servedSpecs(path, isWebTool) : (await webOffered(path)) ? webTools({ path, sessionId: read.id }) : [];
+    // The look-alike web tools other extensions register (server/web/offered.ts LOOKALIKE_WEB_TOOLS): left out unless its
+    // transcript started with one, whatever its Web setting. A special loadout has its own allowlist.
+    const lookalikes = !special && (await lookalikesHidden(path)) ? LOOKALIKE_WEB_TOOLS : [];
     // A link member's tools are fixed by its creation marker, read at every build (§mesh.links/tools).
     const linkTools = isLinkMember(read) ? "member" : "legacy";
     return {
@@ -5247,11 +5347,11 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
               // A playbook card waiting on this chat to fill a choice: told in its own context, never in the thread.
               servedToolsExtension("sova-playbook-card-note", [], (ctx) => (chatHosts.playbookCardNote ?? playbookCardNoteHere)(ctx.sessionId), PLAYBOOK_CARD_NOTE),
               // project_verbs: its own worktrees' running instances (server/project-services/tools.ts).
-              // Slim tools: Sova's own chats (the merge thread, its reviewers, the release chat) keep the whole tool.
-              projectVerbsLoad(path, null, null, sessionVerbsForm(snap, slimToolsSaved())),
+              // An ordinary chat's lists only its verbs; Sova's own chats (the merge thread, its reviewers, the release chat) keep the whole tool.
+              projectVerbsLoad(path, null, null, sessionVerbsSlim(snap)),
               // queue_push: every ordinary session can answer on a topic (§chat.topics/push).
               servedDecls
-                ? servedToolsExtension("sova-topics", servedSpecs(path, (n) => n !== "project_verbs" && n !== QUEUE_OPEN_TOOL && n !== OFFER_TOOL && n !== CARD_TOOL && n !== CREATE_SETTINGS_TOOL && !TOUR_TOOLS.has(n) && !DESIGN_TOOLS.has(n)))
+                ? servedToolsExtension("sova-topics", servedSpecs(path, (n) => n !== "project_verbs" && n !== QUEUE_OPEN_TOOL && n !== OFFER_TOOL && n !== CARD_TOOL && n !== CREATE_SETTINGS_TOOL && !TOUR_TOOLS.has(n) && !DESIGN_TOOLS.has(n) && !isWebTool(n)))
                 : queuePushExtension({ sessionId: () => read.id, title: () => titleOf(read.branch()) }),
               servedVisToolsExtension("sova-tours", servedDecls ? servedSpecs(path, n => TOUR_TOOLS.has(n)) : tourTools(read.id, path), () => visHost.chat ? visHost.chat.modeState.minorModes.includes("vis") : undefined),
               // lookbook: active with explicit vis, as the tour tools are, in vis's same one tool-set change.
@@ -5263,6 +5363,8 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
               // card: this project's transcript cards (§chat/transcript-cards). Every ordinary chat hears an
               // answer given at once at its next turn, even with no tool: a script may raise a card in it.
               servedToolsExtension("sova-transcript-cards", cardSpecs, cardNoteRender((id, since) => (chatHosts.cardNote ?? cardNoteHere)(id, since)), CARD_NOTE_MESSAGE),
+              // Search and Read (server/web/tools.ts); a profile without Web removes them by name.
+              ...(webSpecs.length ? [servedToolsExtension("sova-web", webSpecs)] : []),
               ...powers,
               // spec: the read-only spec look-up, in every ordinary chat whatever its modes, last so nothing else moves.
               specToolExtension(),
@@ -5274,10 +5376,15 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
       // Sova's own machine-facing chats (the merge thread, its reviewers, the release thread): no reply shape (§chat.mode-menu/reply-shape).
       // Those and the special loadouts (the Overseer's own chat): no built-in helper profile while no default is chosen.
       // A Transport agent's chat (§app.transport/agent): its sandbox On from its first tool call, confined to its scope.
-      flags: () => ({ ...sessionFlags(cwd, outline, linkTools, launch.data ?? undefined), ...(sovaNamedKind(snap) === "merge-thread" ? MERGE_THREAD_FLAGS : {}), ...(agentLaunchFlags(stateRoot(), read.id, path) ?? {}), ...(sovaNamedKind(snap) ? { replyShapeOff: true } : {}), ...(special || sovaNamedKind(snap) ? { noHelperProfile: true } : {}) }),
+      // A special loadout (the Overseer's own chat) keeps the long tool forms: no slim tools flag.
+      flags: () => ({ ...sessionFlags(cwd, outline, linkTools, launch.data ?? undefined), ...(special ? { slimTools: false } : {}), ...(sovaNamedKind(snap) === "merge-thread" ? MERGE_THREAD_FLAGS : {}), ...(agentLaunchFlags(stateRoot(), read.id, path) ?? {}), ...(sovaNamedKind(snap) ? { replyShapeOff: true } : {}), ...(special || sovaNamedKind(snap) ? { noHelperProfile: true } : {}) }),
       // Removals: the SDK's excludeTools, a filter on the registry itself, so no extension's
       // setActiveTools or re-registration brings a removed tool back.
-      exclude: (present) => (profile.excluded = snap?.remove.length ? excludedTools(snap.remove, present) : []),
+      // The look-alikes join them, never the profile's own list (what the profile card says it removed).
+      exclude: (present) => {
+        profile.excluded = snap?.remove.length ? excludedTools(snap.remove, present) : [];
+        return withLookalikes(profile.excluded, lookalikes);
+      },
       ...(built ? { tools: built.allow, ...(built.customTools.length ? { customTools: built.customTools } : {}) } : {}),
       // A session with no messages yet starts from the saved new-session defaults (web-defaults.ts):
       // the stored model ref is resolved against models with configured auth and the SDK clamps the
@@ -5483,7 +5590,10 @@ export async function acquireChat(path: string, force = false, onStep: (step: st
   if (!force) {
     // Shared constant with the frontend: RECENT_WRITE_MS (120s) in server/write-guard.ts.
     const age = recentForeignWriteAgeSec(path);
-    if (age !== null) throw new BusyError(`modified ${age}s ago by a process we can't identify`, "recent");
+    if (age !== null) {
+      console.warn(`[chat] ${path}: refused as modified ${age}s ago by a process we can't identify (${ownedWriteReading(path)})`);
+      throw new BusyError(`modified ${age}s ago by a process we can't identify`, "recent");
+    }
   }
   const forget = () => {
     if (sessions.get(path) === p) sessions.delete(path);

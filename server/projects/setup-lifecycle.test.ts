@@ -45,7 +45,7 @@ async function project(): Promise<{ id: string; root: string }> {
 
 /** Stand-ins over real git: a run cuts a real worktree and branch; archive moves the chat's file away. */
 function stand(root: string) {
-  const calls = { runs: 0, chats: [] as { cwd: string; text: string }[], removed: [] as string[] };
+  const calls = { runs: 0, chats: [] as { cwd: string }[], notes: [] as { path: string; text: string }[], removed: [] as string[] };
   let k = 0;
   const file = () => {
     const p = join(agentDir, "sessions", `${root.replace(/\W/g, "_")}-${++k}.jsonl`);
@@ -63,8 +63,8 @@ function stand(root: string) {
       writeFileSync(path, "");
       return { sessionId, path, worktree: { path: wt, branch } };
     },
-    startChat: async (cwd: string, text: string) => {
-      calls.chats.push({ cwd, text });
+    startChat: async (cwd: string) => {
+      calls.chats.push({ cwd });
       return { id: `chat-${n}-${k + 1}`, path: file() };
     },
     archive: async (path: string) => {
@@ -79,6 +79,8 @@ function stand(root: string) {
       if (path) git(root, "worktree", "remove", "--force", path);
       git(root, "branch", "-D", branch);
     },
+    note: async (path: string, text: string) => (calls.notes.push({ path, text }), true),
+    send: async () => {},
   };
   return { deps, calls };
 }
@@ -121,7 +123,7 @@ describe("the Setup chat's lifecycle", () => {
     assert.equal(next.reopened, false);
     assert.deepEqual(s.calls.removed, [], "a branch with commits is kept");
     assert.equal(s.calls.chats.at(-1)?.cwd, first.worktree!.path, "the new chat works in the same folder");
-    assert.match(s.calls.chats.at(-1)!.text, /## Carrying on/);
+    assert.match(s.calls.notes.at(-1)!.text, /## Carrying on/, "told in its hidden note");
     const rec = setupRecordOf(p.id).current!;
     assert.equal(rec.branch, first.worktree!.branch);
     assert.equal(rec.run, first.sessionId, "the proposal stays the first run's");

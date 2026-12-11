@@ -4,7 +4,7 @@
 // extension's own writer (InboxStore) where it can, by hand for a torn line. Uses a throwaway
 // PI_CODING_AGENT_DIR; ~/.pi is never touched.
 import assert from "node:assert/strict";
-import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
@@ -19,7 +19,8 @@ mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 const { getMemberInbox, getSessionInsight } = await import("./insights");
 const { canonicalPath } = await import("./paths");
 const { countsOf, inboxBody, inboxView, itemsFileOf, mailboxRootOf, readItems, validSegment, INBOX_LIST_CAP } = await import("./team-inbox");
-const { InboxStore, MAIN_THREAD, SOVA } = await import("../pi-config/extensions/subagents/inbox.ts");
+const { InboxStore, MAIN_THREAD, SOVA, foldItemsText } = await import("../pi-config/extensions/subagents/inbox.ts");
+const { appendedBytesRead, appendedFileOpens } = await import("./appended-file");
 
 after(() => rmSync(root, { recursive: true, force: true }));
 
@@ -136,6 +137,75 @@ describe("the reader", () => {
     const view = inboxView("team_01", "ag_02", items);
     const by = new Map(view.items.map((i) => [i.id, i.closedBy]));
     assert.deepEqual([...ids].map((id) => by.get(id)), ["member", "reply", "auto", undefined, undefined]);
+  });
+
+  test("a rule: for every split, read(prefix) then read(whole) equals a fresh fold", async () => {
+    const { mailbox } = session("splits");
+    const store = new InboxStore(mailbox, { now: () => T0 });
+    const a = store.add({ teamId: "team_01", from: lead, to: dev, kind: "message", body: "Please review src/a.ts" });
+    store.add({ teamId: "team_01", from: SOVA, to: dev, kind: "notice", body: "Wrap up", urgent: true });
+    store.setStatus("ag_02", [a.id], "addressed", "done");
+    const source = readFileSync(itemsFileOf(mailbox, "team_01", "ag_02"), "utf8");
+    const whole = [...foldItemsText(source).values()];
+    // Another member's path, so this rule never shares a fold with the test above.
+    mkdirSync(join(mailbox, "team_01", "ag_09"), { recursive: true });
+    const file = itemsFileOf(mailbox, "team_01", "ag_09");
+    for (let i = 0; i <= source.length; i++) {
+      writeFileSync(file, source.slice(0, i));
+      await readItems(file);
+      writeFileSync(file, source);
+      assert.deepEqual(await readItems(file), whole, `split at ${i}`);
+    }
+  });
+
+  test("a poll after an append folds only the appended bytes; an unchanged file reads no content", async () => {
+    const { mailbox } = session("bytes");
+    const store = new InboxStore(mailbox, { now: () => T0 });
+    const a = store.add({ teamId: "team_01", from: lead, to: dev, kind: "message", body: "one" });
+    const file = itemsFileOf(mailbox, "team_01", "ag_02");
+    await readItems(file);
+    const before = readFileSync(file, "utf8");
+    store.setStatus("ag_02", [a.id], "read");
+    const added = readFileSync(file, "utf8").slice(before.length);
+    assert.ok(added.length > 0);
+    const bytesBefore = appendedBytesRead();
+    const opensBefore = appendedFileOpens();
+    const grown = (await readItems(file))!;
+    assert.equal(appendedBytesRead() - bytesBefore, Buffer.byteLength(added), "only the appended bytes");
+    assert.equal(appendedFileOpens() - opensBefore, 1, "opened once for the append");
+    assert.equal(grown.find((i) => i.id === a.id)?.status, "read");
+
+    const againBytes = appendedBytesRead();
+    const againOpens = appendedFileOpens();
+    assert.deepEqual(await readItems(file), grown);
+    assert.equal(appendedBytesRead(), againBytes, "an unchanged file reads no content");
+    assert.equal(appendedFileOpens(), againOpens, "and is not even opened");
+  });
+
+  test("a shrink, a same-size rewrite and a new inode are folded whole and give the fresh answer", async () => {
+    const { mailbox } = session("rewrites");
+    const store = new InboxStore(mailbox, { now: () => T0 });
+    store.add({ teamId: "team_01", from: lead, to: dev, kind: "message", body: "Please review src/a.ts" });
+    store.add({ teamId: "team_01", from: SOVA, to: dev, kind: "notice", body: "later", urgent: true });
+    const file = itemsFileOf(mailbox, "team_01", "ag_02");
+    const whole = readFileSync(file, "utf8");
+    const fold = (text: string) => [...foldItemsText(text).values()];
+    await readItems(file);
+
+    writeFileSync(file, whole.slice(0, whole.length - 30));
+    assert.deepEqual(await readItems(file), fold(whole.slice(0, whole.length - 30)), "shrank");
+
+    writeFileSync(file, whole);
+    await readItems(file);
+    const sameSize = whole.replace("Please review src/a.ts", "Please review src/b.ts");
+    assert.equal(Buffer.byteLength(sameSize), Buffer.byteLength(whole));
+    writeFileSync(file, sameSize);
+    assert.deepEqual(await readItems(file), fold(sameSize), "same size, rewritten");
+
+    const replacement = join(mailbox, "replacement.jsonl");
+    writeFileSync(replacement, whole);
+    renameSync(replacement, file);
+    assert.deepEqual(await readItems(file), fold(whole), "a new inode");
   });
 
   test("ids are path segments, never a separator or a dot-dot; an unsaved session has no folder", () => {

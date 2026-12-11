@@ -6,7 +6,8 @@ import { writeFileAtomic } from "../sync/logins-stores";
  * The pool agent's journal (`<state root>/claude-pool-journal.json`): every move step this device
  * has started, written (atomically, fsynced) BEFORE the step's effect, so a crash at any point is
  * finished or undone at the next start (§app.claude-logins/borrow-return). One op per login.
- * No secret: ids, devices, counters and times.
+ * No secret: ids, devices, counters and times (`itemMtime`: when a Mac's keychain item that was sent
+ * had last been written, as read just before the send; null when its attributes didn't say).
  *
  * - lend   (keeper):   offered → committing → (cleared)
  * - borrow (borrower): staged → activating → (cleared)
@@ -16,9 +17,9 @@ import { writeFileAtomic } from "../sync/logins-stores";
 
 export type LeaveKind = "return" | "drop";
 export type JournalOp =
-  | { op: "lend"; state: "offered" | "committing"; peer: string; seq: number; requestId: string; at: number; credentialsHash: string }
+  | { op: "lend"; state: "offered" | "committing"; peer: string; seq: number; requestId: string; at: number; credentialsHash: string; itemMtime?: number | null }
   | { op: "borrow"; state: "staged" | "activating"; peer: string; seq: number; requestId: string; at: number }
-  | { op: "leave"; kind: LeaveKind; state: "draining" | "sending" | "deleting"; reason: string; at: number; cutAt: number; peer?: string; seq?: number; killedAt?: number };
+  | { op: "leave"; kind: LeaveKind; state: "draining" | "sending" | "deleting"; reason: string; at: number; cutAt: number; peer?: string; seq?: number; killedAt?: number; itemMtime?: number | null };
 
 export interface Journal {
   version: 1;

@@ -10,6 +10,7 @@ import { after, describe, test } from "node:test";
 import type { DecisionSettings, SessionSummary } from "../shared/protocol";
 import { playbookTurnText } from "../shared/playbooks";
 import { cardPickLine } from "../shared/transcript-cards";
+import { fakeTimers } from "./one-shot-timers.test.helper";
 
 const agentDir = realpathSync(mkdtempSync(join(tmpdir(), "sova-message-labels-")));
 process.env.PI_CODING_AGENT_DIR = agentDir;
@@ -23,7 +24,7 @@ const { inputActionOf, sessionOwnMessages } = await import("./message-input");
 const { MessageLabeller, labelRequest } = await import("./message-labeller");
 const { MessageLabelStore, UNSORTED_BELOW } = await import("./message-labels");
 const { attributeMessages, pendingMessages, showsMessages } = await import("./time-spent-messages");
-const { acceptAllMessage, composeWithPicks } = await import("../src/lib/align-picks");
+const { acceptAllMessage, composeWithPicks, goAheadMessage } = await import("../src/lib/align-picks");
 const { reviewRequestMessage } = await import("../src/lib/align-review");
 
 after(() => rmSync(agentDir, { recursive: true, force: true }));
@@ -191,6 +192,7 @@ describe("a reload tells a button from typing", () => {
     assert.equal(inputActionOf(playbook), "playbook");
     assert.equal(inputActionOf(playbookTurnText({ title: "B", dir: "/p/b", body: "Do.\n" }, "Brand is Acme")), "playbook");
     assert.equal(inputActionOf(acceptAllMessage("al_3")), "picks");
+    assert.equal(inputActionOf(goAheadMessage("al_3")), "picks");
     assert.equal(inputActionOf(reviewRequestMessage("al_3", "plan")), "review");
     assert.equal(inputActionOf(reviewRequestMessage("al_3", "diff")), "review");
     assert.equal(inputActionOf(composeWithPicks({ al_3: [{ q: "q1" }, { q: "q3" }] } as never, "")), "picks");
@@ -201,6 +203,7 @@ describe("a reload tells a button from typing", () => {
   test("picks with words of the user's own, and plain words, are typed", () => {
     assert.equal(inputActionOf(composeWithPicks({ al_3: [{ q: "q1" }] } as never, "and make it blue")), null);
     assert.equal(inputActionOf("al_3 looks fine, go with your recommendations"), null);
+    assert.equal(inputActionOf("al_3 go ahead"), null);
     assert.equal(inputActionOf("Playbook: what do you think of it?"), null);
     assert.equal(inputActionOf("/home/me/file.ts is wrong"), null);
   });
@@ -552,6 +555,110 @@ describe("the chain and catching up", () => {
     assert.equal(readFileSync(s.path, "utf8"), before);
     store.remove(s.id);
     assert.equal(store.read(s.id).labels.size, 0);
+  });
+});
+
+describe("what sets a pass off: an event or a due time, never a clock (§app.message-labels/labelling)", () => {
+  test("after the start's one pass nothing is read; a failed ask is asked again by one timer at its due time; a file the watch names is read alone", async () => {
+    const { timer, fire, live } = fakeTimers();
+    let now = T0 + 2000;
+    const s = sessionFile([user("m1", null, "make the header smaller", T0 + 1000)]);
+    let lists = 0;
+    const rows: string[] = [];
+    const provider = createFakeProvider({ id: "jev", reply: (_req, call) => (call === 0 ? { fail: "server" } : answer("asking")) });
+    const store = freshStore();
+    store.noteSwitch(true, T0);
+    const l = new MessageLabeller({
+      settings: () => settings(),
+      provider: () => provider,
+      list: async () => (lists++, [row(s, now)]),
+      row: async (p) => (rows.push(p), row(s, now)),
+      held: () => true,
+      read: sessionOwnMessages,
+      store: () => store,
+      now: () => now,
+      home: "/nonexistent",
+      timer,
+    });
+    l.start(0);
+    fire();
+    await l.idle();
+    assert.equal(lists, 1, "the whole list, once");
+    assert.equal(provider.calls.length, 1, "asked, and it failed");
+    assert.equal(fire(), 60_000, "its retry, due a minute later: the only timer");
+    now += 60_000;
+    fire(); // the pass the retry asked for
+    await l.idle();
+    assert.deepEqual([lists, rows], [1, [s.path]], "its row alone");
+    assert.equal(store.read(s.id).labels.get("m1")?.label, "asking");
+    assert.deepEqual(live(), [], "nothing set after it: no clock");
+    // A new message: the watch names the file.
+    writeFileSync(s.path, `${readFileSync(s.path, "utf8")}${JSON.stringify(user("m2", "m1", "and the footer", now))}\n`);
+    now += 1000;
+    l.noteFile(s.path);
+    fire();
+    await l.idle();
+    assert.equal(lists, 1, "still no list built");
+    assert.equal(store.read(s.id).labels.get("m2")?.label, "asking");
+  });
+});
+
+describe("one session that can't be read", () => {
+  test("is skipped: the pass labels the rest, and the skipped one is read at its next pass", async () => {
+    const now = T0 + 2000;
+    const gone = sessionFile([user("m1", null, "make the header smaller", T0 + 1000)]);
+    const kept = readFileSync(gone.path, "utf8");
+    rmSync(gone.path); // moved or deleted between the listing and its read
+    const s = sessionFile([user("m1", null, "and the footer", T0 + 1000)]);
+    const provider = createFakeProvider({ id: "jev", reply: answer("asking") });
+    const store = freshStore();
+    store.noteSwitch(true, T0);
+    const l = new MessageLabeller({
+      settings: () => settings(),
+      provider: () => provider,
+      list: async () => [row(gone, now), row(s, now)],
+      held: () => true,
+      read: sessionOwnMessages,
+      store: () => store,
+      now: () => now,
+      home: "/nonexistent",
+    });
+    assert.equal(await l.tick(), 1, "the readable session is labelled");
+    assert.equal(store.read(s.id).labels.get("m1")?.label, "asking");
+    writeFileSync(gone.path, kept);
+    assert.equal(await l.tick(), 1, "back again, it is read");
+    assert.equal(store.read(gone.id).labels.get("m1")?.label, "asking");
+  });
+});
+
+describe("a provider becoming available restarts what waited on one (§app.message-labels/labelling)", () => {
+  test("no provider at the start's pass; providersChanged (a key, a sign-in, the settings) labels the waiting message, with no session event", async () => {
+    const { timer, fire, live } = fakeTimers();
+    const s = sessionFile([user("m1", null, "make the header smaller", T0 + 1000)]);
+    const fake = createFakeProvider({ id: "jev", reply: answer("asking") });
+    let provider: typeof fake | null = null;
+    const store = freshStore();
+    store.noteSwitch(true, T0);
+    const l = new MessageLabeller({
+      settings: () => settings(),
+      provider: () => provider,
+      list: async () => [row(s, T0 + 2000)],
+      held: () => true,
+      read: sessionOwnMessages,
+      store: () => store,
+      now: () => T0 + 2000,
+      home: "/nonexistent",
+      timer,
+    });
+    l.start(0);
+    fire();
+    await l.idle();
+    assert.deepEqual(live(), [], "no provider: nothing asked, nothing polls");
+    provider = fake;
+    l.providersChanged();
+    fire();
+    await l.idle();
+    assert.equal(store.read(s.id).labels.get("m1")?.label, "asking");
   });
 });
 

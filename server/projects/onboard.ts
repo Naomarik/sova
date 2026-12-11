@@ -97,6 +97,8 @@ export interface OnboardStart {
   playbookId: string;
   label: string;
   proposes: PlaybookProposes;
+  /** The playbook's folder (absent when refused). */
+  dir?: string;
   /** Set when the host refuses: nothing may start. */
   invalid?: string;
 }
@@ -177,7 +179,7 @@ export function onboardStartFrom(facts: OnboardFacts, input: { why?: string | nu
   if (invalid || !facts.playbook || !choice) return { prompt: "", title, model: choice?.model ?? "", thinking: choice?.thinking ?? ONBOARD_THINKING, ...who, invalid: invalid ?? "" };
   // The host's own context (the Setup chat's project, current setup and earlier chats) follows the playbook's turn.
   const turn = playbookTurnText(facts.playbook, input.context?.trim() ? "" : (input.why ?? ""));
-  return { prompt: input.context?.trim() ? `${turn}\n---\n\n${input.context.trim()}\n` : turn, title, ...choice, ...who };
+  return { prompt: input.context?.trim() ? `${turn}\n---\n\n${input.context.trim()}\n` : turn, title, ...choice, ...who, dir: facts.playbook.dir };
 }
 
 /** The first prompt, title and model of a Project verbs run on `projectId`, or why it can't start. */

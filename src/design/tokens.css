@@ -313,14 +313,14 @@
   --fs-body:       14.5px; --lh-body:       1.55;
   --fs-caption:    12.5px; --lh-caption:    1.45;
   --fs-mono:       12.5px; --lh-mono:       1.5;
-  --fs-micro:      11px;   --lh-micro:      1.3;    /* eyebrow labels and chips only */
+  --fs-micro:      11px;   --lh-micro:      1.3;    /* eyebrow labels only; chip text derives from it (.chip) */
 
   --ls-display:   -.035em;
   --ls-heading:   -.018em;
   --ls-heading-s: -.01em;   /* heading-s and the markdown headings that borrow it */
   --ls-wordmark:  -.03em;   /* the "sova" lockup only */
   --ls-body:      0;
-  --ls-mono-caps: .05em;    /* mono micro set in caps: chips, provider labels */
+  --ls-mono-caps: .08em;    /* small mono set in caps: chips, provider labels */
   --ls-eyebrow:   .13em;
 }
 

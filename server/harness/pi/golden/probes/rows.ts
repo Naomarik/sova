@@ -79,7 +79,11 @@ export const probes: Probe[] = [
       const context = (branch: Parameters<typeof contextOfBranch>[0]) => resolveContext(contextOfBranch(branch));
       const out: Record<string, unknown> = {};
       for (const [name, q] of Object.entries(queries)) out[name] = await transcriptRows(path, q, context);
-      out.light = await transcriptLight(path, context);
+      // The light answer carries a row set's version (`set`), which names one build (a random prefix per
+      // process): a fixed placeholder goes in its place, so every other byte of the answer still compares.
+      const light = JSON.parse(await transcriptLight(path, context)) as Record<string, unknown>;
+      light.set = "<set>";
+      out.light = JSON.stringify(light);
       return out;
     },
   },

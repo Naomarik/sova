@@ -22,7 +22,7 @@ import {
 } from "./align-settings.ts";
 import { alignFileSchema } from "./align.ts";
 import { ALIGN_INSTRUCTIONS, ALIGN_STYLE_PARAGRAPHS, ALIGN_TRIGGER_PARAGRAPHS, ALIGN_TRIGGER_SHARED, ALIGN_VISUALS_PARAGRAPH, alignInstructions, buildAlignPrompt, buildMinorPrompt, VIS_GUIDE_DIR, visToolsWanted } from "./minor.ts";
-import { ALIGN_TOOL_DESCRIPTION, ALIGN_TOOL_GUIDELINES } from "./align-tool.ts";
+import { alignCompactDescription } from "./align-slim.ts";
 import { buildAlignEagernessNote, buildAlignStyleNote, buildDelegateAlignBridge, buildModeNote, composePrompt, DEFAULT_ROUTES, DELEGATE_ALIGN_BRIDGE, PLANNER_VISUALS_PARAGRAPH } from "./prompt.ts";
 import { MODE_NOTE_TYPE, restoreHead } from "./state.ts";
 
@@ -154,10 +154,10 @@ test("the trigger paragraph: Eager is master's (any prompt implying work, short 
 	assert.doesNotMatch(ALIGN_TRIGGER_PARAGRAPHS.eager, /second alignment just to confirm/, "the confirm-my-reading ban is Careful's alone");
 	for (const block of [eager, careful]) {
 		assert.ok(block.includes(ALIGN_TRIGGER_SHARED), "the shared wording is in both blocks");
-		assert.match(block, /a follow-up that plainly confirms, which means only an answer to an existing alignment card or the go-ahead for a command to run/, "the exemption, narrowed");
-		assert.match(block, /A "go", "yes", "do it" or "fix it" to anything you sketched in chat \(a plan, a fix, options in prose\) is a change request, never a confirmation: it opens an alignment first, never the build\./);
+		assert.match(block, /a follow-up that only answers an existing alignment card or okays a command to run/, "the exemption, narrowed");
+		assert.match(block, /a go-ahead to anything sketched in chat opens an alignment first, never the build/, "a go-ahead to a sketch is a change request (the shared sentence)");
 		assert.match(block, /1\. Mark the run: call `align` with \{"op": "change_request"\}/, "the change-request mark is unchanged");
-		assert.match(block, /Your reply is a sentence or two naming the alignment/, "a reply that opens an alignment keeps align's own shape");
+		assert.match(block, /Reply in a sentence or two naming it \(its id\)/, "a reply that opens an alignment keeps align's own shape");
 		assert.doesNotMatch(block, /### Working notes|80 words/, "the reply shape is no longer the align block's");
 		assert.doesNotMatch(block, /follow-ups that plainly confirm,/, "the old, wide exemption is gone");
 		assert.doesNotMatch(block, /only after the user has said/, "the branch's middle rule is gone");
@@ -165,11 +165,12 @@ test("the trigger paragraph: Eager is master's (any prompt implying work, short 
 	assert.equal(buildMinorPrompt("align", { eagerness: "careful", style: "pm", visuals: true }), `${careful}\n\n${ALIGN_STYLE_PARAGRAPHS.pm}\n\n${ALIGN_VISUALS_PARAGRAPH}`, "style and Visuals follow, as before");
 });
 
-test("one wording under both choices: the tool's description, its guideline and the Delegate+align bridge carry the shared sentence and name no choice", () => {
-	assert.ok(ALIGN_TOOL_DESCRIPTION.includes(ALIGN_TRIGGER_SHARED));
-	assert.ok(ALIGN_TOOL_GUIDELINES.some((line) => line.includes(ALIGN_TRIGGER_SHARED)));
-	assert.ok(DELEGATE_ALIGN_BRIDGE.includes(ALIGN_TRIGGER_SHARED));
-	for (const text of [ALIGN_TOOL_DESCRIPTION, ...ALIGN_TOOL_GUIDELINES, DELEGATE_ALIGN_BRIDGE, buildDelegateAlignBridge(true), ALIGN_TRIGGER_SHARED]) {
+test("one wording under both choices: the align block carries the shared sentence, once; the tool's description and the Delegate+align bridge name no choice", () => {
+	for (const eagerness of ["eager", "careful"] as const) assert.equal(alignInstructions(eagerness).split(ALIGN_TRIGGER_SHARED).length, 2, `${eagerness}: the shared sentence once`);
+	const description = alignCompactDescription({ review: true, visual: true });
+	assert.ok(!description.includes(ALIGN_TRIGGER_SHARED) && !DELEGATE_ALIGN_BRIDGE.includes(ALIGN_TRIGGER_SHARED), "said once, in the align block");
+	assert.match(DELEGATE_ALIGN_BRIDGE, /The align block says which prompts those are\./);
+	for (const text of [description, DELEGATE_ALIGN_BRIDGE, buildDelegateAlignBridge(true), ALIGN_TRIGGER_SHARED]) {
 		assert.doesNotMatch(text, /\b(?:Eager|Careful|eagerness)\b/i, "never names a choice");
 		assert.doesNotMatch(text, /the user said|user asks for something|has said they want/, "no trigger of its own");
 	}
@@ -222,7 +223,8 @@ test("the paragraphs: Technical (\"default\") adds no text; Simplified and Proje
 	assert.match(ALIGN_STYLE_PARAGRAPHS.pm!, /Consequence rule: any technical choice with an effect a user would notice \(speed, cost, data kept or lost, limits, something hard to undo\) is asked as a product question/);
 	assert.match(ALIGN_STYLE_PARAGRAPHS.pm!, /Never leave a decision out because it is technical\./);
 	assert.match(ALIGN_STYLE_PARAGRAPHS.pm!, /technical notes \(technical\)/);
-	assert.match(ALIGN_VISUALS_PARAGRAPH, /a wireframe for a simple screen or a flow across screens; an html prototype for a screen beyond a simple one \(look and feel, panes side by side, an editor in a dialog, a dense desktop layout\); a flow, state or steps for a change in behaviour/);
+	// The html prototype's detail is the vis block's.
+	assert.match(ALIGN_VISUALS_PARAGRAPH, /a wireframe for a simple screen or a flow across screens; html for a screen beyond a simple one; a flow, state or steps for a change in behaviour/);
 	assert.match(ALIGN_VISUALS_PARAGRAPH, /call vis_guide with that kind/);
 	assert.match(ALIGN_VISUALS_PARAGRAPH, /In the Project manager writing style never use the code, tree or layers kinds/);
 	assert.doesNotMatch(ALIGN_VISUALS_PARAGRAPH, /Writing style:/, "its words never depend on the style");

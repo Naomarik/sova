@@ -1,6 +1,6 @@
 import { createHash, type Hash } from "node:crypto";
 import { existsSync, statSync } from "node:fs";
-import { open } from "node:fs/promises";
+import { open, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { HBlock } from "../shared/harness";
@@ -22,15 +22,18 @@ export { previewOf };
 import { branchBlockers, cautionWords, checkHolds, markAnswerText, checkFailureOf, checkKindOf, checkKindsOf, filedKindsOf, heldMarkText, type DocsPreview, docsNudgeText, doneReason, factsHold, type LastCheck, lastCheckWords, fileLandingStore, type LandingBlocker, type LandingDocs, landingOf, landingReason, type LandingStore, markReminderText, notReadyWords, tellsToLand } from "./ready-to-land";
 import { isWithin } from "../pi-config/extensions/worktrees/state.ts";
 import { isAbsolute, resolve as resolvePath } from "node:path";
-import { atLineStart, BranchScan, lineHead, lineMay, lineNeedle, toHEntry } from "./harness/pi/reader";
+import { atLineStart, BranchScan, lineHead, lineMay, toHEntry } from "./harness/pi/reader";
+import { READINESS_MARKER } from "./session-scan";
 import { stateViewOf } from "./harness/pi/state";
 import { WORKTREES } from "./harness/state-kinds";
-import { DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, type GitRunner, linkedCheckoutOf, queueTargetOfTree, worktreeInsights, type WorktreeInsights } from "./worktrees";
-import { goneTreeState, type GoneState } from "./removed-worktrees";
+import { settleDraftsSoon } from "./settle-drafts";
+import { DIRTY_TTL_MS, execGit, gitInputsStamp, gitRefsStamp, type GitRunner, linkedCheckoutOf, passToken, queueTargetOfTree, repoRefsToken, withSharedTokens, worktreeInsights, type WorktreeInsights } from "./worktrees";
+import { besideGone, goneTreeState, ledgerFile, siblingFolders, type GonePass, type GoneState } from "./removed-worktrees";
 import { sessionRowChanged, sessionsChanged } from "./list-generation";
 import { opTrack } from "./stall-recorder";
 import { needsRestart } from "./restart-paths";
 import { isOldFile } from "./old-scans";
+import { fsWork, idlePeriod, noteTimerWork } from "./idle-readout";
 
 /**
  * Merge readiness (§chat.worktrees/readiness): for each worktree a session tracks and owns, whether
@@ -40,21 +43,18 @@ import { isOldFile } from "./old-scans";
  *
  * Git is read in the background (a listing never waits on it): `readinessOverlay` returns the last
  * answer for a row and queues a fresh read when the file or the row's state moved, or the answer is
- * older than READINESS_TTL_MS (IDLE_TTL_MS for an idle session whose trees' stamps read, re-read at
- * once when one moves) — except for an archived session nothing runs in and no TUI holds, whose
- * answer ages only on an inspection (`treeReadinessOf`, `readinessChecksOf`). Only files that ever
+ * older than READINESS_TTL_MS. An idle session whose trees' stamps read never ages: it is re-read at once when one
+ * of them (or its newest merge's remote-tracking ref) moves, and on an inspection (`treeReadinessOf`,
+ * `readinessChecksOf`), which is when a hand edit in its tree shows. An archived session nothing runs in and no TUI
+ * holds ages only on an inspection too. Only files that ever
  * wrote a `worktrees` entry are read past a marker search. Unchanged file scans are retained; changed files are rescanned conservatively so a
  * rewrite cannot inherit compact entries from an older file generation.
  */
 
-/** An answer stands this long while nothing about the row changes. */
-export const READINESS_TTL_MS = 20_000;
+/** An answer stands this long while nothing about the row changes (a running or unpinned row's cadence). */
+export const READINESS_TTL_MS = idlePeriod(20_000);
 /** An idle session's merged, clean tree: its dirty reading stands this long (§chat.worktrees/dirty-freshness). */
 export const IDLE_DIRTY_TTL_MS = 5 * 60_000;
-/** An idle session (nothing running) whose trees' stamps read is re-read this often (§app/idle-git-cache). */
-export const IDLE_TTL_MS = 5 * 60_000;
-/** The same lifetime under its older name: settled sessions are idle sessions. */
-export const SETTLED_TTL_MS = IDLE_TTL_MS;
 /** The reply tail the merge-ask fallback reads. */
 export const ASK_TAIL = 600;
 /** The reply tail kept for the follow-up check, after its closing spec lines are cut. */
@@ -524,7 +524,8 @@ export interface ReadinessScan {
 /** A scan's hash of the file's first `size` bytes: what lets a grown file carry on from it. */
 const scanDigests = new WeakMap<ReadinessScan, string>();
 
-const MARKER = lineNeedle({ state: WORKTREES_ENTRY_TYPE });
+/** The same bytes the session list's one read looks for (session-scan.ts), so its answer stands for this search. */
+const MARKER = READINESS_MARKER;
 const CHUNK = 256 * 1024;
 
 async function hasMarker(path: string, from: number, size: number): Promise<boolean> {
@@ -556,6 +557,7 @@ async function hashBytes(hash: Hash, path: string, from: number, to: number): Pr
     while (pos < to) {
       const { bytesRead } = await fh.read(buf, 0, Math.min(CHUNK, to - pos), pos);
       if (bytesRead <= 0) return false;
+      readinessScanWork.hashed += bytesRead;
       hash.update(buf.subarray(0, bytesRead));
       pos += bytesRead;
     }
@@ -565,8 +567,24 @@ async function hashBytes(hash: Hash, path: string, from: number, to: number): Pr
   }
 }
 
-/** Tests: lines scanned. */
-export const readinessScanWork = { lines: 0 };
+/** Tests: lines scanned; marker searches made, and those answered from the session list's read instead. */
+export const readinessScanWork = { lines: 0, searches: 0, hinted: 0, reads: 0, hashed: 0, restored: 0 };
+
+/**
+ * The session list's answer to the marker search (sessions-index.ts registers it): its one read of each file looks
+ * for the same bytes (session-scan.ts READINESS_MARKER), and the list keeps the answer with the file's size and
+ * mtime, saved across a restart. undefined: the list holds none for the file.
+ */
+export const readinessMarkers: { lookup: (path: string) => { size: number; mtimeMs: number; found: boolean } | undefined } = { lookup: () => undefined };
+
+/** Whether [0, size) of the file holds the marker, from the list's answer when it was made for the file as it is now
+    (the same size and mtime); null when it can't say. */
+async function listedMarker(path: string, size: number): Promise<boolean | null> {
+  const hint = readinessMarkers.lookup(path);
+  if (!hint || hint.size !== size) return null;
+  const st = await stat(path).catch(() => null);
+  return st && st.size === hint.size && st.mtimeMs === hint.mtimeMs ? hint.found : null;
+}
 
 /**
  * A session file's readiness facts, read incrementally like the align read (server/align-state.ts):
@@ -576,10 +594,16 @@ export const readinessScanWork = { lines: 0 };
  * in place reads the file again from its start, however it grew. Never throws.
  */
 export async function readReadinessScan(path: string, size: number, prev: ReadinessScan | null, unchanged = false): Promise<{ scan: ReadinessScan; facts: FileFacts | null }> {
+  readinessScanWork.reads++;
   try {
     const grown = prev !== null && size >= prev.size;
     if (!(grown && prev.found)) {
-      const found = await hasMarker(path, grown ? prev.size : 0, size);
+      // The list's read of this very file answers it (the same size and mtime): no search of the file. Else searched as
+      // before: from the start, or from where the last search stopped while the file only grew.
+      const listed = await listedMarker(path, size);
+      if (listed === null) readinessScanWork.searches++;
+      else readinessScanWork.hinted++;
+      const found = listed ?? (await hasMarker(path, grown ? prev.size : 0, size));
       if (!found) return { scan: { size, found: false }, facts: null };
     }
     // Carried on from a copy of the last read while it still ends at a line start and its bytes are the
@@ -631,6 +655,13 @@ export interface ReadinessDeps {
   /** What a tree's readiness rests on besides the session, read without Git (WorktreeInsights.quietStamp):
       "gone" for a missing folder, null when it can't be read. */
   treeStamp?: (dir: string, together?: Map<string, unknown>) => string | null;
+  /** A gone tree's stamp is read from the folders its answer looks in (goneStamp); absent or false: a gone tree can't be
+      pinned, and its session keeps the 20 s cadence. */
+  goneStamps?: boolean;
+  /** A served tree's conflict with its target, at `head`, is one the merge queue's regenerate step settles: every
+      conflicted file (spec drafts aside) is one the target's definition regenerates (merge-queue/regenerate.ts). Such a
+      tree reads as not conflicting (§app.merge-queue/regenerate). Absent: every conflict counts. */
+  conflictSettles?: (dir: string, head: string) => Promise<boolean>;
   /** A served tree's branch at `head` that changes the project's setup without a passing dry run of that commit: why it
       can't land yet (server/merge-queue/setup-branch.ts); null when it isn't a setup branch or its trial passed. */
   setupUntried?: (dir: string, head: string) => Promise<string | null>;
@@ -643,8 +674,8 @@ export interface ReadinessDeps {
       run at `commit`, §chat.worktrees/newest-commit). */
   passedAfter?: (dir: string, branch: string, commit: string, kind: string) => Promise<boolean>;
   /** The Git inputs a tree's readiness reads, as stat stamps (worktrees.ts gitInputsStamp): the
-      session feed's readiness watch compares them (checkReadinessInputs). */
-  inputsStamp?: (dir: string, baseBranch?: string) => string | null;
+      session feed's readiness watch compares them (checkReadinessInputs). `together`: one pass's shared reads. */
+  inputsStamp?: (dir: string, baseBranch?: string, together?: Map<string, unknown>) => string | null;
   /** How many commits of real work a branch has past `from` up to `to` (its first-parent line, merges not counted, so
       a catch-up merge of its target is none); null when `from` isn't on `to`'s history (rewritten) or git can't say. A
       mark holds across a head reached with none (§chat.worktrees/ready-to-land). Absent: asked of `git`. */
@@ -652,6 +683,10 @@ export interface ReadinessDeps {
   /** The spec drafts a tree holds not promoted, by name: neither official in the tree nor carrying a receipt of a
       landing that is on its target (spec-drafts-state draftsLeft). */
   drafts: (dir: string) => Promise<string[] | undefined> | string[] | undefined;
+  /** A merged tree read again (each reading; throttled and deduped by the callee): its landed spec drafts are settled,
+      set aside on the branch once its folder is at rest, put back when a catch-up deleted them (server/settle-drafts.ts,
+      al_1 a15). Absent: nothing is settled. */
+  settleDrafts?: (dir: string) => void;
   /** The user approved exactly this commit, and it is in line, waiting or landed: the queue's now, so no note to fix it
       (§chat.worktrees/ready-to-land). */
   approvedAt?: (path: string, branch: string, head: string) => boolean;
@@ -671,7 +706,7 @@ export interface ReadinessDeps {
   finishedAt?: (t: { path: string; branch: string; commit: string }) => void;
   /** A served tree read with its chat idle (each reading; the listener dedupes): the merge queue's summaries sweep
       looks at its project again (server/merge-queue/summary-sweep.ts). Absent: nothing is told. */
-  treeIdle?: (t: { path: string; branch: string }) => void;
+  treeIdle?: (t: { path: string; branch: string; commit?: string; dirty?: boolean }) => void;
   /** Sova's message to a session (the specs nudge); absent: never sent. */
   nudge?: (sessionPath: string, text: string, info?: { kind?: string; branch?: string; place?: string }) => Promise<unknown>;
   /** The branches the merge queue landed for a chat (its Landed cards), by session id. */
@@ -740,14 +775,16 @@ const defaultDeps = (): ReadinessDeps => ({
   asksUser: (id) => asksUserOf(id),
   gone: (t, dirs) => goneTreeState(t, dirs),
   treeStamp: (dir, together) => worktreeInsights.quietStamp(dir, together),
+  goneStamps: true,
   inputsStamp: gitInputsStamp,
-  drafts: (dir) => draftsLeft(dir, ancestorVia(execGit), draftProofVia(execGit, queueTargetOfTree)),
+  drafts: (dir) => draftsLeft(dir, ancestorVia(execGit), draftProofVia(execGit, queueTargetOfTree), queueTargetOfTree),
   approvedAt: (path, branch, head) => {
     const root = linkedCheckoutOf(path);
     return !!root && !!queueReadingAt(root)?.approvedAt(branch, head);
   },
   draftsHash,
   docsPreview: previewDocs,
+  settleDrafts: (dir) => settleDraftsSoon(dir),
   landing: fileLandingStore(),
   // A marked wake, as the merge queue's own (server/merge-queue/wake.ts): never read as the user's word.
   // A request on the merge queue's chat queue in the chat (§chat.merge-queue/requests).
@@ -764,6 +801,7 @@ const defaultDeps = (): ReadinessDeps => ({
     async (root) => (await import("./merge-queue/served")).servedByQueue(root),
   ),
   mergedInto: async (t) => (await import("./worktrees-state")).mergedInto(t, Date.now(), true),
+  conflictSettles: (dir, head) => conflictSettlesAt(dir, head),
   refsStamp: gitRefsStamp,
   branchFields: async (path, branch) => (await import("./merge-queue/wire")).branchQueueFields(path, branch),
   branchPlace: async (path) => (await import("./merge-queue/wire")).branchPlaceRead(path),
@@ -778,6 +816,42 @@ const defaultDeps = (): ReadinessDeps => ({
     return t && !t.settled && isGoAsk(t) ? { turnId: t.turnId, replyAt: t.replyAt } : undefined;
   },
 });
+
+/** Kept answers of conflictSettlesAt, per main checkout, target head and branch head (each is settled for those). */
+const settlesKept = new Map<string, Promise<boolean>>();
+const SETTLES_KEPT_MAX = 500;
+
+/** Whether a linked worktree's conflict with its queue's target, at `head`, is one the regenerate step settles: read
+    from the target's own definition and one `git merge-tree` in the main checkout (merge-queue/regenerate.ts). */
+async function conflictSettlesAt(dir: string, head: string): Promise<boolean> {
+  const root = linkedCheckoutOf(dir);
+  const target = root ? queueTargetOfTree(dir) : null;
+  if (!root || !target) return false;
+  const oid = await execGit(["rev-parse", "--verify", "-q", `refs/heads/${target}^{commit}`], { cwd: root });
+  if (oid.code !== 0) return false;
+  const at = oid.stdout.trim();
+  const key = `${root}\0${at}\0${head}`;
+  let kept = settlesKept.get(key);
+  if (!kept) {
+    kept = (async () => {
+      const text = await execGit(["show", `${at}:.sova/project.json`], { cwd: root });
+      if (text.code !== 0) return false;
+      const { parseDefinition } = await import("../shared/project-contract");
+      let def: import("../shared/project-contract").ProjectDef;
+      try {
+        def = parseDefinition(text.stdout);
+      } catch {
+        return false;
+      }
+      if (!def.merge?.regenerate) return false;
+      const { regenerableBetween } = await import("./merge-queue/regenerate");
+      return !!(await regenerableBetween(root, def, at, head).catch(() => null));
+    })();
+    if (settlesKept.size >= SETTLES_KEPT_MAX) settlesKept.delete(settlesKept.keys().next().value!);
+    settlesKept.set(key, kept);
+  }
+  return kept;
+}
 
 /** How long one repository's served answer stands: the served rule keeps its merge setup this long, and Ready to land
     reads at most every READINESS_TTL_MS whatever this says. */
@@ -1021,7 +1095,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
   const placeable = facts.trees.filter((t) => t.status !== "dropped").map((t) => t.path);
   const runs = (facts.checks ?? (facts.lastCheck ? [facts.lastCheck] : [])).map((c: LastCheck & { cd?: string | null }) => ({ c, place: placeOfCheck(c.cd, s.cwd, placeable) }));
   for (const t of own) {
-    const tf = await treeFacts(t, [s.cwd, ...own.map((o) => o.path).filter((p) => p !== t.path)]);
+    let tf = await treeFacts(t, [s.cwd, ...own.map((o) => o.path).filter((p) => p !== t.path)]);
     if (tf.headAt) heads[t.path] = tf.headAt;
     // The branch's check runs: those that ran in its tree, and those Sova couldn't place; the newest of each kind
     // stands. A failing one keeps blocking until newer evidence: a newer run of the same kind here, or a passing dry
@@ -1061,6 +1135,11 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     if (blocking) blockingByTree[t.path] = blocking;
     // Only where the merge queue serves the repo: elsewhere a marked branch reads Done and is merged by its chat (al_1).
     const servedHere = landingOn && (deps.served ? await deps.served(t.path).catch(() => false) : true);
+    // A conflict confined to the files the target regenerates settles itself in the queue's run: not a conflict here.
+    if (servedHere && tf.conflicts && tf.head && deps.conflictSettles && (await deps.conflictSettles(t.path, tf.head).catch(() => false))) {
+      const { conflicts: _settles, ...rest } = tf;
+      tf = rest;
+    }
     // Where the queue's own checks run tests, they judge after Land: the chat's check reading is a caution, never a hold
     // (al_1 q1). Elsewhere a failing reading holds the branch as before.
     const checkCaution = servedHere && (deps.queueTests ? await deps.queueTests(t.path).catch(() => false) : true);
@@ -1090,6 +1169,8 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
     let dryRun: WorktreeReadiness["dryRun"];
     let docsState: "unfit" | "pending" | undefined;
     let setupWaits = false;
+    // A merged tree whose landed drafts are still in Git, or were deleted by a catch-up: settled in the background.
+    if (tf.merged && tf.readable && writes) deps.settleDrafts?.(t.path);
     // Drafts that aren't official: a landing's, or a merged tree's that didn't make it (§chat.worktrees/readiness).
     const unofficial = tf.readable && (landingOn || tf.merged) ? await deps.drafts(t.path) : undefined;
     if (servedHere) {
@@ -1123,7 +1204,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
       if (marked && !landing && blockers?.length && tf.head && !leaveAlone) held.push({ path: t.path, branch: tf.branch, commit: tf.head, blockers });
       if (writes) {
         if (landing?.state === "ready") deps.readyToLand?.({ path: t.path, branch: tf.branch, commit: landing.commit });
-        if (!running && tf.branch) deps.treeIdle?.({ path: t.path, branch: tf.branch });
+        if (!running && tf.branch) deps.treeIdle?.({ path: t.path, branch: tf.branch, ...(tf.head ? { commit: tf.head } : {}), ...(tf.dirty !== undefined ? { dirty: tf.dirty } : {}) });
       }
     }
     // No queue here (or switched off): the same mark reads Done, with no Land, and its branch is summarised (al_1 q5).
@@ -1186,7 +1267,7 @@ async function computeReadinessNow(s: SessionSummary, facts: FileFacts, publishC
   const r = sessionReadinessOf(trees, { ...(newest ? { lastMerge: { at: newest.at, branch: newest.branch } } : {}), restartPending, pushPending, followUp }, lastReplyAt);
   if (!r || !newest) return r;
   // The branch status line (§chat.worktrees/readiness): code only, for the newest merge.
-  const drafts = newest.path && existsSync(newest.path) ? (await draftsLeft(newest.path, ancestorVia(deps.git), draftProofVia(deps.git, queueTargetOfTree)))?.length : undefined;
+  const drafts = newest.path && existsSync(newest.path) ? (await draftsLeft(newest.path, ancestorVia(deps.git), draftProofVia(deps.git, queueTargetOfTree), queueTargetOfTree))?.length : undefined;
   const status: BranchStatus = {
     branch: newest.branch,
     commit: newest.sha.slice(0, 7),
@@ -1441,6 +1522,9 @@ interface Cached {
   /** Its own trees' Git inputs (inputsStamp) as read before this answer's Git read: a commit there,
       with no session-file write, re-reads this row (checkReadinessInputs). */
   watch?: string;
+  /** Its newest merge's remote-tracking ref as read before this answer's Git read (pushStampOf): a push or fetch
+      moves it, and the row is read again (its "pushed" answer). Absent: no merge, or nothing pins it. */
+  push?: string;
   /** Per tree, the branch's head when the session's go-ahead ask was written (headsAtReply). */
   replyHeads?: { turnId: string; heads: Record<string, string> };
 }
@@ -1455,6 +1539,35 @@ const fileInput = (s: SessionSummary): RefreshInput => {
   }
 };
 const sameInput = (a: RefreshInput, b: RefreshInput) => a.key === b.key && a.file === b.file;
+
+/** Tests: session files readinessOverlay stat'ed (fileInput), and those answered from the list's own stamp instead. */
+export const overlayStatWork = { stats: 0, listed: 0 };
+/** Per session file: its last stat, kept while the session list's own stamp of the file (readinessMarkers) is the one
+    that stat agreed with. */
+const listedInputs = new Map<string, { size: number; mtimeMs: number; file: string; fileSize: number }>();
+/** A row's input for readinessOverlay: its file's stat, or, while the session list's stamp of the file (its size and
+    mtime, from its own read of it) stands where an earlier stat agreed with it, that stat with no new one: a list
+    that keeps the row has found the file unchanged (idle CPU a8: a listing no longer stats every row that tracks a
+    worktree). */
+function overlayInput(s: SessionSummary): RefreshInput {
+  const listed = readinessMarkers.lookup(s.path);
+  const kept = listedInputs.get(s.path);
+  if (listed && kept && kept.size === listed.size && kept.mtimeMs === listed.mtimeMs) {
+    overlayStatWork.listed++;
+    return { row: s, key: rowKey(s), file: kept.file, size: kept.fileSize };
+  }
+  overlayStatWork.stats++;
+  try {
+    const st = statSync(s.path);
+    const input = { row: s, key: rowKey(s), file: JSON.stringify([st.dev, st.ino, st.size, st.mtimeMs, st.ctimeMs]), size: st.size };
+    if (listed && listed.size === st.size && listed.mtimeMs === st.mtimeMs) listedInputs.set(s.path, { size: st.size, mtimeMs: st.mtimeMs, file: input.file, fileSize: st.size });
+    else listedInputs.delete(s.path);
+    return input;
+  } catch {
+    listedInputs.delete(s.path);
+    return { row: s, key: rowKey(s), file: "missing", size: 0 };
+  }
+}
 const sameInode = (a: string, b: string): boolean => {
   if (a === "missing" || b === "missing") return false;
   const [x, y] = [JSON.parse(a) as number[], JSON.parse(b) as number[]];
@@ -1482,6 +1595,46 @@ export class Readings extends Map<string, Cached> {
 const cache = new Readings();
 
 /**
+ * A file's reading as the session list's saved copy keeps it across a restart (sessions-index.ts,
+ * §app.session-list/saved-listing): only for a file holding the marker, with its facts but not its compact entries
+ * (tens of MB): an unchanged file is then neither parsed nor hashed after a restart, and a grown one is read again
+ * from its start, as an old file's is (releaseOldReadinessScans). `file`: the reading's own stamp (fileInput).
+ */
+export interface SavedReadiness {
+  file: string;
+  size: number;
+  facts: FileFacts;
+}
+/** Readings restored from the saved copy, each taken once, by the first read of its file (refresh). */
+const restored = new Map<string, SavedReadiness>();
+
+/** What the saved copy keeps of a file's reading now, or undefined (no marker, no reading, or a missing file). */
+export function savedReadinessOf(path: string): SavedReadiness | undefined {
+  const c = cache.get(path);
+  if (!c?.scan?.found || !c.facts || c.file === "missing") return undefined;
+  return { file: c.file, size: c.scan.size, facts: c.facts };
+}
+
+/** A reading from the saved copy, used by the first read of the file while the file's stamp is still `saved.file`. */
+export function restoreReadiness(path: string, saved: SavedReadiness): void {
+  if (!cache.has(path)) restored.set(path, saved);
+}
+
+/** What the saved copy keeps of one cached reading (savedReadinessOf's answer for it). */
+function savedOf(c: { scan?: { found: boolean; size: number } | null; facts?: SavedReadiness["facts"] | null; file: string }): SavedReadiness | undefined {
+  if (!c.scan?.found || !c.facts || c.file === "missing") return undefined;
+  return { file: c.file, size: c.scan.size, facts: c.facts };
+}
+
+function sameSaved(a: SavedReadiness | undefined, b: SavedReadiness | undefined): boolean {
+  if (!a || !b) return a === b;
+  return a.file === b.file && a.size === b.size && (a.facts === b.facts || JSON.stringify(a.facts) === JSON.stringify(b.facts));
+}
+
+/** Told when a file's reading of the marker's facts is stored (the saved copy has something new to keep). */
+export const readingsStored: { notify: () => void } = { notify: () => {} };
+
+/**
  * Who tracks which worktree, from the background reads' own records (each read session's `worktrees`
  * entries, its file scanned incrementally as it grows): nothing is read here. `version` moves only when a
  * session's tracked set changes, so a reader keeps its own index until then (server/merge-queue/owners.ts).
@@ -1500,22 +1653,91 @@ const active = new Map<string, RefreshInput>();
 /** Sessions an explicit inspection asked to re-read every tree's dirty state for. */
 const forced = new Set<string>();
 let draining: Promise<void> | null = null;
+/** The drain's pass so far: what its reads have read once (§app/idle-git-cache). Every stamp the drain takes — a gone
+    folder's folders, refs and removal ledger, and a live tree's quietStamp — shares it, so a repository's refs are read
+    once for the whole drain. Null between drains, and from the moment a re-read is queued for something that moved: a
+    session re-read must take its stamps after the move the listing that queued it found, never a reading older than that,
+    or its old stamp would be stored again and the next listing would queue it again for as long as the drain lasts. */
+let drainPass: Map<string, unknown> | null = null;
+/** The pass a draining session's read shares: the drain's, or a new one after something moved. */
+const drainTokens = (): Map<string, unknown> => (drainPass ??= new Map());
+/** A fact outside a session moved (a ref, the removal ledger, a queue's switch): the readings the drain shares are older
+    than it, so its next read starts a new pass. */
+const forgetDrainPass = (): void => {
+  drainPass = null;
+};
 
 /** How long a tree's dirty reading may stand in this refresh (§chat.worktrees/dirty-freshness):
     0 when the file or row moved or someone looked, 5 minutes for an idle session's merged, clean
     tree, else DIRTY_TTL_MS. */
-/** The trees' stamps, or undefined when one can't be read: that session keeps the 20 s cadence. */
+/** The trees' stamps, or undefined when one can't be read: that session keeps the 20 s cadence. A gone folder's stamp is
+    what its answer (goneTreeState) is read from: the folders it looks in (the session's other trees and the checkouts
+    beside it), whether each is there and its repository's refs, and the removal ledger. */
 function stampsOf(paths: readonly string[], together?: Map<string, unknown>): string | undefined {
-  const parts = paths.map((p) => deps.treeStamp?.(p, together) ?? null);
+  const parts = paths.map((p) => {
+    const st = deps.treeStamp?.(p, together) ?? null;
+    return st === "gone" ? goneStamp(p, paths.filter((x) => x !== p), together) : st;
+  });
   return parts.some((p) => p === null) ? undefined : parts.join("\n");
 }
 
-/** Nothing running: re-read every IDLE_TTL_MS while the trees' stamps hold (§app/idle-git-cache).
+/** What a gone tree's answer rests on, read without Git; null when a folder it looks in has refs that can't be read
+    that way (the 20 s cadence then). The folder coming back changes its own stamp. `together`: the pass's shared tokens
+    (a listing's, or a readiness drain's): every gone tree beside one repository reads its branch list once, and every
+    gone tree under one parent folder lists it once, however many chats their trees belong to. */
+function goneStamp(path: string, others: readonly string[], together?: Map<string, unknown>): string | null {
+  if (!deps.goneStamps) return null;
+  if (!together) return readGoneStamp(path, others);
+  return withSharedTokens(together, () => readGoneStamp(path, others));
+}
+
+function readGoneStamp(path: string, others: readonly string[]): string | null {
+  const parts = ["gone"];
+  parts.push(passToken("gone-ledger", () => {
+    try {
+      // Not stamp-memo's stampOf: no ctime here, so a chmod or a link-count change alone reads nothing again.
+      const st = statSync(ledgerFile(), { bigint: true });
+      return `${st.ino}:${st.size}:${st.mtimeNs}`;
+    } catch {
+      return "absent";
+    }
+  }));
+  const pass: GonePass = {
+    // A parent folder's names are joined and sorted once for the pass, however many gone trees sit under it, and a
+    // folder's presence is asked once.
+    siblings: (parent) => passToken(`gone-siblings:${parent}`, () => {
+      try {
+        return siblingFolders(parent);
+      } catch {
+        return [];
+      }
+    }),
+    there: (dir) => passToken(`gone-there:${dir}`, () => existsSync(dir)),
+  };
+  for (const cwd of [...new Set([...others, ...besideGone(path, 4, pass)])]) {
+    if (!cwd || !pass.there(cwd)) {
+      parts.push(`${cwd}=absent`);
+      continue;
+    }
+    // Not a checkout: the read skips it (no base there) until a `.git` appears.
+    if (!pass.there(join(cwd, ".git"))) {
+      parts.push(`${cwd}=no-git`);
+      continue;
+    }
+    const refs = repoRefsToken(cwd);
+    if (refs === null) return null;
+    parts.push(`${cwd}=${refs}`);
+  }
+  return parts.join("\0");
+}
+
+/** Nothing running: its answer stands while the trees' stamps hold (§app/idle-git-cache), with no re-read by age.
     A gone folder has no stamp that moves with its branch, so a session with one keeps the 20 s
     cadence unless every tree is merged (settled). */
 function idleStamps(s: SessionSummary, value: SessionReadiness | undefined, stamps: string | undefined): string | undefined {
   if (!stamps || runningNow(s) || !value?.trees.length) return undefined;
   if (value.trees.every((t) => t.state === "merged")) return stamps;
+  // A gone folder whose answer can't be pinned (no goneStamp): the 20 s cadence.
   return stamps.split("\n").includes("gone") ? undefined : stamps;
 }
 
@@ -1562,7 +1784,7 @@ export async function idleReadinessOf(s: SessionSummary): Promise<SessionReadine
   return computeReadiness(idle, facts, () => false);
 }
 
-async function refresh(input: RefreshInput): Promise<void> {
+async function refresh(input: RefreshInput, together?: Map<string, unknown>): Promise<void> {
   const s = input.row;
   const current = () => {
     if (active.get(s.path) !== input || queued.has(s.path)) return false;
@@ -1578,33 +1800,48 @@ async function refresh(input: RefreshInput): Promise<void> {
     return;
   }
   const prev = cache.get(s.path);
+  // A reading the session list's saved copy kept from before a restart: it stands only for the very same file.
+  const kept = prev ? undefined : restored.get(s.path);
+  restored.delete(s.path);
+  const seed = kept && kept.file === input.file ? kept : undefined;
+  if (seed) readinessScanWork.restored++;
   // A rewrite/replacement must not reuse compact entries just because the byte count grew: the same
   // file may carry on only past bytes its scan's hash proves (readReadinessScan), a new inode never.
   const unchanged = prev?.file === input.file;
   const previousScan = unchanged || (prev?.scan?.found && sameInode(prev.file, input.file)) ? prev!.scan : null;
   // The same bytes: their facts stand, and an aged read costs no file read (it is here for Git's sake).
-  const { scan, facts } = unchanged && prev.scan?.found && prev.facts ? { scan: prev.scan, facts: prev.facts } : await readReadinessScan(s.path, input.size, previousScan, unchanged);
+  const { scan, facts } = unchanged && prev.scan?.found && prev.facts
+    ? { scan: prev.scan, facts: prev.facts }
+    : seed
+      ? { scan: { size: seed.size, found: true }, facts: seed.facts }
+      : await readReadinessScan(s.path, input.size, previousScan, unchanged);
   if (!current()) return;
   const fresh = forced.delete(s.path) || !prev || prev.key !== input.key || prev.file !== input.file;
   const longDirty = !fresh && !!facts?.trees.some((t) => dirtyTtlFor(s, t.path, false) > DIRTY_TTL_MS);
   // Taken before Git is read: a commit landing during the read is never certified as seen.
-  const before = facts ? stampsOf(facts.trees.filter((t) => t.status !== "dropped" && t.session === s.id).map((t) => t.path)) : undefined;
+  const before = facts ? stampsOf(facts.trees.filter((t) => t.status !== "dropped" && t.session === s.id).map((t) => t.path), together) : undefined;
   const watch = facts ? watchStamp(facts, s.id) : undefined;
+  const pushAt = facts ? pushStampOf(s, facts) : null;
   // Readiness only for the sessions it covers; the others' reads are for their branches alone.
   const value = facts && !excluded(s) ? await computeReadiness(s, facts, current, fresh) : undefined;
   if (!current()) return;
   const branches = facts ? await computeBranches(s, facts) : undefined;
   if (!current()) return;
-  const stamps = idleStamps(s, value, before);
+  // A push answer nothing pins can only age: such a session keeps the 20 s cadence while its push is pending.
+  const stamps = pushAt === null && value?.pushPending ? undefined : idleStamps(s, value, before);
+  const push = pushAt ?? undefined;
   const replyHeads = facts ? await headsAtReply(s, facts, prev?.replyHeads) : undefined;
   if (!current()) return;
   const heard = replyHeads ? { replyHeads } : {};
-  cache.set(s.path, { scan, facts, ...(value ? { value } : {}), ...(branches ? { branches } : {}), key: input.key, file: input.file, at: deps.now(), row: s, longDirty, ...(stamps ? { stamps } : {}), ...(watch ? { watch } : {}), ...heard });
+  cache.set(s.path, { scan, facts, ...(value ? { value } : {}), ...(branches ? { branches } : {}), key: input.key, file: input.file, at: deps.now(), row: s, longDirty, ...(stamps ? { stamps } : {}), ...(watch ? { watch } : {}), ...(push !== undefined ? { push } : {}), ...heard });
+  // The saved copy keeps the reading of a file that holds the marker: told only when what it keeps of it moved (a
+  // first read that took its seed from that copy, or found the same facts again, leaves it as it was).
+  if (scan?.found && facts && (!prev || prev.file !== input.file) && !sameSaved(prev ? savedOf(prev) : kept, savedReadinessOf(s.path))) readingsStored.notify();
   if (value) await nudgeSpecs(s, value);
   if (facts && value && (await checkFollowUps(s, facts, value).catch(() => false))) {
     if (!current()) return;
     const again = await computeReadiness(s, facts, current);
-    if (current()) cache.set(s.path, { scan, facts, ...(again ? { value: again } : {}), ...(branches ? { branches } : {}), key: input.key, file: input.file, at: deps.now(), row: s, longDirty, ...(stamps ? { stamps } : {}), ...(watch ? { watch } : {}), ...heard });
+    if (current()) cache.set(s.path, { scan, facts, ...(again ? { value: again } : {}), ...(branches ? { branches } : {}), key: input.key, file: input.file, at: deps.now(), row: s, longDirty, ...(stamps ? { stamps } : {}), ...(watch ? { watch } : {}), ...(push !== undefined ? { push } : {}), ...heard });
   }
   // A new answer shows on the next listing: the session feed compares at once (§app.decisions/push)
   // instead of waiting for a listing that happens to come.
@@ -1664,12 +1901,27 @@ export function askTreesOf(s: Pick<SessionSummary, "id" | "path" | "readiness" |
   });
 }
 
+/** Trees whose Git inputs were stamped (the idle read-out's bound for the watch's file-system calls). */
+let watchTrees = 0;
+
 /** A session's own trees' Git inputs, or undefined when none can be read. */
-function watchStamp(facts: FileFacts, sessionId: string): string | undefined {
+function watchStamp(facts: FileFacts, sessionId: string, together?: Map<string, unknown>): string | undefined {
   const trees = facts.trees.filter((t) => t.status !== "dropped" && t.session === sessionId);
   if (!trees.length || !deps.inputsStamp) return undefined;
-  const parts = trees.map((t) => deps.inputsStamp!(t.path, t.baseBranch) ?? "unreadable");
+  watchTrees += trees.length;
+  const parts = trees.map((t) => deps.inputsStamp!(t.path, t.baseBranch, together) ?? "unreadable");
   return parts.join("\n");
+}
+
+/** What a session's "pushed" answer rests on (mergePushed): its newest merge's `refs/remotes/origin/<target>`, with
+    packed-refs and HEAD, as stat stamps (no Git). "" with no merge; null when nothing pins it (a reftable store, a
+    folder gone, a target that isn't a plain ref name). */
+function pushStampOf(s: SessionSummary, facts: FileFacts): string | null {
+  const newest = facts.merges.at(-1);
+  if (!newest) return "";
+  if (!/^[\w./-]+$/.test(newest.target) || newest.target.includes("..")) return null;
+  const own = facts.trees.some((t) => t.path === newest.path && t.status !== "dropped" && t.session === s.id && !isMainCheckout(t.path));
+  return deps.refsStamp?.(own ? newest.path : s.cwd, [`refs/remotes/origin/${newest.target}`]) ?? null;
 }
 
 /**
@@ -1680,12 +1932,30 @@ function watchStamp(facts: FileFacts, sessionId: string): string | undefined {
  * merged, and rows already being read are skipped. Returns how many rows it queued.
  */
 export function checkReadinessInputs(): number {
+  const done = fsWork();
+  const trees = watchTrees;
+  try {
+    return checkInputs();
+  } finally {
+    done("readiness watch", watchTrees - trees);
+  }
+}
+
+function checkInputs(): number {
   let n = 0;
+  // One pass, one synchronous run: what its rows' trees share (a repository's refs, its queue's target) is read once.
+  const together = new Map<string, unknown>();
   for (const [path, hit] of cache) {
-    if (!hit.watch || !hit.facts || active.has(path) || queued.has(path) || parked(hit.row)) continue;
-    if (hit.value?.trees.length && hit.value.trees.every((t) => t.state === "merged" || t.state === "removed")) continue;
-    if (watchStamp(hit.facts, hit.row.id) === hit.watch) continue;
+    if (!hit.facts || active.has(path) || queued.has(path) || parked(hit.row)) continue;
+    // A merge waiting for its push: its remote-tracking ref moving (a push, a fetch) reads it again, merged or not.
+    const pushed = !!hit.value?.pushPending && hit.push !== undefined && pushStampOf(hit.row, hit.facts) !== hit.push;
+    if (!pushed) {
+      if (!hit.watch) continue;
+      if (hit.value?.trees.length && hit.value.trees.every((t) => t.state === "merged" || t.state === "removed")) continue;
+      if (watchStamp(hit.facts, hit.row.id, together) === hit.watch) continue;
+    }
     forced.add(path);
+    forgetDrainPass();
     queued.set(path, fileInput(hit.row));
     n++;
   }
@@ -1751,6 +2021,19 @@ export function rereadRepo(root: string): number {
   return n;
 }
 
+/** Something read a worktree's uncommitted state at a look (Land, refused for its files): every chat tracking it reads
+ * its readiness again now, dirty state included. How many were asked. */
+export function rereadTree(path: string): number {
+  const key = canonical(path);
+  let n = 0;
+  for (const [session, c] of cache) {
+    if (!c.facts?.trees.some((t) => canonical(t.path) === key)) continue;
+    requeue(session);
+    n++;
+  }
+  return n;
+}
+
 /** Read a session's readiness again soon (Sova's try of its drafts has answered). */
 /** Read a session's readiness again now (a fact outside Git moved: a dry run of its branch ended). */
 export function rereadReadiness(path: string): void {
@@ -1760,6 +2043,7 @@ export function rereadReadiness(path: string): void {
 function requeue(path: string): void {
   const hit = cache.get(path);
   if (!hit || queued.has(path)) return;
+  forgetDrainPass();
   forced.add(path);
   queued.set(path, fileInput(hit.row));
   void drain();
@@ -1776,12 +2060,19 @@ function drain(): Promise<void> {
       queued.delete(path);
       active.set(path, input);
       try {
-        await refresh(input).catch((err) => console.warn(`[readiness] ${path}: ${(err as Error).message}`));
+        // Its file-system calls, as an upper bound (an awaited read: whatever ran meanwhile counts too).
+        const done = fsWork();
+        // One drain is one pass over the sessions due (§app.idle-git-cache): what their gone trees have in common (a
+        // repository's branch list, a parent folder's entries, a gone folder's own folders, the removal ledger's stat) is
+        // read once for them; forgetDrainPass starts it over once something has moved.
+        await refresh(input, drainTokens()).catch((err) => console.warn(`[readiness] ${path}: ${(err as Error).message}`));
+        done("readiness read", 1);
       } finally {
         if (active.get(path) === input) active.delete(path);
       }
     }
   })().finally(() => {
+    drainPass = null;
     draining = null;
   });
   return draining;
@@ -1804,24 +2095,42 @@ function listingStats(): Map<string, unknown> {
  * its own. A file that never wrote a `worktrees` entry is searched again only when it changed.
  */
 export function readinessOverlay(s: SessionSummary): SessionReadiness | undefined {
+  const done = fsWork();
+  try {
+    return overlayOf(s);
+  } finally {
+    // What a listing's look at the row went over: the row, and each tree its answer holds.
+    done("readiness listing", 1 + (cache.get(s.path)?.value?.trees.length ?? 0));
+  }
+}
+
+function overlayOf(s: SessionSummary): SessionReadiness | undefined {
   // A session readiness doesn't cover still has its branches read (branchesOverlay), never its readiness.
   if (!branchesCovered(s)) return undefined;
   const shown = (v: SessionReadiness | undefined) => (excluded(s) ? undefined : v);
   const hit = cache.get(s.path);
-  const input = fileInput(s);
+  // A file the list's own read of it (its stamp now) found no `worktrees` entry in, already read here as having none:
+  // nothing to read and nothing to stat (idle CPU a8: most rows of a big list never tracked a worktree).
+  const listed = readinessMarkers.lookup(s.path);
+  if (listed && !listed.found && hit?.scan && !hit.scan.found && listed.size === hit.scan.size && !active.has(s.path) && !queued.has(s.path)) return shown(hit.value);
+  const input = overlayInput(s);
   const flight = active.get(s.path);
   if (flight) {
     if (sameInput(flight, input)) queued.delete(s.path);
     else queued.set(s.path, input);
     return shown(hit?.value);
   }
-  // An idle answer stands IDLE_TTL_MS while its trees' stamps stay put.
+  // An idle answer stands while its trees' stamps and its push ref stay put: no re-read by age (§app/idle-git-cache).
   const idleHit = !!hit?.stamps && !runningNow(s);
-  const treesMoved = idleHit && stampsOf(hit!.value?.trees.map((t) => t.path) ?? [], listingStats()) !== hit!.stamps;
-  if (treesMoved) forced.add(s.path);
+  const treesMoved = idleHit && (stampsOf(hit!.value?.trees.map((t) => t.path) ?? [], listingStats()) !== hit!.stamps || (hit!.push !== undefined && !!hit!.facts && pushStampOf(s, hit!.facts) !== hit!.push));
+  if (treesMoved) {
+    forgetDrainPass();
+    forced.add(s.path);
+  }
   const moved = !hit || hit.key !== input.key || hit.file !== input.file || treesMoved;
-  const aged = !parked(s) && !!hit?.scan?.found && deps.now() - hit.at >= (idleHit ? IDLE_TTL_MS : READINESS_TTL_MS);
+  const aged = !parked(s) && !idleHit && !!hit?.scan?.found && deps.now() - hit.at >= READINESS_TTL_MS;
   if (moved || aged) {
+    if (!moved) noteTimerWork("readiness re-read by age");
     queued.set(s.path, input);
     void drain();
   }
@@ -1845,6 +2154,8 @@ export function readinessDue(rows: readonly SessionSummary[]): void {
 export function pruneReadiness(listed: readonly SessionSummary[]): void {
   const paths = new Set(listed.map((s) => s.path));
   for (const k of cache.keys()) if (!paths.has(k)) cache.delete(k);
+  for (const k of restored.keys()) if (!paths.has(k)) restored.delete(k);
+  for (const k of listedInputs.keys()) if (!paths.has(k)) listedInputs.delete(k);
   for (const k of queued.keys()) if (!paths.has(k)) queued.delete(k);
   for (const k of active.keys()) if (!paths.has(k)) active.delete(k);
   for (const k of forced) if (!paths.has(k)) forced.delete(k);
@@ -1959,6 +2270,7 @@ export async function worktreesRemoved(paths: readonly string[]): Promise<void> 
   if (paths.length === 0) return;
   for (const p of paths) deps.insights.forget?.(p);
   const gone = new Set(paths.map(canonical));
+  forgetDrainPass();
   const reread = (path: string, input: RefreshInput) => {
     forced.add(path);
     queued.set(path, { ...input });
@@ -1973,6 +2285,8 @@ export async function worktreesRemoved(paths: readonly string[]): Promise<void> 
 export const readinessIdle = (): Promise<void> => draining ?? Promise.resolve();
 export function resetReadiness(): void {
   cache.clear();
+  restored.clear();
+  listedInputs.clear();
   queued.clear();
   active.clear();
   forced.clear();

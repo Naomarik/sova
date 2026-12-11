@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import {
+  canonical,
   checkDest,
   excludeMatcher,
   listOffer,
@@ -156,7 +157,8 @@ describe("listOffer", () => {
   });
 
   describe("the sender's sandbox", () => {
-    const hidden = (paths: string[]) => ({
+    // Hidden paths resolved, as the sandbox's resolvePolicy holds them (the offer checks resolved paths).
+    const hidden = (given: string[], paths = given.map(canonical)) => ({
       readDenial: (c: string) => (paths.some((h) => c === h || c.startsWith(`${h}/`)) ? `${c} is hidden by the sandbox policy` : undefined),
       hiddenBelow: (root: string) => paths.filter((h) => h !== root && h.startsWith(`${root}/`)),
     });
@@ -289,6 +291,16 @@ describe("resolveDest and checkDest", () => {
     for (const d of [state, join(state, "x"), join(sessions, "y")]) {
       assert.equal((await refusal(() => checkDest({ resolvedDest: d, rootNames: ["p"], protectedRoots, sandbox: null }))).reason, "protected", d);
     }
+  });
+  test("a dest or protected root spelled through a link is still refused", async () => {
+    const linked = join(tmp, "rcv-link");
+    symlinkSync(join(tmp, "rcv"), linked);
+    for (const d of [join(linked, "agent", "sova", "x"), join(linked, "agent", "sessions")]) {
+      assert.equal((await refusal(() => checkDest({ resolvedDest: d, rootNames: ["p"], protectedRoots, sandbox: null }))).reason, "protected", d);
+    }
+    const viaLink = [join(linked, "agent", "sova"), join(linked, "agent", "sessions")];
+    assert.equal((await refusal(() => checkDest({ resolvedDest: join(state, "x"), rootNames: ["p"], protectedRoots: viaLink, sandbox: null }))).reason, "protected");
+    assert.equal((await refusal(() => checkDest({ resolvedDest: linked, rootNames: ["agent"], protectedRoots, sandbox: null }))).reason, "protected");
   });
   test("a protected root under dest: refused only when an offered root lands on it; every pull is scanned, sandbox or not", async () => {
     const agentParent = join(tmp, "rcv");

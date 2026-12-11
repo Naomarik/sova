@@ -6,6 +6,7 @@ import type { WebSocket, WebSocketServer } from "ws";
 import { cappedWebSocketServer, messageBytes, streamWebSocketServer } from "./runtime-quirks";
 import { CHAT_FRAME_MAX_BYTES, CHAT_HOLD_FULL_OTHER_TEXT, CHAT_HOLD_FULL_TEXT, parseChatClientMessage, WATCH_FRAME_MAX_BYTES } from "../shared/chat-frame";
 import type { ChatClientMessage, ChatServerMessage, LlmFeedMessage, SessionFeedMessage, V2EventFrame, WatchServerMessage } from "../shared/protocol";
+import { CHAT_SLOW_START_CLOSE_CODE } from "../shared/protocol";
 import { refuseUpgrade } from "./auth";
 import { type NotPage, notPageSocket, yourClickBody } from "./page-only";
 import { RELAYED_HEADER } from "./mesh/proxy";
@@ -15,16 +16,19 @@ import { chatClosedToKeys, EXTENSION_CHAT_DOOR, extensionFrameRefusal, withoutDr
 import { sandboxAfterRewind, sandboxCommand, sandboxLowers } from "./sandbox-state";
 import { isDirectLocal } from "./compression";
 import { acquireChatHandle, ArchivedError, BusyError, ConfigError, type ChatClient } from "./chat-handle";
+import { agentCpu } from "./agent-cpu";
+import type { AgentCpuHold } from "../shared/agent-cpu";
+import { SlowStartError } from "./chat-runtime/start-budget";
 import { normalizeClaudeText, resolveClaudeSession } from "./claude-transcript";
 import { resolveSessionPath } from "./paths";
 import { onDesignNews } from "./design/live";
 import { onPlaybookRunNews } from "./playbook-runs/news";
 import { lookbookNormalize, lookbookSessionOf } from "./design/transcript";
 import { trackViewer } from "./seen";
-import { nudgeMarks, sessionFeed } from "./session-feed";
+import { sessionFeed } from "./session-feed";
 import { llmInflight } from "./llm-inflight";
 import { idOf } from "./sessions-index";
-import { sessionsChanged } from "./list-generation";
+import { sessionRowChanged } from "./list-generation";
 import { extensionSocketRoute, upgradeExtensionSocket } from "./extensions";
 import { setFrameMember } from "./member-frame";
 import { memberOfSocket } from "./session-senders";
@@ -331,7 +335,8 @@ export async function handleChat(ws: WebSocket, path: string, force: boolean, as
       sendJson(ws, refusal);
       return;
     }
-    sessionsChanged(); // a prompt, abort or rename: the next listing is built afresh
+    // A prompt, abort, model pick, rewind…: each is this chat's own, so the next listing builds its row again.
+    sessionRowChanged(path);
     // Who typed it, beside the frame, only while an active extension asks for senders (§app.extensions/senders): this
     // machine's page, or a linked computer's relayed through its peer. A program's socket names no one.
     if (msg.type === "prompt" || msg.type === "steer") {
@@ -361,8 +366,9 @@ export async function handleChat(ws: WebSocket, path: string, force: boolean, as
   // Seen: a pane is on screen while its socket is open (server/seen.ts). Stamped at attach and at
   // detach, whether or not the runtime opens — a refused chat is still a session the user looked at.
   if (viewer) {
+    // A mark clears once its session is on screen: trackViewer names its row, and the feed compares at once.
     trackViewer(id, 1);
-    nudgeMarks(); // a mark clears once its session is on screen (server/session-feed.ts)
+    sessionFeed()?.nudge();
   }
   // A pane on screen hears its chat's cards change at once (§chat.transcript-cards/answering); a script's socket doesn't ask.
   const offCards = viewer ? onCardNews((e) => e.id === id && client.send({ type: "cards_changed" })) : null;
@@ -379,6 +385,21 @@ export async function handleChat(ws: WebSocket, path: string, force: boolean, as
     if (chat) stayToHear();
   });
 
+  // While the chat starts, a merge queue step may be holding the agents' CPU (§app.load-priority/checks): from 5 s on,
+  // the tab is told once so the note over its transcript says why the start is slow, whenever in the start the hold
+  // began. Cleared as soon as the chat opens, fails, or the tab leaves.
+  const startedWaiting = Date.now();
+  let slowSaid = false;
+  const slowNote = viewer
+    ? setInterval(() => {
+        if (gone || slowSaid || Date.now() - startedWaiting < slowStartNote.ms) return;
+        if (slowStartNote.hold()) {
+          slowSaid = true;
+          client.send({ type: "start_slow" });
+        }
+      }, slowStartNote.every)
+    : null;
+  slowNote?.unref?.();
   try {
     chat = await acquireWithRetry(
       () => acquireChatHandle(path, force),
@@ -403,6 +424,9 @@ export async function handleChat(ws: WebSocket, path: string, force: boolean, as
     // internal (transient — backoff and retry).
     const busy = err instanceof BusyError;
     const config = err instanceof ConfigError;
+    // A start that was only slow: one 60 s budget is the whole of it (the user's decision). The tab is told, and the
+    // socket closes with a code it never reconnects on, so the person's next send is the retry.
+    const slow = err instanceof SlowStartError;
     const code = busy ? err.code : config ? "config" : "internal";
     // What the pane sent meanwhile never reached a chat: each prompt goes back to its composer,
     // or, with no tab left to hear it, to the session's saved draft.
@@ -410,8 +434,10 @@ export async function handleChat(ws: WebSocket, path: string, force: boolean, as
     if (gone) putBackDraft(id, draftTexts(held.takeAll()));
     else for (const refusal of refusals) client.send(refusal);
     client.send({ type: "error", code, message: err instanceof Error ? err.message : String(err) });
-    ws.close(busy ? 4409 : config ? 4422 : 4500, busy ? "busy" : config ? "config" : "open failed");
+    ws.close(busy ? 4409 : config ? 4422 : slow ? CHAT_SLOW_START_CLOSE_CODE : 4500, busy ? "busy" : config ? "config" : "open failed");
     return;
+  } finally {
+    if (slowNote) clearInterval(slowNote);
   }
   if (gone && early.length === 0) {
     chat.detach(client);
@@ -427,19 +453,26 @@ export async function handleChat(ws: WebSocket, path: string, force: boolean, as
 /** The pause before a chat socket's one retry of a failed start (tests set it to 0). */
 export const openRetry = { ms: 1000 };
 
+/** How long a start may take before a tab is told, once, that a merge queue step is holding the agents' CPU (the
+    server's own slow-start log line uses the same five seconds), and where the hold is read. Tests set both. */
+export const SLOW_START_NOTE_MS = 5_000;
+export const slowStartNote = { ms: SLOW_START_NOTE_MS, every: 1_000, hold: (): AgentCpuHold | null => agentCpu().holdFact() };
+
 /**
  * Opens a chat, trying a failed start once more (§chat.transcript/instant-open): a start that fails
  * for now (a process that hung at boot, a crash) usually works a second later, and the socket keeps
  * holding what the pane sent meanwhile, so the messages then go through with nothing shown. This is
  * the one quiet retry: when it fails too, the pane is told at once and shows "This chat didn't
  * start." (src/lib/error-feed.ts), and its own reconnects add no second quiet round. A refusal no
- * retry can change (busy, config) is not retried; nor is one `giveUp` says nobody needs.
+ * retry can change (busy, config) is not retried; nor is one `giveUp` says nobody needs. A start that
+ * used its whole budget on a living, working process (SlowStartError) is not retried either: another
+ * whole budget helps nobody, and the person is told why (§app.chat-processes/supervision).
  */
 export async function acquireWithRetry<T>(acquire: () => Promise<T>, giveUp: () => boolean, onRetry?: (err: unknown) => void): Promise<T> {
   try {
     return await acquire();
   } catch (err) {
-    if (err instanceof BusyError || err instanceof ConfigError || err instanceof ArchivedError || giveUp()) throw err;
+    if (err instanceof BusyError || err instanceof ConfigError || err instanceof ArchivedError || err instanceof SlowStartError || giveUp()) throw err;
     onRetry?.(err);
     if (openRetry.ms > 0) await new Promise((r) => setTimeout(r, openRetry.ms));
     return acquire();
@@ -569,7 +602,7 @@ function handleWatch(ws: WebSocket, path: string, ask: TailAsk, wire: WireVersio
   const id = format === "pi" ? idOf(path) : "";
   if (id) {
     trackViewer(id, 1);
-    nudgeMarks();
+    sessionFeed()?.nudge();
   }
   ws.on("close", () => {
     if (id) trackViewer(id, -1);

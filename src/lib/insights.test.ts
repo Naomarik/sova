@@ -13,6 +13,7 @@ import {
   claudeLoginHolder,
   claudeLoginName,
   claudeLoginNote,
+  claudeLoginOpensSettings,
   claudeLoginStanding,
   claudeLoginTitle,
   claudePastNote,
@@ -446,6 +447,25 @@ test("a login's standing reads as Settings → Accounts says it", () => {
   assert.equal(claudeLoginStanding(login({ id: "l-0000000a", standing: { state: "auth" } }), now).text, "Sign in again");
   assert.equal(claudeLoginStanding(login({ id: "l-0000000a", signedIn: false }), now).text, "Not signed in");
   assert.equal(claudeLoginStanding(login({ id: "default", signedIn: false }), now).text, "Ready", "default's sign-in is the provider's own note");
+});
+
+test("a login's card offers Open Settings exactly when its chip reads Sign in again", () => {
+  const now = Date.parse("2026-09-29T10:00:00Z");
+  const auth = { state: "auth" as const };
+  const cases: [Partial<UsageClaudeLogin> & Pick<UsageClaudeLogin, "id">, boolean][] = [
+    [{ id: "l-0000000a", standing: auth }, true],
+    [{ id: "default", standing: auth }, true],
+    [{ id: "default", signedIn: false, standing: auth }, true],
+    [{ id: "l-0000000a", signedIn: false, standing: auth }, false],
+    [{ id: "l-0000000a" }, false],
+    [{ id: "default" }, false],
+    [{ id: "l-0000000a", standing: { state: "limited", until: now + 3_600_000 } }, false],
+  ];
+  for (const [over, offers] of cases) {
+    const l = login(over);
+    assert.equal(claudeLoginOpensSettings(l), offers, JSON.stringify(over));
+    assert.equal(claudeLoginOpensSettings(l), claudeLoginStanding(l, now).text === "Sign in again", `the button follows the chip: ${JSON.stringify(over)}`);
+  }
 });
 
 test("the standing never says Ready under a head chip that says Rate-limited", () => {

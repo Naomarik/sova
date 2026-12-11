@@ -360,7 +360,8 @@ the session with each recipient's state. No human confirms anything, on either h
   offer for them.
 - **Packed once, at offer time.** The sender packs the listed paths once, with the host's own `tar`
   and Node's built-in zstd, into a spool file under Sova's state root, and records its size and
-  hash, whether or not anyone has accepted yet. Every recipient's pull streams that same file, so
+  hash, whether or not anyone has accepted yet. The spool holds exactly the listed paths: on macOS
+  its `tar` adds no AppleDouble `._` member for a file's extended attributes. Every recipient's pull streams that same file, so
   every recipient gets identical bytes, and several pulls run at once. A pull that arrives while
   packing is still running is told to come back. A host with no room to pack fails the offer with a
   sentence saying so; there is no spool limit and no other way to serve it. The spool is deleted

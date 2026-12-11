@@ -82,7 +82,7 @@ function registryReviewOf(projectId: string): PlaybookReviewFact | null {
 /** Every proposed run on this host, by its session file (runs whose session is elsewhere are left out). */
 export function playbookReviews(): Map<string, PlaybookReviewFact> {
   const out = new Map<string, PlaybookReviewFact>();
-  for (const p of listProjects()) {
+  for (const p of listProjects({ icons: false })) {
     const r = registryReviewOf(p.id);
     if (r?.path) out.set(r.path, r);
     // The Setup chat's proposal, beside a Project verbs run's (they never block each other).

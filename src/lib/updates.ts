@@ -3,6 +3,7 @@ import type { InstallKind, UpdateCheckResult, UpdateJob, UpdateRelease, UpdateSo
 import { getUpdates } from "./api";
 import { calendarDay, relativeTime } from "./format";
 import { socketReconnects } from "./socket";
+import { pollEvery } from "./request-gate";
 
 /**
  * This machine's updates as the page knows them: one copy for the Settings section,
@@ -34,16 +35,16 @@ export const busy = (s: UpdatesState | null): boolean => !!s && (s.checking || s
 /** Watch for the page's lifetime: call once, inside the app's root. */
 export function watchUpdates(): void {
   void refreshUpdates();
-  const slow = setInterval(() => {
-    if (!document.hidden) void refreshUpdates();
+  const slow = pollEvery(() => {
+    if (!document.hidden) return refreshUpdates();
   }, 10 * 60_000);
-  onCleanup(() => clearInterval(slow));
+  onCleanup(slow);
   createEffect(on(socketReconnects, () => void refreshUpdates(), { defer: true }));
   // Close following while a check or an upgrade runs (the restart drops the server for a moment).
   createEffect(() => {
     if (!busy(state())) return;
-    const fast = setInterval(() => void refreshUpdates(), 1500);
-    onCleanup(() => clearInterval(fast));
+    const fast = pollEvery(() => refreshUpdates(), 1500);
+    onCleanup(fast);
   });
 }
 

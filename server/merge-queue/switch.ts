@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { randomBytes } from "node:crypto";
-import { servedKey } from "../../pi-config/extensions/worktrees/served.ts";
+import { servedKey } from "./served-key";
 import { projectKey } from "./store";
 import { stateRoot } from "../state-root";
 

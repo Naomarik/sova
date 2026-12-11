@@ -1,0 +1,106 @@
+/* A session row's details card (RowHoverCard.tsx, Settings → General's "Session details on hover"). Not a tooltip
+   (.tip-bubble is one sentence) and not a menu (.popover): a facts-only card with no controls, in Sova's own type
+   sizes (nothing under --fs-micro). It takes no pointer and no focus. From unfolded up it sits beside the list,
+   placed in script (lib/row-card-place); folded, it is a strip along the bottom or top edge. An overlay is window
+   chrome, so the strip asks the window, as the modal does. Above the sidebar and its tooltips, under menus, the
+   drop overlay, modals and toasts. */
+
+.row-card {
+  position: fixed;
+  z-index: 45;
+  box-sizing: border-box;
+  width: min(320px, calc(100vw - 2 * var(--space-2)));
+  max-height: calc(100vh - 2 * var(--space-2));
+  overflow: hidden;
+  padding: var(--space-3) var(--space-4);
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-lg);
+  background: var(--color-surface);
+  box-shadow: var(--shadow-2);
+  color: var(--color-ink);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  pointer-events: none;
+  user-select: none;
+  animation: row-card-in var(--dur-fast) var(--ease-standard);
+}
+@keyframes row-card-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .row-card { animation: none; }
+}
+
+/* Folded: a strip along one edge, never over the row being pointed at (the edge away from it). */
+.row-card[data-place="bottom"],
+.row-card[data-place="top"] {
+  left: calc(var(--space-2) + env(safe-area-inset-left, 0px));
+  right: calc(var(--space-2) + env(safe-area-inset-right, 0px));
+  width: auto;
+  max-height: 50vh;
+}
+.row-card[data-place="bottom"] { bottom: calc(var(--space-2) + env(safe-area-inset-bottom, 0px)); top: auto; }
+.row-card[data-place="top"] { top: calc(var(--space-2) + env(safe-area-inset-top, 0px)); bottom: auto; }
+/* The strip can't scroll (it takes no pointer): the summary keeps 3 lines. */
+.row-card[data-place="bottom"] .row-card-summary,
+.row-card[data-place="top"] .row-card-summary {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  overflow: hidden;
+}
+
+.row-card :where(p, ul, dl) { margin: 0; }
+.row-card :where(ul) { padding: 0; list-style: none; }
+
+.row-card-title {
+  font-size: var(--fs-body);
+  line-height: var(--lh-body);
+  font-weight: var(--fw-semibold);
+  overflow-wrap: anywhere;
+}
+.row-card-summary,
+.row-card-now { margin-top: var(--space-1); color: var(--color-ink-2); overflow-wrap: anywhere; }
+
+.row-card-states,
+.row-card-merge { display: grid; gap: var(--space-1); margin-top: var(--space-2); overflow-wrap: anywhere; }
+.row-card-merge { color: var(--color-ink-2); }
+
+/* Set apart so it is easy to spot: a warn wash with ink text, and its words say what it is (never colour alone). */
+.row-card-open-work {
+  margin-top: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--r-md);
+  background: var(--status-warn-bg);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+
+.row-card-facts {
+  display: grid;
+  gap: var(--space-1);
+  margin-top: var(--space-3);
+  padding-top: var(--space-2);
+  border-top: var(--stroke-thin) solid var(--color-border);
+}
+.row-card-fact { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: var(--space-3); row-gap: var(--space-1); }
+.row-card-fact dt { color: var(--color-ink-muted); }
+.row-card-fact dd { margin: 0; min-width: 0; text-align: right; overflow-wrap: anywhere; }
+
+.row-card-fact .row-card-fact-more { grid-column: 1 / -1; display: grid; gap: var(--space-1); text-align: left; }
+.row-card-marks,
+.row-card-branches { display: grid; gap: 2px; }
+.row-card-marks > li > .icon { width: 12px; height: 12px; margin-right: var(--space-1); vertical-align: -2px; color: var(--color-ink-muted); }
+/* Each symbol in its state's tone, as on the row (src/design/base.css .session-branch-mark-*); the words beside it
+   keep the card's own ink. */
+.row-card-marks > li.session-branch-mark-fix > .icon { color: var(--status-error); }
+.row-card-marks > li.session-branch-mark-you > .icon { color: var(--status-warn); }
+.row-card-marks > li.session-branch-mark-thread > .icon { color: var(--status-info); }
+.row-card-marks > li.session-branch-mark-ready > .icon { color: var(--status-success); }
+.row-card-marks > li.session-branch-mark-done > .icon { color: var(--status-success); }
+.row-card-marks > li.session-branch-mark-checking > .icon { color: var(--color-accent); }
+.row-card-marks > li.session-branch-mark-queued > .icon { color: var(--status-info); }
+.row-card-marks > li.session-branch-mark-landed > .icon { color: var(--status-success); }
+.row-card-branches { color: var(--color-ink-2); font-family: var(--font-mono); font-size: var(--fs-micro); line-height: var(--lh-micro); }
+.row-card-more { color: var(--color-ink-muted); font-family: var(--font-body); }

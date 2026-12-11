@@ -10,7 +10,8 @@ runtime it is on in `GET /api/health` (§app.server-runtime/health). There is no
 and no setting file: the operator sets the environment or the launcher's option, and the change
 takes effect at the server's next start. Whatever the runtime, the server's own state files survive
 damage and crashes: a damaged one is kept aside and never saved over, and every save is whole
-(§app.server-runtime/state-files).
+(§app.server-runtime/state-files). Its log lines carry their time, and a warning repeated in a loop
+is counted rather than written each time (§app.server-runtime/log-lines).
 
 ## §app.server-runtime/choice — Choosing Node
 
@@ -71,6 +72,22 @@ hardlinked, and `"live"` when they run from the checkout, with `codeWhy`, one fi
 (a new commit's first start can take seconds). The answer's other fields, `unknownEntries` among them (a number only, never an
 entry's type or content: the route needs no sign-in), are §chat.profiles/live-commit's.
 
+## §app.server-runtime/log-lines — The server's log lines carry their time, and a repeated warning is counted
+
+What the server writes to its own output is read afterwards, from a log file or the journal, so
+each line says when, and a warning that comes back in a loop can't flood it.
+
+- **Each line carries its time.** Every line of the server's output starts with its time, in UTC
+  (ISO 8601), so the launchd agent's log file (§app.installer/service) and a terminal read in time
+  order. Output going straight to systemd's journal is left as it is: the journal stamps each line
+  itself. A process started from a systemd unit whose output was sent elsewhere still stamps its
+  lines.
+- **A repeated warning is counted, not repeated.** A warning of the mesh's pairings that can come
+  many times a second (an error of the relay listener, an address banned after repeated failed
+  handshakes, pairings that couldn't be applied) is written the first time, then at most once
+  a minute while it keeps coming, as the same line with how many came since: "{line} (12 more
+  times in the last 60 s)". One that stops coming leaves its count within the minute.
+
 ## §app.server-runtime/quirks — Runtime differences, worked around in one place
 
 Where Bun behaves differently from Node in a way Sova depends on, the workaround lives in
@@ -82,9 +99,7 @@ fixes the bug.
 - **WebSocket size caps hold on both runtimes.** Every WebSocket the server accepts or dials is built
   through the capped factories. The first message over a socket's `maxPayload` (ws's 100 MiB when
   none is named) closes it with 1009, or ends a share hop as lost, and no listener sees that
-  message or any after it. Bun's own listeners also drop any message over 16 MiB, whatever the cap,
-  with 1006 and no close frame (a quirk with its canary); the pure-JS stream server and the client
-  have no such ceiling. So a chat message's cap (§chat.composer/message-limit) is 16 MiB, and that
+  message or any after it. A chat message's cap (§chat.composer/message-limit) is 16 MiB, and that
   size passes on every road into a chat.
 - **A WebSocket's handshake timeout holds on both.** A dialed socket whose peer never answers the
   upgrade errors ("Opening handshake has timed out") and closes once, after its `handshakeTimeout`.
@@ -160,7 +175,7 @@ The suite has two tiers, told apart by file name alone, so a file's tier can't d
   `pnpm test:all`, and the project's `test` verb and the merge queue's checks, which start it.
   `AGENTS.md` and the testing guide say so as one rule, with its reason: a bare `bun test` or
   `node --test` on a test file gets none of what the runner sets up (the throwaway home, the one
-  list of settings, the stand-in `claude`, the tier guard, the temp-root refusal), so it runs
+  list of settings, the stand-in `claude` and `agy`, the tier guard, the temp-root refusal), so it runs
   against the caller's real home and agent dir. Nothing refuses a bare run: it is a rule, not a
   wall, and a test run bare anyway still writes nothing into the real agent dir
   (§app.server-runtime/test-agent-fence). The one exception is a playbook's own `tests/` folder
@@ -176,6 +191,15 @@ The suite has two tiers, told apart by file name alone, so a file's tier can't d
   `server/index.ts`. `pnpm test` runs this tier; it is the everyday run. Each unit file starts
   with `SOVA_PROJECT_NO_SYSTEMD=1` unless the environment already sets it, so a project engine it
   builds takes the detached driver without probing systemd; integration files keep the real probe.
+  Likewise each unit file starts with `SOVA_PROCESS_FACTS=in-process`: where `/proc` can't be read
+  (macOS), what Sova reads about processes (a start time, memory, session, program name, environment,
+  which process holds a port) comes from the file's own process for itself and is unknown for every
+  other process, so no `ps` or `lsof` runs and a unit file passes or fails the same on a Mac as on
+  Linux, which keeps reading `/proc`. Every such read goes through one module
+  (`pi-config/extensions/process-facts/process-facts.ts`); `scripts/process-probes.test.ts` fails, on
+  either system, when another place in Sova's code starts a macOS system tool (`ps`, `lsof`, `pmset`,
+  `sysctl`, `launchctl`, …) without being listed with the stand-in its unit tests use. The mesh route
+  tests' app reads a blank stand-in computer, so no unit file reads the host's battery or model.
 - **The integration tier** is `*.integration.test.ts`, a sibling beside the unit file it splits
   from: real processes, ports, the whole server, and time measured. `pnpm test:int` runs it, at a
   quarter of the cores (`TEST_INT_JOBS=<n>` sets the width; the unit tier's is `TEST_BUN_JOBS`),
@@ -248,6 +272,10 @@ The suite has two tiers, told apart by file name alone, so a file's tier can't d
   them through `server/testing/agent-dir.ts`, whose topic-outline settings run the outline's check
   at once after each turn and never call a summarizer model on their own: a summary is a model
   call, and the unit tier starts no program.
+- **No real Antigravity program.** A stand-in `agy` (`scripts/fake-agy.mjs`) sits in the same
+  folder at the head of every test process's `PATH`, ahead of the folders `mise` pins (which can
+  hold the user's real, signed-in `agy`), so no test runs Google's Antigravity program or spends the
+  user's Google plan (§app/antigravity-provider).
 
 ## §app.server-runtime/test-coverage — Every test runs somewhere, on a throwaway home
 
@@ -336,6 +364,29 @@ belongs to.
 and offers, the worker registry, and the seen, archive, title and signal stores, the test setup and
 the groups module.
 
+## §app.server-runtime/test-chat-slice — A test run's chats run in a slice of its own
+
+The chats a test's server starts (§app/chat-processes) run as units in a slice of the test run's
+own, never the live chats' slice (`sova-agents-chats.slice`, §app.load-priority/cpu-share), and
+the slice is stopped when the run ends.
+
+- **Where the slice sits.** A runner whose own cgroup (`/proc/self/cgroup`) lies inside the agents'
+  slice `sova.slice` (a project's test run, a merge queue check, a background job) names it so
+  systemd nests it there (a dash is a level), so the agents' CPU ceiling
+  (§app.load-priority/ceiling) holds its chats too: a runner a merge queue check started (inside
+  `sova-checks.slice`) names it `sova-checks-test_<pid>_<hex>.slice`, so its chats stay with the
+  checks, with their weight and never held back by the hold a check places
+  (§app.load-priority/checks); any other names it `sova-agents-test_<pid>_<hex>.slice`, inside the
+  agents' slice, so its chats share the allowance a merge queue step leaves the agents. It nests
+  only while the ceiling is on: the runner
+  reads the saved setting (`agent-cpu.json`) of the server that started it (its state root, else the
+  agent dir's), on only for a whole number of cores of at least 1, as the server reads it. With the
+  ceiling off, with no such file or one it can't read, and for any runner outside `sova.slice`, it
+  names it `sova_test_<pid>_<hex>.slice`, at the manager's top, as before the ceiling existed, so
+  nothing stays behind under a parent slice; then it doesn't read its cgroup at all.
+- **Each name is a test run's own.** A run inside a test reuses its outer run's slice, and the
+  tier guard (§app.server-runtime/test-tiers) stops either one left by a runner that was killed.
+
 ## §app.server-runtime/test-reuse — A test file that already passed on identical code isn't run again
 
 One rule wherever Sova's runner runs (a chat, a worker, the project's test verb, a merge check): a
@@ -418,8 +469,13 @@ merge queue:
 - the switches test files read, each named there (browsers, snapshot and golden recording, extra
   output files, debug marks);
 - `XDG_RUNTIME_DIR`, to integration files only;
-- a `PATH` the runner builds: the stand-in `claude`, Node's own folder, the tools `mise` pins, then
+- a `PATH` the runner builds: the stand-in `claude` and `agy`, Node's own folder, the tools `mise` pins, then
   the system folders (on macOS, Homebrew's first).
+
+Each test file's throwaway root, which is its `TMPDIR` and holds its `HOME`, is spelled with its links
+resolved on macOS (`/private/tmp/…`, `/private/var/…`; `/tmp` and `/var` are links there), as Linux's
+already is, so a path a test made and the one Sova resolved are spelled alike (`scripts/test-temp-root.mjs`).
+A test of how Sova treats a linked folder makes one itself.
 
 No name that reads as a credential (a token, secret, key, password or login) is ever passed.
 Everything else the caller carries is held back: a chat process's variables, credentials such as
@@ -530,5 +586,10 @@ the records under each chat home's `chat/` (§app.chat-homes/layout). When Sova 
   (`pi-config/extensions/state-file/`, no extension, so neither installer links it,
   §app.installer/pi-extensions),
   whose behaviour one case list checks against the server's copy.
+- **The saved session list is a cache.** `session-summaries.json` (§app.session-list/saved-listing)
+  holds nothing Sova can't read again from the chats, so it is the one file here never kept aside: a
+  damaged copy, or one of a version this Sova doesn't know, is ignored where it lies, the list is
+  built from the chats, and the next save writes over it, with no `.damaged-<ms>` copy and no refused save.
+  Its saves are whole, like the others', and private to you.
 - **As fast as before.** Saves are not flushed to the disk: a power cut moments after a save can lose
   that save. A new session file is linked into place whole (§app.harness/state).

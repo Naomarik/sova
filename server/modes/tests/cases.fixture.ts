@@ -165,7 +165,8 @@ async function workerCase(w: Where, patch: Record<string, unknown>, args: Record
     w,
     async (r) => {
       await r.switch(patch);
-      await r.prompt("spawn", { toolCall: { name: "agent_spawn", arguments: { prompt: "do the task", name: "w", model: "scripted/scripted", ...args } } }, { text: "ok" });
+      // A main chat spawns through its folded agent tool (agent_ops spawn), which runs agent_spawn.
+      await r.prompt("spawn", { toolCall: { name: "agent_ops", arguments: { op: "spawn", prompt: "do the task", name: "w", model: "scripted/scripted", ...args } } }, { text: "ok" });
     },
     entries,
   );

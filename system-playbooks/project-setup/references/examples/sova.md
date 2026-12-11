@@ -20,15 +20,17 @@ smoke selection `shared/project-contract.test.ts`. `share: {"allow": false}`.
 
 **Landing** (`merge`): target `master`, `push: true`, the review kit `.sova/playbook-config/review`, and an
 offline install keyed on `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `package.json`
-(`pnpm install --frozen-lockfile --offline`). Nine required checks, in this order: `typecheck`,
+(`pnpm install --frozen-lockfile --offline`). Ten required checks, in this order: `typecheck`,
 `unit` (`rerun: true`), `integration` (the landing set: `--integration --landing --base
-${merge.base}`, `rerun: true`), `extensions` (only the changed extensions' suites), `spec-replay` and
+${merge.base}`, `rerun: true`), `extensions` (only the changed extensions' suites), `playbook-tests` (each changed user playbook's
+own `tests/`), `spec-replay` and
 `statecharts` (each skips itself unless its paths changed), `build`, `spec`, `leak-scan`. Two
 optional: `e2e` (a build, then the browser walkthroughs named by the pick's `select`) and
 `integration-group` (`--integration --picked-groups`: one slow group per pick; with none picked, as in a
 trial, the slow groups a landing runs for the branch's changes, or Skipped "no slow group applies to
 this branch's changes"). The heavy test checks run under `scripts/nice.mjs`, at
-lowered CPU priority, so a landing never starves the live server. Every limit is at most 1800 s.
+lowered CPU priority, so a landing never starves the live server. Every limit is at most 1800 s. No
+`regenerate`: Sova declares no regenerated files, so every conflict goes to the merge thread.
 
 Why it reads this way: fast, broad checks first (a typecheck fails in a minute, before a 25-minute
 suite); checks that would be wasted on most branches skip themselves from `$SOVA_MERGE_CHANGED`
@@ -64,11 +66,13 @@ the user's call, never a side effect of another change).
 
 ## A Change Setup, step by step
 
-The user opens Change Setup from Settings → Merge Queue: "Check that the docs site still builds when
-a branch touches it, not only at release time."
+The user opens Change Setup from Settings → Merge Queue. The merge queue is set up, so the chat opens
+quietly (`## How this chat opens`): you do nothing until they write. They pick Change the Merge Checks
+and finish its sentence: "Check that the docs site still builds when a branch touches it, not only at
+release time."
 
-1. **Read the opening block and draw.** `## Current setup` holds the sections; `draw` gives the
-   opening drawing; say in one sentence what you'll look at.
+1. **Read the note's blocks**, then say in a sentence or two what you understood and what you'll look
+   at. No drawing of the current setup: the user saw it on the card, and didn't ask for one.
 2. **Investigate.** The site is `site/` (Astro, its own `pnpm-lock.yaml`, build = `astro build` plus
    its docs leak check). It already runs at release as `release-site`
    (`sova-release.mjs site-check`: an offline-first install of `site/`, the build, then checks on the
@@ -98,6 +102,38 @@ a branch touches it, not only at release time."
    failed step: read `merge.logs`, fix, commit, try again.
 9. **Propose**: the drawing, what you measured, the trial's result (the new check's time in it), the files changed, and that Land is on the branch now that its head passed; once it lands, the next landing that touches the
    site builds it.
+
+## A landing review on Sova
+
+The user picks Review How Landing Is Going. You change nothing until they pick fixes
+(`references/review.md`).
+
+1. `merge.history` (the last 30 days). Quote its headline numbers; where `eventsFrom` is later than
+   the period's start, say the counts start there.
+2. Open the worst cases of each section (`merge.status {entry}`, `merge.logs {run, step}`,
+   `merge.events {entry}`) and read what the thread wrote on them.
+3. Read master's `merge` section and `.sova/playbook-config/merge-queue/PLAYBOOK.md`: its
+   "Conflicts: Sova's usual cases" and "Failures: Sova's usual causes" are where Sova's conflict rules
+   and failure hints already are, and `references/picks.md` what each check costs.
+4. Sort each finding by the map, against what those files already say:
+   - `pnpm-lock.yaml` conflicts are **never** regenerated files: the lockfile is an `install` input,
+     and the notes already send them back to the chat ("merge master and regenerate the lockfile on
+     the branch"). If they recur, the finding is how often, not a new rule.
+   - `shared/commands-ids.json` and `scripts/test-groups.mjs` conflicts are hand-written lists the
+     notes already settle (list extensions): say whether the thread followed the rule in the cases;
+     a rule missed is the thread's, not a new rule's.
+   - A file that conflicts again and again and that a script writes (its header says so, nobody edits
+     it by hand): a candidate for `merge.regenerate`, only if every conflicted file in its cases is
+     such a file. Ask; measure the command; it needs a `.sova/bin/` script only if the user agrees.
+   - The thread picking `e2e` or `integration-group` by hand for the same paths: a folder rule in
+     `merge.rules`.
+   - A test red on master or flaky: a hint under "Failures", the `unit` or `integration` check's blame
+     settings as they are (both already `rerun`), and a brief for a coding chat. Never a skip.
+   - Cards waiting on the user, a full `/tmp` (the machine's), a queue step that misbehaved (Sova's):
+     not setup's.
+5. Write the landing review, ask which fixes to write, end your turn. Each picked fix: drawn or shown,
+   on a fresh `setup-<what>` branch, `fmt`, `check --base master`, a trial when it changes a setup
+   section, proposed; it lands on the user's Land.
 
 Never in this example: editing `.sova/project.json` on master, calling `merge.setup`, restarting or
 applying the live server, running `site-pages` or any deploy step, touching the release's own

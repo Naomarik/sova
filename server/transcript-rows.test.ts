@@ -9,7 +9,7 @@ import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import type { TranscriptItem, TranscriptRows } from "../shared/protocol";
+import type { LightTranscript, TranscriptItem, TranscriptRows } from "../shared/protocol";
 import { largeSessionText } from "./harness/pi/golden/fixtures/large";
 import { fixtureSets } from "./harness/pi/golden/golden";
 
@@ -329,6 +329,33 @@ describe("view=light", () => {
     assert.deepEqual(contextFromItems(l, 1000), contextFromItems(w, 1000));
     assert.deepEqual(contextFromItems(l.slice(0, l.findIndex((it) => it.id === "cp") + 1), 1000), "compacted");
     assert.deepEqual(light.body.context, whole.body.context);
+  });
+
+  test("after=<row id>&set=<row set>: the rows after it, and the whole branch when the copy can't be vouched for", async () => {
+    const whole = (await get("&view=light")).body as unknown as LightTranscript;
+    assert.equal(whole.whole, true, "the first answer is the whole branch");
+    assert.ok(whole.set, "and names its row set");
+    const at = Math.floor(whole.items.length / 2);
+    const id = whole.items[at]!.id;
+    const asked = `&view=light&after=${encodeURIComponent(id)}&set=${encodeURIComponent(whole.set!)}`;
+    const part = (await get(asked)).body as unknown as LightTranscript;
+    assert.equal(part.whole, false, "only the rows after it");
+    assert.equal(part.set, whole.set, "the same row set");
+    assert.deepEqual(part.items, whole.items.slice(at + 1), "the rows after that one");
+    assert.deepEqual([...whole.items.slice(0, at + 1), ...part.items], whole.items, "put back together");
+    // Wire 2: the same cut, its rows in the contract's words.
+    const whole2 = (await get("&view=light&wire=2")).body as unknown as LightTranscript;
+    const part2 = (await get(`${asked}&wire=2`)).body as unknown as LightTranscript;
+    assert.equal(part2.whole, false);
+    assert.deepEqual([...whole2.items.slice(0, at + 1), ...part2.items], whole2.items, "put back together, on wire 2");
+    // No row set named: the server can't know the page's copy still reads as it did, so the whole branch.
+    const noSet = (await get(`&view=light&after=${encodeURIComponent(id)}`)).body as unknown as LightTranscript;
+    assert.equal(noSet.whole, true);
+    assert.deepEqual(noSet.items, whole.items);
+    // A row the branch doesn't hold: the whole branch too.
+    const unknown = (await get(`&view=light&after=nope&set=${encodeURIComponent(whole.set!)}`)).body as unknown as LightTranscript;
+    assert.equal(unknown.whole, true);
+    assert.deepEqual(unknown.items, whole.items);
   });
 
   test("light rows carry no reply text, tool output or image bytes", async () => {

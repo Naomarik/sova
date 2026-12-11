@@ -19,6 +19,7 @@ import type { Server } from "node:http";
 import { dirname, join } from "node:path";
 import type { Duplex } from "node:stream";
 import type { AcceptorStatus, LanStatus, LanPairingStatus, LanChannelStatus } from "../../shared/mesh-lan";
+import { RepeatLog } from "../repeat-log";
 import { stateRoot } from "../state-root";
 import { fingerprint, type LanIdentity, mintLanIdentity, samePin, spkiPin } from "./lan-cert";
 import { HandoffServer } from "./lan-handoff";
@@ -84,6 +85,9 @@ export interface LanDeps extends GateDeps {
   /** An internet relay's handoff socket (SOVA_RELAY_HANDOFF) and the build its accept process must
       be; absent: this host has no internet relay (§mesh.lan/accept-process). */
   handoff?: { path: string; build: () => string; owner?: { uid: number; gid: number }; silentMs?: number };
+  /** Where a warning that can repeat goes (a listener failing in a loop): default the server log, each line at most
+      once a minute with how many times it came (server/repeat-log.ts). */
+  warn?: (line: string) => void;
 }
 
 interface DialPair {
@@ -112,9 +116,12 @@ export class LanRuntime {
   /** An internet relay's handoff socket (§mesh.lan/accept-process): Sova's only way to take a
       connection on a public address. Never a listener of Sova's own. */
   private readonly handoff: HandoffServer | null;
+  private readonly warn: (line: string) => void;
 
   constructor(private readonly deps: LanDeps) {
     this.gate = new PeerGate(deps);
+    const repeats = deps.warn ? null : new RepeatLog({ write: (line) => console.warn(line) });
+    this.warn = deps.warn ?? ((line) => repeats!.say(line));
     const h = deps.handoff;
     this.handoff = h
       ? new HandoffServer({
@@ -156,7 +163,7 @@ export class LanRuntime {
   /** Follow peers.json (null: the mesh is off). Serialized; resolves once the listener is in place. */
   apply(config: PeersConfig | null): Promise<void> {
     // A fixed phrase and the error's code only: a listen error's message names the bind address.
-    this.chain = this.chain.then(() => this.reconcile(config)).catch((err) => console.warn(`[mesh] dial-out pairings: couldn't apply the pairings (${(err as NodeJS.ErrnoException).code ?? "error"})`));
+    this.chain = this.chain.then(() => this.reconcile(config)).catch((err) => this.warn(`[mesh] dial-out pairings: couldn't apply the pairings (${(err as NodeJS.ErrnoException).code ?? "error"})`));
     return this.chain;
   }
 
@@ -233,8 +240,8 @@ export class LanRuntime {
       onPeer: (sock, peer, channel) => this.accept(sock, peer, channel),
       onEvent: (e) => {
         // Counts and bans only: never an address, a pin or what a connection carried.
-        if (e.kind === "ban") console.warn("[mesh] relay: an address was banned after repeated failed handshakes");
-        else console.warn(`[mesh] relay listener: ${e.message}`);
+        if (e.kind === "ban") this.warn("[mesh] relay: an address was banned after repeated failed handshakes");
+        else this.warn(`[mesh] relay listener: ${e.message}`);
       },
     });
     return l;

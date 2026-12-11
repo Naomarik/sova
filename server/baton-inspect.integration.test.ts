@@ -5,7 +5,7 @@
 // themselves are baton-inspect.test.ts.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, linkSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
@@ -48,6 +48,8 @@ with tarfile.open("old.tar", "w") as t:
     for name, data in [("/tmp/sova-inspect-abs-evil", b"ABS\\n"), ("../up-evil", b"UP\\n"), ("notes.txt", b"inside\\n")]:
         i = tarfile.TarInfo(name); i.size = len(data); t.addfile(i, io.BytesIO(data))
 `);
+// The same archive under a name GNU tar alone would take for a remote one (host:file).
+put("host:old.tar", readFileSync(join(view, "old.tar")));
 // A link planted in the view (never there in practice: the store only hard-links) must not lead out.
 symlinkSync(join(root, "secret.txt"), join(view, "planted"));
 
@@ -78,6 +80,7 @@ for (const [mode, bwrap] of modes)
     });
     test("tar -tf lists, tar -xOf prints members to the output: an absolute or ../ member never lands", async () => {
       assert.match((await run("tar -tf old.tar")).text, /notes\.txt/);
+      assert.match((await run("tar -tf host:old.tar")).text, /notes\.txt/, "a colon in the name never makes it a remote archive");
       const out = (await run("tar -xOf old.tar")).text;
       assert.match(out, /inside/);
       assert.equal(existsSync("/tmp/sova-inspect-abs-evil"), false);

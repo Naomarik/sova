@@ -3,7 +3,7 @@
 // by `..`, an absolute path or a link; the session's sandbox refuses what it hides; each result
 // records the version it read; a session with no delivered playbook reads nothing.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -29,7 +29,8 @@ const ctx = (branch: HEntry[]): ToolCtx => ({ sessionId: "sess", cwd: join(dir, 
 const tool = (opts: { bound?: boolean; hidden?: string } = {}) =>
   playbookReadTool({
     bundleFor: async (sid, hint) => (opts.bound !== false && sid === "sess" && hint?.id === "merge-round" ? bundle : null),
-    readDenial: (_c, canonical) => (opts.hidden && canonical.startsWith(opts.hidden) ? `${canonical} is hidden by the sandbox policy` : undefined),
+    // The hidden path resolved, as the sandbox's resolvePolicy holds it (the tool checks the file's resolved path).
+    readDenial: (_c, canonical) => (opts.hidden && canonical.startsWith(realpathSync(opts.hidden)) ? `${canonical} is hidden by the sandbox policy` : undefined),
     versions,
   });
 const run = (t: ReturnType<typeof tool>, file: string, branch: HEntry[] = [fired]) => t.execute("c1", { file }, undefined, undefined, ctx(branch));

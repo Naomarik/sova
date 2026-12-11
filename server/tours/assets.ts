@@ -1,19 +1,29 @@
-import { constants, closeSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, writeFileSync } from "node:fs";
+import { constants, closeSync, fstatSync, lstatSync, mkdirSync, openSync, readFileSync, writeFileSync, type Stats } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, isAbsolute, relative, resolve, sep } from "node:path";
 import { TOUR_LIMITS, type TourAsset } from "../../shared/tour";
 
 export const digest = (bytes: Uint8Array | string): string => createHash("sha256").update(bytes).digest("hex");
-/** Walk every component, including the final file. Never follow an in-store symlink. */
-export function containedPath(root: string, path: string, missing = false): string {
+/** containedPath's walk: one lstat per step from `root` to `path`; the last step's lstat (undefined when `missing`
+    allowed it to be absent). */
+function walkContained(root: string, path: string, missing: boolean): { target: string; last: Stats | undefined } {
   const base = resolve(root), target = resolve(path), rel = relative(base, target);
   if (rel === ".." || rel.startsWith(`..${sep}`) || isAbsolute(rel)) throw new Error("Tour path escapes its store.");
   const pieces = rel ? rel.split(sep) : [];
+  let last: Stats | undefined;
   for (const part of [base, ...pieces.map((_, i) => resolve(base, ...pieces.slice(0, i + 1)))]) {
-    try { if (lstatSync(part).isSymbolicLink()) throw new Error("Tour symlinks are not readable."); }
-    catch (e) { if (missing && (e as NodeJS.ErrnoException).code === "ENOENT") continue; throw e; }
+    try { last = lstatSync(part); if (last.isSymbolicLink()) throw new Error("Tour symlinks are not readable."); }
+    catch (e) { if (missing && (e as NodeJS.ErrnoException).code === "ENOENT") { last = undefined; continue; } throw e; }
   }
-  return target;
+  return { target, last };
+}
+/** Walk every component, including the final file. Never follow an in-store symlink. */
+export function containedPath(root: string, path: string, missing = false): string {
+  return walkContained(root, path, missing).target;
+}
+/** containedPath (it throws the same way) that also says the last step is a folder: one lstat per step. */
+export function containedFolder(root: string, dir: string): boolean {
+  return !!walkContained(root, dir, false).last?.isDirectory();
 }
 export function tourDirectory(root: string, path: string): void {
   containedPath(root, path, true);

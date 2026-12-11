@@ -87,7 +87,7 @@ describe("Sova's own rules (.sova/project.json)", () => {
 
   test("several rules on one check are one run; the slow group runs once per group", () => {
     const e2e = hit(["src/components/Composer.tsx", "src/components/TranscriptView.tsx", "src/lib/focus-view.ts"]);
-    expect(e2e.map((p) => [p.id, p.select])).toEqual([["e2e", ["scripts/e2e/focus-view.mjs", "scripts/e2e/instant-open.mjs", "scripts/e2e/type-anywhere.mjs", "scripts/e2e/transcript-follow.mjs", "scripts/e2e/transcript-drift.mjs", "scripts/e2e/jump-settle.mjs"]]]);
+    expect(e2e.map((p) => [p.id, p.select])).toEqual([["e2e", ["scripts/e2e/focus-view.mjs", "scripts/e2e/instant-open.mjs", "scripts/e2e/type-anywhere.mjs", "scripts/e2e/transcript-drift.mjs", "scripts/e2e/jump-settle.mjs"]]]);
     expect(e2e[0]!.why).toMatch(/composer changed.*; the transcript view changed/);
     const groups = hit(["server/tours/browser.ts", "server/chat-runtime/host.ts", "server/tours/checks.ts"]);
     expect(groups.map((x) => [x.id, x.select])).toEqual([["integration-group", ["tours"]], ["integration-group", ["trial"]]]);

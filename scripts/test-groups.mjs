@@ -24,6 +24,8 @@ const TEST_SETUP = [
   "server/test-scratch.ts",
   "scripts/sova-scenario.mjs",
   "server/testing/hermetic-server.ts",
+  // The one frontend build every browser test serves (the Forms in a browser group among them).
+  "server/built-app.test.helper.ts",
 ];
 /** Any package or toolchain change: a new pi, a new Bun, a new playwright-core. */
 const PACKAGES = ["package.json", "pnpm-lock.yaml", "pnpm-workspace.yaml", "mise.toml"];

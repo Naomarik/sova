@@ -79,6 +79,22 @@ export async function readLoginFiles(dir: string, deadlineMs?: number): Promise<
   }, deadlineMs);
 }
 
+/**
+ * A login whose credentials are no file here (a Mac's keychain item, read by the caller just now):
+ * its files as they travel, `credentials` as given and the identity keys read under the locks.
+ */
+export async function loginFilesWith(dir: string, credentials: string, deadlineMs?: number): Promise<LoginFiles> {
+  return underLocks(dir, () => {
+    let claudeJson: Record<string, unknown> = {};
+    try {
+      claudeJson = pickLoginKeys(JSON.parse(readFileSync(join(dir, CLAUDE_JSON_FILE), "utf8")));
+    } catch {
+      // no identity file: Claude Code writes one again at its next start
+    }
+    return { credentials, claudeJson };
+  }, deadlineMs);
+}
+
 /** A credentials text Claude Code could read: a JSON object. Nothing more is checked (no token is read). */
 export function plausibleFiles(files: unknown): files is LoginFiles {
   if (!files || typeof files !== "object") return false;

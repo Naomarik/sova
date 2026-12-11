@@ -75,11 +75,17 @@ export interface SetupMap {
   rules: MergeRuleDecl[];
   setup: string[];
   install: { inputs: string[] } | null;
+  /** `merge.regenerate`: the files a conflict may be wholly in to settle itself, and the command (one line) that
+   *  rebuilds them. Absent: not declared (so a project that never set it keeps its setup version). */
+  regenerate?: { paths: string[]; run: string };
   review: SetupReview | null;
   land: { how: LandHow; squash: boolean };
   push: { on: boolean; remote: string | null; names: NamesState | null };
   /** false: every check runs in full (no passes reused from identical code). */
   reuse: boolean;
+  /** The definition's `merge.scan` when it isn't names and secrets (absent: names and secrets, so a project that never
+   *  set it keeps its setup version). This computer's own choice is SetupMapAnswer.scanHere. */
+  scan?: "secrets-only" | "off";
   release: SetupRelease | null;
 }
 
@@ -183,10 +189,12 @@ export function setupMapOf(def: ProjectDef | null, facts: SetupFacts): SetupMap 
     rules,
     setup: (def?.setup ?? []).map((s) => s.id),
     install: m?.install ? { inputs: [...m.install.inputs] } : null,
+    ...(m?.regenerate ? { regenerate: { paths: [...m.regenerate.paths], run: m.regenerate.run.join(" ") } } : {}),
     review,
     land: { how: m?.land ?? "local", squash: !!decl?.squash },
     push: { on: pushOn, remote: facts.remote, names: pushOn ? facts.names : null },
     reuse: m?.reuse !== false,
+    ...(m?.scan && m.scan !== "names-and-secrets" ? { scan: m.scan } : {}),
     release,
   };
   return { ...map, hash: setupHash(map) };
@@ -202,7 +210,7 @@ export function setupHash(m: Omit<SetupMap, "hash">): string {
 export interface SetupChange {
   tag: "add" | "change" | "remove";
   /** What part of the pipeline it touches (the diagram marks that stage). */
-  stage: "checks" | "rules" | "review" | "land" | "push" | "copy" | "release";
+  stage: "checks" | "rules" | "review" | "land" | "push" | "copy" | "merge" | "release";
   /** The thing, named ("Check e2e · Browser tests", "Rule src/** → e2e"). */
   name: string;
   /** One line: what is different. */
@@ -212,6 +220,7 @@ export interface SetupChange {
 const words = (a: readonly string[]) => a.join(" ");
 const ruleKey = (r: MergeRuleDecl) => `${r.paths.join(",")}→${r.check}${r.select?.length ? `[${r.select.join(" ")}]` : ""}`;
 const ruleName = (r: MergeRuleDecl) => `${r.paths.join(", ")} → ${r.check}${r.select?.length ? ` (${r.select.join(" ")})` : ""}`;
+const scanWords: Record<"names-and-secrets" | "secrets-only" | "off", string> = { "names-and-secrets": "names and secrets", "secrets-only": "secrets only", off: "off" };
 const howWords: Record<LandHow, string> = { local: "merged on this computer", "github-pr": "a GitHub pull request", "gitlab-mr": "a GitLab merge request", "push-branch": "its branch pushed" };
 
 /** What changes from `a` to `b`, in pipeline order. Same hash: nothing. */
@@ -266,6 +275,8 @@ export function setupChanges(a: SetupMap, b: SetupMap): SetupChange[] {
   }
   if (a.land.how !== b.land.how || a.land.squash !== b.land.squash)
     out.push({ tag: "change", stage: "land", name: "How it lands", detail: `${howWords[a.land.how]}${a.land.squash ? " as one commit" : ""} → ${howWords[b.land.how]}${b.land.squash ? " as one commit" : ""}` });
+  if ((a.scan ?? "names-and-secrets") !== (b.scan ?? "names-and-secrets"))
+    out.push({ tag: "change", stage: "push", name: "Scan for private names and secrets", detail: `${scanWords[a.scan ?? "names-and-secrets"]} → ${scanWords[b.scan ?? "names-and-secrets"]}` });
   if (a.push.on !== b.push.on || a.push.remote !== b.push.remote)
     out.push({ tag: "change", stage: "push", name: "Push", detail: `${a.push.on ? `pushed to ${a.push.remote}` : "not pushed"} → ${b.push.on ? `pushed to ${b.push.remote}` : "not pushed"}` });
   if (words(a.setup) !== words(b.setup) || words(a.install?.inputs ?? []) !== words(b.install?.inputs ?? []) || a.reuse !== b.reuse) {
@@ -275,6 +286,9 @@ export function setupChanges(a: SetupMap, b: SetupMap): SetupChange[] {
     if (a.reuse !== b.reuse) d.push(b.reuse ? "passes on identical code are reused" : "every check runs in full");
     out.push({ tag: "change", stage: "copy", name: "Merge copy", detail: d.join("; ") });
   }
+  if (!a.regenerate !== !b.regenerate) out.push({ tag: b.regenerate ? "add" : "remove", stage: "merge", name: "Regenerated files", detail: b.regenerate ? `A conflict only in ${b.regenerate.paths.join(", ")} settles itself: ${b.regenerate.run} rebuilds them` : "Every conflict goes to the merge thread" });
+  else if (a.regenerate && b.regenerate && (words(a.regenerate.paths) !== words(b.regenerate.paths) || a.regenerate.run !== b.regenerate.run))
+    out.push({ tag: "change", stage: "merge", name: "Regenerated files", detail: [...(words(a.regenerate.paths) !== words(b.regenerate.paths) ? [`${a.regenerate.paths.join(", ")} → ${b.regenerate.paths.join(", ")}`] : []), ...(a.regenerate.run !== b.regenerate.run ? [`${a.regenerate.run} → ${b.regenerate.run}`] : [])].join("; ") });
   if (!a.release !== !b.release) out.push({ tag: b.release ? "add" : "remove", stage: "release", name: "Releases", detail: b.release ? `Tagged ${b.release.tag}` : "No release setup" });
   else if (a.release && b.release) {
     const d: string[] = [];
@@ -322,6 +336,9 @@ export interface SetupMapAnswer {
   behind?: "merged" | "overlaps";
   /** The version in force: its number and since when (from Setup history), when known. */
   version?: { n: number; at: string; earlier: number };
+  /** The private names and secrets scan on this computer: this computer's choice ?? the main branch's `merge.scan` ??
+   *  names and secrets (server/merge-queue/scan-level.ts). Absent: no queue records read here (the main map's alone). */
+  scanHere?: import("./merge-queue-settings").ScanSetting;
 }
 
 /** GET /api/merge-queue/projects/:project/setup-history: newest first. */

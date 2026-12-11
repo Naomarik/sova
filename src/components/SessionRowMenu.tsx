@@ -11,7 +11,8 @@ import { REGENERATE_TITLE_DESC, REGENERATING_LABEL, regeneratingTitle } from "..
 import { type MenuBuiltIn, type MenuEntry, menuGroups, runMenuEntry, sameGroups } from "../lib/menu-place";
 import { ExtensionsContext } from "../lib/reply-place";
 import { archivedProjectOf, unarchivedProjectOf } from "../lib/drag-archive";
-import { hostOf } from "../lib/mesh";
+import { peerGroupReason } from "../lib/drag-overlay";
+import { hostLabel, hostOf } from "../lib/mesh";
 import { archiveSession, regenerateSessionTitleNow, renameSession } from "../lib/session-actions";
 import { groupNameOf, loadSessionGroups, quoted, sessionGroups, setSessionGroup } from "../lib/session-groups";
 import { announce, copyText, toast } from "../lib/ui-state";
@@ -22,7 +23,8 @@ import { Icon } from "./ui";
 /** What the menu needs from the board: the gestures that reach past it. */
 export interface RowMenuCtx {
   setRenaming(path: string | null): void;
-  onRefresh(): void;
+  /** Read the list again after a change to the session at `path` (another host's: that host's list too). */
+  onRefresh(path?: string): void;
   onArchiveChanged(path: string, archived: boolean): void;
   onOpenSubagents(path: string): void;
   /** The session whose Session details pane is open beside the board, if any. */
@@ -61,7 +63,12 @@ export function RowMenu(props: {
   const extensions = useContext(ExtensionsContext);
   const added = createMemo(() => (hostOf(s().path) === null ? menuGroups(extensions(), "session") : []), [], { equals: sameGroups });
   const setTitle = async (title: string | null) => {
-    if (await renameSession(s(), title)) props.ctx.onRefresh();
+    if (await renameSession(s(), title)) props.ctx.onRefresh(s().path);
+  };
+  /** Groups are this host's: another host's row says so before the press, in the session list's drop overlay's words. */
+  const groupBlocked = () => {
+    const host = hostOf(s().path);
+    return host ? peerGroupReason(hostLabel(host)) : "";
   };
   const move = async (id: string | null) => {
     const before = groupNameOf(sessionGroups(), s().groupId);
@@ -71,7 +78,7 @@ export function RowMenu(props: {
     const done = id === null ? `Removed from ${before ? quoted(before) : "the group"}.` : `${before ? "Moved" : "Added"} to ${quoted(after ?? "the group")}.`;
     toast(done);
     announce(done);
-    props.ctx.onRefresh();
+    props.ctx.onRefresh(s().path);
   };
   return (
     <ActionMenu label={rowMenuLabel(s().title)} title="Session actions" class="board-more">
@@ -105,7 +112,7 @@ export function RowMenu(props: {
                     icon={<Icon name="refresh" small />}
                     description={REGENERATE_TITLE_DESC}
                     disabled={regeneratingTitle(s().path) ? REGENERATING_LABEL : ""}
-                    onRun={() => void regenerateSessionTitleNow(s(), props.ctx.onRefresh)}
+                    onRun={() => void regenerateSessionTitleNow(s(), () => props.ctx.onRefresh(s().path))}
                   />
                   <menu.Item
                     label="Reset to Original Title"
@@ -123,6 +130,7 @@ export function RowMenu(props: {
                   aria={`Move ${quoted(s().title)} into a group`}
                   icon={<Icon name="folder" small />}
                   description={groupNameOf(sessionGroups(), s().groupId) ?? undefined}
+                  disabled={groupBlocked()}
                   stayOpen
                   onRun={() => {
                     void loadSessionGroups();

@@ -17,7 +17,7 @@ const { setProbeForTest } = await import("../networks/probe");
 const { registryFile } = await import("../project-services/store");
 type Registry = import("../project-services/store").Registry;
 const { copyPorts, PRODUCTION_REFUSAL } = await import("./ports");
-const { carryPort, hereOf, linkNetworks, linkNetworksView, readReachRecord, reachState, reconcileReach, resetReachForTest, setForwarderStartForTest, setHostProbeForTest, startLinkReach, stopLinkReach, reachFile } = await import("./carry");
+const { carryPort, hereOf, linkNetworks, linkNetworksView, readReachRecord, reachState, reconcileReach, resetReachForTest, linkReachPassArmed, linkNetworksFresh, ageReadingForTest, PAGE_READ_WAIT_MS, setForwarderStartForTest, setHostProbeForTest, startLinkReach, stopLinkReach, reachFile } = await import("./carry");
 const { setServeWriterForTest, withEntry, ServeWriteError } = await import("./serve");
 const { portsStopped } = await import("./stopped");
 const { registerLinkReachRoutes } = await import("./routes");
@@ -162,6 +162,31 @@ test("the page's read never waits on the system or tailscaled: before the first 
     assert.deepEqual(await carryPort("trusted 10.8.0.2", 5173), { ok: true, url: "http://10.8.0.2:5173" }, "an id from the cold read still works");
   } finally {
     release();
+    setProbeForTest({ system: SYSTEM });
+  }
+});
+
+test("the page's read answers from a reading at most 5 s old: an older one is read again before it answers; a slow system is waited out only briefly", async () => {
+  await linkNetworks();
+  const wifiOnly = (): import("../networks/detect").DetectInput => {
+    const sys = SYSTEM();
+    return { ...sys, interfaces: { wlan0: sys.interfaces.wlan0 } };
+  };
+  setProbeForTest({ system: wifiOnly });
+  try {
+    assert.ok((await linkNetworksFresh()).networks.some((n) => n.id === "tailscale"), "a reading under 5 s old answers as it is");
+    ageReadingForTest(5_001);
+    assert.ok(!(await linkNetworksFresh()).networks.some((n) => n.id === "tailscale"), "an older one is read again first: Tailscale is gone");
+    let release: () => void = () => {};
+    const held = new Promise<void>((r) => (release = r));
+    setProbeForTest({ system: async () => (await held, SYSTEM()) });
+    ageReadingForTest(5_001);
+    const t0 = Date.now();
+    const slow = await linkNetworksFresh();
+    assert.ok(Date.now() - t0 < PAGE_READ_WAIT_MS + 500, "a system read that hangs is waited for at most PAGE_READ_WAIT_MS");
+    assert.ok(!slow.networks.some((n) => n.id === "tailscale"), "and the last reading answers");
+    release();
+  } finally {
     setProbeForTest({ system: SYSTEM });
   }
 });
@@ -319,6 +344,29 @@ test("at start a reading is taken, so the first read already has Tailscale; the 
   } finally {
     stopLinkReach();
   }
+});
+
+test("the 30 s pass runs only while something is carried: none at start with nothing carried, armed by a carry, stopped when it ends", async () => {
+  const until = async (ok: () => boolean, what: string) => {
+    for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.ok(ok(), what);
+  };
+  startLinkReach();
+  try {
+    await new Promise((r) => setTimeout(r, 50));
+    assert.equal(linkReachPassArmed(), false, "nothing carried: no pass on a clock");
+    assert.equal((await carryPort("tailscale", 5173)).ok, true);
+    assert.equal(linkReachPassArmed(), true, "a carry arms it");
+    writeRegistry("stopped");
+    portsStopped([5173]);
+    await until(() => !readReachRecord().length, "the stopped copy's carry ends");
+    await until(() => !linkReachPassArmed(), "nothing carried again: the pass stops");
+    assert.equal((await carryPort("wg0 10.8.0.2", 5174)).ok, true);
+    assert.equal(linkReachPassArmed(), true, "a trusted network's forwarder arms it");
+  } finally {
+    stopLinkReach();
+  }
+  assert.equal(linkReachPassArmed(), false, "stopped with the rest");
 });
 
 // ---- the routes ------------------------------------------------------------------------------------------------

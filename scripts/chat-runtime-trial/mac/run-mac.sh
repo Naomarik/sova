@@ -26,7 +26,7 @@
 #
 # What it does:
 # - raises the open-file limit (an ssh shell has 256);
-# - trusts the checkout's mise.toml (bun 1.4.2) and installs dependencies once;
+# - trusts the checkout's mise.toml (bun 1.4.4) and installs dependencies once;
 # - runs run.mjs with a short scratch dir under /private/tmp, in a process group of its own (perl setpgrp:
 #   darwin has no setsid or GNU timeout), stopped whole after RUN_MAC_LIMIT_S (default 2700) per run or when
 #   this script is stopped: INT first (run.mjs then stops what it started), KILL after 30 s;

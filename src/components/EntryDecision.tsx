@@ -4,7 +4,7 @@
 // list of answers (lib/merge-answers entryAnswers), and the words once it went through read off the queue's answer.
 import { createSignal, For, Show } from "solid-js";
 import type { MergeEntry, MergeQueueView } from "../lib/merge-queue";
-import { answerAria, answerDone, answersHere, entryAnswers, waitingTitle } from "../lib/merge-answers";
+import { answerAria, answerDone, answersHere, checkAgainTitle, entryAnswers, waitingTitle } from "../lib/merge-answers";
 import { refusal, sendAnswer } from "../lib/merge-queue-client";
 import { answeredInChat, DECISION_ACTION_LABEL, openDecision, type DecisionAction } from "../lib/merge-standing";
 import { projectSessionHref } from "../lib/projects-route";
@@ -140,8 +140,9 @@ export function DecisionButtons(props: { projectId: string; entry: MergeEntry; a
         {(a) => (
           <button
             type="button"
-            class={`button button-sm${a === "try-again" ? "" : " button-primary"}`}
+            class={`button button-sm${a === "try-again" || a === "check-again" ? "" : " button-primary"}`}
             aria-label={answerAria(a, e().branch)}
+            title={a === "check-again" ? checkAgainTitle(e().branch) : undefined}
             disabled={busy()}
             aria-busy={props.answers.act.busy() === a ? "true" : undefined}
             onClick={(ev) => {

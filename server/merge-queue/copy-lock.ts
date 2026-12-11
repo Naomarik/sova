@@ -20,6 +20,7 @@
 import { execFile } from "node:child_process";
 import { existsSync, lstatSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
+import { processFacts, type ProcessFacts } from "../../pi-config/extensions/process-facts/process-facts.ts";
 import { GIT_PROGRAM, gitProcesses, type GitProcess } from "../git-maintenance";
 
 /** Over this a lock may be cleared where Sova can't see which folder each git works in. */
@@ -28,7 +29,7 @@ export const OLD_LOCK_MS = 10 * 60_000;
 export interface LockDeps {
   /** Where the process table is read (default /proc); tests point it elsewhere. */
   procRoot?: string;
-  /** Every git process on this computer (pids), or null when that can't be told (default: `ps`). */
+  /** Every git process on this computer (pids), or null when that can't be told (default: `ps`, psGits). */
   hostGits?: () => Promise<number[] | null>;
   now?: () => number;
   /** Between the two reads of the process table (default 250 ms). */
@@ -89,16 +90,10 @@ const run = (cmd: string, args: string[], cwd?: string): Promise<{ code: number;
     });
   });
 
-/** Every git process `ps` shows on this computer, or null when ps can't be run. */
-export async function psGits(): Promise<number[] | null> {
-  const r = await run("ps", ["-Ao", "pid=,comm="]);
-  if (r.code !== 0) return null;
-  const out: number[] = [];
-  for (const line of r.out.split("\n")) {
-    const m = /^\s*(\d+)\s+(.+?)\s*$/.exec(line);
-    if (m && GIT_PROGRAM.test(basename(m[2]!))) out.push(Number(m[1]));
-  }
-  return out;
+/** Every git process this computer's process table shows (`ps`, through its process facts), or null when it can't be read. */
+export async function psGits(facts: () => ProcessFacts = processFacts): Promise<number[] | null> {
+  const rows = facts().programs();
+  return rows ? rows.filter((r) => GIT_PROGRAM.test(basename(r.comm))).map((r) => r.pid) : null;
 }
 
 interface Found {

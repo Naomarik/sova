@@ -133,12 +133,14 @@
       "§app.session-list/archive-cleanup",
       "§app.session-list/cleanup-org-guard",
       "§app.chat-homes/layout",
-      "§app.chat-homes/lifetime"
+      "§app.chat-homes/lifetime",
+      "§app.session-list/compressed-view-only",
+      "§app.session-list/compressed-unarchive"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T19:37Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
+      "at": "2026-12-11T10:12Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
     },
     "code": [
       "server/archive-compress/tar.ts",
@@ -162,7 +164,12 @@
       "server/archive-compress/cleanup-compress.test.ts",
       "src/lib/session-context-menu.test.ts",
       "src/lib/session-row.test.ts",
-      "src/lib/session-row.snapshot.json"
+      "src/lib/session-row.snapshot.json",
+      "server/session-prompt.ts",
+      "src/components/ArchiveCleanup.tsx",
+      "src/components/ChatStorageSetting.tsx",
+      "src/lib/row-card.ts",
+      "src/components/ChatView.tsx"
     ]
   },
   "§app.session-list/archive-org-guard": {
@@ -295,6 +302,79 @@
       "by": "naomarik",
       "at": "2026-12-09T21:30Z",
       "source": "pi-session:01a25bff-ba49-73ab-9f11-56bd1e2fbb17#527e7463"
+    }
+  },
+  "§app.session-list/compressed-unarchive": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "code": [
+      "server/archive-compress/unpack.ts",
+      "server/archive-compress/unpack.test.ts",
+      "server/archive-compress/tar.ts",
+      "server/archive-compress/guard.ts",
+      "server/app.ts",
+      "src/lib/session-context-menu.ts",
+      "src/lib/session-context-menu.test.ts",
+      "src/components/ChatView.tsx",
+      "scripts/e2e/archived-scroll.mjs"
+    ],
+    "requires": [
+      "§app.session-list/archive-compression",
+      "§app.transport/moved-row"
+    ],
+    "evidence": "verified",
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T10:44Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
+    }
+  },
+  "§app.session-list/compressed-view-only": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "code": [
+      "server/archive-compress/read.ts",
+      "server/archive-compress/read.test.ts",
+      "server/archive-compress/guard.ts",
+      "server/archive-compress/store.ts",
+      "server/archive-compress/ws-refusal.integration.test.ts",
+      "server/app.ts",
+      "server/ws.ts",
+      "server/sessions-index.ts",
+      "server/session-prompt.ts",
+      "server/chat-handle.ts",
+      "src/components/ChatView.tsx",
+      "src/components/SessionView.tsx",
+      "src/components/SessionDetails.tsx",
+      "scripts/e2e/archived-scroll.mjs",
+      "server/session-guards.ts",
+      "server/overseer-tools.ts",
+      "server/overseer-tools.test.ts",
+      "server/overseer-read-archived.test.ts",
+      "server/session-guards.test.ts",
+      "server/archive-compress/view.ts",
+      "server/archive-compress/view.test.ts",
+      "server/attachments.ts",
+      "server/chat-homes/records.ts",
+      "server/chat-homes/root.ts",
+      "server/paths.ts",
+      "server/session-share-view.ts",
+      "server/session-shares-routes.ts",
+      "server/share/session-live.ts",
+      "src/lib/session-context-menu.ts",
+      "server/transport/routes.ts",
+      "server/transport/source.ts"
+    ],
+    "requires": [
+      "§app.session-list/archive-compression",
+      "§chat.transcript/instant-open",
+      "§app.overseer/read-paging"
+    ],
+    "evidence": "verified",
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T10:44Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
     }
   },
   "§app.session-list/content-rules": {
@@ -943,8 +1023,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:39Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
+      "at": "2026-12-11T10:46Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
     }
   },
   "§app.session-list/row-menu": {

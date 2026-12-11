@@ -449,12 +449,19 @@
       "server/session-profile-routes.ts",
       "server/session-profiles-runtime.test.ts",
       "server/session-profiles.test.ts",
-      "shared/profiles.ts"
+      "shared/profiles.ts",
+      "server/overseer-read-archived.test.ts",
+      "server/session-guards.test.ts"
     ],
     "requires": [
       "§chat.profiles/enforcement",
       "§app.overseer/tools"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T10:12Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
+    }
   },
   "§chat.profiles/singleton": {
     "kind": "behavior",

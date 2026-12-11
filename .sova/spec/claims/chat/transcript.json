@@ -205,12 +205,15 @@
       "src/lib/page-back.test.ts",
       "server/session-scan.ts",
       "shared/wire-areas.json",
-      "src/lib/socket.test.ts"
+      "src/lib/socket.test.ts",
+      "scripts/e2e/archived-scroll.mjs",
+      "src/components/ArchivedBar.tsx",
+      "src/lib/archived-bar-dom.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-10T01:36Z",
-      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
+      "at": "2026-12-11T10:12Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
     },
     "evidence": "verified"
   },

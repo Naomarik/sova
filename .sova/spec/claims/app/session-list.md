@@ -1619,8 +1619,8 @@ same toasts.
     title under its label and clears the rename; disabled with "Not renamed." Both as the
     board's ⋯ has them.
   - A chat Sova names itself (§app.session-list/fixed-names) has none of these three rows.
-  - A compressed chat (§app.session-list/archive-compression) has no Regenerate Title: Sova never
-    reads its conversation, so there is nothing to name it from. Rename… and Reset to Original Title
+  - A compressed chat (§app.session-list/archive-compression) has no Regenerate Title: it is kept as it
+    was compressed, so Sova never names it again. Rename… and Reset to Original Title
     stay.
   - **Move to Group…** turns the menu into the list of places: No group, then each group in its
     creation order with the row's current one checked, then New Group…. Picking a group files the
@@ -2090,9 +2090,10 @@ the top region doesn't keep every one of them forever.
   restores the archived row and says "Couldn't unarchive this session. {server message}".
 - An archived session opens and searches like any other row, but reads only until you press
   Unarchive: opening it (a click, a link, a reload, another device) shows its saved conversation
-  and starts nothing, and its composer keeps what you type but says it is archived, with an
-  Unarchive button in place of Send (§chat.transcript/instant-open, "An archived chat"). Unarchive there
-  does what Unarchive Session does (the same request and toast) and brings Send back; the chat
+  and starts nothing, and in place of its composer it shows only the line saying it is archived and
+  an Unarchive button (§chat.transcript/instant-open, "An archived chat"). Unarchive there
+  does what Unarchive Session does (the same request and toast) and brings the composer back, with
+  its draft; the chat
   starts at the first send, like one closed for being quiet (§app.chat-processes/idle-stop).
 
 **Accessibility.**
@@ -2699,14 +2700,14 @@ one archived chat, whatever their age.
   §app.session-list/archive-compression.
 - **The flow** is the delete flow with its own words. The confirm dialog (`alertdialog`,
   focus on **Cancel**) is titled "Compress {n} sessions?", then the scope, then "They stay in the
-  Archive, marked Compressed. Sova won't open or search them again, and you can still delete
+  Archive, marked Compressed. You can still read, unarchive and delete them; Sova won't search
   them." The skipped caption is the same. The foot is `Compress {n} Sessions` (`.button-primary`,
   "Compressing…" while pending) · spacer · `Cancel`. With 0, the title is "0 sessions to
   compress." and the foot only `Close`. Done: toast and announce "Compressed {n} sessions.", with
   the skipped sentence appended when nonzero, then refresh the list. Failure: "Couldn't compress
   sessions. Some may be compressed; the list is refreshed. {server message}". For one session the
-  scope line is the one-session line, and the body "It stays in the Archive, marked Compressed. Sova
-  won't open or search it again, and you can still delete it."
+  scope line is the one-session line, and the body "It stays in the Archive, marked Compressed.
+  You can still read, unarchive and delete it; Sova won't search it."
 
 ## §app.session-list/cleanup-org-guard — Cleanup never deletes organization sessions
 
@@ -3338,9 +3339,8 @@ build.
 ## §app.session-list/archive-compression — Old archived chats are compressed
 
 An archived chat you haven't used in 60 days is compressed, so it stops taking room and stops
-costing the list anything. It stays in the Archive, marked Compressed, and you can still delete
-it. Sova keeps it only for the record: it never opens, reads or searches its contents, and never
-unpacks it.
+costing the list anything. It stays in the Archive, marked Compressed. A compressed chat is
+view-only: you can read it; Unarchive unpacks it to use it again. You can still delete it.
 
 - **On its own.** By default, Sova compresses every archived chat last active more than 60 days ago.
   It does this in the background, at least once a day while the server runs, a few chats at a time,
@@ -3362,11 +3362,69 @@ unpacks it.
   folder, title, model and tags, taken from its row as it was when compressed. Its file is never
   read for the row. Its time leads its facts line as on any row, and that line reads "Compressed" (line 3, or line 2 while the row has no summary, §app.session-list/content-rules). The sidebar search still finds it
   by those kept fields.
-- **Never opened.** It is the one archived chat that doesn't open read-only
-  (§app.session-list/regions-top-and-archive, "Archiving"). Opening it, by a click, a link, a reload
-  or another device, starts and reads nothing. The transcript area shows "This chat is compressed. Sova keeps it for the record and
-  doesn't open it." It has no composer and no Unarchive. Nothing in Sova reads its conversation:
-  not the Overseer, the attention digest, the worker marks, a search of transcripts, a fork or a
-  link. A route that would read it answers "This chat is compressed, so Sova doesn't open it."
 - **Deleting it.** Clean Up's Delete, by age or of that one chat, removes its compressed files (for a
   chat with a home, its home) like any archived chat's (§app.chat-homes/lifetime).
+- **Reading it, and unarchiving it.** What it shows, and the one thing that unpacks it:
+
+- §app.session-list/compressed-view-only — A compressed chat is view-only
+- §app.session-list/compressed-unarchive — Unarchive unpacks a compressed chat
+
+## §app.session-list/compressed-view-only — A compressed chat is view-only
+
+A compressed chat (§app.session-list/archive-compression) is view-only: you can read it; Unarchive
+unpacks it to use it again (§app.session-list/compressed-unarchive). Opening or reading it never
+unpacks it.
+
+- **What you can read.** Opening it, by a click, a link, a reload or another device, shows it as
+  any archived chat (§app.session-list/regions-top-and-archive, "Archiving";
+  §chat.transcript/instant-open, "An archived chat") and starts nothing: its newest rows, older ones
+  as you scroll up to its first row, a jump from the Timeline, a tool call's full output, and the
+  images and attachments its rows show. Every other read about it (its draft, cards, offers, session
+  details and insights, playbook runs, merge queue cards, a Transport preview, worktrees, tools,
+  context, memory, and the public view of a share made before it was compressed) answers as for
+  the same archived chat uncompressed. The Overseer reads it page
+  by page and one row in full (§app.overseer/read-paging), and so do `session_read`
+  (§chat.profiles/session-tools) and a peer reading it by id. Searching across chats (the
+  Overseer's `sova_search_sessions`, §app.overseer/session-search) doesn't look inside it.
+- **One private copy.** Every read goes through one private unpacked copy of it in Sova's own state
+  folder, readable only by Sova's user: the whole home for a chat with a home, each file for an
+  older chat. It is made from the compressed file only when its size and checksum match what was
+  recorded when it was compressed, and removed after 30 minutes unused (checked every 10 minutes;
+  one a previous server left goes at the first check), a later read making it again; all copies
+  together stay under 2 GB, the least recently used going first, never one being read. The
+  compressed file, the place the chat was and the record of compressed chats are never written. A
+  compressed file that doesn't read back as recorded is refused ("… doesn't read back as it was
+  compressed", 404) and leaves no copy.
+- **The pane.** It is an archived chat's, word for word (§chat.transcript/instant-open, "An archived
+  chat"), and nothing in it says the chat is compressed. After Unarchive it turns into an ordinary
+  chat's in place. A chat both Moved and compressed (a Moved chat's safety copy) shows its Moved
+  panel instead (§app.transport/moved-row).
+- **Nothing changes it.** Every act on it asks you to Unarchive first, with the archived wording,
+  "That session is archived; unarchive it first." (409), and changes nothing: a draft saved, a send,
+  a fork, a rewind, a rename, a mode switch, Regenerate Title, a new share, and the Overseer's and other chats' acts on it (`sova_send`, `sova_set_session`, archiving
+  it, an idea's session link, `session_send`), and a socket to it (`/ws/chat`, `/ws/watch`) or a
+  start, refused before anything starts. Its row menu and pane don't offer Regenerate Title or Share
+  on it. Archiving it again is refused with "This chat is compressed, so Sova only reads it.", and
+  a Transport, in its dialog and at its start, with "A compressed chat can't be transported."
+  (§app.transport/edge-cases).
+
+## §app.session-list/compressed-unarchive — Unarchive unpacks a compressed chat
+
+Unarchive (the pane's, the row menu's, the session details pane's, the Overseer's) is the one thing
+that unpacks a compressed chat (§app.session-list/archive-compression): it unpacks it back into an
+ordinary chat, then unarchives it.
+
+- **Checked, in order.** Its files are made again beside their places under temporary names,
+  checked against the size and checksum recorded when it was compressed and read back from disk,
+  then put in place, never over a file already there; its compressed record goes next, its
+  compressed files last. Each file keeps its time, so the chat's last activity doesn't move; one
+  chat unpacks once at a time, and nothing is written through a link.
+- **Then ordinary.** It is no longer marked Compressed, out of the Archive, its row read from its
+  file, and it starts at the first send as any unarchived chat.
+- **Or nothing.** Anything that doesn't check leaves it compressed exactly as it was, refused (409)
+  with "{file} doesn't read back as it was compressed; nothing was unpacked." or "{place} is
+  already there; nothing was unpacked.". While it unpacks, Unarchive is busy; a failure is
+  Unarchive's usual toast, "Couldn't unarchive this session. {reason}", and what you typed stays
+  in the composer.
+- **Not these.** A Moved chat's compressed safety copy is never unarchived: it keeps its Moved row
+  and panel (§app.transport/moved-row).

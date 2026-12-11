@@ -354,9 +354,12 @@ sessions**: `session_send` too, and `queue_open`, which opens a topic other sess
 - `session_detail {session}`: the row, its summary's purpose and now, its open alignment questions
   ("Open alignment questions: {n}"), each tracked worktree's readiness line, and, when this server
   holds it, whether it is mid-turn and how many messages it has queued.
-- `session_read {session, from?, items?, chars?}`: the Overseer's bounded read (at most 40 rows and
-  12,000 characters), wrapped as untrusted content from another session and redacted as the
-  Overseer's reads are.
+- `session_read {session, from?, offset?, items?, char_offset?, chars?}`: the Overseer's bounded
+  read (at most 40 rows and 12,000 characters), wrapped as untrusted content from another session
+  and redacted as the Overseer's reads are; page by page from any row (`offset`, each read saying
+  which rows of how many it shows), or one row in full (`items: 1`, a long row in parts with
+  `char_offset`), archived and compressed sessions included, as the Overseer's read does
+  (§app.overseer/read-paging).
 - `session_send {session, text, delivery?}`: idle, it starts a turn; mid-turn it is queued as a
   follow-up, or as a steer with `delivery: "steer"`, exactly like `sova_send`. Also refused: a
   TUI-live session, an archived one, and one another process is writing. Each refusal is a sentence

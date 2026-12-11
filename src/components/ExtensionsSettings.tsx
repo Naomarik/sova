@@ -19,6 +19,7 @@ import {
   EXT_READS_CHATS,
   EXT_TRUST,
   extensionListChanged,
+  placeLines,
   found,
   onToast,
   removeQuestion,
@@ -159,6 +160,15 @@ function ReviewDialog(props: { at: Reviewing; onClose: () => void; onDone: (r: E
                   <dd>{c().join(", ")}</dd>
                 </div>
               )}
+            </Show>
+            {/* The places on Sova's screens it adds to, one line each (§app.settings-dialog/extensions). */}
+            <Show when={placeLines(a().screens).length}>
+              <div>
+                <dt>Places</dt>
+                <dd>
+                  <For each={placeLines(a().screens)}>{(l) => <span class="ext-place-line">{l}</span>}</For>
+                </dd>
+              </div>
             </Show>
             {/* What it reads sits with what it asks for, above the closing Install only what you trust. */}
             <Show when={a().readsChats}>

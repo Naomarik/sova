@@ -10,7 +10,9 @@ import { rowAdditionsMuted, rowAdditionsOff, rowPolicy } from "../lib/row-place"
 import { offersPlace } from "../../shared/extension-offers";
 import { listPlaceMuted, listPlaceOff, listPolicy } from "../lib/list-place";
 import { cardLineMuted, cardLineOff, cardPolicy } from "../lib/card-place";
+import { nsTabMuted, nsTabOff, nsTabPolicy } from "../lib/ns-ext-tab";
 import { Icon } from "./ui";
+import { BUSY_RESULT, type StartRequest, type StartResult, startResultMessage, waitForStartAck } from "../lib/start-session";
 import { ExtIcon, ExtStatus } from "./ExtensionCards";
 import "../extensions.css";
 
@@ -43,6 +45,11 @@ export function ExtensionView(props: {
   titleRef?(el: HTMLHeadingElement): void;
   /** Open a session the extension created, the way New Session opens its own (ext-contract §3.6). */
   onOpenSession(session: SessionSummary): void;
+  /** Open New Session, on this extension's own tab when `tab` (ext-contract-v1.23). */
+  onOpenNewSession(tab: boolean): void;
+  /** Create a session where the page asks, under the page's one start lock (ext-contract-v1.23). `settle` runs with the
+      result while the lock is still held: it answers the frame, waits for its ack and opens the session. */
+  onStartSession(req: StartRequest, settle: (r: StartResult) => Promise<void>): Promise<StartResult>;
   /** The extension moved to its own route `sub` (null: its home): mirror it into the page URL. */
   onRoute(sub: string | null): void;
   /** Maximized or not, for the app root's `data-ext-maximized`. */
@@ -70,11 +77,44 @@ export function ExtensionView(props: {
   };
   const restore = () => setMax(false);
 
+  /** The page left the screen: a start still running posts nothing and opens nothing. */
+  const gone = new AbortController();
+  /** An ok answer waits for the frame's ack: the page stays, saying Opening…, at most START_ACK_TIMEOUT_MS. */
+  const [opening, setOpening] = createSignal(false);
+  let ackWaiter: ((id: string | undefined) => void) | null = null;
+  const postStart = (r: StartResult, id?: string) => !gone.signal.aborted && frame?.contentWindow?.postMessage(startResultMessage(r, id), location.origin);
+  /** The answer goes back to the frame; on success the page waits for its ack, then the session opens. */
+  const startSession = async (req: StartRequest) => {
+    const r = await props.onStartSession(req, async (r) => {
+      if (gone.signal.aborted) return;
+      if (!r.ok) return void postStart(r, req.id);
+      setOpening(true);
+      // Listening before the answer goes, so even an ack sent at once counts.
+      const acked = waitForStartAck(
+        (onAck) => {
+          ackWaiter = onAck;
+          return () => (ackWaiter = null);
+        },
+        req.id,
+        { signal: gone.signal },
+      );
+      postStart(r, req.id);
+      await acked;
+      if (gone.signal.aborted) return;
+      setOpening(false);
+      props.onOpenSession(r.session);
+    });
+    // Another start held the page's lock: nothing ran, and the page still gets its answer.
+    if (r === BUSY_RESULT) postStart(r, req.id);
+  };
+
   const onMessage = (event: MessageEvent) => {
     const r = parseExtMessage(event, { origin: location.origin, frame: frame?.contentWindow });
     if (!r) return;
     if ("error" in r) {
       warnOnce(`[ext ${props.id}] ignored ${r.error}`);
+      // A start always gets its answer, so a page waiting on it never waits forever.
+      if ("start" in r) postStart({ ok: false, error: r.error });
       return;
     }
     switch (r.kind) {
@@ -82,6 +122,12 @@ export function ExtensionView(props: {
       // would find nothing: the extension hands the session over instead.
       case "open-session":
         return props.onOpenSession(r.session);
+      case "open-new-session":
+        return props.onOpenNewSession(r.tab);
+      case "start-session":
+        return void startSession(r.request);
+      case "start-ack":
+        return ackWaiter?.(r.id);
       case "maximize":
         return setMax(true);
       case "restore":
@@ -113,6 +159,7 @@ export function ExtensionView(props: {
   window.addEventListener("message", onMessage);
   window.addEventListener("hashchange", onHashChange);
   onCleanup(() => {
+    gone.abort();
     window.removeEventListener("message", onMessage);
     window.removeEventListener("hashchange", onHashChange);
     if (maximized()) props.onMaximized(false);
@@ -167,6 +214,12 @@ export function ExtensionView(props: {
                 <Show when={offersPlace(info().offers, "list") && !listPlaceOff(info().id) && listPlaceMuted(info().id)}>
                   <span>Its people are off the session list until you reload: what it sent broke Sova's rules for them.</span>
                 </Show>
+                <Show when={offersPlace(info().offers, "new-session") && !nsTabOff(info().id) && nsTabMuted(info().id)}>
+                  <span>Hidden in New Session until you reload: what it sent broke Sova's rules for it.</span>
+                </Show>
+                <Show when={opening()}>
+                  <span role="status">Opening the new session…</span>
+                </Show>
               </p>
             )}
           </Show>
@@ -193,6 +246,12 @@ export function ExtensionView(props: {
         <Show when={offersPlace(props.info?.offers, "list")}>
           <button type="button" class="button button-sm button-ghost" onClick={() => listPolicy.setOff(props.id, !listPlaceOff(props.id))}>
             {listPlaceOff(props.id) ? "Show People in Session List" : "Hide People in Session List"}
+          </button>
+        </Show>
+        {/* The same switch for its tab in New Session (lib/ns-ext-tab), only for one that adds one. */}
+        <Show when={offersPlace(props.info?.offers, "new-session")}>
+          <button type="button" class="button button-sm button-ghost" onClick={() => nsTabPolicy.setOff(props.id, !nsTabOff(props.id))}>
+            {nsTabOff(props.id) ? "Show in New Session" : "Hide in New Session"}
           </button>
         </Show>
         {/* Its transcript cards' trust (§chat.transcript-cards/trust), only for one that declares cards. */}

@@ -758,3 +758,59 @@ The classes an extension can rely on from `base.css`:
 - `.visually-hidden`.
 
 Style anything else, tables included, yourself.
+
+### A tab in New Session (extension contract v1.23)
+
+With `"screens": ["new-session"]`, your extension can add a tab of its own to New Session, after Sova's
+Project, This Computer and Remote. The tab shows your own page, so it can run whatever steps you need
+(pick something, wake a machine, show progress) and then ask Sova to create the session and open it, on
+this computer or on any computer linked to it. It runs with your page's trust: what it can do there it
+can already do on its page. Settings → Extensions' review says "Adds a tab to New Session".
+
+Each time New Session opens, Sova asks `GET /ext/<id>/api/screens/new-session` through the proxy and
+draws the tab from your answer:
+
+```json
+{ "tab": { "label": "Office Box", "icon": "building", "host": "office", "route": "new-session" } }
+```
+
+- `label`: 1 to 24 plain characters. `icon` (optional): a name from Sova's icons (`/icons/<name>.svg`),
+  else your extension's icon (a name Sova doesn't have also gives your extension's icon). `host` (optional): a
+  linked computer's id, or this computer's own; choosing the tab sets the dialog's Host to it and holds it there
+  (one of Sova's own tabs gives the earlier Host back), and while that computer isn't linked or can't take a session
+  the tab is shown disabled, its reason said under the tabs. Leave it out for a tab that works on whatever Host is
+  chosen. `route` (optional): your page's own route drawn in the tab (`/ext/<id>/#/<route>`).
+- Answer `{}` for no tab this time. Answer within 2 seconds, with at most 16 KB; a late, failed or
+  malformed answer is no tab (the browser console says why). After 3 in a row Sova stops asking until the
+  page reloads, and says so on your extension's page. Each tab shows as soon as its answer comes, after the
+  tabs already shown.
+- The person can turn your tab off with **Hide in New Session** on your extension's page.
+- The tab's frame loads the first time the tab is chosen and stays loaded while the dialog is open, so
+  switching tabs keeps what it shows. It starts 240 px tall.
+- Esc pressed inside your tab closes the dialog, as it does elsewhere in it, unless your page handled the
+  key itself (`event.preventDefault()`).
+
+Your tab talks to Sova with `postMessage`, like your page does (Sova takes a message only from its own
+origin and from that tab's frame):
+
+| Your tab posts | What Sova does |
+| --- | --- |
+| `{type: "sova:size", height}` | Sets the frame's height, between 120 px and 60% of the window. Sova ignores it while your tab is hidden; say it again when the tab shows (a `ResizeObserver` on your page does). |
+| `{type: "sova:primary", label, enabled, busy}` | Sets the dialog's main button while your tab is shown: `label` (1 to 24 plain characters; else "Create Session"), whether it can be pressed (it can't until you say so), and whether it reads busy. |
+| `{type: "sova:start-session", cwd}` or `{type: "sova:start-session", target, remoteCwd}`, each with optional `host` and `id` | Creates the session exactly as New Session does (`POST /api/sessions` on that computer) and answers with `sova:start-session-result`. On success the dialog reads "Opening…" until you post `sova:start-session-ack`, at most 2 seconds, then closes, and the chat opens with the message box focused. `cwd` and `remoteCwd` are absolute paths, `target` a target's name on that computer, `host` a linked computer's id (this computer's own id is this computer), `null` for this one, or left out for your tab's own `host` (even while another tab and another Host are shown), else the dialog's Host. No title, model or first message: it starts on that computer's defaults. One start at a time in the whole page: a start while another runs (yours, another tab's, a page's or Sova's own) is answered `"busy"`. |
+| `{type: "sova:start-session-ack", id}` | After an ok `sova:start-session-result`: do anything you need first (for example a `fetch` to your backend), then post this with the result's `id` (none if your request had none). Sova then closes the dialog and opens the session. It waits at most 2 seconds. |
+
+| Sova posts to your tab | When |
+| --- | --- |
+| `{type: "sova:new-session-context", contract: 23, extension, host, hostLabel}` | Your frame loaded, or the Host changed (`host` is `null` for this computer). A tab that names a host is always told that host: it is where your start goes. |
+| `{type: "sova:primary-pressed"}` | The main button was pressed while enabled and not busy. Start your steps. |
+| `{type: "sova:start-session-result", ok: true, path, host}` or `{ok: false, error}` (with your `id`) | The start you asked for. On ok, answer with `sova:start-session-ack`. On an error the dialog stays open and shows it under your tab; `"busy"` means another start was still running. |
+
+Your own page may ask for the same things: post `{type: "sova:open-new-session", tab: true}` to open New
+Session on your tab, or `sova:start-session` as above (there a missing `host` means this computer), and
+Sova answers with `sova:start-session-result`; on ok your page stays, reading "Opening the new session…",
+until you post `sova:start-session-ack` (at most 2 seconds), then the session opens. If the person left your
+page meanwhile, nothing opens. A Sova that knows all this answers
+`GET /api/commands` with `server.extensionContract` of 23 or more; an older one ignores these messages and
+never asks for a tab, so keep your old way for it. `examples/extensions/new-session-tab` is a small
+working sample.

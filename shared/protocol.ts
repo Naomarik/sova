@@ -5005,8 +5005,9 @@ export interface ExtensionCommandInfo {
 /** A place on Sova's screens that Sova's own features and extensions both add to: "reply", under a
     delivered message; "row", line 3 of a session row in the sessions pane (src/lib/row-place.ts);
     "card", the status line of an extension's home card (src/lib/card-place.ts). All ext-contract-v1.16. */
-/** `list` since v1.22: a declaration about the sessions pane's whole list (src/lib/list-place.ts). */
-export type ScreenPlace = "reply" | "row" | "card" | "list";
+/** `list` since v1.22: a declaration about the sessions pane's whole list (src/lib/list-place.ts).
+    `new-session` since v1.23: a tab of its own in New Session (src/lib/ns-ext-tab.ts). */
+export type ScreenPlace = "reply" | "row" | "card" | "list" | "new-session";
 
 // ---------------------------------------------------------------------------
 // Mesh: other Sova hosts on the tailnet (server/mesh/). The allowlist is `<state root>/peers.json`;

@@ -64,7 +64,7 @@ import { SCRATCH_DELETED_EVENT, type ScratchDeleted } from "./lib/scratch";
 import { sessionIdOfPath } from "./lib/links";
 import { groupMembersOf } from "./lib/regions";
 import { loadSessionGroups, sessionGroups, sessionGroupsLoaded } from "./lib/session-groups";
-import { createThenArchive, dropArchived, newFromScratch, newSessionCwd, offersCwd } from "./lib/new-session";
+import { createThenArchive, dropArchived, newFromScratch, newSessionCwd, offersCwd, thisHostSessions } from "./lib/new-session";
 import { showHiddenFolders } from "./lib/hidden-folders";
 import { cwdLabel } from "./lib/remote-session";
 import { startRecentPreload } from "./lib/recent-preload";
@@ -107,6 +107,7 @@ import { SidebarResizer } from "./components/SidebarResizer";
 import { GlobalRegions, Icon } from "./components/ui";
 import { ExtensionsContext } from "./lib/reply-place";
 import { setExtensionListRefresh } from "./lib/extensions-settings";
+import { lockedStart, sovaStart } from "./lib/start-session-sova";
 import { createListPlace, ListPlaceContext } from "./lib/list-place";
 import { onLabelsAsk } from "./lib/labels-ask";
 
@@ -739,7 +740,25 @@ export function App() {
     setNewSessionPrefill(root);
     setCreating(true);
   };
-  createEffect(on(creating, (open) => !open && setNewSessionPrefill(null), { defer: true }));
+  /** The folder New Session opens on: from this host's sessions only, since the dialog opens on this host (an open
+      session on another host has that host's folders). */
+  const newSessionCwdHere = () => {
+    const here = thisHostSessions(summary(), list() ?? [], (p) => !!hostOf(p));
+    return newSessionCwd(here.current, here.sessions, (cwd) => offersCwd(cwd, showHiddenFolders()), pageProjectRoot());
+  };
+  /** An extension whose page asked for New Session on its own tab (§app.extensions/new-session-tab); cleared on close. */
+  const [newSessionExt, setNewSessionExt] = createSignal<string | null>(null);
+  createEffect(
+    on(
+      creating,
+      (open) => {
+        if (open) return;
+        setNewSessionPrefill(null);
+        setNewSessionExt(null);
+      },
+      { defer: true },
+    ),
+  );
   /** The Commands dialog is open, by a composer's "+" (commands/palette-open.ts). */
   const paletteOpen = () => paletteRequest() !== null;
   const [shortcutsOpen, setShortcutsOpen] = createSignal(false);
@@ -1229,7 +1248,7 @@ export function App() {
   const startNewFrom = async (source: string): Promise<string | null> => {
     const s = summary();
     // "/new" in a scratch session: another scratch session; the source stays as it is (lib/new-session).
-    const scratch = await newFromScratch(s, { create: createScratchSession }, { adopt: adoptCreated, toast });
+    const scratch = await newFromScratch(s, { create: () => lockedStart(createScratchSession) }, { adopt: adoptCreated, toast });
     if (scratch !== undefined) return scratch;
     const cwd = newSessionCwd(s, list() ?? []);
     if (!cwd) {
@@ -1240,7 +1259,8 @@ export function App() {
     const workersBusy = (s ? sessionWorking(s) > 0 : false) || !!chatWorkers[source]?.list.some((w) => w.working);
     const archivable = s?.origin === "web" && !workersBusy;
     const out = await createThenArchive(cwd, archivable ? source : null, {
-      create: createSession,
+      // One session start at a time in the page (lib/start-session-sova).
+      create: (where) => lockedStart(() => createSession(where)),
       archive: (path) => setSessionArchived(path, true),
     });
     if (!out.ok) {
@@ -1700,6 +1720,11 @@ export function App() {
                     info={extensions.data()?.find((e) => e.id === id)}
                     loaded={!extensions.pending()}
                     onOpenSession={adoptCreated}
+                    onOpenNewSession={(tab) => {
+                      setNewSessionExt(tab ? id : null);
+                      setCreating(true);
+                    }}
+                    onStartSession={(req, settle) => sovaStart.run(req, null, settle)}
                     onRoute={(sub) => {
                       // The extension navigated inside itself: the page URL follows, so a reload or
                       // a copied link comes back to the same place. replaceState: no history entry,
@@ -1789,10 +1814,12 @@ export function App() {
       <Show when={creating()}>
         <Portal>
           <NewSessionDialog
-            prefill={newSessionPrefill() ?? newSessionCwd(summary(), list() ?? [], (cwd) => offersCwd(cwd, showHiddenFolders()), pageProjectRoot()) ?? ""}
-            knownCwds={[...new Set((list() ?? []).filter((s) => !s.overseer && !s.org).map((s) => s.cwd))]}
+            prefill={newSessionPrefill() ?? newSessionCwdHere() ?? ""}
+            knownCwds={[...new Set(thisHostSessions(null, list() ?? [], (p) => !!hostOf(p)).sessions.filter((s) => !s.overseer && !s.org).map((s) => s.cwd))]}
             onCancel={() => setCreating(false)}
             onCreated={adoptCreated}
+            extensions={extensions.data}
+            initialExtension={newSessionExt()}
           />
         </Portal>
       </Show>

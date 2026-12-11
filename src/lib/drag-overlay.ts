@@ -357,9 +357,9 @@ export function autoScrollStep(y: number, box: { top: number; bottom: number }, 
   return 0;
 }
 
-/** What opening the overlay announces. */
 /** The overlay head's hint; a scratch row has no Archive to drop on. */
 export const dropHint = (archive: boolean) =>
   archive ? "Drop it on a group or on Archive. Let go anywhere else to cancel." : "Drop it on a group. Let go anywhere else to cancel.";
+/** What opening the overlay announces; a scratch row's names no Archive. */
 export const openAnnouncement = (title: string, archive = true) =>
   `Moving “${title}”. Drop it on a group, ${archive ? "Archive, " : ""}New group, or Cancel.`;

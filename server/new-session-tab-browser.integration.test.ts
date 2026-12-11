@@ -16,7 +16,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
-import { chromium, type Browser, type BrowserContext, type Frame, type Page } from "playwright-core";
+import { chromium, type Browser, type BrowserContext, type Frame, type Page, type Request } from "playwright-core";
 import { builtApp } from "./built-app.test.helper";
 import { chooseBrowserTemp } from "./settings-browser-temp.test.helper";
 import { until } from "./forms-browser.test.helper";
@@ -24,6 +24,7 @@ import { startHermeticServer, type HermeticServer } from "./testing/hermetic-ser
 import { discoverTourBrowser } from "./tours/browser";
 import { WIRE_AREAS } from "../shared/wire-areas";
 import { START_ACK_TIMEOUT_MS, START_SESSION_ACK, START_SESSION_RESULT } from "../src/lib/start-session";
+import { MUTE_AFTER } from "../src/lib/reply-slot";
 
 const APP = await builtApp();
 const EXT = "ns-tab-demo";
@@ -36,6 +37,8 @@ const PEER = "peer-a1b2";
 /** A second stand-in linked computer, which only records what it is asked to create. */
 const PEER_B = "host-b";
 const peerCreates: unknown[] = [];
+/** The stand-in peer answers a create once this settles (a test holds it to see the dialog while it runs). */
+let peerHold: Promise<void> = Promise.resolve();
 const peerBCreates: unknown[] = [];
 
 const temp = chooseBrowserTemp();
@@ -86,6 +89,7 @@ async function standIns(c: BrowserContext): Promise<void> {
       const rest = new URL(req.url()).pathname.slice(`/peer/${PEER}`.length) + new URL(req.url()).search;
       if (req.method() === "POST" && rest === "/api/sessions") {
         peerCreates.push(req.postDataJSON());
+        await peerHold;
         return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "No box called demo-box on Office Sova." }) });
       }
       // Its reads (folders, targets) are this server's.
@@ -359,10 +363,26 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
     await until("the Host freed", async () => !(await hostSelect().isDisabled()));
     await hostSelect().selectOption(PEER_B);
     assert.equal(await tabOf(EXT).getAttribute("aria-selected"), "false");
-    await frame.evaluate(() => parent.postMessage({ type: "sova:start-session", cwd: "/x" }, location.origin));
-    await until("the tab's own host got the start", async () => peerCreates.length === 2, 15_000);
-    assert.deepEqual(peerCreates[1], { cwd: "/x" }, "created on the tab's host A");
-    assert.deepEqual(peerBCreates, [], "never on the dialog's Host B");
+    let answer: () => void = () => {};
+    peerHold = new Promise<void>((r) => (answer = r));
+    try {
+      await frame.evaluate(() => parent.postMessage({ type: "sova:start-session", cwd: "/x" }, location.origin));
+      await until("the tab's own host got the start", async () => peerCreates.length === 2, 15_000);
+      assert.deepEqual(peerCreates[1], { cwd: "/x" }, "created on the tab's host A");
+      assert.deepEqual(peerBCreates, [], "never on the dialog's Host B");
+      // While it runs, the tab in view says which tab is creating, and its own button waits.
+      const note = dialog().locator('.modal-foot [role="status"]');
+      await until("the foot names the creating tab", async () => ((await note.textContent()) ?? "").trim() === "Demo Box is creating a session…");
+      assert.equal(await mainButton().getAttribute("aria-disabled"), "true");
+    } finally {
+      answer();
+      peerHold = Promise.resolve();
+    }
+    // Its failure is its own tab's: nothing under Remote, and there under the tab when it is shown again.
+    await until("the foot clear again", async () => (await dialog().locator('.modal-foot [role="status"]').count()) === 0);
+    assert.equal(await dialog().locator("#ns-tabpanel .field-error").filter({ hasText: "No box called" }).count(), 0, "not under Remote");
+    await tabOf(EXT).click();
+    await until("the error back under its tab", async () => /No box called demo-box/.test((await err.textContent()) ?? ""));
   });
 
   test("leaving a tab that took the Host gives it back, with this computer's own folder", async () => {
@@ -463,11 +483,22 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
       });
       return own!;
     };
+    // The sample's page acks by itself: the chat opens once it has.
     let own = await ownPage();
     await own.locator("#start-here").click();
     await until("the chat opened", async () => page.url().includes("#/s/"), 30_000);
     const r = resultIn(own)?.data;
     assert.deepEqual([r?.ok, r?.id], [true, "home"], `its page heard the success answer before the chat opened: ${JSON.stringify(r)}`);
+
+    // Unacked: the person stays on its page, told the session is opening, until the ack.
+    own = await ownPage();
+    await watch(own, true);
+    await own.locator("#start-here").click();
+    await until("its page heard the answer", async () => !!resultIn(own), 30_000);
+    await page.getByText("Opening the new session…").waitFor({ timeout: 5_000 });
+    assert.match(page.url(), new RegExp(`#/ext/${EXT}$`), "still on its page");
+    await ack(own, "home");
+    await until("the chat opened", async () => page.url().includes("#/s/"), 1_500);
 
     // A create still running when the person leaves the page: the session is made, but nothing pulls them to it.
     let release: () => void = () => {};
@@ -496,6 +527,65 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
       assert.match(page.url(), /#\/$/, "the person stays where they went");
     } finally {
       await page.unroute(creates);
+    }
+  });
+
+  test("Hide in New Session takes its tab away until Show; a tab whose answers break the rules is hidden until the page reloads", async () => {
+    sampleTab({ label: "Demo Tab" });
+    const extPage = async () => {
+      await page.evaluate((id) => (location.hash = `#/ext/${id}`), EXT);
+      await page.getByRole("button", { name: /^(Hide|Show) in New Session$/ }).waitFor({ timeout: 15_000 });
+    };
+    // What the page asked the sample's program, and what came back.
+    let asked = 0;
+    let answered = 0;
+    const ask = `/ext/${EXT}/api/screens/new-session`;
+    const onAsk = (r: Request) => void (new URL(r.url()).pathname === ask && asked++);
+    const onAnswer = (r: Request) => void (new URL(r.url()).pathname === ask && answered++);
+    page.on("request", onAsk);
+    page.on("requestfinished", onAnswer);
+    /** New Session opened and closed again within this page (no reload), with the tabs it showed. `expectAsk`: whether
+        the sample is asked this time; when it is, the dialog stays open until its answer is in and read. */
+    const tabsOnce = async (expectAsk: boolean): Promise<string[]> => {
+      const [late, a0, b0] = [lateAsks, asked, answered];
+      await page.evaluate(() => (location.hash = "#/"));
+      await page.locator('button[aria-label="New Session"]:visible, button:has-text("New Session"):visible').first().click();
+      await dialog().waitFor({ timeout: 15_000 });
+      // Every extension is asked at once on opening: once the late stub has been, the sample has been too, or never.
+      await until("the dialog asked", async () => lateAsks > late);
+      if (expectAsk) {
+        await until("the sample's answer in", async () => answered > b0);
+        // Its body is read and checked in the page's next tasks: a moment there, so a miss is counted before the close.
+        await page.evaluate(() => new Promise((r) => setTimeout(r, 100)));
+      } else assert.equal(asked, a0, "not asked");
+      const names = await tabNames();
+      await page.keyboard.press("Escape");
+      await dialog().waitFor({ state: "detached", timeout: 5_000 });
+      return names;
+    };
+    try {
+      await page.goto("about:blank");
+      await page.goto(`${s.base}/#/`);
+      await extPage();
+      await page.getByRole("button", { name: "Hide in New Session" }).click();
+      assert.ok(!(await tabsOnce(false)).includes("Demo Tab"), "hidden: not asked, not shown");
+      await extPage();
+      await page.getByRole("button", { name: "Show in New Session" }).click();
+      assert.ok((await tabsOnce(true)).includes("Demo Tab"), "shown again");
+
+      // Answers that break the rules MUTE_AFTER times in a row: Sova hides it, says so on its page, and asks no more.
+      sampleTab({ label: "<b>Bad</b>" });
+      for (let i = 0; i < MUTE_AFTER; i++) assert.ok(!(await tabsOnce(true)).includes("Demo Tab"));
+      await extPage();
+      await page.getByText("Hidden in New Session until you reload: what it sent broke Sova's rules for it.").waitFor({ timeout: 5_000 });
+      sampleTab({ label: "Demo Tab" });
+      assert.ok(!(await tabsOnce(false)).includes("Demo Tab"), "muted until the page reloads");
+      await page.goto("about:blank");
+      await page.goto(`${s.base}/#/`);
+      assert.ok((await tabsOnce(true)).includes("Demo Tab"), "back after a reload");
+    } finally {
+      page.off("request", onAsk);
+      page.off("requestfinished", onAnswer);
     }
   });
 

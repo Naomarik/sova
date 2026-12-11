@@ -128,6 +128,32 @@ test("a homed scratch session with an idle helper (record not ended, its file wr
   assert.equal(isScratch(id), false);
 });
 
+test("a homed scratch session's helpers' Claude Code copies go with it, in every login; another chat's stays", async () => {
+  const { chatHome, ensureChatHome, homeSessionsDir } = await import("./chat-homes/root");
+  const id = "01a26400-0000-7000-8000-00000000cccc";
+  const helperId = "01a26400-0000-7000-8000-00000000cccd";
+  const cwd = makeScratchFolder();
+  ensureChatHome(id);
+  const head = (sid: string) => JSON.stringify({ type: "session", version: 3, id: sid, timestamp: "2026-12-11T00:00:00.000Z", cwd });
+  const msg = JSON.stringify({ type: "message", id: "m1", parentId: null, timestamp: "2026-12-11T00:00:01.000Z", message: { role: "user", content: "hi" } });
+  const path = join(homeSessionsDir(id), `2026-12-11T00-00-00-000Z_${id}.jsonl`);
+  writeFileSync(path, `${head(id)}\n${msg}\n`);
+  writeFileSync(join(homeSessionsDir(id), `2026-12-11T00-00-02-000Z_${helperId}.jsonl`), `${head(helperId)}\n${msg}\n`);
+  addWebSession(id);
+  markScratch(id);
+  const own = claudeRecord(claudeOwn, cwd, id, 0);
+  const helperOwn = claudeRecord(claudeOwn, cwd, helperId, 0);
+  const helperLogin = claudeRecord(join(agentDir, "claude-accounts", "l-0000cafe"), cwd, helperId, 1);
+  const other = claudeRecord(claudeOwn, cwd, "01a26400-0000-7000-8000-fffffffffffe", 0);
+  assert.deepEqual(await deleteScratchSession(canonicalPath(path)), { ok: true, id });
+  assert.equal(existsSync(chatHome(id)), false);
+  assert.equal(existsSync(own), false);
+  assert.equal(existsSync(helperOwn), false, "the helper's copy goes too");
+  assert.equal(existsSync(helperOwn.replace(/\.jsonl$/, "")), false, "with the CLI's folder beside it");
+  assert.equal(existsSync(helperLogin), false, "in an added login's folder too");
+  assert.equal(existsSync(other), true, "another chat's record stays");
+});
+
 test("a helper whose own helpers work (its live record says so) refuses Delete with the same reason; nothing goes", async () => {
   const { chatHome, ensureChatHome, homeSessionsDir } = await import("./chat-homes/root");
   const id = "01a26400-0000-7000-8000-00000000bbbb";

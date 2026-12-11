@@ -2407,9 +2407,11 @@ function removeSharedFolder(id: string): void {
  * may go. A scratch session's folder (when no other chat runs there) and Claude Code's own copy of its conversation go
  * too. `keepUntil` is the usage helper's deadline, shared by every keep of one gesture.
  */
-async function deleteSessionFile(o: { path: string; id: string; worker: boolean | undefined; cwd: string | undefined; keepUntil: number }): Promise<void> {
+async function deleteSessionFile(o: { path: string; id: string; worker: boolean | undefined; cwd: string | undefined; keepUntil: number; helperIds?: readonly string[] }): Promise<void> {
   const { path, id, keepUntil } = o;
   const scratch = isScratch(id);
+  // A scratch session's helpers, read while their files are still there (a homed chat's go with its home below).
+  const helperIds = scratch ? (o.helperIds ?? helperFilesOfChat(id, path).map(idOf)) : [];
   await unlink(path);
   try {
     await cleanDeletedTours(id);
@@ -2427,18 +2429,21 @@ async function deleteSessionFile(o: { path: string; id: string; worker: boolean 
     await deletedChat(id, o.worker, keepUntil);
   } finally {
     // Its file is gone: what only a scratch session has goes too, whatever failed above (each step logs its own failure).
-    if (scratch) await dropScratchRest(id, o.cwd);
+    if (scratch) await dropScratchRest(id, o.cwd, helperIds);
   }
 }
 
-/** A deleted scratch session's mark, Claude Code's copy of its conversation, and its folder once no chat runs there. */
-async function dropScratchRest(id: string, cwd: string | undefined): Promise<void> {
+/** A deleted scratch session's mark, Claude Code's copies of its own and its helpers' conversations, and its folder
+    once no chat runs there. */
+async function dropScratchRest(id: string, cwd: string | undefined, helperIds: readonly string[]): Promise<void> {
   forgetScratch(id);
   if (!cwd) return;
-  try {
-    removeClaudeCodeCopy(id, cwd);
-  } catch (err) {
-    console.warn(`[sessions] scratch session ${id}: Claude Code's copy was not removed: ${err instanceof Error ? err.message : String(err)}`);
+  for (const sid of [id, ...helperIds]) {
+    try {
+      removeClaudeCodeCopy(sid, cwd);
+    } catch (err) {
+      console.warn(`[sessions] scratch session ${id}: Claude Code's copy of ${sid} was not removed: ${err instanceof Error ? err.message : String(err)}`);
+    }
   }
   if (isScratchFolder(cwd) && !(await folderStillUsed(cwd).catch(() => true))) removeScratchFolder(cwd);
 }
@@ -2493,8 +2498,10 @@ export async function deleteScratchSession(path: string, live: ReadonlyMap<strin
   const id = idOf(path);
   const why = scratchDeleteRefusal(id, path, live);
   if (why) return { ok: false, status: 409, error: why };
-  // An older chat's helpers are deleted one by one below; a homed chat's go with its home.
+  // An older chat's helpers are deleted one by one below; a homed chat's go with its home. Either way their ids are
+  // read now, while their files are there, so Claude Code's copies of their conversations go too.
   const helpers = hasHome(id) ? [] : helperFilesOf(id);
+  const helperIds = helperFilesOfChat(id, path).map(idOf);
   try {
     // Its helpers (none working: checked above) stop first and are waited for, so none writes into a home being removed.
     await workerStopper?.(id, "its scratch session was deleted").catch(() => undefined);
@@ -2508,7 +2515,7 @@ export async function deleteScratchSession(path: string, live: ReadonlyMap<strin
       const hs = await summarize(h).catch(() => null);
       if (hs) await deleteSessionFile({ path: h, id: idOf(h), worker: true, cwd: undefined, keepUntil }).catch(() => undefined);
     }
-    await deleteSessionFile({ path, id, worker: head.workerSession, cwd: head.cwd, keepUntil });
+    await deleteSessionFile({ path, id, worker: head.workerSession, cwd: head.cwd, keepUntil, helperIds });
     dropGroupAssignments([id]);
     flushSavedRemovals();
     return { ok: true, id };

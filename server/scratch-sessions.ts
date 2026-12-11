@@ -148,10 +148,11 @@ export function claudeConfigDirs(env: NodeJS.ProcessEnv = process.env, agentDir:
 }
 
 /**
- * Remove Claude Code's own on-disk copy of a deleted chat's conversation: the records the claude-code provider's
- * bridge made for it, whose names are derived from the chat's own id (never another chat's, a helper's included),
- * with the folder of the same name the CLI keeps beside one, in every login's config directory. Looked for under
- * the chat's folder's project directory (as given and as resolved). How many records went.
+ * Remove Claude Code's own on-disk copy of one conversation: the records the claude-code provider's bridge made for
+ * session `id`, whose names are derived from that id alone (never another session's), with the folder of the same
+ * name the CLI keeps beside one, in every login's config directory. Looked for under `cwd`'s project directory (as
+ * given and as resolved). A deleted scratch session calls it for its own id and each of its helpers' ids, with the
+ * scratch session's folder (server/sessions-index.ts dropScratchRest). How many records went.
  */
 export function removeClaudeCodeCopy(id: string, cwd: string, configDirs: readonly string[] = claudeConfigDirs()): number {
   const cwds = [...new Set([resolve(cwd), real(cwd)])];

@@ -288,8 +288,20 @@
    "required": [
     "op"
    ],
-   "properties": "@ac250b5e2e511c68",
+   "properties": "@8cde307687f4faf4",
    "additionalProperties": false
+  }
+ },
+ {
+  "name": "rel__status",
+  "description": "Print the release status.\n\n(A tool of the project mode rel.)",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "verbose": {
+     "type": "boolean"
+    }
+   }
   }
  }
 ]

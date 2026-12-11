@@ -222,10 +222,6 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
-    "id": {
-     "type": "string",
-     "description": "A §id (toc, read, impact, map)"
-    },
     "dir": {
      "type": "string",
      "enum": [
@@ -276,7 +272,7 @@
    "required": [
     "op"
    ],
-   "properties": "@2d90132759038d56",
+   "properties": "@04c425cc0b6da7f6",
    "additionalProperties": false
   }
  },
@@ -288,102 +284,20 @@
    "required": [
     "op"
    ],
-   "properties": "@ac250b5e2e511c68",
+   "properties": "@8cde307687f4faf4",
    "additionalProperties": false
   }
  },
  {
-  "name": "align",
-  "description": "@04d6d37a78c31eba",
+  "name": "rel__status",
+  "description": "Print the release status.\n\n(A tool of the project mode rel.)",
   "parameters": {
    "type": "object",
-   "required": [
-    "ops"
-   ],
    "properties": {
-    "doc": {
-     "type": "string"
-    },
-    "ops": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "required": [
-       "op"
-      ],
-      "properties": "@a462c86abb2307ae",
-      "additionalProperties": false
-     },
-     "minItems": 1
+    "verbose": {
+     "type": "boolean"
     }
-   },
-   "additionalProperties": false
-  }
- },
- {
-  "name": "create_guide",
-  "description": "@f71802cf827cb044",
-  "parameters": {
-   "type": "object",
-   "required": [
-    "topic"
-   ],
-   "properties": {
-    "topic": {
-     "type": "string",
-     "enum": [
-      "appearance",
-      "models",
-      "workers",
-      "instructions",
-      "skills",
-      "modes",
-      "profiles",
-      "tools",
-      "extensions",
-      "pi-extensions",
-      "scripts",
-      "safety",
-      "project",
-      "landing",
-      "releases",
-      "playbooks",
-      "automation",
-      "cards",
-      "overseers",
-      "attention",
-      "computers"
-     ],
-     "description": "The topic, as Create's table of contents lists it"
-    },
-    "section": {
-     "type": "string",
-     "enum": [
-      "what",
-      "cast",
-      "choices",
-      "steps",
-      "card",
-      "repeats",
-      "commands",
-      "saving"
-     ],
-     "description": "With topic playbooks: one section of its contents page"
-    }
-   },
-   "additionalProperties": false
-  }
- },
- {
-  "name": "sova_settings",
-  "description": "@33a84d06d908f213",
-  "parameters": {
-   "type": "object",
-   "properties": "@be448c466ea88631",
-   "required": [
-    "op"
-   ],
-   "additionalProperties": false
+   }
   }
  }
 ]

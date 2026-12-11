@@ -87,7 +87,7 @@
   "§app.updates/indicator": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "requires": [
       "§app/updates",
       "§app.updates/check"
@@ -98,12 +98,17 @@
       "src/app.css",
       "server/updates/manager.ts",
       "server/updates/manager-hold.test.ts",
-      "src/lib/updates-draft.test.ts"
+      "src/lib/updates-draft.test.ts",
+      "src/components/SettingsDialog.tsx",
+      "src/components/UpdatesSettings.tsx",
+      "src/lib/settings-nav.ts",
+      "src/lib/settings-nav.test.ts",
+      "server/settings-browser.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T19:45Z",
-      "source": "pi-session:e92b267f-9dfc-4ca2-a0c2-046d1b537ac4#71e49a01"
+      "at": "2026-12-11T09:01Z",
+      "source": "pi-session:80b72f11-88cc-4293-acfa-308dd86743ee#d722d407"
     }
   },
   "§app.updates/operator": {

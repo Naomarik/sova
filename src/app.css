@@ -1502,6 +1502,16 @@ html, body { overflow: clip; overscroll-behavior: none; }
   box-shadow: 0 0 0 2px var(--color-surface);
   pointer-events: none;
 }
+/* Inside Settings the same dot sits in the line: at the end of the General tab, after the Updates heading. */
+.settings-tab .update-dot,
+.settings-type-title .update-dot {
+  position: static;
+  display: inline-block;
+  flex: none;
+  box-shadow: none;
+}
+.settings-tab .update-dot { margin-inline-start: auto; }
+.settings-type-title .update-dot { margin-inline-start: var(--space-2); vertical-align: middle; }
 .settings-updates {
   display: flex;
   flex-direction: column;

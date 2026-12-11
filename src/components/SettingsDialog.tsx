@@ -29,6 +29,7 @@ import {
   setProviderSubagents,
   type ModelPolicy,
 } from "../lib/model-policy";
+import { settingsAttention } from "../lib/updates";
 import { ensureModels, loadModels, modelList } from "../lib/models";
 import { checkLine, newRefs } from "../lib/model-check";
 import { providerGrouper, type ProviderGroup } from "../lib/provider-groups";
@@ -49,7 +50,7 @@ import { LIMIT_RULE } from "../../shared/provider-limits";
 import { Choice, NumberField, SearchField, Toggle } from "./form";
 import { compressWork, setCompressWork } from "../lib/work-compression";
 import { checkedThemeId, droppedNotice, droppedTheme, pickTheme, reconcileTheme, setThemeMode, shownBase, themeMode, type ThemeMode, typography } from "../lib/theme";
-import { openSettings, settingsProject, settingsTabRequest, type SettingsTab } from "../lib/settings-nav";
+import { openSettings, settingsProject, settingsTabRequest, tabName, type SettingsTab } from "../lib/settings-nav";
 import { AlignmentSettings } from "./AlignmentSettings";
 import { policyDraft, policySaveError, policySaving, setPolicyDraft, setPolicySaved } from "../lib/model-policy-draft";
 import { limitsDraft, limitsSaveError, limitsSaveResult, limitsSaving, setLimitsDraft, setLimitsSaved } from "../lib/provider-limits-draft";
@@ -221,6 +222,7 @@ export function SettingsDialog(props: {
                   role="tab"
                   class="settings-tab"
                   aria-selected={tab() === t.id}
+                  aria-label={tabName(t.label, settingsAttention()[t.id])}
                   aria-controls={`settings-panel-${t.id}`}
                   id={`settings-tab-${t.id}`}
                   tabindex={tab() === t.id ? 0 : -1}
@@ -241,6 +243,9 @@ export function SettingsDialog(props: {
                 >
                   <Icon name={t.icon} small />
                   <span>{t.label}</span>
+                  <Show when={settingsAttention()[t.id]}>
+                    <span class="update-dot" aria-hidden="true" />
+                  </Show>
                 </button>
               )}
             </For>

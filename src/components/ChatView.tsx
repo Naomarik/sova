@@ -238,6 +238,11 @@ export interface OverseerSender {
 /** ui_request kinds UiDialog can show; anything else needs the terminal UI. */
 const UI_DIALOG_METHODS = ["select", "confirm", "input", "editor"];
 
+/** A compressed chat's line in the composer's place, and every action's reason (§app.session-list/archive-compression). */
+const COMPRESSED_TITLE = "This chat is compressed.";
+const COMPRESSED_BODY = "You can read it; it no longer runs.";
+const COMPRESSED_WORDS = `${COMPRESSED_TITLE} ${COMPRESSED_BODY}`;
+
 /**
  * Full-duplex chat with a webapp-owned session. When the server refuses to let us write
  * (`busy`: a TUI owns it; `recent`: an unknown process wrote it moments ago), `onRefused` hands
@@ -2037,6 +2042,7 @@ export function ChatView(props: {
   const started = () => live.entries.length > 0 || !!items()?.some((it) => it.kind === "user" || it.kind === "assistant-text");
   const blocked = (): ComposerReason | null => {
     if (hostGate()) return { icon: "attention", text: "This page can't send to that host." };
+    if (compressed) return { icon: "archive", text: COMPRESSED_WORDS };
     if (archivedPane()) return { icon: "archive", text: "This session is archived. Unarchive it to send." };
     // A baton session (§app.baton/attribution): the operator writes only while holding the baton.
     const baton = batonGate();
@@ -3032,7 +3038,7 @@ export function ChatView(props: {
         when={!compressed}
         fallback={
           <div class="compressed-notice" data-testid="compressed-notice">
-            <Banner tone="info" icon="archive" title="This chat is compressed." body="You can read it; it no longer runs." />
+            <Banner tone="info" icon="archive" title={COMPRESSED_TITLE} body={COMPRESSED_BODY} />
           </div>
         }
       >

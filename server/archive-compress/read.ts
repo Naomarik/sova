@@ -5,7 +5,8 @@
  * chat's compressed file (an older chat's `<file>.gz`, or the one member of a homed chat's
  * `<id>.tar.gz`), checked against the sha256 and size recorded when it was compressed, and written
  * whole or not at all (a temporary file renamed into place). Its name holds that hash, so a copy that
- * is there is a checked one. Nothing else is written: not the conversation's own place, not the
+ * is there is a checked one. (A home entry with no recorded archive hash, which Sova has never written,
+ * is read unchecked, under the name `unchecked`, rather than not at all.) Nothing else is written: not the conversation's own place, not the
  * compressed file, not `compressed-sessions.json`. A copy no read has used for a while is removed.
  *
  * Opt-in by call site: only the reads the pane and the Overseer make call `readablePath`; everything the

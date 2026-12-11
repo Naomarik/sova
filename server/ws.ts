@@ -757,7 +757,8 @@ function upgradeWith(servers: SocketServers, req: IncomingMessage, socket: Duple
       return;
     }
     const path = resolveSessionPath(url.searchParams.get("path"));
-    // A compressed chat is never opened (§app.session-list/archive-compression): nothing starts, nothing is read.
+    // A compressed chat is never started or watched (§app.session-list/archive-compression): its rows are read over
+    // REST (server/archive-compress/read.ts); a socket is refused before anything starts or is read.
     if (path && compressedAt(path)) {
       sendJson(ws, route === "/ws/chat" ? { type: "error", code: "internal", message: COMPRESSED_REFUSAL } : { type: "error", message: COMPRESSED_REFUSAL });
       ws.close(4404, "compressed");

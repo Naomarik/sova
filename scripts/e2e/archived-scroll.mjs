@@ -178,17 +178,22 @@ try {
     assert((await bar().count()) === 0, "the archived bar stayed");
     await until("the draft in the box", async () => (await page.locator("textarea.composer-input").inputValue()) === DRAFT[A]);
   });
-  // Typed in the composer, then archived again (from another tab, say): the text is its draft, back after Unarchive.
+  // Typed in the composer and archived at once from the pane's own control, before the draft's debounced
+  // save: the composer going away saves it, so after a reload Unarchive brings the text back.
   const typed = "typed just before archiving it again";
   await page.locator("textarea.composer-input").fill(typed);
-  await sleep(2_500); // the draft's save is debounced
-  await api("/api/sessions/archive", { path: A, archived: true });
+  await page.locator('button[aria-label="Session details"]').first().click();
+  await page.locator('button[aria-label="Archive Session"]').click();
+  // Archiving the open chat leaves it (the page goes to the Overview): its composer goes away.
+  await until("the chat archived", async () => (await whenListed(api, [A], "path")).get(A).archived === true);
+  await until("the composer gone", async () => (await page.locator("textarea.composer-input").count()) === 0);
+  await sleep(500);
   await page.reload();
   await open(A);
   await until("the bar again", async () => (await bar().count()) === 1);
   await bar().locator("button").click();
   await until("the composer back after Unarchive", async () => (await page.locator("textarea.composer-input").count()) === 1);
-  await check("text typed just before archiving is the draft, in the composer after Unarchive (after a reload)", async () => {
+  await check("text typed and archived at once from the pane is the draft, in the composer after Unarchive (after a reload)", async () => {
     await until("the typed text in the box", async () => (await page.locator("textarea.composer-input").inputValue()) === typed);
   });
   await shot("unarchived-desktop");

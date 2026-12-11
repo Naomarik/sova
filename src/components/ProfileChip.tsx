@@ -84,7 +84,7 @@ export function ProfileChip(props: { summary: SessionSummary; info: ChatProfileI
               <div class="profile-popover-actions">
                 <Show when={source()}>
                   {(p) => (
-                    <button type="button" class="button button-sm button-primary" onClick={() => (setOpen(false), void runProfile(p(), props.summary.cwd))}>
+                    <button type="button" class="button button-sm button-primary" onClick={() => (setOpen(false), void runProfile(p(), props.summary))}>
                       Run Again
                     </button>
                   )}

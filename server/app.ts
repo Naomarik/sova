@@ -8,7 +8,7 @@ import { chatHostHealth } from "./chat-host";
 import { holderAlive, readLock } from "./chat-runtime/writer-lock";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
-import { isScratch, makeScratchFolder, markScratch } from "./scratch-sessions";
+import { isScratch, isScratchFolder, makeScratchFolder, markScratch } from "./scratch-sessions";
 import { SCRATCH_LOCAL_ONLY, SCRATCH_NO_GROUP } from "../shared/scratch-sessions";
 import type { IncomingMessage } from "node:http";
 import { homedir } from "node:os";
@@ -570,7 +570,10 @@ export function buildApp(deps: AppDeps) {
     // body (the header never crosses hosts). The mark only narrows what the default gives, so a peer may send it.
     // With helpers named, any other starter's stays off the default.
     const useDefault = byOverseer || body.byOverseer === true ? "overseer" : subagentProfile === undefined ? "user" : false;
-    if (body.scratch === true) {
+    // A start in a scratch session's own folder (Run Again, a playbook in a new chat, from one) is a scratch session
+    // too, in a folder of its own: never an ordinary chat in a scratch folder, which a Delete would leave or remove.
+    const inScratchFolder = body.target === undefined && typeof body.cwd === "string" && isScratchFolder(body.cwd.trim());
+    if (body.scratch === true || inScratchFolder) {
       // A scratch session (§ scratch sessions): this computer only, in a new empty folder of Sova's own; `cwd` is ignored.
       if (body.target !== undefined || body.remoteCwd !== undefined) return c.json({ error: SCRATCH_LOCAL_ONLY }, 400);
       if (linkMember) return c.json({ error: "A scratch session is never a link member." }, 400);

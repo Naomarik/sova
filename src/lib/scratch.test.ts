@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { SCRATCH_IN_TERMINAL, SCRATCH_WORKING } from "../../shared/scratch-sessions";
-import { deleteAllConfirm, deleteAllText, deletedText, deleteFailedText, scratchDeleteBlock } from "./scratch";
+import { deleteAllConfirm, deleteAllText, deletedText, deleteFailedText, scratchDeleteBlock, startBeside } from "./scratch";
 
 test("scratchDeleteBlock: open in a terminal, then mid-reply or a helper working, in the server's own words; idle runs", () => {
   assert.equal(scratchDeleteBlock({ live: null }), null);
@@ -43,4 +43,11 @@ test("Delete All's result: what went, then each one left and why", () => {
     deleteAllText({ deletedIds: [], refused: [busy, { ...busy, id: "y", title: "Other" }, { ...busy, id: "z", reason: SCRATCH_IN_TERMINAL }] }),
     "Nothing was deleted. 3 stay: The agent is working. Stop it first. It is open in a terminal. Close it there first.",
   );
+});
+
+test("a new chat started from one (Run Again, a playbook in a new chat): from a scratch session a new scratch session, else in its folder", () => {
+  assert.deepEqual(startBeside({ cwd: "/state/scratch/a", scratch: true }), { scratch: true }, "never its folder");
+  assert.deepEqual(startBeside({ cwd: "/w/app" }), { cwd: "/w/app" });
+  assert.equal(startBeside({ cwd: "" }), null, "no folder known yet");
+  assert.equal(startBeside(undefined), null);
 });

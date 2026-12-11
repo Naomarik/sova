@@ -25,6 +25,14 @@ export function scratchDeleteBlock(s: DeletableScratch): string | null {
   return null;
 }
 
+/** Where a new chat started from this one runs (Run Again, a playbook in a new chat): a scratch session's is a new
+    scratch session in a folder of its own, never an ordinary chat in its folder; any other's starts in its folder. Null
+    while its folder isn't known. */
+export function startBeside(s: Partial<Pick<SessionSummary, "cwd" | "scratch">> | undefined): { scratch: true } | { cwd: string } | null {
+  if (s?.scratch) return { scratch: true };
+  return s?.cwd ? { cwd: s.cwd } : null;
+}
+
 /** What a delete that worked says. */
 export const deletedText = (title: string): string => `Deleted ${quoted(title)}.`;
 /** A 200 that doesn't name this session's id: nothing is said as deleted. */

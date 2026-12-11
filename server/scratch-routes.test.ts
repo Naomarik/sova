@@ -78,3 +78,16 @@ test("POST /api/sessions/delete: 400 outside the sessions dir, 404 missing, 409 
   assert.equal(existsSync(s.cwd), false);
   assert.equal(existsSync(join(process.env.SOVA_CHAT_HOMES!, s.id)), false, "its home goes too");
 });
+
+test("a start in a scratch session's folder (Run Again, a playbook in a new chat) is a new scratch session in a fresh folder", async () => {
+  const s = (await (await post("/api/sessions", { scratch: true })).json()) as { cwd: string };
+  for (const cwd of [s.cwd, `${s.cwd}/`]) {
+    const r = await post("/api/sessions", { cwd });
+    const out = (await r.json()) as { cwd: string; scratch?: boolean };
+    assert.equal(r.status, 201, JSON.stringify(out));
+    assert.equal(out.scratch, true, "never an ordinary chat");
+    assert.notEqual(out.cwd, s.cwd, "its own folder");
+    assert.equal(dirname(out.cwd), scratchRoot);
+  }
+  assert.deepEqual(readdirSync(s.cwd), [], "nothing started in the first one's folder");
+});

@@ -13120,6 +13120,7 @@
     },
     "sessions-index.archiveSession": [
       "Session file not found",
+      "That is a scratch session: only you delete scratch sessions, and they are never archived.",
       "This session is open in a TUI, so it stays on top while live. Nothing was archived.",
       "Only sessions started in Sova can be archived. This one is already in the archive.",
       "The agent is mid-turn; abort or wait before archiving.",

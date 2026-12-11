@@ -2473,6 +2473,13 @@ function helperFilesOfChat(id: string, path: string): string[] {
   }
 }
 
+/** How a deleted chat's workers are stopped and waited for: the chat host's, named at server start (server/index.ts);
+    none in a process that hosts no workers. Injected, so this module never imports the host. */
+let workerStopper: ((sessionId: string, reason: string) => Promise<void>) | null = null;
+export function setWorkerStopper(fn: ((sessionId: string, reason: string) => Promise<void>) | null): void {
+  workerStopper = fn;
+}
+
 export type ScratchDeleteOutcome = { ok: true; id: string } | { ok: false; status: 404 | 409 | 500; error: string };
 
 /**
@@ -2490,7 +2497,7 @@ export async function deleteScratchSession(path: string, live: ReadonlyMap<strin
   const helpers = hasHome(id) ? [] : helperFilesOf(id);
   try {
     // Its helpers (none working: checked above) stop first and are waited for, so none writes into a home being removed.
-    await (await import("./chat-host")).stopWorkersOf(id, "its scratch session was deleted").catch(() => undefined);
+    await workerStopper?.(id, "its scratch session was deleted").catch(() => undefined);
     await closeChat(path, "Scratch session deleted; its runtime was closed.");
     // A send that slipped in before the close is a working agent: checked again.
     const again = scratchDeleteRefusal(id, path, live);

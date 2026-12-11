@@ -191,6 +191,16 @@ for (const kind of ["files", "home"] as const)
       assert.equal(existsSync(path), false);
       assert.ok(compressedChats()[id]);
       assert.deepEqual({ ...tree(join(agentDir, "sessions")), ...tree(join(scratch, "homes")), [storeFile()]: sha(storeFile()) }, files);
+      // The copy is private: folders 0700, files 0600.
+      const modes = (d: string): string[] =>
+        readdirSync(d, { withFileTypes: true }).flatMap((n) => {
+          const p = join(d, n.name);
+          const m = (lstatSync(p).mode & 0o777).toString(8);
+          return n.isDirectory() ? [`${m} dir`, ...modes(p)] : [`${m} file`];
+        });
+      const seen = modes(join(readsDir(), id));
+      assert.ok(seen.length > 0);
+      for (const m of seen) assert.ok(m === "700 dir" || m === "600 file", `${m} in the copy`);
       assert.ok(sweepReads(Date.now() + 60 * 60_000) > 0);
       assert.deepEqual(readdirSync(readsDir()), []);
     });

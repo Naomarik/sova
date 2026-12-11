@@ -36,7 +36,8 @@ import { meshUpgrade } from "./mesh";
 import { EVENTS_PATH } from "../shared/events";
 import { upgradeEventsSocket } from "./events-ws";
 import { type Normalize, piNormalize, SessionTail } from "./watch";
-import { COMPRESSED_REFUSAL, compressedAt } from "./archive-compress/store";
+import { compressedAt } from "./archive-compress/store";
+import { ARCHIVED_REFUSAL } from "./archived-sessions";
 import { sharedWorkerWindowResolver } from "./models";
 import { contextTally, type Format, type WindowResolver } from "./worker-context";
 import { wireOf } from "./wire-rows";
@@ -760,7 +761,7 @@ function upgradeWith(servers: SocketServers, req: IncomingMessage, socket: Duple
     // A compressed chat is never started or watched (§app.session-list/archive-compression): its rows are read over
     // REST (server/archive-compress/read.ts); a socket is refused before anything starts or is read.
     if (path && compressedAt(path)) {
-      sendJson(ws, route === "/ws/chat" ? { type: "error", code: "internal", message: COMPRESSED_REFUSAL } : { type: "error", message: COMPRESSED_REFUSAL });
+      sendJson(ws, route === "/ws/chat" ? { type: "error", code: "internal", message: ARCHIVED_REFUSAL } : { type: "error", message: ARCHIVED_REFUSAL });
       ws.close(4404, "compressed");
       return;
     }

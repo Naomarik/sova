@@ -67,7 +67,7 @@ describe("a socket to a compressed chat", () => {
       for (const route of ["/ws/chat", "/ws/watch"]) {
         const r = await open(`${route}?path=${encodeURIComponent(path)}`);
         assert.equal(r.code, 4404, route);
-        assert.equal(r.first?.message, "This chat is compressed, so Sova only reads it.", route);
+        assert.equal(r.first?.message, "That session is archived; unarchive it first.", route);
       }
       assert.equal(existsSync(path), false, "never made again where it was");
       if (home) assert.equal(existsSync(home), false, "its home is not made again");

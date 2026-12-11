@@ -7,6 +7,7 @@
 // as a direct call did) and its answer comes back as a reply.
 import { compressedAt } from "./archive-compress/store";
 import { ARCHIVED_REFUSAL } from "./archived-sessions";
+import { currentView } from "./archive-compress/view";
 import type { ProfileSwitchTarget } from "../shared/profile-switch";
 import { createSettingsTool } from "./create-settings-tool";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -480,6 +481,8 @@ export async function acquireChatHandle(at: string, force = false): Promise<Chat
   // A path under the folder the chats were in before a Chats folder move (a wake record, a crash marker, a share) opens
   // the chat where it is now, never its file left in the old folder (§app.chat-homes/chats-folder).
   const path = rebaseHomePath(at);
+  // Nothing starts inside a read of a compressed chat (server/archive-compress/view.ts): its paths there are its copy's.
+  if (currentView()) throw new Error(ARCHIVED_REFUSAL);
   // The server's router: every chat in a process of its own (it waits for the chat's own take-back,
   // if a previous server left it running).
   if (!router) throw new Error("no chat router: the server hosts no chat in its process");

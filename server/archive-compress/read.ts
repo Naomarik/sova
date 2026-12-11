@@ -23,7 +23,7 @@ import { stateRoot } from "../state-root";
 import { compressedAt, compressedChats, compressedRows, type CompressedChat } from "./store";
 import { entryPath } from "./unpack";
 import { readTarGz } from "./tar";
-import type { CompressedView } from "./view";
+import { type CompressedView, outsideView } from "./view";
 
 /** Where the unpacked copies are: `<state root>/compressed-reads/<chat id>/<hash prefix>/<relative path>`. */
 export const readsDir = (): string => join(stateRoot(), "compressed-reads");
@@ -337,13 +337,14 @@ export async function viewOf(e: CompressedChat): Promise<{ view: CompressedView;
 let sweeping: ReturnType<typeof setInterval> | null = null;
 function startSweeps(): void {
   if (sweeping) return;
-  sweeping = setInterval(() => {
+  // Never inside the read that first needed it (server/archive-compress/view.ts).
+  sweeping = outsideView(() => setInterval(() => {
     try {
       sweepReads();
     } catch {
       // best effort: a copy left behind is removed at the next sweep
     }
-  }, SWEEP_MS);
+  }, SWEEP_MS));
   sweeping.unref?.();
 }
 

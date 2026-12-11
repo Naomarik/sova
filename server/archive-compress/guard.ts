@@ -10,6 +10,9 @@
  * - **Every other request** naming it (by path, a list of paths, or its session id) is refused as any archived
  *   chat's act is: 409, "That session is archived; unarchive it first." (code "archived").
  *
+ * The answer's paths are put back by replacing the copy's folder (or each copied file's path) as a string: a copy's
+ * path (`<state root>/compressed-reads/<id>/<hash>/…`) can't be part of any other.
+ *
  * Left to their own routes: Clean Up (deletes it), Archive/Unarchive (Unarchive is the one unpack in place, Archive
  * of it is refused), and the transcript's reads (GET /api/transcript, /api/transcript/tool, which read through
  * readablePath). Free while nothing is compressed (the store is checked first, from memory).
@@ -19,7 +22,7 @@ import { ARCHIVED_REFUSAL } from "../archived-sessions";
 import { resolveSessionPath } from "../paths";
 import { CompressedReadError, viewOf } from "./read";
 import { compressedAt, compressedChats, compressedRows, type CompressedChat } from "./store";
-import { type CompressedView, withView } from "./view";
+import { type CompressedView, endView, withView } from "./view";
 
 /** The routes that may name a compressed chat and handle it themselves. */
 const ALLOWED = new Set(["/api/sessions/cleanup", "/api/sessions/archive"]);
@@ -94,7 +97,11 @@ async function readThrough(c: Context, e: CompressedChat, next: () => Promise<vo
       }
     }
     if (moved) c.req.raw = new Request(url, c.req.raw);
-    await withView(view, next);
+    try {
+      await withView(view, next);
+    } finally {
+      endView(view);
+    }
     const type = c.res.headers.get("content-type") ?? "";
     if (!/json|text/.test(type)) return;
     const body = toOriginal(view, await c.res.text());

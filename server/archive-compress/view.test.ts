@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, describe, test } from "node:test";
 
 const scratch = realpathSync(mkdtempSync(join(tmpdir(), "sova-compressed-view-")));
@@ -108,6 +108,14 @@ function tree(dir: string): Record<string, string> {
   if (existsSync(dir)) visit(dir);
   return out;
 }
+/** Everything Sova and the chats keep (the agent dir, the homes root, the state root), less the private copies. */
+function everything(): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const root of new Set([agentDir, join(scratch, "homes"), dirname(readsDir())])) Object.assign(out, tree(root));
+  for (const p of Object.keys(out)) if (p.startsWith(readsDir())) delete out[p];
+  return out;
+}
+
 /** An answer with what changes from one read to the next (times, a build's id) left out. */
 const steady = (body: string) => body.replace(/"(set|at|checkedAt|readAt|now|generatedAt|updatedAt)":("[^"]*"|\d+)/g, '"$1":_');
 
@@ -158,7 +166,8 @@ for (const kind of ["files", "home"] as const)
       await compress(chat.path);
       await compress(other.path);
       assert.equal(existsSync(path), false);
-      files = { ...tree(join(agentDir, "sessions")), ...tree(join(scratch, "homes")), [storeFile()]: sha(storeFile()) };
+      files = everything();
+      assert.ok(storeFile() in files && path.startsWith(agentDir) === (kind === "files"), "the snapshot holds the store and the chat's place");
       const differ: string[] = [];
       const coldUrls = readsOf(other, cold);
       for (const [i, url] of readsOf(chat, id).entries()) {
@@ -190,7 +199,9 @@ for (const kind of ["files", "home"] as const)
     test("nothing of the chat was written or unpacked in place, and the copy goes when idle", async () => {
       assert.equal(existsSync(path), false);
       assert.ok(compressedChats()[id]);
-      assert.deepEqual({ ...tree(join(agentDir, "sessions")), ...tree(join(scratch, "homes")), [storeFile()]: sha(storeFile()) }, files);
+      // Nothing at all outside the copies: no state written by a read, keyed by the copy or not.
+      assert.deepEqual(everything(), files);
+      for (const p of Object.keys(everything())) if (!lstatSync(p).isSymbolicLink()) assert.ok(!readFileSync(p).includes(readsDir()), `${p} names a copy`);
       // The copy is private: folders 0700, files 0600.
       const modes = (d: string): string[] =>
         readdirSync(d, { withFileTypes: true }).flatMap((n) => {
@@ -220,6 +231,23 @@ describe("a share of a chat that is compressed later", () => {
       assert.equal(await sourceReadable(src), true);
       assert.equal(existsSync(chat.path), false);
       assert.ok(compressedChats()[id]);
+    }
+  });
+});
+
+describe("inside a read of a compressed chat", () => {
+  test("no chat starts, whatever asks", async () => {
+    const { acquireChatHandle } = await import("../chat-handle");
+    const { withView } = await import("./view");
+    const id = "019a0000-0000-7000-8000-0000000f3001";
+    const chat = await archivedChat("files", id);
+    await compress(chat.path);
+    const { viewOf } = await import("./read");
+    const held = await viewOf(compressedChats()[id]!);
+    try {
+      await assert.rejects(withView(held.view, () => acquireChatHandle(held.view.conversation)), /That session is archived; unarchive it first\./);
+    } finally {
+      held.release();
     }
   });
 });

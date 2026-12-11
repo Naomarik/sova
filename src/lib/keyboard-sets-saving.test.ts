@@ -26,11 +26,24 @@ registerKeybindingRoutes(app);
 let puts = 0;
 /** Answers the next PUT with this status instead of sending it (a server or network failure). */
 let failNextPut: number | null = null;
+/** The revision each PUT carried, in order. */
+let putRevisions: number[] = [];
+/** While set, the next GET is answered by the route at once but its answer reaches the page only when this settles
+    (a slow read, overtaken by a save). */
+let holdNextGet: Promise<void> | null = null;
 const realFetch = globalThis.fetch;
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof input === "string" ? input : input instanceof URL ? input.pathname : input.url;
+  if (!init?.method || init.method === "GET") {
+    const hold = holdNextGet;
+    holdNextGet = null;
+    const res = await app.request(url, init);
+    if (hold) await hold;
+    return res;
+  }
   if (init?.method === "PUT") {
     puts++;
+    putRevisions.push((JSON.parse(String(init.body)) as { revision: number }).revision);
     if (failNextPut !== null) {
       const status = failNextPut;
       failNextPut = null;
@@ -67,9 +80,11 @@ beforeEach(async () => {
   ks.forgetPick();
   ks.clearKeyboardNotice();
   failNextPut = null;
+  holdNextGet = null;
   assert.equal((await other.save(0, two())).status, 200);
   await ks.loadKeyboardSets();
   puts = 0;
+  putRevisions = [];
 });
 
 describe("the set in force is this browser's", () => {
@@ -113,6 +128,22 @@ describe("saving", () => {
     const again = withKey(theirs, "default", "session.new", "Alt+K");
     assert.deepEqual(await ks.saveKeyboardSets(again), again);
     assert.deepEqual(await other.read().then((a) => a.document), again);
+    assert.equal(ks.keyboardNotice(), null);
+  });
+
+  test("a read answered before a save but arriving after it is dropped: the page stays on the saved keys and revision", async () => {
+    const { revision } = await other.read();
+    let release!: () => void;
+    holdNextGet = new Promise<void>((r) => (release = r));
+    const read = ks.loadKeyboardSets(true); // the server answers it at `revision`; the answer is held back
+    const mine = withKey(two(), "default", "session.new", "Alt+K");
+    assert.deepEqual(await ks.saveKeyboardSets(mine), mine); // saved at revision + 1
+    release();
+    await read;
+    assert.deepEqual(ks.keyboardSets(), mine, "the late read's older keys are not shown");
+    const next = withKey(mine, "default", "go.settings", "g x");
+    assert.deepEqual(await ks.saveKeyboardSets(next), next, "the next save is not refused as stale");
+    assert.deepEqual(putRevisions, [revision, revision + 1]);
     assert.equal(ks.keyboardNotice(), null);
   });
 

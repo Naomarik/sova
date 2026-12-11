@@ -446,12 +446,19 @@ export class KeyboardSaveError extends Error {
   }
 }
 
+/** Saves started on this page, ever: a read that a save started after is answered by that save (or its refusal),
+    which is newer than the read, so the read's answer is dropped. */
+let savesStarted = 0;
+
 /** Read the sets from the server and put this browser's set in force. A read while a save waits or is in flight is
-    dropped (the save's answer is newer). `background`: a return to the page, not a click (lib/api). */
+    not sent, and one whose answer arrives after a save started is dropped: the save's answer is newer (taking the
+    read would put the page back on an older revision, and the next save would be refused as stale).
+    `background`: a return to the page, not a click (lib/api). */
 export async function loadKeyboardSets(background = false): Promise<KeyboardSets | null> {
   if (pending > 0) return doc();
+  const at = savesStarted;
   const answer = await getKeyboardSets(background);
-  if (pending === 0) accept(answer);
+  if (pending === 0 && savesStarted === at) accept(answer);
   return doc();
 }
 
@@ -465,6 +472,7 @@ export function saveKeyboardSets(next: KeyboardSets): Promise<KeyboardSets> {
   show(next);
   setNotice(null);
   pending++;
+  savesStarted++;
   const mine = epoch;
   const run = async (): Promise<KeyboardSets> => {
     try {

@@ -195,3 +195,21 @@ for (const kind of ["files", "home"] as const)
       assert.deepEqual(readdirSync(readsDir()), []);
     });
   });
+
+describe("a share of a chat that is compressed later", () => {
+  test("its public view reads as before, from the copy; the chat stays compressed", async () => {
+    const { sessionShareView, sourceReadable, resetShareViewCache } = await import("../session-share-view");
+    for (const [kind, id] of [["files", "019a0000-0000-7000-8000-0000000f2001"], ["home", "019a0000-0000-7000-8000-0000000f2002"]] as const) {
+      const chat = await archivedChat(kind, id);
+      const src = { sessionPath: chat.path, cutEntryId: "a3", from: null, title: "T", sharedAt: T, mode: "snapshot" as const };
+      const was = await sessionShareView(src);
+      assert.ok(was && was.items.length > 0, "a real view before");
+      await compress(chat.path);
+      resetShareViewCache(); // read cold: nothing parsed before compressing
+      assert.deepEqual(await sessionShareView(src), was, kind);
+      assert.equal(await sourceReadable(src), true);
+      assert.equal(existsSync(chat.path), false);
+      assert.ok(compressedChats()[id]);
+    }
+  });
+});

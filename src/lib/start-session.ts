@@ -6,12 +6,14 @@
  * checked here, and the run takes its api, so both are tested without a browser.
  */
 import type { SessionSummary } from "../../shared/protocol";
+import { PEER_ID_RE } from "../../shared/mesh-id";
 
 export const START_SESSION = "sova:start-session";
 export const START_SESSION_RESULT = "sova:start-session-result";
-
-/** A linked computer's id (server/mesh/peers.ts PEER_ID_RE). */
-const PEER_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
+/** The frame's word that it has handled an ok result: Sova closes and opens the session then, or after START_ACK_TIMEOUT_MS. */
+export const START_SESSION_ACK = "sova:start-session-ack";
+/** The longest Sova waits for START_SESSION_ACK before it opens the new session anyway. */
+export const START_ACK_TIMEOUT_MS = 2000;
 /** A target's name (server/targets.ts isTargetName). */
 const TARGET_RE = /^[A-Za-z0-9._-]{1,128}$/;
 /** No control characters in a path. */
@@ -102,22 +104,91 @@ export function startResultMessage(r: StartResult, id?: string): Record<string, 
 /** The answer to a request that came while another was still running. */
 export const BUSY_RESULT: StartResult = { ok: false, error: "busy" };
 
+/** What a start the lock refused gives back instead of its value. */
+export const BUSY = Symbol("busy");
+
 /**
- * One start at a time for the whole page: New Session's tabs and an extension's page share it, so two
- * frames asking at once never make two sessions. A request while one runs answers BUSY_RESULT.
+ * One session start at a time for the whole page: an extension's New Session tab or page, the dialog's own Create
+ * Session, Connect and Create Scratch Session, and "/new" in a scratch chat. `run` calls `fn` only while nothing else
+ * runs, and holds the lock until `fn` settles; a call meanwhile gets BUSY and runs nothing. `subscribe` is told each
+ * time `busy()` changes.
  */
-export function createStartGuard(api: StartApi) {
-  let running = false;
+export function createStartLock() {
+  let held = false;
+  const listeners = new Set<() => void>();
+  const set = (v: boolean) => {
+    held = v;
+    for (const fn of [...listeners]) fn();
+  };
   return {
-    busy: () => running,
-    async run(req: StartRequest, fallbackHost: string | null): Promise<StartResult> {
-      if (running) return BUSY_RESULT;
-      running = true;
+    busy: () => held,
+    async run<T>(fn: () => Promise<T>): Promise<T | typeof BUSY> {
+      if (held) return BUSY;
+      set(true);
       try {
-        return await runStartSession(req, fallbackHost, api);
+        return await fn();
       } finally {
-        running = false;
+        set(false);
       }
     },
+    subscribe(fn: () => void): () => void {
+      listeners.add(fn);
+      return () => void listeners.delete(fn);
+    },
   };
+}
+export type StartLock = ReturnType<typeof createStartLock>;
+
+/**
+ * `sova:start-session` under the page's lock: a request while another start runs answers BUSY_RESULT. `settle` runs
+ * with the result while the lock is still held (post the answer, wait for the frame's ack, open the session), so no
+ * other start begins before this one has opened.
+ */
+export function createStartGuard(api: StartApi, lock: StartLock = createStartLock()) {
+  return {
+    busy: () => lock.busy(),
+    async run(req: StartRequest, fallbackHost: string | null, settle?: (r: StartResult) => Promise<void> | void): Promise<StartResult> {
+      const out = await lock.run(async () => {
+        const r = await runStartSession(req, fallbackHost, api);
+        await settle?.(r);
+        return r;
+      });
+      return out === BUSY ? BUSY_RESULT : out;
+    },
+  };
+}
+
+/** A START_SESSION_ACK message's data → the id it acknowledges (undefined: none), or null when it isn't one. */
+export function parseStartAck(data: Record<string, unknown>): { id: string | undefined } | null {
+  if (data.type !== START_SESSION_ACK) return null;
+  const id = data.id;
+  if (id !== undefined && !(typeof id === "string" && id.length > 0 && id.length <= START_ID_MAX)) return null;
+  return { id: id as string | undefined };
+}
+
+/**
+ * Waits for the frame's ack of one ok result: true when an ack with the request's id came (both without an id
+ * counts), false after `timeoutMs` or once `signal` aborts. `listen` registers the ack handler and returns its removal.
+ */
+export function waitForStartAck(
+  listen: (onAck: (id: string | undefined) => void) => () => void,
+  id: string | undefined,
+  opts: { timeoutMs?: number; signal?: AbortSignal } = {},
+): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (opts.signal?.aborted) return resolve(false);
+    let done = false;
+    const finish = (v: boolean) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      stop();
+      opts.signal?.removeEventListener("abort", onAbort);
+      resolve(v);
+    };
+    const onAbort = () => finish(false);
+    const timer = setTimeout(() => finish(false), opts.timeoutMs ?? START_ACK_TIMEOUT_MS);
+    const stop = listen((got) => got === id && finish(true));
+    opts.signal?.addEventListener("abort", onAbort, { once: true });
+  });
 }

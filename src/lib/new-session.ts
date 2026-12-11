@@ -203,24 +203,36 @@ export const NEW_SESSION_TABS: readonly (NewSessionTab & { icon: "branch" | "fol
   { id: "local", label: "This Computer", icon: "folder" },
   { id: "remote", label: "Remote", icon: "terminal" },
 ];
+type ExtTabLike = { id: `ext:${string}`; label: string; icon: string };
+/** Each extension tab's strip entry, made once per tab object: the strip's entries keep their identity whatever the Host,
+    so a list keyed by them never re-creates a tab's button (and drops its focus) when the Host changes. */
+const extEntries = new WeakMap<ExtTabLike, NewSessionTab>();
+const extEntry = (t: ExtTabLike): NewSessionTab => {
+  let e = extEntries.get(t);
+  if (!e) extEntries.set(t, (e = { id: t.id, label: t.label, icon: t.icon, ext: true }));
+  return e;
+};
 /** The tabs offered for a Host (null: the one serving the page): Sova's own, then each extension's, which
-    stand whatever the Host. Projects are this host's: another has no Project tab. */
-export const tabsForHost = (host: string | null, extTabs: readonly { id: `ext:${string}`; label: string; icon: string }[] = []): readonly NewSessionTab[] => [
+    stand whatever the Host. Projects are this host's: another has no Project tab. The same tab is the same object
+    in every call. */
+export const tabsForHost = (host: string | null, extTabs: readonly ExtTabLike[] = []): readonly NewSessionTab[] => [
   ...(host === null ? NEW_SESSION_TABS : NEW_SESSION_TABS.filter((t) => t.id !== "project")),
-  ...extTabs.map((t): NewSessionTab => ({ id: t.id, label: t.label, icon: t.icon, ext: true })),
+  ...extTabs.map(extEntry),
 ];
 /** The tab shown after choosing a Host: Project moves to This Computer when it isn't offered there; an
     extension's tab stays. */
-export const whereForHost = (where: NewSessionWhere, host: string | null, extTabs: readonly { id: `ext:${string}`; label: string; icon: string }[] = []): NewSessionWhere =>
+export const whereForHost = (where: NewSessionWhere, host: string | null, extTabs: readonly ExtTabLike[] = []): NewSessionWhere =>
   tabsForHost(host, extTabs).some((t) => t.id === where) ? where : "local";
 /**
  * The Host after choosing a tab (§app.new-session-dialog/extension-tab). An extension's tab that names a host takes the
  * Host and remembers the one it replaced (`hold.before`, kept across further extension tabs); a built-in tab gives it
- * back. A Host the person picks by hand (`hostByHand`) forgets it: nothing is given back over their choice.
+ * back. A Host the person picks by hand (`hostByHand`) forgets it: nothing is given back over their choice. `holds`
+ * (default: it names a host) marks a tab that holds the Host at `host`, null included: one naming this computer's own
+ * id holds it at this computer, like any other named host.
  */
 export type HostHold = { before: string | null } | null;
-export function hostForTab(cur: { host: string | null; hold: HostHold }, tab: { ext: boolean; host: string | null }): { host: string | null; hold: HostHold } {
-  if (tab.ext && tab.host !== null) return { host: tab.host, hold: cur.hold ?? { before: cur.host } };
+export function hostForTab(cur: { host: string | null; hold: HostHold }, tab: { ext: boolean; host: string | null; holds?: boolean }): { host: string | null; hold: HostHold } {
+  if (tab.ext && (tab.holds ?? tab.host !== null)) return { host: tab.host, hold: cur.hold ?? { before: cur.host } };
   if (tab.ext) return cur;
   return cur.hold ? { host: cur.hold.before, hold: null } : cur;
 }

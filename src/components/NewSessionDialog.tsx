@@ -44,9 +44,10 @@ import {
   PRIMARY_START,
   type PrimaryState,
   startFallbackHost,
+  tabHolds,
 } from "../lib/ns-ext-tab";
-import { BUSY_RESULT, type StartRequest, startResultMessage } from "../lib/start-session";
-import { sovaStart } from "../lib/start-session-sova";
+import { BUSY_RESULT, type StartRequest, startResultMessage, waitForStartAck } from "../lib/start-session";
+import { sovaStart, startBusy, startLock } from "../lib/start-session-sova";
 import { extFrameSrc } from "../lib/ext-route";
 import "../extensions.css";
 
@@ -155,37 +156,58 @@ export function NewSessionDialog(props: {
   let field: HTMLButtonElement | undefined;
   let projectListEl: HTMLUListElement | undefined;
   let form!: HTMLFormElement;
-  const tabEls: HTMLButtonElement[] = [];
+  /** Each tab's button, by tab id: the strip changes as the Host and the extensions' answers change. */
+  const tabEls = new Map<Where, HTMLButtonElement>();
+  /** Stops what this opening still waits for (the extensions' answers, a frame's ack) once the dialog closes. */
+  const closed = new AbortController();
+  onCleanup(() => closed.abort());
+  /** The person pressed a key or the pointer in the dialog: a late extension tab no longer takes them to it. */
+  let touched = false;
 
-  // Extensions' own tabs (§app.new-session-dialog/extension-tab): asked once per opening, after Sova's own.
+  /** This computer's own mesh id, which a tab may name. */
+  const selfId = () => meshState()?.self.id ?? null;
+  // Extensions' own tabs (§app.new-session-dialog/extension-tab): asked once per opening, after Sova's own. Each comes
+  // as it answers and goes after the tabs already shown, so nothing moves under the pointer.
   const [extTabs, setExtTabs] = createSignal<NsExtTab[]>([]);
   let extAsked = false;
   createEffect(() => {
     const list = props.extensions?.();
     if (!list || extAsked) return;
     extAsked = true;
-    void askNewSessionTabs(list).then((got) => {
-      setExtTabs(got);
-      const want = props.initialExtension;
-      const t = want ? got.find((x) => x.id === extTabId(want)) : undefined;
-      if (t && !pending() && !connecting() && !scratching()) switchTo(t.id);
+    void askNewSessionTabs(list, {
+      signal: closed.signal,
+      onTab: (t) => {
+        setExtTabs([...extTabs(), t]);
+        const want = props.initialExtension;
+        if (!want || t.id !== extTabId(want) || touched || busyHere() || startBusy()) return;
+        switchTo(t.id);
+        // Its panel took the place of the one focus was in.
+        if (where() === t.id) tabEls.get(t.id)?.focus();
+      },
     });
   });
   /** The extension tab shown, or null. */
   const extTab = (w: Where = where()): NsExtTab | null => (isExtTabId(w) ? (extTabs().find((t) => t.id === w) ?? null) : null);
   /** Why an extension's tab can't be chosen now, or null. */
-  const extBlocked = (t: NsExtTab) => extTabBlocked(t, meshPeers(), peerUnavailable, meshState()?.self.id ?? null);
-  /** The host the shown tab holds the Host at, or null when the Host is free. */
+  const extBlocked = (t: NsExtTab) => extTabBlocked(t, meshPeers(), peerUnavailable, selfId());
+  /** The shown tab when it holds the Host (it names a host, this computer's own id included), or null when the Host is free. */
   const heldBy = () => {
     const t = extTab();
-    return t && t.host !== null && t.host !== meshState()?.self.id ? t : null;
+    return t && tabHolds(t, selfId()) !== undefined ? t : null;
   };
   /** Each tab's frame, mounted the first time it is chosen and kept while the dialog is open. */
   const [mounted, setMounted] = createSignal<ExtTabId[]>([]);
   const frameEls = new Map<ExtTabId, HTMLIFrameElement>();
   const [frameHeights, setFrameHeights] = createSignal<Record<string, number>>({});
   const [primaries, setPrimaries] = createSignal<Record<string, PrimaryState>>({});
-  const [extError, setExtError] = createSignal<string | null>(null);
+  /** Each tab's last failed start, kept under its own panel until its next start. */
+  const [extErrors, setExtErrors] = createSignal<Record<string, string>>({});
+  /** The tab whose start runs: creating the session, then opening it once the frame has its answer. */
+  const [startingTab, setStartingTab] = createSignal<{ id: ExtTabId; phase: "creating" | "opening" } | null>(null);
+  /** A start of this dialog's own runs: Create Session, Connect, Create Scratch Session or a tab's. */
+  const busyHere = () => pending() || connecting() || scratching() || startingTab() !== null;
+  /** Any start runs, this dialog's or one elsewhere in the page (an extension's page): nothing else may start. */
+  const anyBusy = () => busyHere() || startBusy();
   /** The shown extension tab's main button, or null on Sova's own tabs. */
   const extPrimary = (): PrimaryState | null => {
     const t = extTab();
@@ -195,7 +217,7 @@ export function NewSessionDialog(props: {
 
   /** Projects are this host's: the Project tab is offered only while the Host is the one serving the page. */
   const tabs = createMemo(() => tabsForHost(host(), extTabs()));
-  onMount(() => (field ?? tabEls[tabs().findIndex((t) => t.id === where())])?.focus());
+  onMount(() => (field ?? tabEls.get(where()))?.focus());
 
   // This host's projects: the Project tab lists them, and This Computer starts a folder in one as that project's
   //. Fetched once this host's Project or This Computer tab shows.
@@ -276,12 +298,13 @@ export function NewSessionDialog(props: {
     setPicking(false);
   };
 
-  /** The chosen host's name, for the title and the hint. */
-  const hostName = () => {
-    const h = host();
+  /** A host's name (null: this computer). */
+  const nameOfHost = (h: string | null) => {
     const p = h ? meshPeers().find((x) => x.id === h) : undefined;
-    return p ? p.label || p.id : selfLabel();
+    return p ? p.label || p.id : h ?? selfLabel();
   };
+  /** The chosen host's name, for the title and the hint. */
+  const hostName = () => nameOfHost(host());
   /** Peers that can't take a session now, said once under the field (an option can't carry a reason). */
   const unavailableNote = () => {
     const out = meshPeers().map(peerUnavailable).filter((x): x is string => !!x);
@@ -337,10 +360,14 @@ export function NewSessionDialog(props: {
     const t = extTab();
     if (t) {
       const p = extPrimary();
-      if (!pending() && !connecting() && !scratching() && p?.enabled && !p.busy) postTo(t.id, { type: NS_PRIMARY_PRESSED });
+      if (!anyBusy() && p?.enabled && !p.busy) postTo(t.id, { type: NS_PRIMARY_PRESSED });
       return;
     }
-    if (pending() || connecting() || scratching() || !ready()) return;
+    if (anyBusy() || !ready()) return;
+    // One start at a time in the whole page (lib/start-session-sova startLock).
+    await startLock.run(create);
+  };
+  const create = async () => {
     setPending(true);
     setFieldError(null);
     setFailed(false);
@@ -377,61 +404,87 @@ export function NewSessionDialog(props: {
   /** Create Scratch Session (§app.session-list/scratch): this host's own, in an empty folder of Sova's; it ignores the tab,
       the Folder field and its project, so it needs nothing chosen. Opens the new session as Create Session does. */
   const scratch = async () => {
-    if (scratching() || pending() || connecting() || host() !== null) return;
-    setScratching(true);
-    setScratchError(null);
-    setFailed(false);
-    try {
-      props.onCreated(await createScratchSession());
-    } catch (err) {
-      setScratchError((err as Error).message || "Unknown error.");
-      setScratching(false);
-    }
+    if (anyBusy() || host() !== null) return;
+    await startLock.run(async () => {
+      setScratching(true);
+      setScratchError(null);
+      setFailed(false);
+      try {
+        props.onCreated(await createScratchSession());
+      } catch (err) {
+        setScratchError((err as Error).message || "Unknown error.");
+        setScratching(false);
+      }
+    });
   };
 
   /** Starts the connection agent and hands the user straight into it, like a created session. */
   const connect = async () => {
-    if (connecting() || pending()) return;
-    setConnecting(true);
-    setConnectError(null);
-    try {
-      const h = host();
-      const s = await connectTarget(h);
-      if (h) noteHost(s.path, h);
-      props.onCreated(s);
-    } catch (err) {
-      setConnectError((err as Error).message || "Unknown error.");
-      setConnecting(false);
-    }
+    if (anyBusy()) return;
+    await startLock.run(async () => {
+      setConnecting(true);
+      setConnectError(null);
+      try {
+        const h = host();
+        const s = await connectTarget(h);
+        if (h) noteHost(s.path, h);
+        props.onCreated(s);
+      } catch (err) {
+        setConnectError((err as Error).message || "Unknown error.");
+        setConnecting(false);
+      }
+    });
   };
 
   const switchTo = (w: Where) => {
     if (w === where()) return;
     const t = extTab(w);
     if (t && extBlocked(t)) return;
-    // A tab that names a host sets the Host to it and holds it there while it is shown; a built-in tab gives back the
-    // Host it replaced, unless the person picked one by hand meanwhile.
-    const next = hostForTab({ host: host(), hold: hostHold }, { ext: !!t, host: t && t.host !== meshState()?.self.id ? t.host : null });
+    // A tab that names a host (this computer's own id included) sets the Host to it and holds it there while it is
+    // shown; a built-in tab gives back the Host it replaced, unless the person picked one by hand meanwhile.
+    const holds = t ? tabHolds(t, selfId()) : undefined;
+    const next = hostForTab({ host: host(), hold: hostHold }, { ext: !!t, host: holds ?? null, holds: holds !== undefined });
     hostHold = next.hold;
     if (next.host !== host()) chooseHost(next.host);
     if (t && !mounted().includes(t.id)) setMounted([...mounted(), t.id]);
     setWhere(t ? w : whereForHost(w, host(), extTabs()));
     setPicking(false);
     setFieldError(null);
-    setExtError(null);
   };
 
-  /** A tab asked Sova to create its session: created as This Computer and Remote do, then opened. */
+  /** The frame's ack of its ok answer, by tab: the start waiting on it. */
+  const ackWaiters = new Map<ExtTabId, (id: string | undefined) => void>();
+  /**
+   * A tab asked Sova to create its session: created as This Computer and Remote do. Its answer goes to the frame, and on
+   * success the dialog shows Opening… until the frame acks it (at most START_ACK_TIMEOUT_MS), then closes and opens it.
+   */
   const startFromTab = async (id: ExtTabId, req: StartRequest) => {
-    if (pending() || connecting() || scratching() || sovaStart.busy()) return postTo(id, startResultMessage(BUSY_RESULT, req.id));
-    setPending(true);
-    setExtError(null);
+    if (busyHere() || sovaStart.busy()) return postTo(id, startResultMessage(BUSY_RESULT, req.id));
+    const { [id]: _, ...rest } = extErrors();
+    setExtErrors(rest);
     setFailed(false);
-    const r = await sovaStart.run(req, startFallbackHost(extTabs().find((t) => t.id === id), host()));
-    postTo(id, startResultMessage(r, req.id));
-    if (r.ok) return props.onCreated(r.session);
-    setExtError(r.error);
-    setPending(false);
+    setStartingTab({ id, phase: "creating" });
+    const r = await sovaStart.run(req, startFallbackHost(extTabs().find((t) => t.id === id), host()), async (r) => {
+      if (closed.signal.aborted) return;
+      if (!r.ok) return void postTo(id, startResultMessage(r, req.id));
+      setStartingTab({ id, phase: "opening" });
+      // Listening before the answer goes, so even an ack sent at once counts.
+      const acked = waitForStartAck(
+        (onAck) => {
+          ackWaiters.set(id, onAck);
+          return () => ackWaiters.delete(id);
+        },
+        req.id,
+        { signal: closed.signal },
+      );
+      postTo(id, startResultMessage(r, req.id));
+      await acked;
+      if (!closed.signal.aborted) props.onCreated(r.session);
+    });
+    if (closed.signal.aborted || r.ok) return;
+    if (r === BUSY_RESULT) postTo(id, startResultMessage(r, req.id));
+    setExtErrors({ ...extErrors(), [id]: r.error });
+    setStartingTab(null);
   };
   const onFrameMessage = (event: MessageEvent) => {
     const frames = new Map<unknown, ExtTabId>();
@@ -447,17 +500,26 @@ export function NewSessionDialog(props: {
     }
     switch (m.kind) {
       case "size":
+        // A hidden frame measures nothing (a ResizeObserver says 0): its last height stands until it shows and says again.
+        if (where() !== r.tab) return;
         return setFrameHeights({ ...frameHeights(), [r.tab]: clampFrameHeight(m.height, Math.floor(window.innerHeight * EXT_FRAME_ROOM)) });
       case "primary":
         return setPrimaries({ ...primaries(), [r.tab]: m.state });
       case "start":
         return void startFromTab(r.tab, m.request);
+      case "ack":
+        return ackWaiters.get(r.tab)?.(m.id);
     }
   };
   window.addEventListener("message", onFrameMessage);
   onCleanup(() => window.removeEventListener("message", onFrameMessage));
-  /** What a tab is told of where it is: on its load, and again whenever the Host changes. */
-  const contextFor = (t: NsExtTab) => ({ type: NS_CONTEXT, contract: EXTENSION_CONTRACT, extension: t.extension, host: host(), hostLabel: hostName() });
+  /** What a tab is told of where it is: on its load, and again whenever the Host changes. A tab that holds the Host is
+      told its own host, which is where its start goes whatever the dialog shows while it is hidden. */
+  const contextFor = (t: NsExtTab) => {
+    const held = tabHolds(t, selfId());
+    const h = held === undefined ? host() : held;
+    return { type: NS_CONTEXT, contract: EXTENSION_CONTRACT, extension: t.extension, host: h, hostLabel: nameOfHost(h) };
+  };
   createEffect(() => {
     host();
     for (const id of mounted()) {
@@ -465,8 +527,38 @@ export function NewSessionDialog(props: {
       if (t) postTo(id, contextFor(t));
     }
   });
-  const onTabKey = (e: KeyboardEvent, i: number) => {
+  /** A frame's load: its context, and Esc pressed inside it closes the dialog as it does outside (keys never cross the
+      frame's edge), unless the page took the key itself (preventDefault). Each load is a new window to listen on. */
+  const frameKeyOff = new Map<ExtTabId, () => void>();
+  const onFrameLoad = (t: NsExtTab) => {
+    postTo(t.id, contextFor(t));
+    frameKeyOff.get(t.id)?.();
+    frameKeyOff.delete(t.id);
+    try {
+      const w = frameEls.get(t.id)?.contentWindow;
+      if (!w) return;
+      const onKey = (e: KeyboardEvent) => {
+        if (e.key === "Escape" && !e.defaultPrevented) cancel();
+      };
+      w.addEventListener("keydown", onKey);
+      frameKeyOff.set(t.id, () => {
+        try {
+          w.removeEventListener("keydown", onKey);
+        } catch {
+          // gone
+        }
+      });
+    } catch {
+      // not ours to read (it navigated away from Sova's origin): Esc there stays its own
+    }
+  };
+  onCleanup(() => {
+    for (const off of frameKeyOff.values()) off();
+  });
+  const onTabKey = (e: KeyboardEvent, from: Where) => {
     const shown = tabs();
+    const i = shown.findIndex((t) => t.id === from);
+    if (i < 0) return;
     const last = shown.length - 1;
     const next =
       e.key === "ArrowRight" ? (i === last ? 0 : i + 1) : e.key === "ArrowLeft" ? (i === 0 ? last : i - 1) : e.key === "Home" ? 0 : e.key === "End" ? last : -1;
@@ -480,11 +572,24 @@ export function NewSessionDialog(props: {
       if (!t || !extBlocked(t)) break;
       at = (at + step + shown.length) % shown.length;
     }
-    switchTo(shown[at]!.id);
-    tabEls[at]?.focus();
+    const id = shown[at]!.id;
+    switchTo(id);
+    // By id: the switch may have added or dropped the Project tab before it.
+    tabEls.get(id)?.focus();
   };
 
-  const cancel = () => !pending() && !connecting() && !scratching() && props.onCancel();
+  const cancel = () => !busyHere() && props.onCancel();
+  /** What the foot says while a start runs that the shown tab doesn't show itself. */
+  const startNote = () => {
+    const s = startingTab();
+    if (s) return s.id === where() ? null : `${extTabs().find((t) => t.id === s.id)?.label ?? "An extension"} is creating a session…`;
+    return startBusy() && !busyHere() ? "Another session is still starting." : null;
+  };
+  /** Each tab that can't be chosen now, with its reason (also its button's description). */
+  const blockedTabs = createMemo(() => extTabs().flatMap((t) => {
+    const why = extBlocked(t);
+    return why ? [{ id: t.id, text: `${t.label}: ${why}` }] : [];
+  }));
 
   /** Enter/Space picks a row of a listbox; double-click picks it and submits. */
   const rowKeys = (e: KeyboardEvent, act: () => void) => {
@@ -503,7 +608,9 @@ export function NewSessionDialog(props: {
         aria-modal="true"
         aria-labelledby="ns-title"
         ref={(el) => trapFocus(el)}
+        onPointerDown={() => (touched = true)}
         onKeyDown={(e) => {
+          touched = true;
           if (e.key === "Escape") cancel();
         }}
       >
@@ -527,7 +634,7 @@ export function NewSessionDialog(props: {
                 Host
               </label>
               <div class="select-wrap">
-                <select class="select" id="ns-host" aria-describedby="ns-host-hint" disabled={pending() || connecting() || !!heldBy()} onChange={(e) => {
+                <select class="select" id="ns-host" aria-describedby="ns-host-hint" disabled={anyBusy() || !!heldBy()} onChange={(e) => {
                     hostHold = hostByHand(e.currentTarget.value || null).hold;
                     chooseHost(e.currentTarget.value || null);
                   }}>
@@ -557,20 +664,20 @@ export function NewSessionDialog(props: {
           {/* flex: none — .tabs scrolls sideways, so in the scrolling modal body it would otherwise shrink to nothing. */}
           <div class="tabs ns-tabs" role="tablist" aria-label="Where pi runs" style={{ flex: "none" }}>
             <For each={tabs()}>
-              {(t, i) => (
+              {(t) => (
                 <button
                   type="button"
                   role="tab"
                   class={where() === t.id ? "tab tab-active" : "tab"}
                   id={`ns-tab-${t.id.replace(":", "-")}`}
                   aria-disabled={extTab(t.id) && extBlocked(extTab(t.id)!) ? "true" : undefined}
-                  title={(extTab(t.id) && extBlocked(extTab(t.id)!)) || undefined}
+                  aria-describedby={extTab(t.id) && extBlocked(extTab(t.id)!) ? `ns-tab-why-${t.id.replace(":", "-")}` : undefined}
                   aria-selected={where() === t.id ? "true" : "false"}
                   aria-controls="ns-tabpanel"
                   tabindex={where() === t.id ? 0 : -1}
-                  ref={(el) => (tabEls[i()] = el)}
+                  ref={(el) => tabEls.set(t.id, el)}
                   onClick={() => switchTo(t.id)}
-                  onKeyDown={(e) => onTabKey(e, i())}
+                  onKeyDown={(e) => onTabKey(e, t.id)}
                 >
                   <Icon name={t.icon as IconName} small />
                   {/* With peers, "this computer" could be any of them: the tab names the host. */}
@@ -579,6 +686,18 @@ export function NewSessionDialog(props: {
               )}
             </For>
           </div>
+          {/* Why a tab can't be chosen, said where touch and keyboard reach it too, not only in a tooltip. */}
+          <Show when={blockedTabs().length > 0}>
+            <div class="ns-tab-why">
+              <For each={blockedTabs()}>
+                {(b) => (
+                  <span class="field-hint" id={`ns-tab-why-${b.id.replace(":", "-")}`}>
+                    {b.text}
+                  </span>
+                )}
+              </For>
+            </div>
+          </Show>
           <div class="stack" role="tabpanel" id="ns-tabpanel" aria-labelledby={`ns-tab-${where().replace(":", "-")}`}>
             {/* Each extension's tab: its own page, same origin and not sandboxed, the trust of its page (§app.extensions/trust).
                 Loaded the first time it is chosen, kept while the dialog is open, so switching tabs keeps its state. */}
@@ -590,14 +709,16 @@ export function NewSessionDialog(props: {
                   src={extFrameSrc(t.extension, t.route)}
                   title={t.label}
                   style={{ height: `${frameHeights()[t.id] ?? NS_FRAME_HEIGHT_START}px`, display: where() === t.id ? undefined : "none" }}
-                  onLoad={() => postTo(t.id, contextFor(t))}
+                  onLoad={() => onFrameLoad(t)}
                 />
               )}
             </For>
-            <Show when={extTab() && extError()}>
-              <span class="field-error" role="alert">
-                {extError()}
-              </span>
+            <Show when={extTab() && extErrors()[extTab()!.id]}>
+              {(msg) => (
+                <span class="field-error" role="alert">
+                  {msg()}
+                </span>
+              )}
             </Show>
             {/* A coding session of a project, started in its root: nothing here names anything, the conversation names
                 its worktree later. */}
@@ -919,7 +1040,7 @@ export function NewSessionDialog(props: {
                     type="button"
                     class="button"
                     aria-describedby="ns-connect-hint"
-                    aria-disabled={connecting() || pending() ? "true" : undefined}
+                    aria-disabled={anyBusy() ? "true" : undefined}
                     onClick={connect}
                   >
                     <Icon name="plus" />
@@ -934,22 +1055,29 @@ export function NewSessionDialog(props: {
           <Show
             when={extPrimary()}
             fallback={
-              <button type="submit" form="ns-form" class="button button-primary" aria-disabled={pending() || connecting() || scratching() || !ready() ? "true" : undefined}>
+              <button type="submit" form="ns-form" class="button button-primary" aria-disabled={anyBusy() || !ready() ? "true" : undefined}>
                 {pending() ? "Creating…" : "Create Session"}
               </button>
             }
           >
-            {(p) => (
-              <button
-                type="submit"
-                form="ns-form"
-                class="button button-primary"
-                aria-disabled={pending() || connecting() || scratching() || !p().enabled || p().busy ? "true" : undefined}
-                aria-busy={pending() || p().busy ? "true" : undefined}
-              >
-                {pending() ? "Creating…" : (p().label ?? "Create Session")}
-              </button>
-            )}
+            {(p) => {
+              /** This tab's own start: creating it, then opening it once the frame has its answer. */
+              const mine = () => {
+                const s = startingTab();
+                return s && s.id === where() ? s.phase : null;
+              };
+              return (
+                <button
+                  type="submit"
+                  form="ns-form"
+                  class="button button-primary"
+                  aria-disabled={anyBusy() || !p().enabled || p().busy ? "true" : undefined}
+                  aria-busy={mine() || p().busy ? "true" : undefined}
+                >
+                  {mine() === "opening" ? "Opening…" : mine() === "creating" ? "Creating…" : (p().label ?? "Create Session")}
+                </button>
+              );
+            }}
           </Show>
           {/* Neutral, beside the primary: a throwaway chat in an empty folder of Sova's own, whatever Sova's own tabs
               hold. This host's only, so another Host drops it; an extension's tab drops it too. */}
@@ -958,11 +1086,18 @@ export function NewSessionDialog(props: {
               type="button"
               class="button"
               title="Starts in an empty folder of its own. Delete it when you're done."
-              aria-disabled={scratching() || pending() || connecting() ? "true" : undefined}
+              aria-disabled={anyBusy() ? "true" : undefined}
               onClick={() => void scratch()}
             >
               {scratching() ? "Creating…" : "Create Scratch Session"}
             </button>
+          </Show>
+          <Show when={startNote()}>
+            {(note) => (
+              <span class="field-hint" role="status">
+                {note()}
+              </span>
+            )}
           </Show>
           <span class="modal-spacer" />
           <button type="button" class="button button-ghost" onClick={cancel}>

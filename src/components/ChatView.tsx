@@ -50,6 +50,7 @@ import { PairedLines } from "./PairedLines";
 import { createLimits } from "../lib/mode-menu";
 import { sandboxOffMissing, sandboxStateOf, type SandboxState } from "../lib/sandbox";
 import { ApiError, createScratchSession, createSession, fetchPlaybooks, playbookRunsApi, approveSchedule, forkSession, getAlignTriage, getChatClaudeAccounts, getOverseerAutonomy, getSubagentProfiles, revokeOverseerPermit, revokeSchedule, setSandbox, setSessionArchived, wsUrl } from "../lib/api";
+import { lockedStart } from "../lib/start-session-sova";
 import { pollReads } from "../lib/request-gate";
 import { adversarialReview, NO_REVIEWER, reviewRequestMessage } from "../lib/align-review";
 import type { MemoryStatus, OverseerAutonomy, ScheduleInfo, V1EventFrame, V2EventFrame } from "../../shared/protocol";
@@ -703,7 +704,8 @@ export function ChatView(props: {
     let made: { path: string; cwd: string } | null = null;
     try {
       if (!where) throw new Error("this chat's folder isn't known yet");
-      made = "scratch" in where ? await createScratchSession(host) : await createSession(where.cwd, host);
+      // One session start at a time in the page (lib/start-session-sova).
+      made = await lockedStart(() => ("scratch" in where ? createScratchSession(host) : createSession(where.cwd, host)));
       const run = await playbookRunsApi(host).open({ playbook: { source: playbook.source, id: playbook.id }, cwd: made.cwd, path: made.path, ...(text ? { text } : {}) });
       openCardOnArrival(made.path, run.id);
       announce(`${run.playbook.title} opened in a new chat: this chat already runs ${held.title}.`);

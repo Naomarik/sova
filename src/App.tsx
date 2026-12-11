@@ -107,7 +107,7 @@ import { SidebarResizer } from "./components/SidebarResizer";
 import { GlobalRegions, Icon } from "./components/ui";
 import { ExtensionsContext } from "./lib/reply-place";
 import { setExtensionListRefresh } from "./lib/extensions-settings";
-import { sovaStart } from "./lib/start-session-sova";
+import { lockedStart, sovaStart } from "./lib/start-session-sova";
 import { createListPlace, ListPlaceContext } from "./lib/list-place";
 import { onLabelsAsk } from "./lib/labels-ask";
 
@@ -1248,7 +1248,7 @@ export function App() {
   const startNewFrom = async (source: string): Promise<string | null> => {
     const s = summary();
     // "/new" in a scratch session: another scratch session; the source stays as it is (lib/new-session).
-    const scratch = await newFromScratch(s, { create: createScratchSession }, { adopt: adoptCreated, toast });
+    const scratch = await newFromScratch(s, { create: () => lockedStart(createScratchSession) }, { adopt: adoptCreated, toast });
     if (scratch !== undefined) return scratch;
     const cwd = newSessionCwd(s, list() ?? []);
     if (!cwd) {
@@ -1723,7 +1723,7 @@ export function App() {
                       setNewSessionExt(tab ? id : null);
                       setCreating(true);
                     }}
-                    onStartSession={(req) => sovaStart.run(req, null)}
+                    onStartSession={(req, settle) => sovaStart.run(req, null, settle)}
                     onRoute={(sub) => {
                       // The extension navigated inside itself: the page URL follows, so a reload or
                       // a copied link comes back to the same place. replaceState: no history entry,

@@ -1,5 +1,5 @@
 import type { SessionSummary } from "../../shared/protocol";
-import { parseStartSession, START_SESSION, type StartRefusal, type StartRequest } from "./start-session";
+import { parseStartAck, parseStartSession, START_SESSION, START_SESSION_ACK, type StartRefusal, type StartRequest } from "./start-session";
 
 // The extension route: `#/ext/<id>` shows the installed extension `<id>` in the main pane, its UI
 // iframed from `/ext/<id>/` (served and proxied by server/extensions.ts), and `#/ext/<id>/<sub>`
@@ -86,6 +86,7 @@ export type ExtMessage =
   | { kind: "open-session"; session: SessionSummary }
   | { kind: "open-new-session"; tab: boolean }
   | { kind: "start-session"; request: StartRequest }
+  | { kind: "start-ack"; id: string | undefined }
   | { kind: "maximize" }
   | { kind: "restore" }
   | { kind: "route"; hash: string };
@@ -113,6 +114,10 @@ export function parseExtMessage(
     case START_SESSION: {
       const r = parseStartSession(data as Record<string, unknown>);
       return "error" in r ? r : { kind: "start-session", request: r };
+    }
+    case START_SESSION_ACK: {
+      const a = parseStartAck(data as Record<string, unknown>);
+      return a ? { kind: "start-ack", id: a.id } : { error: `${START_SESSION_ACK}: id must be the request's id` };
     }
     case MAXIMIZE:
       return { kind: "maximize" };

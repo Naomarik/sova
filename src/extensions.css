@@ -74,10 +74,11 @@
   background: var(--color-bg);
 }
 
+/* An extension's tab whose host can't take a session now: in the strip, not pickable, its reason said under it. */
+.ns-tabs .tab[aria-disabled="true"] { opacity: .42; cursor: not-allowed; }
+.ns-tab-why { display: flex; flex-direction: column; gap: var(--space-1); }
 /* An extension's tab in New Session (§app.new-session-dialog/extension-tab): its own page, as tall as it
    asks within the room the dialog gives it (the height is set inline), never shrunk by the body's flex. */
-/* An extension's tab whose host can't take a session now: in the strip, not pickable, its reason in title. */
-.ns-tabs .tab[aria-disabled="true"] { opacity: .42; cursor: not-allowed; }
 .ns-ext-frame {
   flex: none;
   width: 100%;

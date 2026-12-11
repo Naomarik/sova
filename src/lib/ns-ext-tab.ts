@@ -8,8 +8,11 @@
  */
 import type { ExtensionInfo } from "../../shared/protocol";
 import { offersPlace, screenPath } from "../../shared/extension-offers";
-import { readCappedJson, SLOT_TIMEOUT_MS } from "./reply-slot";
-import { parseStartSession, START_SESSION, type StartRefusal, type StartRequest } from "./start-session";
+import { PEER_ID_RE } from "../../shared/mesh-id";
+import { createSignal } from "solid-js";
+import { createSlotPolicy, readCappedJson, SLOT_TIMEOUT_MS, type SlotPolicy, type SlotStorage } from "./reply-slot";
+import { isIconName } from "./icon-names";
+import { parseStartAck, parseStartSession, START_SESSION, START_SESSION_ACK, type StartRefusal, type StartRequest } from "./start-session";
 
 export const NS_TAB_LABEL_MAX = 24;
 export const NS_TAB_ANSWER_MAX_BYTES = 16 * 1024;
@@ -21,7 +24,6 @@ export const NS_FRAME_HEIGHT_MIN = 120;
     `>`, quotes, `&`, backticks or controls. */
 const PLAIN = /^[\p{L}\p{N} .,:;!?()/+#%_…-]+$/u;
 const ICON_RE = /^[a-z0-9-]{1,32}$/;
-const PEER_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 /** An extension's own route, after its `#/` (the page's alphabet, src/lib/ext-route.ts). */
 const ROUTE_RE = /^[A-Za-z0-9._~:%/-]*$/;
 
@@ -34,7 +36,7 @@ export interface NsExtTab {
   id: ExtTabId;
   extension: string;
   label: string;
-  /** A name in Sova's icon set (`/icons/<icon>.svg`). */
+  /** A name in Sova's icon set (`/icons/<icon>.svg`); one Sova doesn't have gives the extension's own icon. */
   icon: string;
   /** The linked computer the tab works on, or null: whatever Host is chosen. */
   host: string | null;
@@ -57,9 +59,9 @@ export function validateTabAnswer(raw: unknown, ext: Pick<ExtensionInfo, "id" | 
   if (icon !== undefined && !(typeof icon === "string" && ICON_RE.test(icon))) return no;
   if (host !== undefined && host !== null && !(typeof host === "string" && PEER_ID_RE.test(host))) return no;
   if (route !== undefined && route !== null && !(typeof route === "string" && ROUTE_RE.test(route))) return no;
-  const own = ext.icon && ICON_RE.test(ext.icon) ? ext.icon : "sliders";
+  const own = ext.icon && isIconName(ext.icon) ? ext.icon : "sliders";
   return {
-    tab: { id: extTabId(ext.id), extension: ext.id, label, icon: (icon as string | undefined) ?? own, host: (host as string | null | undefined) ?? null, route: (route as string | null | undefined) || null },
+    tab: { id: extTabId(ext.id), extension: ext.id, label, icon: typeof icon === "string" && isIconName(icon) ? icon : own, host: (host as string | null | undefined) ?? null, route: (route as string | null | undefined) || null },
     bad: false,
   };
 }
@@ -68,22 +70,51 @@ export function validateTabAnswer(raw: unknown, ext: Pick<ExtensionInfo, "id" | 
 export const newSessionTabExtensions = (list: readonly ExtensionInfo[] | undefined): ExtensionInfo[] =>
   (list ?? []).filter((e) => e.status === "ok" && e.page !== false && !e.changed && offersPlace(e.offers, "new-session"));
 
+/** The off switch's own key, so hiding a tab never hides what the extension adds anywhere else. */
+export const NS_TAB_OFF_KEY = "sova.ns-tab-place.off";
+
+const storage = (): SlotStorage | null => {
+  try {
+    return typeof localStorage === "undefined" ? null : localStorage;
+  } catch {
+    return null;
+  }
+};
+
+/** The user's switch (Hide in New Session on the extension's page) and Sova's mute for the place, shared by the page:
+    an off or muted extension isn't asked; MUTE_AFTER bad, failed or late answers in a row mute it until the page reloads. */
+export const nsTabPolicy = createSlotPolicy(storage(), NS_TAB_OFF_KEY);
+const [nsTabPolicyVersion, setNsTabPolicyVersion] = createSignal(0);
+nsTabPolicy.subscribe(() => setNsTabPolicyVersion((v) => v + 1));
+/** The user turned this extension's New Session tab off, reactive. */
+export const nsTabOff = (id: string): boolean => (nsTabPolicyVersion(), nsTabPolicy.isOff(id));
+/** Sova muted its New Session tab until the page reloads, reactive. */
+export const nsTabMuted = (id: string): boolean => (nsTabPolicyVersion(), nsTabPolicy.isMuted(id));
+
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
 /**
- * Asks each extension once, all at the same time, each bounded by the slot time limit; answers in the
- * list's (manifest) order, at most one tab each. A bad, late or failed answer is no tab, warned once.
+ * Asks each extension once, all at the same time, each bounded by the slot time limit; at most one tab each. `onTab`
+ * gets each tab as its answer arrives, so one slow extension never holds the others back; the result lists them in
+ * that same order. A bad, late or failed answer is no tab, warned once and counted against the extension (`policy`);
+ * one the person turned off, or Sova muted, isn't asked. Once `signal` aborts, every ask stops and nothing more is told.
  */
 export async function askNewSessionTabs(
   list: readonly ExtensionInfo[] | undefined,
-  opts: { fetch?: Fetch; timeoutMs?: number; warn?: (msg: string) => void } = {},
+  opts: { fetch?: Fetch; timeoutMs?: number; warn?: (msg: string) => void; policy?: SlotPolicy; onTab?: (tab: NsExtTab) => void; signal?: AbortSignal } = {},
 ): Promise<NsExtTab[]> {
   const fetch: Fetch = opts.fetch ?? ((url, init) => globalThis.fetch(url, init));
   const timeoutMs = opts.timeoutMs ?? SLOT_TIMEOUT_MS;
   const warn = opts.warn ?? warnOnce;
-  const asked = newSessionTabExtensions(list).map(async (ext) => {
+  const policy = opts.policy ?? nsTabPolicy;
+  const stopped = () => opts.signal?.aborted === true;
+  const got: NsExtTab[] = [];
+  const asked = newSessionTabExtensions(list).filter((ext) => !policy.isOff(ext.id) && !policy.isMuted(ext.id)).map(async (ext) => {
+    if (stopped()) return;
     const ac = new AbortController();
     const timer = setTimeout(() => ac.abort(), timeoutMs);
+    const stop = () => ac.abort();
+    opts.signal?.addEventListener("abort", stop, { once: true });
     // The time limit holds even for an answer that never heeds the abort.
     const late = new Promise<never>((_, fail) => ac.signal.addEventListener("abort", () => fail(new Error(`no answer in ${timeoutMs / 1000} s`)), { once: true }));
     try {
@@ -93,17 +124,24 @@ export async function askNewSessionTabs(
         ),
         late,
       ]);
+      if (stopped()) return;
       const v = validateTabAnswer(raw, ext);
+      policy.note(ext.id, !v.bad);
       if (v.bad) warn(`[ext ${ext.id}] New Session tab: its answer broke Sova's rules for it`);
-      return v.tab;
+      if (!v.tab) return;
+      got.push(v.tab);
+      opts.onTab?.(v.tab);
     } catch (err) {
+      if (stopped()) return;
+      policy.note(ext.id, false);
       warn(`[ext ${ext.id}] New Session tab: ${err instanceof Error ? err.message : String(err)}`);
-      return null;
     } finally {
       clearTimeout(timer);
+      opts.signal?.removeEventListener("abort", stop);
     }
   });
-  return (await Promise.all(asked)).filter((t): t is NsExtTab => !!t);
+  await Promise.all(asked);
+  return got;
 }
 
 const warned = new Set<string>();
@@ -112,6 +150,13 @@ function warnOnce(message: string): void {
   warned.add(message);
   console.warn(message);
 }
+
+/**
+ * The Host a tab holds the dialog at while it is shown: undefined when it names no host (the Host stays free), null
+ * when it names this computer's own id, else the linked computer's id.
+ */
+export const tabHolds = (tab: Pick<NsExtTab, "host">, selfId: string | null): string | null | undefined =>
+  tab.host === null ? undefined : tab.host === selfId ? null : tab.host;
 
 /**
  * Why a tab can't be chosen now, or null. A tab that names no host works anywhere; one that names a
@@ -146,7 +191,11 @@ export interface PrimaryState {
 /** Before the tab says anything, its button can't be pressed. */
 export const PRIMARY_START: PrimaryState = { label: null, enabled: false, busy: false };
 
-export type TabMessage = { kind: "size"; height: number } | { kind: "primary"; state: PrimaryState } | { kind: "start"; request: StartRequest };
+export type TabMessage =
+  | { kind: "size"; height: number }
+  | { kind: "primary"; state: PrimaryState }
+  | { kind: "start"; request: StartRequest }
+  | { kind: "ack"; id: string | undefined };
 /** A known message with bad fields: warned once; a start's (`start: true`) also gets its answer. */
 export type TabRefusal = { error: string } | StartRefusal;
 
@@ -178,6 +227,10 @@ export function parseTabMessage(
     case START_SESSION: {
       const r = parseStartSession(data);
       return { tab, message: "error" in r ? r : { kind: "start", request: r } };
+    }
+    case START_SESSION_ACK: {
+      const a = parseStartAck(data);
+      return { tab, message: a ? { kind: "ack", id: a.id } : { error: `${START_SESSION_ACK}: id must be the request's id` } };
     }
     default:
       return null;

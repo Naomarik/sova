@@ -195,7 +195,8 @@ host's sender secret never leaves it. The peer's own routes and refusals apply.
   refused before anything changes: "It waits on the operator's alignment answers; align stays on
   until they answer. Nothing was changed." (§app.project-overseer/coding-mode). Send a message to a
   session (below); archive and unarchive
-  (never permanent delete; below); rename; give a session an alias (§app.overseer/session-names); groups (create, move a session in, remove it); set a session's
+  (never permanent delete; below; never a scratch session, which only you delete: `sova_archive`
+  refuses one with that reason and changes nothing, §app.session-list/scratch); rename; give a session an alias (§app.overseer/session-names); groups (create, move a session in, remove it); set a session's
   model or mode; answer a hosted session's pending extension dialog; standing notes; navigate;
   ask with cards (`sova_card`, §app.overseer/confirm); the ideas backlog (`sova_idea`: file, grow, update, link and rename ideas, launch and
   message an idea's explorer); the user's todos (`sova_todo`: add, tick, untick, edit, remove, clear the

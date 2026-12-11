@@ -85,7 +85,8 @@ terminal has the session open, `new` makes a new one) and a `meshNeed`.
   `attention.dismiss`, `attention.undismiss`, `project.copies.running`, `usage.time`,
   `project.merge-queue.dry-run.start`, `project.merge-queue.dry-run.stop`, `project.merge-queue.fix`,
   `project.merge-queue.fix.new-chat`, `project.verb.merge.stop-try`, `settings.search.get`,
-  `settings.search.set`, `settings.search.local.start`, `project.verb.merge.add-set`.
+  `settings.search.set`, `settings.search.local.start`, `project.verb.merge.add-set`,
+  `session.scratch.create`, `session.scratch.delete`, `session.scratch.delete-all`.
   `project.verb.merge.add-set` is Land All and Land All in Order, the verb `merge.add-set`
   (§app.merge-queue/land-set), passing only on your own click (§app.access/your-click).
   `project.merge-queue.dry-run.start` is Run Dry Run and Run Dry Run Again, `project.merge-queue.dry-run.stop`

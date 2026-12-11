@@ -1,6 +1,9 @@
 # §app/session-list — Session list (sidebar)
 > Part of the Sova design spec · [overview](../design/overview.md)
 
+Scratch sessions, the throwaway chats you delete by hand, have a region of their own in it, Scratch,
+directly under Folders (§app.session-list/scratch).
+
 ## §app.session-list/anatomy — Anatomy
 
 ```html
@@ -54,7 +57,8 @@
          you. Then Recent (§app.session-list/recent), then the user's own groups (§app.session-list/groups).
          There is no Profiles region: a session that runs with a profile keeps its row where it lives,
          with its chat showing the profile and its facts line naming it when it isn't this
-         computer's default (§chat.profiles/after-first-message). All three omitted here for length. Then Automations and Projects (§app.projects/list), then Folders (below); then Organizations
+         computer's default (§chat.profiles/after-first-message). All three omitted here for length. Then Automations and Projects (§app.projects/list), then Folders (below); then Scratch, only
+         while it holds a session (§app.session-list/scratch); then Organizations
          (§app.session-list/organizations), then the Archive (§app.session-list/regions-top-and-archive). -->
     <details class="session-group" aria-labelledby="g-1" open>
       <summary class="session-group-head">
@@ -1073,7 +1077,7 @@ for.
 
 Recent is a **shortcut, not a place a session lives.** Every row in it is still in Folders, its project's block
 (a session in a project's folder, §app.projects/folder-sessions) or the Archive underneath, or, for a coding session the operator started in a project, among that
-project's Sessions in the Projects region (§app.projects/list) (organization sessions are never eligible), exactly as a grouped session keeps its row in its region (§app.session-list/groups):
+project's Sessions in the Projects region (§app.projects/list) (organization sessions are never eligible), or, for a scratch session, in Scratch (§app.session-list/scratch), exactly as a grouped session keeps its row in its region (§app.session-list/groups):
 nothing is moved, nothing is hidden, and closing the gap between two copies of one row is not
 something the user has to think about. It follows from that that Recent has **no actions of its
 own** — no drag target, no remove, no count control. Every gesture a row has, it has where it
@@ -1151,7 +1155,9 @@ Overseer's files and worker sessions: the Groups region never draws one, and the
 group tiles, the session pane's `Move into group`, the Overseer and the server
 (`POST /api/session-groups/assign`, 400) all refuse it with "Organization sessions stay with their
 project." — on the disabled control, as its reason, before the press (the Overseer says the
-server's reason in its reply). An assignment made before this rule is kept on the server and not
+server's reason in its reply). **Scratch sessions are never grouped** either
+(§app.session-list/scratch): the same controls are disabled with "Scratch sessions stay in
+Scratch.", and the server refuses the assignment with that sentence (409). An assignment made before this rule is kept on the server and not
 drawn; a group left holding only such sessions shows as empty. A group opened as a workspace
 (§workspace.groups/data) lists exactly the sessions its sidebar group draws, by the same rule
 (`groupMembersOf`).
@@ -1549,6 +1555,9 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   "Already archived.", and an external row the Archive already lists says "Already in the
   Archive." A drop on a disabled tile does nothing but say its reason, as a toast and through
   the polite region.
+- **A scratch row** (§app.session-list/scratch) has no Archive tile at all: a scratch session is
+  never archived, and the hint reads "Drop it on a group. Let go anywhere else to cancel." Its group tiles are disabled and the head's note says "Scratch sessions stay in
+  Scratch." once, as for an organization session.
 - **Dropping.** On a group, the row goes into it (`setSessionGroup`) with the group toasts: "Added
   to “{name}”." · "Moved to “{name}”." · "Removed from “{name}”.". On Archive, the row is archived:
   the row moves immediately while `POST /api/sessions/archive` is pending, then
@@ -1574,7 +1583,8 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   card still follows the pointer, since that is position rather than animation.
 
 **Accessibility.** Opening it announces "Moving “{title}”. Drop it on a group, Archive, New
-group, or Cancel." through the polite region. Escape cancels. Every tile carries its words, and
+group, or Cancel." through the polite region (for a scratch row, which has no Archive tile:
+"Moving “{title}”. Drop it on a group, New group, or Cancel."). Escape cancels. Every tile carries its words, and
 disabled tiles carry `aria-disabled` and their reason. The overlay is a pointer gesture: a
 keyboard files a session with the session pane's `Move into group`, which does the same change.
 
@@ -1638,6 +1648,10 @@ same toasts.
     disabled with the same words ("Can't archive: {reason}", "Already in the Archive."). On an
     archived session it reads **Unarchive** and does what Undo does: the row moves back at once,
     "Moved back to Folders." or "Moved back to {project}.".
+  - **A scratch session** (§app.session-list/scratch) has **Delete** in Archive's place. It deletes
+    the session at once, with no confirm and no Undo, and says "Deleted “{title}”." once the
+    server confirms. While its agent or a helper works it is disabled with "The agent is working.
+    Stop it first." Its Move to Group… is disabled with "Scratch sessions stay in Scratch."
 - **While it is open.** The menu stays on its session: a list refresh redraws its rows from the
   session as it is now, and closes the menu when the session has left the list.
 
@@ -1928,7 +1942,9 @@ a name that can't be saved is logged, and rebuilt again at the next listing.
   (`SessionSummary.overseer`, §app.overseer/identity-and-clear) is in no region, like a worker's own
   session. An organization session (`SessionSummary.org`) is in neither of these two whatever its
   `live`, `origin` or `archived`: it lives only in the Organizations region
-  (§app.session-list/organizations), between the top region and the Archive.
+  (§app.session-list/organizations), between the top region and the Archive. A scratch session
+  (`SessionSummary.scratch`, §app.session-list/scratch) is in neither either, archived or not: it
+  lives only in the Scratch region, directly under Folders.
 
 Both regions use exactly the same folder groups and rows described above. Each region groups by
 `cwd` independently, so one folder can appear in both. The Archive still lists a project's ended
@@ -2007,8 +2023,11 @@ active, Folders shows "· {folders with a hit} of {all its folders}" and the Arc
 {total}".
 
 **Empty top region.** With no query, the head stays ("Folders · 0") and the groups are
-replaced by `.sidebar-region-note`: "No sessions outside your projects. The archive below has the
-rest." The archive is also forced open (case 1 below).
+replaced by `.sidebar-region-note`, which names only the places below that hold a session: "No
+sessions outside your projects. The archive below has the rest." while the Archive shows; "No
+sessions outside your projects. Scratch below has the rest." when only Scratch (§app.session-list/scratch) does,
+since a scratch session is never in the Archive; "No sessions outside your projects." when neither
+does. The archive is also forced open (case 1 below).
 
 **Folders open/closed state.** Folders is a native `<details>`, **open by default**, like Projects:
 the whole summary row toggles it and the chevron rotates. A collapse is remembered for the tab in
@@ -2040,9 +2059,10 @@ key (prefix `t`, §app.session-list/content-rules).
   When the condition ends, it goes back to the stored choice. Case 2 never closes under the user
   while they're on that session, and never reopens over their collapse either.
 
-**Ordering.** Needs you, Recent, Groups, Automations, Projects, Folders, Organizations, Archive:
-the shortcut regions first, then Projects with Folders directly under it, then Organizations, and
-the Archive last. Inside each region, groups and rows are ordered by the rules above. A session moves between regions in place on refresh, for
+**Ordering.** Needs you, Recent, Groups, Automations, Projects, Folders, Scratch, Organizations,
+Archive: the shortcut regions first, then Projects with Folders directly under it, Scratch under
+Folders (only while it holds a session, §app.session-list/scratch), then Organizations, and the
+Archive last. Inside each region, groups and rows are ordered by the rules above. A session moves between regions in place on refresh, for
 example when its TUI closes and `live` becomes null. If it's the selected row, it keeps
 `aria-current`, and case 2 keeps the archive open unless the user collapsed it while on that
 session.
@@ -2051,7 +2071,10 @@ session.
 the top region doesn't keep every one of them forever.
 
 - **Where.** An Archive Session button, a small red trash icon (`trash.svg`) with no words, at the
-  right end of the Session tab's Path heading row (§app.subagents-pane/tabs), only on web sessions. Rows are links, so it can't live in them: a button inside `<a>` is invalid and
+  right end of the Session tab's Path heading row (§app.subagents-pane/tabs), only on web sessions.
+  On a scratch session the same button is **Delete Scratch Session** and deletes it instead
+  (§app.session-list/scratch): a scratch session is never archived, and the archive route refuses
+  one with its reason. Rows are links, so it can't live in them: a button inside `<a>` is invalid and
   splits the row's single target. Dragging a row to the drop overlay's Archive tile
   (§app.session-list/drop-overlay) does the same, with an `Undo` on its toast.
 - **What it does.** `POST /api/sessions/archive { path, archived }`, then a list refresh.
@@ -2133,6 +2156,11 @@ them reads the same predicate, so no surface can drift from the others. Three ki
 Worker sessions are left out of every region too (they are reached through their owner's row), and
 for the same reason: something other than the operator runs them.
 
+A **scratch session** (§app.session-list/scratch) is not special: it stays ordinary, so Needs you,
+Recent, the search and the overview's counts list it as before. Only its place differs: Folders,
+a project's block and the Archive with its date sections leave it out, and the Scratch region
+lists it instead. The Groups region never holds one.
+
 **The ordinary surfaces**, each of which leaves every special kind out:
 
 - the global **Needs you** region (§app.session-list/needs-you) and its spine door;
@@ -2155,7 +2183,8 @@ for the same reason: something other than the operator runs them.
   folders, `sova_list_folders`): never the Overseer's folder
   (`<stateRoot>/overseer/`), never an attached org's workspace dir, and never a folder only an org's
   own conversations (a hand-off, a project overseer) ran in. A project root is still offered once an
-  ordinary or coding session has run there: the operator codes there.
+  ordinary or coding session has run there: the operator codes there. Never a scratch session's
+  own folder (§app.session-list/scratch), and the dialog's prefill never takes one either.
 
 The rule is one predicate on the client, `isOrdinarySession` in `src/lib/regions.ts` (Recent widens it with `isOperatorBuild`, and the groups read their own rule, `canJoinGroup`: every
 main thread with no `org`; neither changes it): a main thread
@@ -2174,10 +2203,126 @@ A server or mesh peer that sends no `org` leaves the session ordinary, exactly a
 The toolbar's hidden count (`{n} sessions`, `{visible} of {total} sessions`) counts every session the pane
 draws once — org sessions included, the Overseer's never — so the number always matches the list.
 
+## §app.session-list/scratch — Scratch sessions: throwaway chats you delete by hand
+
+A **scratch session** is a chat for a quick question or a try-out. It doesn't belong to any folder
+of yours, never mixes with your real work, and when you're done with it you delete it outright. It
+is a session like any other while it runs (same composer, same model menu, same tools). It differs
+in four ways: where it runs, where it is listed, that it can never be archived, and how it goes.
+
+- **Starting one.** In the New Session dialog (§app/new-session-dialog), **Create Scratch
+  Session** sits beside Create Session as a second, neutral (not primary) button. It ignores the
+  Folder field and starts no project coding session, whatever folder is chosen. It is offered only
+  while the Host is this computer, and is not offered while another computer is chosen as host. The
+  session starts on the same default model as any new chat. Bare `/new` typed in a scratch session
+  starts another scratch session, in a fresh, empty folder, and leaves the first one untouched
+  (§chat.slash-commands/in-the-thread). The catalogue starts one too
+  (§app.session-commands/sessions-sweep): `POST /api/sessions` with `scratch: true`. Asking for a
+  scratch session on a remote target is refused (400): "A scratch session runs on this computer."
+  A new chat started from a scratch session is a scratch session too, in a fresh, empty folder of
+  its own: **Run Again** on its profile chip (§chat.profiles/after-first-message) and a playbook
+  picked into a new chat because this one already runs a playbook (§chat.playbooks/ways-in). The
+  server keeps to that whatever asks: `POST /api/sessions` with a `cwd` that is a scratch folder
+  starts a scratch session in a new folder, never an ordinary chat in a scratch folder.
+- **Its own empty folder.** A new scratch session always runs in a fresh, empty folder of Sova's
+  own, one per session, made when it is created under Sova's state folder
+  (`<stateRoot>/scratch/<uuid>/`). It never runs in the dialog's folder or in any folder of yours.
+  Sova never offers it back to you as a folder: not in the New Session dialog's prefill or Recent
+  folders (§app.session-list/ordinary-surfaces), and not as a project (§app.projects/registration).
+  A fork of a scratch session keeps its parent's folder, so the files the parent made are still
+  there. The folder is deleted with the last chat running in it: deleting one of two sessions that
+  share a folder never removes the other's, and a folder any other chat still names, scratch or
+  not, however its header spells the path, stays. Only a folder directly under the scratch folder is
+  ever removed; a scratch session whose header names any other folder (the scratch folder itself,
+  one inside a scratch folder, or a folder of yours) keeps that folder and everything in it.
+- **The mark.** A session is scratch from its creation to its deletion. The mark is set when it
+  is made and survives restarts. It is kept in Sova's own state, never in the conversation: in the
+  chat's home (`chat/meta.json`, §app.chat-homes/layout), or in the server-wide
+  `scratch-sessions.json` for a chat without one, and it travels on the wire as
+  `SessionSummary.scratch: true`. A scratch session never becomes a normal one, and a normal one
+  never becomes scratch: nothing offers either change (no Keep Session). A fork of a scratch session
+  is scratch too (§chat.session-fork/from-reply). Its helpers (workers and team members) belong to
+  it, and they go when it goes.
+- **Where it is listed: Scratch.** The sidebar has a region of its own, **Scratch · {n}** (n counts
+  its sessions), directly under Folders and above Organizations and the Archive
+  (§app.session-list/regions-top-and-archive). It is one flat list, with no folder sections, and the
+  most recently active session comes first (`lastActiveAt`, ties on `createdAt` then `id`, like
+  Recent). It is a native `<details>`, open by default and collapsible like Folders, using the same
+  head pattern (an `h2` inside the `<summary>`). A collapse is remembered for the tab, and the region
+  opens for a visit to one of its sessions, exactly as Folders does (`sessionStorage["sova:scratch-open"]`,
+  `"0"` collapsed). While a search is on it reads "Scratch · {hits} of {total}", and it is hidden
+  when it holds no session (or no hit). Collapsed, its head carries Busy's pulsing dot while an agent
+  works in one of its sessions, as the Folders head does. It has no door on the collapsed spine
+  and no Name {n} sessions button (§app.session-list/auto-titles): its head's only tool is
+  **Delete All…**. A scratch session is listed **only** there: never in Folders, never under a project,
+  never in the Archive or its date sections. Needs you, Recent and search still show it
+  (§app.session-list/ordinary-surfaces). The row (first on its meta line), and the open session's
+  head (before the TUI chip), carry a plain `Scratch` chip, a tag with no dot
+  (§app.session-list/chip), titled "A scratch session: delete it when you're done."
+- **Never archived.** A scratch session has no Archive anywhere. The Session tab's trash button
+  reads **Delete Scratch Session**. The row's menu (§app.session-list/row-menu) and the Agents
+  board's ⋯ menu (§app.insights/team-cards) show **Delete** where Archive would be. Dragging its row
+  shows no Archive tile (§app.session-list/drop-overlay). The open-failure banner offers no Archive
+  (§app.shell/the-open-failure-banner), and the profile chip has no Stop {Label}, which archives
+  (§chat.profiles/after-first-message). `POST /api/sessions/archive` refuses it
+  (409), and so does every other archiver, the Overseer's `sova_archive` (§app.overseer/tools)
+  included: "That is a scratch session: only you delete scratch sessions, and they are never
+  archived." As a safeguard, landing a branch and removing a worktree never archive a scratch
+  session, even one that somehow ran in that worktree.
+- **Not filed elsewhere.** Move to Group… is disabled on a scratch row, reading "Scratch sessions
+  stay in Scratch.", and the server refuses to put one in a group with the same sentence (409).
+  Transport (moving it to another computer) is not offered, and the server refuses it too (409):
+  "A scratch session stays on this computer." (§app.transport/start).
+- **Deleting one: one click, no confirm, no undo.** Delete (the Session tab's button, the row
+  menu, the board's ⋯) removes the session at once, through `POST /api/sessions/delete {path}`. It
+  removes everything Clean Up's delete of one session removes (the conversation, the chat's home
+  with its helpers' conversations and records, its draft, title, tags, group and the rest,
+  §app.chat-homes/lifetime), and what an ordinary chat loses when it is archived: the files holding
+  its shell-mode commands' whole output (§chat.shell-mode/lifecycle) and, for a chat without a home,
+  its shared folder. It also removes the scratch folder and Claude Code's own on-disk copies of that
+  chat's conversation and of its helpers' conversations. The folder goes only when no other chat
+  still runs in it (a fork shares its parent's). Those copies are only the files
+  named from this chat's own id and its helpers' ids (never another chat's), under the scratch
+  folder's project in every Claude login's config folder (the default one and each
+  `claude-accounts/<id>`). Nothing else in Claude Code's store is touched. It does not wait for the session to have been quiet for 2 minutes,
+  as Clean Up does. The chat's helpers are stopped first, and Delete waits for them before its home
+  goes; an idle helper never holds it up.
+  - **Said only once it's done.** The toast "Deleted “{title}”." shows only when the server's answer
+    names this session's id as deleted. Any other answer says "Couldn't delete “{title}”." with the
+    server's reason, or "The server didn't say it was deleted." If that session was open, the page
+    goes to the home page (`#/`). The row leaves the list at the server's `chat.removed` event.
+  - **Refused with its reason, never silently.** While the agent is mid-reply, or a helper of it
+    is working, Delete is disabled and says "The agent is working. Stop it first." (a press on the
+    disabled Session-tab button says it as a toast, since a phone has no hover). The server
+    refuses on its own (409), each time with its sentence: mid-reply, still starting (its process
+    not up yet, so nothing could close it), a helper working, a command from shell mode running, or a
+    helper still in use: "The agent is working. Stop it first."; open
+    in a terminal: "It is open in a terminal. Close it there first."; not a scratch session: "Only
+    scratch sessions can be deleted this way." The page shows that reason. A refusal never looks
+    like nothing happened.
+- **Deleting them all.** The Scratch head carries **Delete All…** (a quiet small button, like Clean
+  Up…), shown while this computer has a scratch session: a peer's scratch rows aren't counted,
+  since the route deletes only this computer's own. It opens an `alertdialog`, like Clean Up's
+  confirm (§app.session-list/archive-cleanup), with focus starting on Cancel and Escape cancelling.
+  The dialog names how many scratch sessions will go, says it can't be undone, and says how many
+  are still working and will stay; when all of them are, nothing can be deleted now and its
+  destructive button is disabled. Confirming sends
+  `POST /api/sessions/delete-scratch`, which deletes each scratch session the way Delete does and
+  skips each one it can't delete. Whether one is open in a terminal is read as each is reached, so a
+  session opened in a terminal while earlier ones were going is refused with that sentence and kept. The answer is `{deletedIds, refused: [{id, path, title, reason}]}`,
+  each reason one of Delete's sentences, and the page says both what went and what stayed. A mark
+  whose session file can't be found is skipped and kept, never cleared.
+- **Never automatic.** Only your Delete and Delete All remove a scratch session. No age, idle
+  time, restart or sweep deletes one on its own. Clean Up's sweeps by age and of empty sessions
+  (§app.session-list/archive-cleanup) are your own action and are unchanged: they may take a
+  scratch session like any other session, and then its scratch folder and Claude Code's copies (its
+  own and its helpers') go with it, as with Delete. Clean Up's one-session list offers only archived sessions, so it never
+  lists a scratch session.
+
 ## §app.session-list/organizations — Organizations
 
 The organizations' sessions, in one region of their own: the **last region before the Archive**, so
-the pane reads Needs you → Recent → Groups → Automations → Projects → Folders → **Organizations** → Archive. It is the only
+the pane reads Needs you → Recent → Groups → Automations → Projects → Folders → Scratch (§app.session-list/scratch) → **Organizations** → Archive. It is the only
 place in the pane that lists an organization session (§app.session-list/ordinary-surfaces): hand-offs
 and gathering sessions, offers, and the coding sessions a project started; each project's current
 overseer is not a row but an **eye on its project's heading**, and its cleared conversations are in
@@ -2517,7 +2662,7 @@ line while the group is open collapses it. The groups are organizations, user gr
 every list: Folders, inside an Archive day), the Projects region's projects, every
 Done (an organization project's three, and a Projects-region project's "{n} done"), and every
 Archive day. The region bands themselves (Needs you, Groups, Automations, Projects, Folders,
-Organizations, Archive) have no line, and neither do the labels that don't collapse: an org's
+Organizations, Archive, and Scratch, a flat list with no groups inside, §app.session-list/scratch) have no line, and neither do the labels that don't collapse: an org's
 project heading, Conversations, Conflicts to settle, Sessions, their state labels, and Other.
 
 - **Every line runs down from its head's chevron**, its centre on the chevron's centre (within
@@ -2611,7 +2756,10 @@ sessions in bulk. It uses `POST /api/sessions/cleanup` (`cleanupSessions` in `sr
   home is the safety copy of a chat that moved to another device (§app.transport/moved-row): it is
   left out silently too.
 - **Never an organization session in the picker** (§app.session-list/ordinary-surfaces): they are
-  never in the Archive, so the one-session list below never offers one.
+  never in the Archive, so the one-session list below never offers one. Nor a scratch session
+  (§app.session-list/scratch), which is never archived and is deleted with its own Delete. The
+  sweeps by age and of empty sessions treat a scratch session like any other, and deleting one
+  also removes its scratch folder and Claude Code's copies of its and its helpers' conversations.
 - **Hidden while searching.** Cleanup ignores the search, so a Clean Up… button under a
   filtered list would suggest it only acts on the matches.
 - **Flow.**
@@ -2744,6 +2892,9 @@ record whose transcript is gone.
   stay as they were.
 - **Which folder.** The same mapping as §app.session-list/cleanup-org-guard decides membership.
   Ordinary husks, and a folder no longer attached, are still deleted on archive.
+- **A scratch session is never archived**, husk or not (§app.session-list/scratch): `POST
+  /api/sessions/archive` refuses it with its reason and deletes nothing. It goes only by its own
+  Delete.
 - **Recorded tours.** Retaining the transcript on archive retains its tour pictures; the real deletion of an ordinary husk instead triggers the same source-link revocation, recording cancellation and settled artifact cleanup as other actual transcript deletions (§app.tours/storage). Independent destination-owned checked hand-off snapshots and installation-wide reusable site/account state survive. A later tour-cleanup failure does not reverse or misreport the actual husk deletion; missing-chat tour reads stay missing 404 while startup and periodic cleanup retry residual state. Permission, containment, symlink, header or index uncertainty can deny access but never alone authorize destructive tour cleanup; that requires confirmed owner absence or a concrete regular contained deletion marker.
 
 ## §app.session-list/search — Search

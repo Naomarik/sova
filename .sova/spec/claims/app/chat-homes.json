@@ -89,9 +89,9 @@
       "§chat.sandbox/shared-folder"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T01:51Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+      "by": "user",
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     },
     "code": [
       "server/chat-homes/records.ts",
@@ -124,7 +124,9 @@
       "server/chat-homes/root.ts",
       "server/state-file.ts",
       "server/chat-homes/records.test.ts",
-      "server/state-stores.test.ts"
+      "server/state-stores.test.ts",
+      "server/scratch-sessions.ts",
+      "server/sessions-index.ts"
     ]
   },
   "§app.chat-homes/lifetime": {
@@ -138,9 +140,9 @@
       "§app.session-list/archive-compression"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-26T02:17Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#794f40ca"
+      "by": "user",
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     },
     "code": [
       "server/sessions-index.ts",
@@ -150,7 +152,10 @@
       "server/memory/store.ts",
       "server/turn-outcomes.ts",
       "server/cleanup-moved-guard.test.ts",
-      "server/chat-homes/many-chats.test.ts"
+      "server/chat-homes/many-chats.test.ts",
+      "server/scratch-sessions.ts",
+      "server/scratch-delete.test.ts",
+      "server/index.ts"
     ]
   },
   "§app.chat-homes/location": {

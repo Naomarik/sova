@@ -1632,7 +1632,9 @@
       "server/overseer-profiles.ts",
       "server/session-profiles-runtime.test.ts",
       "server/default-start.ts",
-      "server/share/tunnel/account-token.test.ts"
+      "server/share/tunnel/account-token.test.ts",
+      "server/sessions-index.ts",
+      "server/scratch-delete.test.ts"
     ],
     "requires": [
       "§app.overseer/caps",
@@ -1643,9 +1645,9 @@
       "§chat.create-mode/per-chat-only"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "by": "user",
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     }
   },
   "§app.overseer/transcript-window": {

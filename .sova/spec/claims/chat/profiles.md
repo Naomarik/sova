@@ -421,7 +421,7 @@ Enforced in the tool, never by the prompt; each has a default and is editable pe
   and keeps {n} of {m} tools{ with Web off}."), what is added and removed, "Fixed when the first
   message was sent.", and, while the profile it came from still exists, **Run Again** (below) and
   **Manage Profiles** (Settings → Profiles), "Changes to When a Chat Starts reach new
-  sessions only." (where it read "Changes reach new sessions only." before), and for a live One at a time session **Stop {Label}**, which archives it. A
+  sessions only." (where it read "Changes reach new sessions only." before), and for a live One at a time session **Stop {Label}**, which archives it (never on a scratch session, which is never archived, §app.session-list/scratch). A
   project profile's chip title and the popover's name read "{label} · {project}". Default (no profile picked) shows no chip, and neither does a session before its first
   message (the picker is there instead). The chip and the info row name the profile the chat
   started on, whose tools and powers it keeps; a later switch of its Models part
@@ -443,7 +443,9 @@ Enforced in the tool, never by the prompt; each has a default and is editable pe
   row (§app.session-list/recent).
 - **Run Again** makes a new session in this session's folder with this profile picked and opens it
   on its empty screen, where the picker shows it
-  (§chat.profiles/picker). Nothing is sent. It is `POST /api/sessions` with `cwd` and `profile`. On a
+  (§chat.profiles/picker). Nothing is sent. It is `POST /api/sessions` with `cwd` and `profile`. From
+  a scratch session it makes a new scratch session in a fresh folder of its own instead, never a chat
+  in the scratch folder (`scratch: true` and `profile`; §app.session-list/scratch). On a
   One at a time profile that is live it answers with the picker's alert (§chat.profiles/singleton)
   as a toast with **Open the Running {Label}**.
 

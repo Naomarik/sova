@@ -343,6 +343,9 @@
     "evidence": "verified",
     "about": [
       "§app/new-session-dialog"
+    ],
+    "code": [
+      "src/components/NewSessionDialog.tsx"
     ]
   },
   "§design.copy-deck/overseer-head": {
@@ -741,7 +744,11 @@
       "src/components/SettingsDialog.tsx",
       "src/design/base.css",
       "src/lib/branch-status.test.ts",
-      "src/lib/row-place.ts"
+      "src/lib/row-place.ts",
+      "src/lib/scratch.ts",
+      "shared/scratch-sessions.ts",
+      "src/lib/drag-overlay.ts",
+      "src/components/ScratchDeleteAll.tsx"
     ]
   },
   "§design.copy-deck/slash-commands": {

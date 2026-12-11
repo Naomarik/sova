@@ -42,8 +42,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T22:26Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#c7258f36"
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     }
   },
   "§app.session-list/archive-by-date": {
@@ -89,12 +89,14 @@
       "server/chat-handle.ts",
       "server/sessions-shell-only.test.ts",
       "server/cleanup-moved-guard.test.ts",
-      "server/sessions-index-tracked.test.ts"
+      "server/sessions-index-tracked.test.ts",
+      "server/scratch-delete.test.ts",
+      "server/scratch-sessions.ts"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-26T02:17Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#794f40ca"
+      "by": "user",
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     }
   },
   "§app.session-list/archive-compress": {
@@ -193,8 +195,14 @@
       "server/tours/sweep.ts",
       "server/tours/sweep.test.ts",
       "server/chat-handle.ts",
-      "server/sessions-shell-only.test.ts"
-    ]
+      "server/sessions-shell-only.test.ts",
+      "server/scratch-delete.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+    }
   },
   "§app.session-list/auto-titles": {
     "kind": "behavior",
@@ -475,8 +483,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T17:27Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     }
   },
   "§app.session-list/first-listing": {
@@ -599,12 +607,14 @@
       "server/session-feed.integration.test.ts",
       "server/sidebar-guide-lines.integration.test.ts",
       "src/App.tsx",
-      "server/state-stores.test.ts"
+      "server/state-stores.test.ts",
+      "server/session-fork-routes.test.ts",
+      "src/components/SessionRowMenu.tsx"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T01:52Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+      "by": "user",
+      "at": "2026-12-11T11:00Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     }
   },
   "§app.session-list/guide-lines": {
@@ -630,8 +640,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T17:20Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
+      "at": "2026-12-11T11:30Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     }
   },
   "§app.session-list/hover-card": {
@@ -916,12 +926,15 @@
       "src/lib/project-region.ts",
       "src/lib/queue-chats.test.ts",
       "src/lib/needs-you.ts",
-      "src/lib/needs-you.test.ts"
+      "src/lib/needs-you.test.ts",
+      "server/sessions-index.ts",
+      "server/scratch-delete.test.ts",
+      "src/lib/new-session.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-05T07:21Z",
-      "source": "pi-session:3afd71cb-9954-48a8-837f-625d03a69b14#15ceea0f"
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     }
   },
   "§app.session-list/organizations": {
@@ -959,8 +972,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T19:37Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     }
   },
   "§app.session-list/recent": {
@@ -974,12 +987,13 @@
       "src/lib/regions.ts",
       "src/lib/home-sessions.ts",
       "src/lib/home-sessions.test.ts",
-      "src/components/Sidebar.tsx"
+      "src/components/Sidebar.tsx",
+      "src/lib/regions.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T19:37Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     }
   },
   "§app.session-list/regions-top-and-archive": {
@@ -1019,12 +1033,13 @@
       "server/archived-sessions.ts",
       "server/archived-sessions.test.ts",
       "server/state-stores.test.ts",
-      "server/session-scan.ts"
+      "server/session-scan.ts",
+      "server/scratch-delete.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:46Z",
-      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     }
   },
   "§app.session-list/row-menu": {
@@ -1048,12 +1063,13 @@
       "src/lib/auto-title.ts",
       "src/lib/session-actions.ts",
       "src/lib/auto-title.test.ts",
-      "src/components/RowHoverCard.tsx"
+      "src/components/RowHoverCard.tsx",
+      "src/lib/scratch.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T17:27Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     }
   },
   "§app.session-list/saved-listing": {
@@ -1084,6 +1100,64 @@
       "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
     },
     "evidence": "verified"
+  },
+  "§app.session-list/scratch": {
+    "kind": "behavior",
+    "requires": [
+      "§app/new-session-dialog",
+      "§app.session-list/regions-top-and-archive",
+      "§app.session-list/ordinary-surfaces",
+      "§app.session-list/archive-cleanup",
+      "§app.chat-homes/lifetime",
+      "§app.chat-homes/layout"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+    },
+    "code": [
+      "shared/scratch-sessions.ts",
+      "server/scratch-sessions.ts",
+      "server/sessions-index.ts",
+      "server/app.ts",
+      "server/index.ts",
+      "shared/protocol.ts",
+      "shared/wire-areas.ts",
+      "shared/wire-areas.json",
+      "server/merge-queue/retire.ts",
+      "server/merge-queue/retire.test.ts",
+      "server/worktree-remove-discard.ts",
+      "server/worktree-remove-discard.test.ts",
+      "server/scratch-delete.test.ts",
+      "server/scratch-routes.test.ts",
+      "src/lib/scratch.ts",
+      "src/lib/scratch.test.ts",
+      "src/lib/session-actions.ts",
+      "src/components/ScratchDeleteAll.tsx",
+      "src/components/Sidebar.tsx",
+      "src/components/SessionView.tsx",
+      "src/components/SessionDetails.tsx",
+      "src/App.tsx",
+      "src/lib/storage-keys.ts",
+      "src/lib/regions.ts",
+      "src/lib/regions.test.ts",
+      "src/lib/summary-diff.ts",
+      "src/lib/summary-diff.test.ts",
+      "src/app.css",
+      "server/scratch-feed.integration.test.ts",
+      "server/chat-host.ts",
+      "server/chat-handle.ts",
+      "server/chat-host.test.ts",
+      "src/lib/profile-start.ts",
+      "src/components/ProfileChip.tsx",
+      "src/components/ChatView.tsx",
+      "src/lib/api.ts",
+      "src/lib/home-sessions.ts",
+      "src/lib/home-sessions.test.ts"
+    ]
   },
   "§app.session-list/search": {
     "kind": "behavior",
@@ -1212,6 +1286,11 @@
       "§app.projects/list",
       "§app.overseer/attention-digest",
       "§app.insights/token-velocity"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T11:30Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+    }
   }
 }

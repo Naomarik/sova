@@ -7,9 +7,6 @@
 // A linked computer is a stand-in: the page's GET /api/mesh names two peers that work fully, and their
 // /peer/<id>/ requests are answered here (a create is refused; the rest of the first one's reads go to this same
 // server). Chrome or Chromium must be installed.
-//
-// NS_TAB_SHOTS=<folder> also saves whole-window PNGs a person reviews (1600×1000 @2x); without it nothing is
-// written outside the scratch root.
 import assert from "node:assert/strict";
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createServer, type Server } from "node:http";
@@ -31,7 +28,6 @@ const EXT = "ns-tab-demo";
 /** The stub whose tab answers when the test says. */
 const LATE = "ns-tab-late";
 const SAMPLE = join(import.meta.dirname, "..", "examples", "extensions", "new-session-tab");
-const SHOTS = process.env.NS_TAB_SHOTS;
 /** The stand-in linked computer a host-naming tab names. */
 const PEER = "peer-a1b2";
 /** A second stand-in linked computer, which only records what it is asked to create. */
@@ -54,13 +50,6 @@ let lateAsks = 0;
 let releaseLate: () => void = () => {};
 /** What each watched frame heard from Sova, in order (`heardBy`). */
 const heard: { frame: Frame; data: Record<string, unknown>; at: number }[] = [];
-
-const shot = async (name: string, p: Page = page) => {
-  if (!SHOTS) return;
-  mkdirSync(SHOTS, { recursive: true });
-  await p.waitForTimeout(400);
-  await p.screenshot({ path: join(SHOTS, `sova-full-${name}`) });
-};
 
 /** The sample program's tab for the next opening: what its tab.json says (server.mjs reads it on each ask). */
 function sampleTab(tab: { label: string; icon?: string; host?: string }): void {
@@ -161,7 +150,7 @@ before(async () => {
   sampleTab({ label: "Demo Tab" });
   await until("the sample's own program answers", async () => (await fetch(`${s.base}/ext/${EXT}/api/screens/new-session`, { headers: { cookie: await personCookie() } })).ok, 30_000);
   browser = await chromium.launch({ executablePath: discoverTourBrowser(), headless: true, env: { ...process.env } });
-  ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 2, serviceWorkers: "block" });
+  ctx = await browser.newContext({ viewport: { width: 1600, height: 1000 }, deviceScaleFactor: 1, serviceWorkers: "block" });
   const { authCookieName } = await import("./auth");
   await ctx.addCookies([{ name: authCookieName(s.agentDir), value: s.token, url: s.base }]);
   await standIns(ctx);
@@ -610,6 +599,5 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
     const review = pick.getByRole("button", { name: "Review", exact: true });
     await review.click();
     await page.getByText("Adds a tab to New Session", { exact: true }).waitFor({ timeout: 15_000 });
-    await shot("4-settings-extensions-review-adds-a-tab.png");
   });
 });

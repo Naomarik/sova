@@ -485,23 +485,23 @@ html, body { overflow: clip; overscroll-behavior: none; }
 /* A menu row's second line: a disabled row's reason, or its description. */
 .mode-option-note { display: block; font-size: var(--fs-caption); color: var(--color-ink-muted); }
 
-/* The Groups, Needs you, Projects, Folders and Organizations region heads: a <details> like the Archive, but
+/* The Groups, Needs you, Projects, Folders, Scratch and Organizations region heads: a <details> like the Archive, but
    its <summary> wraps the region's own <h2> so the heading and `aria-labelledby` survive the
    twist. base.css styles the h2; everything the summary itself needs is here. */
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles) > summary {
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles) > summary {
   display: block;
   cursor: pointer;
   list-style: none;
   user-select: none;
 }
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles) > summary::-webkit-details-marker { display: none; }
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles) > summary > .sidebar-region-head { transition: color var(--dur-fast) var(--ease-standard); }
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles) > summary:hover > .sidebar-region-head { color: var(--color-ink); }
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles) > summary:focus-visible { outline: var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); border-radius: 0; }
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles) > summary .icon-twist { flex: none; transition: transform var(--dur-fast) var(--ease-standard); }
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles)[open] > summary .icon-twist { transform: rotate(90deg); }
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles) > summary::-webkit-details-marker { display: none; }
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles) > summary > .sidebar-region-head { transition: color var(--dur-fast) var(--ease-standard); }
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles) > summary:hover > .sidebar-region-head { color: var(--color-ink); }
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles) > summary:focus-visible { outline: var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); border-radius: 0; }
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles) > summary .icon-twist { flex: none; transition: transform var(--dur-fast) var(--ease-standard); }
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles)[open] > summary .icon-twist { transform: rotate(90deg); }
 /* Collapsed, the head is the region's last row: the region rule below it is the only divider. */
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles):not([open]) > summary > .sidebar-region-head { border-bottom: 0; }
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles):not([open]) > summary > .sidebar-region-head { border-bottom: 0; }
 
 /* ---- ORGANIZATIONS (§app.session-list/organizations): last before the Archive. Its own Needs you
    list, then org (a group-section head) → project (a sticky label) → rows, each project with a
@@ -577,6 +577,13 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .name-sessions .icon { width: 16px; height: 16px; }
 .name-sessions:hover,
 .name-sessions:focus-visible { color: var(--color-ink); }
+/* New Session's foot holds Create Session, Create Scratch Session and Cancel: at a phone's width the row wraps rather
+   than push Cancel off the sheet. */
+.ns-foot { flex-wrap: wrap; }
+/* A scratch row's chip, first on its meta line: it keeps its size while the line's facts cut. */
+.list-meta-row > .session-scratch-chip { flex: none; }
+/* Scratch's Delete All… (§app.session-list/scratch): at the head's end, like Name sessions, quiet until pressed. */
+.sidebar-region-head > .scratch-delete-all { margin-left: auto; flex: none; }
 .sidebar-region-head > .name-sessions {
   margin-left: auto;
   margin-right: calc(var(--space-4) * -1 + var(--space-1));

@@ -14,8 +14,9 @@ import { archiveBlockReason, type ArchivableSession } from "./archive-block";
  */
 export type ArchiveDrag = { kind: "archive" } | { kind: "blocked"; reason: string } | { kind: "none" };
 
-export function archiveDragOf(s: ArchivableSession): ArchiveDrag {
-  if (s.archived || !isTopSession(s)) return { kind: "none" };
+export function archiveDragOf(s: ArchivableSession & { scratch?: boolean }): ArchiveDrag {
+  // A scratch session is never archived (§app.session-list/scratch): the drop overlay shows no Archive tile for it.
+  if (s.scratch || s.archived || !isTopSession(s)) return { kind: "none" };
   const reason = archiveBlockReason(s);
   return reason ? { kind: "blocked", reason } : { kind: "archive" };
 }

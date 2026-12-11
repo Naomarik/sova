@@ -94,7 +94,8 @@ export function ProfileChip(props: { summary: SessionSummary; info: ChatProfileI
                     Manage Profiles
                   </button>
                 </Show>
-                <Show when={f().singleton && !props.summary.archived}>
+                {/* Stop archives the chat: a scratch session is never archived, so it has none (its Delete is the Session tab's). */}
+                <Show when={f().singleton && !props.summary.archived && !props.summary.scratch}>
                   <button type="button" class="button button-sm button-ghost" onClick={() => void stop()}>
                     Stop {titleCase(f().label)}
                   </button>

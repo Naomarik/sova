@@ -6,6 +6,7 @@ import type { SessionSummary } from "../../shared/protocol";
 import { REGENERATE_TITLE_DESC, REGENERATING_LABEL } from "./auto-title";
 import { type ArchiveDrag, archiveTileReason } from "./drag-archive";
 import type { DropTiles } from "./drag-overlay";
+import { scratchDeleteBlock } from "./scratch";
 
 // ---- what the menu offers ---------------------------------------------------------------------
 
@@ -25,8 +26,11 @@ export interface RowMenuModel {
   } | null;
   /** Move to Group…: the drop panel's reason when no group can take it (an organization's or a peer's session). */
   moveDisabled: string;
-  /** Archive, or Unarchive on an archived row; `act` null when Archive can't run (`disabled` says why). */
-  archive: { label: "Archive" | "Unarchive"; act: "archive" | "unarchive" | null; disabled: string };
+  /** Archive, or Unarchive on an archived row; `act` null when Archive can't run (`disabled` says why). A scratch
+      session's is Delete in its place (§app.session-list/scratch): one press, no confirm; disabled while it works. */
+  archive: { label: "Archive" | "Unarchive" | "Delete"; act: "archive" | "unarchive" | "delete" | null; disabled: string };
+  /** Whether Transport… is offered: never for a scratch session, which stays on this computer. */
+  transport: boolean;
 }
 
 /**
@@ -35,7 +39,7 @@ export interface RowMenuModel {
  * in the panel's words. `regenerating`: this session's Regenerate Title is in flight (lib/auto-title).
  */
 export function rowMenuOf(
-  s: Pick<SessionSummary, "title" | "originalTitle" | "fixedName" | "archived" | "compressed" | "moved">,
+  s: Pick<SessionSummary, "title" | "originalTitle" | "fixedName" | "archived" | "compressed" | "moved"> & Partial<Pick<SessionSummary, "scratch" | "live" | "busy" | "workers">>,
   drag: ArchiveDrag,
   tiles: Pick<DropTiles, "groupNote">,
   regenerating = false,
@@ -50,7 +54,10 @@ export function rowMenuOf(
         resetDisabled: s.originalTitle === undefined ? "Not renamed." : "",
       };
   const moveDisabled = tiles.groupNote ?? "";
-  const archive: RowMenuModel["archive"] = s.compressed
+  const deleteBlock = s.scratch ? scratchDeleteBlock({ live: s.live ?? null, busy: s.busy, workers: s.workers }) : null;
+  const archive: RowMenuModel["archive"] = s.scratch
+    ? { label: "Delete", act: deleteBlock ? null : "delete", disabled: deleteBlock ?? "" }
+    : s.compressed
     ? // §app.session-list/archive-compression: a compressed chat has no Unarchive.
       { label: "Unarchive", act: null, disabled: "It is compressed: Sova keeps it for the record and doesn't open it." }
     : s.moved
@@ -61,7 +68,7 @@ export function rowMenuOf(
     : drag.kind === "archive"
       ? { label: "Archive", act: "archive", disabled: "" }
       : { label: "Archive", act: null, disabled: archiveTileReason(drag, s.archived) ?? "" };
-  return { title, moveDisabled, archive };
+  return { title, moveDisabled, archive, transport: !s.scratch };
 }
 
 /** One row of Move to Group's list: `id` null is No group. `current`: the row is there now (checked, runs nothing). */

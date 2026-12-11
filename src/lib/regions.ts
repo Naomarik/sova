@@ -1,4 +1,12 @@
 import type { SessionSummary } from "../../shared/protocol";
+import { SCRATCH_NO_GROUP } from "../../shared/scratch-sessions";
+
+/**
+ * Whether a session is a scratch session (`SessionSummary.scratch`): a throwaway chat in an empty folder of Sova's own,
+ * deleted by hand and never archived. It lives only in the Scratch place under Folders (never Folders, a project, a
+ * group or the Archive); Recent, Needs you and search still show it. A server that predates `scratch` sends none.
+ */
+export const isScratch = (s: Partial<Pick<SessionSummary, "scratch">>): boolean => s.scratch === true;
 
 /**
  * Sidebar pane rule (shared/protocol.ts): live sessions always stay on
@@ -64,20 +72,21 @@ export const isOrdinarySession = (s: Pick<SessionSummary, "workerSession" | "ove
  * the groups — their sections, counts, the drag lock, Move into group, the group workspace — never `isOrdinarySession`,
  * so a project's sessions stay out of Folders, Needs you, Recent and the Archive and show in their project's block too.
  */
-export const canJoinGroup = (s: Pick<SessionSummary, "workerSession" | "overseer" | "org">): boolean =>
-  isMainThread(s) && !isOrgSession(s);
+export const canJoinGroup = (s: Pick<SessionSummary, "workerSession" | "overseer" | "org"> & Partial<Pick<SessionSummary, "scratch">>): boolean =>
+  isMainThread(s) && !isOrgSession(s) && !isScratch(s);
 
 /** A group's members, in the list's order: the rows assigned to it that can be in a group. The sidebar's group and the
     group workspace both read this, so they list the same sessions (an org session assigned before that rule is kept but
     not drawn). */
-export const groupMembersOf = <T extends Pick<SessionSummary, "workerSession" | "overseer" | "org" | "groupId">>(sessions: readonly T[], id: string): T[] =>
+export const groupMembersOf = <T extends Pick<SessionSummary, "workerSession" | "overseer" | "org" | "groupId"> & Partial<Pick<SessionSummary, "scratch">>>(sessions: readonly T[], id: string): T[] =>
   sessions.filter((s) => s.groupId === id && canJoinGroup(s));
 
 export const ORG_GROUP_REASON = "Organization sessions stay with their project.";
 
-/** Why a row can't join a group, in the words the controls say (the server's 400 says the same); null when it can.
-    Taking one out of a group always works. */
-export const groupRefusal = (s: Pick<SessionSummary, "org">): string | null => (isOrgSession(s) ? ORG_GROUP_REASON : null);
+/** Why a row can't join a group, in the words the controls say (the server's 400 or 409 says the same); null when it can.
+    Taking one out of a group always works. A scratch session stays in Scratch. */
+export const groupRefusal = (s: Pick<SessionSummary, "org"> & Partial<Pick<SessionSummary, "scratch">>): string | null =>
+  isOrgSession(s) ? ORG_GROUP_REASON : isScratch(s) ? SCRATCH_NO_GROUP : null;
 
 /**
  * A session a project of this computer lists (§app.projects/folder-sessions): in a registered, not archived project's
@@ -85,13 +94,24 @@ export const groupRefusal = (s: Pick<SessionSummary, "org">): string | null => (
  * the pane, so Folders leaves it out. `here`: the row is this computer's; a mesh peer's row carries the peer's own
  * `project` and always stays in Folders. A remote target's session never carries a folder project (the server's rule).
  */
-export const listedWithLocalProject = (s: Pick<SessionSummary, "org" | "project" | "folderOrg"> & Partial<Pick<SessionSummary, "queueChat">> & { archived?: boolean }, here: boolean): boolean =>
-  here && !s.queueChat && !s.org && s.project?.kind === "folder" && s.project.archived !== true && s.folderOrg?.projectArchived !== true && s.archived !== true;
+export const listedWithLocalProject = (s: Pick<SessionSummary, "org" | "project" | "folderOrg"> & Partial<Pick<SessionSummary, "queueChat" | "scratch">> & { archived?: boolean }, here: boolean): boolean =>
+  here && !s.queueChat && !isScratch(s) && !s.org && s.project?.kind === "folder" && s.project.archived !== true && s.folderOrg?.projectArchived !== true && s.archived !== true;
 
 /** Folders, the top region (§app.session-list/regions-top-and-archive): an ordinary session that is live or a web session
-    not archived, unless a project of this computer lists it. */
-export const inFolders = (s: Pick<SessionSummary, "workerSession" | "overseer" | "org" | "project" | "folderOrg" | "live" | "origin" | "archived">, here: boolean): boolean =>
-  isOrdinarySession(s) && isTopSession(s) && !listedWithLocalProject(s, here);
+    not archived, unless a project of this computer lists it. A scratch session is Scratch's, never Folders'. */
+export const inFolders = (s: Pick<SessionSummary, "workerSession" | "overseer" | "org" | "project" | "folderOrg" | "live" | "origin" | "archived"> & Partial<Pick<SessionSummary, "scratch">>, here: boolean): boolean =>
+  isOrdinarySession(s) && isTopSession(s) && !isScratch(s) && !listedWithLocalProject(s, here);
+
+/** Scratch, the place right under Folders: every scratch main thread, whatever its state (never the Archive's). */
+export const inScratch = (s: Pick<SessionSummary, "workerSession" | "overseer" | "org" | "project"> & Partial<Pick<SessionSummary, "scratch">> & { archived?: boolean }): boolean =>
+  isScratch(s) && isOrdinarySession(s);
+
+/** The Archive's rows: an ordinary session that isn't on top, never a scratch one. */
+export const inArchive = (s: Pick<SessionSummary, "workerSession" | "overseer" | "org" | "project" | "live" | "origin" | "archived"> & Partial<Pick<SessionSummary, "scratch">>): boolean =>
+  isOrdinarySession(s) && !isTopSession(s) && !isScratch(s);
+
+/** Scratch's stored choice (`sova:scratch-open`): open by default, only "0" (the user collapsed it) closes it. */
+export const storedScratchOpen = (raw: string | null): boolean => raw !== "0";
 
 /** Folders' stored choice (`sova:top-open`): open by default, only "0" (the user collapsed it) closes it. */
 export const storedFoldersOpen = (raw: string | null): boolean => raw !== "0";
@@ -112,7 +132,8 @@ export const archiveOpen = (input: { stored: boolean; searching: boolean; topEmp
 export const archiveDateOpen = (input: { stored: boolean; searching: boolean; holdsSelected: boolean; dismissed: boolean }): boolean =>
   input.searching || (input.holdsSelected && !input.dismissed) || input.stored;
 
-/** Which of the pane's places a main thread lives in (the overview's live count reads "top": every open session, whether
-    Folders or its project's block lists it): org, then a project's (§app.projects/list), win over live, web and archived. A folder session's, and an archived standalone build's, is its ordinary place. */
-export const sidebarRegion = (s: Pick<SessionSummary, "live" | "origin" | "archived" | "org" | "project">): "org" | "projects" | "top" | "archive" =>
-  isOrgSession(s) ? "org" : isProjectOwned(s) && !isArchivedStandaloneBuild(s) ? "projects" : isTopSession(s) ? "top" : "archive";
+/** Which of the pane's places a main thread lives in (the overview's live count reads "top" and "scratch": every open
+    session, whether Folders, Scratch or its project's block lists it): org, then a project's (§app.projects/list), win
+    over scratch, then live, web and archived. A folder session's, and an archived standalone build's, is its ordinary place. */
+export const sidebarRegion = (s: Pick<SessionSummary, "live" | "origin" | "archived" | "org" | "project"> & Partial<Pick<SessionSummary, "scratch">>): "org" | "projects" | "scratch" | "top" | "archive" =>
+  isOrgSession(s) ? "org" : isProjectOwned(s) && !isArchivedStandaloneBuild(s) ? "projects" : isScratch(s) ? "scratch" : isTopSession(s) ? "top" : "archive";

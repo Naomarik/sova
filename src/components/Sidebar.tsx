@@ -15,7 +15,7 @@ import { nameableRows, nameLabel, nameSessions, namingIn, setNaming } from "../l
 import { type ArchiveGroupId, foldersWord, groupByArchiveDate, sessionsWord, startOfDay } from "../lib/archive";
 import { modelLabel, relativeTime, tildePath } from "../lib/format";
 import { agentsHref, type GlancePart, glanceLabel, glanceTitle, usageGlance, usageHref } from "../lib/insights";
-import { archiveDateOpen as archiveDateOpenRule, archiveOpen as archiveOpenRule, foldersOpen as foldersOpenRule, canJoinGroup, groupMembersOf, groupRefusal, inFolders, isMainThread, isOrdinarySession, isOrgSession, isTopSession, listedWithLocalProject, storedFoldersOpen } from "../lib/regions";
+import { archiveDateOpen as archiveDateOpenRule, archiveOpen as archiveOpenRule, foldersOpen as foldersOpenRule, canJoinGroup, groupMembersOf, groupRefusal, inArchive, inFolders, inScratch, isMainThread, isOrdinarySession, isOrgSession, isTopSession, listedWithLocalProject, storedFoldersOpen, storedScratchOpen } from "../lib/regions";
 import {
   eyeLabel,
   doneOpen as doneOpenRule,
@@ -45,7 +45,7 @@ import { groupRemotePlaceOf, remoteMarkOf, remoteMarkSuffix, remoteMarkTitle } f
 import { summaryLineOf, summaryTitleOf } from "../lib/summary-row";
 import { archiveDragOf, archivedDropToast, archivedProjectOf, blockedDropSentence, unarchivedProjectOf, unarchivedToast } from "../lib/drag-archive";
 import { cwdLabel, remotePlaceOf, type TargetInfo } from "../lib/remote-session";
-import { recentCount, recentSessions } from "../lib/recent";
+import { byRecentActivity, recentCount, recentSessions } from "../lib/recent";
 import { itemRow, rowLabels, sessionRow } from "../lib/needs-you-row";
 import { NeedsYouRowView } from "./NeedsYouRow";
 import { isReleaseItem, NEEDS_YOU_KEY, type NeedsYouRow, needsYouCut, needsYouItems, needsYouOpen as needsYouOpenRule, needsYouRows, needsYouShown, needsYouTitle, storedNeedsYouOpen, withPressedDismissals } from "../lib/needs-you";
@@ -82,7 +82,7 @@ import { llmInflight, marksOverlay, openSessionFeed } from "../lib/session-feed"
 import { stillLoadingDetail, type ListError } from "../lib/list-reads";
 import { needArchivedRows } from "../lib/archived-rows";
 import { reuseUnchanged } from "../lib/summary-diff";
-import { FOLDERS_KEY, readKey, removeKey, writeKey } from "../lib/storage-keys";
+import { FOLDERS_KEY, readKey, removeKey, SCRATCH_KEY, writeKey } from "../lib/storage-keys";
 import { monogram, setSpine, spine } from "../lib/spine";
 import { ARCHIVE_TILE, createRowPress, type DragInfo, dropAction, dropTiles, type TileId } from "../lib/drag-overlay";
 import { bindKey } from "../commands/keys";
@@ -118,6 +118,7 @@ import { groupHref } from "../lib/group-route";
 import { GroupNameField } from "./Groups";
 import { draggingPath, dragSuppressesClick, DropOverlay, openNewGroupFor, startRowDrag } from "./DropOverlay";
 import { holdOwns } from "../lib/context-menu";
+import { ScratchDeleteAll } from "./ScratchDeleteAll";
 import { SessionContextMenu, sessionMenu } from "./SessionContextMenu";
 import { GroupPicker } from "./GroupPicker";
 import { EMPTY_GROUP_REASON, NO_GROUPS_NOTE } from "../lib/group-picker";
@@ -362,6 +363,7 @@ export function SessionRow(props: {
       // Busy as the row shows it: this tab's own run is newer than the last fetched list.
       archive: archiveDragOf({ ...row, busy: localRunning()[row.path] ?? row.busy }),
       archived: !!row.archived,
+      scratch: row.scratch === true,
     };
   };
   const press = createRowPress({
@@ -605,6 +607,12 @@ export function SessionRow(props: {
             {/* Its owner (the list place): any host's row, by the label key this computer's declaration names. */}
             {ownerSlot}
             <Show when={hostOf(s().path)}>{(h) => <HostMark host={h()} />}</Show>
+            {/* A scratch session says so wherever its row is drawn (Scratch, Recent, Needs you, a search). */}
+            <Show when={s().scratch}>
+              <span class="chip session-scratch-chip" title={tip("A scratch session: delete it when you're done.")}>
+                Scratch
+              </span>
+            </Show>
             <Show when={mark()}>
               {/* One dot: this runs on another host. Never a pulse. */}
               <span class="session-remote-dot" title={tip(markTitle())}>
@@ -1531,7 +1539,12 @@ export function Sidebar(props: {
   // out a session a project of this computer lists: its project's block is its place.
   const isTop = isTopSession;
   const topHits = createMemo(() => ordinaryHits().filter((s) => inFolders(s, here(s))));
-  const archiveHits = createMemo(() => ordinaryHits().filter((s) => !isTop(s)));
+  const archiveHits = createMemo(() => ordinaryHits().filter(inArchive));
+  /** Scratch (§app.session-list/scratch): every scratch session, and only here, one flat list, the most recently active
+      first (Recent's order). */
+  const scratchHits = createMemo(() => ordinaryHits().filter(inScratch).sort(byRecentActivity));
+  const scratchTotal = () => ordinary().filter(inScratch).length;
+  const scratchLocal = createMemo(() => ordinary().filter((s) => inScratch(s) && here(s)));
   // Each region groups by cwd on its own, so a folder can appear in both.
   const topGroups = createMemo(() => groupByCreation(topHits()));
   /** Folders' head counts folders: all of them with no query, the "of {total}" while searching. */
@@ -1633,7 +1646,7 @@ export function Sidebar(props: {
     const sorted = [...archiveHits()].sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt));
     return groupByArchiveDate(sorted, new Date(today())).map((d) => ({ ...d, groups: groupByActivity(d.items) }));
   });
-  const archiveTotal = () => ordinary().filter((s) => !isTop(s)).length;
+  const archiveTotal = () => ordinary().filter(inArchive).length;
   /**
    * Whether each region is on screen right now — ONE rule, read by the region's own `<Show>` and
    * by the spine's count button, which is that region's door. Deriving the spine's boxes from
@@ -1641,6 +1654,8 @@ export function Sidebar(props: {
    * with no hits the Archive's total is still 321 while the region itself is gone.
    */
   const showTop = () => !!props.sessions && all().length > 0 && (topHits().length > 0 || !query().trim());
+  /** Scratch is on screen only while it holds a row (with a query: a hit). */
+  const showScratch = () => !!props.sessions && scratchHits().length > 0;
   /** Archived rows the list leaves out until something needs them (lib/archived-rows): this host's, so a peer's host
       filter counts none. A search reads them, so it never counts them. */
   const archivedLeftOut = () => {
@@ -1725,6 +1740,19 @@ export function Sidebar(props: {
     noteToggle("folders", open, foldersHold());
     setFoldersStored(open);
     writeKey(sessionStorage, FOLDERS_KEY, open ? "1" : "0");
+  };
+  // Scratch: Folders' rule exactly, under its own key — open by default, a collapse remembered for the tab, forced open
+  // while a search has matches in it, opened for the open session inside it unless collapsed on this visit.
+  const [scratchStored, setScratchStored] = createSignal(storedScratchOpen(readKey(sessionStorage, SCRATCH_KEY)));
+  const scratchHold = () => scratchHits().some((s) => s.path === props.selected);
+  const scratchOpen = () =>
+    foldersOpenRule({ stored: scratchStored(), searching: searching(), hits: scratchHits().length, holdsSelected: scratchHold(), dismissed: dismissed("scratch") });
+  const onScratchToggle = (e: Event & { currentTarget: HTMLDetailsElement }) => {
+    const open = e.currentTarget.open;
+    if (open === scratchOpen()) return; // our own `open` update, not the user's
+    noteToggle("scratch", open, scratchHold());
+    setScratchStored(open);
+    writeKey(sessionStorage, SCRATCH_KEY, open ? "1" : "0");
   };
   // Needs you: collapsed by default, like the Archive; an open is remembered for the tab the same way.
   const [needsYouStored, setNeedsYouStored] = createSignal(storedNeedsYouOpen(readKey(sessionStorage, NEEDS_YOU_KEY)));
@@ -2928,6 +2956,36 @@ export function Sidebar(props: {
               <Show when={topHits().length > 0} fallback={<p class="sidebar-region-note">No sessions outside your projects. The archive below has the rest.</p>}>
                 <GroupList groups={topGroups()} selected={props.selected} now={props.now} idPrefix="t" targets={targets()} searching={searching()} />
               </Show>
+            </details>
+          </Show>
+
+          {/* Scratch, right under Folders (§app.session-list/scratch): the only place a scratch session is listed, one flat
+              list, the most recently active first. Hidden with none; open by default, a collapse remembered for the tab.
+              Delete All… on its head deletes every one that isn't working, after a confirm. */}
+          <Show when={showScratch()}>
+            <details class="sidebar-region sidebar-scratch" aria-labelledby="r-scratch" open={scratchOpen()} onToggle={onScratchToggle}>
+              <summary class="sidebar-scratch-summary">
+                <h2 class="sidebar-region-head" id="r-scratch">
+                  <Icon name="chevron-right" small class="icon-twist" />
+                  Scratch{" "}
+                  <span class="sidebar-region-count">· {searching() ? `${scratchHits().length} of ${scratchTotal()}` : scratchHits().length}</span>
+                  <Show when={!scratchOpen() && folderActive(scratchHits(), localRunning())}>
+                    <span class="session-group-active" title="An agent is working in one of these sessions">
+                      <span class="session-rail-dot" />
+                      <span class="visually-hidden">, an agent is working here</span>
+                    </span>
+                  </Show>
+                  {/* Every scratch session of this computer (the server's Delete All deletes its own), never only the hits. */}
+                  <Show when={scratchLocal().length > 0}>
+                    <ScratchDeleteAll rows={scratchLocal()} />
+                  </Show>
+                </h2>
+              </summary>
+              <ul class="list">
+                <ForKey each={scratchHits()} by={(s) => s.path}>
+                  {(s) => <SessionRow session={s()} selected={props.selected} now={props.now} targets={targets()} />}
+                </ForKey>
+              </ul>
             </details>
           </Show>
 

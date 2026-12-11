@@ -41,7 +41,7 @@ export function sessionsGlance(
   return {
     total: main.length + (leftOut?.[0] ?? 0),
     folders: new Set(main.map((s) => s.cwd)).size + (leftOut?.[1] ?? 0),
-    live: main.filter((s) => sidebarRegion(s) === "top").length,
+    live: main.filter((s) => { const r = sidebarRegion(s); return r === "top" || r === "scratch"; }).length,
     working: main.filter((s) => s.activity?.state === "working" || (!s.live && !!s.busy)).length,
     needsYou: shown ? rows.length : 0,
     needsYouFirst: shown ? rows.slice(0, 2).map((r) => r.session) : [],

@@ -5,9 +5,10 @@
 // another host without a new approval (the data folder is not part of what you approve):
 //   {"label": "Demo Box", "host": "peer-id", "route": "new-session", "icon": "wrench", "off": false}
 // No file: a "Demo Tab" on whatever Host is chosen.
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
-import { join, resolve } from "node:path";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const PORT = Number(process.env.PORT);
 const DATA = process.env.SOVA_EXTENSION_DATA_DIR ?? "";
@@ -31,7 +32,17 @@ const json = (res, status, body) => {
   res.end(JSON.stringify(body));
 };
 
-if (process.argv[1] && resolve(process.argv[1]) === import.meta.filename) {
+/** Run as the program, not imported (a test imports tabAnswer): compared as real paths, since Node resolves a symlinked
+    folder for the module but not for argv[1]. */
+const isMain = () => {
+  try {
+    return !!process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+};
+
+if (isMain()) {
   createServer((req, res) => {
     const path = new URL(req.url ?? "/", "http://x").pathname;
     if (path === "/api/health") return json(res, 200, { ok: true });

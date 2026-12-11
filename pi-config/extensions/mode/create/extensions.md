@@ -75,10 +75,10 @@ Limits: 3 chips per extension and 6 under a reply; 1 chip per extension and 2 on
 ## A tab of its own in New Session
 
 - Change: a tab after Project, This Computer and Remote that shows the extension's own page, runs its own steps (pick something, wake a machine, show progress), sets the dialog's main button, and then asks Sova to create the session and open it, on this computer or a linked one, in a folder or on a target.
-- Lives: `"screens": ["new-session"]` in its description file; its backend answers `/api/screens/new-session` with `{"tab": {"label", "icon", "host", "route"}}`, and its page talks to Sova by `postMessage` (`sova:primary`, `sova:start-session` and the rest, in Sova's docs/customization.md). Its own page can open New Session on its tab with `sova:open-new-session`.
+- Lives: `"screens": ["new-session"]` in its description file; its backend answers `/api/screens/new-session` with `{"tab": {"label", "icon", "host", "route"}}`, and its page talks to Sova by `postMessage` (`sova:primary`, `sova:start-session` and the rest, in Sova's docs/customization.md). On an ok `sova:start-session-result` the page does what it needs (e.g. a fetch to its backend), then posts `sova:start-session-ack`; Sova waits at most 2 seconds for it, then opens the chat. Its own page can open New Session on its tab with `sova:open-new-session`.
 - Approves: the person, in the review, which says "Adds a tab to New Session". The tab runs with its page's trust.
 - By: OK.
-- Live: the next time New Session opens.
+- Live: the next time New Session opens. Three bad answers in a row stop Sova asking until the page reloads; the person can hide the tab with Hide in New Session on the extension's page.
 - Check: open New Session and see the tab; press its button and the chat opens.
 
 ## Who started a chat and who typed each message

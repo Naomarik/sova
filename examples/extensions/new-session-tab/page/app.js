@@ -1,6 +1,8 @@
 // New Session Tab Demo, the page. Two routes:
 //   #/new-session  the tab Sova draws in New Session: a small form, Sova's main button worded by it, its
-//                  own steps (a pretend "getting ready"), then sova:start-session and the result.
+//                  own steps (a pretend "getting ready"), then sova:start-session and the result. On an ok
+//                  result it does what it needs (here: shows it), then acks with sova:start-session-ack, so Sova
+//                  closes the dialog and opens the session (Sova waits at most 2 s for the ack).
 //   #/             its own page: opens New Session on its tab, or starts a session itself.
 // Plain browser JS, no build. Contract: Sova's docs/customization.md, "A tab in New Session".
 const $ = (id) => document.getElementById(id);
@@ -81,8 +83,11 @@ function showTab() {
       if (!busy) void steps();
     } else if (m?.type === "sova:start-session-result") {
       busy = false;
-      if (m.ok) $("progress").textContent = `Created ${m.path}.`;
-      else {
+      if (m.ok) {
+        // Anything the extension needs once the session exists goes here (e.g. tell its own backend), then the ack.
+        $("progress").textContent = `Created ${m.path}.`;
+        post({ type: "sova:start-session-ack", id: m.id });
+      } else {
         $("progress").textContent = "";
         $("error").textContent = m.error;
       }
@@ -90,7 +95,8 @@ function showTab() {
     }
   });
   primary();
-  size();
+  // Says its height whenever it changes, and again when Sova shows the tab after hiding it.
+  new ResizeObserver(size).observe(document.documentElement);
 }
 
 // ---- its own page --------------------------------------------------------------------------------
@@ -107,7 +113,9 @@ async function showHome() {
   $("start-here").addEventListener("click", () => post({ type: "sova:start-session", cwd: "/tmp", id: "home" }));
   addEventListener("message", (e) => {
     if (e.origin !== location.origin || e.source !== parent) return;
-    if (e.data?.type === "sova:start-session-result") $("home-result").textContent = e.data.ok ? `Opened ${e.data.path}` : `Couldn't: ${e.data.error}`;
+    if (e.data?.type !== "sova:start-session-result") return;
+    $("home-result").textContent = e.data.ok ? `Opening ${e.data.path}…` : `Couldn't: ${e.data.error}`;
+    if (e.data.ok) post({ type: "sova:start-session-ack", id: e.data.id });
   });
 }
 

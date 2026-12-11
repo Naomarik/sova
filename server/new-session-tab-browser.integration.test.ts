@@ -90,6 +90,23 @@ async function standIns(c: BrowserContext): Promise<void> {
       }
     },
   );
+  // The stand-in host's sockets go to this same server, as its requests do.
+  await c.routeWebSocket(
+    (u) => u.pathname.startsWith(`/peer/${PEER}/`),
+    (ws) => {
+      const u = new URL(ws.url());
+      const to = `${s.base.replace(/^http/, "ws")}${u.pathname.slice(`/peer/${PEER}`.length)}${u.search}`;
+      const up = new WebSocket(to, { headers: { "x-sova-token": s.token } } as unknown as string[]);
+      const held: (string | Buffer)[] = [];
+      up.onmessage = (e) => ws.send(typeof e.data === "string" ? e.data : Buffer.from(e.data as ArrayBuffer));
+      up.onopen = () => {
+        for (const m of held.splice(0)) up.send(m);
+      };
+      up.onclose = () => ws.close();
+      ws.onMessage((m) => (up.readyState === WebSocket.OPEN ? up.send(m) : held.push(m)));
+      ws.onClose(() => up.close());
+    },
+  );
 }
 
 async function signedIn(c: BrowserContext): Promise<Page> {

@@ -445,7 +445,8 @@ Enforced in the tool, never by the prompt; each has a default and is editable pe
   on its empty screen, where the picker shows it
   (§chat.profiles/picker). Nothing is sent. It is `POST /api/sessions` with `cwd` and `profile`. From
   a scratch session it makes a new scratch session in a fresh folder of its own instead, never a chat
-  in the scratch folder (`scratch: true` and `profile`; §app.session-list/scratch). On a
+  in the scratch folder (`scratch: true` and `profile`; §app.session-list/scratch), which starts in
+  normal with align and spec off even when this profile turns Delegate, align or spec on. On a
   One at a time profile that is live it answers with the picker's alert (§chat.profiles/singleton)
   as a toast with **Open the Running {Label}**.
 
@@ -684,6 +685,9 @@ modes, the new-session model and effort, and the default subagent profile.
   helpers alone writes nothing, and the chat follows its helpers. So does every chat Sova starts with no profile named: New Session, a
   project's coding sessions (§app.project-overseer/coding-mode), a start on a target (by the same
   rule as one in a folder) and an Overseer's start that names none, or names only `subagent_profile`, whose helpers then win over the default's.
+  A new scratch session starts on it too, and then, before any first message, in normal with align
+  and spec off, whatever the default sets (§app.session-list/scratch); the rest of the default
+  (vis, model, effort, helpers) holds.
 - **It keeps the older defaults written.** Choosing a default also writes what the older files hold,
   for what the profile sets: its starting mode and add-on modes into `mode.json`'s default, its
   model and effort into `defaults.json`, and its helpers' id into `subagent-profiles-default.json`

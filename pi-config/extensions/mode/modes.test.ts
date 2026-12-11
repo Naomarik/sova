@@ -25,6 +25,8 @@ import {
 	WORKER_CARD_PARAGRAPH,
 	statusLabel,
 	withReplyShape,
+	WORKER_PROMPTS,
+	WORKER_PROMPTS_BRIEFED,
 } from "./prompt.ts";
 import { routeAll, routeNotice, routeWriter, slotNotice, type Discovery } from "./routing.ts";
 import { specDefaults, type SpecSettings } from "./spec.ts";
@@ -1341,4 +1343,29 @@ test("workerCard on: a chat with no modes at all still gets the sentence, with n
 test("workerCard: the worker's own text never carries the sentence, whatever the switch says", () => {
 	for (const minorModes of [[], ["align"], ["spec"], ["align", "spec"]] as MinorMode[][])
 		assert.equal(composeWorkerPrompt({ minorModes }), composeWorkerPrompt({ minorModes }), "the worker form takes no switch");
+});
+test("delegate: the team-briefing switch turns one sentence into the coordinator's job, and nothing else", () => {
+	const off = buildDelegatePrompt(DEFAULT_ROUTES, false);
+	const on = buildDelegatePrompt(DEFAULT_ROUTES, true);
+	assert.match(off, new RegExp(WORKER_PROMPTS.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+	assert.doesNotMatch(off, /A team member gets none from your hand/);
+	assert.match(on, /Standalone workers' prompts are self-contained/);
+	assert.match(on, /the team's coordinator writes each member's brief and starts it/);
+	// One sentence replaced, word for word, and every other line the same: a rule over the whole block.
+	assert.equal(on.replace(WORKER_PROMPTS_BRIEFED, WORKER_PROMPTS), off);
+	// The default reads the switch at each composition, so a chat already open applies a save at its next team.
+	const root = mkdtempSync(join(tmpdir(), "sova-mode-briefing-"));
+	const before = process.env.PI_CODING_AGENT_DIR;
+	try {
+		process.env.PI_CODING_AGENT_DIR = root;
+		assert.equal(buildDelegatePrompt(DEFAULT_ROUTES), off, "no file: off");
+		writeFileSync(join(root, "team-briefing.json"), JSON.stringify({ version: 1, on: true, mode: "all" }));
+		assert.equal(buildDelegatePrompt(DEFAULT_ROUTES), on, "the file is read at use, not at load");
+		writeFileSync(join(root, "team-briefing.json"), JSON.stringify({ version: 1, on: true, mode: "one" }));
+		assert.equal(buildDelegatePrompt(DEFAULT_ROUTES), on, "the mode decides the team's first turn, not the chat's text");
+	} finally {
+		if (before === undefined) delete process.env.PI_CODING_AGENT_DIR;
+		else process.env.PI_CODING_AGENT_DIR = before;
+		rmSync(root, { recursive: true, force: true });
+	}
 });

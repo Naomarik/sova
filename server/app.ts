@@ -127,7 +127,7 @@ import { configureSession } from "./sessions-configure";
 import { applyProfile, registerProfileRoutes } from "./session-profile-routes";
 import { registerProfileSwitchRoutes } from "./profile-switch";
 import { makeChatDefault, registerProfileEditorRoutes } from "./profile-editor-routes";
-import { startOnDefault } from "./default-start";
+import { startOnDefault, startScratchModes } from "./default-start";
 import { setupChatRoute } from "./share/setup-chat";
 import { resolveChoice, singletonHolder, snapshotKey } from "./session-profile";
 import type { ProfilePick } from "./profile-sources";
@@ -476,26 +476,43 @@ export function buildApp(deps: AppDeps) {
     // No profile named: the chat starts on this computer's default (§chat.profiles/default), as far as
     // the starter may give it (an Overseer start never gets powers the profile isn't marked for).
     // Helpers named alone stay the chat's pick over the default's.
+    // A scratch session starts in normal with align and spec off, after its default or profile and before any first
+    // message, at every way out (§app.session-list/scratch); a failure is said in the answer and never fails the start.
+    const scratchModes = async (): Promise<{ modesNotSet?: string }> => {
+      if (!scratch) return {};
+      const r = await startScratchModes(made.path);
+      if (r.ok) return {};
+      console.warn(`[scratch] ${made.path}: ${r.error}`);
+      return { modesNotSet: r.error };
+    };
     if (!start && useDefault && !linkMember) {
       const r = await startOnDefault(made.path, cwd, useDefault === "overseer", subagentProfile);
       if (!r.ok) console.warn(`[profiles] ${made.path}: ${r.error}`);
+      const modes = await scratchModes();
       const summary = (await getSessionSummary(made.path)) ?? made;
-      return c.json(r.ok ? summary : { ...summary, defaultNotApplied: r.error }, 201);
+      return c.json({ ...summary, ...(r.ok ? {} : { defaultNotApplied: r.error }), ...modes }, 201);
     }
-    if (!start || !pick) return c.json(made, 201);
+    if (!start || !pick) {
+      const modes = await scratchModes();
+      return c.json(scratch ? { ...((await getSessionSummary(made.path)) ?? made), ...modes } : made, 201);
+    }
     // The model and effort it starts on, instead of the new-chat default (the merge queue's reviewer and thread),
     // as the first open; set again after the profile when the open didn't take them.
     if (start.opening) setOpeningChoice(made.path, start.opening);
     const applied = await applyProfile(made.path, pick, start.by ?? "start");
-    if (!applied.ok) return c.json({ error: `Created the session, but its profile was not set: ${applied.error}`, session: made }, applied.status);
+    if (!applied.ok) {
+      await scratchModes();
+      return c.json({ error: `Created the session, but its profile was not set: ${applied.error}`, session: made }, applied.status);
+    }
     // One that can't be used (turned off, not signed in) leaves it on the new-chat default, and the answer says why.
     const opened = start.opening ? await openingTaken(made.path, start.opening) : null;
+    const modes = await scratchModes();
     if (start.prompt?.trim()) {
       const sent = await promptSession(made.path, start.prompt, { member: memberOfSend(c) });
       if (!sent.ok) return c.json({ error: `Created the session with its profile, but its first message was refused: ${sent.error}`, session: made }, sent.status);
     }
     const summary = (await getSessionSummary(made.path)) ?? made;
-    return c.json(opened && !opened.ok ? { ...summary, modelNotSet: opened.error } : summary, 201);
+    return c.json({ ...summary, ...(opened && !opened.ok ? { modelNotSet: opened.error } : {}), ...modes }, 201);
   }
 
   /** The chat runs on `want` (a model the open skipped is set now); an unusable one is said, never guessed around. */
@@ -1374,16 +1391,17 @@ export function buildApp(deps: AppDeps) {
   // The playbooks catalog with each schedule's state, and the schedules' routes (server/schedule-routes.ts).
   registerScheduleRoutes(app);
 
-  // Sova's own settings (server/web-settings.ts): Settings → Alignment's review switch and
-  // Experimental's switches. GET reads the
-  // stored values, PUT replaces the known ones it carries and ignores the rest.
+  // Sova's own settings (server/web-settings.ts): Settings → Alignment's review switch and Experimental's switches,
+  // and the Team briefing switch and mode, whose value lives in the subagents extension's own file at the agent dir
+  // root (pi-config/extensions/subagents/briefing.ts) and is read here for the screen. GET reads the stored values,
+  // PUT replaces the known ones it carries and ignores the rest.
   app.get("/api/settings", (c) => c.json(readWebSettings()));
   app.put("/api/settings", async (c) => {
     let body: unknown;
     try {
       body = await c.req.json();
     } catch {
-      return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... } }" }, 400);
+      return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... }, storage?: { ... }, teamBriefing?: { ... } }" }, 400);
     }
     const wasAntigravity = readWebSettings().experimental.antigravity;
     const result = writeWebSettings(body);

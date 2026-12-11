@@ -39,7 +39,7 @@
       "§app.worker-restore/usage-from-transcripts"
     ],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "unreviewed",
     "code": [
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/registry.ts",
@@ -149,7 +149,7 @@
     "kind": "behavior",
     "requires": [],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "unreviewed",
     "code": [
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/registry.ts",

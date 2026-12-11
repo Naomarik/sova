@@ -70,6 +70,8 @@ export interface ModeControl {
   thinking?: () => string | null;
   /** Before the first message (the empty screen's picker is open): a pick here is a card pick, both parts. */
   beforeFirstMessage?: () => boolean;
+  /** This chat is a scratch session: no Update {name}, and the foot says what scratch sessions start without. */
+  scratch?: () => boolean;
   /** A card pick went through (the runtime reopens): the setup reads again, and a profile's first
       message fills an empty composer, as a card pick does. */
   onPicked?: (firstMessage?: string) => void;
@@ -307,6 +309,7 @@ export function ModeMenu(props: { control: ModeControl }) {
     return updateOffered(currentRow(), {
       starts: startsOfRow(currentRow(), listing()?.startsBase),
       chat: { model: props.control.model?.() ?? null, thinking: props.control.thinking?.() ?? null, mode: s ? savableMode(s).mode : null, minorModes: s?.minorModes ?? null },
+      scratch: !!props.control.scratch?.(),
     });
   };
   /** The foot's sentence: what new chats start with, as the listing (or the last save's answer) says. */
@@ -324,6 +327,7 @@ export function ModeMenu(props: { control: ModeControl }) {
       differs: updatable(),
       modelLine,
       saved: updatable() ? null : savedTo(),
+      scratch: !!props.control.scratch?.(),
     });
   };
 

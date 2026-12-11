@@ -2310,6 +2310,7 @@ export function ChatView(props: {
       return r?.quiet ? r.text : null;
     }, ready: chatReady, wake, limits: createLimitsHere, profile: chatProfile, cwd: () => props.summary?.()?.cwd ?? null, model, thinking,
     beforeFirstMessage: () => !!profileInfo()?.pickable && !profileInfo()?.locked,
+    scratch: () => !!props.summary?.()?.scratch,
     onPicked: (firstMessage) => {
       setProfilePicks((n) => n + 1);
       if (firstMessage && !drafts.get(props.path)?.trim()) setDraftText(props.path, firstMessage);

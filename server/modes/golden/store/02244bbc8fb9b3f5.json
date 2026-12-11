@@ -284,7 +284,35 @@
    "required": [
     "op"
    ],
-   "properties": "@ac250b5e2e511c68",
+   "properties": "@8cde307687f4faf4",
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "align",
+  "description": "@04d6d37a78c31eba",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "ops"
+   ],
+   "properties": {
+    "doc": {
+     "type": "string"
+    },
+    "ops": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "op"
+      ],
+      "properties": "@0d56fa1697f9ebe6",
+      "additionalProperties": false
+     },
+     "minItems": 1
+    }
+   },
    "additionalProperties": false
   }
  },
@@ -471,6 +499,59 @@
    },
    "required": [
     "tourId"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "zoom",
+  "description": "@9fb1f34e406e16f8",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "n": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "How many messages the line covers (a power of 2)"
+    }
+   },
+   "required": [
+    "id",
+    "n"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "date",
+  "description": "The date and time of message id in the memory view.",
+  "parameters": {
+   "type": "object",
+   "properties": {},
+   "required": [
+    "id"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "recall",
+  "description": "@477e826208c0f88b",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "words": {
+     "type": "string",
+     "description": "Space-separated; all in one message."
+    },
+    "before": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Only messages below this id, to look at older ones."
+    }
+   },
+   "required": [
+    "words"
    ],
    "additionalProperties": false
   }

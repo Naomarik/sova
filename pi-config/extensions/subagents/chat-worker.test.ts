@@ -148,6 +148,33 @@ test("a resume reopens the worker's own file idle: no task, no completion", asyn
 	await h.worker.dispose();
 });
 
+test("a member created with its role and no task starts nothing and waits for its brief: no task, no send, settled, never working", async () => {
+	// §app.teams/briefing: the member's record and session file exist, its role is standing instructions,
+	// and nothing runs. The host is asked for a start with no task, so it opens no process.
+	const h = make({ task: "", unbriefed: true, systemPrompt: "[Team assignment]\nYour role: builder" });
+	await flush();
+	assert.ok(h.worker.chatId, "bound: its chat is known, its record written");
+	const req = h.host.starts[0]!;
+	assert.equal(req.task, null, "no first task");
+	assert.equal(req.waitingForBrief, true);
+	assert.equal(req.spec.appendSystemPrompt, "[Team assignment]\nYour role: builder", "its role travels as standing instructions");
+	assert.equal(h.host.get(h.chatId()).sends.length, 0, "no message was sent, so no model call");
+	assert.equal(h.worker.status, "waiting");
+	assert.equal(h.worker.isSettled(), true, "settled from the start: an idle member, never a working one");
+	assert.equal(h.counts.settled, 0, "no completion is owed for a task it never got");
+	assert.deepEqual(h.worker.transcript.filter((t) => t.kind === "task"), [], "no task item: its transcript begins with the brief");
+	assert.equal(h.worker.finalOutput(), "");
+	// Its brief: the coordinator's first instruction starts the one turn it has had.
+	await h.worker.steer("Your brief: build the parser.");
+	assert.deepEqual(h.host.get(h.chatId()).sends, [{ text: "Your brief: build the parser.", delivery: "prompt", key: sendKeyOf(h, 0) }]);
+	// And its first turn runs and settles as any worker's.
+	h_start(h);
+	assistant(h, "parser done");
+	settleRun(h);
+	assert.equal(h.counts.settled, 1);
+	await h.worker.dispose();
+});
+
 // ── task outcomes ──────────────────────────────────────────────────────────
 
 test("clean settle parks in waiting with success outcome", async () => {

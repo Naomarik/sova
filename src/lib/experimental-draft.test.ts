@@ -1,8 +1,8 @@
 // Run: pnpm test -- src/lib/experimental-draft.test.ts
-// Settings → Experimental's one Save (§app.settings-dialog/save-bar, §chat.alignment/worker-handoff): both switches go in
-// one PUT, and the plan hand-off's own file can refuse its key after the other switch was saved. That refusal carries
-// `partial`, so the form says what was written instead of "your saved choice is unchanged" — the sentence the operator
-// reads when the switch they turned on did save and the other one did not.
+// Settings → Experimental's one Save (§app.settings-dialog/save-bar, §chat.alignment/worker-handoff): the two switches and
+// the team briefing's part go in one PUT, and the plan hand-off's own file can refuse its key after the other switch was
+// saved. That refusal carries `partial`, so the form says what was written instead of "your saved choice is unchanged" —
+// the sentence the operator reads when the switch they turned on did save and the other one did not.
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 
@@ -42,8 +42,8 @@ test("one Save sends both switches in one PUT, and the form reads what the serve
   const puts = serve({ status: 200, body: { experimental: { antigravity: false, alignWorkerCard: true } } });
   setAlignWorkerCardDraft(true);
   assert.equal(await form().save(), "saved");
-  assert.deepEqual(puts, [{ experimental: { antigravity: false, alignWorkerCard: true } }], "both switches, one request");
-  assert.deepEqual(experimentalDraft(), { antigravity: false, alignWorkerCard: true }, "the form is what the server has");
+  assert.deepEqual(puts, [{ experimental: { antigravity: false, alignWorkerCard: true }, teamBriefing: { on: false, mode: "all" } }], "both switches and the briefing, one request");
+  assert.deepEqual(experimentalDraft(), { antigravity: false, alignWorkerCard: true, teamBriefing: false, briefingMode: "all" }, "the form is what the server has");
 });
 
 test("a refusal that says the rest was written lands as a partial failure, never as \"unchanged\"", async () => {

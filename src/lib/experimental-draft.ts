@@ -1,16 +1,32 @@
-import type { ExperimentalSettings } from "../../shared/protocol";
+import type { BriefingMode, WebSettings } from "../../shared/protocol";
 import { ApiError, putWebSettings } from "./api";
 import { loadModels } from "./models";
 import { noteAntigravitySwitch } from "./antigravity-switch";
 import { createDraftStore, SaveFailed } from "./settings-draft";
 
-/** What an older server, or a settings answer without it, reads as: both switches off. */
-export const EXPERIMENTAL_DEFAULTS: ExperimentalSettings = { antigravity: false, alignWorkerCard: false };
-
-/** The Experimental tab's two switches, as the form stages them: an edit of what is saved. */
-export interface ExperimentalDraft {
+/**
+ * Settings → Experimental as one form: the Antigravity (Google) switch and Hand a chat's plan to its workers (Sova's own
+ * settings file, and the plan switch's own file beside it, §chat.alignment/worker-handoff), then the Team briefing switch
+ * with its mode (§app/team-briefing, its own file at the agent dir root — the extension reads it at a team).
+ */
+export interface ExperimentalForm {
   antigravity: boolean;
   alignWorkerCard: boolean;
+  teamBriefing: boolean;
+  briefingMode: BriefingMode;
+}
+
+/** What an older server, or an answer without the part, reads as: every switch off, the briefing mode all at once. */
+export const EXPERIMENTAL_DEFAULTS: ExperimentalForm = { antigravity: false, alignWorkerCard: false, teamBriefing: false, briefingMode: "all" };
+
+/** The form from the server's answer: every part, with the defaults standing in for what an older server omits. */
+export function experimentalFormOf(settings: Partial<WebSettings> | undefined): ExperimentalForm {
+  return {
+    antigravity: settings?.experimental?.antigravity === true,
+    alignWorkerCard: settings?.experimental?.alignWorkerCard === true,
+    teamBriefing: settings?.teamBriefing?.on === true,
+    briefingMode: settings?.teamBriefing?.mode === "one" ? "one" : "all",
+  };
 }
 
 /** The Antigravity (Google) switch's hint: what it does, then its risk (Settings → Experimental). */
@@ -33,30 +49,41 @@ export const partialOf = (err: unknown): SaveFailed | undefined => {
   return (err.body as { partial?: unknown }).partial === true ? new SaveFailed(err.message, true) : undefined;
 };
 
+/** Settings → Experimental's Team briefing switch (§app/team-briefing/switch). */
+export const TEAM_BRIEFING_HINT =
+  "A new team's members start with their role and nothing to do. Its coordinator writes each brief and starts it, instead of the chat writing every member's prompt. Off, a team is created as today: the chat writes each member's task.";
+
+/** How a coordinator briefs, in the mode setting's own words, in menu order (the first is the default). */
+export const BRIEFING_MODE_OPTIONS: readonly { value: BriefingMode; label: string }[] = [
+  { value: "all", label: "All at once" },
+  { value: "one", label: "One at a time" },
+];
+
+export const BRIEFING_MODE_HINT: Record<BriefingMode, string> = {
+  all: "The coordinator writes every member's brief in its first turn, so the team starts together.",
+  one: "It writes a member's brief when the work needs one, so a later member can wait a while.",
+};
+
 /**
  * Settings → Experimental's unsaved edits (settings-draft.ts: module state, held on close, forgotten once closed).
- * Sova's own settings file: Save Changes sends only `experimental`, so the server keeps every other key. Each switch
- * is written where it lives (Antigravity in the settings file, Hand a chat's plan in its own), and the one PUT
- * carries both.
+ * Save Changes sends the whole form: Antigravity and Hand a chat's plan to the settings file and the plan's own file (one
+ * `experimental` part), the team briefing pair to the extension's own file, through the one PUT the screen has.
  */
-const store = createDraftStore<ExperimentalDraft, ExperimentalSettings>({
+const store = createDraftStore<ExperimentalForm, ExperimentalForm>({
   tab: "experimental",
   label: "Experimental",
-  toDraft: (s) => ({ antigravity: s.antigravity, alignWorkerCard: s.alignWorkerCard }),
-  same: (d, s) => d.antigravity === s.antigravity && d.alignWorkerCard === s.alignWorkerCard,
+  toDraft: (s) => ({ ...s }),
+  same: (d, s) => d.antigravity === s.antigravity && d.alignWorkerCard === s.alignWorkerCard && d.teamBriefing === s.teamBriefing && d.briefingMode === s.briefingMode,
   write: async (d) => {
     const before = store.saved()?.antigravity;
     let next: Awaited<ReturnType<typeof putWebSettings>>;
     try {
-      next = await putWebSettings({ experimental: { antigravity: d.antigravity, alignWorkerCard: d.alignWorkerCard } });
+      next = await putWebSettings({ experimental: { antigravity: d.antigravity, alignWorkerCard: d.alignWorkerCard }, teamBriefing: { on: d.teamBriefing, mode: d.briefingMode } });
     } catch (err) {
       // Part of it landed (the plan switch's file refused its key): say that, not "unchanged".
       throw partialOf(err) ?? err;
     }
-    const saved: ExperimentalSettings = {
-      antigravity: next.experimental?.antigravity ?? d.antigravity,
-      alignWorkerCard: next.experimental?.alignWorkerCard ?? d.alignWorkerCard,
-    };
+    const saved: ExperimentalForm = experimentalFormOf(next);
     // Antigravity's models join or leave the model menu: off drops them at once; on lists them once agy has answered
     // the server's check (a few seconds), so the list is read now and again shortly.
     noteAntigravitySwitch(saved.antigravity);
@@ -68,17 +95,28 @@ const store = createDraftStore<ExperimentalDraft, ExperimentalSettings>({
   },
 });
 
-/** The form's draft: null until the tab was opened once. */
+/** The whole form while it is loaded: null until the server's answer seeds it (the panel renders nothing then). */
 export const experimentalDraft = store.draft;
-/** One switch's edit, the other as the draft has it. */
-export const setAntigravityDraft = (antigravity: boolean): void => {
-  const draft = store.draft() ?? EXPERIMENTAL_DEFAULTS;
-  store.setDraft({ ...draft, antigravity });
-};
-export const setAlignWorkerCardDraft = (alignWorkerCard: boolean): void => {
-  const draft = store.draft() ?? EXPERIMENTAL_DEFAULTS;
-  store.setDraft({ ...draft, alignWorkerCard });
-};
+export const antigravityDraft = (): boolean | null => store.draft()?.antigravity ?? null;
+export const teamBriefingDraft = (): boolean | null => store.draft()?.teamBriefing ?? null;
+export const briefingModeDraft = (): BriefingMode | null => store.draft()?.briefingMode ?? null;
+/** One switch's or the mode's edit, the rest as the draft has it. */
+export function setAntigravityDraft(antigravity: boolean): void {
+  const d = store.draft();
+  if (d) store.setDraft({ ...d, antigravity });
+}
+export function setAlignWorkerCardDraft(alignWorkerCard: boolean): void {
+  const d = store.draft();
+  if (d) store.setDraft({ ...d, alignWorkerCard });
+}
+export function setTeamBriefingDraft(teamBriefing: boolean): void {
+  const d = store.draft();
+  if (d) store.setDraft({ ...d, teamBriefing });
+}
+export function setBriefingModeDraft(briefingMode: BriefingMode): void {
+  const d = store.draft();
+  if (d) store.setDraft({ ...d, briefingMode });
+}
 export const setExperimentalSaved = store.setSaved;
 export const experimentalSaving = store.saving;
 export const experimentalSaveError = store.error;

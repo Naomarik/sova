@@ -125,6 +125,14 @@ const open = async (path) => {
   await page.evaluate((h) => (location.hash = h), `#/s/${encodeURIComponent(path)}`);
 };
 /** Scrolls the transcript to its top again and again until `text` is on screen. */
+/** With SOVA_E2E_DEBUG: a screenshot in <checkout>/.cache/e2e-archived-scroll/, its path printed. */
+async function shot(name) {
+  if (!process.env.SOVA_E2E_DEBUG) return;
+  const dir = join(import.meta.dirname, "../../.cache/e2e-archived-scroll");
+  mkdirSync(dir, { recursive: true });
+  await page.screenshot({ path: join(dir, `${name}.png`) });
+  console.log(`  shot ${join(dir, `${name}.png`)}`);
+}
 /** The archived chat's bar in the composer's place. */
 const bar = () => page.locator("[data-testid=archived-bar]");
 /** Only the bar: its line and Unarchive, no message box, attachments, model or mode. */
@@ -163,12 +171,27 @@ try {
   });
 
   await check("an archived chat shows only its line and Unarchive in the composer's place", onlyTheBar);
+  await shot("archived-desktop");
   await bar().locator("button").click();
   await until("the composer back after Unarchive", async () => (await page.locator("textarea.composer-input").count()) === 1);
   await check("Unarchive brings the composer back, with the draft typed before archiving", async () => {
     assert((await bar().count()) === 0, "the archived bar stayed");
     await until("the draft in the box", async () => (await page.locator("textarea.composer-input").inputValue()) === DRAFT[A]);
   });
+  // Typed in the composer, then archived again (from another tab, say): the text is its draft, back after Unarchive.
+  const typed = "typed just before archiving it again";
+  await page.locator("textarea.composer-input").fill(typed);
+  await sleep(2_500); // the draft's save is debounced
+  await api("/api/sessions/archive", { path: A, archived: true });
+  await page.reload();
+  await open(A);
+  await until("the bar again", async () => (await bar().count()) === 1);
+  await bar().locator("button").click();
+  await until("the composer back after Unarchive", async () => (await page.locator("textarea.composer-input").count()) === 1);
+  await check("text typed just before archiving is the draft, in the composer after Unarchive (after a reload)", async () => {
+    await until("the typed text in the box", async () => (await page.locator("textarea.composer-input").inputValue()) === typed);
+  });
+  await shot("unarchived-desktop");
   await scrollToTop("question 0 of 1");
   await check("after Unarchive, scrolling up reaches its first row from the file; nothing starts it", () => {
     assert(reads(A, "before") >= 1, `before= reads ${reads(A, "before")}`);
@@ -206,7 +229,7 @@ try {
   // At phone width: the line and Unarchive still fit the pane, Unarchive a whole touch target.
   await page.setViewportSize({ width: 390, height: 800 });
   await sleep(300);
-  if (process.env.SOVA_E2E_DEBUG) await page.screenshot({ path: join(import.meta.dirname, "../../.cache/e2e-archived-phone.png") });
+  await shot("compressed-phone");
   await check("at phone width the bar fits: Unarchive inside the window, 44 px tall", async () => {
     const box = await bar().locator("button").boundingBox();
     assert(box && box.x >= 0 && box.x + box.width <= 390 && box.y + box.height <= 800 && box.height >= 44, JSON.stringify(box));

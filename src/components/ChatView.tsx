@@ -48,7 +48,7 @@ import { BatonStrip } from "./BatonStrip";
 import { PairedLines } from "./PairedLines";
 import { createLimits } from "../lib/mode-menu";
 import { sandboxOffMissing, sandboxStateOf, type SandboxState } from "../lib/sandbox";
-import { ApiError, createSession, fetchPlaybooks, playbookRunsApi, approveSchedule, fetchTranscriptRows, forkSession, getAlignTriage, getChatClaudeAccounts, getOverseerAutonomy, getSubagentProfiles, revokeOverseerPermit, revokeSchedule, setSandbox, setSessionArchived, wsUrl } from "../lib/api";
+import { ApiError, createSession, fetchPlaybooks, playbookRunsApi, approveSchedule, forkSession, getAlignTriage, getChatClaudeAccounts, getOverseerAutonomy, getSubagentProfiles, revokeOverseerPermit, revokeSchedule, setSandbox, setSessionArchived, wsUrl } from "../lib/api";
 import { pollReads } from "../lib/request-gate";
 import { adversarialReview, NO_REVIEWER, reviewRequestMessage } from "../lib/align-review";
 import type { MemoryStatus, OverseerAutonomy, ScheduleInfo, V1EventFrame, V2EventFrame } from "../../shared/protocol";
@@ -150,7 +150,7 @@ import type { MessageActionItem } from "./MessageActions";
 import { queueRemoveFrame, queueRowActions } from "../lib/queue-actions";
 import { noteLinks } from "../lib/links-live";
 import { jumpToEntry, jumpWhenArrived, landExplainJump, transcriptRoot } from "../lib/jump";
-import { ownInputTotal, keptBehind, newestOnly, newRows, withHave } from "../lib/older-rows";
+import { ownInputTotal, keptBehind, newestOnly, newRows, readsFileAtOpen, withHave } from "../lib/older-rows";
 import { createOlderRows } from "../lib/older-rows-view";
 import { liveTourCalls } from "../lib/tour-rows";
 import { liveDesignCalls } from "../lib/design-rows";
@@ -977,21 +977,20 @@ export function ChatView(props: {
   // preload makes), then connects. Every connect names the last row the view holds, so the hello
   // carries only the rows after it. A file read that fails connects as before; one that lands
   // after a hello is ignored (the hello said it all). A read that hasn't answered within
-  // FILE_READ_WAIT_MS doesn't hold the socket: it connects naming no row.
-  const keptCurrent = !!cached?.items.length && !keptBehind(transcripts.stamp(cacheKey), untrack(() => props.summary?.()?.lastActiveAt));
-  const fromFile = keptCurrent
-    ? undefined
-    : fetchTranscriptRows(props.path, { tail: true }).then(
-        (r) => {
-          if ("code" in r) return;
-          batch(() => {
-            if (olderRows.paint(r)) setNewFrom(r.items[0]?.id ?? null);
-          });
-        },
-        () => {},
-      );
+  // FILE_READ_WAIT_MS doesn't hold the socket: it connects naming no row. An archived chat reads
+  // the file even with rows kept: nothing else will say what's above them (it opens with no
+  // socket). The read is shared with a scroll or jump made meanwhile (lib/older-rows-view).
   /** Archived when this view opened: it shows the file's rows and holds no socket (asleep) until it is unarchived and needed. */
   const archivedAtOpen = untrack(archived);
+  const keptCurrent = !!cached?.items.length && !keptBehind(transcripts.stamp(cacheKey), untrack(() => props.summary?.()?.lastActiveAt));
+  const fromFile = !readsFileAtOpen(keptCurrent, archivedAtOpen)
+    ? undefined
+    : olderRows.readTail().then((r) => {
+        if (!r) return;
+        batch(() => {
+          if (olderRows.paint(r)) setNewFrom(r.items[0]?.id ?? null);
+        });
+      });
   const connection = createReconnectingSocket<ChatServerMessage>(() => withHave(newestOnly(wsUrl("/ws/chat", props.path, props.force)), untrack(items)?.at(-1)?.id), {
     // Archived: the first connect waits for a promise, so the close below lands before it (no upgrade at all).
     after: archivedAtOpen ? (fromFile ?? Promise.resolve()) : fromFile,

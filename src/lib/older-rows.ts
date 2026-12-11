@@ -40,6 +40,11 @@ export const withHave = (url: string, have: string | null | undefined): string =
 export const keptBehind = (asOf: string | null | undefined, lastActiveAt: string | undefined): boolean =>
   !!asOf && !!lastActiveAt && Date.parse(asOf) < Date.parse(lastActiveAt);
 
+/** Whether a chat view reads its file's newest rows at open (§chat.transcript/instant-open): when
+    the tab keeps no rows for it, or kept rows older than its file (`keptCurrent` false), and always
+    for a chat archived at open, which holds no socket and so gets no hello to say what's above. */
+export const readsFileAtOpen = (keptCurrent: boolean, archived: boolean): boolean => !keptCurrent || archived;
+
 /**
  * The list after a `hello` or `snapshot`. Rows the list on screen already has above the hello's
  * first row (kept from the last visit, or before a reconnect or rewind) stay: they are that row's
@@ -133,6 +138,27 @@ export const messageTotal = (list: readonly TranscriptItem[], older: Older): num
 export const anyReply = (list: readonly TranscriptItem[], older: Older): boolean => list.some(isReplyRow) || older.summary.replies;
 
 // ---- Fetching --------------------------------------------------------------------------------
+
+/** Within this many viewports of the top of the rows held, the next older chunk is fetched. */
+export const NEAR_TOP_VIEWS = 2;
+
+/**
+ * What a scroll toward the top asks for (§chat.transcript/instant-open): `build` the rows held but
+ * not built yet, `more` older rows (from the server: when nothing says yet what's above, the view
+ * reads the file's newest rows first, lib/older-rows-view), or `none`.
+ * - `start`: the first built row's index in the list held;
+ * - `left`: rows above the list, as this connection's hello or the file said (null: not yet);
+ * - `known`: what was known with the rows the view opened on (kept in the tab, lib/transcript-cache
+ *   `keptOlder`), null when nothing says. A kept count only stands while the file hasn't moved since
+ *   (ChatView's `keptCurrent`; rows behind their file are read from the file at open), so a kept 0
+ *   means the list reaches the top and nothing is asked.
+ */
+export function olderStep(v: { start: number; left: number | null; known: number | null; scrollTop: number; clientHeight: number }): "build" | "more" | "none" {
+  if (v.scrollTop >= NEAR_TOP_VIEWS * v.clientHeight) return "none";
+  if (v.start > 0) return "build";
+  if (v.left !== null) return v.left > 0 ? "more" : "none";
+  return v.known === 0 ? "none" : "more";
+}
 
 /** A fetch slower than this shows the top edge's loading indicator. */
 export const SLOW_MS = 400;

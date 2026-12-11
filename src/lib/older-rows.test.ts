@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AlignDocInfo, TranscriptItem, TranscriptRows } from "../../shared/protocol";
 import { summarize } from "../../shared/row-counts";
-import { afterRows, anyReply, helloRows, inputTotal, keptBehind, messageTotal, newRows, type Older, OlderLoader, ownInputTotal, prependRows, WHOLE, withHave } from "./older-rows";
+import { afterRows, anyReply, helloRows, inputTotal, keptBehind, messageTotal, NEAR_TOP_VIEWS, newRows, type Older, OlderLoader, olderStep, ownInputTotal, prependRows, readsFileAtOpen, WHOLE, withHave } from "./older-rows";
 import { inputCount } from "./input-count";
 import type { RowsAsk } from "./api";
 
@@ -363,4 +363,32 @@ test("kept rows take their own inputs out of the summary's, as they do its input
   assert.deepEqual(ids(h.items), ids(senders.slice(4)));
   assert.deepEqual(h.older.summary.ownInputs, ["u1"]);
   assert.equal(ownInputTotal(h.items, h.older), 3);
+});
+
+// §chat.transcript/instant-open: a scroll up never waits for the chat. Every combination of what
+// the view holds and knows, near the top and not.
+test("olderStep: far from the top nothing; held rows build first; then the count says, or before it the kept count", () => {
+  const h = 1000;
+  for (const start of [0, 3])
+    for (const left of [null, 0, 5])
+      for (const known of [null, 0, 5])
+        for (const scrollTop of [0, NEAR_TOP_VIEWS * h - 1, NEAR_TOP_VIEWS * h, 10 * h]) {
+          const got = olderStep({ start, left, known, scrollTop, clientHeight: h });
+          const at = JSON.stringify({ start, left, known, scrollTop });
+          if (scrollTop >= NEAR_TOP_VIEWS * h) assert.equal(got, "none", at);
+          else if (start > 0) assert.equal(got, "build", at);
+          // The connection's count (or the file's) stands over the kept one.
+          else if (left !== null) assert.equal(got, left > 0 ? "more" : "none", at);
+          // Nothing said yet (no hello: a chat that isn't running): asks, unless the rows kept with
+          // the list are known to reach the top. A kept count stands only while the file hasn't
+          // moved since (ChatView reads the file at open otherwise).
+          else assert.equal(got, known === 0 ? "none" : "more", at);
+        }
+});
+
+test("readsFileAtOpen: no rows kept, or kept behind the file, reads; an archived chat always reads", () => {
+  assert.equal(readsFileAtOpen(false, false), true);
+  assert.equal(readsFileAtOpen(true, false), false, "rows kept and current: the hello says what's above");
+  assert.equal(readsFileAtOpen(false, true), true);
+  assert.equal(readsFileAtOpen(true, true), true, "archived: no socket, so no hello; the file says");
 });

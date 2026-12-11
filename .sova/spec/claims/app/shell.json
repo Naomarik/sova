@@ -174,11 +174,16 @@
       "§chat.transcript/anatomy"
     ],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/lib/open-failure.ts",
       "server/chat-manager.ts"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T11:27Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+    }
   },
   "§app.shell/viewport": {
     "kind": "behavior",

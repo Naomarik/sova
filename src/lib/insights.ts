@@ -772,6 +772,14 @@ const STATUS: Record<string, { text: string; tone?: Tone | "accent"; working?: b
 const INTERRUPTED: (typeof STATUS)[string] = { text: "Interrupted", tone: "warn" };
 
 /**
+ * How many of a team's members have no instruction yet (§app/team-briefing/switch): the count its head shows. Read
+ * over the whole roster, not the listed rows, so a trimmed list never changes it. A retired or ejected member is not
+ * waiting for a brief: it is gone.
+ */
+export const awaitingBriefCount = (team: Pick<TeamInfo, "members"> | null | undefined): number =>
+  (team?.members ?? []).filter((m) => m.awaitingBrief && !m.retired && m.ejectedAt === undefined).length;
+
+/**
  * `liveSource`: the member's worker comes from a fresh live record. Otherwise nothing may claim to
  * be working: a reported "running" is shown as its word without the pulse.
  */
@@ -782,6 +790,10 @@ export function memberStatus(m: TeamMember, liveSource: boolean): MemberStatus {
     const at = Date.parse(m.retired.at);
     return { text: "Retired", live: false, asOf: Number.isNaN(at) ? undefined : at, failed: false };
   }
+  // No instruction yet: nothing runs it, so it is not Idle (a team that finished reads Idle) and never Working
+  // (§app.team-briefing/switch). It reads plain and still, like a restored worker, and a running worker's own
+  // state wins if one ever disagreed.
+  if (m.awaitingBrief && m.worker?.working !== true) return { text: "Waiting for brief", live: false, failed: false };
   const w = m.worker;
   if (w) {
     // Restored mid-turn: the turn it was on never finished, which is the fact worth the chip.

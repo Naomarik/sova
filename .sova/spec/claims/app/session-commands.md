@@ -31,6 +31,13 @@ control sends to the route named, so every answer and refusal is the route's own
   days), as empty husks, or the named archived sessions; live, busy and just-written ones are
   skipped, and a dry run only lists what would go. With `action: "compress"` it compresses the
   archived sessions of that range or those paths instead (§app.session-list/archive-cleanup).
+- `session.scratch.create` (`POST /api/sessions` with `scratch: true`): start a scratch session in
+  a fresh, empty folder of Sova's own (§app.session-list/scratch); makes a new session.
+- `session.scratch.delete` (`POST /api/sessions/delete`): delete one scratch session for good, its
+  scratch folder and Claude Code's copy of its conversation included; refused, with the reason, for
+  a session that isn't scratch or is still working.
+- `session.scratch.delete-all` (`POST /api/sessions/delete-scratch`): delete every scratch session
+  it can; the answer lists the deleted ids and each one refused with its reason.
 - `session.title.auto` (`POST /api/sessions/auto-title`): name the given sessions with the title
   model, as Auto-title does; with redo, replace one session's title.
 - `session.title.shorten` (`POST /api/sessions/shorten-titles`): rename this host's long generated

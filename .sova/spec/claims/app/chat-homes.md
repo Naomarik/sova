@@ -51,7 +51,7 @@ today. A home outlives its chat's archiving. Only your own Delete removes it.
 <home>/
   home.json             the chat's id, its state root, the layout version, the device it began on
   index.json            each of the home's files, marked as a log (only appended) or a document (replaced whole)
-  chat/                 meta.json (title, Sova name, alias, tags, group, archive mark, origin) ·
+  chat/                 meta.json (title, Sova name, alias, tags, group, archive mark, scratch mark, origin) ·
                         seen.json (last seen) ·
                         signals.json (signals, outcomes, worker checks, triage, follow-ups) ·
                         memory/ · attachments/ · cards/ · offers/
@@ -83,7 +83,7 @@ today. A home outlives its chat's archiving. Only your own Delete removes it.
   a chat with a home too. It is never carried with the chat, and nothing that reads homes sees it.
 - **The chat's records live here, not in Sova's server-wide stores.** For an older chat, these
   records stay in the server-wide stores other claims name, such as `session-titles.json`,
-  `archived-sessions.json`, the drafts, seen, tags and signals stores, memory, attachments, offers,
+  `archived-sessions.json`, `scratch-sessions.json` (§app.session-list/scratch), the drafts, seen, tags and signals stores, memory, attachments, offers,
   `chats/workers/`, team mailboxes and wakes. For a chat with a home they are in its home instead.
   Every surface reads and shows them exactly as it does an older chat's.
 - **Not in a home.** These stay where they are today, for every chat: Claude Code's own store,
@@ -155,8 +155,9 @@ today. A home outlives its chat's archiving. Only your own Delete removes it.
 - **Your Delete removes the home.** Your own Delete of a chat with a home removes its whole home,
   compressed or not. That covers the chat's own conversation, every helper's conversation and
   record, its mailboxes, wakes, memory, attachments, its shared folder and its extensions' folders. A Delete is Clean Up's
-  delete, by age or of one archived session (§app.session-list/archive-cleanup), or archiving an
-  empty husk, which deletes it (§app.session-list/archive-org-guard). Before the home goes, the
+  delete, by age or of one archived session (§app.session-list/archive-cleanup), archiving an
+  empty husk, which deletes it (§app.session-list/archive-org-guard), or the Delete and Delete
+  All of a scratch session, which also remove its scratch folder (§app.session-list/scratch). Before the home goes, the
   chat's time is kept for the usage helper, as for any deleted chat. Everything Clean Up skips or
   refuses today, it skips or refuses for a chat with a home too. Clean Up's deletes by age and of
   empty sessions never match a Moved row, whose home is the safety copy (§app.transport/moved-row).
@@ -177,7 +178,7 @@ today. A home outlives its chat's archiving. Only your own Delete removes it.
   chat that starts, with no restart.
 - **Compression has its own switch.** **Compress old archived chats**, beside it, on by default,
   hint "Archived chats older than 60 days are compressed in the background. They stay in the
-  Archive, marked Compressed, and can still be deleted, but no longer open." Off turns off only the
+  Archive, marked Compressed, and you can still read, unarchive and delete them." Off turns off only the
   automatic pass (§app.session-list/archive-compression); Compress in Clean Up stays
   (§app.session-list/archive-compress).
 

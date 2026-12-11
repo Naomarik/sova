@@ -354,9 +354,12 @@ sessions**: `session_send` too, and `queue_open`, which opens a topic other sess
 - `session_detail {session}`: the row, its summary's purpose and now, its open alignment questions
   ("Open alignment questions: {n}"), each tracked worktree's readiness line, and, when this server
   holds it, whether it is mid-turn and how many messages it has queued.
-- `session_read {session, from?, items?, chars?}`: the Overseer's bounded read (at most 40 rows and
-  12,000 characters), wrapped as untrusted content from another session and redacted as the
-  Overseer's reads are.
+- `session_read {session, from?, offset?, items?, char_offset?, chars?}`: the Overseer's bounded
+  read (at most 40 rows and 12,000 characters), wrapped as untrusted content from another session
+  and redacted as the Overseer's reads are; page by page from any row (`offset`, each read saying
+  which rows of how many it shows), or one row in full (`items: 1`, a long row in parts with
+  `char_offset`), archived and compressed sessions included, as the Overseer's read does
+  (§app.overseer/read-paging).
 - `session_send {session, text, delivery?}`: idle, it starts a turn; mid-turn it is queued as a
   follow-up, or as a steer with `delivery: "steer"`, exactly like `sova_send`. Also refused: a
   TUI-live session, an archived one, and one another process is writing. Each refusal is a sentence
@@ -418,7 +421,7 @@ Enforced in the tool, never by the prompt; each has a default and is editable pe
   and keeps {n} of {m} tools{ with Web off}."), what is added and removed, "Fixed when the first
   message was sent.", and, while the profile it came from still exists, **Run Again** (below) and
   **Manage Profiles** (Settings → Profiles), "Changes to When a Chat Starts reach new
-  sessions only." (where it read "Changes reach new sessions only." before), and for a live One at a time session **Stop {Label}**, which archives it. A
+  sessions only." (where it read "Changes reach new sessions only." before), and for a live One at a time session **Stop {Label}**, which archives it (never on a scratch session, which is never archived, §app.session-list/scratch). A
   project profile's chip title and the popover's name read "{label} · {project}". Default (no profile picked) shows no chip, and neither does a session before its first
   message (the picker is there instead). The chip and the info row name the profile the chat
   started on, whose tools and powers it keeps; a later switch of its Models part
@@ -440,7 +443,10 @@ Enforced in the tool, never by the prompt; each has a default and is editable pe
   row (§app.session-list/recent).
 - **Run Again** makes a new session in this session's folder with this profile picked and opens it
   on its empty screen, where the picker shows it
-  (§chat.profiles/picker). Nothing is sent. It is `POST /api/sessions` with `cwd` and `profile`. On a
+  (§chat.profiles/picker). Nothing is sent. It is `POST /api/sessions` with `cwd` and `profile`. From
+  a scratch session it makes a new scratch session in a fresh folder of its own instead, never a chat
+  in the scratch folder (`scratch: true` and `profile`; §app.session-list/scratch), which starts in
+  normal with align and spec off even when this profile turns Delegate, align or spec on. On a
   One at a time profile that is live it answers with the picker's alert (§chat.profiles/singleton)
   as a toast with **Open the Running {Label}**.
 
@@ -679,6 +685,9 @@ modes, the new-session model and effort, and the default subagent profile.
   helpers alone writes nothing, and the chat follows its helpers. So does every chat Sova starts with no profile named: New Session, a
   project's coding sessions (§app.project-overseer/coding-mode), a start on a target (by the same
   rule as one in a folder) and an Overseer's start that names none, or names only `subagent_profile`, whose helpers then win over the default's.
+  A new scratch session starts on it too, and then, before any first message, in normal with align
+  and spec off, whatever the default sets (§app.session-list/scratch); the rest of the default
+  (vis, model, effort, helpers) holds.
 - **It keeps the older defaults written.** Choosing a default also writes what the older files hold,
   for what the profile sets: its starting mode and add-on modes into `mode.json`'s default, its
   model and effort into `defaults.json`, and its helpers' id into `subagent-profiles-default.json`

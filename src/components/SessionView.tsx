@@ -345,6 +345,13 @@ export function SessionView(props: {
       {/* The remote identity is always present; the connection chip reports liveness separately. */}
       <RemoteChip path={path} summary={s()} />
       <RemoteHeadChip path={path} onOpen={() => props.openPane(path, "session")} />
+      {/* A scratch session (§app.session-list/scratch): a throwaway chat, deleted from the Session tab or its row. */}
+      <Show when={s().scratch}>
+        {/* A tag, not a status: the word alone, as on its row. */}
+        <span class="chip session-head-scratch" title="A scratch session: delete it when you're done.">
+          Scratch
+        </span>
+      </Show>
       <Show when={s().live}>
         <Chip tone="accent" title={`Open in pi in a terminal · pid ${s().live!.pid} · ${s().live!.status}`}>
           TUI
@@ -457,19 +464,12 @@ export function SessionView(props: {
       {/* The host's state, whichever view is open (§mesh/compatibility). */}
       <Show when={sendingOff(path) === "display" && hostOf(path)}>{(h) => <HostDisplayBar host={h()} />}</Show>
       <Show when={updateNeededFor(path) && hostOf(path)}>{(h) => <HostUpdatePage host={h()} />}</Show>
-      {/* A compressed chat never opens (§app.session-list/archive-compression): no transcript, no composer, no Unarchive. */}
-      <Show when={s().compressed}>
-        <div class="center-fill">
-          <div class="empty">
-            <Icon name="archive" class="empty-mark" />
-            <p class="empty-title">This chat is compressed.</p>
-            <p class="empty-body">Sova keeps it for the record and doesn't open it.</p>
-          </div>
-        </div>
-      </Show>
       {/* A Moved row (§app.transport/moved-row): it runs on that device now; no transcript, no composer. */}
-      <Show when={!s().compressed && s().moved}>{(m) => <MovedPanel moved={m()} />}</Show>
-      <Show when={!s().compressed && !s().moved && (updateNeededFor(path) ? null : viewKey())} keyed>
+      <Show when={s().moved}>{(m) => <MovedPanel moved={m()} />}</Show>
+      {/* A compressed chat opens as any archived chat (§app.session-list/archive-compression): its rows
+          from the file, no socket, Unarchive in place of Send (it unpacks it). A Moved one's safety
+          copy, compressed or not, shows the Moved panel. */}
+      <Show when={!s().moved && (updateNeededFor(path) ? null : viewKey())} keyed>
         {(_key) => {
           const d = decision();
           return (

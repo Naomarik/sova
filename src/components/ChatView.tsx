@@ -2,6 +2,7 @@ import { archivedDropToast, archivedProjectOf, unarchivedProjectOf } from "../li
 import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, ANTIGRAVITY_SWITCH_REASON, ANTIGRAVITY_SWITCHED_OFF, ANTIGRAVITY_SWITCHED_OFF_KEPT, canSwitchModel, isAntigravityRef, modelCapabilities, modelLocked } from "../../shared/antigravity";
 import { antigravityEnabled } from "../lib/antigravity-switch";
 import { archiveSession } from "../lib/session-actions";
+import { startBeside } from "../lib/scratch";
 import { createPressTracker, notePress, refocusAfterSend, type SendPress } from "../lib/input-mode";
 import { batch, createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, Show, Switch, untrack, type JSX } from "solid-js";
 import { sharingOffHere } from "../lib/public-links";
@@ -34,6 +35,7 @@ import { createOfferControls, OfferContext, OfferTray } from "./OfferCard";
 import { CardContext, createCardControls } from "../lib/card-controls";
 import { cardPicksLabel, cardPicksMessage } from "../lib/card-picks";
 import { createOutsideCardRows } from "../lib/outside-card-rows";
+import { cardInfoRank } from "../lib/merge-queue-card";
 import { createMergeCards } from "../lib/merge-cards";
 import type { OfferCard } from "../../shared/session-offers";
 import { SettingsCardContext } from "./SettingsChangeCard";
@@ -47,7 +49,7 @@ import { BatonStrip } from "./BatonStrip";
 import { PairedLines } from "./PairedLines";
 import { createLimits } from "../lib/mode-menu";
 import { sandboxOffMissing, sandboxStateOf, type SandboxState } from "../lib/sandbox";
-import { ApiError, createSession, fetchPlaybooks, playbookRunsApi, approveSchedule, fetchTranscriptRows, forkSession, getAlignTriage, getChatClaudeAccounts, getOverseerAutonomy, getSubagentProfiles, revokeOverseerPermit, revokeSchedule, setSandbox, setSessionArchived, wsUrl } from "../lib/api";
+import { ApiError, createScratchSession, createSession, fetchPlaybooks, playbookRunsApi, approveSchedule, forkSession, getAlignTriage, getChatClaudeAccounts, getOverseerAutonomy, getSubagentProfiles, revokeOverseerPermit, revokeSchedule, setSandbox, setSessionArchived, wsUrl } from "../lib/api";
 import { pollReads } from "../lib/request-gate";
 import { adversarialReview, NO_REVIEWER, reviewRequestMessage } from "../lib/align-review";
 import type { MemoryStatus, OverseerAutonomy, ScheduleInfo, V1EventFrame, V2EventFrame } from "../../shared/protocol";
@@ -149,7 +151,7 @@ import type { MessageActionItem } from "./MessageActions";
 import { queueRemoveFrame, queueRowActions } from "../lib/queue-actions";
 import { noteLinks } from "../lib/links-live";
 import { jumpToEntry, jumpWhenArrived, landExplainJump, transcriptRoot } from "../lib/jump";
-import { ownInputTotal, keptBehind, newestOnly, newRows, withHave } from "../lib/older-rows";
+import { ownInputTotal, keptBehind, newestOnly, newRows, readsFileAtOpen, withHave } from "../lib/older-rows";
 import { createOlderRows } from "../lib/older-rows-view";
 import { liveTourCalls } from "../lib/tour-rows";
 import { liveDesignCalls } from "../lib/design-rows";
@@ -174,6 +176,7 @@ import type { ShellRun } from "../../shared/protocol";
 import { HostSendNotice } from "./HostStateNotices";
 import { OverseerMemoryMenu, projectOverseerMemory } from "./OverseerMemoryMenu";
 import { type LoginControl, type SandboxControl, type ThinkingControl } from "./ComposerMenu";
+import { ArchivedBar, ARCHIVED_WORDS } from "./ArchivedBar";
 import { ConnectionBanner } from "./ConnectionBanner";
 import { SessionSetupCard } from "./SessionSetup";
 import { toolsKeyOf } from "../lib/session-tools";
@@ -691,17 +694,17 @@ export function ChatView(props: {
   }
   /** The run that holds this chat, if one does: a chat runs one playbook at most. */
   const heldBy = createMemo(() => (playbookRuns && playbooksHere() ? chatHolding(playbookRuns.runs(), playbookRuns.holding()) : null));
-  /** A playbook picked in a chat a run holds: a new chat in this folder, with that playbook's card
-      open in it. False: it couldn't, said in a toast. */
+  /** A playbook picked in a chat a run holds: a new chat in this folder (from a scratch session, a new scratch session
+      in a folder of its own), with that playbook's card open in it. False: it couldn't, said in a toast. */
   const openCardInNewChat = async (playbook: Pick<PlaybookRunView["playbook"], "source" | "id">, text: string | undefined, held: HeldBy): Promise<boolean> => {
-    const cwd = props.summary?.()?.cwd;
+    const where = startBeside(props.summary?.());
     const host = hostOf(props.path);
     /** The new chat, once made: a failure after it says the chat is there. */
-    let made: { path: string } | null = null;
+    let made: { path: string; cwd: string } | null = null;
     try {
-      if (!cwd) throw new Error("this chat's folder isn't known yet");
-      made = await createSession(cwd, host);
-      const run = await playbookRunsApi(host).open({ playbook: { source: playbook.source, id: playbook.id }, cwd, path: made.path, ...(text ? { text } : {}) });
+      if (!where) throw new Error("this chat's folder isn't known yet");
+      made = "scratch" in where ? await createScratchSession(host) : await createSession(where.cwd, host);
+      const run = await playbookRunsApi(host).open({ playbook: { source: playbook.source, id: playbook.id }, cwd: made.cwd, path: made.path, ...(text ? { text } : {}) });
       openCardOnArrival(made.path, run.id);
       announce(`${run.playbook.title} opened in a new chat: this chat already runs ${held.title}.`);
       location.hash = sessionHrefOn(host, made.path);
@@ -976,21 +979,21 @@ export function ChatView(props: {
   // preload makes), then connects. Every connect names the last row the view holds, so the hello
   // carries only the rows after it. A file read that fails connects as before; one that lands
   // after a hello is ignored (the hello said it all). A read that hasn't answered within
-  // FILE_READ_WAIT_MS doesn't hold the socket: it connects naming no row.
+  // FILE_READ_WAIT_MS doesn't hold the socket: it connects naming no row. An archived chat reads
+  // the file even with rows kept: nothing else will say what's above them (it opens with no
+  // socket). The read is shared with a scroll or jump made meanwhile (lib/older-rows-view).
+  /** Archived when this view opened: it shows the file's rows and holds no socket (asleep) until it is unarchived and needed.
+      A compressed chat (§app.session-list/archive-compression) is an archived one, whatever its row says. */
+  const archivedAtOpen = untrack(() => archived() || !!props.summary?.()?.compressed);
   const keptCurrent = !!cached?.items.length && !keptBehind(transcripts.stamp(cacheKey), untrack(() => props.summary?.()?.lastActiveAt));
-  const fromFile = keptCurrent
+  const fromFile = !readsFileAtOpen(keptCurrent, archivedAtOpen)
     ? undefined
-    : fetchTranscriptRows(props.path, { tail: true }).then(
-        (r) => {
-          if ("code" in r) return;
-          batch(() => {
-            if (olderRows.paint(r)) setNewFrom(r.items[0]?.id ?? null);
-          });
-        },
-        () => {},
-      );
-  /** Archived when this view opened: it shows the file's rows and holds no socket (asleep) until it is unarchived and needed. */
-  const archivedAtOpen = untrack(archived);
+    : olderRows.readTail().then((r) => {
+        if (!r) return;
+        batch(() => {
+          if (olderRows.paint(r)) setNewFrom(r.items[0]?.id ?? null);
+        });
+      });
   const connection = createReconnectingSocket<ChatServerMessage>(() => withHave(newestOnly(wsUrl("/ws/chat", props.path, props.force)), untrack(items)?.at(-1)?.id), {
     // Archived: the first connect waits for a promise, so the close below lands before it (no upgrade at all).
     after: archivedAtOpen ? (fromFile ?? Promise.resolve()) : fromFile,
@@ -2020,7 +2023,7 @@ export function ChatView(props: {
   });
   const heldNotes = () => [...(heldDecision() ? [heldComposerLine(heldDecision()!.branch, heldDecision()!.place)] : []), ...(threadAsk() ? [heldAskLine(threadAsk()!.question)] : [])];
   /** The thread's rows with the cards raised from outside the chat placed where they were raised (lib/transcript-placement). */
-  const threadItems = createOutsideCardRows(items, outsideCards);
+  const threadItems = createOutsideCardRows(items, outsideCards, cardInfoRank);
   /** Show in Chat for an offer card (§chat.composer/waiting-dialog): its `offer` call's row (the
       jump's highlight included), else the card where it stands (the tray at the thread's end). */
   const jumpToOffer = (card: OfferCard) => {
@@ -2035,7 +2038,8 @@ export function ChatView(props: {
   const started = () => live.entries.length > 0 || !!items()?.some((it) => it.kind === "user" || it.kind === "assistant-text");
   const blocked = (): ComposerReason | null => {
     if (hostGate()) return { icon: "attention", text: "This page can't send to that host." };
-    if (archivedPane()) return { icon: "archive", text: "This session is archived. Unarchive it to send." };
+    // A compressed chat reads as any archived chat: its Unarchive unpacks it (§app.session-list/archive-compression).
+    if (archivedPane()) return { icon: "archive", text: ARCHIVED_WORDS };
     // A baton session (§app.baton/attribution): the operator writes only while holding the baton.
     const baton = batonGate();
     if (baton) return baton;
@@ -2306,6 +2310,7 @@ export function ChatView(props: {
       return r?.quiet ? r.text : null;
     }, ready: chatReady, wake, limits: createLimitsHere, profile: chatProfile, cwd: () => props.summary?.()?.cwd ?? null, model, thinking,
     beforeFirstMessage: () => !!profileInfo()?.pickable && !profileInfo()?.locked,
+    scratch: () => !!props.summary?.()?.scratch,
     onPicked: (firstMessage) => {
       setProfilePicks((n) => n + 1);
       if (firstMessage && !drafts.get(props.path)?.trim()) setDraftText(props.path, firstMessage);
@@ -3028,13 +3033,15 @@ export function ChatView(props: {
         when={!hostGate()}
         fallback={<HostSendNotice host={hostOf(props.path)!} reading={hostGate()!} />}
       >
+      {/* An archived chat (compressed or not): the archived line and Unarchive, no composer
+          (components/ArchivedBar). Unarchive brings the composer back, its draft with it. */}
+      <Show when={!(archivedPane() && !batonGate())} fallback={<ArchivedBar busy={unarchiving()} onUnarchive={() => void unarchive()} />}>
       <Composer
         path={props.path}
         cwd={props.summary?.()?.cwd ?? null}
         blocked={blocked()}
         notice={sizeNote()}
         readOnly={batonGate()}
-        unarchive={archivedPane() && !batonGate() ? { run: () => void unarchive(), busy: unarchiving() } : null}
         commands={props.overseer ? commands().filter((c) => c.name !== "mode") : playbooksHere() ? heldRows(withPlaybookRows(commands(), pageRows()), heldBy()) : withoutPlaybookRows(commands())}
         running={live.running}
         compacting={compacting()}
@@ -3128,6 +3135,7 @@ export function ChatView(props: {
         staged={stagedText()}
         heldNotes={heldNotes()}
       />
+      </Show>
       </Show>
       <Show when={showPlaybooks() && !hostGate()}>
         <PlaybooksDialog

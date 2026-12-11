@@ -64,8 +64,13 @@ export interface WorkerStart {
 	key: string;
 	spec: WorkerSpec;
 	session: WorkerSession;
-	/** The first prompt; null for a resume (it comes up idle). */
+	/** The first prompt; null for a resume (it comes up idle) and for a member waiting for its brief. */
 	task: string | null;
+	/**
+	 * A team member created with its role and no task (§app.teams/briefing): its record and session
+	 * file exist, but no process starts until its first instruction (`task` is null). Its state is idle.
+	 */
+	waitingForBrief?: true;
 	/** Images sent with the first prompt (a design session's reference screenshots). */
 	images?: { type: "image"; data: string; mimeType: string }[];
 }

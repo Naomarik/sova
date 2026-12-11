@@ -84,39 +84,36 @@ seeding/fallback input.
   turned-off primary reads "its primary is turned off in the user's model settings" (or "… for
   subagents …"), a turned-off fallback as none ("no fallback is configured"; the planning line:
   "on this chat's own model (its primary is turned off …, and no fallback is set)").
-- **It does no implementation.** Its header says so: it routes and unblocks the work the main
-  thread assigned, verifies and reports, and never edits files itself. It keeps
+- **It does no implementation.** Its header says so: with Team briefing on it writes each member's
+  brief and starts it, then routes and unblocks the work and verifies and reports; with the switch
+  off it routes and unblocks the work the main thread assigned, as before. It never edits files
+  itself. It keeps
   `team_roster`/`team_steer` and gains `team_report` and `team_succeed`; it still cannot add or
   stop arbitrary members. Like every member it keeps its inbox at zero (§app.teams/inbox-zero):
   it closes each report, question and notice in the same step as handling it, a question by
   answering it with `replyTo`.
 - **It sees every teammate's assignment.** Its header lists each other member (the monitor aside)
-  with the task the main thread gave it — the member's prompt, cut after 1,500 characters with a
-  marker giving the remaining length and telling it to ask that member for the rest — and its
-  `team_roster` repeats them with every steer or follow-up the main thread sent that member,
-  newest last: up to 40 are kept (each up to 2,000 characters; past 40 the oldest are dropped and
-  counted), and the roster shows the first 500 characters of each. A successor inherits its
-  predecessor's assignment and all of those steers; a coordinator's successor sees every
-  assignment in its own header. **Across a reload:** each assignment (up to 8,000 characters),
-  each kept steer and each successor's inheritance are also appended to the parent session as
-  `subagents-team-assignment-v1` custom entries and replayed, in order, onto the branch's recorded
-  teams at `session_start`, so once a member of such a team is back (picked back up or `agent_resume`d) the roster and any later successor still have them. Where none was recorded,
-  the roster says the assignment is not known and to ask the member.
+  with the task it was given — the member's prompt (with Team briefing off) or the first message
+  it was sent (with the switch on), cut after 1,500 characters with a marker giving the remaining
+  length and telling it to ask that member for the rest — and its `team_roster` repeats them with
+  every steer or follow-up sent that member, newest last: up to 40 are kept (each up to 2,000
+  characters; past 40 the oldest are dropped and counted), and the roster shows the first 500
+  characters of each. With Team briefing on (§app.teams/briefing) a member starts with no task: its
+  assignment is the first message it is sent — the coordinator's brief, or the chat's own — and a
+  member not instructed yet reads as waiting for its brief, never as work unknown. A successor
+  inherits its predecessor's assignment and all of those
+  steers; a coordinator's successor sees every assignment in its own header. **Across a reload:**
+  each assignment (up to 8,000 characters), each kept steer and each successor's inheritance are
+  also appended to the parent session as `subagents-team-assignment-v1` custom entries and
+  replayed, in order, onto the branch's recorded teams at `session_start`, so once a member of such
+  a team is back (picked back up or `agent_resume`d) the roster and any later successor still have
+  them. Where none was recorded, the roster says the assignment is not known and to ask the member.
   When the main thread adds members with `team_add`, the routing coordinator is sent a `notice`
-  item (§app.teams/inbox) naming each new member and its assignment, and the `team_add` result
-  says it was queued for the coordinator (or, with no live coordinator, that it could not be).
-- **It does not invent or countermand work.** Its header and task say: never invent tasks, never
-  reassign or cancel a teammate's assigned work, never tell a teammate its task was not assigned;
-  the main thread's steers and follow-ups to members are legitimate assignments, and it never
-  tells a member that work from the main thread is not its work — a successor's inherited
-  instructions included, which are the successor's assignment — and checks `team_roster` before
-  telling a member what not to do. Wherever it reads a member's main-thread steers (its header,
-  `team_roster`, and the handover message naming a successor, which lists the inherited ones
-  unasked) they sit under one label: "Later instructions from the main thread (binding: part of
-  <role>'s assignment[, including any inherited from <old role> (<ag_NN>)]; never tell <role>
-  they are not its work), newest last"; direct a
-  teammate only where it is blocked or its assignment leaves a gap, and ask the operator with
-  `team_ask` when the objective seems to need work nobody was given.
+  item (§app.teams/inbox) naming each new member and its assignment — with Team briefing on,
+  naming it and asking the coordinator to brief it — and the `team_add` result says it was queued
+  for the coordinator (or, with no live coordinator, that it could not be).
+- **It assigns the work** is §teams.defaults/coordinator-assigns' promise: with Team briefing on it
+  writes each member's brief and starts it; off, it routes what the chat assigned.
 - **Succession and pauses.** When the monitor flags a member over its context threshold and that
   member's assigned work is not verifiably finished, the coordinator calls `team_succeed`; it
   declines only if the member has already completed its assigned task. On a monitor `pause` it
@@ -165,7 +162,8 @@ mode, not only Delegate. There is no separate model for members: a profile has n
   implementation): its primary is turned off in the user's model settings, no fallback", and a
   turned-off fallback reads as none ("fallback: no fallback is set").
 - **Planning and investigation members don't edit.** A Planning & specs or Investigation member is
-  told in its prompt not to edit files, and so is every successor of one.
+  told in its standing instructions not to edit files (with Team briefing off, in its prompt), and
+  so is every successor of one.
 - **Successors.** A member's successor (§teams.defaults/handover) has the same kind and runs on that
   kind's model under the chat's current profile; the kind is kept with the team, so a reload keeps it.
   When neither the kind's model nor its fallback can run, the successor keeps its predecessor's model
@@ -213,7 +211,9 @@ duty (a successor takes over from its predecessor the moment it starts).
   not after its final answer; an idle chat gets it as a new turn at once. The asker is told it
   reaches the chat after its current step.
 - **Headers.** Each non-coordinator member's header names the coordinator role and says its final
-  answer and its questions go there, not to the operator.
+  answer and its questions go there, not to the operator. With Team briefing on (§app.teams/briefing)
+  that header is part of the member's standing instructions, not its first message: it is there
+  before any brief arrives.
 - **What `team_create` and `team_list` tell the caller.** They say members' `team_ask` questions
   go to the coordinator, and only the coordinator's `team_ask` (a `team-question`) and
   `team_report` reach the main thread.
@@ -344,6 +344,25 @@ with its unanswered questions and the oldest one's wait (`3 open items (1 questi
 min)`, `(2 questions unanswered, oldest 20 min)`; a wait reads `under 1 min`, `20 min`, `2 h 5
 min`), and once the team has any item, `team_roster` and `team_list` end with one team line,
 `Inbox: {n} open · closed by members {m} · automatically {a}`.
+
+## §teams.defaults/coordinator-assigns — The coordinator assigns the work, and never countermands the chat
+
+With Team briefing on (§app.teams/briefing) the coordinator is the one that assigns: its header and
+task say to read the roster, write a brief per member (the task and what done looks like, the
+decisions, shared files and interfaces, the conventions, how to verify, what to report, its place
+in the order), start each with `team_steer`, then route, answer questions and decide what is next;
+whether it writes them all in its first turn or one as the work needs it is the briefing mode's
+(§app/team-briefing/mode). It never contradicts an instruction the main thread itself gave a
+member — a steer, a follow-up, or the message that started it — and never tells a member that work
+from the main thread is not its work. With the switch off its header and task say what they say
+today: never invent tasks, never reassign or cancel a teammate's assigned work, never tell a
+teammate its task was not assigned. Either way the main thread's steers and follow-ups to members
+are legitimate assignments, a successor's inherited instructions included, under one label: "Later
+instructions from the main thread (binding: part of <role>'s assignment[, including any inherited
+from <old role> (<ag_NN>)]; never tell <role> they are not its work), newest last". It checks
+`team_roster` before telling a member what not to do, directs a teammate only where it is blocked
+or its assignment leaves a gap, and asks the operator with `team_ask` when the objective seems to
+need work nobody was given.
 
 ## §teams.defaults/handover — Successors, handover notes and retirement
 

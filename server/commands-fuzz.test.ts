@@ -306,6 +306,8 @@ const TYPE_ACCEPTS: Record<string, string> = {
   "org.project.version.rewrite | real:text=null": "text null is Use Automatic, by design (org.project.version.automatic sends it)",
   // Finding: POST /api/sessions ignores a profile or prompt that is not a string (startOf), and makes a plain session.
   ...Object.fromEntries(["profile", "prompt"].flatMap((p) => ["number", "float-huge", "boolean", "object", "array", "proto-object", "null"].map((b) => [`session.create | real:${p}=${b}`, "finding: a non-string profile or prompt is ignored, not refused"]))),
+  // The same route and the same rule (startOf) for a scratch session.
+  ...Object.fromEntries(["profile", "prompt"].flatMap((p) => ["number", "float-huge", "boolean", "object", "array", "proto-object", "null"].map((b) => [`session.scratch.create | real:${p}=${b}`, "finding: a non-string profile or prompt is ignored, not refused"]))),
 };
 
 /** Why an entry is validate-only: its valid call starts a process the unit tier may not start. */
@@ -641,6 +643,30 @@ const FIXTURES: Record<string, Fixture> = {
     oracle: async (body) => {
       const path = (body as { path?: string }).path;
       assert.ok(path && existsSync(path), `a new session file: ${JSON.stringify(body).slice(0, 200)}`);
+    },
+  },
+  "session.scratch.create": {
+    values: () => ({}),
+    status: 201,
+    oracle: async (body) => {
+      const b = body as { path?: string; scratch?: boolean; cwd?: string };
+      assert.ok(b.path && existsSync(b.path) && b.scratch === true && b.cwd && existsSync(b.cwd), `a new scratch session in its own folder: ${JSON.stringify(body).slice(0, 200)}`);
+    },
+  },
+  "session.scratch.delete": {
+    // A scratch session written just now: deleted at once, no recent-write wait.
+    values: () => { const s = session(true); pendingSetup.push(async () => (await import("./scratch-sessions")).markScratch(s[1])); return { session: s[0] }; },
+    status: 200,
+    oracle: async (_b, v) => assert.equal(existsSync(String(v.session)), false),
+  },
+  "session.scratch.delete-all": {
+    // Two scratch sessions, one written just now: both go, and none is left marked.
+    values: () => { const a = session(true); const b = session(true); pendingSetup.push(async () => { const m = await import("./scratch-sessions"); m.markScratch(a[1]); m.markScratch(b[1]); }); return { __a: a[0], __b: b[0] }; },
+    status: 200,
+    oracle: async (body, v) => {
+      assert.equal(existsSync(String(v.__a)) || existsSync(String(v.__b)), false);
+      assert.deepEqual((body as { refused: unknown[] }).refused, []);
+      assert.deepEqual((await import("./scratch-sessions")).scratchIds(), []);
     },
   },
   "session.title.set": {

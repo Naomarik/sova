@@ -14,6 +14,7 @@ import { agentsTokensWanted, setAgentsFeedSource } from "./lib/agents-feed";
 import { setExplanationsFeedSource } from "./lib/explanations-feed";
 import {
   ApiError,
+  createScratchSession,
   createSession,
   fetchAgents,
   fetchExplanations,
@@ -59,9 +60,11 @@ import { canonicalProjectHash, projectsRouteFromHash } from "./lib/projects-rout
 import { projectSummaryKey, recall } from "./lib/page-cache";
 import type { ProjectSummary } from "../shared/projects";
 import { onListRefresh } from "./lib/list-refresh";
+import { SCRATCH_DELETED_EVENT, type ScratchDeleted } from "./lib/scratch";
+import { sessionIdOfPath } from "./lib/links";
 import { groupMembersOf } from "./lib/regions";
 import { loadSessionGroups, sessionGroups, sessionGroupsLoaded } from "./lib/session-groups";
-import { createThenArchive, dropArchived, newSessionCwd, offersCwd, thisHostSessions } from "./lib/new-session";
+import { createThenArchive, dropArchived, newFromScratch, newSessionCwd, offersCwd, thisHostSessions } from "./lib/new-session";
 import { showHiddenFolders } from "./lib/hidden-folders";
 import { cwdLabel } from "./lib/remote-session";
 import { startRecentPreload } from "./lib/recent-preload";
@@ -887,6 +890,20 @@ export function App() {
   // A view that changed a session's list fields (a baton strip's hand-off, take back, approve) asks
   // for the list and the Needs you digest now rather than at the next poll (lib/list-refresh.ts).
   const offListRefresh = onListRefresh(window, { list: refresh, attention: () => attention.refetch() });
+  // A scratch session deleted (lib/session-actions): the open one is left for home, like an archived one, and the list
+  // is read again. Delete All names its sessions by id, so the open one is matched by its id too.
+  const onScratchDeleted = (e: Event) => {
+    const gone = (e as CustomEvent<ScratchDeleted>).detail;
+    const ids = new Set(gone.ids);
+    const rows = sidebarSessions() ?? list() ?? [];
+    const paths = new Set([...gone.paths, ...rows.filter((s) => ids.has(s.id)).map((s) => s.path)]);
+    const open = route();
+    if (open && !paths.has(open) && ids.has(rows.find((s) => s.path === open)?.id ?? sessionIdOfPath(open) ?? "")) paths.add(open);
+    // Each one as an archived session leaves: off the open one first, out of this tab's created rows, the list read again.
+    for (const path of paths) onArchived(path, true);
+    if (paths.size === 0) refresh();
+  };
+  window.addEventListener(SCRATCH_DELETED_EVENT, onScratchDeleted);
   const tick = setInterval(() => setNow(Date.now()), 30_000);
   onCleanup(() => {
     window.removeEventListener("focus", onFocus);
@@ -894,6 +911,7 @@ export function App() {
     offOverseerKey();
     offShortcutsKey();
     offListRefresh();
+    window.removeEventListener(SCRATCH_DELETED_EVENT, onScratchDeleted);
     clearInterval(tick);
   });
 
@@ -1229,6 +1247,9 @@ export function App() {
    */
   const startNewFrom = async (source: string): Promise<string | null> => {
     const s = summary();
+    // "/new" in a scratch session: another scratch session; the source stays as it is (lib/new-session).
+    const scratch = await newFromScratch(s, { create: createScratchSession }, { adopt: adoptCreated, toast });
+    if (scratch !== undefined) return scratch;
     const cwd = newSessionCwd(s, list() ?? []);
     if (!cwd) {
       toast("No folder to start in. Pick one.");

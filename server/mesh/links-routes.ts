@@ -4,6 +4,7 @@ import type { LinkError, LinkInbox, LinkOffersList, LinksList, LinkWhoami, PeerL
 import type { MeshApi } from "./index";
 import { LinkActError, type LinksDeps, type MeshLinks, meshLinks as theLinks } from "./links";
 import { peerAreaRefused } from "../wire-gate";
+import { compressedRowOfId } from "../archive-compress/store";
 import { localRequest } from "./proxy";
 
 // The link routes (§mesh/links; the list and bodies: shared/mesh-links.ts). Peer routes answer
@@ -13,7 +14,7 @@ import { localRequest } from "./proxy";
 
 export interface LinkRouteDeps extends Omit<LinksDeps, "mesh"> {
   /** sova_read_session with `host`, on the host that holds the session (server/overseer.ts). */
-  renderPeerRead(path: string, opts: { from?: string; items?: number; chars?: number }): Promise<PeerLinkRead>;
+  renderPeerRead(path: string, opts: { from?: string; items?: number; chars?: number; offset?: number; charOffset?: number }): Promise<PeerLinkRead>;
 }
 
 const notFound = (c: Context) => c.json({ error: "Not found" }, 404);
@@ -47,12 +48,22 @@ export function mountLinks(app: Hono, mesh: LinksDeps["mesh"] & Pick<MeshApi, "r
   app.get("/api/peer/links/read", async (c) => {
     if (!mesh.requestPeer(c)) return notFound(c);
     const id = c.req.query("id") ?? "";
-    const s = /^[\w-]{1,100}$/.test(id) ? await deps.summary(id) : null;
+    // A compressed archived chat is read too, by its kept row (§app.session-list/archive-compression); only this read.
+    const s = /^[\w-]{1,100}$/.test(id) ? ((await deps.summary(id)) ?? compressedRowOfId(id) ?? null) : null;
     if (!s) return c.json({ error: "No session with that id" }, 404);
     const from = c.req.query("from");
     const items = intOf(c.req.query("items"));
     const chars = intOf(c.req.query("chars"));
-    return c.json(await deps.renderPeerRead(s.path, { ...(from !== undefined ? { from } : {}), ...(items !== undefined ? { items } : {}), ...(chars !== undefined ? { chars } : {}) }), 200, {
+    const offset = intOf(c.req.query("offset"));
+    const charOffset = intOf(c.req.query("char_offset"));
+    const opts = {
+      ...(from !== undefined ? { from } : {}),
+      ...(items !== undefined ? { items } : {}),
+      ...(chars !== undefined ? { chars } : {}),
+      ...(offset !== undefined ? { offset } : {}),
+      ...(charOffset !== undefined ? { charOffset } : {}),
+    };
+    return c.json(await deps.renderPeerRead(s.path, opts), 200, {
       "Cache-Control": "no-store",
     });
   });

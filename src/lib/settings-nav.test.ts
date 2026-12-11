@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ACCOUNT_TABS, accountTabRequest, clearProfilesRequest, clearSettingsSection, closeSettings, openProfiles, openSettings, profilesRequest, settingsAccountFromHash, SETTINGS_TABS, setSubagentSettingsPath, settingsOpenAt, settingsSection, settingsProjectFromHash, settingsTabFromHash, settingsTabRequest, subagentSettingsChat, subagentSettingsPath } from "./settings-nav";
+import { ACCOUNT_TABS, attentionFor, accountTabRequest, clearProfilesRequest, clearSettingsSection, closeSettings, openProfiles, openSettings, profilesRequest, settingsAccountFromHash, SETTINGS_TABS, setSubagentSettingsPath, settingsOpenAt, settingsSection, settingsProjectFromHash, settingsTabFromHash, settingsName, settingsTabRequest, subagentSettingsChat, subagentSettingsPath, tabName } from "./settings-nav";
 
 test("Configure Spec opens Profiles at the Spec writer's row, and a plain open asks for none", () => {
   openProfiles({ section: "spec" });
@@ -137,4 +137,19 @@ test("each openSettings asks an open dialog for its tab afresh, even the tab it 
   assert.notEqual(settingsTabRequest(), first, "a second ask for the same tab is a new request, so the dialog moves back to it");
   closeSettings();
   assert.equal(settingsTabRequest(), null);
+});
+
+test("one answer names every dot: General and the gear while an update is available, every distinct reason once, and nothing without", () => {
+  // Without an update no tab, and so no name, says anything.
+  const off = attentionFor(false);
+  assert.deepEqual(off, {});
+  assert.equal(settingsName(off), "Settings");
+  for (const t of SETTINGS_TABS) assert.equal(tabName(t, off[t]), undefined, `${t} named without an update`);
+  // With one, General alone carries it, and the gear's name and General's read the same reason.
+  const on = attentionFor(true);
+  assert.deepEqual(Object.keys(on), ["general"]);
+  assert.equal(tabName("General", on.general), "General · update available");
+  assert.equal(settingsName(on), "Settings · update available");
+  // A second reason (none exists yet): the gear names each distinct one once, whichever tabs carry it.
+  assert.equal(settingsName({ general: "update available", models: "sign-in expired", accounts: "sign-in expired" }), "Settings · update available, sign-in expired");
 });

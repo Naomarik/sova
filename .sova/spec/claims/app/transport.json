@@ -333,14 +333,17 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-24T11:21Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     },
     "code": [
       "server/transport/source.ts",
       "server/transport/routes.ts",
       "server/transport/store.ts",
-      "server/mesh/click-proof.ts"
+      "server/mesh/click-proof.ts",
+      "server/transport/source.test.ts",
+      "src/components/SessionDetails.tsx",
+      "src/lib/session-context-menu.ts"
     ]
   },
   "§app.transport/switch": {

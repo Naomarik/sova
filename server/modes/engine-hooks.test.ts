@@ -15,6 +15,7 @@ const { CREATE_INSTRUCTIONS } = await import("../../pi-config/extensions/mode/cr
 const { ALIGN_NUDGE_MESSAGE } = await import("../../pi-config/extensions/mode/align.ts");
 const { MODE_NOTE_TYPE } = await import("../../pi-config/extensions/mode/state.ts");
 const { PROJECT_SNAPSHOT_TYPE } = await import("../../pi-config/extensions/mode/project-format.ts");
+const { readAlignWorkerCard } = await import("../../pi-config/extensions/mode/align-worker-card.ts");
 
 const lastActive = (entries: Entry[]) => (entries.filter((e) => e.customType === "mode").at(-1)?.data as { active?: { mode: string; lastMode?: string } }).active;
 
@@ -300,4 +301,115 @@ test("Agree step: align's go-ahead (an alignment moved to implementing) carries 
   const alignOnly = await goAhead(["align"]);
   assert.doesNotMatch(alignOnly.text, /Agree step/, "align alone never asks for the agree step");
   assert.doesNotMatch(alignOnly.text, /Writing procedure/, "nor hands the procedure over");
+});
+
+// ── Hand a chat's plan to its workers (§chat.alignment/worker-handoff) ────────────────────────────────
+
+/** The Experimental switch, where the engine reads it: `<agent dir>/align-worker-card.json`. */
+const workerCardFile = () => join(agentDir, "align-worker-card.json");
+const setWorkerCard = (on: boolean) => writeFileSync(workerCardFile(), JSON.stringify({ version: 1, on }));
+
+/** An alignment agreed and set implementing, as the chat's tool records it: two questions, both answered. */
+async function agreedPlan(p: ReturnType<typeof fakePi>) {
+  const align = p.tools.get("align")!;
+  const run = (ops: unknown[]) => align.execute("c", { ops }, undefined, undefined, p.ctx).then((r) => r.content[0]!.text);
+  await run([{ op: "create", title: "Export settings", summary: "Let the user download the settings as a file.", findings: ["Settings live per machine."], approach: ["Add an Export button."], technical: ["Reuse streamJsonl."], rejected: [{ option: "Copy by hand", why: "too slow" }], questions: [{ topic: "Format", ask: "Which format?", options: [{ label: "CSV", tradeoff: "plain" }, { label: "JSON", tradeoff: "nested" }], recommendation: { choice: "CSV", why: "plainer" } }] }]);
+  await run([{ op: "accept_all" }, { op: "status", to: "implementing" }]);
+}
+
+test("worker card: with the switch off, an implementing alignment leaves the worker event exactly as today — no card, no plan, no prompt", async () => {
+  const p = fakePi([]);
+  await p.start();
+  await p.mode("align on");
+  await agreedPlan(p);
+  assert.equal(readAlignWorkerCard(agentDir).state, "absent", "no file at all");
+  assert.deepEqual(p.workerEvents.at(-1), { version: 1, minorModes: [] }, "today's event, byte for byte");
+  setWorkerCard(false);
+  try {
+    // A saved off is off too: the next align call republishes, and nothing is added.
+    const align = p.tools.get("align")!;
+    await align.execute("c", { ops: [{ op: "edit_doc", title: "Export settings" }] }, undefined, undefined, p.ctx);
+    assert.deepEqual(p.workerEvents.at(-1), { version: 1, minorModes: [] }, "off: today's event, byte for byte");
+  } finally {
+    rmSync(workerCardFile(), { force: true });
+  }
+});
+
+test("worker card: with it on, the plan rides the worker event — a card-only chat publishes it with an empty mode list, and the row's mark names the alignment", async () => {
+  setWorkerCard(true);
+  try {
+    const p = fakePi([]);
+    await p.start();
+    await p.mode("align on");
+    await agreedPlan(p);
+    const last = p.workerEvents.at(-1) as { minorModes: string[]; prompt?: string; card?: string; plan?: { id: string; title: string } };
+    assert.deepEqual(last.minorModes, [], "the card is not a mode: no worker-scope mode, and none listed");
+    assert.equal("prompt" in last, false, "nothing of the chat's modes reaches a worker here");
+    const card = last.card ?? "";
+    assert.ok(card.startsWith("# The plan this chat is implementing"), card);
+    assert.ok(card.includes("- q1 Format: CSV"), "the decision, not the option list");
+    assert.ok(!card.includes("JSON") && !card.includes("too slow"), "never an option or a turned-down alternative");
+    assert.deepEqual(last.plan, { id: "al_1", title: "Export settings" }, "the row's mark names the plan");
+  } finally {
+    rmSync(workerCardFile(), { force: true });
+  }
+});
+
+test("worker card: with spec on, the mode text and the plan are both there (the worker joins them); a restored chat publishes the card at session start", async () => {
+  setWorkerCard(true);
+  try {
+    const entries: Entry[] = [];
+    const a = fakePi(entries);
+    await a.start();
+    await a.mode("align on");
+    await a.mode("spec on");
+    await agreedPlan(a);
+    const last = a.workerEvents.at(-1) as { minorModes: string[]; prompt?: string; card?: string };
+    assert.deepEqual(last.minorModes, ["spec"], "spec still reaches workers, as today");
+    assert.ok(last.prompt?.length, "the spec block, as today");
+    assert.ok(last.card?.startsWith("# The plan this chat is implementing"), "and the plan beside it");
+
+  } finally {
+    rmSync(workerCardFile(), { force: true });
+  }
+});
+
+test("worker card: a chat opened on a branch that already holds an implementing alignment publishes the card at session start, before any prompt", async () => {
+  setWorkerCard(true);
+  const AT = "2026-09-28T10:00:00.000Z";
+  // What the chat's branch holds: the tool result that agreed and set this alignment implementing.
+  const doc = {
+    id: "al_1", title: "Export settings", summary: "Let the user download the settings as a file.",
+    findings: [], approach: [], rejected: [], technical: [],
+    questions: [{ id: "q1", topic: "Format", ask: "Which format?", recommendation: { choice: "CSV", why: "plainer" }, decision: { text: "CSV", by: "user", at: AT } }],
+    phase: "implementing", next: { f: 0, a: 0, x: 0, q: 1 }, rev: 2, createdAt: AT, updatedAt: AT,
+  };
+  const entries: Entry[] = [{ type: "message", message: { role: "toolResult", toolName: "align", details: { v: 1, doc, changes: [], line: "q1 decided" } } }];
+  try {
+    const p = fakePi(entries);
+    await p.start("resume");
+    const atStart = p.workerEvents.at(-1) as { card?: string; plan?: { id: string } };
+    assert.ok(atStart.card?.includes('## al_1 "Export settings"'), `restored at session start: ${atStart.card}`);
+    assert.deepEqual(atStart.plan, { id: "al_1", title: "Export settings" }, "and its mark");
+  } finally {
+    rmSync(workerCardFile(), { force: true });
+  }
+});
+
+test("worker card: a worker's own engine publishes no card, whatever its branch holds", async () => {
+  setWorkerCard(true);
+  try {
+    const entries: Entry[] = [];
+    const parent = fakePi(entries);
+    await parent.start();
+    await parent.mode("align on");
+    await agreedPlan(parent);
+    const worker = fakePi(entries, { worker: true });
+    await worker.start("resume");
+    const last = worker.workerEvents.at(-1) as { card?: string; plan?: unknown };
+    assert.equal(last.card, undefined, "a worker hands nothing on");
+    assert.equal(last.plan, undefined);
+  } finally {
+    rmSync(workerCardFile(), { force: true });
+  }
 });

@@ -5,7 +5,9 @@
 // lifecycle events numbered per runtime; browser frames passed through. Today the chat runs in this
 // process: a call runs the chat's method at once (its guards run at the moment of the call, exactly
 // as a direct call did) and its answer comes back as a reply.
-import { COMPRESSED_REFUSAL, compressedAt } from "./archive-compress/store";
+import { compressedAt } from "./archive-compress/store";
+import { ARCHIVED_REFUSAL } from "./archived-sessions";
+import { currentView } from "./archive-compress/view";
 import type { ProfileSwitchTarget } from "../shared/profile-switch";
 import { createSettingsTool } from "./create-settings-tool";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -479,11 +481,13 @@ export async function acquireChatHandle(at: string, force = false): Promise<Chat
   // A path under the folder the chats were in before a Chats folder move (a wake record, a crash marker, a share) opens
   // the chat where it is now, never its file left in the old folder (§app.chat-homes/chats-folder).
   const path = rebaseHomePath(at);
+  // Nothing starts inside a read of a compressed chat (server/archive-compress/view.ts): its paths there are its copy's.
+  if (currentView()) throw new Error(ARCHIVED_REFUSAL);
   // The server's router: every chat in a process of its own (it waits for the chat's own take-back,
   // if a previous server left it running).
   if (!router) throw new Error("no chat router: the server hosts no chat in its process");
   // A compressed chat never starts (§app.session-list/archive-compression): its file is gone, and a start would make an empty one.
-  if (compressedAt(path)) throw new Error(COMPRESSED_REFUSAL);
+  if (compressedAt(path)) throw new Error(ARCHIVED_REFUSAL);
   // A Chats folder move holds every chat until its switch (§app.chat-homes/chats-folder).
   const why = moveHold() ?? startGuard?.(path);
   // Read only, as an archived chat is: a pane keeps its rows and is told closed; a request answers 409 with the reason.
@@ -526,6 +530,8 @@ export interface ChatRouter {
   takenBack?(path: string): Promise<void>;
   /** How its chats run (undefined: still starting). */
   driver?(): "systemd" | "detached" | undefined;
+  /** Whether an open of this path's chat is in flight (its start or take-back not done yet): no handle to close yet. */
+  opening?(path: string): boolean;
 }
 let router: ChatRouter | null = null;
 export function setChatRouter(r: ChatRouter | null): void {
@@ -573,6 +579,11 @@ export async function closeChat(path: string, message: string, opts: CloseOpts =
 export function isSessionBusy(path: string): boolean {
   const h = chatHandle(path);
   return !!h && h.mirror.running;
+}
+
+/** An open of this chat is in flight: its process may be starting, with no handle a close could reach yet. */
+export function chatOpening(path: string): boolean {
+  return router?.opening?.(path) ?? false;
 }
 
 /** This server holds the chat and a command from shell mode runs in it, or ran and isn't saved yet

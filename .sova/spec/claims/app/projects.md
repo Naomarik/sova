@@ -32,7 +32,8 @@ written before (a bookmark, a server's sentence, a card) keep working.
   {folder}." A folder that is no checkout is registered as it is.
 - The Session tab's Identity shows a **Project** row for a session on this host: the registered
   project its folder is in (that project's root or a folder inside it, the deepest root), linked to
-  its page, else **Add as Project**. A session on a peer has no such row.
+  its page, else **Add as Project**. A session on a peer has no such row, and a scratch session
+  (§app.session-list/scratch) offers no Add as Project: its folder is Sova's own, made to be deleted.
 - **One project per checkout root.** A root already registered here, standalone or placed in an org
   attached here, is refused (409, "{root} is already the project {name}.").
 - **Reserved roots are refused** (400): a root inside an attached org's workspace or holding one,

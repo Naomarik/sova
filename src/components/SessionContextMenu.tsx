@@ -14,7 +14,7 @@ import { archiveDragOf, archivedProjectOf, unarchivedProjectOf } from "../lib/dr
 import { type DragInfo, dropTiles } from "../lib/drag-overlay";
 import { hostLabel, hostOf } from "../lib/mesh";
 import { groupRefusal } from "../lib/regions";
-import { regenerateSessionTitleNow, renameSession } from "../lib/session-actions";
+import { deleteScratch, regenerateSessionTitleNow, renameSession } from "../lib/session-actions";
 import { groupChoices, rowMenuOf } from "../lib/session-context-menu";
 import { groupNameOf, loadSessionGroups, quoted, sessionGroups } from "../lib/session-groups";
 import { copyText, localRunning } from "../lib/ui-state";
@@ -44,6 +44,7 @@ function dragOf(row: SessionSummary): DragInfo {
     // Busy as the row shows it: this tab's own run is newer than the last fetched list.
     archive: archiveDragOf({ ...row, busy: localRunning()[row.path] ?? row.busy }),
     archived: !!row.archived,
+    scratch: row.scratch === true,
   };
 }
 
@@ -73,7 +74,11 @@ export function SessionContextMenu(props: {
         });
         const drag = createMemo(() => (row() ? dragOf(row()!) : null));
         const tiles = createMemo(() => (drag() ? dropTiles(drag()!, sessionGroups(), props.counts) : null));
-        const model = createMemo(() => (row() && drag() ? rowMenuOf(row()!, drag()!.archive, tiles()!, regeneratingTitle(row()!.path)) : null));
+        // Busy as the row shows it, for a scratch session's Delete: this tab's own run is newer than the last fetched list.
+        const model = createMemo(() => {
+          const r = row();
+          return r && drag() ? rowMenuOf({ ...r, busy: localRunning()[r.path] ?? r.busy }, drag()!.archive, tiles()!, regeneratingTitle(r.path)) : null;
+        });
         const { Item, run, screen, show } = api;
         const setTitle = (title: string | null) => {
           const r = row();
@@ -182,17 +187,19 @@ export function SessionContextMenu(props: {
                         }}
                       />
                       <Item label="Copy Path" aria={`Copy the path of ${name()}`} icon={<Icon name="copy" small />} onRun={() => void copyText(r().path, "Copied path.")} />
-                      <Show when={hostOf(r().path) === null && !r().archived}>
+                      <Show when={hostOf(r().path) === null && !r().archived && v().m.transport}>
                         <Item label="Transport…" aria={`Transport ${name()} to another device`} icon={<Icon name="external" small />} onRun={() => openTransport(r().path)} />
                       </Show>
                       <Item
                         label={v().m.archive.label}
                         aria={`${v().m.archive.label} ${name()}`}
-                        icon={<Icon name="archive" small />}
+                        icon={<Icon name={v().m.archive.label === "Delete" ? "trash" : "archive"} small />}
                         disabled={v().m.archive.disabled}
                         onRun={(() => {
                           const act = v().m.archive.act;
                           const d = v().d;
+                          // A scratch session's Delete: at once, no confirm; the toast waits on the server (lib/session-actions).
+                          if (act === "delete") return () => void deleteScratch(r());
                           if (act === "archive") return () => props.onArchive(d);
                           if (act === "unarchive") return () => props.onUnarchive(d.path, d.orgProject);
                           return undefined;

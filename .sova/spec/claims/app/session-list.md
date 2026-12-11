@@ -1,6 +1,9 @@
 # §app/session-list — Session list (sidebar)
 > Part of the Sova design spec · [overview](../design/overview.md)
 
+Scratch sessions, the throwaway chats you delete by hand, have a region of their own in it, Scratch,
+directly under Folders (§app.session-list/scratch).
+
 ## §app.session-list/anatomy — Anatomy
 
 ```html
@@ -54,7 +57,8 @@
          you. Then Recent (§app.session-list/recent), then the user's own groups (§app.session-list/groups).
          There is no Profiles region: a session that runs with a profile keeps its row where it lives,
          with its chat showing the profile and its facts line naming it when it isn't this
-         computer's default (§chat.profiles/after-first-message). All three omitted here for length. Then Automations and Projects (§app.projects/list), then Folders (below); then Organizations
+         computer's default (§chat.profiles/after-first-message). All three omitted here for length. Then Automations and Projects (§app.projects/list), then Folders (below); then Scratch, only
+         while it holds a session (§app.session-list/scratch); then Organizations
          (§app.session-list/organizations), then the Archive (§app.session-list/regions-top-and-archive). -->
     <details class="session-group" aria-labelledby="g-1" open>
       <summary class="session-group-head">
@@ -1073,7 +1077,7 @@ for.
 
 Recent is a **shortcut, not a place a session lives.** Every row in it is still in Folders, its project's block
 (a session in a project's folder, §app.projects/folder-sessions) or the Archive underneath, or, for a coding session the operator started in a project, among that
-project's Sessions in the Projects region (§app.projects/list) (organization sessions are never eligible), exactly as a grouped session keeps its row in its region (§app.session-list/groups):
+project's Sessions in the Projects region (§app.projects/list) (organization sessions are never eligible), or, for a scratch session, in Scratch (§app.session-list/scratch), exactly as a grouped session keeps its row in its region (§app.session-list/groups):
 nothing is moved, nothing is hidden, and closing the gap between two copies of one row is not
 something the user has to think about. It follows from that that Recent has **no actions of its
 own** — no drag target, no remove, no count control. Every gesture a row has, it has where it
@@ -1151,7 +1155,10 @@ Overseer's files and worker sessions: the Groups region never draws one, and the
 group tiles, the session pane's `Move into group`, the Overseer and the server
 (`POST /api/session-groups/assign`, 400) all refuse it with "Organization sessions stay with their
 project." — on the disabled control, as its reason, before the press (the Overseer says the
-server's reason in its reply). An assignment made before this rule is kept on the server and not
+server's reason in its reply). **Scratch sessions are never grouped** either
+(§app.session-list/scratch): the row menu's Move to Group… and the session pane's `Move into
+group` are disabled with "Scratch sessions stay in Scratch.", dragging one offers no group at all
+(only Delete, §app.session-list/drop-overlay), and the server refuses the assignment with that sentence (409). An assignment made before this rule is kept on the server and not
 drawn; a group left holding only such sessions shows as empty. A group opened as a workspace
 (§workspace.groups/data) lists exactly the sessions its sidebar group draws, by the same rule
 (`groupMembersOf`).
@@ -1425,7 +1432,7 @@ order, `role="link"` and `aria-disabled`, so its reason is read before any press
 
 Dragging a session row doesn't aim at a target in the list. It opens a **drop overlay**: one
 compact panel that holds every place the row can go, a target per group, `+ New group`, and
-Archive. In the list a group or the Archive region is usually off screen or scrolled away; the
+Archive (a scratch row's one place is Delete, below). In the list a group or the Archive region is usually off screen or scrolled away; the
 overlay puts every target in view at once, each the size of a session row, as a list the eye
 can read without travelling across the window. It grows with the number of groups toward
 filling the window, and only then do its rows get shorter. A copy of the dragged row floats over
@@ -1526,13 +1533,13 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   touch when there is no room above. It is 340px wide at most (300px with a finger) and always
   stays inside the window. Under it one line says where a drop now would put the row:
   "Move to “{name}”" (a grouped row) / "Add to “{name}”" · "Remove from “{name}”" · "Into a new
-  group" · "Archive" · "Cancel", with an arrow, or with a close mark "Already in “{name}”"
-  (its own group), "Can't drop here" (a refused group or New group), "Can't archive", and "Let
-  go to cancel" over nothing. The card has `pointer-events: none`, and hit-testing reads the
+  group" · "Archive" · "Delete" (a scratch row) · "Cancel", with an arrow, or with a close mark
+  "Already in “{name}”" (its own group), "Can't drop here" (a refused group or New group), "Can't
+  archive", "Can't delete", and "Let go to cancel" over nothing. The card has `pointer-events: none`, and hit-testing reads the
   tiles' own rectangles at the pointer, so the card never stands between the pointer and a tile.
   The tile hit is the one under the pointer, never the one under the card's centre.
 - **The target under the pointer** takes the accent tint, an accent border and a 1.5px accent outline; Archive
-  takes the error tint and an error outline, and `Cancel` the sunken look. Its words never change
+  and Delete take the error tint and an error outline, and `Cancel` the sunken look. Its words never change
   and it doesn't move or resize by a pixel: what a drop does is the floating card's line. Hue is
   never the only sign of it: the outline and that line say it too.
 - **The row's current group** is marked `Current` and inert: a drop there does nothing.
@@ -1549,6 +1556,17 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   "Already archived.", and an external row the Archive already lists says "Already in the
   Archive." A drop on a disabled tile does nothing but say its reason, as a toast and through
   the polite region.
+- **A scratch row** (§app.session-list/scratch) has one target, **Delete**, in place of the
+  groups and `+ New group`: the list holds that one row and nothing else, and the bar holds `Cancel`
+  alone, since a scratch session is never archived and never grouped. Delete is drawn as Archive
+  is (outlined in the error colour with an error-coloured icon, never filled), with the trash icon,
+  "Delete" and, on its second line, "It goes at once. There is no undo." The bar's `Cancel` takes
+  its whole width. The head reads "Delete “{title}”" in place of "Move “{title}”", the hint "Drop it
+  on Delete. Let go anywhere else to cancel.", and the head has no note. Where Delete can't run now,
+  it is disabled and its second line says why, wrapped and read whole, in Delete's words: "The agent
+  is working. Stop it first." while its agent is mid-reply or a helper of it works, "It is open in
+  a terminal. Close it there first." while a terminal holds it. A drop on it then says "Couldn't
+  delete “{title}”. {reason}" as a toast and through the polite region, and deletes nothing.
 - **Dropping.** On a group, the row goes into it (`setSessionGroup`) with the group toasts: "Added
   to “{name}”." · "Moved to “{name}”." · "Removed from “{name}”.". On Archive, the row is archived:
   the row moves immediately while `POST /api/sessions/archive` is pending, then
@@ -1556,7 +1574,15 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   stale polls cannot undo the local change. Undo also moves immediately and rolls back on failure; its toast is
   "Moved back to Folders." ("Moved back to {project}." when it goes back to a project of this computer, §app.session-list/regions-top-and-archive). An organization session goes to its project's Done list instead
   (§app.session-list/organizations), and an empty husk is deleted without an Undo
-  (§app.session-list/regions-top-and-archive). On `+ New group`, the overlay closes and the New
+  (§app.session-list/regions-top-and-archive). On Delete (a scratch row), the overlay closes and
+  the session is deleted at once, with no confirm, exactly as its Delete button deletes it
+  (`POST /api/sessions/delete`)
+  (§app.session-list/scratch): "Deleted “{title}”." only once the server's answer names its id,
+  otherwise "Couldn't delete “{title}”." with the server's reason (a refusal while it works
+  included), and the home page (`#/`) if that session was open. The row leaves the list at the
+  server's `chat.removed` event. A delete is a drop only here: no other row has a Delete target,
+  and on a scratch row every other place, Cancel included, cancels.
+  On `+ New group`, the overlay closes and the New
   group dialog opens (below). On `Cancel`, on empty space, or on Escape, a `pointercancel` or the
   window losing focus, the overlay closes and nothing happens. The drop's `click` never reaches
   the row: nothing opens underneath.
@@ -1574,7 +1600,8 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   card still follows the pointer, since that is position rather than animation.
 
 **Accessibility.** Opening it announces "Moving “{title}”. Drop it on a group, Archive, New
-group, or Cancel." through the polite region. Escape cancels. Every tile carries its words, and
+group, or Cancel." through the polite region (for a scratch row, whose one target is Delete:
+"Moving “{title}”. Drop it on Delete or Cancel."). Escape cancels. Every tile carries its words, and
 disabled tiles carry `aria-disabled` and their reason. The overlay is a pointer gesture: a
 keyboard files a session with the session pane's `Move into group`, which does the same change.
 
@@ -1619,8 +1646,8 @@ same toasts.
     title under its label and clears the rename; disabled with "Not renamed." Both as the
     board's ⋯ has them.
   - A chat Sova names itself (§app.session-list/fixed-names) has none of these three rows.
-  - A compressed chat (§app.session-list/archive-compression) has no Regenerate Title: Sova never
-    reads its conversation, so there is nothing to name it from. Rename… and Reset to Original Title
+  - A compressed chat (§app.session-list/archive-compression) has no Regenerate Title: it is kept as it
+    was compressed, so Sova never names it again. Rename… and Reset to Original Title
     stay.
   - **Move to Group…** turns the menu into the list of places: No group, then each group in its
     creation order with the row's current one checked, then New Group…. Picking a group files the
@@ -1638,6 +1665,10 @@ same toasts.
     disabled with the same words ("Can't archive: {reason}", "Already in the Archive."). On an
     archived session it reads **Unarchive** and does what Undo does: the row moves back at once,
     "Moved back to Folders." or "Moved back to {project}.".
+  - **A scratch session** (§app.session-list/scratch) has **Delete** in Archive's place. It deletes
+    the session at once, with no confirm and no Undo, and says "Deleted “{title}”." once the
+    server confirms. While its agent or a helper works it is disabled with "The agent is working.
+    Stop it first." Its Move to Group… is disabled with "Scratch sessions stay in Scratch."
 - **While it is open.** The menu stays on its session: a list refresh redraws its rows from the
   session as it is now, and closes the menu when the session has left the list.
 
@@ -1928,7 +1959,9 @@ a name that can't be saved is logged, and rebuilt again at the next listing.
   (`SessionSummary.overseer`, §app.overseer/identity-and-clear) is in no region, like a worker's own
   session. An organization session (`SessionSummary.org`) is in neither of these two whatever its
   `live`, `origin` or `archived`: it lives only in the Organizations region
-  (§app.session-list/organizations), between the top region and the Archive.
+  (§app.session-list/organizations), between the top region and the Archive. A scratch session
+  (`SessionSummary.scratch`, §app.session-list/scratch) is in neither either, archived or not: it
+  lives only in the Scratch region, directly under Folders.
 
 Both regions use exactly the same folder groups and rows described above. Each region groups by
 `cwd` independently, so one folder can appear in both. The Archive still lists a project's ended
@@ -2007,8 +2040,11 @@ active, Folders shows "· {folders with a hit} of {all its folders}" and the Arc
 {total}".
 
 **Empty top region.** With no query, the head stays ("Folders · 0") and the groups are
-replaced by `.sidebar-region-note`: "No sessions outside your projects. The archive below has the
-rest." The archive is also forced open (case 1 below).
+replaced by `.sidebar-region-note`, which names only the places below that hold a session: "No
+sessions outside your projects. The archive below has the rest." while the Archive shows; "No
+sessions outside your projects. Scratch below has the rest." when only Scratch (§app.session-list/scratch) does,
+since a scratch session is never in the Archive; "No sessions outside your projects." when neither
+does. The archive is also forced open (case 1 below).
 
 **Folders open/closed state.** Folders is a native `<details>`, **open by default**, like Projects:
 the whole summary row toggles it and the chevron rotates. A collapse is remembered for the tab in
@@ -2040,9 +2076,10 @@ key (prefix `t`, §app.session-list/content-rules).
   When the condition ends, it goes back to the stored choice. Case 2 never closes under the user
   while they're on that session, and never reopens over their collapse either.
 
-**Ordering.** Needs you, Recent, Groups, Automations, Projects, Folders, Organizations, Archive:
-the shortcut regions first, then Projects with Folders directly under it, then Organizations, and
-the Archive last. Inside each region, groups and rows are ordered by the rules above. A session moves between regions in place on refresh, for
+**Ordering.** Needs you, Recent, Groups, Automations, Projects, Folders, Scratch, Organizations,
+Archive: the shortcut regions first, then Projects with Folders directly under it, Scratch under
+Folders (only while it holds a session, §app.session-list/scratch), then Organizations, and the
+Archive last. Inside each region, groups and rows are ordered by the rules above. A session moves between regions in place on refresh, for
 example when its TUI closes and `live` becomes null. If it's the selected row, it keeps
 `aria-current`, and case 2 keeps the archive open unless the user collapsed it while on that
 session.
@@ -2051,7 +2088,10 @@ session.
 the top region doesn't keep every one of them forever.
 
 - **Where.** An Archive Session button, a small red trash icon (`trash.svg`) with no words, at the
-  right end of the Session tab's Path heading row (§app.subagents-pane/tabs), only on web sessions. Rows are links, so it can't live in them: a button inside `<a>` is invalid and
+  right end of the Session tab's Path heading row (§app.subagents-pane/tabs), only on web sessions.
+  On a scratch session the same button is **Delete Scratch Session** and deletes it instead
+  (§app.session-list/scratch): a scratch session is never archived, and the archive route refuses
+  one with its reason. Rows are links, so it can't live in them: a button inside `<a>` is invalid and
   splits the row's single target. Dragging a row to the drop overlay's Archive tile
   (§app.session-list/drop-overlay) does the same, with an `Undo` on its toast.
 - **What it does.** `POST /api/sessions/archive { path, archived }`, then a list refresh.
@@ -2090,9 +2130,10 @@ the top region doesn't keep every one of them forever.
   restores the archived row and says "Couldn't unarchive this session. {server message}".
 - An archived session opens and searches like any other row, but reads only until you press
   Unarchive: opening it (a click, a link, a reload, another device) shows its saved conversation
-  and starts nothing, and its composer keeps what you type but says it is archived, with an
-  Unarchive button in place of Send (§chat.transcript/instant-open, "An archived chat"). Unarchive there
-  does what Unarchive Session does (the same request and toast) and brings Send back; the chat
+  and starts nothing, and in place of its composer it shows only the line saying it is archived and
+  an Unarchive button (§chat.transcript/instant-open, "An archived chat"). Unarchive there
+  does what Unarchive Session does (the same request and toast) and brings the composer back, with
+  its draft; the chat
   starts at the first send, like one closed for being quiet (§app.chat-processes/idle-stop).
 
 **Accessibility.**
@@ -2132,6 +2173,11 @@ them reads the same predicate, so no surface can drift from the others. Three ki
 Worker sessions are left out of every region too (they are reached through their owner's row), and
 for the same reason: something other than the operator runs them.
 
+A **scratch session** (§app.session-list/scratch) is not special: it stays ordinary, so Needs you,
+Recent, the search and the overview's counts list it as before. Only its place differs: Folders,
+a project's block and the Archive with its date sections leave it out, and the Scratch region
+lists it instead. The Groups region never holds one.
+
 **The ordinary surfaces**, each of which leaves every special kind out:
 
 - the global **Needs you** region (§app.session-list/needs-you) and its spine door;
@@ -2154,7 +2200,8 @@ for the same reason: something other than the operator runs them.
   folders, `sova_list_folders`): never the Overseer's folder
   (`<stateRoot>/overseer/`), never an attached org's workspace dir, and never a folder only an org's
   own conversations (a hand-off, a project overseer) ran in. A project root is still offered once an
-  ordinary or coding session has run there: the operator codes there.
+  ordinary or coding session has run there: the operator codes there. Never a scratch session's
+  own folder (§app.session-list/scratch), and the dialog's prefill never takes one either.
 
 The rule is one predicate on the client, `isOrdinarySession` in `src/lib/regions.ts` (Recent widens it with `isOperatorBuild`, and the groups read their own rule, `canJoinGroup`: every
 main thread with no `org`; neither changes it): a main thread
@@ -2173,10 +2220,146 @@ A server or mesh peer that sends no `org` leaves the session ordinary, exactly a
 The toolbar's hidden count (`{n} sessions`, `{visible} of {total} sessions`) counts every session the pane
 draws once — org sessions included, the Overseer's never — so the number always matches the list.
 
+## §app.session-list/scratch — Scratch sessions: throwaway chats you delete by hand
+
+A **scratch session** is a chat for a quick question or a try-out. It doesn't belong to any folder
+of yours, never mixes with your real work, and when you're done with it you delete it outright. It
+is a session like any other while it runs (same composer, same model menu, same tools). It differs
+in four ways: where it runs, where it is listed, that it can never be archived, and how it goes.
+
+- **Starting one.** In the New Session dialog (§app/new-session-dialog), **Create Scratch
+  Session** sits beside Create Session as a second, neutral (not primary) button. It ignores the
+  Folder field and starts no project coding session, whatever folder is chosen. It is offered only
+  while the Host is this computer, and is not offered while another computer is chosen as host. The
+  session starts on the same default model as any new chat. Bare `/new` typed in a scratch session
+  starts another scratch session, in a fresh, empty folder, and leaves the first one untouched
+  (§chat.slash-commands/in-the-thread). The catalogue starts one too
+  (§app.session-commands/sessions-sweep): `POST /api/sessions` with `scratch: true`. Asking for a
+  scratch session on a remote target is refused (400): "A scratch session runs on this computer."
+  A new chat started from a scratch session is a scratch session too, in a fresh, empty folder of
+  its own: **Run Again** on its profile chip (§chat.profiles/after-first-message) and a playbook
+  picked into a new chat because this one already runs a playbook (§chat.playbooks/ways-in). The
+  server keeps to that whatever asks: `POST /api/sessions` with a `cwd` that is a scratch folder
+  starts a scratch session in a new folder, never an ordinary chat in a scratch folder.
+- **It starts without Delegate, align and spec.** Every new scratch session starts in the normal
+  major mode with the align and spec minor modes off, whatever the default profile or a named one
+  sets. Only those three go off: everything else follows the profile as for any new chat (vis stays
+  on if it is on, and the model, effort, helpers and the profile itself). It is a fixed rule, with no
+  setting. The server applies it once, when it makes the session: after the default or the named
+  profile is applied and before any first message, so the first prompt already runs in it. It
+  writes the session's `mode` entry even when nothing changes, so the session is pinned
+  (§chat/mode-menu) and a later change of the default never moves it. Memory, project and personal
+  modes are left as they came. It holds for every way one
+  starts: Create Scratch Session, `/new` in a scratch session, the catalogue's `scratch: true`,
+  Run Again from a scratch session's profile chip even when that profile turns Delegate, align or
+  spec on (§chat.profiles/after-first-message), and a playbook picked into a new scratch session
+  (§chat.playbooks/ways-in), whose own modes then apply after it as in any new chat. A fork of a
+  scratch session keeps its parent's modes, and a scratch session that already exists is never
+  switched. A chat with no modes to switch counts as done. Any other failure to switch (or to pin)
+  never fails the create and never deletes the session: it is made (201), its answer carries
+  `modesNotSet` with why (as `modelNotSet` does for a model), and the server's log keeps it; the page
+  shows nothing for it. A start whose named profile couldn't be set still gets its scratch modes.
+  You can turn any mode on afterwards, as in any chat; the mode menu offers no Update {name} in a
+  scratch session (§chat.mode-menu/save-for-new-chats).
+- **Its own empty folder.** A new scratch session always runs in a fresh, empty folder of Sova's
+  own, one per session, made when it is created under Sova's state folder
+  (`<stateRoot>/scratch/<uuid>/`). It never runs in the dialog's folder or in any folder of yours.
+  Sova never offers it back to you as a folder: not in the New Session dialog's prefill or Recent
+  folders (§app.session-list/ordinary-surfaces), and not as a project (§app.projects/registration).
+  A fork of a scratch session keeps its parent's folder, so the files the parent made are still
+  there. The folder is deleted with the last chat running in it: deleting one of two sessions that
+  share a folder never removes the other's, and a folder any other chat still names, scratch or
+  not, however its header spells the path, stays. Only a folder directly under the scratch folder is
+  ever removed; a scratch session whose header names any other folder (the scratch folder itself,
+  one inside a scratch folder, or a folder of yours) keeps that folder and everything in it.
+- **The mark.** A session is scratch from its creation to its deletion. The mark is set when it
+  is made and survives restarts. It is kept in Sova's own state, never in the conversation: in the
+  chat's home (`chat/meta.json`, §app.chat-homes/layout), or in the server-wide
+  `scratch-sessions.json` for a chat without one, and it travels on the wire as
+  `SessionSummary.scratch: true`. A scratch session never becomes a normal one, and a normal one
+  never becomes scratch: nothing offers either change (no Keep Session). A fork of a scratch session
+  is scratch too (§chat.session-fork/from-reply). Its helpers (workers and team members) belong to
+  it, and they go when it goes.
+- **Where it is listed: Scratch.** The sidebar has a region of its own, **Scratch · {n}** (n counts
+  its sessions), directly under Folders and above Organizations and the Archive
+  (§app.session-list/regions-top-and-archive). It is one flat list, with no folder sections, and the
+  most recently active session comes first (`lastActiveAt`, ties on `createdAt` then `id`, like
+  Recent). It is a native `<details>`, open by default and collapsible like Folders, using the same
+  head pattern (an `h2` inside the `<summary>`). A collapse is remembered for the tab, and the region
+  opens for a visit to one of its sessions, exactly as Folders does (`sessionStorage["sova:scratch-open"]`,
+  `"0"` collapsed). While a search is on it reads "Scratch · {hits} of {total}", and it is hidden
+  when it holds no session (or no hit). Collapsed, its head carries Busy's pulsing dot while an agent
+  works in one of its sessions, as the Folders head does. It has no door on the collapsed spine
+  and no Name {n} sessions button (§app.session-list/auto-titles): its head's only tool is
+  **Delete All…**. A scratch session is listed **only** there: never in Folders, never under a project,
+  never in the Archive or its date sections. Needs you, Recent and search still show it
+  (§app.session-list/ordinary-surfaces). The row (first on its meta line), and the open session's
+  head (before the TUI chip), carry a plain `Scratch` chip, a tag with no dot
+  (§app.session-list/chip), titled "A scratch session: delete it when you're done."
+- **Never archived.** A scratch session has no Archive anywhere. The Session tab's trash button
+  reads **Delete Scratch Session**. The row's menu (§app.session-list/row-menu) and the Agents
+  board's ⋯ menu (§app.insights/team-cards) show **Delete** where Archive would be. Dragging its row
+  offers Delete alone, never Archive or a group (§app.session-list/drop-overlay). The open-failure banner offers no Archive
+  (§app.shell/the-open-failure-banner), and the profile chip has no Stop {Label}, which archives
+  (§chat.profiles/after-first-message). `POST /api/sessions/archive` refuses it
+  (409), and so does every other archiver, the Overseer's `sova_archive` (§app.overseer/tools)
+  included: "That is a scratch session: only you delete scratch sessions, and they are never
+  archived." As a safeguard, landing a branch and removing a worktree never archive a scratch
+  session, even one that somehow ran in that worktree.
+- **Not filed elsewhere.** Move to Group… is disabled on a scratch row, reading "Scratch sessions
+  stay in Scratch.", and the server refuses to put one in a group with the same sentence (409).
+  Transport (moving it to another computer) is not offered, and the server refuses it too (409):
+  "A scratch session stays on this computer." (§app.transport/start).
+- **Deleting one: one click, no confirm, no undo.** Delete (the Session tab's button, the row
+  menu, the board's ⋯, a drop on the drop overlay's Delete) removes the session at once, through `POST /api/sessions/delete {path}`. It
+  removes everything Clean Up's delete of one session removes (the conversation, the chat's home
+  with its helpers' conversations and records, its draft, title, tags, group and the rest,
+  §app.chat-homes/lifetime), and what an ordinary chat loses when it is archived: the files holding
+  its shell-mode commands' whole output (§chat.shell-mode/lifecycle) and, for a chat without a home,
+  its shared folder. It also removes the scratch folder and Claude Code's own on-disk copies of that
+  chat's conversation and of its helpers' conversations. The folder goes only when no other chat
+  still runs in it (a fork shares its parent's). Those copies are only the files
+  named from this chat's own id and its helpers' ids (never another chat's), under the scratch
+  folder's project in every Claude login's config folder (the default one and each
+  `claude-accounts/<id>`). Nothing else in Claude Code's store is touched. It does not wait for the session to have been quiet for 2 minutes,
+  as Clean Up does. The chat's helpers are stopped first, and Delete waits for them before its home
+  goes; an idle helper never holds it up.
+  - **Said only once it's done.** The toast "Deleted “{title}”." shows only when the server's answer
+    names this session's id as deleted. Any other answer says "Couldn't delete “{title}”." with the
+    server's reason, or "The server didn't say it was deleted." If that session was open, the page
+    goes to the home page (`#/`). The row leaves the list at the server's `chat.removed` event.
+  - **Refused with its reason, never silently.** While the agent is mid-reply, or a helper of it
+    is working, Delete is disabled and says "The agent is working. Stop it first." (a press on the
+    disabled Session-tab button says it as a toast, since a phone has no hover). The server
+    refuses on its own (409), each time with its sentence: mid-reply, still starting (its process
+    not up yet, so nothing could close it), a helper working, a command from shell mode running, or a
+    helper still in use: "The agent is working. Stop it first."; open
+    in a terminal: "It is open in a terminal. Close it there first."; not a scratch session: "Only
+    scratch sessions can be deleted this way." The page shows that reason. A refusal never looks
+    like nothing happened.
+- **Deleting them all.** The Scratch head carries **Delete All…** (a quiet small button, like Clean
+  Up…), shown while this computer has a scratch session: a peer's scratch rows aren't counted,
+  since the route deletes only this computer's own. It opens an `alertdialog`, like Clean Up's
+  confirm (§app.session-list/archive-cleanup), with focus starting on Cancel and Escape cancelling.
+  The dialog names how many scratch sessions will go, says it can't be undone, and says how many
+  are still working and will stay; when all of them are, nothing can be deleted now and its
+  destructive button is disabled. Confirming sends
+  `POST /api/sessions/delete-scratch`, which deletes each scratch session the way Delete does and
+  skips each one it can't delete. Whether one is open in a terminal is read as each is reached, so a
+  session opened in a terminal while earlier ones were going is refused with that sentence and kept. The answer is `{deletedIds, refused: [{id, path, title, reason}]}`,
+  each reason one of Delete's sentences, and the page says both what went and what stayed. A mark
+  whose session file can't be found is skipped and kept, never cleared.
+- **Never automatic.** Only your Delete and Delete All remove a scratch session. No age, idle
+  time, restart or sweep deletes one on its own. Clean Up's sweeps by age and of empty sessions
+  (§app.session-list/archive-cleanup) are your own action and are unchanged: they may take a
+  scratch session like any other session, and then its scratch folder and Claude Code's copies (its
+  own and its helpers') go with it, as with Delete. Clean Up's one-session list offers only archived sessions, so it never
+  lists a scratch session.
+
 ## §app.session-list/organizations — Organizations
 
 The organizations' sessions, in one region of their own: the **last region before the Archive**, so
-the pane reads Needs you → Recent → Groups → Automations → Projects → Folders → **Organizations** → Archive. It is the only
+the pane reads Needs you → Recent → Groups → Automations → Projects → Folders → Scratch (§app.session-list/scratch) → **Organizations** → Archive. It is the only
 place in the pane that lists an organization session (§app.session-list/ordinary-surfaces): hand-offs
 and gathering sessions, offers, and the coding sessions a project started; each project's current
 overseer is not a row but an **eye on its project's heading**, and its cleared conversations are in
@@ -2516,7 +2699,7 @@ line while the group is open collapses it. The groups are organizations, user gr
 every list: Folders, inside an Archive day), the Projects region's projects, every
 Done (an organization project's three, and a Projects-region project's "{n} done"), and every
 Archive day. The region bands themselves (Needs you, Groups, Automations, Projects, Folders,
-Organizations, Archive) have no line, and neither do the labels that don't collapse: an org's
+Organizations, Archive, and Scratch, a flat list with no groups inside, §app.session-list/scratch) have no line, and neither do the labels that don't collapse: an org's
 project heading, Conversations, Conflicts to settle, Sessions, their state labels, and Other.
 
 - **Every line runs down from its head's chevron**, its centre on the chevron's centre (within
@@ -2610,7 +2793,10 @@ sessions in bulk. It uses `POST /api/sessions/cleanup` (`cleanupSessions` in `sr
   home is the safety copy of a chat that moved to another device (§app.transport/moved-row): it is
   left out silently too.
 - **Never an organization session in the picker** (§app.session-list/ordinary-surfaces): they are
-  never in the Archive, so the one-session list below never offers one.
+  never in the Archive, so the one-session list below never offers one. Nor a scratch session
+  (§app.session-list/scratch), which is never archived and is deleted with its own Delete. The
+  sweeps by age and of empty sessions treat a scratch session like any other, and deleting one
+  also removes its scratch folder and Claude Code's copies of its and its helpers' conversations.
 - **Hidden while searching.** Cleanup ignores the search, so a Clean Up… button under a
   filtered list would suggest it only acts on the matches.
 - **Flow.**
@@ -2699,14 +2885,14 @@ one archived chat, whatever their age.
   §app.session-list/archive-compression.
 - **The flow** is the delete flow with its own words. The confirm dialog (`alertdialog`,
   focus on **Cancel**) is titled "Compress {n} sessions?", then the scope, then "They stay in the
-  Archive, marked Compressed. Sova won't open or search them again, and you can still delete
+  Archive, marked Compressed. You can still read, unarchive and delete them; Sova won't search
   them." The skipped caption is the same. The foot is `Compress {n} Sessions` (`.button-primary`,
   "Compressing…" while pending) · spacer · `Cancel`. With 0, the title is "0 sessions to
   compress." and the foot only `Close`. Done: toast and announce "Compressed {n} sessions.", with
   the skipped sentence appended when nonzero, then refresh the list. Failure: "Couldn't compress
   sessions. Some may be compressed; the list is refreshed. {server message}". For one session the
-  scope line is the one-session line, and the body "It stays in the Archive, marked Compressed. Sova
-  won't open or search it again, and you can still delete it."
+  scope line is the one-session line, and the body "It stays in the Archive, marked Compressed.
+  You can still read, unarchive and delete it; Sova won't search it."
 
 ## §app.session-list/cleanup-org-guard — Cleanup never deletes organization sessions
 
@@ -2743,6 +2929,9 @@ record whose transcript is gone.
   stay as they were.
 - **Which folder.** The same mapping as §app.session-list/cleanup-org-guard decides membership.
   Ordinary husks, and a folder no longer attached, are still deleted on archive.
+- **A scratch session is never archived**, husk or not (§app.session-list/scratch): `POST
+  /api/sessions/archive` refuses it with its reason and deletes nothing. It goes only by its own
+  Delete.
 - **Recorded tours.** Retaining the transcript on archive retains its tour pictures; the real deletion of an ordinary husk instead triggers the same source-link revocation, recording cancellation and settled artifact cleanup as other actual transcript deletions (§app.tours/storage). Independent destination-owned checked hand-off snapshots and installation-wide reusable site/account state survive. A later tour-cleanup failure does not reverse or misreport the actual husk deletion; missing-chat tour reads stay missing 404 while startup and periodic cleanup retry residual state. Permission, containment, symlink, header or index uncertainty can deny access but never alone authorize destructive tour cleanup; that requires confirmed owner absence or a concrete regular contained deletion marker.
 
 ## §app.session-list/search — Search
@@ -3338,9 +3527,8 @@ build.
 ## §app.session-list/archive-compression — Old archived chats are compressed
 
 An archived chat you haven't used in 60 days is compressed, so it stops taking room and stops
-costing the list anything. It stays in the Archive, marked Compressed, and you can still delete
-it. Sova keeps it only for the record: it never opens, reads or searches its contents, and never
-unpacks it.
+costing the list anything. It stays in the Archive, marked Compressed. A compressed chat is
+view-only: you can read it; Unarchive unpacks it to use it again. You can still delete it.
 
 - **On its own.** By default, Sova compresses every archived chat last active more than 60 days ago.
   It does this in the background, at least once a day while the server runs, a few chats at a time,
@@ -3362,11 +3550,69 @@ unpacks it.
   folder, title, model and tags, taken from its row as it was when compressed. Its file is never
   read for the row. Its time leads its facts line as on any row, and that line reads "Compressed" (line 3, or line 2 while the row has no summary, §app.session-list/content-rules). The sidebar search still finds it
   by those kept fields.
-- **Never opened.** It is the one archived chat that doesn't open read-only
-  (§app.session-list/regions-top-and-archive, "Archiving"). Opening it, by a click, a link, a reload
-  or another device, starts and reads nothing. The transcript area shows "This chat is compressed. Sova keeps it for the record and
-  doesn't open it." It has no composer and no Unarchive. Nothing in Sova reads its conversation:
-  not the Overseer, the attention digest, the worker marks, a search of transcripts, a fork or a
-  link. A route that would read it answers "This chat is compressed, so Sova doesn't open it."
 - **Deleting it.** Clean Up's Delete, by age or of that one chat, removes its compressed files (for a
   chat with a home, its home) like any archived chat's (§app.chat-homes/lifetime).
+- **Reading it, and unarchiving it.** What it shows, and the one thing that unpacks it:
+
+- §app.session-list/compressed-view-only — A compressed chat is view-only
+- §app.session-list/compressed-unarchive — Unarchive unpacks a compressed chat
+
+## §app.session-list/compressed-view-only — A compressed chat is view-only
+
+A compressed chat (§app.session-list/archive-compression) is view-only: you can read it; Unarchive
+unpacks it to use it again (§app.session-list/compressed-unarchive). Opening or reading it never
+unpacks it.
+
+- **What you can read.** Opening it, by a click, a link, a reload or another device, shows it as
+  any archived chat (§app.session-list/regions-top-and-archive, "Archiving";
+  §chat.transcript/instant-open, "An archived chat") and starts nothing: its newest rows, older ones
+  as you scroll up to its first row, a jump from the Timeline, a tool call's full output, and the
+  images and attachments its rows show. Every other read about it (its draft, cards, offers, session
+  details and insights, playbook runs, merge queue cards, a Transport preview, worktrees, tools,
+  context, memory, and the public view of a share made before it was compressed) answers as for
+  the same archived chat uncompressed. The Overseer reads it page
+  by page and one row in full (§app.overseer/read-paging), and so do `session_read`
+  (§chat.profiles/session-tools) and a peer reading it by id. Searching across chats (the
+  Overseer's `sova_search_sessions`, §app.overseer/session-search) doesn't look inside it.
+- **One private copy.** Every read goes through one private unpacked copy of it in Sova's own state
+  folder, readable only by Sova's user: the whole home for a chat with a home, each file for an
+  older chat. It is made from the compressed file only when its size and checksum match what was
+  recorded when it was compressed, and removed after 30 minutes unused (checked every 10 minutes;
+  one a previous server left goes at the first check), a later read making it again; all copies
+  together stay under 2 GB, the least recently used going first, never one being read. The
+  compressed file, the place the chat was and the record of compressed chats are never written. A
+  compressed file that doesn't read back as recorded is refused ("… doesn't read back as it was
+  compressed", 404) and leaves no copy.
+- **The pane.** It is an archived chat's, word for word (§chat.transcript/instant-open, "An archived
+  chat"), and nothing in it says the chat is compressed. After Unarchive it turns into an ordinary
+  chat's in place. A chat both Moved and compressed (a Moved chat's safety copy) shows its Moved
+  panel instead (§app.transport/moved-row).
+- **Nothing changes it.** Every act on it asks you to Unarchive first, with the archived wording,
+  "That session is archived; unarchive it first." (409), and changes nothing: a draft saved, a send,
+  a fork, a rewind, a rename, a mode switch, Regenerate Title, a new share, and the Overseer's and other chats' acts on it (`sova_send`, `sova_set_session`, archiving
+  it, an idea's session link, `session_send`), and a socket to it (`/ws/chat`, `/ws/watch`) or a
+  start, refused before anything starts. Its row menu and pane don't offer Regenerate Title or Share
+  on it. Archiving it again is refused with "This chat is compressed, so Sova only reads it.", and
+  a Transport, in its dialog and at its start, with "A compressed chat can't be transported."
+  (§app.transport/edge-cases).
+
+## §app.session-list/compressed-unarchive — Unarchive unpacks a compressed chat
+
+Unarchive (the pane's, the row menu's, the session details pane's, the Overseer's) is the one thing
+that unpacks a compressed chat (§app.session-list/archive-compression): it unpacks it back into an
+ordinary chat, then unarchives it.
+
+- **Checked, in order.** Its files are made again beside their places under temporary names,
+  checked against the size and checksum recorded when it was compressed and read back from disk,
+  then put in place, never over a file already there; its compressed record goes next, its
+  compressed files last. Each file keeps its time, so the chat's last activity doesn't move; one
+  chat unpacks once at a time, and nothing is written through a link.
+- **Then ordinary.** It is no longer marked Compressed, out of the Archive, its row read from its
+  file, and it starts at the first send as any unarchived chat.
+- **Or nothing.** Anything that doesn't check leaves it compressed exactly as it was, refused (409)
+  with "{file} doesn't read back as it was compressed; nothing was unpacked." or "{place} is
+  already there; nothing was unpacked.". While it unpacks, Unarchive is busy; a failure is
+  Unarchive's usual toast, "Couldn't unarchive this session. {reason}", and what you typed stays
+  in the composer.
+- **Not these.** A Moved chat's compressed safety copy is never unarchived: it keeps its Moved row
+  and panel (§app.transport/moved-row).

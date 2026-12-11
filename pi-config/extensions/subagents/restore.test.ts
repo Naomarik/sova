@@ -13,6 +13,7 @@ import { registerSubagents } from "./index.ts";
 import { MEMBER_ENV, awaitResponse, decodeMemberContext, requestId, writeRequest, type MailboxRequest } from "./mailbox.ts";
 import { BACKEND_REGISTER_EVENT } from "./contracts.ts";
 import { WORKER_MANIFEST_ENTRY_TYPE } from "./registry.ts";
+import { readMemberItems } from "./inbox.ts";
 import { resolvedModel } from "./worker-transcript.ts";
 import { MODE_WORKER_EVENT } from "../mode/events.ts";
 import { WAKE_DIR_ENV, cancelWakesBefore, readWakeRecords } from "./wake-store.ts";
@@ -638,5 +639,44 @@ test("a parent with a hosted chat publishes a team's due nudges, and not a held 
 		if (saved.path === undefined) delete process.env.SOVA_CHAT_PATH;
 		else process.env.SOVA_CHAT_PATH = saved.path;
 		fs.rmSync(t.root, { recursive: true, force: true });
+	}
+});
+
+test("briefing: after a reload a member created with its role alone still waits, and what was held for it is still held", async () => {
+	// A team created with Team briefing on, in a chat that then restarts: the member's "no instruction yet" is
+	// on the team record and folds back, so nothing delivers its held items after the restart either (§app.teams/briefing).
+	const root = fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagents-brief-reload-"));
+	const agentDir = path.join(root, "agent");
+	fs.mkdirSync(agentDir, { recursive: true });
+	fs.writeFileSync(path.join(agentDir, "team-briefing.json"), JSON.stringify({ version: 1, on: true, mode: "all" }));
+	const mail = path.join(root, "mail");
+	const file = sessionFile();
+	try {
+		const first = manager(file, { agentDir, mailboxRoot: mail });
+		first.start();
+		await first.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev" }, { role: "qa" }] });
+		const memberOf = (id: string) => decodeMemberContext(first.workers.find((w: any) => w.id === id)?.env?.[MEMBER_ENV]);
+		// qa messages dev while dev waits for its brief: stored, never listed.
+		const request: MailboxRequest = { version: 1, id: requestId(), at: Date.now(), type: "message", to: "dev", message: "Which schema?" } as MailboxRequest;
+		writeRequest(memberOf("ag_03")!.dir, request);
+		const answer = await awaitResponse(memberOf("ag_03")!.dir, request.id, 3000, undefined, 5);
+		assert.ok(answer?.ok, answer?.text);
+		await new Promise((r) => setTimeout(r, 120));
+		const held = readMemberItems(memberOf("ag_02")!.dir);
+		assert.equal(held.length, 1, "the message is stored for it");
+		assert.equal(held[0]!.listedAt, undefined, "and never listed while it waits");
+		const memberDir = memberOf("ag_02")!.dir;
+		await first.shutdown();
+		// The restart: a new manager on the same session entries, agent dir and mailbox.
+		const next = manager(file, { agentDir, mailboxRoot: mail });
+		next.start();
+		await new Promise((r) => setTimeout(r, 200));
+		const after = readMemberItems(memberDir);
+		assert.equal(after.length, 1, "the item survives the reload");
+		assert.equal(after[0]!.listedAt, undefined, "and it is still held: the member still has no instruction");
+		assert.equal(next.workers.filter((w: any) => (w.lastSteer ?? "").includes("Which schema")).length, 0, "nothing woke it");
+		await next.shutdown();
+	} finally {
+		fs.rmSync(root, { recursive: true, force: true });
 	}
 });

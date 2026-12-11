@@ -191,7 +191,7 @@ node --test install.test.mjs
 cd extensions/subagents && node tests/run.mjs && node tests/smoke.mjs && node tests/team-smoke.mjs && node tests/spec-landed.mjs && node tests/team-ui-smoke.mjs --phase all
 cd extensions/claude-code && node tests/run.mjs && node tests/smoke.mjs
 cd extensions/compact-handoff && node tests/run.mjs && node tests/compact-turn.mjs
-cd extensions/mode && node --test --import ../claude-code/tests/hermetic-env.mjs modes.test.ts spec-mode.test.ts delegate.test.ts routing.test.ts align.test.ts review.test.ts spec.test.ts align-settings.test.ts spec-guard.test.ts project-modes.test.ts project-tools.test.ts project-actions.test.ts create-mode.test.ts spec-agree.test.ts && node tests/spec-worker.mjs
+cd extensions/mode && node --test --import ../claude-code/tests/hermetic-env.mjs modes.test.ts spec-mode.test.ts delegate.test.ts routing.test.ts align.test.ts align-worker-card.test.ts review.test.ts spec.test.ts align-settings.test.ts spec-guard.test.ts project-modes.test.ts project-tools.test.ts project-actions.test.ts create-mode.test.ts spec-agree.test.ts && node tests/spec-worker.mjs
 cd extensions/model-policy && node --test --import ../claude-code/tests/hermetic-env.mjs policy.test.ts index.test.ts
 cd extensions/provider-limits && node tests/run.mjs
 cd extensions/model-levels && node tests/run.mjs
@@ -206,7 +206,7 @@ cd extensions/usage-status && node --test --import ../claude-code/tests/hermetic
 cd extensions/remote && node --test --import ../claude-code/tests/hermetic-env.mjs argv.test.ts index.test.ts channel.test.ts connection.test.ts
 cd extensions/link && node --test --import ../claude-code/tests/hermetic-env.mjs client.test.ts && node tests/run.mjs
 cd extensions/sandbox && node --test --import ./tests/redteam-home.mjs tests/*.unit.test.ts tests/unit/*.unit.test.ts tests/unit/darwin-seatbelt-browser.integration.test.ts tests/unit/shadow-prune.integration.test.ts && node tests/run.mjs && node tests/broken-profile.mjs
-cd extensions/worktrees && node --test --import ../claude-code/tests/hermetic-env.mjs state.test.ts git.test.ts spec.test.ts landing.test.ts served.test.ts mark.test.ts own-drafts.test.ts set-aside.test.ts safety-net.test.ts && node tests/run.mjs
+cd extensions/worktrees && node --test --import ../claude-code/tests/hermetic-env.mjs state.test.ts git.test.ts spec.test.ts landing.test.ts landing.integration.test.ts served.test.ts mark.test.ts own-drafts.test.ts set-aside.test.ts safety-net.test.ts && node tests/run.mjs
 cd extensions/show-changes && node --test --import ../claude-code/tests/hermetic-env.mjs details.test.ts git.test.ts coverage.test.ts folders.test.ts && node tests/run.mjs
 cd extensions/explain && node tests/run.mjs && node tests/smoke.mjs
 cd extensions/topic-outline && node test.mjs

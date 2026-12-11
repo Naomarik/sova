@@ -13,6 +13,8 @@ import { chatHome, hasHome } from "../chat-homes/root";
 import { git, historyBytes, type LooseFile, LARGE_FILE, looseBytes, submodulesOf, surveyWorktree, type WorktreeSurvey } from "./git-snapshot";
 import { bringHelpersToRest, knob, previewExtras } from "./hooks";
 import { movedOf } from "./moved";
+import { isScratch } from "../scratch-sessions";
+import { SCRATCH_NO_MOVE } from "../../shared/scratch-sessions";
 import { buildPackage } from "./package";
 import { mirrorThere } from "./progress";
 import { readSetupDef, type SetupDef } from "./setup-def";
@@ -170,6 +172,8 @@ async function chatRefusal(c: ChatFacts, t: Trees): Promise<string | null> {
   const moved = movedOf(c.id);
   if (moved) return REFUSALS.moved(moved.to);
   if (c.compressed) return REFUSALS.compressed;
+  // A scratch session stays where it was started: Move to Another Computer isn't offered for it, and refused here.
+  if (isScratch(c.id)) return SCRATCH_NO_MOVE;
   if (c.specialKind) return REFUSALS.kind(c.specialKind);
   if (c.inTerminal) return REFUSALS.terminal;
   if (!hasHome(c.id)) return REFUSALS.noHome;
@@ -318,6 +322,9 @@ export async function startTransport(b: StartBody): Promise<{ ok: true; tid: str
   const c = await d.chat(b.path);
   if (!c) return { ok: false, status: 404, error: "Session file not found" };
   if (b.mode !== "move" && b.mode !== "copy") return { ok: false, status: 400, error: "mode is move or copy" };
+  // A compressed chat (a Moved chat's safety copy included) is refused before any device is picked, in the
+  // dialog's own words (chatRefusal: a Moved row's first).
+  if (c.compressed) return { ok: false, status: 409, error: (await chatRefusal(c, { trees: [], own: null, owned: new Set() }))! };
   const peer = d.peers().find((p) => p.id === b.peer);
   if (!peer) return { ok: false, status: 400, error: "Pick one of your devices." };
   const t = await chatTrees(c);

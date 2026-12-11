@@ -34,6 +34,7 @@ const FIELDS: { [K in keyof Required<SessionSummary>]: "compare" | { exempt: str
   jobsRunning: "compare",
   origin: "compare",
   archived: "compare",
+  scratch: "compare",
   compressed: "compare",
   moved: "compare",
   align: "compare",

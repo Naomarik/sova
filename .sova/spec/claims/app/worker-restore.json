@@ -39,7 +39,7 @@
       "§app.worker-restore/usage-from-transcripts"
     ],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "unreviewed",
     "code": [
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/registry.ts",
@@ -104,8 +104,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-09T16:22Z",
-      "source": "pi-session:01a1b2f4-86c6-73d4-9fe9-b847b27035f9#950bc2c9"
+      "at": "2026-12-11T18:07Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
     }
   },
   "§app.worker-restore/transcript-protocol": {
@@ -149,7 +149,7 @@
     "kind": "behavior",
     "requires": [],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "unreviewed",
     "code": [
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/registry.ts",

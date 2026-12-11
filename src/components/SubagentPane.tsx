@@ -9,7 +9,7 @@ import { headerTokenWords, spendTitle, spoken, transcriptHeaderSid, transcriptHe
 import { chatLinks } from "../lib/links-live";
 import { hostOf, meshState, sessionHrefOn } from "../lib/mesh";
 import { clockTime, compactModel, modelLabel, modelMismatch } from "../lib/format";
-import { memberBadges, memberStatus, newestEventLine } from "../lib/insights";
+import { awaitingBriefCount, memberBadges, memberStatus, newestEventLine } from "../lib/insights";
 import { createReconnectingSocket } from "../lib/socket";
 import { formatTokens } from "../lib/context";
 import { asOfClock, capTitle, ringContext, sortWorkers, sourceKey, sourceName, sourceOf, transcriptContext, type TranscriptSource, workerContext,
@@ -173,6 +173,7 @@ export function SubagentPane(props: {
   };
   /** A team member's own roster row, for its inbox counts; none for a plain subagent. */
   const memberOf = (w: WorkerInfo) => teamOf(w)?.members.find((x) => x.workerId === w.id);
+  const awaitingTitle = (n: number) => `${n} of this team's ${n === 1 ? "members has" : "members have"} no brief yet: the coordinator writes each one and starts it.`;
   /** The open member's view: its transcript (the default) or its inbox. Back to the transcript
       whenever another worker opens. */
   const [memberTab, setMemberTab] = createSignal<"transcript" | "inbox">("transcript");
@@ -317,7 +318,16 @@ export function SubagentPane(props: {
                 </Chip>
               )}
             </Show>
-            <StatusChip worker={w()} liveSource={liveSource()} />
+            {/* The plan its chat handed it at its start (§chat.alignment/worker-handoff): a quiet mark before
+                the status chip, naming the plan. Nothing when it started with none. */}
+            <Show when={w().plan}>
+              {(p) => (
+                <span class="chip chip-count" title={`The plan this chat handed it when it started: "${p().title}" (${p().id}).`}>
+                  plan {p().id}
+                </span>
+              )}
+            </Show>
+            <StatusChip worker={w()} member={memberOf(w())} liveSource={liveSource()} />
             <Show when={openChip(memberOf(w())?.inbox)}>
               {(c) => (
                 <span class="chip chip-count" title={openChipTitle(memberOf(w())?.inbox?.open ?? 0)}>
@@ -368,6 +378,15 @@ export function SubagentPane(props: {
                         <span aria-hidden="true">·</span>
                         <span class="subagents-group-name">{t().name}</span>
                       </>
+                    )}
+                  </Show>
+                  {/* The members waiting for their brief: a count on the team's own head, so a team that has not
+                      started says so instead of looking finished (§app.team-briefing/switch). */}
+                  <Show when={awaitingBriefCount(groupOf(key)?.team)}>
+                    {(n) => (
+                      <span class="chip chip-count" title={awaitingTitle(n())}>
+                        {n()} waiting for brief
+                      </span>
                     )}
                   </Show>
                   <span class="text-num">{idsOf(key).length}</span>
@@ -521,7 +540,16 @@ export function SubagentPane(props: {
                       </span>
                     )}
                   </Show>
-                  <StatusChip worker={w()} liveSource={liveSource()} />
+                  {/* The plan it started from, when the switch handed it one: the same quiet chip beside the modes
+                      (§chat.alignment/worker-handoff). Its title names the plan; the chip stays one word and an id. */}
+                  <Show when={w().plan}>
+                    {(p) => (
+                      <span class="chip chip-count" title={`The plan this chat handed it when it started: "${p().title}" (${p().id}).`}>
+                        plan {p().id}
+                      </span>
+                    )}
+                  </Show>
+                  <StatusChip worker={w()} member={memberOf(w())} liveSource={liveSource()} />
                   <Show when={teamOf(w())}>
                     {(t) => (
                       <span class="chip chip-count" title={t().objective || undefined}>
@@ -654,6 +682,7 @@ export function SubagentPane(props: {
                     name={label(w())}
                     author={modelLabel(w().model) ?? label(w())}
                     streaming={w().working}
+                    awaitingBrief={memberOf(w())?.awaitingBrief === true}
                     onContext={(c) => setWatchedContext(transcriptContext(c, w()) ?? null)}
                   />
                 )}
@@ -770,8 +799,10 @@ function RestoredBar(props: { worker: WorkerInfo }) {
 /** A worker's status chip, worded as on the Agents page; only a live-sourced working one pulses.
     A running worker whose model request waits on its provider's limit reads Queued, plain and
     still, the waiting sentence in its title (§app.provider-limits/waiting-shown). */
-function StatusChip(props: { worker: WorkerInfo; liveSource: boolean }) {
-  const status = () => memberStatus({ worker: props.worker } as TeamMember, props.liveSource);
+function StatusChip(props: { worker: WorkerInfo; member?: TeamMember | null; liveSource: boolean }) {
+  // The member's own row when it has one: a member waiting for its brief says so, which only the roster knows
+  // (§app.team-briefing/switch). A plain subagent has no member row and reads from its worker.
+  const status = () => (props.member ? memberStatus(props.member, props.liveSource) : memberStatus({ worker: props.worker } as TeamMember, props.liveSource));
   watchProviderWaits(() => props.worker.status === "running");
   const wait = () => (props.worker.status === "running" ? providerWait(props.worker.sessionId) : undefined);
   return (
@@ -897,6 +928,8 @@ export function WorkerTranscript(props: {
   rows?: (items: TranscriptItem[]) => TranscriptItem[];
   /** The newest message row of the list as drawn (undefined: none yet), each time it changes: a folded chat's bar line. */
   onLatest?(row: TranscriptItem | undefined): void;
+  /** A team member with no instruction yet (§app/team-briefing/switch): its empty session says what it waits for. */
+  awaitingBrief?: boolean;
 }) {
   const [items, setItems] = createSignal<TranscriptItem[] | null>(null);
   const shown = createMemo(() => {
@@ -1039,7 +1072,11 @@ export function WorkerTranscript(props: {
                 fallback={
                   <div class="empty subagents-empty">
                     <p class="empty-title">0 entries in {props.name}'s session so far.</p>
-                    <p class="empty-body">Entries show up here as it writes them.</p>
+                    <p class="empty-body">
+                      {props.awaitingBrief
+                        ? "It's waiting for its coordinator's brief. Nothing runs until it arrives."
+                        : "Entries show up here as it writes them."}
+                    </p>
                   </div>
                 }
               >

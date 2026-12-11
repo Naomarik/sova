@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { parseDefinition } from "../../shared/project-contract";
 import { setupMapOf, type SetupFacts } from "../../shared/merge-queue-setup-map";
 import type { MergeRun } from "../../shared/merge-queue";
-import { attemptsOf, planRows, queueStages, scanLevelOf, type QueueEvent } from "./pipeline";
+import { attemptsOf, eventTitle, planRows, queueStages, scanLevelOf, type QueueEvent } from "./pipeline";
 import { pipelineHref, PIPELINE_VIEWS, projectsRouteFromHash, type PipelineScope } from "./projects-route";
 
 test("every view of each scope, with and without an item, reads back as the same place", () => {
@@ -139,4 +139,10 @@ test("the Setup view's review names the kit's model only as the one used when no
   const r = queueStages(mapOf({ checks, review: ".sova/playbook-config/review" }, { review: { model: "zai/glm-5.3" } })).find((x) => x.id === "review")!;
   assert.match(r.line, /with zai\/glm-5\.3 \(unless a review model is picked in Settings\)/);
   assert.equal(r.facts.find((f) => f.label === "Model")?.value, "zai/glm-5.3, unless a review model is picked in Settings (that one runs)");
+});
+
+test("a chat's reorder reads Reordered in the activity; any other note reads Note", () => {
+  const base = { seq: 1, at: "2026-12-10T12:00:00Z", by: "chat", entry: "me_1", branch: "feat/b" } as const;
+  assert.equal(eventTitle({ ...base, kind: "note", note: "reordered", why: "Notes reordered: feat/b now lands before feat/a." } as QueueEvent), "Reordered");
+  assert.equal(eventTitle({ ...base, kind: "note", note: "timeout-probe" } as QueueEvent), "Note");
 });

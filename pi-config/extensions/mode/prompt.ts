@@ -5,6 +5,7 @@ import { ALIGN_EAGERNESS_LABELS, ALIGN_STYLE_LABELS, type AlignEagerness, type A
 import { ALIGN_STYLE_PARAGRAPHS, ALIGN_TRIGGER_LEAD, ALIGN_TRIGGER_PARAGRAPHS, ALIGN_TRIGGER_SHARED, buildMinorPrompt, MINOR_MODES, promptedMinorModes, VIS_GUIDE_DIR, workerMinorModes, type AlignPromptOptions, type MinorMode } from "./minor.ts";
 import { agentSlotReason, routeAll, TURNED_OFF, usable, type ProfileRoute, type SlotRoute } from "./routing.ts";
 import { CREATE_INSTRUCTIONS } from "./create/guide.ts";
+import { teamBriefingOn } from "../subagents/briefing.ts";
 import { orchestrates, type Mode, type ModeState } from "./state.ts";
 import { WORKER_MODES_CAP, type ProjectModeRef, type ProjectModeSnapshot } from "./project-format.ts";
 import { foldToolNames } from "./slim-tools.ts";
@@ -55,6 +56,12 @@ function profileLine(route: ProfileRoute): string {
 const TEAM_KINDS = "Name a kind for every team member (planning, investigation, routine or complex), picked by these same rules; name a member model only when the user gave one. ";
 const TEAM_KINDS_OFF = "A team member's kind (kind: planning, investigation, routine or complex) is optional here: no profile routes it, so give each member the model you chose for its work, or it runs on yours. ";
 
+/** Delegate's sentence on whose job a worker's prompt is, and the variant Settings → Experimental's team briefing switch
+    replaces it with (§app.teams/briefing): with it on, a team member starts with its role alone and its coordinator
+    writes its brief and starts it, so the chat writes no per-member prompt; a standalone worker keeps every part. */
+export const WORKER_PROMPTS = "Worker prompts are self-contained: goal, files, conventions, verification, report-back.";
+export const WORKER_PROMPTS_BRIEFED = "Standalone workers' prompts are self-contained: goal, files, conventions, verification, report-back. A team member gets none from your hand: it starts with its role alone, and the team's coordinator writes each member's brief and starts it, so say what the team is for in the objective and leave each member's work to the coordinator.";
+
 const DELEGATE_INSTRUCTIONS = `# Mode: delegate
 
 You orchestrate and are the only voice to the user. Delegate work to background workers, routed by the profiles below; verify and report their results yourself.
@@ -69,7 +76,7 @@ If a spawn fails because its model is unavailable, retry once with that profile'
 
 Split first: break builds and multi-part investigations or test runs into parts and start everything that can run now. Landing order, plan steps and separate alignments don't set build order. Hold a part back, with no team for it, only if it needs another part's finished output; stacking on code or an interface still being written isn't that. Asked for a team, always use team_create. ${TEAM_KINDS}Unasked, start a team when parts change the same files or interfaces, stack on each other, feed each other findings, or have a checker sending findings straight to builders. A build of related parts gets that checker from the start. Never fence shared files with don't-touch lists or owned paths: teammates coordinate by message. Otherwise, focused jobs where a wrong guess about overlap costs little are separate workers in one batch; anything else, or any doubt, is a team, and an unrelated concern with parts of its own gets its own team. One focused job, such as a single fix or question, is one worker.
 
-Worker prompts are self-contained: goal, files, conventions, verification, report-back. Before reporting: read the diffs, run the project's tests or type checks — effort shapes how workers think, never how hard you check. Steer wrong work with agent_steer or respawn; never silently redo it; never present a worker report as your own (state what changed, what you verified, what remains).`;
+{WORKER_PROMPTS} Before reporting: read the diffs, run the project's tests or type checks — effort shapes how workers think, never how hard you check. Steer wrong work with agent_steer or respawn; never silently redo it; never present a worker report as your own (state what changed, what you verified, what remains).`;
 
 /**
  * Off (no subagent profile routes anything): the same orchestration, the four work kinds named
@@ -78,17 +85,24 @@ Worker prompts are self-contained: goal, files, conventions, verification, repor
 const DELEGATE_OFF_KINDS = `Work kinds — no subagent profile routes them, so choose each worker's backend, model and effort yourself (agent_models lists what you may use), fitted to the work:
 ${DELEGATE_PROFILES.map((profile) => `- ${DELEGATE_PROFILE_INFO[profile].label} (${DELEGATE_PROFILE_INFO[profile].description.charAt(0).toLowerCase()}${DELEGATE_PROFILE_INFO[profile].description.slice(1)})`).join("\n")}`;
 
-/** The delegate block. No routes (the chat has no helper profile) names the kinds and lets the agent pick. */
-export function buildDelegatePrompt(routes: readonly ProfileRoute[]): string {
+/**
+ * The delegate block. No routes (the chat has no helper profile) names the kinds and lets the agent pick.
+ * `teamBriefing` is Settings → Experimental's team-briefing switch as it stands now, read here at each
+ * composition (§app.teams/briefing): off, today's text word for word; on, the chat writes no team member
+ * a prompt because its coordinator does. A caller may pass the value it has instead (a test, or a caller
+ * that read the file once for several blocks).
+ */
+export function buildDelegatePrompt(routes: readonly ProfileRoute[], teamBriefing = teamBriefingOn()): string {
 	if (routes.length === 0)
 		return DELEGATE_INSTRUCTIONS.replace("routed by the profiles below", "choosing a fitting worker for each")
 			.replace("Profiles — pass the backend, model and effort exactly as written:\n{PROFILES}", DELEGATE_OFF_KINDS)
 			.replace(/If a spawn fails because its model is unavailable, retry once[^\n]*? never substitute one of your own\. /, "If a spawn fails because its model is unavailable, say so and pick another, or ask the user. ")
 			.replace("that choice wins over the profile;", "that choice wins;")
-			.replace(TEAM_KINDS, TEAM_KINDS_OFF);
+			.replace(TEAM_KINDS, TEAM_KINDS_OFF)
+			.replace("{WORKER_PROMPTS}", teamBriefing ? WORKER_PROMPTS_BRIEFED : WORKER_PROMPTS);
 	const byProfile = new Map(routes.map((route) => [route.profile, route]));
 	const lines = DELEGATE_PROFILES.map((profile) => byProfile.get(profile)).filter((route): route is ProfileRoute => route !== undefined).map(profileLine);
-	return DELEGATE_INSTRUCTIONS.replace("{PROFILES}", lines.join("\n"));
+	return DELEGATE_INSTRUCTIONS.replace("{PROFILES}", lines.join("\n")).replace("{WORKER_PROMPTS}", teamBriefing ? WORKER_PROMPTS_BRIEFED : WORKER_PROMPTS);
 }
 
 /**
@@ -98,20 +112,33 @@ export function buildDelegatePrompt(routes: readonly ProfileRoute[]): string {
 export const PLANNER_VISUALS_PARAGRAPH = `Drawings: where a picture explains faster than words (a wireframe for a simple screen or a flow across screens; an html prototype for a screen beyond a simple one; a flow, state or steps for a change in behaviour), give that question, or the alignment, a "visual", at most 3 in all. In the Project manager writing style never use the code, tree or layers kinds. Before drawing a kind, read shared.md and <kind>.md in ${VIS_GUIDE_DIR} and use only that syntax.`;
 
 /**
+ * The sentence a main chat gets in place of the bridge's "give implementation workers the decided questions" clause while
+ * Settings → Experimental hands its plan to its workers (§chat.alignment/worker-handoff): every worker it starts already
+ * carries the plan, so the chat says what to do instead of copying the plan into each brief, where a decision can drop out.
+ */
+export const WORKER_CARD_PARAGRAPH = `Your workers are handed the plan you are implementing, with the decisions, the steps, the technical notes and the findings. Say what to do in each brief instead of copying the plan into it: a plan retyped by hand can lose a decision, and the worker would then carry it twice.`;
+
+/**
  * Appended to the delegate block while align is also on. Without it the delegate block's "delegate all
  * else" wins: the orchestrator spawns an implementation worker before any alignment is recorded, or
  * relays a planning worker's report as a freeform plan. The planning worker's whole hand-off is said
  * here, once. `visuals` (the chat's, fixed at its start): the file schema carries `visual`, and the
- * worker's prompt gets the drawing paragraph, so the import brings the drawings with it.
+ * worker's prompt gets the drawing paragraph, so the import brings the drawings with it. `workerCard`
+ * (the Experimental switch, §chat.alignment/worker-handoff): its workers are handed the plan themselves, so
+ * the clause that told the chat to give implementation workers the decided questions is superseded by
+ * WORKER_CARD_PARAGRAPH.
  */
-export function buildDelegateAlignBridge(visuals = false): string {
+export function buildDelegateAlignBridge(visuals = false, workerCard = false): string {
 	const draw = visuals ? ` Visuals are on: also copy this paragraph word for word into its prompt:\n\n${PLANNER_VISUALS_PARAGRAPH}` : "";
+	// The one clause the switch supersedes: with it on, the workers are handed the plan themselves, and the chat is told
+	// so here, in the clause's place (WORKER_CARD_PARAGRAPH), so it says what to do instead of copying the plan.
+	const handout = ` ${workerCard ? WORKER_CARD_PARAGRAPH : "Give implementation workers the decided questions (align get)."}`;
 	// When an alignment opens is said once, in the align block. The hand-off keeps the words whose cutting made the chat
 	// dig before it spawned: the shared folder every worker has, and that the planning worker does the investigating.
 	// It also says outright that the chat does no searching of its own before the spawn: the delegate block's
 	// self-contained prompts otherwise sent it digging. A remote session's import refusal says to use create with the
 	// file's fields.
-	return `The align minor mode is on and takes precedence over delegation, for change requests only. The align block says which prompts those are. Any other prompt is answered (or delegated) as the delegate block says, with no planning worker for an alignment. On a change request, mark the run (align {op: "change_request"}) and spawn at most one non-editing Planning & specs worker to investigate (never the Investigation profile: it is design work). The planning worker does the code reading: start it right after marking the run, with no searching of your own, and give it the user's ask and what you already know instead of file paths. When a lighter worker (an Investigation worker you sent on a bug report or a question) already investigated the same matter and the user then asks for the change, put the root cause it found in the planning worker's prompt, so it starts from it rather than investigating again from nothing. Workers have no align tool: tell the planning worker that its one permitted write is the alignment JSON (${alignFileSchema(visuals)}), in this chat's shared folder, outside the repository, at a name you give in its prompt (e.g. $SOVA_SHARED_DIR/align-<topic>-<n>.json: every worker has SOVA_SHARED_DIR set, and agent_ops spawn's result names the folder; never /tmp, which a sandboxed worker can't share), and to report the absolute path it wrote; then import it with align {op: "import", path: that absolute path} — never relay or retype its plan. Give implementation workers the decided questions (align get). When the align instructions, or a later note, carry a "Writing style" paragraph, copy the one in effect word for word into the planning worker's prompt, so the JSON it writes follows it.${draw}`;
+	return `The align minor mode is on and takes precedence over delegation, for change requests only. The align block says which prompts those are. Any other prompt is answered (or delegated) as the delegate block says, with no planning worker for an alignment. On a change request, mark the run (align {op: "change_request"}) and spawn at most one non-editing Planning & specs worker to investigate (never the Investigation profile: it is design work). The planning worker does the code reading: start it right after marking the run, with no searching of your own, and give it the user's ask and what you already know instead of file paths. When a lighter worker (an Investigation worker you sent on a bug report or a question) already investigated the same matter and the user then asks for the change, put the root cause it found in the planning worker's prompt, so it starts from it rather than investigating again from nothing. Workers have no align tool: tell the planning worker that its one permitted write is the alignment JSON (${alignFileSchema(visuals)}), in this chat's shared folder, outside the repository, at a name you give in its prompt (e.g. $SOVA_SHARED_DIR/align-<topic>-<n>.json: every worker has SOVA_SHARED_DIR set, and agent_ops spawn's result names the folder; never /tmp, which a sandboxed worker can't share), and to report the absolute path it wrote; then import it with align {op: "import", path: that absolute path} — never relay or retype its plan.${handout} When the align instructions, or a later note, carry a "Writing style" paragraph, copy the one in effect word for word into the planning worker's prompt, so the JSON it writes follows it.${draw}`;
 }
 
 /** The bridge in a chat without Visuals. */
@@ -148,15 +175,23 @@ export function composePrompt(
 	align?: AlignPromptOptions,
 	/** The head's project mode blocks (their saved copies' text), in turn-on order: after every built-in. */
 	projectBlocks: readonly string[] = [],
+	/** Settings → Experimental hands the plan to this chat's workers (§chat.alignment/worker-handoff): the chat is told
+	    once, in the bridge in a Delegate+align chat, else in WORKER_CARD_PARAGRAPH. Off: today's bytes, untouched. */
+	workerCard = false,
+	/** Settings → Experimental's team-briefing switch as it stands now (§app.teams/briefing), read here unless passed. */
+	teamBriefing = teamBriefingOn(),
 ): string | undefined {
 	const blocks: string[] = [];
+	// The switch's sentence, said once: the align bridge carries it in a Delegate chat, in place of its own clause.
+	const saidByBridge = orchestrates(state.mode) && state.minorModes.includes("align");
 	if (orchestrates(state.mode)) {
-		const delegate = buildDelegatePrompt(routes);
-		blocks.push(state.minorModes.includes("align") ? `${delegate}\n\n${buildDelegateAlignBridge(align?.visuals === true)}` : delegate);
+		const delegate = buildDelegatePrompt(routes, teamBriefing);
+		blocks.push(state.minorModes.includes("align") ? `${delegate}\n\n${buildDelegateAlignBridge(align?.visuals === true, workerCard)}` : delegate);
 	}
 	// Create's own block follows Delegate's, whole, and changes none of it.
 	if (state.mode === "create") blocks.push(CREATE_INSTRUCTIONS);
 	for (const minor of promptedMinorModes(headMinors)) blocks.push(minorBlock(minor, writer, false, align));
+	if (workerCard === true && !saidByBridge) blocks.push(WORKER_CARD_PARAGRAPH);
 	blocks.push(...projectBlocks);
 	if (blocks.length === 0) return undefined;
 	// A main chat has agent_ops / team_ops in place of the agent_* / team_* tools: the section names those.

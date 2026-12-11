@@ -333,7 +333,11 @@
     "settings.search.set",
     "settings.search.local.start",
     "project.verb.merge.history",
-    "project.merge-queue.history-summary"
+    "project.merge-queue.history-summary",
+    "project.verb.merge.add-set",
+    "session.scratch.create",
+    "session.scratch.delete",
+    "session.scratch.delete-all"
   ],
   "retired": [
     "settings.agents.get",

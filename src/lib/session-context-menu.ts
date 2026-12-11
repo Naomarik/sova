@@ -6,6 +6,7 @@ import type { SessionSummary } from "../../shared/protocol";
 import { REGENERATE_TITLE_DESC, REGENERATING_LABEL } from "./auto-title";
 import { type ArchiveDrag, archiveTileReason } from "./drag-archive";
 import type { DropTiles } from "./drag-overlay";
+import { scratchDeleteBlock } from "./scratch";
 
 // ---- what the menu offers ---------------------------------------------------------------------
 
@@ -14,7 +15,7 @@ export interface RowMenuModel {
   /** Rename…, Regenerate Title and Reset to Original Title; null for a chat Sova names itself,
       which keeps its name (the Agents board's rule): no title rows at all. */
   title: {
-    /** Whether Regenerate Title is offered: never for a compressed chat, whose conversation Sova doesn't open. */
+    /** Whether Regenerate Title is offered: never for a compressed chat, whose conversation Sova only reads. */
     regenerate: boolean;
     /** Regenerate Title's second line, and why it can't run: "" runs (the session's own regenerate isn't in flight). */
     regenerateDesc: string;
@@ -25,8 +26,11 @@ export interface RowMenuModel {
   } | null;
   /** Move to Group…: the drop panel's reason when no group can take it (an organization's or a peer's session). */
   moveDisabled: string;
-  /** Archive, or Unarchive on an archived row; `act` null when Archive can't run (`disabled` says why). */
-  archive: { label: "Archive" | "Unarchive"; act: "archive" | "unarchive" | null; disabled: string };
+  /** Archive, or Unarchive on an archived row; `act` null when Archive can't run (`disabled` says why). A scratch
+      session's is Delete in its place (§app.session-list/scratch): one press, no confirm; disabled while it works. */
+  archive: { label: "Archive" | "Unarchive" | "Delete"; act: "archive" | "unarchive" | "delete" | null; disabled: string };
+  /** Whether Transport… is offered: never for a scratch session, which stays on this computer. */
+  transport: boolean;
 }
 
 /**
@@ -35,7 +39,7 @@ export interface RowMenuModel {
  * in the panel's words. `regenerating`: this session's Regenerate Title is in flight (lib/auto-title).
  */
 export function rowMenuOf(
-  s: Pick<SessionSummary, "title" | "originalTitle" | "fixedName" | "archived" | "compressed" | "moved">,
+  s: Pick<SessionSummary, "title" | "originalTitle" | "fixedName" | "archived" | "compressed" | "moved"> & Partial<Pick<SessionSummary, "scratch" | "live" | "busy" | "workers">>,
   drag: ArchiveDrag,
   tiles: Pick<DropTiles, "groupNote">,
   regenerating = false,
@@ -50,18 +54,19 @@ export function rowMenuOf(
         resetDisabled: s.originalTitle === undefined ? "Not renamed." : "",
       };
   const moveDisabled = tiles.groupNote ?? "";
-  const archive: RowMenuModel["archive"] = s.compressed
-    ? // §app.session-list/archive-compression: a compressed chat has no Unarchive.
-      { label: "Unarchive", act: null, disabled: "It is compressed: Sova keeps it for the record and doesn't open it." }
+  const deleteBlock = s.scratch ? scratchDeleteBlock({ live: s.live ?? null, busy: s.busy, workers: s.workers }) : null;
+  const archive: RowMenuModel["archive"] = s.scratch
+    ? { label: "Delete", act: deleteBlock ? null : "delete", disabled: deleteBlock ?? "" }
     : s.moved
-    ? // §app.transport/moved-row: it runs on the other device now.
+    ? // §app.transport/moved-row: it runs on the other device now (its safety copy, compressed or not).
       { label: "Unarchive", act: null, disabled: `It moved to ${s.moved.to}; Move Back brings it here.` }
-    : s.archived
+    : // §app.session-list/archive-compression: Unarchive of a compressed chat unpacks it first.
+      s.archived || s.compressed
     ? { label: "Unarchive", act: "unarchive", disabled: "" }
     : drag.kind === "archive"
       ? { label: "Archive", act: "archive", disabled: "" }
       : { label: "Archive", act: null, disabled: archiveTileReason(drag, s.archived) ?? "" };
-  return { title, moveDisabled, archive };
+  return { title, moveDisabled, archive, transport: !s.scratch };
 }
 
 /** One row of Move to Group's list: `id` null is No group. `current`: the row is there now (checked, runs nothing). */

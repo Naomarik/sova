@@ -332,7 +332,10 @@ them (§chat.composer/worktrees-control).
 approved: after what was then the transcript's last row. It follows the chat by revisions, as a
 follow card does (§chat.transcript-cards/placement):
 - **In place** while the branch waits, is checked and is fixed by its chat: "Approved · waiting for
-  a fix", its place in line ("Queued · 2nd"), the estimate, "Checking · 4 of 7 steps", "Back with
+  a fix", its place in line ("Queued · 2nd", or "Queued" with "Lands 2nd · after feat/a",
+  §chat.merge-queue/land-order), the estimate (or "starts once {branch} lands or you remove it" behind
+  a strict branch holding the line), "Holding: {n} approved after it wait until it lands or you remove it." ("1 approved after it
+  waits") on a strict one out of the line, a reorder's note, "Checking · 4 of 7 steps", "Back with
   the chat · try 2 of 3 · Unit tests failed", "Waiting for the merge thread", "Paused: you stopped
   the chat", the chat's answers (§chat.merge-queue/answers) and the merge thread's diagnosis. These
   updates change the card where it stands and never move it or the rows above it: it is never
@@ -343,8 +346,9 @@ follow card does (§chat.transcript-cards/placement):
   nothing to land, and on the host Request ready,
   Requested, Pushed and Closed. A request's host state changes in place. A conflict the merge thread
   is still judging, and everything sent back to the chat, stays in place. The newest revision is the
-  full card; each earlier one folds to one line ("feat/x · Queued 2nd · earlier copy") that opens to
-  show it as it was, read-only and with no actions. The newest copy is always where the reader is.
+  full card; each earlier one folds to one line ("feat/x · Queued · earlier copy") that opens to
+  show it as it was, read-only and with no actions. A folded copy names no place in line, and no
+  card of a branch that landed or left the queue shows one: a place is only ever the live one. The newest copy is always where the reader is.
 - A restart of the server never adds a revision twice: each outcome's revision is recorded with the
   queue's own records, once per entry, outcome and run.
 
@@ -430,6 +434,12 @@ Beside Queued, Checking and Landed (§chat.merge-queue/chat-card), the card read
   back and has checked the fix it reads "Fix checked · back in line".
 - **Approved · waiting for a fix** (in place), for a finished branch the user landed while blocked
   (§app.merge-queue/approve): what blocks it, and Remove from Queue.
+- **Strict order** (in place, §app.merge-queue/strict-order): a strict branch's card, one of a set
+  in order included, carries "Strict order" at all times while its entry stands, on its place line
+  ("Lands 2nd · after feat/a · Strict order", a set's "Strict order · In order · 2 of 3"), and while
+  it checks or is out of the line; out of the line, whatever state it is in, it adds "Holding: {n} approved after it wait until it lands or you remove it.". A card held behind it reads
+  "Queued" with "starts once {branch} lands or you remove it" in place of its estimate. Remove from
+  Queue on the holding card frees the line.
 - **Approved · dry run first** (in place), for a setup branch the user landed before a dry run of its
   head passed (§app.project-setup/land-gate): its place, why it needs one, "Your Land stands: it lands
   by itself once its dry run passes.", and Remove from Queue; while its dry run runs, "Dry run running ·
@@ -447,7 +457,8 @@ Beside Queued, Checking and Landed (§chat.merge-queue/chat-card), the card read
   "approved" revision.
 
 Land on the card approves the commit the card shows; Land Again and Out of tries' Land approve the
-branch's head.
+branch's head. A decision's Land and Out of tries' Land keep the branch's place and order
+(§app.merge-queue/approve); Land Again lets others pass.
 - **Decisions** (§chat.merge-queue/decision), each a new revision at the bottom: **Behaviour
   differs** shows both sides, the question, its choices and the proposal, with **Accept** when there
   is a proposal; **Needs you** shows the question and its choices, and, when it came from a chat's
@@ -465,6 +476,36 @@ Again and Remove from Queue are the same actions as the composer's modal and the
 Allow, Send Back and Ask the Merge Thread are the same answers as the Merge Queue tab's run view. They are catalogue commands over the merge
 verbs (§app.project-services/merge-verbs): they act on the queue directly, never type into the chat,
 and count only as the user's own click in Sova's page (§app.access/your-click).
+
+## §chat.merge-queue/land-order — The landing order, on the cards and the worktrees control
+
+A chat with several branches in the queue sees in which order they land, and why each waits.
+
+**Sorted by landing order.** The composer's Worktrees modal (§chat.composer/worktrees-control) and
+the session pane's Worktrees rows (§chat.worktrees/pane) put the chat's branches in the queue in the
+order they will land: the one checking first, then a strict one out of the line that holds others
+(it runs next once it's ready), then those in line by their place, 1st, 2nd, …; then the rows that
+read Ready to land, in the order they would land after those, the order Land All queues them in:
+the one its chat marked done first goes first, then the order the chat tracks them in
+(§chat.composer/worktrees-control); then the other rows in their own order. Queue cards raised at the same point of the chat (a set's, which appear at
+once, §app.merge-queue/land-set) are in the same order, trading only their own slots, never moving
+the rows above them (§chat.merge-queue/chat-card).
+
+**Each says its place.** A branch in line reads "Lands {nth} · after {branch}", {branch} being the
+one that lands just before it, its own chat's or another's ("Lands 1st" with nothing before it),
+and its pill then reads "Queued" with no number of its own; the one checking reads Checking. The
+place line ends with the order's mark: "Strict order", for a set "Any order · 3 together", and for
+a set in order both, "Strict order · In order · 2 of 3". A strict branch, one of a set queued in
+order included, shows "Strict order" on its rows and its card at all times while its entry stands,
+in line, checking or out of the line alike. A strict branch out of the line that holds others
+reads "Holding: {n} approved after it wait" on its rows ("1 approved after it waits") and
+"Holding: {n} approved after it wait until it lands or you remove it." on its card, and each branch it holds reads "starts once {branch} lands or you
+remove it" in place of an estimate (§app.merge-queue/strict-order).
+
+**Live.** Places change as the queue moves, on a landing, a Remove from Queue, a branch going back
+in line and a reorder, with no reload. A reorder's note shows on each card and row it moved, "Its
+chat reordered: {branch} now lands before {other}" (§app.merge-queue/reorder). A landed or removed
+branch's card, and every earlier copy once its branch left the line, shows no place.
 
 ## §chat.merge-queue/review-card — Review found issues: a blocking review's own card
 
@@ -554,7 +595,8 @@ the queue turns down for that reason, said as below.
   the same block as Landed below, and a typed "land it" also reads it in `worktree land`'s answer:
   "{branch} at {sha} is in line to land on {target}. Leave it alone until it lands: don't merge {target}
   into it. The queue handles any conflict and asks for any fix it needs. Real new commits are fine: they
-  stay on the branch as new work for a later Land."
+  stay on the branch as new work for a later Land." A set gives one such line per branch; its
+  places and order are in `worktree land`'s own answer (§chat.worktrees/land-set).
 
 - **Landed and Drafts changed don't start a turn.** The chat's model reads one hidden line at its
   next turn, in a block of the chat's card note (so chats started before this shipped get it too).
@@ -602,6 +644,11 @@ the queue turns down for that reason, said as below.
 - **A question from the merge thread** is a decision, once per question (§chat.merge-queue/asks):
   its note is held until the user answers, and says their own message is the answer, which Sova
   passes to the merge thread: nothing for the chat to relay.
+- **A set or a reorder the queue refuses** is told to the model the same way: for a set, "{branch}
+  can't be queued: {why}. None of the {n} branches was queued.", or "None of {branches} was queued to
+  land: …" when the set itself fails (not typed, not marked done, not served)
+  (§app.merge-queue/land-set); for a reorder, "Sova's merge queue didn't reorder your branches:
+  {why}. The line is as it was." (§app.merge-queue/reorder).
 - **A typed "land it" the queue refuses** is told to the model the same way, as a hidden line, though
   `worktree land` had answered that it was queued: "{branch} at {sha} couldn't be queued to land: Nothing
   to land: everything on this branch is already on {target}." for a branch with nothing left. A
@@ -816,7 +863,8 @@ Sova itself runs from, and only to that project's merge thread or the operator.
   same file rule (§chat.worktrees/readiness), file by file, so a release commit may still show there.
 - **When.** Only on the queue's Idle (§app.merge-queue/empty), and once: `merge.restart` plans from
 the commit Sova started on to the target's head, with the file rule above. It does nothing while
-anything is queued or checking; the thread waits for the next Idle. When nothing needs it, nothing
+anything is checking or can start; the thread waits for the next Idle. Entries held behind a strict
+branch can't start, so a held line doesn't stop it (§app.merge-queue/strict-order). When nothing needs it, nothing
 happens. `merge.live {project}` tells the thread, without reaching Sova's port, the commit Sova runs
 and when it started, the target's head and the plan between them, and the Idle message carries the
 live commit too.

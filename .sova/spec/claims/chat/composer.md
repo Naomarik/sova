@@ -415,7 +415,7 @@ one of the rows below: a notice takes the composer's place, Stop included
 | New chat whose setup card has a flip made here whose save hasn't settled (before its first message; §chat.context-approval/at-once) | enabled (typing and the draft kept) | Send `aria-disabled` until the server has answered every such save and a read of the card started after the answer has come back, or the save fails or times out (then its items go back as they were); a New item never holds it (§chat.context-approval/held-send) | `clock` — "Saving…" |
 | Model switch pending (§chat/model-menu) | enabled | Send `aria-disabled` until `{type:"model"}` or an error | `clock` — "Switching model…" |
 | A chat on an Antigravity model on this computer while Settings → Experimental's Antigravity (Google) switch is off (§app.antigravity-provider/switch) | enabled | Send `aria-disabled`; the model picker stays usable | `attention` — "Antigravity is off. Turn it on in Settings → Experimental, or pick another model for this chat.", once the chat has messages "Antigravity is off. Turn it on in Settings → Experimental to send in this chat, or start a new chat on another model." |
-| Session is archived (§chat.transcript/instant-open, "An archived chat"; no socket is held) | enabled (typing and the draft kept) | `Unarchive` in place of Send; the model, mode, sandbox and login controls wait | `archive` — "This session is archived. Unarchive it to send." |
+| Session is archived (§chat.transcript/instant-open, "An archived chat"; no socket is held) | not shown: a bar with the reason and one primary `Unarchive` (undo icon) takes its place; no message box, attachments or controls (the draft is kept and comes back on Unarchive) | only `Unarchive` | `archive` — "This session is archived. Unarchive it to send." |
 | Server `error` with `code:"busy"` (the session reopens read only) | `disabled` | Send hidden | `attention` — "Read only while this session is open in the TUI." |
 
 The mic (§chat.voice/button) follows the textarea, not Send: it is hidden when the session is live
@@ -942,7 +942,11 @@ and cleaned-up rows counted with them); a chat with any row not landed keeps its
 state. The body explains nothing about Land;
 while a served row's queue is paused, one line says so, naming its project (one line for each paused
 project), with its why, and that Land still takes the approval. Then comes one row per worktree
-(dropped ones left out):
+(dropped ones left out), the branches in the merge queue first, in the order they will land
+(§chat.merge-queue/land-order), then the rows that read Ready to land, in the order they would land
+after those already in line, the order Land All queues them in (the one its chat marked done first
+goes first, then the order the chat tracks them in), then the rest in the order the chat tracks
+them. A row shows:
 - first, the title of the chat that owns the branch (§app.merge-queue/owner), a link to that chat,
   then the branch in small mono, then an "archived" tag when that chat is archived (a row whose
   chat isn't known leads with its branch); that line names no worktree folder and the row carries no
@@ -953,7 +957,10 @@ project), with its why, and that Land still takes the approval. Then comes one r
   short commit) · **Not marked done** (neutral: its code facts hold but its chat hasn't marked it
   done) · **Done** (where the queue doesn't serve the repository: its chat marked it done) ·
   **Uncommitted** ("{n} files not committed", and to commit it in its chat) · **No
-  commits yet** · **Queued · 2nd** (with "starts in ~N min · takes ~N min") · **Checking** ·
+  commits yet** · **Queued · 2nd** (with "starts in ~N min · takes ~N min"; read in land order, "Queued" with its
+  place line, "Lands 2nd · after feat/a", ending in its order's mark, "Strict order", "Strict order ·
+  In order · 2 of 3" or "Any order · 3 together"; behind a strict branch holding the line, "starts once {branch}
+  lands or you remove it" in place of the estimate, §chat.merge-queue/land-order) · **Checking** ·
   **Conflict** · **Behaviour differs** (the target's side, the branch's side, the question and the
   proposal) · **Can't tell whose failure** (the check that failed on
   the merge and on the target alone) · **Needs you** (the question and its choices) · **Out of
@@ -1020,7 +1027,10 @@ project), with its why, and that Land still takes the approval. Then comes one r
     row whose chat marked it done but that is blocked for something the chat can fix (it approves it as
     Approved · waiting for a fix, §app.merge-queue/approve); never on Uncommitted, No commits yet,
     Stale, Landed, Landed · cleaned up, Merged or Removed. It asks once (§chat.composer/land-confirm),
-    a compact button with a ▾ menu, a narrow tab of its own beside it, holding **Land Without
+    a compact button with a ▾ menu, a narrow tab of its own beside it, holding **Land in Strict
+    Order** first ("Nothing approved after it starts until it lands or you remove it.",
+    §app.merge-queue/strict-order),
+    which asks the same confirmation as Land, **Land Without
     Review** (only when the project has a review kit) and **Land Without Its Specs…**, which asks
     first: "Its spec drafts stay drafts in this worktree. Only the code lands.", then, last after a
     separator, **Discard Branch…** (§app.merge-queue/discard-branch) for a branch of a project on the
@@ -1059,7 +1069,8 @@ project), with its why, and that Land still takes the approval. Then comes one r
 (§app.merge-queue/send-back) keeps the user's approval (§app.merge-queue/standing-approval): it
 offers no Land, no re-land and no send-back, here, in the session pane and on the Merge Queue tab.
 Its line is the card's ("Back with the chat · try 2 of 3 · Unit tests failed"), then "Your Land
-stands: it goes back in line by itself once its chat's fix is checked." Once the fix is checked the
+stands: it goes back in line by itself once its chat's fix is checked.", and for a strict branch
+with branches waiting behind it, "Holding: {n} approved after it wait" after its "Strict order" mark (§chat.merge-queue/land-order). Once the fix is checked the
 row reads Queued, with no click. It leaves that state only by landing, Remove from Queue, a
 decision that waits for the user (the row then reads it, with its answers), Out of tries, the branch
 merged into the target (**Merged**) or its worktree folder removed (**Removed**). Send Back, Land
@@ -1087,7 +1098,19 @@ bullets where its project is registered (§app.merge-queue/branch-summary) and R
 Switching a project's queue off or on changes its rows here at once (§app.merge-queue/switch).
 
 **Land asks once** (§chat.composer/land-confirm): a row's Land queues nothing until its confirmation's
-Land {n} Commits.
+Land {n} Commits, and Land All queues nothing until its own confirmation's.
+
+**Land All.** When two or more rows read Ready to land (each with no entry of its own in line), the
+footer shows **Land All ({n})** at its right, {n} being those rows, a compact primary button with a ▾
+menu as a narrow tab beside it holding **Land All in Order** ("Each one holds the ones after it until
+it lands or you remove it."). Plain Land All queues them as one set in any order, each letting
+others pass; Land All in Order queues them in order, each strict, holding the ones after it until it
+lands or you remove it (§app.merge-queue/land-set, §app.merge-queue/strict-order). Either asks once,
+its confirmation at the foot of the modal's body, Land All hidden while it is open
+(§chat.composer/land-confirm), and queues the set all or none, on the user's own click
+(§app.access/your-click). With fewer than two ready no Land All shows; in a repository the queue
+doesn't serve no row reads Ready to land, so none shows there. Ready rows of two projects are refused
+as one set ("Land All lands the worktrees of one project at a time"), queuing none.
 
 **Row layout**, here and on the session pane's Worktrees rows (§chat.worktrees/pane) alike; the Merge
 Queue tab's rows put their actions in the same places, by the queue's own room rather than the
@@ -1113,8 +1136,8 @@ row's repository is one the merge queue serves, and, on the right, **View Merge 
 opens the project's Merge Queue view (§app.merge-queue/view). It is one link per project: when the
 chat's rows are in one project it reads as here, and with several each is named for its project,
 "View {project}'s Merge Queue". A link shows only for a row's repository the merge queue serves; a
-project not set up or whose queue is off, and a repository that isn't on the list, gets none. With
-neither, the modal has no footer.
+project not set up or whose queue is off, and a repository that isn't on the list, gets none. Land
+All, when it shows (above), comes last, rightmost. With none of these, the modal has no footer.
 
 The actions are the merge verbs (§app.project-services/merge-verbs). Land sends the commit the row
 showed, so a branch that moved meanwhile lands what the user saw (§app.merge-queue/approve). After one, the row is read again
@@ -1145,15 +1168,43 @@ Its Specs…. A project that lands by pull request, merge request or
 pushing the branch (§app.merge-queue/strategies) ends the line with what happens instead, on a
 chat's rows and on the Merge Queue tab alike: "a pull request opens on
 GitHub once checks pass.", "a merge request opens on GitLab once checks pass.", "the branch is
-pushed once checks pass.". The confirmation's action takes focus when it opens. Only Land {n}
-Commits approves the branch, at the commit the row showed. On a setup branch whose head has no
+pushed once checks pass.". Under the line, one more says which order this Land uses (§app.merge-queue/strict-order): from
+Land, "If it needs a fix, the branches behind it go first."; from **Land in Strict Order** on the ▾
+menu, which opens this same confirmation titled "Land {branch} in strict order?", "Strict order:
+nothing approved after it starts until it lands or you remove it.". Its toast says so: "Queued
+{branch} in strict order · {stands}." The confirmation's action takes focus when it opens. Only Land {n}
+Commits approves the branch, at the commit the row showed, in that order. On a setup branch whose head has no
 passing dry run, the line under "Land {branch}?" reads "A dry run of {sha} runs first: {why}. Once it
 passes, it lands by itself." in place of the line above, with the same buttons
 (§app.project-setup/land-gate). When the row shows a caution for its chat's own failing check run
 (§chat.worktrees/ready-to-land), the confirmation repeats that line under its own, "Caution: Chat's last test run failed at {sha7}: 1
 failing file.", its first word in the warning tone; it changes neither the buttons nor what Land does. Not Yet, or Escape, puts the row's
 actions back and queues nothing. A decision's Land (Out of tries, a fix that needs your OK, Drafts
-changed) in the Worktrees modal opens the same confirmation first; on the queue card and the Merge
+changed) in the Worktrees modal opens the same confirmation first, its order line saying the order
+it keeps ("It keeps its place, in strict order: nothing approved after it starts until it lands or
+you remove it.", or "It keeps its place in line."); on the queue card and the Merge
 Queue tab's Needs you it acts at once, as before. The ▾ menu stays as it was, a narrow tab distinct
 from Land: its items act without this confirmation (Land Without Its Specs… keeps its own question,
-and Discard Branch… its own confirm, §app.merge-queue/discard-branch).
+and Discard Branch… its own confirm, §app.merge-queue/discard-branch), but for Land in Strict
+Order, which opens it.
+
+**Land All asks once too.** Land All and Land All in Order, in the Worktrees modal's footer and in
+the session pane's Worktrees section (§chat.composer/worktrees-control, §chat.worktrees/pane-queue),
+queue nothing when pressed: Land All hides, and one confirmation opens under the rows, titled "Land
+these {n} branches?" ("Land these {n} branches in order?" from Land All in Order), with "They join
+the merge queue together, after the branches already in line: all {n} go in, or none do." Then the
+branches in the order they would land, each with its place, "1st", "2nd", …, and two arrows, "Move
+{branch} earlier" and "Move {branch} later" (the first's earlier and the last's later disabled); a
+move is said aloud ("feat/b now lands 1st of 3."), and focus stays on the arrow pressed. Then one
+line naming the order: "Any order: they start in this order, and if one needs a fix, the ones after
+it go first." from Land All, "In order: each one holds the ones after it until it lands or you
+remove it." from Land All in Order. Then, when there are any, "Left out, not ready:" and each row of
+real work not ready, "{branch} · {its state word} · {the one thing that keeps it}" ("feat/c ·
+Uncommitted · 3 files not committed"; "feat/d · Not marked done"); rows in line, landed, merged,
+removed or stale are neither listed nor left out. **Not Yet** on the left and **Land {n} Branches**
+(**Land {n} in Order**) rightmost, which takes focus when it opens. Not Yet, or Escape, closes it,
+queues nothing and puts focus back on Land All. Only the confirm queues the set, every branch at the
+commit its row showed, in the order the list shows then, all or none (§app.merge-queue/land-set),
+its toast "Landing {n} branches: {branches}." ("Landing {n} branches in order: …"); a refusal keeps
+the confirmation open with its reason under it ("{branch} can't be queued: {why}. None of the {n}
+branches was queued.") and queues none.

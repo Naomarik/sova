@@ -12,7 +12,7 @@ import { isObj, resultDetails as detailsOf, str, toolResultView } from "../lib/m
 import { toolContent, type ToolSource } from "../lib/tool-content";
 import { focusView, setFocusView } from "../lib/ui-state";
 import { ensureRendered, entryIdOf, JUMP_EVENT, loadRow, registerRows, registerTranscript, transcriptRoot } from "../lib/jump";
-import type { RowTarget } from "../lib/older-rows";
+import { olderStep, type RowTarget } from "../lib/older-rows";
 import type { ScrollSpot } from "../lib/transcript-cache";
 import { anchorCorrection, anchorIndex } from "../lib/scroll-anchor";
 import { carriedStart, chunkStart, fillStops, FIRST_CHUNK, type ImagesAt, initialStart, jumpStart, lineCols, nextChunk, rowEstimate, rowIndexFor, windowId } from "../lib/tail-render";
@@ -468,16 +468,18 @@ export function HistoryItems(props: {
     };
     createEffect(() => !fillStops(rows().length, start()) && schedule());
     onCleanup(() => cancel?.());
-    // Once the view is within NEAR_TOP_VIEWS viewports of the top of the built rows: rows held but
+    // Once the view is within NEAR_TOP_VIEWS (lib/older-rows) viewports of the top of the built rows: rows held but
     // not built (the fill stopped at its cap) are built a chunk at a time, with the view held still;
     // once every row held is built, the next older rows are fetched, and they land above the
-    // window, where the fill builds them as any row not built yet.
+    // window, where the fill builds them as any row not built yet. Before the hello or snapshot
+    // says what's above (a chat that isn't running, or still starting), the view asks too, unless
+    // the rows it opened on are known to reach the top (lib/older-rows `olderStep`).
     const older = props.older;
     const check = () => {
-      const left = older?.left() ?? 0;
-      if ((start() === 0 && (left === null || left <= 0)) || root.scrollTop >= NEAR_TOP_VIEWS * root.clientHeight) return;
-      if (start() > 0) buildChunk();
-      else older?.more();
+      // A view with no older rows to ask for (props.older unset) holds the whole list.
+      const step = olderStep({ start: start(), left: older ? older.left() : 0, known: older ? older.known() : 0, scrollTop: root.scrollTop, clientHeight: root.clientHeight });
+      if (step === "build") buildChunk();
+      else if (step === "more") void older?.more();
     };
     root.addEventListener("scroll", check, { passive: true });
     onCleanup(() => root.removeEventListener("scroll", check));
@@ -783,16 +785,15 @@ export interface OlderRowsApi {
       the rows the view opened on (kept from the last visit or fetched ahead); null when nothing
       says. Only for what the page lays out before the hello (the older-edge line), never a count. */
   known(): number | null;
-  /** The next chunk above, unless one is on its way. */
-  more(): void;
+  /** The next chunk above, unless one is on its way; before the hello or snapshot, the file's
+      newest rows first (never waiting on the chat). Never rejects. */
+  more(): Promise<void>;
   /** The rows down to a jump's target, in one request. */
   load(target: RowTarget): Promise<"here" | "missing" | "stale">;
   /** A scroll-up fetch is taking long enough to say so. */
   slow(): boolean;
 }
 
-/** Within this many viewports of the top of the rows held, the next older chunk is fetched. */
-const NEAR_TOP_VIEWS = 2;
 
 /** What a transcript offers the rows inside it (tail-first rendering, lib/tail-render). */
 interface ScrollerApi {

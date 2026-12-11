@@ -343,6 +343,9 @@
     "evidence": "verified",
     "about": [
       "§app/new-session-dialog"
+    ],
+    "code": [
+      "src/components/NewSessionDialog.tsx"
     ]
   },
   "§design.copy-deck/overseer-head": {
@@ -741,7 +744,11 @@
       "src/components/SettingsDialog.tsx",
       "src/design/base.css",
       "src/lib/branch-status.test.ts",
-      "src/lib/row-place.ts"
+      "src/lib/row-place.ts",
+      "src/lib/scratch.ts",
+      "shared/scratch-sessions.ts",
+      "src/lib/drag-overlay.ts",
+      "src/components/ScratchDeleteAll.tsx"
     ]
   },
   "§design.copy-deck/slash-commands": {
@@ -767,6 +774,21 @@
       "src/lib/background-jobs.ts",
       "src/lib/background-jobs.test.ts",
       "src/lib/background-jobs.browser.test.ts"
+    ]
+  },
+  "§design.copy-deck/subagents-view": {
+    "kind": "note",
+    "requires": [
+      "§design.copy-deck/subagents-pane"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/components/SubagentPane.tsx",
+      "src/components/TeamInbox.tsx",
+      "src/lib/team-inbox.ts",
+      "src/lib/insights.ts",
+      "src/lib/workers.ts"
     ]
   },
   "§design.copy-deck/time-spent": {

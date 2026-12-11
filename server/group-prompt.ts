@@ -5,6 +5,7 @@ import { readLive } from "./live";
 import { readAssignments, readGroups } from "./session-groups";
 import { idOf, indexedSessionPaths, listSessionFiles } from "./sessions-index";
 import { recentForeignWriteAgeSec } from "./write-guard";
+import { isCompressedId } from "./archive-compress/store";
 
 /**
  * The shared follow-up of a group workspace:
@@ -113,6 +114,8 @@ const refusal = (id: string, path: string, code: BatchRefusalCode, message = SEN
  * for which reason the user is shown first; each is independently true.
  */
 function check(id: string, path: string | undefined, deps: BatchDeps): BatchRefusal | null | Promise<BatchRefusal | null> {
+  // A compressed member is archived (§app.session-list/archive-compression): its file isn't where the lookup finds one.
+  if (isCompressedId(id)) return refusal(id, path ?? "", "archived");
   if (!path) return refusal(id, "", "missing");
   if (deps.live(path)) return refusal(id, path, "tui-live");
   if (deps.archived(id)) return refusal(id, path, "archived");

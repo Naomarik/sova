@@ -18,6 +18,7 @@ import {
   spendLine,
 } from "../lib/agents-board";
 import { archiveBlockReason } from "../lib/archive-block";
+import { DELETE_LABEL, scratchDeleteBlock } from "../lib/scratch";
 import { hostOf, sessionHrefOn } from "../lib/mesh";
 import { isFinished, isQuiet, rowLand } from "../lib/project-sessions";
 import { rowContext } from "../lib/row-context";
@@ -85,6 +86,8 @@ export function SessionBoardRow(props: { row: BoardRow; ctx: BoardRowCtx; group:
   /** Archive/Unarchive: only for what you started in Sova, or already archived; the reason when it can't. */
   const archive = () => {
     const x = s();
+    // A scratch session is never archived: Delete in Archive's place, disabled with the server's words while it works.
+    if (x.scratch) return { label: DELETE_LABEL, blocked: scratchDeleteBlock({ ...x, busy: busyOf(x) }) };
     if (!x.archived && x.origin !== "web") return null;
     const reason = archiveBlockReason({ ...x, busy: busyOf(x) });
     return { label: x.archived ? "Unarchive" : "Archive", blocked: reason ? `Can't archive: ${reason}.` : null };

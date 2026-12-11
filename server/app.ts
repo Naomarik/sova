@@ -7,7 +7,9 @@ import { registerJobRoutes } from "./background-jobs-routes";
 import { chatHostHealth } from "./chat-host";
 import { holderAlive, readLock } from "./chat-runtime/writer-lock";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from "node:fs";
+import { isScratch, isScratchFolder, makeScratchFolder, markScratch } from "./scratch-sessions";
+import { SCRATCH_LOCAL_ONLY, SCRATCH_NO_GROUP } from "../shared/scratch-sessions";
 import type { IncomingMessage } from "node:http";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
@@ -64,7 +66,7 @@ import { deliverFrames, framesDraft, postedFrames, POSTED_FRAMES_MAX } from "./w
 import { COMPOSER_HEADER, type NewSessionBody, type SessionPromptBody } from "../shared/wire-areas";
 import { mountWritingGate, refusedAnswer, writingRefused } from "./wire-gate";
 import { mountChatActions } from "./chat-actions";
-import { acquireChatHandle, type ChatHandle, chatHandle, chatHandleById, chatHandles, getModelRuntime, ModeRefusedError, setOpeningChoice } from "./chat-handle";
+import { acquireChatHandle, type ChatHandle, chatHandle, chatHandleById, chatHandles, chatStartRefusal, getModelRuntime, ModeRefusedError, setOpeningChoice } from "./chat-handle";
 import { restorePick } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { canonicalPath, resolveSessionPath, SESSIONS_DIR } from "./paths";
 import { readJsonObject } from "./json-body";
@@ -84,7 +86,7 @@ import { registerChatUsageRoutes } from "./chat-usage-routes";
 import { sessionFeed } from "./session-feed";
 import { idleReadout } from "./idle-readout-view";
 import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, archivedGlance, inOpenScope, LIST_SAVED_HEADER, LIST_SAVED_QUERY, LIST_VERSION_HEADER } from "../src/lib/summary-diff";
-import { archiveSession, cleanupSessions, getSessionSummary, idOf, lastListedRows, listCwds, listSessionFiles, listSessions, listSessionsAfresh, onSessionArchived, savedListing } from "./sessions-index";
+import { archiveSession, cleanupSessions, deleteAllScratch, deleteScratchSession, getSessionSummary, idOf, lastListedRows, listCwds, listSessionFiles, listSessions, listSessionsAfresh, onSessionArchived, savedListing } from "./sessions-index";
 import { QUEUE_CHAT_MODE_REFUSAL, queueChatRole } from "../shared/merge-queue";
 import { cleanSessionTitle, readSessionTitleRecords, SESSION_TITLE_MAX, setSessionTitle } from "./session-titles";
 import { fixedNameRefusal } from "../shared/fixed-names";
@@ -102,6 +104,9 @@ import { listProjectFiles } from "./files";
 import { getGitSummary } from "./git-summary";
 import { configureCleanup, worktreesSummary } from "./worktree-cleanup";
 import { compressedGuard } from "./archive-compress/guard";
+import { isReadable, readableOrError } from "./archive-compress/read";
+import { COMPRESSED_REFUSAL, compressedAt } from "./archive-compress/store";
+import { unpackChat, UnpackError } from "./archive-compress/unpack";
 import { realRetireDeps, removeFinished, restoreRetired } from "./worktree-retire";
 import { retirementViewOf } from "./worktree-retire-view";
 import { cleanupAnswer, pendingWhileOff, removeGate, summaryWhileOff, viewWhileOff } from "./cleanup-switch";
@@ -122,7 +127,7 @@ import { configureSession } from "./sessions-configure";
 import { applyProfile, registerProfileRoutes } from "./session-profile-routes";
 import { registerProfileSwitchRoutes } from "./profile-switch";
 import { makeChatDefault, registerProfileEditorRoutes } from "./profile-editor-routes";
-import { startOnDefault } from "./default-start";
+import { startOnDefault, startScratchModes } from "./default-start";
 import { setupChatRoute } from "./share/setup-chat";
 import { resolveChoice, singletonHolder, snapshotKey } from "./session-profile";
 import type { ProfilePick } from "./profile-sources";
@@ -443,7 +448,7 @@ export function buildApp(deps: AppDeps) {
   /** Create a new empty webapp-owned session in `cwd` (an existing absolute directory) → 201 SessionSummary.
       With `start`, it is made with that profile (§chat.profiles/after-first-message) and, given one, its
       first message is sent; a One at a time profile live elsewhere refuses before anything is made. */
-  async function createWebSession(c: Context, cwd: string, start?: { profile: ProfilePick; prompt?: string; by?: "overseer" | "start"; opening?: { model?: string; thinking?: string } }, subagentProfile?: string, linkMember = false, useDefault: false | "user" | "overseer" = false) {
+  async function createWebSession(c: Context, cwd: string, start?: { profile: ProfilePick; prompt?: string; by?: "overseer" | "start"; opening?: { model?: string; thinking?: string } }, subagentProfile?: string, linkMember = false, useDefault: false | "user" | "overseer" = false, scratch = false) {
     let pick: ProfilePick | undefined = start?.profile;
     if (start) {
       // Resolved against the new session's own project (§chat.profiles/projects); unapproved refuses.
@@ -458,7 +463,7 @@ export function buildApp(deps: AppDeps) {
     // A link member session (§mesh.links/tools): its marker is written with the header, so its
     // runtime has the link tools from its first open (any other session gets them only when it joins
     // a live link, which restarts a claude-code chat's CLI).
-    const made = await createWebSessionFile(c, cwd, linkMember ? [[LINK_MEMBER, { v: 1 }]] : undefined);
+    const made = await createWebSessionFile(c, cwd, linkMember ? [[LINK_MEMBER, { v: 1 }]] : undefined, scratch);
     if (made instanceof Response) return made;
     if (subagentProfile !== undefined) {
       // A file no chat holds, here or in a process of its own (§app.chat-processes/wire): only then is
@@ -471,26 +476,43 @@ export function buildApp(deps: AppDeps) {
     // No profile named: the chat starts on this computer's default (§chat.profiles/default), as far as
     // the starter may give it (an Overseer start never gets powers the profile isn't marked for).
     // Helpers named alone stay the chat's pick over the default's.
+    // A scratch session starts in normal with align and spec off, after its default or profile and before any first
+    // message, at every way out (§app.session-list/scratch); a failure is said in the answer and never fails the start.
+    const scratchModes = async (): Promise<{ modesNotSet?: string }> => {
+      if (!scratch) return {};
+      const r = await startScratchModes(made.path);
+      if (r.ok) return {};
+      console.warn(`[scratch] ${made.path}: ${r.error}`);
+      return { modesNotSet: r.error };
+    };
     if (!start && useDefault && !linkMember) {
       const r = await startOnDefault(made.path, cwd, useDefault === "overseer", subagentProfile);
       if (!r.ok) console.warn(`[profiles] ${made.path}: ${r.error}`);
+      const modes = await scratchModes();
       const summary = (await getSessionSummary(made.path)) ?? made;
-      return c.json(r.ok ? summary : { ...summary, defaultNotApplied: r.error }, 201);
+      return c.json({ ...summary, ...(r.ok ? {} : { defaultNotApplied: r.error }), ...modes }, 201);
     }
-    if (!start || !pick) return c.json(made, 201);
+    if (!start || !pick) {
+      const modes = await scratchModes();
+      return c.json(scratch ? { ...((await getSessionSummary(made.path)) ?? made), ...modes } : made, 201);
+    }
     // The model and effort it starts on, instead of the new-chat default (the merge queue's reviewer and thread),
     // as the first open; set again after the profile when the open didn't take them.
     if (start.opening) setOpeningChoice(made.path, start.opening);
     const applied = await applyProfile(made.path, pick, start.by ?? "start");
-    if (!applied.ok) return c.json({ error: `Created the session, but its profile was not set: ${applied.error}`, session: made }, applied.status);
+    if (!applied.ok) {
+      await scratchModes();
+      return c.json({ error: `Created the session, but its profile was not set: ${applied.error}`, session: made }, applied.status);
+    }
     // One that can't be used (turned off, not signed in) leaves it on the new-chat default, and the answer says why.
     const opened = start.opening ? await openingTaken(made.path, start.opening) : null;
+    const modes = await scratchModes();
     if (start.prompt?.trim()) {
       const sent = await promptSession(made.path, start.prompt, { member: memberOfSend(c) });
       if (!sent.ok) return c.json({ error: `Created the session with its profile, but its first message was refused: ${sent.error}`, session: made }, sent.status);
     }
     const summary = (await getSessionSummary(made.path)) ?? made;
-    return c.json(opened && !opened.ok ? { ...summary, modelNotSet: opened.error } : summary, 201);
+    return c.json({ ...summary, ...(opened && !opened.ok ? { modelNotSet: opened.error } : {}), ...modes }, 201);
   }
 
   /** The chat runs on `want` (a model the open skipped is set now); an unusable one is said, never guessed around. */
@@ -505,7 +527,7 @@ export function buildApp(deps: AppDeps) {
     }
   }
 
-  async function createWebSessionFile(c: Context, cwd: string, seed?: NewSessionFile["seed"]) {
+  async function createWebSessionFile(c: Context, cwd: string, seed?: NewSessionFile["seed"], scratch = false) {
     // pi defers writing until the first user or assistant message; the header is written now so the session
     // exists on disk (listable, watchable, openable by path).
     let made: { path: string; id: string };
@@ -519,6 +541,19 @@ export function buildApp(deps: AppDeps) {
     }
     const path = canonicalPath(made.path); // same key resolveSessionPath() will produce
     markOwned(path); // fresh mtime is ours, not a foreign writer's
+    if (scratch) {
+      // The mark before anything lists it: a scratch session is never seen as an ordinary one, even for a moment.
+      try {
+        markScratch(made.id);
+      } catch (err) {
+        try {
+          unlinkSync(path);
+        } catch {
+          // gone already
+        }
+        return c.json({ error: `Couldn't start a scratch session: ${err instanceof Error ? err.message : String(err)}` }, 500);
+      }
+    }
     addWebSession(made.id);
     // Who started it, only while an active extension asks for senders (§app.extensions/senders).
     noteStartedBy(made.id, c);
@@ -548,12 +583,29 @@ export function buildApp(deps: AppDeps) {
     if (body.thinking !== undefined && !(THINKING_LEVELS as readonly unknown[]).includes(body.thinking)) return c.json({ error: `thinking is one of ${THINKING_LEVELS.join(", ")}` }, 400);
     if ((body.model !== undefined || body.thinking !== undefined) && body.profile === undefined) return c.json({ error: "model and thinking come with a profile" }, 400);
     if (body.byOverseer !== undefined && typeof body.byOverseer !== "boolean") return c.json({ error: "byOverseer must be true or false" }, 400);
+    if (body.scratch !== undefined && typeof body.scratch !== "boolean") return c.json({ error: "scratch must be true or false" }, 400);
     const linkMember = body.link === true;
     const byOverseer = !!overseerSender(c.req.header(OVERSEER_SENDER_HEADER));
     // An Overseer's start: this host's own (the sender header), or another host's, which can only say so in the
     // body (the header never crosses hosts). The mark only narrows what the default gives, so a peer may send it.
     // With helpers named, any other starter's stays off the default.
     const useDefault = byOverseer || body.byOverseer === true ? "overseer" : subagentProfile === undefined ? "user" : false;
+    // A start in a scratch session's own folder (Run Again, a playbook in a new chat, from one) is a scratch session
+    // too, in a folder of its own: never an ordinary chat in a scratch folder, which a Delete would leave or remove.
+    const inScratchFolder = body.target === undefined && typeof body.cwd === "string" && isScratchFolder(body.cwd.trim());
+    if (body.scratch === true || inScratchFolder) {
+      // A scratch session (§ scratch sessions): this computer only, in a new empty folder of Sova's own; `cwd` is ignored.
+      if (body.target !== undefined || body.remoteCwd !== undefined) return c.json({ error: SCRATCH_LOCAL_ONLY }, 400);
+      if (linkMember) return c.json({ error: "A scratch session is never a link member." }, 400);
+      const dir = makeScratchFolder();
+      const res = await createWebSession(c, dir, startOf(body, byOverseer), subagentProfile, false, useDefault, true);
+      // Refused before its file was made (a refusal that made one names it as `session`): its folder goes too.
+      if (res.status >= 400) {
+        const out = (await res.clone().json().catch(() => null)) as { session?: unknown } | null;
+        if (!out?.session) rmSync(dir, { recursive: true, force: true });
+      }
+      return res;
+    }
     if (body.target !== undefined) {
       if (!isTargetName(body.target)) return c.json({ error: "target must be a target name" }, 400);
       const remoteCwd = normalizeRemotePath(typeof body.remoteCwd === "string" ? body.remoteCwd.trim() : "");
@@ -745,6 +797,8 @@ export function buildApp(deps: AppDeps) {
     // overseer's conversations, the builds it or the operator started) may join one. A removal always works, for an
     // assignment made before that rule.
     if (body.groupId !== null && isOrgSession(path, idOf(path))) return c.json({ error: ORG_NOT_GROUPED }, 400);
+    // A scratch session lives in Scratch only (Move to Group is disabled for it); a removal still works.
+    if (body.groupId !== null && isScratch(idOf(path))) return c.json({ error: SCRATCH_NO_GROUP }, 409);
     const r = assignSession(idOf(path), body.groupId, label.label, body.index as number | undefined);
     return r.ok ? c.json({ ok: true }) : c.json({ error: r.error }, r.status);
   });
@@ -770,10 +824,36 @@ export function buildApp(deps: AppDeps) {
     if (typeof body.archived !== "boolean") return c.json({ error: "archived must be true or false" }, 400);
     const path = resolveSessionPath(typeof body.path === "string" ? body.path : null);
     if (!path) return c.json({ error: "Invalid or missing path (must be a .jsonl under the pi sessions dir)" }, 400);
+    // Unarchive of a compressed chat unpacks it first, checked, into a normal archived chat (§app.session-list/archive-compression).
+    const packed = compressedAt(path);
+    if (packed) {
+      if (body.archived || packed.row.path !== path) return c.json({ error: COMPRESSED_REFUSAL }, 409);
+      const moving = chatStartRefusal(path);
+      if (moving) return c.json({ error: moving }, 409);
+      try {
+        await unpackChat(packed.id);
+      } catch (err) {
+        if (err instanceof UnpackError) return c.json({ error: err.message }, 409);
+        throw err;
+      }
+    }
     if (!existsSync(path)) return c.json({ error: "Session file not found" }, 404);
     const r = await archiveSession(path, body.archived);
     return r.ok ? c.json(r.summary) : c.json({ error: r.error }, r.status);
   });
+
+  // A scratch session's Delete: at once, no archive first; refused with its sentence (shared/scratch-sessions.ts).
+  app.post("/api/sessions/delete", async (c) => {
+    const body: { path?: unknown } | null = await readJsonObject(c);
+    if (!body) return c.json({ error: "Expected JSON body { path }" }, 400);
+    const path = resolveSessionPath(typeof body.path === "string" ? body.path : null);
+    if (!path) return c.json({ error: "Invalid or missing path (must be a .jsonl under the pi sessions dir)" }, 400);
+    if (!existsSync(path)) return c.json({ error: "Session file not found" }, 404);
+    const r = await deleteScratchSession(path);
+    return r.ok ? c.json({ deletedId: r.id }) : c.json({ error: r.error }, r.status);
+  });
+  // Delete All on the Scratch heading: every scratch session by the same rule; the refused ones listed with why.
+  app.post("/api/sessions/delete-scratch", async (c) => c.json(await deleteAllScratch()));
 
   // A chat's background jobs and Stop (§app.background-jobs/pane).
   registerJobRoutes(app);
@@ -1311,22 +1391,26 @@ export function buildApp(deps: AppDeps) {
   // The playbooks catalog with each schedule's state, and the schedules' routes (server/schedule-routes.ts).
   registerScheduleRoutes(app);
 
-  // Sova's own settings (server/web-settings.ts): Settings → Alignment's review switch and
-  // Experimental's switches. GET reads the
-  // stored values, PUT replaces the known ones it carries and ignores the rest.
+  // Sova's own settings (server/web-settings.ts): Settings → Alignment's review switch and Experimental's switches,
+  // and the Team briefing switch and mode, whose value lives in the subagents extension's own file at the agent dir
+  // root (pi-config/extensions/subagents/briefing.ts) and is read here for the screen. GET reads the stored values,
+  // PUT replaces the known ones it carries and ignores the rest.
   app.get("/api/settings", (c) => c.json(readWebSettings()));
   app.put("/api/settings", async (c) => {
     let body: unknown;
     try {
       body = await c.req.json();
     } catch {
-      return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... } }" }, 400);
+      return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... }, storage?: { ... }, teamBriefing?: { ... } }" }, 400);
     }
     const wasAntigravity = readWebSettings().experimental.antigravity;
     const result = writeWebSettings(body);
-    if ("error" in result) return c.json({ error: result.error }, 400);
     // Antigravity (Google) turned on asks agy at once (and lists its models); turned off drops them from every list.
-    if (result.experimental.antigravity !== wasAntigravity) void antigravitySwitched(result.experimental.antigravity);
+    // Read from the file: a save that failed part way (`partial`) may still have written it.
+    const antigravity = readWebSettings().experimental.antigravity;
+    if (antigravity !== wasAntigravity) void antigravitySwitched(antigravity);
+    // `partial`: the rest of the save was written and the plan hand-off's own file refused its key.
+    if ("error" in result) return c.json({ error: result.error, ...(result.partial ? { partial: true } : {}) }, 400);
     return c.json(result);
   });
 
@@ -1754,7 +1838,11 @@ export function buildApp(deps: AppDeps) {
   app.get("/api/transcript", async (c) => {
     const path = resolveSessionPath(c.req.query("path"));
     if (!path) return c.json({ error: "Invalid or missing ?path= (must be a .jsonl under the pi sessions dir)" }, 400);
-    if (!existsSync(path)) return c.json({ error: "Session file not found" }, 404);
+    if (!isReadable(path)) return c.json({ error: "Session file not found" }, 404);
+    // A compressed chat's rows come from its checked unpacked copy (§app.session-list/archive-compression).
+    const read = await readableOrError(path);
+    if ("error" in read) return c.json({ error: read.error }, 404);
+    const file = read.file;
     // Rows of it (older rows on demand, server/transcript-rows.ts); without these, the whole branch.
     const q: RowsQuery = {
       tail: c.req.query("tail") === "1",
@@ -1777,15 +1865,15 @@ export function buildApp(deps: AppDeps) {
       const after = c.req.query("after");
       const set = c.req.query("set");
       const ask = after ? { after, ...(set ? { set } : {}) } : {};
-      const body = await transcriptLight(path, (branch) => resolveContext(contextOfBranch(branch)), wire, ask);
+      const body = await transcriptLight(file, (branch) => resolveContext(contextOfBranch(branch)), wire, ask);
       return c.body(body, 200, { "Content-Type": "application/json; charset=UTF-8" });
     }
     if (asksForRows(q)) {
-      const r = await transcriptRows(path, q, (branch) => resolveContext(contextOfBranch(branch)), wire, replies);
+      const r = await transcriptRows(file, q, (branch) => resolveContext(contextOfBranch(branch)), wire, replies);
       if (r.status !== 200) return c.json({ error: r.error, code: r.code }, r.status);
       return c.body(r.body, 200, { "Content-Type": "application/json; charset=UTF-8" });
     }
-    const branch = await readBranch(path);
+    const branch = await readBranch(file);
     return c.json({ items: rowsFor(rowsOf(branch), wire, replies?.get), context: await resolveContext(contextOfBranch(branch)) });
   });
 
@@ -1803,8 +1891,10 @@ export function buildApp(deps: AppDeps) {
     }
     const path = resolveSessionPath(c.req.query("path"));
     if (!path) return c.json({ error: "Invalid or missing ?path= (must be a .jsonl under the pi sessions dir)" }, 400);
-    if (!existsSync(path)) return c.json({ error: "Session file not found" }, 404);
-    const items = await piToolContent(path, ids, { branch: async () => chatHandle(path)?.branch() });
+    if (!isReadable(path)) return c.json({ error: "Session file not found" }, 404);
+    const read = await readableOrError(path);
+    if ("error" in read) return c.json({ error: read.error }, 404);
+    const items = await piToolContent(read.file, ids, { branch: async () => chatHandle(path)?.branch() });
     return c.json({ items } satisfies ToolContentResponse);
   });
 

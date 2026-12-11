@@ -35,3 +35,7 @@ export function removeKey(store: Storage, key: string): void {
 /** The sidebar's Folders region (§app.session-list/regions-top-and-archive): open by default, `"0"` once the user
     collapses it, for the tab (`sessionStorage`). */
 export const FOLDERS_KEY = "sova:top-open";
+
+/** The sidebar's Scratch region (§app.session-list/scratch): open by default, `"0"` once the user collapses it, for the
+    tab (`sessionStorage`). */
+export const SCRATCH_KEY = "sova:scratch-open";

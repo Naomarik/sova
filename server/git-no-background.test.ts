@@ -166,7 +166,7 @@ test("every git command in server/ that can start background cleanup carries the
     for (const name of readdirSync(d)) {
       const p = join(d, name);
       if (statSync(p).isDirectory()) walk(p);
-      else if (p.endsWith(".ts") && !/\.test\.ts$|\.fixture\.ts$|\/testing\.ts$|\/testing\//.test(p)) files.push(p);
+      else if (p.endsWith(".ts") && !/\.test\.ts$|\.test\.helper\.ts$|\.fixture\.ts$|\/testing\.ts$|\/testing\//.test(p)) files.push(p);
     }
   };
   walk("server");

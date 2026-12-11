@@ -7,6 +7,7 @@ import { branchInPlace, type BranchPlaceRow } from "./branch-place";
 import { reviewFoundWords } from "./merge-review-card";
 import { draftsLeftOutWords, newerWords, ordinal } from "../../shared/merge-queue";
 import type { CardInfo } from "../../shared/transcript-cards";
+import { holdingCardWords, landRank, orderFactsOf, orderLine, type LandOrderFacts, type LandPlace } from "./land-order";
 import { mins, notesOf, sentence, short } from "./merge-queue";
 import { checkingAgainWords } from "./merge-answers";
 import { isRequestState, requestChip } from "./merge-queue-requests";
@@ -41,7 +42,7 @@ export function cardPlaceRow(d: Pick<MergeCard, "state" | "target" | "worktree" 
 }
 
 /** The pill, from a state and place in line; a request's from its host facts when the card has them. */
-export function cardPill(d: Pick<MergeCardRevision, "state" | "position"> & Partial<Pick<MergeCard, "request" | "reason" | "removed" | "waitingRuling">> & CardAutomation & { kind?: MergeCardRevision["kind"] }): { label: string; tone: CardTone; live?: boolean } {
+export function cardPill(d: Pick<MergeCardRevision, "state" | "position"> & Partial<Pick<MergeCard, "request" | "reason" | "removed" | "waitingRuling">> & CardAutomation & { kind?: MergeCardRevision["kind"]; lands?: LandPlace }): { label: string; tone: CardTone; live?: boolean } {
   if (isRequestState(d.state)) return requestChip(d.state, d.request, d.reason);
   // A decision that waits for the user names it; a standing approval with its chat reads where it stands.
   const dec = d.state === "landed" || d.state === "cancelled" ? null : decisionWords(d);
@@ -50,7 +51,8 @@ export function cardPill(d: Pick<MergeCardRevision, "state" | "position"> & Part
   if (st) return { label: st.label, tone: st.tone };
   switch (d.state) {
     case "queued":
-      return { label: d.position ? `Queued · ${ordinal(d.position)}` : "Queued", tone: "info" };
+      // Read in land order, the place is its own line ("Lands 2nd · after feat/a"), counted from the checking one.
+      return { label: d.position && !d.lands ? `Queued · ${ordinal(d.position)}` : "Queued", tone: "info" };
     case "checking":
       return { label: "Checking", tone: "accent", live: true };
     case "conflict":
@@ -82,7 +84,8 @@ export function cardFacts(c: QueueCard): { text: string; lines?: { added: number
     out.push({ text: `${c.stats.commits} ${c.stats.commits === 1 ? "commit" : "commits"}` });
     out.push({ text: `+${c.stats.added} −${c.stats.removed}`, lines: { added: c.stats.added, removed: c.stats.removed } });
   }
-  if (c.state === "queued" && c.eta) out.push({ text: `starts in ~${mins(c.eta.startsInMs)} · takes ~${mins(c.eta.takesMs)}` });
+  // Held behind a strict branch: no estimate holds (the order line says what it waits for).
+  if (c.state === "queued" && c.eta && !c.heldBy) out.push({ text: `starts in ~${mins(c.eta.startsInMs)} · takes ~${mins(c.eta.takesMs)}` });
   if (c.state === "checking" && c.progress) out.push({ text: `Checking · ${c.progress.done} of ${c.progress.total} steps` });
   return out;
 }
@@ -224,10 +227,39 @@ export function cardActions(c: Pick<MergeCard, "state" | "newerCommits"> & Parti
 /** The decision a card waits on, or null. */
 export const cardDecision = (c: CardAutomation): CardDecision | null => openDecision(c);
 
-/** A folded earlier copy's one line, from its own frozen state: "feat/x · Queued 2nd". */
-export const foldedLine = (branch: string, r: Pick<MergeCardRevision, "state" | "position"> & Partial<Pick<MergeCardRevision, "kind">>): string => `${branch} · ${isRequestState(r.state) ? FROZEN_REQUEST[r.state] : cardPill(r).label.replace(" · ", " ")}`;
+/** A folded earlier copy's one line, from its own frozen state: "feat/x · Queued 2nd". `now`: the card as it is now; once
+ *  it has left the line (landed, removed, with its chat) or its place is read in land order, a queued copy drops its frozen
+ *  place ("feat/x · Queued"), so no stale place is shown. */
+export const foldedLine = (branch: string, r: Pick<MergeCardRevision, "state" | "position"> & Partial<Pick<MergeCardRevision, "kind">>, now?: Pick<MergeCard, "state"> & { lands?: unknown }): string => {
+  const frozen = now && r.state === "queued" && (now.state !== "queued" || now.lands) ? { ...r, position: undefined } : r;
+  return `${branch} · ${isRequestState(r.state) ? FROZEN_REQUEST[r.state] : cardPill(frozen).label.replace(" · ", " ")}`;
+};
 /** A request revision's own frozen word: the host facts it was raised at aren't kept on the revision. */
 const FROZEN_REQUEST = { "request-review": "Request ready for your look", requested: "Request opened", pushed: "Pushed", closed: "Closed on the host" } as const;
+
+/** The card's order lines: its place in land order with its order mark ("Lands 2nd · after feat/a · Strict order · In
+ *  order · 2 of 3"), and, on the strict branch holding the line, "Holding: 2 approved after it wait until it lands or you
+ *  remove it."; on one held behind it, what it
+ *  waits for. Only on a card still on its way: a landed or removed one has none. */
+export function cardOrderLines(c: QueueCard): string[] {
+  const f = orderFactsOf(c as QueueCard & LandOrderFacts);
+  if (c.state === "landed" || c.state === "cancelled" || isRequestState(c.state)) return [];
+  const main = orderLine({ ...f, holding: undefined });
+  return [...(main ? [main] : []), ...(f.holding ? [holdingCardWords(f.holding)] : [])];
+}
+
+/** A card's rank in land order, for the thread to list a chat's cards raised together in the order they land (null:
+ *  not in the line). Only the newest revision is ranked: a folded copy stays where it was raised. */
+export function cardRank(row: QueueCardRow): number | null {
+  if (!isNewest(row)) return null;
+  return landRank(orderFactsOf(row.card as QueueCard & LandOrderFacts));
+}
+
+/** A thread row's rank in land order: a merge queue card's newest revision, else null (lib/transcript-placement). */
+export const cardInfoRank = (card: Pick<CardInfo, "type" | "data">): number | null => {
+  const row = queueRowOf(card);
+  return row ? cardRank(row) : null;
+};
 
 /** The card's accessible name. */
 export const cardLabel = (c: QueueCard): string => `${cardPill(c).label}: ${c.branch} into ${c.target} at ${cardSha(c)}`;

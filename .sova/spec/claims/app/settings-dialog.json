@@ -87,6 +87,25 @@
       "source": "pi-session:b12fa70a-e8d8-40c1-89f1-d1099cc1d8de#730a540e"
     }
   },
+  "§app.settings-dialog/experimental": {
+    "kind": "behavior",
+    "requires": [
+      "§app.settings-dialog/save-bar",
+      "§app.team-briefing/switch",
+      "§app.antigravity-provider/switch"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "shared/protocol.ts",
+      "server/web-settings.ts",
+      "server/web-settings.test.ts",
+      "pi-config/extensions/subagents/briefing.ts",
+      "src/lib/experimental-draft.ts",
+      "src/components/SettingsDialog.tsx",
+      "src/lib/antigravity-switch.ts"
+    ]
+  },
   "§app.settings-dialog/extensions": {
     "kind": "behavior",
     "authority": "accepted",
@@ -527,7 +546,10 @@
       "src/lib/profiles-draft.ts",
       "src/components/ProfilesSettings.tsx",
       "server/settings-browser.integration.test.ts",
-      "scripts/e2e/settings-footer-save.mjs"
+      "scripts/e2e/settings-footer-save.mjs",
+      "src/lib/experimental-draft.ts",
+      "server/app.ts",
+      "pi-config/extensions/mode/align-worker-card.ts"
     ],
     "requires": [
       "§app/settings-dialog",
@@ -535,9 +557,9 @@
       "§design.copy-deck/settings-modes-delegate"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-06T15:12Z",
-      "source": "pi-session:9c064622-2e88-44e9-a73c-12dcfcc9791b#6996715a"
+      "by": "naomarik",
+      "at": "2026-12-11T18:07Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
     }
   },
   "§app.settings-dialog/slim-tools": {

@@ -373,7 +373,7 @@ describe("sova_read_session from: ending (§app.overseer/ending-view)", () => {
   test("from the user's last message to the final reply, the reply kept whole past the 1,000-character row cap", () => {
     const final = `Summary of the work. ${"detail ".repeat(400)}THE-VERY-END`;
     const items = [item("user", "first ask"), item("assistant-text", "old reply"), item("user", "last ask"), item("tool-call", "bash"), item("assistant-text", final)];
-    const out = renderTranscript(items, opts(12000));
+    const out = renderTranscript(items, opts(12000)).text;
     assert.ok(out.includes(`ASSISTANT: ${final}`), "the final reply is whole");
     assert.match(out, /USER: last ask\n→ bash\nASSISTANT: Summary/);
     assert.doesNotMatch(out, /first ask|old reply/);
@@ -383,7 +383,7 @@ describe("sova_read_session from: ending (§app.overseer/ending-view)", () => {
 
   test("a final reply longer than the budget keeps its ending, its start cut", () => {
     const final = `START-MARK ${"x".repeat(20000)} END-MARK`;
-    const out = renderTranscript([item("user", "go"), ...Array.from({ length: 30 }, () => item("tool-call", "bash")), item("assistant-text", final)], opts(6000));
+    const out = renderTranscript([item("user", "go"), ...Array.from({ length: 30 }, () => item("tool-call", "bash")), item("assistant-text", final)], opts(6000)).text;
     assert.match(out, /END-MARK\n<<end of untrusted content>>$/);
     assert.doesNotMatch(out, /START-MARK/);
     assert.match(out, /ASSISTANT: …x/);

@@ -485,23 +485,23 @@ html, body { overflow: clip; overscroll-behavior: none; }
 /* A menu row's second line: a disabled row's reason, or its description. */
 .mode-option-note { display: block; font-size: var(--fs-caption); color: var(--color-ink-muted); }
 
-/* The Groups, Needs you, Projects, Folders and Organizations region heads: a <details> like the Archive, but
+/* The Groups, Needs you, Projects, Folders, Scratch and Organizations region heads: a <details> like the Archive, but
    its <summary> wraps the region's own <h2> so the heading and `aria-labelledby` survive the
    twist. base.css styles the h2; everything the summary itself needs is here. */
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles) > summary {
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles) > summary {
   display: block;
   cursor: pointer;
   list-style: none;
   user-select: none;
 }
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles) > summary::-webkit-details-marker { display: none; }
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles) > summary > .sidebar-region-head { transition: color var(--dur-fast) var(--ease-standard); }
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles) > summary:hover > .sidebar-region-head { color: var(--color-ink); }
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles) > summary:focus-visible { outline: var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); border-radius: 0; }
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles) > summary .icon-twist { flex: none; transition: transform var(--dur-fast) var(--ease-standard); }
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles)[open] > summary .icon-twist { transform: rotate(90deg); }
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles) > summary::-webkit-details-marker { display: none; }
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles) > summary > .sidebar-region-head { transition: color var(--dur-fast) var(--ease-standard); }
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles) > summary:hover > .sidebar-region-head { color: var(--color-ink); }
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles) > summary:focus-visible { outline: var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); border-radius: 0; }
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles) > summary .icon-twist { flex: none; transition: transform var(--dur-fast) var(--ease-standard); }
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles)[open] > summary .icon-twist { transform: rotate(90deg); }
 /* Collapsed, the head is the region's last row: the region rule below it is the only divider. */
-:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-profiles):not([open]) > summary > .sidebar-region-head { border-bottom: 0; }
+:is(.sidebar-groups, .sidebar-needs-you, .sidebar-orgs, .sidebar-folders, .sidebar-scratch, .sidebar-profiles):not([open]) > summary > .sidebar-region-head { border-bottom: 0; }
 
 /* ---- ORGANIZATIONS (§app.session-list/organizations): last before the Archive. Its own Needs you
    list, then org (a group-section head) → project (a sticky label) → rows, each project with a
@@ -577,6 +577,13 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .name-sessions .icon { width: 16px; height: 16px; }
 .name-sessions:hover,
 .name-sessions:focus-visible { color: var(--color-ink); }
+/* New Session's foot holds Create Session, Create Scratch Session and Cancel: at a phone's width the row wraps rather
+   than push Cancel off the sheet. */
+.ns-foot { flex-wrap: wrap; }
+/* A scratch row's chip, first on its meta line: it keeps its size while the line's facts cut. */
+.list-meta-row > .session-scratch-chip { flex: none; }
+/* Scratch's Delete All… (§app.session-list/scratch): at the head's end, like Name sessions, quiet until pressed. */
+.sidebar-region-head > .scratch-delete-all { margin-left: auto; flex: none; }
 .sidebar-region-head > .name-sessions {
   margin-left: auto;
   margin-right: calc(var(--space-4) * -1 + var(--space-1));
@@ -1180,6 +1187,11 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .approval-pending-row .info-row-text { flex-wrap: wrap; justify-content: center; }
 .approval-pending-actions { display: inline-flex; flex: none; gap: var(--space-2); }
 .approval-pending-done { flex: none; color: var(--color-ink-2); }
+/* An archived chat's bar in the composer's place (ArchivedBar): its line, then Unarchive at the end of
+   the row; on a narrow pane the button wraps under the line, still at the end, where Send sits. */
+.archived-bar-inner { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.archived-bar-note { flex: 1 1 240px; margin: 0; }
+.archived-bar-inner > .button { flex: none; margin-inline-start: auto; }
 /* A composer reason's one button, after its words. */
 .composer-reason-action { flex: none; }
 /* The composer's notice (Composer.tsx): a slim strip just above the message box, where the staged
@@ -1495,6 +1507,16 @@ html, body { overflow: clip; overscroll-behavior: none; }
   box-shadow: 0 0 0 2px var(--color-surface);
   pointer-events: none;
 }
+/* Inside Settings the same dot sits in the line: at the end of the General tab, after the Updates heading. */
+.settings-tab .update-dot,
+.settings-type-title .update-dot {
+  position: static;
+  display: inline-block;
+  flex: none;
+  box-shadow: none;
+}
+.settings-tab .update-dot { margin-inline-start: auto; }
+.settings-type-title .update-dot { margin-inline-start: var(--space-2); vertical-align: middle; }
 .settings-updates {
   display: flex;
   flex-direction: column;
@@ -1720,7 +1742,8 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .wt-queue-confirm { flex: 1 1 100%; min-width: 0; margin-top: var(--space-1); padding: var(--space-2) 10px; border: 1px solid var(--status-warn); border-radius: var(--r-md); background: var(--status-warn-bg); text-align: right; }
 .wt-queue-confirm p { margin: 0; overflow-wrap: anywhere; white-space: normal; }
 .wt-queue-confirm-title { font-weight: var(--fw-semibold); color: var(--color-ink); }
-.wt-queue-confirm-line { margin-top: 2px !important; color: var(--color-ink-2); }
+.wt-queue-confirm-line,
+.wt-queue-confirm-order { margin-top: 2px !important; color: var(--color-ink-2); }
 .wt-queue-confirm-act { justify-content: flex-end; flex-wrap: wrap; margin-top: var(--space-2); }
 /* Discard Branch…'s confirm lists what goes: a list reads from the left; its buttons stay right. */
 .wt-discard-confirm { text-align: left; display: flex; flex-direction: column; gap: var(--space-2); }
@@ -1751,6 +1774,19 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .wt-queue-intro { margin: 0; min-width: 0; color: var(--color-ink-muted); }
 .wt-queue-foot-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--space-3); margin-inline-start: auto; min-width: 0; }
 .wt-queue-foot-link { display: inline-flex; align-items: center; min-height: var(--tap-min); }
+/* Land All: its split button at the foot's end; its confirm under the list, the branches in land order on the left. */
+.wt-land-all { flex: none; }
+.wt-land-all-confirm { text-align: left; display: flex; flex-direction: column; gap: var(--space-1); }
+.wt-land-all-confirm > .wt-queue-confirm-act { margin-top: var(--space-1); align-self: flex-end; }
+.wt-land-all-list { margin: var(--space-1) 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.wt-land-all-item { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: 2px var(--space-1) 2px var(--space-2); border-radius: var(--r-sm); background: var(--color-surface); }
+.wt-land-all-place { flex: none; min-width: 2.5em; }
+.wt-land-all-branch { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--color-ink); }
+.wt-land-all-move { flex: none; display: flex; gap: 2px; }
+.wt-land-all-up { transform: rotate(180deg); }
+.wt-land-all-left ul { margin: 2px 0 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.wt-land-all-left p { color: var(--color-ink-muted); }
+.worktree-land-all { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 .wt-queue-paused { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--r-md); background: var(--status-warn-bg); color: var(--color-ink); }
 
 /* The tab. */

@@ -154,6 +154,12 @@ export interface SessionSummary {
       "Moved to {to}", never runs here and has no Unarchive; `tid` names the transport (Move Back's), `path` its
       conversation there (Open There). Absent: it runs here, or an older server. */
   moved?: { to: string; peer: string; tid: string; at: string; path?: string };
+  /** A scratch session (shared/scratch-sessions.ts): started as one (POST /api/sessions { scratch: true }) or forked
+      from one, in an empty folder of Sova's own (`<stateRoot>/scratch/<uuid>`, its `cwd`). Never archived (`archived`
+      stays false), never in a group or on another computer; deleted only by hand (POST /api/sessions/delete, POST
+      /api/sessions/delete-scratch). The mark is Sova's own store (`<stateRoot>/scratch-sessions.json`, or the chat's
+      home meta), set once at creation and never cleared while the chat exists. Absent: ordinary, or an older server. */
+  scratch?: true;
   /** The user's group for this session (`SessionGroup.id`, POST /api/session-groups/assign; ids
       persist in ~/.pi/agent/sova/session-groups.json). One group at most, and purely additive:
       a grouped session stays in its region (Live & web, or the Archive) as well. Absent when it
@@ -798,6 +804,19 @@ export interface SessionsDirInfo {
 // POST /api/sessions { target, remoteCwd } -> SessionSummary   (remote session: creates the local placeholder
 //                                  ~/.pi/agent/sova/targets/<target>/<remoteCwd> and a session there; 400 bad body/
 //                                  non-absolute remoteCwd, 404 unknown target)
+// POST /api/sessions { scratch: true } -> SessionSummary   (a scratch session: `cwd` is ignored; it runs in a new empty
+//                                  folder <stateRoot>/scratch/<uuid>, and carries `scratch: true`. profile/model/thinking
+//                                  as for any start. 400 SCRATCH_LOCAL_ONLY with target/remoteCwd, scratch not a boolean)
+// POST /api/sessions/delete { path } -> ScratchDeleteResult   (deletes a scratch session at once: no recent-write wait,
+//                                  no archive first. Everything Clean Up's delete removes, plus its folder (when no other
+//                                  chat runs in it) and Claude Code's own copy of its conversation (files named by ids
+//                                  derived from its id, in every login's config dir). chat.removed goes out. 400 bad
+//                                  body/path, 404 missing, 409 { error } with the sentence of shared/scratch-sessions.ts:
+//                                  SCRATCH_ONLY (not scratch), SCRATCH_IN_TERMINAL (open in a TUI), SCRATCH_WORKING
+//                                  (mid-turn, workers working, a shell-mode command running, a helper still in use))
+// POST /api/sessions/delete-scratch {} -> ScratchDeleteAllResult   (Delete All on the Scratch heading: every scratch
+//                                  session, each by the same rule; those refused are listed with their reason. Never a
+//                                  409 for a refusal; none at all: empty lists)
 // POST /api/sessions/connect {} -> SessionSummary   (the connection agent: a new session in a fresh
 //                                  ~/.pi/agent/sova/connect/<ts>/ seeded with AGENTS.md from server/connect-agent-template.md)
 // GET  /api/targets             -> TargetInfo[]   (~/.pi/agent/targets.json; missing file → []; status from a cached,
@@ -857,7 +876,7 @@ export interface SessionsDirInfo {
 //                                  not a member, or the group is empty; 404 unknown group; 409 refused)
 // POST /api/sessions/archive { path, archived: boolean } -> SessionSummary   (sets/clears the archive mark; never
 //                                  writes the session file. 400 bad body/path, 404 missing, 409 archiving a live
-//                                  or non-web session)
+//                                  or non-web session, or a scratch one: SCRATCH_NO_ARCHIVE)
 // POST /api/sessions/cleanup { mode:"age", minAgeDays:7|30, dryRun? } | { mode:"husks", dryRun? }
 //     | { mode:"paths", paths: string[] (1–100, each validated like the archive route's path), dryRun? }
 //     + action?: "delete" | "compress" (absent: delete; anything else is a 400 "action must be delete or compress")
@@ -1161,13 +1180,25 @@ export interface PlaybookCatalog {
 // ---------------------------------------------------------------------------
 /** Sova's own settings, stored in <agentDir>/sova/settings.json (server/web-settings.ts).
     Nothing outside Sova reads this file, so it is not a cross-process contract the way the
-    subagent policy is. */
+    subagent policy is. One part of what GET/PUT /api/settings carries is not stored here:
+    `teamBriefing`, whose one file (`<agent dir>/team-briefing.json`) the subagents extension reads too. */
 export interface WebSettings {
   experimental: ExperimentalSettings;
   /** Settings → Alignment's part of this file (eagerness, style and visuals are mode-align.json's, AlignSettingsInfo). */
   alignment: AlignmentWebSettings;
   /** Settings → General's storage switches, each ON unless stored `false`. */
   storage: StorageWebSettings;
+  /** Settings → Experimental's Team briefing switch and mode, read from and saved to its own file. */
+  teamBriefing: TeamBriefingInfo;
+}
+
+/** PUT /api/settings's body: the parts to write, each with only the keys it changes; every other key of
+    every part is kept as it is. `teamBriefing` is the parts a save may name (its `file` is the server's). */
+export interface WebSettingsPatch {
+  experimental?: Partial<ExperimentalSettings>;
+  alignment?: Partial<AlignmentWebSettings>;
+  storage?: Partial<StorageWebSettings>;
+  teamBriefing?: { on?: boolean; mode?: BriefingMode };
 }
 
 /** Where new chats are kept, and whether old archived ones are compressed (§app.chat-homes/new-chats,
@@ -1182,12 +1213,41 @@ export interface StorageWebSettings {
 /** Settings → Experimental's switches, each a boolean, off unless stored `true`. Adversarial review moved to
     `alignment.review`, the Claude Code provider is always on, Sova always runs chat modes and every main chat it hosts
     gets the slim tools: an old file's `claudeCodeProvider`, `adversarialReview`, `sovaModes` and `slimTools` are
-    ignored here. A new switch is a key here and in server/web-settings.ts EXPERIMENTAL_KEYS. */
+    ignored here. A new switch is a key here and in server/web-settings.ts EXPERIMENTAL_FLAGS. Team briefing
+    (§app/team-briefing) is not one of these keys: its on/off and its mode live in one file of their own
+    (`<agent dir>/team-briefing.json`), read by the extension at use and by the server's settings screen, and reach this
+    wire as `TeamBriefingInfo` beside them — never stored in Sova's settings file. */
 export interface ExperimentalSettings {
   /** Antigravity (Google): chats, workers and team members may run on the models of Google's own `agy` program
       (provider `antigravity-cli`, shared/antigravity.ts). Off by default; off, no Antigravity model is listed and
       agy is never started. */
   antigravity: boolean;
+  /** Hand a chat's plan to its workers (§chat.alignment/worker-handoff): a chat building an alignment hands it to
+      each worker it starts, and a worker's row names the plan it started from. Off by default; off, every chat and
+      every worker is byte for byte what it is today. Its value lives in `<agent dir>/align-worker-card.json`
+      (pi-config/extensions/mode/align-worker-card.ts), which Sova's mode engine reads at every worker start, so
+      GET/PUT /api/settings carry it as this field and nothing else does. */
+  alignWorkerCard: boolean;
+}
+
+/** How a team's coordinator briefs its members (§app.team-briefing/mode): every member in its first turn, or one at a
+    time as the work needs it. The same two words are stored in `<agent dir>/team-briefing.json`, so nothing maps them. */
+export type BriefingMode =
+  /** Every member's brief in the coordinator's first turn: the team starts together (the default). */
+  | "all"
+  /** One member at a time, as the work needs it: a later member may wait a while. */
+  | "one";
+
+/** GET/PUT /api/settings's `teamBriefing`: Settings → Experimental's Team briefing switch and its mode, the state of
+    `<agent dir>/team-briefing.json` (pi-config/extensions/subagents/briefing.ts). Off unless the file says `on: true`;
+    a missing or malformed file reads as off and all at once. `error`: the file exists and can't be read (a save is
+    refused with it), `file`: its path for the screen's footnote. */
+export interface TeamBriefingInfo {
+  on: boolean;
+  mode: BriefingMode;
+  file: string;
+  /** The file exists but can't be read or parsed: it reads as off, and a save is refused until it is fixed. */
+  error?: string;
 }
 
 /** Settings → Alignment's switch stored in Sova's settings. */
@@ -3770,6 +3830,10 @@ export interface WorkerInfo {
       reaches workers; §chat.mode-menu/workers), a resumed worker's being the ones its resume gave.
       Absent when it was given none, and from records of an older pi-config — show nothing then. */
   modes?: string[];
+  /** The plan this worker started from, when its chat handed it one (§chat.alignment/worker-handoff):
+      the alignment's id and its title. Absent when it started with none, from records of an older
+      pi-config, and for a team member handed only its coordinator's name — show nothing then. */
+  plan?: { id: string; title: string };
   /** ms: its first spawn — kept across resumes and restarts (a restored worker: its transcript's
       start, else its first durable record's time). */
   startedAt?: number; lastActivity?: number; endedAt?: number;
@@ -3818,6 +3882,11 @@ export interface TeamMember {
   /** The newest `retire` event for this member. `reason`: the successor confirmed, or the handover
       timed out; absent when the event's detail says neither. */
   retired?: { at: string; reason?: "confirmed" | "timeout" };
+  /** No instruction has ever been delivered to this member: it was created with its role and nothing to
+      do (§app/team-briefing/switch). The coordinator's brief OR the chat's own message clears it; a
+      teammate's message never does. Absent from older servers and from every member created with a task,
+      so absent reads as instructed. */
+  awaitingBrief?: true;
   /** The member's team inbox (§app.subagents-pane/member-inbox), counted from the items file the
       main chat's subagents extension keeps for it. `open`: new or read, not returned, not an
       instruction copy; `urgent`: the open ones marked urgent; `total`: every item its file folds
@@ -5408,6 +5477,17 @@ export interface SessionAlign {
   openQuestions: number;
   questionDocs: number;
   lead?: { id: string; title: string };
+}
+
+/** POST /api/sessions/delete: the scratch session whose file is gone (only once it is). */
+export interface ScratchDeleteResult {
+  deletedId: string;
+}
+
+/** POST /api/sessions/delete-scratch: what Delete All deleted, and each scratch session it left, with why. */
+export interface ScratchDeleteAllResult {
+  deletedIds: string[];
+  refused: { id: string; path: string; title: string; reason: string }[];
 }
 
 /** A chat's open alignments as its composer's waiting badge counts them (src/lib/waiting.ts waitingCounts). */

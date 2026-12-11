@@ -87,7 +87,8 @@ test("one form, whatever the slim-tools flag: the actions alone in the descripti
 			// take it back, where workers start, the merge thread's question).
 			for (const rule of [/only as this turn's Sova landing note/, /"land it", "merge it"/, /call worktree done on it before you tell the user/, /call worktree undone at once/, /workers may only start in this session's cwd or inside a worktree the session tracks/, /merge thread needs the user/])
 				assert.ok(!rule.test(tool.description) && tool.promptGuidelines.some((g: string) => rule.test(g)), String(rule));
-			assert.deepEqual(Object.keys(tool.parameters.properties), ["action", "name", "base", "path", "unchecked", "target", "withoutDocs"]);
+			assert.deepEqual(Object.keys(tool.parameters.properties), ["action", "name", "base", "path", "unchecked", "paths", "order", "target", "withoutDocs"]);
+			assert.ok(!JSON.stringify(tool.parameters).includes('"~'), "no TypeBox marker in the declaration");
 		}
 	} finally {
 		r.done();
@@ -651,6 +652,123 @@ test("land records the user's go-ahead typed in this chat for the branch at its 
 		// The branch everything lands into has nothing to land.
 		say("land it");
 		await assert.rejects(f.call(f.ctx(r.main), { action: "land" }), /on master, which branches land into/);
+	} finally {
+		r.done();
+	}
+});
+
+test("land several: one record naming the set in the chat's order, the user's words over it; reorder records the chat's new order", async () => {
+	const r = repo();
+	try {
+		const file = join(r.root, "state", "landing.json");
+		const f = fakePi();
+		worktrees(f.pi, { mergeQueue: true, landingFile: () => file, now: () => Date.parse("2026-10-26T10:00:00Z") });
+		const heads: Record<string, string> = {};
+		for (const n of ["a", "b", "c"]) {
+			const tree = join(r.root, `wt-${n}`);
+			sh(r.main, "worktree", "add", "-q", "-b", `feat/${n}`, tree);
+			writeFileSync(join(tree, `${n}.txt`), `${n}\n`);
+			sh(tree, "add", `${n}.txt`);
+			sh(tree, "commit", "-q", "-m", n);
+			heads[n] = sh(tree, "rev-parse", "HEAD");
+		}
+		const c = f.ctx(r.main);
+		await f.fire("session_start", c);
+		for (const n of ["a", "b", "c"]) await f.call(c, { action: "attach", path: join(r.root, `wt-${n}`) });
+		const say = (text: string) => f.entries.push({ type: "message", message: { role: "user", content: [{ type: "text", text }] } } as never);
+		const recorded = () => (existsSync(file) ? JSON.parse(readFileSync(file, "utf8")).goAheads : []);
+		say("land them all");
+		// Both path and paths, a name twice, an untracked one, the main checkout: refused, nothing recorded.
+		await assert.rejects(f.call(c, { action: "land", path: "feat/a", paths: ["feat/b"] }), /path \(one worktree\) or paths \(several\), not both/);
+		await assert.rejects(f.call(c, { action: "land", paths: ["feat/a", "feat/a"] }), /feat\/a is named twice/);
+		await assert.rejects(f.call(c, { action: "land", paths: ["feat/a", "feat/zz"] }), /No tracked worktree feat\/zz/);
+		writeFileSync(join(r.root, "wt-b", "loose.txt"), "x\n");
+		await assert.rejects(f.call(c, { action: "land", paths: ["feat/a", "feat/b"] }), /feat\/b has 1 uncommitted file/);
+		rmSync(join(r.root, "wt-b", "loose.txt"));
+		assert.deepEqual(recorded(), []);
+		// The chat's order and its "in order".
+		const out = await f.call(c, { action: "land", paths: ["feat/b", "feat/a"], order: "strict" });
+		assert.match(out.content[0].text, /^Queued 2 branches to land, in order \(each holds the next in line while it is fixed\): 1st feat\/b at [0-9a-f]{7}; 2nd feat\/a at [0-9a-f]{7} · after feat\/b\. They join the line after everything already in it, all or none/);
+		assert.match(out.content[0].text, /Tell the user what is queued, in which order, and each branch you left out and why/);
+		assert.deepEqual(out.details.landing, {
+			branch: "feat/b",
+			commit: heads.b,
+			withoutSpecs: false,
+			withoutReview: false,
+			order: "strict",
+			set: [
+				{ branch: "feat/b", commit: heads.b, position: 1 },
+				{ branch: "feat/a", commit: heads.a, position: 2 },
+			],
+		});
+		assert.deepEqual(recorded(), [{ branch: "feat/b", commit: heads.b, session: "s1", at: "2026-10-26T10:00:00.000Z", by: "owner-chat", set: [{ branch: "feat/b", commit: heads.b }, { branch: "feat/a", commit: heads.a }], order: "strict" }]);
+		// The user's "any order" overrides the chat's strict; "a then c" puts a before c in the places they hold.
+		say("land them in any order");
+		assert.equal((await f.call(c, { action: "land", paths: ["feat/a", "feat/b"], order: "strict" })).details.landing.order, "any");
+		say("land c then a");
+		const seq = (await f.call(c, { action: "land", paths: ["feat/a", "feat/b", "feat/c"], order: "any" })).details.landing;
+		assert.deepEqual(seq.set.map((b: { branch: string }) => b.branch), ["feat/c", "feat/b", "feat/a"]);
+		assert.equal(seq.order, "strict", "an order the user said is in order");
+		// One branch: strict only on the user's word, whatever the chat chose.
+		say("land it");
+		const one = (await f.call(c, { action: "land", path: "feat/a", order: "strict" })).details.landing;
+		assert.deepEqual(one, { branch: "feat/a", commit: heads.a, withoutSpecs: false, withoutReview: false }, "the old shape, no set, no order");
+		say("land it in strict order");
+		assert.equal((await f.call(c, { action: "land", path: "feat/a" })).details.landing.order, "strict");
+		// Reorder: no new user word needed; one record with its id, the same id in the result.
+		const n = recorded().length;
+		const ro = await f.call(c, { action: "reorder", paths: ["feat/a", "feat/b"], order: "any" });
+		assert.match(ro.content[0].text, /^Asked Sova's merge queue to land 1st feat\/a, 2nd feat\/b, in any order\. It moves only branches still waiting .* never ahead of another chat's/);
+		const rec = recorded().at(-1);
+		assert.equal(recorded().length, n + 1);
+		assert.equal(rec.by, "chat-reorder");
+		assert.equal(rec.id, ro.details.reorder.id);
+		assert.deepEqual(rec.set, [{ branch: "feat/a", commit: heads.a }, { branch: "feat/b", commit: heads.b }]);
+		assert.deepEqual(ro.details.reorder.set.map((b: { position: number }) => b.position), [1, 2]);
+		// One branch alone, with or without an order: refused, nothing recorded (only the user makes one branch strict).
+		const m = recorded().length;
+		await assert.rejects(f.call(c, { action: "reorder", paths: ["feat/a"] }), /reorder needs paths: two or more/);
+		await assert.rejects(f.call(c, { action: "reorder", paths: ["feat/a"], order: "strict" }), /Only the user's own word makes one branch hold the line/);
+		assert.equal(recorded().length, m);
+	} finally {
+		r.done();
+	}
+});
+
+test("land several where no merge queue serves the repo: each merged in order; a refusal stops the rest", async () => {
+	const r = repo();
+	try {
+		const f = fakePi();
+		worktrees(f.pi, { mergeQueue: false, specReport: async () => undefined as never });
+		for (const n of ["a", "b"]) {
+			const tree = join(r.root, `wt-${n}`);
+			sh(r.main, "worktree", "add", "-q", "-b", `feat/${n}`, tree);
+			writeFileSync(join(tree, `${n}.txt`), `${n}\n`);
+			sh(tree, "add", `${n}.txt`);
+			sh(tree, "commit", "-q", "-m", n);
+		}
+		const c = f.ctx(r.main);
+		await f.fire("session_start", c);
+		for (const n of ["a", "b"]) await f.call(c, { action: "attach", path: join(r.root, `wt-${n}`) });
+		f.entries.push({ type: "message", message: { role: "user", content: [{ type: "text", text: "land both" }] } } as never);
+		const out = await f.call(c, { action: "land", paths: ["feat/b", "feat/a"] });
+		assert.match(out.content[0].text, /Merged feat\/b into master[\s\S]*Merged feat\/a into master[\s\S]*merged them, in that order, here/);
+		assert.equal(out.details.merges.length, 2);
+		await assert.rejects(f.call(c, { action: "reorder", paths: ["feat/a", "feat/b"] }), /No merge queue serves this repo/);
+		// Two that clash, and one after them: the 1st merges, the 2nd is refused and the 3rd never tried.
+		for (const [n, text] of [["c", "c\n"], ["d", "d\n"], ["e", null]] as const) {
+			const tree = join(r.root, `wt-${n}`);
+			sh(r.main, "worktree", "add", "-q", "-b", `feat/${n}`, tree);
+			writeFileSync(join(tree, text ? "a.txt" : "e.txt"), text ?? "e\n");
+			sh(tree, "add", "-A");
+			sh(tree, "commit", "-q", "-m", n);
+			await f.call(c, { action: "attach", path: tree });
+		}
+		f.entries.push({ type: "message", message: { role: "user", content: [{ type: "text", text: "land them" }] } } as never);
+		const before = sh(r.main, "rev-parse", "master");
+		await assert.rejects(f.call(c, { action: "land", paths: ["feat/c", "feat/d", "feat/e"] }), /Merged feat\/c into master[\s\S]*feat\/d wasn't merged: [\s\S]*Nor, after it, feat\/e\./);
+		assert.notEqual(sh(r.main, "rev-parse", "master"), before, "feat/c merged");
+		assert.throws(() => sh(r.main, "merge-base", "--is-ancestor", "feat/e", "master"), "feat/e never merged");
 	} finally {
 		r.done();
 	}

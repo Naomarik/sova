@@ -244,7 +244,8 @@ ghost:
   a route to the landing page (`#/`, the back link's href): the session on screen can't be opened,
   so the gesture leaves it. It moves the session to the Archive region — nothing is deleted, and
   unarchiving brings it back; the button's `title` says so. Absent when the summary says the
-  session is already archived or wasn't started in Sova, exactly like the pane's button.
+  session is already archived or wasn't started in Sova, exactly like the pane's button, and on a
+  scratch session, which is never archived (§app.session-list/scratch).
 
 ## §app.shell/missing-folder-home — A local session whose folder is gone opens in the home folder
 

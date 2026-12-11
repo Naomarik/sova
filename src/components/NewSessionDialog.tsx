@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import type { ExtensionInfo, SessionSummary } from "../../shared/protocol";
 import { EXTENSION_CONTRACT } from "../../shared/extension-contract";
-import { ApiError, connectTarget, createSession, fetchTargets, getSessionSummaryById, listCwds, listProjects, sessionsDir, startProjectCoding } from "../lib/api";
+import { ApiError, connectTarget, createScratchSession, createSession, fetchTargets, getSessionSummaryById, listCwds, listProjects, sessionsDir, startProjectCoding } from "../lib/api";
 import { tildePath } from "../lib/format";
 import { hiddenFolder, setShowHiddenFolders, showHiddenFolders } from "../lib/hidden-folders";
 import {
@@ -147,6 +147,9 @@ export function NewSessionDialog(props: {
   const [failed, setFailed] = createSignal(false);
   const [pending, setPending] = createSignal(false);
   const [connecting, setConnecting] = createSignal(false);
+  /** Create Scratch Session in flight, and why it failed (the server's words). */
+  const [scratching, setScratching] = createSignal(false);
+  const [scratchError, setScratchError] = createSignal<string | null>(null);
   const [connectError, setConnectError] = createSignal<string | null>(null);
   /** The Folder field of the tab that's shown (the Remote one exists once a target is chosen). */
   let field: HTMLButtonElement | undefined;
@@ -165,7 +168,7 @@ export function NewSessionDialog(props: {
       setExtTabs(got);
       const want = props.initialExtension;
       const t = want ? got.find((x) => x.id === extTabId(want)) : undefined;
-      if (t && !pending() && !connecting()) switchTo(t.id);
+      if (t && !pending() && !connecting() && !scratching()) switchTo(t.id);
     });
   });
   /** The extension tab shown, or null. */
@@ -334,10 +337,10 @@ export function NewSessionDialog(props: {
     const t = extTab();
     if (t) {
       const p = extPrimary();
-      if (!pending() && !connecting() && p?.enabled && !p.busy) postTo(t.id, { type: NS_PRIMARY_PRESSED });
+      if (!pending() && !connecting() && !scratching() && p?.enabled && !p.busy) postTo(t.id, { type: NS_PRIMARY_PRESSED });
       return;
     }
-    if (pending() || connecting() || !ready()) return;
+    if (pending() || connecting() || scratching() || !ready()) return;
     setPending(true);
     setFieldError(null);
     setFailed(false);
@@ -368,6 +371,21 @@ export function NewSessionDialog(props: {
         setFailed(true);
       }
       setPending(false);
+    }
+  };
+
+  /** Create Scratch Session (§app.session-list/scratch): this host's own, in an empty folder of Sova's; it ignores the tab,
+      the Folder field and its project, so it needs nothing chosen. Opens the new session as Create Session does. */
+  const scratch = async () => {
+    if (scratching() || pending() || connecting() || host() !== null) return;
+    setScratching(true);
+    setScratchError(null);
+    setFailed(false);
+    try {
+      props.onCreated(await createScratchSession());
+    } catch (err) {
+      setScratchError((err as Error).message || "Unknown error.");
+      setScratching(false);
     }
   };
 
@@ -405,7 +423,7 @@ export function NewSessionDialog(props: {
 
   /** A tab asked Sova to create its session: created as This Computer and Remote do, then opened. */
   const startFromTab = async (id: ExtTabId, req: StartRequest) => {
-    if (pending() || connecting() || sovaStart.busy()) return postTo(id, startResultMessage(BUSY_RESULT, req.id));
+    if (pending() || connecting() || scratching() || sovaStart.busy()) return postTo(id, startResultMessage(BUSY_RESULT, req.id));
     setPending(true);
     setExtError(null);
     setFailed(false);
@@ -466,7 +484,7 @@ export function NewSessionDialog(props: {
     tabEls[at]?.focus();
   };
 
-  const cancel = () => !pending() && !connecting() && props.onCancel();
+  const cancel = () => !pending() && !connecting() && !scratching() && props.onCancel();
 
   /** Enter/Space picks a row of a listbox; double-click picks it and submits. */
   const rowKeys = (e: KeyboardEvent, act: () => void) => {
@@ -497,6 +515,9 @@ export function NewSessionDialog(props: {
         <form class="modal-body" id="ns-form" ref={form} onSubmit={submit}>
           <Show when={failed()}>
             <Banner tone="error" title="Couldn't create the session." body="Nothing was written. Try again." />
+          </Show>
+          <Show when={scratchError()}>
+            {(msg) => <Banner tone="error" title="Couldn't create the scratch session." body={`Nothing was started. ${msg()}`} />}
           </Show>
           {/* The Host field: only with a peer configured. Host is where the agent runs and the conversation is stored; the tabs below
               are where its tools run, on that host or on one of its targets. */}
@@ -909,11 +930,11 @@ export function NewSessionDialog(props: {
             </Show>
           </div>
         </form>
-        <div class="modal-foot">
+        <div class="modal-foot ns-foot">
           <Show
             when={extPrimary()}
             fallback={
-              <button type="submit" form="ns-form" class="button button-primary" aria-disabled={pending() || connecting() || !ready() ? "true" : undefined}>
+              <button type="submit" form="ns-form" class="button button-primary" aria-disabled={pending() || connecting() || scratching() || !ready() ? "true" : undefined}>
                 {pending() ? "Creating…" : "Create Session"}
               </button>
             }
@@ -923,12 +944,25 @@ export function NewSessionDialog(props: {
                 type="submit"
                 form="ns-form"
                 class="button button-primary"
-                aria-disabled={pending() || connecting() || !p().enabled || p().busy ? "true" : undefined}
+                aria-disabled={pending() || connecting() || scratching() || !p().enabled || p().busy ? "true" : undefined}
                 aria-busy={pending() || p().busy ? "true" : undefined}
               >
                 {pending() ? "Creating…" : (p().label ?? "Create Session")}
               </button>
             )}
+          </Show>
+          {/* Neutral, beside the primary: a throwaway chat in an empty folder of Sova's own, whatever Sova's own tabs
+              hold. This host's only, so another Host drops it; an extension's tab drops it too. */}
+          <Show when={host() === null && !extTab()}>
+            <button
+              type="button"
+              class="button"
+              title="Starts in an empty folder of its own. Delete it when you're done."
+              aria-disabled={scratching() || pending() || connecting() ? "true" : undefined}
+              onClick={() => void scratch()}
+            >
+              {scratching() ? "Creating…" : "Create Scratch Session"}
+            </button>
           </Show>
           <span class="modal-spacer" />
           <button type="button" class="button button-ghost" onClick={cancel}>

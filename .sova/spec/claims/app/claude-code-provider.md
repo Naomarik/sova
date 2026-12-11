@@ -160,13 +160,18 @@ Settings → Accounts' status line says the CLI could not be run (§app.claude-l
 
 Sova's own `<agent dir>/sova/settings.json` no longer holds a provider switch: a stored
 `experimental.claudeCodeProvider` is ignored, never written and never required. Its `experimental`
-object is a set of named boolean switches Sova knows (today one, `antigravity`, Antigravity (Google),
-§app.antigravity-provider/switch; adversarial review moved to `alignment.review`,
-§chat.alignment-review/flag), each off unless stored `true`.
+object is a set of named boolean switches Sova knows (today `antigravity`, Antigravity (Google),
+§app.antigravity-provider/switch, and `alignWorkerCard`, Hand a chat's plan to its workers, whose
+value lives in `<agent dir>/align-worker-card.json` and is carried here for the screen,
+§chat.alignment/worker-handoff; adversarial review moved to `alignment.review`,
+§chat.alignment-review/flag), each off unless stored or read `true`.
 `PUT /api/settings` takes `{experimental?: {...}, alignment?: {review?}}`: each part present must be
 an object and a known key a boolean (else 400), an unknown key is ignored, and a body that is not an
 object is a 400. The write re-reads the file and replaces only the known keys the request carries,
-so any other key, old or another writer's, stays.
+so any other key, old or another writer's, stays. `experimental.alignWorkerCard` is written to its
+own file, after this one: a file it refuses is left as it is and the answer is a 400 carrying
+`partial: true` and a sentence saying the rest of the save was written, so the plan switch's refusal
+never costs the other Experimental switch (Antigravity, saved in this file) its save.
 
 ## §app.claude-code-provider/catalog — Sova's own Claude model catalog
 

@@ -31,9 +31,9 @@
     "authority": "accepted",
     "evidence": "reviewed",
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-26T02:51Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#794f40ca"
+      "by": "user",
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     }
   },
   "§app.commands/cli": {

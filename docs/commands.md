@@ -13,9 +13,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 732 |
-| Routes a catalogue entry points at | 258 |
-| Catalogue entries | 333 |
+| Routes registered | 734 |
+| Routes a catalogue entry points at | 260 |
+| Catalogue entries | 337 |
 | Class: Peer protocol | 54 |
 | Class: Auth | 8 |
 | Class: Share pages | 0 |
@@ -46,6 +46,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `session.read` | Read Transcript | looks | `GET /api/transcript` | sessions |
 | `session.senders.get` | Show Who Typed | looks | `GET /api/sessions/senders` | sessions |
 | `session.create` | New Session | changes | `POST /api/sessions` | sessions |
+| `session.scratch.create` | Create Scratch Session | changes | `POST /api/sessions` | sessions |
+| `session.scratch.delete` | Delete Scratch Session | changes | `POST /api/sessions/delete` | sessions |
+| `session.scratch.delete-all` | Delete All Scratch Sessions | changes | `POST /api/sessions/delete-scratch` | sessions |
 | `session.title.set` | Rename Session | changes | `POST /api/sessions/title` | sessions |
 | `session.title.reset` | Reset Session Title | changes | `POST /api/sessions/title` | sessions |
 | `session.tags.set` | Set Session Tags | changes | `POST /api/sessions/tags` | sessions |
@@ -154,6 +157,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `project.verb.merge.stop-try` | Project merge.stop-try | changes | `POST /api/project-services/merge.stop-try` | admin |
 | `project.verb.merge.events` | Project merge.events | looks | `POST /api/project-services/merge.events` | admin |
 | `project.verb.merge.history` | Project merge.history | looks | `POST /api/project-services/merge.history` | admin |
+| `project.verb.merge.add-set` | Project merge.add-set | changes | `POST /api/project-services/merge.add-set` | admin |
 | `project.verb.release.status` | Project release.status | looks | `POST /api/project-services/release.status` | admin |
 | `project.verb.release.logs` | Project release.logs | looks | `POST /api/project-services/release.logs` | admin |
 | `project.verb.release.request` | Project release.request | changes | `POST /api/project-services/release.request` | admin |
@@ -1078,7 +1082,7 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `PATCH /api/playbook-runs/:run` | full | `playbook.run.edit` |
 | `GET /api/playbooks` | sessions | `playbook.list` |
 | `POST /api/previews/:id/off` | admin | `project.preview.off` |
-| `POST /api/project-services/:verb` | admin | `project.verb.apply`, `project.verb.conform`, `project.verb.create`, `project.verb.deploy.check`, `project.verb.deploy.logs`, `project.verb.deploy.plan`, `project.verb.deploy.request`, `project.verb.deploy.rollback`, `project.verb.deploy.run`, `project.verb.deploy.status`, `project.verb.doctor`, `project.verb.down`, `project.verb.logs`, `project.verb.merge.add`, `project.verb.merge.answer`, `project.verb.merge.ask`, `project.verb.merge.cancel`, `project.verb.merge.clear`, `project.verb.merge.events`, `project.verb.merge.extend`, `project.verb.merge.fresh`, `project.verb.merge.history`, `project.verb.merge.hold`, `project.verb.merge.live`, `project.verb.merge.logs`, `project.verb.merge.names`, `project.verb.merge.note`, `project.verb.merge.pause`, `project.verb.merge.reply`, `project.verb.merge.resolve`, `project.verb.merge.respond`, `project.verb.merge.restart`, `project.verb.merge.resume`, `project.verb.merge.retry`, `project.verb.merge.review`, `project.verb.merge.rule`, `project.verb.merge.setup`, `project.verb.merge.status`, `project.verb.merge.stop-try`, `project.verb.merge.test`, `project.verb.merge.try`, `project.verb.release.abandon`, `project.verb.release.continue`, `project.verb.release.logs`, `project.verb.release.note`, `project.verb.release.notes`, `project.verb.release.publish`, `project.verb.release.request`, `project.verb.release.retry`, `project.verb.release.start`, `project.verb.release.status`, `project.verb.release.step`, `project.verb.release.withdraw`, `project.verb.reset`, `project.verb.revoke`, `project.verb.share`, `project.verb.status`, `project.verb.teardown`, `project.verb.test`, `project.verb.up` |
+| `POST /api/project-services/:verb` | admin | `project.verb.apply`, `project.verb.conform`, `project.verb.create`, `project.verb.deploy.check`, `project.verb.deploy.logs`, `project.verb.deploy.plan`, `project.verb.deploy.request`, `project.verb.deploy.rollback`, `project.verb.deploy.run`, `project.verb.deploy.status`, `project.verb.doctor`, `project.verb.down`, `project.verb.logs`, `project.verb.merge.add`, `project.verb.merge.add-set`, `project.verb.merge.answer`, `project.verb.merge.ask`, `project.verb.merge.cancel`, `project.verb.merge.clear`, `project.verb.merge.events`, `project.verb.merge.extend`, `project.verb.merge.fresh`, `project.verb.merge.history`, `project.verb.merge.hold`, `project.verb.merge.live`, `project.verb.merge.logs`, `project.verb.merge.names`, `project.verb.merge.note`, `project.verb.merge.pause`, `project.verb.merge.reply`, `project.verb.merge.resolve`, `project.verb.merge.respond`, `project.verb.merge.restart`, `project.verb.merge.resume`, `project.verb.merge.retry`, `project.verb.merge.review`, `project.verb.merge.rule`, `project.verb.merge.setup`, `project.verb.merge.status`, `project.verb.merge.stop-try`, `project.verb.merge.test`, `project.verb.merge.try`, `project.verb.release.abandon`, `project.verb.release.continue`, `project.verb.release.logs`, `project.verb.release.note`, `project.verb.release.notes`, `project.verb.release.publish`, `project.verb.release.request`, `project.verb.release.retry`, `project.verb.release.start`, `project.verb.release.status`, `project.verb.release.step`, `project.verb.release.withdraw`, `project.verb.reset`, `project.verb.revoke`, `project.verb.share`, `project.verb.status`, `project.verb.teardown`, `project.verb.test`, `project.verb.up` |
 | `GET /api/projects` | sessions | `project.list` |
 | `POST /api/projects` | admin | `project.create` |
 | `GET /api/projects/:pid` | sessions | `project.get` |
@@ -1148,7 +1152,7 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `POST /api/session-offers/snooze` | admin | `session.offers.snooze` |
 | `POST /api/session-offers/unsnooze` | admin | `session.offers.unsnooze` |
 | `GET /api/sessions` | sessions | `session.list` |
-| `POST /api/sessions` | sessions | `session.create` |
+| `POST /api/sessions` | sessions | `session.create`, `session.scratch.create` |
 | `GET /api/sessions/align-triage` | sessions | `session.align.triage` |
 | `POST /api/sessions/approval` | sessions | `session.approval.set` |
 | `POST /api/sessions/archive` | sessions | `session.archive`, `session.unarchive` |
@@ -1158,6 +1162,8 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `GET /api/sessions/context` | sessions | `session.context` |
 | `GET /api/sessions/context-view` | sessions | `session.context.view` |
 | `GET /api/sessions/context/file` | sessions | `session.context.file` |
+| `POST /api/sessions/delete` | sessions | `session.scratch.delete` |
+| `POST /api/sessions/delete-scratch` | sessions | `session.scratch.delete-all` |
 | `GET /api/sessions/draft` | sessions | `session.draft.get` |
 | `PUT /api/sessions/draft` | sessions | `session.draft.set` |
 | `POST /api/sessions/fork` | sessions | `session.fork` |

@@ -6,7 +6,8 @@ import type { ProjectSummary } from "../../shared/projects";
 import { hiddenFolder } from "./hidden-folders";
 import { isRemoteCwd, type RemotePlace, remoteRecents, splitRemoteCwd } from "./remote-session";
 
-type Located = { cwd: string; overseer?: true };
+/** `scratch`: a scratch session's folder is Sova's own, emptied with it, never a folder to start another chat in. */
+type Located = { cwd: string; overseer?: true; scratch?: true };
 
 /** How many recent folders a list offers: the dialog's own list and the picker's Recent view. */
 export const MAX_RECENT = 20;
@@ -28,7 +29,7 @@ export function hiddenRecentNote(count: number): string {
 
 /** The folder "/new" starts in: the chat's own, else the most recently active session's. The
     Overseer's folder is its state, not a project, so an Overseer file never supplies one: from its
-    page, the most recent other session's folder is used. A folder `offers` refuses — a hidden one
+    page, the most recent other session's folder is used. Nor does a scratch session's (Sova's own empty folder). A folder `offers` refuses — a hidden one
     while Show hidden folders is off — is passed over, and the next session's is tried. */
 export function newSessionCwd(
   current: Located | null | undefined,
@@ -37,10 +38,10 @@ export function newSessionCwd(
   /** The root of the project whose page is open (§app/new-session-dialog, Prefill): the dialog opens on it. */
   projectRoot: string | null = null,
 ): string | null {
-  if (current?.cwd && !current.overseer && offers(current.cwd)) return current.cwd;
+  if (current?.cwd && !current.overseer && !current.scratch && offers(current.cwd)) return current.cwd;
   if (projectRoot && offers(projectRoot)) return projectRoot;
   const latest = sessions
-    .filter((s) => !s.overseer && !!s.cwd && offers(s.cwd))
+    .filter((s) => !s.overseer && !s.scratch && !!s.cwd && offers(s.cwd))
     .sort((a, b) => b.lastActiveAt.localeCompare(a.lastActiveAt))[0];
   return latest?.cwd || null;
 }
@@ -62,6 +63,30 @@ export function recentRemoteFolders(cwds: readonly string[], showHidden: boolean
   return remoteRecents(cwds)
     .filter((p) => showHidden || !hiddenFolder(p.remoteCwd))
     .slice(0, MAX_RECENT);
+}
+
+/** What "/new" announces it started in, for a scratch session's. */
+export const NEW_SCRATCH_WHERE = "a new scratch folder";
+
+/**
+ * "/new" typed in a scratch session (§app.session-list/scratch): another scratch session, in a new empty folder of its
+ * own. The one it was typed in stays as it is: a scratch session is never archived, only deleted by hand, so nothing is
+ * archived or deleted here. Null (not a scratch session): the caller's folder start runs. Resolves what to announce, or
+ * null when the start failed (said as a toast).
+ */
+export async function newFromScratch<S>(
+  current: { scratch?: true } | null | undefined,
+  api: { create(): Promise<S> },
+  ui: { adopt(s: S): void; toast(text: string): void },
+): Promise<string | null | undefined> {
+  if (!current?.scratch) return undefined;
+  try {
+    ui.adopt(await api.create());
+    return NEW_SCRATCH_WHERE;
+  } catch (err) {
+    ui.toast(`Couldn't start a new scratch session. ${(err as Error).message}`);
+    return null;
+  }
 }
 
 export type NewSessionOutcome<S> =

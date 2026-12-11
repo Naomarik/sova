@@ -723,7 +723,8 @@ changed since it was drawn is refused and drawn again.
   and is still shown there; Close Card on that card frees the chat) opens no other card, and a Start of another card there is refused
   with nothing changed. There, the `/` rows and the Playbooks dialog say the chat already runs a
   playbook, and picking one opens its card in a new chat in the same folder, with the words typed
-  after the name, and takes you there; this chat isn't changed.
+  after the name, and takes you there; this chat isn't changed. From a scratch session that new chat
+  is a new scratch session, in a fresh folder of its own (§app.session-list/scratch).
 - A playbook whose description can't be read has its `/` row too; picking it says what is wrong
   (§chat.playbooks/description-file).
 - **Ordinary chats only.** In a baton chat, the Overseer or a project's Overseer no card docks,

@@ -246,8 +246,11 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
     assert.equal(tabs[0], "Project", "Sova's own tabs first");
     assert.ok(tabs.indexOf("Demo Tab") > tabs.indexOf("Remote") && tabs.indexOf("Remote") > 0, `after Sova's own: ${tabs.join(", ")}`);
     assert.ok(!tabs.includes("Late Tab"), "an extension with no tab this time shows none");
+    const scratchButton = dialog().getByRole("button", { name: "Create Scratch Session" });
+    assert.equal(await scratchButton.count(), 1, "Sova's own tab on this computer offers a scratch session");
     await tabOf(EXT).click();
     let frame = await tabFrame(heardSova);
+    assert.equal(await scratchButton.count(), 0, "the extension's tab doesn't: its own button is the only start");
     assert.equal((await mainButton().textContent())?.trim(), "Start", "the tab words Sova's main button");
     assert.equal(await mainButton().getAttribute("aria-disabled"), "true", "not pressable until the tab says so");
     await frame.locator("#name").fill("kept across hosts");
@@ -372,6 +375,19 @@ describe("an extension's tab in New Session", { timeout: 300_000, skip }, () => 
     assert.equal(await dialog().locator("#ns-tabpanel .field-error").filter({ hasText: "No box called" }).count(), 0, "not under Remote");
     await tabOf(EXT).click();
     await until("the error back under its tab", async () => /No box called demo-box/.test((await err.textContent()) ?? ""));
+  });
+
+  test("a tab whose host isn't linked can't be chosen, and says why where touch and keyboard reach it", async () => {
+    sampleTab({ label: "Demo Box", icon: "building", host: "gone-host" });
+    await openNewSession();
+    await tabOf(EXT).waitFor({ timeout: 15_000 });
+    assert.equal(await tabOf(EXT).getAttribute("aria-disabled"), "true");
+    const why = await tabOf(EXT).getAttribute("aria-describedby");
+    assert.equal(((await dialog().locator(`#${why}`).textContent()) ?? "").trim(), "Demo Box: gone-host isn't linked to this computer.");
+    // aria-disabled, so the click is forced: a person's click still lands on it.
+    await tabOf(EXT).click({ force: true });
+    assert.equal(await tabOf(EXT).getAttribute("aria-selected"), "false", "a click doesn't choose it");
+    assert.equal(await hostSelect().inputValue(), "", "nor take the Host");
   });
 
   test("leaving a tab that took the Host gives it back, with this computer's own folder", async () => {

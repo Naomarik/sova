@@ -3308,7 +3308,8 @@ export function registerSubagents(
 			`${t.id} — ${t.name} · ${countsText(t)}`,
 			`Objective: ${t.objective}`,
 			...t.members.map((m) =>
-				`  ${m.workerId} ${m.role}${dutyMark(m)} [${m.backend}${memberTooling(m.backend) === "none" ? ", receives messages only" : ", has team tools"}] ${m.state}${m.status ? ` (${m.status}${m.taskOutcome ? `/${m.taskOutcome}` : ""})` : ""}${m.available ? ` · ${memberContext(m)}${openItemsText(m.workerId)}` : ""} · owns: ${m.ownedPaths.join(", ") || "none declared"}${m.error ? ` · error: ${m.error}` : ""}${m.available ? "" : ` · unavailable: ${m.reason}`}${ejectedText(m)}`,
+				// A member created with its role alone and not briefed yet says so: it runs nothing, so it never reads as working (§app.teams/briefing).
+				`  ${m.workerId} ${m.role}${dutyMark(m)} [${m.backend}${memberTooling(m.backend) === "none" ? ", receives messages only" : ", has team tools"}] ${m.unbriefed ? "waits for its brief" : `${m.state}${m.status ? ` (${m.status}${m.taskOutcome ? `/${m.taskOutcome}` : ""})` : ""}`}${m.available ? ` · ${memberContext(m)}${openItemsText(m.workerId)}` : ""} · owns: ${m.ownedPaths.join(", ") || "none declared"}${m.error ? ` · error: ${m.error}` : ""}${m.available ? "" : ` · unavailable: ${m.reason}`}${ejectedText(m)}`,
 			),
 			...standing,
 			...(t.actions.length ? ["  Recent actions:", ...t.actions.slice(-10).map((a) => `    #${a.seq} ${a.source} ${a.kind} → ${a.workerId} (${a.role}): ${a.state}${a.reason ? ` — ${a.reason}` : ""}`)] : []),

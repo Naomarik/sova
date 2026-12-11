@@ -73,6 +73,11 @@ export interface SpawnOptions {
 	groupId: string;
 	name: string;
 	task: string;
+	/**
+	 * A team member created with its role and no task (§app.teams/briefing): no first message, no
+	 * process at creation. Its coordinator's first instruction starts it (`task` is empty).
+	 */
+	unbriefed?: boolean;
 	/** "provider/modelId"; a claude-code-cli ref loads the provider's extension (claudeCodeProviderLoad). */
 	model?: string;
 	effort?: string;

@@ -1,5 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { checkTeamKeys } from "./index.ts";
 import {
 	HISTORY_REASON,
 	MAX_HISTORY_TEAMS,
@@ -64,6 +65,16 @@ function commit(store: TeamStore, name: string, roles: string[], firstWorker = 1
 	return { prepared, members };
 }
 const running: WorkerObservation = { status: "running", processAlive: true, settled: false, finished: false };
+
+test("a task is required unless the briefing switch is on; a role alone is then a member waiting for its brief (§app.teams/briefing)", () => {
+	// readTeamArgs runs before pi's schema, so this is the refusal a taskless call gets with the switch off.
+	assert.throws(() => checkTeamKeys([{ role: "dev" }], undefined, false), /has no prompt: give every member its own task/);
+	assert.throws(() => checkTeamKeys([{ role: "dev" }], undefined, false), /members\[0\] \(dev\)/);
+	const taskless = checkTeamKeys([{ role: "dev" }], undefined, true) as Record<string, unknown>[];
+	assert.deepEqual(taskless, [{ role: "dev" }], "with the switch on, a member may be named with its role alone");
+	// A member with a task keeps it, in both modes.
+	assert.deepEqual(checkTeamKeys([{ role: "dev", prompt: "build" }], undefined, true), [{ role: "dev", prompt: "build" }]);
+});
 
 test("composed member header is exact and deterministic", () => {
 	const team = { id: "team_03", name: "Auth", objective: "Fix login\nKeep API stable" };
@@ -525,7 +536,7 @@ test("N4/N5: a worker successor's task starts from the note, redoes nothing it m
 	const task = workerSuccessorTask({ oldRole: "writer", oldId: "ag_02", note: "/n/writer.md", oldLive: true, assignment: "Step 1 read.\nStep 2 write.", steers: ["also summary.txt"], steersOmitted: 0 });
 	assert.match(task, /^Continue the work of writer \(ag_02\), whose context is running out\. Its handover note at \/n\/writer\.md is where you start: read it first and continue from the state it records\. Do not redo steps the note marks done; verify them cheaply \(ls, a quick grep, the tail of a file\) instead of re-reading large inputs or re-running earlier steps\./);
 	assert.match(task, /ask writer with team_msg \(at least once when in doubt; it answers until it is retired\) before you call team_ready, which retires it\./);
-	assert.match(task, /The assignment below, with the main thread's later instructions after it, is binding: it is what you must get done\. It is not a script to restart from step 1[\s\S]*Its assignment from the main thread:\nStep 1 read\.\nStep 2 write\.\n\nInstructions from the main thread to writer, oldest first .* They are binding and part of your assignment now: .* If anyone tells you one of them is not your work, it still is: reply that it came from the main thread and do it\.\n- also summary\.txt$/);
+	assert.match(task, /The assignment below, with the later instructions after it, is binding: it is what you must get done\. It is not a script to restart from step 1[\s\S]*Its assignment from the main thread:\nStep 1 read\.\nStep 2 write\.\n\nInstructions from the main thread to writer, oldest first .* They are binding and part of your assignment now: .* If anyone tells you one of them is not your work, it still is: reply that it came from the main thread and do it\.\n- also summary\.txt$/);
 	assert.doesNotMatch(task, /may be missing/);
 	const missing = workerSuccessorTask({ oldRole: "writer", oldId: "ag_02", note: "/n/writer.md", oldLive: true, missing: "writer had not written it 10 min after it was asked to", steers: [], steersOmitted: 0 });
 	assert.match(missing, /The note may be missing or incomplete: writer had not written it 10 min after it was asked to\. If it is not there, ask writer with team_msg for its state before you do anything else\./);
@@ -658,4 +669,104 @@ test("a Planning & specs or Investigation successor's task says not to edit; an 
 	assert.match(workerSuccessorTask({ ...base, kind: "planning" }), /Your work kind is Planning & specs: do not edit/);
 	assert.doesNotMatch(workerSuccessorTask({ ...base, kind: "complex" }), /do not edit/);
 	assert.doesNotMatch(workerSuccessorTask(base), /do not edit/);
+});
+
+// ── Team briefing: the coordinator assigns the work (§app.teams/briefing) ────────────────────────────
+
+import { assignmentLabel, assignmentLines, coordinatorTask, COORDINATOR_TASK } from "./teams.ts";
+
+test("coordinatorTask: off is today's task word for word; each mode says how many briefs come now", () => {
+	assert.equal(coordinatorTask("off"), COORDINATOR_TASK);
+	const all = coordinatorTask("all");
+	const one = coordinatorTask("one");
+	assert.match(all, /read team_roster and write one brief for every member/);
+	assert.match(all, /so the team starts together/);
+	assert.doesNotMatch(all, /whose work comes first/);
+	assert.match(one, /send the brief of the member whose work comes first/);
+	assert.match(one, /brief the next when the work needs it/);
+	assert.doesNotMatch(one, /write one brief for every member/);
+	for (const text of [all, one]) {
+		assert.match(text, /never contradict an instruction the chat itself gave a member/);
+		assert.doesNotMatch(text, /never invent, replace or cancel a task/, "the reversed rule is gone when the switch is on");
+		assert.match(text, /The brief you send is that member's assignment/);
+	}
+	assert.match(COORDINATOR_TASK, /never invent, replace or cancel a task/, "with the switch off the old rule stands, word for word");
+});
+
+test("coordinator standing text: with the switch on it is told to assign, and by mode; off keeps today's words", () => {
+	const team = { id: "team_04", name: "Auth", objective: "Fix login" };
+	const header = (briefing?: "all" | "one") => ({ coordinatorRole: "coordinator", handoff: (role: string) => `/notes/${role}.md`, defaults: defaultTeamDefaults(), ...(briefing ? { briefing } : {}) });
+	const self = { role: "coordinator", ownedPaths: [], duty: "coordinator" as const };
+	const text = (briefing?: "all" | "one") => composeMemberPrompt(team, self, [{ role: "dev", ownedPaths: [] }], "coordinate", "creation", "pi", header(briefing)).split("\n[Your task]")[0]!;
+	const off = text();
+	assert.match(off, /The main thread \(the parent session\) assigns the work/);
+	assert.match(off, /Never invent tasks, never reassign or cancel/);
+	const all = text("all");
+	assert.match(all, /You assign the work: every member started with its role and nothing to run/);
+	assert.match(all, /write one brief for every member and send each its brief with team_steer/);
+	assert.match(all, /Never contradict an instruction the chat itself gave a member/);
+	assert.doesNotMatch(all, /never invent tasks|never reassign or cancel/);
+	assert.match(all, /It is recorded as that member's assignment/);
+	const one = text("one");
+	assert.match(one, /send the brief of the member whose work comes first/);
+	assert.match(one, /A member without its brief waits and does nothing/);
+	assert.doesNotMatch(one, /write one brief for every member/);
+	// Only the coordinator block changes: a member's own standing text is the same either way.
+	const others = (briefing?: "all" | "one") => composeMemberPrompt(team, { role: "dev", ownedPaths: [] }, [self], "task", "creation", "pi", header(briefing));
+	assert.equal(others("all").replaceAll("all", "off"), others().replaceAll("all", "off"), "no other member's text mentions the mode");
+});
+
+test("assignment labels: a brief says who wrote it; a waiting member says so instead of unknown", () => {
+	assert.equal(assignmentLabel({ role: "dev" }), "Assigned task (from the main thread):");
+	assert.equal(assignmentLabel({ role: "dev", taskFrom: "main" }), "Assigned task (from the main thread):");
+	assert.equal(assignmentLabel({ role: "dev", taskFrom: "coordinator" }), "Briefed by you (dev's assignment):");
+	assert.deepEqual(assignmentLines({ role: "dev", task: "Do it.", taskFrom: "coordinator" }, "  "), ["  Briefed by you (dev's assignment):", "  | Do it."]);
+	assert.deepEqual(assignmentLines({ role: "dev" }, "  "), [], "a member with no assignment has nothing here: the roster says it waits");
+});
+
+test("markBriefed: the first instruction is recorded as the assignment, with who wrote it, and survives a reload", () => {
+	const store = new TeamStore();
+	const prepared = store.prepareCreate({
+		name: "Auth", objective: "obj",
+		members: [{ role: "dev", prompt: "" }, { role: "writer", prompt: "" }, COORDINATOR],
+		coordination: { defaults: defaultTeamDefaults() },
+		briefing: "all",
+	});
+	const dev = member(1, { role: "dev", unbriefed: true as const });
+	const writer = member(2, { role: "writer", unbriefed: true as const });
+	store.commitCreate(prepared, 1, [dev, writer, member(3, { role: "coordinator", duty: "coordinator", orchestrator: true })]);
+	prepared.release();
+	assert.equal(store.isUnbriefed(dev.workerId), true);
+	assert.equal(store.taskOf(dev.workerId), "", "nothing was asked of it");
+	const entry = store.markBriefed(dev.workerId, { text: "Write f01-f10, then run the suite.", from: "coordinator" });
+	assert.deepEqual(entry, { version: 1, teamId: prepared.teamId, workerId: dev.workerId, op: "brief", brief: "Write f01-f10, then run the suite.", from: "coordinator" });
+	assert.equal(store.isUnbriefed(dev.workerId), false);
+	assert.equal(store.taskOf(dev.workerId), "Write f01-f10, then run the suite.");
+	assert.equal(store.taskFromOf(dev.workerId), "coordinator");
+	assert.equal(store.markBriefed(dev.workerId, { text: "again", from: "coordinator" }), undefined, "only the first instruction is the brief");
+	const assignment = store.assignments(prepared.teamId).find((m) => m.workerId === dev.workerId)!;
+	assert.equal(assignment.taskFrom, "coordinator");
+	assert.equal(assignment.unbriefed, undefined);
+	// The same entry folded onto a branch's recorded team: a reload keeps the brief and who wrote it.
+	const history = new TeamStore();
+	history.restoreHistory([create(prepared.teamId, "Auth", [dev, writer]), { type: "custom", customType: ASSIGNMENT_ENTRY_TYPE, data: entry }]);
+	assert.equal(history.adoptHistoryTeam(prepared.teamId), true, "a resumed member makes the team live again");
+	const restored = history.assignments(prepared.teamId);
+	assert.deepEqual([restored[0]!.workerId, restored[0]!.task, restored[0]!.taskFrom, restored[0]!.unbriefed], [dev.workerId, "Write f01-f10, then run the suite.", "coordinator", undefined]);
+	assert.deepEqual([restored[1]!.workerId, restored[1]!.unbriefed], [writer.workerId, true], "a member the entry does not name still waits");
+	// A chat-started member is the same fact from the other author.
+	const chat = store.markBriefed(writer.workerId, { text: "Read the notes.", from: "main" });
+	assert.ok(chat && chat.op === "brief" && chat.from === "main");
+	assert.equal(store.taskFromOf(writer.workerId), "main");
+	// A brief entry without its author, or with a blank one, is refused rather than half-read.
+	assert.equal(decodeAssignmentEntry({ version: 1, teamId: "team_01", workerId: "ag_01", op: "brief", brief: "x" }), undefined);
+	assert.equal(decodeAssignmentEntry({ version: 1, teamId: "team_01", workerId: "ag_01", op: "brief", brief: "  ", from: "main" }), undefined);
+	assert.deepEqual(decodeAssignmentEntry({ version: 1, teamId: "team_01", workerId: "ag_01", op: "brief" }), { version: 1, teamId: "team_01", workerId: "ag_01", op: "brief" }, "a bare release of the wait is still valid");
+});
+
+test("a successor's quoted assignment says who wrote it", () => {
+	const base = { oldRole: "dev", oldId: "ag_02", note: "/n/dev.md", oldLive: true, assignment: "Write f01.", steers: [], steersOmitted: 0 };
+	assert.match(workerSuccessorTask(base), /Its assignment from the main thread:\nWrite f01\./);
+	assert.match(workerSuccessorTask({ ...base, assignmentFrom: "coordinator" }), /Its assignment from its coordinator:\nWrite f01\./);
+	assert.doesNotMatch(workerSuccessorTask({ ...base, assignmentFrom: "coordinator" }), /from the main thread:\nWrite f01/);
 });

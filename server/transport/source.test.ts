@@ -183,3 +183,15 @@ test("once cancelled here, the commit that device then refuses can't make it Nee
   assert.equal(readTransport(tid)?.state, "cancelled");
   assert.equal(readTransport(tid)?.needsYou, undefined);
 });
+
+test("a scratch session is never moved: the dialog's preview and the start both refuse it with the reason", async () => {
+  const { startTransport } = await import("./source");
+  const { markScratch } = await import("../scratch-sessions");
+  const { SCRATCH_NO_MOVE } = await import("../../shared/scratch-sessions");
+  const root = scratchRoot("transport-scratch-");
+  setSourceDeps({ peers: () => [{ id: "peer-1", label: "laptop-b" }], updateNeeded: async () => null, chat: async (path: string) => ({ id: "chat-scratch-1", path, title: "Scratch", cwd: root, specialKind: null, inTerminal: false }), trackedTrees: async () => [], inMergeQueue: async () => false, helpers: () => [], jobs: () => [], copies: () => [], peerFetch: async () => Response.json({ ok: true }) } as unknown as SourceDeps);
+  markScratch("chat-scratch-1");
+  const p = await previewTransport(join(root, "chat.jsonl"), "peer-1");
+  assert.equal(p.refusal, SCRATCH_NO_MOVE);
+  assert.deepEqual(await startTransport({ path: join(root, "chat.jsonl"), mode: "move", peer: "peer-1" } as Parameters<typeof startTransport>[0]), { ok: false, status: 409, error: SCRATCH_NO_MOVE });
+});

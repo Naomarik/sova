@@ -13,9 +13,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 732 |
-| Routes a catalogue entry points at | 258 |
-| Catalogue entries | 334 |
+| Routes registered | 734 |
+| Routes a catalogue entry points at | 260 |
+| Catalogue entries | 337 |
 | Class: Peer protocol | 54 |
 | Class: Auth | 8 |
 | Class: Share pages | 0 |
@@ -46,6 +46,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `session.read` | Read Transcript | looks | `GET /api/transcript` | sessions |
 | `session.senders.get` | Show Who Typed | looks | `GET /api/sessions/senders` | sessions |
 | `session.create` | New Session | changes | `POST /api/sessions` | sessions |
+| `session.scratch.create` | New Scratch Session | changes | `POST /api/sessions` | sessions |
+| `session.scratch.delete` | Delete Scratch Session | changes | `POST /api/sessions/delete` | sessions |
+| `session.scratch.delete-all` | Delete All Scratch Sessions | changes | `POST /api/sessions/delete-scratch` | sessions |
 | `session.title.set` | Rename Session | changes | `POST /api/sessions/title` | sessions |
 | `session.title.reset` | Reset Session Title | changes | `POST /api/sessions/title` | sessions |
 | `session.tags.set` | Set Session Tags | changes | `POST /api/sessions/tags` | sessions |
@@ -1149,7 +1152,7 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `POST /api/session-offers/snooze` | admin | `session.offers.snooze` |
 | `POST /api/session-offers/unsnooze` | admin | `session.offers.unsnooze` |
 | `GET /api/sessions` | sessions | `session.list` |
-| `POST /api/sessions` | sessions | `session.create` |
+| `POST /api/sessions` | sessions | `session.create`, `session.scratch.create` |
 | `GET /api/sessions/align-triage` | sessions | `session.align.triage` |
 | `POST /api/sessions/approval` | sessions | `session.approval.set` |
 | `POST /api/sessions/archive` | sessions | `session.archive`, `session.unarchive` |
@@ -1159,6 +1162,8 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `GET /api/sessions/context` | sessions | `session.context` |
 | `GET /api/sessions/context-view` | sessions | `session.context.view` |
 | `GET /api/sessions/context/file` | sessions | `session.context.file` |
+| `POST /api/sessions/delete` | sessions | `session.scratch.delete` |
+| `POST /api/sessions/delete-scratch` | sessions | `session.scratch.delete-all` |
 | `GET /api/sessions/draft` | sessions | `session.draft.get` |
 | `PUT /api/sessions/draft` | sessions | `session.draft.set` |
 | `POST /api/sessions/fork` | sessions | `session.fork` |

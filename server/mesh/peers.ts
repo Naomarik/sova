@@ -2,6 +2,7 @@ import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "n
 import { isIP } from "node:net";
 import { hostname } from "node:os";
 import { dirname, join } from "node:path";
+import { PEER_ID_RE } from "../../shared/mesh-id";
 import { parseIp, relayAddress, relayBindAddress } from "../../shared/mesh-lan";
 import type { SyncCategory } from "../../shared/protocol";
 import { stateRoot } from "../state-root";
@@ -19,7 +20,7 @@ export const peerPort = (): number => {
   const n = Number(process.env.SOVA_PEER_PORT);
   return process.env.SOVA_PEER_PORT && Number.isInteger(n) && n >= 0 && n < 65536 ? n : DEFAULT_PEER_PORT;
 };
-export const PEER_ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
+export { PEER_ID_RE };
 
 export interface PeerEntry {
   /** Slug used in /peer/<id>/; unique, never the self id. */

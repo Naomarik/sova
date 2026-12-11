@@ -3,12 +3,14 @@ import type { ThemeInfo } from "../../shared/protocol";
 import type { ThemeBase } from "../../shared/theme";
 import { getClaudeCliStatus, getModelCheck, getProviderLimits, getThemes, getWebSettings, runModelCheck } from "../lib/api";
 import {
+  ALIGN_WORKER_CARD_HINT,
   ANTIGRAVITY_HINT,
   ANTIGRAVITY_RISK,
-  antigravityDraft,
   EXPERIMENTAL_DEFAULTS,
+  experimentalDraft,
   experimentalSaveError,
   experimentalSaving,
+  setAlignWorkerCardDraft,
   setAntigravityDraft,
   setExperimentalSaved,
 } from "../lib/experimental-draft";
@@ -446,8 +448,9 @@ function ClaudeCliStatusLine() {
 }
 
 /**
- * Experimental: unfinished features. Today one, Antigravity (Google), off by default, with its risk under it
- * (shared/antigravity.ts). Slim tools, the earlier setting, is retired: every main chat Sova hosts gets the slim tools.
+ * Experimental: unfinished features. Today two, both off by default: Antigravity (Google), with its risk under it
+ * (shared/antigravity.ts), and Hand a chat's plan to its workers (§chat.alignment/worker-handoff). Slim tools, the
+ * earlier setting, is retired: every main chat Sova hosts gets the slim tools.
  * Staged and saved by the dialog's footer like every server-backed form (experimental-draft.ts).
  */
 function ExperimentalPanel() {
@@ -471,22 +474,35 @@ function ExperimentalPanel() {
           }
         />
       </Show>
-      <Show when={antigravityDraft() !== null}>
-        <Toggle
-          switch
-          class="settings-field"
-          label="Antigravity (Google)"
-          hint={
-            <>
-              {ANTIGRAVITY_HINT}
-              <br />
-              {ANTIGRAVITY_RISK}
-            </>
-          }
-          checked={antigravityDraft() === true}
-          disabled={experimentalSaving()}
-          onChange={(on) => setAntigravityDraft(on)}
-        />
+      <Show when={experimentalDraft()}>
+        {(d) => (
+          <>
+            <Toggle
+              switch
+              class="settings-field"
+              label="Antigravity (Google)"
+              hint={
+                <>
+                  {ANTIGRAVITY_HINT}
+                  <br />
+                  {ANTIGRAVITY_RISK}
+                </>
+              }
+              checked={d().antigravity}
+              disabled={experimentalSaving()}
+              onChange={(on) => setAntigravityDraft(on)}
+            />
+            <Toggle
+              switch
+              class="settings-field"
+              label="Hand a chat's plan to its workers"
+              hint={ALIGN_WORKER_CARD_HINT}
+              checked={d().alignWorkerCard}
+              disabled={experimentalSaving()}
+              onChange={(on) => setAlignWorkerCardDraft(on)}
+            />
+          </>
+        )}
       </Show>
       <Show when={experimentalSaveError()}>
         {(e) => <Banner tone="error" title="Couldn't save the experimental settings." body={`${e().message}. Your saved choice is unchanged.`} />}

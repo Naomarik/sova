@@ -35,6 +35,20 @@ reaches both.
 - The hidden `align-state` / `align-nudge` custom messages must stay hidden in Sova (`display: false`).
 - An older session's `align-doc` custom entries are read-only.
 
+**The plan a chat hands its workers.** Settings → Experimental's **Hand a chat's plan to its workers** has a
+file of its own at the agent dir's root, `align-worker-card.json` (`align-worker-card.ts`: strict parse, tolerant
+reader, atomic writer, off unless it says `on`; Sova's `server/web-settings.ts` writes it from the page and Sova's
+engine reads it at every worker start). On, a chat building an **implementing** alignment hands it to the workers it
+starts: `workerCardText(docs)` (`align.ts`) is the slice — the title, summary, each decided question's topic and
+decision, the steps, the technical notes and the findings, last touched first, at most 3 in full and the rest named by
+id and title, and never an option list, a drawing, a recommendation, a rejected alternative, a review record or a
+dropped question — and `workerCardPlan` the `{id, title}` a worker's row names it by. The engine publishes both on
+`mode:worker` from `publishWorkerModes` (on every state change, on the discovery event, after an align call and
+after the alignments are restored at start and at `tree`), and a coordinated team's member is handed
+`workerCardHeldText(coordinator)` instead. The chat's own text gains one paragraph while it is on
+(`WORKER_CARD_PARAGRAPH`, or the Delegate+align bridge's clause in its place). Off, no field and no word is added
+anywhere: the worker recordings and the chat's align text are today's bytes.
+
 **The settings file.** `mode-align.json` (agent dir) holds the Eagerness, writing style and Visuals:
 `{version: 1, style: "pm" | "simplified" | "default", visuals, eagerness?: "careful"}` (`default` is shown as
 Technical and never migrated; no `eagerness` is Eager, and the writer stores it only for Careful so an Eager file
@@ -66,5 +80,7 @@ parse, a reader that reads a missing or malformed file as Project manager with V
 - The details shape, the fold or a hidden message: `normalizeAlignDetails`, the README, Sova's card and session-list
   readers, and the golden fixtures under `server/harness/pi/golden/` if a recorded shape moves.
 - The style or Visuals rules: the README's "Writing style and Visuals", Settings → Alignment, and the site pages.
+- The plan hand-off: the Experimental switch's file, its slice or its wording (`workerCardText`, `workerCardHeldText`,
+  `WORKER_CARD_PARAGRAPH`), and the row's mark (`WorkerInfo.plan`, §app.subagents-pane/worker-rows).
 - With spec on too, the align call that sets an alignment implementing ends with the Agree step (`align-tool.ts`):
   keep it in step with [spec](../spec/overview.md).

@@ -29,8 +29,8 @@ const put = (text: string) => {
 const stored = () => JSON.parse(readFileSync(FILE, "utf8"));
 // "Nothing switched on" by the user: the defaults (Experimental's one switch, Antigravity, off).
 const STORAGE_ON = { chatHomes: true, autoCompress: true };
-const NOTHING_ON = { experimental: { antigravity: false }, alignment: { review: false }, storage: STORAGE_ON };
-const REVIEW_ON = { experimental: { antigravity: false }, alignment: { review: true }, storage: STORAGE_ON };
+const NOTHING_ON = { experimental: { antigravity: false, alignWorkerCard: false }, alignment: { review: false }, storage: STORAGE_ON };
+const REVIEW_ON = { experimental: { antigravity: false, alignWorkerCard: false }, alignment: { review: true }, storage: STORAGE_ON };
 
 test("a missing file reads as nothing switched on", () => {
   rmSync(FILE, { force: true });
@@ -233,10 +233,10 @@ test("Antigravity (Google): off unless stored true; a write takes only a boolean
   assert.equal(readWebSettings().experimental.antigravity, false);
   for (const value of ["yes", 1, null]) assert.deepEqual(writeWebSettings({ experimental: { antigravity: value } }), { error: "Expected experimental.antigravity to be a boolean" });
   put('{"version":1,"experimental":{"slimTools":"fold"}}');
-  assert.deepEqual((writeWebSettings({ experimental: { antigravity: true } }) as WebSettings).experimental, { antigravity: true });
+  assert.deepEqual((writeWebSettings({ experimental: { antigravity: true } }) as WebSettings).experimental, { antigravity: true, alignWorkerCard: false }, "the page reads both switches; only Antigravity is this file's");
   assert.deepEqual(stored().experimental, { slimTools: "fold", antigravity: true }, "a retired key stored earlier is left as it was");
   assert.equal(readWebSettings().experimental.antigravity, true);
   put('{"version":1,"experimental":{"antigravity":"true"}}');
   assert.equal(readWebSettings().experimental.antigravity, false, "only a stored true turns it on");
-  assert.deepEqual((writeWebSettings({ experimental: { antigravity: false } }) as WebSettings).experimental, { antigravity: false });
+  assert.deepEqual((writeWebSettings({ experimental: { antigravity: false } }) as WebSettings).experimental, { antigravity: false, alignWorkerCard: false });
 });

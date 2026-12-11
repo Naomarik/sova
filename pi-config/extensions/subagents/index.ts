@@ -97,7 +97,7 @@ import {
 import { JOBS_DIR_ENV, stillRunningLine } from "./job-store.ts";
 import { publishWakes, wakeStoreOf, wakesCancelledBefore } from "./wake-store.ts";
 import { WorkerRegistryRecorder, type WorkerLaunchSpec } from "./registry.ts";
-import { manifestModes, readWorkerManifests, resolvedModel, viewWorker, type FoldedWorkerManifest, type WorkerTranscriptView } from "./worker-transcript.ts";
+import { manifestModes, manifestPlan, readWorkerManifests, resolvedModel, viewWorker, type FoldedWorkerManifest, type WorkerPlan, type WorkerTranscriptView } from "./worker-transcript.ts";
 import { defaultWorkerTranscriptAdapters } from "./adapters/index.ts";
 import { RestoredWorker, isRestored } from "./restored.ts";
 import { placeholderDir, placeholderRoot, toRemotePath } from "../remote/argv.ts";
@@ -106,6 +106,7 @@ import { SANDBOX_DISCOVER_EVENT, SANDBOX_STATE_EVENT, type SandboxStateEvent, ty
 import { CHAT_HOME_ENV, chatSharedFolder, SHARED_DIR_ENV, sharedTeamsDir } from "../sandbox/shared-folder.ts";
 import { MODE_DISCOVER_EVENT, MODE_STATE_EVENT, type ModeStateEvent } from "../mode/state.ts";
 import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, parseModeWorkerEvent, type ModeWorkerEvent } from "../mode/events.ts";
+import { workerCardHeldText } from "../mode/align.ts";
 import { registerSlimToolsFlag, slimToolsOf, type SlimTools } from "../mode/slim-tools.ts";
 import { mainChatMessage } from "./main-chat.ts";
 import { isSpawnResult, slimForms } from "./slim.ts";
@@ -991,11 +992,16 @@ export function registerSubagents(
 	// The minor modes each worker of this process was given at its start (§chat.mode-menu/workers),
 	// published with it and written to its record; empty when none.
 	const workerModes = new WeakMap<Worker, string[]>();
+	// The plan each worker was handed at its start (§chat.alignment/worker-handoff), published with it and
+	// written to its record: only a worker given the plan itself, never one handed its coordinator's name.
+	const workerPlans = new WeakMap<Worker, WorkerPlan>();
 	// How each worker of this process was confined at its start (§chat.sandbox/states), for agent_list:
 	// "on", "on, narrowed to {path}", "write-only to {path}" or "none". Unknown for a restored worker.
 	const workerSandbox = new WeakMap<Worker, string>();
 	/** What a worker was given: its start's, else (restored) its record's; undefined when unknown. */
 	const modesOf = (a: Worker): string[] | undefined => workerModes.get(a) ?? (isRestored(a) ? manifestModes(a.manifest) : undefined);
+	/** The plan a worker started from: its start's, else (restored) its record's; undefined when none. */
+	const planOf = (a: Worker): WorkerPlan | undefined => workerPlans.get(a) ?? (isRestored(a) ? manifestPlan(a.manifest) : undefined);
 	// Workers reattached with a cwd this session no longer allows (§chat.worktrees/workers):
 	// kept running, flagged in agent_list.
 	const outsideWorktrees = new Set<string>();
@@ -1209,6 +1215,8 @@ export function registerSubagents(
 			...(typeof a.effort === "string" && a.effort ? { effort: a.effort } : {}),
 			// The minor modes it was given at its start; absent when none (or unknown).
 			...(modesOf(a)?.length ? { modes: [...modesOf(a)!] } : {}),
+			// The plan it started from, when the chat handed it one; absent when none.
+			...(planOf(a) ? { plan: { ...planOf(a)! } } : {}),
 			...teamField(a),
 			...timestamps(a),
 			...(a.taskOutcome === "success" || a.taskOutcome === "error" || a.taskOutcome === "aborted"
@@ -1670,6 +1678,15 @@ export function registerSubagents(
 		// The parent's worker modes as they are now: a snapshot for this batch, which a later switch never
 		// reaches. A resume takes them afresh too (the spec's raw systemPrompt never carries them).
 		const modesNow = modeWorker;
+		/**
+		 * The role of the coordinator a team request's member answers to (§chat.alignment/worker-handoff),
+		 * or undefined for the coordinator itself, for a monitor, for a chat's own worker, and for a team
+		 * with no coordinator. The batch's own members name it; an addition reads the team's record.
+		 */
+		const holderOf = (team: BatchRequest["team"], member: TeamIdentity | undefined): string | undefined => {
+			if (team === undefined || member === undefined || member.duty !== undefined) return undefined;
+			return team.members.find((m) => m.duty === "coordinator")?.role ?? teams.routingCoordinator(team.teamId, () => true)?.role;
+		};
 		// Each spec's confinement, as agent_list names it (workerSandbox); none in a remote session.
 		const sandboxNotes: (string | undefined)[] = [];
 		const prepared = specs.map((spec, index) => {
@@ -1679,8 +1696,15 @@ export function registerSubagents(
 			// Its agent dir is its worktree's, where the chat's servers, approvals and secrets aren't.
 			if (spec.useWorktreeConfig && spec.mcpServers?.length) throw new Error(`${spec.name ?? spec.agentType ?? "This worker"} uses its worktree's own config, so it can't have MCP servers.`);
 			const mcp = workerMcp(spec.mcpServers);
-			const modes = request.team?.members[index]?.duty === "monitor" || spec.useWorktreeConfig ? undefined : modesNow;
+			const member = request.team?.members[index];
+			const modes = member?.duty === "monitor" || spec.useWorktreeConfig ? undefined : modesNow;
 			const modePrompt = modes?.prompt;
+			// The plan this worker is handed (§chat.alignment/worker-handoff): a chat's own worker and a team's coordinator
+			// get the slice; a coordinated team's member gets one line naming its coordinator as the holder.
+			const holder = holderOf(request.team, member);
+			const handout = modes?.card === undefined ? undefined : holder === undefined ? modes.card : workerCardHeldText(holder);
+			// The plan it started from, for its row (§app.subagents-pane/worker-rows): only a worker given the slice.
+			const planGiven = holder === undefined ? modes?.plan : undefined;
 			// The mode prompt already carries spec mode's whole worker block: the brief would repeat it.
 			const specInPrompt = Boolean(modePrompt && modes?.minorModes.includes("spec"));
 			const backendId = spec.backend ?? "pi";
@@ -1752,10 +1776,10 @@ export function registerSubagents(
 				}
 				if (remote) throw new Error(`Backend ${backendId} cannot run workers of a remote session (only pi workers have remote tooling).`);
 				// Last: the prompt the runner uses is this one.
-				if (modePrompt) prepared = { ...prepared, systemPrompt: [prepared.systemPrompt ?? spec.systemPrompt, modePrompt].filter(Boolean).join("\n\n") };
+				if (modePrompt || handout) prepared = { ...prepared, systemPrompt: [prepared.systemPrompt ?? spec.systemPrompt, modePrompt, handout].filter(Boolean).join("\n\n") };
 				return { spec, cwd, model: spec.model, tools: spec.tools, systemPrompt: spec.systemPrompt, mcp,
 					extensions: undefined, forkSession: undefined, backend, prepared, flags: undefined,
-					givenModes: modePrompt ? givenModesOf(modes!) : [], landed: false, projectToolsFile: undefined };
+					givenModes: modePrompt ? givenModesOf(modes!) : [], plan: planGiven, landed: false, projectToolsFile: undefined };
 			}
 			if (spec.backendOptions !== undefined) throw new Error("backendOptions are not supported by the pi backend.");
 			const definition = spec.agentType !== undefined ? loadDefinition(spec.agentType) : undefined;
@@ -1819,11 +1843,13 @@ export function registerSubagents(
 				mcp,
 				extensions,
 				forkSession,
-				systemPrompt: [definition?.systemPrompt, spec.systemPrompt, specWorker && !specInPrompt ? workerSpecBrief(SPEC_CORE_DIR) : undefined, modePrompt].filter(Boolean).join("\n\n") || undefined,
+				systemPrompt: [definition?.systemPrompt, spec.systemPrompt, specWorker && !specInPrompt ? workerSpecBrief(SPEC_CORE_DIR) : undefined, modePrompt, handout].filter(Boolean).join("\n\n") || undefined,
 				flags: piFlags,
 				treeConfig,
 				// A tree-config worker is started with spec as this session has it (modeFlags); older records say nothing.
 				givenModes: treeConfig ? (treeConfig.modeExtension && specOn ? ["spec"] : []) : modePrompt ? givenModesOf(modes!) : [],
+				// The plan it started from, when the chat handed it one (§chat.alignment/worker-handoff).
+				plan: planGiven,
 				// Its census (spec-worker.ts, or a tree-config worker's mode slot) writes what landed.
 				landed: specOn && !remote && writesCode(tools) && (!treeConfig || !!treeConfig.modeExtension),
 				projectToolsFile,
@@ -1841,7 +1867,7 @@ export function registerSubagents(
 		let abandoned = false;
 		const earlySettled = new Set<Worker>();
 		try {
-			for (const [index, { spec, cwd, model, tools, systemPrompt, mcp, extensions, forkSession, backend, prepared: backendPrepared, flags, treeConfig, givenModes, landed, projectToolsFile }] of prepared.entries()) {
+			for (const [index, { spec, cwd, model, tools, systemPrompt, mcp, extensions, forkSession, backend, prepared: backendPrepared, flags, treeConfig, givenModes, plan: planGiven, landed, projectToolsFile }] of prepared.entries()) {
 				for (let i = 0; i < (spec.count ?? 1); i++) {
 					const base = spec.name ?? spec.agentType ?? "agent";
 					const id = resuming ? resuming.id : `ag_${String(++counter).padStart(2, "0")}`;
@@ -1898,6 +1924,7 @@ export function registerSubagents(
 					);
 					group.agents.push(runner);
 					workerModes.set(runner, givenModes);
+					if (planGiven !== undefined) workerPlans.set(runner, { ...planGiven });
 					if (sandboxNotes[index] !== undefined) workerSandbox.set(runner, sandboxNotes[index]!);
 					// What resume needs to start it again: the raw spec (resolved again against the
 					// session's state at resume time, like a spawn), with pi's inherited model written out.
@@ -1962,7 +1989,7 @@ export function registerSubagents(
 		// backend and transport gets its durable record; a resumed one once it is up.
 		if (!resuming) group.agents.forEach((worker, i) => {
 			const member = request.team?.members[i];
-			registry.track(worker, member && { teamId: request.team!.teamId, role: member.role, ...(member.orchestrator ? { orchestrator: true } : {}) }, launches.get(worker), workerModes.get(worker));
+			registry.track(worker, member && { teamId: request.team!.teamId, role: member.role, ...(member.orchestrator ? { orchestrator: true } : {}) }, launches.get(worker), workerModes.get(worker), workerPlans.get(worker));
 		});
 		// Synchronous startup failures now have registered IDs; discarded batches
 		// never wake the parent. Only replay callbacks for returned workers.
@@ -3821,7 +3848,7 @@ export function registerSubagents(
 			if (continuing && !worker.sessionFile) worker.sessionFile = seeded;
 			registry.resumed(worker, workerModes.get(worker), continuing
 				? { launch: launches.get(worker), from: { backend: manifest.backend, ...(manifest.ref ? { ref: manifest.ref } : {}) } }
-				: undefined);
+				: undefined, workerPlans.get(worker));
 			if (continuing) continuedFiles.set(id, earlier);
 			restoredViews.delete(id);
 			wakeRejoinedMonitor(worker);

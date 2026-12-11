@@ -18,11 +18,18 @@
  * them throws UnsupportedCapabilityError.
  */
 
+import { parseWorkerPlan as parsePlan, type WorkerPlan as Plan } from "../mode/events.ts";
+
 export const WORKER_TRANSCRIPT_PROTOCOL = 1 as const;
 /** Owner-session custom entry carrying one WorkerManifestRecord. */
 export const WORKER_MANIFEST_ENTRY_TYPE = "subagents-worker-manifest";
 /** Task preview kept in a manifest; the full task is in the owner's tool call. */
 export const MANIFEST_TASK_CHARS = 500;
+
+// The plan a worker started from is the mode extension's own shape, parsed by its one reader (mode/events.ts),
+// so a record and the event that carried it can never disagree about what a plan is.
+export { parseWorkerPlan } from "../mode/events.ts";
+export type { WorkerPlan } from "../mode/events.ts";
 
 // ---------------------------------------------------------------------------
 // Errors
@@ -352,6 +359,11 @@ export interface WorkerManifest {
 	 * records of older writers, which then say nothing about modes.
 	 */
 	modes?: string[];
+	/**
+	 * The plan the worker started from, when its chat handed it one (§chat.alignment/worker-handoff): the
+	 * alignment's id and title, newest start winning. Absent when it started with none, or from an older writer.
+	 */
+	plan?: Plan;
 	/** Extension-owned spawn spec needed to resume; opaque to every other reader. Newest replaces whole. */
 	launch?: Record<string, unknown>;
 	/** Newest record time folded in (ms epoch). */
@@ -470,6 +482,11 @@ export function readWorkerManifests(entries: readonly unknown[], options: { acti
 export function manifestModes(manifest: Pick<WorkerManifest, "modes">): string[] | undefined {
 	const modes: unknown = manifest.modes;
 	return Array.isArray(modes) && modes.every((m) => typeof m === "string" && /^[a-z][a-z0-9-]*$/.test(m)) ? [...modes] : undefined;
+}
+
+/** A plan a record may be trusted with (the mode events' parseWorkerPlan, over its bounds), else undefined. */
+export function manifestPlan(manifest: Pick<WorkerManifest, "plan">): Plan | undefined {
+	return parsePlan(manifest.plan);
 }
 
 /** The worker was mid-turn when its owner went away: status still running, or lost. */

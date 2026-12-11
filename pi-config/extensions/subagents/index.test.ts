@@ -19,6 +19,7 @@ import { workerSpecBrief } from "./spec-brief.ts";
 import { SANDBOX_DISCOVER_EVENT, SANDBOX_STATE_EVENT, type SandboxStateEvent, type WorkerLaunch } from "../sandbox/state.ts";
 import { SHARED_DIR_ENV } from "../sandbox/shared-folder.ts";
 import { MODE_WORKER_DISCOVER_EVENT, MODE_WORKER_EVENT, WORKER_ROLE_DISCOVER_EVENT, WORKER_ROLE_EVENT, type ModeWorkerEvent } from "../mode/events.ts";
+import { workerCardHeldText } from "../mode/align.ts";
 import workerMarkExtension from "./worker-mark.ts";
 import { CLAUDE_CODE_PROVIDER_FLAG } from "./runner.ts";
 import { ChatWorker } from "./chat-worker.ts";
@@ -4006,7 +4007,8 @@ test("the monitor: roster with context, thresholds and usage; notices recorded; 
 			openai: { state: "ok", windows: [{ label: "7d", pct: 100, resetsAt: new Date(Date.now() + 7 * 86_400_000).toISOString() }] },
 		}));
 		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build" }] });
-		const coordinator = h.worker("ag_01"), dev = h.worker("ag_02"), monitor = h.worker("ag_03");
+		const coordinator = h.worker("ag_01"), dev = h.worker("ag_02");
+		const monitor = h.workers.find((w: any) => w.id === "ag_03") ?? h.workers.at(-1);
 		coordinator.usage.contextTokens = 640_000;
 		monitor.usage.contextTokens = 150_000;
 		const roster = await h.ask("ag_03", { type: "roster" });
@@ -4527,7 +4529,7 @@ test("the coordinator sees every teammate's assignment: in its header, in team_r
 		assert.doesNotMatch(listed, /questions arrive here/);
 		assert.match(listed, /their team_ask questions go to the coordinator, not to you/);
 		assert.match(listed, /Coordinated \(team defaults\): members report to the coordinator; only it reaches you\. Do not stop \(agent_kill\) the coordinator or the monitor while any member is still working/);
-		const coordinator = h.worker("ag_01"), dev = h.worker("ag_02"), monitor = h.worker("ag_04");
+		const coordinator = h.worker("ag_01"), dev = h.worker("ag_02"), monitor = h.worker("ag_03");
 		// B1: the header quotes each teammate's task; long ones are cut with a marker.
 		assert.match(coordinator.task, /- dev: src\n {2}Assigned task \(from the main thread\):\n {2}\| Write c\.txt with the parser notes\.\n- writer: none declared\n {2}Assigned task \(from the main thread\):\n {2}\| Write the docs\.\n {2}| d{1484}\n {2}\| \[… 516 more chars; ask writer with team_msg for the rest\]\n- monitor \(monitor\): none declared\n/);
 		assert.match(coordinator.task, /Never invent tasks, never reassign or cancel a teammate's assigned work, and never tell a teammate that its task was not assigned: the main thread's steers and follow-ups to a member are legitimate assignments you must not countermand\./);
@@ -5296,6 +5298,45 @@ test("mode: team members get the block on both backends, the coordinator too; th
 		assert.deepEqual(manifestOf(h, "ag_04")[0].modes, []);
 		assert.deepEqual(manifestOf(h, "ag_02")[0].modes, ["spec"]);
 	} finally { await h.cleanup(); }
+});
+
+test("worker card: the chat's plan rides the worker's prompt last and records the plan with no modes; a coordinated member is handed its coordinator's name instead; a monitor gets neither", async () => {
+	const CARD = "# The plan this chat is implementing\n\nThe chat agreed this plan with the user, and it is settled: build to it.";
+	const PLAN = { id: "al_1", title: "Export settings" };
+	const h = coordinatedHarness(DEFAULTS_FILE);
+	try {
+		// The event a chat sends while the switch is on: the plan, no mode text at all (a card-only chat).
+		h.bus.emit(MODE_WORKER_EVENT, { version: 1, minorModes: [], card: CARD, plan: PLAN });
+		await h.call("team_create", { name: "Crew", objective: "Ship", members: [{ role: "dev", prompt: "build" }] });
+		const coordinator = h.worker("ag_01"), dev = h.worker("ag_02"), monitor = h.worker("ag_04");
+		assert.ok(coordinator.systemPrompt.endsWith(CARD), `the coordinator is handed the slice, last: ${coordinator.systemPrompt}`);
+		assert.ok(!dev.systemPrompt.includes(CARD), "a member never carries the slice");
+		assert.ok(dev.systemPrompt.endsWith(workerCardHeldText("coordinator")), `the member is handed its coordinator's name, last: ${dev.systemPrompt}`);
+		assert.ok(!(monitor?.systemPrompt ?? "").includes(CARD), "the monitor gets nothing");
+		assert.equal(h.workers.length, 3, "coordinator, member, monitor");
+		assert.deepEqual(manifestOf(h, "ag_01")[0].plan, PLAN, "the plan a worker started from is recorded with it");
+		const { manifestPlan } = await import("./worker-transcript.ts");
+		assert.deepEqual(manifestPlan(manifestOf(h, "ag_01")[0]), PLAN, "and a restored worker's row reads it back");
+		assert.equal("plan" in manifestOf(h, "ag_02")[0], false, "a member handed a name started from no card of its own");
+		assert.deepEqual(manifestOf(h, "ag_01")[0].modes, [], "the card is not a mode: none recorded");
+	} finally { await h.cleanup(); }
+
+	// A chat's own worker: the brief, then the plan. A chat with neither mode nor plan hands its old text.
+	const plain = harness();
+	const created: any[] = [];
+	plain.bus.emit(BACKEND_REGISTER_EVENT, fakeBackend(created));
+	try {
+		plain.bus.emit(MODE_WORKER_EVENT, { version: 1, minorModes: [], card: CARD, plan: PLAN });
+		await plain.call("agent_spawn", { prompt: "pi task", systemPrompt: "BRIEF" });
+		assert.equal(plain.workers[0].systemPrompt, `BRIEF\n\n${CARD}`, "the brief, then the plan");
+		await plain.call("agent_spawn", { prompt: "claude task", backend: "native-cli", systemPrompt: "BRIEF" });
+		assert.equal(created[0].systemPrompt, `BRIEF\n\n${CARD}`, "another backend: in the prepared prompt the runner uses");
+		assert.deepEqual(manifestOf(plain, "ag_01")[0].modes, [], "no mode was given or recorded");
+		assert.deepEqual(manifestOf(plain, "ag_01")[0].plan, PLAN, "and the plan it started from is recorded");
+		plain.bus.emit(MODE_WORKER_EVENT, { version: 1, minorModes: [] });
+		await plain.call("agent_spawn", { prompt: "pi task", systemPrompt: "BRIEF" });
+		assert.equal(plain.workers.at(-1).systemPrompt, "BRIEF", "nothing to hand over: byte for byte the brief");
+	} finally { await plain.close(); }
 });
 
 test("worker marker: says it is a worker at load and to anyone who asks later (a tree's mode extension loads after it)", () => {

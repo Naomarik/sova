@@ -317,6 +317,15 @@ export function SubagentPane(props: {
                 </Chip>
               )}
             </Show>
+            {/* The plan its chat handed it at its start (§chat.alignment/worker-handoff): a quiet mark before
+                the status chip, naming the plan. Nothing when it started with none. */}
+            <Show when={w().plan}>
+              {(p) => (
+                <span class="chip chip-count" title={`The plan this chat handed it when it started: "${p().title}" (${p().id}).`}>
+                  plan {p().id}
+                </span>
+              )}
+            </Show>
             <StatusChip worker={w()} liveSource={liveSource()} />
             <Show when={openChip(memberOf(w())?.inbox)}>
               {(c) => (
@@ -518,6 +527,15 @@ export function SubagentPane(props: {
                     {(m) => (
                       <span class="chip chip-count" title="The modes this worker was given when it started.">
                         {m().join(", ")}
+                      </span>
+                    )}
+                  </Show>
+                  {/* The plan it started from, when the switch handed it one: the same quiet chip beside the modes
+                      (§chat.alignment/worker-handoff). Its title names the plan; the chip stays one word and an id. */}
+                  <Show when={w().plan}>
+                    {(p) => (
+                      <span class="chip chip-count" title={`The plan this chat handed it when it started: "${p().title}" (${p().id}).`}>
+                        plan {p().id}
                       </span>
                     )}
                   </Show>

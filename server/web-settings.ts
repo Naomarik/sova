@@ -1,13 +1,15 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { seedReviewer } from "../pi-config/extensions/subagents/subagent-profiles.ts";
+import { alignWorkerCardOn, writeAlignWorkerCard } from "../pi-config/extensions/mode/align-worker-card.ts";
 import { agentRoot, stateRoot } from "./state-root";
 import type { AlignmentWebSettings, ExperimentalSettings, StorageWebSettings, WebSettings } from "../shared/protocol";
 
 /**
  * Sova's own settings — the ones that belong to the webapp rather than to pi or to an
  * extension's shared file. Today that is Settings → Alignment's Adversarial review switch
- * (`alignment.review`, §chat.alignment-review/flag) and Settings → Experimental's switches: Antigravity (Google), `experimental.antigravity`, off unless stored `true`.
+ * (`alignment.review`, §chat.alignment-review/flag) and Settings → Experimental's switches: Antigravity (Google), `experimental.antigravity`, off unless stored `true`, and
+ * Hand a chat's plan to its workers (off unless its own file says on, §chat.alignment/worker-handoff).
  * Adversarial review used to be Experimental's `adversarialReview`: a file
  * that has no `alignment.review` reads that value instead, and the first write stores it as
  * `alignment.review` (the old key is left as it was, never read again). The Claude Code provider used
@@ -32,6 +34,16 @@ type ExperimentalKey = keyof ExperimentalSettings;
  * merge-write all follow this list. Any other key in the file or in a request is ignored.
  */
 const EXPERIMENTAL_KEYS: readonly ExperimentalKey[] = ["antigravity"];
+
+/**
+ * The switch stored in a file of its own rather than in this one (§chat.alignment/worker-handoff): its value is
+ * `<agent dir>/align-worker-card.json`, where Sova's mode engine reads it at every worker start, so GET carries it
+ * as a normal Experimental setting and PUT writes that file (pi-config/extensions/mode/align-worker-card.ts).
+ */
+const ALIGN_WORKER_CARD_KEY = "alignWorkerCard" as const;
+
+/** Every Experimental switch as the page reads them: this file's, then the one stored in its own file. */
+const experimentalNow = (stored: Record<string, unknown>): ExperimentalSettings => ({ ...knownSwitches(stored), [ALIGN_WORKER_CARD_KEY]: alignWorkerCardOn(agentRoot()) });
 
 const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 
@@ -63,7 +75,7 @@ function storedStorage(data: Record<string, unknown>): StorageWebSettings {
 }
 
 /** The defaults (every experimental switch off, storage on): what a missing, unreadable or foreign-shaped file reads as. */
-const defaults = (): WebSettings => ({ experimental: knownSwitches({}), alignment: { review: false }, storage: storedStorage({}) });
+const defaults = (): WebSettings => ({ experimental: experimentalNow({}), alignment: { review: false }, storage: storedStorage({}) });
 
 /**
  * Read the stored settings, tolerantly: anything unexpected reads as the defaults rather than
@@ -73,7 +85,7 @@ export function readWebSettings(): WebSettings {
   try {
     const data = JSON.parse(readFileSync(FILE, "utf8")) as unknown;
     if (!isObject(data) || data.version !== 1) return defaults();
-    return { experimental: knownSwitches(isObject(data.experimental) ? data.experimental : {}), alignment: { review: storedReview(data) }, storage: storedStorage(data) };
+    return { experimental: experimentalNow(isObject(data.experimental) ? data.experimental : {}), alignment: { review: storedReview(data) }, storage: storedStorage(data) };
   } catch {
     return defaults(); // missing or corrupt: the defaults
   }
@@ -108,6 +120,14 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string } 
     const value = requested[key];
     if (typeof value !== "boolean") return { error: `Expected experimental.${key} to be a boolean` };
     changes[key] = value;
+  }
+  // Hand a chat's plan to its workers lives in its own file, so it is written first: a file it refuses (the
+  // user's, malformed) stops the whole save, and nothing else in the request is written.
+  const alignWorkerCard = requested[ALIGN_WORKER_CARD_KEY];
+  if (alignWorkerCard !== undefined && typeof alignWorkerCard !== "boolean") return { error: "Expected experimental.alignWorkerCard to be a boolean" };
+  if (typeof alignWorkerCard === "boolean") {
+    const refusal = writeAlignWorkerCard(agentRoot(), alignWorkerCard);
+    if (refusal) return { error: refusal.error };
   }
   const requestedAlignment = isObject(raw.alignment) ? raw.alignment : {};
   if (requestedAlignment.review !== undefined && typeof requestedAlignment.review !== "boolean") return { error: "Expected alignment.review to be a boolean" };
@@ -144,7 +164,7 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string } 
   const tmp = `${FILE}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(next, null, "\t")}\n`);
   renameSync(tmp, FILE);
-  return { experimental: knownSwitches(experimental), alignment: { review: alignment.review }, storage: storedStorage({ storage }) };
+  return { experimental: experimentalNow(experimental), alignment: { review: alignment.review }, storage: storedStorage({ storage }) };
 }
 
 /** The review switch as saved now, for a chat's first start (chat-manager.ts sessionFlags). */

@@ -38,6 +38,10 @@ import {
 	unfencedVisSource,
 	ALIGN_VISUALS_MAX,
 	ALIGN_VISUAL_FIELDS,
+	ALIGN_CARD_MAX,
+	workerCardHeldText,
+	workerCardPlan,
+	workerCardText,
 } from "./align.ts";
 
 const NOW = "2026-09-28T10:00:00.000Z";
@@ -953,4 +957,120 @@ test("decide reminder: several questions in one paragraph; a step removed in the
 	const gone = answer([{ op: "decide", q: "q1", decision: "Full" }, { op: "remove", ids: ["a1"] }]).text;
 	assert.match(gone, /Removed from the questions' links too: q1 \(a1\)\./);
 	assert.doesNotMatch(gone, DECIDED_OTHER);
+});
+
+// ── The plan a chat hands its workers (§chat.alignment/worker-handoff) ──────────────────────────────
+
+/** A decided alignment, implementing, with every field a document can hold: what a worker's plan is cut from. */
+const PLAN_ENV: AlignEnv = { ...env, visuals: true, style: "pm" };
+function implementing(): AlignDocument[] {
+	const out = applyAlignCall(
+		[],
+		{
+			ops: [
+				{
+					op: "create",
+					title: "Session export",
+					summary: "Let the user download a session as a file.",
+					findings: ["The exporter lives in server/export.ts."],
+					approach: ["Add a route beside settings.", "Stream the JSONL."],
+					rejected: [{ option: "Client-side export", why: "too slow for big sessions" }],
+					technical: ["Reuse `streamJsonl` from server/export.ts."],
+					questions: [
+						{
+							topic: "Tool output",
+							ask: "How much tool output?",
+							recommendation: { choice: "Collapsed", why: "smaller by default" },
+							context: "Tool output is most of the bytes.",
+							options: [{ label: "Collapsed", tradeoff: "smaller" }, { label: "Full", tradeoff: "complete" }],
+							visual: { kind: "flow", source: "a -> b" },
+							basedOn: ["f1"],
+							shapes: ["a1"],
+						},
+						Q("Format", "plain JSONL"),
+						Q("Zip", "no"),
+					],
+					visual: { kind: "flow", source: "chat -> file" },
+				},
+				{ op: "decide", q: "q1", decision: "Show it all by default" },
+				{ op: "accept_all" },
+				{ op: "status", to: "implementing" },
+			],
+		},
+		PLAN_ENV,
+	);
+	return out.details.doc ? [out.details.doc] : [];
+}
+
+test("workerCardText: the title, summary, each decided question with its decision, the steps, the technical notes and the findings — and nothing written to choose with", () => {
+	const docs = implementing();
+	const text = workerCardText(docs);
+	assert.equal(
+		text,
+		[
+			"# The plan this chat is implementing",
+			"",
+			"The chat agreed this plan with the user, and it is settled: build to it. Your brief wins where it and the plan disagree; follow the brief, and say in your report which part of the plan you left out, because the chat decides.",
+			"",
+			'## al_1 "Session export"',
+			"Let the user download a session as a file.",
+			"Decided with the user:",
+			"- q1 Tool output: Show it all by default",
+			"- q2 Format: plain JSONL",
+			"- q3 Zip: no",
+			"Steps:",
+			"- a1 Add a route beside settings.",
+			"- a2 Stream the JSONL.",
+			"Technical notes:",
+			"- t1 Reuse `streamJsonl` from server/export.ts.",
+			"Findings:",
+			"- f1 The exporter lives in server/export.ts.",
+		].join("\n"),
+	);
+	// Every exclusion a reader could act on wrongly: the options and their trade-offs, the recommendation's why, the
+	// turn-down, the drawings, the links and the ask.
+	for (const gone of ["Collapsed", "Full", "smaller", "complete", "smaller by default", "a -> b", "chat -> file", "Client-side export", "too slow", "How much tool output?", "Tool output is most of the bytes", "because Format", "basedOn", "shapes"])
+		assert.ok(!text.includes(gone), `the slice never carries ${gone}`);
+});
+
+test("workerCardText: only an implementing alignment qualifies; the switch's slice is undefined below it, so the off state (and a chat with no plan) hands over exactly today's text", () => {
+	const create = run([{ ops: [{ op: "create", title: "Import", summary: "Import a file.", questions: [{ ...Q("Format"), options: [{ label: "CSV", tradeoff: "plain" }] }] }] }]).docs;
+	assert.equal(alignStatus(create[0]!), "aligning");
+	assert.equal(workerCardText(create), undefined, "aligning: nothing");
+	const confirmed = run([{ ops: [{ op: "decide", q: "q1", decision: "CSV" }] }], create).docs;
+	assert.equal(alignStatus(confirmed[0]!), "confirmed");
+	assert.equal(workerCardText(confirmed), undefined, "confirmed: nothing, only the go-ahead hands it over");
+	const done = run([{ ops: [{ op: "status", to: "implementing" }, { op: "status", to: "done" }] }], confirmed).docs;
+	assert.equal(alignStatus(done[0]!), "done");
+	assert.equal(workerCardText(done), undefined, "done: nothing");
+	const dropped = run([{ ops: [{ op: "drop_alignment", reason: "not doing it" }] }], confirmed).docs;
+	assert.equal(alignStatus(dropped[0]!), "dropped");
+	assert.equal(workerCardText(dropped), undefined, "dropped: nothing");
+	assert.equal(workerCardText([]), undefined, "no alignments at all");
+});
+
+test("workerCardText: the one last touched leads, and a fourth is named by id and title rather than dropped", () => {
+	let docs = run(["One", "Two", "Three", "Four"].map((title) => ({ ops: [{ op: "create", title, summary: `${title} summary.`, questions: [Q(`${title} question`)] }] }))).docs;
+	for (const id of ["al_1", "al_2", "al_3", "al_4"]) docs = run([{ doc: id, ops: [{ op: "accept_all" }, { op: "status", to: "implementing" }] }], docs).docs;
+	const text = workerCardText(docs)!;
+	assert.equal(ALIGN_CARD_MAX, 3);
+	assert.equal(text.split("## al_").length - 1, 3, "three in full");
+	assert.ok(!text.includes('## al_1 "One"'), "the one touched first is the one left out of the full cards");
+	assert.match(text, /Also being implemented, and not repeated here: al_1 "One"\. Ask the chat for one of them if your work needs it\.$/, "named by id and title in one closing line, so no plan is silently dropped");
+	const leads = ["al_4", "al_3", "al_2"].map((id) => text.indexOf(`## ${id} "`));
+	assert.ok(leads.every((at) => at > 0), "the three newest are the cards");
+	assert.deepEqual([...leads].sort((a, b) => a - b), leads, "last touched first");
+	assert.equal(text.split("Also being implemented").length - 1, 1, "one line, never one per left-out plan");
+});
+
+test("workerCardPlan: the alignment that leads the slice, and nothing when there is no slice", () => {
+	assert.deepEqual(workerCardPlan(implementing()), { id: "al_1", title: "Session export" });
+	assert.equal(workerCardPlan(run([{ ops: [{ op: "create", title: "Import", summary: "s", questions: [Q("Format")] }] }]).docs), undefined, "confirmed/aligned only: no mark");
+	assert.equal(workerCardPlan([]), undefined);
+});
+
+test("workerCardHeldText: a coordinated team's member is handed the coordinator's name, never the slice", () => {
+	const held = workerCardHeldText("coordinator");
+	assert.equal(held, "The plan this team builds to is held by its coordinator, coordinator: ask it for the part your work needs, and say in your report anything the plan and your brief disagree on.");
+	assert.ok(!held.includes("# The plan this chat is implementing"), "not the slice");
 });

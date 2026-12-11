@@ -4,8 +4,14 @@ import { loadModels } from "./models";
 import { noteAntigravitySwitch } from "./antigravity-switch";
 import { createDraftStore } from "./settings-draft";
 
-/** What an older server, or a settings answer without it, reads as: Antigravity off. */
-export const EXPERIMENTAL_DEFAULTS: ExperimentalSettings = { antigravity: false };
+/** What an older server, or a settings answer without it, reads as: both switches off. */
+export const EXPERIMENTAL_DEFAULTS: ExperimentalSettings = { antigravity: false, alignWorkerCard: false };
+
+/** The Experimental tab's two switches, as the form stages them: an edit of what is saved. */
+export interface ExperimentalDraft {
+  antigravity: boolean;
+  alignWorkerCard: boolean;
+}
 
 /** The Antigravity (Google) switch's hint: what it does, then its risk (Settings → Experimental). */
 export const ANTIGRAVITY_HINT =
@@ -13,19 +19,28 @@ export const ANTIGRAVITY_HINT =
 export const ANTIGRAVITY_RISK =
   "Google can suspend Antigravity access for uses its terms forbid. Sova keeps to them as it reads them, which Google hasn't confirmed: agy runs every reply itself and never retries one, and no background job runs on it.";
 
+/** Hand a chat's plan to its workers' hint (Settings → Experimental, §design.copy-deck/settings-experimental). */
+export const ALIGN_WORKER_CARD_HINT =
+  "A chat that is building a plan you agreed to hands it to each worker it starts, so the chat doesn't retype it. A worker's row says which plan it started from. Off, a worker gets its brief alone.";
+
 /**
  * Settings → Experimental's unsaved edits (settings-draft.ts: module state, held on close, forgotten once closed).
- * Sova's own settings file: Save Changes sends only `experimental`, so the server keeps every other key.
+ * Sova's own settings file: Save Changes sends only `experimental`, so the server keeps every other key. Each switch
+ * is written where it lives (Antigravity in the settings file, Hand a chat's plan in its own), and the one PUT
+ * carries both.
  */
-const store = createDraftStore<boolean, ExperimentalSettings>({
+const store = createDraftStore<ExperimentalDraft, ExperimentalSettings>({
   tab: "experimental",
   label: "Experimental",
-  toDraft: (s) => s.antigravity,
-  same: (d, s) => d === s.antigravity,
+  toDraft: (s) => ({ antigravity: s.antigravity, alignWorkerCard: s.alignWorkerCard }),
+  same: (d, s) => d.antigravity === s.antigravity && d.alignWorkerCard === s.alignWorkerCard,
   write: async (d) => {
     const before = store.saved()?.antigravity;
-    const next = await putWebSettings({ experimental: { antigravity: d } });
-    const saved: ExperimentalSettings = { antigravity: next.experimental?.antigravity ?? d };
+    const next = await putWebSettings({ experimental: { antigravity: d.antigravity, alignWorkerCard: d.alignWorkerCard } });
+    const saved: ExperimentalSettings = {
+      antigravity: next.experimental?.antigravity ?? d.antigravity,
+      alignWorkerCard: next.experimental?.alignWorkerCard ?? d.alignWorkerCard,
+    };
     // Antigravity's models join or leave the model menu: off drops them at once; on lists them once agy has answered
     // the server's check (a few seconds), so the list is read now and again shortly.
     noteAntigravitySwitch(saved.antigravity);
@@ -37,8 +52,17 @@ const store = createDraftStore<boolean, ExperimentalSettings>({
   },
 });
 
-export const antigravityDraft = store.draft;
-export const setAntigravityDraft = (antigravity: boolean): void => store.setDraft(antigravity);
+/** The form's draft: null until the tab was opened once. */
+export const experimentalDraft = store.draft;
+/** One switch's edit, the other as the draft has it. */
+export const setAntigravityDraft = (antigravity: boolean): void => {
+  const draft = store.draft() ?? EXPERIMENTAL_DEFAULTS;
+  store.setDraft({ ...draft, antigravity });
+};
+export const setAlignWorkerCardDraft = (alignWorkerCard: boolean): void => {
+  const draft = store.draft() ?? EXPERIMENTAL_DEFAULTS;
+  store.setDraft({ ...draft, alignWorkerCard });
+};
 export const setExperimentalSaved = store.setSaved;
 export const experimentalSaving = store.saving;
 export const experimentalSaveError = store.error;

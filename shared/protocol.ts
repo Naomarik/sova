@@ -1207,6 +1207,12 @@ export interface ExperimentalSettings {
       (provider `antigravity-cli`, shared/antigravity.ts). Off by default; off, no Antigravity model is listed and
       agy is never started. */
   antigravity: boolean;
+  /** Hand a chat's plan to its workers (§chat.alignment/worker-handoff): a chat building an alignment hands it to
+      each worker it starts, and a worker's row names the plan it started from. Off by default; off, every chat and
+      every worker is byte for byte what it is today. Its value lives in `<agent dir>/align-worker-card.json`
+      (pi-config/extensions/mode/align-worker-card.ts), which Sova's mode engine reads at every worker start, so
+      GET/PUT /api/settings carry it as this field and nothing else does. */
+  alignWorkerCard: boolean;
 }
 
 /** Settings → Alignment's switch stored in Sova's settings. */
@@ -3789,6 +3795,10 @@ export interface WorkerInfo {
       reaches workers; §chat.mode-menu/workers), a resumed worker's being the ones its resume gave.
       Absent when it was given none, and from records of an older pi-config — show nothing then. */
   modes?: string[];
+  /** The plan this worker started from, when its chat handed it one (§chat.alignment/worker-handoff):
+      the alignment's id and its title. Absent when it started with none, from records of an older
+      pi-config, and for a team member handed only its coordinator's name — show nothing then. */
+  plan?: { id: string; title: string };
   /** ms: its first spawn — kept across resumes and restarts (a restored worker: its transcript's
       start, else its first durable record's time). */
   startedAt?: number; lastActivity?: number; endedAt?: number;

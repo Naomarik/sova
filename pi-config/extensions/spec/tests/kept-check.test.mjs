@@ -94,6 +94,7 @@ test("kept-check: a landing keeps the check it makes, and the delivered record r
   assert.equal(w.exit, 0, JSON.stringify(w.findings));
   assert.equal(w.written, true);
   assert.ok(w.paths.some((p) => /(^|\/)checks\//.test(p)), `the landing names the check files it wrote: ${w.paths.join(", ")}`);
+  assert.deepEqual(w.checks.map((c) => [c.id, c.checked]), [[ID, `checked ${new Date().toISOString().slice(0, 10)} by checker at ${head.slice(0, 7)}`]], "its answer names the check it wrote");
 
   // The label spot: checked, with the day and who — never "unchecked" once a check matches.
   const r = core(root, "read", ID);

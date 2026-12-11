@@ -1872,7 +1872,9 @@ async function cmdLand(root, o) {
       "", `Evidence at ${commit}, by ${o.by}: ${o.verification}`, "Each promise carries its chat's own verification note."].join("\n");
     // The size cap, report-only: each landing draft's plan gives it as promote does; it never refuses or moves the exit.
     const sizeWarnings = landing.flatMap((s) => s.plan?.out?.sizeWarnings ?? []);
-    return { commit, drafts, left: all.filter((s) => s.left).map((s) => ({ draft: s.name, why: s.left, ids: s.ids })), findings, counts, sizeWarnings,
+    // Each kept check it would write, named (§tools.spec/kept-check): "checked <date> by <who> at <sha7>".
+    const checks = landing.flatMap((s) => (s.checksWanted ?? []).map((w) => ({ draft: s.name, id: w.id, checked: `checked ${at.slice(0, 10)} by ${o.by} at ${commit.slice(0, 7)}` })));
+    return { commit, drafts, left: all.filter((s) => s.left).map((s) => ({ draft: s.name, why: s.left, ids: s.ids })), findings, counts, sizeWarnings, checks,
       draftsHash: hashed?.hash ?? null, commitMessage: { subject, body } };
   };
   const first = await surveyAll(), hashed = await draftsHashOf(root, only);

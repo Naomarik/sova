@@ -186,6 +186,7 @@ The machine can't tell which label is correct.
    `draft.json` back byte for byte, and an interrupted land is put back by `recover --write` (every other
    write refuses until then, `pending-transaction`). It never commits. Its answer: `drafts` (each with
    the § it adds, changes and removes), `left`, `findings` (`{draft, id, code, message, fix}`), `counts`,
+   `checks` (each kept check it writes, `{draft, id, checked: "checked <date> by <who> at <sha7>"}`),
    `paths` (the spec files it wrote, to stage), `commitMessage` `{subject, body}`, `draftsHash` (one
    hash over every file under each draft's `spec/`, `draft.json` apart) and `sizeWarnings`, each
    landing draft's plan's size warnings as `promote` gives them (report-only: never a refusal, never

@@ -76,14 +76,12 @@ describe("POST /api/sessions/cleanup with action compress", () => {
     const read = await app.request(`/api/transcript?path=${encodeURIComponent(path)}&tail=1`);
     assert.equal(read.status, 200, "its rows are read (server/archive-compress/read.test.ts)");
     const draft = await app.request(`/api/sessions/draft?path=${encodeURIComponent(path)}`);
-    assert.equal(draft.status, 409, "a route that isn't a read of its rows");
-    assert.deepEqual(await draft.json(), { error: "This chat is compressed, so Sova only reads it." });
+    assert.equal(draft.status, 200, "any read reads it through its copy (view.test.ts)");
+    assert.ok(!existsSync(path), "and leaves it compressed");
     const [archiveAgain] = await post("/api/sessions/archive", { path, archived: true });
     assert.equal(archiveAgain, 409, "no Archive of it (Unarchive unpacks it: unpack.test.ts)");
     const [retitle] = await post("/api/sessions/auto-title", { paths: [path], redo: true });
-    assert.equal(retitle, 409, "no Regenerate title (a paths body)");
-    const share = await app.request(`/api/session-shares/preview?session=${id}`);
-    assert.equal(share.status, 409, "no share preview (by session id)");
+    assert.equal(retitle, 409, "no Regenerate title (a paths body): an act on an archived chat");
     const [, del] = await post("/api/sessions/cleanup", { mode: "paths", paths: [path] });
     assert.equal(del.deletedCount, 1, JSON.stringify(del));
     assert.ok(!existsSync(`${path}.gz`));

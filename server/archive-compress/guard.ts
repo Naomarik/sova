@@ -1,51 +1,137 @@
 /**
- * A compressed chat is never started and only read (§app.session-list/archive-compression): every /api
- * route asked about one, by a `path` in its query or its JSON body, answers 409 with the one sentence,
- * except the reads the pane makes of its rows (they read it through server/archive-compress/read.ts),
- * Unarchive, which unpacks it (server/archive-compress/unpack.ts), and Clean Up's own route, which deletes it. Free while nothing is compressed (the store
- * is checked first, from memory).
+ * A compressed chat is an archived chat Sova only reads (§app.session-list/archive-compression):
+ *
+ * - **Every read** (a GET or HEAD /api route naming it, by a path in its query: its conversation, a helper's, or any
+ *   file its home held) runs unchanged against one private checked copy of the chat (server/archive-compress/read.ts
+ *   viewOf: the whole home, or an older chat's files): the request's paths are pointed at the copy, the request runs
+ *   in the chat's view (server/archive-compress/view.ts: the shared resolvers take the copy as the chat's own place),
+ *   and the copy's paths in its answer are put back as the chat's own. Nothing of the chat is written or unpacked in
+ *   place. A copy that doesn't check answers 404 with its sentence.
+ * - **Every other request** naming it (by path, a list of paths, or its session id) is refused as any archived
+ *   chat's act is: 409, "That session is archived; unarchive it first." (code "archived").
+ *
+ * Left to their own routes: Clean Up (deletes it), Archive/Unarchive (Unarchive is the one unpack in place, Archive
+ * of it is refused), and the transcript's reads (GET /api/transcript, /api/transcript/tool, which read through
+ * readablePath). Free while nothing is compressed (the store is checked first, from memory).
  */
-import type { MiddlewareHandler } from "hono";
+import type { Context, MiddlewareHandler } from "hono";
+import { ARCHIVED_REFUSAL } from "../archived-sessions";
 import { resolveSessionPath } from "../paths";
-import { COMPRESSED_REFUSAL, compressedAt, compressedRows, isCompressedId } from "./store";
+import { CompressedReadError, viewOf } from "./read";
+import { compressedAt, compressedChats, compressedRows, type CompressedChat } from "./store";
+import { type CompressedView, withView } from "./view";
 
-/** The routes that may name a compressed chat: Clean Up deletes it; Unarchive unpacks it (the route refuses an
-    Archive of it); the transcript's rows and a tool row's content are read, never written (GET only). */
+/** The routes that may name a compressed chat and handle it themselves. */
 const ALLOWED = new Set(["/api/sessions/cleanup", "/api/sessions/archive"]);
 const READS = new Set(["/api/transcript", "/api/transcript/tool"]);
 /** The largest JSON body read for a path. */
 const BODY_CAP = 64 * 1024;
 
-/** True when `raw` names a compressed chat or one of its helpers' files: by its path or its session id, or
-    a list of them (a `paths` body). */
-export function namesCompressed(raw: unknown): boolean {
+/** The compressed chat a value names (a session id, or a path of one of its files), if any. */
+function compressedOf(raw: string): CompressedChat | undefined {
+  if (!raw) return undefined;
+  const chats = compressedChats();
+  if (Object.hasOwn(chats, raw)) return chats[raw];
+  if (!raw.startsWith("/")) return undefined;
+  const path = raw.endsWith(".jsonl") ? resolveSessionPath(raw) : raw;
+  return path ? compressedAt(path) : undefined;
+}
+
+/** The compressed chats `raw` names (a path, a session id, or a list of them: a `paths` body). */
+function compressedNamed(raw: unknown, into: Map<string, CompressedChat>): void {
   // Every entry: the 64 KB body cap already bounds the list.
-  if (Array.isArray(raw)) return raw.some(namesCompressed);
-  if (typeof raw !== "string" || !raw) return false;
-  if (isCompressedId(raw)) return true;
-  if (!raw.endsWith(".jsonl")) return false;
-  const path = resolveSessionPath(raw);
-  return !!path && compressedAt(path) !== undefined;
+  if (Array.isArray(raw)) for (const r of raw) compressedNamed(r, into);
+  else if (typeof raw === "string") {
+    const e = compressedOf(raw);
+    if (e) into.set(e.id, e);
+  }
+}
+
+/** True when `raw` names a compressed chat or one of its helpers' files. */
+export function namesCompressed(raw: unknown): boolean {
+  const m = new Map<string, CompressedChat>();
+  compressedNamed(raw, m);
+  return m.size > 0;
+}
+
+/** `p` (one of the chat's own places) as its copy in `view`, or null when it isn't one. */
+function toCopy(view: CompressedView, p: string): string | null {
+  const f = view.files.get(p);
+  if (f) return f;
+  const h = view.home;
+  if (!h) return null;
+  if (p === h.original) return h.copy;
+  return p.startsWith(h.original + "/") ? h.copy + p.slice(h.original.length) : null;
+}
+
+/** `text` with every copy path of `view` put back as the chat's own place. */
+function toOriginal(view: CompressedView, text: string): string {
+  let out = text;
+  if (view.home) out = out.split(view.home.copy).join(view.home.original);
+  for (const [orig, copy] of view.files) out = out.split(copy).join(orig);
+  return out;
+}
+
+/** Runs a read of compressed chat `e` in its view: its paths at the copy, the answer's paths as the chat's own. */
+async function readThrough(c: Context, e: CompressedChat, next: () => Promise<void>): Promise<Response | void> {
+  let held: Awaited<ReturnType<typeof viewOf>>;
+  try {
+    held = await viewOf(e);
+  } catch (err) {
+    if (err instanceof CompressedReadError) return c.json({ error: err.message }, 404);
+    throw err;
+  }
+  try {
+    const { view } = held;
+    const url = new URL(c.req.url);
+    let moved = false;
+    for (const [k, v] of [...url.searchParams]) {
+      const resolved = v.endsWith(".jsonl") ? (resolveSessionPath(v) ?? v) : v;
+      const copy = toCopy(view, resolved);
+      if (copy) {
+        url.searchParams.set(k, copy);
+        moved = true;
+      }
+    }
+    if (moved) c.req.raw = new Request(url, c.req.raw);
+    await withView(view, next);
+    const type = c.res.headers.get("content-type") ?? "";
+    if (!/json|text/.test(type)) return;
+    const body = toOriginal(view, await c.res.text());
+    const headers = new Headers(c.res.headers);
+    headers.delete("content-length");
+    const { status, statusText } = c.res;
+    // Unset first: Hono's setter copies the old answer's headers (its length) onto a new one.
+    c.res = undefined as unknown as Response;
+    c.res = new Response(body, { status, statusText, headers });
+  } finally {
+    held.release();
+  }
 }
 
 export function compressedGuard(): MiddlewareHandler {
   return async (c, next) => {
     if (compressedRows().size === 0 || ALLOWED.has(c.req.path)) return next();
-    if (c.req.method === "GET" && READS.has(c.req.path)) return next();
-    if (namesCompressed(c.req.query("path")) || namesCompressed(c.req.query("session")) || namesCompressed(c.req.query("sessionId"))) return c.json({ error: COMPRESSED_REFUSAL }, 409);
+    const read = c.req.method === "GET" || c.req.method === "HEAD";
+    if (read && READS.has(c.req.path)) return next();
+    const named = new Map<string, CompressedChat>();
+    for (const values of Object.values(c.req.queries())) compressedNamed(values, named);
     const type = c.req.header("content-type") ?? "";
     // A path field never needs much: a big body (an upload, a long draft) is never parsed twice.
     const length = Number(c.req.header("content-length") ?? "0");
-    if (c.req.method !== "GET" && c.req.method !== "HEAD" && type.includes("application/json") && !(length > BODY_CAP)) {
-      let body: unknown;
+    if (!read && type.includes("application/json") && !(length > BODY_CAP)) {
+      let body: unknown = null;
       try {
         body = JSON.parse(await c.req.raw.clone().text());
       } catch {
-        return next(); // the route answers a bad body itself
+        // the route answers a bad body itself
       }
       const b = body as { path?: unknown; paths?: unknown; session?: unknown; sessionId?: unknown; sessionPath?: unknown } | null;
-      if (b && typeof b === "object" && [b.path, b.paths, b.session, b.sessionId, b.sessionPath].some(namesCompressed)) return c.json({ error: COMPRESSED_REFUSAL }, 409);
+      if (b && typeof b === "object") for (const v of [b.path, b.paths, b.session, b.sessionId, b.sessionPath]) compressedNamed(v, named);
     }
-    return next();
+    if (named.size === 0) return next();
+    if (!read) return c.json({ error: ARCHIVED_REFUSAL, code: "archived" }, 409);
+    // One chat per read (a read names the chat it is about); a read naming two compressed chats reads the first.
+    return readThrough(c, [...named.values()][0]!, next);
   };
 }

@@ -19,6 +19,9 @@ const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 const toPosix = (p) => String(p).split("\\").join("/");
 const sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys) : obj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v;
 export const canonRecord = (v) => (v === undefined ? null : JSON.stringify(sortKeys(v)));
+/** The records a parsed record file or manifest holds: the § keys themselves, or those under a format 1
+    manifest's `claims`. Callers outside this module read records through it, never off `claims` directly. */
+export const recordsIn = (j) => (obj(j) && obj(j.claims) ? j.claims : obj(j) ? j : {});
 export const canonRecords = (records) => JSON.stringify(sortKeys(obj(records) ? records : Object.fromEntries(records ?? [])));
 const byCodePoint = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 

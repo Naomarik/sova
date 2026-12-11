@@ -433,13 +433,14 @@ function freshnessOf(ctx, ids) {
   const claims = new Map(), code = new Map(), recordFile = new Map();
   for (const id of asked) {
     const d = ctx.decls.get(id);
-    // The promise's own lines: the passage `read` returns, exactly the lines the walk dates.
-    claims.set(id, { file: d.file, lines: d.lines });
+    // The promise's own file: the lines the walk dates are its declarations' own, read from the committed text.
+    claims.set(id, { file: d.file });
     code.set(id, [...new Set((ctx.claims.get(id).code ?? []).map((p) => posix.normalize(toPosix(p))))]);
     // The record's own file: beside the claim file, or the manifest in a format 1 spec.
     recordFile.set(id, ctx.layout === 2 ? d.file.replace(/\.md$/, ".json") : `${ctx.specRel}/${ROOT_FILE}`);
   }
-  const r = freshnessReading(ctx.root, { claims, code, recordFile });
+  const r = freshnessReading(ctx.root, { claims, code, recordFile, spans: declarationSpans,
+    walk: [ctx.claimsRel, ...(ctx.layout === 1 ? [`${ctx.specRel}/${ROOT_FILE}`] : [])] });
   freshnessCache = { ctx, key: asked.join("\n"), r };
   return r;
 }

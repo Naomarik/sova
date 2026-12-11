@@ -4,10 +4,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { areaPathOf, writeSpec } from "./spec-fixture.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const CORE = resolve(HERE, "../core/sova-spec.mjs");
@@ -119,4 +121,50 @@ test("freshness: the same tree without .git answers unknown at exit 0, never fre
   assert.equal(map.exit, 0, "map's exit is not moved either");
   assert.deepEqual(map.counts.freshness.counts, { current: 0, outOfDate: 0, unknown: 3 });
   assert.equal(claimLine(json(root, ["map", "§g/dep"]).lines, "§g.dep/b").marks.freshness, "unknown");
+});
+
+/** The record file `id`'s record lives in, and that record's `code` list set to `paths` (either record layout). */
+function setCode(root, layout, id, paths) {
+  if (layout === 1) {
+    const m = JSON.parse(readFileSync(join(root, ".sova/spec/manifest.json"), "utf8"));
+    m.claims[id] = { ...m.claims[id], code: paths };
+    writeFileSync(join(root, ".sova/spec/manifest.json"), JSON.stringify(m, null, 2) + "\n");
+    return;
+  }
+  const file = join(root, `.sova/spec/claims/${areaPathOf(id)}.json`);
+  const recs = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : {};
+  recs[id] = { ...recs[id], code: paths };
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, JSON.stringify(Object.fromEntries(Object.keys(recs).sort().map((k) => [k, recs[k]])), null, 2) + "\n");
+}
+
+test("freshness: a code list re-pointed with no code byte and no word moved is out of date, in either record layout", () => {
+  for (const layout of [1, 2]) {
+    const root = mkdtempSync(join(tmpdir(), `spec-freshness-repoint-${layout}-`));
+    roots.push(root);
+    writeSpec(root, {
+      layout,
+      records: { "§g/dep": { kind: "surface", authority: "accepted" }, "§g.dep/a": { kind: "behavior", authority: "accepted", requires: [], code: ["src/a.ts"] } },
+      claims: { "g/dep.md": `# §g/dep — Dependency\n\nThe dependency area.\n\n## §g.dep/a — Alpha\n\nAlpha does one thing.\n` },
+    });
+    for (const f of ["a", "b", "c"]) put(root, `src/${f}.ts`, `export const ${f} = 1;\n`);
+    git(root, "init", "-q");
+    git(root, "add", "-A");
+    git(root, "commit", "-q", "-m", "c1: the promise, its code, and the files it may point at");
+
+    // c2: the record points at another file. No code byte moved and the promise's words are untouched.
+    setCode(root, layout, "§g.dep/a", ["src/b.ts"]);
+    git(root, "add", "-A");
+    git(root, "commit", "-q", "-m", "c2: the code list is re-pointed");
+    const one = json(root, ["check"]).freshness;
+    assert.deepEqual(one.worst, [{ id: "§g.dep/a", reason: "code list re-pointed", commits: 1 }], `layout ${layout}: one re-point, nothing else`);
+    assert.equal(one.counts.outOfDate, 1, `layout ${layout}: and only this promise`);
+    assert.equal(one.counts.current, 1, `layout ${layout}: the area's own words still read current`);
+
+    // c3: re-pointed again. Both commits count, and only they do.
+    setCode(root, layout, "§g.dep/a", ["src/c.ts"]);
+    git(root, "add", "-A");
+    git(root, "commit", "-q", "-m", "c3: re-pointed once more");
+    assert.deepEqual(json(root, ["check"]).freshness.worst, [{ id: "§g.dep/a", reason: "code list re-pointed", commits: 2 }], `layout ${layout}: two re-points`);
+  }
 });

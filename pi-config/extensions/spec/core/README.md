@@ -528,13 +528,17 @@ in refusal output. Git still runs with fsmonitor disabled and without a local sh
 Two readings the label spot carries, never states of the graph: neither changes a finding, a refusal or an exit.
 
 **Freshness** (`freshness.mjs`, §tools.spec/freshness) dates each promise from Git history, one promise at a
-time: the newest commit that changed its own lines — `git blame` reads a claim file's whole history in one pass —
-against the commits that changed a file its record lists or re-pointed its `code` list (its record file's versions,
-by value, so a reformat that keeps the list re-points nothing). Words at or after the code is `current`; code after
-the words is `out of date` (`reason` `code moved` or `code list re-pointed`, `commits` since the words changed);
-no Git, no commit holding the words or a code file is `unknown`. `check` prints `freshness: {counts: {current,
-outOfDate, unknown}, worst: [{id, reason, commits}]}` and `map` counts the same over the promises in view. An
-uncommitted line is no date: its promise reads `unknown`, never `current`.
+time: the newest commit that changed its own lines — one `git log --first-parent -p --unified=0` walk over the spec,
+its hunks replayed backwards onto the committed text, each commit saying which of today's lines it wrote — against the
+commits that changed a file its record lists or re-pointed its `code` list (a commit that touched the record's own
+code lines, confirmed by value against its first parent's version, so a commit that rewrites a record without changing
+the list re-points nothing). A change made on a branch is dated at the merge that brought it into the first-parent
+history. Words at or after the code is `current`; code after the words is `out of date` (`reason` `code moved` or
+`code list re-pointed`, `commits` since the words changed); no Git, no commit holding the words or a code file is
+`unknown`. `check` prints `freshness: {counts: {current, outOfDate, unknown}, worst: [{id, reason, commits}]}` and
+`map` counts the same over the promises in view. The committed text is what is dated: words or files changed in the
+working tree and not committed are no date, and a promise whose committed claim file has no such declaration is
+`unknown`.
 
 **The kept check** (`checks.mjs`, §tools.spec/kept-check) is what a landing keeps beside each promise it makes
 official: `{by, at, commit, recordSha, wordsSha256, files: [{path, state, sha256, oid}], note}`. It prints

@@ -1342,12 +1342,18 @@ spec-freshness; not on master yet).
   Git answers `unknown`, never `fresh`, and nothing here needs Sova.
 - Changed:
   - `core/freshness.mjs` (new). Each promise from its own words against its own code, never its claim file: one
-    `git blame` per claim file dates its declarations by their own lines, and the commits that changed the files its
-    record lists, or re-pointed its `code` list (its record file's versions, compared by value), date the code.
-    `current`, `out of date` (`code moved`, `code list re-pointed`, with how many commits) or `unknown` (no Git, no
-    commit holding the words or a code file). `check` prints the counts and the worst ten, `map`'s counts carry the
-    same, and the label spot of a promise's line (`map`, `where`, `toc`, `read`) says `out of date` or `unknown`. It
-    never changes an exit, and it never refuses.
+    `git log --first-parent -p --unified=0` walk over the spec replays its hunks backwards onto the committed text, so
+    each commit says which of today's lines it wrote (and where the lines it didn't write stood before it), and one walk
+    serves every promise where a `git blame` per claim file would be a process per file. A change made on a branch is
+    dated at the commit that brought it into the first-parent history, the newest commit that changed those words all the
+    same. The commits that changed the files its record lists (every commit, on a branch as on the main line) and the
+    ones that re-pointed its `code` list (a commit that touched the record's own code lines, confirmed by value against
+    the version before it, its first parent's) date the code. `current`, `out of date` (`code moved`, `code list
+    re-pointed`, with how many commits) or `unknown` (no Git, no commit holding the words or a code file). `check`
+    prints the counts and the worst ten, `map`'s counts carry the same, and the label spot of a promise's line (`map`,
+    `where`, `toc`, `read`) says `out of date` or `unknown`. It never changes an exit, and it never refuses.
+  - `core/layout.mjs`: `recordsIn`, the records a parsed record file or a format 1 manifest holds, so a reader outside
+    the layout module never reaches into `claims` itself (`layout.d.mts` gains it).
   - `core/checks.mjs` (new, with `checks.d.mts`). The kept check (§tools.spec/kept-check): a landing writes, beside
     each promise it makes official, `{by, at, commit, recordSha, wordsSha256, files: [{path, state, sha256, oid}],
     note}` into `checks/<area>.json` — outside the records, so the record layout never reads it and the record's
@@ -1368,16 +1374,21 @@ spec-freshness; not on master yet).
     to 1085 words (1084 now).
   - Sova's landing card: `server/spec-freshness.ts` (new) counts the promises a branch's changed files carry whose
     kept check no longer covers them, and those with no check at all; `WorktreeReadiness.specFreshness` carries the
-    two numbers (additive), and Land's confirm ends with one line more (`src/lib/worktrees.ts`). A caution only: it
-    never holds, delays or reorders a Land, adds no question, step or button.
+    two numbers (additive), and every Land confirm ends with one line more (`src/lib/worktrees.ts`): the Worktrees
+    window's, the session pane's and the Merge Queue tab's, each from its own row's reading. A caution only: it never
+    holds, delays or reorders a Land, adds no question, step or button.
 - §: `sova-spec.mjs foreign --base 0a4e5ed5d8 --spec .sova/spec/drafts/spec-freshness/spec` on the draft:
   created §tools.spec/freshness, §tools.spec/kept-check, §tools.spec/rewrite-in-place (§tools/spec gains three
   children); changed §tools.spec/land, §tools.spec/contents-view, §tools.spec/spec-map, §tools.spec/mode-reading,
   §chat.composer/land-confirm, §design.copy-deck/merge-queue.
-- Numbers: none moved by the readings themselves. On this repo at this branch `check` reads 236 current / 1,594 out
-  of date / 0 unknown in about 3 s, and counts 1,225 promises labelled `verified` with no kept check: the debt the
-  label already carried, now visible, unchanged in every record. A first run in any project shows a large
-  out-of-date count, because nothing was ever dated before (`UPGRADING` 22).
+- Numbers: none the readings move in the harnesses; the tool's own weight, measured on this repo's 1,830 promises
+  against the core at 0a4e5ed5 (git children, cold page cache): `check` 0.20 s → 1.41 s, `map` 0.24 s → 1.42 s,
+  `where` 0.19 s → 0.67 s, `read` 0.11 s → 0.48 s, `toc` → 0.65 s. One walk of the spec's first-parent history
+  (0.39 s), one name-only walk of the whole history for the code (0.24 s) and the hunks replayed onto the committed text
+  are what remains; a `git blame` per claim file (131 children, 1.8 s) or a per-file patch walk (which cannot be exact
+  through a merge) is what it replaces. The reading: 222 current / 1,608 out of date / 0 unknown, and 1,225 promises
+  labelled `verified` with no kept check — the debt the label already carried, now visible, unchanged in every record.
+  A first run in any project shows a large out-of-date count, because nothing was ever dated before (`UPGRADING` 22).
 
 ## Integration → master
 
@@ -1629,7 +1640,9 @@ The tools are Node standard library only. Nothing is installed.
     `WRITING.md` picks up one changed line (drafts may be committed on a branch; on the default branch they stay
     uncommitted).
 22. **Freshness and the kept check** (2026-12-11, branch `feat/spec-freshness`). Copy every `core/*.mjs` again, the new
-    `checks.mjs` and `freshness.mjs` included (and `checks.d.mts` if a TypeScript host imports the check reading).
+    `checks.mjs` and `freshness.mjs` included (and `checks.d.mts` if a TypeScript host imports the check reading), and
+    `layout.mjs`/`layout.d.mts` for its new `recordsIn`. A reader of `check`'s freshness sees a change made on a branch
+    dated at the merge that brought it in, not at the branch's own commit.
     Nothing to change elsewhere: a spec with no `checks/` reads every promise `unchecked`, and a tree without Git
     reads every promise `unknown`. `check --json` gains `freshness` and `checks`, `map --json`'s `counts` gain
     `freshness` and `gaps.unbackedChecks`, and every claim line of `map`, `where`, `toc` and `read` gains `marks`;

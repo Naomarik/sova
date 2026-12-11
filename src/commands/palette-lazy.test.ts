@@ -1,5 +1,6 @@
 // Run: pnpm test -- src/commands/palette-lazy.test.ts
-// The command palette and the shortcut sheet cost the page nothing until they're opened
+// The command palette, the shortcut sheet, the Changes key dialog and Settings (its Keyboard tab with it) cost the
+// page nothing until they're opened
 // (§app.command-palette/opening): App reaches them only through `import()`, and no file the page
 // loads at start imports their code statically, so the bundler keeps them in files of their own.
 import assert from "node:assert/strict";
@@ -11,8 +12,19 @@ import ts from "typescript";
 
 const SRC = fileURLToPath(new URL("../", import.meta.url));
 
-/** The palette's own files: they may import each other; nothing else may import them statically. */
-const LAZY = ["components/CommandPalette", "components/ShortcutSheet", "lib/palette", "lib/palette-active", "command-palette.css"];
+/** The files the page fetches on first use (the palette and the shortcut sheet, the Changes viewer's key dialog, Settings
+    with its Keyboard tab): they may import each other; nothing else may import them statically. */
+const LAZY = [
+  "components/CommandPalette",
+  "components/ShortcutSheet",
+  "lib/palette",
+  "lib/palette-active",
+  "command-palette.css",
+  "components/ChangesKeyDialog",
+  "components/SettingsDialog",
+  "components/KeyboardSettings",
+  "components/KeyboardSettings.css",
+];
 
 function walk(dir: string): string[] {
   const out: string[] = [];
@@ -57,10 +69,9 @@ test("no file outside the palette's own imports its code statically", () => {
   assert.deepEqual(offenders, []);
 });
 
-test("App opens both through import(), so each is a file the browser fetches on first use", () => {
+test("App opens each through import(), so each is a file the browser fetches on first use", () => {
   const dyn = importsOf(join(SRC, "App.tsx")).dynamic.map((s) => lazyStem(s, join(SRC, "App.tsx")));
-  assert.ok(dyn.includes("components/CommandPalette"));
-  assert.ok(dyn.includes("components/ShortcutSheet"));
+  for (const root of ["components/CommandPalette", "components/ShortcutSheet", "components/ChangesKeyDialog", "components/SettingsDialog"]) assert.ok(dyn.includes(root), root);
 });
 
 test("the scan sees a static import when there is one", () => {

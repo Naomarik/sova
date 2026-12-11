@@ -77,7 +77,7 @@ describe("POST /api/sessions/cleanup with action compress", () => {
     assert.equal(read.status, 200, "its rows are read (server/archive-compress/read.test.ts)");
     const draft = await app.request(`/api/sessions/draft?path=${encodeURIComponent(path)}`);
     assert.equal(draft.status, 409, "a route that isn't a read of its rows");
-    assert.deepEqual(await draft.json(), { error: "This chat is compressed, so Sova doesn't open it." });
+    assert.deepEqual(await draft.json(), { error: "This chat is compressed, so Sova only reads it." });
     const [unarchive] = await post("/api/sessions/archive", { path, archived: false });
     assert.equal(unarchive, 409, "no Unarchive");
     const [retitle] = await post("/api/sessions/auto-title", { paths: [path], redo: true });

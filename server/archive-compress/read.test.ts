@@ -174,7 +174,7 @@ for (const kind of ["files", "home"] as const) {
     test("a route that isn't a read still refuses it", async () => {
       const res = await app.request("/api/sessions/auto-title", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ paths: [path], redo: true }) });
       assert.equal(res.status, 409);
-      assert.deepEqual(await res.json(), { error: "This chat is compressed, so Sova doesn't open it." });
+      assert.deepEqual(await res.json(), { error: "This chat is compressed, so Sova only reads it." });
     });
 
     test("an idle copy is swept, and the next read makes it again", async () => {

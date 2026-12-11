@@ -157,8 +157,8 @@ export function compressedAt(path: string): CompressedChat | undefined {
 
 export const isCompressedId = (id: string): boolean => index().byId.has(id);
 
-/** The one refusal for a route that would read a compressed chat (§design.copy-deck/archive-compression). */
-export const COMPRESSED_REFUSAL = "This chat is compressed, so Sova doesn't open it.";
+/** The one refusal for a route that would do more than read a compressed chat (§design.copy-deck/archive-compression). */
+export const COMPRESSED_REFUSAL = "This chat is compressed, so Sova only reads it.";
 
 /** Tests only. */
 export function resetCompressedForTests(): void {

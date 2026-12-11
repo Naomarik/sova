@@ -331,3 +331,32 @@ describe("an act with a big body", () => {
     assert.ok(compressedChats()[id] && !existsSync(packed.path));
   });
 });
+
+describe("a group holding a compressed chat", () => {
+  test("is reordered and relabelled whole; a prompt to it refuses the compressed member as archived and sends nothing", async () => {
+    const { createGroup, assignSession, readGroup } = await import("../session-groups");
+    const packedId = "019a0000-0000-7000-8000-0000000f6001";
+    const plainId = "019a0000-0000-7000-8000-0000000f6002";
+    // An older chat: its group assignment is Sova's (a homed chat keeps its own inside its home, compressed with it).
+    const packed = await archivedChat("files", packedId);
+    await archivedChat("files", plainId);
+    const g = createGroup("Mixed");
+    assert.ok(g.ok);
+    assert.ok(assignSession(packedId, g.group.id).ok && assignSession(plainId, g.group.id).ok);
+    await compress(packed.path);
+    const was = everything();
+    const order = await call("PATCH", `/api/session-groups/${g.group.id}`, { order: [plainId, packedId] });
+    assert.equal(order.status, 200, order.body);
+    const labels = await call("PATCH", `/api/session-groups/${g.group.id}`, { labels: [{ id: packedId, label: "old" }] });
+    assert.equal(labels.status, 200, labels.body);
+    assert.deepEqual(readGroup(g.group.id)?.members?.map((m) => [m.id, m.label ?? null]), [[plainId, null], [packedId, "old"]], "reordered, and its label in the group");
+    const prompt = await call("POST", `/api/session-groups/${g.group.id}/prompt`, { text: "hello", members: [packedId] });
+    assert.equal(prompt.status, 409, prompt.body);
+    assert.deepEqual(JSON.parse(prompt.body).refused.map((r: { id: string; code: string }) => [r.id, r.code]), [[packedId, "archived"]]);
+    assert.ok(compressedChats()[packedId] && !existsSync(packed.path), "still compressed");
+    // Only the group's own record changed.
+    const now = everything();
+    const changed = Object.keys(now).filter((p) => now[p] !== was[p]).concat(Object.keys(was).filter((p) => !(p in now)));
+    for (const p of changed) assert.match(p, /group/i, `${p} changed`);
+  });
+});

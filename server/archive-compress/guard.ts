@@ -33,6 +33,11 @@ const READS = new Set(["/api/transcript", "/api/transcript/tool"]);
     query (`?draft=`), which is checked. Every other body is read whatever its Content-Type says: the routes read
     JSON regardless of the header, and a body that isn't JSON names nothing. */
 const RAW_BODY = new Set(["POST /api/upload"]);
+/** Whole-list acts on a group, whose body lists every member (a compressed one too) and whose route handles each
+    member itself: a reorder or relabel (`order`, `labels`: the group's own record, nothing of a chat) and a prompt to
+    the group (`members`: each member is checked, a compressed one refused as archived, nothing sent). Their bodies
+    are not read for names; their queries are. */
+const GROUP_LISTS = [/^PATCH \/api\/session-groups\/[^/]+$/, /^POST \/api\/session-groups\/[^/]+\/prompt$/];
 /** How deep a body is walked for names (JSON.parse's own nesting is far below anything a route takes). */
 const MAX_DEPTH = 64;
 
@@ -153,7 +158,8 @@ export function compressedGuard(): MiddlewareHandler {
     const named = new Map<string, CompressedChat>();
     for (const values of Object.values(c.req.queries())) compressedNamed(values, named);
     // Every act's body, read as its route would read it: not only one labelled JSON.
-    if (!read && !RAW_BODY.has(`${c.req.method} ${c.req.path}`)) bodyNames(await c.req.raw.clone().text(), named);
+    const route = `${c.req.method} ${c.req.path}`;
+    if (!read && !RAW_BODY.has(route) && !GROUP_LISTS.some((r) => r.test(route))) bodyNames(await c.req.raw.clone().text(), named);
     if (named.size === 0) return next();
     if (!read) return c.json({ error: ARCHIVED_REFUSAL, code: "archived" }, 409);
     // One chat per read (a read names the chat it is about); a read naming two compressed chats reads the first.

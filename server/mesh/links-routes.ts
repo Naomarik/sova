@@ -13,7 +13,7 @@ import { localRequest } from "./proxy";
 
 export interface LinkRouteDeps extends Omit<LinksDeps, "mesh"> {
   /** sova_read_session with `host`, on the host that holds the session (server/overseer.ts). */
-  renderPeerRead(path: string, opts: { from?: string; items?: number; chars?: number }): Promise<PeerLinkRead>;
+  renderPeerRead(path: string, opts: { from?: string; items?: number; chars?: number; offset?: number }): Promise<PeerLinkRead>;
 }
 
 const notFound = (c: Context) => c.json({ error: "Not found" }, 404);
@@ -52,7 +52,9 @@ export function mountLinks(app: Hono, mesh: LinksDeps["mesh"] & Pick<MeshApi, "r
     const from = c.req.query("from");
     const items = intOf(c.req.query("items"));
     const chars = intOf(c.req.query("chars"));
-    return c.json(await deps.renderPeerRead(s.path, { ...(from !== undefined ? { from } : {}), ...(items !== undefined ? { items } : {}), ...(chars !== undefined ? { chars } : {}) }), 200, {
+    const offset = intOf(c.req.query("offset"));
+    const opts = { ...(from !== undefined ? { from } : {}), ...(items !== undefined ? { items } : {}), ...(chars !== undefined ? { chars } : {}), ...(offset !== undefined ? { offset } : {}) };
+    return c.json(await deps.renderPeerRead(s.path, opts), 200, {
       "Cache-Control": "no-store",
     });
   });

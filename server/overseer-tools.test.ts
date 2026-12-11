@@ -224,7 +224,7 @@ describe("bounded, untrusted transcript reads", () => {
   }
 
   test("wrapped as data, thinking dropped, each row ≤1000 chars, total within the budget", () => {
-    const out = renderTranscript(items, { from: "tail", items: 40, chars: 5000, title: "T", id: "x" });
+    const out = renderTranscript(items, { from: "tail", items: 40, chars: 5000, title: "T", id: "x" }).text;
     assert.match(out, /^<<untrusted content from another session: "T" \(x\)/);
     assert.match(out, /<<end of untrusted content>>$/);
     assert.ok(!out.includes("secret thoughts"));
@@ -234,8 +234,8 @@ describe("bounded, untrusted transcript reads", () => {
   });
 
   test("from start keeps the oldest rows; last_user starts at the last user message", () => {
-    assert.ok(renderTranscript(items, { from: "start", items: 2, chars: 12000, title: "T", id: "x" }).includes("USER: ask 0"));
-    const last = renderTranscript(items, { from: "last_user", items: 40, chars: 12000, title: "T", id: "x" });
+    assert.ok(renderTranscript(items, { from: "start", items: 2, chars: 12000, title: "T", id: "x" }).text.includes("USER: ask 0"));
+    const last = renderTranscript(items, { from: "last_user", items: 40, chars: 12000, title: "T", id: "x" }).text;
     assert.ok(last.includes("USER: ask 29") && !last.includes("ask 28"));
   });
 });
@@ -760,7 +760,7 @@ describe("sova_alignment and the transcript's ALIGN rows (§app.overseer/alignme
   });
 
   test("a transcript read shows each changing align call as one ALIGN row, and an exemption", () => {
-    const out = renderTranscript(items, { from: "start", items: 40, chars: 12000, title: "T", id: "x" });
+    const out = renderTranscript(items, { from: "start", items: 40, chars: 12000, title: "T", id: "x" }).text;
     const rows = out.split("\n").filter((l) => l.startsWith("ALIGN: "));
     assert.deepEqual(rows, [
       'ALIGN: al_1 "Export" · aligning · 3 of 3 open · created',

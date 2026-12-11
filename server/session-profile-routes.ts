@@ -22,8 +22,7 @@ import { projectRootOf } from "./project-root";
 import { type PowersHost, type PowersSend, type PowersSendResult, sendInviting, setPowersHost } from "./session-powers";
 import { resolveChoice, singletonHolder, SingletonRefusal, snapshotKey, type ProfileChoice } from "./session-profile";
 import { getSessionSummary, listedSession, listSessions } from "./sessions-index";
-import { rowsOf } from "./transcript";
-import { readBranch } from "./harness/pi/reader";
+import { allRows } from "./transcript-rows";
 import { noteDefaultNotApplied } from "./default-start-notes";
 
 /**
@@ -373,7 +372,8 @@ export const powersHost: PowersHost = {
     const s = await listedSession(id);
     return s ? ((await getSessionSummary(s.path)) ?? s) : null;
   },
-  transcript: async (path) => rowsOf(await readBranch(path)),
+  // The rows the Overseer reads (server/overseer.ts host.transcript): an archived chat's, a compressed one's too.
+  transcript: (path) => allRows(path),
   insight: (path) => getSessionInsight(path),
   held(path) {
     const chat = chatHandle(path);

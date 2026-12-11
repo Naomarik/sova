@@ -19,7 +19,7 @@
 //                                     host's member; records it in the inbox, then delivers.
 //                                     Refusals are 200 {state:"refused"}; 404 unknown link)
 // GET  /api/peer/links/whoami         -> LinkWhoami   (the caller's nodeId as this host knows it)
-// GET  /api/peer/links/read?id=&from=&items=&chars=  -> PeerLinkRead   (the Overseer's
+// GET  /api/peer/links/read?id=&from=&items=&chars=&offset=  -> PeerLinkRead   (the Overseer's
 //                                     sova_read_session with `host`: this host renders the slice with
 //                                     its own parser and redacts it with its own secrets; 404 unknown
 //                                     session)
@@ -218,7 +218,9 @@ export interface LinkWhoami {
 export interface PeerLinkRead {
   /** The rendered, redacted slice, as sova_read_session shows a local one. */
   text: string;
-  /** Item index the slice started at and how many items the branch has, for paging. */
+  /** For paging: the index of the slice's first row among the `total` rows a read can show (the rendered rows,
+      as the slice's "rows a–b of n" header counts them). A read with `offset` starts at it, so a host that
+      answers another `from` predates offset (it reads from row 0). */
   from: number;
   total: number;
   title: string;

@@ -2,7 +2,7 @@ import { createContext, createEffect, createMemo, createSignal, For, onCleanup, 
 import type { AlignDocInfo, AlignQuestionInfo, AlignRowInfo, AlignTriage } from "../../shared/protocol";
 import { stakesChip } from "../lib/align-triage";
 import type { AlignVisualInfo } from "../../shared/protocol";
-import { ALIGN_STATUS_CHIP, alignStatusOf, alignStyleMark, cardSections, isOpenDoc, openCount, openLabel, optionLetter, QUESTION_CHIP, questionStateOf, recommendedOption, visualFence, type AlignCardSection } from "../lib/align";
+import { ALIGN_STATUS_CHIP, alignStatusOf, alignStyleMark, cardSections, footGo, isOpenDoc, openLabel, optionLetter, QUESTION_CHIP, questionStateOf, recommendedOption, visualFence, type AlignCardSection } from "../lib/align";
 import { adversarialReview, planReviewRunning, REVIEW_ABOUT, reviewFoot, reviewLinesOf, reviewPhaseName } from "../lib/align-review";
 import { linksLine, questionLinks, waitsOn, waitsOnMarker, type AlignLinkTarget, type AlignWaitingQuestion } from "../lib/align-links";
 import { placeHelpCard } from "../lib/help-popover";
@@ -34,6 +34,8 @@ export interface AlignAnswer {
   /** Why "Go With Recommendations" can't send now, else null. */
   goBlocked(): string | null;
   goWithRecommendations(doc: string): void;
+  /** "Begin", once nothing is left to answer: sends the go-ahead alone, under goBlocked's same blocks. */
+  goAhead(doc: string): void;
   /**
    * Adversarial review is on in this chat (§chat.alignment-review/card): its own flag, as its runtime
    * started with it (the hello's `alignReview`), so the foot offers Review Plan / Review Implementation
@@ -151,7 +153,9 @@ export function AlignDocCard(props: { doc: AlignDocInfo; line?: string }) {
   /** This card is its alignment's newest revision, in a chat that takes answers. */
   const newest = () => !!ctx?.on() && ctx.current(props.doc.id)?.rev === props.doc.rev;
   /** Answerable: newest, open, with a question open. */
-  const answer = () => (newest() && isOpenDoc(props.doc) && openCount(props.doc) > 0 ? ctx : null);
+  const answer = () => (footGo(props.doc, newest()) === "recommendations" ? ctx : null);
+  /** Ready to begin: newest, nothing left to answer, building not started. */
+  const begin = () => (footGo(props.doc, newest()) === "begin" ? ctx : null);
   const reviewOn = useReviewOn();
   /** With adversarial review on in this chat: what the foot offers for review (a button, or the phase's verdict line). */
   const review = () => (newest() && reviewOn() ? reviewFoot(props.doc) : null);
@@ -164,7 +168,7 @@ export function AlignDocCard(props: { doc: AlignDocInfo; line?: string }) {
     return r?.kind === "line" ? r.text : null;
   };
   const reviewBlocked = () => ctx?.reviewBlocked?.() ?? null;
-  const goBlocked = () => answer()?.goBlocked() ?? null;
+  const goBlocked = () => (answer() ?? begin())?.goBlocked() ?? null;
   /** The plan review is running on this alignment's newest revision (or with no context to tell):
       the review may still change anything, so the card holds to its header and one status line. */
   const planHeld = () => {
@@ -212,7 +216,7 @@ export function AlignDocCard(props: { doc: AlignDocInfo; line?: string }) {
         }
       >
         <AlignDocBody doc={props.doc} answer={answer()} />
-        <Show when={answer() || review()}>
+        <Show when={answer() || begin() || review()}>
           <div class="card-foot align-doc-foot">
             <Show when={answer()}>
               {(a) => (
@@ -233,6 +237,25 @@ export function AlignDocCard(props: { doc: AlignDocInfo; line?: string }) {
                 </>
               )}
             </Show>
+            <Show when={begin()}>
+              {(a) => (
+                <>
+                  <button
+                    type="button"
+                    class="button button-sm"
+                    aria-disabled={goBlocked() ? "true" : undefined}
+                    aria-describedby={hintId}
+                    title={goBlocked() ?? undefined}
+                    onClick={() => !goBlocked() && a().goAhead(props.doc.id)}
+                  >
+                    Begin
+                  </button>
+                  <span class="align-doc-foot-hint" id={hintId}>
+                    {goBlocked() ?? "Or type what to change below."}
+                  </span>
+                </>
+              )}
+            </Show>
             {/* Adversarial review (§chat.alignment-review/card): its phase's button while that phase
                 is missing or skipped, else its verdict line; a click only sends a message. */}
             <Show when={reviewButton()}>
@@ -249,7 +272,8 @@ export function AlignDocCard(props: { doc: AlignDocInfo; line?: string }) {
               )}
             </Show>
             <Show when={reviewVerdict()}>{(text) => <span class="align-doc-foot-hint align-review-verdict">{text()}</span>}</Show>
-            <Show when={reviewButton() && !answer() && reviewBlocked()}>
+            {/* Beside Begin, only a reason Begin's own hint doesn't already say (no reviewer). */}
+            <Show when={reviewButton() && !answer() && reviewBlocked() && reviewBlocked() !== goBlocked()}>
               <span class="align-doc-foot-hint">{reviewBlocked()}</span>
             </Show>
             {/* What a review is, on its own line under the button. */}

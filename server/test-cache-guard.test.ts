@@ -78,15 +78,15 @@ describe("the settings tests see: one list, covering every switch they read", ()
    *  here must not pass; a new one must be decided (TEST_SWITCHES in scripts/test-env.mjs, or here). */
   const HELD: Record<string, string> = {
     // Debug output only: a run with them set behaves the same.
-    POOL_TEST_LOG: "debug log", SOVA_REPLAY_DEBUG: "debug log", SOVA_AUTOTITLE_TRACE: "debug log", SOVA_STALL_RECORDER: "debug log", SOVA_STALL_STACKS: "debug log", SOVA_INSPECT_BWRAP: "debug log",
+    POOL_TEST_LOG: "debug log", SOVA_REPLAY_DEBUG: "debug log", SOVA_AUTOTITLE_TRACE: "debug log", SOVA_STALL_RECORDER: "debug log", SOVA_STALL_STACKS: "debug log", SOVA_INSPECT_BWRAP: "debug log", SOVA_AGY_TRACE: "debug log",
     // Production knobs of the code under test: tests get the defaults (a shell's value must not reach them).
-    SOVA_SCHEDULE_SPEED: "production knob", SOVA_SCHEDULE_TICK_MS: "production knob", SOVA_CHAT_TEST_ACT_DELAY_AT: "trial-only knob, set by the trial itself", SOVA_CHAT_TEST_ACT_DELAY_MS: "trial-only knob, set by the trial itself",
+    SOVA_SCHEDULE_SPEED: "production knob", SOVA_SCHEDULE_TICK_MS: "production knob", SOVA_CHAT_TEST_ACT_DELAY_AT: "trial-only knob, set by the trial itself", SOVA_CHAT_TEST_ACT_DELAY_MS: "trial-only knob, set by the trial itself", SOVA_CHAT_TEST_CUT_LINK_AT: "trial-only knob, set by the trial itself", SOVA_CHAT_TEST_AWAY_MS: "trial-only knob, set by the trial itself",
     SOVA_TRANSPORT_KILL_AT: "lab-only knob (a transport's kill-at-step): a shell's value must never reach a test", SOVA_TRANSPORT_PAUSE_AT: "lab-only knob (a transport's pause-at-step): a shell's value must never reach a test",
-    SOVA_LINK_OFFER_TTL_MS: "production knob", SOVA_SHELL_OUTPUT_MAX_BYTES: "production knob (a hermetic copy sets its own, startHermeticServer env)", SOVA_BATON_UPLOADS_FREE_MB: "production knob", SOVA_VOICE_DIR: "production knob", SOVA_VOICE_IMPORT_DIRS: "production knob", SOVA_VOICE_MODEL: "production knob", SOVA_VOICE_PATH: "production knob",
+    SOVA_LINK_OFFER_TTL_MS: "production knob", SOVA_LIST_SCAN_WORKERS: "production knob (a test sizes the list's read pool with configureScanPool)", SOVA_SHELL_OUTPUT_MAX_BYTES: "production knob (a hermetic copy sets its own, startHermeticServer env)", SOVA_BATON_UPLOADS_FREE_MB: "production knob", SOVA_VOICE_DIR: "production knob", SOVA_VOICE_IMPORT_DIRS: "production knob", SOVA_VOICE_MODEL: "production knob", SOVA_VOICE_PATH: "production knob",
     GIT_ATTR_GLOBAL: "git's own, scrubbed", GIT_ATTR_SOURCE: "git's own, scrubbed", GIT_ATTR_SYSTEM: "git's own, scrubbed", GIT_CONFIG_PARAMETERS: "git's own, scrubbed", GIT_REPLACE_REF_BASE: "git's own, scrubbed", GIT_SHALLOW_FILE: "git's own, scrubbed",
     POSIXLY_CORRECT: "a shell setting, not a test switch", HTTP_PROXY: "the sandbox's proxy: never a test's", HTTPS_PROXY: "the sandbox's proxy: never a test's",
     // Given by the engine under test to the processes it starts, never by the runner.
-    SOVA_PORT_ADMIN: "engine-provided", SOVA_PORT_HTTP: "engine-provided", SOVA_PORT_NREPL: "engine-provided", SOVA_PORT_REPL_NREPL: "engine-provided", SOVA_PORT_SVC_TCP: "engine-provided", SOVA_PORT_TCP: "engine-provided",
+    SOVA_PORT_ADMIN: "engine-provided", SOVA_PORT_HTTP: "engine-provided", SOVA_PORT_NREPL: "engine-provided", SOVA_PORT_REPL_NREPL: "engine-provided", SOVA_PORT_SVC_TCP: "engine-provided", SOVA_PORT_TCP: "engine-provided", SOVA_REGENERATE_PATHS: "merge-queue-provided (a run gives it to the regenerate command)",
     // Standalone tools' own settings (scripts the tests import pieces of, never set by a run).
     ACCESS_TTL_S: "mesh-lab mock server", HTTP_PORT: "mesh-lab mock server", MOCK_HOST: "mesh-lab mock server", MOCK_TOKEN_URL: "mesh-lab mock server", TLS_CERT: "mesh-lab mock server", TLS_KEY: "mesh-lab mock server",
     SEARCH_AB_COPY: "bench tool", SEARCH_AB_PRIVATE: "bench tool", USAGE_HELPER_MAIN: "set by the helper's launcher",

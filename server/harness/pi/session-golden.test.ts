@@ -57,7 +57,8 @@ function contextAbove(dir: string): string | null {
   }
 }
 // A fixed length, not tmpdir(): the goldens' token estimate counts this path's length, so it must not move with
-// TMPDIR. /tmp first; where /tmp is not writable, /dev/shm with a shorter prefix, so the root is as long.
+// TMPDIR. /tmp first; where /tmp is not writable, /dev/shm with a shorter prefix, so the root is as long. Measured
+// at the folder's resolved spelling, the one the root has (macOS: /tmp is /private/tmp, so its prefix is shorter).
 const ROOT_LENGTH = "/tmp/sova-session-golden-".length;
 function goldenRoot(): string {
   const tried: string[] = [];
@@ -68,7 +69,8 @@ function goldenRoot(): string {
       continue;
     }
     try {
-      return realpathSync(mkdtempSync(`${base}/${"sova-session-golden-".slice(0, ROOT_LENGTH - base.length - 1)}`));
+      const real = realpathSync(base);
+      return realpathSync(mkdtempSync(`${real}/${"sova-session-golden-".slice(0, ROOT_LENGTH - real.length - 1)}`));
     } catch {
       tried.push(`${base} (not writable)`);
     }

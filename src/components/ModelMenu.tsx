@@ -2,11 +2,10 @@ import { createEffect, createMemo, createSignal, For, on, onMount, Show, type Ac
 import type { ModelInfo } from "../../shared/protocol";
 import { loadModelPolicy, usableModels } from "../lib/model-policy";
 import { loadModels, modelList, toggleFavorite } from "../lib/models";
-import { initialActive, modelCount, modelKey, onlyProvider, pickerGroups, providerKey, type PickerItem, type PickerStep } from "../lib/model-picker";
+import { initialActive, modelCount, modelKey, onlyProvider, pickerGroups, pickerModelName, providerKey, providerLabel, type PickerItem, type PickerStep } from "../lib/model-picker";
 import { useHostScope } from "../lib/host-scope";
 import { usePaneId } from "../lib/pane-scope";
 import { announce } from "../lib/ui-state";
-import { claudeModelName } from "../lib/format";
 import { Banner, Icon } from "./ui";
 
 /** What the chat view exposes so the header can show and change its model. */
@@ -18,6 +17,10 @@ export interface ModelControl {
   /** Why changing is blocked right now (agent running, composer disabled), else null. */
   blocked: Accessor<{ title: string; body?: string } | null>;
   choose(ref: string): void;
+  /** The model can't be changed now (an Antigravity chat with messages): its row opens only the reason, no list. */
+  locked?: Accessor<boolean>;
+  /** Whether a model may be offered here at all (a chat with messages isn't offered a model it can't move to). */
+  offers?: (ref: string) => boolean;
 }
 
 const domSafe = (s: string) => s.replace(/[^a-zA-Z0-9_-]/g, "-");
@@ -81,7 +84,7 @@ export function ModelPicker(props: {
     }
   };
 
-  const usable = createMemo(() => usableModels(models() ?? [], host()));
+  const usable = createMemo(() => usableModels(models() ?? [], host()).filter((m) => props.control.offers?.(m.ref) ?? true));
   /** With exactly one provider to choose from, there is no Providers step. */
   const only = createMemo(() => onlyProvider(usable()));
   /** The step on screen: Providers, unless there's only one provider to open. */
@@ -266,9 +269,10 @@ export function ModelPicker(props: {
         onClick={() => choose(p.item.model.ref)}
       >
         <Icon name="check" small class="model-option-check" />
-        {/* A Claude model: its catalog name, then its id (§app.claude-code-provider/model-names). */}
+        {/* A Claude model: its catalog name, then its id (§app.claude-code-provider/model-names); an Antigravity
+            model: agy's own name, then its id. */}
         <span class="model-option-id">
-          <Show when={claudeModelName(p.item.model.ref)} fallback={p.item.model.id}>
+          <Show when={pickerModelName(p.item.model)} fallback={p.item.model.id}>
             {(name) => (
               <>
                 <span class="model-option-name">{name()}</span> <span class="model-option-subid">{p.item.model.id}</span>
@@ -283,7 +287,7 @@ export function ModelPicker(props: {
           </span>
         </Show>
         <Show when={p.item.caption}>
-          <span class="model-option-provider">{p.item.model.provider}</span>
+          <span class="model-option-provider">{providerLabel(p.item.model.provider)}</span>
         </Show>
       </div>
       <button
@@ -320,7 +324,7 @@ export function ModelPicker(props: {
         onClick={() => openProvider(p.item.provider)}
       >
         <Icon name="check" small class="model-option-check" />
-        <span class="model-option-id">{p.item.provider}</span>
+        <span class="model-option-id">{providerLabel(p.item.provider)}</span>
         <span class="model-option-count">{modelCount(p.item.count)}</span>
         <Icon name="chevron-right" small class="model-option-chevron" />
       </div>
@@ -339,7 +343,7 @@ export function ModelPicker(props: {
           <Icon name="chevron-left" small />
           Back
         </button>
-        <Show when={viewProvider()}>{(p) => <span class="model-menu-head-title">{p()}</span>}</Show>
+        <Show when={viewProvider()}>{(p) => <span class="model-menu-head-title">{providerLabel(p())}</span>}</Show>
       </div>
       <div class="model-menu-search">
         <div class="search">
@@ -349,8 +353,8 @@ export function ModelPicker(props: {
             class="input"
             type="text"
             role="combobox"
-            aria-label={viewProvider() ? `Search ${viewProvider()}` : "Search models"}
-            placeholder={viewProvider() ? `Search ${viewProvider()}` : "Search models"}
+            aria-label={viewProvider() ? `Search ${providerLabel(viewProvider()!)}` : "Search models"}
+            placeholder={viewProvider() ? `Search ${providerLabel(viewProvider()!)}` : "Search models"}
             autocomplete="off"
             spellcheck={false}
             aria-expanded="true"
@@ -401,7 +405,7 @@ export function ModelPicker(props: {
         class="model-menu-list"
         id={paneId("model-listbox")}
         role="listbox"
-        aria-label={viewProvider() ? `${viewProvider()} models` : "Models"}
+        aria-label={viewProvider() ? `${providerLabel(viewProvider()!)} models` : "Models"}
         tabindex="-1"
         aria-activedescendant={activeItem() ? optionId(activeItem()!) : undefined}
         aria-busy={loading() && !models() ? "true" : undefined}

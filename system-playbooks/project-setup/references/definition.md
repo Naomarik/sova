@@ -71,6 +71,7 @@ takes effect on its own landing (the run says "This branch changed its own rules
 | `push` | `true` / `false`: push the target to `origin` after each landing; default: push when an `origin` exists |
 | `checks` | 1 to 30 checks in run order, at least one not `optional`; or `"none"` (the project has no automated tests: every landing reads "No checks declared"). Absent: the queue falls back to `test.run` with its `requires`; with no `test` either, the project isn't served |
 | `install` | `{run, inputs, timeout?}`: run in the merge copy only when a branch changes one of `inputs` (the lockfiles); make it offline/frozen (`pnpm install --frozen-lockfile --offline`, `npm ci --offline`, `bundle install --local`, `poetry install --no-root --sync`, `cargo fetch --locked --offline`). `inputs` must exist; `timeout` default 120, at most 1800 |
+| `regenerate` | `{paths, run, timeout?}`: the files the project regenerates rather than writes by hand, and the one command that rebuilds them. Optional; absent, every conflict goes to the merge thread as today. Read from the target's definition only, never the branch's. `paths`: 1 to 50 globs as in `rules`; `run`: an argv with the same templates as `install`, run at the merge copy's root; `timeout` default 120, at most 1800. When a landing's merge conflicts **only** in files matching `paths` (spec drafts aside), the queue takes the target's side of those files, finishes the merge, runs `setup` and the install as any run does (so the command sees the branch's dependencies), then runs `run` with the conflicted paths appended as arguments and listed in `$SOVA_REGENERATE_PATHS` (one per line). It keeps the result only when the command exits 0, nothing is left unmerged and nothing outside `paths` changed since setup and the install; the merge commit holds every declared file as built (one setup or the install rebuilt too included), and the run goes on to the checks with a step "Regenerate conflicted files" and a landing note. Anything else (one hand-written file among the conflicted ones, a failure, a timeout, a change outside `paths`) takes the usual conflict path, with the step's log on the run. Refused: a glob that matches an `install` input (a lockfile is never regenerated: the install runs offline) or `.sova/project.json`. A trial runs `setup` and the install, then the command on the up-to-date copy with every tracked file that matches `paths`: it must exit 0 and change nothing, and the declared files as built must be the committed ones (a file a codegen postinstall rebuilds differently fails it) |
 | `review` | a review kit's folder (relative; holds `PLAYBOOK.md`): a read-only reviewer chat reads each branch with it, beside the checks. Absent: no review step |
 | `land` | `"local"` (default: the target fast-forwards to the tested commit), `"github-pr"`, `"gitlab-mr"` or `"push-branch"`. A choice saved on this computer wins over it. **Releases need `local`** |
 | `request` | the request kit's folder: how a pull/merge request's title and body are written. Only with a request `land` |
@@ -79,9 +80,10 @@ takes effect on its own landing (the run says "This branch changed its own rules
 | `reviewFixes` | `true` / `false`, only with `review`. Absent or `false`: the reviewer only reads. `true`: it may fix its blocking findings itself (a shell and edit tools, its own sandbox on, in a folder of its own at the branch's commit); its commit goes on the branch and is checked by the merge thread like a chat's fix, then the checks run again. Read from the target's definition only. The review kit's own `PLAYBOOK.md` frontmatter may declare `model`, `thinking`, `passes` (1–3), `time-limit` (minutes, 1–120) and `tools: shell`. |
 | `remote` | the remote's name the queue fetches from and pushes to (and opens requests on); default `origin`. A project with no remote of that name lands locally and never pushes |
 | `rules` | folder rules, at most 100: `{paths, check, select?, why}` each. When a branch changes a path matching one of `paths` (globs from the repository root: `**` any depth, `*` within a folder, `?` one character), Sova adds the check `check` (a `checks` id) to the run, with `select` appended to its command, and shows it as Triggered with `why` and the matched paths. Needs `checks` to be a list. A rule naming an undeclared check, or a `needsSelect` check without `select`, is refused. Rules hitting one check join into one run (their selections joined; a rule with no `select` runs it whole), except a `perSelector` check, which runs once per selection. The merge thread may add checks on top, never remove one |
+| `scan` | `"names-and-secrets"`, `"secrets-only"` or `"off"`: the project's "Scan for private names and secrets" before every push and request. Absent: names and secrets. A choice saved on this computer wins over it. Write it only when the user asked for it in this chat; never propose a lower one |
 | `squash` | `true` / `false`, with `land` `"local"`: `true` lands each branch as one commit on the target (its message the branch's name and commit subjects) instead of a merge commit; the checks run on exactly that commit. Default `false` |
 
-**A check**: `{id, label?, run, timeout?, rerun?, requires?, optional?, needsSelect?, perSelector?, cwd?, env?, report?, rerunTest?}`.
+**A check**: `{id, label?, run, timeout?, rerun?, requires?, optional?, needsSelect?, perSelector?, leakScan?, cwd?, env?, report?, rerunTest?}`.
 - `id`: a name, unique among the checks (and among the release's own).
 - `label`: what the queue shows, 1–60 characters, default the id.
 - `run`: an argv. Templates: the definition's own (`${checkout}` is the merge copy, `${main}` the main
@@ -103,6 +105,10 @@ takes effect on its own landing (the run says "This branch changed its own rules
   `{"skipped": "<why>"}` in `$SOVA_OUT`. A check that exits 2 with no selection fails every trial.
 - `perSelector` (`true`): it takes one selection per run (one slow group): folder rules hitting it with
   different selections run it once per selection, not once with them joined.
+- `leakScan` (`true`): the project's own leak check (a scan for secrets or private names); it is left
+  out of the checks, never shown as Skipped, while the project's scan for private names and secrets is
+  off. Every check is told the setting in `$SOVA_LEAK_SCAN` (`names-and-secrets`, `secrets-only`,
+  `off`); a leak check follows it (on secrets only, it matches no names).
 - `needsSelect` (`true`): a pick of it (and a folder rule naming it) must name its selection; the merge thread's pick without one
   (`merge.extend` with no `select`) is refused. A trial still runs it with none, as above.
 - `cwd`: the folder it runs in, relative to the repository root (one package of a multi-package
@@ -162,6 +168,20 @@ request:
   ],
   "install": {"run": ["uv", "sync", "--frozen", "--offline"], "inputs": ["uv.lock", "pyproject.toml"], "timeout": 600},
   "land": "github-pr"
+}
+```
+
+A project whose generated API client and schema docs conflict whenever two branches touch the API, rebuilt by one
+script of its own (`.sova/bin/regenerate`: offline, from the sources and the installed packages, writing only the
+files it is given):
+
+```json
+"merge": {
+  "checks": [
+    {"id": "unit", "label": "Unit tests", "run": ["npx", "vitest", "run"], "timeout": 900, "rerun": true}
+  ],
+  "install": {"run": ["npm", "ci", "--offline", "--no-audit"], "inputs": ["package-lock.json"], "timeout": 600},
+  "regenerate": {"paths": ["src/api/generated/**", "docs/api/schema.md"], "run": [".sova/bin/regenerate"], "timeout": 300}
 }
 ```
 

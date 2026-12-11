@@ -30,10 +30,10 @@ const REMOTE_DISCOVER_EVENT = "remote:discover";
 /** How many changed files the reply lists by name. */
 const LIST_FILES = 40;
 
-/** The worked example: in today's description; in the Slim tools `fold` form only in a coverage refusal. */
+/** The worked example: in the long description (no slim-tools flag: a worker, the pi terminal); in a main chat's `fold` form only in a coverage refusal. */
 export const SHOW_CHANGES_EXAMPLE = `Example: {"scope": "worktree", "title": "Rate limits on the export API", "steps": [{"title": "Token bucket", "why": "one limiter shared by every route", "hunks": [{"path": "server/limit.ts"}]}, {"title": "Apply it to /export", "hunks": [{"path": "server/routes.ts", "newStart": 120}, {"path": "server/routes.test.ts"}]}]}`;
 
-/** The Slim tools `fold` description: today's, less the worked example. */
+/** A main chat's `fold` description (the slim-tools flag): the long one, less the worked example. */
 export const SHOW_CHANGES_FOLD_DESCRIPTION = `Open Sova's changes viewer for the user on git changes: a file tree, the change as numbered steps, one diff at a time. Read-only.
 
 When the diff has more than one hunk, every hunk must be in exactly one step, or the call is refused, opening nothing, with the hunks still to place. Read the diff first with plain \`git diff\` (for a branch, \`git diff master...<branch>\`, three dots) or \`git show\` (default context, never -U0): a hunk's numbers are in its @@ -a,b +c,d @@ header.`;
@@ -47,7 +47,7 @@ export const SHOW_CHANGES_GUIDELINES = [
 	"show_changes shows only git changes in this session's checkout or its tracked worktrees. If the change is anywhere else or not in git yet, write it into a tracked worktree as uncommitted edits first (the worktree tool can create one), or tell the user there is no diff to show; never show a different change instead.",
 ];
 
-/** The Slim tools `fold` guidelines: the same two, the second in fewer words. */
+/** A main chat's `fold` guidelines: the same two, the second in fewer words. */
 export const SHOW_CHANGES_FOLD_GUIDELINES = [
 	SHOW_CHANGES_GUIDELINES[0]!,
 	"show_changes shows only git changes in this session's checkout or its tracked worktrees: put a change made anywhere else, or not in git yet, into a tracked worktree as uncommitted edits first, or tell the user there is no diff to show; never show a different change instead.",
@@ -85,7 +85,7 @@ export const SHOW_CHANGES_PARAMETERS = Type.Object(
 	{ additionalProperties: false },
 );
 
-/** The Slim tools `fold` parameters: what the description and guidelines say (the folders it opens, when steps are
+/** A main chat's `fold` parameters: what the description and guidelines say (the folders it opens, when steps are
     required) left out of the fields. */
 export const SHOW_CHANGES_FOLD_PARAMETERS = {
 	...SHOW_CHANGES_PARAMETERS,
@@ -191,8 +191,9 @@ export default function showChanges(pi: ExtensionAPI, options: ShowChangesOption
 	pi.events?.on(REMOTE_SESSION_EVENT, () => {
 		remote = true;
 	});
-	// The Slim tools setting (../mode/slim-tools.ts): `fold` declares the tool without its worked example, which a
-	// coverage refusal then carries. Read from session_start on; every other value keeps today's tool.
+	// The slim-tools flag (../mode/slim-tools.ts), which Sova sets on every main chat it hosts: `fold` declares the tool
+	// without its worked example, which a coverage refusal then carries. Read from session_start on; without it (a
+	// worker, the pi terminal) the long tool stays.
 	let fold = false;
 	if (typeof pi.registerFlag === "function") registerSlimToolsFlag(pi);
 	pi.on("session_start", async () => {

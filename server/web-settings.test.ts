@@ -2,7 +2,7 @@
 // Uses a throwaway PI_CODING_AGENT_DIR in the OS temp dir; ~/.pi is never read or written.
 //
 // Sova's own settings store (server/web-settings.ts): Settings → Alignment's adversarial review switch
-// (`alignment.review`, and its one-time reviewer seeding) and Settings → Experimental's switches: none today.
+// (`alignment.review`, and its one-time reviewer seeding) and Settings → Experimental's switches: Antigravity (Google).
 // Review used to be Experimental's `adversarialReview`: a file with only that key reads it, and the first write
 // migrates it, once. The Claude Code provider and "Sova runs chat modes" (`sovaModes`) used to be switches and
 // are always on now, so an old file's `claudeCodeProvider` or `sovaModes` (false included) must be ignored —
@@ -27,10 +27,10 @@ const put = (text: string) => {
   writeFileSync(FILE, text);
 };
 const stored = () => JSON.parse(readFileSync(FILE, "utf8"));
-// "Nothing switched on" by the user: the defaults (Experimental's one setting, Slim tools, off).
+// "Nothing switched on" by the user: the defaults (Experimental's one switch, Antigravity, off).
 const STORAGE_ON = { chatHomes: true, autoCompress: true };
-const NOTHING_ON = { experimental: { slimTools: "off" }, alignment: { review: false }, storage: STORAGE_ON };
-const REVIEW_ON = { experimental: { slimTools: "off" }, alignment: { review: true }, storage: STORAGE_ON };
+const NOTHING_ON = { experimental: { antigravity: false }, alignment: { review: false }, storage: STORAGE_ON };
+const REVIEW_ON = { experimental: { antigravity: false }, alignment: { review: true }, storage: STORAGE_ON };
 
 test("a missing file reads as nothing switched on", () => {
   rmSync(FILE, { force: true });
@@ -112,6 +112,20 @@ test("a request naming the retired sovaModes switch, any value, is accepted and 
   }
   rmSync(FILE, { force: true });
   writeWebSettings({ experimental: { sovaModes: false } });
+  assert.deepEqual(stored().experimental, {}, "never written into a new file");
+});
+
+// ── Slim tools, retired: every main chat gets them; an old setting is neither read nor written ──
+
+test("a request naming the retired slimTools setting, any value, is accepted and writes nothing of it; a stored one is kept as it was", () => {
+  put('{"version":1,"experimental":{"slimTools":"fold","other":7},"alignment":{"review":true}}');
+  assert.deepEqual(readWebSettings(), REVIEW_ON, "a stored value is not read");
+  for (const value of ["off", "fold", "turbo", true, 7]) {
+    assert.deepEqual(writeWebSettings({ experimental: { slimTools: value } }), REVIEW_ON, `an older page's ${JSON.stringify(value)} gets a normal answer`);
+    assert.deepEqual(stored().experimental, { slimTools: "fold", other: 7 }, "the old value is left as it was, never rewritten");
+  }
+  rmSync(FILE, { force: true });
+  writeWebSettings({ experimental: { slimTools: "off" } });
   assert.deepEqual(stored().experimental, {}, "never written into a new file");
 });
 
@@ -212,4 +226,17 @@ test("the storage switches: on unless stored false; a write takes only booleans 
   assert.deepEqual(writeWebSettings({ storage: { chatHomes: "no" } }), { error: "Expected storage.chatHomes to be a boolean" });
   assert.equal("error" in writeWebSettings({ storage: [] }), true);
   assert.deepEqual(readWebSettings().storage, { chatHomes: false, autoCompress: false });
+});
+
+test("Antigravity (Google): off unless stored true; a write takes only a boolean and leaves the file's other keys as they were", () => {
+  rmSync(FILE, { force: true });
+  assert.equal(readWebSettings().experimental.antigravity, false);
+  for (const value of ["yes", 1, null]) assert.deepEqual(writeWebSettings({ experimental: { antigravity: value } }), { error: "Expected experimental.antigravity to be a boolean" });
+  put('{"version":1,"experimental":{"slimTools":"fold"}}');
+  assert.deepEqual((writeWebSettings({ experimental: { antigravity: true } }) as WebSettings).experimental, { antigravity: true });
+  assert.deepEqual(stored().experimental, { slimTools: "fold", antigravity: true }, "a retired key stored earlier is left as it was");
+  assert.equal(readWebSettings().experimental.antigravity, true);
+  put('{"version":1,"experimental":{"antigravity":"true"}}');
+  assert.equal(readWebSettings().experimental.antigravity, false, "only a stored true turns it on");
+  assert.deepEqual((writeWebSettings({ experimental: { antigravity: false } }) as WebSettings).experimental, { antigravity: false });
 });

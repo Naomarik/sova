@@ -1354,13 +1354,15 @@
       "server/project-overseer.ts",
       "server/project-overseer-unread.integration.test.ts",
       "server/chat-actions.test.ts",
-      "server/state-stores.test.ts"
+      "server/state-stores.test.ts",
+      "server/session-scan.ts",
+      "src/lib/signals.test.ts"
     ],
     "requires": [],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T01:51Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+      "by": "user",
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§app.overseer/sent-marker": {
@@ -1461,9 +1463,9 @@
       "§app.overseer/seen"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-01T21:25Z",
-      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
+      "by": "user",
+      "at": "2026-12-08T05:29Z",
+      "source": "pi-session:2336cfe9-1781-4aaf-9e21-56d6c36df1d5#40f01816"
     }
   },
   "§app.overseer/sessions-in-play": {

@@ -95,6 +95,14 @@ test("each role gets its own branch action, never the other's", () => {
   assert.equal(a[3], "fork");
 });
 
+test("a chat that can't go back in its conversation (Antigravity) is offered no Rewind, Regenerate or Fork at all", () => {
+  const none = { editFrom: false, fork: false };
+  assert.deepEqual(actionsFor("user", { copyable: true, caps: none }), ["copy", "share"]);
+  assert.deepEqual(actionsFor("assistant", { copyable: true, caps: none }), ["copy", "share"]);
+  assert.deepEqual(actionsFor("assistant", { copyable: false, caps: { editFrom: true, fork: false } }), ["share", "regenerate"]);
+  assert.deepEqual(actionsFor("assistant", { copyable: true, caps: { editFrom: true, fork: true } }), ["copy", "share", "regenerate", "fork"]);
+});
+
 test("an images-only message keeps Share and Rewind but offers no Copy", () => {
   const [strip] = messageStrips([user("u1", "", 2)]);
   assert.equal(copyable(strip!), false);

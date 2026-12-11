@@ -690,11 +690,13 @@ is on an older host, and it maximizes inside its own iframe instead.
 
 ## §app.extensions/row-chips — Chips on a session row
 
-Line 3 of a row in the sessions pane (§app.session-list/anatomy) is a place that Sova's own badge
-and extensions both add to. Sova's merge-readiness badge (§chat.worktrees/readiness) is the place's
-built-in: Sova draws it through the place, in the same spot, with the same words, title and markup
-as before. The chips that extensions add come after it, then the model. With no extension that
-adds to rows, every row is exactly the row it was, and the pane asks nothing.
+Line 3 of a row in the sessions pane, its facts line (§app.session-list/content-rules "Row line
+3"; line 2 while the row has no summary), is a place that Sova's own badge and extensions both add
+to. Sova's merge-readiness badge (§chat.worktrees/readiness), which now only ever says `restart
+pending`, is the place's built-in: Sova draws it through the place, after the row's worktree and
+branch marks and its other facts, with the same title and markup as before. The chips that extensions add come after it, last on the line; the row shows no
+model. A row with no other fact and no chip has no line 3. With no extension that adds to rows,
+every row is exactly the row it was, and the pane asks nothing.
 
 - **Declaring one.** Since `ext-contract-v1.16`, a manifest entry may name `"row"` in its
   `screens`. `GET /api/extensions` then lists `row` in that entry's `offers.screens`.
@@ -711,13 +713,17 @@ adds to rows, every row is exactly the row it was, and the pane asks nothing.
   spaces and plain punctuation), a `tone` (`ok`, `warn`, `error`, `info` or `muted`), and an
   optional `title` of at most 120 plain characters. A row chip does nothing when pressed, because
   the row is the link to its session: a chip with an `href` or an `action` is dropped. A chip whose
-  label is one of Sova's own words on a row is dropped too, with case ignored: `TUI`, `Draft`,
-  `restart pending`, `{n} follow-up` or `{n} follow-ups`, `{n} of {m}` (the merged count rows used to show), the
+  label is one of Sova's own words on a row is dropped too, with case ignored (`replying` is no
+  longer one: a row's time never says it): `TUI`, `Draft`,
+  `job running`, `Compressed`, the time that leads the line (`just now`, `yesterday`, `{n}m ago`,
+  `{n}h ago`, `{n}d ago`, a date such as `Mar 4` or `Dec 14, 2025`), `{n} topic` or `{n} topics` (the count a row with no summary used to show, which a connected host on an older version still draws), `restart pending`, `{n} follow-up` or `{n} follow-ups` (the count rows used to show, which a
+  connected host on an older version still draws), `{n} of {m}` (the merged count rows used to show), the
   branch status's words as a figure, any number then the words, built from the one word table the
   status and the chat's worktrees control read (§chat.composer/worktrees-control), one and many:
   `{n} needs you`, `{n} need you`, `{n} needs a fix`, `{n} need a fix`, `{n} ready`, `{n} checking`,
   `{n} queued`, `{n} worktree`, `{n} worktrees` (`1 needs you`, `2 ready`, `3 worktrees`), the
-  worktree state words (`merged`, `stale`, `in progress`, `ready to land`, `done`, `not marked done`,
+  landed mark's and the control's `{n} landed` (`8 landed`), the
+  worktree state words (`landed`, `merged`, `stale`, `in progress`, `ready to land`, `done`, `not marked done`,
   `removed`, and the retired `blocked`, `ready to merge` and `waiting for your OK`, still dropped), and the host mark's state words (`read only`, `display may be wrong`, `update
   needed`, `down`, `refused`, `hidden`, §mesh.compatibility/marks). Other keys are ignored.
 - **How many.** One chip from each extension on a row, and at most 2 on a row, from the extensions

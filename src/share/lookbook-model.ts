@@ -140,9 +140,15 @@ export function stepDesign(lb: SessionShareLookbook, label: string, by: -1 | 1):
   return lb.designs[(((i < 0 ? 0 : i) + by) % n + n) % n] ?? null;
 }
 
-/** A version's name in the picker: "Version 2 · Nov 3, 2:06 PM". */
-export function versionOption(v: { n: number; at: string }): string {
+/**
+ * A version's name in the picker: "Version 2 · Nov 3, 2:06 PM", worded the same in every browser
+ * (put together from the date's parts: Safari's and macOS's own wording is "Nov 3 at 2:06 PM").
+ * `timeZone`: the viewer's own unless given (tests).
+ */
+export function versionOption(v: { n: number; at: string }, timeZone?: string): string {
   const t = new Date(v.at);
-  const when = Number.isNaN(t.getTime()) ? "" : ` · ${t.toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" })}`;
-  return `Version ${v.n}${when}`;
+  if (Number.isNaN(t.getTime())) return `Version ${v.n}`;
+  const parts = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit", hour12: true, timeZone }).formatToParts(t);
+  const p = (type: Intl.DateTimeFormatPartTypes) => parts.find((x) => x.type === type)?.value ?? "";
+  return `Version ${v.n} · ${p("month")} ${p("day")}, ${p("hour")}:${p("minute")} ${p("dayPeriod")}`;
 }

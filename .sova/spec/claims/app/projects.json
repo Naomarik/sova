@@ -127,7 +127,8 @@
       "server/project-services/places.test.ts",
       "server/port-owner.ts",
       "server/port-owner.test.ts",
-      "server/cleanup-switch.ts"
+      "server/cleanup-switch.ts",
+      "system-playbooks/project-verbs/scripts/project-verbs.mjs"
     ],
     "requires": [
       "§app.merge-queue/view",
@@ -141,9 +142,9 @@
       "§app.project-services/adopt"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-01T21:45Z",
-      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
+      "by": "user",
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     }
   },
   "§app.projects/home-memory-bar": {
@@ -249,7 +250,9 @@
       "src/lib/section-reveal.test.ts",
       "src/lib/section-reveal.browser.test.ts",
       "src/components/ProjectIcon.tsx",
-      "server/projects/spaces.ts"
+      "server/projects/spaces.ts",
+      "src/app.css",
+      "server/sidebar-guide-lines.integration.test.ts"
     ],
     "requires": [
       "§app.session-list/organizations",
@@ -257,8 +260,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-17T18:25Z",
-      "source": "pi-session:db324931-6073-4928-bbcb-6efe7088a6cc#cd3727c2"
+      "at": "2026-12-09T14:39Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#1d4351f5"
     }
   },
   "§app.projects/placement": {

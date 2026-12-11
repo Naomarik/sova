@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { after, afterEach, beforeEach, test } from "node:test";
 import type { DesignModelChoice, DesignRecord, DesignRun } from "../../shared/design";
 import type { ToolSpec } from "../../shared/harness";
+import type { DesignPicture } from "./pictures";
 
 const agentDir = mkdtempSync(join(tmpdir(), "sova-coordinator-"));
 process.env.PI_CODING_AGENT_DIR = agentDir;
@@ -16,7 +17,7 @@ after(() => rmSync(agentDir, { recursive: true, force: true }));
 const PNG = new Uint8Array([137, 80, 78, 71]);
 let n = 0;
 let parent = { sessionId: "", path: "" };
-let log: { starts: { key: string; model: string }[]; stops: string[]; sends: { text: string; key: string }[]; launches: { brief: string; references: { outline: string; mime: string }[] }[]; looks: unknown[]; news: unknown[]; verbs: { verb: string; body: unknown; caller: { granted?: true } }[]; sites: string[]; delivered: unknown[] };
+let log: { starts: { key: string; model: string }[]; stops: string[]; sends: { text: string; key: string }[]; launches: { brief: string; pictures: DesignPicture[] }[]; looks: unknown[]; news: unknown[]; verbs: { verb: string; body: unknown; caller: { granted?: true } }[]; sites: string[]; delivered: unknown[] };
 type Outcome = Awaited<ReturnType<typeof import("./browse").designBrowse>>;
 let nextBrowse: Outcome;
 let workerState: "running" | "idle" | "ended";
@@ -27,6 +28,7 @@ let capture: (...a: unknown[]) => Promise<never>;
 let describingNow = false;
 let browseCalls = 0;
 let imageCalls: string[][] = [];
+let imagesAdded: string[] = [];
 let acts: { label: string; act: string; toolCallId?: string }[] = [];
 let lookedAt: string[] = [];
 let designList: DesignRecord[] = [];
@@ -49,6 +51,7 @@ beforeEach(() => {
   describingNow = false;
   browseCalls = 0;
   imageCalls = [];
+  imagesAdded = [];
   acts = [];
   lookedAt = [];
   designList = [DESIGN_A];
@@ -91,7 +94,7 @@ beforeEach(() => {
     projects: () => [{ id: "p1", root: "/proj/a" }, { id: "p2", root: "/proj/b" }],
     approveSite: (o) => void log.sites.push(o),
     saveTestAccount: () => {},
-    addImageFiles: async (_p, paths) => (imageCalls.push([...paths]), { line: "Added to the chat's images as a1.", names: [] }),
+    addImageFiles: async (_p, paths) => (imageCalls.push([...paths]), { line: "Added to the chat's images as a1.", names: imagesAdded }),
   });
 });
 afterEach(() => {
@@ -368,7 +371,7 @@ test("Just Its Feel: the look goes in words, the screen's picture doesn't", asyn
   await new Promise((r) => setImmediate(r));
   assert.deepEqual(brief(run.id).looks[URL_], { state: "ready", text: "Calm navy on white.", by: "vision", model: "zai/vision" });
   await start(run);
-  assert.equal(log.launches[0]!.references.length, 0);
+  assert.equal(log.launches[0]!.pictures.length, 0);
   assert.match(log.launches[0]!.brief, /^Build it\.\n\nThe look to follow, from https:\/\/example\.test\/pricing/);
   assert.match(log.launches[0]!.brief, /Calm navy on white\.$/);
 });
@@ -419,8 +422,7 @@ test("Use Its Images gives the screen to the designers", async () => {
   const { t, shot } = await looked(run);
   await t.design_brief({ baseRev: 0, summary: "S", prompt: "P", text: "F", shots: [shot], url: URL_ });
   await start(run);
-  assert.equal(log.launches[0]!.references.length, 1);
-  assert.equal(log.launches[0]!.references[0]!.outline, "OUTLINE");
+  assert.deepEqual(log.launches[0]!.pictures.map((p) => ({ name: p.name, role: p.role, outline: p.outline })), [{ name: shot, role: "screen", outline: "OUTLINE" }]);
 });
 
 test("a link with no use waits on the person; their click stands against the coordinator", async () => {
@@ -566,7 +568,7 @@ test("the coordinator may mark a link Not a Reference, and it then counts as cho
   assert.equal(runOf(parent.sessionId, run.id)!.setup.links![0]!.use, "content");
   await start(run);
   assert.equal(log.launches.length, 1);
-  assert.equal(log.launches[0]!.references.length, 0);
+  assert.equal(log.launches[0]!.pictures.length, 0);
 });
 
 test("a restart while a brief is being prepared: a turn that ended unheard is picked up, never left waiting", async () => {
@@ -859,7 +861,7 @@ test("a skill not found after Start Creative Director is named to the main chat 
   assert.equal(runOf(parent.sessionId, run.id)!.skillsMissing, undefined);
 });
 
-test("design_images brings files the coordinator read into the chat's images, until the designs start", async () => {
+test("design_images brings files the coordinator read into the chat's images, before Start and after it", async () => {
   const run = runWith(2, 3);
   await started(run);
   const call = (args: unknown) => coordinatorTools(parent.sessionId).find((x) => x.name === "design_images")!.execute("c1", args, undefined, undefined, undefined as never) as Promise<{ content: { type: string; text?: string }[] }>;
@@ -867,8 +869,28 @@ test("design_images brings files the coordinator read into the chat's images, un
   assert.match(textOf(await call({ paths: ["/home/u/Downloads/logo.png", 7] })), /a1/);
   assert.deepEqual(imageCalls, [["/home/u/Downloads/logo.png"]]);
   changeDesigns(parent.sessionId, (s) => void (s.runs.find((r) => r.id === run.id)!.phase = "generating"));
-  refused(await call({ paths: ["/home/u/Downloads/logo.png"] }));
-  assert.equal(imageCalls.length, 1);
+  // After Start it still adds them; they reach a design only when design_send or design_new names them.
+  imagesAdded = ["a1"];
+  const after = await call({ paths: ["/home/u/Downloads/logo.png"] });
+  assert.ok(!(after as { details?: { refused?: true } }).details?.refused);
+  assert.equal(imageCalls.length, 2);
+  assert.match(textOf(after), /design_send's images[\s\S]*design_new's images/);
+});
+
+test("design_send and design_new carry this chat's images by name; an unknown name is refused, naming those the chat holds", async () => {
+  const t = await launched();
+  const logo = pasted(1, "logo");
+  const r = await t.design_send({ label: "B", text: "Use this logo.", images: [logo] });
+  assert.match(textOf(r), new RegExp(`With the picture of ${logo}\\.`));
+  assert.deepEqual((log.delivered.at(-1) as { images?: string[] }).images, [logo]);
+  const bad = await t.design_send({ label: "B", text: "And this.", images: [logo, "a99"] });
+  refused(bad);
+  assert.match(textOf(bad), new RegExp(`no image a99 in this chat\\. Its images: ${logo}\\.`));
+  assert.equal(log.delivered.length, 1, "nothing is sent when a name is unknown");
+  await t.design_new({ parents: ["A"], instructions: "mix", model: "openai/astra", images: [logo] });
+  assert.deepEqual((log.news.at(-1) as { images?: string[] }).images, [logo]);
+  refused(await t.design_new({ parents: [], instructions: "x", model: "openai/astra", images: ["a99"] }));
+  assert.equal(log.news.length, 1);
 });
 
 test("a later run naming another coordinator model replaces the session, carrying its card and notes; the same model keeps it", async () => {
@@ -1254,7 +1276,7 @@ test("design_brief images: kind, words and rebuild or feel; a page's image is ne
   assert.throws(() => setBriefScreenshot(parent, run.id, page, "rebuild"), /isn't a screenshot/);
 });
 
-test("Start: a Rebuild screenshot's picture goes to the designers even beside a Just Its Feel link; a Feel one's never; every design's text has the words", async () => {
+test("Start: every kept screenshot's picture goes, Rebuild ones first, even beside a Just Its Feel link whose page gives none; every design's text has the words", async () => {
   const run = withLink("feel");
   run.createdAt = "2026-01-01T00:00:00Z";
   const { t, shot: found } = await looked(run);
@@ -1266,10 +1288,8 @@ test("Start: a Rebuild screenshot's picture goes to the designers even beside a 
   await t.design_brief({ baseRev: brief(run.id).textRev, images: [{ name: rebuild, screen: "rebuild" }, { name: feel, screen: "feel" }] });
   await start(run);
   const l = log.launches[0]!;
-  // The feel link's page gives no picture; the rebuild screenshot's does, and only it.
-  assert.equal(l.references.length, 1);
-  assert.equal((l.references[0] as unknown as { name: string }).name, `screenshot-${rebuild}.png`);
-  assert.equal(l.references[0]!.outline, "");
+  // The feel link's page gives no picture; both screenshots do, each with its role: a Feel one is never the screen to rebuild.
+  assert.deepEqual(l.pictures.map((p) => [p.name, p.role]), [[rebuild, "rebuild"], [feel, "feel"]]);
   assert.match(l.brief, /REFERENCE SCREENSHOTS/);
   assert.match(l.brief, new RegExp(`${rebuild} \\(1440x900\\): Rebuild this screen[\\s\\S]*#f2f2f7 page background; #4a43d8 primary action`));
   assert.match(l.brief, new RegExp(`${feel} \\(1440x900\\): Just its feel`));
@@ -1278,24 +1298,65 @@ test("Start: a Rebuild screenshot's picture goes to the designers even beside a 
   assert.doesNotMatch(l.brief, new RegExp(`sova-asset:${rebuild}|id="${rebuild}"`), "a screenshot is never offered to embed");
 });
 
-test("Start: at most four reference pictures a design, a slot kept for each ticked Rebuild screenshot", async () => {
+test("Start: no count limit: five Rebuild screenshots and the found screen all go, screenshots first", async () => {
   const run = withLink("images");
   run.createdAt = "2026-01-01T00:00:00Z";
   const { t, shot: found } = await looked(run);
   const shots = [1, 2, 3, 4, 5].map((i) => pasted(i));
   await t.design_brief({ baseRev: 0, summary: "S", prompt: "P", text: "F", shots: [found], images: shots.map((name) => ({ name, screen: "rebuild" })) });
+  // The brief's line counts them as Start will send them, before Start.
+  assert.deepEqual(brief(run.id).pictures, { names: [...shots, found], words: [] });
   await start(run);
-  const refs = log.launches[0]!.references as unknown as { name: string }[];
-  // Five Rebuild screenshots take all four slots, leaving the found screen none.
-  assert.deepEqual(refs.map((r) => r.name), shots.slice(0, 4).map((n) => `screenshot-${n}.png`));
-  // The fifth has no picture, and its line says so; the four attached say nothing of the kind.
-  const text = log.launches[0]!.brief;
-  const lineOf = (n: string) => text.slice(text.indexOf(`- ${n} (`), text.indexOf("\n- ", text.indexOf(`- ${n} (`) + 1) >>> 0 || undefined);
-  assert.match(lineOf(shots[4]!), /This one comes as words only: no image of it is attached to this message\./);
-  for (const n of shots.slice(0, 4)) assert.doesNotMatch(lineOf(n), /words only/);
+  assert.deepEqual(log.launches[0]!.pictures.map((p) => p.name), [...shots, found]);
+  // None is said to come as words only: they all fit.
+  assert.doesNotMatch(log.launches[0]!.brief, /words only/);
+  // The history names them, and the brief keeps them as they went.
+  const { readHistory } = await import("./history");
+  const item = readHistory(parent.sessionId).items.find((i) => i.kind === "start")!;
+  assert.deepEqual(item.pictures, [...shots, found]);
+  assert.equal(item.picturesInWords, undefined);
+  assert.deepEqual(brief(run.id).pictures, { names: [...shots, found], words: [] });
 });
 
-test("Start: four found-screen pictures never push out a Rebuild screenshot; the cap cuts found shots, and text and pictures agree", async () => {
+test("the brief's picture line follows the Use ticks before Start, and its estimate with it", async () => {
+  const run = runWith(2, 3, { createdAt: "2026-01-01T00:00:00Z" });
+  // A designer on a priced model that reads pictures, so the estimate is known and counts them.
+  run.setup.models.splice(1, 2, model("anthropic/claude-sonnet-4-5"));
+  const t = await started(run);
+  const logo = pasted(1, "logo");
+  const photo = pasted(2, "photo");
+  await t.design_brief({ baseRev: 0, summary: "S", prompt: "P" });
+  assert.deepEqual(brief(run.id).pictures, { names: [logo, photo], words: [] });
+  const { setBriefImage } = await import("./coordinator");
+  const rev = brief(run.id).rev;
+  const withTwo = brief(run.id).estimateUsd;
+  assert.ok(withTwo !== undefined, "the seed table prices it");
+  setBriefImage(parent, run.id, photo, false);
+  assert.deepEqual(brief(run.id).pictures, { names: [logo], words: [] });
+  const { estimateUsd } = await import("./setup");
+  const { designPictureTokens } = await import("../../shared/design");
+  assert.ok(brief(run.id).estimateUsd! < withTwo!, `${brief(run.id).estimateUsd} < ${withTwo}`);
+  assert.equal(brief(run.id).estimateUsd, estimateUsd(runOf(parent.sessionId, run.id)!.setup, Date.now(), 0, 1));
+  assert.equal(withTwo, estimateUsd(runOf(parent.sessionId, run.id)!.setup, Date.now(), 0, 2));
+  assert.ok(designPictureTokens(2) > designPictureTokens(1));
+  assert.equal(brief(run.id).rev, rev + 1, "only the tick moves the brief's revision");
+});
+
+test("Start: the run's pictures in order: screenshots, the found screen, the user's own images, then a link's captured ones; an unticked one goes to no one", async () => {
+  const run = withLink("images");
+  run.createdAt = "2026-01-01T00:00:00Z";
+  const { t, shot: found } = await looked(run);
+  const captured = pasted(1, "hero", "page");
+  assetsMod.changeAssets(parent.sessionId, (c) => void c.captures.push({ url: URL_, at: "t", names: [captured], skipped: [], notes: { colors: [], fonts: [] } } as unknown as (typeof c.captures)[number]));
+  const logo = pasted(2, "logo");
+  const shot = pasted(3);
+  const off = pasted(4, "photo");
+  await t.design_brief({ baseRev: 0, summary: "S", prompt: "P", text: "F", shots: [found], images: [{ name: shot, screen: "feel" }, { name: off, use: false }] });
+  await start(run);
+  assert.deepEqual(log.launches[0]!.pictures.map((p) => [p.name, p.role]), [[shot, "feel"], [found, "screen"], [logo, "page"], [captured, "page"]]);
+});
+
+test("Start: four found-screen pictures and a Rebuild screenshot all go, the screenshot first, and text and pictures agree", async () => {
   const run = withLink("images");
   run.createdAt = "2026-01-01T00:00:00Z";
   const t = await started(run);
@@ -1306,15 +1367,11 @@ test("Start: four found-screen pictures never push out a Rebuild screenshot; the
   await t.design_brief({ baseRev: 0, summary: "S", prompt: "P", text: "F", shots: found, images: [{ name: rebuild, screen: "rebuild" }] });
   await start(run);
   const l = log.launches[0]!;
-  const names = (l.references as unknown as { name: string }[]).map((r) => r.name);
-  assert.equal(names.length, 4);
-  assert.ok(names.includes(`screenshot-${rebuild}.png`), "the Rebuild screenshot is attached");
-  assert.ok(!names[0]!.startsWith("screenshot-") && names.at(-1) === `screenshot-${rebuild}.png`, "found-screen shots first in order");
-  assert.equal(names.filter((n) => !n.startsWith("screenshot-")).length, 3, "the cap cuts a found-screen shot");
-  // What the text says is rebuilt is one of the pictures attached.
-  const rebuilt = [...l.brief.matchAll(/- (a\d+) \([^)]*\): Rebuild this screen/g)].map((m) => `screenshot-${m[1]}.png`);
-  assert.deepEqual(rebuilt, [`screenshot-${rebuild}.png`]);
-  for (const r of rebuilt) assert.ok(names.includes(r), `${r} is attached`);
+  assert.deepEqual(l.pictures.map((p) => p.name), [rebuild, ...found]);
+  assert.deepEqual(l.pictures.map((p) => p.role), ["rebuild", "screen", "screen", "screen", "screen"]);
+  // What the text says is rebuilt is one of the pictures.
+  const rebuilt = [...l.brief.matchAll(/- (a\d+) \([^)]*\): Rebuild this screen/g)].map((m) => m[1]);
+  assert.deepEqual(rebuilt, [rebuild]);
 });
 
 test("Start's screenshots are the shared rule's: an unticked screenshot needs no choice and can't be given one", async () => {
@@ -1330,7 +1387,7 @@ test("Start's screenshots are the shared rule's: an unticked screenshot needs no
   assert.deepEqual(screenshotsInUse(readAssetsNow(), brief(run.id)), []);
   assert.throws(() => setBriefScreenshot(parent, run.id, shot, "rebuild"), /unticked/);
   await start(run);
-  assert.equal(log.launches[0]!.references.length, 0);
+  assert.equal(log.launches[0]!.pictures.length, 0);
   assert.doesNotMatch(log.launches[0]!.brief, /REFERENCE SCREENSHOTS/, "unticked: no one gets it");
 });
 const readAssetsNow = () => assetsMod.readAssets(parent.sessionId).assets;

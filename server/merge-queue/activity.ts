@@ -110,15 +110,16 @@ const verdictWords: Record<string, string> = {
   cancelled: "was cancelled",
 };
 
-const ANSWER_WORDS: Record<string, string> = { accept: "Accept", "land-anyway": "Land Anyway", "try-again": "Try Again", land: "Land", remove: "Remove from Queue", allow: "Allow", "send-back": "Send Back", "ask-thread": "Ask the Merge Thread", message: "a message to its chat" };
+const ANSWER_WORDS: Record<string, string> = { accept: "Accept", "land-anyway": "Land Anyway", "try-again": "Try Again", land: "Land", remove: "Remove from Queue", allow: "Allow", "send-back": "Send Back", "ask-thread": "Ask the Merge Thread", "check-again": "Check Again", message: "a message to its chat" };
 
 /** The user's answer to a decision, kept with the question it answered. */
 export function decisionAnsweredEvent(e: MergeEntry, d: NonNullable<MergeEntry["decision"]>, how: MergeDecisionAction | "message"): MergeEventInput {
   return { kind: "decision", by: "user", ...ref(e), ...(d.run ? { run: d.run } : {}), decision: d.id, decisionKind: d.kind, answered: how, why: `You answered with ${ANSWER_WORDS[how] ?? how}: ${firstLine(d.question)}` };
 }
 
-export function runEndedEvent(e: Pick<MergeEntry, "id" | "branch">, run: MergeRun): MergeEventInput {
-  return { kind: "run-ended", by: "queue", ...ref(e), run: run.id, verdict: run.verdict, ...(run.blame ? { blame: run.blame } : {}), why: `Run ${verdictWords[run.verdict] ?? run.verdict}${run.why ? `: ${firstLine(run.why)}` : "."}` };
+/** A run's end; a conflict carries its files whole (`files`: the merge's conflicted paths), for the history summary. */
+export function runEndedEvent(e: Pick<MergeEntry, "id" | "branch">, run: MergeRun, files?: readonly string[]): MergeEventInput {
+  return { kind: "run-ended", by: "queue", ...ref(e), run: run.id, verdict: run.verdict, ...(run.blame ? { blame: run.blame } : {}), ...(run.verdict === "conflict" && files?.length ? { files: [...files] } : {}), why: `Run ${verdictWords[run.verdict] ?? run.verdict}${run.why ? `: ${firstLine(run.why)}` : "."}` };
 }
 
 /** A step that just reached its end (passed, failed or skipped): its event, naming the plan step it carries out. */

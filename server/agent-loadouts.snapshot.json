@@ -11783,7 +11783,7 @@
       ]
     },
     "project-verbs:session": {
-      "bytes": 10684,
+      "bytes": 11260,
       "tools": [
         {
           "name": "project_verbs",
@@ -11843,6 +11843,7 @@
                   "merge.respond",
                   "merge.stop-try",
                   "merge.events",
+                  "merge.history",
                   "release.status",
                   "release.logs",
                   "release.request",
@@ -11987,6 +11988,19 @@
                 "type": "string",
                 "description": "merge.logs/merge.review: a run, by its id (mr_…)."
               },
+              "before": {
+                "type": "integer",
+                "minimum": 1,
+                "description": "merge.events: only events older than this seq (page back: the previous page's last seq)."
+              },
+              "since": {
+                "type": "string",
+                "description": "merge.history: the period's start, an ISO date (2026-12-01) or date-time (default 30 days before until)."
+              },
+              "until": {
+                "type": "string",
+                "description": "merge.history: the period's end, an ISO date or date-time, not included (default now)."
+              },
               "step": {
                 "type": "string",
                 "description": "merge.logs: one step of the run, by its id (default every step's tail)."
@@ -12039,7 +12053,7 @@
               },
               "ruling": {
                 "type": "string",
-                "description": "merge.rule (the merge thread's): chat-fixes (text: your diagnosis, sent to the branch's chat) | try-again (back in line; after a chat's Can't, text: the other approach, once) | needs-user (text: the question, choices: its options; only for what is the user's) | checked | beyond (a chat's fix, by its request: only what was asked, or text: what more it changes)."
+                "description": "merge.rule (the merge thread's): chat-fixes (text: your diagnosis, sent to the branch's chat) | try-again (back in line; after a chat's Can't, text: the other approach, once) | check-again (after a chat's Can't that nothing on the branch needs fixing, text: why you agree: back in line as it is, counting one try) | needs-user (text: the question, choices: its options; only for what is the user's) | checked | beyond (a chat's fix, by its request: only what was asked, or text: what more it changes)."
               },
               "choices": {
                 "type": "array",

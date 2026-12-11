@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
-import { appendFileSync, copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, copyFileSync, existsSync, type FSWatcher, mkdirSync, readFileSync, renameSync, statSync, watch, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
-import { permissionsOfProfile, pin2Source, type Automation } from "../shared/automations";
+import { AUTOMATIONS_DIR, permissionsOfProfile, pin2Source, type Automation } from "../shared/automations";
 import { deliveryInstruction, type BundleRef, type Load } from "../shared/playbook-delivery";
 import { playbookTurnText } from "../shared/playbooks";
 import { keyOf, type ListedProfile } from "../shared/profiles";
@@ -24,7 +24,13 @@ import {
   type ScheduleHeader,
   type Trigger,
 } from "../shared/schedules";
+import { noteTimerWork } from "./idle-readout";
+import { PROJECT_PLAYBOOK_DIRS } from "./playbooks";
+import { PROJECT_PROFILES } from "./profile-sources";
+import { trustFile } from "./profile-trust";
+import { profilesFile } from "./profiles-store";
 import { singletonHolder } from "./session-profile";
+import { SettledReads } from "./stamp-memo";
 import { stateRoot } from "./state-root";
 
 /**
@@ -121,11 +127,37 @@ export const scheduleRunsFile = () => join(stateRoot(), "schedule-runs.jsonl");
 /** The one copy of the store as it was before its first automation write (§chat.schedules/store). */
 export const backupFileOf = (file: string) => `${file}.bak-automations`;
 
+/** A missing store as it reads (readStore): nothing to write while a step leaves it so. */
+const EMPTY_STORE = JSON.stringify({ version: 1, seq: 0, schedules: [], logins: {} });
+
 /** A store that exists but can't be read as version 1: refused, never read as empty. */
 export class StoreRefused extends Error {}
 
-/** The store: missing is empty; unparseable or another version is refused (§chat.schedules/store). */
+/** The store's last read, by its file's stat (server/stamp-memo.ts): a tick that finds the file as it was reads and
+    parses nothing. Every write replaces the file (tmp + rename: a new inode). */
+const storeMemo = new SettledReads<ScheduleStore>();
+/** How many times the store was read and parsed (tests). */
+export let storeReads = 0;
+
+/** The store: missing is empty; unparseable or another version is refused (§chat.schedules/store). Each call gets its
+    own copy: callers change it in place. */
 export function readStore(file: string): ScheduleStore {
+  let st;
+  try {
+    st = statSync(file, { bigint: true });
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return { version: 1, seq: 0, schedules: [], logins: {} };
+    st = null; // unreadable: the read below says why
+  }
+  if (!st) {
+    storeMemo.forget(file);
+    return readStoreNow(file);
+  }
+  return structuredClone(storeMemo.read(file, st, () => readStoreNow(file)));
+}
+
+function readStoreNow(file: string): ScheduleStore {
+  storeReads++;
   let text: string;
   try {
     text = readFileSync(file, "utf8");
@@ -273,28 +305,98 @@ export class ScheduleKeeper {
   private refusedSaid = "";
   constructor(readonly deps: KeeperDeps) {}
 
+  /** When the next tick has something to do (keeper time), after the last store step; null: nothing is due by time. */
+  private due: number | null = null;
+  /** An approved schedule whose files read as broken at the last tick (invalid, not a project): ticks keep their old
+      pace while one does, since what brings it back is an edit no event here names. */
+  private waiting = false;
+  /** The last store step failed: ticks keep the old pace until one succeeds. */
+  private failed = false;
+  /** Approved schedules the last tick found not active (paused, another device's, waiting for approval) with their next
+      fire already past, by id, with that fire's time: no due time while it stands, since only a store step changes them.
+      Any other step (an approval, a discovery, a listing) forgets them, so the tick after it looks again. */
+  private readonly parked = new Map<string, number>();
+  /** The same as the last tick left it, which no other step forgets: whose folders are watched (parkedDirs). */
+  private readonly parkedAtTick = new Map<string, number>();
+  /** The project folders whose change may bring a parked schedule back (its playbook, automation file or project
+      profile coming back, changing or being fixed), as of the last store step. */
+  private parkedDirList: string[] = [];
+  private readonly stepListeners = new Set<() => void>();
+  /** Told after every store step (a tick, an approval, a discovery), whether it succeeded or failed: the due time may
+      have moved. */
+  onStep(fn: () => void): () => void {
+    this.stepListeners.add(fn);
+    return () => this.stepListeners.delete(fn);
+  }
+  /** The keeper time the next tick is due at: the earliest approved schedule's next fire, the earliest end of a login's
+      limit (a limit reset), or `now + tickMs` while an approved schedule waits or the last step failed; null when nothing is
+      due by time. */
+  nextDue(tickMs: number): number | null {
+    const at = this.waiting || this.failed ? this.deps.now() + tickMs : null;
+    return this.due === null ? at : at === null ? this.due : Math.min(at, this.due);
+  }
+  /** The folders to watch while a schedule stays parked: a change in one is a reason to look at it again. */
+  parkedDirs(): readonly string[] {
+    return this.parkedDirList;
+  }
+  private noteDue(store: ScheduleStore): void {
+    let due: number | null = null;
+    const take = (t: number | undefined) => {
+      if (typeof t === "number" && Number.isFinite(t) && (due === null || t < due)) due = t;
+    };
+    const dirs = new Set<string>();
+    for (const s of store.schedules) {
+      if (!s.approved) continue;
+      if (this.parked.get(s.id) !== s.next?.at) take(s.next?.at);
+      if (this.parkedAtTick.has(s.id) && this.parkedAtTick.get(s.id) === s.next?.at) for (const d of standingDirs(s.root, s.playbook)) dirs.add(d);
+    }
+    this.parkedDirList = [...dirs];
+    // A limit's end is real time; the keeper's clock may run faster (SOVA_SCHEDULE_SPEED): taken as keeper time.
+    for (const l of Object.values(store.logins)) if (l.state === "limited") take(l.until !== undefined ? this.deps.now() + Math.max(0, l.until - this.deps.realNow()) : undefined);
+    this.due = due;
+  }
+
   /** Every store change runs here, one at a time: a tick's awaits never interleave with an approve.
       A store that can't be read refuses the whole step: nothing runs, nothing is written. */
-  private locked<T>(fn: (store: ScheduleStore) => Promise<T>): Promise<T> {
+  private locked<T>(fn: (store: ScheduleStore) => Promise<T>, ticking = false): Promise<T> {
     const run = this.chain.then(async () => {
-      let store: ScheduleStore;
+      if (!ticking) this.parked.clear();
       try {
-        store = readStore(this.deps.file);
-        this.refusedSaid = "";
+        const out = await this.step(fn);
+        this.failed = false;
+        return out;
       } catch (err) {
-        if (err instanceof StoreRefused && err.message !== this.refusedSaid) {
-          this.refusedSaid = err.message;
-          console.warn(`[schedules] store refused: ${err.message}`);
-        }
+        // A step that failed (a refused store, a fire that threw, a write that failed) is tried again at the old pace.
+        this.failed = true;
         throw err;
+      } finally {
+        for (const l of this.stepListeners) l();
       }
-      await this.syncAutomations(store);
-      const out = await fn(store);
-      writeStore(this.deps.file, store);
-      return out;
     });
     this.chain = run.catch(() => undefined);
     return run;
+  }
+
+  private async step<T>(fn: (store: ScheduleStore) => Promise<T>): Promise<T> {
+    let store: ScheduleStore;
+    try {
+      store = readStore(this.deps.file);
+      this.refusedSaid = "";
+    } catch (err) {
+      if (err instanceof StoreRefused && err.message !== this.refusedSaid) {
+        this.refusedSaid = err.message;
+        console.warn(`[schedules] store refused: ${err.message}`);
+      }
+      throw err;
+    }
+    // Written only when the step changed it: an idle tick (nothing due, no login's standing moved) writes nothing.
+    const before = existsSync(this.deps.file) ? JSON.stringify(store) : null;
+    await this.syncAutomations(store);
+    const out = await fn(store);
+    const after = JSON.stringify(store);
+    if (after !== before && (before !== null || after !== EMPTY_STORE)) writeStore(this.deps.file, store);
+    this.noteDue(store);
+    return out;
   }
 
   private log(s: Pick<StoredSchedule, "id" | "root" | "playbook"> & { automation?: string }, trigger: string, outcome: string, extra: { why?: string; session?: string } = {}): void {
@@ -867,13 +969,26 @@ export class ScheduleKeeper {
   /** One tick: limit resets first, then every approved schedule that is due. */
   tick(): Promise<void> {
     return this.locked(async (store) => {
+      noteTimerWork("schedules tick");
       for (const reset of this.resets(store)) await this.continueAfterReset(store, reset);
       const now = this.deps.now();
+      this.waiting = false;
+      this.parked.clear();
+      this.parkedAtTick.clear();
       for (const s of store.schedules) {
         if (!s.approved) continue;
         const ev = await this.evaluate(s);
         const triggers = ev.triggers;
-        if (ev.view.state !== "active" || !triggers) continue;
+        if (ev.view.state !== "active" || !triggers) {
+          // Broken or unreadable files come back by an edit no event here names; a pause, another device's row or an
+          // approval waiting for the user change only through a store step: its old next fire is no due time.
+          if (ev.view.state === "invalid" || ev.view.state === "not-project" || ev.view.state === "active") this.waiting = true;
+          else if (s.next && s.next.at <= now) {
+            this.parked.set(s.id, s.next.at);
+            this.parkedAtTick.set(s.id, s.next.at);
+          }
+          continue;
+        }
         const tz = this.zone(ev);
         if (!s.next) {
           const n = nextFire(triggers, now, tz);
@@ -893,8 +1008,116 @@ export class ScheduleKeeper {
         }
         await this.fire(s, ev, due.trigger, late >= this.deps.lateAfterMs ? late : undefined);
       }
-    });
+    }, true);
   }
+}
+
+/** The state root's files a schedule's standing reads besides its store: the profile approvals (Settings → Profiles,
+    the picker) and your own profiles. A change to one may bring a parked schedule back. */
+export const standingFiles = (): string[] => [trustFile(), profilesFile()];
+
+/** A project's folders a schedule's standing reads: its playbook's folder in each playbook folder (and those folders and
+    their parents, so its coming back is heard), its automation files' and its project profiles' folders. Only the ones
+    there now: a deeper one is watched once its parent's change was heard and looked at. With no `.sova` folder at all,
+    the project root itself, so the folder's arrival is heard. Accepted: the watch is of that one folder, not what is
+    under it, and stands only while a schedule there stays parked; a change in the root itself costs one tick. */
+function standingDirs(root: string, playbook: string): string[] {
+  const sova = join(root, ".sova");
+  if (!existsSync(sova)) return existsSync(root) ? [root] : [];
+  const dirs = [sova, join(root, AUTOMATIONS_DIR), join(root, PROJECT_PROFILES)];
+  for (const rel of PROJECT_PLAYBOOK_DIRS) dirs.push(dirname(join(root, rel)), join(root, rel), join(root, rel, playbook));
+  return [...new Set(dirs)].filter((d) => existsSync(d));
+}
+
+/** How long a change to a watched file waits before its tick (a write's events come in bursts). */
+const FILE_SETTLE_MS = 200;
+/** setTimeout's longest delay; a due time further off is re-armed then. */
+const MAX_DELAY_MS = 2 ** 31 - 1;
+
+/**
+ * Ticks `keeper` once at its next due time, re-armed after every store step, and at once (after FILE_SETTLE_MS) when one
+ * of `files` changes. A folder that can't be watched yet (no logins' standing written) is tried again at each arm.
+ */
+export function followDue(keeper: ScheduleKeeper, tick: () => void, tickMs: number, speed: number, files: readonly string[]): () => void {
+  let timer: ReturnType<typeof setTimeout> | null = null;
+  let soon: ReturnType<typeof setTimeout> | null = null;
+  const watchers = new Map<string, FSWatcher>();
+  const changed = (): void => {
+    if (soon) return;
+    soon = setTimeout(() => {
+      soon = null;
+      tick();
+    }, FILE_SETTLE_MS);
+    soon.unref?.();
+  };
+  const follow = (): void => {
+    for (const file of files) {
+      const dir = dirname(file);
+      if (watchers.has(dir)) continue;
+      try {
+        const w = watch(dir, { persistent: false }, (_e, name) => {
+          if (name === null || files.some((f) => dirname(f) === dir && basename(f) === String(name))) changed();
+        });
+        w.on("error", () => {
+          w.close();
+          if (watchers.get(dir) === w) watchers.delete(dir);
+        });
+        watchers.set(dir, w);
+      } catch {
+        // not there yet: the next arm tries again
+      }
+    }
+  };
+  /** The parked schedules' folders (keeper.parkedDirs): any change in one ticks, a look at whether it is back. A folder
+      newly watched ticks once too: what changed in it before its watch armed is seen. */
+  const parkedWatchers = new Map<string, FSWatcher>();
+  const followParked = (): void => {
+    const want = new Set(keeper.parkedDirs());
+    for (const [dir, w] of parkedWatchers)
+      if (!want.has(dir)) {
+        w.close();
+        parkedWatchers.delete(dir);
+      }
+    let added = false;
+    for (const dir of want) {
+      if (parkedWatchers.has(dir)) continue;
+      try {
+        const w = watch(dir, { persistent: false }, () => changed());
+        w.on("error", () => {
+          w.close();
+          if (parkedWatchers.get(dir) === w) parkedWatchers.delete(dir);
+          changed();
+        });
+        parkedWatchers.set(dir, w);
+        added = true;
+      } catch {
+        // gone meanwhile: the next step's list won't name it
+      }
+    }
+    if (added) changed();
+  };
+  const arm = (): void => {
+    follow();
+    followParked();
+    if (timer) clearTimeout(timer);
+    timer = null;
+    const at = keeper.nextDue(tickMs);
+    if (at === null) return;
+    // Keeper time runs `speed` times as fast as real time (SOVA_SCHEDULE_SPEED). A due time already past after a step
+    // (a paused schedule's old next fire before a tick looked at it, a limit whose end the tick couldn't read) waits the
+    // old tick, never spins.
+    const ahead = at - keeper.deps.now();
+    timer = setTimeout(tick, ahead > 0 ? Math.min(MAX_DELAY_MS, Math.ceil(ahead / speed)) : tickMs);
+    timer.unref?.();
+  };
+  const off = keeper.onStep(arm);
+  return () => {
+    off();
+    if (timer) clearTimeout(timer);
+    if (soon) clearTimeout(soon);
+    for (const w of watchers.values()) w.close();
+    for (const w of parkedWatchers.values()) w.close();
+  };
 }
 
 // ── The process's keeper ────────────────────────────────────────────────────────────────────────

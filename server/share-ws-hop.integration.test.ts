@@ -56,10 +56,12 @@ async function upstream(mode: { current: Mode }, delayMs = 300) {
   const wss = new WebSocketServer({ noServer: true, maxPayload: 64 << 20 });
   const live = new Set<Socket>();
   let upgrades = 0;
+  let connections = 0;
   const received: string[] = [];
   /** The host's side of each accepted hop, newest last: a test closes it as the origin would. */
   const hosts: WebSocket[] = [];
   const server = createServer((_q, r) => r.writeHead(404).end());
+  server.on("connection", () => connections++);
   server.on("upgrade", (req, socket: Socket, head) => {
     upgrades++;
     live.add(socket);
@@ -92,6 +94,10 @@ async function upstream(mode: { current: Mode }, delayMs = 300) {
     get upgrades() {
       return upgrades;
     },
+    /** TCP connections accepted, upgraded or not: one per dial that reached the host. */
+    get connections() {
+      return connections;
+    },
     close: () => {
       for (const s of live) s.destroy();
       b.close();
@@ -102,14 +108,25 @@ async function upstream(mode: { current: Mode }, delayMs = 300) {
 /** A gateway share server hopping every `/ws/h` to `port`; `authorized` and `key` per test. */
 async function gateway(port: number, opts: WsHopOptions & { authorized?: () => boolean | Promise<boolean>; key?: () => string } = {}) {
   const hop: WsHop = createWsHop({ dialMs: 2000, ...opts });
+  /** Upgrades that opened a hop: forward counts it and starts its dial before it returns. */
+  let opened = 0;
   const s = await bound(
     edge.createShareServer({
       dispatch: (_q, res) => void res.writeHead(404).end(),
-      upgrade: (req, socket, head, { url }) =>
-        hop.forward(req, socket, head, opts.key?.() ?? KEY, { host: "127.0.0.1", port, path: `/ws/h${url.search}`, headers: {} }, opts.authorized ?? (() => true)),
+      upgrade: (req, socket, head, { url }) => {
+        const before = hop.total();
+        hop.forward(req, socket, head, opts.key?.() ?? KEY, { host: "127.0.0.1", port, path: `/ws/h${url.search}`, headers: {} }, opts.authorized ?? (() => true));
+        if (hop.total() > before) opened++;
+      },
     }),
   );
-  return { hop, ...s };
+  return {
+    hop,
+    ...s,
+    get opened() {
+      return opened;
+    },
+  };
 }
 
 /** A raw upgrade with exactly these headers; resolves with the status line's code (0: none) once
@@ -250,8 +267,13 @@ test("B2: a page that half-closes before acceptance (handleUpgrade never calls b
   const gw = await gateway(up.port);
   try {
     for (let i = 0; i < 5; i++) await rawUpgrade(gw.port, VALID, { leave: true });
-    // Every one was dialed: the upstream saw five upgrades (accepted after its delay or not at all).
-    await until(() => up.upgrades === 5, 10_000, "five dials reached the upstream");
+    // Every one was dialed: each opened a hop, whose dial starts before forward returns. How far a
+    // dial gets is the scheduler's: if the page's EOF is read before the upgrade is dispatched, the
+    // dial goes on, the upstream sees the upgrade and handleUpgrade never calls back; if it is read
+    // during the dial, the hop ends at once, with its connection made or not yet. Either way
+    // everything is released.
+    assert.equal(gw.opened, 5, "five hops opened, each dialing");
+    assert.ok(up.connections <= 5 && up.upgrades <= up.connections);
     await recovers(gw, up, mode);
   } finally {
     gw.close();

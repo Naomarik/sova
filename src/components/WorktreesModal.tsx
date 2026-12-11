@@ -1,7 +1,7 @@
 import { createEffect, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
 import { Portal } from "solid-js/web";
 import type { SessionWorktreeInfo } from "../../shared/protocol";
-import { landConfirmWords, modalHead, queueRow, rowButtons, rowsSummary, shownCommit, unclearLine, type MergeProjectInfo, type QueueRow, type WorktreeQueueInfo } from "../lib/merge-queue";
+import { controlWords, landConfirmWords, modalHead, queueRow, rowButtons, rowsSummary, shownCommit, unclearLine, type MergeProjectInfo, type QueueRow, type WorktreeQueueInfo } from "../lib/merge-queue";
 import type { MarkLines } from "../lib/ready-mark";
 import { answerEntry, cancelEntry, land, refusal, type LandOptions } from "../lib/merge-queue-client";
 import { answerDone, landDone } from "../lib/merge-answers";
@@ -23,6 +23,9 @@ import { DISCARD_LINE, discardMenuLine } from "../lib/discard-branch";
 import { createDiscard, DiscardConfirm, type Discard } from "./DiscardBranch";
 import { dryRunActions, dryRunChip, failureLine, landFirstLine, runsFirst, waitingIdOf, type BranchDryRun } from "../lib/dry-run";
 import { DryRunButton, DryRunLines, DryRunWhat, FixSplit, runDryRunPress, usePress, type FixTarget } from "./DryRun";
+import { landHowWords, orderConfirmLine, orderFactsOf, orderLine } from "../lib/land-order";
+import { worktreeOrder } from "../lib/land-all";
+import { createLandAll, LandAllButton, LandAllConfirm } from "./LandAll";
 
 /** A tracked worktree with the queue's facts (SessionWorktreeInfo.queue, filled by the server). */
 export type QueueWorktree = SessionWorktreeInfo & { queue?: WorktreeQueueInfo; mergeProject?: MergeProjectInfo };
@@ -76,8 +79,9 @@ export function CautionLine(props: { text: string; class?: string }) {
   );
 }
 
-/** Land and its ▾: Land asks first (onAsk opens the row's confirm); the ▾ holds Land Without Review (only with a
-    review kit), which lands at once, and Land Without Its Specs…, which asks first. */
+/** Land and its ▾: Land asks first (onAsk opens the row's confirm); the ▾ holds Land in Strict Order, which asks first
+    with the same confirm naming its order, Land Without Review (only with a review kit), which lands at once, and Land
+    Without Its Specs…, which asks first. */
 export function LandSplit(props: {
   branch: string;
   review: boolean;
@@ -85,6 +89,8 @@ export function LandSplit(props: {
   onAsk(): void;
   onLand(o?: LandOptions): void;
   onWithoutSpecs(): void;
+  /** Land in Strict Order: opens the row's confirm for a strict Land. Absent: the ▾ has no such item. */
+  onStrict?(): void;
   draftsOnly?: boolean;
   /** Discard Branch…, last after a separator: it opens the row's confirm. With it the ▾ always shows. */
   onDiscard?(): void;
@@ -101,10 +107,13 @@ export function LandSplit(props: {
         Land
       </button>
       {/* Only drafts left: Land lands just them, so the ▾ has nothing to offer without a review kit. */}
-      <Show when={props.review || !props.draftsOnly || props.onDiscard}>
+      <Show when={props.review || !props.draftsOnly || props.onDiscard || props.onStrict}>
       <ActionMenu label={`More ways to land ${props.branch}`} title="More ways to land" icon="chevron-down" ghost={false} menuName={`Land ${props.branch}`} panelClass="wt-land-menu" returnFocus onToggle={(open) => open && props.onMenuOpen?.()}>
         {(menu) => (
           <>
+            <Show when={props.onStrict}>
+              {(strict) => <menu.Item label="Land in Strict Order" aria={`Land ${props.branch} in strict order`} description="Nothing approved after it starts until it lands or you remove it." onRun={() => strict()()} />}
+            </Show>
             <Show when={props.review}>
               <menu.Item label="Land Without Review" aria={`Land ${props.branch} without review`} description="Skips the review step for this merge only." onRun={() => props.onLand({ withoutReview: true })} />
             </Show>
@@ -114,7 +123,7 @@ export function LandSplit(props: {
             <Show when={props.onDiscard}>
               {(discard) => (
                 <>
-                  <Show when={props.review || !props.draftsOnly}>
+                  <Show when={props.review || !props.draftsOnly || props.onStrict}>
                     <div class="popover-sep" role="separator" />
                   </Show>
                   <menu.Item label="Discard Branch…" aria={`Discard ${props.branch}`} description={props.discardLine ?? DISCARD_LINE} disabled={props.discardWhy ?? undefined} onRun={() => discard()()} />
@@ -131,7 +140,7 @@ export function LandSplit(props: {
 
 /** A row's confirm: it replaces the row's actions, right-aligned under the row. Its action takes focus when it opens;
     Escape is the same as its cancel, and never closes the dialog around it. */
-export function LandConfirmBox(props: { label: string; title: string; line: string; confirm: string; cancel: string; busy: boolean; onConfirm(): void; onCancel(): void; destructive?: boolean; /** The chat's failing check reading, said again before the Land. */ caution?: string }) {
+export function LandConfirmBox(props: { label: string; title: string; line: string; confirm: string; cancel: string; busy: boolean; onConfirm(): void; onCancel(): void; destructive?: boolean; /** The chat's failing check reading, said again before the Land. */ caution?: string; /** Which order this Land uses, in one line (strict, or let others pass). */ order?: string }) {
   let primary: HTMLButtonElement | undefined;
   onMount(() => primary?.focus());
   const onKey = (e: KeyboardEvent) => {
@@ -144,6 +153,7 @@ export function LandConfirmBox(props: { label: string; title: string; line: stri
     <div class="wt-queue-confirm" role="group" aria-label={props.label} on:keydown={onKey}>
       <p class="wt-queue-confirm-title">{props.title}</p>
       <p class="text-caption wt-queue-confirm-line">{props.line}</p>
+      <Show when={props.order}>{(o) => <p class="text-caption wt-queue-confirm-order" data-order="">{o()}</p>}</Show>
       <Show when={props.caution}>{(c) => <CautionLine text={c()} class="text-caption wt-queue-confirm-line" />}</Show>
       <div class="button-row wt-queue-confirm-act">
         {/* Destructive: focus starts on its cancel, and the action is outlined. */}
@@ -183,17 +193,17 @@ export function createLandConfirm() {
     const was = ask();
     setAsk(null);
     if (!back || !row) return;
-    const to = row.querySelector<HTMLElement>(was === "specs" || was === "discard" ? '.wt-queue-split > [aria-haspopup="menu"]' : was === "remove" ? "[data-remove]" : "[data-land]");
+    const to = row.querySelector<HTMLElement>(was === "specs" || was === "discard" || was === "strict" ? '.wt-queue-split > [aria-haspopup="menu"]' : was === "remove" ? "[data-remove]" : "[data-land]");
     to?.focus();
   };
   return { ask, open: (k: LandConfirmKind) => setAsk(k), close, rowRef: (el: HTMLElement) => (row = el) };
 }
-/** The ▾'s two confirms (Land Without Its Specs… and Discard Branch…) give focus back to the ▾. */
-export type LandConfirmKind = "land" | "specs" | "remove" | "discard";
+/** The ▾'s confirms (Land in Strict Order, Land Without Its Specs… and Discard Branch…) give focus back to the ▾. */
+export type LandConfirmKind = "land" | "strict" | "specs" | "remove" | "discard";
 export type LandConfirm = ReturnType<typeof createLandConfirm>;
 
 /** The open confirm, if any, for a row whose Land runs `onLand`. */
-export function LandConfirms(props: { confirm: LandConfirm; branch: string; ahead?: number; target?: string; how?: LandHow; place?: string; drafts?: number; busy: boolean; onLand(o?: LandOptions): void; discard?: Discard; /** A setup branch whose head has no passing dry run: the line says it runs first (§app.project-setup/land-gate). */ firstLine?: string; /** The chat's failing check reading: Land's confirm says it again. */ caution?: string }) {
+export function LandConfirms(props: { confirm: LandConfirm; branch: string; ahead?: number; target?: string; how?: LandHow; place?: string; drafts?: number; busy: boolean; onLand(o?: LandOptions): void; discard?: Discard; /** A setup branch whose head has no passing dry run: the line says it runs first (§app.project-setup/land-gate). */ firstLine?: string; /** The chat's failing check reading: Land's confirm says it again. */ caution?: string; /** A decision's Land: it keeps the order and place it had (`strict`: its approval's). */ decided?: { strict: boolean } }) {
   const words = () => {
     const w = landConfirmWords(props.branch, props.ahead, props.target, props.how, props.place, props.drafts);
     return props.firstLine ? { ...w, line: props.firstLine } : w;
@@ -208,10 +218,28 @@ export function LandConfirms(props: { confirm: LandConfirm; branch: string; ahea
           cancel="Not Yet"
           confirm={words().confirm}
           caution={props.caution}
+          order={props.decided ? orderConfirmLine(props.decided.strict, true) : orderConfirmLine(false)}
           busy={props.busy}
           onConfirm={() => {
             props.confirm.close(false);
             props.onLand();
+          }}
+          onCancel={() => props.confirm.close(true)}
+        />
+      </Match>
+      <Match when={props.confirm.ask() === "strict"}>
+        <LandConfirmBox
+          label={`Land ${props.branch} in strict order`}
+          title={`Land ${props.branch} in strict order?`}
+          line={words().line}
+          cancel="Not Yet"
+          confirm={words().confirm}
+          caution={props.caution}
+          order={orderConfirmLine(true)}
+          busy={props.busy}
+          onConfirm={() => {
+            props.confirm.close(false);
+            props.onLand({ strict: true });
           }}
           onCancel={() => props.confirm.close(true)}
         />
@@ -337,7 +365,7 @@ export function WorktreeQueueRow(props: {
   const doLand = (o: LandOptions = {}) =>
     row().decision
       ? void run("Land", () => answerEntry(e(), "land"), (r) => answerDone("land", w().branch, r.merge?.entry))
-      : void run("Land", () => land(w().path, { ...o, commit: shownCommit(w()) }), (r) => landDone(w().branch, r.merge?.entry, `${o.withoutReview ? " without review" : ""}${o.withoutSpecs ? " without its specs" : ""}`));
+      : void run("Land", () => land(w().path, { ...o, commit: shownCommit(w()) }), (r) => landDone(w().branch, r.merge?.entry, landHowWords(o)));
   const e = () => entry()!;
   // A refusal belongs to the commit it was said for: a newer head reads afresh, never an older one's words
   // (§chat.worktrees/newest-commit).
@@ -416,6 +444,8 @@ export function WorktreeQueueRow(props: {
         <Show when={w().mergeServed || w().mergeSummary}>
           <BranchSummaryView summary={w().mergeSummary} projectId={projectId()} branch={w().branch} onRetried={props.onChanged} />
         </Show>
+        {/* Its place in land order, what it holds, its order (§chat.composer/worktrees-control). */}
+        <Show when={w().queue ? orderLine(orderFactsOf({ ...w().queue!, heldBy: undefined })) : null}>{(o) => <p class="list-meta wt-queue-reason wt-queue-order">{o()}</p>}</Show>
         <Show when={row().newer}>{(n) => <p class="list-meta wt-queue-reason">{n()}</p>}</Show>
         {/* The chat's say-so apart from the code's facts (§chat.worktrees/ready-to-land). */}
         <Show when={row().mark}>{(m) => <MarkLinesView mark={m()} />}</Show>
@@ -485,7 +515,7 @@ export function WorktreeQueueRow(props: {
         <Show when={discard.partial()}>{(m) => <p class="list-meta wt-queue-error" role="alert">{m()}</p>}</Show>
       </div>
       {/* A confirm replaces the row's actions while it is open. */}
-      <LandConfirms confirm={confirm} branch={w().branch} ahead={w().mergeStats?.ahead} target={w().mergeProject?.target} how={w().mergeProject?.how} place={placeOf(w())} drafts={onlyDrafts()} busy={busy()} onLand={doLand} discard={discard} caution={row().mark?.caution} firstLine={dry() && runsFirst(dry()) && !row().decision ? landFirstLine(dry()!.commit, dry()!.why) : undefined} />
+      <LandConfirms confirm={confirm} branch={w().branch} ahead={w().mergeStats?.ahead} target={w().mergeProject?.target} how={w().mergeProject?.how} place={placeOf(w())} drafts={onlyDrafts()} busy={busy()} onLand={doLand} discard={discard} caution={row().mark?.caution} decided={row().decision ? { strict: w().queue?.order === "strict" } : undefined} firstLine={dry() && runsFirst(dry()) && !row().decision ? landFirstLine(dry()!.commit, dry()!.why) : undefined} />
       <Show when={confirm.ask() === "remove"}>
         <LandConfirmBox
           label={`Remove ${w().branch}`}
@@ -545,7 +575,7 @@ export function WorktreeQueueRow(props: {
           </button>
         </Show>
         <Show when={buttons().includes("Land") && !row().decision && !fixing()}>
-          <LandSplit branch={w().branch} review={review()} busy={busy()} onAsk={() => confirm.open("land")} onLand={doLand} onWithoutSpecs={() => confirm.open("specs")} draftsOnly={!!onlyDrafts()} onDiscard={discard.target() ? openDiscard : undefined} discardWhy={discard.refused()} discardLine={discardMenuLine(discard.preview())} onMenuOpen={() => void discard.check()} />
+          <LandSplit branch={w().branch} review={review()} busy={busy()} onAsk={() => confirm.open("land")} onLand={doLand} onWithoutSpecs={() => confirm.open("specs")} onStrict={() => confirm.open("strict")} draftsOnly={!!onlyDrafts()} onDiscard={discard.target() ? openDiscard : undefined} discardWhy={discard.refused()} discardLine={discardMenuLine(discard.preview())} onMenuOpen={() => void discard.check()} />
         </Show>
         <Show when={buttons().includes("Accept")}>
           <button type="button" class="button button-sm button-primary" aria-label={`Accept the resolution for ${w().branch}`} disabled={busy()} onClick={() => void run("Accept", () => answerEntry(e(), "accept"), `Accepted the resolution for ${w().branch}.`)}>
@@ -591,11 +621,13 @@ export function WorktreeQueueRow(props: {
   );
 }
 
-/** The rows, in the order the chat tracks them. */
+/** The rows in land order: the checking one, the held one, then each place in line; then the ones Ready to land in the
+    order Land All would land them; the rest after, in the order the chat tracks them (lib/land-all). */
 export function WorktreeQueueList(props: { rows: QueueWorktree[]; onChanged?(): void; review?: { sessionPath: string; cwd?: string }; onAnswerInChat?(): void }) {
+  const rows = () => worktreeOrder(props.rows);
   return (
     <ul class="list wt-queue-list">
-      <For each={props.rows}>{(w) => <WorktreeQueueRow worktree={w} onChanged={props.onChanged} review={props.review} onAnswerInChat={props.onAnswerInChat} />}</For>
+      <For each={rows()}>{(w) => <WorktreeQueueRow worktree={w} onChanged={props.onChanged} review={props.review} onAnswerInChat={props.onAnswerInChat} />}</For>
     </ul>
   );
 }
@@ -603,9 +635,15 @@ export function WorktreeQueueList(props: { rows: QueueWorktree[]; onChanged?(): 
 /** The composer control's modal: this chat's worktrees, each with its one action, and View Merge Queue. */
 export function WorktreesModal(props: { title: string; rows: QueueWorktree[]; onClose(): void; onChanged?(): void; review?: { sessionPath: string; cwd?: string } }) {
   const summary = () => rowsSummary(props.rows.map((w) => queueRow(w)));
+  /** "11 landed" when every branch has landed (the control's own words), else null: the heading says that, with the double check. */
+  const allLanded = () => {
+    const c = controlWords(props.rows.map((w) => queueRow(w)));
+    return c?.landed ? c.text : null;
+  };
   /** The queue's intro and paused line: only where some row's repo is one the queue serves. */
   const head = () => modalHead(props.rows);
   const links = () => queueLinksOf(props.rows);
+  const landAll = createLandAll(() => props.rows, () => props.onChanged?.());
   // Escape closes it wherever focus is (an action's button goes busy and can drop focus to the page),
   // unless a menu inside is open (the key is that menu's: it closes itself) or the changes viewer is open over it
   // (the key closes the viewer, and this stays).
@@ -630,7 +668,15 @@ export function WorktreesModal(props: { title: string; rows: QueueWorktree[]; on
               Worktrees
             </h2>
             <p class="text-caption text-muted">
-              {props.title} · {summary()}
+              {props.title} ·{" "}
+              <Show when={allLanded()} fallback={summary()}>
+                {(t) => (
+                  <>
+                    <Icon name="check-double" small class="wt-landed-mark" />
+                    {t()}
+                  </>
+                )}
+              </Show>
             </p>
           </div>
           <button type="button" class="button button-ghost button-icon" aria-label="Close" onClick={() => props.onClose()}>
@@ -640,9 +686,10 @@ export function WorktreesModal(props: { title: string; rows: QueueWorktree[]; on
         <div class="modal-body">
           <For each={head().paused}>{(t) => <p class="text-caption wt-queue-paused">{t}</p>}</For>
           <WorktreeQueueList rows={props.rows} onChanged={props.onChanged} review={props.review} onAnswerInChat={props.onClose} />
+          <LandAllConfirm state={landAll} />
         </div>
-        {/* The queue's one line on the left, its link on the right; the head's ✕ closes. */}
-        <Show when={head().intro || links().length}>
+        {/* The queue's one line on the left, its link and Land All on the right; the head's ✕ closes. */}
+        <Show when={head().intro || links().length || landAll.shown()}>
           <div class="modal-foot wt-queue-foot">
             <Show when={head().intro}>{(t) => <p class="text-caption wt-queue-intro">{t()}</p>}</Show>
             <Show when={links().length}>
@@ -656,6 +703,7 @@ export function WorktreesModal(props: { title: string; rows: QueueWorktree[]; on
                 </For>
               </div>
             </Show>
+            <LandAllButton state={landAll} />
           </div>
         </Show>
       </div>

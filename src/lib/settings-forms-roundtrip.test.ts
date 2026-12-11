@@ -11,17 +11,18 @@
 // a fresh load): a new form or a new field with no row fails "the table covers…" below.
 // Known defects (.cache/settings-qa/defects.md) are `todo` with their id, never weakened assertions.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { scratchRoot } from "../../server/test-scratch";
+import { pathWithoutClaude } from "../../server/testing/path-without-claude";
 
 const agentDir = scratchRoot("sova-settings-forms-");
 // The unit tier starts no program but git: a claude-code pick's checks would run the runner's
 // stand-in `claude` (`--version` for a usable title model, the model list for drift). With no
 // `claude` on PATH the version check answers "isn't installed" without a spawn, and the drift list
 // is primed empty below. server/settings-roundtrip.integration.test.ts runs them for real.
-process.env.PATH = (process.env.PATH ?? "").split(":").filter((d) => !existsSync(join(d, "claude"))).join(":");
+process.env.PATH = pathWithoutClaude();
 process.env.PI_CODING_AGENT_DIR = agentDir;
 mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 // One helper profile of yours: Sova creates none of its own (its built-in ones are in no file), and

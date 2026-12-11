@@ -1,4 +1,5 @@
 import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readJsonByStamp } from "./stamp-memo";
 import { dirname, join } from "node:path";
 import type {
   OverseerAction,
@@ -101,12 +102,9 @@ export function writeAtomic(file: string, text: string): void {
   sessionsChanged(); // overseer and project-overseer state decide rows' special fields
 }
 
+/** A small store's JSON, read again only when the file changed (server/stamp-memo.ts): the loop asks every 20 s. */
 function readJson(file: string): unknown {
-  try {
-    return JSON.parse(readFileSync(file, "utf8"));
-  } catch {
-    return undefined;
-  }
+  return readJsonByStamp(file);
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);

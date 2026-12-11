@@ -54,6 +54,13 @@ Extensions with no guide, and the contract Sova parses where there is one:
   `provider-limits/gate.ts`, `mode/delegate.ts`, `subagents/subagent-profiles.ts`); the server's own copy
   is `server/state-file.ts`. Both copies' tests run `parity.ts` over `parity-cases.json`, so a change to
   one is made to the other (the server guide's "State files").
+- `process-facts`: no pi extension (no `index.ts`) and never linked (install.sh's `not_linked`), like
+  `state-file`: `process-facts.ts` (node built-ins only), the one place Sova reads facts about running
+  processes (start time, resident memory, session, program name, environment, cwd, port owner): `/proc`
+  on Linux, `ps`/`lsof` elsewhere (the `ps` table's `look(pids?)` reads it without blocking: one `ps` run
+  asynchronously, as a table answering from that moment; the server's detached driver reads through it), an in-process stand-in in macOS unit tests (`SOVA_PROCESS_FACTS`, set by
+  the tier guard). The server imports it, and so does `claude-code/accounts.ts` (its lease check), as a
+  sibling (`../process-facts/process-facts.ts`).
 - `vision-delegate`, `btw`, `codefold`, `compact-handoff`, `explain`, `wake-nudge.ts`,
   `working-subagent-count.ts`: Sova imports none of them. `dev:hermetic` leaves out `wake-nudge` once
   `.agent` holds copied sessions (see the testing guide).
@@ -109,7 +116,8 @@ Extensions with no guide, and the contract Sova parses where there is one:
 ### install.sh
 
 - `pi-config/install.sh` must stay standalone, needing nothing outside `pi-config/`.
-- It links `pi-config/` into `~/.pi/agent`, except `settings.json`, `extensions/mode` and `extensions/state-file`
+- It links `pi-config/` into `~/.pi/agent`, except `settings.json`, `extensions/mode`, `extensions/state-file` and
+  `extensions/process-facts`
   (no pi extensions: the `not_linked` list; a link an older version made is removed, and `--check` fails on one). That file is a seed, deep-merged into the real
   `~/.pi/agent/settings.json`: seed keys win, and runtime keys (the chosen model) stay there, never in the repo.
 - `--check` verifies the links and the seed keys and changes nothing. `--save` copies the live values of

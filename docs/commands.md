@@ -13,9 +13,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 723 |
-| Routes a catalogue entry points at | 252 |
-| Catalogue entries | 326 |
+| Routes registered | 732 |
+| Routes a catalogue entry points at | 258 |
+| Catalogue entries | 334 |
 | Class: Peer protocol | 54 |
 | Class: Auth | 8 |
 | Class: Share pages | 0 |
@@ -27,15 +27,15 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: Trust grants | 26 |
 | Class: A card view's own calls | 4 |
 | Class: Middleware and fallbacks | 2 |
-| Class: Left as is, by choice | 289 |
+| Class: Left as is, by choice | 292 |
 | Class: Page plumbing | 28 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
 | Class: Approvals and grants | 21 |
 | Pending (not yet a command) | 22 |
 | Chat socket frame types | 14 |
-| Document/window keydown listeners | 13 |
-| Hand-written tool specs | 157 |
+| Document/window keydown listeners | 14 |
+| Hand-written tool specs | 159 |
 
 ## Catalogue entries
 
@@ -153,6 +153,8 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `project.verb.merge.respond` | Project merge.respond | changes | `POST /api/project-services/merge.respond` | admin |
 | `project.verb.merge.stop-try` | Project merge.stop-try | changes | `POST /api/project-services/merge.stop-try` | admin |
 | `project.verb.merge.events` | Project merge.events | looks | `POST /api/project-services/merge.events` | admin |
+| `project.verb.merge.history` | Project merge.history | looks | `POST /api/project-services/merge.history` | admin |
+| `project.verb.merge.add-set` | Project merge.add-set | changes | `POST /api/project-services/merge.add-set` | admin |
 | `project.verb.release.status` | Project release.status | looks | `POST /api/project-services/release.status` | admin |
 | `project.verb.release.logs` | Project release.logs | looks | `POST /api/project-services/release.logs` | admin |
 | `project.verb.release.request` | Project release.request | changes | `POST /api/project-services/release.request` | admin |
@@ -233,6 +235,8 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `project.merge-queue.request.publish` | Publish Request | changes | `POST /api/merge-queue/entries/:id/publish` | admin |
 | `project.merge-queue.land-how.set` | Change How It Lands | changes | `PUT /api/merge-queue/projects/:project/land-how` | admin |
 | `project.merge-queue.land-how.clear` | Clear This Computer's Choice | changes | `DELETE /api/merge-queue/projects/:project/land-how/override` | admin |
+| `project.merge-queue.scan.set` | Change the Private Names and Secrets Scan | changes | `PUT /api/merge-queue/projects/:project/scan` | admin |
+| `project.merge-queue.scan.clear` | Clear This Computer's Scan Choice | changes | `DELETE /api/merge-queue/projects/:project/scan/override` | admin |
 | `project.merge-queue.branch-summary.retry` | Try Again | changes | `POST /api/merge-queue/projects/:project/branch-summary` | admin |
 | `project.merge-queue.landing-summary` | Show Landings | looks | `GET /api/merge-queue/landing-summary` | sessions |
 | `project.merge-queue.run-logs` | Show Run Logs Size | looks | `GET /api/merge-queue/run-logs` | sessions |
@@ -242,6 +246,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `project.merge-queue.flaky.fix` | Fix in New Chat | changes | `POST /api/merge-queue/projects/:project/flaky/fix` | admin |
 | `project.merge-queue.history` | Show Older | looks | `GET /api/merge-queue/projects/:project/history` | sessions |
 | `project.merge-queue.health` | Show Queue Health | looks | `GET /api/merge-queue/projects/:project/health` | sessions |
+| `project.merge-queue.history-summary` | Show Landing Summary | looks | `GET /api/merge-queue/projects/:project/history-summary` | sessions |
 | `project.merge-queue.events` | Show Queue Activity | looks | `GET /api/merge-queue/projects/:project/events` | sessions |
 | `project.merge-queue.setup-map` | Show Queue Setup | looks | `GET /api/merge-queue/projects/:project/setup-map` | sessions |
 | `project.merge-queue.setup-history` | Show Setup History | looks | `GET /api/merge-queue/projects/:project/setup-history` | sessions |
@@ -310,6 +315,9 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `settings.memory.get` | Memory Settings | looks | `GET /api/settings/memory` | sessions |
 | `settings.subagents.get` | Subagent Profiles | looks | `GET /api/settings/subagents` | sessions |
 | `settings.align.set` | Save Alignment Settings | changes | `PUT /api/settings/align` | admin |
+| `settings.search.get` | Search Settings | looks | `GET /api/settings/search` | sessions |
+| `settings.search.set` | Turn the Local Search Service On or Off | changes | `PUT /api/settings/search` | admin |
+| `settings.search.local.start` | Start the Local Search Service | changes | `POST /api/settings/search/local/start` | admin |
 | `settings.cards.get` | Sova-wide Settings Cards | looks | `GET /api/settings/cards` | sessions |
 | `settings.cards.withdraw` | Dismiss Sova-wide Settings Card | changes | `POST /api/settings/cards/:card/withdraw` | admin |
 | `settings.assistant-default.set` | Set the Project Assistant's Default Model | changes | `PUT /api/settings/project-assistant` | admin |
@@ -583,7 +591,7 @@ What a transcript card's or a drawing's sealed view asks through its box, for it
 | `ALL /*` | full |
 | `ALL /api/*` | full |
 
-### Left as is, by choice (289)
+### Left as is, by choice (292)
 
 Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inventory/scan.ts`). A route there that a catalogue entry points at stays a command; the rest are not pending, and a new route there needs no entry.
 
@@ -660,6 +668,7 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `PUT /api/mesh/settings` | full |
 | `GET /api/monitor` | sessions |
 | `GET /api/monitor/history` | sessions |
+| `GET /api/monitor/idle` | never |
 | `GET /api/orgs` | sessions |
 | `POST /api/orgs` | admin |
 | `DELETE /api/orgs/:id` | admin |
@@ -785,6 +794,8 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `GET /api/session-shares/preview/d/:label/:n/:kind` | sessions |
 | `GET /api/session-shares/preview/img/:n` | sessions |
 | `PUT /api/settings` | admin |
+| `GET /api/settings/accounts/antigravity` | sessions |
+| `POST /api/settings/accounts/antigravity/check` | admin |
 | `GET /api/settings/accounts/keys` | sessions |
 | `DELETE /api/settings/accounts/keys/:provider` | admin |
 | `PUT /api/settings/accounts/keys/:provider` | admin |
@@ -1021,9 +1032,12 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `POST /api/merge-queue/projects/:project/flaky/fix` | admin | `project.merge-queue.flaky.fix` |
 | `GET /api/merge-queue/projects/:project/health` | sessions | `project.merge-queue.health` |
 | `GET /api/merge-queue/projects/:project/history` | sessions | `project.merge-queue.history` |
+| `GET /api/merge-queue/projects/:project/history-summary` | sessions | `project.merge-queue.history-summary` |
 | `PUT /api/merge-queue/projects/:project/land-how` | admin | `project.merge-queue.land-how.set` |
 | `DELETE /api/merge-queue/projects/:project/land-how/override` | admin | `project.merge-queue.land-how.clear` |
 | `PUT /api/merge-queue/projects/:project/models` | admin | `project.merge-queue.models.set` |
+| `PUT /api/merge-queue/projects/:project/scan` | admin | `project.merge-queue.scan.set` |
+| `DELETE /api/merge-queue/projects/:project/scan/override` | admin | `project.merge-queue.scan.clear` |
 | `GET /api/merge-queue/projects/:project/settings` | sessions | `project.merge-queue.settings.get` |
 | `POST /api/merge-queue/projects/:project/settings` | admin | `project.merge-queue.settings.save` |
 | `DELETE /api/merge-queue/projects/:project/settings/pending` | admin | `project.merge-queue.settings.cancel` |
@@ -1065,7 +1079,7 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `PATCH /api/playbook-runs/:run` | full | `playbook.run.edit` |
 | `GET /api/playbooks` | sessions | `playbook.list` |
 | `POST /api/previews/:id/off` | admin | `project.preview.off` |
-| `POST /api/project-services/:verb` | admin | `project.verb.apply`, `project.verb.conform`, `project.verb.create`, `project.verb.deploy.check`, `project.verb.deploy.logs`, `project.verb.deploy.plan`, `project.verb.deploy.request`, `project.verb.deploy.rollback`, `project.verb.deploy.run`, `project.verb.deploy.status`, `project.verb.doctor`, `project.verb.down`, `project.verb.logs`, `project.verb.merge.add`, `project.verb.merge.answer`, `project.verb.merge.ask`, `project.verb.merge.cancel`, `project.verb.merge.clear`, `project.verb.merge.events`, `project.verb.merge.extend`, `project.verb.merge.fresh`, `project.verb.merge.hold`, `project.verb.merge.live`, `project.verb.merge.logs`, `project.verb.merge.names`, `project.verb.merge.note`, `project.verb.merge.pause`, `project.verb.merge.reply`, `project.verb.merge.resolve`, `project.verb.merge.respond`, `project.verb.merge.restart`, `project.verb.merge.resume`, `project.verb.merge.retry`, `project.verb.merge.review`, `project.verb.merge.rule`, `project.verb.merge.setup`, `project.verb.merge.status`, `project.verb.merge.stop-try`, `project.verb.merge.test`, `project.verb.merge.try`, `project.verb.release.abandon`, `project.verb.release.continue`, `project.verb.release.logs`, `project.verb.release.note`, `project.verb.release.notes`, `project.verb.release.publish`, `project.verb.release.request`, `project.verb.release.retry`, `project.verb.release.start`, `project.verb.release.status`, `project.verb.release.step`, `project.verb.release.withdraw`, `project.verb.reset`, `project.verb.revoke`, `project.verb.share`, `project.verb.status`, `project.verb.teardown`, `project.verb.test`, `project.verb.up` |
+| `POST /api/project-services/:verb` | admin | `project.verb.apply`, `project.verb.conform`, `project.verb.create`, `project.verb.deploy.check`, `project.verb.deploy.logs`, `project.verb.deploy.plan`, `project.verb.deploy.request`, `project.verb.deploy.rollback`, `project.verb.deploy.run`, `project.verb.deploy.status`, `project.verb.doctor`, `project.verb.down`, `project.verb.logs`, `project.verb.merge.add`, `project.verb.merge.add-set`, `project.verb.merge.answer`, `project.verb.merge.ask`, `project.verb.merge.cancel`, `project.verb.merge.clear`, `project.verb.merge.events`, `project.verb.merge.extend`, `project.verb.merge.fresh`, `project.verb.merge.history`, `project.verb.merge.hold`, `project.verb.merge.live`, `project.verb.merge.logs`, `project.verb.merge.names`, `project.verb.merge.note`, `project.verb.merge.pause`, `project.verb.merge.reply`, `project.verb.merge.resolve`, `project.verb.merge.respond`, `project.verb.merge.restart`, `project.verb.merge.resume`, `project.verb.merge.retry`, `project.verb.merge.review`, `project.verb.merge.rule`, `project.verb.merge.setup`, `project.verb.merge.status`, `project.verb.merge.stop-try`, `project.verb.merge.test`, `project.verb.merge.try`, `project.verb.release.abandon`, `project.verb.release.continue`, `project.verb.release.logs`, `project.verb.release.note`, `project.verb.release.notes`, `project.verb.release.publish`, `project.verb.release.request`, `project.verb.release.retry`, `project.verb.release.start`, `project.verb.release.status`, `project.verb.release.step`, `project.verb.release.withdraw`, `project.verb.reset`, `project.verb.revoke`, `project.verb.share`, `project.verb.status`, `project.verb.teardown`, `project.verb.test`, `project.verb.up` |
 | `GET /api/projects` | sessions | `project.list` |
 | `POST /api/projects` | admin | `project.create` |
 | `GET /api/projects/:pid` | sessions | `project.get` |
@@ -1179,6 +1193,9 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `GET /api/settings/overseer` | sessions | `settings.overseer.get` |
 | `PUT /api/settings/project-assistant` | admin | `settings.assistant-default.set` |
 | `GET /api/settings/provider-limits` | sessions | `settings.provider-limits.get` |
+| `GET /api/settings/search` | sessions | `settings.search.get` |
+| `PUT /api/settings/search` | admin | `settings.search.set` |
+| `POST /api/settings/search/local/start` | admin | `settings.search.local.start` |
 | `GET /api/settings/spec` | sessions | `settings.spec.get` |
 | `GET /api/settings/subagents` | sessions | `settings.subagents.get` |
 | `GET /api/settings/summarizer` | sessions | `settings.summarizer.get` |
@@ -1235,6 +1252,7 @@ The `type` of every `ChatClientMessage` (`shared/protocol.ts`), the frames a pag
 | `src/components/GroupView.tsx` | window |
 | `src/components/InsightStrip.tsx` | document |
 | `src/components/LandingBar.tsx` | document, document |
+| `src/components/RowHoverCard.tsx` | global |
 | `src/components/Sidebar.tsx` | global |
 | `src/components/VoiceInput.tsx` | window |
 | `src/components/WorktreesModal.tsx` | document |
@@ -1289,3 +1307,4 @@ Per file, the tool names its object literals declare (`<computed: …>` where th
 | `server/transcript-cards-tool.ts` | 1 | `<computed: CARD_TOOL>` |
 | `server/transport/agent-tool.ts` | 1 | `transport_setup` |
 | `server/vis-check.ts` | 1 | `vis_check` |
+| `server/web/tools.ts` | 2 | `search_web`, `read_link` |

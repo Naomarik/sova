@@ -18,7 +18,7 @@ import { type AgentGroup, AgentsModal } from "./modal.ts";
 import { TeamModal } from "./team-modal.ts";
 import { attachTeamWidget, type TeamWidgetHandle, type TeamWidgetUi } from "./team-widget.ts";
 import { piModels, matchingModels, type CatalogModel } from "./models.ts";
-import { backendDenial, policyDenial, readPolicy } from "./policy.ts";
+import { agentDenial, backendOutcome, policyDenial, policyOutcome, readPolicy, spawnRefusal, type PolicyOutcome } from "./policy.ts";
 import { BUILTIN_TOOLS as BUILTIN_TOOL_NAMES, claudeCodeProviderLoad, rpcScopedModel } from "./runner.ts";
 import { ChatWorker } from "./chat-worker.ts";
 import { workerHostOf } from "./fork/background.ts";
@@ -173,7 +173,7 @@ const AgentSpec = Type.Object(
 		extensions: Type.Optional(
 			Type.Array(Nonempty, {
 				description:
-					"Extension sources the child loads (path, or an installed npm:name or git:host/repo; nothing is installed at spawn), e.g. [\"npm:pi-web-access\"] for web tools. Children load no extensions otherwise; this extension itself is refused.",
+					"Extension sources the child loads (path, or an installed npm:name or git:host/repo; nothing is installed at spawn). Children load no extensions otherwise; this extension itself is refused.",
 			}),
 		),
 		fork: Type.Optional(
@@ -293,7 +293,7 @@ export function checkTeamKeys(members: unknown, defaults?: unknown): unknown[] {
 		if (member.role === undefined) throw new Error(`${where} has no role: every member needs a unique role, which Sova never makes up.`);
 		if (member.prompt === undefined) throw new Error(`${where} has no prompt: give every member its own task.`);
 		if (member.extensions !== undefined && (!Array.isArray(member.extensions) || member.extensions.some((s) => typeof s !== "string" || !s.trim())))
-			throw new Error(`${where}: extensions must be a list of extension sources, e.g. ["npm:pi-web-access"].`);
+			throw new Error(`${where}: extensions must be a list of extension sources, e.g. ["./my-extension.ts"].`);
 		if (member.kind !== undefined && !readKind(member.kind))
 			throw new Error(`${where}: kind must be one of ${KIND_LIST} (got ${JSON.stringify(member.kind)}).`);
 	});
@@ -499,6 +499,25 @@ function realpathOr(p: string): string {
 		return path.resolve(p);
 	}
 }
+
+/** Whether an extension source names the retired pi-web-access add-on (npm:pi-web-access[@version], or its folder). */
+export function isRetiredWebSource(source: string): boolean {
+	const s = source.trim();
+	return /^npm:pi-web-access(?:@.*)?$/.test(s) || (!/^(?:npm|git):/.test(s) && /(?:^|[\\/])pi-web-access[\\/]?$/.test(s));
+}
+/** Said when a spawn, team or saved setup named it: it is left out, never loaded and never a failure. */
+export const RETIRED_WEB_NOTE =
+	"npm:pi-web-access is retired and was left out: Sova serves its own search_web and read_link to every worker of a chat that has them (its Web capability on).";
+/** A spec without the retired add-on among its extensions (undefined when nothing else is left). */
+export function withoutRetiredWeb<T extends { extensions?: string[] }>(spec: T): T {
+	if (!spec.extensions?.some(isRetiredWebSource)) return spec;
+	const kept = spec.extensions.filter((source) => !isRetiredWebSource(source));
+	const { extensions: _gone, ...rest } = spec;
+	return (kept.length ? { ...rest, extensions: kept } : rest) as T;
+}
+/** RETIRED_WEB_NOTE when any of these specs named the add-on, else nothing. */
+export const retiredWebLines = (specs: readonly { extensions?: readonly string[] }[] | undefined): string[] =>
+	specs?.some((spec) => spec.extensions?.some(isRetiredWebSource)) ? [RETIRED_WEB_NOTE] : [];
 
 /**
  * Map an `npm:` or `git:` source to Pi's already-installed user-scope copy, if
@@ -831,8 +850,9 @@ export function registerSubagents(
 ): void {
 	// The host's launch flag for its own chats (also registered by its mode engine; pi keeps one value per name).
 	pi.registerFlag?.(NO_HELPER_PROFILE_FLAG, { description: "No built-in helper profile when no default is chosen (a host's own chats)", type: "boolean", default: false });
-	// Slim tools (../mode/slim-tools.ts): today's agent_* and team_* tools register below exactly as they are; a chat
-	// whose value is not off gets their slim forms at session_start (slim.ts), before its first request.
+	// The slim-tools flag (../mode/slim-tools.ts): the 13 agent_* and team_* tools register below exactly as they are; a
+	// chat with the flag (every main chat Sova hosts) gets their folded forms at session_start (slim.ts), before its
+	// first request.
 	// Test doubles may lack the flag API (as for NO_HELPER_PROFILE_FLAG above): no flag reads off.
 	if (typeof pi.registerFlag === "function") registerSlimToolsFlag(pi);
 	const familyTools: ToolDefinition<any, any>[] = [];
@@ -840,7 +860,7 @@ export function registerSubagents(
 		familyTools.push(def as ToolDefinition<any, any>);
 		pi.registerTool(def);
 	};
-	/** This chat's Slim tools form, read at session_start with its tools: what the chat is told names the same tools. */
+	/** This chat's form (the slim-tools flag), read at session_start with its tools: what the chat is told names the same tools. */
 	let slim: SlimTools = "off";
 	pi.on("session_start", () => {
 		slim = typeof pi.getFlag === "function" ? slimToolsOf(pi) : "off";
@@ -1615,11 +1635,12 @@ export function registerSubagents(
 		// read-only legacy table, quietly: the catalog id is what runs and what is recorded.
 		// A claude-code spec runs as a pi worker on the Claude Code provider (claude-workers.ts): the
 		// user's policy for the claude-code backend is asked first, then it goes the pi worker's way.
-		const specs = request.specs.map(withCatalogClaudeModel).map((spec) => {
+		// The retired pi-web-access add-on is left out wherever a spawn, team or saved setup names it (RETIRED_WEB_NOTE).
+		const specs = request.specs.map(withoutRetiredWeb).map(withCatalogClaudeModel).map((spec) => {
 			if (spec.backend !== CLAUDE_CODE_BACKEND) return spec;
 			const policy = readPolicy(options.policyFile);
-			const denied = spec.model !== undefined ? policyDenial(policy, CLAUDE_CODE_BACKEND, claudeBareId(spec.model)) : backendDenial(policy, CLAUDE_CODE_BACKEND);
-			if (denied) throw new Error(denied);
+			const denied = spec.model !== undefined ? policyOutcome(policy, CLAUDE_CODE_BACKEND, claudeBareId(spec.model)) : backendOutcome(policy, CLAUDE_CODE_BACKEND);
+			if (denied) throw new Error(spawnRefusal(denied));
 			return claudeOnPi(spec);
 		});
 		/** A worker's session-qualified id: the sandbox's owner of its scope. */
@@ -1719,8 +1740,8 @@ export function registerSubagents(
 				// or model is rejected whichever form the request names it in — including a
 				// model-less spec, whose backend default is still that provider's model.
 				const policy = readPolicy(options.policyFile);
-				const denied = spec.model !== undefined ? policyDenial(policy, backendId, spec.model) : backendDenial(policy, backendId);
-				if (denied) throw new Error(denied);
+				const denied = spec.model !== undefined ? policyOutcome(policy, backendId, spec.model) : backendOutcome(policy, backendId);
+				if (denied) throw new Error(spawnRefusal(denied));
 				backend.validate(spec, ctx);
 				let prepared = backend.prepare?.({ ...spec, cwd }, ctx) ?? {};
 				// Only pi workers can be confined or run a remote session's tools.
@@ -1743,8 +1764,8 @@ export function registerSubagents(
 			if (model !== undefined) {
 				// User policy before the registry lookup: a disabled ref is rejected even when
 				// it is stale (no longer in the registry), and the inherited parent model too.
-				const denied = policyDenial(readPolicy(options.policyFile), "pi", model);
-				if (denied) throw new Error(denied);
+				const denied = policyOutcome(readPolicy(options.policyFile), "pi", model);
+				if (denied) throw new Error(spawnRefusal(denied));
 				// A claude-code-cli model is registered by the child itself (claudeCodeProviderLoad), whatever this
 				// session's registry holds; the runner refuses it there if the provider can't take it.
 				const slash = model.indexOf("/");
@@ -2008,6 +2029,68 @@ export function registerSubagents(
 		}
 	};
 	/**
+	 * agent_kill by id or ids: each named worker is stopped as a single-id kill stops it, and reported (stopped,
+	 * already finished, not running (restored), unknown, or failed to stop). One that can't be found or stopped never
+	 * stops the others; the call fails only when none was stopped, already finished or not running, naming each with
+	 * its reason as the result does (missedLines; a lone failure: its own error, as before). The result's details list
+	 * a restored worker under notRunning, never alreadyFinished.
+	 */
+	const killByIds = async (ids: readonly string[], reason: string) => {
+		const message = (error: unknown) => (error instanceof Error ? error.message : String(error)).trim();
+		const found: Worker[] = [];
+		const unknown: { id: string; error: string }[] = [];
+		const unknownErrors: unknown[] = [];
+		for (const id of ids) {
+			try {
+				const a = findAgent(id);
+				if (!found.includes(a)) found.push(a);
+			} catch (error) {
+				unknown.push({ id, error: message(error) });
+				unknownErrors.push(error);
+			}
+		}
+		/** The lines for the ids that failed to stop and the unknown ones, as the result and a failed call both write them. */
+		const missedLines = (failed: readonly { id: string; error: string }[]): string[] => [...failed.map((f) => `${f.id} — failed to stop: ${f.error}`), ...unknown.map((u) => `${u.id} — unknown: ${u.error}`)];
+		// Nothing stopped, already finished or not running: the call failed, each named with its reason.
+		const fail = (failed: { id: string; error: string }[], failedErrors: unknown[]): never => {
+			const lone = [...failedErrors, ...unknownErrors];
+			if (lone.length === 1) throw lone[0] instanceof Error ? lone[0] : new Error(message(lone[0]));
+			if (!lone.length) throw new Error("No subagent named: give id or a non-empty ids.");
+			throw new Error(missedLines(failed).join("\n"));
+		};
+		if (!found.length) fail([], []);
+		const finished = found.filter((a) => a.isFinished());
+		const targets = found.filter((a) => !a.isFinished());
+		const outcomes = await Promise.allSettled(targets.map((a) => killWorker(a, reason, "parent")));
+		const failed: { id: string; error: string }[] = [];
+		const failedErrors: unknown[] = [];
+		const killed: Worker[] = [];
+		targets.forEach((a, i) => {
+			const o = outcomes[i]!;
+			if (o.status === "fulfilled") killed.push(a);
+			else { failed.push({ id: a.id, error: message(o.reason) }); failedErrors.push(o.reason); }
+		});
+		refresh();
+		if (!killed.length && !finished.length) fail(failed, failedErrors);
+		// A restored worker has no process but isn't over (it can be resumed): not running, never already finished.
+		const restored = finished.filter((a) => a.status === "restored");
+		const over = finished.filter((a) => a.status !== "restored");
+		return result(
+			[
+				...killed.map((a) => `${a.id} (${a.name}) — ${a.status}`),
+				...finished.map((a) => `${a.id} (${a.name}) — ${a.status === "restored" ? "not running (restored)" : `already finished (${a.status})`}`),
+				...missedLines(failed),
+			].join("\n"),
+			{
+				killed: killed.map((a) => a.id),
+				...(over.length ? { alreadyFinished: over.map((a) => a.id) } : {}),
+				...(restored.length ? { notRunning: restored.map((a) => a.id) } : {}),
+				...(failed.length ? { failed } : {}),
+				...(unknown.length ? { unknown } : {}),
+			},
+		);
+	};
+	/**
 	 * Release a member's team seat: persist the eject op first, then mark it. The one
 	 * path for every eject; `source` records who asked.
 	 */
@@ -2257,37 +2340,43 @@ export function registerSubagents(
 	/** Why a team's duty skips its primary for good: it moved to the fallback during this team. */
 	const fellBackDenial = (teamId: string, duty: MemberDuty, primary: WorkerTuple): string | undefined =>
 		teamFellBack.get(`${teamId}|${duty}`) === tupleKey(primary.backend, primary.model) ? `this team's ${duty} moved to its fallback when this primary failed, and stays on it` : undefined;
-	/** Why a team-defaults tuple cannot start here, by the checks spawnBatch applies; undefined when it can. */
-	const tupleDenial = (ctx: ExtensionContext, t: WorkerTuple): string | undefined => {
+	/**
+	 * Why a team-defaults tuple cannot start here, by the checks spawnBatch applies; undefined when it can. `off`: the
+	 * user's model settings refuse it, and `why` then names no model (agentDenial): the team texts an agent reads never
+	 * name a turned-off model, so a turned-off fallback reads as none and a turned-off primary by its rule alone.
+	 */
+	const tupleCheck = (ctx: ExtensionContext, t: WorkerTuple): { why: string; off: boolean; outcome?: PolicyOutcome } | undefined => {
 		const dead = deadDenial(t);
-		if (dead) return dead;
+		if (dead) return { why: dead, off: false };
 		const policy = readPolicy(options.policyFile);
+		const off = (outcome: PolicyOutcome | null) => (outcome ? { why: agentDenial(outcome), off: true, outcome } : undefined);
+		const failed = (error: unknown) => ({ why: error instanceof Error ? error.message : String(error), off: false });
 		if (t.backend === CLAUDE_CODE_BACKEND) {
-			const denied = policyDenial(policy, CLAUDE_CODE_BACKEND, claudeBareId(t.model));
+			const denied = off(policyOutcome(policy, CLAUDE_CODE_BACKEND, claudeBareId(t.model)));
 			if (denied) return denied;
 			try {
 				const asPi = claudeOnPi({ backend: t.backend, model: t.model, ...(t.effort ? { effort: t.effort } : {}) });
-				return policyDenial(policy, "pi", asPi.model!) ?? undefined;
+				return off(policyOutcome(policy, "pi", asPi.model!));
 			} catch (error) {
-				return error instanceof Error ? error.message : String(error);
+				return failed(error);
 			}
 		}
 		if (t.backend !== "pi") {
 			const backend = backends.get(t.backend);
-			if (!backend) return `backend ${t.backend} is not loaded`;
-			const denied = policyDenial(policy, t.backend, t.model);
+			if (!backend) return { why: `backend ${t.backend} is not loaded`, off: false };
+			const denied = off(policyOutcome(policy, t.backend, t.model));
 			if (denied) return denied;
 			try {
 				backend.validate({ prompt: "(team defaults check)", backend: t.backend, model: t.model, ...(t.effort ? { effort: t.effort } : {}) } as Spec, ctx);
 			} catch (error) {
-				return error instanceof Error ? error.message : String(error);
+				return failed(error);
 			}
 			return undefined;
 		}
-		const denied = policyDenial(policy, "pi", t.model);
+		const denied = off(policyOutcome(policy, "pi", t.model));
 		if (denied) return denied;
 		const slash = t.model.indexOf("/");
-		if (slash < 1 || !ctx.modelRegistry.find(t.model.slice(0, slash), t.model.slice(slash + 1))) return `unknown model ${t.model} in this session's registry`;
+		if (slash < 1 || !ctx.modelRegistry.find(t.model.slice(0, slash), t.model.slice(slash + 1))) return { why: `unknown model ${t.model} in this session's registry`, off: false };
 		return undefined;
 	};
 	const tupleText = (t: WorkerTuple) => `${t.backend}/${t.model}${t.effort ? `/${t.effort}` : ""}`;
@@ -2299,23 +2388,26 @@ export function registerSubagents(
 		const own = (why: string): { tuple: WorkerTuple; line: string } => {
 			const chat = chatTuple(ctx);
 			if (!chat) throw new Error(`Team not created: this chat has no model for its ${duty} (${role}) to run on (${why}).`);
-			const denied = tupleDenial(ctx, chat);
-			if (denied) throw new Error(denied);
+			const denied = tupleCheck(ctx, chat);
+			// Refused as a member on that model would be: the spawn refusal (spawnBatch's), look-it-up-again rule and all.
+			if (denied?.outcome) throw new Error(spawnRefusal(denied.outcome));
+			if (denied) throw new Error(denied.why);
 			return { tuple: chat, line: `Sova added the ${duty} "${role}" on ${tupleText(chat)} (this chat's own model; ${why}).` };
 		};
 		if (chatsOwn) return own("the settings name no model for it");
-		const first = primaryDenied ?? tupleDenial(ctx, primary);
+		const first = primaryDenied !== undefined ? { why: primaryDenied, off: false } : tupleCheck(ctx, primary);
 		if (!first) return { tuple: primary, line: `Sova added the ${duty} "${role}" on ${tupleText(primary)} (primary).` };
-		const second = fallback ? tupleDenial(ctx, fallback) : "no fallback is configured";
-		if (fallback && !second) return { tuple: fallback, line: `Sova added the ${duty} "${role}" on ${tupleText(fallback)} (fallback; primary ${tupleText(primary)} refused: ${first}).` };
-		return own(`primary ${tupleText(primary)}: ${first}; fallback${fallback ? ` ${tupleText(fallback)}` : ""}: ${second}`);
+		const second = fallback ? tupleCheck(ctx, fallback) : undefined;
+		if (fallback && !second) return { tuple: fallback, line: `Sova added the ${duty} "${role}" on ${tupleText(fallback)} (fallback; ${first.off ? `its primary is ${first.why}` : `primary ${tupleText(primary)} refused: ${first.why}`}).` };
+		const primaryPart = first.off ? `its primary is ${first.why}` : `primary ${tupleText(primary)}: ${first.why}`;
+		return own(`${primaryPart}; fallback${!fallback || second!.off ? ": no fallback is configured" : ` ${tupleText(fallback)}: ${second!.why}`}`);
 	};
 
 	/** A kind's route as a worker tuple. */
 	const choiceTuple = (c: WorkerChoice): WorkerTuple => ({ backend: c.backend, model: c.model, ...(c.effort ? { effort: c.effort as WorkerTuple["effort"] } : {}) });
 	/**
 	 * A work kind's tuple under the chat's profile: its primary, else its fallback (each by
-	 * tupleDenial: model settings, availability, an out-of-usage mark); never the chat's own model.
+	 * tupleCheck: model settings, availability, an out-of-usage mark); never the chat's own model.
 	 */
 	const routeKind = (ctx: ExtensionContext, kind: DelegateProfileId, delegate: NonNullable<ResolvedSubagents["delegate"]>):
 		| { tuple: WorkerTuple; how: string }
@@ -2324,12 +2416,14 @@ export function registerSubagents(
 		const primary = choiceTuple(route.primary);
 		// A denial is a sentence of its own; spliced into a line it loses its final period.
 		const clause = (why: string | undefined) => why?.replace(/\.\s*$/, "");
-		const first = clause(tupleDenial(ctx, primary));
+		// A turned-off model is never named (tupleCheck): a turned-off primary reads by its rule, a turned-off fallback as none.
+		const first = tupleCheck(ctx, primary);
 		if (!first) return { tuple: primary, how: "primary" };
 		const fallback = route.fallback ? choiceTuple(route.fallback) : null;
-		const second = fallback ? clause(tupleDenial(ctx, fallback)) : "no fallback is set";
-		if (fallback && !second) return { tuple: fallback, how: `fallback; primary ${tupleText(primary)} can't run: ${first}` };
-		return { denied: `primary ${tupleText(primary)}: ${first}; fallback${fallback ? ` ${tupleText(fallback)}` : ""}: ${second}` };
+		const second = fallback ? tupleCheck(ctx, fallback) : undefined;
+		if (fallback && !second) return { tuple: fallback, how: `fallback; ${first.off ? `its primary is ${first.why}` : `primary ${tupleText(primary)} can't run: ${clause(first.why)}`}` };
+		const primaryPart = first.off ? `its primary is ${first.why}` : `primary ${tupleText(primary)}: ${clause(first.why)}`;
+		return { denied: `${primaryPart}; fallback${!fallback || second!.off ? ": no fallback is set" : ` ${tupleText(fallback)}: ${clause(second!.why)}`}` };
 	};
 	/**
 	 * Route the members the chat named (create/add), most specific first: a model named for the member;
@@ -3811,7 +3905,7 @@ export function registerSubagents(
 			"Use agent_models to find requested worker models by name before spawning when the exact ID is unknown; it uses this session's registry, not a separate CLI search.",
 			"Use agent_wait only when you genuinely need a subagent's result before continuing; by default a finished subagent wakes you with its result when you are idle.",
 			"Tell a worker whose report may run past about 3,500 characters to write it to a file and end with that file's path plus a short summary; the completion message quotes only the first 4,000 characters.",
-			"Pass extensions: [\"npm:pi-web-access\"] for web tools or fork: true for conversation history.",
+			"Pass fork: true for conversation history.",
 			"A worker starts only in this session's cwd or inside an active worktree the session tracks (the worktree tool); a pi worker started inside a worktree can write only there. useWorktreeConfig: true runs a pi worker on that worktree's own .agent.",
 			"While this session's spec minor mode is on, every worker you start (a team's monitor excepted) gets the spec block and a worker note in its system prompt: brief it with the relevant passages, not the discipline.",
 			"Use agent_spawn with backend: \"claude-code\" to run a Claude model: it uses Sova's Claude model IDs (agent_models lists them, e.g. claude-opus-5-5, claude-sonnet-5-5; Sonnet when omitted), effort low..max (medium when omitted) and Sova's tools (Claude's names Read, Bash, Edit, Write, Grep, Glob, LS are accepted; all seven when omitted). It does not inherit the parent's model, effort or tools. backendOptions.permissionMode plan keeps it read-only.",
@@ -3862,6 +3956,7 @@ export function registerSubagents(
 			return result(
 				[
 					`Started ${group.agents.length} background subagent(s) in ${groupId} (${label}). Task acceptance is asynchronous; inspect status for startup failures.`,
+					...retiredWebLines(specs),
 					remoteNotice(ctx),
 					sharedFolderLine(),
 					...unverifiedClaudeModels(group.agents),
@@ -3998,26 +4093,28 @@ export function registerSubagents(
 	registerFamilyTool({
 		name: "agent_kill",
 		label: "Kill Subagent",
-		description: "Stop one subagent, one run, or all live subagents. Waits for child termination.",
+		description:
+			"Stop subagents by id or a list of ids, one run, or all live subagents. Waits for child termination. Each listed id is reported (stopped, already finished, not running (restored), failed to stop, or unknown); one that is unknown or fails to stop doesn't stop the others.",
 		parameters: Type.Object({
 			id: Type.Optional(Nonempty),
+			ids: Type.Optional(Type.Array(Nonempty, { minItems: 1 })),
 			group: Type.Optional(Nonempty),
 			all: Type.Optional(Type.Boolean()),
 			reason: Type.Optional(Type.String()),
 		}),
 		async execute(_id, params, _signal, _update, ctx) {
 			context(ctx);
-			if ([Boolean(params.id), Boolean(params.group), params.all === true].filter(Boolean).length !== 1)
-				throw new Error("Provide exactly one of id, group, or all:true.");
+			const byId = params.id !== undefined || params.ids !== undefined;
+			if ([byId, Boolean(params.group), params.all === true].filter(Boolean).length !== 1)
+				throw new Error("Provide exactly one of id (or ids), group, or all:true.");
+			const reason = params.reason ?? "stopped by the main agent";
+			// id and ids name workers alike: merged, each named once.
+			if (byId) return killByIds([...new Set([...(params.id !== undefined ? [params.id] : []), ...(params.ids ?? [])])], reason);
 			// Only published workers are targets. Unpublished rollback workers (IDs
 			// never returned by a failed agent_spawn) already have termination in
 			// progress; they are reported, not listed, and shutdown still owns them.
-			const targets = params.id
-				? [findAgent(params.id)]
-				: params.group
-					? [...findGroup(params.group).agents]
-					: agents.filter((a) => !a.isFinished());
-			await Promise.all(targets.map((a) => killWorker(a, params.reason ?? "stopped by the main agent", "parent")));
+			const targets = params.group ? [...findGroup(params.group).agents] : agents.filter((a) => !a.isFinished());
+			await Promise.all(targets.map((a) => killWorker(a, reason, "parent")));
 			refresh();
 			const rollbackPending = [...rollingBack].filter((a) => !a.isFinished()).length;
 			return result(
@@ -4117,7 +4214,7 @@ export function registerSubagents(
 		"Do not stop (agent_kill) the coordinator or the monitor while any member is still working: the coordinator routes the team's reports and successions and the monitor watches context and usage. Once no member is working, stopping them is fine.";
 	/** Every limit a team request meets, said before a call (team_create, team_add, the /team planning text). */
 	const TEAM_LIMITS =
-		`Limits: no per-request limit. A team seats ${MAX_TEAM_MEMBERS} members, the coordinator and monitor Sova adds included. This chat runs at most ${MAX_LIVE} workers at once, idle ones and every team member (coordinator and monitor included) counted; a request that would pass either is refused before anything starts, and Sova never stops a worker to make room. members must be a list of member objects (one role each). A member takes ${MEMBER_KEY_LIST} (extensions e.g. ["npm:pi-web-access"]); count, fork, agentType and any other setting are refused (one member per role; agent_spawn for fork or agentType). Only the coordinator hands a member over to a successor (its team_succeed); once no coordinator is live, the main chat can start a replacement with team_succeed.`;
+		`Limits: no per-request limit. A team seats ${MAX_TEAM_MEMBERS} members, the coordinator and monitor Sova adds included. This chat runs at most ${MAX_LIVE} workers at once, idle ones and every team member (coordinator and monitor included) counted; a request that would pass either is refused before anything starts, and Sova never stops a worker to make room. members must be a list of member objects (one role each). A member takes ${MEMBER_KEY_LIST}; count, fork, agentType and any other setting are refused (one member per role; agent_spawn for fork or agentType). Only the coordinator hands a member over to a successor (its team_succeed); once no coordinator is live, the main chat can start a replacement with team_succeed.`;
 	const TEAM_NOTES = [
 		"Declared ownership is advisory, not a lock; members share the filesystem.",
 		COORDINATED_TOOLS_NOTE,
@@ -4528,11 +4625,11 @@ export function registerSubagents(
 		const primaryKey = tupleKey(primary.backend, primary.model)!;
 		const said = `${why.reason}${why.error ? ` (${why.error})` : ""}`;
 		const title = dutyTitle(duty, member.role);
-		const fallbackDenial = fallback ? tupleDenial(ctx, fallback) : "no fallback is set";
-		if (fallbackDenial) {
+		const fallbackCheck = fallback ? tupleCheck(ctx, fallback) : undefined;
+		if (!fallback || fallbackCheck) {
 			// Nothing to move to. Only a real out-of-usage failure marks the model out (standingSettle did);
-			// a streak of other failures says nothing about the model for other teams.
-			const reasonLine = fallback ? `its fallback ${tupleText(fallback)} can't run (${fallbackDenial})` : "no fallback is set";
+			// a streak of other failures says nothing about the model for other teams. A turned-off fallback is never named.
+			const reasonLine = !fallback ? "no fallback is set" : fallbackCheck!.off ? `its fallback is ${fallbackCheck!.why}` : `its fallback ${tupleText(fallback)} can't run (${fallbackCheck!.why})`;
 			if (duty === "monitor") {
 				failingOver.add(a.id);
 				try {
@@ -4687,7 +4784,7 @@ export function registerSubagents(
 				return teamSpawnResult(
 					`Created ${prepared.teamId} (${prepared.name}) with ${group.agents.length} member(s) in ${group.id}. Task acceptance is asynchronous; inspect status for startup failures.`,
 					prepared.teamId, group, persisted,
-					[...lines, `Handover notes: ${prepared.coordination.handoffDir} (each member writes only its own <role>/handover.md)`, sharedFolderLine()],
+					[...lines, ...retiredWebLines(prepared.members.map((m) => m.spec as Spec)), `Handover notes: ${prepared.coordination.handoffDir} (each member writes only its own <role>/handover.md)`, sharedFolderLine()],
 				);
 			} finally {
 				prepared.release();
@@ -4724,7 +4821,7 @@ export function registerSubagents(
 				return teamSpawnResult(
 					`Added ${group.agents.length} member(s) to ${prepared.teamId} (${prepared.name}) in ${group.id}. Task acceptance is asynchronous; inspect status for startup failures.`,
 					prepared.teamId, group, members,
-					[...(standing.warning ? [standing.warning] : []), ...membersLine, ...(told ? [told] : [])],
+					[...(standing.warning ? [standing.warning] : []), ...membersLine, ...retiredWebLines(prepared.members.map((m) => m.spec as Spec)), ...(told ? [told] : [])],
 				);
 			} finally {
 				prepared.release();
@@ -4986,24 +5083,42 @@ export function registerSubagents(
 		const now = subagentsNow(ctx);
 		const standing = teamDefaultsNow(ctx, now);
 		const { coordinator: c, monitor: m } = standing.value;
-		const on = (t: WorkerTuple) => (standing.chatsOwn ? `this chat's own model (${tupleText(t)})` : tupleText(t));
+		// A turned-off primary or fallback is never named (tupleCheck): the line says which model the role will run on.
+		const off = (t: WorkerTuple) => {
+			const check = tupleCheck(ctx, t);
+			return check?.off ? check.why : undefined;
+		};
+		const on = (role: { primary: WorkerTuple; fallback: WorkerTuple | null }) => {
+			if (standing.chatsOwn) return `this chat's own model (${tupleText(role.primary)})`;
+			const primaryOff = off(role.primary);
+			if (!primaryOff) return tupleText(role.primary);
+			const fallback = role.fallback && !off(role.fallback) ? role.fallback : null;
+			return fallback ? `${tupleText(fallback)} (its fallback; its primary is ${primaryOff})` : `this chat's own model (its primary is ${primaryOff}, and no fallback is set)`;
+		};
 		return [
-			`- team_create adds the coordinator "${c.role}" on ${on(c.primary)} and the monitor "${m.role}" on ${on(m.primary)}, which watches context and usage. Do not plan those roles yourself, and name no member with either role. They take seats and count toward this chat's ${MAX_LIVE} running workers.`,
+			`- team_create adds the coordinator "${c.role}" on ${on(c)} and the monitor "${m.role}" on ${on(m)}, which watches context and usage. Do not plan those roles yourself, and name no member with either role. They take seats and count toward this chat's ${MAX_LIVE} running workers.`,
 			...(standing.warning ? [`- ${standing.warning}`] : []),
-			...memberKindLines(now),
+			...memberKindLines(ctx, now),
 		];
 	};
 	/** What the chat reads about members' work kinds: name one for every member, and what each runs on now. */
-	const memberKindLines = (now: ResolvedSubagents): string[] => {
+	const memberKindLines = (ctx: ExtensionContext, now: ResolvedSubagents): string[] => {
 		if (!now.delegate)
 			return [`- This chat has no helper profile, so no profile routes members: a kind (${KIND_LIST}) is optional, and each member runs on the model you name for it, else this chat's own model.`];
 		const delegate = now.delegate;
 		const choice = (c: WorkerChoice) => `${c.backend}/${c.model}${c.effort ? `/${c.effort}` : ""}`;
+		// A turned-off model is never named (tupleCheck): a turned-off primary reads by its rule, a turned-off fallback as none.
+		const off = (c: WorkerChoice) => {
+			const check = tupleCheck(ctx, choiceTuple(c));
+			return check?.off ? check.why : undefined;
+		};
 		return [
 			`- Name a kind for every member (kind: ${KIND_LIST}); Sova runs it on that kind's model from the subagent profile "${now.name}", or its fallback when that can't run. A member with neither a kind nor a model is refused. Pick the kind by the work, as Delegate does; name a model only when the user gave you one. Today the kinds run on:`,
 			...DELEGATE_PROFILES.map((id) => {
 				const r = delegate.profiles[id];
-				return `  - ${id} (${DELEGATE_PROFILE_INFO[id].label}): ${choice(r.primary)}${r.fallback ? `, fallback ${choice(r.fallback)}` : ", no fallback"}${id === "planning" || id === "investigation" ? "; told not to edit" : ""}`;
+				const primaryOff = off(r.primary);
+				const fallback = r.fallback && !off(r.fallback) ? r.fallback : null;
+				return `  - ${id} (${DELEGATE_PROFILE_INFO[id].label}): ${primaryOff ? `its primary is ${primaryOff}` : choice(r.primary)}${fallback ? `, fallback ${choice(fallback)}` : ", no fallback"}${id === "planning" || id === "investigation" ? "; told not to edit" : ""}`;
 			}),
 		];
 	};

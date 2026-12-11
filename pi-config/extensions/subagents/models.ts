@@ -2,9 +2,12 @@ import type { ExtensionContext } from "@earendil-works/pi-coding-agent";
 import type { BackendModel } from "./contracts.ts";
 
 export interface CatalogModel extends BackendModel { backend: string }
+/** Providers that reuse Antigravity's or the Gemini CLI's sign-in to call Google directly: never offered, whatever
+    registers them (Sova's shared/antigravity.ts RETIRED_GOOGLE_PROVIDERS; a test keeps the two equal). */
+export const RETIRED_GOOGLE_PROVIDERS = ["google-antigravity", "google-gemini-cli"];
 /** Use the current session registry: it includes extension-provided/cloud models. */
 export function piModels(ctx: ExtensionContext): BackendModel[] {
-	return ctx.modelRegistry.getAvailable().map(model => ({
+	return ctx.modelRegistry.getAvailable().filter(model => !RETIRED_GOOGLE_PROVIDERS.includes(model.provider.toLowerCase())).map(model => ({
 		id: `${model.provider}/${model.id}`,
 		name: model.name || model.id,
 		description: model.provider,

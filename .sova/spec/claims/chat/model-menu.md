@@ -115,7 +115,9 @@ The picker has two steps in one panel, **Providers** (what the Model row and `Ct
 ## §chat.model-menu/content-and-order — Content and order
 
 Step 1 lists the favorites and then one row per provider, step 2 one provider's models, and typing
-searches instead.
+searches instead. The `antigravity-cli` provider is named "Antigravity" wherever the picker names a
+provider (its row, search group labels, the provider step's head and search box, favorites'
+caption); every other provider shows its id as before.
 
 - **Step 1, Providers.**
   - **Favorites** (`favorite: true`) come first, sorted by `ref`, as model rows you can choose
@@ -130,12 +132,13 @@ searches instead.
   head names it.
 - **Rows.** Each row is 44px. A model row has a check mark (visible only on the current model),
   the id in mono (a Claude model: its catalog name, then its id in mono, muted,
-  §app.claude-code-provider/model-names), and, where the step says so, the provider in a muted caption on the right. The
+  §app.claude-code-provider/model-names; an Antigravity model: the program's own name, then its id,
+  §app.antigravity-provider/catalog), and, where the step says so, the provider in a muted caption on the right. The
   current model has `aria-selected="true"`, the check, and the accent-tint fill, so the mark isn't
   color alone. Every other row has `aria-selected="false"`.
 - **Search.**
   - Matching is case-insensitive. The query is split on whitespace, and every token must appear
-    in `provider/id`. So "anth opus" finds `anthropic/claude-opus-5`, and "zai" finds every zai
+    in `provider/id` (for an Antigravity model, in it or in the program's name for the model). So "anth opus" finds `anthropic/claude-opus-5`, and "zai" finds every zai
     model.
   - On step 1 it searches every model you can use: the Favorites and Providers groups give way to
     the matching models grouped under their provider's name, sorted by provider, then id, each
@@ -185,6 +188,7 @@ changing is blocked, and while a switch is pending or done.
 | **No matches** | normal | `<p class="model-menu-empty">` "0 models match “{query}”." |
 | **Blocked: agent running** (`isStreaming`) | enabled, so pressing it shows the reason | `.banner.banner-info`: **Model changes wait until this turn finishes.** Stop or wait, then pick one. It shows on both steps. Every model row gets `aria-disabled="true"`; provider rows still open their step, so the list stays browsable. If a turn starts while the menu is open, the banner appears right away |
 | **Blocked: composer disabled** (connecting, reconnecting, a foreign writer, the TUI took over) | enabled | Same banner, with the current `.composer-reason` text as the title, and model rows disabled |
+| **Blocked: an Antigravity chat with messages** (§app.antigravity-provider/lifetime) | enabled | Same banner, its title only: **An Antigravity chat keeps its model once it has messages, and a chat with messages can't move to Antigravity. Start a new chat for another model.** Model rows disabled. A chat on another model that has messages is simply not offered Antigravity models; before the first message any model may be picked |
 | **Pending** (after choosing, until `{type:"model"}`) | `aria-busy="true"` and `aria-disabled="true"`. The row shows the *target* id, with `<span class="live-dot"></span>` before it. It isn't faded: `aria-busy` restores full opacity, because pending is work in progress, not an unavailable control | Closed with the flyout; focus is in the textarea |
 | **Switched** (`{type:"model"}` arrives) | The row shows the echoed model, and the dot is removed | The Thinking group re-renders for the new model's ladder (§chat.composer/composer-flyout) |
 

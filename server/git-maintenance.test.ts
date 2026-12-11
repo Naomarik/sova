@@ -2,12 +2,13 @@
 // repositories, with a throwaway global config (HOME, GIT_CONFIG_GLOBAL): the user's own config
 // and timers are never touched. `git maintenance start` is a stand-in that only records the call.
 import assert from "node:assert/strict";
-import { execFileSync, spawn } from "node:child_process";
+import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
-import { gitMaintenanceOn, gitProcesses, MAINTENANCE_KEYS, mainCheckoutOf, recoverStaleLocks, syncGitMaintenance, type GitRun, type MaintenanceDeps } from "./git-maintenance";
+import type { ProcessFacts, ProgramRow } from "../pi-config/extensions/process-facts/process-facts.ts";
+import { gitMaintenanceOn, gitProcessesFrom, MAINTENANCE_KEYS, mainCheckoutOf, recoverStaleLocks, syncGitMaintenance, type GitProcess, type GitRun, type MaintenanceDeps } from "./git-maintenance";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "sova-gitmaint-")));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -30,7 +31,9 @@ function world() {
     }
   };
   const logs: string[] = [];
-  const deps: MaintenanceDeps = { git, recordPath: join(home, "state", "git-maintenance.json"), log: (l) => logs.push(l) };
+  // The running gits: a stand-in table, none unless a test says (the real table is the integration sibling's).
+  const procs: { now: GitProcess[] | null } = { now: [] };
+  const deps: MaintenanceDeps = { git, recordPath: join(home, "state", "git-maintenance.json"), log: (l) => logs.push(l), gits: () => procs.now };
   const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
   const tryGet = (cwd: string, ...args: string[]) => {
     try {
@@ -49,7 +52,7 @@ function world() {
   const registered = () => (tryGet(home, "config", "--global", "--get-all", "maintenance.repo") ?? "").split("\n").filter(Boolean);
   const local = (dir: string) => Object.fromEntries(MAINTENANCE_KEYS.map(([k]) => [k, tryGet(dir, "config", "--local", "--get", k)]));
   const record = () => JSON.parse(readFileSync(deps.recordPath, "utf8"));
-  return { home, env, calls, deps, logs, sh, repo, registered, local, record };
+  return { home, env, calls, deps, procs, logs, sh, repo, registered, local, record };
 }
 
 const SOVA_VALUES = Object.fromEntries(MAINTENANCE_KEYS);
@@ -181,7 +184,6 @@ test("a cut-off run's locks over an hour old are removed when no git works in th
   const fresh = lock(a, "objects/pack/multi-pack-index.lock", 5 * 60_000);
   const index = lock(a, "index.lock", 2 * H);
   const ref = lock(a, "refs/heads/main.lock", 2 * H);
-  assert.notEqual(gitProcesses(), null, "this host's process table is readable");
   const removed = await recoverStaleLocks(a, w.deps);
   assert.deepEqual(removed.sort(), [old, gcPid].sort());
   assert.deepEqual([existsSync(old), existsSync(gcPid), existsSync(fresh), existsSync(index), existsSync(ref)], [false, false, true, true, true]);
@@ -194,25 +196,51 @@ test("a stale lock stays while a git process works in the repository or one of i
   const wt = join(w.home, "a-wt");
   w.sh(a, "worktree", "add", "-q", "-b", "wt", wt);
   const p = lock(a, "objects/maintenance.lock", 2 * H);
-  for (const cwd of [a, wt]) {
-    // A git that keeps running (it waits on its stdin) with its working folder there.
-    const git = spawn("git", ["cat-file", "--batch"], { cwd, env: w.env, stdio: ["pipe", "ignore", "ignore"] });
-    try {
-      for (let i = 0; i < 50 && !gitProcesses()?.some((g) => g.pid === git.pid); i++) await new Promise((r) => setTimeout(r, 20));
-      assert.ok(gitProcesses()?.some((g) => g.pid === git.pid), "the running git is seen");
-      assert.deepEqual(await recoverStaleLocks(a, w.deps), [], cwd);
-      assert.equal(existsSync(p), true);
-    } finally {
-      git.stdin?.end();
-      git.kill();
-      await new Promise((r) => git.once("exit", r));
-    }
+  // A git working there: by its working folder (the repository, a worktree, a folder inside one), or by the git
+  // folder its environment names while it works elsewhere.
+  const elsewhere = join(w.home, "elsewhere");
+  mkdirSync(elsewhere);
+  for (const g of [{ pid: 4242, cwd: a, gitDirs: [] }, { pid: 4242, cwd: wt, gitDirs: [] }, { pid: 4242, cwd: join(a, ".git"), gitDirs: [] }, { pid: 4242, cwd: elsewhere, gitDirs: [join(a, ".git")] }]) {
+    w.procs.now = [g];
+    assert.deepEqual(await recoverStaleLocks(a, w.deps), [], JSON.stringify(g));
+    assert.equal(existsSync(p), true);
   }
-  // No process table (macOS, or a restricted /proc): unsure, so nothing goes.
-  assert.deepEqual(await recoverStaleLocks(a, { ...w.deps, procRoot: join(w.home, "no-proc") }), []);
+  // No process table (a restricted /proc, or none read on this host): unsure, so nothing goes.
+  w.procs.now = null;
+  assert.deepEqual(await recoverStaleLocks(a, w.deps), []);
+  assert.deepEqual(await recoverStaleLocks(a, { ...w.deps, gits: undefined, procRoot: join(w.home, "no-proc") }), []);
   assert.equal(existsSync(p), true);
   assert.match(w.logs.join("\n"), /can't tell whether a git is working there/);
-  // The sweep itself recovers it once no git is there.
+  // A git in another repository is no reason to keep it: the sweep itself recovers it.
+  w.procs.now = [{ pid: 4242, cwd: elsewhere, gitDirs: [] }];
   await syncGitMaintenance([a], w.deps);
   assert.equal(existsSync(p), false);
+});
+
+test("without /proc (macOS), the gits come from the process facts: ps's table, one lsof for their folders, ps -E for their git variables; anything unread is unsure", () => {
+  const dir = mkdtempSync(join(tmp, "facts-"));
+  const uid = 501;
+  const row = (pid: number, comm: string, u = uid): ProgramRow => ({ pid, uid: u, comm });
+  const facts = (rows: ProgramRow[] | null, cwds: Map<number, string> | null, envs: Record<number, Record<string, string> | null> = {}): Pick<ProcessFacts, "programs" | "cwdOf" | "envOf"> & { asked: number[][] } => {
+    const asked: number[][] = [];
+    return { asked, programs: () => rows, cwdOf: (pids) => (asked.push(pids), cwds), envOf: (pid) => (pid in envs ? envs[pid]! : {}) };
+  };
+  const alive = () => true;
+  // Only gits (git itself, its helpers, by a path's last part), their folders asked in one scoped query.
+  const f = facts([row(1, "/sbin/launchd", 0), row(10, "/usr/bin/git"), row(11, "git-remote-https"), row(12, "zsh"), row(13, "/opt/gitk")], new Map([[10, dir], [11, "/"]]), { 10: { GIT_DIR: ".git-x", HOME: "/h" } });
+  mkdirSync(join(dir, ".git-x"));
+  assert.deepEqual(gitProcessesFrom(f, uid, alive), [{ pid: 10, cwd: dir, gitDirs: [join(dir, ".git-x")] }, { pid: 11, cwd: "/", gitDirs: [] }]);
+  assert.deepEqual(f.asked, [[10, 11]]);
+  // No git at all: nothing more is asked.
+  const none = facts([row(12, "zsh")], null);
+  assert.deepEqual(gitProcessesFrom(none, uid, alive), []);
+  assert.deepEqual(none.asked, []);
+  // Unsure: no table; another user's git; folders unread; an environment unread; a git variable naming nowhere.
+  assert.equal(gitProcessesFrom(facts(null, new Map()), uid, alive), null);
+  assert.equal(gitProcessesFrom(facts([row(10, "git", 0)], new Map([[10, dir]])), uid, alive), null);
+  assert.equal(gitProcessesFrom(facts([row(10, "git")], null), uid, alive), null);
+  assert.equal(gitProcessesFrom(facts([row(10, "git")], new Map([[10, dir]]), { 10: null }), uid, alive), null);
+  assert.equal(gitProcessesFrom(facts([row(10, "git")], new Map([[10, dir]]), { 10: { GIT_DIR: "/no/such place" } }), uid, alive), null);
+  // A git that ended while being read is left out, not unsure.
+  assert.deepEqual(gitProcessesFrom(facts([row(10, "git")], new Map()), uid, () => false), []);
 });

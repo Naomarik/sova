@@ -33,7 +33,7 @@ import type { Envelope, EnvelopeCard } from "./org-envelope";
 import { hostIdentity } from "./org-holder";
 import { OrgHost, OrgWorkspaceError } from "./org-host";
 import { setExtraSessionRoots } from "./paths";
-import { contributeProjectPart, watchFactsChanged } from "./projects/contributions";
+import { contributeProjectPart, sharedInProjectsRead, watchFactsChanged } from "./projects/contributions";
 import { RegistryError } from "./projects/registry";
 import { projectSid, watchSid } from "./projects/sids";
 import { engineOf, listProjects, registerProjectIn } from "./projects/spaces";
@@ -104,13 +104,18 @@ export const isoOf = (v: unknown): string => (typeof v === "number" && Number.is
 // ---- the host index ------------------------------------------------------------------------------
 
 let indexCache: { mtimeMs: number; index: OrgIndex; roots: string[] } | null = null;
+/** Whether every load since this server started read the index whole (or found none): a garbled file reads as no
+    orgs, which is no proof of which exist. */
+let indexClean = true;
 
 function loadIndex(): OrgIndex {
   const raw = readJson(indexFile());
+  if (!(isObj(raw) ? Array.isArray(raw.orgs) : !existsSync(indexFile()))) indexClean = false;
   const orgs: IndexEntry[] = [];
   if (isObj(raw) && Array.isArray(raw.orgs))
     for (const o of raw.orgs)
       if (isObj(o) && typeof o.id === "string" && typeof o.dir === "string") orgs.push({ id: o.id, dir: o.dir, attachedAt: typeof o.attachedAt === "string" ? o.attachedAt : "" });
+      else indexClean = false; // an entry dropped: an org it named is unknown, never gone
   const name = isObj(raw) && isObj(raw.operator) && typeof raw.operator.name === "string" && raw.operator.name.trim() ? raw.operator.name.trim() : "Operator";
   return { version: INDEX_VERSION, operator: { name }, orgs };
 }
@@ -123,17 +128,31 @@ function canonicalDir(p: string): string {
   }
 }
 
+/** Tests: the index file's stats taken (readIndex). */
+export const orgIndexWork = { stats: 0 };
+
 /** The index, re-read when the file changed (another server on this host may write it). */
 export function readIndex(): OrgIndex {
-  let mtimeMs = -1;
-  try {
-    mtimeMs = statSync(indexFile()).mtimeMs;
-  } catch {}
+  // Within one Projects list read, stat'ed once for all its projects (each asks its space).
+  const mtimeMs = sharedInProjectsRead("org-index-mtime", () => {
+    orgIndexWork.stats++;
+    try {
+      return statSync(indexFile()).mtimeMs;
+    } catch {
+      return -1;
+    }
+  });
   if (!indexCache || indexCache.mtimeMs !== mtimeMs) {
     const index = loadIndex();
     indexCache = { mtimeMs, index, roots: index.orgs.map((o) => join(canonicalDir(o.dir), "sessions")) };
   }
   return indexCache.index;
+}
+
+/** Whether the org index reads whole now (or there is none): its list of orgs can be trusted as complete. */
+export function orgIndexReadsWhole(): boolean {
+  readIndex();
+  return indexClean;
 }
 
 function writeIndex(index: OrgIndex): void {

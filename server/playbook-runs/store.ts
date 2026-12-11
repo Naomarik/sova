@@ -6,7 +6,7 @@ import { mkdirSync, readdirSync, readFileSync, renameSync, writeFileSync } from 
 import { join } from "node:path";
 import { isPlaybookRunId, type PlaybookCardEdits, type PlaybookChoiceOrigin, type PlaybookRoleEdit, type PlaybookRunAnchor, type PlaybookRunStarted, type PlaybookRunState } from "../../shared/playbook-run";
 import type { PlaybookPlan } from "./plan";
-import { sessionsChanged } from "../list-generation";
+import { sessionIdsChanged } from "../list-generation";
 import { stateRoot } from "../state-root";
 // Temporary (migrations/manifest.json: system-playbooks-old-paths).
 import { movedPlaybookDir } from "../../migrations/system-playbooks-old-paths/index.mjs";
@@ -102,6 +102,13 @@ export function onPlaybookRunChanged(fn: (run: PlaybookRunRecord) => void): () =
 const listed = new Map<string, string>();
 const listKey = (r: PlaybookRunRecord): string => JSON.stringify([r.closed ?? false, r.state === "started", r.shownIn?.id, r.started?.chat.id, r.playbook.title]);
 
+/** The chats a listKey names (shown in, started), none for no key. */
+function listedChats(key: string | undefined): string[] {
+  if (!key) return [];
+  const [, , shownIn, started] = JSON.parse(key) as [unknown, unknown, unknown, unknown];
+  return [shownIn, started].filter((id): id is string => typeof id === "string");
+}
+
 function write(r: PlaybookRunRecord): void {
   mkdirSync(playbookRunsDir(), { recursive: true, mode: 0o700 });
   const f = fileOf(r.id);
@@ -110,9 +117,11 @@ function write(r: PlaybookRunRecord): void {
   // A chat showing a card is listed even before its first message (sessions-index.ts): the list reads again
   // when that could change (a run made, closed or started, or moved to another chat), never for an edit.
   const key = listKey(r);
-  if (listed.get(r.id) !== key) {
+  const was = listed.get(r.id);
+  if (was !== key) {
     listed.set(r.id, key);
-    sessionsChanged();
+    // The rows of the chats it was and is shown in or started (runsOfChat): no other row reads it.
+    sessionIdsChanged([...listedChats(was), ...listedChats(key)]);
   }
   for (const fn of listeners) {
     try {

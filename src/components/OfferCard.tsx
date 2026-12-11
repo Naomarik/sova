@@ -3,6 +3,7 @@ import { createStore, reconcile } from "solid-js/store";
 import type { JSX } from "solid-js";
 import type { OfferCard, OfferCardButton, OfferCardRow, OfferChoice } from "../../shared/session-offers";
 import { chooseOfferAll, chooseOfferButton, getSessionOffers, setOfferNotNow } from "../lib/api";
+import { pollReads } from "../lib/request-gate";
 import { toast } from "../lib/ui-state";
 import { Icon } from "./ui";
 import "../waiting.css";
@@ -48,6 +49,8 @@ export function createOfferControls(path: () => string, inThread: (card: OfferCa
   let hasFile = false;
   let timer: ReturnType<typeof setInterval> | undefined;
   let gen = 0;
+  /** The offers poll: a background read, one waiting at most. The first load and a choice read at once. */
+  const poll = pollReads();
   const load = async () => {
     const mine = ++gen;
     const at = path();
@@ -58,7 +61,7 @@ export function createOfferControls(path: () => string, inThread: (card: OfferCa
       // A card another chat shows stays in the tray while open, and with its choice until the page is opened again.
       setShownHere((prev) => new Set([...prev, ...a.cards.filter((c) => c.by === "another-chat" && c.state === "open").map((c) => c.id)]));
       hasFile = a.hasFile;
-      if (hasFile && !timer) timer = setInterval(() => document.visibilityState === "visible" && void load(), OFFERS_POLL_MS);
+      if (hasFile && !timer) timer = setInterval(() => document.visibilityState === "visible" && void poll.run(load), OFFERS_POLL_MS);
       if (!hasFile && timer) {
         clearInterval(timer);
         timer = undefined;
@@ -68,7 +71,10 @@ export function createOfferControls(path: () => string, inThread: (card: OfferCa
     }
   };
   void load();
-  onCleanup(() => timer && clearInterval(timer));
+  onCleanup(() => {
+    poll.stop();
+    if (timer) clearInterval(timer);
+  });
   const adopt = (card: OfferCard) => {
     const i = state.cards.findIndex((c) => c.id === card.id);
     if (i >= 0) setState("cards", i, reconcile(card));

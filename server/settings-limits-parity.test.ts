@@ -7,12 +7,13 @@
 // so the two agree. A form that lets through what the server refuses (Overseer limits up to 1000 vs a
 // server max of 500, D1) or refuses what the server takes fails here, naming the limit.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, rmSync } from "node:fs";
+import { mkdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { readdirSync } from "node:fs";
 import type { Rule } from "../shared/form-rules";
 import { scratchRoot } from "./test-scratch";
+import { pathWithoutClaude } from "./testing/path-without-claude";
 
 const agentDir = scratchRoot("sova-settings-parity-");
 process.env.PI_CODING_AGENT_DIR = agentDir;
@@ -24,7 +25,7 @@ mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 }
 // No program but git in the unit tier: with no `claude` on PATH a claude-code pick's version check
 // answers without a spawn, and the drift list is primed empty (as src/lib/settings-forms-roundtrip.test.ts).
-process.env.PATH = (process.env.PATH ?? "").split(":").filter((d) => !existsSync(join(d, "claude"))).join(":");
+process.env.PATH = pathWithoutClaude();
 after(() => rmSync(agentDir, { recursive: true, force: true }));
 
 const { testApp } = await import("./mesh/app-test-fixtures");

@@ -92,7 +92,11 @@ export function setTarAvailableForTest(ok: boolean): void {
   tarProbe = Promise.resolve(ok);
 }
 
-const tarEnv = () => ({ ...process.env, LC_ALL: "C" });
+/**
+ * tar's environment: C locale, and COPYFILE_DISABLE=1 so macOS's bsdtar packs no AppleDouble `._*`
+ * member for a file's extended attributes (a spool holds exactly the listing; GNU tar ignores it).
+ */
+export const tarEnv = () => ({ ...process.env, LC_ALL: "C", COPYFILE_DISABLE: "1" });
 
 /** How tar runs with `args` (default: `tar` on this host). Tests: an in-process stand-in. */
 export type TarRunner = (args: string[], stdio: StdioOptions) => ChildProcess;
@@ -521,7 +525,9 @@ export function resolveDest(dest: string, o: { cwd: string; home: string }): str
  * (a link already in dest, left by an earlier offer, is only caught member by member).
  */
 export function checkDest(o: { resolvedDest: string; rootNames: readonly string[]; protectedRoots: readonly string[]; sandbox: SandboxWrite | null }): { scan: true } {
-  const dest = o.resolvedDest;
+  // Resolved again here, as the protected roots are: this is the check that keeps a transfer out of Sova's own
+  // state, so a dest spelled through a link (macOS: /var is /private/var) must never slip past it.
+  const dest = canonical(o.resolvedDest);
   // Root names come from the sender: each must be one plain path component.
   for (const n of o.rootNames)
     if (!n || n === "." || n === ".." || n.includes("/") || n.includes("\0")) throw new TransferError("bad-dest", `The offer names a root ${JSON.stringify(n)} that is not a plain name; nothing was pulled.`);

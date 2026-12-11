@@ -861,3 +861,12 @@ describe("team messages and events", () => {
     assert.equal(rows[2]?.teamEvent?.at, "2026-09-25T19:04:23.971Z");
   });
 });
+
+test("a Setup chat's hidden note is one info row with its whole text, never a report, whatever its length", () => {
+  const text = `Playbook: Project setup — /opt/sova/system-playbooks/project-setup\nline\n---\n\n## This project\n${"- fact\n".repeat(200)}`;
+  const rows = normalizeEntry({ type: "custom_message", id: "sn1", customType: "sova-setup-brief", content: text, display: true });
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0]!.kind, "info");
+  assert.equal(rows[0]!.text, text);
+  assert.equal(normalizeEntry({ type: "custom_message", id: "o1", customType: "other", content: text, display: true })[0]!.kind, "report", "another note that long is a report, as before");
+});

@@ -180,9 +180,9 @@
       "server/merge-queue/check-shapes.integration.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-04T09:33Z",
-      "source": "pi-session:3596315a-0745-4ba3-9e09-6dacd36a2f34#5ff9b187"
+      "by": "naomarik",
+      "at": "2026-12-08T23:30Z",
+      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
     }
   },
   "§app.project-services/create": {
@@ -535,9 +535,9 @@
       "§app.project-services/merge-callers"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T00:28Z",
-      "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
+      "by": "user",
+      "at": "2026-12-10T18:16Z",
+      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
     },
     "code": [
       "server/merge-queue/routes.ts",
@@ -569,7 +569,13 @@
       "server/merge-queue/queue-review.test.ts",
       "server/merge-queue/review-verdict.ts",
       "server/merge-queue/history.ts",
-      "server/merge-queue/routes-activity.test.ts"
+      "server/merge-queue/routes-activity.test.ts",
+      "server/read-only-requests.ts",
+      "server/read-only-requests.test.ts",
+      "server/project-verb-params.test.ts",
+      "server/project-services/slim-tools-verbs.test.ts",
+      "server/merge-queue/rulings.ts",
+      "server/merge-queue/routes-add-set.test.ts"
     ]
   },
   "§app.project-services/on-merge": {
@@ -838,12 +844,14 @@
     "code": [
       "server/project-services/tools.ts",
       "server/chat-manager.ts",
-      "server/project-services/slim-tools-verbs.test.ts"
+      "server/project-services/slim-tools-verbs.test.ts",
+      "server/modes/tests/fixtures/project-verbs-whole.json",
+      "server/project-services/release-e2e.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-02T15:46Z",
-      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+      "at": "2026-12-06T15:12Z",
+      "source": "pi-session:9c064622-2e88-44e9-a73c-12dcfcc9791b#6996715a"
     }
   },
   "§app.project-services/status-logs": {
@@ -886,7 +894,7 @@
   "§app.project-services/supervisor": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "unreviewed",
+    "evidence": "verified",
     "requires": [
       "§app.project-services/contract",
       "§mesh.public/preview-serve"
@@ -914,12 +922,16 @@
       "server/project-services/systemd-sim.test.helper.ts",
       "server/project-services/store.ts",
       "server/project-services/fake-host.ts",
-      "server/project-services/restart-limit-startup.test.ts"
+      "server/project-services/restart-limit-startup.test.ts",
+      "server/project-services/unit-watch.ts",
+      "server/project-services/unit-watch.test.ts",
+      "server/project-services/restart-limit-events.test.ts",
+      "server/project-services/deploy.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-03T16:09Z",
-      "source": "pi-session:9f452477-4cd0-4236-8585-0c9eb649ee53#0aeac06f"
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     }
   },
   "§app.project-services/teardown": {

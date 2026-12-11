@@ -1,4 +1,5 @@
 import type { SessionSummary } from "../../shared/protocol";
+import { isMainThread, isOrdinarySession, isOrgSession, isProjectOwned } from "./regions";
 
 /**
  * Whether the session list may keep a row's old summary object. `reuseUnchanged` (App.tsx) keeps
@@ -36,6 +37,7 @@ const FIELDS: { [K in keyof Required<SessionSummary>]: "compare" | { exempt: str
   compressed: "compare",
   moved: "compare",
   align: "compare",
+  alignOpen: "compare",
   groupId: "compare",
   parent: "compare",
   parentId: "compare",
@@ -144,6 +146,52 @@ export function byActivity(a: SessionSummary, b: SessionSummary): number {
 
 /** The list version header of GET /api/sessions: `<epoch>:<version>`. */
 export const LIST_VERSION_HEADER = "X-Sova-List-Version";
+/** On a list answered from the server's saved copy, right after its start: `1`. */
+export const LIST_SAVED_HEADER = "X-Sova-List-Saved";
+/** The query flag (`saved=1`) by which a window's first read says it may take that saved copy. */
+export const LIST_SAVED_QUERY = "saved";
+
+/**
+ * Whether a row is in a window's first read (GET /api/sessions?scope=open): every live row (a live archived chat
+ * stays on top, §app.session-list/regions-top-and-archive), and every other row that isn't a worker's own session
+ * (never a sidebar row, and most of the list) and isn't archived, unless an organization or a project owns it (their
+ * regions and the overview's project cards show those). The held-back rows come with a full read, when something needs
+ * them. The server's scope, its counts and the feed's `open` digest all read this, and so does the page following
+ * the feed's deltas.
+ */
+export const inOpenScope = (s: Pick<SessionSummary, "archived" | "live" | "workerSession" | "org" | "project">): boolean =>
+  s.live !== null || (s.workerSession !== true && (s.archived !== true || isOrgSession(s) || isProjectOwned(s)));
+
+/** What a window holding only the open scope can't count from its rows, over the WHOLE list: `archive`, the held-back
+    rows the sidebar's Archive counts (isOrdinarySession); `main`, the held-back main threads (isMainThread); `folders`,
+    the distinct folders of those that no open-scope main thread is in. The open rows' own counts plus `main` and
+    `folders` are the overview's sessions and folders over every row. */
+export function archivedGlance(rows: Iterable<SessionSummary>): { archive: number; main: number; folders: number } {
+  let archive = 0;
+  let main = 0;
+  const openCwds = new Set<string>();
+  const heldCwds = new Set<string>();
+  for (const s of rows) {
+    const mainThread = isMainThread(s);
+    if (inOpenScope(s)) {
+      if (mainThread) openCwds.add(s.cwd);
+      continue;
+    }
+    if (isOrdinarySession(s)) archive++;
+    if (mainThread) {
+      main++;
+      heldCwds.add(s.cwd);
+    }
+  }
+  let folders = 0;
+  for (const cwd of heldCwds) if (!openCwds.has(cwd)) folders++;
+  return { archive, main, folders };
+}
+
+/** GET /api/sessions?scope=open: archivedGlance's `archive`, the held-back rows the Archive counts. */
+export const ARCHIVED_COUNT_HEADER = "X-Sova-Archived-Count";
+/** GET /api/sessions?scope=open: archivedGlance's `main` and `folders`, as `<main>,<folders>`. */
+export const ARCHIVED_GLANCE_HEADER = "X-Sova-Archived-Glance";
 
 export function parseListVersion(v: string | null | undefined): { epoch: string; version: number } | null {
   const m = v ? /^([A-Za-z0-9_-]+):(\d+)$/.exec(v) : null;

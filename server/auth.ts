@@ -38,8 +38,8 @@ export const tokenFile = (): string => join(agentRoot(), "sova", "auth-token");
 export const authCookieName = (agentDir: string): string => `sova_token_${createHash("sha256").update(resolve(agentDir)).digest("hex").slice(0, 8)}`;
 export const AUTH_COOKIE = authCookieName(agentRoot());
 /** A guided-tour recorder's marker cookie for a managed test copy, bound to the copy's state
-    directory like its sign-in cookie. Browsers add no headers to a socket handshake, so the
-    recorder sets this (HttpOnly, via its browser context, never by any Set-Cookie of Sova's) beside
+    directory like its sign-in cookie. A browser may add no headers to a socket handshake (Mac's
+    chrome-headless-shell doesn't; Chrome 158 on Linux does), so the recorder sets this (HttpOnly, via its browser context, never by any Set-Cookie of Sova's) beside
     the copy's cookie; it counts exactly as the recorder header does (fromTourRecorder). */
 export const tourRecorderCookieName = (agentDir: string): string => `sova_tour_recorder_${createHash("sha256").update(resolve(agentDir)).digest("hex").slice(0, 8)}`;
 const TOUR_RECORDER_COOKIE = tourRecorderCookieName(agentRoot());
@@ -513,7 +513,7 @@ function silentLocal(a: Asked, incoming: unknown): boolean {
 }
 
 /** A guided-tour recorder's request (server/tours/runner-header.ts): the recorder header, whatever its
-    value, or this install's recorder marker cookie (a socket handshake carries no added header). It is
+    value, or this install's recorder marker cookie (a socket handshake may carry no added header). It is
     never the person at the keyboard. Header names are case-insensitive in both readers. */
 export const fromTourRecorder = (header: (name: string) => string | undefined): boolean =>
   header(TOUR_RECORDER_HEADER) !== undefined || (header("cookie") ?? "").split(";").some((part) => part.split("=", 1)[0]!.trim() === TOUR_RECORDER_COOKIE);

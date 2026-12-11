@@ -55,6 +55,38 @@ describe("the merge thread's rulings in the event memory", () => {
     }
   });
 
+  test("merge.events pages back with `before`; merge.history counts the queue for any chat on its project, read-only", async () => {
+    const { k, call, thread, chat } = setup();
+    try {
+      await call("merge.pause", { project: k.repo.root, why: "hold" }, op);
+      const b = k.repo.branch("feat/a", { "a.txt": "x\n" });
+      const id = (await call("merge.add", { checkout: b.path }, op)).merge!.entry!.id;
+      for (const n of ["one", "two", "three"]) await call("merge.note", { entry: id, note: n }, thread);
+      const all = (await call("merge.events", { entry: id, lines: 500 }, chat)).merge!.events!.events;
+      const first = (await call("merge.events", { entry: id, lines: 2 }, chat)).merge!.events!;
+      const next = (await call("merge.events", { entry: id, lines: 500, before: first.events.at(-1)!.seq }, chat)).merge!.events!;
+      assert.deepEqual([...first.events, ...next.events].map((e) => e.seq), all.map((e) => e.seq));
+      assert.equal(first.more, true);
+      assert.equal((await call("merge.events", { entry: id, before: 0 }, chat)).error?.code, "invalid-request");
+
+      const h = await call("merge.history", { project: k.repo.root }, chat);
+      assert.equal(h.ok, true);
+      assert.equal(h.changed, false);
+      const d = h.merge!.digest!;
+      assert.equal(Date.parse(d.until) - Date.parse(d.since), 30 * 86_400_000);
+      assert.equal(d.landed.branches, 0);
+      assert.equal(d.failures.unread, undefined); // the verb reads the runs' records
+      assert.equal((await call("merge.history", { project: k.repo.root, since: "2026-12-08", until: "2026-12-01" }, chat)).error?.code, "invalid-request");
+      // The thread's read of it is evidence for its next ruling.
+      await call("merge.history", { project: k.repo.root }, thread);
+      await call("merge.note", { entry: id, note: "read the summary" }, thread);
+      const ruled = (await call("merge.events", { entry: id, kind: "ruled" }, op)).merge!.events!.events.find((e) => e.kind === "ruled");
+      assert.deepEqual(ruled && ruled.kind === "ruled" ? ruled.read : null, ["the queue's history summary"]);
+    } finally {
+      await k.done();
+    }
+  });
+
   test("the operator's and a chat's reads are no thread evidence, and their acts are no ruling", async () => {
     const { k, call, chat } = setup();
     try {

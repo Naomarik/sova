@@ -3,7 +3,7 @@ import type { ReleaseView } from "../../../shared/release";
 import { getMergeHealth, getSetupMap } from "../../lib/api";
 import { relativeTime } from "../../lib/format";
 import { mergeChanged, mergeFeed, readQueue } from "../../lib/merge-queue-client";
-import { queueStages, releaseStages } from "../../lib/pipeline";
+import { queueStages, releaseStages, scanLevelOf } from "../../lib/pipeline";
 import { createPoll, type Poll } from "../../lib/poll";
 import { mergeQueueTabHref, pipelineHref, PIPELINE_VIEWS, projectSessionHref, projectTabHref, type PipelineAt, type PipelineView } from "../../lib/projects-route";
 import type { ChatOf } from "../MergeQueueTab";
@@ -57,7 +57,7 @@ export function PipelineScreen(props: { projectId: string; root: string; name: s
   const stages = createMemo(() => {
     const m = map.data()?.main;
     if (!m) return [];
-    return scope() === "releases" ? releaseStages(m) : queueStages(m, health.data());
+    return scope() === "releases" ? releaseStages(m) : queueStages(m, health.data(), scanLevelOf(m, map.data()?.scanHere));
   });
   // The head's live facts: what's in line, what's landing, what landed this week.
   const inLine = () => (v()?.waiting.length ?? 0) + (v()?.checking.length ?? 0);
@@ -204,7 +204,7 @@ export function PipelineScreen(props: { projectId: string; root: string; name: s
             >
               {label(w)}
               <Show when={w === "runs" && v()}>
-                <span class="pl-tab-count">{(v()?.checking.length ?? 0) + (v()?.waiting.length ?? 0) + (v()?.recent.length ?? 0)}</span>
+                <span class="chip chip-count pl-tab-count">{(v()?.checking.length ?? 0) + (v()?.waiting.length ?? 0) + (v()?.recent.length ?? 0)}</span>
               </Show>
               <Show when={w === "proposal" && prop().state !== "none"}>
                 <span class={`chip chip-solid${prop().state === "ready" ? " chip-accent" : ""}`}>

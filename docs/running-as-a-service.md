@@ -16,7 +16,7 @@ command to start it. On Linux the unit below has the same name, so use one or th
 
 ## Bun or Node
 
-The server runs on [Bun](https://bun.sh) 1.4.2 (pinned in `mise.toml` beside Node). It runs on
+The server runs on [Bun](https://bun.sh) 1.4.4 (pinned in `mise.toml` beside Node). It runs on
 Node only when you ask for it. What differs between the two, and how Sova handles it, is in
 [docs/bun-quirks.md](bun-quirks.md).
 
@@ -45,7 +45,7 @@ every chat open and worker start is refused ("Chats need Bun to run Sova's chat 
 Bun.
 
 **Check what runs:** `curl -s http://127.0.0.1:4800/api/health` answers
-`"runtime": {"name": "bun", "version": "1.4.2", "chosen": "bun"}`.
+`"runtime": {"name": "bun", "version": "1.4.4", "chosen": "bun"}`.
 
 ## A systemd user service (Linux)
 
@@ -145,5 +145,5 @@ the label and the file `sova-runtime`.
 Then `launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/sova.plist`. Restart it with
 `launchctl kickstart -k gui/$(id -u)/sova` and stop it with `launchctl bootout gui/$(id -u)/sova`;
 `launchctl print gui/$(id -u)/sova` shows its state and pid. Its output goes to the log file, which
-launchd never rotates. **Switch to Node** by adding `SOVA_RUNTIME=node` to `EnvironmentVariables`,
+launchd never rotates; each line starts with its time in UTC (under systemd the journal stamps lines instead). **Switch to Node** by adding `SOVA_RUNTIME=node` to `EnvironmentVariables`,
 then `bootout` and `bootstrap` again.

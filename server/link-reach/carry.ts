@@ -57,6 +57,7 @@ export function readReachRecord(): ReachEntry[] {
 
 function writeRecord(entries: ReachEntry[]): void {
   writeJsonStore(reachFile(), { version: 1, entries }, { mode: 0o600, pretty: true });
+  armPass();
 }
 
 const sameEntry = (a: ReachEntry, b: ReachEntry): boolean =>
@@ -213,6 +214,26 @@ export function linkNetworksNow(): LinkNetwork[] {
   return assembleNetworks();
 }
 
+/** How long a page's read waits for a fresh reading of the networks (an `ip` route read takes milliseconds; a slow
+    tailscaled is not waited out: the last reading answers then, and the fresh one lands for the next read). */
+export const PAGE_READ_WAIT_MS = 1_000;
+
+/** The page's read: the networks as read at most 5 s ago. An older reading (or none) is taken again first, waited for up
+    to PAGE_READ_WAIT_MS: nothing reads the networks on a clock, so the page's own ask is what keeps them fresh. */
+export async function linkNetworksFresh(at: RequestPlace = { trustedAddress: null, hostname: null }): Promise<LinkNetworksView> {
+  if (!base || Date.now() - base.at > BASE_MS) {
+    let wait: NodeJS.Timeout | undefined;
+    await Promise.race([refreshBase(), new Promise<void>((r) => (wait = setTimeout(r, PAGE_READ_WAIT_MS)))]);
+    clearTimeout(wait);
+  }
+  return linkNetworksView(at);
+}
+
+/** Tests: the last reading as if taken `ms` earlier. */
+export function ageReadingForTest(ms: number): void {
+  if (base) base = { ...base, at: base.at - ms };
+}
+
 /** The main Sova's own ports: never a copy's. */
 const ownPorts = (): Set<number> => new Set([authListenPort()]);
 
@@ -231,7 +252,7 @@ export function hereOf(networks: readonly LinkNetwork[], at: RequestPlace): stri
   return networks.find((n) => n.kind === "tailscale" && (n.host === h || n.aliases.includes(h)))?.id ?? null;
 }
 
-/** The page's read: answered at once from the last reading (the page starts no wait on the system or tailscaled). */
+/** The networks from the last reading, at once (linkNetworksFresh is the page's read). */
 export function linkNetworksView(at: RequestPlace = { trustedAddress: null, hostname: null }): LinkNetworksView {
   const networks = linkNetworksNow();
   return { sovaPort: authListenPort(), networks, copies: currentCopyPorts(ownPorts()), here: hereOf(networks, at) };
@@ -464,8 +485,27 @@ const pass = (): Promise<void> => (passing = passing.then(reconcileReach, reconc
 
 let soon: NodeJS.Timeout | null = null;
 
-/** At startup: a pass and a reading of the networks now, then every 30 s. A service's stop calls in at once: a pass a moment later, once the
-    engine has recorded it stopped (a restart, which keeps it wanted running, keeps its carries). */
+/** The 30 s pass runs only while something is carried (a record entry or a forwarder): with nothing carried it has
+    nothing to bring in line, and a carry made or let go arms or stops it (writeRecord). */
+function armPass(): void {
+  if (!started) return;
+  const wanted = forwarders.size > 0 || readReachRecord().length > 0;
+  if (wanted && !timer) {
+    timer = setInterval(() => void pass().then(armPass), 30_000);
+    timer.unref();
+  } else if (!wanted && timer) {
+    clearInterval(timer);
+    timer = null;
+  }
+}
+let started = false;
+/** Whether the 30 s pass is armed (tests). */
+export const linkReachPassArmed = (): boolean => timer !== null;
+
+/** At startup: a pass and a reading of the networks now; then the pass every 30 s while something is carried (armPass).
+    The menu's networks are read again when a page asks (linkNetworksFresh: older than 5 s, read before it answers),
+    never on a clock. A service's stop calls in at once: a pass a moment later, once the engine has recorded it stopped (a
+    restart, which keeps it wanted running, keeps its carries). */
 export function startLinkReach(): void {
   setPortsStoppedHook(() => {
     if (soon) return;
@@ -475,20 +515,15 @@ export function startLinkReach(): void {
     }, 250);
     soon.unref();
   });
-  void pass();
-  // The page's read answers from the last reading: one taken now (in the background, never awaited) and kept fresh
-  // with each pass, so the first menu after a start already offers every network.
+  // The page's read answers from the last reading: one taken now (in the background, never awaited), so the first menu
+  // after a start already offers every network.
   void refreshBase();
-  if (!timer) {
-    timer = setInterval(() => {
-      void pass();
-      void refreshBase();
-    }, 30_000);
-    timer.unref();
-  }
+  started = true;
+  void pass().then(armPass);
 }
 
 export function stopLinkReach(): void {
+  started = false;
   if (timer) clearInterval(timer);
   timer = null;
   if (soon) clearTimeout(soon);

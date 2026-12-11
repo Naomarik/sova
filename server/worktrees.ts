@@ -148,8 +148,27 @@ function sharedToken<T>(key: string, read: () => T): T {
   return value;
 }
 
+/** Run `read` with `together` as the pass's shared tokens: every token it makes is kept there, so what the trees of one
+ * synchronous pass have in common is read once (§app/idle-git-cache). Its stamps are as old as the pass, and a token is
+ * only ever compared, so an older one can miss a move for the rest of the pass, never certify one. */
+export function withSharedTokens<T>(together: Map<string, unknown>, read: () => T): T {
+  const outer = shared;
+  shared = together;
+  try {
+    return read();
+  } finally {
+    shared = outer;
+  }
+}
+
+/** A token kept in the pass's shared map: the one already there, else read and kept. Outside a pass it is read every
+ * time, so a read that keeps none behaves as it did. */
+export function passToken<T>(key: string, read: () => T): T {
+  return sharedToken(key, read);
+}
+
 /** Tests: dependency files read from disk, not reused. */
-export const dependencyWork = { reads: 0, walks: 0, /** A file written this recently may be written again within one clock tick, unseen by its stat. */ settledMs: 2_000 };
+export const dependencyWork = { reads: 0, walks: 0, /** One repository's branch list read (a walk of its refs folders). */ refWalks: 0, /** A file written this recently may be written again within one clock tick, unseen by its stat. */ settledMs: 2_000 };
 
 const CONTENT_KEPT_BYTES = 64 * 1024;
 const MAX_CONTENTS = 4096;
@@ -426,8 +445,17 @@ function readRefsToken(layout: Layout, head: boolean): string | null {
     if (layout.gitDir !== layout.commonDir && existsSync(localRefs) && readdirSync(localRefs).length > 0) privateRefs = [localRefs];
   } catch { return null; }
   const named = dependencies([join(layout.commonDir, "packed-refs"), ...(head ? [layout.gitDir, join(layout.gitDir, "HEAD")] : [])]);
-  const loose = dependencies([], [join(layout.commonDir, "refs"), ...privateRefs]);
+  const loose = branchList(layout.commonDir, privateRefs);
   return history && named && loose ? `${history}:${named}:${loose}` : null;
+}
+
+/** A repository's branch list, as one walk of its refs folders (and a linked worktree's own): a pass over many trees
+ * reads it once, however many of them are that repository's. dependencyWork.refWalks counts the walks taken. */
+function branchList(commonDir: string, privateRefs: readonly string[]): string | null {
+  return sharedToken(`refs-inventory:${commonDir}\0${privateRefs.join("\0")}`, () => {
+    dependencyWork.refWalks++;
+    return readDependencies([], [join(commonDir, "refs"), ...privateRefs]);
+  });
 }
 
 /** What a dirty reading depends on besides its folders: the index, HEAD and the branch HEAD names,
@@ -442,29 +470,46 @@ function dirtyStamp(layout: Layout): string {
   let head = "";
   try { head = readFileSync(join(layout.gitDir, "HEAD"), "utf8"); } catch {}
   const ref = /^ref: (refs\/[^\r\n]+)/.exec(head)?.[1];
-  return [stamp(join(layout.gitDir, "index")), head, ref ? stamp(join(layout.commonDir, ref)) : "", ref ? stamp(join(layout.commonDir, "packed-refs")) : ""].join("\0");
+  const packed = join(layout.commonDir, "packed-refs");
+  return [stamp(join(layout.gitDir, "index")), head, ref ? stamp(join(layout.commonDir, ref)) : "", ref ? sharedToken(`dirty-stat:${packed}`, () => stamp(packed)) : ""].join("\0");
 }
 
+/** Tests: `.git` files and `commondir` files read from disk (plainLayout), not reused. */
+export const layoutWork = { reads: 0 };
+const MAX_LAYOUTS = 4096;
+/** A linked worktree's layout while its `.git` file's stat stands: Git writes that file (and the `commondir` beside the
+    folder it names) when it adds or repairs the worktree, never otherwise. A file written within settledMs isn't kept
+    (a second write in one clock tick would keep its stat). */
+const layouts = new Map<string, { stamp: string; layout: Layout }>();
+
 /** A worktree folder's Git layout read from its `.git`, without Git. "gone" for a missing folder;
- * null when it can't be named. */
+ * null when it can't be named. A linked worktree's costs one stat while its `.git` file stands (§app/idle-git-cache). */
 function plainLayout(dir: string): Layout | "gone" | null {
   try {
     const dotGit = join(dir, ".git");
     let st;
     try {
-      st = statSync(dotGit);
+      st = statSync(dotGit, { bigint: true });
     } catch {
+      layouts.delete(dir);
       return existsSync(dir) ? null : "gone";
     }
-    let gitDir = dotGit;
-    let commonDir = dotGit;
-    if (!st.isDirectory()) {
-      const m = /^gitdir: (.+?)\s*$/m.exec(readFileSync(dotGit, "utf8"));
-      if (!m) return null;
-      gitDir = resolve(dir, m[1]!);
-      commonDir = existsSync(join(gitDir, "commondir")) ? resolve(gitDir, readFileSync(join(gitDir, "commondir"), "utf8").trim()) : gitDir;
-    }
-    return { top: dir, linked: gitDir !== commonDir, gitDir, commonDir };
+    if (st.isDirectory()) return { top: dir, linked: false, gitDir: dotGit, commonDir: dotGit };
+    const stamp = `${st.dev}:${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
+    const hit = layouts.get(dir);
+    if (hit?.stamp === stamp) return hit.layout;
+    layoutWork.reads++;
+    const m = /^gitdir: (.+?)\s*$/m.exec(readFileSync(dotGit, "utf8"));
+    if (!m) return null;
+    const gitDir = resolve(dir, m[1]!);
+    const commonDir = existsSync(join(gitDir, "commondir")) ? resolve(gitDir, readFileSync(join(gitDir, "commondir"), "utf8").trim()) : gitDir;
+    const layout = { top: dir, linked: gitDir !== commonDir, gitDir, commonDir };
+    const now = Date.now();
+    if (now - Number(st.mtimeNs / 1_000_000n) > dependencyWork.settledMs && now - Number(st.ctimeNs / 1_000_000n) > dependencyWork.settledMs && layout.linked) {
+      if (layouts.size >= MAX_LAYOUTS) layouts.clear();
+      layouts.set(dir, { stamp, layout });
+    } else layouts.delete(dir);
+    return layout;
   } catch {
     return null;
   }
@@ -472,7 +517,7 @@ function plainLayout(dir: string): Layout | "gone" | null {
 
 /** The branch this repository's merge queue lands on, when one is loaded and it can be a ref. */
 function landTarget(commonDir: string): string | null {
-  const t = queueTargetAt(commonDir);
+  const t = sharedToken(`lands-on:${commonDir}`, () => queueTargetAt(commonDir));
   return t && /^[\w./-]+$/.test(t) && !t.includes("..") ? t : null;
 }
 
@@ -511,30 +556,69 @@ export function worktreeStamp(dir: string, layout = plainLayout(dir)): string | 
  * ref and packed-refs, under the main repo's .git/worktrees/<name>/ for a linked one) plus the
  * base branch's ref (`baseBranch`, and master, main and origin's HEAD target). "gone" for a missing
  * folder; null when its layout can't be named. The session feed's readiness watch compares it
- * every few seconds (§app.decisions/push). */
-export function gitInputsStamp(dir: string, baseBranch?: string): string | null {
+ * every few seconds (§app.decisions/push). `together`: a map the caller keeps for one synchronous pass over many
+ * trees, as quietStamp's: the repository's refs they share are read once in it, and are as old as the pass. */
+export function gitInputsStamp(dir: string, baseBranch?: string, together?: Map<string, unknown>): string | null {
+  if (!together) return readGitInputsStamp(dir, baseBranch);
+  return withSharedTokens(together, () => readGitInputsStamp(dir, baseBranch));
+}
+
+function readGitInputsStamp(dir: string, baseBranch?: string): string | null {
   const layout = plainLayout(dir);
   const tree = worktreeStamp(dir, layout);
   if (tree === null || tree === "gone" || !layout || layout === "gone") return tree;
-  const stat = (path: string): string => {
+  const stat = (path: string): string => sharedToken(`input-stat:${path}`, () => {
     try {
       const st = statSync(path, { bigint: true });
       return `${st.ino}:${st.size}:${st.mtimeNs}`;
     } catch {
       return "absent";
     }
-  };
+  });
   const refs = new Set(["refs/heads/master", "refs/heads/main", "refs/remotes/origin/HEAD", "packed-refs"]);
   if (baseBranch && /^[\w./-]+$/.test(baseBranch) && !baseBranch.includes("..")) refs.add(`refs/heads/${baseBranch}`);
   const landsOn = landTarget(layout.commonDir);
   if (landsOn) refs.add(`refs/heads/${landsOn}`);
-  try {
-    const origin = /^ref: (refs\/[^\r\n]+)/.exec(readFileSync(join(layout.commonDir, "refs/remotes/origin/HEAD"), "utf8"))?.[1];
-    if (origin) refs.add(origin);
-  } catch {
-    // no origin HEAD
-  }
+  const origin = sharedToken(`origin-head:${layout.commonDir}`, () => {
+    try {
+      return /^ref: (refs\/[^\r\n]+)/.exec(readFileSync(join(layout.commonDir, "refs/remotes/origin/HEAD"), "utf8"))?.[1];
+    } catch {
+      return undefined; // no origin HEAD
+    }
+  });
+  if (origin) refs.add(origin);
   return [tree, ...[...refs].map((r) => `${r}=${stat(join(layout.commonDir, r))}`)].join("\0");
+}
+
+/** Every ref of the repository at `dir` (HEAD, its loose refs, packed-refs) as one token read without Git: a branch
+ * created, moved or deleted changes it. null when refs can't be proven that way (a reftable, included configuration,
+ * an inventory too large, a folder gone or not a checkout): ask Git. */
+export function repoRefsToken(dir: string): string | null {
+  const layout = plainLayout(dir);
+  if (!layout || layout === "gone") return null;
+  return refsToken(layout, true);
+}
+
+/** Whether a branch of the repository at `dir` is proven gone, read without Git: no loose ref and no line in a readable
+ * packed-refs. Any doubt (a reftable, a folder that isn't a checkout, a name that isn't a plain path, a read that
+ * fails) is false: not proven gone. */
+export function branchRefGone(dir: string, branch: string): boolean {
+  if (!/^[\w./-]+$/.test(branch) || branch.includes("..") || branch.startsWith("/")) return false;
+  const layout = plainLayout(dir);
+  if (!layout || layout === "gone") return false;
+  const ref = `refs/heads/${branch}`;
+  try {
+    if (existsSync(join(layout.commonDir, "reftable")) || existsSync(join(layout.commonDir, ref))) return false;
+    let packed = "";
+    try {
+      packed = readFileSync(join(layout.commonDir, "packed-refs"), "utf8");
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code !== "ENOENT") return false;
+    }
+    return !packed.split("\n").some((l) => l.trimEnd().endsWith(` ${ref}`));
+  } catch {
+    return false;
+  }
 }
 
 /** A ref file's change stamp ("absent" for none). */
@@ -924,13 +1008,7 @@ export class WorktreeInsights {
    */
   quietStamp(dir: string, together?: Map<string, unknown>): string | null {
     if (!together) return this.readQuietStamp(dir);
-    const outer = shared;
-    shared = together;
-    try {
-      return this.readQuietStamp(dir);
-    } finally {
-      shared = outer;
-    }
+    return withSharedTokens(together, () => this.readQuietStamp(dir));
   }
 
   private readQuietStamp(dir: string): string | null {
@@ -939,10 +1017,10 @@ export class WorktreeInsights {
     if (tree === null || tree === "gone" || !layout || layout === "gone") return tree === "gone" ? "gone" : null;
     try {
       const known = this.driverCommands.get(realpathSync(layout.gitDir));
-      if (!known || existsSync(join(layout.commonDir, "reftable"))) return null;
+      if (!known || sharedToken(`reftable:${layout.commonDir}`, () => existsSync(join(layout.commonDir, "reftable")))) return null;
       const landsOn = landTarget(layout.commonDir);
       const refs = ["refs/heads/master", "refs/heads/main", "refs/remotes/origin/HEAD", "packed-refs", ...(landsOn ? [`refs/heads/${landsOn}`] : [])].map((p) => join(layout.commonDir, p));
-      const origin = /^ref: (refs\/[^\r\n]+)/.exec(existsSync(refs[2]!) ? readFileSync(refs[2]!, "utf8") : "")?.[1];
+      const origin = sharedToken(`origin-head-quiet:${layout.commonDir}`, () => /^ref: (refs\/[^\r\n]+)/.exec(existsSync(refs[2]!) ? readFileSync(refs[2]!, "utf8") : "")?.[1]);
       if (origin) refs.push(join(layout.commonDir, origin));
       const setup = [join(layout.commonDir, "config"), join(layout.gitDir, "config.worktree"), ...globalConfigs(), join(layout.commonDir, "info/attributes"), join(layout.commonDir, "info/grafts"), join(layout.commonDir, "shallow"), join(layout.commonDir, "refs/replace"), xdgAttributes(), "/etc/gitattributes"];
       const drivers = driverStamp(known.commands, layout.top, this.execPath);

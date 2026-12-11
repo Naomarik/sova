@@ -82,7 +82,8 @@
     "code": [
       "src/components/ConnectionBanner.tsx",
       "src/components/ChatView.tsx",
-      "src/lib/chat-wait.ts"
+      "src/lib/chat-wait.ts",
+      "src/lib/chat-wait.test.ts"
     ]
   },
   "§design.copy-deck/context-tab": {
@@ -198,7 +199,9 @@
       "shared/wake.ts",
       "src/lib/wake-card.test.ts",
       "src/components/SessionSetup.tsx",
-      "src/lib/session-setup.ts"
+      "src/lib/session-setup.ts",
+      "src/components/AlignDocCard.tsx",
+      "src/lib/align-picks.ts"
     ]
   },
   "§design.copy-deck/markdown-and-code": {
@@ -270,7 +273,13 @@
       "src/lib/queue-switch.ts",
       "src/lib/worktrees.ts",
       "src/lib/ready-mark.ts",
-      "server/merge-queue/copy-lock.ts"
+      "server/merge-queue/copy-lock.ts",
+      "src/lib/merge-queue-scan.ts",
+      "src/components/settings/MergeQueueScan.tsx",
+      "server/merge-queue/scan-routes.ts",
+      "server/merge-queue/settings-edit.ts",
+      "src/lib/merge-standing.ts",
+      "src/lib/merge-answers.test.ts"
     ]
   },
   "§design.copy-deck/merge-queue-chats": {
@@ -501,7 +510,10 @@
       "src/lib/setup-chat.ts",
       "src/components/SetupChat.tsx",
       "server/projects/runtime-routes.ts",
-      "shared/playbook-review.ts"
+      "shared/playbook-review.ts",
+      "shared/setup-start.ts",
+      "src/components/SetupStart.tsx",
+      "server/projects/setup-chat.ts"
     ]
   },
   "§design.copy-deck/project-stakeholder": {
@@ -723,7 +735,13 @@
       "src/lib/branch-status.ts",
       "src/lib/session-row.test.ts",
       "src/lib/branch-place.ts",
-      "src/lib/setup-chat.ts"
+      "src/lib/setup-chat.ts",
+      "src/lib/waiting.ts",
+      "src/lib/row-card.ts",
+      "src/components/SettingsDialog.tsx",
+      "src/design/base.css",
+      "src/lib/branch-status.test.ts",
+      "src/lib/row-place.ts"
     ]
   },
   "§design.copy-deck/slash-commands": {

@@ -37,6 +37,7 @@ import { SetupOverviewLink } from "./pipeline/SetupOverviewLink";
 import { RemoteChip, RemoteHeadChip } from "./RemoteStatus";
 import type { PaneInsight, TabId } from "./SessionPane";
 import { trackSessionView } from "../lib/time-spent";
+import { reloadOnReadiness } from "../lib/worktree-looks";
 import { WatchView } from "./WatchView";
 import { Banner, Chip, Icon } from "./ui";
 import { hostOf, sendingOff, updateNeededFor } from "../lib/mesh";
@@ -245,6 +246,8 @@ export function SessionView(props: {
   // A merge-queue action or event (Land, Cancel, a landing) changes the worktree rows the composer's
   // control and the pane draw: read them again.
   createEffect(on(mergeChanged, () => void loadInsight(), { defer: true }));
+  // A new readiness answer for this chat (a look's re-read, a commit the feed's watch saw): the worktree rows read it.
+  reloadOnReadiness(() => s()?.readiness, () => void loadInsight());
 
   const working = () => sessionWorking(s());
   /** What's working, by kind: team members and plain subagents are different things. */

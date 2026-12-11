@@ -122,6 +122,18 @@ test("the estimate before Start counts what each design reads of the run's skill
   assert.equal(estimateUsd(setup, Date.now(), 0), plain);
 });
 
+test("the estimate counts the pictures each design that reads pictures gets, and none for one that reads none", async () => {
+  const { designPictureTokens } = await import("../../shared/design");
+  const row = (vision: boolean) => ({ ref: "anthropic/claude-sonnet-4-5", name: "s", design: true, coordinator: true, vision, route: "tool" as const });
+  const setup = (vision: boolean) => ({ brief: "b", models: [row(vision)], directions: [{ name: "Minimalist", on: true }, { name: "Heritage", on: true }] });
+  const plain = estimateUsd(setup(true))!;
+  // Five pictures cost what as many tokens of input would: the same rule, priced at the model's input rate.
+  assert.equal(estimateUsd(setup(true), Date.now(), 0, 5), estimateUsd(setup(true), Date.now(), designPictureTokens(5)));
+  assert.ok(estimateUsd(setup(true), Date.now(), 0, 5)! > plain);
+  assert.equal(estimateUsd(setup(false), Date.now(), 0, 5), estimateUsd(setup(false)), "a model that reads no pictures is sent none");
+  assert.ok(designPictureTokens(1) >= 2_000 && designPictureTokens(1) <= 2_800, "about 1,050 to 1,400 tokens, read twice");
+});
+
 // ---- effort ------------------------------------------------------------------------------------
 
 const LEVELS = ["off", "minimal", "low", "medium", "high", "xhigh"];
@@ -236,4 +248,30 @@ test("local Ollama's probe: refused is not running, a slow or odd answer can't t
   assert.ok(Date.now() - t0 < 1000, "it waits under a second");
   assert.deepEqual(await probeLocalOllama("http://x", 50, (async () => ({ ok: false })) as never), { state: "unknown" });
   assert.deepEqual(await probeLocalOllama("http://x", 50, (async () => ({ ok: true, json: async () => ({ models: [{ name: "gemma3:270m", model: "gemma3:270m" }] }) })) as never), { state: "running", names: ["gemma3:270m"] });
+});
+
+test("a bare model id never puts a design on Antigravity; only its explicit antigravity-cli/ ref does", () => {
+  // agy serves claude-opus-5-5 too. A bare id falling to whichever provider sorts first would quietly move a design
+  // helper onto the user's Google plan.
+  const listed = [info("antigravity-cli/claude-opus-5-5", true), info("antigravity-cli/gemini-4-neon", true), info("claude-code-cli/claude-opus-5-5")];
+  const ref = (asked: string, setup: { models: DesignModelChoice[] } = { models: [] }) => {
+    const r = resolveDesignModel(listed, open, NONE, setup, asked);
+    return typeof r === "string" ? null : r.ref;
+  };
+  for (const setup of [{ models: [row("antigravity-cli/claude-opus-5-5")] }, { models: [] }]) {
+    assert.equal(ref("claude-opus-5-5", setup), "claude-code-cli/claude-opus-5-5", JSON.stringify(setup));
+    assert.equal(ref("CLAUDE-OPUS-5-5", setup), "claude-code-cli/claude-opus-5-5");
+  }
+  assert.equal(ref("gemini-4-neon"), null, "a model only Antigravity has is refused by its bare id");
+  assert.equal(ref("antigravity-cli/claude-opus-5-5"), "antigravity-cli/claude-opus-5-5", "the explicit ref is the user's choice");
+});
+
+test("the Setup card ticks no Antigravity model by a bare name, even in a chat on Antigravity; its explicit ref does", () => {
+  const listed = [info("antigravity-cli/claude-opus-5-5", true), info("antigravity-cli/gemini-4-neon", true), info("claude-code-cli/claude-opus-5-5")];
+  const ticked = (models: string[], chatModel?: string) =>
+    setupModels(listed, open, NONE, { models }, chatModel ? { chatModel } : {}).filter((m) => m.design).map((m) => m.ref);
+  assert.deepEqual(ticked(["claude-opus-5-5"]), ["claude-code-cli/claude-opus-5-5"]);
+  assert.deepEqual(ticked(["claude-opus-5-5"], "antigravity-cli/gemini-4-neon"), ["claude-code-cli/claude-opus-5-5"], "the chat's own provider doesn't pull a bare id to Antigravity");
+  assert.deepEqual(ticked(["gemini-4-neon"]), [], "a bare id only Antigravity has ticks nothing");
+  assert.deepEqual(ticked(["antigravity-cli/gemini-4-neon"]), ["antigravity-cli/gemini-4-neon"]);
 });

@@ -2,15 +2,15 @@
 // Each arm's prompt size, from its live test copy: a fresh default chat (the arm's mode and minor modes, the first test
 // model) is sent one short prompt so its copy holds it, then its context view (GET /api/sessions/context-view) gives
 // the tool definitions it declared and its system prompt by section. Counted as characters / 3:
-//   tools   each tool as JSON {name, description, parameters}; web-access tools (web_search, fetch_content,
-//           get_search_content, source_check) also shown on their own
+//   tools   each tool as JSON {name, description, parameters}; web tools (Sova's search_web and read_link, or the
+//           retired web-access add-on's web_search, fetch_content, get_search_content, source_check) also shown on their own
 //   system  the mode text plus the prompt's other sections (preamble, tool list, rules, docs, working folder)
 //   total   tools + system. Instruction files (AGENTS.md) and the skills listing are reported beside, never added.
-// Web-access constant: the test copies don't load the web-access extension (web_search, fetch_content,
-// get_search_content, source_check), which a real default chat carries and the campaign's bar counts. The operator chose
-// to add a constant for it, not to install it: when an arm's copy declared no web-access tool, `webAccessConst` (2,700
+// Web-access constant: the test copies don't load the retired web-access add-on (web_search, fetch_content,
+// get_search_content, source_check), which a real default chat carried when the slim-tools campaign set its bar, and
+// that bar counts it. The operator chose to add a constant for it, not to install it: when an arm's copy declared no web-access tool, `webAccessConst` (2,700
 // tokens, those four tools in a real chat's context view) is added and `totalWithWeb` includes it; `total` stays what
-// the copy carried. A copy that does declare them gets 0.
+// the copy carried. A copy that declares any web tool (a copy of Sova with its own Search and Read does) gets 0.
 // Writes <campaign>/tokens.json (one entry per arm, merged with what is there).
 //
 //   node tokens.mjs <campaign> --round <n> [--arms B,C] [--timeout 120] [--no-measure]
@@ -18,7 +18,7 @@
 import { join } from "node:path";
 import { args, campaign, die, readJson, sleep, sovaClient, writeJson } from "./lib.mjs";
 
-const WEB = new Set(["web_search", "fetch_content", "get_search_content", "source_check"]);
+const WEB = new Set(["search_web", "read_link", "web_search", "fetch_content", "get_search_content", "source_check"]);
 const { pos, opt } = args();
 if (!pos[0] || opt.round === undefined) die("usage: tokens.mjs <campaign> --round <n> [--arms B,C] [--timeout 120]", 3);
 const K = campaign(pos[0]);
@@ -28,7 +28,7 @@ const m = K.models()[0];
 const timeoutMs = 1000 * Number(opt.timeout ?? 120);
 const t3 = (chars) => Math.round(chars / 3);
 const WEB_ACCESS_CONST = 2700;
-const WEB_ACCESS_NOTE = "The test copies don't load the web-access extension; the campaign's bar counts its four tools (web_search, fetch_content, get_search_content, source_check), about 2,700 tokens in a real default chat's context view. Added as a constant (the operator's choice) when the copy declared none.";
+const WEB_ACCESS_NOTE = "The test copies don't load the retired web-access add-on; the campaign's bar counts its four tools (web_search, fetch_content, get_search_content, source_check), about 2,700 tokens in the context view of a real default chat of that time. Added as a constant (the operator's choice) when the copy declared none.";
 /** An entry with the web-access constant and the total that includes it. */
 function withWeb(v) {
   const c = v.web?.n ? 0 : WEB_ACCESS_CONST;

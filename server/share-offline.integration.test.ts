@@ -43,6 +43,9 @@ function get(port: number, path: string, method = "GET", body?: string): Promise
     const req = request({ host: "127.0.0.1", port, path, method, headers: body ? { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body) } : {} }, (res) => {
       let data = "";
       res.setEncoding("utf8");
+      // A response cut off after its headers went out (Bun sends a same-tick write before a destroy;
+      // Node sends nothing and the request errors instead) ends in the response's own error.
+      res.on("error", reject);
       res.on("data", (c) => (data += c));
       res.on("end", () => resolve({ status: res.statusCode ?? 0, headers: res.headers, body: data }));
     });

@@ -3,11 +3,14 @@
 // the promotion commit (only the spec files the promotion changed, skipped with the reason otherwise).
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { LOCAL_ONLY_IGNORE } from "./project-worktrees";
+import { gitRootStats, readWorktreeRefs, refReadingStats } from "./project-worktrees";
+import type { Git } from "../pi-config/extensions/worktrees/git.ts";
+import { runGit } from "../pi-config/extensions/worktrees/git.ts";
 import { commitSpec, cutWorktree, DETACHED, gitRootOf, mergeBack, NO_COMMITS, NOT_GIT, readWorktree, removeWorktree, specSnapshot, worktreeSlug, type GitRoot } from "./project-worktrees";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "sova-pwt-")));
@@ -96,6 +99,81 @@ describe("a coding session's worktree", () => {
     assert.equal((await read()).state, "missing");
     git(root, "worktree", "move", moved, wt);
     assert.deepEqual(await read(), { state: "open", merged: false, branch: true, ahead: 3, unmerged: 1, dirty: false, worktree: wt, head: git(wt, "rev-parse", "HEAD") }, "back again, it is read from its folder");
+  });
+
+  test("the root's answer is reused while its HEAD and branch stand, and follows each move", async () => {
+    const root = repo();
+    const first = await rootOf(root);
+    const runs = gitRootStats.git;
+    assert.deepEqual(await rootOf(root), first);
+    assert.deepEqual(await rootOf(join(root, ".sova")), await rootOf(join(root, ".sova")), "a root below the top too");
+    assert.equal(gitRootStats.git, runs + 1, "only the new root was read from Git");
+    commitIn(root, "m.txt", "m\n");
+    assert.equal((await rootOf(root)).head, git(root, "rev-parse", "HEAD"), "a commit on its branch");
+    git(root, "pack-refs", "--all");
+    git(root, "checkout", "-q", "-b", "other");
+    assert.equal((await rootOf(root)).branch, "other", "a checkout of another branch");
+    git(root, "commit", "-q", "--allow-empty", "-m", "on packed other");
+    git(root, "pack-refs", "--all");
+    assert.equal((await rootOf(root)).head, git(root, "rev-parse", "HEAD"), "a packed branch's move");
+    git(root, "checkout", "-q", "--detach");
+    assert.deepEqual(await gitRootOf(root), { reason: DETACHED }, "detached");
+  });
+
+  test("a commit landing while the root is read is never kept under the new commit's stamp", async () => {
+    const root = repo();
+    let landed = false;
+    // The real runner, except that a commit lands on the branch right after Git answers the HEAD read.
+    const racing: Git = async (args, cwd) => {
+      const r = await runGit(args, cwd);
+      if (!landed && args.includes("HEAD^{commit}")) {
+        landed = true;
+        commitIn(root, "race.txt", "race\n");
+      }
+      return r;
+    };
+    await gitRootOf(root, racing, { keep: true });
+    assert.ok(landed);
+    assert.equal((await rootOf(root)).head, git(root, "rev-parse", "HEAD"), "the next read names the landed commit");
+  });
+
+  test("a root reached through a link keeps its answer like its real path", async () => {
+    const root = repo();
+    const link = join(tmp, `link${n}`);
+    symlinkSync(root, link);
+    await rootOf(link);
+    const runs = gitRootStats.git;
+    assert.equal((await rootOf(link)).head, git(root, "rev-parse", "HEAD"));
+    assert.equal(gitRootStats.git, runs, "answered from the kept reading");
+  });
+
+  test("the refs-only reading runs no git status and answers merged from the refs; unmoved refs run no Git", async () => {
+    const root = repo();
+    const cut = await cutWorktree(await rootOf(root), root, "Refs only", undefined, "0f0f0f");
+    commitIn(cut.worktree.path, "a.txt", "a\n");
+    const asked: string[][] = [];
+    const spy: Git = (args, cwd) => (asked.push(args), runGit(args, cwd));
+    writeFileSync(join(cut.worktree.path, "dirty.txt"), "x\n");
+    assert.deepEqual(await readWorktreeRefs(cut.worktree, root, spy), { merged: false, branch: true });
+    assert.ok(asked.length && !asked.some((a) => a.includes("status")), `no status: ${JSON.stringify(asked)}`);
+    await readWorktreeRefs(cut.worktree, root);
+    const runs = refReadingStats.git;
+    await readWorktreeRefs(cut.worktree, root);
+    assert.equal(refReadingStats.git, runs, "the refs stood: no Git");
+    git(root, "merge", "-q", "--ff-only", cut.worktree.branch);
+    assert.deepEqual(await readWorktreeRefs(cut.worktree, root), { merged: true, branch: true });
+    assert.equal(refReadingStats.git, runs + 1);
+    // Its folder gone, read from a project root below the repository's top: stamped at that top all the same.
+    git(root, "worktree", "remove", "--force", cut.worktree.path);
+    const sub = join(root, ".sova");
+    await rootOf(sub);
+    await readWorktreeRefs(cut.worktree, sub);
+    const again = refReadingStats.git;
+    assert.deepEqual(await readWorktreeRefs(cut.worktree, sub), { merged: true, branch: true });
+    assert.equal(refReadingStats.git, again, "a root below the top: no Git while the refs stand");
+    commitIn(root, "after.txt", "x\n");
+    await readWorktreeRefs(cut.worktree, sub);
+    assert.equal(refReadingStats.git, again + 1, "and read again once the target moved");
   });
 
   test("Merge Branch: only into the root's checked-out target, clean and idle; fast-forward, else a merge commit", async () => {

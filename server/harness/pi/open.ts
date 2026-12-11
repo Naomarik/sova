@@ -30,8 +30,9 @@ import { withSkillSources } from "./skill-sources";
 import { PiHarnessSession } from "./session";
 import { piSessionState } from "./state";
 import { currentTheme } from "./ui-bridge";
+import { keepRecordedAntigravityModel, noRetryOnAntigravity, syncAntigravityProvider } from "./antigravity";
 import { isLegacyClaudeId, resolveLegacyClaude } from "../../../pi-config/extensions/claude-code/catalog.ts";
-import { SLIM_TOOLS_FLAG, type SlimTools } from "../../../pi-config/extensions/mode/slim-tools.ts";
+import { SLIM_TOOLS_FLAG } from "../../../pi-config/extensions/mode/slim-tools.ts";
 
 export type { PiExtensionFactory, PiLoaderOptions, PiModelRuntime, PiToolDefinition } from "./extension-types";
 
@@ -51,8 +52,8 @@ export type { PiExtensionFactory, PiLoaderOptions, PiModelRuntime, PiToolDefinit
  *   NO_HELPER_PROFILE_FLAG): Sova's own chats (the merge thread, its reviewers, release chats, the Overseer).
  * - `alignVisuals`: the align mode's Visuals as the chat's launch record has them (`align-visuals`, `on` or
  *   `off`, server/modes/engine.ts VISUALS_FLAG); absent, the engine reads mode-align.json.
- * - `slimTools`: the Slim tools setting's form for the chat's tools (`slim-tools`, `fold` when on,
- *   pi-config/extensions/mode/slim-tools.ts); `off` or absent sets no flag, so an `off` chat starts as before.
+ * - `slimTools`: a main chat's slim tool forms (`slim-tools` = `fold`, pi-config/extensions/mode/slim-tools.ts): every
+ *   main chat Sova hosts has it; absent (a worker) sets no flag, and the extensions keep their long forms.
  * - `link`: this server's bound origin and its per-install token for the `link` extension (`sova-link`,
  *   `sova-link-token`), and which of its tools the session gets (`sova-link-tools`): `member`, all seven
  *   from its start; `legacy`, all seven once the server's `sova:link-live` hook says it is in a live
@@ -67,7 +68,7 @@ export interface OpenFlags {
   alignVisuals?: boolean;
   replyShapeOff?: boolean;
   noHelperProfile?: boolean;
-  slimTools?: SlimTools;
+  slimTools?: boolean;
   link?: { origin: string; token: string; tools: "member" | "legacy" };
   /** The cwd is the home folder standing in for a stored folder that is gone: the sandbox must not
       make it a writable root (§app.shell/missing-folder-home). */
@@ -89,7 +90,7 @@ export function extensionFlagValues(f: OpenFlags): Map<string, boolean | string>
   if (f.alignVisuals !== undefined) flags.set("align-visuals", f.alignVisuals ? "on" : "off");
   if (f.replyShapeOff) flags.set("reply-shape-off", true);
   if (f.noHelperProfile) flags.set("no-helper-profile", true);
-  if (f.slimTools && f.slimTools !== "off") flags.set(SLIM_TOOLS_FLAG, f.slimTools);
+  if (f.slimTools) flags.set(SLIM_TOOLS_FLAG, "fold");
   if (f.link) {
     flags.set("sova-link", f.link.origin);
     flags.set("sova-link-token", f.link.token);
@@ -153,6 +154,16 @@ export async function reapplyClaudeModels(): Promise<void> {
   await runtime?.refresh({ allowNetwork: false, providers: ["claude-code-cli"] });
 }
 
+/**
+ * Register or remove the Antigravity provider on this process's shared runtime as the switch and the stored model
+ * list say now (after a switch flip or a fresh model list).
+ */
+export async function reapplyAntigravityModels(): Promise<boolean> {
+  if (!modelRuntimePromise) return false;
+  const runtime = await modelRuntimePromise.catch(() => undefined);
+  return runtime ? syncAntigravityProvider(runtime) : false;
+}
+
 /** Whether model metadata may be fetched (model levels, pi's built-in catalogs): the extension's own
     rule (core.ts), so the server's boot fetches and every hosted session's extension follow one switch. */
 export { modelFetchEnabled };
@@ -169,6 +180,12 @@ export function getModelRuntime(): Promise<ModelRuntime> {
       const fetch = modelFetchEnabled(process.env);
       sharedApply = levelsApplier(runtime, agentRoot(), fetch);
       sharedApply();
+      // Antigravity's models while Settings → Experimental's switch is on (§app/antigravity-provider).
+      try {
+        syncAntigravityProvider(runtime);
+      } catch (err) {
+        console.warn(`[chat] antigravity provider: ${err instanceof Error ? err.message : String(err)}`);
+      }
       // pi's own built-in catalogs, from pi.dev in the background, as pi's TUI does at its start
       // (its own 4-hour rule decides whether anything is fetched).
       if (fetch) void runtime.refresh().catch(() => {});
@@ -491,6 +508,10 @@ export async function openPiSession(path: string, cwdOverride: string | undefine
       // configured auth, and lets the SDK clamp the stored level to the model's ladder. Anything stale
       // or unauthenticated is skipped, so a bad default degrades to pi's own default instead of failing
       // the open.
+      // A chat that talked on an Antigravity model reopens on it even with the switch off (its sends are refused
+      // then); a chat with no messages yet is never kept on one, so nothing new opens on Antigravity while it is off.
+      const recorded = sessionManager.buildSessionContext();
+      if (recorded.messages.length > 0) keepRecordedAntigravityModel(modelRuntime, recorded.model);
       let defaultModel: Awaited<ReturnType<typeof modelRuntime.getAvailable>>[number] | undefined;
       const opening = plan.opening();
       if (opening?.model) defaultModel = (await modelRuntime.getAvailable().catch(() => [])).find((m) => `${m.provider}/${m.id}` === opening.model);
@@ -507,6 +528,8 @@ export async function openPiSession(path: string, cwdOverride: string | undefine
         ...(excluded.length ? { excludeTools: excluded } : {}),
       });
       if (plan.forkCacheRouting) applyForkCacheRouting(created.session);
+      // An Antigravity chat is never retried or compacted by pi itself (P54 no-retry-no-compaction).
+      noRetryOnAntigravity(services.settingsManager, () => created.session.model);
       if (plan.built) plan.built(new PiHarnessSession({ session: created.session, services }));
       return {
         ...created,

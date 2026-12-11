@@ -114,6 +114,12 @@ describe("the checks refuse every way out", () => {
     });
 });
 
+test("tar runs with options both GNU tar and bsdtar know; its archive as ./<file>, so a colon never names a remote one", () => {
+  put("host:old.tar", "\0".repeat(1024));
+  assert.deepEqual(checkCommand("tar -tf old.tar", view), [["tar", "-tf", "./old.tar"]]);
+  assert.deepEqual(checkCommand("tar xOf host:old.tar notes.txt", view), [["tar", "-xOf", "./host:old.tar", "notes.txt"]]);
+});
+
 test("cat of an image, for a model that sees images, answers it as an image without running anything", async () => {
   const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
   writeFileSync(join(view, "shot.png"), png);

@@ -1,11 +1,11 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { existsSync, type FSWatcher, mkdirSync, readFileSync, renameSync, watch, writeFileSync } from "node:fs";
+import { basename, dirname, join } from "node:path";
 import { type GoAhead, readLanding } from "../../pi-config/extensions/worktrees/landing.ts";
 import { readStore, writeJsonStore } from "../state-file";
 import { type Git, realGit, revParse } from "./guard";
 import { MergeFailure, type ProjectQueue } from "./queue";
 import { NOT_SERVED } from "./served";
-import type { StepKind, TypedWord, UsedStep } from "./typed-word";
+import type { StepKind, TypedLanding, TypedWord, UsedStep } from "./typed-word";
 
 /**
  * The user's "land it" typed in a branch's own chat reaches the queue here. The `worktree` tool's `land` writes a
@@ -19,13 +19,26 @@ import type { StepKind, TypedWord, UsedStep } from "./typed-word";
  * pass, until PENDING_MS after its own `at` (a restart resumes from there), then is refused once. Go-aheads older
  * than the first read are never taken (the file holds months of records from before the queue). A refusal is told to
  * that chat's agent, and logged with the session and the reason.
+ *
+ * A go-ahead covering several branches is one record and one step: the chat works on each, each is in the same
+ * project, and the set and its order are the tool result's (the user's words over it), never the record's. It is queued
+ * whole or not at all (`addSet`): one branch the queue can't take and none is, the chat told which and why.
+ *
+ * A chat's reorder (`by: "chat-reorder"`) comes in the same way: its own `worktree reorder` result in its saved
+ * conversation (`verifyReorder`), taken once, and the queue moves only that chat's waiting branches among the places
+ * they already hold (`reorder`).
  */
 
 /** Why the conversation doesn't show the user's typed word (the verifier's answers; ingest adds "used already" and
  *  "timed out"). */
-export type TypedRefusal = "no session" | "worker" | "queue chat" | "not this branch's chat" | "no result" | "not typed" | "sent";
+export type TypedRefusal = "no session" | "worker" | "queue chat" | "not this branch's chat" | "no result" | "not typed" | "sent" | "not done";
 
-export type TypedCheck = { ok: true; step: UsedStep; word: TypedWord } | { ok: false; why: TypedRefusal; sentBy?: string };
+/** `steps`: one per branch of a set; `landing`: the set in landing order and its order (absent: one branch, as said
+ *  before sets). `branches`: the ones a refusal names (not marked done). */
+export type TypedCheck = { ok: true; step: UsedStep; word: TypedWord; steps?: UsedStep[]; landing?: TypedLanding } | { ok: false; why: TypedRefusal; sentBy?: string; branches?: string[] };
+
+/** A reorder's check: the new order and its order, from the chat's own result. */
+export type ReorderCheck = { ok: true; step: UsedStep; reorder: TypedLanding } | { ok: false; why: "no session" | "worker" | "queue chat" | "not this branch's chat" | "no result" | "one branch" };
 
 /** How long after its own `at` a record waits for its step to reach the chat's file. */
 export const PENDING_MS = 30_000;
@@ -48,6 +61,9 @@ export interface IngestDeps {
   /** Whether the record's chat shows the user typed it (typed-check.ts `liveTypedCheck`): required, nothing passes
    *  without it. `root` is the main checkout holding the branch. */
   verify: (g: GoAhead, root: string) => Promise<TypedCheck>;
+  /** Whether the record's chat shows its own reorder (typed-check.ts `liveReorderCheck`). Absent: every reorder is
+   *  refused. */
+  verifyReorder?: (g: GoAhead, root: string) => Promise<ReorderCheck>;
   /** Where the steps already taken are kept (default `typed-steps.json` beside `seenFile`). */
   usedFile?: string;
   /** Tell the chat a typed go-ahead couldn't be queued. */
@@ -63,14 +79,24 @@ export const movedWords = (branch: string): string => `that commit is no longer 
 export const notTypedWords = (branch: string, commit: string): string =>
   `${branch} at ${commit.slice(0, 7)} couldn't be queued to land: Sova found no "land it" typed by the user in this chat for that commit. They can type it here again, or press Land.`;
 
-const keyOf = (g: GoAhead) => `${g.branch}@${g.commit}@${g.at}`;
+const keyOf = (g: GoAhead) => (g.by === "chat-reorder" ? `reorder@${g.id}` : `${g.branch}@${g.commit}@${g.at}`);
+
+/** "feat/a, feat/b and feat/c". */
+const listed = (names: readonly string[]): string => (names.length < 2 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+
+/** What a chat hears when its set's branches aren't all marked done (q5). */
+export const notDoneWords = (all: readonly string[], notDone: readonly string[]): string =>
+  `None of ${listed(all)} was queued to land: ${listed(notDone)} ${notDone.length === 1 ? "isn't" : "aren't"} marked done. A go-ahead for several branches covers only the ones this chat marked done: call worktree done on ${notDone.length === 1 ? "it" : "each"} once its work is finished, then worktree land again (or leave ${notDone.length === 1 ? "it" : "them"} out and say why).`;
+
+/** What a chat hears when its reorder can't be done. */
+export const reorderRefusedWords = (why: string): string => `Sova's merge queue didn't reorder your branches: ${why.replace(/\.+$/, "")}. The line is as it was.`;
 
 /** The steps taken, uncapped, any kind. Never reset by the seen file going missing. */
 interface UsedSteps {
   v: 1;
   steps: UsedStep[];
 }
-const KINDS: readonly StepKind[] = ["land"];
+const KINDS: readonly StepKind[] = ["land", "reorder"];
 const isUsedStep = (v: unknown): v is UsedStep => {
   const s = v as Partial<UsedStep> | null;
   return !!s && typeof s === "object" && KINDS.includes(s.kind as StepKind) && typeof s.branch === "string" && typeof s.commit === "string" && typeof s.message === "string";
@@ -124,12 +150,13 @@ async function projectOfGoAhead(git: Git, roots: string[], g: GoAhead): Promise<
 }
 
 /** One pass: queue every new typed go-ahead the chat's conversation bears out. Answers what it did, one line each. */
-export async function ingestOnce(deps: IngestDeps): Promise<string[]> {
+export async function ingestOnce(deps: IngestDeps, report: { waiting: number } = { waiting: 0 }): Promise<string[]> {
+  report.waiting = 0;
   const git = deps.git ?? realGit;
   const now = deps.now ?? Date.now;
   const usedFile = deps.usedFile ?? join(dirname(deps.seenFile), "typed-steps.json");
   const data = readLanding(deps.file);
-  const typed = data.goAheads.filter((g) => g.by === "owner-chat");
+  const typed = data.goAheads.filter((g) => g.by === "owner-chat" || g.by === "chat-reorder");
   const seen = readSeen(deps.seenFile);
   if (!seen) {
     // The first read: everything already there is from before the queue.
@@ -161,9 +188,14 @@ export async function ingestOnce(deps: IngestDeps): Promise<string[]> {
   } finally {
     flush();
   }
+  // What is still unmarked waits for something outside landing.json (its chat's tool result, its step).
+  const marked = new Set(seen.keys);
+  report.waiting = fresh.filter((g) => !marked.has(keyOf(g))).length;
   return did;
 
   async function one(g: GoAhead): Promise<void> {
+    if (g.by === "chat-reorder") return reorder(g);
+    if (g.set && g.set.length > 1) return several(g, g.set);
     const sha = g.commit.slice(0, 7);
     const refuse = (why: string) => {
       done(g);
@@ -199,17 +231,7 @@ export async function ingestOnce(deps: IngestDeps): Promise<string[]> {
       }
       return refuse(check.why === "sent" ? `sent by ${check.sentBy ?? "another sender"}` : check.why);
     }
-    const used = readUsed(usedFile);
-    if (!used) return refuse("the store of steps taken can't be read");
-    if (used.some((u) => sameStep(u, check.step))) return refuse("used already");
-    try {
-      // Taken before it is queued: a step counts once, whatever the queue answers.
-      writeJsonStore(usedFile, { v: 1, steps: [...used, check.step] });
-    } catch (err) {
-      return refuse(`the store of steps taken can't be written (${err instanceof Error ? err.message : err})`);
-    }
-    done(g);
-    flush();
+    if (!take(g, [check.step], refuse)) return;
     const w = check.word;
     try {
       const q = await deps.queue(root);
@@ -222,41 +244,218 @@ export async function ingestOnce(deps: IngestDeps): Promise<string[]> {
         ...(w.withoutSpecs ? { withoutSpecs: true } : {}),
         ...(w.withoutReview ? { withoutReview: true } : {}),
         ...(w.via ? { via: w.via } : {}),
+        // "land it in strict order": the user's own word, never the chat's alone (typed-word.ts).
+        ...(check.landing?.order === "strict" ? { order: "strict" as const } : {}),
       });
-      did.push(`${changed ? "queued" : "already queued"} ${g.branch} at ${sha} (${entry.id}) on the user's typed word`);
+      did.push(`${changed ? "queued" : "already queued"} ${g.branch} at ${sha} (${entry.id})${check.landing?.order === "strict" ? " in strict order" : ""} on the user's typed word`);
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err);
       did.push(`typed go-ahead for ${g.branch} refused: ${why}`);
       if (err instanceof MergeFailure) tell(g.session, `${g.branch} at ${sha} couldn't be queued to land: ${why.replace(/\.+$/, "")}.`);
     }
   }
+
+  /** The steps a verdict takes (one per branch of a set), once: null when one was taken already or the store fails. */
+  function take(g: GoAhead, steps: UsedStep[], refuse: (why: string) => void): boolean {
+    const used = readUsed(usedFile);
+    if (!used) return (refuse("the store of steps taken can't be read"), false);
+    if (steps.some((st) => used.some((u) => sameStep(u, st)))) return (refuse("used already"), false);
+    try {
+      // Taken before it is queued: a step counts once, whatever the queue answers.
+      writeJsonStore(usedFile, { v: 1, steps: [...used, ...steps] });
+    } catch (err) {
+      return (refuse(`the store of steps taken can't be written (${err instanceof Error ? err.message : err})`), false);
+    }
+    done(g);
+    flush();
+    return true;
+  }
+
+  /** The project holding every branch of a set: one root for all, else null (or "split": in different ones). */
+  async function rootOfSet(set: readonly { branch: string; commit: string }[], g: GoAhead): Promise<string | null | "split"> {
+    let root: string | null = null;
+    for (const b of set) {
+      const r = await projectOfGoAhead(git, roots, { ...g, branch: b.branch, commit: b.commit });
+      if (!r) return null;
+      if (root && r !== root) return "split";
+      root = r;
+    }
+    return root;
+  }
+
+  /** A go-ahead naming several branches: verified as one step, queued as one set, whole or not at all. */
+  async function several(g: GoAhead, set: readonly { branch: string; commit: string }[]): Promise<void> {
+    const names = set.map((b) => b.branch);
+    const what = `typed go-ahead for ${names.join(", ")} from session ${g.session ?? "(none)"}`;
+    const none = `None of ${listed(names)} was queued to land`;
+    const refuse = (why: string, text = notTypedSetWords(names)) => {
+      done(g);
+      did.push(`${what} refused: ${why}`);
+      tell(g.session, text);
+    };
+    if (!g.session) return refuse("no session");
+    const root = await rootOfSet(set, g);
+    if (root === "split") return refuse("its branches are in different projects", `${none}: they are in different projects, and one go-ahead lands into one. Land each project's branches on their own.`);
+    if (!root) {
+      const repo = await deps.repoOf(g.session).catch(() => null);
+      const moved = !!repo && (await deps.served(repo).catch(() => false));
+      return refuse(`no project holds all of it${moved ? ` (${repo}: a branch moved)` : ""}`, `${none}: ${moved ? "a commit of the go-ahead is no longer the head of its branch. Land them again to land their new heads." : `${NOT_SERVED}.`}`);
+    }
+    if (!(await deps.served(root).catch(() => false))) return refuse(`${NOT_SERVED} (${root})`, `${none}: ${NOT_SERVED}.`);
+    const check: TypedCheck = await deps.verify(g, root).catch((err) => {
+      (deps.log ?? console.warn)(`[merge-queue] ${what}: the check failed: ${err instanceof Error ? err.message : err}`);
+      return { ok: false, why: "no result" } as const;
+    });
+    if (!check.ok) {
+      if (check.why === "no result") {
+        const at = Date.parse(g.at);
+        if (Number.isFinite(at) && now() < at + PENDING_MS) return;
+        return refuse("timed out (no worktree land result for that set in its conversation)");
+      }
+      if (check.why === "not done") return refuse(`not marked done: ${(check.branches ?? []).join(", ")}`, notDoneWords(names, check.branches ?? []));
+      return refuse(check.why === "sent" ? `sent by ${check.sentBy ?? "another sender"}` : check.why);
+    }
+    // The set and its order: the result's, the user's words over it (typed-word.ts), never the record's.
+    // A check that names no landing order, or another set, is no step for this record: the order is never landing.json's.
+    const landing = check.landing;
+    if (!landing || landing.set.length !== set.length || !set.every((b) => landing.set.some((x) => x.branch === b.branch && x.commit === b.commit))) return refuse("no result (the check named no landing order for that set)");
+    if (!take(g, check.steps ?? [check.step], (why) => refuse(why))) return;
+    const w = check.word;
+    try {
+      const q = await deps.queue(root);
+      const items = landing.set.map((b) => ({
+        branch: b.branch,
+        commit: b.commit,
+        by: "typed" as const,
+        at: g.at,
+        session: g.session!,
+        chat: g.session!,
+        ...(w.withoutSpecs ? { withoutSpecs: true } : {}),
+        ...(w.withoutReview ? { withoutReview: true } : {}),
+        ...(w.via ? { via: w.via } : {}),
+      }));
+      const { entries, changed } = await q.addSet(items, { order: landing.order === "strict" ? "in-order" : "any" });
+      did.push(`${changed ? "queued" : "already queued"} ${landing.set.map((b, i) => `${i + 1}. ${b.branch} at ${b.commit.slice(0, 7)}`).join(", ")} (${entries.map((e) => e.id).join(", ")}) ${landing.order === "strict" ? "in order" : "in any order"} on the user's typed word`);
+    } catch (err) {
+      const why = err instanceof Error ? err.message : String(err);
+      did.push(`${what} refused: ${why}`);
+      if (err instanceof MergeFailure) tell(g.session, /None of /.test(why) ? why : `${none}: ${why.replace(/\.+$/, "")}.`);
+    }
+  }
+
+  /** A chat's reorder of its own waiting branches. */
+  async function reorder(g: GoAhead): Promise<void> {
+    const set = g.set ?? [{ branch: g.branch, commit: g.commit }];
+    const what = `reorder ${g.id} of ${set.map((b) => b.branch).join(", ")} from session ${g.session ?? "(none)"}`;
+    const refuse = (why: string, text?: string) => {
+      done(g);
+      did.push(`${what} refused: ${why}`);
+      if (text) tell(g.session, text);
+    };
+    if (!g.session) return refuse("no session");
+    if (!deps.verifyReorder) return refuse("no reorder check");
+    // The branches are matched by name in the queue (its own waiting entries): any project holding them by name.
+    let root: string | null = null;
+    for (const r of roots) {
+      if (!existsSync(r)) continue;
+      const all = await Promise.all(set.map((b) => revParse(git, r, `refs/heads/${b.branch}`)));
+      if (all.every(Boolean)) {
+        root = r;
+        break;
+      }
+    }
+    if (!root || !(await deps.served(root).catch(() => false))) return refuse(NOT_SERVED, reorderRefusedWords(`${NOT_SERVED}`));
+    const check: ReorderCheck = await deps.verifyReorder(g, root).catch(() => ({ ok: false, why: "no result" }) as const);
+    if (!check.ok) {
+      if (check.why === "no result") {
+        const at = Date.parse(g.at);
+        if (Number.isFinite(at) && now() < at + PENDING_MS) return;
+        return refuse("timed out (no worktree reorder result with that id in its conversation)", reorderRefusedWords("Sova found no worktree reorder of yours for it in this chat"));
+      }
+      if (check.why === "one branch") return refuse("one branch", reorderRefusedWords("a reorder names two of your waiting branches or more; only the user's own word makes one branch hold the line"));
+      return refuse(check.why, reorderRefusedWords("only the chat working on those branches reorders them"));
+    }
+    if (!take(g, [check.step], (why) => refuse(why))) return;
+    try {
+      const q = await deps.queue(root);
+      const { moved } = await q.reorder(g.session, { branches: check.reorder.set.map((b) => b.branch), ...(check.reorder.order ? { order: check.reorder.order === "strict" ? ("in-order" as const) : ("any" as const) } : {}) });
+      did.push(`${moved ? "reordered" : "nothing to move for"} ${check.reorder.set.map((b) => b.branch).join(", ")}${check.reorder.order ? ` (${check.reorder.order === "strict" ? "in order" : "any order"})` : ""} for session ${g.session}`);
+    } catch (err) {
+      const why = err instanceof Error ? err.message : String(err);
+      did.push(`${what} refused: ${why}`);
+      if (err instanceof MergeFailure) tell(g.session, reorderRefusedWords(why));
+    }
+  }
 }
 
-/** Read landing.json every `everyMs` (and when asked): the queue's door for typed go-aheads. */
-export function startIngest(deps: IngestDeps, everyMs = 2000): { poke(): void; stop(): void } {
+/** What a chat hears when its set's step isn't in its conversation (or was taken already). */
+export const notTypedSetWords = (names: readonly string[]): string =>
+  `None of ${listed(names)} was queued to land: Sova found no "land it" typed by the user in this chat for exactly those commits. They can type it here again, or press Land on each.`;
+
+/**
+ * The queue's door for typed go-aheads: landing.json is read when it is written (its folder is watched for its name)
+ * and when asked; every `everyMs` only while a go-ahead it read still waits (for its chat's tool result or its step).
+ * Where the folder can't be watched, every `everyMs` as before.
+ */
+export function startIngest(deps: IngestDeps, everyMs = 2000): { poke(): void; stop(): void; polling(): boolean } {
   let busy = false;
   let again = false;
+  let stopped = false;
+  let t: ReturnType<typeof setInterval> | null = null;
+  let watcher: FSWatcher | null = null;
+  const report = { waiting: 0 };
+  const arm = (wanted: boolean) => {
+    if (wanted && !t && !stopped) {
+      t = setInterval(pass, everyMs);
+      t.unref?.();
+    } else if (!wanted && t) {
+      clearInterval(t);
+      t = null;
+    }
+  };
   const pass = () => {
     if (busy) {
       again = true;
       return;
     }
     busy = true;
-    void ingestOnce(deps)
+    void ingestOnce(deps, report)
       .then((did) => {
         for (const d of did) (deps.log ?? console.log)(`[merge-queue] ${d}`);
       })
       .catch((err) => (deps.log ?? console.warn)(`[merge-queue] ingest failed: ${err instanceof Error ? err.message : err}`))
       .finally(() => {
         busy = false;
+        arm(!watcher || report.waiting > 0);
         if (again) {
           again = false;
           pass();
         }
       });
   };
+  try {
+    const name = basename(deps.file);
+    mkdirSync(dirname(deps.file), { recursive: true });
+    watcher = watch(dirname(deps.file), { persistent: false }, (_e, n) => {
+      if (n === null || String(n) === name) pass();
+    });
+    watcher.on("error", () => {
+      watcher?.close();
+      watcher = null;
+      arm(true);
+    });
+  } catch {
+    watcher = null;
+  }
   pass();
-  const t = setInterval(pass, everyMs);
-  t.unref?.();
-  return { poke: pass, stop: () => clearInterval(t) };
+  return {
+    poke: pass,
+    stop: () => {
+      stopped = true;
+      watcher?.close();
+      watcher = null;
+      arm(false);
+    },
+    polling: () => t !== null,
+  };
 }

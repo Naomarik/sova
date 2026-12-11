@@ -1,6 +1,7 @@
 import { longGit, removeTree, retireBranch } from "./worktree-remove";
 import { createHash, randomBytes } from "node:crypto";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { gitRefsStamp } from "./worktrees";
 import { basename, dirname, join, relative, resolve, sep } from "node:path";
 import type { PromoteCommit } from "../shared/decisions";
 import { type Git, probeMerge, runGit } from "../pi-config/extensions/worktrees/git.ts";
@@ -39,16 +40,63 @@ export interface GitRoot {
   head: string;
 }
 
-/** The root's repository, when a coding session can have a worktree there; else the reason (a tail). */
-export async function gitRootOf(root: string, git: Git = runGit): Promise<GitRoot | { reason: string }> {
+/** The last answer for each root, kept while its HEAD and branch ref files stand (the project page asks on every read). */
+const rootReadings = new Map<string, { stamp: string; value: GitRoot }>();
+/** Counters for the idle read-out and tests: roots read from Git, and answered while their refs stood. */
+export const gitRootStats = { git: 0, kept: 0 };
+
+/** The ref stamp a root's answer rests on (worktrees.ts gitRefsStamp of its top: HEAD, the branch HEAD names,
+    packed-refs), with no `.git` between the root and that top (one there would make the root a repository of its
+    own). Null when it can't be pinned down: Git answers every time. */
+function rootStamp(root: string, top: string, branch: string): string | null {
+  const r = resolve(root);
+  if (r !== top && !r.startsWith(top + sep)) return null;
+  for (let dir = r; dir !== top; dir = dirname(dir)) if (existsSync(join(dir, ".git"))) return null;
+  return gitRefsStamp(top, [`refs/heads/${branch}`]);
+}
+
+/** The repository top a root's last answer named, when its refs still stand (no Git): where a removed worktree's
+    refs are stamped from when the root sits below its top. */
+function knownTop(root: string): string | null {
+  const canon = canonical(root);
+  const hit = rootReadings.get(canon);
+  return hit && rootStamp(canon, hit.value.top, hit.value.branch) === hit.stamp ? hit.value.top : null;
+}
+
+/** The root's repository, when a coding session can have a worktree there; else the reason (a tail). With the real
+    runner, a repository answer is reused while the root's HEAD and its branch's ref stand (no Git run). `keep`: whether
+    answers are kept and reused (default: only the real runner's; a test passes true for a runner that reads real refs
+    as the real one does, and acts between Git's calls). */
+export async function gitRootOf(root: string, git: Git = runGit, opts: { keep?: boolean } = {}): Promise<GitRoot | { reason: string }> {
   if (!existsSync(root)) return { reason: NOT_GIT };
+  const keeps = opts.keep ?? git === runGit;
+  const canon = canonical(root);
+  const hit = keeps ? rootReadings.get(canon) : undefined;
+  if (hit && rootStamp(canon, hit.value.top, hit.value.branch) === hit.stamp) {
+    gitRootStats.kept++;
+    return hit.value;
+  }
+  if (keeps) gitRootStats.git++;
   const top = await git(["rev-parse", "--show-toplevel"], root);
   if (top.code !== 0 || !top.stdout.trim()) return { reason: NOT_GIT };
+  const br = await git(["symbolic-ref", "--quiet", "--short", "HEAD"], root);
+  const branch = br.code === 0 ? br.stdout.trim() : "";
+  const topDir = canonical(top.stdout.trim());
+  // Stamped before and after the HEAD read: a commit landing between them leaves two stamps that differ, and
+  // nothing is kept (a stamp taken only after would keep the old head under the new commit's stamp).
+  const before = keeps && branch ? rootStamp(canon, topDir, branch) : null;
   const head = await git(["rev-parse", "--verify", "--quiet", "HEAD^{commit}"], root);
   if (head.code !== 0 || !head.stdout.trim()) return { reason: NO_COMMITS };
-  const br = await git(["symbolic-ref", "--quiet", "--short", "HEAD"], root);
-  if (br.code !== 0 || !br.stdout.trim()) return { reason: DETACHED };
-  return { top: canonical(top.stdout.trim()), branch: br.stdout.trim(), head: head.stdout.trim() };
+  if (!branch) return { reason: DETACHED };
+  const value = { top: topDir, branch, head: head.stdout.trim() };
+  if (keeps) {
+    rootReadings.delete(canon);
+    if (before !== null && rootStamp(canon, topDir, branch) === before) {
+      rootReadings.set(canon, { stamp: before, value });
+      if (rootReadings.size > 256) rootReadings.delete(rootReadings.keys().next().value!);
+    }
+  }
+  return value;
 }
 
 /** A branch-safe slug of a title: lowercase letters, digits and hyphens, at most 40. */
@@ -147,40 +195,29 @@ type RefsPart = Pick<WorktreeReading, "branch" | "ahead" | "unmerged" | "merged"
     the project page re-reads every coding session's worktree on each poll. Dirty is read every time. */
 const refReadings = new Map<string, { token: string; value: RefsPart }>();
 const REF_READINGS_MAX = 512;
+/** Counters for the idle read-out: refs parts read from Git, and answered from a reading whose ref files stand. */
+export const refReadingStats = { git: 0, kept: 0 };
 
 /** What the refs part of a reading depends on: the branch and target refs (loose and packed) and the
     fixed base. null when they can't be named (a reftable store, an unreadable `.git`): Git answers. */
-function refsToken(cwd: string, w: WorktreeRecord): string | null {
-  const stamp = (path: string): string => {
-    try {
-      const st = statSync(path, { bigint: true });
-      return `${st.ino}:${st.size}:${st.mtimeNs}:${st.ctimeNs}`;
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "ENOENT") return "absent";
-      throw err;
-    }
-  };
-  try {
-    const dotGit = join(cwd, ".git");
-    let common = dotGit;
-    if (!statSync(dotGit).isDirectory()) {
-      const gitDir = /^gitdir: (.+?)\s*$/m.exec(readFileSync(dotGit, "utf8"))?.[1];
-      if (!gitDir) return null;
-      const abs = resolve(cwd, gitDir);
-      common = existsSync(join(abs, "commondir")) ? resolve(abs, readFileSync(join(abs, "commondir"), "utf8").trim()) : abs;
-    }
-    if (existsSync(join(common, "reftable"))) return null;
-    return [cwd, common, w.base, w.branch, w.target, stamp(join(common, "packed-refs")), stamp(join(common, "refs", "heads", w.branch)), stamp(join(common, "refs", "heads", w.target))].join("\0");
-  } catch {
-    return null;
-  }
+export function refsToken(cwd: string, w: Pick<WorktreeRecord, "base" | "branch" | "target">): string | null {
+  const refs = gitRefsStamp(cwd, [`refs/heads/${w.branch}`, `refs/heads/${w.target}`]);
+  return refs === null ? null : [cwd, w.base, w.branch, w.target, refs].join("\0");
 }
+
+/** Where refs read in `cwd` are stamped: a project root below its repository's top is stamped at that top (the
+    same refs; gitRefsStamp needs the folder holding `.git`). */
+const stampAt = (cwd: string): string => knownTop(cwd) ?? cwd;
 
 async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<RefsPart> {
   // Only the real runner reads real refs; an injected one is asked every time.
-  const token = git === runGit ? refsToken(cwd, w) : null;
+  const token = git === runGit ? refsToken(stampAt(cwd), w) : null;
   const hit = token ? refReadings.get(w.path) : undefined;
-  if (hit && hit.token === token) return hit.value;
+  if (hit && hit.token === token) {
+    refReadingStats.kept++;
+    return hit.value;
+  }
+  refReadingStats.git++;
   const sha = await branchSha(git, cwd, w.branch);
   const branch = sha !== null;
   const count = async (range: string) => {
@@ -192,12 +229,31 @@ async function readRefsPart(w: WorktreeRecord, cwd: string, git: Git): Promise<R
   const merged = await mergedInto(git, cwd, w);
   const value = { branch, ahead, unmerged, merged, ...(sha ? { head: sha } : {}) };
   // A ref that moved during the read leaves nothing behind: the next read asks Git again.
-  if (token && refsToken(cwd, w) === token) {
+  if (token && refsToken(stampAt(cwd), w) === token) {
     refReadings.delete(w.path);
     refReadings.set(w.path, { token, value });
     if (refReadings.size > REF_READINGS_MAX) refReadings.delete(refReadings.keys().next().value!);
   }
   return value;
+}
+
+/** The folder a worktree's refs are read in: its own while it is here, else the project root. */
+const refsCwd = (w: WorktreeRecord, root: string): string => (existsSync(w.path) ? w.path : root);
+
+/** The stamp of everything a refs-only reading (`readWorktreeRefs`) depends on; null when it can't be pinned down. */
+export const worktreeRefsToken = (w: WorktreeRecord, root: string): string | null => refsToken(stampAt(refsCwd(w, root)), w);
+
+/** Only what the branch's refs say (merged, whether it exists): no `git status`, and no Git at all while the ref
+    files stand since the last reading (the session list's merged mark, server/build-merged.ts). */
+export async function readWorktreeRefs(w: WorktreeRecord, root: string, git: Git = runGit): Promise<Pick<WorktreeReading, "merged" | "branch" | "error">> {
+  const cwd = refsCwd(w, root);
+  try {
+    if (!existsSync(cwd)) return { merged: false, branch: false };
+    const { merged, branch } = await readRefsPart(w, cwd, git);
+    return { merged, branch };
+  } catch (err) {
+    return { merged: false, branch: true, error: err instanceof Error ? err.message : String(err) };
+  }
 }
 
 /** What the project page shows of one session's worktree, read from git on this host (from the root when its folder is gone). */

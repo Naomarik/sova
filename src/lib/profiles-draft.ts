@@ -2,6 +2,7 @@ import { createSignal } from "solid-js";
 import type { ProfileSaveRequest, ProfilesListing, ProfileWriteAnswer } from "../../shared/profiles";
 import { OFF_KEY } from "../../shared/profiles";
 import { deleteMyProfile, putDefaultProfile, resetMyProfile, saveMyProfile } from "./api";
+import { noteProfilesListing } from "./row-profile";
 import { createDraftStore, SaveFailed } from "./settings-draft";
 import { canonical, draftOf, isNewKey, profilesDraftFields, typedDraft, type ProfilesDraft } from "./profiles-settings";
 
@@ -14,7 +15,12 @@ import { canonical, draftOf, isNewKey, profilesDraftFields, typedDraft, type Pro
  */
 
 /** The last listing the server answered (a load, a save, an Approve or a Hide): the list's project and built-in rows. */
-const [listing, setListingSignal] = createSignal<ProfilesListing | null>(null);
+const [listing, setListingOnly] = createSignal<ProfilesListing | null>(null);
+/** Each answer also tells the session rows this computer's default (Make Default), so they update at once. */
+const setListingSignal = (l: ProfilesListing | null): void => {
+  setListingOnly(l);
+  if (l) noteProfilesListing(l);
+};
 export const profilesListing = listing;
 /** Each new profile's saved key, by the draft key it had, from the last save (the editor keeps it open). */
 const [savedKeys, setSavedKeys] = createSignal<ReadonlyMap<string, string>>(new Map());

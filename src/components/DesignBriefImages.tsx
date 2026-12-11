@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, Show } from "solid-js";
 import type { DesignAsset, DesignAssetCatalogue } from "../../shared/design-assets";
-import { assetKindWord, assetsOfRun, kindChoices, assetStateLine, imageUsed, usedCount } from "../lib/design-brief";
+import { assetKindWord, assetsOfRun, kindChoices, assetStateLine, imageUsed, picturesLine, usedCount } from "../lib/design-brief";
+import type { DesignSetup } from "../../shared/design";
 import { useDesignStore, type DesignStore } from "../lib/design-store";
 import { hostOf } from "../lib/mesh";
 import type { DesignRunView } from "../lib/design-ui";
@@ -86,7 +87,7 @@ export function DesignSetupImages(props: { run: DesignRunView; store: DesignStor
 }
 
 /** The images designers will use: a size of its own, and its cards land where they were reserved. */
-export function DesignBriefImages(props: { run: DesignRunView; store: DesignStore; catalogue: DesignAssetCatalogue | null; onOpen(name: string): void; readOnly?: boolean }) {
+export function DesignBriefImages(props: { run: DesignRunView; store: DesignStore; catalogue: DesignAssetCatalogue | null; onOpen(name: string): void; readOnly?: boolean; setup?: DesignSetup }) {
   const [held, setHeld] = createSignal<Record<string, boolean>>({});
   const [error, setError] = createSignal("");
   const brief = () => props.run.brief;
@@ -113,6 +114,8 @@ export function DesignBriefImages(props: { run: DesignRunView; store: DesignStor
   const of = (name: string) => assets().find((a) => a.name === name);
   const skipped = () => (props.catalogue?.captures ?? []).flatMap((c) => c.skipped);
   const count = () => usedCount(assets(), held(), brief());
+  // Before Start only: how the kept images reach the designers ticked now (the server's split, redone after each tick).
+  const sending = () => (props.setup && !props.readOnly ? picturesLine(brief()?.pictures, props.setup) : "");
   return (
     <section aria-label="Images designers will use">
       <h4 class="design-brief-title">
@@ -130,6 +133,9 @@ export function DesignBriefImages(props: { run: DesignRunView; store: DesignStor
           )}
         </For>
       </div>
+      <Show when={sending()}>
+        <p class="text-caption text-muted design-asset-sending">{sending()}</p>
+      </Show>
       <Show when={skipped().length > 0}>
         <details class="design-asset-skipped">
           <summary>{skipped().length} images not brought back</summary>

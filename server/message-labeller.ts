@@ -1,15 +1,20 @@
 // Labelling each message the user types (§app.message-labels/labelling), in the background: nothing waits on
 // it and the agent never sees a label. What is pending is read from the transcripts each time (the user's typed
 // messages since the switch went on, with no stored label), never kept, so a restart or a provider down for an hour
-// costs nothing but the wait. Only the retry pacing lives in memory.
+// costs nothing but the wait. Only the retry pacing lives in memory. No clock scans the list: a pass runs when a session
+// file the watch named or a row a listing built again may hold a new message (server/session-events.ts), once over the
+// whole list at the start and when the settings are written, at a retry's due time, and TICK_MS after a pass whose
+// budget left work.
 
 import { withUsageContext } from "../pi-config/extensions/llm-inflight/attribution.ts";
-import { withoutFooter, head, tail, exclusionReason } from "./attention-signals";
+import { withoutFooter, head, tail, exclusionReason, FIRST_PASS_MS, PASS_DELAY_MS } from "./attention-signals";
 import { DecisionError, type Answer, type DecisionProvider, type DecisionRequest, type Question } from "./decide";
 import { MESSAGE_HEAD_CHARS, REPLY_TAIL_CHARS, type OwnMessage } from "./message-input";
 import { pendingMessages } from "./time-spent-messages";
 import { MESSAGE_LABELS, REAL_LABELS, type MessageLabel, type MessageLabelStore } from "./message-labels";
 import type { DecisionSettings, SessionSummary } from "../shared/protocol";
+import { idlePeriod, noteTimerWork } from "./idle-readout";
+import { type OneShot, PassScheduler } from "./pass-scheduler";
 
 /** The labels as the classifier gets them: the words of the tuned variant n4-rule, the user's own meanings. */
 export const LABEL_OPTIONS: Record<MessageLabel, string> = {
@@ -67,7 +72,7 @@ export function storedLabel(answer: Extract<Answer, { type: "choice" }>): { labe
   return { label: best, confidence: Math.max(0, (n * peak - 1) / (n - 1)) };
 }
 
-const TICK_MS = 10_000;
+const TICK_MS = idlePeriod(10_000);
 /** Decisions per pass, and files read: a long-off switch turned on catches up over a few passes, not at once. */
 const TICK_BUDGET = 6;
 const READ_BUDGET = 8;
@@ -79,6 +84,8 @@ export interface LabellerDeps {
   /** The decision chain; null while it has no provider at all. */
   provider: () => DecisionProvider | null;
   list: () => Promise<SessionSummary[]>;
+  /** One session's row as the list has it (sessions-index listedSessionAt), with no whole list built for it. */
+  row?: (path: string) => Promise<SessionSummary | undefined>;
   /** This server holds a runtime for it. */
   held: (path: string) => boolean;
   /** The session's own messages, read from its file. */
@@ -86,6 +93,8 @@ export interface LabellerDeps {
   store: () => MessageLabelStore;
   now?: () => number;
   home?: string;
+  /** A one-shot timer (tests drive it); returns its cancel. Default: setTimeout, never keeping the process up. */
+  timer?: OneShot;
 }
 
 export class MessageLabeller {
@@ -93,59 +102,197 @@ export class MessageLabeller {
   private readonly seen = new Map<string, { stamp: string; pending: OwnMessage[] }>();
   /** Per message: when to ask again. `Infinity`: the request itself is wrong, Sova's own bug; not until a restart. */
   private readonly retry = new Map<string, { at: number; tries: number }>();
-  private timer: ReturnType<typeof setInterval> | null = null;
+  /** Session files whose read failed (not for being gone) and was said: said once until one reads again. */
+  private readonly readFailed = new Set<string>();
   private ticking = false;
-  constructor(private readonly d: LabellerDeps) {}
+  private started = false;
+  /** Session files that may hold a new message since the last pass, and rows a listing handed with some of them. */
+  private readonly queued = new Set<string>();
+  private readonly given = new Map<string, SessionSummary>();
+  /** The next pass reads the whole list. */
+  private wholeDue = false;
+  private readonly now: () => number;
+  /** The pass timer (something came while a pass ran: another follows it) and one timer per session file whose next
+      retry is due. */
+  private readonly p: PassScheduler;
+  constructor(private readonly d: LabellerDeps) {
+    this.now = () => (d.now ?? Date.now)();
+    this.p = new PassScheduler({ on: () => this.started, busy: () => this.ticking, pass: () => this.pass(), log: "[message-labels]", now: this.now, timer: d.timer });
+  }
 
-  private now = () => (this.d.now ?? Date.now)();
+  /** Starts listening: one whole-list pass soon, then a pass only when something tells of a new message. */
+  start(firstPassMs = FIRST_PASS_MS): void {
+    if (this.started) return;
+    this.started = true;
+    this.wholeDue = true;
+    this.schedule(firstPassMs);
+  }
 
-  start(intervalMs = TICK_MS): void {
-    if (this.timer) return;
-    this.timer = setInterval(() => void this.tick().catch((err) => console.warn("[message-labels]", err instanceof Error ? err.message : String(err))), intervalMs);
-    this.timer.unref?.();
+  /** Settles once the pass a timer started last has ended (tests). */
+  idle(): Promise<void> {
+    return this.p.running;
   }
 
   stop(): void {
-    if (this.timer) clearInterval(this.timer);
-    this.timer = null;
+    this.started = false;
+    this.p.stop();
   }
 
-  /** One pass. Returns how many messages it labelled. */
+  /** A session file the watch named (null: it can't say which). */
+  noteFile(path: string | null): void {
+    if (!this.started || this.d.settings().features.messageLabels !== true) return;
+    if (path === null) this.wholeDue = true;
+    else this.queued.add(path);
+    this.schedule(PASS_DELAY_MS);
+  }
+
+  /** Rows a listing built again: each may hold a new message. */
+  noteRows(rows: readonly SessionSummary[]): void {
+    if (!this.started || this.d.settings().features.messageLabels !== true) return;
+    for (const r of rows) {
+      this.queued.add(r.path);
+      this.given.set(r.path, r);
+    }
+    this.schedule(PASS_DELAY_MS);
+  }
+
+  /** A decision provider may have become available, or changed (server/decide-availability.ts): every message waiting
+      on a retry is asked again now, in one whole-list pass. A request Sova itself got wrong still waits for a restart. */
+  providersChanged(): void {
+    if (!this.started) return;
+    for (const [key, r] of this.retry) if (r.at !== Infinity) this.retry.delete(key);
+    this.p.dropRetries();
+    this.settingsChanged();
+  }
+
+  /** The Decisions settings were written (the switch, a folder excluded): one whole-list pass. */
+  settingsChanged(): void {
+    if (!this.started) return;
+    this.wholeDue = true;
+    this.schedule(PASS_DELAY_MS);
+  }
+
+  private schedule(ms: number): void {
+    this.p.schedule(ms);
+  }
+
+  private retryAt(path: string, at: number): void {
+    if (!Number.isFinite(at)) return;
+    this.p.retryAt(path, at, () => {
+      this.queued.add(path);
+      this.schedule(0);
+    });
+  }
+
+  private async pass(): Promise<void> {
+    if (this.ticking) {
+      this.p.again = true;
+      return;
+    }
+    const whole = this.wholeDue;
+    this.wholeDue = false;
+    const paths = whole ? null : [...this.queued];
+    this.queued.clear();
+    const given = new Map(this.given);
+    this.given.clear();
+    const rows = async (): Promise<SessionSummary[]> => {
+      if (!paths) return this.d.list();
+      const out: SessionSummary[] = [];
+      for (const p of paths) {
+        const s = given.get(p) ?? (this.d.row ? await this.d.row(p).catch(() => undefined) : (await this.d.list()).find((x) => x.path === p));
+        if (s) out.push(s);
+      }
+      return out;
+    };
+    const left = await this.run(rows);
+    if (left) {
+      // The budget ran out: what is left, TICK_MS later (the whole list again when the whole list was read).
+      if (whole) this.wholeDue = true;
+      else for (const p of left) this.queued.add(p);
+      this.schedule(TICK_MS);
+    } else if (this.p.again || this.wholeDue || this.queued.size) {
+      this.p.again = false;
+      this.schedule(PASS_DELAY_MS);
+    }
+  }
+
+  /** One pass over the whole list (tests, and the start). Returns how many messages it labelled. */
   async tick(): Promise<number> {
-    if (this.ticking) return 0;
+    let done = 0;
+    await this.run(() => this.d.list(), (n) => (done = n));
+    return done;
+  }
+
+  /**
+   * One pass over `rowsOf()`, within the budget. Returns the paths of the sessions it couldn't get to (null: done); a
+   * session whose pending messages wait on a retry gets a timer at its due time.
+   */
+  private async run(rowsOf: () => Promise<SessionSummary[]>, labelled?: (n: number) => void): Promise<string[] | null> {
+    if (this.ticking) return null;
     const settings = this.d.settings();
     const store = this.d.store();
     const on = settings.features.messageLabels === true;
     store.noteSwitch(on, this.now());
     if (!on) {
       this.seen.clear();
-      return 0;
+      return null;
     }
     const periods = store.periods();
     const since = periods[0]?.from;
     const provider = this.d.provider();
-    if (since === undefined || !provider) return 0;
+    if (since === undefined || !provider) return null;
     this.ticking = true;
     try {
       let reads = READ_BUDGET;
       let budget = TICK_BUDGET;
       let done = 0;
-      for (const s of await this.d.list()) {
-        if (budget <= 0) break;
+      noteTimerWork("message labels tick");
+      const list = await rowsOf();
+      const left: string[] = [];
+      for (let i = 0; i < list.length; i++) {
+        const s = list[i]!;
+        if (budget <= 0) {
+          left.push(...list.slice(i).map((x) => x.path));
+          break;
+        }
         const active = Date.parse(s.lastActiveAt);
         if (Number.isFinite(active) && active < since) continue;
         if (this.barred(s)) continue;
         let seen = this.seen.get(s.path);
         if (seen?.stamp !== s.lastActiveAt) {
-          if (reads-- <= 0) continue;
-          seen = { stamp: s.lastActiveAt, pending: pendingMessages(await this.d.read(s.path), store.read(s.id), periods) };
+          if (reads-- <= 0) {
+            left.push(s.path);
+            continue;
+          }
+          let own: Awaited<ReturnType<LabellerDeps["read"]>>;
+          try {
+            own = await this.d.read(s.path);
+          } catch (err) {
+            // Moved or deleted since it was listed (said nothing of), or unreadable (said once per file): the rest of
+            // the pass goes on; nothing is kept, so it is read again at the next pass that names it.
+            if ((err as NodeJS.ErrnoException).code === "ENOENT") this.readFailed.delete(s.path);
+            else if (!this.readFailed.has(s.path)) {
+              this.readFailed.add(s.path);
+              console.warn(`[message-labels] ${s.path} can't be read: ${err instanceof Error ? err.message : String(err)}`);
+            }
+            continue;
+          }
+          this.readFailed.delete(s.path);
+          seen = { stamp: s.lastActiveAt, pending: pendingMessages(own, store.read(s.id), periods) };
           this.seen.set(s.path, seen);
         }
+        let waiting = Infinity;
         for (const m of [...seen.pending]) {
-          if (budget <= 0) break;
+          if (budget <= 0) {
+            left.push(s.path);
+            break;
+          }
           const key = `${s.id}:${m.id}`;
           const wait = this.retry.get(key);
-          if (wait && wait.at > this.now()) continue;
+          if (wait && wait.at > this.now()) {
+            waiting = Math.min(waiting, wait.at);
+            continue;
+          }
           // Noted just after its entry was written: a read in between took it for typed.
           if (store.read(s.id).program.has(m.id)) {
             seen.pending.splice(seen.pending.indexOf(m), 1);
@@ -157,10 +304,16 @@ export class MessageLabeller {
           if (await this.ask(s, m, key, provider, store)) {
             seen.pending.splice(seen.pending.indexOf(m), 1);
             done++;
+          } else {
+            const again = this.retry.get(key)?.at;
+            if (again !== undefined) waiting = Math.min(waiting, again);
           }
         }
+        // A message waiting on a retry is asked again at its due time: a timer, never a scan.
+        if (waiting !== Infinity) this.retryAt(s.path, waiting);
       }
-      return done;
+      labelled?.(done);
+      return left.length ? left : null;
     } finally {
       this.ticking = false;
     }

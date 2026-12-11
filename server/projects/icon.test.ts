@@ -182,3 +182,109 @@ test("a write drops that root's memo", () => {
   assert.equal(icon.iconRefOf(pid, root), undefined, "the write dropped it");
   icon.resetIconMemoForTest();
 });
+
+/** Rewrite `file` with `data` of the same length and put its mtime back (whole seconds, so it is exact): a change no
+    stamp can see, so only a read would show it. */
+const PINNED = new Date(1_700_000_000_000);
+function swapUnseen(file: string, data: Buffer | string): void {
+  writeFileSync(file, data);
+  utimesSync(file, PINNED, PINNED);
+}
+
+test("a rescan reads no unchanged file again; a changed one (size or mtime) is read again", () => {
+  let now = 7_000_000;
+  icon.resetIconMemoForTest(() => now);
+  const manifest = (src: string) => JSON.stringify({ icons: [{ src, sizes: "512x512", type: "image/png" }] });
+  const root = folder({ "public/manifest.webmanifest": manifest("a.png"), "public/a.png": png(256, 256), "public/b.png": png(512, 512) });
+  for (const f of ["public/manifest.webmanifest", "public/a.png"]) utimesSync(join(root, f), PINNED, PINNED);
+  assert.equal(icon.findIcon(root)?.w, 256);
+  // same length and mtime, other bytes: a wordmark, and a manifest naming b.png
+  swapUnseen(join(root, "public/a.png"), png(256, 100));
+  swapUnseen(join(root, "public/manifest.webmanifest"), manifest("b.png"));
+  now += icon.FOUND_MEMO_MS;
+  assert.deepEqual([icon.findIcon(root)?.path, icon.findIcon(root)?.w], ["public/a.png", 256], "the rescan read neither file again");
+  const later = new Date(1_700_000_100_000);
+  utimesSync(join(root, "public/a.png"), later, later);
+  now += icon.FOUND_MEMO_MS;
+  assert.equal(icon.findIcon(root), null, "a.png's mtime moved: read again, now a wordmark; the manifest still not read");
+  utimesSync(join(root, "public/manifest.webmanifest"), later, later);
+  now += icon.FOUND_MEMO_MS;
+  assert.deepEqual([icon.findIcon(root)?.path, icon.findIcon(root)?.w], ["public/b.png", 512], "the manifest's mtime moved: read again");
+  writeFileSync(join(root, "public/b.png"), png(400, 400, 8));
+  now += icon.FOUND_MEMO_MS;
+  assert.equal(icon.findIcon(root)?.w, 400, "b.png's size moved: read again");
+  icon.resetIconMemoForTest();
+});
+
+test("a project's letters and upload are read once, until a write here or a change to the icons folder", () => {
+  let now = 9_000_000;
+  icon.resetIconMemoForTest(() => now);
+  const pid = "prj_hostmem1";
+  const root = folder({ "icon.png": png(128, 128) });
+  icon.setLetters(pid, root, false);
+  assert.equal(icon.iconRefOf(pid, root)?.source, "found");
+  // the flags file changed in place, from outside: the folder's stamp stands, so it is not read again
+  writeFileSync(join(icon.iconsDir(), `${pid}.json`), JSON.stringify({ v: 1, letters: true }));
+  now += icon.FOUND_MEMO_MS;
+  assert.equal(icon.iconRefOf(pid, root)?.source, "found", "not read again");
+  // a file added to the folder moves its stamp: noticed at the next look, after FOUND_MEMO_MS
+  writeFileSync(join(icon.iconsDir(), "other.json"), "{}");
+  utimesSync(icon.iconsDir(), new Date(), new Date(Date.now() + 20_000));
+  assert.equal(icon.iconRefOf(pid, root)?.source, "found", "within FOUND_MEMO_MS of the last look");
+  now += icon.FOUND_MEMO_MS;
+  assert.equal(icon.iconRefOf(pid, root), undefined, "the folder moved: read again");
+  // a write here is seen at once
+  icon.setLetters(pid, root, false);
+  assert.equal(icon.iconRefOf(pid, root)?.source, "found");
+  icon.saveUpload(pid, root, png(128, 128).toString("base64"));
+  assert.equal(icon.iconRefOf(pid, root)?.source, "upload");
+  icon.removeUpload(pid, root);
+  assert.equal(icon.iconRefOf(pid, root)?.source, "found");
+  icon.resetIconMemoForTest();
+});
+
+test("foundMemo is bounded at 1000 entries, evicting the oldest insertion key on overflow", () => {
+  const now = 11_000_000;
+  icon.resetIconMemoForTest(() => now);
+  try {
+    const rootA = folder({ "icon.png": png(128, 128) });
+    const rootB = folder({ "icon.png": png(128, 128) });
+    assert.ok(icon.findIcon(rootA));
+    assert.ok(icon.findIcon(rootB));
+    // Re-updating rootA moves it after rootB (delete-then-set keeps insertion order clean).
+    assert.ok(icon.findIcon(rootA, true));
+    rmSync(join(rootA, "icon.png"));
+    rmSync(join(rootB, "icon.png"));
+    // Fill to exact cap of 1000 (rootB, rootA, plus 998 distinct roots): neither is evicted yet.
+    for (let i = 0; i < 998; i++) icon.findIcon(join(tmp, `absent-found-${i}`));
+    assert.ok(icon.findIcon(rootB), "rootB still memoized at cap 1000");
+    assert.ok(icon.findIcon(rootA), "rootA still memoized at cap 1000");
+    // Entry 1001 evicts the oldest insertion key (rootB), while rootA survives.
+    icon.findIcon(join(tmp, "absent-found-overflow"));
+    assert.ok(icon.findIcon(rootA), "refreshed entry (rootA) still memoized");
+    assert.equal(icon.findIcon(rootB), null, "oldest entry (rootB) evicted past 1000");
+  } finally {
+    icon.resetIconMemoForTest();
+  }
+});
+
+test("hostMemo is bounded at 1000 entries, evicting the oldest insertion key on overflow", () => {
+  const now = 12_000_000;
+  icon.resetIconMemoForTest(() => now);
+  try {
+    const root = folder({ "icon.png": png(128, 128) });
+    const oldest = "prj_hostcap_0";
+    icon.setLetters(oldest, root, false);
+    assert.equal(icon.iconRefOf(oldest, root)?.source, "found");
+    // Mutate flags file in place so hostMemo's folder stamp stays unchanged; only eviction triggers a re-read.
+    writeFileSync(join(icon.iconsDir(), `${oldest}.json`), JSON.stringify({ v: 1, letters: true }));
+    // Fill to exact cap of 1000 (oldest + 999 distinct pids): oldest is still memoized.
+    for (let i = 1; i <= 999; i++) icon.iconRefOf(`prj_hostcap_${i}`, root);
+    assert.equal(icon.iconRefOf(oldest, root)?.source, "found", "oldest pid still memoized at cap 1000");
+    // Entry 1001 evicts the oldest pid, so the next lookup re-reads its flags file.
+    icon.iconRefOf("prj_hostcap_1000", root);
+    assert.equal(icon.iconRefOf(oldest, root), undefined, "oldest pid evicted past 1000 and re-read");
+  } finally {
+    icon.resetIconMemoForTest();
+  }
+});

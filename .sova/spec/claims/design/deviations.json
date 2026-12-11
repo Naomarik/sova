@@ -7,6 +7,10 @@
       "§design/ground-rules",
       "§design/menu-rows",
       "§app/markdown-viewer"
+    ],
+    "code": [
+      "src/design/base.css",
+      "src/components/row-hover-card.css"
     ]
   }
 }

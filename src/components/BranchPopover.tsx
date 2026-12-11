@@ -5,6 +5,7 @@ import { placeHelpCard } from "../lib/help-popover";
 import { Icon, Placeholder, trapFocus } from "./ui";
 import { WorktreeQueueRow, type QueueWorktree } from "./WorktreesModal";
 import "./branch-popover.css";
+import { pollEvery } from "../lib/request-gate";
 
 const errText = (err: unknown) => (err instanceof Error ? err.message : String(err));
 /** While the card is open it reads its branch again this often: a Land moves it to In line, then Checking. */
@@ -110,18 +111,18 @@ export function BranchPopover(props: {
     };
     const grown = new ResizeObserver(place);
     let lastRead = Date.now();
-    const reread = setInterval(() => {
+    const reread = pollEvery(() => {
       const fast = tree()?.mergeSummary?.state === "writing" || Date.now() < fastUntil();
       if (rows.loading || Date.now() - lastRead < (fast ? REREAD_FAST_MS : REREAD_MS) - 50) return;
       lastRead = Date.now();
-      void refetch();
+      return refetch();
     }, REREAD_FAST_MS);
     addEventListener("pointerdown", onPointerDown, true);
     addEventListener("resize", place);
     addEventListener("scroll", place, true);
     onCleanup(() => {
       grown.disconnect();
-      clearInterval(reread);
+      reread();
       removeEventListener("pointerdown", onPointerDown, true);
       removeEventListener("resize", place);
       removeEventListener("scroll", place, true);

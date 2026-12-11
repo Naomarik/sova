@@ -1,12 +1,13 @@
 import { createSignal, For, Show, useContext } from "solid-js";
 import type { CardInfo } from "../../shared/transcript-cards";
 import { clockTime, tildePath } from "../lib/format";
-import { cardActionDone, cardActionLabel, cardActionRoute, cardActions, cardDecision, cardFacts, cardLabel, cardNewer, cardNotes, cardPill, cardPlaceRow, cardSha, foldedLine, isNewest, notPushed, queueRowOf, reviewNotes, reviewPointer, type CardAction, type QueueCard, type QueueCardRow } from "../lib/merge-queue-card";
+import { cardActionDone, cardActionLabel, cardActionRoute, cardActions, cardDecision, cardDraftsLeftOut, cardFacts, cardLabel, cardOrderLines, cardNewer, cardNotes, cardPill, cardPlaceRow, cardSha, foldedLine, isNewest, notPushed, queueRowOf, reviewNotes, reviewPointer, type CardAction, type QueueCard, type QueueCardRow } from "../lib/merge-queue-card";
 import { findingPlace, kindWord, reviewRowCardId } from "../lib/merge-review-card";
 import { ensureRendered, transcriptRoot } from "../lib/jump";
 import { leaveReviewJump } from "../lib/review-jump";
 import { outsideCardRowId } from "../lib/transcript-placement";
 import { HELD_NOTE_LINE, STANDING_LINE, standingWords } from "../lib/merge-standing";
+import { checkAgainTitle } from "../lib/merge-answers";
 import { CardContext } from "../lib/card-controls";
 import { pickDecision } from "../lib/merge-decision-pick";
 import { paneScopedId, usePaneScope } from "../lib/pane-scope";
@@ -47,7 +48,7 @@ function Folded(props: { row: QueueCardRow }) {
     <details class="disclosure transcript-card-revision mq-card-folded" data-branch={props.row.card.branch}>
       <summary class="disclosure-summary">
         <Icon name="chevron-right" small class="icon-twist" />
-        <span class="disclosure-label text-mono">{foldedLine(props.row.card.branch, props.row.revision)}</span>
+        <span class="disclosure-label text-mono">{foldedLine(props.row.card.branch, props.row.revision, props.row.card)}</span>
         <span class="disclosure-preview">· earlier copy</span>
       </summary>
       <div class="disclosure-body">
@@ -136,7 +137,7 @@ function Body(props: { data: QueueCard; readOnly?: boolean }) {
         setError(no);
         announce(no);
       } else {
-        const done = cardActionDone(a, d().branch);
+        const done = cardActionDone(a, d().branch, d().tries);
         toast(done);
         announce(done);
         // Ask the Merge Thread: open its chat, where the queue's own view records it.
@@ -209,6 +210,10 @@ function Body(props: { data: QueueCard; readOnly?: boolean }) {
             )}
           </Show>
         </p>
+      </Show>
+      {/* Its place in land order and its order; the strict branch holding the line says so (live, in place). */}
+      <Show when={!props.readOnly}>
+        <For each={cardOrderLines(d())}>{(l) => <p class="text-caption mq-card-line mq-card-order">{l}</p>}</For>
       </Show>
       <Show when={d().state === "unattributed" && d().waitingRuling}>
         <p class="text-caption mq-card-line">{WAITING_RULING_LINE}</p>
@@ -404,6 +409,7 @@ function Body(props: { data: QueueCard; readOnly?: boolean }) {
         )}
       </For>
       <Show when={notPushed(d())}>{(w) => <p class="text-caption mq-card-line mq-card-warn">{w()}</p>}</Show>
+      <Show when={cardDraftsLeftOut(d())}>{(w) => <p class="text-caption mq-card-line">{w()}</p>}</Show>
       <Show when={cardNewer(d())}>{(n) => <p class="text-caption mq-card-line">{n()}</p>}</Show>
       <Show when={d().worktree}>
         {(p) => (
@@ -421,6 +427,7 @@ function Body(props: { data: QueueCard; readOnly?: boolean }) {
                 type="button"
                 class={`button button-sm${a === "accept" || a === "land-anyway" || a === "land" ? " button-primary" : ""}`}
                 aria-label={`${cardActionLabel(a)} ${d().branch}`}
+                title={a === "check-again" ? checkAgainTitle(d().branch) : undefined}
                 disabled={!!busy()}
                 aria-busy={busy() === a ? "true" : undefined}
                 onClick={() => void act(a)}

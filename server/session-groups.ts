@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { stateRoot } from "./state-root";
 import { readStore, writeJsonStore, type StoreParse } from "./state-file";
 import { GROUP_LABEL_MAX, GROUP_NAME_MAX, type GroupMember, type GroupSeed, type SessionGroup } from "../shared/protocol";
-import { sessionsChanged } from "./list-generation";
+import { changedIds, ownStoreWrite, sessionIdsChanged } from "./list-generation";
 import { publishFeed } from "./session-feed";
 import { splitOut, withHome } from "./chat-homes/records";
 
@@ -186,10 +186,11 @@ function load(): Store {
 /** Atomic (server/state-file.ts), same as the archive and web-session lists: a crash never leaves a half file. The
     homes' writes first, then the file; a throw (the route's 500) means the change wasn't saved, and nothing is
     announced. */
-function save({ groups, assignments, extra, version }: Store): void {
+function save({ groups, assignments, extra, version }: Store, before: Readonly<Record<string, string>>): void {
   const { legacy } = splitOut(assignments, "meta", ASSIGN_FIELD);
-  writeJsonStore(FILE, { ...extra, version, groups, assignments: legacy });
-  sessionsChanged();
+  ownStoreWrite(FILE, () => writeJsonStore(FILE, { ...extra, version, groups, assignments: legacy }));
+  // A row reads only its own assignment (groupId): the rows whose assignment moved.
+  sessionIdsChanged(changedIds(before, assignments));
   // Every open window re-reads its groups at once (§app.session-list/groups), whoever wrote: a route, the Overseer
   // through one, an archive or a cleanup dropping assignments.
   publishFeed({ type: "groups_changed" });
@@ -201,8 +202,9 @@ function save({ groups, assignments, extra, version }: Store): void {
  */
 function edit<T>(change: (store: Store) => T): T {
   const store = load();
+  const before = { ...store.assignments };
   const result = change(store);
-  save(store);
+  save(store, before);
   return result;
 }
 

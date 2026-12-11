@@ -12,6 +12,7 @@ import { usePaneId } from "../lib/pane-scope";
 import { bindKey } from "../commands/keys";
 import { paletteRequest } from "../commands/palette-open";
 import { Icon } from "./ui";
+import { openSettings } from "../lib/settings-nav";
 import { EffortRing } from "./EffortRing";
 
 /** What the chat view exposes so the flyout can show and change this session's thinking level. */
@@ -160,6 +161,14 @@ export function ComposerMenu(props: {
     return modelSummaryLine(model.pending() ?? model.model(), level);
   };
 
+  /** The login panel's first line: a pull under way, or a pick waiting for the reply to end. */
+  const waitingLine = () => {
+    const l = props.login?.login();
+    if (l?.pulling) return `Pulling ${l.pulling.name} from ${l.pulling.from}`;
+    if (l?.pending && props.login?.running()) return `Switching to ${l.pending.name} after this reply`;
+    return null;
+  };
+
   /** The login label's panel: every login by account, the waiting pick and its Cancel. */
   const loginGroups = createMemo(() => {
     const control = props.login;
@@ -170,12 +179,13 @@ export function ComposerMenu(props: {
     const control = props.login;
     const out: Row[] = [];
     if (!control) return out;
-    if (control.login()?.pending && control.running())
+    const pulling = !!control.login()?.pulling;
+    if (pulling || (control.login()?.pending && control.running()))
       out.push({
         id: "login-cancel",
         role: "menuitem",
         icon: "close",
-        label: "Cancel switch",
+        label: pulling ? "Cancel Pull" : "Cancel switch",
         disabled: props.disabled,
         describe: props.disabled,
         run: () => {
@@ -193,11 +203,11 @@ export function ComposerMenu(props: {
           busy: r.pending,
           disabled: props.disabled || (r.reason !== null && !r.checked),
           describe: props.disabled,
-          title: props.disabled ? undefined : (r.reason ?? (r.borrow ? "Borrows this login from the keeper, then moves the chat to it." : undefined)),
+          title: props.disabled ? undefined : (r.reason ?? r.hint ?? undefined),
           group: group.key,
           run: () => {
             if (r.checked) {
-              if (control.login()?.pending) control.cancel();
+              if (control.login()?.pending || control.login()?.pulling) control.cancel();
               close(true);
               props.onRefocus();
               return;
@@ -208,6 +218,19 @@ export function ComposerMenu(props: {
             props.onRefocus();
           },
         });
+    // Pin and Return live in Settings → Accounts, one row away (§app.claude-logins/switch-login).
+    out.push({
+      id: "login-manage",
+      role: "menuitem",
+      icon: "settings",
+      label: "Manage Logins",
+      disabled: false,
+      title: "Opens Settings → Accounts, where you pin a login to a device or return it.",
+      run: () => {
+        close(true);
+        openSettings("accounts", null, { account: "claude" });
+      },
+    });
     return out;
   });
 
@@ -316,10 +339,10 @@ export function ComposerMenu(props: {
       id={paneId(`composer-flyout-${p.r.id}`)}
       tabindex={active() === p.index ? 0 : -1}
       aria-checked={p.r.role !== "menuitem" ? (p.r.checked ? "true" : "false") : undefined}
-      aria-haspopup={p.r.chevron ? "true" : undefined}
+      aria-haspopup={p.r.popup ? "true" : undefined}
       aria-disabled={p.r.disabled ? "true" : undefined}
       aria-busy={p.r.busy ? "true" : undefined}
-      aria-describedby={p.r.describe ? paneId("composer-reason") : undefined}
+      aria-describedby={[p.r.describe ? paneId("composer-reason") : "", p.r.reason ? paneId(`composer-flyout-${p.r.id}-reason`) : ""].filter(Boolean).join(" ") || undefined}
       title={p.r.title}
       onClick={() => {
         setActive(p.index);
@@ -343,6 +366,13 @@ export function ComposerMenu(props: {
       </Show>
       <Show when={p.r.chevron}>
         <Icon name="chevron-right" small />
+      </Show>
+      <Show when={p.r.reason}>
+        {(why) => (
+          <span class="visually-hidden" id={paneId(`composer-flyout-${p.r.id}-reason`)}>
+            {why()}
+          </span>
+        )}
       </Show>
     </div>
   );
@@ -447,12 +477,12 @@ export function ComposerMenu(props: {
           <Match when={panel() === "login" && props.login}>
             {(control) => (
               <div class="model-menu-list composer-flyout-list composer-flyout-logins" role="menu" aria-label="Claude login" onKeyDown={onListKeyDown}>
-                <Show when={control().running() && control().login()?.pending}>
-                  {(waiting) => (
+                <Show when={waitingLine()}>
+                  {(line) => (
                     <>
                       <p class="composer-flyout-status">
                         <span class="live-dot" />
-                        Switching to {waiting().name} after this reply
+                        {line()}
                       </p>
                       <Index each={pick((r) => r.id === "login-cancel")}>{(x) => <Item r={x().r} index={x().index} />}</Index>
                       <div class="popover-sep" role="separator" />
@@ -481,6 +511,8 @@ export function ComposerMenu(props: {
                     </>
                   )}
                 </Show>
+                <div class="popover-sep" role="separator" />
+                <Index each={pick((r) => r.id === "login-manage")}>{(x) => <Item r={x().r} index={x().index} />}</Index>
               </div>
             )}
           </Match>

@@ -545,9 +545,10 @@ check a session in one call instead of trusting a brief, a card or a summary lin
   session ran): passed or failed, how long ago, and whether it ran after the worktree's newest
   commit or before it; with none, "no check run seen". It is the readiness answer as last read:
   - about 20 seconds old at most while the session runs;
-  - for an idle session, read again at once when its worktrees' commits, branches, base or merge
-    setup move, and otherwise every five minutes (§app/idle-git-cache), so its uncommitted changes
-    can be that old;
+  - for an idle session, read again at once when its worktrees' commits, branches, base, merge
+    setup or push state move, and otherwise when someone looks (§app/idle-git-cache), an
+    inspection like this one included, so uncommitted changes made outside any chat can be older
+    until then;
   - for an archived session that is idle and not open in a TUI, as last read when it changed or
     was inspected.
 
@@ -1755,8 +1756,9 @@ feed's last list while nothing has changed since it was built, and builds a list
 - `SessionSummary.unread` is set when that reply is newer than the stamp, the session is not
   mid-turn, and no pane of this server has it open. Any session with a stamp qualifies, whatever
   its origin (web, TUI, external); a session never stamped is never unread, so the whole archive
-  does not light up. The sidebar row shows an **unread dot**, except for the session this tab is
-  showing.
+  does not light up. The sidebar row shows an **unread dot** as its lead mark, before the title,
+  and sets its title one weight bolder, except for the session this tab is showing
+  (§app.session-list/content-rules "The lead mark").
 - `SessionSummary.turnError` (`{ message? }`) is set when that reply's `stopReason` is `error`,
   the session is not mid-turn (not busy in this server, no live record saying working: pi may be
   between auto-retries), no pane has it open, and it has not been seen since that reply. Unlike
@@ -1764,7 +1766,8 @@ feed's last list while nothing has changed since it was built, and builds a list
   exactly like the dot: opening the session stamps it, and the next finished reply replaces what
   it judges. An aborted turn (`aborted`, the user's own stop) is no error; neither is a failed
   tool call in a turn that ended `stop`. It needs no decisions feature and no model call. The row
-  shows it as a red mark in the dot's place (§app.session-list/anatomy), the digest as an act
+  shows it as its lead mark, in the error colour, first of all its marks and in the dot's place
+  (§app.session-list/content-rules "The lead mark"), the digest as an act
   `error` item (§app.overseer/attention-digest), and the session feed pushes it like the decision
   marks (§app.decisions/push). A worker's failure stays the digest's `worker-error`.
 - The Overseer's own unread assistant messages give the entry button's **unread count**, its only

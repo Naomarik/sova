@@ -51,8 +51,8 @@ test("Settings opens at the tab asked for, and closes", () => {
   closeSettings();
 });
 
-test("Accounts sits after Models, MCP Servers after Accounts, Extensions after MCP Servers, Alignment after Extensions, Profiles after Alignment, Overseer after Profiles, Notifications after Overseer and Decisions after Notifications, Public links after Mesh, Outreach after Public links, Voice after Outreach in the rail, and the dialog's rail is this list", () => {
-  assert.deepEqual([...SETTINGS_TABS], ["general", "models", "accounts", "mcp-servers", "extensions", "alignment", "profiles", "overseer", "notifications", "decisions", "summaries", "memory", "organizations", "merge-queue", "themes", "mesh", "public-links", "outreach", "voice", "experimental"]);
+test("Accounts sits after Models, MCP Servers after Accounts, Search after MCP Servers, Extensions after Search, Alignment after Extensions, Profiles after Alignment, Overseer after Profiles, Notifications after Overseer and Decisions after Notifications, Public links after Mesh, Outreach after Public links, Voice after Outreach in the rail, and the dialog's rail is this list", () => {
+  assert.deepEqual([...SETTINGS_TABS], ["general", "models", "accounts", "mcp-servers", "search", "extensions", "alignment", "profiles", "overseer", "notifications", "decisions", "summaries", "memory", "organizations", "merge-queue", "themes", "mesh", "public-links", "outreach", "voice", "experimental"]);
   // The dialog's own TABS must be the same ids in the same order (it is `satisfies`-typed against
   // SettingsTab, which catches an unknown id but not a missing or reordered one).
   const dialog = readFileSync(new URL("../components/SettingsDialog.tsx", import.meta.url), "utf8");
@@ -103,7 +103,7 @@ test("#/settings/<tab> names a tab (a Needs you row, a notification's tap); anyt
 });
 
 test("#/settings/accounts/<provider> opens Accounts on that provider tab; anything else names none", () => {
-  assert.deepEqual([...ACCOUNT_TABS], ["claude", "openai", "ollama-cloud", "deepseek", "zai", "other"]);
+  assert.deepEqual([...ACCOUNT_TABS], ["claude", "openai", "antigravity", "ollama-cloud", "deepseek", "zai", "other"]);
   for (const t of ACCOUNT_TABS) {
     assert.equal(settingsTabFromHash(`#/settings/accounts/${t}`), "accounts", t);
     assert.equal(settingsAccountFromHash(`#/settings/accounts/${t}`), t);

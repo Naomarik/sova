@@ -2,7 +2,7 @@ import { statSync } from "node:fs";
 import { join } from "node:path";
 import { stateRoot } from "./state-root";
 import { readStore, writeJsonStore, type StoreParse } from "./state-file";
-import { sessionsChanged } from "./list-generation";
+import { ownStoreWrite, sessionIdsChanged } from "./list-generation";
 import { homesGeneration, splitOutSet, withHomeSet } from "./chat-homes/records";
 
 /** The one refusal for anything asked of an archived session (§chat.transcript/instant-open,
@@ -90,7 +90,8 @@ export function setArchived(id: string, on: boolean): void {
   else next.delete(id);
   // The home's write, then the file's; the cache only after both: a throw (the route's 500) keeps the old marks.
   const { legacy, legacyChanged } = splitOutSet(next, "meta", FIELD, id);
-  if (legacyChanged) writeJsonStore(file, [...legacy]);
+  if (legacyChanged) ownStoreWrite(file, () => writeJsonStore(file, [...legacy]));
   cache = { file, stamp: stamp(file), checked: Date.now(), gen: homesGeneration(), ids: next };
-  sessionsChanged();
+  // Only this chat's row reads its mark.
+  sessionIdsChanged([id]);
 }

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { DesignHistoryItem } from "../../shared/design";
 import type { TranscriptItem } from "../../shared/protocol";
-import { foldedCalls, historyLine, historyRows, lookbookItemOf, mergeHistory, promptChanges } from "./lookbook-history";
+import { foldedCalls, historyLine, historyRows, lookbookItemOf, mergeHistory, picturesSentLines, promptChanges } from "./lookbook-history";
 
 const at = (s: number) => new Date(Date.UTC(2026, 10, 16, 12, 0, s)).toISOString();
 const row = (id: string, s: number | null, over: Partial<TranscriptItem> = {}): TranscriptItem => ({ id, kind: "assistant-text", ...(s === null ? {} : { at: at(s) }), ...over }) as TranscriptItem;
@@ -68,4 +68,18 @@ test("each item's line names what happened and who did it", () => {
   assert.equal(historyLine(h("h", 0, { kind: "new", label: "D", parents: ["A", "C"], text: "Mix them." })).title, "D made from A and C");
   assert.equal(historyLine(h("h", 0, { kind: "new", label: "E", parents: [], text: "x" })).title, "E made from the brief");
   assert.equal(historyLine(h("h", 0, { kind: "stop", label: "B", by: "user" })).title, "Stopped B · by you");
+});
+
+test("a Start, a message and a new design name the pictures sent with them", () => {
+  const designs = [{ label: "A", direction: "Calm", model: "m" }, { label: "B", direction: "Bold", model: "m" }, { label: "C", direction: "Quiet", model: "m" }];
+  const start = h("h", 0, { kind: "start", by: "user", rev: 2, designs, pictures: ["a1", "s3", "a2"], picturesInWords: ["a4"] });
+  assert.equal(historyLine(start).title, "Started A, B and C · 3 pictures");
+  assert.deepEqual(picturesSentLines(start), ["Pictures sent: a1, found screen s3 and a2.", "As descriptions, over the size limit: a4."]);
+  const toB = h("h", 0, { label: "B", via: "coordinator", text: "Put the logo top left.", pictures: ["a1"] });
+  assert.equal(historyLine(toB).title, "To B · from the Creative Director · 1 picture");
+  assert.deepEqual(picturesSentLines(toB), ["Pictures sent: a1."]);
+  assert.equal(historyLine(h("h", 0, { kind: "new", label: "D", parents: ["A"], text: "x", pictures: ["a2", "a1"] })).title, "D made from A · 2 pictures");
+  // Nothing sent: the line is as it was, and no picture line opens.
+  assert.equal(historyLine(h("h", 0, { label: "B", via: "chat", by: "user", text: "x", pictures: [] })).title, "To B · from you");
+  assert.deepEqual(picturesSentLines(h("h", 0, { label: "B", text: "x" })), []);
 });

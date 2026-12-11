@@ -24,7 +24,7 @@ A 4px base and nine steps. This is a compact ops tool: surfaces live in space-2 
 
 | Token | Value | Band |
 |---|---|---|
-| `--space-1` | `4px` | Inside a control: icon to label, chip padding |
+| `--space-1` | `4px` | Inside a control: icon to label |
 | `--space-2` | `8px` | Product surfaces — gaps, padding, rows |
 | `--space-3` | `12px` | Product surfaces — gaps, padding, rows |
 | `--space-4` | `16px` | Product surfaces — gaps, padding, rows |

@@ -129,17 +129,19 @@ html, body { overflow: clip; overscroll-behavior: none; }
    - Beside the contents (an org, a user group, an org project's Done, an Archive day): the chevron keeps its place,
      the head's `--space-4` inset plus half the 16px icon; the line starts at the head's bottom and the contents sit
      one step in beside it.
-   - Down the rows' rail (a folder, a Projects-region project and its "{n} done"): the chevron moves onto the axis of
-     its rows' state rail and the line runs down that axis, behind the rail's items, each ringed in its row's ground so
-     the line breaks around it. The rows stay 4px in, where they always were. */
+   - Down a folder's side (a folder, a Projects-region project and its "{n} done"): the chevron sits on the fold axis,
+     17px in, and the line runs the whole block down that axis under the sticky head; the rows sit just clear of the
+     line's box, so no row's hover or tint ever crosses it. */
 .sidebar-list {
   /* An org's projects and an org Done's rows: where an org's projects already sat. */
   --guide-step: calc(var(--space-5) + var(--space-1));
   /* A user group's and an Archive day's folders, a Projects-region Done's rows: clear of the parent's line. */
   --guide-nest: var(--space-5);
-  /* The rows' state rail axis, from the row's left edge: the rail's 2px margin plus half its 30px column
-     (base.css, .session-rail). */
-  --rail-axis: calc(2px + 30px / 2);
+  /* A folder's and a Projects-region project's chevron and line, from the block's inset: where the rows' state rail
+     centred before rows lost it, so no head moved. */
+  --fold-axis: calc(2px + 30px / 2);
+  /* Their rows: just clear of the line's 12px box. */
+  --fold-rows: calc(var(--fold-axis) + var(--space-3) / 2);
   /* Where a folder's and a Projects-region project's rows sit inside it. */
   --folder-inset: var(--space-1);
 }
@@ -173,74 +175,29 @@ html, body { overflow: clip; overscroll-behavior: none; }
 /* An org's padding under its last project is not its contents. */
 .org-section > .guide-line { bottom: var(--space-2); }
 
-/* Down the rail. The folder's and the project's head is sticky and on top of the line, so the line can run the whole
+/* Down a folder's side. The folder's and the project's head is sticky and on top of the line, so the line can run the whole
    block: it shows from the head's bottom, and the stuck head keeps its own press. The group is its own stacking
-   context, so its head (2) stays over the rail items (1), which stay over the line. */
+   context, so its head (2) stays over the line. */
 .session-group > .guide-line,
 .sidebar-projects .org-project > .guide-line {
-  --guide-x: calc(var(--folder-inset) + var(--rail-axis));
+  --guide-x: calc(var(--folder-inset) + var(--fold-axis));
   top: 0;
 }
 .session-group,
 .sidebar-projects .org-project { isolation: isolate; }
 .session-group > summary,
 .sidebar-projects .org-project > .org-project-head { z-index: 2; }
-/* The folder's chevron on its rows' rail axis: the head's inset stops half an icon short of it. */
-.session-group > summary > .list-group-label { padding-left: calc(var(--rail-axis) - var(--space-2)); }
+/* The folder's chevron on the fold axis: the head's inset stops half an icon short of it. */
+.session-group > summary > .list-group-label { padding-left: calc(var(--fold-axis) - var(--space-2)); }
 /* The project's arrow, a 44px button, centred on the same axis (the label's own `--space-3` inset undone). */
-.sidebar-projects .org-project-label > .project-fold { margin-left: calc(var(--rail-axis) - var(--tap-min) / 2 - var(--space-3)); }
-/* A project's "{n} done": its rows one step in, its chevron and line on their rail's axis, clear of the project's. */
-.sidebar-projects .project-done > .list { margin-left: var(--guide-nest); }
-.sidebar-projects .project-done > .archive-date-label { padding-left: calc(var(--guide-nest) + var(--rail-axis) - var(--space-2)); }
-.sidebar-projects .project-done > .guide-line { --guide-x: calc(var(--guide-nest) + var(--rail-axis)); }
-/* The rail's items sit on the line, each in a ring of its row's ground: rest, hover, focus or current tint. */
-.session-row-shell { --row-ground: var(--color-surface); }
-.session-row-shell:hover,
-.session-row-shell:focus-within { --row-ground: var(--color-sunken); }
-.session-row-shell-current,
-.session-row-shell-current:hover,
-.session-row-shell-current:focus-within { --row-ground: var(--color-accent-tint); }
-.session-group .session-rail-item,
-.sidebar-projects .org-project .session-rail-item { position: relative; z-index: 1; }
-/* The current tint is as dark as the line's own `--color-border`, so across the open row the line would vanish: that
-   row redraws its piece of the line in the strong line colour, over the line and under the rail's items. */
-.session-group .session-row-shell-current,
-.sidebar-projects .org-project .session-row-shell-current { position: relative; }
-.session-group .session-row-shell-current::before,
-.sidebar-projects .org-project .session-row-shell-current::before {
-  content: "";
-  position: absolute;
-  z-index: 1;
-  top: 0;
-  bottom: 0;
-  left: calc(var(--rail-axis) - var(--stroke-thin));
-  width: calc(var(--stroke-thin) * 2);
-  background: var(--color-border-strong);
-  pointer-events: none;
-}
-/* TUI's plate and the count's figure: their own box, ringed. */
-.session-group .session-rail-tui,
-.sidebar-projects .org-project .session-rail-tui { box-shadow: 0 0 0 var(--stroke-thin) var(--row-ground); }
-.session-group .session-rail-count,
-.sidebar-projects .org-project .session-rail-count {
-  padding: 0 var(--stroke-thin);
-  background: var(--row-ground);
-  box-shadow: 0 0 0 var(--stroke-thin) var(--row-ground);
-}
-/* Busy: its button is invisible and wide, so the ring is a disc behind the dot (the dot pulses; its ring doesn't). */
-.session-group .session-rail-state.chip-live::before,
-.sidebar-projects .org-project .session-rail-state.chip-live::before {
-  content: "";
-  position: absolute;
-  z-index: -1;
-  left: 50%;
-  top: 50%;
-  width: calc(7px + var(--space-1) * 2);
-  height: calc(7px + var(--space-1) * 2);
-  transform: translate(-50%, -50%);
-  border-radius: var(--r-full);
-  background: var(--row-ground);
-}
+.sidebar-projects .org-project-label > .project-fold { margin-left: calc(var(--fold-axis) - var(--tap-min) / 2 - var(--space-3)); }
+/* Their rows, clear of the line. */
+.session-group > .list,
+.sidebar-projects .project-rows > .list { margin-left: var(--fold-rows); }
+/* A project's "{n} done": its chevron and line one step in, clear of the project's; its rows clear of its own line. */
+.sidebar-projects .project-done > .list { margin-left: calc(var(--guide-nest) + var(--fold-rows)); }
+.sidebar-projects .project-done > .archive-date-label { padding-left: calc(var(--guide-nest) + var(--fold-axis) - var(--space-2)); }
+.sidebar-projects .project-done > .guide-line { --guide-x: calc(var(--guide-nest) + var(--fold-axis)); }
 
 /* The contents, one step in beside a line beside the contents. */
 .org-done > .list { margin-left: var(--guide-step); }
@@ -1317,8 +1274,7 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .profile-card .card-title { font-size: var(--fs-body); margin: 0; }
 .profile-card .card-head > .text-muted { margin-left: auto; font-size: var(--fs-caption); }
 .profile-card-refused .card-head > .icon { color: var(--status-warn, var(--color-ink-muted)); }
-/* The list: the badge, and the shelf's sub-groups (Automations draws them). */
-.session-profile-badge { display: inline-flex; vertical-align: -2px; margin-right: var(--space-1); color: var(--color-accent); }
+/* The shelf's sub-groups (Automations draws them). */
 .sidebar-profiles > .profile-shelf-group:last-child { padding-bottom: var(--space-2); }
 .profile-shelf-head {
   display: flex;
@@ -1734,18 +1690,12 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .wt-dot-ok { background: var(--status-success); }
 .wt-dot-warn { background: var(--status-warn); }
 .wt-dot-err { background: var(--status-error); }
-
-/* A session row's branch status (line 3, after the time): the control's headline as its own mark and its number,
-   each fact with a symbol of its own so the tone is never the only signal, and every mark still: the row's one moving
-   thing is its Busy dot. The model after it is cut first. */
-.session-row .list-meta .session-branch-status { white-space: nowrap; }
-.session-branch-status > .icon { width: 12px; height: 12px; margin-right: 3px; vertical-align: -2px; }
-.session-branch-status-error { color: var(--status-error); }
-.session-branch-status-warn { color: var(--status-warn); }
-.session-branch-status-success { color: var(--status-success); }
-.session-branch-status-accent { color: var(--color-accent); }
-.session-branch-status-info { color: var(--status-info); }
-.session-branch-status-muted { color: var(--color-ink-muted); }
+/* Every branch the chat tracks has landed: the double check in success stands in for the branch glyph, on the
+   control and before its window's "N landed"; the words say it too. */
+.wt-landed-mark,
+.run-status-link .icon.wt-landed-mark,
+.run-status-link:hover .icon.wt-landed-mark { color: var(--status-success); }
+.wt-queue-head .wt-landed-mark { width: 12px; height: 12px; margin-right: 2px; vertical-align: -2px; }
 
 /* The rows, in the modal and in the pane: branch in mono, the path, then the chip and its facts;
    the action at the row's end, wrapping under the facts on a narrow pane. */
@@ -1779,7 +1729,8 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .wt-queue-confirm { flex: 1 1 100%; min-width: 0; margin-top: var(--space-1); padding: var(--space-2) 10px; border: 1px solid var(--status-warn); border-radius: var(--r-md); background: var(--status-warn-bg); text-align: right; }
 .wt-queue-confirm p { margin: 0; overflow-wrap: anywhere; white-space: normal; }
 .wt-queue-confirm-title { font-weight: var(--fw-semibold); color: var(--color-ink); }
-.wt-queue-confirm-line { margin-top: 2px !important; color: var(--color-ink-2); }
+.wt-queue-confirm-line,
+.wt-queue-confirm-order { margin-top: 2px !important; color: var(--color-ink-2); }
 .wt-queue-confirm-act { justify-content: flex-end; flex-wrap: wrap; margin-top: var(--space-2); }
 /* Discard Branch…'s confirm lists what goes: a list reads from the left; its buttons stay right. */
 .wt-discard-confirm { text-align: left; display: flex; flex-direction: column; gap: var(--space-2); }
@@ -1810,6 +1761,19 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .wt-queue-intro { margin: 0; min-width: 0; color: var(--color-ink-muted); }
 .wt-queue-foot-links { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0 var(--space-3); margin-inline-start: auto; min-width: 0; }
 .wt-queue-foot-link { display: inline-flex; align-items: center; min-height: var(--tap-min); }
+/* Land All: its split button at the foot's end; its confirm under the list, the branches in land order on the left. */
+.wt-land-all { flex: none; }
+.wt-land-all-confirm { text-align: left; display: flex; flex-direction: column; gap: var(--space-1); }
+.wt-land-all-confirm > .wt-queue-confirm-act { margin-top: var(--space-1); align-self: flex-end; }
+.wt-land-all-list { margin: var(--space-1) 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; }
+.wt-land-all-item { display: flex; align-items: center; gap: var(--space-2); min-width: 0; padding: 2px var(--space-1) 2px var(--space-2); border-radius: var(--r-sm); background: var(--color-surface); }
+.wt-land-all-place { flex: none; min-width: 2.5em; }
+.wt-land-all-branch { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; color: var(--color-ink); }
+.wt-land-all-move { flex: none; display: flex; gap: 2px; }
+.wt-land-all-up { transform: rotate(180deg); }
+.wt-land-all-left ul { margin: 2px 0 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.wt-land-all-left p { color: var(--color-ink-muted); }
+.worktree-land-all { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-2); }
 .wt-queue-paused { margin: 0; padding: var(--space-2) var(--space-3); border-radius: var(--r-md); background: var(--status-warn-bg); color: var(--color-ink); }
 
 /* The tab. */
@@ -1817,6 +1781,21 @@ html, body { overflow: clip; overscroll-behavior: none; }
 .mq-head { flex-wrap: wrap; gap: var(--space-2); }
 .mq-intro,
 .mq-queue-summary { margin: 0; }
+/* The week (§app.merge-queue/health): a heading and four figures in a row that wraps, each opening below to its
+   branches. The figures' summaries keep the disclosure's 36px row; on touch they take the 44px target. */
+.mq-week { display: flex; flex-direction: column; gap: var(--space-1); }
+.mq-week-title { margin: 0; font-size: var(--fs-caption); font-weight: var(--fw-semibold); color: var(--color-ink-2); }
+.mq-week-none { margin: 0; }
+.mq-week-figures { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 0 var(--space-4); }
+.mq-week-item { max-width: 100%; }
+.mq-week-item[open] { flex-basis: 100%; }
+.mq-week-body { padding: var(--space-1) 0 var(--space-2) var(--space-5); font-size: var(--fs-caption); color: var(--color-ink-2); }
+.mq-week-body p { margin: 0; }
+.mq-week-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1); }
+.mq-week-list a { overflow-wrap: anywhere; }
+@media (pointer: coarse) {
+  .mq-week-item > .disclosure-summary { min-height: var(--tap-min); }
+}
 /* Every group of buttons on the tab, the run page and the Merge thread card (base.css has no .button-row rule): one
    even gap, every button on one centre line, wrapping as a group. */
 .mq-tab .button-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; max-width: 100%; }
@@ -2013,7 +1992,6 @@ html, body { overflow: clip; overscroll-behavior: none; }
 /* A run's step: its tag held to the name's last word, so only the name wraps; the two part only when even they don't
    fit on one line. */
 .mq-step-tail { display: inline-flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-2); max-width: 100%; }
-.mq-step-tail > .chip { font-weight: var(--fw-regular); }
 .mq-step-end { display: flex; align-items: center; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }
 @container (max-width: 520px) {
   .mq-step { grid-template-columns: 24px minmax(0, 1fr); }

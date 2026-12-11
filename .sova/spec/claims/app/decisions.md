@@ -139,16 +139,26 @@ appends (one line each).
 ## §app.decisions/attention-signals — Attention signals
 
 - **When.** Once per finished turn. A hosted chat is checked about 1.5 s after its turn settles;
-  every other session (open in a TUI, or hosted by another server) is found by a 10 s scan of the
-  session list for a newer reply on an idle session, at most 6 checks per scan. A turn the scan
-  first sees is checked only if it ended within the last 30 minutes: switching the feature on does
+  every other session (open in a TUI, or hosted by another server) is checked within about a
+  second of Sova hearing its file change with a newer reply on an idle session (the session feed's
+  watch, which runs with or without a window, §app.session-list/live-watch-scope, or a listing
+  that read the file again), at most 6 checks a pass and the next pass 10 s later while some wait;
+  nothing scans the list on a timer. A whole-list pass runs only at the server's start, when the
+  watch can't say what changed, and when the Decisions settings are written. With no window open,
+  a session written in a folder the watch leaves out by a
+  program with no live record is checked when a listing reads it, so a turn there older than 30
+  minutes by then is never checked. A turn first seen is checked only if it ended within the last 30 minutes: switching the feature on does
   not check old turns. A session is checked at most once per last-assistant entry on its active
   branch (the `turnId`); a rewind or a new turn changes it. A branch ending on a tool call is
   mid-turn and not checked. A turn whose last reply stopped with an error (`stopReason` error) is
   not checked either: whether a turn failed is a fact of the file (§app.overseer/seen), never a
   question; the stored answers of the turn before it are dropped, since a newer turn replaces them.
-  The scan skips such a turn on the list's cached `stopReason` alone, without reading the file.
-  A failed check stores nothing and is retried after 5 minutes, at most 3 times per turn (a
+  Such a turn is skipped on its row's cached `stopReason` alone, without reading the file.
+  A failed check stores nothing and is retried after 5 minutes (a timer set for that moment, not a
+  poll), and at once when what the providers' files say about the usable providers changes, by any
+  program (a key, a sign-in, a Decisions setting, a terminal's `/login` included; a refreshed
+  sign-in token is no change, but any write counts while a provider is held out by a failure),
+  which also runs one whole-list pass, at most 3 times per turn (a
   `bad-request` never).
 - **Which sessions.** Those the privacy gate lets through (§app.decisions/privacy), except the
   Overseer's, worker sessions, baton sessions (§app/baton: their Needs-you item comes from the
@@ -194,15 +204,20 @@ appends (one line each).
   `unverified`, which stay until the user acts (§app.decisions/asks-user) — no pane has it open
   and it hasn't been seen since it was checked (the seen store, §app.overseer/seen); a newer turn
   replaces them. A look never clears `asks-you` or `unverified`. Switching
-  the feature off hides every mark and keeps the stored answers. The row's mark is
-  §app.session-list/anatomy; the Overseer's view is §app.overseer/attention-digest.
+  the feature off hides every mark and keeps the stored answers. On the row each kind is a lead
+  mark before the title, after a failed turn and TUI and before the unread dot, the first that
+  holds of asks-you, team-stalled, unverified and looping (§app.session-list/content-rules "The
+  lead mark"); a row's replying dot and subagents number sit apart, in its activity column, so a
+  kind shows while subagents work; the Overseer's view is §app.overseer/attention-digest.
 
 ## §app.decisions/asks-user — Does the reply ask the user?
 
 - Every finished main-session turn's card (§app.decisions/attention-signals) asks one boolean,
   `asks_user` ("does the reply end by asking the user a question, or for a decision, approval or
   information it needs before it can go on?"). A session with an **open alignment question**
-  (§chat.alignment/session-mark: those already put it in Needs you) shows that instead, and a
+  (§chat.alignment/session-mark: those already put it in Needs you) shows that instead in Needs
+  you and the digest (on its row the questions are the sigil's number, and the ask's mark still
+  leads the title), and a
   turn a partner's link message (its question is to the partner) or a topic batch
   (§chat.topics/row) opened gets no card, except a batch of the merge queue's requests
   (§chat.merge-queue/requests), whose reply is asked like any other.
@@ -232,10 +247,11 @@ appends (one line each).
   when the user answers (a turn runs, and the next turn replaces or drops it), the session is
   archived, or, for a restart or merge go, while its version is queued and for good once it has
   landed (§app.decisions/merge-go-asks). Dismissing the row takes it out of Needs you until the chat has something new (§app.session-list/needs-you-dismiss)
-  and leaves this mark. An open alignment question that appears later takes its place.
+  and leaves this mark. An open alignment question that appears later takes its place in Needs
+  you and the digest; on the row the mark stays beside the sigil's number.
 - It is a guess, so it is **never a blocker**: the attention digest carries it as a **soft decide**
   item (§app.overseer/attention-digest), a quiet mark on the session's row (a chat glyph in muted
-  ink, never the accent, §app.session-list/anatomy) and a line in the
+  ink, never the accent, the row's lead mark, §app.session-list/content-rules) and a line in the
   Overseer's digest. Needs you lists it in its softer tier and the Overseer's "need you" count
   counts it, but it never wakes the Overseer with a brief and never sends a phone notification.
   It goes after 7 idle days (no reply since), like every soft item.
@@ -285,8 +301,9 @@ commits, and the turn card's stored kind says what counts as this ask. Every oth
 
 ## §app.decisions/team-stall — A team gone quiet
 
-- Counted in code, never asked of a model, by the attention signals' 10 s scan while the feature
-  is on: a session **waits on a stalled team** when all of these hold —
+- Counted in code, never asked of a model, by the attention signals while the feature is on,
+  looked at when the live records move and again at the moment the quietest team would reach 15
+  quiet minutes (one timer, no scan): a session **waits on a stalled team** when all of these hold —
   - it is idle (not running a turn), not archived, and not an Overseer, worker or baton session;
   - it has live subagents, none of them working, and at least one that **counts**: not killed,
     not a team member whose duty is `monitor` or `coordinator`, not one that has delivered a
@@ -301,11 +318,12 @@ commits, and the turn card's stored kind says what counts as this ask. Every oth
   - nothing has happened for 15 minutes: no counted subagent's last activity (monitors' and
     coordinators' check-ins never count).
 - It is stored in `<stateRoot>/signals.json` with the time the quiet began and the quiet
-  subagents' names, re-checked every scan, and dropped as soon as any condition fails.
+  subagents' names, re-checked each time the team is looked at, and dropped as soon as any
+  condition fails.
 - The attention digest shows it as a **decide** item of the session, kind `team-stalled`:
   "Waiting on {names}, quiet for {n} min.", dated by when the quiet began — unless the session
-  already has an `open-questions` or `asks-you` item. Like `asks-you` it is a quiet row mark (a clock glyph in muted ink, never the accent,
-  §app.session-list/anatomy) and a line
+  already has an `open-questions` or `asks-you` item. Like `asks-you` it is a quiet row mark (a clock glyph in muted ink, never the accent, the row's
+  lead mark, §app.session-list/content-rules) and a line
   in the Overseer's digest only: never Needs you, the "need you" count, a brief or a phone
   notification.
 
@@ -363,11 +381,14 @@ commits, and the turn card's stored kind says what counts as this ask. Every oth
   no Git run, and only a row whose stamps moved is read again; rows whose worktrees are all merged
   or removed, and archived ones not open anywhere, are not compared); and a live record whose
   owner, status or activity changed, or whose process died (the live-record folder is watched, and
-  its records re-judged every 5 s; a heartbeat alone is no change). A burst of changes is one comparison, and comparisons run at most once a second, so a
+  its records re-judged every 5 s while a window is open; a heartbeat alone is no change). A burst of changes is one comparison, and comparisons run at most once a second, so a
   change reaches the feed within about 5 s, and a turn that starts in a TUI clears its mark. A
   safety-net comparison runs once a minute while a feed is connected, for a change none of these
-  tell of (a file written by another program outside the watched folders). With nothing
-  changing, no comparison runs and the list is not built between safety nets.
+  tell of (a file written by another program outside the watched folders): it compares the sizes
+  and dates of the files the list reads and builds again only the rows whose files moved
+  (§app.session-list/listing-reuse). The folder watch these comparisons hear from runs from the
+  server's start, with or without a feed (§app.session-list/live-watch-scope). With nothing
+  changing, no comparison runs between safety nets and no row of the list is built at all.
 - The same socket pushes the attention digest and the Overseer's state, so no window polls them:
   `attention` (the digest, as `GET /api/overseer/attention` returns it,
   §app.overseer/attention-digest) and `overseer` (as `GET /api/overseer` returns it: its unread
@@ -440,6 +461,20 @@ it to read the whole list on each change.
   `from` is its version: changed rows replace theirs, removed rows go, rows it didn't touch stay
   the same objects, and the list keeps its order (last activity, then path, as a full read gives it). A row it applies looks exactly
   as it would after a full read.
+- **The first read leaves the archive out.** `GET /api/sessions?scope=open` answers the same list
+  without the rows that aren't live and are either a worker's own session or archived with no
+  organization or project owning them (a live archived chat stays in it, as it stays on top; a
+  worker's session is never a sidebar row; an organization's or a project's archived sessions stay,
+  since their regions and the overview's project cards show them), at the same version as the
+  whole list. Two headers count what it left out: `X-Sova-Archived-Count: <n>`, the rows the
+  sidebar's Archive counts, and `X-Sova-Archived-Glance: <main>,<folders>`, the main threads left
+  out and the folders only they are in, so the overview's count of sessions and folders over every
+  row is right from the first read. Versions number the whole list either way, so the same `rows`
+  frames carry on from either read: each `rows` frame also says `archived` and `glance`, those
+  counts at its `to` version, and each `rows_check` says them at its version beside `open`, the
+  same hash taken over only the rows `scope=open` keeps. A window holding only those rows checks
+  `open`; one holding the whole list checks `digest`. A read without `scope` answers every
+  session, as before.
 - **Safety net.** A window reads the whole list again, as before, whenever its copy may be
   wrong: a frame whose `from` isn't its version (one was missed), a frame from another epoch, a
   `rows_hello` on a reconnect that names another epoch or version than its copy's (the list moved
@@ -447,13 +482,29 @@ it to read the whole list on each change.
   `rows_hello` (taken as the hello: the window follows from its next read), a list read with no
   version header or from another epoch than the socket's (read again up to 3 times, then the
   window takes `list_changed` as an older one does), a `list_changed`, and a failed check. A socket
-  whose first frame is anything else (an older server, or a peer running one) is read as an older
-  window's, with `list_changed`. With each once-a-minute safety-net comparison the server
+  whose first list frame (a snapshot of marks, `list_changed`, `rows` or `rows_check`) comes before
+  any `rows_hello` (an older server, or a peer running one) is read as an older window's, with
+  `list_changed`; other frames sent on connect, such as `llm_inflight`, leave that open until
+  `rows_hello`. With each once-a-minute safety-net comparison the server
   sends every window that asked for rows `rows_check` (`epoch`, `version`, `digest`: a hash of every row's path
   and compared fields, in no order); a window whose version differs, or whose own rows hash
   differently, reads the list again. So a lost frame leaves the list stale for at most about a
   minute. Every full read is paced like `list_changed`'s: at once if the last one was at least a
   second ago, otherwise once, a second after it, however many more are asked for meanwhile.
+- **Saved rows after a start.** From a server's start until its first full check of every session
+  file has finished (§app.session-list/saved-listing), a read that says it may take saved rows
+  (`saved=1`) is answered at once from the saved copy, with `X-Sova-List-Saved: 1`, and at the version
+  the feed numbers that copy under its new epoch. A feed opened meanwhile takes its snapshot of marks
+  (§app.decisions/push) and its `rows_hello`, at that same version, from that copy at once, and never
+  starts a build of its own: every feed connecting then shares the one check. When the check finishes, the rows it finds different go out as one `rows`
+  frame (or `list_changed` past the limits above, after which the window reads again with
+  `again=1`), followed by a `rows_check` at the new version, which tells the window its list is
+  checked. A read that doesn't say it waits for that check and answers as above. A window holding
+  saved rows that sees no check within 30 seconds (no `rows_check`, no later read) reads again with
+  `again=1`. A window whose socket gets a `rows_hello` of another epoch than that socket's previous
+  `rows_hello` (the server started again) sends its next read as a first read, `saved=1` without
+  `again=1`, so it may take the saved copy too; a read with `again=1` already out then is aborted
+  and sent again that way.
 
 ## §app.decisions/align-triage — Triage on an alignment card
 
@@ -520,5 +571,7 @@ it to read the whole list on each change.
 - **Reading it.** Follow-up work when `follow_up` P ≥ 0.5 and the weight's score is 0.5 or more:
   significant at 1.5 or more with confidence ≥ 0.5, else small. The cue shown is the reply's own
   first line naming open work, else its `Deferred:` line; with neither, nothing is shown (no
-  badge count, no title line, no digest item), whatever the answer. The model never writes
+  title line, no digest item), whatever the answer. The answer is never a count on the session's
+  row: it is the "Open work ({weight}): {cue}" line in the row's worktrees `title` and its details
+  card while that is on (§app.session-list/hover-card), and, when significant, the digest's "Merged with open work" item (§chat.worktrees/readiness). The model never writes
   the follow-up; it only says whether there is one and how much.

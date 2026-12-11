@@ -31,16 +31,20 @@ import type { RunHooks, RunInput, RunMerge, RunOutcome } from "./contract";
 import type { FlakySeen } from "./flaky";
 import { copyGit, type CopyLockOpts, MERGE_UNDO, unheeded } from "./copy";
 import type { LockBlock, LockDeps } from "./copy-lock";
-import { assertCopyOutsideState, CopyRefused, fillLfs, fillSubmodules, gitOut, gitProc, mergeCopyPath, modulesOf, moveCopy, prepareCopy, runProc, STOP_GRACE_MS } from "./copy";
+import { assertCopyOutsideState, CopyRefused, fillLfs, fillSubmodules, gitOut, gitProc, mergeCopyPath, modulesOf, moveCopy, prepareCopy, STOP_GRACE_MS } from "./copy";
+import { contended, limitWords, runInLimit } from "./cpu-limit";
 import { reviewStep, type ReviewDeps } from "./review-step";
 import { kitChangedBy, kitDeclAt, kitDiff, kitHashAt, ownFolder, ownReviewWords, readKitDecl, reviewerFixIn, reviewerProfileOf } from "./review-kit";
 import { dropReviewCopy, makeScratchCopy, REVIEW_FIX_REFS } from "./scratch";
 import { realGit } from "./guard";
 import { removeReviewChange, reviewChangeDir, writeReviewChange } from "./review-change";
 import { conflictsBetween } from "./conflicts";
+import { draftsNeutral, gitPath, keepTargetDrafts, removedDrafts } from "./drafts-out";
+import { nonDraftConflicts, ownDrafts as sharedOwnDrafts } from "../../pi-config/extensions/worktrees/own-drafts.ts";
 import { factsOf, runScan, SCAN_STEP_ID, SCAN_STEP_LABEL, scanDetail, scanResultOf } from "./names-step";
 import type { ScanResult } from "./publish-scan";
 import { branchRulesOf, ruleTriggers, rulesRefusal, withUnknown } from "./rules";
+import { filesWords, regenerable, regenerate, regeneratedWords, rehearse, REGENERATE_STEP_ID, REGENERATE_STEP_LABEL, takeTargetSide } from "./regenerate";
 
 export interface RunDeps extends ReviewDeps {
   /** The state root and home the copy must stay out of (tests move them). */
@@ -237,7 +241,7 @@ async function runSetup(o: {
       continue;
     }
     st.log(`$ ${argv.join(" ")}\n`);
-    const p = await runProc(argv, { cwd: o.scope.copy, env: envOf(o.def, o.scope, { step: `setup:${decl.id}` }), timeoutMs: decl.timeout * 1000, graceMs: STOP_GRACE_MS, signal: o.signal, log: st.log });
+    const p = await runInLimit(argv, { cwd: o.scope.copy, env: envOf(o.def, o.scope, { step: `setup:${decl.id}` }), timeoutMs: decl.timeout * 1000, graceMs: STOP_GRACE_MS, signal: o.signal, log: st.log, label: o.scope.run ?? "setup" });
     if (p.code === 0) {
       cache[decl.id] = fp;
       writeFileSync(file, JSON.stringify(cache));
@@ -301,10 +305,12 @@ const SCANNED: readonly RunOutcome["verdict"][] = ["passed", "unattributed", "re
  */
 async function withScan(input: RunInput, hooks: RunHooks, o: RunOutcome): Promise<RunOutcome> {
   if (!input.scan || !o.tip || !o.copy || !SCANNED.includes(o.verdict) || input.signal.aborted) return o;
-  const st = new Steps(input.runDir, hooks).start(SCAN_STEP_ID, "scan", SCAN_STEP_LABEL, { why: `what this landing adds (${short(input.base)}..${short(o.tip)}): private names and secrets, before anything is pushed` });
-  const r = await runScan(realGit, { copy: o.copy, base: input.base, tip: o.tip, ...(input.scan.namesFile ? { namesFile: input.scan.namesFile } : {}), allowFile: input.scan.allowFile }).catch((err): ScanResult => ({ ok: false, why: `the scan stopped: ${err instanceof Error ? err.message : String(err)}`, hits: [] }));
+  const only = !!input.scan.secretsOnly;
+  const st = new Steps(input.runDir, hooks).start(SCAN_STEP_ID, "scan", SCAN_STEP_LABEL, { why: `what this landing adds (${short(input.base)}..${short(o.tip)}): ${only ? "secrets (private names aren't matched for this project)" : "private names and secrets"}, before anything is pushed` });
+  const r = await runScan(realGit, { copy: o.copy, base: input.base, tip: o.tip, ...(input.scan.namesFile && !only ? { namesFile: input.scan.namesFile } : {}), ...(only ? { secretsOnly: true as const } : {}), allowFile: input.scan.allowFile }).catch((err): ScanResult => ({ ok: false, why: `the scan stopped: ${err instanceof Error ? err.message : String(err)}`, hits: [] }));
   const facts = factsOf(r);
   st.log(`range ${input.base}..${o.tip}\n`);
+  if (only) st.log("secrets only: this project's scan setting matches no private names\n");
   if (facts.state === "unanswered") st.log("no private names list yet: secrets only; the push waits for the names interview\n");
   for (const h of facts.hits ?? []) st.log(`${h.where} · ${h.what}\n`);
   if (facts.allowed) st.log(`${facts.allowed} match${facts.allowed === 1 ? "" : "es"} marked fine for this project, skipped\n`);
@@ -368,9 +374,23 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   // 2. merge
   const ms = steps.start("merge", "merge", input.resolution ? "Take the conflict resolution" : `Merge ${short(commit)} onto ${target}`);
   const ident = await identityEnv(copy);
+  // Old drafts of the target the branch removes: their removal lands, nothing else of its drafts does (al_1 q8).
+  let removed: string[] = [];
+  // The copy is at the target's head here: a target with no drafts folder has no old draft to remove (no git read).
+  if (!input.entry.release && existsSync(join(copy, ".sova", "spec", "drafts"))) {
+    try {
+      removed = await removedDrafts(draftsGit(ms.log, locks), copy, { base, commit });
+    } catch (err) {
+      const why = err instanceof Error ? err.message : String(err);
+      return (ms.end("failed", { detail: why }), out({ verdict: "machine", why, copy }));
+    }
+    if (removed.length) ms.log(`old spec drafts the branch removes, removed with it: ${removed.join(", ")}\n`);
+  }
   let mergeSha: string;
+  // The conflicted files the regenerate step rebuilds after setup and the install (§app.merge-queue/regenerate).
+  let regenFiles: string[] | null = null;
   if (input.resolution) {
-    const r = await takeResolution(copy, base, input.resolution, ms.log, ident, signal, locks);
+    const r = await takeResolution(copy, base, input.resolution, ms.log, ident, signal, locks, removed);
     if ("conflict" in r) return (ms.end("failed", { detail: `conflicts in ${r.conflict.length} file(s)` }), out({ verdict: "conflict", why: `the resolution conflicts with ${target} in ${r.conflict.join(", ")}`, conflict: { files: r.conflict }, copy }));
     if ("error" in r) return signal.aborted ? (ms.end("failed", { detail: "aborted" }), voided("aborted")) : (ms.end("failed", { detail: r.error }), out({ verdict: "machine", why: r.error, copy }));
     mergeSha = r.sha;
@@ -382,22 +402,78 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     mergeSha = base;
   } else {
     ms.log(`$ git merge --no-ff ${commit}\n`);
-    const m = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, ...NO_RERERE, "merge", "--no-ff", "--no-edit", "-m", `Merge branch '${input.entry.branch}' into ${target}`, commit], { env: ident, log: ms.log, signal, locks, undo: MERGE_UNDO });
+    // The branch's own draft edits never enter the merge (drafts-out.ts draftsNeutral): it merges a stand-in whose
+    // drafts are the merge base's, and the merge commit names the approved commit as its parent. Never for a release.
+    let stand = commit;
+    if (!input.entry.release) {
+      try {
+        stand = await draftsNeutral(draftsGit(ms.log, locks), copy, { base, commit });
+      } catch (err) {
+        const why = err instanceof Error ? err.message : String(err);
+        return (ms.end("failed", { detail: why }), out({ verdict: "machine", why, copy }));
+      }
+      if (stand !== commit) ms.log(`its spec drafts are set aside for the merge (stand-in ${short(stand)}): only the official spec they make lands\n`);
+    }
+    // A branch that changes no draft (every branch of a project without a spec, every release) merges exactly as git
+    // merges it: one `merge --no-ff`, the project's merge hooks included, and a commit the target holds merges to
+    // nothing. Only a stand-in's merge stops before committing, so concludeMerge names the approved commit as parent.
+    const aside = stand !== commit;
+    const m = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, ...NO_RERERE, "merge", "--no-ff", aside ? "--no-commit" : "--no-edit", "-m", `Merge branch '${input.entry.branch}' into ${target}`, stand], { env: ident, log: ms.log, signal, locks, undo: MERGE_UNDO });
     if (m.aborted) return (ms.end("failed", { detail: "aborted" }), voided("aborted"));
     // A merge that stopped at a conflict is the branch's conflict, whatever lock sits there; one with nothing unmerged
     // that a lock which stays stopped never began: the machine's.
     if (m.locked && !(await unmergedIn(copy)).length) return (ms.end("failed", { detail: m.locked.why }), out({ verdict: "machine", why: m.locked.why, copy }));
     if (m.code !== 0) {
-      const files = await conflictFiles(copy, base, commit);
-      await gitProc(copy, ["merge", "--abort"], { log: ms.log });
-      if (files.length) {
-        ms.end("failed", { detail: `conflicts in ${files.length} file${files.length === 1 ? "" : "s"}: ${files.slice(0, 4).join(", ")}` });
-        return out({ verdict: "conflict", why: `conflicts with ${target} in ${files.length} file${files.length === 1 ? "" : "s"}: ${files.slice(0, 4).join(", ")}${files.length > 4 ? ", …" : ""}`, conflict: { files }, copy });
+      const all = await conflictFiles(copy, base, stand);
+      // A conflict in spec drafts alone is nobody's: the drafts stay the target's, and the merge goes on (drafts-out.ts).
+      const files = nonDraftConflicts(all);
+      // Every other conflicted file one the target's definition declares regenerated (§app.merge-queue/regenerate): the
+      // target's side is taken now and the files are rebuilt after setup and the install. Never a release's.
+      const regen = input.entry.release ? null : regenerable(def, files);
+      if (regen) {
+        ms.log(`every conflicted file is one ${target}'s definition regenerates (${filesWords(regen)}): ${target}'s side is taken now, and they are regenerated after setup and the install\n`);
+        const took = await takeTargetSide(copy, base, regen, ms.log, locks);
+        if (took) {
+          await gitProc(copy, ["merge", "--abort"], { log: ms.log });
+          return (ms.end("failed", { detail: took }), out({ verdict: "machine", why: took, copy }));
+        }
+        regenFiles = regen;
       }
-      ms.end("failed", { detail: tail(m.out) });
-      return out({ verdict: "machine", why: `git merge failed: ${tail(m.out)}`, copy });
+      if (!regen && (!all.length || files.length)) {
+        await gitProc(copy, ["merge", "--abort"], { log: ms.log });
+        if (files.length) {
+          ms.end("failed", { detail: `conflicts in ${files.length} file${files.length === 1 ? "" : "s"}: ${files.slice(0, 4).join(", ")}` });
+          return out({ verdict: "conflict", why: `conflicts with ${target} in ${files.length} file${files.length === 1 ? "" : "s"}: ${files.slice(0, 4).join(", ")}${files.length > 4 ? ", …" : ""}`, conflict: { files }, copy });
+        }
+        ms.end("failed", { detail: tail(m.out) });
+        return out({ verdict: "machine", why: `git merge failed: ${tail(m.out)}`, copy });
+      }
+      try {
+        await keepTargetDrafts(draftsGit(ms.log, locks), copy, base, removed);
+      } catch (err) {
+        await gitProc(copy, ["merge", "--abort"], { log: ms.log });
+        const why = err instanceof Error ? err.message : String(err);
+        return (ms.end("failed", { detail: why }), out({ verdict: "machine", why, copy }));
+      }
+      if (!regen) ms.log("the conflict was in spec drafts alone: they stay as the target has them, and the branch's are left out\n");
+    }
+    // Here a merge that didn't commit is a stand-in's, or one whose conflict was in drafts alone and is settled.
+    if (aside || m.code !== 0) {
+      const concluded = await concludeMerge(copy, commit, ident, ms.log, locks);
+      if ("error" in concluded) {
+        await gitProc(copy, ["merge", "--abort"], { log: ms.log });
+        return (ms.end("failed", { detail: concluded.error }), out({ verdict: "machine", why: concluded.error, copy }));
+      }
     }
     mergeSha = await gitOut(copy, ["rev-parse", "HEAD"]);
+  }
+  // What reaches the target never carries the branch's spec drafts (drafts-out.ts): the merge, or the thread's
+  // resolution, keeps the target's drafts folder exactly. Before the checks, so what is tested is what lands. Never a
+  // release's commit (its tag names that commit).
+  if (mergeSha !== base && !input.entry.release) {
+    const kept = await leaveDraftsOut(copy, base, ident, ms.log, locks, removed);
+    if ("error" in kept) return (ms.end("failed", { detail: kept.error }), out({ verdict: "machine", why: kept.error, copy }));
+    mergeSha = kept.sha;
   }
   // Merge locally as one commit (merge.squash): the merge, or the thread's resolution, becomes one commit on the target
   // holding the same tree; the docs commit folds into it below. Never a release's commit (its tag names that commit).
@@ -434,7 +510,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   const changed = (await gitProc(copy, ["diff", "--name-only", `${base}...${mergeSha}`])).out.split("\n").filter(Boolean);
   const changedFile = join(input.runDir, "changed.txt");
   const names = input.namesFile ?? deps.leakNames?.({ id: project.id, root: project.root }) ?? null;
-  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: mergeSha, changedFile, ...(names ? { leakNames: names } : {}) };
+  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: mergeSha, changedFile, run: input.runId, ...(names ? { leakNames: names } : {}), ...(input.scanLevel ? { leakScan: input.scanLevel } : {}) };
   mkdirSync(scope.data, { recursive: true });
   writeFileSync(changedFile, `${changed.join("\n")}\n`);
 
@@ -493,7 +569,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     const argv = inst.run.map((a) => render(a, templateVarsOf(def, scope)));
     is.log(`$ ${argv.join(" ")}\n`);
     await forgetSetup(copy);
-    const p = await runProc(argv, { cwd: copy, env: envOf(def, scope, { step: "install" }), timeoutMs: inst.timeout * 1000, graceMs: STOP_GRACE_MS, signal, log: is.log });
+    const p = await runInLimit(argv, { cwd: copy, env: envOf(def, scope, { step: "install" }), timeoutMs: inst.timeout * 1000, graceMs: STOP_GRACE_MS, signal, log: is.log, label: input.runId });
     if (p.aborted) return (is.end("failed", { detail: "aborted" }), voided("aborted"));
     if (p.timedOut) return (is.end("failed", { detail: `timed out after ${inst.timeout} s` }), out({ verdict: "machine", why: `the install ran past its time limit (${inst.timeout} s)`, copy, mergeSha }));
     if (p.code !== 0) {
@@ -502,6 +578,29 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       return out({ verdict: "failed", blame: input.resolution ? "resolution" : "branch", why: `the offline install fails with your branch's dependency change (${instHits.join(", ")}); ${target} alone needs none. If a new package isn't in the store yet, install it once in the project (log: ${is.s.log})`, copy, mergeSha });
     }
     is.end("passed");
+  }
+
+  // 4b. regenerate: the conflicted generated files rebuilt by the project's command, kept only when nothing else changed
+  // (§app.merge-queue/regenerate). Anything else ends the run at the conflict, as a run without the step does.
+  if (regenFiles) {
+    const rs = steps.start(REGENERATE_STEP_ID, "regenerate", REGENERATE_STEP_LABEL, { why: `every conflicted file is a generated one: ${filesWords(regenFiles)}` });
+    const r = await regenerate({ def, scope, files: regenFiles, runDir: input.runDir, ident, log: rs.log, signal, locks, label: input.runId });
+    if (r.kind === "aborted" || signal.aborted) return (rs.end("failed", { detail: "aborted" }), voided("aborted"));
+    if (r.kind === "fell-back") {
+      rs.end("failed", { detail: r.why });
+      const files = regenFiles;
+      hookEvent(hooks, { kind: "note", by: "queue", note: "regenerate-fell-back", step: REGENERATE_STEP_ID, why: `Regenerating the conflicted files didn't settle the conflict (${r.why}): it goes the usual way (log: ${rs.s.log})` });
+      return out({ verdict: "conflict", why: `conflicts with ${target} in ${files.length} file${files.length === 1 ? "" : "s"}: ${files.slice(0, 4).join(", ")}${files.length > 4 ? ", …" : ""} (regenerating them didn't settle it: ${r.why}; log: ${rs.s.log})`, conflict: { files }, copy });
+    }
+    rs.end("passed", { detail: r.changed.length ? `regenerated ${filesWords(r.changed)}` : "the command changed nothing: the target's side stands" });
+    mergeSha = r.sha;
+    scope.tip = mergeSha;
+    const now2 = (await gitProc(copy, ["diff", "--name-only", `${base}...${mergeSha}`])).out.split("\n").filter(Boolean);
+    changed.splice(0, changed.length, ...now2);
+    writeFileSync(changedFile, `${changed.join("\n")}\n`);
+    notes.push({ kind: "regenerated", text: regeneratedWords(regenFiles), at: now() });
+    hookEvent(hooks, { kind: "note", by: "queue", note: "regenerated", step: REGENERATE_STEP_ID, why: regeneratedWords(regenFiles) });
+    hooks.merged?.(mergeSha);
   }
 
   // 5. docs
@@ -514,13 +613,17 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     tip = docs.sha;
     const more = (await gitProc(copy, ["diff", "--name-only", `${mergeSha}..${tip}`])).out.split("\n").filter(Boolean);
     writeFileSync(changedFile, `${[...changed, ...more].join("\n")}\n`);
-    if (squash) {
+    // A merge that changed nothing went back to the target's head above: the docs commit is the one commit, with its
+    // own message (never the target's previous commit's).
+    if (squash && mergeSha !== base) {
       // One commit: the branch's changes and their docs together, on the target's head.
       const msg = (await gitOut(copy, ["log", "-1", "--format=%B", mergeSha])).trimEnd();
       const docsLog = steps.all.find((x) => x.id === "docs")?.log;
       const one = await squashOnto(copy, base, tip, msg, ident, (s) => docsLog && writeFileSync(join(input.runDir, docsLog), s, { flag: "a" }), locks);
       if ("error" in one) return out({ verdict: "machine", why: one.error, copy, mergeSha });
       tip = mergeSha = one.sha;
+      // The docs commit folded into the one commit: that one is what landed the drafts (landed-drafts.ts).
+      if (!input.tryOnly) landedDraftsAt(input.runDir, one.sha);
       hooks.merged?.(mergeSha);
     }
   }
@@ -531,7 +634,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   // The plan's list when the queue worked one out (§app.merge-queue/plan); the run's own reading of the same inputs
   // should agree, and a difference is recorded, never silent. The plan's list runs, with every check the run's own
   // reading adds to it (the plan couldn't read the folder rules, say): never fewer than the copy's rules set off.
-  const own = planChecks(def, input.picks, input.releaseChecks, trig.picks);
+  const own = planChecks(def, input.picks, input.releaseChecks, trig.picks, input.scanLevel);
   const list = input.planned ? structuredClone(input.planned) : own;
   if (input.planned) {
     const words = (l: PlannedCheck[]) => l.map((c) => `${c.id}${c.select?.length ? `(${c.select.join(",")})` : ""}`).join(" ");
@@ -557,7 +660,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     if (!input.latePicks) return false;
     const at = now();
     let added = false;
-    for (const n of planChecks(def, input.latePicks(), input.releaseChecks, trig.picks).filter((x) => x.source === "picked")) {
+    for (const n of planChecks(def, input.latePicks(), input.releaseChecks, trig.picks, input.scanLevel).filter((x) => x.source === "picked")) {
       const sel = JSON.stringify(n.select ?? []);
       const have = list.find((c) => baseOf(c.id) === baseOf(n.id) && JSON.stringify(c.select ?? []) === sel);
       if (have && (have.picked || !n.picked)) continue;
@@ -581,6 +684,17 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   const finish = async (o: RunOutcome): Promise<RunOutcome> => {
     await review?.cancel();
     return o;
+  };
+  // §app.merge-queue/time-limit: a check cut at its time limit while the other work under the agents' CPU limit held
+  // it back and it wanted the CPU itself (cpu-limit.ts slowedByLimit) is still timed on the target alone; then, rather
+  // than blamed or pausing the queue, it is excused (`limited`): the run goes back in line once (a machine outcome),
+  // never to the branch's chat. One slowed only by its own demand, or hanging, keeps today's rules.
+  const slowedOf = (r: CheckRun) => (r.proc.timedOut && r.proc.limit?.placed && r.proc.limit.slowed ? r.proc.limit : null);
+  const limited: { check: PlannedCheck; words: string }[] = [];
+  const excuse = (check: PlannedCheck, lim: NonNullable<ReturnType<typeof slowedOf>>): void => {
+    const words = lim.window ? limitWords(lim.window) : "";
+    limited.push({ check, words });
+    hookEvent(hooks, { kind: "note", by: "queue", note: "cpu-limit", step: `check:${baseOf(check.id)}`, why: `${check.label} ran past its ${check.timeoutSec} s time limit, slowed by the agents' CPU limit${words ? ` (${words})` : ""}: not the branch's` });
   };
   if (declared === "none" && !list.length) {
     const r = review ? await review.result : null;
@@ -613,7 +727,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     const broken: NonNullable<RunOutcome["broken"]> = [];
     // §app.merge-queue/time-limit: a check cut at its time limit (on the merge, or on its rerun there) is timed on the
     // target alone below; `overTime` the ones that run past it there too.
-    const slow: { check: PlannedCheck; log: string }[] = [];
+    const slow: { check: PlannedCheck; log: string; limited?: NonNullable<ReturnType<typeof slowedOf>> }[] = [];
     const overTime: { check: PlannedCheck; log: string }[] = [];
     const slowMine: { check: PlannedCheck; log: string; ms: number }[] = [];
     // The run's last look for late picks: once every check has run and the review has answered (polled meanwhile). A
@@ -644,8 +758,9 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       const r = await runCheck({ def, scope, check, stepId: check.id, logFile: st.file, fresh: fresh({ release }), signal });
       if (r.proc.aborted || signal.aborted) return finish((st.end("failed", { detail: "aborted" }), voided("aborted")));
       if (r.proc.timedOut) {
-        st.end("failed", { detail: `ran past its time limit (${check.timeoutSec} s): timed on ${target} alone next` });
-        slow.push({ check, log: st.s.log });
+        const lim = slowedOf(r);
+        st.end("failed", { detail: `ran past its time limit (${check.timeoutSec} s)${lim ? ", slowed by the agents' CPU limit" : ""}: timed on ${target} alone next` });
+        slow.push({ check, log: st.s.log, ...(lim ? { limited: lim } : {}) });
         continue;
       }
       const counts = countsOf(r.report);
@@ -689,8 +804,9 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       const r2 = await runCheck({ def, scope, check, stepId: `rerun-tip:${check.id}`, logFile: again.file, ...(files.length ? { files } : {}), ...(tests.length ? { tests } : {}), fresh: fresh({ rerun: true }), signal });
       if (r2.proc.aborted || signal.aborted) return finish((again.end("failed", { detail: "aborted" }), voided("aborted")));
       if (r2.proc.timedOut) {
-        again.end("failed", { detail: `ran past its time limit (${check.timeoutSec} s): timed on ${target} alone next` });
-        slow.push({ check, log: again.s.log });
+        const lim = slowedOf(r2);
+        again.end("failed", { detail: `ran past its time limit (${check.timeoutSec} s)${lim ? ", slowed by the agents' CPU limit" : ""}: timed on ${target} alone next` });
+        slow.push({ check, log: again.s.log, ...(lim ? { limited: lim } : {}) });
         continue;
       }
       // Never a pass on a guess: the rerun counts for a file only when it shows it ran it (`ranFiles`, or for a runner that
@@ -778,6 +894,12 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
         const r = await runCheck({ def, scope: baseScope, check, stepId: `rerun-master:${check.id}`, logFile: st.file, ...(files.length ? { files: onBase } : {}), ...(tests?.length ? { tests } : {}), fresh: fresh({ rerun: true }), signal });
         if (r.proc.aborted || signal.aborted) return finish((st.end("failed", { detail: "aborted" }), voided("aborted")));
         if (r.proc.timedOut) {
+          const lim = slowedOf(r);
+          if (lim) {
+            st.end("failed", { detail: `ran past its ${check.timeoutSec} s limit on ${target} alone, slowed by the agents' CPU limit` });
+            excuse(check, lim);
+            continue;
+          }
           // Red with the branch, and past the limit on the target alone: whose can't be told in time; the user decides.
           st.end("failed", { detail: `runs past its ${check.timeoutSec} s limit on ${target} alone: whose failure can't be told` });
           overTime.push({ check, log: st.s.log });
@@ -859,8 +981,23 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
         const r = await runCheck({ def, scope: baseScope, check, stepId: `rerun-master:${check.id}`, logFile: st.file, fresh: true, signal });
         if (r.proc.aborted || signal.aborted) return finish((st.end("failed", { detail: "aborted" }), voided("aborted")));
         if (r.proc.timedOut) {
+          // Past it on the target alone too: the limit's doing when either run was slowed by it, else not the branch's.
+          const lim = slowedOf(r) ?? s.limited;
+          if (lim) {
+            st.end("failed", { detail: `runs past its ${check.timeoutSec} s limit on ${target} alone too, slowed by the agents' CPU limit` });
+            excuse(check, lim);
+            continue;
+          }
           st.end("failed", { detail: `runs past its ${check.timeoutSec} s limit on ${target} alone too: not the branch's` });
           overTime.push({ check, log: st.s.log });
+          continue;
+        }
+        const masterWindow = r.proc.limit?.placed ? r.proc.limit.window : null;
+        if (s.limited && !(masterWindow && contended(masterWindow))) {
+          // In time on the target alone, but with the branch it was slowed by the other work under the limit: excused.
+          // (Had the target's run been held back just as much and still finished in time, the branch is the slow one.)
+          st.end(r.proc.code === 0 ? "passed" : "failed", { detail: `finishes on ${target} alone in ${secsOf(r.proc.ms)} (limit ${check.timeoutSec} s); with the branch it was slowed by the agents' CPU limit` });
+          excuse(check, s.limited);
           continue;
         }
         st.end(r.proc.code === 0 ? "passed" : "failed", { detail: `finishes on ${target} alone in ${secsOf(r.proc.ms)} (limit ${check.timeoutSec} s${r.proc.code === 0 ? "" : `, exit ${r.proc.code}`}): the time-out is the branch's` });
@@ -877,6 +1014,12 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       return finish(out({ verdict: "failed", blame: a.verdict === "failed" ? a.blame! : input.resolution ? "resolution" : "branch", why: a.verdict === "failed" ? `${a.why}; ${slowWhy}` : slowWhy, notes: attributed, copy, mergeSha, tip, ...(a.targetRed.length ? { targetRed: a.targetRed } : {}), ...flagged }));
     }
     if (a.verdict === "failed") return finish(out({ verdict: "failed", blame: a.blame!, why: a.why!, notes: attributed, copy, mergeSha, tip, ...(a.targetRed.length ? { targetRed: a.targetRed } : {}), ...flagged }));
+    // Slowed by the other work under the agents' CPU limit: nobody blamed; the queue runs it again once, then the entry
+    // waits for the user.
+    if (limited.length) {
+      const why = limited.map((l) => `${l.check.label} ran past its ${l.check.timeoutSec} s time limit, slowed by the agents' CPU limit${l.words ? ` (${l.words})` : ""}`).join("; ");
+      return finish(out({ verdict: "machine", blame: "machine", why, slowedByLimit: limited.map((l) => ({ check: baseOf(l.check.id), label: l.check.label, limitSec: l.check.timeoutSec })), notes: attributed, copy, mergeSha, tip }));
+    }
     // Past the limit on the target alone too: not the branch's. The queue pauses at once and asks the user.
     if (overTime.length) {
       const why = overTime.map((o) => `${o.check.label} runs past its ${o.check.timeoutSec} s time limit on ${target} alone too (log: ${o.log})`).join("; ");
@@ -936,7 +1079,7 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   // A trial runs every check in full: every tracked file of the commit reads as changed, and each check as picked.
   writeFileSync(changedFile, input.trialOf ? `${(await gitOut(copy, ["ls-tree", "-r", "--name-only", "HEAD"]).catch(() => "")).trim()}\n` : "\n");
   const names = input.namesFile ?? deps.leakNames?.({ id: project.id, root: project.root }) ?? null;
-  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: base, changedFile, ...(names ? { leakNames: names } : {}) };
+  const scope: CopyScope = { project: project.root, projectId: project.id, copy, slot: mergeSlotOf(def), data: join(input.runDir, "data"), target, base, tip: base, changedFile, run: input.runId, ...(names ? { leakNames: names } : {}), ...(input.scanLevel ? { leakScan: input.scanLevel } : {}) };
   mkdirSync(scope.data, { recursive: true });
   const failed = await runSetup({ def, scope, steps, idPrefix: "setup:", labelPrefix: "Setup: ", kind: "setup", signal });
   if (signal.aborted) return voided("aborted");
@@ -964,6 +1107,34 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
     if (again) return out({ verdict: "failed", why: `setup (${again.failed.id}) fails on ${where} (log: ${again.step.log})`, copy });
     notes.push({ kind: "flaky", text: `setup (${failed.failed.id}) failed, then passed on a rerun`, at: now() });
   }
+  // The regenerate step rehearsed where a landing runs it, after setup (§app.merge-queue/regenerate): on this up-to-date
+  // copy the command must succeed and change nothing.
+  if (def.merge?.regenerate) {
+    // As a landing runs it: after the install, so the command reads the dependencies the lockfile names.
+    const inst = def.merge.install;
+    if (inst) {
+      const is = steps.start("install", "install", "Install dependencies (offline)", { why: "before the regenerate step's rehearsal" });
+      const argv = inst.run.map((a) => render(a, templateVarsOf(def, scope)));
+      is.log(`$ ${argv.join(" ")}\n`);
+      const p = await runInLimit(argv, { cwd: copy, env: envOf(def, scope, { step: "install" }), timeoutMs: inst.timeout * 1000, graceMs: STOP_GRACE_MS, signal, log: is.log, label: input.runId });
+      if (p.aborted || signal.aborted) return (is.end("failed", { detail: "aborted" }), voided("aborted"));
+      if (p.timedOut || p.code !== 0) {
+        const why = p.timedOut ? `timed out after ${inst.timeout} s` : `exit ${p.code}: ${tail(p.out)}`;
+        is.end("failed", { detail: why });
+        return out({ verdict: "failed", why: `the offline install fails on ${where} (${why}; log: ${is.s.log})`, copy });
+      }
+      is.end("passed");
+    }
+    const rs = steps.start(REGENERATE_STEP_ID, "regenerate", REGENERATE_STEP_LABEL, { why: "rehearsed: on an up-to-date copy it must change nothing" });
+    const r = await rehearse({ def, scope, runDir: input.runDir, log: rs.log, signal, label: input.runId });
+    if ("aborted" in r || signal.aborted) return (rs.end("failed", { detail: "aborted" }), voided("aborted"));
+    if (!r.ok) {
+      rs.end("failed", { detail: r.why });
+      const line = input.trialOf ? `${r.why} at ${short(input.commit)}.` : `${r.why} on ${where}.`;
+      return out({ verdict: "failed", why: `${line} (log: ${rs.s.log})`, copy, ...(input.trialOf ? { trialFailure: { kind: "dry-run" as const, commit: input.commit, whose: "branch" as const, line, checks: [{ id: REGENERATE_STEP_ID, label: REGENERATE_STEP_LABEL, step: REGENERATE_STEP_ID, whose: "branch" as const }] } } : {}) });
+    }
+    rs.end("passed", { detail: "changes nothing on an up-to-date copy" });
+  }
   // A dry run of a branch or commit (§app.project-setup/trial): the landing's own docs step, before any check, so the
   // checks judge the spec as it will be once the branch lands. The docs commit stays in the copy: nothing is kept.
   if (input.trialOf) {
@@ -978,7 +1149,7 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       writeFileSync(changedFile, `${(await gitOut(copy, ["ls-tree", "-r", "--name-only", "HEAD"]).catch(() => "")).trim()}\n`);
     }
   }
-  const list = planChecks(def, input.picks, input.releaseChecks).map((c) => (input.trialOf ? { ...c, picked: true as const } : c));
+  const list = planChecks(def, input.picks, input.releaseChecks, [], input.scanLevel).map((c) => (input.trialOf ? { ...c, picked: true as const } : c));
   checksShown = picksOf(list);
   hooks.checks(checksShown);
   if (declared === "none" && !list.length) return out({ verdict: "passed", noChecks: true, copy });
@@ -1004,6 +1175,9 @@ async function tryOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       const st = steps.start(`check:${check.id}`, "check", check.label, { source: check.source });
       const r = await runCheck({ def, scope, check, stepId: check.id, logFile: st.file, fresh: freshOf(def, { release: isReleaseRun(input) }), signal });
       if (r.proc.aborted || signal.aborted) return (st.end("failed", { detail: "aborted" }), voided("aborted"));
+      // Slowed by the other work under the agents' CPU limit: the dry run couldn't run, nobody blamed (run.ts excused).
+      const lim = r.proc.timedOut && r.proc.limit?.placed && r.proc.limit.slowed ? r.proc.limit : null;
+      if (lim) return (st.end("failed", { detail: `ran past its time limit (${check.timeoutSec} s), slowed by the agents' CPU limit` }), out({ verdict: "machine", why: `${check.label} ran past its ${check.timeoutSec} s time limit on ${where}, slowed by the agents' CPU limit${lim.window ? ` (${limitWords(lim.window)})` : ""}`, copy }));
       if (r.proc.timedOut) return (st.end("failed", { detail: `timed out after ${check.timeoutSec} s` }), out({ verdict: "failed", why: `${check.label} timed out after ${check.timeoutSec} s on ${where}`, copy }));
       logReused(st, r);
       if (r.proc.code === 0) {
@@ -1322,7 +1496,7 @@ async function squashOnto(copy: string, base: string, of: string, message: strin
   return { sha };
 }
 
-async function takeResolution(copy: string, base: string, resolution: string, log: (s: string) => void, env: Record<string, string>, signal: AbortSignal, locks: CopyLockOpts): Promise<{ sha: string } | { conflict: string[] } | { error: string }> {
+async function takeResolution(copy: string, base: string, resolution: string, log: (s: string) => void, env: Record<string, string>, signal: AbortSignal, locks: CopyLockOpts, removed: readonly string[] = []): Promise<{ sha: string } | { conflict: string[] } | { error: string }> {
   const first = (await gitProc(copy, ["rev-parse", "--verify", "-q", `${resolution}^1`])).out.trim();
   const co = await copyGit(copy, ["checkout", "--detach", "--force", resolution], { log, signal, locks });
   if (co.code !== 0) return { error: co.locked?.why ?? `the resolution ${short(resolution)} can't be checked out: ${tail(co.out)}` };
@@ -1331,9 +1505,64 @@ async function takeResolution(copy: string, base: string, resolution: string, lo
   const m = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, ...NO_RERERE, "merge", "--no-ff", "--no-edit", base], { env, log, signal, locks, undo: MERGE_UNDO });
   if (m.locked && !(await unmergedIn(copy)).length) return { error: m.locked.why };
   if (m.code !== 0) {
-    const files = await conflictFiles(copy, resolution, base);
+    const all = await conflictFiles(copy, resolution, base);
+    const files = nonDraftConflicts(all);
+    if (all.length && !files.length) {
+      // Drafts alone: they stay the target's (drafts-out.ts), and the merge of the target's head is committed as is.
+      let settled: { sha: string } | { error: string };
+      try {
+        await keepTargetDrafts(draftsGit(log, locks), copy, base, removed);
+        settled = await concludeMerge(copy, base, env, log, locks);
+      } catch (err) {
+        settled = { error: err instanceof Error ? err.message : String(err) };
+      }
+      if ("error" in settled) await gitProc(copy, ["merge", "--abort"], { log });
+      return settled;
+    }
     await gitProc(copy, ["merge", "--abort"], { log });
     return files.length ? { conflict: files } : { error: `git merge failed: ${tail(m.out)}` };
+  }
+  return { sha: await gitOut(copy, ["rev-parse", "HEAD"]) };
+}
+
+/** git for drafts-out.ts in the copy: a read (whose failure is an answer, never a lock's) by itself; a write as every
+ *  copy step is (copyGit: a leftover lock it meets is judged and said in the step's log). */
+const READS = new Set(["rev-parse", "merge-base", "diff", "cat-file", "log", "ls-tree", "ls-files"]);
+const draftsGit = (log: (s: string) => void, locks: CopyLockOpts) => async (args: string[], cwd: string, env?: Record<string, string>) => {
+  if (READS.has(args[0] ?? "")) {
+    const r = await gitProc(cwd, args, env ? { env } : {});
+    return { code: r.code, out: r.out };
+  }
+  const r = await copyGit(cwd, args, { log, locks, ...(env ? { env } : {}) });
+  return { code: r.code, out: r.locked?.why ?? r.out };
+};
+
+/** A merge in the copy, every conflict settled, committed with its own message and `commit` (the approved one, not
+ *  the stand-in it merged: drafts-out.ts draftsNeutral) as its second parent. */
+async function concludeMerge(copy: string, commit: string, env: Record<string, string>, log: (s: string) => void, locks: CopyLockOpts): Promise<{ sha: string } | { error: string }> {
+  if ((await unmergedIn(copy)).length) return { error: "a conflict in the merge copy was left unsettled" };
+  try {
+    writeFileSync(await gitPath(draftsGit(log, locks), copy, "MERGE_HEAD"), `${commit}\n`);
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
+  }
+  // --cleanup=strip: a settled draft-only conflict's "# Conflicts:" lines never reach the target's history.
+  const c = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, "commit", "--no-edit", "--cleanup=strip", "--no-verify", "--quiet"], { env, log, locks });
+  if (c.code !== 0) return { error: c.locked?.why ?? `committing the merge failed: ${tail(c.out)}` };
+  return { sha: await gitOut(copy, ["rev-parse", "HEAD"]) };
+}
+
+/** The copy's HEAD (the merge, or the thread's resolution) with the branch's spec drafts left out (drafts-out.ts):
+ *  amended when it carried any, else as it is. */
+async function leaveDraftsOut(copy: string, base: string, env: Record<string, string>, log: (s: string) => void, locks: CopyLockOpts, removed: readonly string[] = []): Promise<{ sha: string } | { error: string }> {
+  try {
+    if (await keepTargetDrafts(draftsGit(log, locks), copy, base, removed)) {
+      log("the branch's spec drafts are left out: the target's drafts folder stays as it is\n");
+      const c = await copyGit(copy, [...NO_BACKGROUND_CLEANUP, "commit", "--amend", "--no-edit", "--no-verify", "--allow-empty", "--quiet"], { env, log, locks });
+      if (c.code !== 0) return { error: c.locked?.why ?? `leaving the branch's spec drafts out failed: ${tail(c.out)}` };
+    }
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) };
   }
   return { sha: await gitOut(copy, ["rev-parse", "HEAD"]) };
 }
@@ -1346,7 +1575,14 @@ async function makeDocs(o: { input: RunInput; copy: string; steps: Steps; ident:
   // Only the branch's own drafts land: an untracked one it carries, or a tracked one it adds or changes. A tracked
   // draft the target already has (a project that commits its drafts) is never landed, changed or deleted here.
   // A dry run's base is the tried commit itself: the branch's own are told against the target's head, as at landing.
-  const names = await ownDrafts(o.copy, o.input.tryOnly ? (o.input.trialTarget?.head ?? o.input.base) : o.input.base, o.input.commit, snapshot);
+  let names: string[];
+  try {
+    names = await ownDrafts(o.copy, o.input.tryOnly ? (o.input.trialTarget?.head ?? o.input.base) : o.input.base, o.input.commit, snapshot);
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err);
+    st.end("failed", { detail: why });
+    return { kind: "machine", why: `the branch's own spec drafts couldn't be told: ${why}` };
+  }
   const others = snapshot.filter((n) => !names.includes(n));
   if (others.length) st.log(`not the branch's (tracked, unchanged by it): ${others.length} draft${others.length === 1 ? "" : "s"}${others.length <= 10 ? ` (${others.join(", ")})` : ""}\n`);
   if (!names.length) {
@@ -1399,22 +1635,9 @@ async function committedDrafts(copy: string, runDir: string): Promise<string | u
   return dir;
 }
 
-/** Of `snapshot`'s draft names, the branch's own: untracked in both the target and the pinned commit, or changed by
- *  the branch since its merge base with the target. */
+/** Of `snapshot`'s draft names, the branch's own (the one rule, worktrees/own-drafts.ts). */
 export async function ownDrafts(copy: string, base: string, commit: string, snapshot: readonly string[]): Promise<string[]> {
-  if (!snapshot.length) return [];
-  const mb = (await gitProc(copy, ["merge-base", base, commit])).out.trim() || base;
-  const tracked = (rev: string, n: string) => gitProc(copy, ["cat-file", "-e", `${rev}:.sova/spec/drafts/${n}`]).then((r) => r.code === 0);
-  const out: string[] = [];
-  for (const n of snapshot) {
-    if (!(await tracked(base, n)) && !(await tracked(commit, n)) && !(await tracked(mb, n))) {
-      out.push(n);
-      continue;
-    }
-    const d = await gitProc(copy, ["diff", "--name-only", `${mb}..${commit}`, "--", `.sova/spec/drafts/${n}`]);
-    if (d.out.trim()) out.push(n);
-  }
-  return out;
+  return sharedOwnDrafts((args, cwd) => gitProc(cwd, args).then((r) => ({ code: r.code ?? 1, stdout: r.out })), copy, { target: base, commit, names: snapshot });
 }
 
 async function landDrafts(o: { input: RunInput; copy: string; ident: Record<string, string>; signal: AbortSignal; locks: CopyLockOpts }, st: Step, names: string[], tool: string): Promise<{ kind: "none" } | { kind: "made"; sha: string } | { kind: "refused"; why: string } | { kind: "machine"; why: string }> {
@@ -1426,7 +1649,7 @@ async function landDrafts(o: { input: RunInput; copy: string; ident: Record<stri
     : `Made official by the merge queue: ${o.input.entry.branch} at ${short(o.input.commit)}, approved ${a.at.slice(0, 16).replace("T", " ")}; committed before the run's checks (run ${o.input.runId})`;
   const argv = [process.execPath, tool, "land", "--commit", "HEAD", "--by", by, "--verification", verification, "--write", "--root", o.copy, "--json"];
   st.log(`$ ${argv.slice(1).join(" ")}\n`);
-  const p = await runProc(argv, { cwd: o.copy, env: { ...process.env as Record<string, string> }, timeoutMs: 300_000, signal: o.signal, log: st.log });
+  const p = await runInLimit(argv, { cwd: o.copy, env: { ...process.env as Record<string, string> }, timeoutMs: 300_000, signal: o.signal, log: st.log, label: o.input.runId });
   if (p.aborted) return (st.end("failed", { detail: "aborted" }), { kind: "machine", why: "aborted" });
   let j: { exit?: number; written?: boolean; nothingToLand?: boolean; paths?: unknown[]; findings?: { id?: string; draft?: string; code?: string; message?: string }[]; commitMessage?: { subject?: string; body?: string } } | null = null;
   try {
@@ -1485,6 +1708,18 @@ function keepLandedDrafts(runDir: string, copy: string, commit: string, names: r
     writeFileSync(join(runDir, LANDED_DRAFTS_FILE), JSON.stringify({ commit, drafts } satisfies LandedDraftsRecord, null, 2) + "\n");
   } catch (err) {
     log(`couldn't keep what landed for the branch folder's drafts: ${err instanceof Error ? err.message : String(err)}\n`);
+  }
+}
+
+/** The record of what the docs step made official names `commit` as the commit that landed them (a squash folded the
+ *  docs commit into one). No record: nothing to do. */
+function landedDraftsAt(runDir: string, commit: string): void {
+  const file = join(runDir, LANDED_DRAFTS_FILE);
+  try {
+    const rec = JSON.parse(readFileSync(file, "utf8")) as LandedDraftsRecord;
+    writeFileSync(file, JSON.stringify({ ...rec, commit } satisfies LandedDraftsRecord, null, 2) + "\n");
+  } catch {
+    /* no record */
   }
 }
 

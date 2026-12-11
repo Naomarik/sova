@@ -66,6 +66,23 @@
       "at": "2026-10-13T12:56Z"
     }
   },
+  "§app.server-runtime/log-lines": {
+    "kind": "behavior",
+    "requires": [
+      "§app.installer/service"
+    ],
+    "authority": "accepted",
+    "code": [
+      "server/log-time.ts",
+      "server/log-time-boot.ts",
+      "server/log-time.test.ts",
+      "server/index.ts",
+      "server/repeat-log.ts",
+      "server/repeat-log.test.ts",
+      "server/mesh/lan.ts",
+      "docs/running-as-a-service.md"
+    ]
+  },
   "§app.server-runtime/migrations": {
     "kind": "behavior",
     "authority": "accepted",
@@ -209,12 +226,15 @@
       "server/transport/agent-wire.ts",
       "server/sessions-index.ts",
       "server/chat-runtime/inflight.test.ts",
-      "server/chat-workers.test.ts"
+      "server/chat-workers.test.ts",
+      "server/session-summaries-store.ts",
+      "server/session-summaries-saved.test.ts",
+      "server/session-scan.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-29T01:51Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+      "by": "user",
+      "at": "2026-12-06T16:31Z",
+      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
     }
   },
   "§app.server-runtime/test-agent-fence": {
@@ -233,6 +253,29 @@
       "by": "user",
       "at": "2026-11-24T11:20Z",
       "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+    }
+  },
+  "§app.server-runtime/test-chat-slice": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "requires": [
+      "§app.server-runtime/test-tiers",
+      "§app.load-priority/ceiling",
+      "§app/chat-processes"
+    ],
+    "code": [
+      "scripts/run-tests.mjs",
+      "scripts/test-env.mjs",
+      "scripts/test-env.d.mts",
+      "scripts/test-tier-guard.mjs",
+      "server/test-env.test.ts",
+      "scripts/run-tests.integration.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-10T01:36Z",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#82a06783"
     }
   },
   "§app.server-runtime/test-coverage": {
@@ -277,7 +320,9 @@
       "scripts/test-env.mjs",
       "scripts/run-tests.mjs",
       "server/test-cache-guard.test.ts",
-      "agents/testing/overview.md"
+      "agents/testing/overview.md",
+      "scripts/test-temp-root.mjs",
+      "scripts/test-temp-root.test.ts"
     ],
     "requires": [
       "§app.server-runtime/test-tiers"
@@ -365,7 +410,13 @@
       "scripts/test-report.test.ts",
       "scripts/run-tests.integration.test.ts",
       "scripts/run-tests-picked-groups.integration.test.ts",
-      "scripts/runner-copy.test.helper.ts"
+      "scripts/runner-copy.test.helper.ts",
+      "scripts/fake-agy.mjs",
+      "server/antigravity/launch.integration.test.ts",
+      "pi-config/extensions/process-facts/process-facts.ts",
+      "pi-config/extensions/process-facts/process-facts.test.ts",
+      "scripts/process-probes.test.ts",
+      "server/mesh/app-test-fixtures.ts"
     ],
     "requires": [
       "§app.server-runtime/choice",

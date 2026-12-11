@@ -43,6 +43,8 @@ import { ModelPickButton } from "../ModelPickButton";
 import { NumberField, Select, Toggle } from "../form";
 import { Banner } from "../ui";
 import { MergeQueueLandHow, MergeQueueLandSuggestion } from "./MergeQueueLandHow";
+import { MergeQueueScan } from "./MergeQueueScan";
+import { namesRowWords, scanOf } from "../../lib/merge-queue-scan";
 import "./MergeQueueSettings.css";
 
 /** Checks shown before Show N More. */
@@ -193,7 +195,7 @@ function NotServed(props: { projectId: string; target: string; settings: MergeQu
 }
 
 function Tag(props: { source: SettingSource }) {
-  return <span class="mqs-tag">{SOURCE_TAG[props.source]}</span>;
+  return <span class="chip mqs-tag">{SOURCE_TAG[props.source]}</span>;
 }
 
 function Row(props: { label: JSX.Element; children: JSX.Element; end?: JSX.Element; hint?: JSX.Element; id?: string }) {
@@ -376,8 +378,9 @@ function SettingsBody(props: { projectId: string; settings: MergeQueueSettings; 
           </Row>
         </Show>
         <Row label="Private names" end={<Tag source="computer" />}>
-          {s().landing.names.setUp ? `Set up · ${s().landing.names.count} name${s().landing.names.count === 1 ? "" : "s"}` : "Not set up"}
+          {namesRowWords(s().landing.names, scanOf(s()).effective)}
         </Row>
+        <MergeQueueScan project={props.projectId} target={target()} scan={scanOf(s())} editBlocked={s().editBlocked} readOnly={props.off} onSaved={props.onChanged} />
         <Row label="Delete branches when cleaning up" end={<Tag source="project" />} hint={deleteBranchesHint(draft().deleteBranches)}>
           <Toggle label={draft().deleteBranches ? "On" : "Off"} checked={draft().deleteBranches} disabled={locked()} onChange={(on) => setDraft({ ...draft(), deleteBranches: on })} />
         </Row>
@@ -452,6 +455,15 @@ function SettingsBody(props: { projectId: string; settings: MergeQueueSettings; 
         <Row label="Install" end={<Tag source="project" />}>
           <Show when={s().install} fallback="None">
             {(i) => `When ${i().inputs.length ? i().inputs.join(", ") : "its inputs"} change${i().inputs.length === 1 ? "s" : ""} · ${minutes(i().timeoutSec)}`}
+          </Show>
+        </Row>
+        <Row label="Regenerated files" end={<Tag source="project" />} hint={s().regenerate ? "A conflict only in these files settles itself: the target's side is taken and this command rebuilds them." : undefined}>
+          <Show when={s().regenerate} fallback="None">
+            {(g) => (
+              <>
+                <span class="text-mono">{g().paths.join(", ")}</span> · <span class="text-mono">{g().run}</span> · {minutes(g().timeoutSec)}
+              </>
+            )}
           </Show>
         </Row>
         <Row label="A failed setup" end={<Tag source="sova" />}>

@@ -2,6 +2,7 @@ import { createEffect, createRoot, createSignal, on, onCleanup, type Accessor, t
 import type { DesignChatView, DesignRecord } from "../../shared/design";
 import { designApi, type DesignApi } from "./design-api";
 import { socketReconnects } from "./socket";
+import { pollReads } from "./request-gate";
 
 /** A page being written, as far as this browser has it. */
 export interface DesignLive {
@@ -67,6 +68,8 @@ function make(path: string, host: string | null): Entry {
     let timer: ReturnType<typeof setTimeout> | undefined;
     let poll: ReturnType<typeof setTimeout> | undefined;
     let lastEvent = 0;
+    /** The fallback poll while a page is being written: a background read, one waiting at most. */
+    const background = pollReads();
     const syncing = new Set<string>();
 
     const resync = (label: string) => {
@@ -104,7 +107,7 @@ function make(path: string, host: string | null): Entry {
     };
     const schedule = () => {
       clearTimeout(poll);
-      if (active(view())) poll = setTimeout(() => (Date.now() - lastEvent >= FALLBACK_POLL_MS ? void load() : schedule()), FALLBACK_POLL_MS);
+      if (active(view())) poll = setTimeout(() => (Date.now() - lastEvent >= FALLBACK_POLL_MS ? void background.run(load) : schedule()), FALLBACK_POLL_MS);
     };
 
     const apply = (event: DesignEvent) => {
@@ -126,6 +129,7 @@ function make(path: string, host: string | null): Entry {
 
     onCleanup(() => {
       run++;
+      background.stop();
       clearTimeout(timer);
       clearTimeout(poll);
     });

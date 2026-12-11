@@ -9,7 +9,7 @@ import { type BranchPlace, type BranchSummary, branchQueueOf, type LandingSummar
 import type { RunMerge, ThreadEvent, WakeThread } from "./contract";
 import type { ThreadEntry, ThreadEvent as ThreadMessage } from "./thread";
 import { type IngestDeps, startIngest } from "./ingest";
-import { liveTypedCheck } from "./typed-check";
+import { liveReorderCheck, liveTypedCheck } from "./typed-check";
 import { setLandingNoteSource, setMergeCardNoteSource } from "./card-note";
 import { MergeCards } from "./cards";
 import { MergeFailure, MergeQueues } from "./queue";
@@ -26,11 +26,13 @@ import type { ProjectGlanceQueue } from "../../shared/projects";
 import type { SessionBranchQueue, SessionBranchRow, SessionWorktreeInfo } from "../../shared/protocol";
 import { BranchSummaries, branchBulletWriter, readBranchFacts } from "./branch-summaries";
 import { SummarySweep } from "./summary-sweep";
+import { fsWork } from "../idle-readout";
 import { projectKey } from "./store";
 import { sessionsChanged } from "../list-generation";
 import { LandingNotes, SERVED_FILE_NAME, ServedRule, servedKey, servedRule, setServedRule, type SetupOf, startServedWriter } from "./served";
 import type { ProjectOf } from "../project-root";
-import { gitRefsStamp } from "../worktrees";
+import { branchRefGone, gitRefsStamp, repoRefsToken } from "../worktrees";
+import { ViewRepeats } from "./view-repeat";
 
 /**
  * The server's merge queue: its queues (every project with records loaded and recovered at start), the `merge.*`
@@ -255,8 +257,11 @@ function readView(d: QueueListDeps, key: string, seen: NonNullable<KeptView["see
   const flight = viewing.get(key);
   if (flight) return flight;
   const flips = flipsOf(key);
+  // The view's file-system calls, as an upper bound (it awaits Git).
+  const done = fsWork();
   const p = d
     .view(key)
+    .finally(() => done("merge queue view read", 1))
     .then((v) => {
       // The switch flipped while this read: its answer is the old one's (t16), and the next read asks again.
       if (flipsOf(key) !== flips) return latestViews.get(key);
@@ -319,6 +324,15 @@ export function noteQueueView(view: Pick<MergeQueueView, "root" | "at" | "projec
  * the last look), has its view read once; VIEW_BACKSTOP_MS bounds what no stamp sees. Returns how many views it started.
  */
 export function checkQueueViews(): number {
+  const done = fsWork();
+  try {
+    return checkViews();
+  } finally {
+    done("merge queue view check", latestViews.size);
+  }
+}
+
+function checkViews(): number {
   const d = listDeps;
   if (!d) return 0;
   let n = 0;
@@ -520,6 +534,8 @@ export function ingestDepsFor(a: {
   log?: IngestDeps["log"];
   /** Tests only: the conversation check (default the server's own, typed-check.ts `liveTypedCheck`). */
   verify?: IngestDeps["verify"];
+  /** Tests only: the reorder check (default typed-check.ts `liveReorderCheck`). */
+  verifyReorder?: IngestDeps["verifyReorder"];
 }): IngestDeps {
   return {
     file: a.file,
@@ -527,6 +543,8 @@ export function ingestDepsFor(a: {
     // The steps taken, in their own uncapped store: never the capped seen keys, never reset with them.
     usedFile: join(a.base, "typed-steps.json"),
     verify: a.verify ?? liveTypedCheck(),
+    // A chat's own reorder of its waiting branches, checked in its own conversation the same way.
+    verifyReorder: a.verifyReorder ?? liveReorderCheck(),
     roots: () => [...new Set([...a.rule.listedRoots(), ...recordedRoots(a.base)])],
     served: (root) => a.rule.served(root),
     repoOf: a.repoOf,
@@ -589,7 +607,7 @@ async function threadVerbDeps(served: { projectIdOf(root: string): string | null
       const [{ askUser }, { listSessions }, { notifyOnce }, { listProjects }] = await Promise.all([import("./asks"), import("../sessions-index"), import("../push"), import("../projects/spaces")]);
       let projects: { id: string; name: string }[] = [];
       try {
-        projects = listProjects();
+        projects = listProjects({ icons: false });
       } catch {
         projects = [];
       }
@@ -646,9 +664,9 @@ export async function worktreeOwnerOf(worktree: string): Promise<Owner | null> {
 }
 async function ownersNow(): Promise<WorktreeOwners> {
   if (!owners) {
-    const [{ listSessions }, { trackedWorktrees }] = await Promise.all([import("../sessions-index"), import("../merge-readiness")]);
+    const [{ listSessions, lastListedSessions }, { trackedWorktrees }] = await Promise.all([import("../sessions-index"), import("../merge-readiness")]);
     const { createdByChats } = await import("../worktree-cleanup");
-    owners = new WorktreeOwners({ sessions: () => listSessions(), tracked: trackedWorktrees, canonical, createdBy: createdByChats });
+    owners = new WorktreeOwners({ sessions: () => listSessions(), listedNow: lastListedSessions, tracked: trackedWorktrees, canonical, createdBy: createdByChats });
   }
   return owners;
 }
@@ -673,7 +691,7 @@ async function ownerRowOf(o: Owner): Promise<SessionWorktreeInfo["mergeOwner"]> 
 async function projectRootOf(id: string): Promise<string | null> {
   const { listProjects } = await import("../projects/spaces");
   try {
-    return listProjects().find((p) => p.id === id)?.root ?? null;
+    return listProjects({ icons: false }).find((p) => p.id === id)?.root ?? null;
   } catch {
     return null;
   }
@@ -732,7 +750,7 @@ export async function landingTargetOf(dir: string): Promise<string | null> {
   const { listProjects } = await import("../projects/spaces");
   let known = false;
   try {
-    known = listProjects().some((x) => x.root === p.root);
+    known = listProjects({ icons: false }).some((x) => x.root === p.root);
   } catch {}
   if (!known) return null;
   // The queue's target rule, read from Git: asking never makes a queue for a project it doesn't serve (a4). Switched
@@ -796,7 +814,7 @@ export async function startMergeQueue(
   const [{ queueSwitch }, { QueueStore }] = await Promise.all([import("./switch"), import("./store")]);
   const switches = queueSwitch(base);
   const served = new ServedRule({
-    listed: opts.listed ?? (() => listProjects()),
+    listed: opts.listed ?? (() => listProjects({ icons: false })),
     definitionAt: (root, ref) => definitionAt(root, ref),
     checksOf: checks.checksOf,
     switchedOn: (root) => switches.isOn(root),
@@ -826,7 +844,7 @@ export async function startMergeQueue(
   const runMerge: RunMerge = makeRunMerge({ state: stateRoot(), services: engineServices(projectEngine()) });
   const projectIdOf = (root: string): string | null => {
     try {
-      return listProjects().find((p) => p.root === root)?.id ?? null;
+      return listProjects({ icons: false }).find((p) => p.root === root)?.id ?? null;
     } catch {
       return null;
     }
@@ -974,7 +992,7 @@ export async function startMergeQueue(
     // A served root's rows are its queue's view; any other's are the session rows, re-read (rowsOf below).
     changed: (root) => {
       const pq = queues?.peek(root);
-      if (pq) void pq.then((x) => x.republish()).catch(() => {});
+      if (pq) void pq.then((x) => x.summariesChanged()).catch(() => {});
       else sessionsChanged();
     },
     log: (line) => console.warn(line),
@@ -992,6 +1010,7 @@ export async function startMergeQueue(
     const x = await listedSession(session);
     return !x || !(x.busy || x.activity?.state === "working" || (x.workers?.working ?? x.live?.workers?.working ?? 0) > 0);
   };
+  const sentViews = new ViewRepeats();
   const cardsDo = (p: Promise<void>) => void p.catch((err) => console.warn(`[merge-queue] card: ${err instanceof Error ? err.stack : err}`));
   queues = new MergeQueues({
     base,
@@ -1001,10 +1020,11 @@ export async function startMergeQueue(
     projectIdOf,
     listed: (root) => served.isListed(root),
     switchedOn: (root) => switches.isOn(root),
-    publish: (view: MergeQueueView) => {
+    publish: (view: MergeQueueView, seq?: number) => {
       noteQueueView(view);
-      publishFeed({ type: "merge_queue", project: view.project, view });
-      cardsDo(mc.sync(view));
+      // An unchanged view (but its `at`) isn't sent again: each frame is the whole view (view-repeat.ts).
+      if (!sentViews.repeats(view)) publishFeed({ type: "merge_queue", project: view.project, view });
+      cardsDo(mc.sync(view, seq));
     },
     // A dry run's end reaches the chat that started it, and the branch's chat when a Land waits on it, as a note on its
     // merge queue chat queue (between turns).
@@ -1059,6 +1079,7 @@ export async function startMergeQueue(
       const t = reading?.known ? reading.value?.trees.find((x) => x.path === canonical(worktree)) : undefined;
       return t ? { ...(t.mark ? { mark: t.mark } : {}), ...(t.notReady ? { notReady: t.notReady } : {}), ...(t.landing ? { landingCommit: t.landing.commit } : {}) } : undefined;
     },
+    uncommittedSeen: (worktree) => void import("../merge-readiness").then((m) => m.rereadTree(worktree)).catch(() => {}),
     newestReading: async (worktree, tip) => {
       const [{ listedSession }, { readinessReading }, { newestReadingOf }] = await Promise.all([import("../sessions-index"), import("../merge-readiness"), import("../ready-to-land")]);
       return newestReadingOf(worktree, tip, { owner: worktreeOwnerOf, pathOf: async (id) => (await listedSession(id))?.path, reading: readinessReading, canonical });
@@ -1107,6 +1128,8 @@ export async function startMergeQueue(
       if (r && !r.ok) console.warn(`[merge-queue] ${root}: answer to ${ask} not passed on: ${r.error}`);
     },
     notify: (kind, e, extra) => {
+      // What it brings is newer than every view taken before it (queue.ts viewSeq): those never overwrite its card.
+      mc.noteNotice(e.id, extra.seq);
       // An approved branch was Ready to land at its commit: its summary is written if it has none yet.
       // An approval's goes to the front of the line.
       if (kind === "approved") summaryFor(extra.root, e.branch, e.commit, true);
@@ -1246,7 +1269,7 @@ export async function startMergeQueue(
     // A served tree's chat read idle: the sweep's next look passes over its project.
     treeIdle: (t) =>
       void projectOf(t.path)
-        .then((p) => (p.state === "ok" && p.git && servedNow.has(servedKey(p.root)) ? sweep?.poke(servedRootsNow.find((r) => servedKey(r) === servedKey(p.root)) ?? p.root) : undefined))
+        .then((p) => (p.state === "ok" && p.git && servedNow.has(servedKey(p.root)) ? sweep?.poke(servedRootsNow.find((r) => servedKey(r) === servedKey(p.root)) ?? p.root, t.branch, t.commit, t.dirty) : undefined))
         .catch(() => {}),
   });
   // A chat's mark (or what keeps its branch) moved: its served projects' Ready lists show it at once (§app.merge-queue/view).
@@ -1273,6 +1296,8 @@ export async function startMergeQueue(
     roots: () => servedRootsNow,
     readyOf: async (root) => (await q.get(root)).readyRows(),
     targetHead: async (root) => (await (await q.get(root)).declared()).head || null,
+    stamp: repoRefsToken,
+    branchGone: branchRefGone,
     chatIdle,
     summaries: bs,
     log: (line) => console.warn(line),
@@ -1372,16 +1397,11 @@ export async function startMergeQueue(
     },
     projectIdOf: (root) => served.projectIdOf(root),
     isOff: (root) => served.isOff(root),
-    setupOf: (root) => {
-      served.forget(root);
-      return served.setupOf(root);
-    },
+    // The rule's setup answer stands only while its refs do (ServedRule.setupOf's stamps): no need to forget it first.
+    setupOf: (root) => served.setupOf(root),
     stamp: gitRefsStamp,
-    // Uncached: a view from before a move must not be kept as the view after it.
-    view: async (root) => {
-      served.forget(root);
-      return (await served.served(root)) ? (await q.get(root)).view({ fresh: true }) : null;
-    },
+    // Uncached: a view from before a move must not be kept as the view after it (the setup it asks is checked by stamps).
+    view: async (root) => ((await served.served(root)) ? (await q.get(root)).view({ fresh: true }) : null),
     exists: existsSync,
     draftsStamp: (worktree) => draftsStamp(worktree),
     now: Date.now,

@@ -19,6 +19,10 @@ Phone notifications need an HTTPS address: your tailnet's or your proxy's. A tru
 
 Only trust a Wi-Fi or wired network you control, such as your home's. Sova's traffic there is readable by anyone on that network, including the sign-in, which never expires.
 
+A project's running copy can be opened from your phone too, on your tailnet or a trusted network, but only once you choose that network in its link's menu (hold the link). On a trusted network Sova asks for the same sign-in there, and stops listening for the copy when the copy stops, when you Stop Trusting or when the network goes away.
+
+When you come back to Sova after switching apps, a dropped connection reconnects at once. After 5 minutes or more away, even a connection that looks fine reconnects, and what you see is refreshed.
+
 ## Let your phone in
 
 A browser on the machine Sova runs on, opening Sova's own address, just gets in. Every other browser needs the install's access token once. Your phone doesn't have to see that token: an unlocked browser makes a **pairing code** that the phone trades for its own sign-in.

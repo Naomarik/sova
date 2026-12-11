@@ -12,6 +12,7 @@ import {
   writeJob,
   type JobRecord,
 } from "../pi-config/extensions/subagents/job-store.ts";
+import { REAL_TREE, sliceTree } from "./agent-slices";
 
 /**
  * Keeping what a command left running (§app.background-jobs/keeping), in the chat's own process.
@@ -19,7 +20,8 @@ import {
  * Each `bash` call carries a mark of its own (`SOVA_JOB_CALL`, set at the call's start), inherited by
  * everything the call starts, `setsid` and `nohup` included. When the call returns, however it
  * returns, whatever is still in the chat's cgroup with that call's mark is what it left behind: it is
- * moved, as one job, into a scope of its own in `sova-jobs.slice`, so the chat unit's stop
+ * moved, as one job, into a scope of its own in the agents' jobs leaf (`sova-agents-jobs.slice`), so the chat unit's
+ * stop
  * (`KillMode=mixed`) no longer reaches it. A call still running carries another mark and is never
  * touched. Only a chat its host runs in a systemd unit keeps jobs (`SOVA_JOBS_UNIT_PREFIX`).
  */
@@ -27,7 +29,9 @@ import {
 export const JOB_CALL_ENV = "SOVA_JOB_CALL";
 export const JOBS_UNIT_PREFIX_ENV = "SOVA_JOBS_UNIT_PREFIX";
 export const JOBS_SLICE_ENV = "SOVA_JOBS_SLICE";
-export const JOBS_SLICE = "sova-jobs.slice";
+/** The jobs' slice: the agents' parent's jobs leaf (server/agent-slices.ts), `sova-agents-jobs.slice`; a chat's
+    `SOVA_JOBS_SLICE` names another. */
+export const JOBS_SLICE = REAL_TREE.jobs;
 /** A scope's stop grace (§app.background-jobs/stopping) and its time limit, in µs. */
 const STOP_USEC = 15_000_000;
 const RUNTIME_MAX_USEC = 24 * 3600 * 1_000_000;
@@ -49,10 +53,15 @@ export interface ProcView {
   self: number;
 }
 
+/** The cgroup v2 path in a `/proc/<pid>/cgroup` text (its unified `0::` line), or null. Pure. */
+export const unifiedCgroupPath = (text: string): string | null => {
+  const line = text.split("\n").find((l) => l.startsWith("0::"));
+  return line ? line.slice(3).trim() : null;
+};
+
 const procCgroup = (pid: number | "self"): string | null => {
   try {
-    const line = readFileSync(`/proc/${pid}/cgroup`, "utf8").split("\n").find((l) => l.startsWith("0::"));
-    return line ? line.slice(3).trim() : null;
+    return unifiedCgroupPath(readFileSync(`/proc/${pid}/cgroup`, "utf8"));
   } catch {
     return null;
   }
@@ -302,7 +311,7 @@ export async function captureCall(call: CaptureCall, d: CaptureDeps): Promise<Ca
   const out = outputOf(pids, d.proc);
   const id = nextJobId(store.dir, store.sessionId);
   const unit = `${d.env[JOBS_UNIT_PREFIX_ENV]}${unitPart(store.sessionId)}-${id}.scope`;
-  const r = await d.exec("busctl", startScopeArgv(unit, pids, d.env[JOBS_SLICE_ENV] || JOBS_SLICE, `Sova background job ${id}: ${call.command.slice(0, 120)}`));
+  const r = await d.exec("busctl", startScopeArgv(unit, pids, sliceTree(d.env).jobs, `Sova background job ${id}: ${call.command.slice(0, 120)}`));
   if (r.code !== 0) return { error: r.stderr.trim() || `busctl exited ${r.code}`, line: `[Sova] This command left something running, but it couldn't be kept as a background job (${r.stderr.trim() || "the service manager refused"}). It will end at this chat's next shutdown or reload.` };
   // Stragglers forked between the scan and the move.
   const late = markedPids(call.mark, d.proc);

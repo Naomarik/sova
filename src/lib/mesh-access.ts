@@ -70,6 +70,9 @@ export function withLogin(g: MeshGrant, key: string, on: boolean, allKeys: reado
   return { ...g, logins: [...now].sort() };
 }
 
+/** A change from `before` to `next` turns Sync logins off (the switch, or a preset without it). */
+export const dropsLogins = (before: MeshGrant, next: MeshGrant): boolean => grantCaps(before)["sync.logins"] && !grantCaps(next)["sync.logins"];
+
 /** Whether a login goes to the peer under `g`. */
 export const loginOn = (g: MeshGrant, key: string): boolean => grantCaps(g)["sync.logins"] && (!g.logins || g.logins.includes(key));
 

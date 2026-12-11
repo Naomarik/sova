@@ -3,7 +3,6 @@
 // scratch build with every request answered here (no server, no network), at 390px and 1280px.
 // Chrome or Chromium must be installed (as the tour tests: nothing is downloaded).
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, before, test } from "node:test";
@@ -11,18 +10,15 @@ import type { Browser, BrowserContext, Page } from "playwright-core";
 import type { OwnerHome, OwnerProject } from "../shared/owner";
 import type { AssistantView } from "../shared/project-assistant";
 import { launchTourBrowser } from "./tours/browser";
-import { scratchRoot } from "./test-scratch";
+import { builtApp } from "./built-app.test.helper";
 
-const ROOT = join(import.meta.dirname, "..");
 const TOKEN = "T".repeat(43);
 const ORIGIN = "http://owner.test";
-let dist = "";
+/** This tree's share page, built once for every file that serves it (built-app.test.helper.ts). */
+const dist = await builtApp("share");
 let browser: Browser;
 
 before(async () => {
-  dist = join(scratchRoot("sova-owner-tabs-"), "dist-share");
-  const r = spawnSync(process.execPath.includes("bun") ? "node" : process.execPath, [join(ROOT, "node_modules/vite/bin/vite.js"), "build", "--mode", "share", "--outDir", dist, "--emptyOutDir", "--logLevel", "error"], { cwd: ROOT, encoding: "utf8" });
-  assert.equal(r.status, 0, r.stderr);
   browser = await launchTourBrowser();
 });
 after(async () => {

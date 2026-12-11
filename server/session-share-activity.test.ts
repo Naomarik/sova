@@ -209,3 +209,25 @@ describe("the Shares page's org links (§app.session-share/shares-page)", async 
     );
   });
 });
+
+describe("live share timers (server/share/session-live.ts)", () => {
+  test("the reconcile and sweep run only while a page is open: armed by the first, stopped by the last", async () => {
+    presence.resetViewers();
+    const live = await import("./share/session-live");
+    live.startSessionShareLive();
+    try {
+      assert.equal(live.sessionShareTimersArmed(), false, "no page open: no timer");
+      const a = sock();
+      const b = sock();
+      presence.addViewer(key("r_t1"), asWs(a));
+      assert.equal(live.sessionShareTimersArmed(), true, "the first page arms them");
+      presence.addViewer(key("r_t2"), asWs(b));
+      a.close(1000, "");
+      assert.equal(live.sessionShareTimersArmed(), true, "one page still open");
+      b.close(1000, "");
+      assert.equal(live.sessionShareTimersArmed(), false, "the last page's close stops them");
+    } finally {
+      live.stopSessionShareLive();
+    }
+  });
+});

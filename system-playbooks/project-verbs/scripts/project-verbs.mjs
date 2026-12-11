@@ -45,13 +45,14 @@ export const ORDER = {
   rollback: ["steps", "none"],
   credential: ["name", "kind", "check"],
   requires: ["tests"],
-  merge: ["target", "push", "checks", "install", "land", "request", "reuse", "deleteBranches", "rules", "remote", "squash", "reviewFixes", "review"],
-  mergeCheck: ["id", "label", "run", "timeout", "rerun", "requires", "optional", "needsSelect", "perSelector", "cwd", "env", "report", "rerunTest"],
+  merge: ["target", "push", "checks", "install", "regenerate", "land", "request", "reuse", "deleteBranches", "rules", "remote", "squash", "reviewFixes", "review", "scan"],
+  mergeCheck: ["id", "label", "run", "timeout", "rerun", "requires", "optional", "needsSelect", "perSelector", "cwd", "env", "report", "rerunTest", "leakScan"],
   mergeReport: ["junit", "tap"],
   mergeRule: ["paths", "check", "select", "why"],
   mergeInstall: ["run", "inputs", "timeout"],
+  mergeRegenerate: ["paths", "run", "timeout"],
   release: ["playbook", "tag", "scheme", "channels", "commit", "checks", "quietMin"],
-  releaseCheck: ["id", "label", "run", "timeout", "rerun", "requires"],
+  releaseCheck: ["id", "label", "run", "timeout", "rerun", "requires", "leakScan"],
 };
 /** Maps whose keys are names in declaration order, kept as written. */
 const NAMED_MAPS = new Set(["data", "services", "ports", "env", "targets"]);
@@ -96,6 +97,7 @@ export function canonical(def) {
     d.merge = sortKeys(d.merge, ORDER.merge);
     if (Array.isArray(d.merge.checks)) d.merge.checks = d.merge.checks.map((c) => (isObj(c) ? sortKeys(c, ORDER.mergeCheck) : c));
     if (isObj(d.merge.install)) d.merge.install = sortKeys(d.merge.install, ORDER.mergeInstall);
+    if (isObj(d.merge.regenerate)) d.merge.regenerate = sortKeys(d.merge.regenerate, ORDER.mergeRegenerate);
   }
   if (isObj(d.release)) {
     d.release = sortKeys(d.release, ORDER.release);
@@ -771,7 +773,9 @@ function findSlice(dir, depth = 0) {
   } catch {
     return null;
   }
-  for (const e of ents) if (e.isDirectory() && e.name === "sova-services.slice") return join(dir, e.name);
+  // The project services' leaf: under the agents' parent (server/agent-slices.ts), or the name it had before that
+  // parent (units an earlier server started, still running until they reload).
+  for (const e of ents) if (e.isDirectory() && (e.name === "sova-agents-services.slice" || e.name === "sova-services.slice")) return join(dir, e.name);
   for (const e of ents) {
     if (!e.isDirectory() || !/\.(slice|service)$/.test(e.name)) continue;
     const f = findSlice(join(dir, e.name), depth + 1);
@@ -869,7 +873,7 @@ async function main() {
     const r = ram({ instances: o.instance, units: o.unit, pids: o.pid });
     print(r, (x) =>
       [
-        `project-verbs ram: ${x.slice ?? "no sova-services.slice visible (sandboxed, or nothing ever ran under systemd here)"}`,
+        `project-verbs ram: ${x.slice ?? "no services slice visible (sandboxed, or nothing ever ran under systemd here)"}`,
         ...x.rows.map((row) => `  ${row.unit}: ${mib(row.current)} now${row.peak !== null ? `, peak ${mib(row.peak)}` : ""} (${row.source})`),
         `  total now: ${mib(x.total)}`,
       ].join("\n"),

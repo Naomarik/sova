@@ -50,8 +50,18 @@ export const BAR_ANSWERS: Record<DecisionAction, boolean> = {
   allow: true,
   "send-back": true,
   "ask-thread": true,
+  "check-again": true,
   remove: false,
 };
+
+/** Check Again's title, on every button that offers it (§design.copy-deck/merge-queue). */
+export const checkAgainTitle = (branch: string): string => `Put ${branch} back in line as it is: counts one try`;
+
+/** "Checking again · try 2 of 3": the try its run counts if it fails, from the entry's tries (§chat.merge-queue/card-states). */
+export function checkingAgainWords(tries?: { used: number; max: number } | null): string {
+  const of = tries?.max ?? 3;
+  return `Checking again · try ${Math.min((tries?.used ?? 0) + 1, of)} of ${of}`;
+}
 
 /** The title a waiting entry is known by: the decision's own words ("A fix needs your OK"), else its state's. */
 export const waitingTitle = (e: AnswerFacts & Pick<MergeEntry, "position">): string => {
@@ -78,6 +88,8 @@ export function answerAria(a: DecisionAction, branch: string): string {
       return `Send ${branch} back to its chat`;
     case "ask-thread":
       return `Ask the merge thread about ${branch}`;
+    case "check-again":
+      return `Check ${branch} again as it is`;
   }
 }
 
@@ -110,6 +122,8 @@ export function answerConfirm(a: DecisionAction, e: AnswerFacts & Pick<MergeEntr
       return { title: `Ask the merge thread about ${b}?`, line: "The merge thread gets the places the names were found. Nothing is pushed meanwhile.", confirm };
     case "remove":
       return { title: `Remove ${b} from the merge queue?`, line: "Its branch, folder, commits and drafts stay.", confirm };
+    case "check-again":
+      return { title: `Check ${b} again at ${at}?`, line: "Its chat found nothing to fix. It goes to the front of the line as it is and every check runs afresh. Its run counts one try; failing the same way again stops it.", confirm };
   }
 }
 
@@ -137,7 +151,8 @@ export function standsNow(after: Pick<MergeEntry, "state"> & Partial<Pick<MergeE
 /** The words once an answer went through, from the entry the queue answered with: a Land back in line reads "Queued
  *  feat/x · 2nd in line"; one its chat must fix first, "Approved feat/x · waiting for a fix: …". No entry: the answer
  *  alone. */
-export function answerDone(a: DecisionAction, branch: string, after?: (Pick<MergeEntry, "state"> & Partial<Pick<MergeEntry, "position" | "standing" | "reason">>) | null): string {
+export function answerDone(a: DecisionAction, branch: string, after?: (Pick<MergeEntry, "state"> & Partial<Pick<MergeEntry, "position" | "standing" | "reason" | "tries">>) | null): string {
+  if (a === "check-again") return after ? `${branch} · ${checkingAgainWords(after.tries)} · ${standsNow(after)}.` : `${branch} · ${checkingAgainWords()}.`;
   if (a === "remove") return `Removed ${branch} from the merge queue.`;
   if (a === "allow") return "Marked fine for this project. The push goes on.";
   if (a === "send-back") return "Sent back: its chat removes them.";

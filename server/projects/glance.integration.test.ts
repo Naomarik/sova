@@ -107,7 +107,10 @@ test("the glance: shape, Ready from the served queue's kept view, null for the u
   assert.equal(s.queue?.ready, 1, "the served queue's Ready list: feat/ready");
   assert.equal(s.queue?.inLine, 0);
   assert.deepEqual([s.slots?.running, s.slots?.cap, s.slots?.usable, s.slots?.runningPlaces, s.slots?.stopped], [0, 4, 16, 0, 0], "a project file, no copies: 0 of the default 4, every slot a place");
-  assert.equal(typeof s.slots?.free, "number", "this host has a list of listening ports, read through the real path");
+  // The host's listening ports are read only where the kernel keeps a table of them (Linux); elsewhere (macOS) the read
+  // spawns nothing for them, so how many places are free is unknown (§app.projects/home-glance).
+  if (process.platform === "linux") assert.equal(typeof s.slots?.free, "number", "this host has a list of listening ports, read through the real path");
+  else assert.equal(s.slots?.free, null, "no table of listening ports to read, and nothing spawned for one: free is unknown");
   assert.equal(s.merge, "served");
   assert.deepEqual([p.merge, p.queue], ["unserved", null], "the queue doesn't serve the plain repo: —");
   assert.equal(p.slots, null, "no project file: no slots");

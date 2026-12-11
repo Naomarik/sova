@@ -1,0 +1,157 @@
+{
+ "verb": {
+  "type": "string",
+  "enum": [
+   "create",
+   "up",
+   "down",
+   "apply",
+   "status",
+   "logs",
+   "reset",
+   "teardown",
+   "doctor",
+   "conform",
+   "test",
+   "revoke",
+   "deploy.status",
+   "deploy.logs",
+   "deploy.check",
+   "merge.status",
+   "merge.logs",
+   "merge.live",
+   "merge.events",
+   "merge.history",
+   "merge.try",
+   "merge.stop-try",
+   "merge.respond",
+   "release.status",
+   "release.logs"
+  ],
+  "description": "The verb."
+ },
+ "project": {
+  "type": "string",
+  "description": "An absolute path inside the project (default: this session's)."
+ },
+ "instance": {
+  "type": "string",
+  "description": "An instance id (from status)."
+ },
+ "checkout": {
+  "type": "string",
+  "description": "create/up: an existing worktree (absolute path) to run as an instance."
+ },
+ "branch": {
+  "type": "string",
+  "description": "create/up: a branch; Sova adds a worktree for it (new branches start at `from`). merge.try: the branch to dry-run (default your own)."
+ },
+ "from": {
+  "type": "string",
+  "description": "create/up with a new branch: its start commit (default the main checkout's HEAD)."
+ },
+ "services": {
+  "type": "array",
+  "items": {
+   "type": "string"
+  },
+  "description": "up/down/apply/logs: only these services."
+ },
+ "restart": {
+  "type": "boolean",
+  "description": "apply: restart instead of each service's reload."
+ },
+ "lines": {
+  "type": "integer",
+  "minimum": 1,
+  "maximum": 500,
+  "description": "logs: how many lines (default 100)."
+ },
+ "keep_data": {
+  "type": "boolean",
+  "description": "teardown: keep the data resources."
+ },
+ "resources": {
+  "type": "array",
+  "items": {
+   "type": "string"
+  },
+  "description": "reset: only these data resources."
+ },
+ "ref": {
+  "type": "string",
+  "description": "conform: the branch or commit to prove (default the main checkout's HEAD)."
+ },
+ "select": {
+  "type": "array",
+  "items": {
+   "type": "string"
+  },
+  "maxItems": 50,
+  "description": "test: selectors appended to the project's test command (files, namespaces, test names); none runs the whole suite."
+ },
+ "endpoint": {
+  "type": "string"
+ },
+ "link": {
+  "type": "string"
+ },
+ "target": {
+  "type": "string"
+ },
+ "commit": {
+  "type": "string"
+ },
+ "deploy": {
+  "type": "string"
+ },
+ "release": {
+  "type": "string"
+ },
+ "entry": {
+  "type": "string"
+ },
+ "run": {
+  "type": "string"
+ },
+ "before": {
+  "type": "integer",
+  "minimum": 1,
+  "description": "merge.events: only events older than this seq (page back: the previous page's last seq)."
+ },
+ "since": {
+  "type": "string",
+  "description": "merge.history: the period's start, an ISO date (2026-12-01) or date-time (default 30 days before until)."
+ },
+ "until": {
+  "type": "string",
+  "description": "merge.history: the period's end, an ISO date or date-time, not included (default now)."
+ },
+ "step": {
+  "type": "string"
+ },
+ "checks": {
+  "type": "array",
+  "items": {
+   "type": "string"
+  }
+ },
+ "answer": {
+  "type": "string"
+ },
+ "request": {
+  "type": "string"
+ },
+ "drafts": {
+  "type": "boolean"
+ },
+ "choices": {
+  "type": "array",
+  "items": {
+   "type": "string"
+  }
+ },
+ "text": {
+  "type": "string"
+ }
+}

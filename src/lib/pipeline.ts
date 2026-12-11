@@ -5,6 +5,7 @@
 import type { MergeEntry, MergeEvent, MergeRun, MergeThreadInfo, RunStep, RunVerdict } from "../../shared/merge-queue";
 import type { MergeQueueHealth } from "../../shared/merge-queue-health";
 import type { SetupChange, SetupCheck, SetupMap } from "../../shared/merge-queue-setup-map";
+import type { ScanLevel, ScanSetting } from "../../shared/merge-queue-settings";
 import type { ReleaseRecord, ReleaseStep } from "../../shared/release";
 import { duration } from "./format";
 
@@ -101,17 +102,26 @@ function checkChip(m: SetupMap, c: SetupCheck, health: MergeQueueHealth | null |
 }
 
 /** The merge queue's pipeline, stage by stage, from its setup. */
-export function queueStages(m: SetupMap, health?: MergeQueueHealth | null): Stage[] {
+/** The scan level the overview draws: this computer's override when one is set, else the definition's (`merge.scan`),
+    else names and secrets. `here`: the setup map answer's reading on this computer (SetupMapAnswer.scanHere). */
+export function scanLevelOf(m: Pick<SetupMap, "scan">, here?: Pick<ScanSetting, "effective" | "from"> | null): ScanLevel {
+  return here?.from === "computer" ? here.effective : (m.scan ?? "names-and-secrets");
+}
+
+/** `scan`: the scan level in force (scanLevelOf); off leaves the scan's stage out, secrets only words it for secrets. */
+export function queueStages(m: SetupMap, health?: MergeQueueHealth | null, scan: ScanLevel = scanLevelOf(m)): Stage[] {
   const target = m.target ?? "main";
   const out: Stage[] = [];
   out.push({
     id: "approve",
     name: "Approved",
     line: "You press Land, or type “land it” in the branch’s chat. The approval pins that commit and its spec drafts.",
-    rule: "Only your Land, or your own words in the branch’s chat, puts a branch in line. Branches land one at a time, in the order approved.",
+    rule: "Only your Land, or your own words in the branch’s chat, puts a branch in line. Branches land one at a time, in the order approved. One that needs a fix lets the others pass while its chat fixes it; one landed in strict order holds everything approved after it until it lands or you remove it.",
     facts: [
       { label: "Trigger", value: "Your Land on a finished branch." },
       { label: "In line", value: "One branch at a time, oldest approval first." },
+      { label: "Order", value: "Let others pass (Land), or strict order (Land in Strict Order): nothing approved after it starts until it lands or you remove it." },
+      { label: "Several at once", value: "One go-ahead in a chat may queue several of its branches, in order or in any order, all or none." },
       { label: "Covers", value: "The fixes its chat makes for the queue’s requests, once the merge thread checks each." },
     ],
   });
@@ -137,6 +147,7 @@ export function queueStages(m: SetupMap, health?: MergeQueueHealth | null): Stag
     facts: [
       { label: "If it conflicts", value: "The merge thread judges it. A change of behaviour goes back to the branch’s chat or waits for you." },
       { label: "Spec drafts", value: "Made official in the copy before any check runs." },
+      ...(m.regenerate ? [{ label: "Generated files", value: `A conflict only in ${m.regenerate.paths.join(", ")} settles itself: ${target}’s side is taken, then ${m.regenerate.run} rebuilds them after setup and the install.` }] : []),
     ],
   });
   if (m.checksFrom === "none" || m.checksFrom === "unset") {
@@ -213,16 +224,17 @@ export function queueStages(m: SetupMap, health?: MergeQueueHealth | null): Stag
       { label: "If main moved", value: "The run starts again on the newest main; the run records why." },
     ],
   });
-  if (m.push.on) {
-    const names = m.push.names;
+  // Off: the scan's stage is simply absent (no Skipped row). Secrets only: no names are matched or waited for.
+  if (m.push.on && scan !== "off") {
+    const names = scan === "secrets-only" ? null : m.push.names;
     out.push({
       id: "names",
       name: "Private names and secrets",
-      line: "Before the push, the landing is scanned for the private names you listed and for secrets. A hit stops here and shows where.",
+      line: names ? "Before the push, the landing is scanned for the private names you listed and for secrets. A hit stops here and shows where." : "Before the push, the landing is scanned for secrets. A hit stops here and shows where.",
       rule: "Nothing private leaves this computer. A hit fails this step and shows each match; you ask the merge thread, send the branch back, or allow that match for this project.",
       facts: [
-        { label: "Names", value: names === "none" ? "You said there are no private names." : names === "answered" ? "Your list of private names." : "Not answered yet: the merge thread asks you before the first push." },
-        { label: "Secrets", value: "Keys and tokens, always." },
+        { label: "Names", value: !names ? "Not matched: this project scans for secrets only." : names === "none" ? "You said there are no private names." : names === "answered" ? "Your list of private names." : "Not answered yet: the merge thread asks you before the first push." },
+        { label: "Secrets", value: "Keys and tokens." },
         { label: "On a hit", value: "Ask the Merge Thread, Send Back, or Allow." },
       ],
       ...(names === "unanswered" ? { warn: "Private names aren’t answered yet: the first push waits for you." } : {}),
@@ -396,7 +408,8 @@ export function eventTitle(e: QueueEvent): string {
     case "review":
       return e.what === "kit-changed" ? "This branch changed its own review" : e.what === "fixed" ? "Reviewer fixed it" : e.what === "verdict" ? "Review verdict" : "Review started";
     case "note":
-      return "Note";
+      // A chat's reorder of its own waiting branches (strict order a8): its why says who moved what.
+      return e.note === "reordered" ? "Reordered" : "Note";
     default:
       return String((e as { kind: string }).kind).replace(/-/g, " ").replace(/^./, (c) => c.toUpperCase());
   }

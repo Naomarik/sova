@@ -162,14 +162,40 @@ export async function mergedByContent(git: GitRunner, cwd: string, commonDir: st
 
 export const resetContentMerges = (): void => contentCache.clear();
 
+/** Tests: what besideGone's reads did: `listings` parent folders read, and `names` folder names handled — joined and
+    sorted by a pass (once for all the gone worktrees of a folder, not once per worktree), and each sibling a gone
+    worktree's scan looks at (a scan that walks the whole folder per worktree counts them all). */
+export const goneListingWork = { listings: 0, names: 0 };
+
+/** A parent folder's subfolders, as full paths, sorted: one read for all the gone worktrees a pass reads there. Throws
+    when the parent can't be read (it is gone too). */
+export function siblingFolders(parent: string): string[] {
+  goneListingWork.listings++;
+  const names = readdirSync(parent, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name);
+  goneListingWork.names += names.length;
+  return names.map((name) => join(parent, name)).sort();
+}
+
 /** What a gone folder's work came to: merged, empty (no commit of its own), unmerged (git has its
     branch, with commits the main branch lacks), or unknown (null). */
 export type GoneState = "merged" | "empty" | "unmerged" | null;
 
+/** One pass over many gone worktrees (merge-readiness's gone stamp): a parent folder's siblings and whether a folder is
+    there, each read once for the pass. */
+export interface GonePass {
+  siblings(parent: string): readonly string[];
+  there(dir: string): boolean;
+}
+
+/** A read of one gone worktree, sharing nothing. */
+const alone: GonePass = { siblings: siblingFolders, there: (dir) => existsSync(dir) };
+
 /** Folders beside a gone worktree that may be in its repository: the main checkout the `worktree`
     tool's layout names (`<parent>/.worktrees/<repo>-<name>` → `<parent>/<repo>`), then a few
-    sibling folders (other worktrees of the same repository, as a rule). Checked by git, never trusted. */
-export function besideGone(path: string, max = 4): string[] {
+    sibling folders (other worktrees of the same repository, as a rule). Checked by git, never trusted.
+    `pass`: a pass reading many gone worktrees keeps what they share (a parent's siblings, a
+    folder's presence), so a folder's names are joined and sorted once, not once per worktree. */
+export function besideGone(path: string, max = 4, pass: GonePass = alone): string[] {
   const parent = dirname(path);
   const out: string[] = [];
   if (basename(parent) === ".worktrees") {
@@ -177,12 +203,18 @@ export function besideGone(path: string, max = 4): string[] {
     for (let i = parts.length - 1; i > 0; i--) out.push(join(dirname(parent), parts.slice(0, i).join("-")));
   }
   try {
-    const siblings = readdirSync(parent, { withFileTypes: true }).filter((d) => d.isDirectory() && join(parent, d.name) !== path).map((d) => join(parent, d.name)).sort();
-    out.push(...siblings.slice(0, max));
+    // The first `max` others, from a list the pass sorted once: the scan stops there, it never sorts or copies the folder.
+    let taken = 0;
+    for (const sibling of pass.siblings(parent)) {
+      goneListingWork.names++;
+      if (sibling === path) continue;
+      out.push(sibling);
+      if (++taken === max) break;
+    }
   } catch {
     // the parent is gone too
   }
-  return out.filter((d) => existsSync(d));
+  return out.filter((d) => pass.there(d));
 }
 
 /** Known answers barely move (a branch in master stays there); an unknown one is asked again sooner. */

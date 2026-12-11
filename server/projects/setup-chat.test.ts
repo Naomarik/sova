@@ -1,12 +1,15 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { MergeRun, MergeTrial } from "../../shared/merge-queue";
-import { proposalOf, setupContext, setupTitle, trialView, type SetupBranchRead } from "./setup-chat";
+import { openingOf, proposalOf, SETUP_FROM, SETUP_KICKOFF, setupContext, setupNoteText, setupRereadLine, setupTitle, setupWorktreeParagraph, startsAtOnce, trialView, type SetupBranchRead, type SetupFrom } from "./setup-chat";
+import { parseSetupStart, setupStartLine, SETUP_PLACE } from "../../shared/setup-start";
+import { playbookDirsIn, playbookTurnText } from "../../shared/playbooks";
+import { codingWorktreeParagraph } from "../project-overseer";
 import { FOLDED_PLAYBOOKS, onboardRunMode, resolvePlaybookId, SETUP_MODE, SETUP_PLAYBOOK_ID } from "./onboard";
 import { playbookRunMode } from "../project-coding-mode";
 import type { ProjectCodingMode } from "../../shared/project-overseer";
 
-describe("the Setup chat's first message", () => {
+describe("the Setup chat's hidden note", () => {
   const base = { name: "Rakiba", root: "/w/rakiba", target: "main", served: false, releaseSteps: [], history: [] };
 
   test("a project with nothing set up: the four headings, no drawing asked", () => {
@@ -17,7 +20,7 @@ describe("the Setup chat's first message", () => {
     assert.doesNotMatch(t, /drawing/);
   });
 
-  test("a project set up: its pipeline sections verbatim, its release steps, a drawing first; earlier chats newest first", () => {
+  test("a project set up: its pipeline sections verbatim, its release steps, never a drawing asked; earlier chats newest first", () => {
     const t = setupContext({
       ...base,
       served: true,
@@ -32,7 +35,7 @@ describe("the Setup chat's first message", () => {
     assert.match(t, /"checks": "none"/);
     assert.doesNotMatch(t, /"open"/, "only the pipeline sections");
     assert.match(t, /Release playbook steps \(\.sova\/playbooks\/release\): tag, publish/);
-    assert.match(t, /Summarise this setup as a drawing/);
+    assert.doesNotMatch(t, /drawing/, "drawn only when the user asks (§app.project-setup/drawing)");
     assert.ok(t.indexOf("/s/b.jsonl") < t.indexOf("/s/a.jsonl"));
     assert.match(t, /closed by Start Fresh 4, branch setup\/x/);
     assert.match(t, /add a deploy to the VPS/);
@@ -58,10 +61,97 @@ describe("the Setup chat's first message", () => {
     assert.equal(SETUP_MODE.mode, "normal");
   });
 
+  test("the note names the playbook, never inlines it: its folder read back as a sent playbook's, the order to read it, then the facts", () => {
+    const dir = "/opt/sova/system-playbooks/project-setup";
+    const t = setupNoteText({ title: "Project setup", dir }, { ...base, projectId: "p_1", definition: null, from: "releases", opens: "at-once", worktree: { branch: "setup/a", target: "main" } });
+    assert.deepEqual(playbookDirsIn(t), [dir], "the project verbs tool and the folder check read it as before");
+    assert.ok(t.startsWith(playbookTurnText({ title: "Project setup", dir, body: "" }, "").trimEnd()), "the same two head lines");
+    assert.match(t, new RegExp(`Read ${dir}/PLAYBOOK\\.md now and follow it`));
+    assert.ok(t.indexOf("\n---\n") < t.indexOf("## This project"), "the facts after the separator");
+    assert.match(t, /- Project id: p_1/);
+    assert.ok(t.includes(setupWorktreeParagraph({ branch: "setup/a", target: "main" })), "the worktree paragraph, out of view");
+    assert.match(t, /## How this chat opens\nSova sent the first message/);
+  });
+
+  test("the worktree paragraph is every coding chat's, verbatim", () => {
+    const w = { branch: "setup/a", target: "main" };
+    assert.equal(setupWorktreeParagraph(w), codingWorktreeParagraph(w));
+  });
+
+  test("a quiet chat is told to wait for the user; a start at once, to start from Sova's message", () => {
+    assert.match(setupContext({ ...base, definition: null, opens: "quiet" }), /Do nothing until they write/);
+    assert.doesNotMatch(setupContext({ ...base, definition: null }), /## How this chat opens/, "said only when known");
+  });
+
+  test("it starts at once exactly when the part the user came from isn't set up, nothing is, or a note says what to do", () => {
+    const parts = { merge: { checks: "none" }, release: { playbook: "r" }, deploy: { targets: {} } } as const;
+    const partOf: Record<SetupFrom, keyof typeof parts> = { "merge-queue": "merge", settings: "merge", releases: "release", deploy: "deploy" };
+    // Every subset of parts set up, every place (or none), with and without a note.
+    for (let mask = 0; mask < 8; mask++) {
+      const keys = (Object.keys(parts) as (keyof typeof parts)[]).filter((_, i) => mask & (1 << i));
+      const served = keys.includes("merge");
+      const definition = keys.length ? Object.fromEntries(keys.map((k) => [k, parts[k]])) : null;
+      for (const from of [undefined, ...SETUP_FROM]) {
+        for (const why of [undefined, "add a VPS deploy"]) {
+          const got = startsAtOnce({ definition, served, ...(from ? { from } : {}), ...(why ? { why } : {}) });
+          const unsetHere = !!from && !keys.includes(partOf[from]);
+          const want = unsetHere ? SETUP_KICKOFF[partOf[from!]] : !keys.length ? SETUP_KICKOFF.all : why ?? null;
+          assert.equal(got, want, `set up: [${keys}] from ${from} why ${why}`);
+        }
+      }
+    }
+  });
+
   test("its title, and the folded playbooks open it", () => {
     assert.equal(setupTitle("/w/rakibadesigns", "Rakiba"), "Setup · rakibadesigns");
     for (const id of FOLDED_PLAYBOOKS) assert.equal(resolvePlaybookId(id), SETUP_PLAYBOOK_ID);
     assert.equal(resolvePlaybookId("project-verbs"), "project-verbs");
+  });
+});
+
+describe("the opening line (shared/setup-start.ts)", () => {
+  const dir = "/opt/sova/system-playbooks/project-setup";
+  const facts = { name: "R", root: "/w/r", target: "main", served: false, releaseSteps: [], history: [], definition: null };
+
+  test("the hidden note and an older chat's whole first message read as the same line, by place; nothing else does", () => {
+    for (const from of [undefined, ...SETUP_FROM]) {
+      const note = setupNoteText({ title: "Project setup", dir }, { ...facts, projectId: "p_9", ...(from ? { from } : {}) });
+      const older = `${playbookTurnText({ title: "Project setup", dir, body: "# Project setup\n\n## This project is long\n" }, "")}\n---\n\n${setupContext({ ...facts, ...(from ? { from } : {}) })}\n`;
+      const line = from ? `Setup chat started from ${SETUP_PLACE[from]}` : "Setup chat started";
+      assert.equal(setupStartLine(from ?? null), line);
+      assert.deepEqual(parseSetupStart(note), { line, projectId: "p_9" }, `note from ${from}`);
+      assert.deepEqual(parseSetupStart(older), { line, projectId: null }, `older from ${from}`);
+    }
+    // A chat started before the Deploy tab was named so: its words were "the deploy panel".
+    const legacy = `${playbookTurnText({ title: "Project setup", dir, body: "# b\n" }, "")}\n---\n\n## This project\n- Name: R\n\nThey came from the deploy panel: start with deploys.\n`;
+    assert.equal(parseSetupStart(legacy)?.line, "Setup chat started from the Deploy tab");
+    // Another playbook with the same facts' heading, the setup head with no facts, plain words: none is a Setup chat's.
+    assert.equal(parseSetupStart(`${playbookTurnText({ title: "Release", dir: "/opt/sova/playbooks/release", body: "x" }, "")}\n---\n\n${setupContext(facts)}`), null);
+    assert.equal(parseSetupStart(playbookTurnText({ title: "Project setup", dir, body: "x" }, "")), null);
+    assert.equal(parseSetupStart("## This project\nhi"), null);
+    assert.equal(parseSetupStart(""), null);
+  });
+});
+
+describe("the opening's facts", () => {
+  test("each part as the target has it; health only when the digest has a line", () => {
+    const definition = { merge: { checks: [{ id: "unit", label: "Unit tests", run: ["t"] }, { id: "lint", run: ["l"] }] }, release: { playbook: "r" }, deploy: { targets: { site: {}, api: {} } } };
+    assert.deepEqual(openingOf({ name: "Shop", definition: { ...definition, merge: { ...definition.merge, review: ".sova/playbook-config/review" }, release: { playbook: "r", scheme: "semver" } }, served: true, target: "master", releaseSteps: ["a", "b", "c"] }, { line: "Last 30 days: 3 landed." }), {
+      project: "Shop",
+      merge: { target: "master", checks: ["Unit tests", "lint"], review: true },
+      release: { steps: 3, scheme: "semver" },
+      deploy: { targets: ["site", "api"] },
+      health: { line: "Last 30 days: 3 landed." },
+    });
+    assert.deepEqual(openingOf({ name: "Shop", definition: null, served: false, target: "main", releaseSteps: [] }, null), { project: "Shop", merge: null, release: null, deploy: null });
+    assert.deepEqual(openingOf({ name: "Shop", definition: { merge: { checks: "none" } }, served: true, target: "main", releaseSteps: [] }, null).merge, { target: "main", checks: [], review: false }, "no checks declared");
+  });
+
+  test("the reread line names the manual and the project's own notes", () => {
+    const l = setupRereadLine("/opt/sova/system-playbooks/project-setup", "/w/r");
+    assert.match(l, /\/opt\/sova\/system-playbooks\/project-setup\/PLAYBOOK\.md again/);
+    assert.match(l, /\/w\/r\/\.sova\/playbook-config\/project-setup\/PLAYBOOK\.md/);
+    assert.match(l, /before your next change/);
   });
 });
 

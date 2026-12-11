@@ -3,7 +3,8 @@
 ## §chat.session-fork/from-reply — Fork from an assistant reply
 
 A delivered assistant reply offers **Fork from here** as the fourth action after Copy, Share,
-and Regenerate. It uses the existing hover, keyboard-focus and touch-reveal action strip, with
+and Regenerate, except in a chat on an Antigravity model, which offers no fork
+(§app.antigravity-provider/lifetime). It uses the existing hover, keyboard-focus and touch-reveal action strip, with
 an accessible name and a branch icon. User-message actions are unchanged.
 
 Fork from here opens a new ordinary web-owned session containing the conversation through the
@@ -25,7 +26,8 @@ schedules do not become executable state in the fork; historical messages descri
 remain readable.
 
 The action keeps a visible reason while unavailable, including an in-flight fork, a running
-source turn or compaction, or an unsupported source. Creation failures stay on the selected
+source turn or compaction, or an unsupported source. The server refuses a fork of a chat on an
+Antigravity model (400, §app.antigravity-provider/lifetime) before it writes anything. Creation failures stay on the selected
 reply and are announced. A successful action opens the fork on the same host as the source.
 A newly streaming reply has no action until a canonical persisted reply is available.
 

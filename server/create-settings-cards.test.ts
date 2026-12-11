@@ -434,7 +434,8 @@ describe("a Sova-wide card", () => {
       let quota = "infinity";
       const exec = async (_file: string, args: string[]) => {
         const [verb, ...rest] = args.slice(1);
-        if (verb === "show") return { code: 0, stdout: rest[0] === "--property=Version" ? "Version=258\n" : `CPUWeight=20\nCPUQuotaPerSecUSec=${quota}\n`, stderr: "" };
+        // The checks' slice already holds its weight and no agents are held back: only sova.slice's quota is set here.
+        if (verb === "show") return { code: 0, stdout: rest[0] === "--property=Version" ? "Version=258\n" : rest[0] === "sova-checks.slice" ? "CPUWeight=400\n" : rest[0] !== "sova.slice" ? "CPUWeight=100\nCPUQuotaPerSecUSec=infinity\n" : `CPUWeight=20\nCPUQuotaPerSecUSec=${quota}\n`, stderr: "" };
         sets.push(rest);
         const q = rest.find((a) => a.startsWith("CPUQuota="))!.slice("CPUQuota=".length);
         quota = q === "" ? "infinity" : `${Number(q.replace("%", "")) / 100}s`;
@@ -676,7 +677,7 @@ test("a project overseer's chat keeps its own sova_settings; only a plain chat i
   assert.ok(!declared(false, false).includes("sova_settings"), "a special kind: its own tool of that name must keep answering");
   assert.ok(!declared(true, false).includes("sova_settings"), "a powers profile");
   const handle = readFileSync(join(import.meta.dirname, "chat-handle.ts"), "utf8");
-  assert.match(handle, /servedToolsFor\(chatId, sessionId, known, kind === "powers", kind === null\)/, "every kind goes through this one call");
+  assert.match(handle, /servedToolsFor\(chatId, sessionId, known, kind === "powers", kind === null, web\)/, "every kind goes through this one call");
 });
 
 test("what stays on its own screen is refused by name, saying where, in either shape of edit", async () => {

@@ -1,9 +1,12 @@
 import { retirementViewOf } from "../worktree-retire-view";
+import { agentCpu } from "../agent-cpu";
+import type { AgentCpuHold } from "../../shared/agent-cpu";
 import { pendingWhileOff, viewWhileOff } from "../cleanup-switch";
 import { queueQuietWork } from "./card-port";
 import { copyShapeOf } from "./copy";
 import { hostProblem } from "./host-sendback";
-import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { heldLine, HOLDING_STATES, isStrict, mayStart, permuteSlots, rankOf, strictBarrier, strictPlan, waitsForWords } from "./strict";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { dirname, join } from "node:path";
 import {
@@ -15,12 +18,14 @@ import {
   type LandingQueueCut,
   type MergeAnswer,
   type MergeApproval,
+  type MergeLandSet,
   type MergeChatAnswer,
   type MergeReviewRecord,
   type MergeChatRequest,
   type MergeRequestKind,
   type MergeStanding,
   MERGE_TRIES,
+  checkAgainOffered,
   type MergeDecision,
   type MergeEntry,
   type MergeNote,
@@ -57,25 +62,34 @@ import {
 import { historyWords } from "./history";
 import { mergedTree, planOf, reuseOf, settingsOf, toolsOf, toolVersion, treeShapes, withLatePicks, type PlanFacts } from "./plan";
 import { planRulesFor } from "./rules";
+import { regenerableBetween } from "./regenerate";
 import { kitChangedBy, kitHashAt } from "./review-kit";
 import { squashes } from "./run";
 import { countRestart, decisionAnsweredEvent, noticeEvent, pauseEvent, restartCauseOf, runEndedEvent, stepEnded, stepEvent } from "./activity";
 import { HOOK_TIMEOUT_MAX, parseDefinition, type ProjectDef, remoteOf } from "../../shared/project-contract";
 import type { ChecksOf, EstimateRun, RunInput, RunMerge, RunOutcome, ThreadEvent, WakeThread } from "./contract";
-import { branchTips, countBetween, type Git, isAncestor, ownCommitsPast, realGit, revParse, statusArgs, worktreesNow, worktreesOf } from "./guard";
+import { branchRows, branchTips, type BranchRow, type Git, isAncestor, ownCommitsPast, realGit, revParse, statusArgs, type Worktree, worktreesNow, worktreesOf } from "./guard";
 import { type BranchLeft, branchLanded, branchLeft, type LandingRecords, NO_LANDINGS, registerQueueReading } from "../nothing-left";
-import type { GitRunner } from "../worktrees";
+import { gitRefsStamp, type GitRunner } from "../worktrees";
 import { canLand, checkoutOf, dirtyWhy, firstParents, landTip, pushTip } from "./land";
-import { recordLandedDrafts } from "./landed-drafts";
+import { copyDraftForRun, recordLandedDrafts } from "./landed-drafts";
+import { ownDrafts } from "../../pi-config/extensions/worktrees/own-drafts.ts";
+import { type GitEnvRun, type SetAside, setAsideDrafts } from "../../pi-config/extensions/worktrees/set-aside.ts";
+import { editedOldDrafts } from "./drafts-out";
+import { settleDraftsSoon } from "../settle-drafts";
 import { allowedKeys, allowFileOf, allowMatches, factsOf, hitLines, namesListEmpty, openHits, scanPlanned } from "./names-step";
 import { scanPublication, thingsThatLook } from "./publish-scan";
+import { scanLevelOf, scanSetting, scans, scansNames, writeScanOverride } from "./scan-level";
+import type { ScanLevel } from "../../shared/merge-queue-settings";
 import { type MergeNoticeKind, nothingToLandWords } from "./notices";
 import { sanityCheck } from "./conflicts";
-import { cleanChoices, fingerprintOf, isRuling, resolveVerdict, RULING_TEXT_MAX, RULING_WAIT_MS, type Ruling, sendBackText } from "./rulings";
+import { cleanChoices, fingerprintOf, isRuling, mergeDraftsLine, resolveVerdict, RULING_TEXT_MAX, RULING_WAIT_MS, type Ruling, sendBackText } from "./rulings";
 import { estimateFromRuns } from "./estimate";
 import { afterRun, cleanFor, cleanInfo, dropAsk } from "./clean-run";
 import { FlakyStore } from "./flaky";
 import { healthOf, historyPage } from "./health";
+import { DIGEST_LOOKBACK_DAYS, mergeDigest } from "./digest";
+import { DIGEST_DAYS, digestHealth, type MergeDigest, type MergeHealth } from "../../shared/merge-digest";
 import type { MergeHistoryPage, MergeQueueHealth } from "../../shared/merge-queue-health";
 import { deliverReview } from "./review-step";
 import { applyReviewEvent, openReview, reportText, reviewerFixText, reviewNoteText, reviewRecord, type ReviewEvent } from "./review-record";
@@ -126,6 +140,11 @@ export const PUSH_WAITS_NEXT_LANDING = "not pushed yet: goes out with the next l
 export const PUSH_HELD_NAMES = "push held: private names not set up yet";
 /** How long the merge thread's hold (merge.hold) lasts unless it is set again or cleared. */
 export const HOLD_MS = 5 * 60_000;
+/** A line held this long by a strict entry out of line, with branches waiting: the user is told, once (q3). */
+export const HELD_NOTICE_MS = 20 * 60_000;
+/** The held line's one notice. */
+export const heldNoticeWords = (branch: string, waiting: number, mins: number, waitsFor: string): string =>
+  `${branch} has held ${waiting} branch${waiting === 1 ? "" : "es"} in strict order for ${mins} min (${waitsFor}). They start once it lands, or Remove it from the queue to let them go on.`;
 
 /**
  * Branches Sova cuts for its own work, never yours to land, by their exact shape: a conformance run's two scratch copies
@@ -193,6 +212,9 @@ export function inLineOfEntries(entries: readonly Pick<MergeEntry, "state" | "re
 const REMOVABLE: readonly string[] = ["needs-user", "drafts-changed", "behaviour-differs", "unattributed", "review-flagged", "conflict"];
 /** The states a chat's answer is taken in: back with it, its drafts changed, or in line (a fix then waits for the run). */
 const ANSWERABLE: readonly string[] = ["with-chat", "queued", "checking"];
+/** Requests that continue the work of the request before them (a held return, a decision's held note, the thread's
+ *  other approach after a Can't): a commit made for that work is the queue's (queue.ts workStarted). */
+const FOLLOW_UPS: readonly MergeRequestKind[] = ["blocked", "decision", "other-approach"];
 /** How often entries with their chats are looked at again (a block gone, a thread back). */
 export const FIX_RECHECK_MS = 60_000;
 /** A fix the merge thread was told of but hasn't ruled on is handed to it again after this long. */
@@ -218,6 +240,21 @@ export class MergeFailure extends Error {
   }
 }
 
+/** A Ready row's facts that one branch head and one target head fix for good (§app.merge-queue/view). */
+interface RowFacts {
+  /** The branch head these facts are for (the pair's other half is the target head that keyed them). */
+  commit: string;
+  /** The branch's commits the target doesn't have. */
+  ahead: number;
+  /** The head's subject reads as a temporary commit ("TEMP …"), which keeps its row off the list unless the row is
+   *  drafts alone. */
+  temp: boolean;
+  /** Its committer date (ISO 8601), or "" when git couldn't say. */
+  headAt: string;
+  /** The size of `target...head`, or nothing when git couldn't say; absent until a row passing the filters needs it. */
+  lines?: { added?: number; removed?: number };
+}
+
 export interface QueueDeps {
   /** The records' folder (`<state>/merge-queue`). */
   base: string;
@@ -233,17 +270,22 @@ export interface QueueDeps {
   listed?: (root: string) => boolean;
   /** The project's queue is switched on on this computer (switch.ts). Default: on. */
   switchedOn?: (root: string) => boolean;
-  /** A queue's view changed. */
-  publish?: (view: MergeQueueView) => void;
+  /** A queue's view changed. `seq` orders it among every view and notice this process made (viewSeq). */
+  publish?: (view: MergeQueueView, seq?: number) => void;
   /** Why the branch's newest commit `tip` isn't Ready to land, from its chat's readiness reading (read only, never a
    *  fresh read): words, null when it is, undefined when no reading can say (the queue's own checks then answer). */
   newestReading?: (worktree: string, tip: string) => Promise<string | null | undefined>;
+  /** Land read uncommitted files in a branch's folder and refused it: every chat tracking that folder reads its readiness
+   *  again, so its row says so too (a hand edit shows when someone looks; Land is a look). */
+  uncommittedSeen?: (worktree: string) => void;
   /** A test check was found broken on the target (heads.targetBroken): one notification for the user, so a session
    *  can be started to fix the target. Called once per check until a later run lifts it. */
   flagBroken?: (b: import("../../shared/merge-queue").TargetBroken, root: string) => void;
   /** Tell the branch's chat (server/merge-queue/notices.ts). */
   /** `press`: the time of the user's own Land press this notice reports (add, a decision's Land); never on an automatic re-queue. */
-  notify?: (kind: MergeNoticeKind, entry: MergeEntry, extra: { run?: MergeRun; root: string; logDir?: string; request?: MergeChatRequest; press?: string }) => void;
+  /** `seq`: the newest view snapshot taken before this notice (viewSeq): that view and older ones hold this entry as it
+   *  was before, at best. */
+  notify?: (kind: MergeNoticeKind, entry: MergeEntry, extra: { run?: MergeRun; root: string; logDir?: string; request?: MergeChatRequest; press?: string; seq?: number }) => void;
   /** The user's answer to a merge thread question, sent from the branch's chat with its decision: the question is
    *  closed and the answer goes to the thread (thread.ts MergeThread.answer). */
   answerAsk?: (root: string, ask: string, text: string, session?: string) => void;
@@ -287,6 +329,8 @@ export interface QueueDeps {
   now?: () => number;
   /** A machine failure's retry waits this long (default 60 s). */
   retryDelayMs?: number;
+  /** How long a held line waits before its one notice (default HELD_NOTICE_MS; tests shorten it). */
+  heldNoticeMs?: number;
   /** A conflict waits this long for the thread's judgement before it is handed back (default 20 min). */
   conflictWaitMs?: number;
   /** A failure blamed on the branch waits this long for the thread's diagnosis before it goes back without one, and a
@@ -369,6 +413,38 @@ export interface AddRequest {
   at?: string;
   /** Typed "open a PR" / "open an MR": this approval opens that request, whatever the project's setting. */
   via?: "github-pr" | "gitlab-mr";
+  /** "Land in Strict Order" / "land it in strict order" (§app.merge-queue/run): nothing approved after it starts
+   *  until it lands or is removed. Absent: let others pass. */
+  order?: "strict";
+  /** The approval this one stands in for (a decision's Land after Out of tries): its rank, order and set are kept. */
+  inherit?: MergeApproval;
+}
+
+/** A Land checked and ready to record (prepareAdd → finishAdd). */
+interface PreparedAdd {
+  req: AddRequest;
+  branch: string;
+  commit: string;
+  tip: string;
+  wt: string | undefined;
+  head: string;
+  target: string;
+  approval: MergeApproval;
+  dryRunFirst: boolean;
+  /** addSet: the set it belongs to (each item's place and the set's order). */
+  set?: MergeLandSet;
+}
+
+/** A set refused whole (addSet): the branch that couldn't be queued, and why. Nothing of the set was queued. */
+export class MergeSetRefused extends MergeFailure {
+  constructor(
+    readonly branch: string,
+    readonly why: string,
+    size: number,
+    code: MergeFailure["code"] = "invalid-request",
+  ) {
+    super(code, `${branch} can't be queued: ${why.replace(/\.+$/, "")}. None of the ${size} branches was queued.`);
+  }
 }
 
 /** A pick as the queue tells picks apart: its check and its selection. */
@@ -399,6 +475,47 @@ type Entry = QueueFile["entries"][number];
 export function optionalPicks(def: ProjectDef): CheckPick[] {
   const checks = def.merge?.checks;
   return Array.isArray(checks) ? checks.filter((c) => c.optional).map((c) => ({ id: c.id, label: c.label, source: "picked" as const, why: "a dry run runs every check it keeps" })) : [];
+}
+
+/**
+ * Views are built asynchronously and may overlap, so one taken earlier can be published later. Each view's snapshot (the
+ * moment buildView copies the entries) takes the next number of this process-wide count, and each notice carries the
+ * count as it stands, so a reader (cards.ts) can tell a view older than one it already applied, or older than a notice.
+ */
+let viewSeq = 0;
+const seqOfView = new WeakMap<MergeQueueView, number>();
+/** A view's number (viewSeq), as publish passes it; undefined for a view this process didn't build. */
+export const viewSeqOf = (v: MergeQueueView): number | undefined => seqOfView.get(v);
+
+/**
+ * The agents' hold a queue's view carries (shared/agent-cpu.ts AgentCpuHold): only while this queue is checking — its
+ * run, or a dry run — and only when the server holds the agents (`hold`; null when no step runs under the limit here).
+ * Pure, so the view's one rule is tested without a run.
+ */
+export const agentsHoldFor = (
+  v: Pick<MergeQueueView, "current">,
+  trialNow: MergeQueueView["trialNow"],
+  hold: AgentCpuHold | null,
+): AgentCpuHold | null => (v.current || trialNow ? hold : null);
+
+/** A reorder in words: "feat/b now lands before feat/a" (one pair swapped), else the new order. */
+export function reorderWords(before: readonly string[], after: readonly string[]): string {
+  const moved = after.filter((b, i) => before[i] !== b);
+  if (moved.length === 2 && after.length >= 2) {
+    const i = after.indexOf(moved[0]!);
+    const j = after.indexOf(moved[1]!);
+    return `${after[Math.min(i, j)]} now lands before ${after[Math.max(i, j)]}`;
+  }
+  return `now landing ${after.map((b, i) => `${b} ${ordinal(i + 1)}`).join(", ")} of its branches`;
+}
+
+/** A new approval of an entry keeps the old one's approval rank, its strict order (unless the new one says strict
+ *  itself) and the set it came in. */
+function inheritApproval(old: MergeApproval, next: MergeApproval, set?: MergeLandSet): void {
+  if (old.rank !== undefined) next.rank = old.rank;
+  if (old.order === "strict") next.order = "strict";
+  const s = set ?? old.set;
+  if (s) next.set = s;
 }
 
 export class ProjectQueue {
@@ -437,7 +554,7 @@ export class ProjectQueue {
     readonly id: string,
   ) {
     // Every notice to a branch's chat is a recorded change too (activity.ts noticeEvent): approved, landed, sent back…
-    this.deps = { ...deps, notify: (kind, e, extra) => (this.recordNotice(kind, e, extra), deps.notify?.(kind, e, extra)) };
+    this.deps = { ...deps, notify: (kind, e, extra) => (this.recordNotice(kind, e, extra), deps.notify?.(kind, e, { ...extra, seq: viewSeq })) };
     this.git = deps.git ?? realGit;
     this.store = new QueueStore(deps.base, root);
     this.flaky = new FlakyStore(this.store.dir);
@@ -460,7 +577,8 @@ export class ProjectQueue {
   /** What merge.restart reads (restart.ts): anything queued or checking (or a run, trial or landing going on), the
    *  release holding the queue, and the newest landing. */
   restartFacts(): { busy: boolean; release: boolean; landed: { id: string; branch: string } | null } {
-    const busy = !!this.current || !!this.trying || !!this.landing || this.q.entries.some((e) => e.state === "queued" || e.state === "checking");
+    // A line held by a strict entry out of line counts as quiet (only queued entries free to start keep it busy).
+    const busy = !!this.current || !!this.trying || !!this.landing || this.q.entries.some((e) => e.state === "checking") || this.startableQueued().length > 0;
     const l = this.newestLanded();
     return { busy, release: !!this.q.release, landed: l ? { id: l.id, branch: l.branch } : null };
   }
@@ -503,10 +621,13 @@ export class ProjectQueue {
   }
 
   /** What a queued entry waits behind now, in words; null: nothing (its run is about to start). */
-  private behindWords(e: Entry, i: number, line: readonly Entry[]): string | null {
+  private behindWords(e: Entry, i: number, line: readonly Entry[], heldBy?: ReadonlyMap<string, Entry>): string | null {
     const p = this.q.paused;
     if (p) return `the queue is paused: ${p.why.split("\n")[0]!.slice(0, 160)}`;
     if (this.q.release && !e.release) return this.waitingWords().replace(/^waits for /, "");
+    // Strict order: held behind a strict branch out of line until it lands or is removed.
+    const holder = (heldBy ?? strictPlan(this.q.entries).heldBy).get(e.id);
+    if (holder) return `${holder.branch}, which is being fixed`;
     if (this.current && this.current.entry !== e.id) {
       const cur = this.entry(this.current.entry);
       return i === 0 ? `${cur?.branch ?? "another branch"}'s run` : `${line[i - 1]!.branch}, ahead of it in line (${cur?.branch ?? "another branch"} is checking)`;
@@ -522,8 +643,9 @@ export class ProjectQueue {
     const said = this.q.waitingSaid ?? {};
     const next: Record<string, string> = {};
     const line = this.queued();
+    const { heldBy } = strictPlan(this.q.entries);
     line.forEach((e, i) => {
-      const behind = this.behindWords(e, i, line);
+      const behind = this.behindWords(e, i, line, heldBy);
       if (!behind) return;
       next[e.id] = behind;
       if (said[e.id] === behind) return;
@@ -586,6 +708,8 @@ export class ProjectQueue {
     // Host landings recorded before their pins were kept: read now, while their entries are still here to read.
     for (const e of [...this.q.entries].filter((x) => x.state === "landed" && x.landed?.via === "host").sort((a, b) => a.landed!.at.localeCompare(b.landed!.at))) {
       if (!this.q.hostPins?.[e.branch]?.includes(e.commit)) this.keepHostPin(e.branch, e.commit);
+      const published = e.request?.publishedHead;
+      if (published && !this.q.hostPins?.[e.branch]?.includes(published)) this.keepHostPin(e.branch, published);
     }
     // A dry run is running only while this server runs it: one the records still call running stopped with the last
     // server (§app.project-setup/trial), and so did its run.
@@ -620,7 +744,45 @@ export class ProjectQueue {
       this.save();
     }
     // Entries with their chats are looked at again: a fix the merge thread wasn't told of, a block that went away.
-    if (this.q.entries.some((e) => e.state === "with-chat" || !!e.fix)) this.armFixTimer();
+    if (this.q.entries.some((e) => e.state === "with-chat" || !!e.fix)) this.armFixTimer();    // A line held since before the restart: its one notice comes when due (never again once told).
+    this.trackHeld();
+  }
+
+  // ---- strict order: the held line (§app.merge-queue/run) ----------------------------------------------------
+
+  private heldTimerFor: string | null = null;
+
+  /**
+   * Keeps the held line's time on its strict entry (`heldLine.since`, cleared once it holds nothing) and tells the user
+   * once when it held branches HELD_NOTICE_MS (`heldLine.told`, kept, so a restart neither repeats nor loses it). Runs
+   * at every save; changes only entry fields the save then writes.
+   */
+  private trackHeld(): void {
+    const h = heldLine(this.q.entries);
+    for (const e of this.q.entries) if (e.heldLine && e !== h?.holder) delete e.heldLine;
+    if (!h) return;
+    const e = h.holder;
+    if (!e.heldLine) {
+      e.heldLine = { since: this.iso() };
+      this.log(`${e.branch} (strict order) holds ${h.waiting.length} branch${h.waiting.length === 1 ? "" : "es"} while it is out of line`);
+    }
+    if (e.heldLine.told) return;
+    const due = Date.parse(e.heldLine.since) + (this.deps.heldNoticeMs ?? HELD_NOTICE_MS);
+    if (this.now() >= due) {
+      e.heldLine.told = this.iso();
+      const n = h.waiting.length;
+      const mins = Math.round((this.now() - Date.parse(e.heldLine.since)) / 60_000);
+      this.deps.alert?.({ title: `The merge queue is held · ${this.root.split("/").pop() ?? this.root}`, body: heldNoticeWords(e.branch, n, mins, waitsForWords(e)), tag: `sova:merge-held:${this.id}:${e.id}:${e.heldLine.since}` }, this.root);
+      this.record({ kind: "note", note: "held-long", by: "queue", entry: e.id, branch: e.branch, why: heldNoticeWords(e.branch, n, mins, waitsForWords(e)) } as MergeEventInput);
+      return;
+    }
+    const key = `${e.id}:${e.heldLine.since}`;
+    if (this.heldTimerFor === key) return;
+    this.heldTimerFor = key;
+    this.later(due - this.now() + 10, () => {
+      if (this.heldTimerFor === key) this.heldTimerFor = null;
+      void this.serial(async () => this.save()).catch((err) => this.log(`held notice failed: ${err instanceof Error ? err.message : err}`));
+    });
   }
 
   get target(): string {
@@ -638,6 +800,27 @@ export class ProjectQueue {
     return revParse(this.git, this.root, `refs/heads/${this.q.target}`);
   }
 
+  private headKept: { stamp: string; head: Promise<string | null> } | null = null;
+  /** The target's head as declared() reads it: Git only when the target's ref (or packed-refs, or HEAD) moved, as stat
+   *  stamps taken before the read (worktrees.ts gitRefsStamp); where they can't be read, Git every time. Views, the
+   *  list and the settings ask declared() often while nothing moves (idle CPU a8). */
+  private targetHeadKept(): Promise<string | null> {
+    let stamp: string | null = null;
+    try {
+      stamp = gitRefsStamp(this.root, [`refs/heads/${this.q.target}`]);
+    } catch {
+      stamp = null;
+    }
+    if (stamp !== null && this.headKept?.stamp === `${this.q.target}\0${stamp}`) return this.headKept.head;
+    const head = this.targetHead();
+    if (stamp !== null) {
+      const kept = { stamp: `${this.q.target}\0${stamp}`, head };
+      this.headKept = kept;
+      head.catch(() => this.headKept === kept && (this.headKept = null));
+    } else this.headKept = null;
+    return head;
+  }
+
   /** Serialize every change: verbs, outcomes and kicks never interleave. */
   serial<T>(fn: () => Promise<T>): Promise<T> {
     const p = this.chain.then(fn, fn);
@@ -647,6 +830,8 @@ export class ProjectQueue {
 
   save(): void {
     this.viewCache = null;
+    this.fullPending = true;
+    this.trackHeld();
     this.sayWaiting();
     const settled = this.settledCache || this.swept.size ? new Set(this.settled().keys()) : undefined;
     this.store.write(this.q, { ...(settled ? { settled } : {}), now: this.iso() });
@@ -732,14 +917,44 @@ export class ProjectQueue {
     return (await this.deps.queueMade?.().catch(() => null)) ?? (() => false);
   }
 
-  private schedulePublish(): void {
+  /** The view this queue last published, and whether anything but its branch summaries changed since. */
+  private lastPublished: MergeQueueView | null = null;
+  private fullPending = true;
+
+  /** Publish the view again soon. `summariesOnly`: only branch summaries moved (one was started, written or failed), so
+   *  the last published view is published again with them re-attached, and Git isn't read (idle CPU a8); any other
+   *  change since, or none published yet, reads the whole view. */
+  private schedulePublish(summariesOnly = false): void {
+    if (!summariesOnly) this.fullPending = true;
     if (!this.deps.publish || this.publishTimer) return;
     this.publishTimer = setTimeout(() => {
       this.publishTimer = null;
-      void this.view()
-        .then((v) => this.deps.publish?.(v))
-        .catch((err) => this.log(`view failed: ${err instanceof Error ? err.message : err}`));
+      const last = this.lastPublished;
+      const full = this.fullPending || !last;
+      this.fullPending = false;
+      const v = full ? this.view() : Promise.resolve(this.withSummaries(last));
+      void v
+        .then((v) => {
+          this.lastPublished = v;
+          // A full view has its own number; a summaries-only copy carries the number of the view it was cloned from.
+          this.deps.publish?.(v, seqOfView.get(v));
+        })
+        .catch((err) => {
+          this.fullPending = true;
+          this.log(`view failed: ${err instanceof Error ? err.message : err}`);
+        });
     }, 150);
+  }
+
+  /** A published view with each row's and entry's branch summary read again (no Git: the summaries' own records). The
+   *  copy keeps the number of the view it was cloned from (viewSeq): its card data is that view's, never newer. */
+  private withSummaries(last: MergeQueueView): MergeQueueView {
+    const v = structuredClone(last);
+    const ready = this.attachSummaries(v, v.ready ?? []);
+    const out = { ...v, ...(ready.length ? { ready } : {}) };
+    const seq = seqOfView.get(last);
+    if (seq !== undefined) seqOfView.set(out, seq);
+    return out;
   }
 
   // ---- reading ----------------------------------------------------------------------------------
@@ -763,6 +978,11 @@ export class ProjectQueue {
   queued(): Entry[] {
     return this.q.entries.filter((e) => e.state === "queued").sort((a, b) => a.seq - b.seq);
   }
+  /** Queued entries strict order lets start (a strict entry out of line holds every one approved after it). */
+  private startableQueued(): Entry[] {
+    const barrier = strictBarrier(this.q.entries);
+    return this.queued().filter((e) => mayStart(e, barrier));
+  }
   currentRun(): MergeRun | null {
     return this.current?.run ?? null;
   }
@@ -779,7 +999,8 @@ export class ProjectQueue {
    * follows files it in the history and trims it from the working list like any other. Never on the save path.
    */
   async refreshSettled(): Promise<void> {
-    const head = await this.targetHead();
+    // The target's head from its ref stamp (no Git while it stands): the sweep runs on a timer, idle or not.
+    const head = await this.targetHeadKept();
     if (!head) return;
     await this.settledFacts(head);
     const r = await sweepSettled(this.git, this.root, head, this.q.entries, { after: this.sweepAfter });
@@ -800,7 +1021,7 @@ export class ProjectQueue {
 
   /** The target's definition and what it declares, cached per target head. */
   async declared(): Promise<{ head: string | null; def: ProjectDef | null; checks: ChecksDeclared; review: boolean; invalid?: string }> {
-    const head = await this.targetHead();
+    const head = await this.targetHeadKept();
     if (head && this.checksCache?.head === head) return this.checksCache;
     const at = head ? await this.deps.definitionAt(this.root, head) : { def: null, error: "no target" };
     const checks = this.deps.checksOf(at.def);
@@ -885,6 +1106,7 @@ export class ProjectQueue {
     const tryRun = this.trying?.run ?? (this.lastTry ? this.store.readRun(this.lastTry) : null);
     const origin = await this.originFacts();
     const settled = await this.settledFacts(head);
+    const seq = ++viewSeq;
     const v = buildView({
       q: this.q,
       root: this.root,
@@ -944,7 +1166,14 @@ export class ProjectQueue {
     // What retirement did here, as it last wrote it: no git (§chat.worktrees/retirement).
     // Switched off (../cleanup-switch.ts): the ledger only, never the saved list.
     const retirement = viewWhileOff(retirementViewOf(this.root, pendingWhileOff()));
-    return { ...v, served, ...(off ? { off: true as const } : {}), ...(hold ? { release: structuredClone(hold) } : {}), ...(d.invalid ? { invalid: d.invalid } : {}), ...(readyRows.length ? { ready: readyRows } : {}), ...(thread ? { thread } : {}), ...chats, ...(tryRun ? { tryRun: structuredClone(tryRun) } : {}), ...(this.q.trials?.length ? { trials: structuredClone(this.q.trials) } : {}), ...this.trialFields(), ...(settings ? { settings } : {}), ...(retirement ? { retirement } : {}), ...this.knownFields(), ...this.eventFields(), ...(await this.publishFields(v, thread, d.def)) };
+    // The agents' CPU hold while this queue's run checks (a dry run's included): the Checking now row shows what the
+    // agents keep. It is the server's one hold, so a project whose queue is between two steps of its own run may still
+    // show it; an idle queue never does. Absent when no limit applies (holdFact is null).
+    const trial = this.trialFields();
+    const agentsHold = agentsHoldFor(v, trial.trialNow, agentCpu().holdFact());
+    const out: MergeQueueView = { ...v, served, ...(off ? { off: true as const } : {}), ...(agentsHold ? { hold: agentsHold } : {}), ...(hold ? { release: structuredClone(hold) } : {}), ...(d.invalid ? { invalid: d.invalid } : {}), ...(readyRows.length ? { ready: readyRows } : {}), ...(thread ? { thread } : {}), ...chats, ...(tryRun ? { tryRun: structuredClone(tryRun) } : {}), ...(this.q.trials?.length ? { trials: structuredClone(this.q.trials) } : {}), ...trial, ...(settings ? { settings } : {}), ...(retirement ? { retirement } : {}), ...this.knownFields(), ...this.eventFields(), ...(await this.publishFields(v, thread, d.def)) };
+    seqOfView.set(out, seq);
+    return out;
   }
 
   /** §chat.merge-queue/thread-health and §app.merge-queue/names-step on the view: what waits on the merge thread and
@@ -952,7 +1181,10 @@ export class ProjectQueue {
   private async publishFields(v: MergeQueueView, thread: MergeQueueView["thread"] | null, def: ProjectDef | null): Promise<Partial<MergeQueueView>> {
     const out: Partial<MergeQueueView> = {};
     if (this.q.heads.pushScan) v.heads.pushScan = structuredClone(this.q.heads.pushScan);
-    if (def?.merge?.push !== false && (await this.hasRemote(remoteOf(def)))) {
+    const level = this.scanLevel(def);
+    if (level !== "names-and-secrets") out.scan = level;
+    // Secrets only or off: nothing waits for the names interview, so the view says nothing of it.
+    if (scansNames(level) && def?.merge?.push !== false && (await this.hasRemote(remoteOf(def)))) {
       const n = this.names();
       out.names = !n.exists ? "unanswered" : namesListEmpty(n.file) ? "none" : "answered";
     }
@@ -1011,6 +1243,7 @@ export class ProjectQueue {
       root: v.root,
       target: v.target,
       state: v.state,
+      ...(v.held ? { held: v.held } : {}),
       ...(v.paused ? { paused: v.paused } : {}),
       ...(d.invalid ? { invalid: d.invalid } : {}),
       served,
@@ -1123,10 +1356,17 @@ export class ProjectQueue {
     return { kind: "landing", run: run.id, commit: e.commit, whose, line: `${lead.label} fails at ${e.commit.slice(0, 7)}${checks.length > 1 ? ` (and ${checks.length - 1} more)` : ""}: ${fails}. ${words}`, checks };
   }
 
-  /** The view is read again and published (a branch summary started, was written or failed). */
+  /** The view is read again and published (a chat's mark, or what keeps its branch, moved). */
   republish(): void {
     this.viewCache = null;
+    this.fullPending = true;
     this.schedulePublish();
+  }
+
+  /** A branch summary started, was written or failed: the last view is published again with it (no Git). */
+  summariesChanged(): void {
+    this.viewCache = null;
+    this.schedulePublish(true);
   }
 
   private summariesPrunedAt = 0;
@@ -1216,6 +1456,7 @@ export class ProjectQueue {
       projectPlaybook: existsSync(join(this.root, projectPlaybookRel(this.root), "PLAYBOOK.md")),
       projectPlaybookDiffers: await playbookDiffers(this.git, this.root, head),
       names: { setUp: namesOf.exists, count },
+      scan: scanSetting(d.def?.merge?.scan, this.store.dir),
       models: { review: await effectiveModel(picks.review, check), thread: await effectiveModel(picks.thread, check) },
       projectFileDiffers: file.differs,
       ...(file.blocked ? { editBlocked: file.blocked } : {}),
@@ -1232,6 +1473,7 @@ export class ProjectQueue {
   settingsChanged(): void {
     this.settingsCache = null;
     this.viewCache = null;
+    this.fullPending = true;
     this.schedulePublish();
   }
 
@@ -1486,6 +1728,58 @@ export class ProjectQueue {
   forgetReady(): void {
     this.readyCache = null;
   }
+  /** A Ready row's facts that one branch head and one target head fix for good (§app.merge-queue/view): its commits past
+   *  the target, its subject and date, and the size of its change. A branch moving or the target landing makes a new
+   *  pair, never edits these, so a pair is read once however often the list rebuilds. */
+  private rowFacts = new Map<string, RowFacts>();
+  private static readonly MAX_ROW_FACTS = 4000;
+
+  /** A row's facts for `w`: the pair's saved facts, else the one listing's row when it read exactly this head (its
+   *  %(objectname)), else the branch read on its own. A row read at another commit is never used or saved for this
+   *  head: a branch that moved while the list was being built is read again, not mixed with the head the list is
+   *  answering for. */
+  private async rowFactsOf(head: string, w: Worktree, row: BranchRow | undefined): Promise<RowFacts> {
+    const key = `${head}\0${w.head}`;
+    const saved = this.rowFacts.get(key);
+    if (saved) return saved;
+    const listed = row && row.oid === w.head ? row : undefined;
+    // A read that fails answers as it always has (0 commits, no date) for this rebuild, and is kept by nobody: the next
+    // rebuild asks git again rather than serving a failure as a fact.
+    let read = !!listed;
+    let ahead = listed?.ahead ?? 0;
+    if (!listed) {
+      const count = await this.git(["rev-list", "--count", `${head}..${w.head}`], this.root);
+      read = count.code === 0;
+      ahead = count.code === 0 ? Number(count.stdout.trim()) || 0 : 0;
+    }
+    // Whether it reads as a temporary commit, and when it last changed (the head's committer date).
+    let subjectRaw = "";
+    let headAtRaw = "";
+    if (listed) [subjectRaw, headAtRaw] = [listed.subject, listed.headAt];
+    else {
+      const log = await this.git(["log", "-1", "--format=%s%x1f%cI", w.head!], this.root);
+      read = read && log.code === 0;
+      [subjectRaw = "", headAtRaw = ""] = log.stdout.trim().split("\u001f");
+    }
+    const facts: RowFacts = { commit: w.head!, ahead, temp: /^temp\b/i.test(subjectRaw.trim()), headAt: headAtRaw.trim() };
+    if (read) {
+      if (this.rowFacts.size >= ProjectQueue.MAX_ROW_FACTS) this.rowFacts.delete(this.rowFacts.keys().next().value!);
+      this.rowFacts.set(key, facts);
+    }
+    return facts;
+  }
+
+  /** The size of the pair's change, read for a row that passes the list's filters and kept for the pair like the rest:
+   *  it can't change while neither head does. A read that fails answers no numbers this rebuild and is not kept. */
+  private async rowLinesOf(head: string, facts: RowFacts): Promise<{ added?: number; removed?: number }> {
+    if (facts.lines) return facts.lines;
+    const short = await this.git(["diff", "--shortstat", `${head}...${facts.commit}`], this.root);
+    if (short.code !== 0) return {};
+    const lines = { added: Number(/(\d+) insertion/.exec(short.stdout)?.[1] ?? 0), removed: Number(/(\d+) deletion/.exec(short.stdout)?.[1] ?? 0) };
+    facts.lines = lines;
+    return lines;
+  }
+
   /** Ready, not approved (the view's Land list), re-read at most every 15 s or when the target moves. */
   private async readyList(head: string, redrafted: ReadonlySet<string> = new Set(), tips: () => Promise<ReadonlyMap<string, string>> = this.tipsNow()): Promise<MergeReady[]> {
     // Kept while neither the target nor any worktree's head moved (a new commit on a branch is read at once). Which
@@ -1495,10 +1789,27 @@ export class ProjectQueue {
     if (this.readyCache && this.readyCache.head === head && this.readyCache.heads === heads && this.now() - this.readyCache.at < 15_000) return this.withMarks(this.filterReady(this.readyCache.list, redrafted));
     const out: MergeReady[] = [];
     const made = await this.queueMadeNow();
+    // Each worktree's leftover work is read once per rebuild, however often the list asks (§chat.worktrees/nothing-left):
+    // the drafts half reads its saved answer before starting git, so the second pass asks none.
+    const leftAt = new Map<string, Promise<BranchLeft | null>>();
+    const leftOfTree = (w: Worktree): Promise<BranchLeft | null> => {
+      const key = `${w.path}\0${w.branch}\0${w.head}`;
+      let p = leftAt.get(key);
+      if (!p) leftAt.set(key, (p = this.leftOf(w.branch!, w.head!, w.path, head, true)));
+      return p;
+    };
     // The answers are kept per head and target, so only a move of the target reads any again: a few at a time, since
     // the heads with work each run a trial merge.
     const asked = trees.filter((w) => w.branch && w.head && w.path !== this.root && existsSync(w.path));
-    for (let i = 0; i < asked.length; i += 4) await Promise.all(asked.slice(i, i + 4).map((w) => this.leftOf(w.branch!, w.head!, w.path, head)));
+    for (let i = 0; i < asked.length; i += 4) await Promise.all(asked.slice(i, i + 4).map((w) => leftOfTree(w)));
+    // Every branch's facts in one read for those whose pair isn't known yet (guard.ts branchRows), read only when one
+    // is missing: each row still taken only where the listing read the head this rebuild began from.
+    let listed: Promise<Map<string, BranchRow> | null> | null = null;
+    const listedRow = async (w: Worktree): Promise<BranchRow | undefined> => {
+      if (this.rowFacts.has(`${head}\0${w.head}`)) return undefined;
+      listed ??= branchRows(this.git, this.root, head);
+      return (await listed)?.get(w.branch!);
+    };
     for (const w of trees) {
       if (!w.branch || !w.head || w.path === this.root || w.branch === this.q.target || w.branch === "master" || w.branch === "main" || !existsSync(w.path)) continue;
       if (sovaOwnBranch(w.branch)) continue;
@@ -1506,21 +1817,16 @@ export class ProjectQueue {
       if (await this.queueOwned(w.path, made)) continue;
       // The one answer (§chat.worktrees/nothing-left): nothing left is on no list, drafts alone keep the row, and a branch
       // git can't read stays listed.
-      const left = await this.leftOf(w.branch, w.head, w.path, head);
+      const left = await leftOfTree(w);
       if (left?.nothingLeft) continue;
       const draftsOnly = left && !left.code.left ? left.drafts.length : 0;
-      const ahead = await countBetween(this.git, this.root, head, w.head);
-      // Its subject and when it last changed (the head's committer date), in one read.
-      const [subjectRaw = "", headAtRaw = ""] = (await this.git(["log", "-1", "--format=%s%x1f%cI", w.head], this.root)).stdout.trim().split("\u001f");
-      const subject = subjectRaw.trim();
-      const headAt = headAtRaw.trim();
-      if (!draftsOnly && /^temp\b/i.test(subject)) continue;
+      const facts = await this.rowFactsOf(head, w, await listedRow(w));
+      if (!draftsOnly && facts.temp) continue;
       const st = await this.git(statusArgs("--porcelain"), w.path);
       if (st.code !== 0 || st.stdout.trim()) continue;
       const owner = ownerId(await this.deps.ownerOf?.(this.root, w.branch, w.path).catch(() => null));
-      const short = await this.git(["diff", "--shortstat", `${head}...${w.head}`], this.root);
-      const lines = short.code === 0 ? { added: Number(/(\d+) insertion/.exec(short.stdout)?.[1] ?? 0), removed: Number(/(\d+) deletion/.exec(short.stdout)?.[1] ?? 0) } : {};
-      out.push({ branch: w.branch, worktree: w.path, commit: w.head, ahead, ...lines, ...(draftsOnly ? { draftsOnly } : {}), ...(left ? { left: { whole: left.whole, code: left.codeOnly } } : { left: { whole: "unknown", code: "unknown" } }), ...(headAt ? { headAt } : {}), ...(owner ? { session: owner.session, ...(owner.archived ? { sessionArchived: true as const } : {}) } : {}) });
+      const lines = await this.rowLinesOf(head, facts);
+      out.push({ branch: w.branch, worktree: w.path, commit: w.head, ahead: facts.ahead, ...lines, ...(draftsOnly ? { draftsOnly } : {}), ...(left ? { left: { whole: left.whole, code: left.codeOnly } } : { left: { whole: "unknown", code: "unknown" } }), ...(facts.headAt ? { headAt: facts.headAt } : {}), ...(owner ? { session: owner.session, ...(owner.archived ? { sessionArchived: true as const } : {}) } : {}) });
     }
     this.readyCache = { at: this.now(), head, heads, list: out };
     return this.withMarks(this.filterReady(out, redrafted));
@@ -1546,12 +1852,12 @@ export class ProjectQueue {
 
   /** The shared answer for a commit of this project's (§chat.worktrees/nothing-left), from every entry and git; null: it
    *  couldn't be read at all, which is never nothing. */
-  private leftOf(branch: string, head: string, folder: string | undefined, targetHead: string): Promise<BranchLeft | null> {
+  private leftOf(branch: string, head: string, folder: string | undefined, targetHead: string, onHead = false): Promise<BranchLeft | null> {
     const git: GitRunner = async (args, o) => {
       const r = await this.git([...args], o.cwd, o.env ? { env: { ...process.env, ...o.env } } : undefined);
       return { code: r.code, stdout: r.stdout, stderr: r.stderr };
     };
-    return branchLeft({ root: this.root, folder, branch, head, target: { name: this.q.target, oid: targetHead }, git }).catch(() => null);
+    return branchLeft({ root: this.root, folder, branch, head, target: { name: this.q.target, oid: targetHead }, git, ...(onHead ? { onHead } : {}) }).catch(() => null);
   }
 
   /** What the shared answer reads of this queue: all its entries, never the view's newest 20. */
@@ -1628,6 +1934,7 @@ export class ProjectQueue {
     if (key !== this.redraftedKey) {
       this.redraftedKey = key;
       this.viewCache = null;
+      this.fullPending = true;
       this.schedulePublish();
     }
     return out;
@@ -1635,6 +1942,7 @@ export class ProjectQueue {
   /** A docs check ended: the view is read again, and published when what it found moves an entry. */
   private docsChecked(): void {
     this.viewCache = null;
+    this.fullPending = true;
     void this.redraftedFacts().catch((err) => this.log(`docs check: ${err instanceof Error ? err.message : err}`));
   }
 
@@ -1690,6 +1998,14 @@ export class ProjectQueue {
   }
 
   private async addNow(req: AddRequest): Promise<{ entry: MergeEntry; changed: boolean }> {
+    const p = await this.prepareAdd(req);
+    const s = await this.setAsideFor(p);
+    if (s) throw new MergeFailure("busy", s);
+    return this.finishAdd(p);
+  }
+
+  /** Everything that may refuse a Land, before anything is recorded or changed (addSet runs it for every branch first). */
+  private async prepareAdd(req: AddRequest): Promise<PreparedAdd> {
     {
       let branch = req.branch?.replace(/^refs\/heads\//, "");
       // A queue copy named by its folder is refused, but after "nothing to land" below (it says nothing about the project).
@@ -1704,7 +2020,7 @@ export class ProjectQueue {
       if (branch === target || branch === "master" || branch === "main") throw new MergeFailure("invalid-request", `${branch} is the branch others land into: there is nothing to land`);
       const tip = await revParse(this.git, this.root, `refs/heads/${branch}`);
       if (!tip) throw new MergeFailure("not-found", `no branch ${branch} in ${this.root}`);
-      const commit = req.commit ? await revParse(this.git, this.root, req.commit) : tip;
+      let commit = req.commit ? await revParse(this.git, this.root, req.commit) : tip;
       if (!commit) throw new MergeFailure("not-found", `no commit ${req.commit} in ${this.root}`);
       if (commit !== tip && !(await isAncestor(this.git, this.root, commit, tip))) throw new MergeFailure("invalid-request", `${commit.slice(0, 7)} isn't on ${branch}`);
       const d = await this.declared();
@@ -1731,9 +2047,11 @@ export class ProjectQueue {
       if (wt && commit === tip) {
         const st = await this.git(statusArgs("--porcelain"), wt);
         const n = st.stdout.split("\n").filter(Boolean).length;
-        if (st.code === 0 && n) throw new MergeFailure("invalid-request", `${branch} has ${n} uncommitted file${n === 1 ? "" : "s"} in ${wt}: Land is for a commit; commit or remove them first`);
+        if (st.code === 0 && n) {
+          this.deps.uncommittedSeen?.(wt);
+          throw new MergeFailure("invalid-request", `${branch} has ${n} uncommitted file${n === 1 ? "" : "s"} in ${wt}: Land is for a commit; commit or remove them first`);
+        }
       }
-      const drafts = !req.withoutSpecs && wt ? await this.branchDrafts(wt, commit) : undefined;
       // No chat named: the branch's owner, by the one rule the Ready rows show (owners.ts), an archived one included;
       // none, no card.
       if (!req.session) {
@@ -1745,12 +2063,13 @@ export class ProjectQueue {
         at: req.at ?? this.iso(),
         commit,
         ...(req.chat ? { chat: req.chat } : {}),
-        ...(drafts ? { drafts: { hash: drafts.hash, names: drafts.names } } : {}),
         ...(req.withoutSpecs ? { withoutSpecs: true as const } : {}),
         ...(req.withoutReview ? { withoutReview: true as const } : {}),
         // The user's one Land stands until the branch lands, they remove it, or it waits for their decision (al_3).
         ...(req.by !== "release" ? { standing: true as const, userCommit: commit } : {}),
+        ...(req.order === "strict" && req.by !== "release" ? { order: "strict" as const } : {}),
       };
+      if (req.inherit) inheritApproval(req.inherit, approval);
       // How it lands, pinned now (a later settings edit never redirects it); local is recorded as nothing, as before.
       const how = effectiveHow(d.def?.merge?.land, this.store.dir).effective;
       if (how !== "local") approval.how = how;
@@ -1770,11 +2089,54 @@ export class ProjectQueue {
         const a = await host.adapter.auth(host.repo);
         if (!a.ok) throw new MergeFailure("invalid-request", a.why);
       }
+      return { req, branch, commit, tip, wt, head, target, approval, dryRunFirst };
+    }
+  }
+
+  /** The set-aside's busy tests, read only (addSet asks every folder before setting any aside): why, else null. */
+  private async folderBusy(p: PreparedAdd): Promise<string | null> {
+    if (!p.wt || p.commit !== p.tip || !existsSync(join(p.wt, ".sova/spec"))) return null;
+    const head = (await this.git(["rev-parse", "--verify", "-q", "HEAD"], p.wt)).stdout.trim();
+    if (head && head !== p.commit) return `${p.wt} moved to ${head.slice(0, 7)} since Land read ${p.commit.slice(0, 7)}: the folder is busy, try again`;
+    const lock = (await this.git(["rev-parse", "--git-path", "index.lock"], p.wt)).stdout.trim();
+    if (lock && existsSync(lock.startsWith("/") ? lock : join(p.wt, lock))) return `${p.wt} is busy (git is at work there): try again`;
+    return null;
+  }
+
+  /** Land's set-aside of the branch's committed drafts (below); a busy folder: why it refuses the Land, else null. */
+  private async setAsideFor(p: PreparedAdd): Promise<string | null> {
+    const { wt, commit, tip, head, approval } = p;
+    {
+      // The moment Land is pressed (al_1 q6), once nothing refuses it: the branch's own committed drafts are set aside on
+      // the branch (worktrees/set-aside.ts), and that commit is what lands, by every route (Land Without Its Specs too:
+      // the draft stays in the folder, not landed). Only for the branch's tip in its own folder (at rest: refused above
+      // with uncommitted files); a busy folder refuses the Land whole; anything else is left to the run's safety net.
+      if (wt && commit === tip) {
+        const s = await this.setAside(wt, head, commit);
+        if (s.kind === "busy") return s.why;
+        if (s.kind === "set-aside") {
+          p.commit = s.commit;
+          approval.commit = s.commit;
+          if (approval.standing) approval.userCommit = s.commit;
+        }
+      }
+      return null;
+    }
+  }
+
+  /** Records a prepared Land: in line (or with its chat, blocked), its card raised. Refuses nothing. */
+  private async finishAdd(p: PreparedAdd): Promise<{ entry: MergeEntry; changed: boolean }> {
+    const { req, branch, commit, wt, head, target, approval, dryRunFirst } = p;
+    {
+      const drafts = !req.withoutSpecs && wt ? await this.branchDrafts(wt, commit) : undefined;
+      if (drafts) approval.drafts = { hash: drafts.hash, names: drafts.names };
       // Land Again on a branch whose request is published or waiting to be (al_3 b1): the same entry goes back in line,
       // its request kept, so the new work is added on top of what origin has.
       const onHost = this.q.entries.find((e) => e.branch === branch && (e.state === "requested" || e.state === "request-review" || e.state === "closed") && e.request);
       if (onHost && !this.q.entries.some((e) => e.branch === branch && ENTRY_OPEN.includes(e.state))) {
         onHost.commit = commit;
+        if (p.set) approval.set = p.set;
+        approval.rank = ++this.q.seq;
         onHost.approval = approval;
         if (req.session) onHost.session = req.session;
         if (wt) onHost.worktree = wt;
@@ -1796,6 +2158,8 @@ export class ProjectQueue {
         if (same && (open.state === "queued" || open.state === "checking")) return { entry: this.withPosition(open), changed: false };
         if (open.state === "queued") {
           open.commit = commit;
+          // A new approval of a waiting entry keeps its place in line and its approval rank, and a strict one its order.
+          inheritApproval(open.approval, approval, p.set);
           open.approval = approval;
           if (dryRunFirst) {
             open.standing = { phase: "dry-run", ...(this.trying?.trial?.commit === commit ? { run: this.trying.trial.run } : {}) };
@@ -1815,10 +2179,17 @@ export class ProjectQueue {
           this.current.voidWhy = "superseded";
           this.current.ac.abort();
         }
+        // A strict entry replaced by a new approval of its branch keeps its rank and order: it still holds the line,
+        // and once in line it runs first (it holds the place it had).
+        if (isStrict(open)) inheritApproval(open.approval, approval, p.set);
+        // Any other keeps its approval rank (approved again is no later approval than its first): never held behind
+        // a strict branch approved after its first Land.
+        else if (open.approval.rank !== undefined) approval.rank = open.approval.rank;
         open.state = "cancelled";
         open.reason = "approved again";
         open.updatedAt = this.iso();
       }
+      if (p.set && !approval.set) approval.set = p.set;
       // Nothing in line and nothing running: a move of the target from outside since is simply taken (there is no run
       // to void); from here on, a move is flagged.
       if (!this.current && !this.q.entries.some((x) => x.state === "queued" || x.state === "checking")) this.q.knownTarget = head;
@@ -1839,13 +2210,15 @@ export class ProjectQueue {
         updatedAt: this.iso(),
         seq: ++this.q.seq,
       };
+      approval.rank ??= e.seq;
       // Land on a finished branch blocked only for what its chat can fix (uncommitted files, its failing check where the
       // queue's checks run no tests, drafts that don't fit): Approved · waiting for a fix. It joins the line by itself
       // once nothing blocks it (al_3 q7).
       const blocked = approval.standing && wt ? await this.fixBlocked(e, commit, approval.drafts, false) : null;
       // Already conflicting at the Land: it goes in line for the merge thread to judge, and sending it back for that
       // conflict counts no try (it is the wait Land on a blocked branch is, not a failed try).
-      if (approval.standing && (await this.git(["merge-tree", "--write-tree", "--name-only", "--no-messages", head, commit], this.root)).code === 1) e.approval.conflictAtLand = true;
+      // A conflict confined to the files the target regenerates settles itself in the run (regenerate.ts): not one.
+      if (approval.standing && (await this.git(["merge-tree", "--write-tree", "--name-only", "--no-messages", head, commit], this.root)).code === 1 && !(await this.settlesItself(head, commit))) e.approval.conflictAtLand = true;
       if (blocked) {
         e.state = "with-chat";
         e.approval.blocked = true;
@@ -1854,8 +2227,8 @@ export class ProjectQueue {
       } else if (dryRunFirst) e.standing = { phase: "dry-run", ...(this.trying?.trial?.commit === commit ? { run: this.trying.trial.run } : {}) };
       if (dryRunFirst) this.supersedeTrials(branch, commit);
       this.q.entries.push(e);
-      // Approved again while checking: the newer commit goes first.
-      if (open && this.current?.entry === open.id && !blocked) this.toFront(e);
+      // Approved again while checking: the newer commit goes first; a strict one replaced keeps its first place.
+      if (((open && (this.current?.entry === open.id || isStrict(open))) || (req.inherit && isStrict(e))) && !blocked) this.toFront(e);
       this.save();
       if (blocked) {
         this.deps.notify?.("approved", this.withPosition(e), { root: this.root, press: e.approval.at });
@@ -1868,6 +2241,144 @@ export class ProjectQueue {
       this.kickSoon();
       return { entry: this.withPosition(e), changed: true };
     }
+  }
+
+  /**
+   * One go-ahead covering several branches (§chat.worktrees/land-own-word): `items` in landing order. "in-order": each
+   * strict, holding the next; "any": each item's own order. All or nothing: every branch is checked first, and one that
+   * can't be queued refuses the set whole (MergeSetRefused names it); nothing of it is queued. The set joins the line
+   * after everything already in it.
+   */
+  addSet(items: AddRequest[], o: { order: "in-order" | "any" }): Promise<{ entries: MergeEntry[]; changed: boolean }> {
+    return this.serial(async () => {
+      if (!items.length) throw new MergeFailure("invalid-request", "name the branches to land");
+      const size = items.length;
+      const preps: PreparedAdd[] = [];
+      for (const req of items) {
+        const r: AddRequest = o.order === "in-order" ? { ...req, order: "strict" } : req;
+        try {
+          preps.push(await this.prepareAdd(r));
+        } catch (err) {
+          if (err instanceof MergeFailure) throw new MergeSetRefused(await this.setItemName(req), err.message, size, err.code);
+          throw err;
+        }
+      }
+      preps.forEach((p, i) => {
+        if (preps.findIndex((x) => x.branch === p.branch) !== i) throw new MergeSetRefused(p.branch, "it is named twice", size);
+      });
+      // Every folder at rest before any branch's drafts are set aside: a refused set changes no branch.
+      for (const p of preps) {
+        const why = await this.folderBusy(p);
+        if (why) throw new MergeSetRefused(p.branch, why, size, "busy");
+      }
+      for (const p of preps) {
+        const why = await this.setAsideFor(p);
+        if (why) throw new MergeSetRefused(p.branch, why, size, "busy");
+      }
+      const id = newId("ms");
+      const entries: MergeEntry[] = [];
+      let changed = false;
+      for (const [i, p] of preps.entries()) {
+        if (size > 1) p.set = { id, order: o.order, place: i + 1, size };
+        try {
+          const r = await this.finishAdd(p);
+          entries.push(r.entry);
+          changed ||= r.changed;
+        } catch (err) {
+          // Never half a set: the ones already recorded leave the line again.
+          for (const e of entries) {
+            const x = this.entry(e.id);
+            if (!x || !ENTRY_OPEN.includes(x.state)) continue;
+            x.state = "cancelled";
+            x.reason = "its set couldn't be queued whole";
+            x.updatedAt = this.iso();
+          }
+          this.save();
+          throw new MergeSetRefused(p.branch, err instanceof Error ? err.message : String(err), size);
+        }
+      }
+      if (size > 1) {
+        const first = entries[0]!;
+        this.record({ kind: "note", note: "set", by: "user", entry: first.id, branch: first.branch, why: `One go-ahead queued ${size} branches ${o.order === "in-order" ? "in order" : "in any order"}: ${entries.map((e) => e.branch).join(", ")}.` });
+      }
+      return { entries: entries.map((e) => this.withPosition(this.entry(e.id) ?? (e as Entry))), changed };
+    });
+  }
+
+  /** A set item's name in a refusal: its branch, the branch its folder is on (Land All names folders), else the folder. */
+  private async setItemName(req: AddRequest): Promise<string> {
+    if (req.branch) return req.branch.replace(/^refs\/heads\//, "");
+    if (!req.checkout) return "a branch";
+    const r = await this.git(["symbolic-ref", "--quiet", "--short", "HEAD"], req.checkout).catch(() => null);
+    return r && r.code === 0 && r.stdout.trim() ? r.stdout.trim() : req.checkout;
+  }
+
+  /**
+   * The chat reorders its own waiting branches (a8, q6): `branches`, each a queued entry of `session`, take the line
+   * places and approval ranks those same entries hold, in the new order; never ahead of another chat's. `order`
+   * switches them to strict ("in-order") or let others pass ("any"). Recorded in the activity.
+   */
+  reorder(session: string, o: { branches: string[]; order?: "in-order" | "any"; by?: string }): Promise<{ entries: MergeEntry[]; moved: boolean }> {
+    return this.serial(async () => {
+      if (!o.branches.length) throw new MergeFailure("invalid-request", "name the branches to reorder");
+      const line = this.queued();
+      const list = o.branches.map((b) => {
+        const e = line.find((x) => x.branch === b);
+        if (!e) {
+          const open = this.q.entries.find((x) => x.branch === b && ENTRY_OPEN.includes(x.state));
+          throw new MergeFailure("invalid-request", !open ? `${b} isn't in the merge queue` : open.state === "checking" ? `${b} is being checked now: only waiting branches move` : `${b} isn't waiting in line (${open.reason ?? open.state}): only waiting branches move`);
+        }
+        if (e.session !== session) throw new MergeFailure("forbidden", `${b} isn't this chat's branch: a chat reorders only its own`);
+        if (e.release) throw new MergeFailure("invalid-request", `${b} is a release's: it isn't reordered`);
+        return e;
+      });
+      if (new Set(list).size !== list.length) throw new MergeFailure("invalid-request", "a branch is named twice");
+      // The chat alone never makes one branch strict (or lets one pass): an order is set over two or more, and only on a
+      // set the user's one go-ahead queued together (q2: strict otherwise comes only from the user's Land or words).
+      if (o.order && list.length < 2) throw new MergeFailure("invalid-request", "an order is set over two or more of the chat's waiting branches");
+      if (o.order && !list.every((e) => e.approval.set && e.approval.set.id === list[0]!.approval.set?.id)) throw new MergeFailure("invalid-request", "only branches one go-ahead queued together switch between in order and any order; the order of a Land is the user's");
+      const before = [...list].sort((a, b) => a.seq - b.seq);
+      const slots = permuteSlots(before, list);
+      let moved = false;
+      for (const e of list) {
+        const slot = slots.get(e.id)!;
+        if (e.seq !== slot.seq || rankOf(e) !== slot.rank) moved = true;
+        e.seq = slot.seq;
+        e.approval.rank = slot.rank;
+      }
+      let switched = false;
+      // The set's order switches whole (each strict, holding the next; or any order); its places follow the line.
+      if (o.order) {
+        const sid = list[0]!.approval.set!.id;
+        for (const e of this.q.entries.filter((x) => x.approval.set?.id === sid && ENTRY_OPEN.includes(x.state))) {
+          const was = e.approval.order;
+          if (o.order === "in-order") e.approval.order = "strict";
+          else delete e.approval.order;
+          if (was !== e.approval.order || e.approval.set!.order !== o.order) switched = true;
+          e.approval.set = { ...e.approval.set!, order: o.order };
+        }
+      }
+      for (const id of new Set(list.map((e) => e.approval.set?.id).filter((x): x is string => !!x))) {
+        const members = this.q.entries.filter((e) => e.approval.set?.id === id && ENTRY_OPEN.includes(e.state)).sort((a, b) => rankOf(a) - rankOf(b));
+        members.forEach((e, i) => (e.approval.set = { ...e.approval.set!, place: i + 1 }));
+      }
+      if (moved || switched) {
+        const who = o.by ?? "Its chat";
+        const flipped = moved ? reorderWords(before.map((e) => e.branch), list.map((e) => e.branch)) : "";
+        const how = switched ? `${list.map((e) => e.branch).join(", ")} now land${list.length === 1 ? "s" : ""} ${o.order === "in-order" ? "in strict order" : "letting others pass"}` : "";
+        const now = this.iso();
+        const text = `${who} reordered: ${[flipped, how].filter(Boolean).join("; ")}`;
+        // Noted on each moved entry (its cards and rows, latest wins) and in the activity.
+        for (const e of list) {
+          e.updatedAt = now;
+          e.notes = [...e.notes.filter((n) => n.kind !== "reordered"), { kind: "reordered", text: text.slice(0, NOTE_MAX), at: now }];
+        }
+        this.record({ kind: "note", note: "reordered", by: "chat", entry: list[0]!.id, branch: list[0]!.branch, why: `${text}.` });
+        this.save();
+        this.kickSoon();
+      }
+      return { entries: list.map((e) => this.withPosition(e)), moved: moved || switched };
+    });
   }
 
   /** A copy of the entry with its place in line (queued). */
@@ -1900,7 +2411,10 @@ export class ProjectQueue {
       const removable = e.state === "needs-fix" || e.state === "with-chat" || (!!e.approval.standing && !e.release && (REMOVABLE.includes(e.state) || e.state === "queued" || e.state === "checking"));
       if (removable) {
         const inLine = e.state === "queued" || e.state === "checking";
-        if (inLine) this.idleOwed = e.id;
+        // A strict entry out of line holding branches: Remove frees the line at once.
+        const holding = isStrict(e) && HOLDING_STATES.includes(e.state) && this.queued().some((x) => !x.release && rankOf(x) > rankOf(e));
+        if (inLine || holding) this.idleOwed = e.id;
+        delete e.heldLine;
         if (this.current?.entry === e.id) {
           this.current.voidWhy = "cancelled";
           this.current.ac.abort();
@@ -1920,7 +2434,7 @@ export class ProjectQueue {
         this.save();
         this.deps.notify?.("removed", e, { root: this.root });
         this.releaseEvent(e, "cancelled");
-        if (inLine) this.kickSoon();
+        if (inLine || holding) this.kickSoon();
         return e;
       }
       if (isFinal(e)) throw new MergeFailure("invalid-request", `${e.branch} is ${e.state === "landed" ? "landed" : e.state === "cancelled" ? "already cancelled" : "handed back already"}`);
@@ -2149,6 +2663,10 @@ export class ProjectQueue {
         if (!s.ok) verdict = "needs-user";
       } else if (verdict === "no-behaviour-change") throw new MergeFailure("invalid-request", "a resolution judged to change no behaviour gives its contents: each conflicted file's whole merged text by its path");
       this.clearConflictTimer(e.id);
+      // A Behaviour differs the queue raised on the thread's earlier resolution (the mechanical check turned it down) is
+      // replaced by this ruling, never left open beside it: an open one would refuse every later ruling on the entry
+      // (mustNotOverrule), the thread's check of the chat's fix included. A new needs-user raises its own.
+      if (e.decision && !e.decision.answered && e.decision.raisedBy === "queue" && e.decision.kind === "behaviour-differs") delete e.decision;
       // The resolution stays reachable under a hidden ref until the run uses it (or the attempt ends).
       if (commit) {
         this.scratchIds.add(e.id);
@@ -2190,7 +2708,7 @@ export class ProjectQueue {
             sides: { ours: j.ours.trim(), theirs: j.theirs.trim(), proposal: j.proposal.trim() },
             heldNote: {
               request: newId("rq"),
-              text: `The user decides how ${e.branch}'s conflict with ${e.target} in ${files.join(", ") || "its files"} is resolved; their answer comes with this note.\n${e.target}'s side: ${j.ours.trim()}\nThis branch's side: ${j.theirs.trim()}\nThe merge thread proposed: ${j.proposal.trim()}\nMerge ${e.target} into ${e.branch}, resolve it the way the user says, and commit; then answer this request Fixed.`,
+              text: `The user decides how ${e.branch}'s conflict with ${e.target} in ${files.join(", ") || "its files"} is resolved; their answer comes with this note.\n${e.target}'s side: ${j.ours.trim()}\nThis branch's side: ${j.theirs.trim()}\nThe merge thread proposed: ${j.proposal.trim()}\nMerge ${e.target} into ${e.branch}, resolve it the way the user says, and commit${mergeDraftsLine(e) ? `. ${mergeDraftsLine(e)}` : "; then answer this request Fixed."}`,
             },
           },
           "behaviour-differs",
@@ -2209,7 +2727,7 @@ export class ProjectQueue {
    * `checked` / `beyond` rule on a chat's fix (the standing approval's, by its request).
    */
   async rule(entryId: string, r: { ruling: string; text?: string; choices?: string[]; request?: string; note?: string }): Promise<MergeEntry> {
-    if (!isRuling(r.ruling)) throw new MergeFailure("invalid-request", 'ruling is "chat-fixes", "try-again", "needs-user", "checked" or "beyond"');
+    if (!isRuling(r.ruling)) throw new MergeFailure("invalid-request", 'ruling is "chat-fixes", "try-again", "check-again", "needs-user", "checked" or "beyond"');
     const ruling: Ruling = r.ruling;
     if (ruling === "checked" || ruling === "beyond") {
       if (!r.request) throw new MergeFailure("invalid-request", "name the fix's request (rq_…) the ruling checks");
@@ -2290,6 +2808,13 @@ export class ProjectQueue {
           } else throw new MergeFailure("invalid-request", `${e.branch} is ${e.state}: nothing to try again`);
           break;
         }
+        case "check-again": {
+          // The chat answered Can't because nothing on the branch needs fixing, and the thread agrees (§app.merge-queue/back-in-line).
+          if (!(e.state === "with-chat" && e.ruling?.cant)) throw new MergeFailure("invalid-request", `check-again answers a chat's Can't that nothing on the branch needs fixing; ${e.branch} is ${e.state} with no Can't waiting for you`);
+          if (!text) throw new MergeFailure("invalid-request", "say why nothing on the branch needs fixing (text): a flaky test, a failure the target has too");
+          await this.checkAgain(e, "thread", text);
+          break;
+        }
         case "needs-user": {
           if (!text) throw new MergeFailure("invalid-request", "give the question for the user (text) and its choices");
           if (e.state === "unattributed" && e.ruling?.unattributed) {
@@ -2332,6 +2857,51 @@ export class ProjectQueue {
   private raiseUnattributed(e: Entry, run: string, question?: string): void {
     if (e.ruling) delete e.ruling.unattributed;
     this.raiseDecision(e, { kind: "unattributed", question: question || `Can't tell whose failure: ${e.reason}. Land it anyway, try again, or remove it from the queue?`, choices: [], raisedBy: question ? "merge-thread" : "queue", actions: ["land-anyway", "try-again"], run }, "unattributed", e.reason);
+  }
+
+  /**
+   * Nothing to fix (§app.merge-queue/back-in-line): the merge thread's check-again or the user's Check Again after the
+   * chat's Can't. Back in line as it is, at the newest commit its Land covers, every check from the start. No try is
+   * counted now: the run it starts counts one when it fails, and the failure fingerprints are kept, so failing the same
+   * way again stops it (same-twice). The Can't's request stays answered; nothing new goes to the chat. Inside serial.
+   */
+  private async checkAgain(e: Entry, by: "thread" | "user", why?: string): Promise<void> {
+    this.clearRulingTimer(e.id);
+    const who = by === "user" ? "You" : "The merge thread";
+    const reason = why ? ` (${why.split("\n")[0]!.slice(0, 200)})` : "";
+    const of = e.tries?.max ?? MERGE_TRIES;
+    const n = Math.min((e.tries?.used ?? 0) + 1, of);
+    const covered = await this.coveredFix(e);
+    if (covered.commit !== e.commit) {
+      // A checked fix the pin never moved to (it was held): it goes back exactly as a requeued checked fix does, through
+      // the same holds (a temporary commit, drafts that don't fit, a failed dry run, nothing to land, uncommitted files)
+      // and the drafts set-aside, at the front of the line. Still held: it waits for a fix with that reason.
+      delete e.ruling;
+      delete e.fix;
+      delete e.pausedFrom;
+      await this.requeueFix(e, covered.commit, covered.request, undefined, true);
+      const held = e.state !== "queued";
+      this.record({ kind: "note", note: "check-again", by: by === "user" ? "user" : "thread", entry: e.id, branch: e.branch, why: held ? `${who} checked it again at its checked fix ${covered.commit.slice(0, 7)}, but it is still held: ${e.reason ?? "something blocks it"}.` : `${who} put it back in line at its checked fix ${e.commit.slice(0, 7)}: nothing on the branch to fix${reason}. Checking again · try ${n} of ${of}.` });
+      this.save();
+      return;
+    }
+    if (e.conflict?.commit && (await this.git(["cat-file", "-e", `${e.conflict.commit}^{commit}`], this.root)).code !== 0) {
+      // Its resolution's pin is gone from git: the next run judges the conflict afresh.
+      delete e.conflict;
+      e.notes = e.notes.filter((n) => n.kind !== "resolved");
+    }
+    delete e.ruling;
+    delete e.standing;
+    delete e.reason;
+    delete e.sentBackFor;
+    delete e.sentBackDrafts;
+    delete e.fix;
+    delete e.pausedFrom;
+    this.record({ kind: "note", note: "check-again", by: by === "user" ? "user" : "thread", entry: e.id, branch: e.branch, why: `${who} put it back in line as it is at ${e.commit.slice(0, 7)}: nothing on the branch to fix${reason}. Checking again · try ${n} of ${of}.` });
+    this.toFront(e);
+    e.updatedAt = this.iso();
+    this.save();
+    this.kickSoon();
   }
 
   /** The thread's try-again on an entry back with its chat: in line again at its commit (its try already counted). */
@@ -2741,7 +3311,8 @@ export class ProjectQueue {
       question: `${e.branch}'s chat can't fix it: ${why}. This can't be settled without you: how should it go?`,
       choices: [],
       raisedBy: "chat",
-      actions: [],
+      // Check Again: nothing on the branch to fix, back in line as it is (§app.merge-queue/needs-user).
+      actions: ["check-again"],
       cantSettle: true,
       heldNote: { request: newId("rq"), text: `The user's answer to what you couldn't do (request ${request}): it comes with this note. Do it their way, then answer this request Fixed (or Can't).` },
     });
@@ -2801,6 +3372,12 @@ export class ProjectQueue {
         this.kickSoon();
         return e;
       }
+      if (answer === "check-again") {
+        if (!checkAgainOffered(e)) throw new MergeFailure("invalid-request", `Check Again answers a chat's Can't while your Land stands; ${e.branch} is ${e.state}`);
+        this.answerDecision(e, "check-again");
+        await this.checkAgain(e, "user");
+        return e;
+      }
       if (answer === "land") return this.answerLand(e);
       if (answer === "land-anyway") {
         if (e.state !== "unattributed") throw new MergeFailure("invalid-request", `Land Anyway answers a failure no one can be blamed for; ${e.branch} is ${e.state}`);
@@ -2831,9 +3408,16 @@ export class ProjectQueue {
   private async scanInput(e: Entry, def: ProjectDef | null): Promise<Pick<RunInput, "scan">> {
     if (e.release) return {};
     const hasRemote = await this.hasRemote(remoteOf(def));
-    if (!scanPlanned({ def, how: approvalHow(e.approval), hasRemote }).run) return {};
+    const plan = scanPlanned({ def, how: approvalHow(e.approval), hasRemote, level: this.scanLevel(def) });
+    if (!plan.run) return {};
     const names = this.names();
-    return { scan: { ...(names.exists ? { namesFile: names.file } : {}), allowFile: allowFileOf(this.store.dir) } };
+    return { scan: { ...(names.exists && !plan.secretsOnly ? { namesFile: names.file } : {}), allowFile: allowFileOf(this.store.dir), ...(plan.secretsOnly ? { secretsOnly: true as const } : {}) } };
+  }
+
+  /** The project's "Scan for private names and secrets" setting in effect now (scan-level.ts): this computer's choice
+   *  ?? the target's `merge.scan` ?? names and secrets. Read when a run plans and before each push or publication. */
+  scanLevel(def: ProjectDef | null): ScanLevel {
+    return scanLevelOf(def?.merge?.scan, this.store.dir);
   }
 
   /** A tested tip with hits: it waits for the user (Allow / Send Back / Ask the Merge Thread); the line moves on. */
@@ -3078,17 +3662,29 @@ export class ProjectQueue {
       // Fixed: what changed, read from the branch itself (the chat never sends a hash).
       const tip = await revParse(this.git, this.root, `refs/heads/${e.branch}`);
       if (!tip) throw new MergeFailure("not-found", `no branch ${e.branch} in ${this.root}`);
+      const covered = await this.coveredFix(e);
       let commit: string | undefined;
       if (a.commit) {
         const c = await revParse(this.git, this.root, a.commit);
         if (!c) throw new MergeFailure("not-found", `no commit ${a.commit} in ${this.root}`);
         if (c !== tip && !(await isAncestor(this.git, this.root, c, tip))) throw new MergeFailure("invalid-request", `${c.slice(0, 7)} isn't on ${e.branch}`);
-        if (c !== e.commit) commit = c;
-      } else if (!a.drafts && tip !== e.commit) commit = tip;
+        if (c !== covered.commit) commit = c;
+      } else if (!a.drafts && tip !== covered.commit) commit = tip;
       const wt = e.worktree && existsSync(e.worktree) ? e.worktree : undefined;
-      const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, commit ?? e.commit) : undefined;
-      const draftsMoved = (drafts?.hash ?? null) !== (e.approval.drafts?.hash ?? null);
-      const draftsFix = !!a.drafts || (draftsMoved && !commit);
+      const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, commit ?? covered.commit) : undefined;
+      // Drafts that moved since the Land covered them go with this fix, named or not: the thread judges them with it.
+      const draftsMoved = !!wt && !e.approval.withoutSpecs && (drafts?.hash ?? null) !== (covered.drafts?.hash ?? null);
+      const draftsFix = !!a.drafts || draftsMoved;
+      // A checked fix held out of line (an uncommitted file, say), and the chat says it cleared the hold with nothing new:
+      // nothing for the thread to check. The answer stands for that checked commit, and it goes back in line now if
+      // nothing blocks it any more (requeueFix; still blocked, the chat is told what still does).
+      if (!commit && !draftsFix && covered.at && e.state === "with-chat") {
+        r.answer = { kind: "fixed", changed: "commit", commit: covered.commit, summary: `${covered.commit.slice(0, 7)} is checked already: it goes back in line by itself once nothing blocks it${text ? ` (${clip(text)})` : ""}`, at: this.iso() };
+        r.checkedAt = covered.at;
+        e.updatedAt = this.iso();
+        await this.requeueFix(e, covered.commit, covered.request);
+        return { entry: this.withPosition(e), request: structuredClone(r) };
+      }
       if (!commit && !draftsFix) throw new MergeFailure("invalid-request", `nothing changed on ${e.branch} since the request: name the commit you made (commit), or say drafts: true once you changed its spec drafts`);
       const answer: MergeChatAnswer = {
         kind: "fixed",
@@ -3129,6 +3725,41 @@ export class ProjectQueue {
   }
 
   /**
+   * The newest commit the standing Land covers (§app.merge-queue/back-in-line), worked out once here for every place that
+   * records a fix, puts the entry back in line or waits for a fix: the newest fix commit the merge thread checked that
+   * builds on the approved commit (its requeue may have been held, so the pin didn't move), else the approved commit.
+   * With `under`, only a commit that is `under` itself or below it. `drafts`: the drafts that go with it (the newest
+   * checked drafts fix since the pin last moved, else the approval's). `at`, `request`: when and for which request it was checked (absent: the pin).
+   */
+  private async coveredFix(e: Entry, under?: string): Promise<{ commit: string; drafts: { hash: string; names: string[] } | undefined; at?: string; request?: string }> {
+    const pinned = new Set((e.approval.fixes ?? []).map((f) => f.request));
+    // The checked fixes since the pin last moved, newest first: a fix already re-pinned (it went back in line) is the
+    // approval itself from there down.
+    const since: { x: MergeChatRequest; a: Extract<MergeChatAnswer, { kind: "fixed" }> }[] = [];
+    for (const x of [...(e.requests ?? [])].reverse()) {
+      if (pinned.has(x.id)) break;
+      if (x.checkedAt && x.answer?.kind === "fixed") since.push({ x, a: x.answer });
+    }
+    // The drafts: the newest checked fix that changed them, whichever fix gives the commit (a commit-only fix after a
+    // held drafts fix keeps that fix's drafts), else the approval's.
+    const withDrafts = since.find(({ a }) => a.changed !== "commit");
+    const drafts = withDrafts ? withDrafts.a.drafts : e.approval.drafts;
+    for (const { x, a } of since) {
+      const c = a.commit;
+      if (!c || c === e.commit) continue;
+      if (under && c !== under && !(await isAncestor(this.git, this.root, c, under))) continue;
+      if (!(await isAncestor(this.git, this.root, e.commit, c))) continue;
+      return { commit: c, drafts, at: x.checkedAt!, request: x.id };
+    }
+    return { commit: e.commit, drafts };
+  }
+
+  /** The newest commit the standing Land covers (coveredFix). */
+  private async coveredCommit(e: Entry, under?: string): Promise<string> {
+    return (await this.coveredFix(e, under)).commit;
+  }
+
+  /**
    * The merge thread's ruling on a fix (merge.rule checked | beyond): `request` is the fix it checked. Checked: Sova
    * runs Land's checks on the fix and, when they pass, re-pins the approval's commit and drafts and puts it back in
    * line, with no new Land. Beyond: it changes more than was asked, so it waits for the user. A drafts-changed entry
@@ -3165,17 +3796,12 @@ export class ProjectQueue {
       }
       // A fix on top of work the user asked for meanwhile (their commit came first): the card asks them once.
       if (answer?.commit && r) {
-        // Counted from the newest commit the Land already covers: the pinned commit, or an earlier request's fix the
-        // thread checked (its requeue may have been held, so the pin didn't move) that this fix builds on.
-        let from = e.commit;
-        for (const x of [...(e.requests ?? [])].reverse()) {
-          const c = x.id !== r.id && x.checkedAt && x.answer?.kind === "fixed" ? x.answer.commit : undefined;
-          if (c && c !== answer.commit && (await isAncestor(this.git, this.root, c, answer.commit)) && (await isAncestor(this.git, this.root, from, c))) {
-            from = c;
-            break;
-          }
-        }
-        const unasked = await this.unaskedWork(from, answer.commit, r.at);
+        // Counted from the newest commit the Land already covers (the fix's own commit too, when the thread checked it
+        // for an earlier request), and from the request that started this work, never before that commit was checked.
+        const from = await this.coveredFix(e, answer.commit);
+        const started = this.workStarted(e, r);
+        const since = from.at && Date.parse(from.at) > Date.parse(started) ? from.at : started;
+        const unasked = await this.unaskedWork(from.commit, answer.commit, since);
         if (unasked) {
           this.raiseDecision(e, { kind: "fix-ok", question: `The fix sits on top of ${unasked} the merge queue didn't ask for: Land takes ${e.branch} at ${answer.commit.slice(0, 7)}, that work included`, choices: [], raisedBy: "queue", actions: ["land", "remove"] });
           e.fix = { request: r.id, told: true, at: this.iso() };
@@ -3186,10 +3812,11 @@ export class ProjectQueue {
       // Only what the thread checked is pinned: the drafts as the answer recorded them (a commit-only fix: as the approval
       // pinned them). Drafts edited since the answer are a change nobody checked: the user's to decide (q8), never
       // landed on the standing Land.
+      const covered = answer?.commit ?? (await this.coveredCommit(e));
       if (answer) {
         const wt = e.worktree && existsSync(e.worktree) ? e.worktree : undefined;
-        const now = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, answer.commit ?? e.commit) : undefined;
-        const checked = answer.changed === "commit" ? e.approval.drafts?.hash : answer.drafts?.hash;
+        const now = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, covered) : undefined;
+        const checked = answer.changed === "commit" ? (await this.coveredFix(e)).drafts?.hash : answer.drafts?.hash;
         if ((now?.hash ?? null) !== (checked ?? null)) {
           this.raiseDecision(e, { kind: "drafts-changed", question: `${e.branch}'s spec drafts changed after its chat answered Fixed, so the merge thread never checked them as they are now: Land takes them as they are now`, choices: [], raisedBy: "queue", actions: ["land", "remove"] });
           this.save();
@@ -3198,7 +3825,7 @@ export class ProjectQueue {
       }
       // Checked: covered by the Land from here on, whether or not it goes back in line now.
       if (r) r.checkedAt = this.iso();
-      await this.requeueFix(e, answer?.commit ?? e.commit, r?.id);
+      await this.requeueFix(e, covered, r?.id);
       return this.withPosition(e);
     });
   }
@@ -3208,6 +3835,20 @@ export class ProjectQueue {
   private async mergeBase(commit: string): Promise<string | undefined> {
     const r = await this.git(["merge-base", `refs/heads/${this.q.target}`, commit], this.root);
     return r.code === 0 ? r.stdout.trim() || undefined : undefined;
+  }
+
+  /**
+   * When the work a request asks for started: a follow-up (a blocked return, a decision's held note, the thread's other
+   * approach after a Can't) continues the request before it, back to the first whose fix hasn't gone back in line yet;
+   * a commit made for that work is the queue's, answered again for the follow-up or not.
+   */
+  private workStarted(e: Entry, r: MergeChatRequest): string {
+    const reqs = e.requests ?? [];
+    const pinned = new Set((e.approval.fixes ?? []).map((f) => f.request));
+    let i = reqs.findIndex((x) => x.id === r.id);
+    if (i < 0) return r.at;
+    while (i > 0 && FOLLOW_UPS.includes(reqs[i]!.kind) && !pinned.has(reqs[i - 1]!.id)) i -= 1;
+    return reqs[i]!.at;
   }
 
   /** How many commits in `from..to` were made before the request (`since`): work the user asked for, not the fix. */
@@ -3237,7 +3878,7 @@ export class ProjectQueue {
       e.reason = "landed again by you";
       e.updatedAt = this.iso();
       this.save();
-      const r = await this.addNow({ branch: e.branch, by: "land-button", ...(e.session ? { session: e.session } : {}), ...(e.approval.withoutSpecs ? { withoutSpecs: true } : {}), ...(e.approval.withoutReview ? { withoutReview: true } : {}), ...(e.approval.via ? { via: e.approval.via } : {}) });
+      const r = await this.addNow({ branch: e.branch, by: "land-button", ...(e.session ? { session: e.session } : {}), ...(e.approval.withoutSpecs ? { withoutSpecs: true } : {}), ...(e.approval.withoutReview ? { withoutReview: true } : {}), ...(e.approval.via ? { via: e.approval.via } : {}), inherit: e.approval });
       return r.entry;
     }
     // fix-ok / drafts-changed: the fix's commit (the newest Fixed answer's), else the commit as pinned.
@@ -3253,7 +3894,7 @@ export class ProjectQueue {
       await this.requeueFix(e, a.commit, undefined, this.iso());
       return this.withPosition(e);
     }
-    await this.requeueFix(e, a?.commit ?? e.commit, r?.id, this.iso());
+    await this.requeueFix(e, a?.commit ?? (await this.coveredCommit(e)), r?.id, this.iso());
     return this.withPosition(e);
   }
 
@@ -3316,7 +3957,8 @@ export class ProjectQueue {
    * the line. Still blocked: it stays with the chat, told what blocks it. The caller is inside serial.
    */
   /** `press`: the user's Land on a decision put it back (its time), else an automatic re-queue of a checked fix. */
-  private async requeueFix(e: Entry, commit: string, request?: string, press?: string): Promise<void> {
+  /** `front`: first in line (Check Again), not at the end. */
+  private async requeueFix(e: Entry, commit: string, request?: string, press?: string, front = false): Promise<void> {
     const wt = e.worktree && existsSync(e.worktree) ? e.worktree : undefined;
     const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, commit) : undefined;
     const blocked = await this.fixBlocked(e, commit, drafts);
@@ -3328,6 +3970,13 @@ export class ProjectQueue {
       this.tellBlocked(e, blocked);
       this.armFixTimer();
       return;
+    }
+    // Re-pinned at the branch's tip in its folder (at rest: fixBlocked refuses uncommitted files): drafts the fix
+    // committed are set aside first, as at Land (al_1 q6). Busy or failed: the run's safety net leaves them out.
+    if (wt && (await revParse(this.git, this.root, `refs/heads/${e.branch}`)) === commit) {
+      const head = await this.targetHead();
+      const s = head ? await this.setAside(wt, head, commit) : undefined;
+      if (s?.kind === "set-aside") commit = s.commit;
     }
     this.reviewEvent(e, { kind: "checked" });
     const moved = commit !== e.commit;
@@ -3354,8 +4003,12 @@ export class ProjectQueue {
     delete e.newerCommits;
     delete e.ruling;
     this.clearRulingTimer(e.id);
-    e.state = "queued";
-    e.seq = ++this.q.seq;
+    // Strict order: a strict entry back in line runs first (it held the line meanwhile); let others pass rejoins at the end.
+    if (front || isStrict(e)) this.toFront(e);
+    else {
+      e.state = "queued";
+      e.seq = ++this.q.seq;
+    }
     e.updatedAt = this.iso();
     if (!this.current && !this.q.entries.some((x) => x !== e && (x.state === "queued" || x.state === "checking"))) this.q.knownTarget = (await this.targetHead()) ?? this.q.knownTarget;
     this.save();
@@ -3558,15 +4211,17 @@ export class ProjectQueue {
         }
         continue;
       }
-      // Approved · waiting for a fix, at the same commit and drafts: once nothing blocks it, in line it goes.
+      // Approved · waiting for a fix, at the newest commit and drafts the Land covers (a checked fix whose return was
+      // held, else the approved ones): once nothing blocks it, in line it goes.
       if (e.standing?.phase === "waiting-fix" && !e.fix) {
+        const covered = await this.coveredFix(e);
         const tip = await revParse(this.git, this.root, `refs/heads/${e.branch}`);
-        if (tip !== e.commit) continue; // a new commit is a fix only once the chat answers for it
+        if (tip !== covered.commit) continue; // a new commit is a fix only once the chat answers for it
         const wt = e.worktree && existsSync(e.worktree) ? e.worktree : undefined;
-        const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, e.commit) : undefined;
-        if ((drafts?.hash ?? null) !== (e.approval.drafts?.hash ?? null)) continue;
-        const blocked = await this.fixBlocked(e, e.commit, drafts);
-        if (!blocked) await this.requeueFix(e, e.commit);
+        const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, covered.commit) : undefined;
+        if ((drafts?.hash ?? null) !== (covered.drafts?.hash ?? null)) continue;
+        const blocked = await this.fixBlocked(e, covered.commit, drafts);
+        if (!blocked) await this.requeueFix(e, covered.commit, covered.request);
         else if (blocked !== e.reason) {
           this.setPhase(e, { phase: "waiting-fix", why: blocked });
           e.reason = blocked;
@@ -3718,6 +4373,8 @@ export class ProjectQueue {
           picks: [],
           review: false,
           tryOnly: true,
+          // The project's own leak checks follow the scan setting here too (the target's file and this computer's).
+          scanLevel: this.scanLevel((await this.declared()).def),
           signal: ac.signal,
           awaitReview: () => Promise.reject(new Error("no review in a try")),
         };
@@ -4077,7 +4734,7 @@ export class ProjectQueue {
           draftsDir = join(runDir, "drafts");
           for (const n of drafts.names) {
             const from = join(wt, ".sova", "spec", "drafts", n);
-            if (existsSync(from)) cpSync(from, join(draftsDir, n), { recursive: true });
+            if (existsSync(from)) copyDraftForRun(from, join(draftsDir, n));
           }
         }
       } else draftsFromCommit = true;
@@ -4123,6 +4780,8 @@ export class ProjectQueue {
       review: false,
       tryOnly: true,
       trialOf: label,
+      // The scan setting in force (the target's file and this computer's), never the proposal's own.
+      scanLevel: this.scanLevel((await this.declared()).def),
       ...(draftsDir ? { draftsDir } : draftsFromCommit ? { draftsFromCommit: true as const } : {}),
       ...(onTarget && head ? { trialTarget: { def: onTarget, head } } : {}),
       ...(releaseRun.length ? { releaseChecks: releaseRun } : {}),
@@ -4310,7 +4969,8 @@ export class ProjectQueue {
   private wakeIdle(): void {
     if (!this.idleOwed || this.stopped || this.current || this.trying || this.landing) return;
     // A conflict the thread is judging holds the idle back; one waiting for a thread that isn't there doesn't.
-    if (this.q.entries.some((e) => e.state === "queued" || e.state === "checking" || (e.state === "conflict" && e.fix?.request !== CONFLICT_WAIT))) return;
+    // A line held by a strict entry out of line (nothing checking, nothing may start) is quiet: idle.
+    if (this.q.entries.some((e) => e.state === "checking" || (e.state === "conflict" && e.fix?.request !== CONFLICT_WAIT)) || this.startableQueued().length) return;
     const last = this.entry(this.idleOwed);
     this.idleOwed = null;
     if (!last) return;
@@ -4432,7 +5092,9 @@ export class ProjectQueue {
     if (this.held()) return;
     const head = await this.targetHead();
     if (!head) return;
-    const line = this.releaseLine(this.queued());
+    // Strict order: nothing approved after an open strict entry starts until it lands or is removed (a release's go).
+    const barrier = strictBarrier(this.q.entries);
+    const line = this.releaseLine(this.queued()).filter((e) => mayStart(e, barrier));
     if (this.q.knownTarget && head !== this.q.knownTarget) {
       if (line.length) {
         this.pauseNow("master-moved", `${this.q.target} moved outside the queue (${this.q.knownTarget.slice(0, 7)} → ${head.slice(0, 7)}): resume once that is intended`);
@@ -4514,6 +5176,13 @@ export class ProjectQueue {
     if (invalid) this.pauseNow("definition-invalid", invalidWords(invalid));
   }
 
+  /** Whether merging `commit` onto the target's `head` conflicts only in files the target's definition regenerates
+   *  (§app.merge-queue/regenerate): such a conflict settles itself in the run. */
+  private async settlesItself(head: string, commit: string): Promise<boolean> {
+    const def = (await this.deps.definitionAt(this.root, head).catch(() => ({ def: null }))).def ?? null;
+    return !!(await regenerableBetween(this.root, def, head, commit).catch(() => null));
+  }
+
   /** The definition at `commit` when it parses and declares checks (a branch that fixes an invalid one); else null. */
   private async fixesDefinition(commit: string): Promise<ProjectDef | null> {
     const at = await this.deps.definitionAt(this.root, commit).catch(() => ({ def: null, error: "unreadable" }));
@@ -4525,22 +5194,26 @@ export class ProjectQueue {
    * in Git is the branch's only when the branch adds or changes it (`target...commit` touches it). Drafts already on
    * the target and left alone are never hashed, named, landed or deleted. undefined: the branch has none.
    */
+  /**
+   * Set the branch's own committed spec drafts aside in its folder `wt` at `commit` (its tip), against the target at
+   * `targetHead` (worktrees/set-aside.ts). A project without a spec costs one existsSync. A git failure is logged and
+   * read as nothing done: the run's safety net still leaves the drafts out of the target.
+   */
+  private async setAside(wt: string, targetHead: string, commit: string): Promise<SetAside> {
+    const run: GitEnvRun = (args, cwd, env) => this.git(args, cwd, env ? { env: { ...process.env, GIT_TERMINAL_PROMPT: "0", ...env } } : undefined);
+    const s = await setAsideDrafts(run, wt, { target: targetHead, expect: commit }).catch((e: unknown) => ({ kind: "failed" as const, why: String((e as Error)?.message ?? e) }));
+    if (s.kind === "failed") this.log(`spec drafts not set aside in ${wt}: ${s.why}`);
+    return s;
+  }
+
   private async branchDrafts(wt: string, commit: string): Promise<{ hash: string; names: string[] } | undefined> {
     const all = this.deps.draftsHash?.(wt);
     if (!all) return undefined;
-    const dir = ".sova/spec/drafts/";
-    const nameOf = (path: string) => (path.startsWith(dir) ? path.slice(dir.length).split("/")[0] : undefined);
-    const tracked = new Set<string>();
-    for (const ref of [commit, `refs/heads/${this.q.target}`]) {
-      const r = await this.git(["ls-tree", "-r", "--name-only", ref, "--", dir], this.root);
-      if (r.code === 0) for (const l of r.stdout.split("\n")) { const n = nameOf(l.trim()); if (n) tracked.add(n); }
-    }
-    if (!all.names.some((n) => tracked.has(n))) return { hash: all.hash, names: all.names };
-    const changed = new Set<string>();
-    const d = await this.git(["diff", "--name-only", `refs/heads/${this.q.target}...${commit}`, "--", dir], this.root);
-    if (d.code !== 0) throw new MergeFailure("busy", `git diff of ${commit.slice(0, 7)}'s drafts failed: ${d.stderr.trim()}`);
-    for (const l of d.stdout.split("\n")) { const n = nameOf(l.trim()); if (n) changed.add(n); }
-    const names = all.names.filter((n) => !tracked.has(n) || changed.has(n));
+    // The one rule (worktrees/own-drafts.ts), as the run's docs step reads it.
+    // A git failure is never "none of them": a committed draft would silently drop out of the approval.
+    const names = await ownDrafts((args, cwd) => this.git(args, cwd), this.root, { target: `refs/heads/${this.q.target}`, commit, names: all.names }).catch((e: unknown) => {
+      throw new MergeFailure("busy", `${commit.slice(0, 7)}'s spec drafts couldn't be read: ${e instanceof Error ? e.message : String(e)}`);
+    });
     if (!names.length) return undefined;
     if (names.length === all.names.length) return { hash: all.hash, names };
     const hash = createHash("sha256").update(names.map((n) => `${n} ${all.each?.[n] ?? ""}`).join("\n")).digest("hex");
@@ -4572,15 +5245,18 @@ export class ProjectQueue {
       }
       const how = approvalHow(e.approval);
       const hasRemote = await this.hasRemote(remoteOf(def));
-      const scan = e.release ? ({ run: false, why: "a release's own commit: its publication is checked by the release" } as const) : scanPlanned({ def, how, hasRemote });
+      const level = this.scanLevel(def);
+      const scan = e.release ? ({ run: false, why: "a release's own commit: its publication is checked by the release" } as const) : scanPlanned({ def, how, hasRemote, level });
       const push: PlanFacts["push"] =
         def?.merge?.push === false ? { will: "skip", why: "this project doesn't push from the queue" }
         : !hasRemote ? { will: "skip", why: "no remote to push to" }
         : this.q.release ? { will: "if", why: `held while ${this.holdWords()}` }
-        : !this.names().exists ? { will: "if", why: "held until the private names interview is answered" }
+        : scansNames(level) && !this.names().exists ? { will: "if", why: "held until the private names interview is answered" }
         : { will: "run" };
       const shapes = tree ? await treeShapes(this.root, tree) : { submodules: false, lfs: false };
       const releaseChecks = e.release && e.releaseKind === "release" && this.q.release?.id === e.release && this.q.release.checks?.length ? structuredClone(this.q.release.checks) : undefined;
+      // A conflict confined to the files the target regenerates: the plan shows the step that settles it.
+      const regen = !resolution && !e.release ? await regenerableBetween(this.root, def, base, e.commit) : null;
       const facts: PlanFacts = {
         def,
         target: this.q.target,
@@ -4599,9 +5275,11 @@ export class ProjectQueue {
         how,
         ...(squashes(def, { entry: e, ...(this.tagOnly(e, base) ? { tryOnly: true as const } : {}), ...(releaseChecks ? { releaseChecks } : {}) }) ? { squash: true } : {}),
         scan,
+        ...(level !== "names-and-secrets" ? { scanLevel: level } : {}),
         push,
         ...(shapes.submodules ? { submodules: true } : {}),
         ...(shapes.lfs ? { lfs: true } : {}),
+        ...(regen ? { regenerate: { files: regen } } : {}),
       };
       const { plan, planned } = planOf(facts, this.iso());
       // Visibly the same plan: the entry's last run worked out the same fingerprint.
@@ -4630,7 +5308,7 @@ export class ProjectQueue {
       // A draft proved landed has landed: never tried again (§chat.worktrees/ready-to-land). An unread answer tries them all.
       for (const n of e.approval.drafts.names.filter((x) => !left || left.drafts.includes(x))) {
         const from = join(e.worktree, ".sova", "spec", "drafts", n);
-        if (existsSync(from)) cpSync(from, join(draftsDir, n), { recursive: true });
+        if (existsSync(from)) copyDraftForRun(from, join(draftsDir, n));
       }
     }
     const clean = cleanFor(this.q.clean, this.now(), e.branch);
@@ -4686,6 +5364,8 @@ export class ProjectQueue {
       ...(this.names().exists ? { namesFile: this.names().file } : {}),
       // §app.merge-queue/names-step: a landing that pushes ends its run with "Private names and secrets".
       ...(await this.scanInput(e, d.def)),
+      // The project's own leak checks hear the scan setting too (SOVA_LEAK_SCAN).
+      scanLevel: this.scanLevel(d.def),
       review: d.review && !e.approval.withoutReview,
       // An empty merge copy when Clean Run asked for one, or the weekly one is due (clean-run.ts).
       ...(clean ? { clean } : {}),
@@ -4851,6 +5531,41 @@ export class ProjectQueue {
     return healthOf({ rows, runs, flaky: this.flaky.list(), now, days });
   }
 
+  /**
+   * The counted summary over [since, until) (§app.merge-queue/history-summary): the event memory from a little before
+   * `since` (a landing's earlier Lands), the history's rows and the open entries (a conflict's files when its event
+   * lacks them), and with `runs` each run's record (its failures; merge.history reads them, the readout doesn't).
+   */
+  digest(o: { since: string; until: string; runs?: boolean }): MergeDigest {
+    const from = new Date(Date.parse(o.since) - DIGEST_LOOKBACK_DAYS * 86_400_000).toISOString().slice(0, 7);
+    const log = this.store.events;
+    const h = this.store.history;
+    const rows = h.months().filter((m) => m >= from).flatMap((m) => h.readMonth(m));
+    const first = log.first();
+    return mergeDigest({
+      events: log.readFrom(from),
+      rows,
+      entries: this.q.entries,
+      ...(o.runs ? { run: (id: string) => (this.current?.run.id === id ? this.current.run : this.store.readRun(id)) } : {}),
+      since: o.since,
+      until: o.until,
+      ...(first ? { eventsFrom: first.at } : {}),
+    });
+  }
+
+  private healthMemo: { key: string; health: MergeHealth } | null = null;
+  /** The one line of landing health over the last `days` (the Setup chat's opening): counted again only when an event
+   *  was recorded or a minute passed. */
+  landingHealth(days = DIGEST_DAYS): MergeHealth {
+    const now = this.now();
+    const key = `${days}|${this.store.events.newest()[0]?.seq ?? 0}|${Math.floor(now / 60_000)}`;
+    if (this.healthMemo?.key === key) return this.healthMemo.health;
+    const until = new Date(now).toISOString();
+    const health = digestHealth(this.digest({ since: new Date(now - days * 86_400_000).toISOString(), until }), days);
+    this.healthMemo = { key, health };
+    return health;
+  }
+
   /** A run's end: "run ended" is recorded first, then what came of it (sent back, landed, restarted…). */
   private async finish(cur: Current, out: RunOutcome): Promise<void> {
     // What the run reused, as its steps say; the copy fresh when the run says it started from an empty one.
@@ -4867,7 +5582,7 @@ export class ProjectQueue {
         if (this.heldEvents !== held) return;
         this.heldEvents = null;
         const e = this.entry(cur.entry);
-        this.record(runEndedEvent(e ?? { id: cur.entry, branch: cur.run.branch }, cur.run));
+        this.record(runEndedEvent(e ?? { id: cur.entry, branch: cur.run.branch }, cur.run, out.conflict?.files));
         for (const ev of held.list) this.record(ev);
       },
     };
@@ -4991,6 +5706,15 @@ export class ProjectQueue {
           this.holdUntil = this.now() + (this.deps.retryDelayMs ?? 60_000);
           this.save();
           this.later(this.deps.retryDelayMs ?? 60_000, () => this.kickSoon());
+        } else if (out.slowedByLimit?.length) {
+          // §app.merge-queue/time-limit: slowed by the other work under the agents' CPU limit again. Only this entry
+          // waits for the user (Land it again, or Remove from Queue), never its chat; the queue goes on with the next.
+          delete this.q.machineTries[e.id];
+          delete e.standing;
+          delete e.fix;
+          delete e.pausedFrom;
+          this.raiseDecision(e, { kind: "out-of-tries", question: `Slowed by the agents' CPU limit twice: ${(out.why ?? "a check ran past its time limit").replace(/\.$/, "")}. Raise the limit in Settings → General, or Land it again once the other agents' work is done.`, choices: [], raisedBy: "queue", actions: ["land", "remove"], run: run.id });
+          this.kickSoon();
         } else {
           const kind: PauseKind = out.blame === "reviewer" ? "reviewer" : "machine";
           // A leftover git lock that stayed: its own reason (which lock, how old, what uses it, Resume tries again).
@@ -5251,7 +5975,7 @@ export class ProjectQueue {
         actions: [],
         run,
         ...(c ? { sides: { ours: c.ours, theirs: c.theirs, proposal: c.proposal } } : {}),
-        heldNote: { request: newId("rq"), text: `The user decides how ${e.branch}'s conflict with ${e.target} is resolved; their answer comes with this note. Merge ${e.target} into ${e.branch}, resolve it their way, and commit; then answer this request Fixed.` },
+        heldNote: { request: newId("rq"), text: `The user decides how ${e.branch}'s conflict with ${e.target} is resolved; their answer comes with this note. Merge ${e.target} into ${e.branch}, resolve it their way, and commit${mergeDraftsLine(e) ? `. ${mergeDraftsLine(e)}` : "; then answer this request Fixed."}` },
       },
       "behaviour-differs",
       e.reason,
@@ -5369,7 +6093,8 @@ export class ProjectQueue {
 
   private async publishCtx(how: RequestHow): Promise<import("./strategy-run").PublishCtx> {
     const names = this.names();
-    return { git: this.git, root: this.root, target: this.q.target, namesFile: names.exists ? names.file : undefined, allowFile: allowFileOf(this.store.dir), holdFile: join(this.store.dir, "push-hold"), host: how === "push-branch" ? null : await this.hosting(), remote: await this.remoteName() };
+    const level = this.scanLevel((await this.declared()).def);
+    return { git: this.git, root: this.root, target: this.q.target, namesFile: names.exists ? names.file : undefined, allowFile: allowFileOf(this.store.dir), holdFile: join(this.store.dir, "push-hold"), host: how === "push-branch" ? null : await this.hosting(), remote: await this.remoteName(), ...(level !== "names-and-secrets" ? { scan: level } : {}) };
   }
 
   /** A passed run on a request or push project (the entry is `checking`): its request's text drafted for the user's
@@ -5485,6 +6210,12 @@ export class ProjectQueue {
   /** Published: the docs commit is in the branch folder, so its drafts get what the landing wrote for them. */
   private async afterPublish(e: Entry, out: PublishOutcome, run: MergeRun | null): Promise<void> {
     if ((out.kind === "pushed" || out.kind === "requested") && run?.tip) await this.markDrafts(e, run, "in-folder", run.tip);
+    // An old draft's edit the publication left out (al_1 q8): named on the pushed or requested card, as on a landed one.
+    if ((out.kind === "pushed" || out.kind === "requested") && e.request && run?.base) {
+      const leftOut = await this.oldDraftsLeftOut(run.base, e.commit);
+      if (leftOut.length) e.request.draftsLeftOut = leftOut;
+      else delete e.request.draftsLeftOut;
+    }
   }
 
   /** What a publication came to, on the entry (then told). */
@@ -5593,13 +6324,20 @@ export class ProjectQueue {
         if (r.kind === "merged") {
           for (const c of r.parents) if (!this.q.landed.includes(c)) this.q.landed.push(c);
           this.keepHostPin(e.branch, e.commit);
+          // What the host merged is the head Sova pushed (the approved commit, its drafts set aside, plus the spec docs
+          // commit): pinned too, so a host's squash or rebase still reads that head as landed (al_1 a12).
+          const published = e.request.publishedHead;
+          if (published && published !== e.commit) this.keepHostPin(e.branch, published);
           e.request.mergeCommit = r.sha;
           e.state = "landed";
           this.reviewEvent(e, { kind: "landed" });
           delete e.reason;
           e.landed = { sha: r.sha, from: run?.base ?? from ?? "", at: this.iso(), pushed: "pushed", via: "host" };
+          const leftOut = run?.base ? await this.oldDraftsLeftOut(run.base, e.commit) : [];
+          if (leftOut.length) e.landed.draftsLeftOut = leftOut;
           this.save();
           this.log(`${e.branch}: request #${e.request.number} merged on the host at ${r.sha.slice(0, 7)}`);
+          settleDraftsSoon(e.worktree, { now: true, log: (l) => this.log(l) });
           this.deps.notify?.("landed", e, { ...(run ? { run } : {}), root: this.root });
           this.wake("landed", e, run?.id);
           branchLanded(this.root, e.branch);
@@ -5655,6 +6393,30 @@ export class ProjectQueue {
     return this.saveSettings({ land: how }) as Promise<{ state: "saved"; commit?: string } | { state: "waiting"; release?: string }>;
   }
 
+  /** The private names and secrets scan (scan-level.ts), saved on this computer (wins over the project file; no commit)
+   *  or in the project file (through the settings save path). The user's own click only (scan-routes.ts). It applies
+   *  from the next run, push and publication: nothing already held is released. */
+  setScan(level: ScanLevel, where: "project" | "computer"): Promise<{ state: "saved" } | MergeSettingsSaveResult> {
+    if (where === "computer") {
+      return this.serial(async () => {
+        writeScanOverride(this.store.dir, level, this.iso());
+        this.settingsChanged();
+        this.log(`scan for private names and secrets: ${level} on this computer`);
+        return { state: "saved" as const };
+      });
+    }
+    return this.saveSettings({ scan: level });
+  }
+
+  /** Clear this computer's scan choice: the project file's (or the default) applies again. */
+  clearScanOverride(): Promise<void> {
+    return this.serial(async () => {
+      writeScanOverride(this.store.dir, null);
+      this.settingsChanged();
+      this.log("scan for private names and secrets: this computer's choice cleared");
+    });
+  }
+
   clearLandHowOverride(): Promise<void> {
     return this.serial(async () => {
       this.refuseHowChangeWhileHeld();
@@ -5675,6 +6437,8 @@ export class ProjectQueue {
     this.reviewEvent(e, { kind: "landed" });
     delete e.reason;
     e.landed = { sha: tip, from: run.base, at: this.iso(), pushed: "pending" };
+    const leftOut = await this.oldDraftsLeftOut(run.base, e.commit);
+    if (leftOut.length) e.landed.draftsLeftOut = leftOut;
     // Landed as one commit (merge.squash): the pinned commit isn't on the target, so its pin is kept past the entry,
     // as a host's squash is (§chat.worktrees/nothing-left).
     if (tip !== e.commit && !(await isAncestor(this.git, this.root, e.commit, tip))) {
@@ -5688,6 +6452,8 @@ export class ProjectQueue {
     else delete e.newerCommits;
     // Before the intent goes: a stop here finishes the landing at the next start, and with it this (idempotent) write.
     await this.markDrafts(e, run, "on-target", tip);
+    // The safety net (al_1 a15): drafts the landed commit still carried in Git are set aside in the branch's folder.
+    settleDraftsSoon(e.worktree, { now: true, log: (l) => this.log(l) });
     delete this.q.intent;
     // The revert of an abandoned release lands: the release's hold is lifted with it (its push goes out as any).
     if (e.release && e.releaseKind === "revert" && this.q.release?.id === e.release) this.liftNow();
@@ -5712,6 +6478,19 @@ export class ProjectQueue {
     for (const k of Object.keys(pins).slice(0, Math.max(0, Object.keys(pins).length - 500))) delete pins[k];
   }
 
+  /**
+   * The old drafts of the target at `base` that the branch edits at `commit`: every landing leaves that edit out (al_1
+   * q8), and its card names them. A project without a spec reads no git. Never throws (none, said in the log).
+   */
+  private async oldDraftsLeftOut(base: string, commit: string): Promise<string[]> {
+    if (!existsSync(join(this.root, ".sova", "spec"))) return [];
+    const run = (args: string[], cwd: string) => this.git(args, cwd).then((r) => ({ code: r.code, out: r.stdout }));
+    return editedOldDrafts(run, this.root, { base, commit }).catch((err: unknown) => {
+      this.log(`old spec drafts the branch edits couldn't be read: ${err instanceof Error ? err.message : String(err)}`);
+      return [];
+    });
+  }
+
   /** The drafts a landing made official stay in the branch folder, marked landed (§chat.worktrees/readiness). */
   private async markDrafts(e: Entry, run: MergeRun, docs: "on-target" | "in-folder", tip: string): Promise<void> {
     if (e.approval.withoutSpecs) return;
@@ -5724,18 +6503,31 @@ export class ProjectQueue {
     return this.store.namesFileOf(this.deps.legacyNames);
   }
 
-  /** Push the target at `tip` (after a landing, or on resume/retry for one held back). `e`: the landing it is for. */
-  private async push(tip: string, def: ProjectDef | null, e?: Entry): Promise<void> {
+  /** Push the target at `tip` (after a landing, or on resume/retry for one held back). `e`: the landing it is for.
+   *  `retry`: the user's Retry (or a resume) of a held push, never a landing's own. */
+  private async push(tip: string, def: ProjectDef | null, e?: Entry, o: { retry?: boolean } = {}): Promise<void> {
     const names = this.names();
     let p: Awaited<ReturnType<typeof pushTip>>;
     const remote = remoteOf(def);
     const origin = await this.hasRemote(remote);
+    // The project's scan setting, read at this push (scan-level.ts): secrets only waits for no names interview; off
+    // pushes unscanned.
+    const level = this.scanLevel(def);
     if (this.q.release && def?.merge?.push !== false && origin) {
       p = { state: "not-pushed", why: `held: ${this.holdWords()}` };
-    } else if (!names.exists && def?.merge?.push !== false && origin) {
+    } else if (level !== "names-and-secrets" && this.q.heads.pushScan && def?.merge?.push !== false && origin) {
+      // A push the scan already held (a hit, or a scan that couldn't look) stays held under every setting until it is
+      // answered: every later push carries those commits, and a lowered setting alone never lets them out. A landing's
+      // push leaves it held as it is; Retry answers it with the full scan it was held under (names and secrets over
+      // what the remote lacks): clean, the hold goes and it pushes; a hit or an error again, it stays held, told once.
+      const held = this.q.heads.pushScan;
+      p = o.retry
+        ? await pushTip(this.git, this.root, this.q.target, tip, { landed: new Set(this.q.landed), holdFile: join(this.store.dir, "push-hold"), remote, scan: (at: string | null, to: string) => this.scanBeforePush(remote, at, to, "names-and-secrets") })
+        : { state: "not-pushed", why: this.q.heads.pushWhy ?? (held.state === "hits" ? `the scan before pushing found ${thingsThatLook(held.hits?.length)} private` : `the scan before pushing couldn't look (${held.why ?? "unknown"})`), scan: held };
+    } else if (scansNames(level) && !names.exists && def?.merge?.push !== false && origin) {
       p = { state: "not-pushed", why: PUSH_HELD_NAMES };
       if (e) this.wake("names", e, undefined, { namesFile: names.file });
-    } else p = await pushTip(this.git, this.root, this.q.target, tip, { landed: new Set(this.q.landed), ...(def?.merge?.push === false ? { push: false } : {}), holdFile: join(this.store.dir, "push-hold"), remote, scan: (at, to) => this.scanBeforePush(remote, at, to) });
+    } else p = await pushTip(this.git, this.root, this.q.target, tip, { landed: new Set(this.q.landed), ...(def?.merge?.push === false ? { push: false } : {}), holdFile: join(this.store.dir, "push-hold"), remote, ...(scans(level) ? { scan: (at: string | null, to: string) => this.scanBeforePush(remote, at, to, level) } : {}) });
     if (p.state === "not-pushed" && p.scan) {
       // §app.merge-queue/names-step: the landings are in, their push waits for the user (Allow on the tab).
       const first = !this.q.heads.pushScan;
@@ -5771,9 +6563,9 @@ export class ProjectQueue {
 
   /** The scan right before a push: what the remote lacks (`<remote>..<tip>`), fail-closed. A remote without the branch
    *  yet: everything the push would publish, every commit no ref of that remote holds (too many to read: held). */
-  private async scanBeforePush(name: string, remote: string | null, tip: string): Promise<null | { why: string; facts?: ScanFacts }> {
+  private async scanBeforePush(name: string, remote: string | null, tip: string, level: ScanLevel = "names-and-secrets"): Promise<null | { why: string; facts?: ScanFacts }> {
     const range = remote ? `${remote}..${tip}` : [tip, "--not", `--remotes=${name}`];
-    const r = await scanPublication(this.git, { repo: this.root, range, namesFile: this.names().file, allowed: allowedKeys(allowFileOf(this.store.dir)) });
+    const r = await scanPublication(this.git, { repo: this.root, range, namesFile: this.names().file, ...(level === "secrets-only" ? { secretsOnly: true } : {}), allowed: allowedKeys(allowFileOf(this.store.dir)) });
     if (r.ok) return null;
     // Hits, or a scan that couldn't look (fail-closed): either holds the push, and the user is told.
     return { why: r.why, facts: factsOf(r) };
@@ -5784,7 +6576,7 @@ export class ProjectQueue {
     if (!this.q.heads.pushWhy) return;
     const head = await this.targetHead();
     if (!head || !this.q.landed.includes(head)) return;
-    await this.push(head, (await this.declared()).def);
+    await this.push(head, (await this.declared()).def, undefined, { retry: true });
   }
 
   private wake(
@@ -6025,7 +6817,7 @@ export class ProjectQueue {
       await this.mustLandLocally();
       const def = (await this.declared()).def;
       const pushes = def?.merge?.push !== false && (await hasOrigin(this.git, this.root, remoteOf(def)));
-      if (pushes && !this.names().exists) throw new MergeFailure("invalid-request", PUSH_HELD_NAMES);
+      if (pushes && scansNames(this.scanLevel(def)) && !this.names().exists) throw new MergeFailure("invalid-request", PUSH_HELD_NAMES);
       const r = await publishGit(this.git, { root: this.root, target: this.q.target, commit: p.commit, tag: p.tag, channels: p.channels, message: p.notes, push: pushes, landed: new Set(this.q.landed), remote: remoteOf(def) });
       if (!r.ok) {
         this.log(`publish of ${p.tag} failed: ${r.why}`);

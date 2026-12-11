@@ -1,11 +1,16 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { encodeQr, qrMatrix, qrPenalty } from "./qr";
 import { matrixDigest, PAYLOADS, readReference, referenceCases, runPython } from "./qr-reference";
 
-// Runs Python's qrcode itself (python3 with qrcode is required); qr.test.ts checks the same cases
-// against the recorded qr-reference.json, which this test also holds to Python's answer.
-test("Python qrcode cross-check: exact byte-mode modules and independent mask penalties", () => {
+// Runs Python's qrcode itself; qr.test.ts checks the same cases against the recorded
+// qr-reference.json, which this test also holds to Python's answer. Where python3 can't import
+// qrcode (pip install qrcode) the cross-check is skipped with that reason; qr.test.ts still runs.
+const probe = spawnSync("python3", ["-c", "import qrcode"], { encoding: "utf8" });
+const skip = probe.error ? "no python3 on PATH, which the cross-check runs" : probe.status !== 0 ? "python3 can't import qrcode (pip install qrcode), which the cross-check runs" : false;
+
+test("Python qrcode cross-check: exact byte-mode modules and independent mask penalties", { skip }, () => {
   const cases = referenceCases();
   const expected = runPython(cases);
   assert.equal(expected.length, cases.length);

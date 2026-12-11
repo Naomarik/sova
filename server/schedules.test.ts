@@ -181,6 +181,22 @@ test("nothing fires before the user approves it, and an approve for a stale pin 
   assert.equal(r.schedule.next, "2026-10-05T10:00:00.000Z");
 });
 
+test("a tick writes the store only when it changed it: none for a missing store, none for an idle tick, one for a due fire", async () => {
+  const { existsSync: exists, statSync: stat } = await import("node:fs");
+  const h = harness();
+  await tickAt(h, "2026-10-05T09:00:00Z");
+  assert.equal(exists(h.file), false, "nothing approved, nothing due: no store written");
+  await approve(h);
+  const stamp = () => `${stat(h.file).ino}:${stat(h.file).mtimeMs}`;
+  const approved = stamp();
+  await tickAt(h, "2026-10-05T09:10:00Z");
+  await tickAt(h, "2026-10-05T09:20:00Z");
+  assert.equal(stamp(), approved, "ticks with nothing due leave the file as it was");
+  await tickAt(h, "2026-10-05T10:00:00Z");
+  assert.equal(h.created.length, 1, "the due fire");
+  assert.notEqual(stamp(), approved, "and its record written");
+});
+
 test("a fire on a profile that isn't One at a time starts a new session each time, with the tagged playbook turn", async () => {
   const h = harness();
   await approve(h);
@@ -467,4 +483,127 @@ test("the first sight of a schedule tells the Overseer once; an invalid one or a
   await h.keeper.decorate({ playbooks: [row("merge-round", "needs-approval"), row("broken", "invalid")], project: { state: "ok" } }, ROOT);
   await h.keeper.decorate({ playbooks: [row("merge-round", "needs-approval")], project: { state: "ok" } }, ROOT);
   assert.deepEqual(briefs, ["The playbook Merge round in sova wants to run on a schedule (Every 30 min). It fires only once the user approves it in the Playbooks dialog or on your permits chip."]);
+});
+
+test("the store is read and parsed again only when its file changed; each caller gets its own copy", async () => {
+  const { mkdtempSync, writeFileSync, renameSync, rmSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const sched = await import("./schedules");
+  const dir = mkdtempSync(join(tmpdir(), "sched-memo-"));
+  const file = join(dir, "schedules.json");
+  const write = (seq: number) => {
+    writeFileSync(`${file}.tmp`, JSON.stringify({ version: 1, seq, schedules: [], logins: {} }));
+    renameSync(`${file}.tmp`, file);
+  };
+  try {
+    const r0 = sched.storeReads;
+    assert.equal(sched.readStore(file).seq, 0, "missing reads as empty");
+    assert.equal(sched.storeReads, r0, "a missing store is never read");
+    write(1);
+    await new Promise((r) => setTimeout(r, 80)); // past the settle window
+    const a = sched.readStore(file);
+    for (let i = 0; i < 5; i++) assert.equal(sched.readStore(file).seq, 1);
+    assert.equal(sched.storeReads, r0 + 1, "six ticks on an unchanged file read it once");
+    a.seq = 99;
+    assert.equal(sched.readStore(file).seq, 1, "a caller's change to its copy is never another's");
+    write(2);
+    assert.equal(sched.readStore(file).seq, 2, "a write is read at once");
+    rmSync(file);
+    assert.equal(sched.readStore(file).seq, 0, "and a removal");
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("the keeper's next due time: none while nothing is approved, the next fire once one is, a limit's end while a login is limited", async () => {
+  const h = harness();
+  await tickAt(h, "2026-10-05T09:00:00Z");
+  assert.equal(h.keeper.nextDue(30_000), null, "nothing approved: nothing due, no tick");
+  await approve(h);
+  assert.equal(h.keeper.nextDue(30_000), Date.parse("2026-10-05T09:30:00Z"), "approved: its next fire");
+  await tickAt(h, "2026-10-05T09:30:00Z");
+  assert.equal(h.created.length, 1);
+  assert.equal(h.keeper.nextDue(30_000), Date.parse("2026-10-05T10:00:00Z"), "after a fire: the one after");
+  h.logins.push({ id: "default", name: "Claude", state: "limited", since: h.now.t, until: h.now.t + 5 * MIN });
+  await tickAt(h, "2026-10-05T09:31:00Z");
+  assert.equal(h.keeper.nextDue(30_000), Date.parse("2026-10-05T09:35:00Z"), "a limited login: when its limit ends, if sooner");
+});
+
+test("a paused schedule's past fire is no due time: no tick until a store step, which looks once more", async () => {
+  // Every pause the files or Settings bring (the store step that undoes each is not a tick).
+  const pauses: { name: string; pause(h: Harness): void; resume(h: Harness): void }[] = [
+    { name: "its profile needs approval", pause: (h) => (h.profile.approval = "needed"), resume: (h) => (h.profile.approval = "approved") },
+    { name: "its playbook is gone", pause: (h) => h.playbooks.delete("merge-round"), resume: (h) => h.playbooks.set("merge-round", { title: "Merge round", when: "every 30m", profile: "merge-captain", tz: "UTC" }) },
+  ];
+  for (const p of pauses) {
+    const h = harness();
+    await tickAt(h, "2026-10-05T09:00:00Z");
+    await approve(h);
+    p.pause(h);
+    await tickAt(h, "2026-10-05T09:31:00Z");
+    assert.equal(h.created.length, 0, `${p.name}: paused, nothing fired`);
+    assert.equal(h.keeper.nextDue(30_000), null, `${p.name}: its past fire is no due time`);
+    await tickAt(h, "2026-10-05T09:32:00Z");
+    assert.equal(h.keeper.nextDue(30_000), null, `${p.name}: nor after the next tick`);
+    p.resume(h);
+    await h.keeper.list(); // a store step that isn't a tick (a discovery, a listing)
+    assert.equal(h.keeper.nextDue(30_000), Date.parse("2026-10-05T09:30:00Z"), `${p.name}: after a store step the next tick looks again`);
+    await tickAt(h, "2026-10-05T09:33:00Z");
+    assert.equal(h.created.length, 1, `${p.name}: resumed, the missed fire goes out late`);
+    assert.equal(h.keeper.nextDue(30_000), Date.parse("2026-10-05T10:00:00Z"), `${p.name}: then its next fire`);
+  }
+});
+
+test("the driver ticks once at the due time, not before; a step re-arms it; a change to a watched file ticks at once", async () => {
+  const { followDue } = await import("./schedules");
+  const h = harness();
+  const dir = mkdtempSync(join(tmpdir(), "sched-due-"));
+  const watched = join(dir, "accounts.json");
+  let ticks = 0;
+  h.now.t = Date.now();
+  const stop = followDue(h.keeper, () => void ((ticks++), h.keeper.tick()), 30_000, 1, [watched]);
+  try {
+    await h.keeper.tick(); // a step: arms (nothing due)
+    await new Promise((r) => setTimeout(r, 300));
+    assert.equal(ticks, 0, "nothing due: no tick");
+    writeFileSync(watched, "{}");
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(ticks, 1, "the logins' standing changed: one tick");
+    // A schedule due 300 ms from now (keeper time = real time here).
+    const at = h.keeper.nextDue(30_000);
+    assert.equal(at, null);
+    await approve(h);
+    const due = h.keeper.nextDue(30_000)!;
+    h.now.t = due - 300;
+    await h.keeper.tick(); // re-arms at 300 ms ahead
+    const before = ticks;
+    await new Promise((r) => setTimeout(r, 150));
+    assert.equal(ticks, before, "not before it is due");
+    h.now.t = due;
+    await new Promise((r) => setTimeout(r, 400));
+    assert.equal(ticks, before + 1, "once at the due time");
+  } finally {
+    stop();
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("a step that fails keeps the old tick's pace until one succeeds; then the due time again", async () => {
+  const h = harness();
+  await tickAt(h, "2026-10-05T09:00:00Z");
+  await approve(h);
+  const due = Date.parse("2026-10-05T09:30:00Z");
+  assert.equal(h.keeper.nextDue(30_000), due);
+  const told: number[] = [];
+  const off = h.keeper.onStep(() => told.push(h.keeper.nextDue(30_000) ?? -1));
+  writeFileSync(h.file, "{ broken");
+  h.now.t = Date.parse("2026-10-05T09:05:00Z");
+  await assert.rejects(h.keeper.tick());
+  assert.deepEqual(told, [h.now.t + 30_000], "a refused store: told, and the next tick at the old pace");
+  rmSync(h.file);
+  await approve(h);
+  await h.keeper.tick();
+  assert.equal(told.at(-1), due, "once a step succeeds: the due time");
+  off();
 });

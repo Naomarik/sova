@@ -97,19 +97,19 @@ test("declaredState replays system messages like pi-ai: sections patched by name
 });
 
 test("planTools keeps every declared tool, in order, and only callable ones can run", () => {
-	const declared = [tool("read"), tool("bash"), tool("grep", "parent grep"), tool("agent_spawn"), tool("write"), tool("web_search")];
+	const declared = [tool("read"), tool("bash"), tool("grep", "parent grep"), tool("agent_spawn"), tool("write"), tool("search_web")];
 	const own = new Map<string, ToolDeclaration>([
 		["read", tool("read")],
 		["bash", tool("bash")],
 		["grep", tool("grep", "child grep: another pi version")],
 		["write", tool("write")],
-		["web_search", tool("web_search")],
+		["search_web", tool("search_web")],
 		["ls", tool("ls")],
 	]);
 	const plan = planTools(declared, own, new Set(["read", "grep", "find", "ls", "write", "edit"]), storePolicy("/s"));
 	assert.deepEqual(
 		plan.map((entry) => [entry.name, entry.action]),
-		[["read", "own"], ["bash", "own"], ["grep", "wrap"], ["agent_spawn", "stub"], ["write", "own"], ["web_search", "own"]],
+		[["read", "own"], ["bash", "own"], ["grep", "wrap"], ["agent_spawn", "stub"], ["write", "own"], ["search_web", "own"]],
 	);
 	assert.equal(plan.find((entry) => entry.name === "grep")?.declaration.description, "parent grep", "a wrap carries the parent's words");
 	assert.equal(plan.some((entry) => entry.name === "ls"), false, "a tool the parent never declared is not added: it would change the prefix");
@@ -119,22 +119,22 @@ test("planTools keeps every declared tool, in order, and only callable ones can 
 	assert.deepEqual(strict.map((entry) => [entry.name, entry.action]), [["read", "own"], ["bash", "own"], ["write", "own"]]);
 
 	// Unforked: nothing to mirror, the callable tools the child has.
-	assert.deepEqual(planTools(undefined, own, new Set(), storePolicy("/s")).map((entry) => entry.name), ["read", "grep", "ls", "write", "web_search"]);
+	assert.deepEqual(planTools(undefined, own, new Set(), storePolicy("/s")).map((entry) => entry.name), ["read", "grep", "ls", "write", "search_web"]);
 });
 
 test("a read-only policy stubs writes and web tools, adds no write, and declares the parent's tools all the same", () => {
-	const declared = [tool("read"), tool("bash"), tool("edit"), tool("write"), tool("web_search"), tool("agent_spawn")];
-	const own = new Map<string, ToolDeclaration>(["read", "bash", "edit", "write", "web_search", "grep", "ls"].map((name) => [name, tool(name)]));
+	const declared = [tool("read"), tool("bash"), tool("edit"), tool("write"), tool("search_web"), tool("agent_spawn")];
+	const own = new Map<string, ToolDeclaration>(["read", "bash", "edit", "write", "search_web", "grep", "ls"].map((name) => [name, tool(name)]));
 	const plan = planTools(declared, own, new Set(["read", "edit", "write", "bash"]), readOnly);
 	assert.deepEqual(
 		plan.map((entry) => [entry.name, entry.action]),
-		[["read", "own"], ["bash", "own"], ["edit", "stub"], ["write", "stub"], ["web_search", "stub"], ["agent_spawn", "stub"]],
+		[["read", "own"], ["bash", "own"], ["edit", "stub"], ["write", "stub"], ["search_web", "stub"], ["agent_spawn", "stub"]],
 		"the declared set and order are the parent's: the prefix is unchanged",
 	);
 	assert.deepEqual(planTools([tool("bash")], own, new Set(), readOnly).map((entry) => entry.name), ["bash", "read"], "only read is required");
 	assert.deepEqual(planTools(undefined, own, new Set(), readOnly).map((entry) => entry.name), ["read", "grep", "ls"], "unforked: reading tools only");
 	for (const name of ["read", "grep", "find", "ls", "bash"]) assert.equal(callable(name, readOnly), true, name);
-	for (const name of ["write", "edit", "web_search", "fetch_content", "agent_spawn"]) assert.equal(callable(name, readOnly), false, name);
+	for (const name of ["write", "edit", "search_web", "read_link", "web_search", "agent_spawn"]) assert.equal(callable(name, readOnly), false, name);
 });
 
 test("sameDeclaration is pi-ai's comparison: key order and typebox symbols do not matter, words do", () => {
@@ -148,7 +148,7 @@ test("the gate lets the child read, look things up, and write only inside its st
 	const store = "/agent/explanations/x-1";
 	const policy = storePolicy(store);
 	const at = (...parts: string[]) => resolve("/repo", ...parts);
-	for (const name of ["read", "grep", "find", "ls", "web_search", "fetch_content"]) assert.equal(gateToolCall(name, { path: "/etc/passwd" }, policy, at), undefined, name);
+	for (const name of ["read", "grep", "find", "ls", "search_web", "read_link"]) assert.equal(gateToolCall(name, { path: "/etc/passwd" }, policy, at), undefined, name);
 	assert.equal(gateToolCall("write", { path: `${store}/index.html` }, policy, at), undefined);
 	assert.equal(gateToolCall("edit", { path: `${store}/meta.json` }, policy, at), undefined);
 	assert.equal(
@@ -176,7 +176,20 @@ test("a read-only policy reads and runs read-only bash, and writes nothing and r
 		const why = gateToolCall(name, { path: "/repo/notes.md" }, readOnly, at);
 		assert.equal(why, `The handoff writer is read-only: "${name}" is not available here. Research with read (and grep, find, ls, or read-only bash, whichever you have); it writes nothing on disk.`);
 	}
-	for (const name of ["web_search", "fetch_content", "get_search_content", "source_check", "agent_spawn"]) assert.match(gateToolCall(name, {}, readOnly, at) ?? "", /is read-only/, name);
+	for (const name of ["search_web", "read_link", "web_search", "fetch_content", "agent_spawn"]) assert.match(gateToolCall(name, {}, readOnly, at) ?? "", /is read-only/, name);
+});
+
+test("a read-only policy with web runs Sova's Search and Read, never the retired add-on's tools, and still writes nothing", () => {
+	const at = (...parts: string[]) => resolve("/repo", ...parts);
+	const web: ForkPolicy = { ...readOnly, web: true };
+	for (const name of ["search_web", "read_link"]) {
+		assert.equal(gateToolCall(name, { url: "https://example.com" }, web, at), undefined, name);
+		assert.equal(callable(name, web), true, name);
+	}
+	for (const name of ["web_search", "fetch_content", "get_search_content", "source_check", "write"]) {
+		assert.match(gateToolCall(name, { path: "/repo/x" }, web, at) ?? "", /is read-only/, name);
+		assert.equal(callable(name, web), false, name);
+	}
 });
 
 test("a policy travels as JSON and anything that is not one is refused", () => {

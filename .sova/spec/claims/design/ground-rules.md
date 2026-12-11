@@ -170,6 +170,7 @@ and `fill="none" stroke="currentColor"`.
 | `chevron-left.svg` / `chevron-right.svg` | Also: lightbox Previous Image / Next Image |
 | `check.svg` | The copy button's icon for 1.5s after a copy; the current-model mark |
 | `check-circle.svg` | Ready on the session row's branch status (§app.session-list/content-rules "Row line 3"); in drawings (vis), the ok tone icon |
+| `check-double.svg` | Landed on the session row's branch status (§app.session-list/content-rules "Row line 3"), and, when every branch has landed, in place of the branch icon on the chat's worktrees control and before "{n} landed" in its window's summary (§chat.composer/worktrees-control): two ticks, the second offset right, far enough apart to stay two at 12px. New, drawn on the system grid |
 | `folder.svg` | Folder picker rows, cwd group label, the group picker's group tiles |
 | `info.svg` | Info rows, info banners |
 | `alert-circle.svg` | Error banners, warn banners; needs you on the session row's branch status (§app.session-list/content-rules "Row line 3") |
@@ -249,7 +250,7 @@ Spend `--color-accent` on only three things:
 
 1. The one primary button in view (Send, or Create Session inside the dialog).
 2. The live indicator (`.chip-live` and `.live-dot`), and every TUI mark — the sidebar row's
-   rail `TUI` chip (`.session-rail-tui`, the word, no dot), the spine tile's `.spine-dot-live`,
+   `TUI` lead mark (the word, no dot), the spine tile's `.spine-dot-live`,
    and the session head's `TUI` chip (`.chip.chip-accent`, dot and word) — all of which are
    accent but **static** (see Motion).
 3. Focus rings and links, and the edge of a pressed toggle (`aria-pressed="true"`, such as the
@@ -258,14 +259,18 @@ Spend `--color-accent` on only three things:
 Selected rows and user bubbles take `--color-accent-tint`. Anything else that "needs color" is a
 status (`--status-*`), and always pairs a dot or icon with a word.
 
-One exception: a session row's branch status (§app.session-list/content-rules "Row line 3") pairs
-its tone with a symbol of its own per status and no word, keeping its words in its `title` and the
-row's accessible name, so tone is never the only signal; its checking mark takes the accent, as the
-Worktrees window's Checking state does, and stays still (Motion).
+A session row's branch marks (§app.session-list/content-rules "Row line 3") each take their
+state's tone: ready, done and landed success, needs you warn, needs a fix error, waiting for the merge
+thread and queued info, and checking `--color-accent` (a small, still glyph). Each status is also a symbol of its own, with no word on the row, its words in
+its `title` and the row's accessible name, so neither colour nor a missing word is ever the only
+signal; its checking mark stays still (Motion). The three success marks are three shapes (ready a
+check in a circle, done a plain check, landed a double check), so green is never what tells them
+apart. Landed marks last, so most older rows carry one and green on a row no longer means ready
+alone; the shape still does. The worktree count beside them stays muted.
 
 The waiting glyph's context arc (§chat.composer/waiting-badge), on the composer's badge and on
 every row of the Agents board and a project's Sessions tab (§app.insights/team-cards,
-§app.project-overseer/sessions-list), takes no accent: like the sidebar row's context ring it is
+§app.project-overseer/sessions-list), takes no accent, and neither does the same glyph as the sidebar row's sigil: it is
 muted ink on a faint track, and only the warn and error tones from 80% and 95% colour it.
 
 ## §design.ground-rules/motion — Motion
@@ -274,15 +279,16 @@ State changes use `--dur-fast` and `--ease-standard`. The modal, scrim, toast, a
 fade in over `--dur-base`. Only two things loop:
 
 - The `live-pulse` on `.chip-live .chip-dot` and `.live-dot`. It means work is happening now.
-  In the sidebar's row rail that is `.session-rail-state.chip-live .session-rail-dot` (Busy) and
-  `.session-rail-count-live .text-num` (the worker count's figure), at most one of them per row; a folder head holding an agent
-  at work pulses the same dot (`.session-group-active .session-rail-dot`). In the collapsed pane
+  In a sidebar session row it is the activity column on the row's left: the replying mark (Busy's
+  dot), or, with no dot, the number of subagents working; one moving thing at most, and nothing
+  else in the row moves (no lead mark pulses). A
+  folder head holding an agent at work pulses Busy's dot (`.session-group-active`). In the collapsed pane
   (the spine, §app/session-list) it is `.spine-dot-busy` and `.spine-dot-working`, one dot per tile, and nothing
   else in the spine moves.
 - The skeleton sweep.
 
 **TUI never pulses — Busy and running tools own the pulse.** This holds on every surface: the
-sidebar row's rail `TUI` chip (§app/session-list), the spine's `.spine-dot-live`, the session head's `TUI` chip
+sidebar row's `TUI` lead mark (§app/session-list), the spine's `.spine-dot-live`, the session head's `TUI` chip
 (§chat/transcript). Both chips take `.chip-accent` **without**
 `.chip-live`. A TUI holding a file open is
 *ownership*, and a count of them is a tally; neither is work in flight. What moves is our own

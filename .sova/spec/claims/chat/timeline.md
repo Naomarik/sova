@@ -467,6 +467,7 @@ hidden**:
 | Open in a terminal (TUI-live) | "This session is open in a terminal, so Sova won't write to it." |
 | Watching, or no chat open here | "Only a chat open in Sova can rewind." |
 | A rewind is in flight | "A rewind is already in progress." |
+| A chat on an Antigravity model (§app.antigravity-provider/lifetime) | "Antigravity chats can't go back to an earlier message: agy keeps the conversation itself." |
 
 Streaming refuses; it never auto-aborts. Stopping is the user's call, and a rewind that silently
 killed a running turn and its workers would be the surprise. The server enforces all of this

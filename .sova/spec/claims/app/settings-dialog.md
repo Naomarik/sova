@@ -8,7 +8,7 @@ the session stays behind, closed by the scrim, Esc, or its Close button (Cancel 
 is unsaved, which discards it, §app.settings-dialog/save-bar). A number box in a form that waits
 for Save keeps whatever you type in it, red until it is valid (§app.settings-dialog/number-boxes).
 
-The rail is the structure: each settings screen is one tab — General, Models, Accounts, MCP Servers, Extensions,
+The rail is the structure: each settings screen is one tab — General, Models, Accounts, MCP Servers, Search, Extensions,
 Alignment, Profiles, Overseer, Notifications, Decisions, Summaries, Memory, Organizations, Merge Queue, Themes, Mesh, Public links, Outreach, Voice, Experimental. An older Sova's rail has Extensions, Subagents, Alignment there.
 Merge Queue shows one project's queue settings at a time (§app.merge-queue/settings): a project's
 **Queue Settings** opens it on that project, and its picker switches project.
@@ -81,16 +81,30 @@ places is a count that disagrees in one of them.
 
 - **Summary line** — a switch: whether session rows draw their summary line
   (§app.session-list/content-rules, "Row line 2"), the sidebar's and those of the Agents board
-  and a project's Sessions tab (§app.insights/team-cards, §app.project-overseer/sessions-list). **On by default.** Off, every row drops line 2
-  and the topic count that rides on it, and is title over meta; a never-sent session's draft
-  preview still shows, because it is what keeps that row recognizable, and a Needs you row keeps
-  its reason. Nothing else changes: the outline is still written, still sent in the list, and still
+  and a project's Sessions tab (§app.insights/team-cards, §app.project-overseer/sessions-list). **On by default.** On, a sidebar row with a summary is three lines: its
+  title, its summary and its facts line, its words led by its time (a row with no summary to show
+  is two, as with the switch off). Off, a sidebar row is two lines: its title, then what would have been its line 3 (its whose-and-where marks and
+  its time first, then worktrees, branch marks, a profile that isn't this computer's default, `restart pending`, chips
+  and the row's other facts); every row has a time, so that line is never empty and no row shows a
+  topic count in its place (§app.session-list/content-rules "A row with no summary line"). A board or Sessions tab row
+  drops its summary line. A never-sent session's draft preview still shows, because it is what
+  keeps that row recognizable, and a Needs you row and a project row keep their reason; those rows
+  keep their facts on line 3. Nothing else changes: the outline is still written, still sent in the list, and still
   in the session's own Outline — this is how **this browser** draws the list, not whether summaries
   exist. Which model writes them is Summaries, which is the machine's.
 
   It applies as you flip it, and persists in `localStorage["sova:show-summaries"]` for the same
   reason as the count: it is this browser's, not the machine's. Only the stored value `false` turns
   it off; a missing or unreadable value is on.
+
+- **Session details on hover** — a switch directly under Summary line. **Off by default.** Its
+  hint: "Rest the pointer on a session in the sidebar, or Tab to it, and a card beside the list
+  shows its full title, summary, status and facts. Needs a mouse or a keyboard." On, a sidebar
+  session row opens its details card (§app.session-list/hover-card); off, rows are as they are without it. It
+  shows on every device. It applies as you flip it, with no Save and in no form, and persists in
+  `localStorage["sova:row-hover-card"]`: this browser's, like its neighbours, so another browser
+  or device keeps its own. Only the stored value `true` turns it on; a missing or unreadable value
+  is off.
 
 - **Context files and skills · this computer** — after Summary line and before Server · this
   machine, under its own heading: one switch, **New context files and skills start on**, **on by
@@ -109,8 +123,8 @@ places is a count that disagrees in one of them.
   under its own heading: one switch, **Limit agents' CPU**, **off by default**, and when on, the box
   **Agents may use at most [N] of M cores** (§app.load-priority/ceiling). It is this computer's, kept
   by the server; the switch and the box save at once and are not part of any form, so Save Changes
-  neither stages nor writes them. Where it can't apply (macOS, no systemd user manager, a copy that
-  isn't Sova's installed service), the switch is disabled and its hint says why.
+  neither stages nor writes them. Where it can't apply (Linux without systemd, not Sova's installed
+  service, a Mac not on Bun), the switch is disabled and its hint says why.
 - **Server · this machine** — after the browser's settings and before Updates, under its own
   heading: when this server started, the branch and commit it runs, and **Restart Sova**, an action
   that runs at once after its inline confirm; a copy no service runs shows the block with no button
@@ -134,15 +148,28 @@ questions about every provider and every model:
   browser's picker, the TUI's `/model` puts your previous model back and says why, a session
   already sitting on it refuses its next message until you switch — every message, skills and
   prompt templates included, and a turn nobody typed is stopped before the request leaves — and no
-  subagent or team member can be given it — hidden from `agent_models`, and rejected at
-  spawn with a reason the orchestrator can act on, whether the pick was explicit, agentType-defined
-  or inherited from the parent.
+  subagent or team member can be given it. It is hidden from `agent_models`, and these texts an
+  agent reads never name it: Delegate's routing, the spec writer's, the alignment reviewer's
+  (its instructions, its `review` result and the review record as the agent reads it back), and a
+  team's defaults for its coordinator, monitor and members' kinds, refusals and failover notices
+  included (§chat.mode-menu/delegate-teams). A spawn or team member given it anyway, a model the
+  chat remembered from before you turned it off included, is refused, whether the pick was
+  explicit, agentType-defined or inherited from the parent. The refusal is the policy's sentence
+  ("{model} is disabled everywhere by user settings. Choose another model; agent_models lists the
+  allowed ones.", or the provider's or backend's) followed by the rule "If the user named this
+  model, it is turned off: search agent_models again with the name the user gave (it lists only
+  allowed models).", which a main chat reads as `agent_ops models`.
 - **Subagents** — may a worker be given it, out of the models that are still enabled. A model can
   be yours to drive by hand and out of bounds for workers.
 
 Enabled covers Subagents: turning a model off turns it off for workers too, and its Subagents
 switch greys out **holding the position you left it in** — turning the model back on returns the
-preference rather than a default. Nothing here ever picks another model for you. A session on a
+preference rather than a default. Nothing here picks another model for you, with one exception:
+when a model you named is refused because it is turned off and that lookup finds exactly one
+allowed model matching the name you gave, the agent starts the work on it and tells you which
+copy it used; when it finds several or none, it asks you, listing only allowed models. A
+profile's own routing keeps its rule: its listed fallback, else it asks you. A running chat isn't
+told when you save a change here; it finds out at a refusal. A session on a
 model that was turned off says so and waits; a fallback would spend a turn on a model you didn't
 choose, and the transcript wouldn't say so.
 
@@ -233,7 +260,14 @@ Where they sit and how they are labelled is §chat.subagent-profiles/editor-rows
   reads a missing one as "not verified", never "not offered".
 - **The policy is shown, not enforced here.** A model Settings → Models keeps from subagents reads
   "— off for subagents" and warns under its row; spawn enforces the policy, and Delegate uses that
-  profile's fallback, or asks.
+  profile's fallback, or asks. What you see names the model in full: this warning, Sova's notice
+  when a chat moves off a route's primary, and the reviewer's status on an alignment card. A
+  fallback turned off while its primary runs gets no notice in the chat: this warning is where
+  you learn it. What the agent reads never names a model the policy turned off: a fallback that
+  is turned off reads to it as no fallback, and a primary that is turned off as "the primary is
+  turned off in the user's model settings", with no model and no spawn arguments for it
+  (§chat.mode-menu/delegate-teams). A model that isn't offered, isn't verified or doesn't take the
+  effort is still named to the agent, with its reason.
 - **Fallback** is added and removed per route, on its head line: **Add Fallback** adds a second
   row, starting blank on the primary's backend; **Remove Fallback** takes it away. What
   happens without one is said once, as the section's lede, never under each row: "Without a
@@ -288,7 +322,9 @@ missing file, or one naming no usable summarizer, reads as the extension's built
 pi `ollama-cloud/deepseek-v4.1-flash`, then Claude Code `claude-sonnet-5-5` (Sonnet 5.5) — and, while nothing is staged,
 the section heading says those are the built-in models, beside its Reset to Defaults.
 
-- **Choices, not free text.** Model lists are Delegate's (`GET /api/settings/delegate/options`).
+- **Choices, not free text.** Model lists are Delegate's (`GET /api/settings/delegate/options`),
+  without Antigravity models, which never take background jobs; the server refuses a save naming one
+  (§app.antigravity-provider/no-background-jobs). This holds for Session titles' rows below too.
   A stored pick the list omits stays in the select, "— not verified" (the backend couldn't
   answer; a Claude Code id not in Sova's catalog; a pi provider whose models exist per session) or
   "— not offered" (a pi model the registry doesn't list).
@@ -706,7 +742,8 @@ titles' resets are). Switch labels are in sentence case, like every other Settin
 
 - **Proactivity**: Off / List Only / Brief Me, the same setting the Overseer page cycles.
 - **Model and thinking**: **Model** (provider/model) and **Thinking**, clamped to the model's
-  ladder. A save applies them at once when the Overseer is idle, otherwise at the end of its turn.
+  ladder. Antigravity models are not offered, and a save naming one is refused: "The Overseer
+  doesn't run on Antigravity models. Pick another model." (§app.antigravity-provider/no-background-jobs). A save applies them at once when the Overseer is idle, otherwise at the end of its turn.
   They never become the default for new sessions.
 - **Limits** (§app.overseer/caps), all nine, each a whole number from 0 to 1,000: its lede reads "Before acting, the Overseer checks
   these. When one is reached it stops and asks you instead. "Per message" counts restart each time
@@ -847,7 +884,8 @@ In this order:
 - **Fallback model.** A choice of **None** (the default) or **A model**; A model shows one
   backend/model/effort row (§app.settings-dialog/modes's picker rules: choices, not free text;
   nothing picked for you; a stored pick is always shown). The server's suggestions appear as
-  "Suggested:" buttons that apply one only when clicked — only those this machine can run (the
+  "Suggested:" buttons that apply one only when clicked (never an Antigravity model, whose save is
+  refused, §app.antigravity-provider/no-background-jobs) — only those this machine can run (the
   backend offers the model at that effort and the policy allows it); a backend that couldn't list
   its models keeps its suggestions, a failed check shows them all, and none show while it runs. Its hint says when it answers (Jev off,
   or Jev can't) and that its provider bills it. A model row holds Save Changes until backend, model
@@ -959,10 +997,11 @@ Discard button of its own: saving is the dialog's. Merge Queue (below), MCP Serv
   (§app.settings-dialog/alignment); Save Changes writes the review switch to Sova's settings and the
   eagerness, style and visuals to `mode-align.json`, each a write of its own, and the status line names the form
   "Alignment" whichever of the two failed.
-- **Experimental** stages its one switch, **Slim tools** (§app.settings-dialog/slim-tools), and saves it
-  with the footer like the other forms; the form is named "Experimental" (§design.copy-deck/settings-experimental).
-  Its earlier switch, **Sova runs chat modes**, is gone:
-  Sova runs every chat's modes (§chat.mode-menu/sova-runs-modes). Adversarial
+- **Experimental** stages its one switch, **Antigravity (Google)** (§app.antigravity-provider/switch,
+  §design.copy-deck/settings-experimental), and Save Changes writes it to Sova's settings. Its earlier switches are gone: **Slim tools**, because every main chat
+  Sova hosts now gets the slim tool forms (§app.settings-dialog/slim-tools), and **Sova runs chat modes**,
+  because Sova runs every chat's modes (§chat.mode-menu/sova-runs-modes). An experiment added later stages
+  its switch and saves with the footer like the other forms. Adversarial
   review moved to Alignment; the Claude Code provider is no switch there, it is always on (§app.claude-code-provider/always-on).
 - **Merge Queue saves on its own** (§app.merge-queue/settings-save): its project-file changes are a
   commit on the project's target with a confirm of their own, and its models save as they are
@@ -1389,28 +1428,35 @@ put back to that screen's without a history entry.
 - A closing note: "Links you send stay in your own WhatsApp chat history: anyone with your phone
   can open them." and a pointer to `docs/outreach/whatsapp.md`, the guide to installing a sender.
 
-## §app.settings-dialog/slim-tools — Slim tools (an experiment)
+## §app.settings-dialog/slim-tools — Slim tools: the one form for every main chat Sova hosts
 
-Settings → Experimental has one switch, **Slim tools**, off by default. **Off**, a hosted chat gets today's tools
-exactly: nothing it wasn't given before. **On**, the chat gets shorter tool descriptions, with rarely needed rules a
-lookup away (below). The value is Sova's own setting (`experimental.slimTools` in Sova's settings file: `fold` when
-on, `off` when off); any other stored value, the experiment's earlier `bare` and `rules` included, reads as off. A
-request to save any other value is refused and changes nothing.
+Every main chat Sova hosts (an ordinary chat, a coding session, the merge thread and its reviewers, the
+release chat) gets the slim tool forms: shorter tool descriptions, with rarely needed rules a lookup away (below).
+There is no switch and no other form for a main chat: the long main-chat forms are retired, and Settings →
+Experimental no longer offers Slim tools (§design.copy-deck/settings-experimental). Workers and team members keep
+their own forms, unchanged (below).
 
-- **When a chat takes it.** Each start and each reload of a hosted chat reads the value saved then. A running chat
-  keeps its tools until it starts again; the value is never recorded in the chat. Turning it off is one save.
-- **How it reaches the chat.** On is handed to the chat's extensions as the `slim-tools` flag, and to the tools Sova's
-  server builds for that start; off hands neither. Worker and team-member chats get no flag from the setting itself.
-- **The hint** under the switch: "Chats get shorter tool descriptions, with rarely needed rules a lookup away. Applies
-  to each chat at its next start or reload."
-- **What on changes.** The 13 agent and team tools become two (§app.teams/slim-tools); the align tool and the mode
+- **When a chat takes it.** At each start and each reload; nothing is recorded in the chat. A chat started by an
+  older Sova with the long forms keeps them until it starts again or reloads.
+- **The old setting.** A value an earlier Sova saved as `experimental.slimTools` (`fold`, `off` or anything else)
+  is ignored: never read, never moved, and it changes no chat. A save from an older page that still sends
+  `experimental.slimTools` is answered as any other save, the value dropped, never refused.
+- **How it reaches the chat.** Sova starts each main chat it hosts with the slim form, handed to the chat's
+  extensions and to the tools Sova's server builds for that start. Workers and team members (pi workers and Claude
+  Code workers alike) are not given it: their tool texts stay as they were before this change, word for word
+  (`show_changes`' and `vis_guide`'s long descriptions, a worker's spec block, the whole `project_verbs` tool),
+  and they have no agent or team tools. Neither is the Overseer: it loads the operator's extensions, and Sova
+  starts it without the slim form, so it keeps the long forms. The baton and a project's overseer load no
+  extensions and are unchanged.
+- **What it is.** The 13 agent and team tools become two (§app.teams/slim-tools); the align tool and the mode
   section take a compact form (§chat.alignment/slim-tools); `project_verbs` shows a main chat only what it may call
   (§app.project-services/slim-tools); `worktree` and `show_changes` carry shorter descriptions, each rule once
   (`worktree`'s in its guidelines, `show_changes`' example with its coverage refusal), and accept exactly the
-  arguments today's tools accept; `vis_guide` and `vis_check` take one-line descriptions; pi's docs section is a
+  arguments the long forms accepted (`worktree` has only this form, wherever it loads); `vis_guide` and `vis_check` take one-line descriptions; pi's docs section is a
   short pointer to pi's documentation folders.
-- **Within 20,000 tokens.** On, a default chat (Delegate with align, spec and vis, Adversarial review and Visuals on)
+- **Within 20,000 tokens.** A default chat (Delegate with align, spec and vis, Adversarial review and Visuals on)
   carries at most 20,000 tokens of tool definitions and system text in its first request, counted as the A/B campaign
-  counts them (characters / 3, plus 2,700 for the web-access tools a real chat carries); a test fails above it. A
+  counts them (characters / 3, with Sova's Search and Read definitions as a real chat carries them,
+  §app.web-search/descriptions); a test fails above it. A
   trim to fit never removes spawn's hand-off line (a settled worker wakes the chat), the shared-folder sentence or
   the review rule.

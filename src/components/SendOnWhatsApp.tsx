@@ -5,6 +5,7 @@ import { firstName } from "../lib/person-page";
 import { openSettings } from "../lib/settings-nav";
 import { announce, copyText, toast } from "../lib/ui-state";
 import { Banner } from "./ui";
+import { pollEvery } from "../lib/request-gate";
 
 const errText = (err: unknown) => (err instanceof ApiError || err instanceof Error ? err.message : String(err));
 
@@ -44,10 +45,10 @@ export function createSendOnWhatsApp(props: {
   const [failed, setFailed] = createSignal<{ person: Person; why: string } | null>(null);
   // The sender's state moves on its own (down, back, paused: §app.outreach/sender-health), so while the
   // strip offers sends it reads who may be sent to again every 15 s, never during a send.
-  const tick = setInterval(() => {
-    if (props.enabled() && !busy()) void refetch();
+  const stop = pollEvery(() => {
+    if (props.enabled() && !busy()) return refetch();
   }, REREAD_MS);
-  onCleanup(() => clearInterval(tick));
+  onCleanup(stop);
   // Leaving the states it is offered in drops a failure, as unmounting it did when it was its own row.
   createEffect(() => props.enabled() || setFailed(null));
   // Get Link (keep): the kept live link if another tab made one meanwhile, else a new one.

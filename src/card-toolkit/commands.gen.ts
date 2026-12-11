@@ -115,6 +115,8 @@ export type CommandId =
   | "project.verb.merge.respond"
   | "project.verb.merge.stop-try"
   | "project.verb.merge.events"
+  | "project.verb.merge.history"
+  | "project.verb.merge.add-set"
   | "project.verb.release.status"
   | "project.verb.release.logs"
   | "project.verb.release.request"
@@ -195,6 +197,8 @@ export type CommandId =
   | "project.merge-queue.request.publish"
   | "project.merge-queue.land-how.set"
   | "project.merge-queue.land-how.clear"
+  | "project.merge-queue.scan.set"
+  | "project.merge-queue.scan.clear"
   | "project.merge-queue.branch-summary.retry"
   | "project.merge-queue.landing-summary"
   | "project.merge-queue.run-logs"
@@ -204,6 +208,7 @@ export type CommandId =
   | "project.merge-queue.flaky.fix"
   | "project.merge-queue.history"
   | "project.merge-queue.health"
+  | "project.merge-queue.history-summary"
   | "project.merge-queue.events"
   | "project.merge-queue.setup-map"
   | "project.merge-queue.setup-history"
@@ -272,6 +277,9 @@ export type CommandId =
   | "settings.memory.get"
   | "settings.subagents.get"
   | "settings.align.set"
+  | "settings.search.get"
+  | "settings.search.set"
+  | "settings.search.local.start"
   | "settings.cards.get"
   | "settings.cards.withdraw"
   | "settings.assistant-default.set"
@@ -1479,12 +1487,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1505,7 +1525,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -1529,7 +1549,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -1554,12 +1574,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1580,7 +1612,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -1604,7 +1636,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -1629,12 +1661,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1655,7 +1699,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -1679,7 +1723,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -1704,12 +1748,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1730,7 +1786,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -1754,7 +1810,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -1779,12 +1835,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1805,7 +1873,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -1829,7 +1897,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -1854,12 +1922,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1880,7 +1960,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -1904,7 +1984,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -1929,12 +2009,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -1955,7 +2047,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -1979,7 +2071,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2004,12 +2096,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2030,7 +2134,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2054,7 +2158,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2079,12 +2183,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2105,7 +2221,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2129,7 +2245,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2154,12 +2270,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2180,7 +2308,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2204,7 +2332,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2229,12 +2357,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2255,7 +2395,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2279,7 +2419,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2304,12 +2444,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2330,7 +2482,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2354,7 +2506,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2379,12 +2531,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2405,7 +2569,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2429,7 +2593,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2454,12 +2618,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2480,7 +2656,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2504,7 +2680,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2529,12 +2705,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2555,7 +2743,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2579,7 +2767,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2604,12 +2792,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2630,7 +2830,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2654,7 +2854,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2679,12 +2879,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2705,7 +2917,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2729,7 +2941,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2754,12 +2966,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2780,7 +3004,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2804,7 +3028,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2829,12 +3053,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2855,7 +3091,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2879,7 +3115,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2904,12 +3140,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -2930,7 +3178,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -2954,7 +3202,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -2979,12 +3227,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3005,7 +3265,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3029,7 +3289,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3054,12 +3314,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3080,7 +3352,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3104,7 +3376,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3129,12 +3401,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3155,7 +3439,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3179,7 +3463,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3204,12 +3488,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3230,7 +3526,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3254,7 +3550,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3279,12 +3575,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3305,7 +3613,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3329,7 +3637,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3354,12 +3662,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3380,7 +3700,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3404,7 +3724,7 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -3429,12 +3749,24 @@ export interface CommandParams {
     "step"?: string;
     /** How many log lines */
     "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
     /** A note on the entry */
     "note"?: string;
     /** Land without its spec drafts */
     "without-specs"?: boolean;
     /** Land without the review step */
     "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
     /** The chat the approval was given in */
     "chat"?: string;
     /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
@@ -3455,7 +3787,7 @@ export interface CommandParams {
     "theirs"?: string;
     /** The proposed resolution, in plain words */
     "proposal"?: string;
-    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread; merge.respond: fixed | needs-you | cant */
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
     "answer"?: string;
     /** Text */
     "text"?: string;
@@ -3479,7 +3811,181 @@ export interface CommandParams {
     "request"?: string;
     /** merge.respond: the fix changed spec drafts */
     "drafts"?: boolean;
-    /** merge.rule: chat-fixes | try-again | needs-user | checked | beyond */
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
+    "ruling"?: string;
+    /** Choices, comma-separated */
+    "choices"?: string[];
+    /** merge.answer allow / merge.names allow: the scan's matches to mark fine, by key (default every one shown) */
+    "matches"?: string[];
+  };
+  /** The project verb merge.history, as the operator (sova-project merge.history). (only looks; needs the card's owner trusted) */
+  "project.verb.merge.history": {
+    /** The project's root */
+    "project"?: string;
+    /** A branch name */
+    "branch"?: string;
+    /** A checkout's path */
+    "checkout"?: string;
+    /** A commit */
+    "commit"?: string;
+    /** A merge queue entry id */
+    "entry"?: string;
+    /** A merge run id */
+    "run"?: string;
+    /** A run step id */
+    "step"?: string;
+    /** How many log lines */
+    "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
+    /** A note on the entry */
+    "note"?: string;
+    /** Land without its spec drafts */
+    "without-specs"?: boolean;
+    /** Land without the review step */
+    "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
+    /** The chat the approval was given in */
+    "chat"?: string;
+    /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
+    "via"?: string;
+    /** Check ids, comma-separated */
+    "checks"?: string[];
+    /** Test selectors, comma-separated */
+    "select"?: string[];
+    /** Why */
+    "why"?: string;
+    /** A verdict */
+    "verdict"?: string;
+    /** Files, comma-separated */
+    "files"?: string[];
+    /** The target's side, in plain words */
+    "ours"?: string;
+    /** The branch's side, in plain words */
+    "theirs"?: string;
+    /** The proposed resolution, in plain words */
+    "proposal"?: string;
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
+    "answer"?: string;
+    /** Text */
+    "text"?: string;
+    /** merge.setup: the project's one test command */
+    "command"?: string;
+    /** merge.setup: its checks, each "Label: command", comma-separated */
+    "commands"?: string[];
+    /** merge.setup: the project has no automated tests */
+    "none"?: boolean;
+    /** merge.setup: about how many minutes the tests take */
+    "takes-min"?: number;
+    /** merge.setup: services that must start first, comma-separated */
+    "requires"?: string[];
+    /** merge.setup: run the checks on the target in the merge copy, saving nothing */
+    "dry-run"?: boolean;
+    /** A merge thread question id */
+    "ask"?: string;
+    /** merge.hold: set | clear; merge.names: discover | add | show, or the user's none (No private names) | allow (the held push's matches) */
+    "action"?: string;
+    /** A merge queue request id */
+    "request"?: string;
+    /** merge.respond: the fix changed spec drafts */
+    "drafts"?: boolean;
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
+    "ruling"?: string;
+    /** Choices, comma-separated */
+    "choices"?: string[];
+    /** merge.answer allow / merge.names allow: the scan's matches to mark fine, by key (default every one shown) */
+    "matches"?: string[];
+  };
+  /** The project verb merge.add-set (sova-project merge.add-set): the user's own page, or the merge thread's or branch chat's own call where the verb is theirs; a script is refused. (changes something; needs the card's owner trusted) */
+  "project.verb.merge.add-set": {
+    /** The project's root */
+    "project"?: string;
+    /** A branch name */
+    "branch"?: string;
+    /** A checkout's path */
+    "checkout"?: string;
+    /** A commit */
+    "commit"?: string;
+    /** A merge queue entry id */
+    "entry"?: string;
+    /** A merge run id */
+    "run"?: string;
+    /** A run step id */
+    "step"?: string;
+    /** How many log lines */
+    "lines"?: number;
+    /** merge.events: events older than this seq */
+    "before"?: number;
+    /** merge.history: the period's start (ISO date) */
+    "since"?: string;
+    /** merge.history: the period's end (ISO date) */
+    "until"?: string;
+    /** A note on the entry */
+    "note"?: string;
+    /** Land without its spec drafts */
+    "without-specs"?: boolean;
+    /** Land without the review step */
+    "without-review"?: boolean;
+    /** merge.add: Land in Strict Order (nothing approved after it starts until it lands or you remove it); merge.add-set: Land All in Order (each strict, holding the ones after it) */
+    "strict"?: boolean;
+    /** merge.add-set: the worktrees to land, comma-separated, in the order they land */
+    "checkouts"?: string[];
+    /** merge.add-set: the commit each worktree lands at, in the same order (default each head) */
+    "commits"?: string[];
+    /** The chat the approval was given in */
+    "chat"?: string;
+    /** merge.add: github-pr | gitlab-mr: open a pull or merge request for this landing (typed "open a PR") */
+    "via"?: string;
+    /** Check ids, comma-separated */
+    "checks"?: string[];
+    /** Test selectors, comma-separated */
+    "select"?: string[];
+    /** Why */
+    "why"?: string;
+    /** A verdict */
+    "verdict"?: string;
+    /** Files, comma-separated */
+    "files"?: string[];
+    /** The target's side, in plain words */
+    "ours"?: string;
+    /** The branch's side, in plain words */
+    "theirs"?: string;
+    /** The proposed resolution, in plain words */
+    "proposal"?: string;
+    /** merge.answer: accept | land-anyway | try-again | land | allow | send-back | ask-thread | check-again; merge.respond: fixed | needs-you | cant */
+    "answer"?: string;
+    /** Text */
+    "text"?: string;
+    /** merge.setup: the project's one test command */
+    "command"?: string;
+    /** merge.setup: its checks, each "Label: command", comma-separated */
+    "commands"?: string[];
+    /** merge.setup: the project has no automated tests */
+    "none"?: boolean;
+    /** merge.setup: about how many minutes the tests take */
+    "takes-min"?: number;
+    /** merge.setup: services that must start first, comma-separated */
+    "requires"?: string[];
+    /** merge.setup: run the checks on the target in the merge copy, saving nothing */
+    "dry-run"?: boolean;
+    /** A merge thread question id */
+    "ask"?: string;
+    /** merge.hold: set | clear; merge.names: discover | add | show, or the user's none (No private names) | allow (the held push's matches) */
+    "action"?: string;
+    /** A merge queue request id */
+    "request"?: string;
+    /** merge.respond: the fix changed spec drafts */
+    "drafts"?: boolean;
+    /** merge.rule: chat-fixes | try-again | check-again | needs-user | checked | beyond */
     "ruling"?: string;
     /** Choices, comma-separated */
     "choices"?: string[];
@@ -4394,6 +4900,20 @@ export interface CommandParams {
     /** The project's id */
     "project": string;
   };
+  /** How much the queue scans before anything is pushed or published (names and secrets, secrets only, or off), on this computer or in the project's file. Only the user's own click on the page passes. (changes something; needs the card's owner trusted) */
+  "project.merge-queue.scan.set": {
+    /** The project's id */
+    "project": string;
+    /** "names-and-secrets", "secrets-only" or "off" */
+    "level": string;
+    /** "computer" (this computer only) or "project" (the project's file) */
+    "where": string;
+  };
+  /** Drop this computer's choice for the private names and secrets scan, so the project file's (or names and secrets) applies. (changes something; needs the card's owner trusted) */
+  "project.merge-queue.scan.clear": {
+    /** The project's id */
+    "project": string;
+  };
   /** Write a branch's summary again after it failed, for the same commit; refused for a summary that worked. (changes something; needs the card's owner trusted) */
   "project.merge-queue.branch-summary.retry": {
     /** The project's id */
@@ -4453,6 +4973,17 @@ export interface CommandParams {
     "project": string;
     /** How many days back (1–366, default 30) */
     "days"?: number;
+  };
+  /** The merge queue counted over a period (default the last 30 days; the Merge Queue tab's readout reads 7): branches landed, which needed more than one Land and what came before each, conflicts by file and how each ended, send-backs and their answers, Land to landed by what it waited on, how long cards waited on you, pauses, restarts and each check's time; every number names its branches and runs. (only looks; needs the card's owner trusted) */
+  "project.merge-queue.history-summary": {
+    /** The project's id */
+    "project": string;
+    /** How many days back from until (1–366) */
+    "days"?: number;
+    /** The period's start, an ISO date or date-time (default 30 days before until) */
+    "since"?: string;
+    /** The period's end, an ISO date or date-time, not included (default now) */
+    "until"?: string;
   };
   /** What happened in the merge queue, newest first, each with its time, who did it and why: approvals, runs started and restarted, steps, sends back and answers, the merge thread's decisions with what it read, pauses, landings and pushes. Narrowed to an entry, a run, a branch, an actor or a kind; pages back with before. (only looks; needs the card's owner trusted) */
   "project.merge-queue.events": {
@@ -4787,6 +5318,15 @@ export interface CommandParams {
     /** The Eagerness: "careful", or omitted for Eager */
     "eagerness"?: unknown;
   };
+  /** Settings → Search: the local search service's switch and state (off, building, starting, running, can't start and why), the container engine found, which search sources are available and which helper programs were found. (only looks; needs the card's owner trusted) */
+  "settings.search.get": Record<string, never>;
+  /** Turn the local search service on (Sova builds its image when missing; it starts at the first search) or off (its container is removed). (changes something; needs the card's owner trusted) */
+  "settings.search.set": {
+    /** true turns it on, false off */
+    "localService": boolean;
+  };
+  /** Try starting the local search service now, after it couldn't start, without waiting for the next search. Refused while it is off. (changes something; needs the card's owner trusted) */
+  "settings.search.local.start": Record<string, never>;
   /** The Sova-wide settings cards a Create chat prepared: waiting, and recently applied or dismissed. (only looks; needs the card's owner trusted) */
   "settings.cards.get": Record<string, never>;
   /** Dismiss a Sova-wide settings card a Create chat prepared. Nothing changes. (changes something; needs the card's owner trusted) */
@@ -5304,6 +5844,8 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "project.verb.merge.respond": "changes",
   "project.verb.merge.stop-try": "changes",
   "project.verb.merge.events": "looks",
+  "project.verb.merge.history": "looks",
+  "project.verb.merge.add-set": "changes",
   "project.verb.release.status": "looks",
   "project.verb.release.logs": "looks",
   "project.verb.release.request": "changes",
@@ -5384,6 +5926,8 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "project.merge-queue.request.publish": "changes",
   "project.merge-queue.land-how.set": "changes",
   "project.merge-queue.land-how.clear": "changes",
+  "project.merge-queue.scan.set": "changes",
+  "project.merge-queue.scan.clear": "changes",
   "project.merge-queue.branch-summary.retry": "changes",
   "project.merge-queue.landing-summary": "looks",
   "project.merge-queue.run-logs": "looks",
@@ -5393,6 +5937,7 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "project.merge-queue.flaky.fix": "changes",
   "project.merge-queue.history": "looks",
   "project.merge-queue.health": "looks",
+  "project.merge-queue.history-summary": "looks",
   "project.merge-queue.events": "looks",
   "project.merge-queue.setup-map": "looks",
   "project.merge-queue.setup-history": "looks",
@@ -5461,6 +6006,9 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "settings.memory.get": "looks",
   "settings.subagents.get": "looks",
   "settings.align.set": "changes",
+  "settings.search.get": "looks",
+  "settings.search.set": "changes",
+  "settings.search.local.start": "changes",
   "settings.cards.get": "looks",
   "settings.cards.withdraw": "changes",
   "settings.assistant-default.set": "changes",

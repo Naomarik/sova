@@ -1,6 +1,7 @@
 // The server's Hono app and its routes (buildApp), with nothing started: no listener, no
 // usage-helper child, no timers or loops. server/index.ts builds it, listens and boots everything
 // else; tests build it to drive routes through app.request() (no socket).
+import { modelCapabilities } from "../shared/antigravity";
 import { createNewChatFile } from "./chat-homes/place";
 import { registerJobRoutes } from "./background-jobs-routes";
 import { chatHostHealth } from "./chat-host";
@@ -36,6 +37,7 @@ import { registerPairRoutes } from "./topic-pairs";
 import { setFileCopyGuards } from "./project-files-tool";
 import { registerProjectRoutes } from "./projects/routes";
 import { registerProjectServiceRoutes } from "./project-services/routes";
+import { readOnlyRequest } from "./read-only-requests";
 import { registerMergeCardRoutes } from "./merge-queue/routes";
 import { registerFolderReadRoutes } from "./folder-read";
 import { registerServicesViewRoutes } from "./project-services/view-routes";
@@ -80,8 +82,9 @@ import { getAgentsInsight, getHiddenWorkers, getMemberInbox, getSessionInsight, 
 import { registerUsageRoutes } from "./usage-routes";
 import { registerChatUsageRoutes } from "./chat-usage-routes";
 import { sessionFeed } from "./session-feed";
-import { LIST_VERSION_HEADER } from "../src/lib/summary-diff";
-import { archiveSession, cleanupSessions, getSessionSummary, idOf, listCwds, listSessionFiles, listSessions, listSessionsAfresh, onSessionArchived } from "./sessions-index";
+import { idleReadout } from "./idle-readout-view";
+import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, archivedGlance, inOpenScope, LIST_SAVED_HEADER, LIST_SAVED_QUERY, LIST_VERSION_HEADER } from "../src/lib/summary-diff";
+import { archiveSession, cleanupSessions, getSessionSummary, idOf, lastListedRows, listCwds, listSessionFiles, listSessions, listSessionsAfresh, onSessionArchived, savedListing } from "./sessions-index";
 import { QUEUE_CHAT_MODE_REFUSAL, queueChatRole } from "../shared/merge-queue";
 import { cleanSessionTitle, readSessionTitleRecords, SESSION_TITLE_MAX, setSessionTitle } from "./session-titles";
 import { fixedNameRefusal } from "../shared/fixed-names";
@@ -102,7 +105,7 @@ import { compressedGuard } from "./archive-compress/guard";
 import { realRetireDeps, removeFinished, restoreRetired } from "./worktree-retire";
 import { retirementViewOf } from "./worktree-retire-view";
 import { cleanupAnswer, pendingWhileOff, removeGate, summaryWhileOff, viewWhileOff } from "./cleanup-switch";
-import type { WorktreeRestoreRequest } from "../shared/protocol";
+import type { SessionSummary, WorktreeRestoreRequest } from "../shared/protocol";
 import { applyLoadout, getSessionSetup, readSetupFile } from "./session-setup";
 import { notPageNorProven } from "./mesh/click-proof";
 import { OrgError } from "./org-error";
@@ -137,6 +140,7 @@ import { alignSettingsInfo, saveAlignSettingsBody } from "./align-settings";
 import { readSummarizerSettings, writeSummarizerSettings } from "./topic-outline-settings";
 import { setBranchBulletWriter, summaryLineWriter } from "./merge-queue/branch-summaries";
 import { claudeCliStatus } from "./claude-status";
+import { antigravityInfoChecked, antigravitySwitched, checkAntigravity } from "./antigravity/status";
 import { AutoTitleSweep, autoTitlePaths, nameSession, shortenPicks, traceToFile, type NameDeps } from "./session-autotitle";
 import { setSummaryWriter, summaryFromChain } from "./version-summaries";
 import { parseSessionTitleSettings, readSessionTitleSettings, sessionTitleSettingsInfo, writeSessionTitleSettings } from "./session-titles-settings";
@@ -153,6 +157,7 @@ import { meshApi, meshRoutes } from "./mesh";
 import { registerCommandsRoutes } from "./commands-routes";
 import { auditStart, registerAuditRoutes } from "./command-audit";
 import { mountDetails } from "./mesh/details";
+import type { Machine } from "./mesh/details-collect";
 import { mountResync } from "./mesh/resync";
 import { areasForbid, probePeer } from "./mesh/hello";
 import { LINK_LIVE, meshLinks } from "./mesh/links";
@@ -209,6 +214,8 @@ import { localRequest } from "./mesh/proxy";
 import { notPage, pageOnlyRefusal, personWatching, yourClickBody, yourClickRefusal } from "./page-only";
 import { registerProjectSettingsRoutes } from "./project-settings-routes";
 import { registerSovaSettingsRoutes } from "./sova-settings-routes";
+import { registerSearchSettingsRoutes } from "./web/search-settings-routes";
+import { webHelpersFound } from "./web/helpers";
 import { registerAgentCpuRoutes } from "./agent-cpu";
 import { setSovaSettingsDeps } from "./sova-settings";
 import { setCreateSettingsRun } from "./create-settings-tool";
@@ -247,6 +254,9 @@ export interface AppDeps {
   /** A session's raw custom entries (its held runtime's branch, else its file's): the links
       sandbox reads its `sandbox` and `worktrees` entries from them (server/link-sandbox.ts). */
   extensionEntriesOf(path: string): Promise<readonly unknown[]>;
+  /** The computer the mesh's per-host details read (battery, model, memory; server/mesh/details-collect.ts).
+      Absent: this one. Route tests pass a stand-in, so no test reads the host's or starts its tools. */
+  machine?: Machine;
 }
 
 let built = false;
@@ -320,8 +330,9 @@ export function buildApp(deps: AppDeps) {
 
   // A request that may change something starts the next session listing afresh, before it runs and
   // again once it answered, so its caller's next listing shows the change (§app.session-list/listing-reuse).
+  // A POST that only reads (readOnlyRequest: a page's status polls, its time report) doesn't.
   app.use("*", async (c, next) => {
-    const writes = c.req.method !== "GET" && c.req.method !== "HEAD";
+    const writes = c.req.method !== "GET" && c.req.method !== "HEAD" && !readOnlyRequest(c.req.method, c.req.path);
     if (writes) sessionsChanged();
     try {
       await next();
@@ -377,20 +388,51 @@ export function buildApp(deps: AppDeps) {
   // The body is the list as it always was; with the session feed running, read in turn with its
   // re-diffs and named by the version it is at, so a tab can apply the feed's `rows` frames from it.
   // A window reads it on loading (and on a resync): built afresh, never a kept list
-  // (§app.session-list/listing-reuse), so a refresh shows a change no watch heard.
+  // (§app.session-list/listing-reuse), so a refresh shows a change no watch heard. A window that already holds a
+  // list says so (`again=1`: it came back to the tab, its feed reconnected or nudged it): the list the server holds
+  // answers, the feed's last clean comparison or any listing listSessions would hand out, never a rebuild of every row.
+  // `scope=open` leaves out workers' sessions and archived rows no org or project owns, unless live (inOpenScope), with what
+  // the page counts from them in headers (archivedGlance)
+  // (§app.decisions/list-rows): a window's first read; it reads the whole list when something needs those rows.
   app.get("/api/sessions", async (c) => {
+    // A request the page gave up on (no byte for 20 s: it aborted and sent again, §app.session-list/list-reads):
+    // nothing is read for it, and an ask still waiting when its turn comes is dropped by feed.snapshot below.
+    if (c.req.raw.signal.aborted) return c.body(null, 204);
     // Several at once (tabs, peers) share a build that started after the request arrived.
     const arrived = Date.now();
     // Labels only for a request that names the pairs it reads (server/session-labels.ts): none, the list as is.
     const pairs = parseLabelPairs(c.req.query("labels"));
+    const open = c.req.query("scope") === "open";
+    const again = c.req.query("again") === "1";
     const feed = sessionFeed();
-    if (!feed) {
-      const list = await listSessionsAfresh(arrived);
-      return c.json(pairs ? withLabels(list, pairs) : list);
+    // Read inside the feed's turn (snapshot): no comparison runs beside it, so a clean list is the one its version names.
+    // Reads waiting together are one read: `key` keeps a first read and a repeat read from sharing one build, and the
+    // read is made with the latest `arrived` of those waiting, so it started after each of them asked.
+    const read = (at: number): Promise<SessionSummary[]> => (again ? (feed?.cleanList() ?? listSessions()) : listSessionsAfresh(at));
+    const answer = (list: SessionSummary[]) => {
+      const rows = pairs ? withLabels(list, pairs) : list;
+      if (!open) return c.json(rows);
+      const glance = archivedGlance(rows);
+      c.header(ARCHIVED_COUNT_HEADER, String(glance.archive));
+      c.header(ARCHIVED_GLANCE_HEADER, `${glance.main},${glance.folders}`);
+      return c.json(rows.filter(inOpenScope));
+    };
+    // After a start, a window's first read that asks for them gets the saved copy's rows at once (§app.session-list/saved-listing),
+    // at the version the feed's check will move on from; every other read waits for that check.
+    if (c.req.query(LIST_SAVED_QUERY) === "1" && !again) {
+      const saved = feed ? await feed.savedSnapshot() : await savedListing().then((body) => (body ? { body, epoch: null, version: 0 } : null));
+      if (saved) {
+        c.header(LIST_SAVED_HEADER, "1");
+        if (saved.epoch !== null) c.header(LIST_VERSION_HEADER, `${saved.epoch}:${saved.version}`);
+        return answer(saved.body);
+      }
     }
-    const { body, epoch, version } = await feed.snapshot(() => listSessionsAfresh(arrived));
-    c.header(LIST_VERSION_HEADER, `${epoch}:${version}`);
-    return c.json(pairs ? withLabels(body, pairs) : body);
+    if (!feed) return answer(await read(arrived));
+    const snap = await feed.snapshot(read, { signal: c.req.raw.signal, key: again ? "again" : "fresh", arrived });
+    // Its turn came after the page had gone: no read ran, and the response has nowhere to go.
+    if (!snap) return c.body(null, 204);
+    c.header(LIST_VERSION_HEADER, `${snap.epoch}:${snap.version}`);
+    return answer(snap.body);
   });
   // Labels on a chat: an extension's key writes them, the main listener reads them back.
   registerLabelRoutes(app, { pathOfId });
@@ -577,6 +619,8 @@ export function buildApp(deps: AppDeps) {
   registerProjectOverseerRoutes(app);
   registerProjectSettingsRoutes(app);
   registerSovaSettingsRoutes(app);
+  // Settings → Search: the local search service's switch and standing, engines, sources, helpers (§app.web-search/settings).
+  registerSearchSettingsRoutes(app, { found: () => webHelpersFound() });
   // Settings → General's Agents' CPU: the optional ceiling on sova.slice (server/agent-cpu.ts).
   registerAgentCpuRoutes(app);
   setCreateSettingsRun(runCreateSettings);
@@ -778,6 +822,7 @@ export function buildApp(deps: AppDeps) {
   async function titleModelProblem(choice: WorkerChoice): Promise<string | null> {
     const denied = modelDenial(readModelPolicy(), choice.backend === "pi" ? choice.model : `claude-code/${choice.model}`);
     if (denied) return "turned off in Settings → Models";
+    if (choice.backend === "pi" && !modelCapabilities(choice.model).backgroundJobs) return "Antigravity models don't take background jobs";
     if (choice.backend === "pi") {
       const slash = choice.model.indexOf("/");
       try {
@@ -808,7 +853,13 @@ export function buildApp(deps: AppDeps) {
   setBranchBulletWriter(summaryLineWriter(titleDeps));
   const autoTitleSweep = new AutoTitleSweep({
     settings: () => readSessionTitleSettings(),
-    list: listSessions,
+    // The last listing's rows (a window's, or the start's): the sweep builds no list of its own; each pick is read again
+    // on its own before it is named. Before any listing, one is built.
+    list: async () => {
+      const last = lastListedRows();
+      return last.size ? [...last.values()] : listSessions();
+    },
+    fresh: (s) => getSessionSummary(s.path),
     name: (s) => nameSession(s.path, "sweep", titleDeps()),
     log: (line) => console.log(line),
   });
@@ -1271,10 +1322,19 @@ export function buildApp(deps: AppDeps) {
     } catch {
       return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... } }" }, 400);
     }
+    const wasAntigravity = readWebSettings().experimental.antigravity;
     const result = writeWebSettings(body);
     if ("error" in result) return c.json({ error: result.error }, 400);
+    // Antigravity (Google) turned on asks agy at once (and lists its models); turned off drops them from every list.
+    if (result.experimental.antigravity !== wasAntigravity) void antigravitySwitched(result.experimental.antigravity);
     return c.json(result);
   });
+
+  // Settings → Accounts → Antigravity (server/antigravity/status.ts): what agy answers about itself and the plan's
+  // usage limits from agy's own usage command. GET gives the last answers (asking agy once, when the switch is on and
+  // it was never asked); POST check is Check Again. Nothing is asked while the switch is off.
+  app.get("/api/settings/accounts/antigravity", async (c) => c.json(await antigravityInfoChecked()));
+  app.post("/api/settings/accounts/antigravity/check", async (c) => c.json(await checkAntigravity()));
 
   // The align mode's writing style and Visuals (mode-align.json, server/align-settings.ts): Settings →
   // Alignment's other half. The file is the mode extension's; the style reaches open chats at their
@@ -1706,10 +1766,18 @@ export function buildApp(deps: AppDeps) {
     };
     // `wire=2`: rows with `facts` in place of `meta` (server/wire-rows.ts); else as they always were.
     const wire = wireOf({ get: (name: string) => c.req.query(name) });
-    // Wire 2: an assistant reply's row carries its measured timing (server/reply-facts.ts).
-    const replies = wire === 2 ? await replyTimingsOf(sessionIdOfPath(path)) : null;
-    if (c.req.query("view") === "light") {
-      const body = await transcriptLight(path, (branch) => resolveContext(contextOfBranch(branch)), wire, replies);
+    const light = c.req.query("view") === "light";
+    // Wire 2: an assistant reply's row carries its measured timing (server/reply-facts.ts). The row answers'
+    // only: a light row is a function of its row set (LightTranscript), so the session pane's answer never
+    // waits on the timing store.
+    const replies = wire === 2 && !light ? await replyTimingsOf(sessionIdOfPath(path)) : null;
+    if (light) {
+      // Only with a version of the row set the page holds (LightTranscript): the rows after its last one, or
+      // the whole branch when that set was built again since (a rewind, a fork, a new fact) or the id is gone.
+      const after = c.req.query("after");
+      const set = c.req.query("set");
+      const ask = after ? { after, ...(set ? { set } : {}) } : {};
+      const body = await transcriptLight(path, (branch) => resolveContext(contextOfBranch(branch)), wire, ask);
       return c.body(body, 200, { "Content-Type": "application/json; charset=UTF-8" });
     }
     if (asksForRows(q)) {
@@ -1853,6 +1921,11 @@ export function buildApp(deps: AppDeps) {
     const snap = resourceMonitor()?.snapshot();
     return snap ? c.json(snap, 200, { "Cache-Control": "no-store" }) : c.json({ error: "No sample yet" }, 503);
   });
+
+  // The idle read-out (server/idle-readout-view.ts): what the server did while nobody asked, in counts
+  // since its start (list builds and their causes, feed diffs, child processes, bytes read, timers
+  // that did work). Read-only, counts only, no chat content; this machine's own door only (classifyRequest: never).
+  app.get("/api/monitor/idle", (c) => c.json(idleReadout(), 200, { "Cache-Control": "no-store" }));
 
   app.get("/api/monitor/history", async (c) => {
     const res = c.req.query("res") ?? "5s";
@@ -2189,7 +2262,7 @@ export function buildApp(deps: AppDeps) {
       if (!entries) return null;
       return { count: entries.filter((e) => e.state === "live" || e.state === "expired").length, conflicts: entries.filter((e) => e.conflictWith?.length).length };
     },
-  });
+  }, deps.machine);
   // Linked sessions across hosts (server/mesh/links-routes.ts): /api/peer/links*, the local acts
   // under /api/mesh/links*, the page reads under /api/links/*; OFF, 404 and nothing runs.
   const sessionById = async (id: string) => {

@@ -12,6 +12,9 @@
  */
 export const SERVER_SRC_IMPORTS: readonly string[] = [
   "src/lib/claude-login-groups.ts",
+  "src/lib/claude-login.ts",
+  "src/lib/claude-pool.ts",
+  "src/lib/context.ts",
   "src/lib/cost-history.ts",
   "src/lib/design-frame.ts",
   "src/lib/diff/parse.ts",
@@ -26,6 +29,7 @@ export const SERVER_SRC_IMPORTS: readonly string[] = [
   "src/lib/perf.ts",
   "src/lib/powers-view.ts",
   "src/lib/project-overseer-view.ts",
+  "src/lib/regions.ts",
   "src/lib/summary-diff.ts",
   "src/lib/time-spent-view.ts",
   "src/lib/time-totals.ts",

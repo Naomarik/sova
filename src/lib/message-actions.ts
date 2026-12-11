@@ -4,6 +4,7 @@
 // ENTRY when a reply renders as several rows, a reason that is never silently absent) are testable
 // without a browser.
 
+import type { ProviderCapabilities } from "../../shared/antigravity";
 import type { TranscriptItem } from "../../shared/protocol";
 import { entryIdOf } from "./jump";
 
@@ -105,9 +106,13 @@ export function stripsByRow(rows: readonly TranscriptItem[]): Map<number, Messag
  * start on this message), then the branch action and, for replies, an independent fork. `copyable` is false
  * for an images-only message — a Copy that copies "" would claim to have copied the message.
  */
-export function actionsFor(role: MessageRole, opts: { copyable: boolean }): LandedActionKind[] {
+export function actionsFor(role: MessageRole, opts: { copyable: boolean; caps?: Pick<ProviderCapabilities, "editFrom" | "fork"> }): LandedActionKind[] {
   const safe: LandedActionKind[] = opts.copyable ? ["copy", "share"] : ["share"];
-  return role === "user" ? [...safe, "rewind"] : [...safe, "regenerate", "fork"];
+  // A chat whose provider can't go back in its conversation (an Antigravity chat, shared/antigravity.ts) is not offered
+  // Rewind (Edit from here), Regenerate or Fork at all: each would need the chat replayed, which it never is.
+  const editFrom = opts.caps?.editFrom ?? true;
+  const fork = opts.caps?.fork ?? true;
+  return role === "user" ? [...safe, ...(editFrom ? (["rewind"] as const) : [])] : [...safe, ...(editFrom ? (["regenerate"] as const) : []), ...(fork ? (["fork"] as const) : [])];
 }
 
 /** Each action's accessible name. Icon-only buttons have nothing else to say what they do. */

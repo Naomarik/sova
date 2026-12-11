@@ -281,8 +281,9 @@ and its team carry on here untouched.
 
 ## §app.transport/moved-row — What a Move leaves here
 
-- **A Moved row.** The chat stays in this device's list as an archived row whose second line reads
-  "Moved to {device}". Opening it opens the chat on that device. Here it can't be run: there is no
+- **A Moved row.** The chat stays in this device's list as an archived row whose facts line reads
+  "Moved to {device}" (line 3, or line 2 while the row has no summary,
+  §app.session-list/content-rules). Opening it opens the chat on that device. Here it can't be run: there is no
   composer and no Unarchive. Opened here, it says where it went and, on the page itself (never only
   in a button's hover), why Move Back is or isn't offered.
 - **A safety copy, never removed.** Its home stays here, read-only, as the safety copy. Once the

@@ -10,6 +10,7 @@ import type { MergeEntry, MergeNote, MergeProjectInfo, MergeQueueView, MergeRun,
 import { requestChip, requestReason } from "./merge-queue-requests";
 import { DECISION_LABEL, STANDING_LINE, answeredInChat, decisionActions, openDecision, standingWords, type CardDecision, type StandingFacts } from "./merge-standing";
 import { heldDryRunLabel } from "./dry-run";
+import { heldByWords } from "./land-order";
 import { CHECKING_DOCS, heldOf, MARKED_HELD, markLines, type MarkLines, type MarkReading } from "./ready-mark";
 
 export type { MergeEntry, MergeProjectInfo, MergeQueueView, MergeRun, RunStep, WorktreeQueueInfo };
@@ -133,6 +134,8 @@ export const NOTE_LABEL: Record<MergeNote["kind"], string> = {
   "master-red": "Red on the target too",
   resolved: "Conflict resolved",
   "no-checks": "No checks declared",
+  regenerated: "Regenerated",
+  reordered: "Reordered",
 };
 
 /** The notes in reading order: the merge thread's (or yours) first, then the rest, newest kind once. */
@@ -468,9 +471,11 @@ function queueRowOf(w: QueueRowInput): QueueRow {
         return {
           ...base,
           key: "queued",
-          label: e.position ? `Queued · ${ordinal(e.position)}` : "Queued",
+          // Read in land order, the place is the row's own line ("Lands 2nd · after feat/a"), counted from the checking one.
+          label: e.position && !e.lands ? `Queued · ${ordinal(e.position)}` : "Queued",
           tone: "info",
-          detail: e.eta ? `starts in ~${mins(e.eta.startsInMs)} · takes ~${mins(e.eta.takesMs)}` : short(e.commit),
+          // Held behind a strict branch out of line: what it waits for, never an estimate.
+          detail: e.heldBy ? heldByWords(e.heldBy) : e.eta ? `starts in ~${mins(e.eta.startsInMs)} · takes ~${mins(e.eta.takesMs)}` : short(e.commit),
           // Remove from Queue, the one name at every stage (merge.cancel takes it off the line).
           action: "none",
           remove: true,
@@ -770,9 +775,9 @@ export function rowsSummary(rows: Pick<QueueRow, "key">[]): string {
     .join(" · ");
 }
 
-/** Which fact the headline states, the first that holds: needs you, needs a fix, waiting for the merge thread, ready, checking, queued, else how
-    many worktrees. */
-export type HeadlineKind = "you" | "fix" | "thread" | "ready" | "done" | "checking" | "queued" | "worktrees";
+/** Which fact the headline states, the first that holds: needs you, needs a fix, waiting for the merge thread, ready, checking, queued, else
+    how many landed when every one has, else how many worktrees. */
+export type HeadlineKind = "you" | "fix" | "thread" | "ready" | "done" | "checking" | "queued" | "landed" | "worktrees";
 
 /** The headline's words per fact, the one table the composer control, the session list's row status and the words
     extensions may not take on a row (src/lib/row-place.ts) all read. */
@@ -786,10 +791,12 @@ export const HEADLINE_WORDS: Record<HeadlineKind, (n: number) => string> = {
   // Said as one, as the control always has.
   checking: () => "1 checking",
   queued: (n) => `${n} queued`,
+  // Every tracked branch has landed (LANDED_KEYS); a mixed set says how many worktrees.
+  landed: (n) => `${n} landed`,
   worktrees: (n) => `${n} ${n === 1 ? "worktree" : "worktrees"}`,
 };
 
-const HEADLINE_DOT: Record<HeadlineKind, "ok" | "warn" | "err" | null> = { you: "warn", fix: "err", thread: null, ready: "ok", done: "ok", checking: null, queued: null, worktrees: null };
+const HEADLINE_DOT: Record<HeadlineKind, "ok" | "warn" | "err" | null> = { you: "warn", fix: "err", thread: null, ready: "ok", done: "ok", checking: null, queued: null, landed: null, worktrees: null };
 
 /** The rows' keys that need you (the headline's first fact). */
 export const NEEDS_YOU_KEYS: readonly RowKey[] = ["behaviour-differs", "needs-you", "unattributed", "drafts-changed", "request-review"];
@@ -797,32 +804,44 @@ export const NEEDS_YOU_KEYS: readonly RowKey[] = ["behaviour-differs", "needs-yo
     paused by Stop, review findings it was sent; nothing for the user to press. */
 export const FIX_KEYS: readonly RowKey[] = ["needs-fix", "with-chat", "review-flagged"];
 
+/** The rows' keys each fact counts, in the headline's order: the one table the headline and the session row's
+    per-state marks (src/lib/branch-status.ts) both count over, so the row and the chat's control can't disagree. */
+export const HEADLINE_KEYS: Readonly<Record<Exclude<HeadlineKind, "landed" | "worktrees">, readonly RowKey[]>> = {
+  you: NEEDS_YOU_KEYS,
+  fix: FIX_KEYS,
+  thread: ["waiting-ruling"],
+  ready: ["ready"],
+  done: ["done"],
+  checking: ["checking"],
+  queued: ["queued"],
+};
+
+/** The rows' keys that have landed: finished and on their target (through the queue, merged as git finds it, or landed and
+    their folder since removed). The Agents board's and Sessions tab's Landed group (project-sessions.ts) and the session
+    row's landed mark (branch-status.ts) both read it, so the two can't drift. Stale, drafts to land, removed and a host's
+    open request are not landed. */
+export const LANDED_KEYS: readonly RowKey[] = ["landed", "cleaned-up", "merged"];
+
 /** The one most useful fact about a set of rows: which, its words, its number and its dot. Null with no rows. */
 export function headline(rows: Pick<QueueRow, "key">[]): { kind: HeadlineKind; text: string; n: number; dot: "ok" | "warn" | "err" | null } | null {
   const kind = headlineKind(rows);
   if (!kind) return null;
-  const count = (...k: readonly RowKey[]) => rows.filter((r) => k.includes(r.key)).length;
-  const n = kind === "you" ? count(...NEEDS_YOU_KEYS) : kind === "fix" ? count(...FIX_KEYS) : kind === "thread" ? count("waiting-ruling") : kind === "ready" ? count("ready") : kind === "done" ? count("done") : kind === "checking" ? 1 : kind === "queued" ? count("queued") : rows.length;
+  const count = (k: readonly RowKey[]) => rows.filter((r) => k.includes(r.key)).length;
+  const n = kind === "worktrees" || kind === "landed" ? rows.length : kind === "checking" ? 1 : count(HEADLINE_KEYS[kind]);
   const text = HEADLINE_WORDS[kind](n);
   return { kind, text, n: Number(/^\d+/.exec(text)?.[0] ?? rows.length), dot: HEADLINE_DOT[kind] };
 }
 function headlineKind(rows: Pick<QueueRow, "key">[]): HeadlineKind | null {
   if (rows.length === 0) return null;
-  const has = (...k: readonly RowKey[]) => rows.some((r) => k.includes(r.key));
-  if (has(...NEEDS_YOU_KEYS)) return "you";
-  if (has(...FIX_KEYS)) return "fix";
-  if (has("waiting-ruling")) return "thread";
-  if (has("ready")) return "ready";
-  if (has("done")) return "done";
-  if (has("checking")) return "checking";
-  if (has("queued")) return "queued";
-  return "worktrees";
+  for (const kind of Object.keys(HEADLINE_KEYS) as (keyof typeof HEADLINE_KEYS)[]) if (rows.some((r) => HEADLINE_KEYS[kind].includes(r.key))) return kind;
+  return rows.every((r) => LANDED_KEYS.includes(r.key)) ? "landed" : "worktrees";
 }
 
-/** The composer control's words and dot: the one most useful fact. Null with no worktrees (it hides). */
-export function controlWords(rows: Pick<QueueRow, "key">[]): { text: string; n: number; dot: "ok" | "warn" | "err" | null } | null {
+/** The composer control's words and dot: the one most useful fact; `landed` when every branch has landed (the control
+    then shows the double check in place of the branch glyph). Null with no worktrees (it hides). */
+export function controlWords(rows: Pick<QueueRow, "key">[]): { text: string; n: number; dot: "ok" | "warn" | "err" | null; landed?: true } | null {
   const h = headline(rows);
-  return h && { text: h.text, n: h.n, dot: h.dot };
+  return h && { text: h.text, n: h.n, dot: h.dot, ...(h.kind === "landed" ? { landed: true as const } : {}) };
 }
 
 // ---- the Merge Queue tab ----------------------------------------------------------------------
@@ -918,13 +937,15 @@ export function stepDetail(s: Pick<RunStep, "id" | "kind" | "result" | "detail">
 export const invalidWords = (invalid: string): string => `This project's .sova/project.json doesn't parse: ${invalid.trim().replace(/[.]$/, "")}. Fix it on the target, or land a branch that fixes it; nothing else lands until it parses.`;
 
 /** The queue's state chip. */
-export function queueStateChip(v: Pick<MergeQueueView, "state" | "checks"> & Partial<Pick<MergeQueueView, "invalid" | "trialNow">>): { label: string; tone: Tone; live?: boolean } {
+export function queueStateChip(v: Pick<MergeQueueView, "state" | "checks"> & Partial<Pick<MergeQueueView, "invalid" | "trialNow" | "held">>): { label: string; tone: Tone; live?: boolean } {
   // A definition that doesn't parse reads "unset" too: it is said as what it is, never "Not set up".
   if (v.invalid) return { label: "Definition invalid", tone: "error" };
   if (v.checks === "unset") return { label: "Not set up", tone: "warn" };
   if (v.state === "paused") return { label: "Paused", tone: "warn" };
   // A dry run holds the merge copy: the queue is running, never idle (§app.merge-queue/dry-runs).
   if (v.state === "running" || v.trialNow) return { label: "Running", tone: "accent", live: true };
+  // A strict branch out of line holds every branch approved after it: nothing starts until it lands or you remove it.
+  if (v.held) return { label: "Holding", tone: "warn" };
   return { label: "Idle", tone: "neutral" };
 }
 

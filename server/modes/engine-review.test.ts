@@ -1,7 +1,7 @@
 // Run: pnpm test -- server/modes/engine-review.test.ts. Adversarial review behind the `adversarial-review` flag
 // (§chat.alignment-review) on Sova's mode engine, on a fake pi host (tests/engine-host.fixture.ts); no model.
-// Flag off: the align tool's declaration and the mode prompts equal the ones from before the feature
-// (tests/fixtures/align-flag-off-master.json, generated from master 043816d4), no /review, no review op. Flag on: the
+// Flag off: the align tool's declaration and the mode prompts equal the pinned ones (tests/fixtures/align-flag-off-master.json,
+// first generated from master 043816d4, re-taken at each intended change since), no /review, no review op. Flag on: the
 // review form of the tool and /review register at session_start, once; the reviewer comes from the chat's subagent
 // profile; the ops run end to end.
 import assert from "node:assert/strict";
@@ -61,11 +61,13 @@ test("flag on: the review form and /review at session_start, the reviewer from t
   await on.start("new");
   assert.equal(on.registrations.filter((n) => n === "align").length, 2, "and only once per process");
   const tool = on.tools.get("align")!;
-  const ops = (tool.parameters as { properties: { ops: { items: { anyOf: { properties: { op: { const: string } } }[] } } } }).properties.ops.items.anyOf.map((b) => b.properties.op.const);
-  assert.deepEqual(ops.slice(-2), ["review", "close_blocker"]);
+  const ops = (tool.parameters as { properties: { ops: { items: { properties: { op: { enum: string[] } } } } } }).properties.ops.items.properties.op.enum;
+  assert.deepEqual(ops.slice(-3), ["review", "close_blocker", "guide"]);
   assert.match(tool.description as string, /Adversarial review \(op review, at most once per phase per alignment\)/);
-  assert.ok((tool.description as string).startsWith((fixture.tool as { description: string }).description), "the flag-off text is kept, the rules appended");
-  assert.match((tool.promptGuidelines as string[]).at(-1)!, /^Adversarial review \(align review op\)/);
+  const head = (text: string) => text.split("\n\n").slice(0, 2).join("\n\n");
+  assert.equal(head(tool.description as string), head((fixture.tool as { description: string }).description), "the flag-off text is kept, the review ops in its table and the rule appended");
+  assert.match(tool.description as string, / · review \{phase, state, reason, model\?, blockers\?\} · close_blocker \{/);
+  assert.equal(tool.promptGuidelines, undefined, "no guidelines: the align block and the description say it");
   const review = on.commands.get("review");
   assert.ok(review, "/review registered");
 

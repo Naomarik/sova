@@ -7,6 +7,7 @@ import { freshVerbsChat, openVerbsChat, overseerVerbsStart, readVerbsChat, type 
 import { operatorEnvelopeOf, type OperatorBy } from "./spaces";
 import { FOLDED_PLAYBOOKS, ONBOARD_PLAYBOOK_ID, SETUP_MODE, SETUP_PLAYBOOK_ID } from "./onboard";
 import { mergeSetup, openSetup, readSetup, SETUP_FROM, type SetupDeps, type SetupFrom, type SetupMergeDeps } from "./setup-chat";
+import { SETUP_NOTE } from "../../shared/setup-start";
 import { notPage, pageOnlyRefusal } from "../page-only";
 import { notPageNorProven } from "../mesh/click-proof";
 import { realGit } from "../project-services/engine";
@@ -64,9 +65,21 @@ function liveSetupDeps(app: Hono<any>): SetupDeps {
   return {
     // A plain coding build on its own worktree, never a verb playbook run: the registry's playbook region stays the
     // Project verbs playbook's, so the two never block each other.
-    startRun: async (pid, input, envelope?: Envelope) => (await import("../project-overseer")).startSetupSession(pid, { ...input, mode: { mode: SETUP_MODE.mode, minorModes: [...SETUP_MODE.minorModes] }, ...(envelope ? { envelope } : {}) }),
-    // A plain chat in the folder, made without a first message, set to the Setup chat's mode and model, then sent it.
-    startChat: async (cwd, text, title, model) => plainChat(app, cwd, text, title, { mode: SETUP_MODE.mode, minorModes: [...SETUP_MODE.minorModes] }, model, "The Setup chat"),
+    // No first message, and no visible worktree note: the Setup chat's hidden note carries its paragraph.
+    startRun: async (pid, input, envelope?: Envelope) => {
+      const undo = (await import("../build-loadout")).worktreeNoteElsewhere(pid, input.title);
+      try {
+        return await (await import("../project-overseer")).startSetupSession(pid, { ...input, prompt: "", mode: { mode: SETUP_MODE.mode, minorModes: [...SETUP_MODE.minorModes] }, ...(envelope ? { envelope } : {}) });
+      } catch (err) {
+        undo();
+        throw err;
+      }
+    },
+    // A plain chat in the folder, made without a first message, set to the Setup chat's mode and model; nothing sent.
+    startChat: async (cwd, title, model) => plainChat(app, cwd, "", title, { mode: SETUP_MODE.mode, minorModes: [...SETUP_MODE.minorModes] }, model, "The Setup chat"),
+    // Out of view: drawn as one line that opens it (§app.project-setup/chat).
+    note: async (path, text) => (await (await import("../chat-handle")).acquireChatHandle(path)).appendNote(SETUP_NOTE, text),
+    send: async (path, text) => void (await (await (await import("../chat-handle")).acquireChatHandle(path)).deliverToAgent(text)),
     archive: archiveChat,
     working: async (path) => !!(await (await import("./playbook-review")).runLive(path))?.working,
     removeEmpty: removeEmptyRun,
@@ -88,8 +101,8 @@ async function removeEmptyRun(pid: string, sessionId: string, branch: string): P
   await realGit([...NO_BACKGROUND_CLEANUP, "branch", "-D", branch], root).catch(() => undefined);
 }
 
-/** A plain chat in `cwd`, titled and set to `mode` and the model, then sent `text`: the Setup chat's and a carry-on
-    Project verbs chat's way to start in an earlier run's folder. `who` names it in the refusal when it can't be made. */
+/** A plain chat in `cwd`, titled and set to `mode` and the model, then sent `text` (none when empty): the Setup chat's and
+    a carry-on Project verbs chat's way to start in an earlier run's folder. `who` names it in the refusal when it can't be made. */
 async function plainChat(app: Hono<any>, cwd: string, text: string, title: string, mode: import("../../shared/project-overseer").ProjectCodingMode, model?: { model: string; thinking?: string }, who = "The chat"): Promise<{ id: string; path: string }> {
   const res = await app.request("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd }) });
   const json = (await res.json().catch(() => null)) as { id?: string; path?: string; error?: string } | null;
@@ -101,7 +114,7 @@ async function plainChat(app: Hono<any>, cwd: string, text: string, title: strin
     await chat.setModel(model.model);
     if (model.thinking) await chat.setThinking(model.thinking);
   }
-  await chat.deliverToAgent(text);
+  if (text) await chat.deliverToAgent(text);
   return { id: json.id, path: json.path };
 }
 

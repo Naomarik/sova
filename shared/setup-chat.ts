@@ -97,11 +97,31 @@ export interface SetupHistoryItem {
   branch?: string;
 }
 
+/**
+ * What the empty Setup chat's opening shows (§app.project-setup/opening), counted by Sova from the target's setup:
+ * never the chat's words. Each part is null when it isn't set up.
+ */
+export interface SetupOpening {
+  /** The project's name (the choices' sentences name it). */
+  project: string;
+  /** The merge queue serves the project: its target, its checks' labels in order, and whether a review runs. */
+  merge: { target: string; checks: string[]; review: boolean } | null;
+  /** The release playbook's step count and its version scheme, when it names one. */
+  release: { steps: number; scheme?: string } | null;
+  /** The deploy targets' names. */
+  deploy: { targets: string[] } | null;
+  /** One line of landing health over the last 30 days (server/merge-queue/digest-read.ts mergeHealth); absent: the
+   *  queue doesn't serve the project or has no history. */
+  health?: { line: string };
+}
+
 export interface SetupStatus {
   chat: SetupChatView | null;
   setUp: SetupState;
   can: { open: boolean; why?: string };
   history: SetupHistoryItem[];
+  /** The opening view's facts. Additive: an older server sends none. */
+  opening?: SetupOpening;
 }
 
 export interface SetupOpened {

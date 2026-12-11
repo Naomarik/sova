@@ -298,7 +298,9 @@
       "pi-config/extensions/mode/create/project.md",
       "server/create-guide-growth.json",
       "server/modes/golden/cases/c06-create.json",
-      "server/modes/golden/cases/c13-create-align-spec.json"
+      "server/modes/golden/cases/c13-create-align-spec.json",
+      "server/project-settings.test.ts",
+      "server/merge-queue/settings-edit.ts"
     ],
     "agreed": {
       "by": "naomarik",

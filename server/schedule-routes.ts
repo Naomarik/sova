@@ -5,7 +5,7 @@ import type { Hono } from "hono";
 import { join } from "node:path";
 import { agentRoot, stateRoot } from "./state-root";
 // The claude-code extension's login standing (node built-ins only). See agents/extensions/claude-code/overview.md.
-import { defaultClaudeDir, loginDir, readAccountsState, readiness } from "../pi-config/extensions/claude-code/accounts.ts";
+import { accountsStatePath, defaultClaudeDir, loginDir, readAccountsState, readiness } from "../pi-config/extensions/claude-code/accounts.ts";
 import { chatHandle } from "./chat-handle";
 import { chatClaudeLogin, loginName } from "./claude-login-state";
 import { briefOverseer, countStarted, freeRunSlots } from "./overseer";
@@ -13,16 +13,16 @@ import { promptSession } from "./session-prompt";
 import { listPlaybooks, listProjectPlaybooks, readProjectPlaybook } from "./playbooks";
 import { findProfile, profileRefusedWhy } from "./profile-sources";
 import { projectRootOf } from "./project-root";
-import { DEFAULT_TICK_MS, ScheduleKeeper, scheduleKeeper, scheduleRunsFile, schedulesFile, setScheduleKeeper, type LoginNow } from "./schedules";
+import { DEFAULT_TICK_MS, followDue, ScheduleKeeper, scheduleKeeper, scheduleRunsFile, schedulesFile, setScheduleKeeper, standingFiles, type LoginNow } from "./schedules";
 import { readSeen } from "./seen";
 import { titleNewChat } from "./session-titles";
-import { listSessions } from "./sessions-index";
+import { lastListedRows, listSessions } from "./sessions-index";
 import { sessionFeed } from "./session-feed";
 import { readinessCovers, readinessIdle, readinessReading } from "./merge-readiness";
 import type { HEntry } from "../shared/harness";
 import { readBranch } from "./harness/pi/reader";
 import { configureAutomationSession, createAutomationSession } from "./automation-session";
-import { hostIdentity } from "./org-holder";
+import { hostFile, hostIdentity } from "./org-holder";
 import { playbookPayload } from "./playbook-payload";
 import { getSessionSummary } from "./sessions-index";
 import { readAutomations } from "./automation-files";
@@ -149,7 +149,11 @@ export function startScheduleKeeper(request: AppRequest): ScheduleKeeper {
   setScheduleKeeper(keeper);
   const tick = () => void keeper.tick().catch((err) => console.warn("[schedules] tick failed:", err instanceof Error ? err.message : String(err)));
   const discover = async () => {
-    const cwds = new Set((await feedOrList()).filter((s) => !s.archived).map((s) => s.cwd));
+    // The rows the last listing built (a window's, the start's), with no listing of its own every 5 minutes: a chat in a
+    // new project is found by the next pass after any listing. Before the first listing, one is built.
+    const last = lastListedRows();
+    const rows = last.size ? [...last.values()] : await feedOrList();
+    const cwds = new Set(rows.filter((s) => !s.archived).map((s) => s.cwd));
     const roots: string[] = [];
     for (const cwd of cwds) {
       const root = await projectRootOf(cwd).catch(() => null);
@@ -160,9 +164,13 @@ export function startScheduleKeeper(request: AppRequest): ScheduleKeeper {
   const find = () => void discover().catch((err) => console.warn("[schedules] discovery failed:", err instanceof Error ? err.message : String(err)));
   setTimeout(find, 3000).unref();
   setInterval(find, DISCOVER_MS).unref();
-  // The first tick after the server is up, so a fire missed while it was down goes out (or is skipped) once.
+  // The first tick after the server is up, so a fire missed while it was down goes out (or is skipped) once. After it,
+  // one timer at the next due time (keeper.nextDue), re-armed by every store step and by a change to the store or to
+  // the logins' standing written by another process (a chat hitting a limit): no tick while nothing is due. A parked
+  // schedule (paused, another device's) is looked at again when what paused it changes: a profile approved or edited,
+  // this host's id, or its project's playbook, automation or profile folders (followDue).
   setTimeout(tick, 5000).unref();
-  setInterval(tick, tickMs).unref();
+  followDue(keeper, tick, tickMs, speed, [schedulesFile(), accountsStatePath(agentRoot()), ...standingFiles(), hostFile()]);
   return keeper;
 }
 

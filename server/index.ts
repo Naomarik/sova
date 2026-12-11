@@ -1,7 +1,9 @@
 // The server's startup: builds the app (server/app.ts), listens, and boots everything that runs
 // in the background (mesh, share listener, loops, the usage helper child). `bun server/index.ts`.
+import "./log-time-boot"; // before anything logs: each line carries its time where the journal doesn't stamp it
 import "./stall-recorder-boot"; // first, so it sees the rest load
 import "./own-folder-guard-boot";
+import { installSpawnCounter } from "./idle-readout";
 import { rmSync } from "node:fs";
 import type { Server } from "node:http";
 import { join } from "node:path";
@@ -26,7 +28,8 @@ import { onProcessEnded } from "./worktree-retire-gate";
 import { reconcileProjectServices } from "./project-services/routes";
 import { checkQueueViews, mergeQueues, startMergeQueue, stopMergeQueue } from "./merge-queue/wire";
 import { startProjectOverseerLoop } from "./project-overseer";
-import { attachedWorkspaces, openAttachedOrgs } from "./orgs";
+import { attachedWorkspaces, openAttachedOrgs, orgIndexReadsWhole, readIndex } from "./orgs";
+import { readRegistry, registryReadsWhole } from "./projects/registry";
 import { finishImports, rollForwardCopies } from "./project-import";
 import { closeAllOrgHosts, onOrgChange } from "./org-engine";
 import { flushWorkspaces } from "./workspace-commits";
@@ -42,16 +45,17 @@ import { pruneVisitorLogs } from "./visitor-identity";
 import { acquireChatHandle, chatHandle, chatHandles, chatsReady, disposeAllChats, onAgentSettled, onChatEvent, onCompacted, onReceiverIdle, warmChatRuntime } from "./chat-handle";
 import { receiverSpecial, startTopicDelivery } from "./topic-delivery";
 import { projectOverseerOfPath } from "./project-overseer-store";
-import { stateRoot } from "./state-root";
+import { agentRoot, stateRoot } from "./state-root";
 import { noteStallHead, noteStallShutdown, stallGauge } from "./stall-recorder";
 import { cappedWebSocket } from "./runtime-quirks";
 import { decodeWorkers, teamDuties, invalidateUsageMemo, recordUsage, usageRefreshBusy } from "./insights";
 import { startUsagePoller } from "./usage-poll";
+import { startAntigravityUsagePoller } from "./antigravity/status";
 import { usageHistory } from "./usage-history";
 import { readCache } from "../pi-config/extensions/usage-status/fetch.ts";
 import { startSharedUsageHelper, stopSharedUsageHelper } from "./usage-helper/client";
 import { wireRequestChats } from "./owner-request-chat";
-import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, lastReplyOf, listSessions, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, trackSessionFiles } from "./sessions-index";
+import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, lastReplyOf, listedSessionAt, listSessions, onRowsBuilt, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, saveSummariesOnStop, savedListing, startSavedListing, trackSessionFiles } from "./sessions-index";
 import { hotFolders } from "./session-watch-scope";
 import { startArchiveCompression } from "./archive-compress/start";
 import { serverStart } from "./project-services/self-host";
@@ -60,14 +64,16 @@ import { homeIdOfPath, homeSessionsDirs, isHomeSessionsDir } from "./chat-homes/
 import { viewedIds } from "./seen";
 import { startScheduleKeeper } from "./schedule-routes";
 import { cancelChatWakes, startWakeKeeper } from "./wake-keeper-live";
-import { monitorJobs, startJobKeeper, stopJobsOf, sweepJobs } from "./background-jobs";
+import { monitorJobs, startJobKeeper, stopJobKeeper, stopJobsOf, sweepJobs } from "./background-jobs";
 import { onWorkerKilled } from "./chat-workers";
 import { attachWebSockets, mainListenerUpgrade, upgradeSovaSocket, upgradeSovaStreamSocket } from "./ws";
 import { startTrustedListeners, stopTrustedListeners } from "./networks/listeners";
 import { startLinkReach, stopLinkReach } from "./link-reach/carry";
 import { setTailscaleAsk } from "./networks/probe";
 import { detachChatHost, startChatHost, stopWorkersOf, wakeOwnerOf, workerChatsOf } from "./chat-host";
+import { sliceTree } from "./agent-slices";
 import { agentCpu } from "./agent-cpu";
+import { macCpu } from "./agent-cpu-mac";
 import { expectChatRouter } from "./chat-handle";
 import { meshApi, meshProposalJoinFrames, startMesh, stopMesh } from "./mesh";
 import { captureBootBuild } from "./mesh/build-id";
@@ -81,7 +87,8 @@ import { setSovaPort } from "./extensions";
 import { startExtensionKeys } from "./extension-keys";
 import { startExtensionLoader } from "./extension-loader";
 import { startUpdates } from "./updates/routes";
-import { decisions, decisionSettings, decisionsReady, redactForOutside } from "./decide-runtime";
+import { decisionRuntime, decisions, decisionSettings, decisionsReady, redactForOutside } from "./decide-runtime";
+import { watchDecisionProviders } from "./decide-availability";
 import { AttentionSignals } from "./attention-signals";
 import { sessionOwnMessages } from "./message-input";
 import { MessageLabeller } from "./message-labeller";
@@ -96,13 +103,17 @@ import { verifiedPeerSocket } from "./mesh/peer-address";
 import { peerUrl } from "./mesh/peers";
 import { onTagsChanged } from "./session-tags";
 import { onLabelled, projectLabels, unionPairs, withLabels } from "./session-labels";
-import { terminalSession } from "./decide-settings";
+import { onDecisionSettingsWritten, terminalSession } from "./decide-settings";
+import { noteLiveChanged, noteRowsBuilt, noteSessionFile, onSessionEvents } from "./session-events";
 import { MergeFollowUps } from "./merge-followup";
 import { checkReadinessInputs, configureReadiness } from "./merge-readiness";
 import { addOwnPid, readLiveRecords } from "./live";
 import { claimRecordedChats, scrubChatProcessEnv } from "./chat-runtime/supervisor";
 import { startResourceMonitor, stopResourceMonitor } from "./resource-monitor";
 import { authListenPort, serverAuthEnabled, setAuthHosts, setAuthPort, initAuthToken } from "./auth";
+
+// Every child process from here on is counted for the idle read-out (server/idle-readout.ts).
+await installSpawnCounter();
 
 // A server started from a chat's own tools (a hermetic server in a worktree) inherits that chat
 // process's own variables: never this server's (§app.chat-processes/supervision).
@@ -196,6 +207,13 @@ rollForwardCopies();
 await openAttachedOrgs();
 await openRegisteredProjects();
 await finishImports();
+// Remembered worktrees of builds whose project is gone are forgotten (build-loadout.ts), once every engine is open.
+// Housekeeping: a failure is logged and the server starts.
+try {
+  (await import("./build-loadout")).pruneBuildWorktrees([...readIndex().orgs.map((o) => o.id), ...readRegistry().map((e) => e.id)], orgIndexReadsWhole() && registryReadsWhole());
+} catch (err) {
+  console.warn(`[build] remembered worktrees not pruned: ${err instanceof Error ? err.message : String(err)}`);
+}
 // Every project's repository on git's scheduled maintenance, since nothing Sova starts runs git's
 // background cleanup any longer: now, every 6 hours, and on each add.
 startGitMaintenance(() => listProjects().map((p) => p.root));
@@ -277,6 +295,10 @@ server.on("error", (err) => {
   console.error("[server] listen failed:", err.message);
   process.exit(1);
 });
+// macOS: what a server before this one left paused under the agents' CPU limit (it was killed, or crashed) runs again
+// first (server/agent-cpu-mac/). Only with the limit saved on: turning it off continues everything before it saves
+// "off", so an off setting never has anything left paused.
+if (process.platform === "darwin" && agentCpu().saved() !== null) macCpu().resumeLeftover();
 // Where ordinary chats run, and the chats a previous server left running taken back: a browser's
 // connect waits for that (bounded) rather than open a chat its process still holds (§app/chat-processes).
 startChatHost();
@@ -314,8 +336,24 @@ startWakeKeeper();
 startJobKeeper();
 noteStallHead(SERVER_HEAD);
 stallGauge("chat processes", () => chatHandles().length);
+// The merge queue's checks run in the agents' tree's checks slice (`sova-checks.slice`) only while the agents' CPU
+// limit is on and can apply here: only then does the monitor measure that slice (its "Merge queue checks" group). Off
+// asks nothing (Linux only).
+let checksApply: boolean | null = null;
+const checksSlice = (): string | null => {
+  // The setting as this server knows it (no file read per tick).
+  if (process.platform !== "linux" || agentCpu().savedKnown() === null) return null;
+  if (checksApply === null) {
+    checksApply = false;
+    void agentCpu().obstacle().then((why) => void (checksApply = !why), () => {});
+  }
+  return checksApply ? sliceTree().checks : null;
+};
 // Samples CPU and memory in the background from startup, open modal or not (§app.resource-monitor/sampling-and-history).
 startResourceMonitor({
+  checksSlice,
+  // The one fact the screens' standing line shows: the agents' CPU hold while a merge queue step runs.
+  hold: () => agentCpu().holdFact(),
   logDir: join(stateRoot(), "monitor"),
   held: () => chatHandles().map((c) => ({ path: c.path, sessionId: c.mirror.sessionId, cwd: c.mirror.cwd })),
   titleOf: cachedTitleOf,
@@ -391,14 +429,33 @@ const liveWatchScope = {
   },
 };
 onOrgChange(() => feedChanged?.());
+// The session list's saved copy (§app.session-list/saved-listing): loaded now, saved each minute it changed and at the stop.
+void startSavedListing();
 configureSessionFeed({
+  // After a start, the feed's first run starts from the saved copy's list, with one shared check after it.
+  saved: savedListing,
   // Re-reads only the session files the watch named since the last build (with a full sweep).
   list: (opts) => listSessionsTracked(opts).then(events.seeList),
   stamps: listStamps,
   watch: (changed) => {
     feedChanged = changed;
     const tracked = trackSessionFiles();
-    const offWatch = watchFeedInputs(changed, { checks: [checkReadinessInputs, checkQueueViews], files: tracked.note, scope: liveWatchScope });
+    // Armed from the start, window or not (watchAlways below): its notes also reach the background passes
+    // (server/session-events.ts). The Git-input and queue-view checks push to windows only: they run with the periodic
+    // live check, while one listens.
+    const listening = (): boolean => (sessionFeed()?.size ?? 0) > 0;
+    const offWatch = watchFeedInputs(changed, {
+      checks: [checkReadinessInputs, checkQueueViews],
+      files: (path) => {
+        tracked.note(path);
+        noteSessionFile(path);
+      },
+      live: noteLiveChanged,
+      // The clock-driven re-reads (live check, re-sync) only while a window listens; with none, a live record or a
+      // session file written is still heard at once.
+      periodicWhile: listening,
+      scope: liveWatchScope,
+    });
     const offAttention = onAttentionNotified(changed);
     return () => {
       feedChanged = null;
@@ -413,6 +470,10 @@ configureSessionFeed({
   labels: { union: unionPairs, overlay: withLabels, project: projectLabels },
   joinFrames: meshProposalJoinFrames,
 });
+// The watch stays armed with no window open: a change is heard (a kept list drops, rows are kept), and the background
+// passes that read sessions hear it too, so none of them scans the list on a clock.
+sessionFeed()?.watchAlways();
+onRowsBuilt(noteRowsBuilt);
 // A label write is no listing change: the feed compares again, and only label sockets' rows move.
 onLabelled(() => sessionFeed()?.nudge());
 // The LLM calls in flight, pushed on the same feed (server/llm-inflight.ts): this process's own
@@ -435,6 +496,7 @@ const attentionSignals = new AttentionSignals({
   settings: decisionSettings,
   provider: () => (decisionsReady() ? decisions() : null),
   list: listSessions,
+  row: listedSessionAt,
   summary: (path) => getSessionSummary(path),
   lastReply: lastReplyOf,
   held: (path) => !!chatHandle(path),
@@ -446,14 +508,45 @@ const attentionSignals = new AttentionSignals({
 });
 attentionSignals.start();
 // Labelling each typed message (§app.message-labels/labelling): the same seam and privacy gate, its own switch.
-new MessageLabeller({
+const messageLabeller = new MessageLabeller({
   settings: decisionSettings,
   provider: () => (decisionsReady() ? decisions() : null),
   list: listSessions,
+  row: listedSessionAt,
   held: (path) => !!chatHandle(path),
   read: sessionOwnMessages,
   store: messageLabelStore,
-}).start();
+});
+messageLabeller.start();
+// Both read a session again only when something tells of a change (§app.decisions/attention-signals,
+// §app.message-labels/labelling): a file the watch named, a row a listing built again, the live records moving.
+onSessionEvents({
+  file: (path) => {
+    attentionSignals.noteFile(path);
+    messageLabeller.noteFile(path);
+  },
+  rows: (rows) => {
+    attentionSignals.noteRows(rows);
+    messageLabeller.noteRows(rows);
+  },
+  live: () => attentionSignals.noteLive(),
+});
+onDecisionSettingsWritten(() => {
+  attentionSignals.settingsChanged();
+  messageLabeller.settingsChanged();
+});
+// A decision provider becoming available or changing (a key, a sign-in, a login, the provider settings, written by any
+// process) restarts what waited on one: no poll, the providers' files are watched (server/decide-availability.ts).
+// A token refresh that leaves the usable providers as they were restarts nothing, unless one is held out by a failure.
+const stopProviderWatch = watchDecisionProviders(
+  { agentDir: agentRoot(), stateRoot: stateRoot() },
+  () => {
+    decisionRuntime().chain.resetBreakers();
+    attentionSignals.providersChanged();
+    messageLabeller.providersChanged();
+  },
+  { held: () => decisionRuntime().chain.status().providers.some((p) => p.state === "skipped") },
+);
 onAgentSettled((path) => attentionSignals.turnSettled(path));
 onTagsChanged(() => nudgeMarks());
 // Merge readiness (§chat.worktrees/readiness) is git and the file; its one follow-up check per
@@ -469,6 +562,8 @@ configureReadiness({
 void warmChatRuntime();
 
 // Keeps the shared usage cache fresh without an open TUI (SOVA_USAGE_POLL=off switches it off).
+// Antigravity's plan usage, from agy's own usage command, about every 20 minutes while its switch is on (never otherwise).
+const stopAntigravityUsage = startAntigravityUsagePoller();
 const usagePoller = startUsagePoller({ busy: usageRefreshBusy, onFetched: invalidateUsageMemo, onCache: recordUsage });
 // The usage history also takes the cache as it is at start: a reading taken while this server was
 // down still counts (§app.insights/usage-burn).
@@ -493,10 +588,16 @@ async function shutdown() {
   markShutdown();
   // A merge run in flight is voided (rerun from its start at the next start; a landing intent is reconciled then).
   await Promise.race([stopMergeQueue().catch(() => {}), new Promise((r) => setTimeout(r, 5_000))]);
+  // Its steps stop with the server (their scopes are bound to it): the agents, which run on, are no longer held back.
+  await Promise.race([agentCpu().releaseAgents().catch(() => {}), new Promise((r) => setTimeout(r, 5_000))]);
+  // macOS: everything the throttler paused runs again, and nothing is paused after (server/agent-cpu-mac/); a no-op
+  // when it never came on.
+  if (process.platform === "darwin") macCpu().letGo();
   // Every chat runs in a process of its own and runs on, its reply included
   // (§app.chat-processes/survives-restart). Each chat process is told goodbye and let go of, never stopped.
   detachChatHost();
   usagePoller.stop();
+  stopAntigravityUsage();
   // A cleanup pass already running finishes (bounded); none starts.
   await Promise.race([tourSweep.stop(), new Promise((r) => setTimeout(r, 5_000))]);
   // A plateau's held-back last reading is written, so the next start knows how long it lasted.
@@ -507,7 +608,16 @@ async function shutdown() {
   }
   void stopSharedUsageHelper();
   autoTitleSweep.stop();
+  stopProviderWatch();
+  // What the list read since the last save, so the next start reads only what changes meanwhile.
+  try {
+    saveSummariesOnStop();
+  } catch (err) {
+    console.warn("[sessions] saving the list on shutdown failed:", err instanceof Error ? err.message : String(err));
+  }
   stopResourceMonitor();
+  // The running jobs were alive until now: a job that ends while Sova is off is dated from here.
+  stopJobKeeper();
   meshLinks.stop();
   stopMesh();
   stopTrustedListeners();

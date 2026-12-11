@@ -69,6 +69,29 @@ export function unsentRefusal(
   return { type: "error", code: "refused", message: "The chat was restarting; your message wasn't sent.", ...(msg.clientId ? { clientId: msg.clientId } : {}) };
 }
 
+/** What a pane hears for a prompt or steer the chat may already have: written to its process, whose link then
+    dropped and stayed down past the wait (or the process was replaced), with no answer for it
+    (§chat.transcript/instant-open). The text goes back to the composer, saying it may have arrived. */
+export const MAYBE_SENT_TEXT = "The chat couldn't be reached, so your message is back in the composer. It may have arrived already: check the thread before sending it again.";
+
+/** What a pane hears for a prompt or steer it sent while the chat's link was down, which stayed down past the wait:
+    it never reached the chat (§chat.transcript/instant-open). */
+export const UNREACHED_TEXT = "The chat couldn't be reached, so your message wasn't sent. It's back in the composer.";
+
+/** The refusal of a prompt or steer the server held for a chat it couldn't reach (UNREACHED_TEXT); null for any other
+    message. */
+export function unreachedRefusal(msg: ChatClientMessage): { type: "error"; code: "refused"; message: string; clientId?: string } | null {
+  if (msg.type !== "prompt" && msg.type !== "steer") return null;
+  return { type: "error", code: "refused", message: UNREACHED_TEXT, ...(msg.clientId ? { clientId: msg.clientId } : {}) };
+}
+
+/** The refusal of a prompt or steer the chat may already have taken (MAYBE_SENT_TEXT), `maybeSent` set; null for
+    any other message (a command from shell mode is never written again, so it is never one of these). */
+export function maybeSentRefusal(msg: ChatClientMessage): { type: "error"; code: "refused"; message: string; clientId?: string; maybeSent: true } | null {
+  if (msg.type !== "prompt" && msg.type !== "steer") return null;
+  return { type: "error", code: "refused", message: MAYBE_SENT_TEXT, maybeSent: true, ...(msg.clientId ? { clientId: msg.clientId } : {}) };
+}
+
 /** The loadouts a chat may be opened with besides an ordinary one. */
 export type ChatSpecialKind = "overseer" | "baton" | "project-overseer" | "project-assistant";
 
@@ -251,8 +274,9 @@ export interface ChatLifecycleEvent {
   /** started: a run began (agent_start). settled: a run settled. receiverIdle: a run settled or a
       compaction ended (a topic receiver may take its next batch). closed: the chat closed.
       topicEntered / topicGone: a topic batch handed over entered the transcript, or never will.
-      compacted: a compaction wrote its summary (a paired chat's reminder follows it). */
-  type: "started" | "settled" | "receiverIdle" | "closed" | "topicEntered" | "topicGone" | "compacted";
+      compacted: a compaction wrote its summary (a paired chat's reminder follows it). wakes: the chat wrote or
+      removed a wake record (a nudge, a team nudge, an end card owed: the server's wake keeper follows its folder). */
+  type: "started" | "settled" | "receiverIdle" | "closed" | "topicEntered" | "topicGone" | "compacted" | "wakes";
   at: number;
   /** The topic batch's id, on topicEntered and topicGone. */
   batch?: string;

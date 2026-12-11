@@ -8,22 +8,13 @@
     "bash",
     "edit",
     "write",
-    "agent_resume",
-    "agent_models",
-    "agent_spawn",
-    "agent_list",
-    "agent_transcript",
-    "agent_steer",
-    "agent_kill",
-    "agent_wait",
-    "team_create",
-    "team_add",
-    "team_eject",
-    "team_succeed",
-    "team_list",
     "project_verbs",
     "queue_push",
-    "spec"
+    "search_web",
+    "read_link",
+    "spec",
+    "agent_ops",
+    "team_ops"
    ],
    "entries": [],
    "extensions": [
@@ -46,6 +37,7 @@
     "<inline:sova-tours>",
     "<inline:sova-create-settings>",
     "<inline:sova-transcript-cards>",
+    "<inline:sova-web>",
     "<inline:sova-spec>"
    ]
   },
@@ -57,22 +49,13 @@
     "bash",
     "edit",
     "write",
-    "agent_resume",
-    "agent_models",
-    "agent_spawn",
-    "agent_list",
-    "agent_transcript",
-    "agent_steer",
-    "agent_kill",
-    "agent_wait",
-    "team_create",
-    "team_add",
-    "team_eject",
-    "team_succeed",
-    "team_list",
     "project_verbs",
     "queue_push",
-    "spec"
+    "search_web",
+    "read_link",
+    "spec",
+    "agent_ops",
+    "team_ops"
    ],
    "entries": [
     {
@@ -104,13 +87,13 @@
        "content": "",
        "sections": {
         "preamble": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
-        "tools": "@2f06d59823f3b405",
-        "rules": "@3ee213eb68463154",
-        "docs": "@7ac29a1ce1499f33",
+        "tools": "@1352f4279038e813",
+        "rules": "@e389a39a8404dc13",
+        "docs": "@a965f7b6e539e683",
         "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-        "mode": "@92c471f3b2af0035"
+        "mode": "@618bec740c81086b"
        },
-       "toolsAdded": "@d433284624b09b0b"
+       "toolsAdded": "@33ec086904536180"
       },
       {
        "role": "user",
@@ -149,8 +132,9 @@
         {
          "type": "toolCall",
          "id": "call-1",
-         "name": "agent_spawn",
+         "name": "agent_ops",
          "arguments": {
+          "op": "spawn",
           "prompt": "do the task",
           "name": "w",
           "model": "claude-code-cli/claude-sonnet-4-5",
@@ -164,14 +148,15 @@
       {
        "role": "toolResult",
        "toolCallId": "call-1",
-       "toolName": "agent_spawn",
+       "toolName": "agent_ops",
        "content": [
         {
          "type": "text",
-         "text": "@319d32d623d020bc"
+         "text": "@9697f3e4ac080a0a"
         }
        ],
        "details": {
+        "op": "spawn",
         "groupId": "run_01",
         "label": "run 1 · w",
         "spawned": [
@@ -198,22 +183,13 @@
     "bash",
     "edit",
     "write",
-    "agent_resume",
-    "agent_models",
-    "agent_spawn",
-    "agent_list",
-    "agent_transcript",
-    "agent_steer",
-    "agent_kill",
-    "agent_wait",
-    "team_create",
-    "team_add",
-    "team_eject",
-    "team_succeed",
-    "team_list",
     "project_verbs",
     "queue_push",
-    "spec"
+    "search_web",
+    "read_link",
+    "spec",
+    "agent_ops",
+    "team_ops"
    ],
    "entries": [
     {
@@ -223,13 +199,13 @@
       "content": "",
       "sections": {
        "preamble": "You are a coding assistant running inside pi, a coding agent harness. Help users inspect files, run commands, and modify code.",
-       "tools": "@2f06d59823f3b405",
-       "rules": "@3ee213eb68463154",
-       "docs": "@7ac29a1ce1499f33",
+       "tools": "@1352f4279038e813",
+       "rules": "@e389a39a8404dc13",
+       "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-       "mode": "@92c471f3b2af0035"
+       "mode": "@618bec740c81086b"
       },
-      "toolsAdded": "@ad0e0db0d7dc3c36"
+      "toolsAdded": "@5e765d59883d217a"
      }
     }
    ],

@@ -1,12 +1,16 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { SERVED_FILE_NAME, type ServedData, servedKey } from "../../pi-config/extensions/worktrees/served.ts";
+import { SERVED_FILE_NAME, type ServedData } from "../../pi-config/extensions/worktrees/served.ts";
+import { servedKey } from "./served-key";
 import type { ChecksDeclared, MergeQueueView } from "../../shared/merge-queue";
 import type { ProjectDef } from "../../shared/project-contract";
 import { isTestCheck } from "./checks";
 import type { ChecksOf } from "./contract";
 import { type Git, realGit, revParse } from "./guard";
 import { buildView } from "./view";
+import { gitRefsStamp } from "../worktrees";
+import { fsWork, idlePeriod, noteCall, noteTimerWork } from "../idle-readout";
+import { stampOf } from "../stamp-memo";
 
 /**
  * Which repos the merge queue serves (al_1): a repo whose main checkout is the root of a project on Sova's
@@ -75,8 +79,11 @@ export interface ServedDeps {
   definitionAt: DefinitionAt;
   checksOf: ChecksOf;
   git?: Git;
-  /** How long one root's setup answer is kept (default 2 s). */
+  /** How long one root's setup answer is kept where its refs can't be stamped (default 2 s). */
   ttlMs?: number;
+  /** The root's HEAD (and the ref it names), packed-refs and these refs as stat stamps, read without Git
+   *  (worktrees.ts gitRefsStamp, the default); null: nothing pins them, so `ttlMs` bounds the answer instead. */
+  stamp?: (root: string, refs: readonly string[]) => string | null;
   now?: () => number;
   /** The queue of a listed root is switched on on this computer (switch.ts QueueSwitch.isOn). Default: on. */
   switchedOn?: (root: string) => boolean;
@@ -99,34 +106,53 @@ export interface SetupOf {
   setUp: boolean;
 }
 
+/** What the served rule did (tests; the writer's idle note): `setupReads` counts the setups read from Git (each one
+ *  spawns Git), `passes` the writer's passes, `fileWrites` the writes of merge-served.json. */
+export const servedWork = { setupReads: 0, passes: 0, fileWrites: 0 };
+
+/** What a setup answer rests on besides commits (which never change): HEAD and the branch it names, the target's ref,
+ *  master and main (resolveTarget's fallbacks), packed-refs, and the repository's config and replace refs (which can
+ *  change what a ref or a commit reads as). */
+export const setupRefs = (target: string | undefined): string[] => [
+  "refs/heads/master",
+  "refs/heads/main",
+  ...(target && target !== "master" && target !== "main" ? [`refs/heads/${target}`] : []),
+  "config",
+  "refs/replace",
+];
+
 export class ServedRule {
-  private readonly cache = new Map<string, { at: number; v: Promise<SetupOf> }>();
+  private readonly cache = new Map<string, { at: number; stamp: string | null; target?: string; v: Promise<SetupOf> }>();
   constructor(private readonly deps: ServedDeps) {}
 
   private now(): number {
     return this.deps.now?.() ?? Date.now();
   }
 
-  private rows(): { root: string; id?: string }[] {
+  /** The Projects list as it stands now: every project, the listed (not archived) rows, and their roots as compared. */
+  private listNow(): { all: ReturnType<ServedDeps["listed"]>; rows: { root: string; id?: string }[]; roots: string[] } {
+    let all: ReturnType<ServedDeps["listed"]> = [];
     try {
-      return this.deps.listed().filter((r) => !r.archived && typeof r.root === "string" && r.root);
+      all = this.deps.listed();
     } catch {
-      return [];
+      // unreadable: none listed
     }
+    const rows = all.filter((r) => !r.archived && typeof r.root === "string" && r.root);
+    return { all, rows, roots: [...new Set(rows.map((r) => servedKey(r.root)))].sort() };
+  }
+
+  private rows(): { root: string; id?: string }[] {
+    return this.listNow().rows;
   }
 
   /** Every project on the list as it stands, archived ones and all: a branch's place reads names here. */
   everyProject(): { root: string; name?: string; archived?: unknown }[] {
-    try {
-      return this.deps.listed();
-    } catch {
-      return [];
-    }
+    return this.listNow().all;
   }
 
   /** The listed roots (archived projects left out), as the file compares them. */
   listedRoots(): string[] {
-    return [...new Set(this.rows().map((r) => servedKey(r.root)))].sort();
+    return this.listNow().roots;
   }
 
   /** The listed project's id at `root`; null: not listed. */
@@ -144,6 +170,11 @@ export class ServedRule {
   /** `root` is a listed project whose queue is switched off on this computer (its setup whatever it is). */
   isOff(root: string): boolean {
     if (!root || !this.isListed(root)) return false;
+    return this.switchedOff(root);
+  }
+
+  /** A listed root's queue is switched off on this computer. */
+  private switchedOff(root: string): boolean {
     try {
       return this.deps.switchedOn ? !this.deps.switchedOn(servedKey(root)) : false;
     } catch {
@@ -163,11 +194,17 @@ export class ServedRule {
     }
   }
 
-  /** The repo's merge setup, read from Git (cached briefly; never creates a queue). */
+  /** The repo's merge setup, read from Git only when it may have changed: an answer stands while the refs it rests on
+   *  (setupRefs, as stat stamps taken before Git is read, so a move during the read is never certified) stay put. Where
+   *  they can't be stamped (a reftable repository, a folder with no `.git`), or the answer has no head (a failed read, a
+   *  target with no commit), it stands `ttlMs` at most. A target first learned by this read isn't in its stamp: the
+   *  next call reads once more with it. Never creates a queue. */
   setupOf(root: string): Promise<SetupOf> {
     const key = servedKey(root);
     const hit = this.cache.get(key);
-    if (hit && this.now() - hit.at < (this.deps.ttlMs ?? 2000)) return hit.v;
+    const stamp = this.stampOf(key, hit?.target);
+    if (hit && (stamp !== null && hit.stamp !== null ? hit.stamp === stamp : this.now() - hit.at < (this.deps.ttlMs ?? 2000))) return hit.v;
+    servedWork.setupReads++;
     const git = this.deps.git ?? realGit;
     const v = (async (): Promise<SetupOf> => {
       const target = await resolveTarget(git, key, this.deps.definitionAt);
@@ -177,15 +214,38 @@ export class ServedRule {
       const invalid = invalidOf(at);
       return { target, head, checks, tests: checksRunTests(at.def), ...(invalid ? { invalid } : {}), setUp: setUpOf(checks, invalid) };
     })();
-    this.cache.set(key, { at: this.now(), v });
-    v.catch(() => this.cache.delete(key));
+    const entry: { at: number; stamp: string | null; target?: string; v: Promise<SetupOf> } = { at: this.now(), stamp, ...(hit?.target ? { target: hit.target } : {}), v };
+    this.cache.set(key, entry);
+    v.then(
+      (s) => {
+        entry.target = s.target;
+        // No head: a read that failed or a branch with no commit, never kept past the brief bound.
+        if (!s.head) entry.stamp = null;
+      },
+      () => {
+        if (this.cache.get(key) === entry) this.cache.delete(key);
+      },
+    );
     if (this.cache.size > 200) for (const k of [...this.cache.keys()].slice(0, 100)) this.cache.delete(k);
     return v;
+  }
+
+  private stampOf(root: string, target: string | undefined): string | null {
+    try {
+      return (this.deps.stamp ?? gitRefsStamp)(root, setupRefs(target));
+    } catch {
+      return null;
+    }
   }
 
   /** The target the queue lands `root` into when it serves `root`; null: not served. */
   async servedTarget(root: string): Promise<string | null> {
     if (!root || !this.isListed(root) || this.isOff(root)) return null;
+    return this.setUpTarget(root);
+  }
+
+  /** A listed, switched-on root's target when its merge setup is done; null when it isn't. */
+  private async setUpTarget(root: string): Promise<string | null> {
     try {
       const s = await this.setupOf(root);
       return s.setUp ? s.target : null;
@@ -211,8 +271,11 @@ export class ServedRule {
   /** Every served root with its target, sorted (the file's content). */
   async servedRoots(): Promise<{ root: string; target: string }[]> {
     const out: { root: string; target: string }[] = [];
-    for (const root of this.listedRoots()) {
-      const target = await this.servedTarget(root);
+    // One Projects list for the whole pass, however many awaits it takes (each root's setup may read Git): its roots are
+    // listed by construction, so only each one's switch is asked. Its answer is as old as the pass, as before.
+    for (const root of this.listNow().roots) {
+      if (this.switchedOff(root)) continue;
+      const target = await this.setUpTarget(root);
       if (target) out.push({ root, target });
     }
     return out;
@@ -275,7 +338,9 @@ export function writeServedFile(file: string, roots: ServedData["roots"], now: (
   return true;
 }
 
-/** Keep `file` current: once now (awaited by the caller before ingest starts), then every `everyMs` and on refresh(). */
+/** Keep `file` current: once now (awaited by the caller before ingest starts), then every `everyMs` and on refresh().
+ *  A pass reads the Projects list (in memory), the switches (kept) and each listed root's ref stamps: it runs Git only
+ *  for a root whose refs moved (ServedRule.setupOf), and touches the file only when the answer or the file changed. */
 export function startServedWriter(
   rule: ServedRule,
   file: string,
@@ -283,21 +348,45 @@ export function startServedWriter(
 ): { refresh(): Promise<void>; stop(): void; first: Promise<void> } {
   let running: Promise<void> | null = null;
   let again = false;
+  // What the file held after this writer's last look, with its stat: an unchanged answer over an unchanged file is
+  // neither read nor written again (a file someone else changed or removed is read, and rewritten when it differs).
+  let known: { roots: string; file: string } | null = null;
+  const fileStamp = (): string => {
+    try {
+      return stampOf(statSync(file, { bigint: true }));
+    } catch {
+      return "absent";
+    }
+  };
   const pass = (): Promise<void> => {
     if (running) {
       again = true;
       return running;
     }
+    // The pass's file-system calls, as an upper bound (it awaits a root's Git when its refs moved), over the roots it serves.
+    const done = fsWork();
+    let roots = 0;
     running = (async () => {
       try {
-        const roots = await rule.servedRoots();
+        servedWork.passes++;
+        // Every pass, cheap or not: what its kept file calls (the org index's stamp in the Projects list) are bounded by.
+        noteCall("merge queue served pass");
+        const reads = servedWork.setupReads;
+        const served = await rule.servedRoots();
+        roots = served.length;
+        const key = JSON.stringify([...served].sort((a, b) => a.root.localeCompare(b.root) || a.target.localeCompare(b.target)));
         // Written whether or not anyone listens (an optional call would skip its arguments).
-        const written = writeServedFile(file, roots);
-        opts.onRoots?.(roots, written);
+        const written = known?.roots === key && known.file === fileStamp() ? false : writeServedFile(file, served);
+        if (written) servedWork.fileWrites++;
+        known = { roots: key, file: fileStamp() };
+        // The idle read-out counts a pass that did work: Git read for a moved root, or the file written.
+        if (written || servedWork.setupReads !== reads) noteTimerWork("merge queue served pass");
+        opts.onRoots?.(served, written);
       } catch (err) {
         (opts.log ?? console.warn)(`[merge-queue] served roots: ${err instanceof Error ? err.message : err}`);
       }
     })().finally(() => {
+      done("merge queue served pass", roots);
       running = null;
       if (again) {
         again = false;
@@ -307,7 +396,7 @@ export function startServedWriter(
     return running;
   };
   const first = pass();
-  const t = setInterval(() => void pass(), opts.everyMs ?? 5000);
+  const t = setInterval(() => void pass(), opts.everyMs ?? idlePeriod(5000));
   t.unref?.();
   return {
     first,
@@ -332,7 +421,7 @@ async function defaultRule(): Promise<ServedRule> {
   if (current) return current;
   const [{ listProjects }, { definitionAt }, { checksOf }] = await Promise.all([import("../projects/spaces"), import("../project-services/deploy-recipe"), import("./checks")]);
   const { queueSwitch } = await import("./switch");
-  current ??= new ServedRule({ listed: () => listProjects(), definitionAt: (root, ref) => definitionAt(root, ref), checksOf, switchedOn: (root) => queueSwitch().isOn(root) });
+  current ??= new ServedRule({ listed: () => listProjects({ icons: false }), definitionAt: (root, ref) => definitionAt(root, ref), checksOf, switchedOn: (root) => queueSwitch().isOn(root) });
   return current;
 }
 

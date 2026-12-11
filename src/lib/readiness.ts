@@ -4,24 +4,17 @@ import { CHECKING_DOCS, heldOf, MARKED_HELD } from "./ready-mark";
 /**
  * The row's merge readiness (§chat.worktrees/readiness): the server decides which badge holds; this
  * only words it. The row's branch status (src/lib/branch-status.ts: its chat's headline) carries the
- * state, and the muted badge after it adds only what that cannot say — a merge this server hasn't
- * run yet, and the open work a follow-up check named.
+ * state, and the muted badge after it adds only what that cannot say: a merge this server hasn't
+ * run yet. The open work a follow-up check named is never a badge: it is a line of the worktree
+ * marks' title (afterMergeLines).
  */
 
 /** The muted badge's words, or null when there is none. The count already says "merged", so this
-    carries only what the count cannot: a merge this server has not run yet, and the open work the
-    follow-up check named. A leftover worktree is in the title, never here. */
+    carries only what the count cannot: a merge this server has not run yet. A merged session's
+    follow-ups (`followUps`, still sent) draw nothing on the row; a leftover worktree is in the
+    title, never here. */
 export function readinessBadge(r: SessionReadiness | undefined): string | null {
-  switch (r?.badge) {
-    case "restart":
-      return "restart pending";
-    case "merged": {
-      const n = r.followUps ?? 0;
-      return n > 0 ? `${n} follow-up${n === 1 ? "" : "s"}` : null;
-    }
-    default:
-      return null;
-  }
+  return r?.badge === "restart" ? "restart pending" : null;
 }
 
 const STATE_WORD: Record<ReadinessState, string> = {

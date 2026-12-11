@@ -11,12 +11,13 @@
 //
 //   node scripts/e2e/flow-focus.mjs [--shots <dir>]
 //
-// SOVA_E2E_CHROMIUM names the browser (default: chromium, then google-chrome-stable on PATH).
+// It needs no Sova server. The browser is the installed one scripts/e2e/start.mjs finds
+// (SOVA_E2E_CHROMIUM, else as the tours find theirs).
 
-import { execFileSync } from "node:child_process";
 import { mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
+import { installedBrowser } from "./start.mjs";
 
 const ROOT = resolve(import.meta.dirname, "../..");
 const require = createRequire(join(ROOT, "package.json"));
@@ -28,16 +29,11 @@ const at = process.argv.indexOf("--shots");
 const SHOTS = at > 0 ? resolve(process.argv[at + 1]) : null;
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
 
-const which = (name) => {
-  try {
-    return execFileSync("which", [name], { encoding: "utf8" }).trim() || null;
-  } catch {
-    return null;
-  }
-};
-const BIN = process.env.SOVA_E2E_CHROMIUM ?? which("chromium") ?? which("google-chrome-stable");
-if (!BIN) {
-  console.error("no chromium or google-chrome-stable on PATH (SOVA_E2E_CHROMIUM names one)");
+let BIN;
+try {
+  BIN = await installedBrowser();
+} catch (err) {
+  console.error(`browser: ${err?.message ?? err}`);
   process.exit(2);
 }
 

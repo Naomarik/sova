@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // sova-spec-draft: isolated proposal drafts of a project's .sova/spec, and guarded promotion. Node stdlib only.
-//   new NAME [--purpose TEXT] [--write]                  literal copy of manifest + whole claims tree
+//   new NAME [--purpose TEXT] [--write]                  literal copy of manifest + whole claims tree (in the main checkout on
+//                                                        the default branch, drafts are kept out of git there: keepDraftsLocal)
 //   status NAME | diff NAME [--against base|current]      never write
 //   check NAME [--base REV]                              the sibling core's `check` over the draft graph, plus drift checks
 //   evidence NAME --id §x... --by WHO --verification TEXT (--commit REV | --snapshot | --doc-only)
@@ -8,6 +9,8 @@
 //   agree NAME --id §x... --by WHO --verification TEXT [--at ISO] [--write]
 //                                                        stamp agreed {by, at}; with no code, doc-only evidence + a clean promote
 //   promote NAME (--id §x... | --all) [--meta KEY]... [--file PATH]... [--plan SHA] [--write]
+//   land --commit REV --by WHO --verification TEXT [--draft NAME]... [--write]
+//                                                        every draft (or only the named ones) made official at REV, all or nothing
 //   recover [--write]                                    roll back an interrupted promotion
 //   drafts [--days N] [--worktrees]                      never writes: each draft's age, state and suggested action
 //   prune --approved FILE [--write]                      delete only the drafts FILE names (the user's approved list)
@@ -40,7 +43,7 @@ import { realpathSync, existsSync, mkdtempSync, writeFileSync, rmSync, readdirSy
 import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createInspection, declarationSpans } from "./sova-spec.mjs";
-import { blocksOf, draftOfficial, promotionClaims } from "./official.mjs";
+import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
 import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER } from "./layout.mjs";
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), "sova-spec.mjs");
@@ -77,14 +80,14 @@ const uniqSorted = (a) => [...new Set(a)].sort();
 // ---------------------------------------------------------------- args
 const FLAGS = { new: ["purpose", "write", "all"], status: [], diff: ["against"], check: ["base", "all"],
   evidence: ["id", "by", "verification", "commit", "snapshot", "doc-only", "note", "path", "log", "write"],
-  land: ["commit", "by", "verification", "write"], refresh: ["write"],
+  land: ["commit", "by", "verification", "draft", "write"], refresh: ["write"],
   agree: ["id", "by", "verification", "at", "source", "write"],
   promote: ["id", "all", "meta", "file", "plan", "write", "own-base", "days"], recover: ["write"],
   drafts: ["days", "worktrees"], prune: ["approved", "official", "from", "write"], "merge-manifest": ["base", "ours", "theirs", "write"],
   "merge-claims": ["base", "ours", "theirs", "path", "write"], migrate: ["reverse", "drafts", "draft", "write"] };
 const BOOL = new Set(["json", "write", "snapshot", "doc-only", "note", "all", "worktrees", "official", "reverse", "drafts"]), MULTI = new Set(["id", "path", "meta", "file", "own-base"]);
 function parseArgs(argv) {
-  const o = { pos: [], id: [], path: [], meta: [], file: [], "own-base": [], seen: new Set() };
+  const o = { pos: [], id: [], path: [], meta: [], file: [], "own-base": [], draftList: [], seen: new Set() };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith("--")) { o.pos.push(a); continue; }
@@ -93,6 +96,7 @@ function parseArgs(argv) {
     if (!["root", "purpose", "against", "by", "verification", "at", "source", "commit", "log", "plan", "base", "ours", "theirs", "days", "approved", "from", "draft", ...MULTI].includes(k)) throw new Fail(2, "usage", `unknown flag ${a}`);
     if (i + 1 >= argv.length) throw new Fail(2, "usage", `${a} needs a value`);
     if (MULTI.has(k)) o[k].push(argv[++i]); else o[k] = argv[++i];
+    if (k === "draft") o.draftList.push(o.draft);
     o.seen.add(k);
   }
   const [cmd, name, ...rest] = o.pos;
@@ -117,11 +121,13 @@ function parseArgs(argv) {
   if (cmd === "migrate") {
     if (name !== undefined) throw new Fail(2, "usage", "migrate takes no arguments (name a draft with --draft NAME)");
     if (o.drafts && o.draft !== undefined) throw new Fail(2, "usage", "migrate takes --drafts (every draft) or --draft NAME, not both");
+    if (o.draftList.length > 1) throw new Fail(2, "usage", "migrate takes one --draft NAME");
     if (o.draft !== undefined && !NAME_RE.test(o.draft)) throw new Fail(2, "usage", `draft name must match ${NAME_RE}`);
     return o;
   }
   if (cmd === "land") {
-    if (name !== undefined) throw new Fail(2, "usage", "land takes no draft NAME: it lands every draft of the project");
+    if (name !== undefined) throw new Fail(2, "usage", "land takes no draft NAME: it lands every draft of the project, or the ones each --draft NAME names");
+    for (const n of o.draftList) if (!NAME_RE.test(n)) throw new Fail(2, "usage", `draft name must match ${NAME_RE}`);
     if (o.commit === undefined || !/^[A-Za-z0-9][A-Za-z0-9._/~^@{}-]{0,199}$/.test(o.commit)) throw new Fail(2, "usage", "land needs --commit REV, a plain revision name: the commit that lands");
     for (const [k, max] of [["by", 128], ["verification", 8000]])
       if (typeof o[k] !== "string" || !o[k].trim() || o[k].length > max || /[\0-\x08\x0b-\x1f\x7f]/.test(o[k])) throw new Fail(2, "usage", `--${k} needs 1-${max} characters of text`);
@@ -166,7 +172,7 @@ function parseArgs(argv) {
 }
 const USAGE = "usage: sova-spec-draft <new NAME [--purpose T] | status NAME | diff NAME [--against base|current] | check NAME | " +
   "evidence NAME --id §x --by WHO --verification T (--commit REV|--snapshot|--doc-only|--note) [--path P] [--log FILE] | " +
-  "land --commit REV --by WHO --verification T | refresh NAME | " +
+  "land --commit REV --by WHO --verification T [--draft NAME]... | refresh NAME | " +
   "agree NAME --id §x --by WHO --verification T [--source REF] [--at ISO] | " +
   "promote NAME (--id §x|--all) [--meta K] [--file P] [--plan SHA] [--own-base REV]... [--days N] | check NAME [--base REV] | recover | " +
   "drafts [--days N] [--worktrees] | prune (--approved FILE | --official [--from DIR]) | " +
@@ -579,6 +585,31 @@ function mergeSpans(B, C, P, within = null) {
   });
   return { text, ids: new Map(out.map((s) => [s.id, s.text])), marked };
 }
+// The base of a per-declaration merge with each declaration current says as the draft's own landing wrote it
+// (`isOwn(id, current's span text)`) taken from current: its span replaced, or, absent from base, put in after the
+// nearest declaration before it that base has (the file's start: none), with the gap after it the draft has. With no base file (the draft created it) the
+// base is current's own declarations alone, after current's bytes before the lede. → a cut, as cutFile's
+function ownBase(B, C, P, isOwn) {
+  const mine = C.spans.filter((s) => isOwn(s.id, s.text));
+  if (!mine.length) return B;
+  const ids = new Set(mine.map((s) => s.id));
+  const base = B ?? { pre: C.pre, spans: [] };
+  const byId = new Map(mine.map((s) => [s.id, s]));
+  const spans = base.spans.map((s) => (byId.has(s.id) ? { ...s, text: byId.get(s.id).text } : s));
+  const have = new Set(spans.map((s) => s.id));
+  let anchor = null;
+  for (const s of C.spans) {
+    if (have.has(s.id) && !ids.has(s.id)) { anchor = s.id; continue; }
+    if (!ids.has(s.id)) continue;
+    if (!have.has(s.id)) {
+      const at = anchor === null ? 0 : spans.findIndex((x) => x.id === anchor) + 1;
+      spans.splice(at, 0, { id: s.id, text: s.text, gap: P?.spans.find((x) => x.id === s.id)?.gap ?? s.gap });
+      have.add(s.id);
+    }
+    anchor = s.id;
+  }
+  return { pre: base.pre, spans };
+}
 const BLOCK_SEP = "\uE000", BLOCK_GAP = "\uE001"; // blocksOf (official.mjs) refuses text holding either
 // Git's line merge run over blocks instead of lines: changes to blocks that are neither the same nor neighbours merge;
 // anything else conflicts, with Git's markers around whole blocks. → {text, conflict} | null
@@ -738,6 +769,41 @@ function fieldChangeOf(c, b, p) {
     ...keys.filter((k) => !FIELD_KEYS.includes(k) && differs(k)).map((k) => (k === "code" ? "the code list" : ["authority", "evidence"].includes(k) ? `the ${k} label` : k))];
   return { fields, others };
 }
+// Landing receipts kept outside the tracked tree: for a draft whose draft.json Git tracks, Sova's merge queue and the
+// worktree tool's merge keep its receipt (`promotions`, `landed`) in the worktree's own Git dir,
+// `<git-dir>/sova/landed-drafts.json` = {drafts: {NAME: {promotions?, landed?}}}, never in a commit. Every reader of a
+// draft's promotions takes them with the file's own (each once); nothing here writes the store or copies it into draft.json.
+const storeCache = new Map();
+function storedPromotions(top) {
+  if (storeCache.has(top)) return storeCache.get(top);
+  const out = new Map(), r = git(top, ["rev-parse", "--absolute-git-dir"]);
+  if (r.status === 0) {
+    try {
+      const j = JSON.parse(readFileSync(join(r.out.trim(), "sova", "landed-drafts.json"), "utf8"));
+      if (obj(j?.drafts)) for (const [n, v] of Object.entries(j.drafts)) if (obj(v)) out.set(n, v);
+    } catch { /* no store */ }
+  }
+  storeCache.set(top, out);
+  return out;
+}
+// A draft's parsed draft.json with the store's promotions for it after its own. `draftDir`: <root>/.sova/spec/drafts/NAME.
+function withStored(draftDir, d) {
+  if (!obj(d) || !existsSync(draftDir)) return d;
+  const kept = storedPromotions(resolve(draftDir, "..", "..", "..", "..")).get(basename(draftDir));
+  const more = Array.isArray(kept?.promotions) ? kept.promotions : [];
+  const had = Array.isArray(d.promotions) ? d.promotions : [], seen = new Set(had.map((x) => JSON.stringify(x)));
+  const add = more.filter((x) => !seen.has(JSON.stringify(x)));
+  return add.length ? { ...d, promotions: [...had, ...add] } : d;
+}
+const STORED_IO = { json: (dir, read) => withStored(dir, read(dir)) };
+// The landing a draft went out with, as Sova's merge queue records it (`landed` {commit, target, hash, …}: the store's
+// first, else draft.json's own), when it still holds: its hash is the draft's own spec hash now (draftsHashOf), so
+// the draft is unchanged since. The branch folder's own spec never got that landing's docs commit. → receipt | null
+async function landedAsIs(root, name, d) {
+  const kept = storedPromotions(root).get(name)?.landed, l = obj(kept) ? kept : obj(d?.landed) ? d.landed : null;
+  if (!l || typeof l.hash !== "string" || typeof l.commit !== "string") return null;
+  return (await draftsHashOf(root, [name]))?.hash === l.hash ? l : null;
+}
 async function analyze(root, name, readPolicy) {
   const draft = await loadDraft(root, name);
   const { d, rel, base } = draft;
@@ -749,19 +815,40 @@ async function analyze(root, name, readPolicy) {
   const bc = base.exists ? await declsOf(root, `${rel}/base`, readPolicy) : { exit: 0, findings: [], decls: new Map() };
 
   const fileSha = (t, p) => t.files.get(p)?.sha256 ?? null;
+  // What this draft's own promotions last wrote, unit by unit (`promotions[].claims`: unit -> [said, wrote]). A unit
+  // current says exactly as the draft wrote it was moved by the draft itself (a landed draft, edited since): its base
+  // is current, so an edit after landing applies instead of clashing with the draft's own landing. Only where the
+  // draft proposes something current doesn't say: a promoted, unedited unit stays "same".
+  const wrote = new Map();
+  const receipts = withStored(join(root, rel), d).promotions;
+  for (const pr of receipts) { const units = pr?.claims; if (obj(units)) for (const [k, v] of Object.entries(units)) if (Array.isArray(v)) wrote.set(k, v[1] ?? null); } // the receipt's units, not spec records
+  const own = (k, c) => wrote.has(k) && wrote.get(k) === (c ?? null);
+  // A file current changed only in units the draft wrote, as it wrote them: its base is current.
+  const ownFile = (path) => {
+    if (!wrote.size || !cur.files.has(path)) return false;
+    const bu = claimUnits(path, base.files.get(path)?.buf ?? null), cu = claimUnits(path, cur.files.get(path).buf);
+    return [...new Set([...bu.keys(), ...cu.keys()])].every((k) => (cu.get(k) ?? null) === (bu.get(k) ?? null) || own(k, cu.get(k)));
+  };
   const files = uniqSorted([...base.files.keys(), ...cur.files.keys(), ...prop.files.keys()]).filter(isProseOf(base, cur, prop)).map((path) => {
-    const b = fileSha(base, path), c = fileSha(cur, path), p = fileSha(prop, path);
+    const c = fileSha(cur, path), p = fileSha(prop, path);
+    let b = fileSha(base, path);
+    if (b !== c && b !== p && c !== p && ownFile(path)) b = c;
     const ids = uniqSorted([...bc.decls, ...pc.decls].filter(([, x]) => x.file === path).map(([id]) => id));
     let changedIds = ids.filter((id) => bc.decls.get(id)?.textSha256 !== pc.decls.get(id)?.textSha256);
     if (b !== p && !changedIds.length) changedIds = ids; // bytes moved outside any span: every declaration in the file owns it
     return { path, base: b, current: c, proposed: p, merge: merge3(b, c, p), ids: b === p ? [] : changedIds };
   });
-  // A file both sides changed merges per declaration when all three graphs load and every side cuts cleanly.
-  const both = files.filter((f) => f.merge === "conflict" && f.base && f.current && f.proposed);
+  // A file both sides changed merges per declaration when all three graphs load and every side cuts cleanly. A
+  // declaration current says exactly as this draft's own landing wrote it takes current's text as its base, one by
+  // one (also in a file the draft created): another landing's change to a different § of the same file never makes
+  // the draft's edit of its own landed § a clash.
+  const ownSpanIn = (path) => wrote.size > 0 && [...claimTexts(path, cur.files.get(path)?.buf ?? null)].some(([k, t]) => own(k, sha(t)));
+  const both = files.filter((f) => f.merge === "conflict" && f.current && f.proposed && (f.base || ownSpanIn(f.path)));
   const cc = both.length && bc.exit !== 2 && pc.exit !== 2 ? await declsOf(root, SPEC, readPolicy) : null;
   for (const f of both) {
     if (!cc || cc.exit === 2) continue;
-    const cuts = [[base, bc], [cur, cc], [prop, pc]].map(([t, x]) => cutFile(t.files.get(f.path).buf, x.decls, f.path));
+    const cuts = [[base, bc], [cur, cc], [prop, pc]].map(([t, x]) => (t.files.has(f.path) ? cutFile(t.files.get(f.path).buf, x.decls, f.path) : null));
+    if (cuts[1] && wrote.size && (cuts[0] || !base.files.has(f.path))) cuts[0] = ownBase(cuts[0], cuts[1], cuts[2], (id, text) => own(`t:${id}`, sha(text.endsWith("\n") ? text : `${text}\n`)));
     const m = cuts.every(Boolean) ? mergeSpans(...cuts) : null;
     if (!m) continue;
     if (m.conflicts) { f.spanConflicts = m.conflicts; continue; }
@@ -769,15 +856,19 @@ async function analyze(root, name, readPolicy) {
     if (sha(buf) === f.current) { f.merge = "same"; continue; }
     Object.assign(f, { merge: "merge", merged: { buf, sha256: sha(buf), ids: m.ids } });
   }
-  const defaulted = new Set(d.promotions.flatMap((x) => (Array.isArray(x?.landing?.authority) ? x.landing.authority : [])));
+  const defaulted = new Set(receipts.flatMap((x) => (Array.isArray(x?.landing?.authority) ? x.landing.authority : [])));
   const records = uniqSorted([base, cur, prop].flatMap((t) => Object.keys(t.manifest?.claims ?? {}))).map((id) => {
     // A record the landing gave `authority: "accepted"` (it had none) reads as the draft's record with that label.
     const p0 = recOf(prop, id), p = canon(p0 && defaulted.has(id) && p0.authority === undefined ? { ...p0, authority: "accepted" } : p0);
-    const b = canon(recOf(base, id)), c = canon(recOf(cur, id));
+    const c = canon(recOf(cur, id));
+    let b = canon(recOf(base, id));
+    if (b !== c && b !== p && c !== p && own(`r:${id}`, c && sha(c))) b = c;
     return { id, merge: merge3(b, c, p), base: b && sha(b), current: c && sha(c), proposed: p && sha(p) };
   });
   const meta = uniqSorted([base, cur, prop].flatMap((t) => Object.keys(t.manifest ?? {}))).filter((k) => k !== "claims").map((key) => {
-    const b = canon(base.manifest?.[key]), c = canon(cur.manifest?.[key]), p = canon(prop.manifest?.[key]);
+    const c = canon(cur.manifest?.[key]), p = canon(prop.manifest?.[key]);
+    let b = canon(base.manifest?.[key]);
+    if (b !== c && b !== p && c !== p && own(`m:${key}`, c && sha(c))) b = c;
     return { key, merge: merge3(b, c, p) };
   });
   const changed = new Map(); // id → {record, text, files}
@@ -851,6 +942,53 @@ async function evidenceState(root, a, g, c) {
 }
 
 // ---------------------------------------------------------------- commands
+// Work straight on the default branch in the repository's main checkout: drafts made there stay uncommitted on this
+// machine. The drafts folder gets an untracked `.gitignore` of `*`, which ignores itself too, so `git add -A` there
+// never stages a draft and the rule is never committed; no Git config changes and no project file is added. A linked
+// worktree has its own drafts folder, so its drafts stay ordinary files of its branch. Once written, the rule stays
+// if that checkout later moves to another branch. Nothing is written where Git already ignores the drafts. Draft
+// folders already tracked there (old drafts) are excepted, so Git never calls them ignored.
+// → the rule's path, when written now
+async function keepDraftsLocal(root, name) {
+  const g = await gitInfo(root);
+  if (!g.git) return null;
+  const dirs = git(root, ["rev-parse", "--path-format=absolute", "--git-dir", "--git-common-dir"]);
+  const [gitDir, commonDir] = dirs.status === 0 ? dirs.out.trim().split("\n") : [];
+  if (!gitDir || !commonDir || realpathSync(gitDir) !== realpathSync(commonDir)) return null;
+  const head = git(root, ["symbolic-ref", "-q", "--short", "HEAD"]);
+  if (head.status !== 0) return null;
+  const has = (b) => git(root, ["rev-parse", "--verify", "--quiet", `refs/heads/${b}`]).status === 0;
+  const remote = git(root, ["symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"]);
+  const fromRemote = remote.status === 0 ? remote.out.trim().replace(/^origin\//, "") : "";
+  const main = fromRemote && has(fromRemote) ? fromRemote : has("master") ? "master" : has("main") ? "main" : null;
+  if (!main || head.out.trim() !== main) return null;
+  const rule = `${DRAFTS}/.gitignore`;
+  if (await exists(join(root, rule))) return null;
+  if (git(root, ["check-ignore", "-q", "--no-index", "--", `${DRAFTS}/${name}/draft.json`]).status === 0) return null;
+  // Draft folders the branch already tracks (old drafts) are let through, so a plain `git add` of one still works.
+  const ls = git(root, ["ls-files", "-z", "--", DRAFTS]);
+  const tracked = uniqSorted((ls.status === 0 ? ls.out.split("\0") : []).map((f) => f.slice(DRAFTS.length + 1).split("/")[0]).filter((n) => n && NAME_RE.test(n)));
+  await writeFile(join(root, rule), "# Drafts made on the default branch in the main checkout stay uncommitted (this file ignores itself too).\n*\n" +
+    tracked.map((n) => `!/${n}/\n!/${n}/**\n`).join(""), { flag: "wx" });
+  return rule;
+}
+// The keep-local ignore file of draft `name` (exactly `*`) removed when Git tracks files of that draft again
+// (a chat's deliberate `git add -f`). → whether it was removed
+async function unkeepTracked(root, name) {
+  if (!NAME_RE.test(name)) return false;
+  const rule = join(root, DRAFTS, name, ".gitignore");
+  let text = null;
+  try { text = readFileSync(rule, "utf8"); } catch { return false; }
+  if (text !== "*\n") return false;
+  if (!(await gitInfo(root)).git) return false;
+  const ls = git(root, ["ls-files", "-z", "--", `${DRAFTS}/${name}`]);
+  const files = ls.status === 0 ? ls.out.split("\0").filter(Boolean) : [];
+  // `git add -f` of the folder stages the ignore file too: it goes from disk all the same (the tool writes no Git
+  // state), and Git shows it deleted for the chat's next commit.
+  if (!files.some((f) => f !== `${DRAFTS}/${name}/.gitignore`)) return false;
+  await rm(rule, { force: true });
+  return true;
+}
 async function cmdNew(root, o) {
   const rel = draftRel(o.name);
   const capture = async () => { const t = await readTree(root, SPEC, true); return { t, print: treePrint(t) }; };
@@ -889,7 +1027,8 @@ async function cmdNew(root, o) {
       if (await exists(join(drafts, o.name))) throw new Fail(1, "name-taken", `${rel} already exists`);
       await rename(join(root, tmpRel), join(drafts, o.name));
     } catch (e) { await rm(join(root, tmpRel), { recursive: true, force: true }); throw e; }
-    return { exit: 0, written: true, ...summary(b.t), edit: `${rel}/spec` };
+    const local = await keepDraftsLocal(root, o.name).catch(() => null);
+    return { exit: 0, written: true, ...summary(b.t), edit: `${rel}/spec`, ...(local ? { localRule: local } : {}) };
   });
 }
 
@@ -917,6 +1056,13 @@ async function statusOut(root, a) {
 }
 async function cmdStatus(root, o) {
   const s = await statusOut(root, await analyze(root, o.name));
+  // Landed by Sova's merge queue and unchanged since (landedAsIs, as `drafts` reads it): every id is current where it
+  // landed, whatever this folder's own spec says.
+  const landedAt = await landedAsIs(root, o.name, (await loadDraft(root, o.name)).d);
+  if (landedAt) {
+    for (const i of s.ids) i.current = "already-current";
+    s.landed = { target: typeof landedAt.target === "string" ? landedAt.target : null, commit: landedAt.commit };
+  }
   const conflicts = s.ids.filter((i) => i.current === "conflict").length + s.files.filter((f) => f.merge === "conflict").length;
   return { exit: conflicts || s.proposedGraph.exit === 2 ? 1 : 0, ...s };
 }
@@ -1552,9 +1698,9 @@ const LAND_FIX = {
 const idOf = (message) => /^(§[^\s:,;]+)/.exec(message ?? "")?.[1] ?? null;
 // One hash over every file under every draft's spec/ (draft.json apart: notes, evidence and receipts go there), so
 // An approval can say which drafts it was given. server/spec-drafts-state.ts and the merge queue compute the same one.
-// → {hash, names} | null (no drafts)
-async function draftsHashOf(root) {
-  const names = await draftNames(root).catch(() => []);
+// `only`: over those drafts alone (land --draft). → {hash, names} | null (no drafts)
+async function draftsHashOf(root, only = null) {
+  const names = only ?? await draftNames(root).catch(() => []);
   if (!names.length) return null;
   const lines = [];
   const walk = async (abs, rel) => {
@@ -1609,6 +1755,14 @@ async function cmdLand(root, o) {
   const commit = resolveCommit(root, o.commit);
   if (!commit) throw new Fail(1, "commit-missing", `${o.commit} is not an existing commit`);
   if (!isAncestor(root, commit)) throw new Fail(1, "commit-not-ancestor", `${commit} is not an ancestor of HEAD: land at the commit the branch is at`);
+  // --draft NAME...: only those drafts land (the branch's own); every other draft is left as it is, unread.
+  const only = o.draftList?.length ? uniqSorted(o.draftList) : null;
+  if (only) {
+    const have = new Set(await draftNames(root));
+    const missing = only.filter((n) => !have.has(n));
+    if (missing.length) throw new Fail(1, "draft-missing", `no draft ${missing.join(", ")} under ${DRAFTS}`);
+  }
+  const namesOf = async () => only ?? await draftNames(root);
   const at = new Date().toISOString();
   // Everything one draft would land: its pending ids, the evidence it would record, and promote's own plan with it.
   const survey = async (name) => {
@@ -1662,7 +1816,7 @@ async function cmdLand(root, o) {
   };
   const surveyAll = async () => {
     const out = [];
-    for (const name of await draftNames(root)) {
+    for (const name of await namesOf()) {
       try { out.push(await survey(name)); }
       catch (e) { if (!(e instanceof Fail)) throw e; out.push({ name, ids: [], problems: [{ code: e.code, id: null, message: e.message }], unreadable: true }); }
     }
@@ -1690,14 +1844,14 @@ async function cmdLand(root, o) {
     return { commit, drafts, left: all.filter((s) => s.left).map((s) => ({ draft: s.name, why: s.left, ids: s.ids })), findings, counts, sizeWarnings,
       draftsHash: hashed?.hash ?? null, commitMessage: { subject, body } };
   };
-  const first = await surveyAll(), hashed = await draftsHashOf(root);
+  const first = await surveyAll(), hashed = await draftsHashOf(root, only);
   const r0 = report(first, hashed);
   const done = (r, extra) => ({ exit: r.findings.length ? 1 : 0, ...r, ...extra });
   if (!r0.drafts.length && !r0.findings.length) return { exit: 0, written: false, nothingToLand: true, ...r0, paths: [] };
   if (r0.findings.length || !o.write) return done(r0, { written: false, nothingToLand: false, paths: [] });
   return withLock(root, async () => {
     await refusePending(root);
-    const all = await surveyAll(), now = report(all, await draftsHashOf(root));
+    const all = await surveyAll(), now = report(all, await draftsHashOf(root, only));
     if (now.findings.length) return done(now, { written: false, nothingToLand: false, paths: [] });
     if (JSON.stringify(now.drafts) !== JSON.stringify(r0.drafts) || now.draftsHash !== r0.draftsHash) throw new Fail(1, "race", "the drafts changed while the landing was prepared; nothing was written, retry");
     // The journal first: every byte this land may change, so a failure, or an interrupted land, puts it all back.
@@ -1980,9 +2134,12 @@ async function draftReport(root, name, now, days, tip, branch) {
       state: "unreadable", reasons: [`${e.code}: ${e.message}`], suggest: "keep", official: false, pending: [], conflict: [], current: [], promotedConflict: [], draftSha256: await draftHash(root, name) };
   }
   const s = await statusOut(root, a);
-  const promoted = new Set(a.d.promotions.flatMap((p) => p.ids ?? []));
+  const promoted = new Set(withStored(join(root, draftRel(name)), a.d).promotions.flatMap((p) => p.ids ?? []));
   // The one verdict (official.mjs), `official`, is what a reader that holds a branch reads; the lists sort its ids.
-  const off = draftOfficial(join(root, SPEC), join(root, draftRel(name)), join(root, DRAFTS)) ?? { official: false, notOfficial: [] };
+  const off = draftOfficial(join(root, SPEC), join(root, draftRel(name)), join(root, DRAFTS), STORED_IO) ?? { official: false, notOfficial: [] };
+  // Landed by Sova's merge queue and unchanged since: official where it landed, whatever this folder's own spec says.
+  const landedAt = await landedAsIs(root, name, a.d);
+  if (landedAt) Object.assign(off, { official: true, notOfficial: [] });
   const not = new Set(off.notOfficial), ids = (f) => s.ids.filter(f).map((i) => i.id);
   const pending = ids((i) => not.has(i.id) && i.current !== "conflict");
   const conflict = ids((i) => not.has(i.id) && i.current === "conflict" && !promoted.has(i.id));
@@ -2010,6 +2167,7 @@ async function draftReport(root, name, now, days, tip, branch) {
   const state = pending.length ? (landed ? "landed" : old ? "old" : "active")
     : conflict.length ? "superseded" : !off.official && !promotedConflict.length ? "active" : current.length ? "promoted" : old ? "empty" : "active";
   if (!off.official && !off.notOfficial.length) reasons.push("not official yet: a manifest key or lines outside any §");
+  if (landedAt) reasons.push(`landed on ${typeof landedAt.target === "string" ? landedAt.target : "its target"} at ${landedAt.commit.slice(0, 12)}, unchanged since`);
   if (state === "landed") {
     reasons.push(`pending: ${pending.join(", ")}`);
     const stale = s.ids.filter((i) => pending.includes(i.id) && i.evidence.state !== "valid").map((i) => `${i.id} (${i.evidence.state})`);
@@ -2114,7 +2272,7 @@ async function pruneOfficial(root, o) {
     const targets = [], kept = [], dir = here ? await ownDir(root, DRAFTS, false) : from;
     for (const e of dir ? (await readdir(dir, { withFileTypes: true })).sort((a, b) => (a.name < b.name ? -1 : 1)) : []) {
       if (!NAME_RE.test(e.name)) continue;
-      const where = join(dir, e.name), draft = here ? draftRel(e.name) : where, r = e.isDirectory() ? draftOfficial(specDir, where, dir) : undefined;
+      const where = join(dir, e.name), draft = here ? draftRel(e.name) : where, r = e.isDirectory() ? draftOfficial(specDir, where, dir, here ? STORED_IO : undefined) : undefined;
       if (!r) kept.push({ name: e.name, draft, state: "unreadable", reasons: [e.isDirectory() ? "draft.json is missing or unreadable" : "not a plain directory"] });
       else if (r.official && r.changed) targets.push({ name: e.name, draft });
       else kept.push({ name: e.name, draft, state: r.changed ? "pending" : "empty",
@@ -2610,8 +2768,12 @@ async function evaluate(argv, readPolicy) {
     out.root = root;
     if (await ownDir(root, SPEC, false).catch(() => { throw new Fail(2, "symlink-refused", `${SPEC} or .sova is not a plain directory`); }) === null && o.cmd !== "new")
       throw new Fail(2, "draft-missing", `no ${SPEC} under ${root}`);
+    // A kept draft (set aside at Land: untracked, its own `.gitignore` of `*`) the chat put back in Git (`git add -f`):
+    // the ignore file goes at the draft's next write, so its new files show to Git; the next Land sets it aside again.
+    const unkept = o.write && o.name && ["evidence", "agree", "promote", "refresh"].includes(o.cmd) && (await unkeepTracked(root, o.name));
     const cmds = { new: cmdNew, status: cmdStatus, diff: cmdDiff, check: cmdCheck, evidence: cmdEvidence, agree: cmdAgree, promote: cmdPromote, land: cmdLand, refresh: cmdRefresh, recover: cmdRecover, drafts: cmdDrafts, prune: cmdPrune, "merge-manifest": cmdMergeManifest, "merge-claims": cmdMergeClaims, migrate: cmdMigrate };
     out = { ...out, ...(await cmds[o.cmd](root, o)) };
+    if (unkept) out.findings = [...(out.findings ?? []), { severity: "note", code: "kept-draft-tracked", message: `draft ${o.name} is in Git again, so its keep-local ${DRAFTS}/${o.name}/.gitignore was removed: its new files show to Git; the next Land sets it aside again` }];
   } catch (e) {
     if (!(e instanceof Fail)) e = new Fail(2, "internal", e.stack ?? String(e));
     out = { ...out, ...(e.out ?? {}), exit: e.exit };

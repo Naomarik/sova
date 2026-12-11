@@ -39,17 +39,23 @@ everywhere with the next list. A host on another version keeps its rows everywhe
 state (§mesh.compatibility/states): each carries that state (§mesh.remote-sessions/row-host-state),
 and one in Update needed can't be opened. A host that withholds its sessions from this host (it answers `denied`,
 §mesh.peers/grants) keeps no rows, and the list filtered to it says "Hidden by {host}". The existing
-session list route is unchanged.
+session list route is unchanged. The Agents board lists the same rows under the same rules
+(§app.insights/team-cards): every connected host's sessions, a down host's only while the host
+filter names it, a hiding host's never.
 
 ## §mesh.remote-sessions/row-host-state — A peer row's host word names its state
 
-A peer session's row carries its host's name beside the time; when that host can't be fully used
-from here, a dot and a word after the name name its state in the host menu's words
+A peer session's row carries its host's mark on its facts line, after the owner's mark and
+before the rest (§app.session-list/content-rules, "Row line 3"): the host's name in small mono;
+when that host can't be fully used from here, a dot before the name and a word after it name its
+state in the host menu's words
 (§mesh.remote-sessions/host-filter): "read only", "display may be wrong", "update needed" and
 "hidden" in amber, "down" and "refused" in red. An up host that keeps its sessions from this host
 says "hidden" in amber. A host that works fully, on whatever build, shows no dot and no word. The name gives way (ellipsis) before the word. The hover title is the
 sentence saying what that state costs. The row's accessible name says the same word after
-the host (", on {host}, read only"); only a down host says ", which can't be reached".
+the host (", on {host}, read only"); only a down host says ", which can't be reached". An Agents
+board row of another host's carries the same mark, name, dot, word and accessible words, at the
+start of its where line (§app.insights/team-cards).
 
 ## §mesh.remote-sessions/host-picker — New session: Host
 
@@ -104,7 +110,10 @@ one that is behind has `Resync` beside it (§mesh.peers/resync). Exactly one is 
 that host's sessions, and a down host its last known ones (§mesh.remote-sessions/list).
 It narrows together with the text filter, and the choice is remembered across reloads; a remembered
 host that is no longer known reads as `All hosts`. The menu ends with `Mesh details…`. With the
-mesh off, or only one host known, nothing is shown.
+mesh off, or only one host known, nothing is shown. The choice is one for the session list and the
+Agents board (§app.insights/team-cards): it narrows both, and the board's bar carries the same
+menu, at every width, a phone's and a collapsed pane's included; a pick in either place shows in
+the other at once.
 
 ## §mesh.remote-sessions/org-pages — An organization on a peer
 

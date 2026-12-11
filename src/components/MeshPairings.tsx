@@ -5,6 +5,7 @@ import { MESH_PRESETS, PRESET_HINT, PRESET_LABEL, type MeshPreset } from "../lib
 import { acceptorLine, acceptorReason, pairingProblem, pairingState, portWarning, relayLine, relayProblem, roleWord, type PairingDraft, type RelayExposure } from "../lib/mesh-lan";
 import { announce, copyText } from "../lib/ui-state";
 import { Banner, Chip, CopyButton, Icon } from "./ui";
+import { pollEvery } from "../lib/request-gate";
 
 const EMPTY: PairingDraft = { role: "dial", fingerprint: "", id: "", label: "", host: "", port: "", internet: false };
 
@@ -25,8 +26,8 @@ export function MeshPairings(props: { now: number; taken: readonly string[]; tic
     () => fetchMeshLan().catch(() => null as LanStatus | null),
   );
   // Connections change on their own: read again every few seconds while the page is open.
-  const timer = setInterval(() => void refetch(), 4000);
-  onCleanup(() => clearInterval(timer));
+  const stop = pollEvery(() => refetch(), 4000);
+  onCleanup(stop);
 
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal<string | null>(null);

@@ -5,6 +5,7 @@
 // runtime, prompted or notified — and no model is called: creating the fork is file work only.
 import { forkBorn, newChatPlacer } from "./chat-homes/place";
 import type { Hono } from "hono";
+import { ANTIGRAVITY_FORK_REFUSAL, modelCapabilities } from "../shared/antigravity";
 import { existsSync } from "node:fs";
 import { assertNotLive, BusyError, chatHandle } from "./chat-handle";
 import { resolveSessionPath } from "./paths";
@@ -59,6 +60,8 @@ export function registerSessionForkRoutes(app: Hono): void {
     if (!summary) return c.json({ error: "Session file not found" }, 404);
     const unsupported = unsupportedBecause(summary);
     if (unsupported) return c.json({ error: unsupported }, 400);
+    // An Antigravity chat (its own model now, else the file's latest): nothing of it is ever replayed.
+    if (!modelCapabilities(chatHandle(path)?.mirror.held?.model ?? summary.model).fork) return c.json({ error: ANTIGRAVITY_FORK_REFUSAL }, 400);
     // Working subagents make the source no more idle than a streaming turn does: their parent's
     // file keeps changing, and the workers themselves belong to the source's runtime, never to
     // a fork of it.

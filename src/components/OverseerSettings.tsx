@@ -3,7 +3,9 @@ import type { OverseerAutonomy, OverseerCaps, OverseerProactivity, OverseerQuick
 import { liveDelegateOptions } from "../lib/claude-catalog";
 import { getDelegateSettings, getOverseerAutonomy, getOverseerNotes, getOverseerSettings } from "../lib/api";
 import { tildePath } from "../lib/format";
+import { pollReads } from "../lib/request-gate";
 import { loadModelPolicy, usableModels } from "../lib/model-policy";
+import { modelCapabilities } from "../../shared/antigravity";
 import { loadModels, modelList, thinkingLevelsFor } from "../lib/models";
 import { PROACTIVITY, PROACTIVITY_HINT, PROACTIVITY_LABEL } from "../lib/overseer";
 import {
@@ -69,8 +71,23 @@ export function OverseerSettingsSection() {
   const [autonomy, setAutonomy] = createSignal<OverseerAutonomy | null>(null);
   const readAutonomy = () => void getOverseerAutonomy().then(setAutonomy, () => setAutonomy(null));
   readAutonomy();
-  const autonomyTimer = setInterval(readAutonomy, 15_000);
-  onCleanup(() => clearInterval(autonomyTimer));
+  // The 15 s re-read is a background read; opening the section reads at once. A read withdrawn while it
+  // waited answers null, which is no answer: the last count stays on screen.
+  const autonomyPoll = pollReads();
+  const autonomyTimer = setInterval(
+    () =>
+      void autonomyPoll.run(() => getOverseerAutonomy()).then(
+        (a) => {
+          if (a) setAutonomy(a);
+        },
+        () => setAutonomy(null),
+      ),
+    15_000,
+  );
+  onCleanup(() => {
+    autonomyPoll.stop();
+    clearInterval(autonomyTimer);
+  });
 
   // A limit the server didn't send (an older server) is filled from the defaults, never left blank and red.
   const loaded = createMemo(() => {
@@ -160,7 +177,7 @@ export function OverseerSettingsSection() {
   /** Models grouped by provider, as the picker lists them. The saved model stays listed even if the
       policy has since turned it off, so the select never silently shows another one. */
   const groups = createMemo(() => {
-    const list = usableModels(modelList() ?? []);
+    const list = usableModels(modelList() ?? []).filter((m) => modelCapabilities(m.ref).overseer);
     const byProvider = new Map<string, string[]>();
     for (const m of list) byProvider.set(m.provider, [...(byProvider.get(m.provider) ?? []), m.ref]);
     return [...byProvider.entries()].sort((a, b) => a[0].localeCompare(b[0]));

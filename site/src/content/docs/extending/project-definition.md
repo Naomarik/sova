@@ -25,7 +25,7 @@ A static site is one service:
 |---|---|---|
 | `services` | What runs: each is a command or a static folder, with ports, what it requires, how Sova knows it's ready, and how it builds and reloads | Conformance, once it's on main. A running copy picks it up at its next `apply` or `up` |
 | `setup` | Steps run when a copy is created | Conformance. A step runs again at a copy's next `create` when its command or `inputs` changed |
-| `data` | Folders or hooks each copy gets its own of. `sensitive: true` means a copy holds data derived from production, and it is never shared | Conformance |
+| `data` | Folders or hooks each copy gets its own of. `sensitive: true` means a copy holds data derived from production, and it is never shared or opened from your other devices | Conformance |
 | `test` | The project's test command, what it needs running, and a small `smoke` selection that passes on main | Conformance runs the `smoke` selection |
 | `hooks` | `probe`, an optional check that one copy can't see another's data | Conformance |
 | `slots` | `cap`: how many copies may run at once by default. This computer's own limit, on the Branches tab, overrides it | Nothing: read from the main checkout |
@@ -66,6 +66,11 @@ The `merge` section says how the project's branches land through its merge queue
   landed, so a rule it adds counts on its own landing. A rule naming a check that isn't declared is
   refused with the file.
 - `install`: run in the merge copy when a branch changes one of its `inputs`.
+- `regenerate`: the files the project builds and the one command that rebuilds them: `paths` (globs,
+  at most 50), `run` (the command) and `timeout` (seconds, 120 by default, at most 1800). When every
+  conflict of a merge is in those files, the queue takes the target's side, runs the command with
+  the conflicted paths, and goes on; anything else goes to the merge thread as before. A glob may
+  not match an install input (a lockfile) or `.sova/project.json`.
 - `review`: the folder of the project's review kit. Adding it turns review on when it lands.
 - `reviewFixes`: `true`, with a review kit, lets the reviewer fix what it finds.
 - `land`: how a branch lands: `local` (the default), `github-pr`, `gitlab-mr` or `push-branch`. This
@@ -84,7 +89,7 @@ is checked with the old list, and its own list counts once it lands.
 
 Settings → Merge Queue saves `push`, `review`, `reuse`, `deleteBranches`, `squash` and each check's limits as one
 commit, which you confirm.
-Check commands, the install step, the target and the kits change by a branch and Land.
+Check commands, the install step, the regenerated files, the target and the kits change by a branch and Land.
 
 ## Conformance
 

@@ -184,6 +184,14 @@ for tool failures). The CLI never runs a tool itself: `--tools ""` plus
 `--strict-mcp-config` leave it nothing but `mcp__sova__*`, and the `--allowedTools`
 rule is what stops don't-ask mode from auto-denying them.
 
+One child runs one turn at a time: a second turn for the same pi session waits
+until the first has ended (or is aborted while it waits), so it never takes over
+the first's child or its frames. A request with no session id (a nested
+completion, such as an extension asking the chat's model about a page) belongs
+to no conversation: each runs as a one-shot on a child of its own, so concurrent
+ones each get their own answer. A turn whose child says nothing at all for
+10 minutes ends in an error and the child is stopped; the next turn restarts it.
+
 `stream_event` frames map onto pi's `text_*`/`thinking_*`/`toolcall_*` events
 (`provider/stream.ts`); usage comes from each API call's own `usage` (never the
 `result` frame's `usage`, a sum over the turn's tool steps, unless the message

@@ -35,12 +35,24 @@ change forces (a new check that needs a service: which one).
    land locally. Recommend Merge locally unless the team reviews on the host.
 7. **Push**: push the target to `origin` after each landing (default with an `origin`), or keep it on
    this machine. Say that pushes wait for the project's private names (the merge thread asks for
-   them).
+   them). Don't ask about the scan itself or offer to lower it: it stays as it is unless the user
+   asks you to change it.
 8. **Review step**: a read-only reviewer chat beside the checks, with a review kit you write (a
    `PLAYBOOK.md` with the project's review rules), or none. Recommend none on a first setup unless
    the user asks; it adds a chat per landing.
 9. **Install**: the lockfiles that trigger the offline install, and its command (measured). No
    question when there's one lockfile and one obvious frozen form: say what you'll write.
+10. **Regenerated files** (only when a landing review or the user names files that conflict again
+    and again and that a command writes, never on a first setup by habit): the globs, each file in
+    them shown as generated (its header, the command that writes it, nobody editing it by hand),
+    and the command (measured, offline, writing only the paths it's given). Options: declare them
+    with the project's existing command, with a `.sova/bin/` script you'd write (its text shown), or
+    leave the conflicts to the merge thread. Say that a conflict mixing them with a hand-written file
+    is never regenerated. Recommend declaring them only when every conflicted file in the cases is
+    one of them.
+
+After a landing review, ask instead which of its "Setup can fix" items to write: one option per
+fix, each with its cases and your recommendation (`review.md`).
 
 ## Releases (folded in from the Release playbook maker)
 

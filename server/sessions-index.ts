@@ -2,7 +2,8 @@ import { PROFILE_ENTRY, type ProfileEntryData } from "../shared/profiles";
 import { removeOutputFiles } from "./shell-output";
 import { keptLabels, redactPreviewLinks, redactPreviewLinksDeep } from "./preview-kept";
 import { profileField, profileOnBranch } from "./session-profile";
-import { type Dirent, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { type Dirent, existsSync, lstatSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { readSavedCopy, type SavedRecord, SUMMARY_VERSION, writeSavedCopy } from "./session-summaries-store";
 import { type FileHandle, lstat, open, readdir, rm, stat, unlink } from "node:fs/promises";
 import { removeChatSharedFolder } from "../pi-config/extensions/sandbox/shared-folder.ts";
 import { runsOfChat } from "./playbook-runs/store";
@@ -11,7 +12,7 @@ import { OVERSEER_ENTRY, type SessionSummary, type SessionTags } from "../shared
 import { activityOf, type LiveRecord, type RawLiveRecord, readLive, readOwnLiveRecords, workerCountsOf, workingSubagents } from "./live";
 import { extraSessionRoots, LIVE_DIR, resolveSessionPath, sessionPathShape, SESSIONS_DIR } from "./paths";
 import { chatHome, forgetHome, hasHome, homeIdOfPath, isHomeSessionFile } from "./chat-homes/root";
-import { forgetHomeRecords, helperRecords, refreshHomeRecords } from "./chat-homes/records";
+import { forgetHomeRecords, helperRecords, homesGeneration, refreshHomeRecords } from "./chat-homes/records";
 import { homeSessionFiles, noteHomeSessionPath } from "./chat-homes/session-files";
 import { emitChatNews } from "./chat-home-events";
 import { isWebSession, removeWebSession } from "./web-sessions";
@@ -32,16 +33,37 @@ import { contextWindow } from "./models";
 import { parseTargetCwd } from "./targets";
 import { firstText, headerOf, joinedText, lineEntry, lineMay, toHEntry } from "./harness/pi/reader";
 import { contextStep } from "./harness/pi/usage";
-import { type AlignScan, leanAlignScan, readAlignScan } from "./align-state";
+import { type AlignScan, leanAlignScan } from "./align-state";
+import {
+  type FileScan,
+  finishedReply as scanFinishedReply,
+  type HeadFacts,
+  type LastReply,
+  MAX_HEAD,
+  readHeadFrom,
+  readTailWindow,
+  summaryLine as scanSummaryLine,
+  type TailContext,
+  tailContextIn,
+  type TailEnding,
+  tailEndingIn,
+  tailModelIn,
+  type TailWindow,
+  type OutlineScan,
+  type TailOutline,
+} from "./session-scan";
+import { scanSessionFile } from "./session-scan-pool";
+
+export { ENDING_CLOSE, ENDING_EXCERPT, type LastReply, REPLY_ERROR_MAX, type TailEnding } from "./session-scan";
 import { isOldFile } from "./old-scans";
-import { type WorkerParents, WorkerSessions } from "./worker-sessions";
+import { type ScanEntry, type WorkerParents, WorkerSessions } from "./worker-sessions";
 import { isOverseerId, overseerDir, readOverseerState } from "./overseer-store";
 import { readDecisionSettings } from "./decide-settings";
 import { GUESS_IDLE_MS, readSignals, settleGoAsk, type SignalsFile, signalsOverlay } from "./signals-store";
 import { withOpenOffer } from "./session-offers";
 import { dropSessionTags, tagsFor, tagsReader } from "./session-tags";
-import { askTreesOf, branchesOverlay, pruneReadiness, readinessDue, readinessOverlay, releaseOldReadinessScans } from "./merge-readiness";
-import { connectGeneration, heardGeneration, listGeneration, rowChangedSince, rowChangeSeq, storesGeneration } from "./list-generation";
+import { askTreesOf, branchesOverlay, pruneReadiness, readingsStored, readinessDue, readinessMarkers, readinessOverlay, releaseOldReadinessScans, restoreReadiness, type SavedReadiness, savedReadinessOf } from "./merge-readiness";
+import { connectGeneration, heardGeneration, knownStoreStamp, listGeneration, rowChangedSince, rowChangeSeq, rowsFollowed, runRowSweeps, sessionRowChanged, statStamp, storeStampSeen, storesGeneration } from "./list-generation";
 import { projectOf, projectOverseerOfPath, readPoState } from "./project-overseer-store";
 import { memoSovaChatNames, nameSovaChat, readSovaChatNames, type SovaChatName } from "./sova-chat-names";
 import { rebuildSovaName } from "./sova-chat-origin";
@@ -63,6 +85,7 @@ import { stateRoot } from "./state-root";
 import { compressedAt, compressedRows } from "./archive-compress/store";
 import { allMoved, movedOf } from "./transport/moved";
 import { compressChat, deleteCompressed } from "./archive-compress/compress";
+import { idlePeriod, noteCall } from "./idle-readout";
 
 /**
  * What another layer adds to the list (organizations: a baton session's `baton`, an org session's `org`), and
@@ -283,11 +306,6 @@ const jobsField = (id: string, path: string, counts?: JobCounts["counts"]): Pick
   return n > 0 ? { jobsRunning: n } : {};
 };
 
-const CHUNK = 16 * 1024;
-const MAX_HEAD = 256 * 1024;
-const MAX_TAIL = 256 * 1024;
-const TITLE_MAX = 80;
-const SUMMARY_MAX = 200;
 
 /** A window lookup for "provider/model", from the caller's ModelRuntime. Optional everywhere:
  *  without one every summary reports `window: null` (getSessionSummary must stay runtime-free —
@@ -316,6 +334,10 @@ interface CacheEntry {
   /** isZeroInput's answer for this (mtime, size): the head read already says it, so the list's
       husk check never reads the file again while it is unchanged. */
   zeroInput: boolean;
+  /** Whether the file holds a `worktrees` state entry, found by the same read, for this (size, mtime): merge
+      readiness skips its own search of the file while the file is unchanged (server/merge-readiness.ts). Absent: not
+      known (a saved copy from before it), searched there as before. */
+  readiness?: { size: number; mtimeMs: number; found: boolean };
 }
 
 const entries = new Map<string, CacheEntry>();
@@ -327,23 +349,35 @@ const cache: ReadonlyMap<string, CacheEntry> = entries;
     is the last in `cache`'s order, which only a fresh pass knows. */
 let idIndex: ReadonlyMap<string, string> | null = null;
 
-function storeEntry(path: string, entry: CacheEntry): void {
+function storeEntry(path: string, entry: CacheEntry, opts: { unsaved?: boolean } = {}): void {
   if (entries.get(path)?.summary.id !== entry.summary.id) idIndex = null;
   entries.set(path, entry);
+  if (!opts.unsaved) saved.dirty = true;
 }
 
+/** A file's summary leaves the cache, and so its saved record: a delete is on disk again within moments
+    (savedDropped), never at the next minute's save. */
 function dropEntry(path: string): void {
-  if (entries.delete(path)) idIndex = null;
+  const had = entries.delete(path);
+  if (had) idIndex = null;
+  if (saved.stale.delete(path) || had) savedDropped();
 }
 
 /** Old files (old-scans.ts) let go of their align scan's stored entries; summaries, rows and every
     answer stay. Each listing runs it, so a file that ages past the mark while cached is caught too. */
 export function releaseOldScans(now: number = Date.now()): void {
-  for (const [path, e] of entries) if (e.align?.entries && isOldFile(e.mtimeMs, now)) storeEntry(path, { ...e, align: leanAlignScan(e.align) });
+  // The saved copy holds lean scans already: nothing to save again.
+  for (const [path, e] of entries) if (e.align?.entries && isOldFile(e.mtimeMs, now)) storeEntry(path, { ...e, align: leanAlignScan(e.align) }, { unsaved: true });
   releaseOldReadinessScans(now);
 }
 /** Tests: the align scan the cache holds for a file. */
 export const cachedAlignScan = (path: string): AlignScan | null => cache.get(path)?.align ?? null;
+// Merge readiness asks the summary cache whether a file holds a worktrees entry before it searches the file itself.
+readinessMarkers.lookup = (path) => cache.get(path)?.readiness;
+// A new reading of a file holding the marker is the saved copy's to keep too (its parsed facts, saved-listing).
+readingsStored.notify = () => {
+  saved.dirty = true;
+};
 
 /** Worker-session detection (a subagent's / team member's own file). Kept apart from `cache` on
  *  purpose: the flag depends on OTHER files (owners append refs) and on the live registry, so it
@@ -374,86 +408,10 @@ async function workerSessionPaths(files: string[], changed?: ReadonlySet<string>
   }
 }
 
-// Both redact kept preview links BEFORE they cut (§app.project-overseer/previews): a link cut short no
-// longer matches, and its first characters would show.
-function oneLine(s: string): string {
-  const t = redactPreviewLinks(s).replace(/\s+/g, " ").trim();
-  return t.length > TITLE_MAX ? `${t.slice(0, TITLE_MAX - 1)}…` : t;
-}
+/** The outline's "now" line, whitespace-collapsed and capped for the sidebar's summary row (kept links redacted). */
+const summaryLine = (s: string): string => scanSummaryLine(s, keptLabels());
 
-/** The outline's "now" line, whitespace-collapsed and capped for the sidebar's summary row. */
-function summaryLine(s: string): string {
-  const t = redactPreviewLinks(s).replace(/\s+/g, " ").trim();
-  return t.length > SUMMARY_MAX ? `${t.slice(0, SUMMARY_MAX - 1)}…` : t;
-}
-
-/** A user entry's first text, without pi 0.87's image resize notes: a title is the text as typed. */
-const userText = (h: HEntry): string => firstText(h) ?? "";
-
-/** A user message that never titles a session: a fired wake nudge, or a partner's message over a
-    link (§mesh.links/transcript), or a topic batch (§chat.topics/row) — none is something the user said. */
-const notTitle = (text: string): boolean => parseWakeNudge(text) !== null || isLinkMessage(text) || isTopicBatch(text);
-
-/** Best-effort title from a user message line cut off by the read cap (huge pastes). */
-function titleFromPartial(line: string): string | null {
-  if (!/"type":"message"/.test(line) || !lineMay(line, "user")) return null;
-  const m = /"(?:content|text)":"((?:[^"\\]|\\.){1,400})/.exec(line);
-  if (!m?.[1]) return null;
-  let s = m[1];
-  // drop a dangling escape so JSON.parse can decode the fragment
-  for (let i = 0; i < 6; i++) {
-    try {
-      return JSON.parse(`"${s}"`);
-    } catch {
-      s = s.slice(0, -1);
-    }
-  }
-  return null;
-}
-
-/** "provider/model" of a model setting or an assistant reply, else null. */
-function modelOf(h: HEntry | null): string | null {
-  if (h?.kind === "setting" && h.what === "model" && h.provider && h.modelId) return `${h.provider}/${h.modelId}`;
-  if (h?.kind === "assistant" && h.provider && h.model) return `${h.provider}/${h.model}`;
-  return null;
-}
-
-const NL = 0x0a;
-
-/**
- * The latest model in the file: scans backwards from EOF in 16KB chunks (cap 256KB) and returns
- * the model of the line closest to EOF that is a model_change or an assistant message with one.
- * Lines cut off by the cap or torn by a writer mid-append are skipped. Not branch-aware (the file
- * end wins), unlike the transcript's per-message resolution. null when the window has none.
- */
-export async function readTailModel(path: string, size: number): Promise<string | null> {
-  const win = await readTailWindowOf(path, size);
-  return win ? tailModelIn(win) : null;
-}
-
-/**
- * The last MAX_TAIL bytes of a file, read once and shared by the tail readers (model, context,
- * ending) of one summary. `bof`: the window starts at the file's first byte, so its first line is
- * whole; otherwise that line started before the window and is never read. null when the file was
- * truncated under the read.
- */
-interface TailWindow {
-  buf: Buffer;
-  bof: boolean;
-}
-
-async function readTailWindow(fh: FileHandle, size: number): Promise<TailWindow | null> {
-  const floor = Math.max(0, size - MAX_TAIL);
-  const buf = Buffer.alloc(size - floor);
-  let got = 0;
-  while (got < buf.length) {
-    const { bytesRead } = await fh.read(buf, got, buf.length - got, floor + got);
-    if (bytesRead === 0) return null; // truncated under us: the next request retries
-    got += bytesRead;
-  }
-  return { buf, bof: floor === 0 };
-}
-
+/** A file's tail window, on a handle of its own. */
 async function readTailWindowOf(path: string, size: number): Promise<TailWindow | null> {
   const fh = await open(path, "r");
   try {
@@ -463,408 +421,46 @@ async function readTailWindowOf(path: string, size: number): Promise<TailWindow 
   }
 }
 
-/** The window's complete lines, last first (a torn trailing line included: its parse fails). */
-function* linesBack(win: TailWindow): Generator<Buffer> {
-  const buf = win.buf;
-  let stop = buf.length;
-  for (;;) {
-    const i = stop > 0 ? buf.lastIndexOf(NL, stop - 1) : -1;
-    if (i < 0 && !win.bof) return; // the line's start is before the window
-    yield buf.subarray(i + 1, stop);
-    if (i < 0) return;
-    stop = i;
-  }
-}
-
-/** readTailModel's answer from a window. */
-function tailModelIn(win: TailWindow): string | null {
-  for (const line of linesBack(win)) {
-    if (line.includes('"model_change"') || line.includes('"assistant"')) {
-      // A torn trailing line or one that isn't JSON reads as null: skipped.
-      const m = modelOf(lineEntry(line));
-      if (m) return m;
-    }
-  }
-  return null;
-}
-
-/** One `topic-outline` snapshot, as the summary row shows it. */
-interface TailOutline {
-  now: string;
-  gist: string;
-  generatedAt: number;
-  topics: number;
-}
-
 /**
- * How far a file's outline read got, kept with its cached summary so that the next read, once the
- * file has only grown, starts where this one stopped (readOutline).
+ * The latest model in the file: the last MAX_TAIL bytes' line closest to EOF that is a model_change or
+ * an assistant message with one (session-scan.ts tailModelIn). null when the window has none.
  */
-interface OutlineScan {
-  /** The latest outline found, carried from earlier reads while the file only grows. */
-  found: TailOutline | null;
-  /** The file size this read went up to: a smaller file next time was not appended to. */
-  size: number;
-  /** Just past the last newline this read saw: where the first line it could not read WHOLE
-      starts. The next read starts here, so a line a writer was halfway through is read again. */
-  resume: number;
-  /** The bytes just before `resume`. Other bytes there next time mean the file was rewritten, not
-      appended to (SessionManager.open() migrates old files in place, from whichever process opens
-      them), so nothing is carried. */
-  mark: Buffer;
+export async function readTailModel(path: string, size: number): Promise<string | null> {
+  const win = await readTailWindowOf(path, size);
+  return win ? tailModelIn(win) : null;
 }
 
-const MARK_BYTES = 64;
-
-/** Past the last MAX_TAIL bytes, a first read goes on back in chunks this big. */
-const DEEP_CHUNK = 1024 * 1024;
-
-/**
- * The topic-outline's latest snapshot in [floor, size), scanned backwards like readTailModel: the
- * last `topic-outline` custom entry's rolling "now" line, its "overall" gist, when it was
- * generated, and how many topics that same entry carried. The gist is the sidebar's summary row
- * (the "now" line is the fallback for snapshots without one); the live record's broadcast
- * may be newer (outlineOverlay). The count comes from the ACCEPTED entry (the one whose "now"
- * reads), so it always describes the snapshot shown next to it. `found` is null when the range has
- * none; `resume` is OutlineScan's. null when the file was truncated under the read.
- */
-async function scanOutline(fh: FileHandle, size: number, floor: number): Promise<{ found: TailOutline | null; resume: number } | null> {
-  let resume = -1; // set by the first newline met walking back from `size`
-  let end = size;
-  let carry = Buffer.alloc(0); // bytes after the first newline seen so far: a line's start is still unread
-  while (end > floor) {
-    const start = Math.max(floor, end - (size - end < MAX_TAIL ? CHUNK : DEEP_CHUNK));
-    const chunk = Buffer.alloc(end - start);
-    const { bytesRead } = await fh.read(chunk, 0, chunk.length, start);
-    if (bytesRead < chunk.length) return null; // truncated under us: the next request retries
-    end = start;
-    const buf = carry.length ? Buffer.concat([chunk, carry]) : chunk;
-    // Complete lines are those after a newline in this buffer (or all of it at BOF).
-    let stop = buf.length;
-    for (;;) {
-      const i = stop > 0 ? buf.lastIndexOf(NL, stop - 1) : -1;
-      if (i < 0 && start > 0) break; // line start not read yet: carry it into the next chunk
-      if (resume < 0) resume = start + i + 1;
-      const line = buf.subarray(i + 1, stop);
-      if (line.includes('"topic-outline"')) {
-        try {
-          const h = lineEntry(line);
-          const data = h?.kind === "state" && h.key === "topic-outline" ? (h.data as any) : null;
-          if (data && typeof data.now === "string") {
-            const now = summaryLine(data.now);
-            // An empty "now" (drafting/none) is no summary: keep scanning for one that reads.
-            if (now) {
-              const found = {
-                now,
-                gist: typeof data.overall === "string" ? summaryLine(data.overall) : "",
-                generatedAt: typeof data.generatedAt === "number" && Number.isFinite(data.generatedAt) ? data.generatedAt : 0,
-                topics: Array.isArray(data.topics) ? data.topics.length : 0,
-              };
-              return { found, resume };
-            }
-          }
-        } catch {
-          // torn trailing line or not JSON: skip
-        }
-      }
-      if (i < 0) return { found: null, resume };
-      stop = i;
-    }
-    carry = buf.subarray(0, stop);
-  }
-  // No newline in the range: the line it ends in started before `floor`, and stays unread.
-  return { found: null, resume: resume < 0 ? floor : resume };
-}
-
-/** The MARK_BYTES before `offset` (fewer near the start of the file, or if it got shorter). */
-async function bytesBefore(fh: FileHandle, offset: number): Promise<Buffer> {
-  const from = Math.max(0, offset - MARK_BYTES);
-  const buf = Buffer.alloc(offset - from);
-  const { bytesRead } = await fh.read(buf, 0, buf.length, from);
-  return buf.subarray(0, bytesRead);
-}
-
-/**
- * The file's latest outline for its summary, and how far the read got.
- *
- * If the file has only grown since the read `prev` — it is no shorter, and the bytes just before
- * where `prev` stopped are the same — only the bytes after that point are read, and `prev`'s
- * outline is carried unless they hold a newer one. Anything else — a first read, a file that
- * shrank or was rewritten — reads back from the end until it finds one, as far as the start of the
- * file. A tail window alone lost the outline of any session whose last snapshot was more than
- * MAX_TAIL from the end (an image read back is ~150 KB a line): the row had none while the
- * thread's strip, which reads the whole file, showed it, so opening the session popped the strip
- * in (§app/insights, opening a session). Each file is read that far once per (process, content):
- * what is carried is this process's own, and each server that lists a file reads its growth for
- * itself.
- * null when the file was truncated under the read.
- */
-async function readOutline(fh: FileHandle, size: number, prev: OutlineScan | null): Promise<OutlineScan | null> {
-  const grown = prev !== null && size >= prev.size && (await bytesBefore(fh, prev.resume)).equals(prev.mark);
-  const scan = await scanOutline(fh, size, grown ? Math.max(0, prev.resume - 1) : 0);
-  if (!scan) return null;
-  return { found: scan.found ?? (grown ? prev.found : null), size, resume: scan.resume, mark: await bytesBefore(fh, scan.resume) };
-}
-
-/** Context fill read off the tail: tokens, plus the model of the assistant message that spent
- *  them ("provider/model") when it carried one. */
-interface TailContext {
-  tokens: number;
-  model: string | null;
-}
-
-/**
- * contextForBranch's rule (server/harness/pi/usage.ts) applied to ONE entry, walking backwards:
- * "stale" for a compaction or its summary (the fill before it no longer describes the context), a
- * TailContext for an assistant reply that counts (contextStep), null to keep scanning. A reply
- * with no usage, a failed or aborted one, one reporting 0 context tokens, and pi 0.86.0's
- * top-level usage records are all skipped.
- */
-function contextOf(h: HEntry | null): TailContext | "stale" | null {
-  if (!h) return null;
-  const step = contextStep(h); // null: an error/aborted or zero-usage reply, keep walking
-  if (step === "compacted") return "stale";
-  if (step === null || h.kind !== "assistant") return null;
-  return { tokens: step, model: h.provider && h.model ? `${h.provider}/${h.model}` : null };
-}
-
-/**
- * The context fill at the file's LAST assistant reply, scanned backwards from EOF exactly like
- * readTailModel (16KB chunks, cap 256KB, torn/capped lines skipped). Same rule as the head's
- * contextForBranch, but on the raw file tail instead of the active branch: the first compaction
- * met walking back from EOF means there is no number (null), otherwise the first assistant
- * message with a usage object gives input + cacheRead + cacheWrite. null when the window has
- * neither. Not branch-aware — on a rewound session the tail can be a reply the head never sees.
- */
+/** The context fill at the file's LAST assistant reply, off its tail window (session-scan.ts tailContextIn). */
 export async function readTailContext(path: string, size: number): Promise<TailContext | null> {
   const win = await readTailWindowOf(path, size);
   return win ? tailContextIn(win) : null;
 }
 
-/** readTailContext's answer from a window. */
-function tailContextIn(win: TailWindow): TailContext | null {
-  for (const line of linesBack(win)) {
-    if (line.includes('"assistant"') || line.includes("compaction")) {
-      // A torn trailing line or one that isn't JSON reads as null: skipped.
-      const hit = contextOf(lineEntry(line));
-      if (hit === "stale") return null;
-      if (hit) return hit;
-    }
-  }
-  return null;
-}
-
-/** When a reply happened, ms epoch: the message's own time (ms), else the entry's ISO one. */
-function entryTime(h: { sentAt?: unknown; at?: unknown }): number | null {
-  const m = h.sentAt;
-  if (typeof m === "number" && Number.isFinite(m)) return m;
-  const t = typeof h.at === "string" ? Date.parse(h.at) : NaN;
-  return Number.isFinite(t) ? t : null;
-}
-
-/** A turn is still open while its last reply is one of these: it asked for a tool, is being
-    written, or was handed off to finish later. Every other stopReason ended the turn. */
-const UNFINISHED_STOPS = new Set(["toolUse", "pending", "deferred"]);
-/** How much of a reply's errorMessage the list keeps. */
-export const REPLY_ERROR_MAX = 300;
-
-/** The file's last finished assistant reply: when (ms epoch), how it stopped, and, for an error, why. */
-export interface LastReply {
-  at: number;
-  stopReason: string;
-  error?: string;
-  /** The failed reply's own model's provider (only set on stopReason "error"). */
-  provider?: string;
-}
-
-/** An entry as a finished reply, or null when it is not one. */
-export function finishedReply(h: HEntry | null): LastReply | null {
-  if (h?.kind !== "assistant") return null;
-  const stop: unknown = h.stop;
-  if (typeof stop !== "string" || UNFINISHED_STOPS.has(stop)) return null;
-  const at = entryTime(h);
-  if (at === null) return null;
-  const msg: unknown = h.error;
-  const error = stop === "error" && typeof msg === "string" && msg.trim() ? redactPreviewLinks(msg.trim()).slice(0, REPLY_ERROR_MAX) : undefined;
-  const provider = stop === "error" && typeof h.provider === "string" ? h.provider : undefined;
-  return { at, stopReason: stop, ...(error ? { error } : {}), ...(provider ? { provider } : {}) };
-}
+/** An entry as a finished reply, or null when it is not one (kept preview links redacted from its error). */
+export const finishedReply = (h: HEntry | null): LastReply | null => scanFinishedReply(h, keptLabels());
 
 /**
- * The file's LAST finished assistant reply, scanned backwards from EOF like readTailModel (16KB
- * chunks, cap 256KB, torn lines skipped). A reply that leaves the turn open — a tool-use step, one
- * still pending, one deferred — is skipped, so "finished since you looked" means a turn ended.
- * null when the window has none.
+ * The file's LAST finished assistant reply, off its tail window. A reply that leaves the turn open — a
+ * tool-use step, one still pending, one deferred — is skipped. null when the window has none.
  */
 export async function readTailReply(path: string, size: number): Promise<LastReply | null> {
   return (await readTailEnding(path, size)).reply;
 }
 
-/** How much of the last user message and of the final reply the Ended line keeps (§app.overseer/list-overview). */
-export const ENDING_EXCERPT = 200;
-
-/** How a session ended, from its tail window: the opening of its last finished reply and of its
-    last user message (a wake nudge, a link message or a topic batch is not one), each with its time. */
-export interface TailEnding {
-  /** `stop` and `error` are the reply's stop reason and error (LastReply's); `close` is the last
-      ENDING_CLOSE characters of its text, kept preview links redacted, whitespace collapsed (the
-      roundup's question check, §app.overseer/roundup). */
-  reply?: { at: number; text: string; stop?: string; error?: string; close?: string };
-  user?: { at: number; text: string };
-}
-
-/** A short excerpt, whitespace collapsed, kept preview links redacted before the cut, and copied so
-    it never keeps its (possibly huge) source string alive (a slice is a view in Bun). */
-function excerpt(text: string): string {
-  const t = redactPreviewLinks(text.slice(0, ENDING_EXCERPT * 10)).replace(/\s+/g, " ").trim();
-  const cutText = t.length > ENDING_EXCERPT ? `${t.slice(0, ENDING_EXCERPT - 1)}…` : t;
-  return Buffer.from(cutText, "utf8").toString("utf8");
-}
-
-/** How much of the final reply's ending the tail keeps for the roundup's question check. */
-export const ENDING_CLOSE = 1200;
-
-/** The reply's last ENDING_CLOSE characters, redacted and collapsed like excerpt, and copied. */
-function closeOf(text: string): string {
-  const t = redactPreviewLinks(text.slice(-ENDING_CLOSE * 10)).replace(/\s+/g, " ").trim();
-  return Buffer.from(t.slice(-ENDING_CLOSE), "utf8").toString("utf8");
-}
-
-/**
- * One backward scan of the tail window (readTailReply's): the last finished reply, and the excerpts
- * the Ended line shows (its text's opening, and the last user message's), found within the same
- * bounded window, so a listing never reads a whole transcript for them.
- */
+/** The last finished reply and the Ended line's excerpts, off the file's tail window (session-scan.ts tailEndingIn). */
 export async function readTailEnding(path: string, size: number): Promise<{ reply: LastReply | null; ending: TailEnding }> {
   const win = await readTailWindowOf(path, size);
-  return win ? tailEndingIn(win) : { reply: null, ending: {} };
+  return win ? tailEndingIn(win, keptLabels()) : { reply: null, ending: {} };
 }
 
-/** readTailEnding's answer from a window. */
-function tailEndingIn(win: TailWindow): { reply: LastReply | null; ending: TailEnding } {
-  let reply: LastReply | null = null;
-  const ending: TailEnding = {};
-  for (const line of linesBack(win)) {
-    const wantReply = !reply && line.includes('"assistant"');
-    const wantUser = !ending.user && line.includes('"user"');
-    // A torn trailing line or one that isn't JSON reads as null: skipped.
-    const h = wantReply || wantUser ? lineEntry(line) : null;
-    if (wantReply && h?.kind === "assistant") {
-      const hit = finishedReply(h);
-      if (hit) {
-        reply = hit;
-        const said = joinedText(h, { images: false });
-        const close = closeOf(said);
-        ending.reply = { at: hit.at, text: excerpt(said), stop: hit.stopReason, ...(hit.error ? { error: hit.error } : {}), ...(close ? { close } : {}) };
-      }
-    } else if (wantUser && h) {
-      if (h.kind === "user") {
-        const said = joinedText(h, { images: false });
-        const at = entryTime(h);
-        if (said.trim() && !notTitle(said) && at !== null) ending.user = { at, text: excerpt(said) };
-      }
-    }
-    if (reply && ending.user) break;
-  }
-  return { reply, ending };
-}
-
-/**
- * Read only the head of a session file: header, first model_change, first user message.
- * Reads 16KB chunks and stops as soon as the first user message is seen (cap 256KB).
- * The model here is only the fallback for when readTailModel finds none near EOF.
- */
-/** `input`: the head holds something written in it, so the session is no empty husk: a user message
-    of any kind, or a saved command (shell mode's `!`/`!!`, pi's bashExecution, §chat.shell-mode/card). A wake
-    nudge, a partner's link message or a command never titles a session, but each is still something
-    written in it: a session whose only entries are link messages or commands is never an empty husk.
-    (A command is still no input to the transcript's counts, rewind or titles: those read rows.) */
-type HeadFacts = { header: any; title: string | null; model: string | null; overseer: boolean; input: boolean; profile?: ProfileEntryData | null };
-
+/** The head of a session file (session-scan.ts HeadParser): header, first model, first user message. */
 export async function readHead(path: string): Promise<HeadFacts | null> {
   const fh = await open(path, "r");
   try {
-    return await readHeadFrom(fh);
+    return await readHeadFrom(fh, keptLabels());
   } finally {
     await fh.close();
   }
-}
-
-/** readHead on a handle the caller opened (and closes). */
-async function readHeadFrom(fh: FileHandle): Promise<HeadFacts | null> {
-  // The Overseer marker is written right after the header, before any user message, so the
-  // head read (which stops at the first user message) always sees it.
-  let overseer = false;
-  let profile: ProfileEntryData | null = null;
-  let input = false;
-  let header: any = null;
-  let title: string | null = null;
-  let model: string | null = null;
-  let pending = "";
-  let pos = 0;
-  const buf = Buffer.alloc(CHUNK);
-  const decoder = new TextDecoder("utf-8");
-  while (pos < MAX_HEAD) {
-    const { bytesRead } = await fh.read(buf, 0, CHUNK, pos);
-    if (bytesRead === 0) break;
-    pos += bytesRead;
-    pending += decoder.decode(buf.subarray(0, bytesRead), { stream: true });
-    const lines = pending.split("\n");
-    pending = lines.pop() ?? "";
-    for (const line of lines) {
-      if (!line.trim()) continue;
-      let e: any;
-      try {
-        e = JSON.parse(line);
-      } catch {
-        continue;
-      }
-      if (!header) {
-        if (!headerOf(e)) return null; // not a pi session
-        header = e;
-        continue;
-      }
-      // A `null` line has always failed the head read (the file is left out of the list).
-      if (e === null) throw new TypeError("a null entry in the session's head");
-      const h = toHEntry(e);
-      if (h?.kind === "setting" && h.what === "model" && !model && h.provider && h.modelId) model = `${h.provider}/${h.modelId}`;
-      if (h?.kind === "state" && h.key === OVERSEER_ENTRY) overseer = true;
-      // The profile is fixed at the first message, so the newest entry before it is the session's.
-      // Its fold still reads the raw entry (SessionState replaces it).
-      if (h?.kind === "state" && h.key === PROFILE_ENTRY) profile = profileOnBranch([e]);
-      if (h?.kind === "assistant" && !model && h.provider && h.model) model = `${h.provider}/${h.model}`;
-      if (h?.kind === "user") {
-        input = true;
-        if (title === null && !notTitle(userText(h))) title = oneLine(userText(h));
-      }
-      // A saved command keeps the session (§chat.shell-mode/card); it never titles it.
-      if (h?.kind === "shell") input = true;
-      if (title !== null && model) return { header, title, model, overseer, input, profile };
-    }
-    // Stop at the first user message even without a model: model_change precedes it.
-    if (title !== null) return { header, title, model, overseer, input, profile };
-  }
-  if (pending.trim() && title === null) {
-    if (pos < MAX_HEAD) {
-      // EOF: final line without trailing newline (or a writer mid-append)
-      try {
-        const e = JSON.parse(pending);
-        const h = header ? toHEntry(e) : null;
-        if (!header && headerOf(e)) header = e;
-        else if (h?.kind === "user") {
-          input = true;
-          if (!notTitle(userText(h))) title = oneLine(userText(h));
-        } else if (h?.kind === "shell") input = true;
-      } catch {
-        // partial line: ignore
-      }
-    } else if (header) {
-      const t = titleFromPartial(pending);
-      if (t !== null) input = true;
-      if (t !== null && !notTitle(t)) title = oneLine(t);
-    }
-  }
-  return header ? { header, title, model, overseer, input, profile } : null;
 }
 
 /**
@@ -897,6 +493,12 @@ async function existingParent(raw: unknown): Promise<{ parent: string; parentId:
  */
 async function listHomeSessionFiles(files: string[]): Promise<void> {
   files.push(...(await homeSessionFiles()));
+}
+
+/** The rows each listing built again (new or changed), as it handed them out (server/session-events.ts). */
+let rowsBuiltSink: ((rows: readonly SessionSummary[]) => void) | null = null;
+export function onRowsBuilt(fn: ((rows: readonly SessionSummary[]) => void) | null): void {
+  rowsBuiltSink = fn;
 }
 
 /** Told at each full build's walk (server start, a page connecting, the 5-minute sweep): a reader of the homes that
@@ -1024,27 +626,44 @@ async function summarize(path: string, resolveWindow?: WindowResolver): Promise<
   }
   const hit = cache.get(path);
   if (hit && hit.mtimeMs === st.mtimeMs && hit.size === st.size) return stamped(hit, resolveWindow);
+  // One read per file at a time: a caller that finds the same file (same stat) being read waits for that read.
+  const key = `${path}\0${statKey(st)}`;
+  let read = reading.get(key);
+  if (!read) {
+    read = readSummary(path, st, hit).finally(() => reading.delete(key));
+    reading.set(key, read);
+  }
+  const entry = await read;
+  return entry ? stamped(entry, resolveWindow) : null;
+}
+
+/** The reads of session files running now, by path and stat. */
+const reading = new Map<string, Promise<CacheEntry | null>>();
+
+/** One file read whole into its cache entry (stored), or null when it isn't a session. `hit`: what the cache held
+    before, which a file that only grew resumes from. */
+async function readSummary(path: string, st: { mtimeMs: number; size: number; birthtimeMs: number }, hit: CacheEntry | undefined): Promise<CacheEntry | null> {
   try {
-    // One handle for the head, the outline and one tail window the three tail readers share.
+    // One read of the file for the head, the tail window, the outline, the align and the worker marks
+    // (server/session-scan.ts), each from where its last read stopped while the file only grew.
     listIo.opens++;
-    const fh = await open(path, "r");
-    let head: HeadFacts | null;
-    let win: TailWindow | null = null;
-    let scan: OutlineScan | null = null;
-    try {
-      head = await readHeadFrom(fh);
-      if (!head || typeof head.header.id !== "string") return null;
-      win = await readTailWindow(fh, st.size);
-      scan = await readOutline(fh, st.size, hit?.outline ?? null);
-    } finally {
-      await fh.close();
-    }
+    const workerPrev = workerSessions.entries.get(path) ?? null;
+    const scanned: FileScan | null = await scanSessionFile({
+      path,
+      size: st.size,
+      prev: { outline: hit?.outline ?? null, align: hit?.align ?? null, worker: workerPrev, readiness: hit?.readiness ?? null },
+      labels: keptLabels(),
+      leanAlign: isOldFile(st.mtimeMs),
+    });
+    if (!scanned) return null;
+    const { head, tail, outline: scan, align } = scanned;
+    if (scanned.worker) workerSessions.adopt(path, scanned.worker, workerPrev);
     const h = head.header;
-    const model = (win ? tailModelIn(win) : null) ?? head.model;
+    const model = tail?.model ?? head.model;
     const outline = scan?.found ?? null;
-    const ctx = win ? tailContextIn(win) : null;
-    const { reply: lastReply, ending } = win ? tailEndingIn(win) : { reply: null, ending: {} as TailEnding };
-    const align = await readAlignScan(path, st.size, hit?.align ?? null);
+    const ctx = tail?.context ?? null;
+    const lastReply = tail?.reply ?? null;
+    const ending: TailEnding = tail?.ending ?? {};
     // A workspace session (an org's baton or overseer file) is listed under the dir it opens in on
     // THIS host; its header keeps the dir of the host that created it (§app.organizations/portability).
     const hostCwd = extraSessionRoots().includes(dirname(path)) ? cwdOverride(path) : undefined;
@@ -1066,6 +685,7 @@ async function summarize(path: string, resolveWindow?: WindowResolver): Promise<
       ...(parent ?? {}),
       ...(remote ? { target: remote.target, remoteCwd: remote.remoteCwd } : {}),
       ...(align.summary ? { align: align.summary } : {}),
+      ...(align.open ? { alignOpen: align.open } : {}),
       ...(profileField(head.profile) ? { profile: profileField(head.profile) } : {}),
       ...queueChatField(profileField(head.profile)),
     };
@@ -1080,10 +700,11 @@ async function summarize(path: string, resolveWindow?: WindowResolver): Promise<
       marked: head.overseer,
       align: isOldFile(st.mtimeMs) ? leanAlignScan(align) : align,
       zeroInput: st.size <= MAX_HEAD && !head.input,
+      ...(scanned.readiness ? { readiness: { size: scanned.readiness.size, mtimeMs: st.mtimeMs, found: scanned.readiness.found } } : {}),
     };
     storeEntry(path, entry);
     if (summary.outlineGist && summary.outlineGist !== hit?.summary.outlineGist) gistChanged(path);
-    return stamped(entry, resolveWindow);
+    return entry;
   } catch {
     return null;
   }
@@ -1276,8 +897,104 @@ type Listing = {
   dueAt?: number;
 };
 let listing: Listing | null = null;
+/** The rows of the newest listing that finished, however old: for a reader that needs only what rarely changes. */
+let lastListed: SessionSummary[] | null = null;
+
+/** The newest finished listing's rows, with no build started (null before the first one finishes). For a reader that
+    needs only what rarely changes and is told otherwise when it does (the merge queue's own chats, owners.ts
+    queueMadeNow): never for anything a row's freshness matters to. */
+export function lastListedSessions(): readonly SessionSummary[] | null {
+  return lastListed;
+}
 /** One more per build started, of either kind: a higher stamp is a build that started later. */
 let listStamp = 0;
+
+/** What a build is asked for, weakest first: the feed's tracked build (only what a watch named), a listing (every
+    folder read and every file stat'ed, rows kept while their inputs stand), a page's afresh listing (every row built). */
+type BuildKind = "tracked" | "full" | "afresh";
+const KIND_RANK: Record<BuildKind, number> = { tracked: 0, full: 1, afresh: 2 };
+/** A build's answer: its listing (null for a tracked build, which never stands in for a listing), rows and file set. */
+type BuildOut = { listing: Listing | null; rows: SessionSummary[]; files: string[] | null };
+interface QueuedBuild {
+  kind: BuildKind;
+  out: Promise<BuildOut>;
+  resolve: (o: BuildOut) => void;
+  reject: (err: unknown) => void;
+}
+/**
+ * The one build slot (§app.session-list/listing-reuse): listings, page loads and the feed's tracked builds never run
+ * side by side. At most one runs, and every ask that can't share it waits for ONE follow-up, started when it ends
+ * and shared by them all, of the strongest kind any of them asked for. A slow start therefore costs at most two
+ * builds however many pages, retries and screens ask meanwhile.
+ */
+let buildRunning: Promise<BuildOut> | null = null;
+let buildNext: QueuedBuild | null = null;
+/** Builds running and waiting now (tests, measurement): never more than 2. */
+export const buildSlots = (): number => (buildRunning ? 1 : 0) + (buildNext ? 1 : 0);
+
+function requestBuild(kind: BuildKind): Promise<BuildOut> {
+  if (!buildRunning) return startBuild(kind);
+  const next = buildNext;
+  if (next) {
+    if (KIND_RANK[kind] > KIND_RANK[next.kind]) next.kind = kind;
+    return next.out;
+  }
+  let resolve!: QueuedBuild["resolve"];
+  let reject!: QueuedBuild["reject"];
+  const out = new Promise<BuildOut>((a, b) => {
+    resolve = a;
+    reject = b;
+  });
+  buildNext = { kind, out, resolve, reject };
+  return out;
+}
+
+function startBuild(kind: BuildKind): Promise<BuildOut> {
+  let run: Promise<BuildOut>;
+  try {
+    run = runBuild(kind);
+  } catch (err) {
+    run = Promise.reject(err);
+  }
+  buildRunning = run;
+  const settle = () => {
+    if (buildRunning === run) buildRunning = null;
+    const next = buildNext;
+    buildNext = null;
+    if (next) startBuild(next.kind).then(next.resolve, next.reject);
+  };
+  run.then(settle, settle);
+  return run;
+}
+
+function runBuild(kind: BuildKind): Promise<BuildOut> {
+  if (kind === "tracked" && tracker.active > 0) return buildTracked().then((rows) => ({ listing: null, rows, files: null }));
+  const mine = startListing(kind === "afresh");
+  return mine.built.then((b) => ({ listing: mine, rows: b.rows, files: b.files }));
+}
+
+/** A listing started now: what listSessions hands out while it stands. */
+function startListing(afresh: boolean): Listing {
+  const mine: Listing = {
+    generation: listGeneration(),
+    heard: heardGeneration(),
+    watch: tracker.run,
+    startedAt: Date.now(),
+    stamp: ++listStamp,
+    ...(afresh ? { afresh: true } : {}),
+    built: buildSessions(afresh ? { allRows: true } : undefined),
+  };
+  listing = mine;
+  listStats.listed++;
+  void mine.built.then((b) => {
+    mine.done = b.rows;
+    lastListed = b.rows;
+  }, () => {});
+  mine.built.catch(() => {
+    if (listing === mine) listing = null;
+  });
+  return mine;
+}
 
 /** All sessions, newest activity first, with fresh live presence merged in. Callers share a build
     that is running or started less than LIST_REUSE_MS ago, unless something in this process changed
@@ -1298,58 +1015,35 @@ export function listSessions(): Promise<SessionSummary[]> {
       else void l.built.then((b) => readinessDueKept(b.rows)).catch(() => {});
     }
   }
-  if (!l) {
-    const mine: Listing = { generation: listGeneration(), heard: heardGeneration(), watch: tracker.run, startedAt: now, stamp: ++listStamp, built: buildSessions() };
-    listing = l = mine;
-    listStats.listed++;
-    void mine.built.then((b) => void (mine.done = b.rows), () => {});
-    mine.built.catch(() => {
-      if (listing === mine) listing = null;
-    });
-  }
+  if (!l) return requestBuild("full").then((o) => [...o.rows]);
   return l.built.then((b) => [...b.rows]);
 }
 
 /**
  * The list a window loading reads (GET /api/sessions): always a build of its own, every folder and
  * file read, never a kept list nor a build started before it, so a refresh shows a change no watch
- * heard at once. Callers after it within the second share it, as any build.
+ * heard at once. Callers after it within the second share it, as any build. While another build
+ * runs it waits for the one follow-up every ask meanwhile shares, which starts after it arrived.
  */
 export function listSessionsAfresh(arrivedAt = Date.now()): Promise<SessionSummary[]> {
   // Another page's afresh build that started at or after this request arrived holds everything
   // this one would: shared, as callers within a second always shared one.
   const l = listing;
   if (l?.afresh && l.startedAt >= arrivedAt && l.generation === listGeneration()) return l.built.then((b) => [...b.rows]);
-  const now = Date.now();
-  const mine: Listing = {
-    generation: listGeneration(),
-    heard: heardGeneration(),
-    watch: tracker.run,
-    startedAt: now,
-    stamp: ++listStamp,
-    afresh: true,
-    built: buildSessions({ allRows: true }),
-  };
-  listing = mine;
-  listStats.listed++;
-  void mine.built.then((b) => void (mine.done = b.rows), () => {});
-  mine.built.catch(() => {
-    if (listing === mine) listing = null;
-  });
-  return mine.built.then((b) => [...b.rows]);
+  return requestBuild("afresh").then((o) => [...o.rows]);
 }
 
 /**
- * The age limit for a change no watch hears (§app.session-list/listing-reuse): the longest a kept
- * list stands, and a row is kept, without anything telling of a change. Everything Sova hears drops
- * them at once; this bounds only what it can't hear (another server's stores, a write outside the
- * watched folders, a time-driven change). The one place it is set.
+ * How long a finished listing is handed out while the folders are watched and nothing was heard (handOut): the
+ * longest a caller other than the feed reads a list without a build of its own, which then keeps every row whose
+ * inputs stand (buildSessionsNow). It no longer ages rows: a change no event tells of is found by its stat (the row
+ * stores' files, the session files), never by building every row again on a clock.
  */
-export const KEEP_UNHEARD_MS = 60_000;
+export const KEEP_UNHEARD_MS = idlePeriod(60_000);
 
-/** Store files a row reads, by name under the state root: written by another process (another
-    server on the same stores), a change shows by its stat. This server's own writes bump the list
-    generation as well. */
+/** Store files a row reads, by name under the state root. This process's own writes name the rows they change
+    (list-generation sessionIdsChanged, ownStoreWrite) or bump every row (sessionsChanged); a stamp this process
+    doesn't know is another process's write, and every row is built again. */
 const ROW_STORES = [
   "archived-sessions.json",
   "session-titles.json",
@@ -1365,28 +1059,47 @@ const ROW_STORES = [
   "web-sessions.json",
   "preview-kept.json",
 ];
-/** A store read through a short read cache (seen, tags, signals: 1 s) may answer from before a
-    write this recent: a stamp taken then is never matched. */
+/** A store read through a short read cache (seen, tags, signals: 1 s) may answer from before another process's write
+    this recent: a stamp that young is never taken as known, and every row is built again until it settles. */
 const STORE_SETTLE_MS = 2_000;
 let unsettled = 0;
 
 /**
- * What a row reads from outside this process, besides session files and live records, as one
- * comparable string: each row store's stat, each chat's background-jobs folder (job records are
- * written whole, so a folder's mtime moves with each), and whether a model runtime answers context
- * windows. One taken while a store was just written matches nothing.
+ * Whether another process wrote a row store since this one last knew it (by its own write or a settled read), and the
+ * stamps to take as known once the build that read them is done (storeStampSeen). A store just written, by anyone, is
+ * read again until it settles.
+ *
+ * What no stat here can see, so a row reads it only through an event of this process: in-memory state (held chats,
+ * busy, dialogs, viewers, readiness and merge-queue answers, the model runtime's windows) and a store another process
+ * writes without moving its file's (mtime, size) (none known). A chat home's own records, written by another process,
+ * move homesGeneration (outsideRest).
  */
-function outsideStamp(runtime: boolean, jobs: JobCounts, now = Date.now()): string {
-  const parts: string[] = [runtime ? "rt" : "-"];
+function storesMoved(now = Date.now()): { moved: string | null; seen: [string, string][] } {
   const root = stateRoot();
+  const seen: [string, string][] = [];
+  let moved: string | null = null;
   for (const name of ROW_STORES) {
-    const st = statSafe(join(root, name));
-    if (st && now - st.mtimeMs < STORE_SETTLE_MS) return `unsettled ${++unsettled}`;
-    parts.push(st ? `${st.mtimeMs}:${st.size}` : "-");
+    const file = join(root, name);
+    const stamp = statStamp(file);
+    if (stamp === knownStoreStamp(file)) continue;
+    const mtime = stamp === "-" ? 0 : Number(stamp.slice(0, stamp.indexOf(":")));
+    if (stamp !== "-" && now - mtime < STORE_SETTLE_MS) {
+      moved = `unsettled ${++unsettled}`;
+      continue;
+    }
+    moved ??= name;
+    seen.push([file, stamp]);
   }
-  // Each chat's job folder, as the listing's one pass over them read it (runningJobCounts).
-  if (jobs.stamp) parts.push(jobs.stamp);
-  return parts.join("\n");
+  return { moved, seen };
+}
+
+/**
+ * What else a row reads from outside this process, as one comparable string: each chat's background-jobs folder (job
+ * records are written whole, so a folder's mtime moves with each), whether a model runtime answers context windows,
+ * and the chat homes' records as another process left them (homesGeneration).
+ */
+function outsideRest(runtime: boolean, jobs: JobCounts): string {
+  return [runtime ? "rt" : "-", `homes ${homesGeneration()}`, jobs.stamp ?? ""].join("\n");
 }
 
 function statSafe(p: string): { mtimeMs: number; size: number } | null {
@@ -1414,14 +1127,13 @@ interface BuildMark {
   /** storesGeneration() and rowChangeSeq() at the build's start. */
   stores: number;
   rowSeq: number;
+  /** outsideRest at the build's start. */
   outside: string;
   /** Each listed file's (mtime, size) as its row was read. */
   files: Map<string, string>;
   live: Map<string, string>;
   parents: WorkerParents;
   workers: ReadonlySet<string>;
-  /** When the build that last built every row started. */
-  fullAt: number;
 }
 let lastMark: BuildMark | null = null;
 
@@ -1555,11 +1267,11 @@ function sameValue(a: unknown, b: unknown): boolean {
 
 /** How often the tracked listing reads every folder and stats every file anyway: the net for a
     change no watch event told of. */
-export const SWEEP_MS = 5 * 60_000;
+export const SWEEP_MS = idlePeriod(5 * 60_000);
 /** How often the tracked listing stats every file it knows (no folder read) and re-reads those whose
     mtime or size moved: the net for a write whose watch event was lost (Bun's watch drops a second
     event that follows the first within a few ms), at the feed's safety-net pace. */
-export const STAT_SWEEP_MS = 60_000;
+export const STAT_SWEEP_MS = idlePeriod(60_000);
 
 /**
  * The session feed's file tracker: while a watch reports which session files changed
@@ -1567,7 +1279,7 @@ export const STAT_SWEEP_MS = 60_000;
  * file set and cached summaries and reads only the files named since its last build. `all`: the
  * watch could not say (or nothing is known yet), so the next build reads every folder.
  */
-const tracker = { run: 0, connects: 0, active: 0, all: true, dirty: new Set<string>(), files: null as string[] | null, sweptAt: 0, statAt: 0, listed: 0, chain: Promise.resolve() as Promise<unknown> };
+const tracker = { run: 0, connects: 0, active: 0, all: true, dirty: new Set<string>(), files: null as string[] | null, sweptAt: 0, statAt: 0, listed: 0 };
 
 /** Start tracking (the feed's watch starts it with itself); returns the note sink and its stop. */
 export function trackSessionFiles(): { note: (path: string | null) => void; stop: () => void } {
@@ -1628,10 +1340,16 @@ export function listSessionsTracked(opts: { join?: boolean } = {}): Promise<Sess
   return ownTrackedBuild();
 }
 
+/** A tracked build in the one build slot; when the follow-up it waited for came out a listing (a page or
+    listSessions asked for more meanwhile), that listing is joined instead: it read every file. */
 function ownTrackedBuild(): Promise<SessionSummary[]> {
-  const run = tracker.chain.then(buildTracked, buildTracked);
-  tracker.chain = run.catch(() => undefined);
-  return run.then((rows) => [...rows]);
+  return requestBuild("tracked").then((o) => {
+    if (!o.listing) return [...o.rows];
+    if (o.listing.stamp > tracker.listed) tracker.listed = o.listing.stamp;
+    trackedStats.joined++;
+    if (tracker.active > 0 && o.files) tracker.files = o.files;
+    return [...o.rows];
+  });
 }
 
 function joinableListing(now = Date.now()): Listing | null {
@@ -1710,6 +1428,7 @@ export function forgetHomedSessions(oldRoot: string): number {
     }
   for (const path of [...lastRows.keys()]) if (path.startsWith(oldRoot + "/")) lastRows.delete(path);
   listing = null;
+  lastListed = null;
   tracker.all = true;
   tracker.files = null;
   tracker.dirty.clear();
@@ -1802,6 +1521,7 @@ export const listStats = { builds: 0, listed: 0 };
     every file is stat'ed). Returns the rows, the file set they came from and what the build read. */
 function buildSessions(track?: { files?: string[]; dirty?: ReadonlySet<string>; allRows?: boolean }): Promise<{ rows: SessionSummary[]; files: string[]; mark: BuildMark }> {
   listStats.builds++;
+  noteCall("list build");
   return opTrack("buildSessions", () => buildSessionsNow(track), (b) => b.rows.length);
 }
 
@@ -1825,7 +1545,7 @@ interface RowReads {
   jobs?: JobCounts["counts"];
 }
 
-function rowReads(isWorker: (path: string) => boolean, jobs?: JobCounts["counts"]): RowReads {
+function rowReads(isWorker: (path: string) => boolean, jobs?: JobCounts["counts"], scans: WorkerSessions = workerSessions): RowReads {
   // The stores are read once, when a row is first built: a build that keeps every row reads none.
   type Stores = Omit<RowReads, "live" | "own" | "isWorker" | "parents" | "jobs">;
   let stores: Stores | null = null;
@@ -1848,7 +1568,7 @@ function rowReads(isWorker: (path: string) => boolean, jobs?: JobCounts["counts"
     own: readOwnLiveRecords(),
     isWorker,
     jobs,
-    parents: workerSessions.parents(),
+    parents: scans.parents(),
     get drafts() { return read().drafts; },
     get titles() { return read().titles; },
     get sovaNames() { return read().sovaNames; },
@@ -1871,9 +1591,40 @@ const readinessRows = new Map<string, SessionSummary>();
 /** When a row changes with no event at all (its signal going after GUESS_IDLE_MS): a build keeps it until then only. */
 const rowExpiry = new Map<string, number>();
 
+/** One timer, at the soonest row expiry still ahead: it names the rows due then, so a window's feed shows a signal
+    going at its time (a build keeps a row only until its expiry), with no clock rebuilding every row meanwhile. */
+let expiryTimer: { at: number; t: ReturnType<typeof setTimeout> } | null = null;
+/** setTimeout's longest delay; a later expiry is re-armed when this one fires. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+function armExpiry(now = Date.now()): void {
+  let next = Infinity;
+  for (const at of rowExpiry.values()) if (at > now && at < next) next = at;
+  if (expiryTimer && expiryTimer.at === next) return;
+  if (expiryTimer) clearTimeout(expiryTimer.t);
+  expiryTimer = null;
+  if (next === Infinity) return;
+  const t = setTimeout(() => {
+    expiryTimer = null;
+    const at = Date.now();
+    for (const [path, due] of rowExpiry) if (due <= at) sessionRowChanged(path);
+    armExpiry(at);
+  }, Math.min(next - now, MAX_TIMER_MS));
+  t.unref?.();
+  expiryTimer = { at: next, t };
+}
+
 /** readinessDue for rows a listing keeps, each as its build handed it to readiness. */
 function readinessDueKept(rows: readonly SessionSummary[]): void {
   readinessDue(rows.map((r) => readinessRows.get(r.path) ?? r));
+}
+
+/** Whether the file is a project's Setup chat, current or replaced (read only for an empty session). */
+async function isSetupChat(path: string): Promise<boolean> {
+  try {
+    return (await import("./projects/setup-chat")).setupChatPaths().has(path);
+  } catch {
+    return false;
+  }
 }
 
 /** One file's row as the list shows it, or null when the list leaves it out (an empty husk). */
@@ -1897,7 +1648,8 @@ async function rowFor(s: BaseSummary, r: RowReads): Promise<SessionSummary | nul
       // session holding it must be somewhere the user can find it (§chat.profiles/singleton).
       // So is one showing a playbook's card: the card is where the user starts the chat's work.
       const card = runsOfChat(s.id)[0];
-      if (!hasDraft && !card && pendingDialogCount(s.path) === 0 && !special.baton && !special.projectOverseer && !s.profile) return null;
+      // So is a project's Setup chat that opened quietly: its opening is where the user starts (§app.project-setup/opening).
+      if (!hasDraft && !card && pendingDialogCount(s.path) === 0 && !special.baton && !special.projectOverseer && !s.profile && !(await isSetupChat(s.path))) return null;
       if (hasDraft) preview = draftPreview(redactPreviewLinks(draft.text), draft.attachments);
       else if (card) preview = `Playbook: ${card.playbook.title}`;
     }
@@ -1944,6 +1696,8 @@ async function rowFor(s: BaseSummary, r: RowReads): Promise<SessionSummary | nul
 
 async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<string>; allRows?: boolean }): Promise<{ rows: SessionSummary[]; files: string[]; mark: BuildMark }> {
   const startedAt = Date.now();
+  // Rows told by event look for what moved with none first (a coding build's refs): what they find is this build's.
+  if (tracker.active > 0) runRowSweeps();
   // Taken before anything is read: a change after it shows in the next build's comparison.
   const stores = storesGeneration();
   const rowSeq = rowChangeSeq();
@@ -1952,7 +1706,8 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
   const resolveWindow = await windowResolver();
   // Every chat's job folder in one pass: the outside stamp compares them, and each built row reads its count.
   const jobs = runningJobCounts(undefined, startedAt);
-  const outside = outsideStamp(!!resolveWindow, jobs, startedAt);
+  const outside = outsideRest(!!resolveWindow, jobs);
+  const storeStamps = storesMoved(startedAt);
   // A member whose file is gone KEEPS its assignment, on purpose: the workspace's "This
   // session's file is gone" pane IS that assignment rendered (spec 14-workspaces "Gone from
   // disk"), and pruning here — on every listing pass — would race the pane's own Remove From
@@ -1960,7 +1715,10 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
   // Archive cleanup prunes, and only the ids it deleted itself (cleanupSessions, below). The
   // batch prompt already answers a gone member with its own "missing" refusal code.
   const ordered = openFirst(files);
-  const [results, workers] = await Promise.all([summariesOf(ordered, resolveWindow, track?.dirty), workerSessionPaths(ordered.all, track?.dirty)]);
+  // Summaries first: each file read for its summary also brings its worker marks (session-scan.ts), so the
+  // worker refresh after it reads only the files no summary read.
+  const results = await summariesOf(ordered, resolveWindow, track?.dirty);
+  const workers = await workerSessionPaths(ordered.all, track?.dirty);
   const present = new Set(files);
   for (const k of cache.keys()) if (!present.has(k)) dropEntry(k);
   const reads = rowReads((p) => workers.has(p), jobs.counts);
@@ -1973,9 +1731,10 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
     if (made) read.set(s.path, made);
   }
   // A row the last build made stands while nothing it reads has moved (§app.session-list/listing-reuse):
-  // no bump but this server's session file writes and other rows' own changes, the same row
-  // stores, job folders and worker parents, and its own file, live records and readiness as they were. Every row is built again at least
-  // every KEEP_UNHEARD_MS; a project overseer's or baton's row, whose stores aren't compared, always.
+  // no bump but this server's session file writes and rows' own changes (by path or session id), the row stores
+  // as this process knows them, the same job folders, chat homes and worker parents, and its own file, live records
+  // and readiness as they were. No clock rebuilds every row: what moves with no event is found by its stat.
+  // A project overseer's or baton's row, whose stores aren't compared, is built every time.
   // While nothing watches the folders no row is kept: every listing builds every row, as before.
   const prev = lastMark;
   const miss = !prev
@@ -1986,15 +1745,13 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
       ? "unwatched"
     : prev.stores !== stores
       ? "stores"
-      : prev.outside !== outside
+      : storeStamps.moved !== null || prev.outside !== outside
         ? "outside"
         : prev.parents !== reads.parents
           ? "parents"
           : !sameSet(prev.workers, workers)
             ? "workers"
-            : startedAt < prev.fullAt || startedAt - prev.fullAt >= KEEP_UNHEARD_MS
-              ? "age"
-              : null;
+            : null;
   if (miss) keptStats.misses[miss] = (keptStats.misses[miss] ?? 0) + 1;
   const keepRows = !miss;
   const out: SessionSummary[] = [];
@@ -2006,10 +1763,10 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
       old &&
       !old.projectOverseer &&
       !old.baton &&
-      !rowChangedSince(s.path, prev!.rowSeq) &&
-      // A coding session's merged mark is git's, read in the background as its row is built
-      // (build-merged.ts) and told by no event: its row is built every time, as before.
-      old.project?.kind !== "coding" &&
+      !rowChangedSince(s.path, prev!.rowSeq, s.id) &&
+      // A coding session's merged mark is git's, read in the background as its row is built (build-merged.ts):
+      // kept only once build-merged tells its changes by event (followRows), else built every time, as before.
+      (old.project?.kind !== "coding" || rowsFollowed("coding")) &&
       startedAt < (rowExpiry.get(s.path) ?? Infinity) &&
       // A model list change moves a context window with no event: the file's summary has it now.
       (old.context?.window ?? null) === (s.context?.window ?? null) &&
@@ -2033,6 +1790,7 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
   pruneReadiness(out);
   for (const p of readinessRows.keys()) if (!present.has(p)) readinessRows.delete(p);
   for (const p of rowExpiry.keys()) if (!present.has(p)) rowExpiry.delete(p);
+  armExpiry(startedAt);
   releaseOldScans();
   for (let i = 0; i < out.length; i++) if (built.has(out[i]!)) out[i] = await withUnreadReplies(out[i]!);
   // A row equal to the last listing's (same keys, in order, same values) is that object itself:
@@ -2052,11 +1810,326 @@ async function buildSessionsNow(track?: { files?: string[]; dirty?: ReadonlySet<
   }
   // Moved chats (§app.transport/moved-row): their row carries where they went. One object per unchanged row.
   if (Object.keys(allMoved()).length) for (let i = 0; i < out.length; i++) out[i] = withMoved(out[i]!);
+  const prevRows = lastRows;
   lastRows = new Map(out.map((r) => [r.path, r]));
-  const mark: BuildMark = { stores, rowSeq, outside, files: read, live, parents: reads.parents, workers, fullAt: keepRows ? prev!.fullAt : startedAt };
+  // The rows that are new or changed since the last listing: what the background passes read again.
+  if (rowsBuiltSink) {
+    const changed = out.filter((r) => prevRows.get(r.path) !== r);
+    if (changed.length) rowsBuiltSink(changed);
+  }
+  const mark: BuildMark = { stores, rowSeq, outside, files: read, live, parents: reads.parents, workers };
   lastMark = mark;
+  // Every row that reads them is built from these stamps now (no row was kept past a store that moved).
+  for (const [file, stamp] of storeStamps.seen) storeStampSeen(file, stamp);
   out.sort(byActivity);
+  // Every folder read and every file stat'ed: the saved copy's rows are done standing in (savedListing).
+  if (!track?.files) savedVerified();
   return { rows: out, files, mark };
+}
+
+// ---- the saved copy (§app.session-list/saved-listing) ----------------------------------------------------------------
+
+/** How often the saved copy is written while something in it changed. */
+export const SAVE_EVERY_MS = idlePeriod(60_000);
+
+const saved = {
+  /** startSavedListing ran (the server): only then is anything loaded or saved. */
+  enabled: false,
+  started: null as Promise<void> | null,
+  /** The loaded copy's files, for the rows that stand in until the first full build; null: none loaded, or done. */
+  paths: null as string[] | null,
+  /** A copy saved under another summary version: its entries feed the standing-in rows only, never the cache, and
+      are what a save before the first full build writes back (minus what left). */
+  stale: new Map<string, { entry: CacheEntry; rec: SavedRecord }>(),
+  staleVersion: 0,
+  /** That copy's worker scans, apart from the live ones (which read every file again): who is a worker and whose,
+      for the standing-in rows, so a helper's chat never shows as a top-level row meanwhile. */
+  staleWorkers: null as WorkerSessions | null,
+  /** A full build has finished since the start. */
+  verified: false,
+  dirty: false,
+  /** An entry left since the last save: written within moments, not at the minute. */
+  removed: false,
+  soon: null as ReturnType<typeof setTimeout> | null,
+  timer: null as ReturnType<typeof setInterval> | null,
+  memo: null as { generation: number; at: number; rows: Promise<SessionSummary[]> } | null,
+};
+
+/** A cache entry as the saved copy holds it: JSON, its outline mark as base64, its align scan lean. */
+function encodeEntry(e: CacheEntry): unknown {
+  return {
+    ...e,
+    outline: e.outline ? { ...e.outline, mark: e.outline.mark.toString("base64") } : null,
+    align: e.align ? leanAlignScan(e.align) : null,
+  };
+}
+
+const isObj = (v: unknown): v is Record<string, any> => !!v && typeof v === "object" && !Array.isArray(v);
+const isNum = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v);
+
+/** A saved record's cache entry for `path`, or null when it isn't one (any part of a damaged record drops it). */
+function decodeEntry(path: string, raw: unknown): CacheEntry | null {
+  if (!isObj(raw) || !isNum(raw.mtimeMs) || !isNum(raw.size) || typeof raw.zeroInput !== "boolean" || typeof raw.marked !== "boolean") return null;
+  const s = raw.summary;
+  if (!isObj(s) || typeof s.id !== "string" || s.path !== path || typeof s.title !== "string" || typeof s.lastActiveAt !== "string" || typeof s.createdAt !== "string" || typeof s.cwd !== "string") return null;
+  if (!isObj(raw.ending)) return null;
+  if (raw.lastReply !== null && !isObj(raw.lastReply)) return null;
+  if (raw.contextModel !== null && typeof raw.contextModel !== "string") return null;
+  let outline: OutlineScan | null = null;
+  if (raw.outline !== null) {
+    const o = raw.outline;
+    if (!isObj(o) || !isNum(o.size) || !isNum(o.resume) || typeof o.mark !== "string" || (o.found !== null && !isObj(o.found))) return null;
+    outline = { found: o.found as TailOutline | null, size: o.size, resume: o.resume, mark: Buffer.from(o.mark, "base64") };
+  }
+  let align: AlignScan | null = null;
+  if (raw.align !== null && raw.align !== undefined) {
+    const a = raw.align;
+    if (!isObj(a) || !isNum(a.size) || typeof a.found !== "boolean") return null;
+    const o = a.open;
+    if (o !== undefined && !(isObj(o) && isNum(o.alignments) && isNum(o.questions))) return null;
+    align = { size: a.size, found: a.found, summary: a.summary as AlignScan["summary"], ...(o ? { open: { alignments: o.alignments, questions: o.questions } } : {}) };
+  }
+  // Merge readiness's marker answer: absent or unreadable is unknown (readiness searches the file as before).
+  const r = raw.readiness;
+  const readiness = isObj(r) && isNum(r.size) && isNum(r.mtimeMs) && typeof r.found === "boolean" ? { size: r.size, mtimeMs: r.mtimeMs, found: r.found } : undefined;
+  return {
+    ...(readiness ? { readiness } : {}),
+    mtimeMs: raw.mtimeMs,
+    size: raw.size,
+    summary: s as BaseSummary,
+    contextModel: raw.contextModel as string | null,
+    outline,
+    lastReply: raw.lastReply as LastReply | null,
+    ending: raw.ending as TailEnding,
+    marked: raw.marked,
+    align,
+    zeroInput: raw.zeroInput,
+  };
+}
+
+/** A saved worker scan, or null when it isn't one. */
+function decodeWorkerScan(raw: unknown): ScanEntry | null {
+  if (!isObj(raw) || !isNum(raw.scanned) || !isNum(raw.size) || typeof raw.self !== "boolean" || !Array.isArray(raw.refs) || !raw.refs.every((r) => typeof r === "string")) return null;
+  if (raw.names !== undefined && (!isObj(raw.names) || !Object.values(raw.names).every((n) => typeof n === "string"))) return null;
+  return { scanned: raw.scanned, size: raw.size, self: raw.self, refs: [...raw.refs], ...(raw.names ? { names: { ...raw.names } } : {}) };
+}
+
+/** A saved merge readiness reading, or null when it isn't one (a full read then, as with none). */
+function decodeReadiness(raw: unknown): SavedReadiness | null {
+  if (!isObj(raw) || typeof raw.file !== "string" || !isNum(raw.size) || !isObj(raw.facts)) return null;
+  const f = raw.facts;
+  if (!Array.isArray(f.trees) || !Array.isArray(f.merges)) return null;
+  return { file: raw.file, size: raw.size, facts: f as SavedReadiness["facts"] };
+}
+
+/** The parent a saved summary names, checked again (a restart always did: a parent deleted meanwhile goes). */
+function withParentChecked(e: CacheEntry): CacheEntry {
+  const s = e.summary;
+  if (!s.parent || existsSync(s.parent)) return e;
+  const { parent: _p, parentId: _id, ...rest } = s;
+  return { ...e, summary: rest as BaseSummary };
+}
+
+/** A workspace session's cwd is this host's, resolved per read (cwdOverride): never saved. */
+const savable = (path: string, extra: ReadonlySet<string>): boolean => !extra.has(dirname(path));
+
+/**
+ * Loads the saved copy into the summary cache and starts saving it (the server, once, at its start). A file whose stat
+ * still matches its record is then never opened; one that only grew is read from where the record stopped. A copy
+ * saved under another summary version stands in for the rows only, and every file is read again. A missing, damaged
+ * or unknown copy loads nothing. Never throws.
+ */
+export function startSavedListing(): Promise<void> {
+  if (saved.started) return saved.started;
+  saved.enabled = true;
+  saved.timer = setInterval(() => {
+    if (saved.dirty) saveSummariesNow();
+  }, SAVE_EVERY_MS);
+  saved.timer.unref?.();
+  saved.started = loadSaved().catch((err) => console.warn("[sessions] the saved list couldn't be loaded:", err instanceof Error ? err.message : String(err)));
+  return saved.started;
+}
+
+async function loadSaved(): Promise<void> {
+  const copy = await readSavedCopy();
+  if (!copy || saved.verified) return;
+  const same = copy.summaryVersion === SUMMARY_VERSION;
+  const extra = new Set(extraSessionRoots());
+  const paths: string[] = [];
+  for (const [path, rec] of Object.entries(copy.files)) {
+    if (!isObj(rec) || !savable(path, extra)) continue;
+    const decoded = decodeEntry(path, rec.e);
+    if (!decoded) continue;
+    const entry = withParentChecked(decoded);
+    paths.push(path);
+    if (!same) {
+      saved.stale.set(path, { entry, rec });
+      const w = rec.w === undefined ? null : decodeWorkerScan(rec.w);
+      if (w) (saved.staleWorkers ??= new WorkerSessions({ idOf: (p) => idOf(p) })).adopt(path, w, null);
+      continue;
+    }
+    // A file a build already read since the start keeps that read.
+    if (!entries.has(path)) storeEntry(path, entry, { unsaved: true });
+    const w = rec.w === undefined ? null : decodeWorkerScan(rec.w);
+    if (w && !workerSessions.entries.has(path)) workerSessions.adopt(path, w, null);
+    const r = rec.r === undefined ? null : decodeReadiness(rec.r);
+    if (r) restoreReadiness(path, r);
+  }
+  saved.staleVersion = copy.summaryVersion;
+  // A copy with no row is no copy: an empty list never stands in for one still being read (Still loading shows).
+  saved.paths = paths.length > 0 ? paths : null;
+}
+
+/** The first full build finished: the saved rows stand in no more, and the copy is brought up to it. */
+function savedVerified(): void {
+  if (saved.verified) return;
+  saved.verified = true;
+  saved.paths = null;
+  saved.memo = null;
+  const hadStale = saved.stale.size > 0;
+  saved.stale.clear();
+  saved.staleWorkers = null;
+  if (hadStale) saved.dirty = true;
+}
+
+function savedDropped(): void {
+  saved.dirty = true;
+  saved.removed = true;
+  if (!saved.enabled || saved.soon) return;
+  saved.soon = setTimeout(() => {
+    saved.soon = null;
+    if (saved.removed) saveSummariesNow();
+  }, 50);
+}
+
+/** A delete finished: the saved copy no longer holds what it dropped, on disk (§app.session-list/saved-listing). */
+function flushSavedRemovals(): void {
+  if (saved.enabled && saved.removed) saveSummariesNow();
+}
+
+/** The records the copy saves now. */
+function savedRecords(): { files: Record<string, SavedRecord>; version: number } {
+  const files: Record<string, SavedRecord> = {};
+  // Before the first full build, a copy of another summary version is written back as it was, minus what left:
+  // what this Sova read since is in the next save after that build.
+  if (!saved.verified && saved.stale.size > 0) {
+    for (const [path, s] of saved.stale) files[path] = s.rec;
+    return { files, version: saved.staleVersion };
+  }
+  const extra = new Set(extraSessionRoots());
+  for (const [path, e] of entries) {
+    if (!savable(path, extra)) continue;
+    const w = workerSessions.entries.get(path);
+    const r = savedReadinessOf(path);
+    files[path] = { e: encodeEntry(e), ...(w ? { w } : {}), ...(r ? { r } : {}) };
+  }
+  return { files, version: SUMMARY_VERSION };
+}
+
+/** Writes the saved copy now (the minute's save, a delete, the server's stop). False when nothing was written. */
+export function saveSummariesNow(): boolean {
+  if (!saved.enabled) return false;
+  if (saved.soon) clearTimeout(saved.soon);
+  saved.soon = null;
+  try {
+    const { files, version } = savedRecords();
+    // Taken before the write: what changes during it is the next save's.
+    saved.dirty = saved.removed = false;
+    opTrack("saveSessionSummaries", () => writeSavedCopy(files, version));
+    return true;
+  } catch (err) {
+    saved.dirty = true;
+    console.warn("[sessions] the saved list couldn't be written:", err instanceof Error ? err.message : String(err));
+    return false;
+  }
+}
+
+/** The server stops: the copy is written when anything in it changed. */
+export function saveSummariesOnStop(): void {
+  if (saved.timer) clearInterval(saved.timer);
+  saved.timer = null;
+  if (saved.dirty) saveSummariesNow();
+}
+
+/** Whether the saved rows stand in now: a copy was loaded and no full build has finished since the start. */
+export function savedListingStands(): boolean {
+  return !saved.verified && saved.paths !== null;
+}
+
+/**
+ * The rows from the saved copy (§app.session-list/saved-listing "Rows at once"), or null once a full build finished
+ * since the start or when no copy was loaded. Built by the list's own row code from each file's saved summary, with
+ * no file read or stat'ed: live, archived, renamed, grouped and attention marks are current; what comes from a
+ * chat's own text is as last saved. Callers within LIST_REUSE_MS with nothing bumped share one.
+ */
+export async function savedListing(): Promise<SessionSummary[] | null> {
+  if (saved.started) await saved.started;
+  const paths = saved.paths;
+  if (saved.verified || !paths) return null;
+  const now = Date.now();
+  const generation = listGeneration();
+  const m = saved.memo;
+  if (m && m.generation === generation && now >= m.at && now - m.at < LIST_REUSE_MS) return [...(await m.rows)];
+  const rows = opTrack("savedListing", () => savedRows(paths), (r) => r.length);
+  saved.memo = { generation, at: now, rows };
+  rows.catch(() => {
+    if (saved.memo?.rows === rows) saved.memo = null;
+  });
+  return [...(await rows)];
+}
+
+/** Listings answered from the saved copy (tests, measurement). */
+export const savedListingStats = { built: 0 };
+
+async function savedRows(paths: readonly string[]): Promise<SessionSummary[]> {
+  savedListingStats.built++;
+  const resolveWindow = await windowResolver();
+  const jobs = runningJobCounts(undefined, Date.now());
+  // A copy of another summary version: its own worker scans say who is a worker (the live ones are being read again).
+  const scans = saved.staleWorkers ?? workerSessions;
+  const workers = scans.flaggedAmong(paths);
+  const reads = rowReads((p) => workers.has(p), jobs.counts, scans);
+  const out: SessionSummary[] = [];
+  for (const p of paths) {
+    // A newer read of the file (the check under way) wins; a file deleted since the start is gone.
+    const e = cache.get(p) ?? saved.stale.get(p)?.entry;
+    if (!e) continue;
+    const row = await rowFor(withWindow(e, resolveWindow), reads);
+    if (row) out.push(await withUnreadReplies(row));
+  }
+  const packed = compressedRows();
+  if (packed.size > 0) {
+    for (let i = out.length - 1; i >= 0; i--) if (packed.has(out[i]!.path) || compressedAt(out[i]!.path)) out.splice(i, 1);
+    for (const r of packed.values()) out.push(r);
+  }
+  if (Object.keys(allMoved()).length) for (let i = 0; i < out.length; i++) out[i] = withMoved(out[i]!);
+  out.sort(byActivity);
+  return out;
+}
+
+/** Tests: forget every summary, scan, listing and the saved copy's state, as a restarted server starts (its stores
+    and the files on disk stay). */
+export function restartListForTest(): void {
+  entries.clear();
+  idIndex = null;
+  workerSessions.entries.clear();
+  reading.clear();
+  lastRows = new Map();
+  lastMark = null;
+  listing = null;
+  lastListed = null;
+  tracker.all = true;
+  tracker.files = null;
+  tracker.dirty.clear();
+  resetSavedListingForTest();
+}
+
+/** Tests: forget the saved copy's state, as a fresh process would start. */
+export function resetSavedListingForTest(): void {
+  if (saved.timer) clearInterval(saved.timer);
+  if (saved.soon) clearTimeout(saved.soon);
+  Object.assign(saved, { enabled: false, started: null, paths: null, staleVersion: 0, staleWorkers: null, verified: false, dirty: false, removed: false, soon: null, timer: null, memo: null });
+  saved.stale.clear();
 }
 
 const movedRows = new WeakMap<SessionSummary, SessionSummary>();
@@ -2248,6 +2321,7 @@ export async function archiveSession(path: string, archived: boolean): Promise<A
         removeSharedFolder(s.id);
         sessionArchived(s.id);
         await deletedChat(s.id, s.workerSession);
+        flushSavedRemovals();
         return { ok: true, summary: { ...s, archived: true, deleted: true } };
       }
     }
@@ -2301,6 +2375,7 @@ async function deletedChat(id: string, worker: boolean | undefined, keepUntil?: 
   forgetHome(id);
   forgetHomeRecords(id);
   emitChatNews({ name: "chat.removed", chat: id, home });
+  flushSavedRemovals();
 }
 
 // A full build also picks up homes this server did not make (server/chat-homes/records.ts).
@@ -2473,6 +2548,8 @@ export async function cleanupSessions(req: CleanupRequest, opts: { queueChats?: 
     // A project's coding session is empty until the operator's first message (New Coding Session):
     // its build statechart names it, so it is never swept as a husk.
     if (req.mode === "husks" && (codingIds ??= projectCodingIds()).has(idOf(path))) continue;
+    // So is a Setup chat that opened quietly (a carry-on chat is no build): it waits for the user's first message.
+    if (req.mode === "husks" && (await isSetupChat(path))) continue;
     // Overseer files (current and history) are never swept by age or as husks: a fresh Overseer
     // is a husk by definition, and its history is pruned by /clear itself (paths mode).
     if (req.mode !== "paths" && (await summarize(path))?.overseer) continue;
@@ -2573,6 +2650,8 @@ export async function cleanupSessions(req: CleanupRequest, opts: { queueChats?: 
     }
   }
   dropGroupAssignments(forgotten);
+  // What this Clean Up deleted leaves the saved copy on disk now, not at the minute's save.
+  flushSavedRemovals();
   if (compress)
     return {
       deletedCount: 0,

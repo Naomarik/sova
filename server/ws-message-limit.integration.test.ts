@@ -38,9 +38,6 @@ function sessionFile(sessionsDir: string, name: string): string {
   return file;
 }
 
-/** How Bun's shim server ends a socket whose message passes its own 16 MiB ceiling (no close frame). */
-const BUN_CEILING_CLOSE = 1006;
-
 const opened = (ws: WebSocket) => new Promise<void>((resolve, reject) => ws.once("open", () => resolve()).once("error", reject));
 const closed = (ws: WebSocket) => new Promise<number>((resolve) => ws.once("close", (code: number) => resolve(code)));
 
@@ -81,13 +78,11 @@ describe("the main listener (a hermetic server)", () => {
     await s?.stop();
   });
 
-  test("/ws/chat: a message of exactly the cap is read; one byte over ends the socket (1009, or 1006 at Bun's own ceiling)", async () => {
+  test("/ws/chat: a message of exactly the cap is read; one byte over ends the socket with 1009", async () => {
     const chat = `${ws}/ws/chat?path=${encodeURIComponent(path)}`;
     assert.equal(await afterSending(chat, frameOf(CHAT_FRAME_MAX_BYTES), auth()), "read");
-    // Bun's shim server drops anything over 16 MiB itself, before JS sees it, with 1006 (docs/bun-quirks.md
-    // ws-max-payload), which is why the cap is 16 MiB; on Node our cap closes it with 1009.
     const over = await afterSending(chat, frameOf(CHAT_FRAME_MAX_BYTES + 1), auth());
-    assert.ok(over === MESSAGE_TOO_BIG || over === BUN_CEILING_CLOSE, `closed ${over}`);
+    assert.equal(over, MESSAGE_TOO_BIG);
     // The server is fine after it: the next socket reads a message at the cap.
     assert.equal(await afterSending(chat, frameOf(CHAT_FRAME_MAX_BYTES), auth()), "read");
   });

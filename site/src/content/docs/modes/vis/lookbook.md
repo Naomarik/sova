@@ -131,6 +131,18 @@ again. While a page using these images is being written, their spots show a plai
 real images appear when the page is finished. Start waits while a link's images are still being
 captured or described.
 
+At Start, every designer whose model reads pictures gets the same pictures: every image the brief
+keeps, screenshots and the screen the Creative Director found first, then your own images, then a
+link's. There is no limit on how many. Each comes numbered, with its name, what it is for and the
+Creative Director's words on it. Only when they would be too large for one message do the last ones
+go as words alone, and the designer is told which. A design on a model marked "text only" gets the
+words. A line under the images says, before Start, how many pictures each designer gets, how many go
+as words alone, and how many designers read no pictures. Each picture adds to the estimate.
+
+A picture you paste after Start goes to the designs you name ("use this photo in B's hero"), never
+to all of them, and reaches each one after what it is doing now. The Creative Director's chat says
+which pictures went to which design, at Start and in each message.
+
 ### Screenshots
 
 A screenshot you paste into your chat or the Creative Director's box joins the Lookbook's
@@ -142,13 +154,14 @@ Editing only the feel keeps the measured colours.
 
 Each ticked screenshot needs a choice before Start:
 
-- **Rebuild This Screen**: designers whose model reads pictures get the screenshot attached. A
-  design gets at most 4 reference pictures, and Rebuild screenshots take those first (past 4, the
-  rest go as words only).
-- **Just Its Feel**: no designer gets the picture.
+- **Rebuild This Screen**: it is the screen being redesigned. Designers keep its content and
+  purpose and give it their own design.
+- **Just Its Feel**: designers take its look, as the Creative Director's words on it say (from what
+  you asked), never its layout unless those words say so.
 
-Either way, every designer gets the screenshot's words and colours, and words-only designers are
-told that's all they get. Untick a screenshot and no designer gets it. A screenshot is never put
+Either way, every designer gets the screenshot's words and colours, designers whose model reads
+pictures get the picture too, and words-only designers are told that's all they get. A link on Just
+Its Feel still reaches designers as words only. Untick a screenshot and no designer gets it. A screenshot is never put
 in the page as an image.
 
 ## Start

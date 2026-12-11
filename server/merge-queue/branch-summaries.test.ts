@@ -255,6 +255,16 @@ test("the facts from git: messages newest first with bodies, parts with +/− (b
   assert.deepEqual(f.files.find((x) => x.path === "a.txt"), { path: "a.txt", added: 1, removed: 0 });
   assert.deepEqual(f.files.find((x) => x.path === "b.bin"), { path: "b.bin", added: null, removed: null });
   assert.ok(!readFileSync(join(repo, "a.txt"), "utf8").includes("x"));
+  // The same commits again (a retry of a summary whose model failed): the facts are kept, no Git runs.
+  let spawned = 0;
+  const counting: typeof realGit = (args, cwd, o) => (spawned++, realGit(args, cwd, o));
+  const again = await readBranchFacts(counting, repo, { branch: "feat/x-renamed", commit: head, target: "main", targetHead: base });
+  assert.equal(spawned, 0, "a commit pair read once is never read again");
+  assert.deepEqual({ ...again, branch: f.branch, target: f.target }, f);
+  assert.deepEqual([again?.branch, again?.target], ["feat/x-renamed", "main"], "the names are the asker's");
+  // Another target head is another pair: read.
+  await readBranchFacts(counting, repo, { branch: "feat/x", commit: head, target: "master", targetHead: head });
+  assert.ok(spawned > 0);
 });
 
 test("a branch past 200 commits: the ask says how many were left out, from git's real count", async () => {

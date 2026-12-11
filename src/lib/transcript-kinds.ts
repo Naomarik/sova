@@ -32,6 +32,7 @@ import type { TranscriptItem } from "../../shared/protocol";
 import { rowFacts } from "../../shared/wire-v1";
 import { isBriefText } from "../../shared/senders";
 import { parseRunMessage } from "../../shared/playbook-run";
+import { parseSetupStart } from "../../shared/setup-start";
 import { cardRowRun } from "./playbook-card";
 import { normalizeOfferDetails, OFFER_TOOL } from "../../shared/session-offers";
 import { CARD_TOOL, normalizeCardDetails as normalizeRaisedCard, type CardInfo } from "../../shared/transcript-cards";
@@ -157,7 +158,7 @@ export interface LiveForm {
 }
 
 /** The views drawn in the page (components/TranscriptKind.tsx `PAGE_VIEWS`), by name. */
-export type PageView = "wake" | "topic" | "compaction" | "info" | "shell" | "worktree-merge" | "settings" | "offer" | "show-changes" | "tour" | "design" | "owner-request" | "transport-agent" | "handoff-run" | "mcp-note" | "approval-pending" | "overseer-answer" | "profile-mark" | "lookbook-item" | "lookbook" | "brief" | "playbook-run" | "playbook-card" | "explain" | "team-report" | "report" | "baton" | "user" | "assistant-text" | "thinking" | "tool-result" | "tool" | "align-report" | "align";
+export type PageView = "wake" | "topic" | "compaction" | "info" | "shell" | "worktree-merge" | "settings" | "offer" | "show-changes" | "tour" | "design" | "owner-request" | "transport-agent" | "handoff-run" | "mcp-note" | "approval-pending" | "overseer-answer" | "profile-mark" | "lookbook-item" | "lookbook" | "setup-start" | "brief" | "playbook-run" | "playbook-card" | "explain" | "team-report" | "report" | "baton" | "user" | "assistant-text" | "thinking" | "tool-result" | "tool" | "align-report" | "align";
 
 /**
  * A kind's view: one of Sova's page views by name (drawn at once, as before, in the page's own
@@ -240,6 +241,16 @@ export const TRANSCRIPT_KINDS: readonly TranscriptKind[] = [
   // A Lookbook helper's message, as the server read it: before the brief and yours, which would draw its raw text.
   kind({ id: "lookbook-item", match: (it) => lookbookItemOf(it), estimate: () => "40px", host: "page", placement: "anchored", view: { page: "lookbook-item" } }),
   kind({ id: "lookbook", match: (it) => it.kind === "user" && it.lookbook, host: "page", placement: "anchored", view: { page: "lookbook" } }),
+  // How a Setup chat opened: its hidden note, or an older chat's whole first message, as one folded line
+  // (§app.project-setup/chat). Before the brief and yours, which would draw its raw text.
+  kind({
+    id: "setup-start",
+    match: (it) => (it.kind === "info" || it.kind === "user") && parseSetupStart(it.text),
+    estimate: () => "40px",
+    host: "page",
+    placement: "anchored",
+    view: { page: "setup-start" },
+  }),
   kind({
     id: "brief",
     match: (it) => it.kind === "user" && isBriefText(it.text),

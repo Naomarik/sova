@@ -2,7 +2,6 @@ import { AutomationsShelf } from "./AutomationsShelf";
 import { ChatsFolderMissing } from "./ChatsFolderSetting";
 import { chatsFolderInfo, folderMissing } from "../lib/chats-folder";
 import type { ArchiveMutation } from "../lib/optimistic-archive";
-import { profileIconName } from "../lib/profiles";
 import { builtOnceOpen } from "../lib/built-once";
 import { projectSummaryKey, remember } from "../lib/page-cache";
 import { createEffect, createMemo, createResource, createSignal, For, type JSX, Match, on, onCleanup, onMount, Show, Switch, useContext } from "solid-js";
@@ -65,8 +64,12 @@ import {
 import { announce, hasLocalDraft, home, localRunning, localWorking, toast } from "../lib/ui-state";
 import { rowContext } from "../lib/row-context";
 import { showsDraftMark } from "../lib/draft-mark";
-import { overlaid, rowLeadMark, rowNeedsYou, SIGNAL_CLASS, SIGNAL_ICON, signalTooltip, signalWords, stalledPaths, tagSearchText, turnErrorTitle } from "../lib/signals";
-import { rowBranchStatus } from "../lib/branch-status";
+import { defaultListingOf, ensureDefaultProfile, rowProfileOf, rowProfileTitle } from "../lib/row-profile";
+import { RowCardScope, useRowTip } from "../lib/row-card-scope";
+import { rowHoverCard } from "../lib/row-hover-card";
+import { registerRowCard, RowHoverCard, type RowCardRead } from "./RowHoverCard";
+import { overlaid, rowActivity, rowLead, SIGNAL_CLASS, SIGNAL_ICON, signalTooltip, signalWords, stalledPaths, tagSearchText, turnErrorTitle } from "../lib/signals";
+import { rowBranchMarks, type RowBranchMarks } from "../lib/branch-status";
 import { ROW_BUILT_INS, RowPlaceContext, useRowAdditions } from "../lib/row-place";
 import { RowPlaceView } from "./RowPlace";
 import { OwnerMark, PersonMenu } from "./ListPlace";
@@ -76,6 +79,8 @@ import { inLocalProjectsRegion, projectBlocks, projectOpenCount, PROJECTS_KEY } 
 import { projectHref, projectSessionHref, PROJECTS_HREF } from "../lib/projects-route";
 import { hasOverseerRows, overseerMenu, overseerMenuDot, overseerMenuLabel, rowEnd, rowLabel } from "../lib/overseer-menu";
 import { llmInflight, marksOverlay, openSessionFeed } from "../lib/session-feed";
+import { stillLoadingDetail, type ListError } from "../lib/list-reads";
+import { needArchivedRows } from "../lib/archived-rows";
 import { reuseUnchanged } from "../lib/summary-diff";
 import { FOLDERS_KEY, readKey, removeKey, writeKey } from "../lib/storage-keys";
 import { monogram, setSpine, spine } from "../lib/spine";
@@ -105,7 +110,7 @@ import { providerWait, watchProviderWaits } from "../lib/provider-waiting";
 import { waitingSentence } from "../../shared/provider-limits";
 import { ActionMenu } from "./ActionMenu";
 import { ArchiveCleanup } from "./ArchiveCleanup";
-import { ContextRing } from "./ContextRing";
+import { SessionSigil } from "./WaitingGlyph";
 import { CancelHeldButton } from "./HeldAct";
 import { NeedsYouChatRow } from "./PlaybookReview";
 import { waitingWords } from "../lib/working-hours";
@@ -120,26 +125,23 @@ import { RemoteGroupDot } from "./RemoteStatus";
 import { Banner, Icon, trapFocus } from "./ui";
 import { showSummaries } from "../lib/summary-line";
 import {
-  downPeerIds,
-  effectiveHostFilter,
-  HOST_FILTER_KEY,
+  activeHostFilter,
+  chooseHostFilter,
   hostFilterShown,
   hostLabel,
   hostOf,
-  listedWhileDown,
+  listedSessions,
   meshPeers,
   passesHostFilter,
-  peerInfo,
-  peerUnavailable,
-  readingOf,
   SELF_FILTER,
   sessionHrefOn,
   sessionsHiddenBy,
 } from "../lib/mesh";
 import { MeshHostMenu } from "./MeshHostMenu";
+import { HostMark, hostClause, rowHostOf } from "./HostMark";
 import { LandingBarRow, LandingSpineButton, LandingStrip } from "./LandingBar";
 import { useLandingBar } from "../lib/landing-bar-store";
-import { connectedCount, hostFilterAsk, rowHostState } from "../lib/mesh-details";
+import { connectedCount, hostFilterAsk } from "../lib/mesh-details";
 import { openMonitor } from "../lib/monitor-nav";
 import { settingsAttention, updateAvailable } from "../lib/updates";
 import { GUIDE_LINE, collapseFromLine } from "../lib/guide-line";
@@ -204,44 +206,6 @@ async function applyDrop(from: DragInfo, groupId: string | null): Promise<boolea
 /** A session's link: `#/s/<path>`, or `#/p/<host>/s/<path>` for one that lives on a peer. */
 export const sessionHref = (path: string) => sessionHrefOn(hostOf(path), path);
 
-/** A peer row's host state: the host menu's word and tone, or null for a peer that can be used. */
-const rowHostOf = (host: string) => {
-  const reading = readingOf(host);
-  return reading ? rowHostState(reading) : null;
-};
-
-/**
- * A peer's session carries its host's name beside the time; a host that can't be used names its
- * state in a word too. A session on this host carries nothing, exactly as before the mesh.
- */
-function HostMark(props: { host: string }) {
-  const peer = () => peerInfo(props.host);
-  const why = () => (peer() ? peerUnavailable(peer()!) : null);
-  const state = () => rowHostOf(props.host);
-  return (
-    <span
-      class="session-host"
-      classList={{ "session-host-warn": state()?.tone === "warn", "session-host-error": state()?.tone === "error" }}
-      title={why() ?? `On ${hostLabel(props.host)}`}
-      data-testid={readingOf(props.host) ? "session-row-host" : undefined}
-      data-host-state={readingOf(props.host) ?? undefined}
-    >
-      <Show when={state()}>
-        <span class="chip-dot" />
-      </Show>
-      <span class="session-host-name">{hostLabel(props.host)}</span>
-      <Show when={state()}>{(s) => <span class="session-host-word">{s().word}</span>}</Show>
-    </span>
-  );
-}
-
-/** The host clause of a peer row's accessible name: the same word as its mark. */
-const hostClause = (host: string) => {
-  const state = rowHostOf(host);
-  if (!state) return `, on ${hostLabel(host)}`;
-  return `, on ${hostLabel(host)}, ${state.word === "down" ? "which can't be reached" : state.word}`;
-};
-
 /** "3 subagents working now" / "1 subagent working now" — rail title, toast and hidden row text. */
 const workingNow = (n: number) => `${n} ${n === 1 ? "subagent" : "subagents"} working now`;
 
@@ -284,10 +248,22 @@ function OverseerEye(props: { session: SessionSummary; project: string; selected
   );
 }
 
+/** "3 open questions": the sigil's number, in the row's name. */
+const questionsWords = (n: number) => `${n} open ${n === 1 ? "question" : "questions"}`;
+
+/** "3 worktrees: 1 branch needs a fix, 1 branch queued. 8 branches landed. ", in the row's name: the open worktrees
+    and their marks, then the landed ones as a sentence of their own (they aren't among the open count). */
+const worktreeWords = (b: RowBranchMarks) => {
+  const open = b.marks.filter((m) => m.kind !== "landed");
+  const landed = b.marks.find((m) => m.kind === "landed");
+  const head = b.open > 0 ? (open.length ? `${b.words}: ${open.map((m) => m.words).join(", ")}. ` : `${b.words}. `) : "";
+  return `${head}${landed ? `${landed.words}. ` : ""}`;
+};
+
 /**
- * One session row: a wordless status rail on the left, then the link itself. The rail buttons are
- * out of the tab order on purpose (a long list must not add two tab stops per row), so the link
- * keeps the same state in its accessible name that the old right-hand chips exposed.
+ * One session row (design G), one link and one keyboard stop: line 1 a lead mark and the title, line 2 the summary,
+ * line 3 the facts, led by the time (with the summary off, the facts are line 2); on the right only the sigil.
+ * Every mark is wordless and aria-hidden, so the link says each one in its accessible name.
  */
 export function SessionRow(props: {
   session: SessionSummary;
@@ -298,6 +274,10 @@ export function SessionRow(props: {
   detail?: { text: string; title: string } | null;
 }) {
   const s = () => props.session;
+  /** In the sidebar's list, with Session details on hover on, the details card says what the row's small tooltips
+      would (components/RowHoverCard.tsx): they give way to it. */
+  const tip = useRowTip();
+  const inCardList = useContext(RowCardScope);
   /** Its owner mark (lib/list-place): the slot exists only under the pane's owner context, which is
       there only while an extension declares people. Without it nothing is made: no computation. */
   const owners = useContext(OwnerContext);
@@ -319,14 +299,40 @@ export function SessionRow(props: {
     const w = providerWait(s().id);
     return w ? waitingSentence(w) : "pi is replying in this session";
   };
-  /** Line 1's "needs you" mark (src/lib/signals.ts): the server's kinds, never on the open or a running session. */
-  const needsYou = createMemo(() => rowNeedsYou(s(), { selected: props.selected, busy: isBusy(), stalled: stalled().has(s().path) }));
-  /** Line 1's leading state mark (src/lib/signals.ts): the turn-error mark, else the unread dot. */
-  const leadMark = () => rowLeadMark(s(), props.selected);
-  /** Line 3's branch status, after the time: the headline its chat's composer status row says, as a mark and a number. */
-  const branchStatus = createMemo(() => rowBranchStatus(s()));
   const tuiTitle = () => `Open in a TUI · pid ${s().live!.pid} · ${s().live!.status}`;
   const working = () => sessionWorking(s());
+  /** Line 1's ONE lead mark (src/lib/signals.ts rowLead): failed, TUI, needs you, unread. */
+  const lead = createMemo(() => rowLead(s(), { selected: props.selected, busy: isBusy(), stalled: stalled().has(s().path) }));
+  /** The left column: the replying dot, the subagents' number, or the dot over the number (src/lib/signals.ts rowActivity). */
+  const activity = createMemo(() => rowActivity(isBusy(), working()));
+  const leadError = () => {
+    const l = lead();
+    return l?.kind === "error" ? l.error : undefined;
+  };
+  const leadNeeds = () => {
+    const l = lead();
+    return l?.kind === "needs" ? l.mark : undefined;
+  };
+  /** New activity since you last had it open: the title is bolder, whichever lead mark shows. */
+  const unread = () => !!s().unread && s().path !== props.selected;
+  /** The sigil's count (the composer's rule, the server's `alignOpen`): never hidden on the open row or while it replies. */
+  const alignOpen = () => s().alignOpen;
+  /** Line 3's worktrees: the count and a mark per branch state (src/lib/branch-status.ts). */
+  const branches = createMemo(() => rowBranchMarks(s()));
+  const jobRunning = () => !s().chat && (s().jobsRunning ?? 0) > 0;
+  /** The profile the chat started on, named only when it isn't its host's default, and only once that default is
+      known (lib/row-profile); a peer's row by its own host's default. */
+  createEffect(() => {
+    if (s().profile) ensureDefaultProfile(hostOf(s().path));
+  });
+  const profile = createMemo(() => rowProfileOf(s().profile, hostOf(s().path)));
+  /** What line 2 holds: the reason, the draft, the summary, or line 3's facts moved up. */
+  const line2 = (): "detail" | "draft" | "summary" | "meta" => {
+    if (props.detail) return "detail";
+    if (s().draftPreview) return "draft";
+    if (showSummaries() && summaryText()) return "summary";
+    return "meta";
+  };
   /**
    * Press-and-hold — a mouse button held down, a thumb held on the row — lifts the row; letting go
    * in place does nothing for a mouse, and opens the row's menu for a finger or a pen. A lifted row that moves, or a mouse press that moves 6px, is a drag: it
@@ -424,6 +430,27 @@ export function SessionRow(props: {
   };
   onMount(() => shell?.addEventListener("touchmove", holdStill, { passive: false }));
   onCleanup(() => shell?.removeEventListener("touchmove", holdStill));
+  /** What the details card reads: the session, and this row's own readings of it. */
+  const cardRead: RowCardRead = () => {
+    const h = hostOf(s().path);
+    const hs = h ? rowHostOf(h) : null;
+    return {
+      session: s(),
+      now: props.now,
+      selected: props.selected,
+      busy: isBusy(),
+      wait: isBusy() && providerWait(s().id) ? busyWords() : null,
+      working: working(),
+      stalled: stalled().has(s().path),
+      draft: showsDraftMark(s(), hasLocalDraft(s().path)),
+      context: rowContext(s()),
+      defaultListing: defaultListingOf(h),
+      host: h ? `${hostLabel(h)}${hs ? `, ${hs.word}` : ""}` : null,
+    };
+  };
+  onMount(() => {
+    if (inCardList && shell) registerRowCard(shell, cardRead);
+  });
   /** The rail's own controls (the state pills) are pressed, not held. */
   const onOwnControl = (e: PointerEvent) => e.target instanceof Element && !!e.target.closest("button, input, label");
 
@@ -460,52 +487,10 @@ export function SessionRow(props: {
       // ended the press, so this changes nothing for it.
       onLostPointerCapture={() => press.phase() !== "idle" && cancelPress()}
     >
-      <div class="session-rail">
-        {/* At most one state: live wins over busy. TUI is a static word; Busy is a pulsing dot. */}
-        <Show when={s().live}>
-          <button
-            type="button"
-            tabindex="-1"
-            class="session-rail-item session-rail-state session-rail-tui chip chip-accent"
-            aria-label={`Open in a TUI. Pid ${s().live!.pid}, status ${s().live!.status}.`}
-            title={tuiTitle()}
-            onClick={() => toast(tuiTitle())}
-          >
-            TUI
-          </button>
-        </Show>
-        <Show when={isBusy()}>
-          <button
-            type="button"
-            tabindex="-1"
-            class="session-rail-item session-rail-state chip chip-info chip-live"
-            aria-label={busyWords()}
-            title={busyWords()}
-            onClick={() => toast(busyWords())}
-          >
-            <span class="session-rail-dot" />
-          </button>
-        </Show>
-        <Show when={working()}>
-          {(n) => (
-            <button
-              type="button"
-              tabindex="-1"
-              class="session-rail-item session-rail-count"
-              // One moving thing per row: the figure only pulses when Busy isn't already pulsing.
-              classList={{ "session-rail-count-live": !isBusy() }}
-              aria-label={workingNow(n())}
-              title={workingNow(n())}
-              onClick={() => toast(workingNow(n()))}
-            >
-              <span class="text-num">{n()}</span>
-            </button>
-          )}
-        </Show>
-      </div>
       <a
         ref={link}
         class="list-row list-row-interactive session-row"
+        classList={{ "session-row-unread": unread() }}
         href={sessionHref(s().path)}
         draggable={false}
         aria-current={props.selected === s().path ? "page" : undefined}
@@ -514,185 +499,210 @@ export function SessionRow(props: {
           if (press.suppressed() || dragSuppressesClick(s().path)) e.preventDefault();
         }}
       >
+        {/* The left column, drawn only while the chat replies or its subagents work: the pulsing dot, the number of
+            subagents working, or the dot over the number, centred in the row's height. aria-hidden: the row's name
+            says both ("replying" before the time, the clauses below); each keeps its words on hover. */}
+        <Show when={activity()}>
+          {(a) => (
+            <span class="session-activity" aria-hidden="true">
+              <Show when={a().dot}>
+                <span class="session-activity-dot" title={tip(busyWords())}>
+                  <span class="session-rail-dot" />
+                </span>
+              </Show>
+              <Show when={a().count}>
+                {(c) => (
+                  <span class="session-activity-count text-num" classList={{ "session-activity-pulse": a().pulse === "count", "session-activity-count-wide": c().length > 2 }} title={tip(workingNow(working()))}>
+                    {c()}
+                  </span>
+                )}
+              </Show>
+            </span>
+          )}
+        </Show>
         <div class="list-main">
-          {/* An unsent draft in any session that has been sent in: a pencil before the title, so
-              it's found again without opening every row. Line 1, not the rail — the rail is the
-              session's state, and a draft is the user's own, not the session's. The pencil is
-              decorative; the hidden word puts "Draft" in the row's accessible name. */}
-          <p class="list-title" classList={{ "list-title-muted": s().title === "Untitled" }} title={s().title}>
-            {/* One leading state mark, since you last had it open (the server's seen store): the last
-                turn stopped with an error, else something happened here. The open session never
-                shows either: you are looking at it. The words are for AT. */}
+          <p class="list-title" classList={{ "list-title-muted": s().title === "Untitled" }} title={tip(s().title)}>
+            {/* ONE lead mark before the title, the first that holds (lib/signals rowLead): the last turn failed, open in
+                a TUI, what it needs from you, new activity. Each is a shape of its own, aria-hidden; its words ride the
+                row's name (the hidden text, or the clauses below). */}
             <Switch>
-              <Match when={leadMark() === "error" && s().turnError}>
+              <Match when={leadError()}>
                 {(e) => (
                   <>
-                    <span class="session-signal-wrap" title={turnErrorTitle(e())}>
+                    <span class="session-lead" title={tip(turnErrorTitle(e()))}>
                       <Icon name="alert-circle" small class="session-turn-error" />
                     </span>
                     <span class="visually-hidden">Turn failed. </span>
                   </>
                 )}
               </Match>
-              <Match when={leadMark() === "unread"}>
-                <span class="session-unread" aria-hidden="true" />
+              <Match when={lead()?.kind === "tui"}>
+                {/* The word is drawn by the stylesheet, so the title's own text stays the title. */}
+                <span class="session-lead session-lead-tui" title={tip(tuiTitle())} aria-hidden="true" />
+              </Match>
+              <Match when={leadNeeds()}>
+                {(m) => (
+                  <>
+                    <span class="session-lead session-signal-wrap" title={tip(signalTooltip(m()))}>
+                      <Icon name={SIGNAL_ICON[m().kind]} small class={SIGNAL_CLASS[m().kind]} />
+                    </span>
+                    <span class="visually-hidden">{signalWords(m())}</span>
+                  </>
+                )}
+              </Match>
+              <Match when={lead()?.kind === "unread"}>
+                <span class="session-lead session-unread" aria-hidden="true" />
                 <span class="visually-hidden">New activity. </span>
               </Match>
             </Switch>
-            {/* What the session waits on you for: its open alignment questions (a count, until they are
-                answered), else what the last finished turn says (Settings → Decisions, gone once you've
-                seen the session). One mark, the most urgent kind, its shape and word per kind. */}
-            <Show when={needsYou()}>
-              {(m) => (
-                <>
-                  <span class="session-signal-wrap" title={signalTooltip(m())}>
-                    {/* Open questions show as the accent count alone; its color is the mark. */}
-                    <Show
-                      when={m().kind === "questions" && m().align}
-                      fallback={<Icon name={SIGNAL_ICON[m().kind]} small class={SIGNAL_CLASS[m().kind]} />}
-                    >
-                      {(a) => (
-                        <span class="session-signal-count text-num" aria-hidden="true">
-                          {a().openQuestions}
-                        </span>
-                      )}
-                    </Show>
-                  </span>
-                  <span class="visually-hidden">{signalWords(m())}</span>
-                </>
-              )}
+            {/* Unread under another lead mark: the bolder title says it, so the name says it too (a failed turn
+                is new activity already). */}
+            <Show when={unread() && lead()?.kind !== "unread" && lead()?.kind !== "error"}>
+              <span class="visually-hidden">New activity. </span>
             </Show>
+            {/* An unsent draft in any session that has been sent in: a pencil before the title, so it's found again
+                without opening every row. The pencil is decorative; the hidden word puts "Draft" in the row's name. */}
             <Show when={showsDraftMark(s(), hasLocalDraft(s().path))}>
               <Icon name="pencil" small class="list-title-draft" />
               <span class="visually-hidden">Draft. </span>
-            </Show>
-            {/* Its profile (§chat.profiles/after-first-message): the icon, the label as its title. */}
-            <Show when={s().profile}>
-              {(p) => (
-                <>
-                  <span class="session-profile-badge" title={`Profile: ${p().label}`}>
-                    <Icon name={profileIconName(p().icon)} small />
-                  </span>
-                  <span class="visually-hidden">Profile {p().label}. </span>
-                </>
-              )}
             </Show>
             {s().title}
             {/* A baton session (§app/baton): who holds the baton now. */}
             <Show when={s().baton?.holder}>{(h) => <span class="session-baton-holder"> · {h()}</span>}</Show>
           </p>
-          {/* A never-sent session kept in the list by its stored draft: line 2 says so, in the place
-              a summary would take, so the row is as tall as its neighbours. The pencil is
-              decorative; the hidden word is what the row's accessible name says. */}
-          {/* In Needs you, line 2 is why the session is there ("2 open questions in al_3 …"), in place of the
-              draft preview or the gist: that sentence is the region's reason to exist. */}
-          <Show when={props.detail}>
-            {(d) => (
+          {/* Line 2, one of four: in Needs you and on a project's or org's row, why it is there; a never-sent
+              session's draft; the summary (Settings → General can hide it); else line 3's facts move up. */}
+          <Switch>
+            <Match when={line2() === "detail" && props.detail}>
+              {(d) => (
+                <div class="list-line list-summary-row">
+                  <p class="list-summary" title={d().title}>
+                    {d().text}
+                  </p>
+                </div>
+              )}
+            </Match>
+            <Match when={line2() === "draft" && s().draftPreview}>
+              {(preview) => (
+                <div class="list-line list-summary-row">
+                  <Icon name="pencil" small />
+                  <p class="list-summary" title={tip(`Draft: ${preview()}`)}>
+                    <span class="visually-hidden">Draft: </span>
+                    {preview()}
+                  </p>
+                </div>
+              )}
+            </Match>
+            <Match when={line2() === "summary"}>
+              {/* What the session is FOR (the outline's gist), the now line only as a fallback; the tooltip has both. */}
               <div class="list-line list-summary-row">
-                <p class="list-summary" title={d().title}>
-                  {d().text}
+                <p class="list-summary" title={tip(summaryTitle())}>
+                  {summaryText()}
                 </p>
               </div>
-            )}
-          </Show>
-          <Show when={!props.detail && s().draftPreview}>
-            {(preview) => (
-              <div class="list-line list-summary-row">
-                <Icon name="pencil" small />
-                <p class="list-summary" title={`Draft: ${preview()}`}>
-                  <span class="visually-hidden">Draft: </span>
-                  {preview()}
-                </p>
-              </div>
-            )}
-          </Show>
-          {/* The summary row says what the session is FOR (the outline's gist), not what the agent
-              just did: the row truncates after a few words, and "Committed dc63576…" tells a reader
-              nothing about which session this is. Older snapshots carry no gist — those still show
-              the "now" line rather than nothing, and the tooltip always has both. */}
-          {/* Settings → General can hide it; the topic count goes with it, the draft preview above stays. */}
-          <Show when={!props.detail && showSummaries() && !s().draftPreview && summaryText()}>
-            <div class="list-line list-summary-row">
-              <p class="list-summary" title={summaryTitle()}>{summaryText()}</p>
-              <Show when={s().outlineTopics}>
-                {(n) => (
-                  <Show when={n() > 0}>
-                    <span class="session-topics text-num" title={`${n()} topics in this session`}>{n()}</span>
-                  </Show>
-                )}
-              </Show>
-            </div>
-          </Show>
+            </Match>
+          </Switch>
+          {/* Line 3's facts, led by the time, so every row has them: on line 3 under a line 2, else on line 2
+              themselves. */}
           <div class="list-line list-meta-row">
             {/* Its owner (the list place): any host's row, by the label key this computer's declaration names. */}
             {ownerSlot}
             <Show when={hostOf(s().path)}>{(h) => <HostMark host={h()} />}</Show>
             <Show when={mark()}>
-              {(m) => (
-                <span
-                  class="text-muted"
-                  style={{ display: "inline-flex", "align-items": "center", gap: "3px", flex: "none" }}
-                  title={markTitle()}
-                >
-                  {/* One dot: this runs on another host. Never a pulse, never the rail — the live
-                      dot's home is the pill. */}
-                  <span class="chip-dot" style={{ width: "6px", height: "6px" }} />
-                </span>
-              )}
+              {/* One dot: this runs on another host. Never a pulse. */}
+              <span class="session-remote-dot" title={tip(markTitle())}>
+                <span class="chip-dot" />
+              </span>
             </Show>
             <p class="list-meta">
-              {relativeTime(s().lastActiveAt, props.now)}
-              {/* §app.session-list/archive-compression: kept for the record, never opened. */}
-              <Show when={s().compressed}>{" · Compressed"}</Show>
-              {/* §app.transport/moved-row: it runs on the other device now. */}
-              <Show when={s().moved}>{(m) => ` · Moved to ${m().to}`}</Show>
-              {/* A shut-down chat whose background job still runs (§app.background-jobs/pane): its
-                  end will wake the chat. The server sends the count only while the chat has no process. */}
-              <Show when={!s().chat && (s().jobsRunning ?? 0) > 0}>
-                {" · "}
-                <span class="session-job-running">job running</span>
-              </Show>
-              {/* The branches this session's chat tracks: the very headline its composer status row says
-                  ("1 needs a fix"), as the fact's own mark and its number, after the time, before the
-                  badge and the model (cut first when the row is narrow). The words are in the title and
-                  the row's name: the chat's words, then each branch, then what follows a merge. */}
-              <Show when={branchStatus()}>
+              {/* When it last moved, first. While it replies the time stays a time: the left column's dot is the
+                  row's one replying sign, and the name says "replying" before the time. */}
+              <span class="visually-hidden">{isBusy() ? ", replying, " : ", "}</span>
+              <span class="session-time">{relativeTime(s().lastActiveAt, props.now)}</span>
+              {/* The worktrees this session's chat tracks: the count of those that haven't landed (none when all
+                  have), then a mark per branch state with how many are in it (a count only past one worktree), each
+                  in its state's tone and told apart by shape, the landed double check last; each mark's words are
+                  its title, and all of them ride the row's name. */}
+              <Show when={branches()}>
                 {(b) => (
                   <>
                     {" · "}
-                    <span class={`session-branch-status session-branch-status-${b().tone} session-branch-status-${b().kind}`} title={b().lines.join("\n")}>
-                      <Icon name={b().icon} small />
-                      <span class="text-num" aria-hidden="true">
-                        {b().n}
-                      </span>
-                      <span class="visually-hidden">{b().lines.join(". ")}</span>
+                    <span class="session-worktrees" title={tip(b().lines.join("\n"))}>
+                      <Show when={b().open > 0}>
+                        <span class="session-worktrees-count" aria-hidden="true">
+                          <Icon name="branch" small />
+                          <span class="text-num">{b().open}</span>
+                        </span>
+                      </Show>
+                      <For each={b().marks}>
+                        {(m) => (
+                          <span class={`session-branch-mark session-branch-mark-${m.kind}`} title={tip(m.words)} aria-hidden="true">
+                            <Icon name={m.icon} small />
+                            <Show when={b().worktrees > 1}>
+                              <span class="text-num">{m.n}</span>
+                            </Show>
+                          </span>
+                        )}
+                      </For>
+                      <span class="visually-hidden">{worktreeWords(b())}</span>
                     </span>
                   </>
                 )}
               </Show>
-              {/* The row place (lib/row-place): its built-in, the merge-readiness badge, between the
-                  count and the model, then the chips extensions add. The topic is search-only. */}
-              <RowPlaceView session={s()} builtIns={ROW_BUILT_INS} />
-              <Show when={s().model}>
-                {" · "}
-                <span class="text-mono" title={s().model!}>
-                  {modelLabel(s().model)}
-                </span>
+              {/* The profile the chat started on, only when it isn't the default: its name, muted, cut at about 16
+                  characters; the whole name (and a project's project) on hover. */}
+              <Show when={profile()}>
+                {(p) => (
+                  <>
+                    {" · "}
+                    <span class="session-profile" title={tip(rowProfileTitle(p()))}>
+                      <span class="visually-hidden">Profile </span>
+                      <span class="session-profile-name">{p().label}</span>
+                    </span>
+                  </>
+                )}
               </Show>
+              {/* §app.session-list/archive-compression: kept for the record, never opened. */}
+              <Show when={s().compressed}>
+                {" · "}
+                Compressed
+              </Show>
+              {/* §app.transport/moved-row: it runs on the other device now. */}
+              <Show when={s().moved}>
+                {(m) => (
+                  <>
+                    {" · "}
+                    Moved to {m().to}
+                  </>
+                )}
+              </Show>
+              {/* A shut-down chat whose background job still runs (§app.background-jobs/pane): its end will wake
+                  the chat. The server sends the count only while the chat has no process. */}
+              <Show when={jobRunning()}>
+                {" · "}
+                <span class="session-job-running">job running</span>
+              </Show>
+              {/* The row place (lib/row-place): its built-in, "restart pending", then the chips
+                  extensions add. */}
+              <RowPlaceView session={s()} builtIns={ROW_BUILT_INS} />
             </p>
-            <Show when={rowContext(s())}>{(c) => <ContextRing info={c()} />}</Show>
           </div>
         </div>
-        {/* AT parity with the old chips: the rail is wordless, so the state lives in the link's name. */}
+        {/* The right side: only the sigil, centred in the row's height (an empty box of its size when there is
+            nothing to draw, so titles line up down the list). */}
+        <SessionSigil context={rowContext(s())} questions={alignOpen()?.questions ?? 0} alignments={alignOpen()?.alignments ?? 0} />
+        {/* What the row's marks say without words, in the link's name. */}
+        <Show when={(alignOpen()?.questions ?? 0) > 0}>
+          <span class="visually-hidden">, {questionsWords(alignOpen()!.questions)}</span>
+        </Show>
         <Show when={s().live}>
           <span class="visually-hidden">{TUI_CLAUSE}</span>
         </Show>
-        <Show when={isBusy()}>
-          <span class="visually-hidden">{providerWait(s().id) ? `, ${busyWords()}` : BUSY_CLAUSE}</span>
+        <Show when={isBusy() && providerWait(s().id)}>
+          <span class="visually-hidden">, {busyWords()}</span>
         </Show>
         <Show when={working()}>{(n) => <span class="visually-hidden">, {workingNow(n())}</span>}</Show>
-        {/* Remote-ness is a fact a row is picked by, so it rides the link's name — the same deal the
-            rail's state gets, and the one the topic chip and the ring deliberately don't. */}
+        {/* Remote-ness is a fact a row is picked by, so it rides the link's name, as the host does. */}
         <Show when={mark()}>{(m) => <span class="visually-hidden">{remoteMarkSuffix(m())}</span>}</Show>
         <Show when={hostOf(s().path)}>{(h) => <span class="visually-hidden">{hostClause(h())}</span>}</Show>
       </a>
@@ -1235,10 +1245,20 @@ function needsYouFocusAfter(button: HTMLElement): () => void {
 export function Sidebar(props: {
   sessions: SessionSummary[] | undefined;
   loading: boolean;
-  error: string | null;
+  /** No list yet and a read has run a while (lib/list-reads `LIST_SLOW_MS`): "Still loading…" replaces the placeholder rows. */
+  slow?: boolean;
+  /** The running read's bytes so far, for the still-loading note. */
+  loadedBytes?: number;
+  /** Archived rows the list leaves out until something needs them (lib/archived-rows); null or absent: it holds every row. */
+  archivedLeftOut?: number | null;
+  /** Why the first list didn't come (lib/list-reads `ListError`): only while no list has landed; once one has, reads that
+      fail or hang are tried again quietly and this stays null. */
+  error: ListError | null;
   selected: string | null;
   now: number;
   onRefresh(): void;
+  /** The feed socket reopened: a read just sent for the same return covers it (App's return read). */
+  onReturnRefresh?(): void;
   /** A row dropped on the drop overlay's Archive, or its Undo: moves the row now; the caller settles it. */
   onArchiveStart(path: string, archived: boolean): ArchiveMutation;
   onNew(): void;
@@ -1263,21 +1283,15 @@ export function Sidebar(props: {
   attention?: AttentionDigest;
 }) {
   const [query, setQuery] = createSignal("");
-  /** The host filter as remembered (lib/mesh.ts); what applies is `hostFilter()`, which reads All
+  /** The host filter in effect (lib/mesh.ts, one store with the Agents board), which reads All
       while its host isn't known or the filter isn't shown. A memo, so the search hits re-run only
       when the filter's value moves, not on every mesh poll that rebuilds the peer list. */
-  const [storedHostFilter, setStoredHostFilter] = createSignal(readKey(localStorage, HOST_FILTER_KEY));
-  const hostFilter = createMemo(() => effectiveHostFilter(storedHostFilter(), meshPeers(), hostFilterShown()));
+  const hostFilter = createMemo(activeHostFilter);
   /** The host the filter shows, when it keeps its sessions from this one (§mesh.peers/grants). */
   const hiddenHost = createMemo(() => {
     const h = hostFilter();
     return h && h !== SELF_FILTER && sessionsHiddenBy(h) ? h : null;
   });
-  const chooseHostFilter = (value: string | null) => {
-    setStoredHostFilter(value);
-    if (value === null) removeKey(localStorage, HOST_FILTER_KEY);
-    else writeKey(localStorage, HOST_FILTER_KEY, value);
-  };
   // "Open Through This Host" in the mesh details: the filter takes that host (a fresh ask each time).
   createEffect(on(hostFilterAsk, (ask) => ask && chooseHostFilter(ask.value), { defer: true }));
   /** The person menu (lib/list-place), only while an extension declares people: its choice as
@@ -1406,7 +1420,10 @@ export function Sidebar(props: {
   // changed (a session a TUI just started): that re-reads the list only. The attention digest (the
   // Organizations region's Needs you lists its items) is pushed whole by the same feed as it changes
   // (App), so a reply or a Get Link in another tab clears its row at once with no read of its own.
-  openSessionFeed(() => props.onRefresh());
+  openSessionFeed(
+    () => props.onRefresh(),
+    () => (props.onReturnRefresh ?? props.onRefresh)(),
+  );
   /** The one live figure the toolbar line, the foot, the phone bar and the spine all show: the
       sessions whose turn runs plus the subagents working, this host's from the Agents poll, the
       peers' from their lists, the open chat's from its socket — independent of the search and the
@@ -1439,14 +1456,13 @@ export function Sidebar(props: {
   /** Main threads only (src/lib/regions.ts): every region, search hit and count reads this. Each row
       carries the feed's marks over the list's (a peer's row keeps its own); `reuseUnchanged` keeps a
       row's object across feed messages that don't touch it, so rows update in place. A down
-      peer's rows are left out unless the host filter names it (lib/mesh.ts `listedWhileDown`). */
+      peer's rows are left out unless the host filter names it (lib/mesh.ts `listedSessions`, the
+      Agents board's rule too). */
   const all = createMemo<SessionSummary[]>((prev) => {
-    const down = downPeerIds(meshPeers());
-    const filter = hostFilter();
     return reuseUnchanged(
       // A cleared project overseer conversation is drawn nowhere: its overseer's History opens it.
-      (props.sessions ?? [])
-        .filter((s) => isMainThread(s) && !isClearedOverseer(s) && listedWhileDown(hostOf(s.path), filter, down))
+      listedSessions(props.sessions ?? [], hostFilter(), meshPeers())
+        .filter((s) => isMainThread(s) && !isClearedOverseer(s))
         .map((s) => overlaid(s, marksOverlay(), !!hostOf(s.path))),
       prev,
     );
@@ -1628,7 +1644,15 @@ export function Sidebar(props: {
    * with no hits the Archive's total is still 321 while the region itself is gone.
    */
   const showTop = () => !!props.sessions && all().length > 0 && (topHits().length > 0 || !query().trim());
-  const showArchive = () => archiveHits().length > 0;
+  /** Archived rows the list leaves out until something needs them (lib/archived-rows): this host's, so a peer's host
+      filter counts none. A search reads them, so it never counts them. */
+  const archivedLeftOut = () => {
+    const h = hostFilter();
+    return searching() || (h !== null && h !== SELF_FILTER) ? 0 : (props.archivedLeftOut ?? 0);
+  };
+  /** The Archive's count: its rows, and the archived ones not read yet. */
+  const archiveCount = () => archiveHits().length + archivedLeftOut();
+  const showArchive = () => archiveCount() > 0;
 
   // Groups: the user's own sections, above every region. They cut across regions — a
   // group can hold a TUI-live session and an archived one — so they read the whole search-hit list,
@@ -1687,6 +1711,11 @@ export function Sidebar(props: {
     setStoredOpen(open);
     writeKey(sessionStorage, ARCHIVE_KEY, open ? "1" : "0");
   };
+  // The rows the page's first read left out (lib/archived-rows) are read while a place that shows them is open:
+  // the Archive open, a search (it finds archived sessions too), the Groups region open (a group can hold archived
+  // sessions). Never before the first list lands: an empty top region forces the Archive open until then.
+  createEffect(() => needArchivedRows("sidebar", props.sessions !== undefined && (archiveOpen() || searching() || groupsRegionOpen())));
+  onCleanup(() => needArchivedRows("sidebar", false));
   // Folders: OPEN by default, like Projects; a collapse is remembered for the tab. Forced open, the stored choice left alone,
   // while a search has matches in it or it holds the open session.
   const [foldersStored, setFoldersStored] = createSignal(storedFoldersOpen(readKey(sessionStorage, FOLDERS_KEY)));
@@ -2503,8 +2532,8 @@ export function Sidebar(props: {
               <button
                 type="button"
                 class="button button-icon spine-item spine-region"
-                title={`Archive · ${sessionsWord(archiveHits().length)}`}
-                aria-label={`Archive · ${sessionsWord(archiveHits().length)}`}
+                title={`Archive · ${sessionsWord(archiveCount())}`}
+                aria-label={`Archive · ${sessionsWord(archiveCount())}`}
                 onClick={() =>
                   expandToRegion(
                     () => aside.querySelector<HTMLElement>(".sidebar-archive > summary"),
@@ -2513,7 +2542,7 @@ export function Sidebar(props: {
                 }
               >
                 <Icon name="archive" />
-                <span class="spine-count text-num">{archiveHits().length}</span>
+                <span class="spine-count text-num">{archiveCount()}</span>
               </button>
             </Show>
           </div>
@@ -2585,28 +2614,48 @@ export function Sidebar(props: {
           {/* The chats folder missing: said, never a list that only looks short (§app.chat-homes/chats-folder). */}
           <ChatsFolderMissing />
           <Show when={props.error}>
-            <div class="transcript-banner">
-              <Banner
-                tone="error"
-                title="Couldn't read your sessions."
-                body={
-                  <>
-                    Nothing in <code>~/.pi/agent/sessions</code> or your chats folder was changed. Check the server is running, then retry. <span class="text-muted">({props.error})</span>
-                  </>
-                }
-                action={
-                  <button type="button" class="button button-sm" onClick={() => props.onRefresh()}>
-                    Retry
-                  </button>
-                }
-              />
-            </div>
+            {(err) => (
+              <div class="transcript-banner">
+                <Banner
+                  tone="error"
+                  title="Couldn't read your sessions."
+                  body={
+                    <Show
+                      when={!err().timedOut}
+                      fallback={
+                        <>
+                          The server didn't answer in time. Check it's running, then retry. <span class="text-muted">({err().message})</span>
+                        </>
+                      }
+                    >
+                      Nothing in <code>~/.pi/agent/sessions</code> or your chats folder was changed. Check the server is running, then retry. <span class="text-muted">({err().message})</span>
+                    </Show>
+                  }
+                  action={
+                    <button type="button" class="button button-sm" onClick={() => props.onRefresh()}>
+                      Retry
+                    </button>
+                  }
+                />
+              </div>
+            )}
           </Show>
 
           <Show when={props.sessions === undefined && props.loading && showSkeleton()}>
-            <div class="stack-2">
-              <For each={[1, 2, 3, 4, 5, 6]}>{() => <div class="skeleton skeleton-row" />}</For>
-            </div>
+            {/* A slow link: past a few seconds the placeholder rows give way to what is happening, with its live fact. */}
+            <Show
+              when={props.slow}
+              fallback={
+                <div class="stack-2">
+                  <For each={[1, 2, 3, 4, 5, 6]}>{() => <div class="skeleton skeleton-row" />}</For>
+                </div>
+              }
+            >
+              <div class="empty sidebar-still-loading" role="status">
+                <p class="empty-title">Still loading…</p>
+                <p class="empty-body">{stillLoadingDetail(props.loadedBytes ?? 0)}</p>
+              </div>
+            </Show>
           </Show>
 
           <Show when={props.sessions && all().length === 0 && !folderMissing(chatsFolderInfo())}>
@@ -3055,7 +3104,7 @@ export function Sidebar(props: {
                 <Icon name="chevron-right" small class="icon-twist" />
                 <span>Archive</span>
                 <span class="sidebar-region-count">
-                  · {query().trim() ? `${archiveHits().length} of ${archiveTotal()}` : archiveHits().length}
+                  · {query().trim() ? `${archiveHits().length} of ${archiveTotal()}` : archiveCount()}
                 </span>
                 <NameSessionsButton section="a" rows={archiveHits()} onDone={props.onRefresh} />
               </summary>
@@ -3147,12 +3196,18 @@ export function Sidebar(props: {
         <nav ref={(el) => onCleanup(holdListScroll(el))} class="sidebar-list pane" aria-label="Session list" aria-busy={props.sessions === undefined && props.loading ? "true" : undefined}>
           {/* The rows take an owner slot only while an extension declares people (lib/list-place): the
               list is drawn again once when one appears or goes, so without one no row does any of it. */}
-          <Show when={hasDeclaration()} fallback={<ListBody />}>
-            <OwnerContext.Provider value={ownerOfRow}>
-              <ListBody />
-            </OwnerContext.Provider>
-          </Show>
+          <RowCardScope.Provider value={true}>
+            <Show when={hasDeclaration()} fallback={<ListBody />}>
+              <OwnerContext.Provider value={ownerOfRow}>
+                <ListBody />
+              </OwnerContext.Provider>
+            </Show>
+          </RowCardScope.Provider>
         </nav>
+        {/* Portalled too: the rows' details card, only while Settings → General's "Session details on hover" is on. */}
+        <Show when={rowHoverCard()}>
+          <RowHoverCard />
+        </Show>
         {/* Portalled: the full-screen overlay a dragged row opens, and its New group dialog. */}
         <DropOverlay groups={sessionGroups()} counts={groupCounts()} onDrop={onOverlayDrop} onCreate={(d, name) => void createAndMove(d, name)} />
         {/* Portalled too: a session row's own menu (right-click, or a finger's hold let go in place). */}

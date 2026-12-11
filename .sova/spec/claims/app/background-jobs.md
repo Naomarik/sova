@@ -12,7 +12,8 @@ time with their jobs running: a job holds neither. Which machines and chats this
 ## §app.background-jobs/keeping — Kept automatically
 
 - **When.** When a chat's `bash` command returns and left something running, the chat moves it out
-  of its own unit straight away, into a job unit `sova-job-<state hash>-…` in `sova-jobs.slice`, and
+  of its own unit straight away, into a job unit `sova-job-<state hash>-…` in the agents' jobs slice
+  `sova-agents-jobs.slice` (§app.load-priority/cpu-share), and
   records a job. Nobody asks for this and no server is needed. The chat and the model work as
   they did: `&`, `nohup` and `setsid` simply last now.
 - **Whatever the command's outcome.** A command that failed, timed out or was cancelled, and left
@@ -59,7 +60,8 @@ instead, which asks Sova to start the command as a job.
   at this chat's next shutdown or reload.` A `background_job` request past 5 is refused with the same
   reason and starts nothing.
 - **24 hours each.** A job still running 24 hours after it was kept or started is stopped the way
-  Stop stops it (§app.background-jobs/stopping), and its end card says it hit the time limit.
+  Stop stops it (§app.background-jobs/stopping), at that moment, and its end card says it hit the
+  time limit. One still running past the limit is asked to stop again every minute.
 
 ## §app.background-jobs/output — Where a job's output goes
 
@@ -89,8 +91,13 @@ When a job ends, Sova records it and, unless Stop ended it, sends its chat a car
   kept until it is delivered. A chat that can't be brought back gets it when it next opens.
 - **A busy chat** gets it after its current reply.
 - **A worker's reply to it** is a report to its parent (§app.chat-processes/worker-reports).
+- **At once.** On Linux, Sova hears a job's end from its unit's control group and records it, and
+  sends the card, within about 50 ms of the job's last process ending; a job it can't watch that
+  way is checked every 5 s. With no job running it does no work for jobs at all: a job that ended
+  is never read again.
 - **Late, once.** If Sova was off when the job ended, the card arrives once, with the line
-  `Late by {late} (Sova was not running).`
+  `Late by {late} (Sova was not running).` Its end is dated by the last moment Sova saw it still
+  running: Sova's clean stop, or after a crash of Sova, up to about a minute before that crash.
 - **It counts toward the limit of 30.** Each card is one wake (§chat.wake-nudges/wake-limit), so a loop
   of job, wake and new job stops and waits for you. Past the limit the job is still recorded and no
   card is sent.
@@ -110,8 +117,8 @@ When a job ends, Sova records it and, unless Stop ended it, sends its chat a car
   job: what is running, for how long, where its output goes (`No output file` when it has none),
   the worker it belongs to, if any, and a `Stop` button. A chat's workers' jobs show in this section
   too.
-- **The marker.** A chat that has shut down with a job running shows a small `job running` marker in
-  the session list (§app.session-list/content-rules). The session's summary carries the count as
+- **The marker.** A chat that has shut down with a job running shows a small `job running` marker on
+  its row's facts line in the session list (§app.session-list/content-rules "Row line 3"). The session's summary carries the count as
   `jobsRunning`, only while its chat has shut down, and counts the chat's own jobs, not its workers'.
 - **Stop needs no chat.** Stop works with the chat shut down, never starts it and sends it no wake
   (§app.background-jobs/end-card).

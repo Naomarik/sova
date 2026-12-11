@@ -18,6 +18,8 @@ fast-forwards the target to exactly the commit it tested (§app.merge-queue/land
 (§app.merge-queue/push); a project may instead open a pull request on GitHub or a merge request on
 GitLab (§app.merge-queue/requests), or only push the branch (§app.merge-queue/publish).
 Every setting the queue uses shows in Settings → Merge Queue (§app.merge-queue/settings).
+What leaves the computer is scanned for private names and secrets first, as far as the project's
+scan setting says: names and secrets, secrets only, or off (§app.merge-queue/scan-setting).
 Each branch's row says what the branch does, in a few bullets (§app.merge-queue/branch-summary).
 A branch you won't land goes, with its folder and chat and no backup, by Discard Branch… in its
 Land ▾ menu, at your click alone (§app.merge-queue/discard-branch).
@@ -26,8 +28,11 @@ A failure goes to the branch's chat only once the same check passed on the targe
 The project's folder rules, read from the branch, add the checks its changes call for, applied by
 Sova at the start of every run (§app.merge-queue/rules). Each run is planned before it starts, with a
 fingerprint of its inputs (§app.merge-queue/plan), and everything that happens to an entry or the
-queue is recorded, with when and why (§app.merge-queue/activity). One screen explains the whole
+queue is recorded, with when and why (§app.merge-queue/activity), and counted over any period
+(§app.merge-queue/history-summary). One screen explains the whole
 queue, its runs and its history, and the project's releases (§app.merge-queue/explainer).
+A project may name the files it regenerates, so a conflict only in them settles itself
+(§app.merge-queue/regenerate).
 
 A chat working the project's merge playbook, the **merge thread** (§chat.merge-queue/thread),
 helps:
@@ -37,6 +42,8 @@ helps:
 - it judges conflicts (§app.merge-queue/conflicts), in a scratch copy Sova makes for it and removes
   (§app.merge-queue/resolve-copy);
 - it explains failures, in the entry's note;
+- it checks each fix the branch's chat makes, and may put a branch whose chat found nothing to fix
+  back in line as it is (§app.merge-queue/back-in-line);
 - it hands a blocking review's report on to the branch's chat, which Sova keeps whole, one record
   per review, and sends in the reviewer's own words (§app.merge-queue/review-report,
   §app.merge-queue/send-back).
@@ -81,8 +88,9 @@ it is off, with **Turn On** (§app.merge-queue/view).
 Every repository that isn't served (one of the first three cases) merges plainly, and nothing
 refuses it. Its chats merge a branch into its main branch with git when
 the user asks or agrees, with no prompt beyond the sandbox's usual confirm, and the user's typed
-"land it" or "merge it" makes the chat merge the branch into the main branch itself, spec drafts
-made official in the same step (§chat.worktrees/tool). For it Sova makes no queue record, go-ahead,
+"land it" or "merge it" makes the chat merge the branch into the main branch itself, the branch's
+own spec drafts set aside and made official in the same step and none of its draft folders brought
+onto the main branch (§chat.worktrees/tool, §chat.worktrees/drafts-never-land). For it Sova makes no queue record, go-ahead,
 queue card, merge thread, merge copy or `[merge-queue]` message, offers no Land, and reads no
 Ready to land or Landing specs (§chat.worktrees/ready-to-land). A registered project's branches
 still get their summary bullets and their facts line, whether its queue is on, off or never set up
@@ -190,7 +198,8 @@ its way. The next merge or "land it" in any chat reads the new answer (§app.mer
 - or the user typing "land it" (or "merge it") in the branch's own chat, which that chat records
   with `worktree land` (§chat.worktrees/tool). That action refuses any message the user didn't type
   themselves (§chat.worktrees/land-own-word), and the queue counts its record only once the chat's
-  own conversation shows it (§app.merge-queue/typed-check).
+  own conversation shows it (§app.merge-queue/typed-check). One typed go-ahead may cover several of
+  the chat's branches, queued together as a set, whole or not at all (§app.merge-queue/land-set).
 
 Both approve the same thing. The Land button asks once, on the row itself, before it approves
 (§chat.composer/land-confirm); a typed "land it" asks nothing more. Nothing else approves: not the
@@ -207,17 +216,29 @@ release`, without review (§app.release/checks).
   the pane, or a proposed run's reviewed tip; for a typed "land it", the head at that moment. A
   commit that isn't on the branch is refused ("{sha} isn't on {branch}"); a branch that has moved
   past it lands the shown commit, with "{n} newer commits not included" when those commits hold real
-  work (§app.merge-queue/after-approval).
+  work (§app.merge-queue/after-approval). When that commit is the branch's tip in its own folder,
+  Sova first sets the branch's own committed spec drafts aside on it, in one guarded commit, and pins
+  that commit instead, whatever the way of landing and without its specs too
+  (§chat.worktrees/drafts-never-land).
 - How it lands, as it is in effect at that moment (§app.merge-queue/strategies), so a settings
   change made after the approval never redirects it.
 - A hash of the branch's own spec drafts (the files under each draft's `spec/`, as
   §chat.worktrees/ready-to-land reads them), with those drafts copied aside so the run uses exactly
-  them. A branch's own drafts are the ones Git doesn't track, plus any tracked draft the branch adds
-  or changes since its merge base with the target. A draft already on the target that the branch
-  leaves alone is never hashed, named, landed or deleted.
+  them. A draft the target already tracks is never the branch's own, even one the branch edits; of
+  the others, a branch's own drafts are the ones Git doesn't track, plus any tracked draft the
+  branch adds or changes since its merge base with the target, the one rule the chat's own merge
+  uses too (§chat.worktrees/drafts-never-land). A draft already on the target is never hashed,
+  named, landed or deleted.
 
 The entry joins the end of the line, which runs in the order approvals came, and shows its place
 ("Queued · 2nd"). Approving a commit that is already queued changes nothing.
+
+**Every approval has an order** (§app.merge-queue/strict-order): **let others pass**, what Land and a
+plain "land it" give, or **strict**, from **Land in Strict Order** on the Land menu or "land it in
+strict order" typed in its chat. The project has no setting for it: each approval says its own. A
+new approval of a branch whose entry still stands (a decision's Land, Out of tries' Land, a typed
+"land it" while it is with its chat) keeps the place and the order the branch already had, and
+words or a menu item asking for strict order make it strict.
 
 **Marked but blocked.** Land is also taken on a branch whose chat marked it done but that isn't
 Ready to land only for something its chat can fix (§chat.worktrees/ready-to-land). A
@@ -254,7 +275,12 @@ on as any other does.
   whose only leftovers are spec drafts is not refused: its approval lands just the drafts
   (§app.merge-queue/run), and an approval of it without its specs is refused with the same sentence. Such
   an approval keeps the temporary-commit refusal below. An answer of unknown is not nothing, and isn't refused here;
-- a branch with uncommitted files;
+- a branch with uncommitted files, a spec draft never committed included: the chat commits its
+  drafts on its branch first, and Land then sets them aside. Drafts an earlier Land set aside are out
+  of Git and never count (§chat.worktrees/drafts-never-land);
+- a branch whose folder is busy as its drafts are set aside (a commit arrived in that instant, or git
+  is at work there), with nothing changed: "… is busy (git is at work there): its spec drafts
+  couldn't be set aside, try again";
 - a branch with a temporary commit subject;
 - the queue's own scratch copy (§app.merge-queue/resolve-copy);
 - the target branch itself;
@@ -286,8 +312,12 @@ in line as any fix does. A queue check never reads the user's real state; the qu
 **Its options.** Each is set once per approval, on the Land control's menu or in the typed words:
 - **Land without review** ("land it, skip review") skips the review step (§app.merge-queue/review)
   for this approval only.
-- **Land without its specs…** ("land it without its specs") leaves the branch's drafts behind. Its
-  docs step then turns nothing into docs.
+- **Land without its specs…** ("land it without its specs") leaves the branch's drafts behind, set
+  aside in its folder: none of them reaches the target, and the branch still has them to land later
+  (§chat.worktrees/drafts-never-land). Its docs step then turns nothing into docs.
+- **Land in Strict Order** ("land it in strict order") makes the approval strict: nothing approved
+  after it starts until it lands or is removed (§app.merge-queue/strict-order). It asks the same
+  confirmation as Land (§chat.composer/land-confirm).
 
 The Land menu has no choice of how it lands: the project's setting decides. But words typed in the
 branch's chat that ask for a pull request or a merge request ("open a PR", "open an MR") are never
@@ -306,7 +336,8 @@ and a commit; the queue doesn't take its word for it. It counts only when all of
   A worker chat, a merge queue chat, a record naming no chat and a chat whose saved conversation
   can't be found or read are refused;
 - that chat's saved conversation shows, on its active branch (never a branch the user rewound away
-  from), `worktree land`'s answer, not an error, recording that branch at that commit;
+  from), `worktree land`'s answer, not an error, recording that branch at that commit (for a set,
+  every branch of it, each at its commit and position, §app.merge-queue/land-set);
 - the user's newest message before that answer passes the same typed-word rule the action uses,
   read the same way (§chat.worktrees/land-own-word): not sent by the Overseer, a baton, another
   session or a chat queue, a marker saying so counting even when saved after the answer, and asking
@@ -317,7 +348,9 @@ gets its own refusal first (§chat.worktrees/landing-answers), and only one that
 meets the approval's own refusals (§app.merge-queue/approve).
 
 Without its specs, skip review and a pull or merge request come from that message's words, never
-from the record's own fields. Each recorded answer approves once, and Sova remembers it for good:
+from the record's own fields. The order (strict or let others pass) and, for a set, each branch's
+position come from that one `worktree land` action, as its answer in the saved conversation shows
+them, never from the record alone. Old chats' single-branch answers still read, as let others pass. Each recorded answer approves once, and Sova remembers it for good:
 the steps taken (their branch, commit and the user's message) are kept in their own list, with no
 limit, beside the queue's other records; a step is taken as it passes, whatever the queue then
 answers. A new record naming a step already taken is refused, so a go-ahead taken back with Remove
@@ -353,7 +386,10 @@ merge thread confirms each changes only what was asked; nothing else.
 - **Drafts edited after approval** (the branch's own drafts no longer match the pinned hash; an edit
   to any other draft in its worktree doesn't count): when the chat only made them fit, answering
   Fixed to the queue's request, and the merge thread confirms it, Sova re-pins the approval's drafts
-  as they are now and the entry goes on, with no new Land. A new or changed promise, an edit the
+  as they are now and the entry goes on, with no new Land. Drafts that changed together with a fix,
+  between the request and the chat's Fixed answer, go to the merge thread with that fix and are
+  judged as only made fit, whether or not the answer named them (§app.merge-queue/standing-approval).
+  Only drafts changed after that answer, a new or changed promise, an edit the
   user made, or any drafts change not answered Fixed to a request of the queue's, stops the entry
   before its run starts, or voids a run already started, and waits for the user's decision as
   "Drafts changed since you approved" (§chat.merge-queue/decision), with Land (the drafts as they
@@ -398,7 +434,13 @@ diff from the approved commit; one that does decide something of theirs waits fo
 - when a fix sits on top of such work (commits of the branch's own, not on the target, authored
   before the request, by author date so a rebase keeps them, counted from the newest commit the Land
   already covers: the approved commit or an earlier fix the thread checked; merging the target in
-  isn't such work), the card asks the user once (§chat.merge-queue/decision): **Land** takes the
+  isn't such work, and neither is a commit the queue itself asked for: a request that follows up an
+  earlier one of the same Land (a blocked return, a decision's held note, the thread's other
+  approach after a Can't) counts from the request that started that work, back to the first one
+  whose fix hasn't already gone back in line, never from before the newest covered fix was checked;
+  a checked fix offered again for a follow-up covers its own commit. So a commit made for that work
+  and answered again for its follow-up never reads as "a commit the merge queue didn't ask for";
+  work the user asked for before it still does), the card asks the user once (§chat.merge-queue/decision): **Land** takes the
   branch at the fix's commit, that work included; **Remove from Queue** ends it;
 - a fix that rewrote the branch's history (a rebase or an amend, so the approved commit isn't under
   it) is never carried, with or without other work on it: the card asks the user once, "The fix
@@ -419,26 +461,19 @@ diff from the approved commit; one that does decide something of theirs waits fo
 
 **Drafts-only fixes make no commit.** When the chat only changes spec drafts to make them fit, its
 answer says so (§chat.merge-queue/answers), and once the merge thread confirms them, Sova re-pins
-the approval's drafts to exactly the drafts the thread checked. Drafts edited after the answer wait
+the approval's drafts to exactly the drafts the thread checked. **Drafts that change with a fix go
+with it.** Drafts the chat changed between the request and its Fixed answer belong to that fix, also
+when the answer names only a commit: Sova records the fix as a commit and drafts, with the drafts'
+hash at the answer, and the merge thread judges them with the commit as only made fit; once it
+confirms them they are re-pinned the same way, and never read as "Spec drafts changed after its
+chat answered Fixed". Only drafts edited after the answer wait
 for the user as Drafts changed (Land takes them as they are now, or Remove from Queue). A new or
 changed promise, or an edit the user made, is never a fix: it waits for the user
 (§app.merge-queue/after-approval, "Drafts edited after approval").
 
-**Back in line by itself.** Once a checked fix arrives, Sova re-reads the branch before it puts the
-entry back: its newest commit must be free of the things Land refuses (uncommitted files, a
-temporary commit subject, nothing to land) and of what Ready to land checks itself that the queue
-can't settle (drafts that don't fit, and the chat's own failing check run only where the project's
-merge checks include no test check; §chat.worktrees/ready-to-land). Where they include one, the
-queue never waits on what Sova reads from the chat's own check runs: its own checks judge the fix in
-its run. A conflict with the target never holds a fix out of line: its run's
-conflict path takes it (§app.merge-queue/conflicts). When it is, the entry goes back in line at that
-commit, keeping its options (without review, without its specs) and its tries
-(§app.merge-queue/tries), and runs every check from the start. When it isn't, it stays with the chat
-and the chat is told what still blocks it. A fix that arrives while the entry's run is checking
-waits until that run ends: the run is never voided for it, and if the run lands, the fix is later
-work, landed only by Land Again; if the run ends any other way, the merge thread checks the fix
-next. A fix that arrives while the entry waits in line takes it out of the line until the fix is
-checked.
+**Back in line by itself.** A checked fix goes back in line by itself, at the newest commit the
+Land covers, and a chat that finds nothing to fix can have the branch checked again as it is
+(§app.merge-queue/back-in-line).
 
 **The Landed card says what it took.** When a branch lands, its Landed card and row list the checked
 fix commits that landed after the user's Land (never a rewritten one) (§chat.merge-queue/chat-card),
@@ -447,6 +482,47 @@ so the user sees everything that went in on their one Land.
 **Never started by a chat.** The merge thread and the branch's chat can fix, answer and raise
 questions; neither can approve, re-approve, start or move on a landing the user didn't approve. A
 standing approval the user ended is never revived by a fix.
+
+## §app.merge-queue/back-in-line — Back in line at the newest checked commit, and nothing to fix
+
+**Back in line by itself.** Once a checked fix arrives, Sova re-reads the branch before it puts the
+entry back: its newest commit must be free of the things Land refuses (uncommitted files, a
+temporary commit subject, nothing to land) and of what Ready to land checks itself that the queue
+can't settle (drafts that don't fit, and the chat's own failing check run only where the project's
+merge checks include no test check; §chat.worktrees/ready-to-land). Where they include one, the
+queue never waits on what Sova reads from the chat's own check runs: its own checks judge the fix in
+its run. A conflict with the target never holds a fix out of line: its run's
+conflict path takes it (§app.merge-queue/conflicts). When it is, the entry goes back in line at the
+**newest commit its Land covers**: the newest fix commit the thread checked, else the approved
+commit; a drafts-only fix keeps the newest checked commit, never the commit of the first Land. Sova
+works that commit out once, from the entry's checked fixes, and the same commit serves every place
+that records a fix, puts the entry back in line or waits for a fix. When a checked fix was held out
+of line (an uncommitted file, drafts that don't fit) and what held it later clears by itself, with
+no new answer, Sova puts the entry back in line by itself at that checked fix, never leaving it
+"waiting for a fix"; a chat that answers Fixed with nothing new over it is taken, never told
+"nothing changed", and puts it back at once. The drafts that go back in line with it are those of
+the newest checked fix that changed them since the approval's drafts were last re-pinned. Back in line, it keeps its options (without review, without its specs), its order and its tries
+(§app.merge-queue/tries), and runs every check from the start. Where it goes back follows its
+order (§app.merge-queue/strict-order): an entry that lets others pass joins the end of the line, as
+a new approval would; a strict one goes to the front and runs next. When it isn't, it stays with the chat
+and the chat is told what still blocks it. A fix that arrives while the entry's run is checking
+waits until that run ends: the run is never voided for it, and if the run lands, the fix is later
+work, landed only by Land Again; if the run ends any other way, the merge thread checks the fix
+next. A fix that arrives while the entry waits in line takes it out of the line until the fix is
+checked.
+
+**Nothing to fix.** When the branch's chat answers a request that nothing on the branch needs
+fixing (a flaky test, a failure the target has too), it answers Can't with why
+(§chat.merge-queue/answers), and the merge thread judges it. When the thread agrees, it puts the
+entry back in line as it is, at the newest commit its Land covers, to run every check from the
+start; the user's **Check Again** does the same (§app.merge-queue/needs-user). Either puts it at the
+front of the line, as Try Again does, whatever its order; its run counts as one of the entry's tries if it fails, and
+the same failure twice still stops it (§app.merge-queue/tries), so a
+wrong call costs at most one more run. When that commit is a checked fix that was held out of line,
+it goes back only once nothing holds it (the same holds as above: a temporary commit subject, drafts
+that don't fit, a failed dry run, nothing to land, uncommitted files), and is then listed with the
+Land's fixes; still held, it waits as "Approved · waiting for a fix" with that reason, its chat is
+told what holds it, and Check Again is no longer offered.
 
 ## §app.merge-queue/send-back — The queue sends a branch back by itself
 
@@ -506,12 +582,15 @@ that was already there when the user pressed Land (once).
 - **The same failure twice** stops early: when a run fails the same way as the run before it (the
   same check and the same failing tests or files, or the same conflicting files, or the same review
   findings), the queue stops at that run, whatever tries are left. The merge thread's try-again or
-  retry over a failure already counted uses no second try. Known limit: when the first run after the
+  retry over a failure already counted uses no second try. A run the merge thread or the user's Check
+  Again started after a chat answered that nothing needs fixing (§app.merge-queue/standing-approval)
+  counts one try when it fails, and failing the same way again stops it here. Known limit: when the first run after the
   Land is voided, a conflict that was already there at the Land uses a try on the rerun.
 - **Out of tries**, the entry waits for the user: its card moves down as **Out of tries** with the
   reason ("Tried 3 times: Unit tests failed each time", "Failed the same way twice: …"), **Land**
   (try again: a new entry and standing approval at the branch's newest commit with 3 new tries, the
-  old entry ending "landed again by you") and **Remove from Queue**; on the branch's rows Land gives its
+  old entry ending "landed again by you", the new one keeping its place and order,
+  §app.merge-queue/strict-order) and **Remove from Queue**; on the branch's rows Land gives its
   place to **Fix**, with Fix in New Chat and Land in its menu (§app.merge-queue/fix). Nothing more goes to the chat
   for it. Exactly one notification is sent (§app.notifications/delivery), and it shows in the Merge
   Queue tab's Needs you and the landing bar.
@@ -538,10 +617,26 @@ raise it, by answering a request "Needs you" (§chat.merge-queue/answers). Neith
 other's raise: once either raises it, it waits for the user.
 
 **"Can't".** A chat that answers "Can't: <why>" goes to the merge thread first, which may try one
-other approach (a request to the chat with a different way, or a resolution of its own). When that
+other approach (a request to the chat with a different way, or a resolution of its own), or, when
+the chat says nothing on the branch needs fixing (a flaky test, a failure the target has too) and
+the thread agrees, put the entry back in line as it is, at the newest commit its Land covers
+(§app.merge-queue/standing-approval, "Nothing to fix"). When that
 too comes back "Can't", or the thread has no other approach, or it hasn't ruled within 5 minutes (a
 wait a restart doesn't cut short), it is raised to the user as "can't be settled without you". A
 second "Can't" after the other approach goes straight to the user.
+
+**Check Again.** On an entry whose Land stands while its chat's Can't waits for the merge thread,
+or that waits for the user as "can't be settled without you", the user has **Check Again**: it
+puts the entry back in line as it is, at the front, at the newest commit its Land covers (a checked
+fix there is listed with the Land's fixes), to run every check from the start, the run counting one
+try if it fails (over a checked fix that was held, only once nothing holds it,
+§app.merge-queue/back-in-line); the same failure twice still stops it (§app.merge-queue/tries). It
+shows on the branch's queue card (§chat.merge-queue/card-states), on its row in the Merge Queue
+tab (§app.merge-queue/view), and, for the decision, on the run page and in the landing bar with its
+one confirm, "Check {branch} again at {sha}?" (§app.merge-queue/landing-bar-detail); nothing new
+goes to the chat, and the queue records who checked it again and why (§app.merge-queue/activity), is a catalogue command over the merge verbs
+(§app.project-services/merge-verbs), and counts only as the user's own click in Sova's page
+(§app.access/your-click): never a chat's, the merge thread's or a script's.
 
 **A check that also fails on the target.** When whose failure it is can't be told because the check
 also fails on the target alone (§app.merge-queue/blame), the merge thread rules first, within the
@@ -562,7 +657,8 @@ queue card and the composer's worktrees control read the same ("1 waiting for th
   no try (§app.merge-queue/tries).
 - **Remove from Queue** ends it (§app.merge-queue/after-approval).
 
-Nothing goes to the branch's chat for it. The queue doesn't pause, and the branches after it go on.
+Nothing goes to the branch's chat for it. The queue doesn't pause, and the branches after it go on,
+but for a strict entry's, which wait for it (§app.merge-queue/strict-order).
 
 **Also the user's**: a fix on top of work the user asked for, a fix the thread finds too wide
 (§app.merge-queue/standing-approval; a fix the thread can't check yet waits for the thread, not the
@@ -572,6 +668,8 @@ user), drafts changed beyond fitting (§app.merge-queue/after-approval), and an 
 Each waits as one decision on the branch's card (§chat.merge-queue/decision), in the Merge Queue
 tab's Needs you (§app.merge-queue/view) and in the landing bar
 (§app.merge-queue/landing-bar-states), with exactly one notification (§app.notifications/delivery).
+While a strict entry waits for the user, nothing approved after it starts
+(§app.merge-queue/strict-order); its decision's Land keeps its place and order.
 
 ## §app.merge-queue/run — One branch at a time, in a merge copy
 
@@ -599,7 +697,17 @@ own folder, so a failure at any step, the first included, has its log.
    commit, under One commit per branch, §app.merge-queue/strategies), or the merge
    thread's resolution is used. Git's recorded resolutions (rerere) are never used here, whatever
    the user's git config says. A conflict goes to the merge thread's judgement
-   (§app.merge-queue/conflicts). A branch landing just its drafts may skip this step (below).
+   (§app.merge-queue/conflicts), except one only in files under `.sova/spec/drafts/`, which the
+   queue settles itself, keeping the target's side, and goes on (§chat.worktrees/drafts-never-land),
+   and one whose every other conflicted file is a file the project regenerates, which takes the
+   regenerate step instead (§app.merge-queue/regenerate).
+   Except for a release's entry, what is merged is a stand-in of the approved commit whose drafts
+   are their merge base's, less the old drafts of the target it removed whole, so none of the
+   branch's draft edits enters the merge (Git's rename detection can't carry one onto an official
+   claim file); the merge commit still names the approved commit as its parent. A commit whose
+   drafts Land already set aside (§app.merge-queue/approve) changes no draft, so it is merged as it
+   is, by git's own `merge --no-ff`, the project's merge hooks included.
+   A branch landing just its drafts may skip this step (below).
 3. **Setup.** The project's setup steps (the definition's `setup`, §app.project-services/contract)
    run on the merged tree, so a branch that breaks setup is caught. Their results are reused while
    their argv and inputs are unchanged.
@@ -609,13 +717,24 @@ own folder, so a failure at any step, the first included, has its log.
    turned into docs there (the spec tool's `land`), as one docs commit on top of the merge. The
    spec tools that run are the running Sova's own, never the ones a link in the pi folder leads to,
    so a link into an older Sova's tools can't fail or change a landing (§tools.spec/mode-reading). A
-   branch's own drafts are the untracked ones, plus the tracked ones it added or changed since its
-   merge base with the target. Tracked drafts already on the target are never landed, changed or
-   deleted. A draft of the branch's own that doesn't fit sends the entry back to its chat by itself
+   branch's own drafts are by the one rule (§chat.worktrees/drafts-never-land): never one the target
+   tracks; else the untracked ones, plus the tracked ones it added or changed since its merge base
+   with the target. Drafts already on the target are never landed or changed here, and only one the
+   branch removed whole is removed with it (§chat.worktrees/drafts-never-land). Each draft is
+   copied with the landing marks its folder keeps for it outside the tracked tree
+   (§app.merge-queue/land), so the spec tool sees what already landed. What lands never carries the
+   branch's draft folders: right after the merge (or the thread's resolution), before setup and the
+   checks, and whether or not this step makes anything official (an approval without its specs, or
+   a branch with no drafts of its own, included), the tree has `.sova/spec/drafts/` exactly as the
+   target has it, with no draft folder the branch added and each draft the target had as the target
+   has it, less an old draft the branch removed whole; under One commit per branch the one commit is
+   the same. Land normally pinned a commit whose drafts are set aside already; this is what keeps
+   out the drafts of one that still carries them (a commit below the branch's tip). A release's entry lands its
+   commit as it is. A draft of the branch's own that doesn't fit sends the entry back to its chat by itself
    (§app.merge-queue/send-back): a request saying what doesn't fit and that fixing it in the drafts
    needs no commit. Once the chat answers Fixed with drafts only and the merge thread confirms they
-   only fit now, Sova re-pins the approval's drafts and puts the entry back in line at the same
-   commit, with no new Land (§app.merge-queue/standing-approval). What it made official (the spec
+   only fit now, Sova re-pins the approval's drafts and puts the entry back in line at the newest
+   commit its Land covers (the newest checked fix, never the first Land's commit), with no new Land (§app.merge-queue/standing-approval). What it made official (the spec
    commit, each draft's hash and the spec tool's promotion entries) is kept with the run, for the
    landing to mark the branch's drafts with (§app.merge-queue/land, §app.merge-queue/publish);
    nothing reaches the branch's folder here. The step is skipped, with its reason, for a project
@@ -642,8 +761,9 @@ branch, the merge step is skipped ("{target} already has what {sha} holds"), so 
 would conflict is never tried, and only drafts not proved landed are carried. Otherwise it merges as
 usual, and a conflict goes to the merge thread. A merge that leaves the tree equal to the target's while
 carrying drafts is discarded before the docs step, so the target moves by the spec commit alone; one
-carrying none stops below. A release's entry and a resolved conflict always run the merge and never
-discard it.
+carrying none stops below. Under One commit per branch such a landing is the docs commit alone, with
+its own message, never the target's previous commit's. A release's entry and a resolved conflict
+always run the merge and never discard it.
 
 **A landing that changes nothing stops here.** A run whose tree is the same as the target's changes
 neither code nor specs. It stops there, whatever let it through: right after the merge with no drafts
@@ -653,9 +773,11 @@ nothing is published. The entry ends cancelled with "Nothing to land: everything
 
 **One at a time.** A project's queue checks one entry at a time. The next waiting entry starts once
 the previous one has landed, been sent back to its chat, waits for the user, been pushed, or has its
-request opened. An entry Sova puts back in line after a checked fix
-(§app.merge-queue/standing-approval) joins the end of the line, as a new approval would: an open
-request never holds up the line (§app.merge-queue/requests). Every run, the copy, setup and merge
+request opened, unless a strict entry holds the line (§app.merge-queue/strict-order). An entry
+that lets others pass (Land and a plain "land it") that Sova puts back in line after a checked fix
+(§app.merge-queue/standing-approval) joins the end of the line, as a new approval would; a strict
+one goes back to the front. An open request never holds up the line, whatever its order
+(§app.merge-queue/requests). Every run, the copy, setup and merge
 included, has a run page with each step's log (§app.merge-queue/view). Each run is planned before
 it starts, every step and every optional step it won't take with its reason (§app.merge-queue/plan),
 and everything that happens to it is recorded as it happens (§app.merge-queue/activity).
@@ -668,8 +790,148 @@ the front of the line, never blamed.
 **Held for a restart.** While the merge thread holds new starts (§app.merge-queue/empty), no waiting
 entry starts, each saying "Waiting: Sova is restarting"; a run already checking finishes.
 
+**Held behind a strict branch.** While a strict entry is out of the line, nothing approved after it
+starts, each such entry saying "starts once {branch} lands or you remove it"; a release's entries
+and dry runs still run (§app.merge-queue/strict-order).
+
 **Stopping and pausing** (§app.merge-queue/pausing): a run cut off mid-way is void and rerun, never
 blamed; a paused queue starts no run until Resume.
+
+## §app.merge-queue/strict-order — Strict order: a branch that holds the line
+
+**Two orders.** Every approval (§app.merge-queue/approve) carries one of two orders, kept on its
+entry until it lands or is removed:
+- **Let others pass**, what Land and a plain "land it" give: while the branch is out of the line
+  (back with its chat, waiting for the user, waiting for the merge thread), the entries after it go
+  on, and once it is ready again it joins the end of the line, as a new approval would
+  (§app.merge-queue/run).
+- **Strict**, from **Land in Strict Order** on the Land menu (§chat.composer/land-confirm), "land it
+  in strict order" typed in its chat (§chat.worktrees/land-set), or a set of branches queued in
+  order, typed or by **Land All in Order** (§app.merge-queue/land-set): from its approval until it
+  lands or you remove it, no entry approved after it starts a run, whatever it waits for. Once it is
+  ready again it goes back to the front of the line and runs next. Its rows and card show "Strict
+  order" at all times (§chat.merge-queue/land-order).
+
+There is no project setting for it, and no default other than let others pass: each approval says
+its own, and an approval that says nothing lets others pass.
+
+**Approved after it.** Which entries a strict one holds is decided by the order their approvals
+came, fixed once at approval and never changed by a fix going back in line, Check Again, Try Again,
+a release voiding a run or a restart. A new approval of a branch whose entry still stands (a
+decision's Land, Out of tries' Land, a typed "land it" while it is with its chat) takes over that
+entry's place and order (§app.merge-queue/approve). Entries approved before a strict one are never
+held by it: while it is out of the line they run in their turn. Only the chat that owns branches may
+move them, among its own places (§app.merge-queue/reorder).
+
+**What holds the line.** A strict entry holds it whenever it is open and neither in line nor
+checking: back with its chat (a send-back, a blocking review, drafts that don't fit), approved ·
+waiting for a fix, paused by Stop in its chat, waiting for the merge thread (a fix to check, a
+conflict to judge, a Can't, whose failure it is), waiting for the user's decision (every decision of
+§app.merge-queue/needs-user, Out of tries included), or held by a failed dry run. It holds nothing
+once its checks passed on a project that lands on its host: a request waiting for review, opened,
+pushed or closed holds nothing, as an open request never holds up the line (§app.merge-queue/requests).
+
+**While the line is held**:
+- no entry approved after the strict one starts, each reading "starts once {branch} lands or you
+  remove it" in place of its estimate; a run already checking when it began holding finishes;
+- approvals are still taken and join the line behind it;
+- a release still goes first (§app.release/checks), as it does over any line; dry runs still run
+  (§app.merge-queue/dry-runs);
+- the queue's state reads **Holding** while nothing checks (never Held, which is the Merge Queue
+  tab's list of worktrees retirement can't take), and the Merge Queue view, the landing bar
+  and the chat's cards say which branch holds it, what it waits for and how many wait behind it
+  (§app.merge-queue/view, §app.merge-queue/landing-bar-states, §chat.merge-queue/land-order).
+
+**Until it lands or you remove it.** A held line waits for nothing else: no time limit frees it, and
+neither the merge thread nor a chat can. It frees once the strict entry lands (or, on the host, is
+pushed or has its request opened), or the user takes it off the queue: **Remove from Queue** on the
+holding branch frees the line at once, the next entry starts, and its toast names it ("Removed
+{branch} from the merge queue. {next} starts next."). Switching the queue off ends every approval,
+the hold with them (§app.merge-queue/switch).
+
+**Told once per hold.** When the line has been held for 20 minutes with at least one branch waiting
+behind it, the user gets exactly one notification (§app.notifications/merge-queue), and the
+entry's activity records it. The hold's start and whether it was told are kept with the strict
+entry, so a restart of Sova neither sends it again nor loses it. A hold ends once the entry holds
+nothing (back in line, landed, removed); holding the line again later starts a new hold, with its
+own 20 minutes and its own one notification.
+
+**A held line is quiet.** With nothing checking and nothing able to start, a held line counts as
+idle: the merge thread is told so (§app.merge-queue/empty), Sova's merge thread may restart Sova
+(§chat.merge-queue/sova-restart), and a waiting settings save goes in (§app.merge-queue/settings-save).
+
+**Recorded.** Each approval keeps its order; a set queued by one go-ahead, a reorder and the held
+line's notification are events of the entries they concern (§app.merge-queue/activity), and a
+hold starting is a line in Sova's log. `merge.status` answers the hold
+(§app.project-services/merge-verbs).
+
+## §app.merge-queue/land-set — Several branches from one go-ahead, whole or not at all
+
+**A set.** One typed go-ahead may cover several of a chat's branches: the chat lands them in one
+`worktree land` action (§chat.worktrees/land-set), giving each its position (1st, 2nd, …) and the
+set's order: **in order**, each strict, so each holds the ones after it until it lands or you
+remove it (§app.merge-queue/strict-order), or **any order**, each letting others pass. The user's
+own **Land All** (any order) and **Land All in Order** (in order), in the Worktrees modal and the
+session pane (§chat.composer/worktrees-control, §chat.composer/land-confirm), queue a set too, through
+`merge.add-set` (§app.project-services/merge-verbs): the worktrees of the rows that read Ready to
+land, each already marked done by its chat, in the order its confirmation shows, each pinned to the
+commit its row showed. It counts only as the user's own click (§app.access/your-click), needs no
+typed word, and each branch is checked as a single approval is (§app.merge-queue/approve), whole or
+not at all, below. It names two or more worktrees, all of one project ("Land All lands the worktrees
+of one project at a time"), and its refusal names the branch by its name, never its folder.
+
+**Checked as one.** For a typed set, the queue reads the set from that one action's answer in the chat's saved
+conversation, never from the go-ahead record alone, and checks every branch of it as it checks a
+single typed go-ahead (§app.merge-queue/typed-check) and a single approval (§app.merge-queue/approve).
+
+**Only branches marked done.** A set of two or more is taken only when its chat marked each branch
+done (§chat.worktrees/ready-to-land) at the commit it lands or a commit under it; otherwise none is
+queued and the chat hears which aren't marked: "None of {branches} was queued to land: {branch}
+isn't marked done. A go-ahead for several branches covers only the ones this chat marked done: call
+worktree done on it once its work is finished, then worktree land again (or leave it out and say
+why)."
+
+**Whole or not at all.** When every branch passes, all of them are queued together, each an entry of
+its own with its own standing approval, tries and card (§chat.merge-queue/chat-card), joining the
+line after everything already in it, in their positions; a branch whose entry still stands keeps
+the place it had (§app.merge-queue/approve). Before any branch's drafts are set aside, every
+branch's folder must be at rest, so a refused set changes no branch. When any branch can't be
+queued, none is: nothing is approved, no card shows, and the chat's model is told, as a hidden line
+at its next turn (§chat.merge-queue/chat-turns), "{branch} can't be queued: {why}. None of the {n}
+branches was queued." (from Land All, the confirmation shows that line instead) Each set's go-ahead approves once, as a single one does, and the set is an
+event of its first entry: "One go-ahead queued {n} branches in order: {branches}." ("… in any
+order: …").
+
+**Afterwards each goes its own way.** Remove from Queue on one branch of a set takes only that one
+off; in order, the branch after it is then held by the one before it, or freed when there is none.
+The set's entries show together, with their positions and the set's order (§app.merge-queue/view,
+§chat.merge-queue/land-order).
+
+## §app.merge-queue/reorder — A chat reorders its own waiting branches
+
+**At will, among its own places.** The chat that owns branches waiting in line may reorder them
+with `worktree reorder` (§chat.worktrees/land-set), naming two or more of them, with no new word
+from the user: move a branch earlier or later. Only branches waiting in line move: one checking, or out of the line (with its
+chat, waiting for the user), is refused ("{branch} is being checked now: only waiting branches
+move"), and so is a release's. It may also switch a set one go-ahead queued between in order and
+any order (§app.merge-queue/land-set), naming two or more of its branches: the whole set switches.
+The order of a Land, or of a single typed go-ahead, is the user's, and a reorder never changes it. The queue
+moves them only among the places in line, and the approval places (§app.merge-queue/strict-order),
+that the chat's own branches already hold: they trade places with each other, never ahead of another
+chat's branch and never into a place another chat's branch holds, so no other branch moves.
+
+**Checked as a typed go-ahead is.** A reorder counts only when its chat owns every branch it moves
+(§app.merge-queue/owner) and that chat's saved conversation shows, on its active branch, the
+action's answer naming them in their new order; anything else is refused, moves nothing, and the
+chat's model is told why as a hidden line at its next turn (§chat.merge-queue/chat-turns).
+
+**Said where it shows.** Each reorder is an event, "Reordered" in the Activity
+(§app.merge-queue/activity), and a note on each entry it moved, which its card and rows show: "Its
+chat reordered: {branch} now lands before {other}" (more than one pair: "… now landing feat/b 1st,
+feat/a 2nd of its branches"; a switched set: "… now land in strict order" or "… letting others
+pass") (§chat.merge-queue/land-order). The places on the Merge Queue view, the cards and the
+worktrees control change at once. A refused reorder is told to the chat: "Sova's merge queue didn't
+reorder your branches: {why}. The line is as it was."
 
 ## §app.merge-queue/leftover-lock — A leftover git lock in the merge copy
 
@@ -715,8 +977,13 @@ pauses saying so (§app.merge-queue/pausing).
 
 **Recorded, with its time and reason.** Every change to an entry or to the queue is recorded as an
 event, with when it happened and why:
-- approved (by whom, and which way: Land or typed in its chat);
-- waiting, and behind what (the entry ahead, a release, a hold, a pause, the merge thread);
+- approved (by whom, and which way: Land or typed in its chat); a set one go-ahead queued, with its
+  branches and its order (§app.merge-queue/land-set);
+- a strict branch that has held the line 20 minutes, with what it waits for and how many it holds,
+  when the user is told (§app.merge-queue/strict-order);
+- reordered by its chat, "Reordered", with what moved (§app.merge-queue/reorder);
+- waiting, and behind what (the entry ahead, a strict entry holding the line, a release, a hold, a
+  pause, the merge thread);
 - a run started, and a run restarted, with why (voided: killed, the server stopped, a release
   started);
 - a check added, by a folder rule or the merge thread, with its reason;
@@ -727,6 +994,12 @@ event, with when it happened and why:
 - paused and resumed, by whom and why;
 - a leftover git lock cleared in the merge copy, with its file and how old it was
   (§app.merge-queue/leftover-lock);
+- a conflict, with every conflicted file whole (never only the newest conflict's), so the history
+  summary counts conflicts by file (§app.merge-queue/history-summary);
+- the regenerate step: regenerated, with its files, or fell back to the conflict path, with why
+  (§app.merge-queue/regenerate);
+- checked again after a chat found nothing to fix, by the user's Check Again or the merge thread,
+  with why and the try its run counts (§app.merge-queue/back-in-line);
 - landed; pushed, or not pushed and why.
 
 Each event of a run names the step of the run's plan it belongs to (§app.merge-queue/plan). Events
@@ -748,10 +1021,13 @@ in its history (§app.merge-queue/history).
 ## §app.merge-queue/plan — Each run's plan, worked out before it starts
 
 **Planned first.** Before a run starts, Sova works out its plan: every step it will take (copy,
-merge, setup, install, docs, each check with its tag, selection and reason, the review, the private
-names and secrets step, the land and the push or publish) and every optional step it won't take,
-each with its reason. The plan is saved with the run, with a fingerprint of its inputs: the approved
-commit, the target's commit, the setup in force (the target's definition), the folder rules read
+merge, setup, install, "Regenerate conflicted files" only when the merge's conflict is confined to
+the project's regenerated files (§app.merge-queue/regenerate), docs, each check with its tag, selection and reason, the review, the private
+names and secrets step unless the project's scan is off, the land and the push or publish) and every
+optional step it won't take, each with its reason. A scan turned off leaves its step out of the plan
+altogether, never listed as skipped (§app.merge-queue/scan-setting). The plan is saved with the run, with a fingerprint of its inputs: the approved
+commit, the target's commit, the setup in force (the target's definition), the scan setting in force
+(this computer's override included), the folder rules read
 from the branch (§app.merge-queue/rules) and the merge thread's picks so far. The same inputs always
 give the same plan, and the run page shows the fingerprint, so two runs with the same fingerprint
 visibly ran the same plan ("same inputs as run {run}"). A pick that arrives after the run started (§app.merge-queue/checks) is
@@ -769,7 +1045,8 @@ copy's {checks} with them").
 ran on, as Sova can read them (the runtime, the package manager, git); whether it reused anything
 (the merge copy's installed packages and build output, setup results unchanged since the last run,
 passes from identical code) or was a clean run (§app.merge-queue/clean-run); and the settings in
-force (reuse of passes, the review and its model, how it lands, push).
+force (reuse of passes, the review and its model, how it lands, push, and the scan for private names
+and secrets when it isn't names and secrets).
 
 **Planned against actual.** The run page shows each step of the plan with what happened to it,
 from the run's events (§app.merge-queue/activity): passed, failed, skipped and why, run only if its
@@ -784,7 +1061,8 @@ shows its steps instead, and says so.
 rerun from the start for the same entry, which keeps its place, and is never blamed. Each restart
 is recorded with why (§app.merge-queue/activity), and the entry's row shows how many times its run
 was restarted. A check that runs past its time limit doesn't void the run: it is settled once, on
-the target alone (§app.merge-queue/time-limit).
+the target alone, and run once more only when the agents' CPU limit slowed it; slowed again, only
+that entry waits for the user and the queue never pauses for it (§app.merge-queue/time-limit).
 
 **Pausing.** The user may pause the queue and resume it at any time. The queue also pauses itself,
 with the reason shown, when:
@@ -912,7 +1190,10 @@ retrying an entry on an unchanged target runs only what didn't pass.
 instance's own ports and variables, through an
 allow-list that passes no chat or secret variable. It is told the run's base, tip and target, the
 changed files, and the project's private-names file. When the names aren't set up yet, the Private names and
-secrets step scans for secrets alone and says so, and the push is held (§app.merge-queue/names-step). Services a check requires start through the project
+secrets step scans for secrets alone and says so, and the push is held (§app.merge-queue/names-step),
+unless the project's scan is set to secrets only or off (§app.merge-queue/scan-setting). Every
+check is told that setting (`SOVA_LEAK_SCAN`), and a check marked `leakScan: true` is left out of the
+plan and the run while the scan is off. Services a check requires start through the project
 engine in the copy's own slot and ports, and stop after the checks.
 
 **Estimates.** "Starts in" and "takes" come from the project's own run history: each check's
@@ -1004,10 +1285,37 @@ check on the target alone, in the same copy, fresh, with the same limit, to lear
   with "{check} runs past its {limit} limit on {target} alone too", and asks the user. The entry keeps
   its place and nobody is blamed. The same holds when a red check's rerun on the target alone, to
   place the blame, runs over its limit.
+- **Slowed by the agents' CPU limit.** A check that ran inside the agents' CPU limit
+  (§app.load-priority/checks) is slowed by it when, over the time it ran, from systemd's own CPU
+  counters (on a Mac, from Sova's own count, where held back means the step itself was paused, never
+  the agents kept to their share, §app.load-priority/mac), all three hold: other work under the
+  limit (the chats', jobs' and services' slices under the agents' slice, and the old slices units an
+  earlier server started still run in, §app.load-priority/checks) used at least a quarter of the
+  limit's cores (a third of the three quarters it may use while the queue checks: 7 of 28 cores),
+  this server's ceiling slice (`sova.slice`; a copy's own, §app.load-priority/cpu-share) was
+  held back (throttled) at least a tenth of that time, and the check itself used at least a tenth of
+  a core on average, whatever the limit (so a check starved to a small part of the limit is still
+  excused, and one that hangs never is). A slowed check cut off at its time limit is still timed on
+  the target alone, as above; then, instead of the rules above, it is nobody's when the limit slowed
+  it on the branch's merge and it finishes in time on the target with no such contention there (had
+  the other work held the agents back just as much during that timing and it still finished in time,
+  the branch is the slow one, and it is the branch's as above), or when it runs over on the target
+  too and either run was slowed. The same holds when a red check's rerun on the target alone was
+  slowed past its limit. The step says "slowed by the agents' CPU limit", and, unless another
+  failure of the run is the branch's, the run ends as a machine failure with "{check} ran past its
+  {N} s time limit, slowed by the agents' CPU limit" and the numbers: nobody is blamed and the
+  branch's chat isn't told. The queue runs the entry again by itself, once, a minute later. Slowed
+  again, only that entry waits for the user (§app.merge-queue/needs-user), with "Slowed by the
+  agents' CPU limit twice: {why}. Raise the limit in Settings → General, or Land it again once the
+  other agents' work is done.", offering Land and Remove from Queue; the queue never pauses for it
+  and goes on to the next entry. A dry run's check slowed past its limit is the machine's, not the
+  branch's. A check slowed only by its own demand, or one that hangs, is never excused: it is
+  settled by the rules above.
 
 A setup or install step that runs past its limit is a machine failure: retried once, then the queue
-pauses (§app.merge-queue/blame). A run cut off by a time limit is never voided and started again by
-itself: it is settled once, by these rules, so a check that always runs over never loops.
+pauses (§app.merge-queue/blame). Apart from the one rerun of a check the CPU limit slowed, a run cut
+off by a time limit is never voided and started again by itself: it is settled once, by these
+rules, so a check that always runs over never loops.
 
 **Stopping a step politely.** A check, setup or install step the queue stops (at its time limit, when
 its entry is cancelled or taken back, or when the queue is turned off) gets SIGTERM, with its whole
@@ -1199,13 +1507,25 @@ checkout is clean and the target hasn't moved, the tested commit lands without a
 
 **The drafts it landed are marked, never moved.** The branch's folder never receives the spec commit,
 so once the target is at the tested commit the queue writes the landing into each draft the run made
-official, in the branch folder's `draft.json`: the spec tool's own promotion entries, and a `landed`
-receipt naming the spec commit, the target and the draft's hash as it landed. Nothing is deleted or
+official: the spec tool's own promotion entries, and a `landed` receipt naming the spec commit (under
+One commit per branch, the one commit), the target and the draft's hash as it landed. A draft whose
+`draft.json` Git doesn't track gets them in that file: every draft Land set aside
+(§chat.worktrees/drafts-never-land), and one never committed. One whose `draft.json` Git still
+tracks (a landing that met drafts still in Git) gets them in the worktree's receipt store instead,
+`<git-dir>/sova/landed-drafts.json` in that worktree's own Git dir, by draft name: outside the
+tracked tree, seen by no other worktree and never by `git status`, and Sova makes no commit on the
+chat's branch for it; the safety net then sets that draft aside or puts it back
+(§chat.worktrees/drafts-safety-net). Every reader of the mark (readiness, nothing-left, the queue's next run and the
+draft tool's `drafts` and `status`, §tools.spec/draft-hygiene) reads the store with the file. Nothing is deleted or
 moved. A failed or voided run writes nothing, nor does a landing without its specs, and a draft
 edited since its approval gets nothing: it isn't what landed. A server stopped right after the target
 moved writes it when it finishes the landing at its next start. The write is atomic and takes the
 draft tool's own lock; a lock another writer holds for a few seconds leaves the draft unmarked,
-reading as lost, and is never taken over. `scripts/mark-landed-drafts.ts` writes the receipt for such
+reading as lost, and is never taken over. The mark never leaves the branch's folder with
+uncommitted changes, whether or not the branch committed its drafts: once landed the folder reads
+Merged with its drafts marked landed (§chat.worktrees/readiness), never "Stale · merged, with
+uncommitted changes", and Land Again still reads from the mark what already landed.
+`scripts/mark-landed-drafts.ts` writes the receipt for such
 a draft, and for one landed before receipts existed, given its spec commit: only when the draft is
 official in the spec at that commit and the commit is on the target; it changes nothing it finds
 already marked, and without `--write` only says what it would do.
@@ -1214,7 +1534,9 @@ already marked, and without `--write` only says what it would do.
 (§app.merge-queue/note). In the branch's chat its queue card moves down as **Landed**, with the
 note, "1 newer commit not included" and Land Again only when the branch's newer commits hold real
 work (a catch-up merge isn't that), and "Not
-pushed: {why}" when the push didn't happen (§chat.merge-queue/chat-card). The landing starts no turn
+pushed: {why}" when the push didn't happen (§chat.merge-queue/chat-card), and "Its change to {names}
+was left out: old drafts on main are only changed there." when the branch edited old drafts the
+target has (§chat.worktrees/drafts-never-land). The landing starts no turn
 there: the chat's model reads one hidden line about it at its next turn
 (§chat.merge-queue/chat-turns).
 A landing wakes retirement: the branch and its folder go by themselves once nothing is left and
@@ -1235,6 +1557,8 @@ and more (§app.merge-queue/publish).
 - **Leak scan first.** The leak scan with the private names runs over what would be pushed, as the
   run's own **Private names and secrets** step (§app.merge-queue/names-step), and again right
   before the push; a hit stops the landing (or holds the push) there, shown where it is, for the user.
+  The project's scan setting can narrow it to secrets alone or turn it off
+  (§app.merge-queue/scan-setting); off, nothing is scanned before a push.
 - **Release hold.** While a release is open the queue is frozen for it (§app.release/checks): only
   the release's own entries land, nothing is pushed ("held: release {tag} is open: nothing is pushed
   until it is published or cancelled"), and the target stays on the release. Publish lifts the hold
@@ -1259,20 +1583,27 @@ one: an empty list is an answer. It scans the range from the remote
 branch to the new commit.
 
 The merge thread asks for the names (§chat.merge-queue/thread), through the branch's chat
-(§chat.merge-queue/asks). Until a project has them, its pushes
-are held: landings still complete locally, the strip reads "{target} {sha} · push held: private names
+(§chat.merge-queue/asks). Until a project whose scan matches names (§app.merge-queue/scan-setting)
+has them, its pushes are held: landings still complete locally, the strip reads "{target} {sha} · push held: private names
 not set up yet", and the thread is called in once per landing. The next landing, a Resume or a
-retry pushes what was held.
+retry pushes what was held. Such a wait is not a stored hold: once the scan is set to secrets only or
+off, the next push goes out (§app.merge-queue/scan-setting). A push the scan before pushing held,
+for a find or because it couldn't look, stays held under every setting until the user answers it
+(§app.merge-queue/scan-setting).
 
 ## §app.merge-queue/names-step — The Private names and secrets step
 
 Every run of a project that pushes its target, or publishes its branches (by a request or by
 Push branch only), ends with a step of its own, **Private names and secrets**, after the checks and
-the review: the leak scan, with the project's private names and the secret patterns, over what the
+the review, unless the project's scan is off (§app.merge-queue/scan-setting), when the run has no
+such step: the leak scan, with the project's private names and the secret patterns, over what the
 landing would push or publish (§app.merge-queue/push, §app.merge-queue/publish). A release's entry
 has no such step. It shows on the run page like a check, with its time and its log,
 and never changes the run's verdict; the queue never lands a tested commit whose step found a match
-not allowed, so neither Land Anyway nor a Resume skips it. On a project that publishes its branches, a hit holds the
+not allowed, so neither Land Anyway nor a Resume skips it: only the project's scan setting turned
+off leaves it out, for runs that start after the change. Under secrets only, the step scans for
+secrets alone and says so ("secrets only: this project's scan setting matches no private names"),
+and never waits for the user's answer on names. On a project that publishes its branches, a hit holds the
 branch before anything is published, and the publication's own scan (its title, description and the
 branch's commits) skips the matches the user allowed.
 - **Nothing found**: the step passes, and the landing goes on.
@@ -1292,6 +1623,7 @@ branch's commits) skips the matches the user allowed.
     themselves can be seen (§chat.merge-queue/names-interview); the decision stays open.
 - **Names not set up yet**: the step scans for secrets alone and passes saying so; the branch lands,
   and the push is held until the names interview is answered (§chat.merge-queue/names-interview).
+  Under secrets only, nothing is held for the names.
 - **A names file that can't be read**: the step is skipped ("couldn't scan … nothing is pushed until
   a scan passes"); the branch lands, and the push stays held (below).
 
@@ -1299,12 +1631,91 @@ The actions show only while the entry waits for the user, and No private names o
 are unanswered; once they are answered, an earlier run's step reads "… weren't answered yet, so the
 push waited for that answer."
 
-**Again before every push.** Right before each push Sova scans what the remote doesn't have yet
+**Again before every push.** Unless the project's scan is off, right before each push Sova scans what the remote doesn't have yet
 (`{remote}..{tip}`) again, failing closed. A hit there holds the push, with its places, tells the
 merge thread and notifies the user ("The merge queue needs you · {project folder}"); Allow answers it
 the same way. A remote that doesn't have the branch yet (a first push) is scanned for everything the
 push would publish: every commit no ref of that remote holds, failing closed (too many to read holds
 it too). A push held because the scan couldn't look is recorded so, never as a find.
+
+All of this follows the project's scan setting (§app.merge-queue/scan-setting): under **Secrets
+only** the step and both scans look for secrets alone and nothing waits for the names, and while it
+is **Off** a run has no such step and nothing is scanned before a push.
+
+## §app.merge-queue/scan-setting — Scan for private names and secrets: names and secrets, secrets only, or off
+
+Each project has one setting for the queue's scan, **Scan for private names and secrets**, with
+three positions. It governs every place the queue scans what leaves the computer: the run's Private
+names and secrets step and the scan again right before every push (§app.merge-queue/names-step), the
+scan before a branch or request is published (§app.merge-queue/publish), the wait for the names
+interview (§chat.merge-queue/names-interview), and a release's private-names gate
+(§app.release/checks).
+- **Names and secrets**, the default: the scan with the project's private names and the secret
+  patterns, as those promises describe it.
+- **Secrets only**: the scan looks for secrets alone. The project's private names are never
+  matched, even when it has a list, and nothing waits for them: no push or publication is held
+  because the names aren't set up, the merge thread isn't called in for them, and a release's
+  Publish has no private-names gate.
+- **Off**: nothing the project lands, pushes or publishes is scanned. A run has no Private names
+  and secrets step, nothing is scanned before a push or before publishing (a request's title and
+  description included), no push waits for the names, and a release's Publish has no private-names
+  gate. A check the project marks as its own leak check (`leakScan: true`) is absent too on this
+  computer, whether required, picked, set off by a folder rule or a release's gate: left out of the
+  plan and the run's checks, never listed as skipped. Every check is told the setting
+  (`SOVA_LEAK_SCAN`, §app.merge-queue/checks).
+
+**Where it is set.** In the project file, as `merge.scan` in `.sova/project.json` (`"secrets-only"`
+or `"off"`; `"names-and-secrets"` or no key reads names and secrets), shared with everyone who uses the repository; and this
+computer may override it, kept beside the queue's other settings kept here, never in the
+repository. This computer's choice, when it has one, is the one in force; else the project file's;
+with neither, names and secrets. There is no default for all projects: each project is set on its
+own.
+
+**Who changes it.** The user, in Settings → Merge Queue, in the Landing group under the Private
+names row (§app.merge-queue/settings). Picking another position asks where to keep it: **Save on
+This Computer** (no commit, from the next run and the next push) or **Save to Project File** (one
+commit on the target, waiting while a branch is checking or a release is open, as a settings save
+does, §app.merge-queue/settings-save), or **Cancel**. While this computer overrides the project
+file, **Clear Override** puts the project file's position (or the default) back in force. Both pass
+only at the user's own click in Sova's page (§app.access/your-click). And the project's Setup chat, which may write `merge.scan` in its setup
+proposal, landing at the user's confirm with the rest of the setup (§app.project-setup/trust). Every
+other caller is refused, nothing changed, with where to click: another chat, a chat's script, a
+card's command, the Overseer, a project overseer and the merge thread ("A chat can't change the
+private names and secrets scan: change it yourself in Settings → Merge Queue."; the Overseer's: "Only
+you change the private names and secrets scan: the Overseer can't. Change it yourself in Settings →
+Merge Queue."; from another computer: "The private names and secrets scan is changed only on the
+computer it applies to: open Sova there, Settings → Merge Queue."). A settings card never carries it: one that changes it, a Create card's or a project
+overseer's, the services card over the whole project file included, is refused
+("Only you change the private names and secrets scan: change it yourself in Settings → Merge
+Queue.", §chat.create-mode/settings-cards). No chat has a verb for it or for this computer's
+override. A branch that edits the project file changes it like any other
+value there, once it lands by the user's Land, and the merge thread's note on that landing says
+first and plainly that the scan setting changed, from what to what (§app.merge-queue/note).
+
+**New runs only.** New runs and new pushes follow the setting; a stored hold for a scan hit stays
+until the user answers it. A run already checking keeps the scan it planned, and a Private names
+decision already waiting on a branch's card stays.
+- **A stored push hold** (the scan before pushing found something, or couldn't look) stays held
+  under every setting: lowering it to secrets only or off never releases it, and a landing's push
+  while it stands leaves it held, unscanned. **Allow** releases it as before. A **Retry** or Resume
+  answers it with the scan it was made under, names and secrets, over what the remote doesn't have:
+  clean, the hold clears and the target is pushed; a find, or a scan that can't look, again keeps it
+  held, with no second alert. A later commit that removes what was found doesn't clear it, since
+  the scan reads every commit the remote lacks; it comes clean only when the names list changes,
+  the user allows the match, or the remote already has those commits.
+- **Only a push with no stored hold** follows the lowered setting: off scans nothing, secrets only
+  matches no names, and neither waits for the names interview. A push waiting only for the names
+  interview is not a stored hold: under secrets only or off it goes out with the next push.
+
+**Absence is the signal.** While the scan is off, its step is simply absent wherever steps are
+drawn: the run's plan and page (§app.merge-queue/plan) and the queue's Setup overview
+(§app.merge-queue/explainer). Nothing else marks it: no banner, no warning, no Skipped row. Settings
+→ Merge Queue shows the position in force and where it comes from ("Secrets only · this computer,
+overrides project: Names and secrets", "Off · this computer, overrides Sova's default" when the
+project file sets none, "Off · project file", "Names and secrets · Sova's default"),
+and while the scan doesn't match names the Private names row says so ("Set up · 3 names · not
+matched while the scan is secrets only", "… is off"). No Activity line records a
+change: the project file's history is its record.
 
 ## §app.merge-queue/note — A note on each landing
 
@@ -1316,7 +1727,13 @@ Sova restarts itself once the queue is idle", or "regenerated the lockfile". Sov
 - tests already failing on the target;
 - a test check broken on the target, with its flag line (§app.merge-queue/blame);
 - what a conflict resolution did;
+- what the regenerate step regenerated ("Regenerated {files} with {command}",
+  §app.merge-queue/regenerate);
 - "No checks declared".
+
+A landing whose branch changes the project's scan for private names and secrets in its project file
+gets the merge thread's note saying so first and plainly ("Changes the scan for private names and
+secrets from names and secrets to secrets only.", §app.merge-queue/scan-setting).
 
 - **Who writes it.** The merge thread (§chat.merge-queue/thread) writes its note with the merge
   verbs, following what the project's playbook says is worth noting. The operator may also write
@@ -1494,6 +1911,18 @@ conflicts between the two sides, never as a machine failure. The thread works ea
 scratch copy Sova makes for that attempt, and Sova removes the copy once the attempt ends
 (§app.merge-queue/resolve-copy).
 
+**Conflicts only in spec drafts aren't conflicts here.** A merge whose every conflicted file is under
+`.sova/spec/drafts/` is settled by the queue itself, keeping the target's side, and the run goes on:
+no merge thread, chat or user hears of it as a conflict (§chat.worktrees/drafts-never-land). In a
+merge that also conflicts elsewhere, the draft files are settled the same way and only the others
+go to the thread.
+
+**Conflicts only in regenerated files settle by themselves.** On a project that declares the files
+it regenerates, a merge whose every conflicted file outside the drafts is one of them takes the
+regenerate step (§app.merge-queue/regenerate) before anyone hears of it; only when that step falls
+back does it go to the merge thread as below. A merge that also conflicts in any file a person
+wrote goes to the thread exactly as before, nothing regenerated.
+
 **Before Land.** A finished branch that only conflicts with the target reads Ready to land
 (§chat.worktrees/ready-to-land), and its chat is never asked to resolve the conflict itself: a note
 sent before Land for other blockers says not to (§chat.worktrees/blocks-landing). After Land the
@@ -1523,7 +1952,14 @@ Anything outside that counts as behaviour that differs.
 
 **The chat fixes it.** A conflict the thread can't resolve safely but that needs no decision of the
 user's goes back to the branch's chat by itself (§app.merge-queue/send-back), with the conflicting
-files and the thread's diagnosis, as they are on the newest target. The user's Land stands, and the
+files and the thread's diagnosis, as they are on the newest target. **One request, one answer.** The
+request that asks the chat to merge the target in (the thread's ruling that the chat fixes it, and a
+Behaviour differs decision's held note alike) also asks it, in the same request and whenever the
+Land carries the branch's drafts (not one without its specs), to bring its spec
+drafts up to date with the target's spec so they fit, which needs no commit
+(§chat.worktrees/landing-specs), and one Fixed answer, a commit and drafts, covers both, the merge
+thread judging those drafts as only made fit: the drafts that don't fit after the merge never come back as a
+second round. The user's Land stands, and the
 chat's checked fix goes back in line by itself (§app.merge-queue/standing-approval).
 
 **The two sides want different behaviour.** The entry waits for the user as **Behaviour differs**,
@@ -1541,7 +1977,9 @@ one: its contents, each conflicted file's whole merged text, which Sova commits 
 contents (refused with them), so a question the thread raises has no Accept. A no-behaviour-change
 resolution that fails the mechanical check counts as behaviour that differs: it waits for the user
 as Behaviour differs, raised by the queue, with Accept on that resolution, and the thread may still
-bring a resolution that passes.
+bring a resolution that passes or rule again: a new ruling of the thread's replaces that decision
+the queue raised (a needs-user raises its own question), so the chat's fix it asks for is checked
+as any other.
 
 **A safe resolution that then fails a check** is never the branch's: the branch is not blamed and
 nothing goes to its chat. The conflict is held again, in a fresh scratch copy, and the thread is
@@ -1557,6 +1995,49 @@ or every minute), and it never goes to the chat unjudged; it waits as long as th
 notification and no question to the user. The queue moves on to the next entry meanwhile. An
 approval from before the standing Land keeps the old way: the conflict goes back to the branch's
 chat by itself, with the conflicting files named.
+
+## §app.merge-queue/regenerate — Regenerating conflicted files the project builds
+
+**Optional, and the project's.** A project may name the files it regenerates and the one command
+that rebuilds them, in its definition's `merge` section: `regenerate`, with `paths` (globs, at most
+50), `run` (the command, as an argv like setup's) and an optional `timeout` (seconds, default 120, at
+most 1800) (§app.project-services/contract). The queue knows nothing about particular files: which
+ones, and how they are rebuilt, is the project's, written by its Setup chat on a setup branch with
+the user's go-ahead (§app.project-setup/landing-review). It is always read from the target's
+definition, never the branch's. Validation refuses a glob that matches one of the install's inputs
+(a lockfile can't be regenerated: the install runs offline) or `.sova/project.json`.
+
+**Only when every conflict is in those files.** The step runs only when every conflicted file of the
+merge, drafts apart (§app.merge-queue/conflicts), matches `paths`. A conflict in any other file, a
+mixed one included, takes today's path unchanged and nothing is regenerated.
+
+**What it does, in order.** In the merge copy: it takes the target's side of each conflicted file and
+finishes the merge; runs the project's setup and dependency install exactly as a run does
+(§app.merge-queue/run), so the command sees the branch's dependencies; runs the command with the
+conflicted paths appended to its argv and in `SOVA_REGENERATE_PATHS` (one per line), within its time
+limit. It is accepted only when the command exits 0, no unmerged path remains, and the command
+changed nothing outside `paths` (against the tree after setup and the install); every declared file
+that then differs from the merge commit, whether the command rebuilt it or setup and the install
+already had, goes into the merge commit, so the commit holds exactly the files the checks see, and
+the run goes on to the docs and the checks, which judge the result as any merge.
+Any other outcome (a non-zero exit, the time limit, a change outside `paths`) falls back to today's
+conflict path (§app.merge-queue/conflicts), with the step's log on the run.
+
+**Shown where it ran.** The run shows a step **Regenerate conflicted files** with its log, only when
+it was used (§app.merge-queue/plan); its event says what it regenerated or why it fell back
+(§app.merge-queue/activity); the landing's note says so (§app.merge-queue/note); Settings → Merge
+Queue lists the setting (§app.merge-queue/settings), and so do the Setup proposal
+(§app.project-setup/proposal) and the queue screen's merge stage ("Generated files",
+§app.merge-queue/explainer).
+
+**Read before Land too.** A branch whose only conflict with the target is in regenerated files reads
+as settling by itself: Land doesn't count it as a conflict already there, and the branch's reading
+isn't Conflicts with {target} for it (§chat.worktrees/pane).
+
+**Proved by a dry run.** A dry run of a setup branch (§app.project-setup/trial) proves the step the
+same way, after setup and install: on an up-to-date copy, the command run over every tracked file
+matching `paths` must exit 0 and change nothing, and the declared files as built after setup, the
+install and the command must be the committed ones, else the dry run fails with the step's log.
 
 ## §app.merge-queue/resolve-copy — A conflict's scratch copy, made and removed by Sova
 
@@ -1667,7 +2148,8 @@ restart Sova (§chat.merge-queue/sova-restart).
   takes out the last entry in line or checking, and when a release's hold of the queue lifts at its
   Publish or Cancel Release. "Nothing left to check" means no entry checking or in line, and no conflict
   waiting for the thread's judgement; entries waiting for the user, on the host or sent back to
-  their chat don't count. The message names the entry that changed last, the queue's newest landing
+  their chat don't count, and neither do entries in line held behind a strict branch
+  (§app.merge-queue/strict-order): a held line with nothing checking is idle. The message names the entry that changed last, the queue's newest landing
   with its commit, and the target's head. It is sent again only after the queue was busy again (or
   a release's hold lifted). Like every other call to the thread, it is fire-and-forget, never holds
   the line, and a thread that is missing or fails changes nothing. The Merge thread card reads it as
@@ -1773,7 +2255,8 @@ project it serves, it shows, top to bottom:
   says so: "Red on {target} alone: {check}". Nothing about live state, and no Restart control.
 - **The queue's head**: its state (Idle, Running, Paused, Not set up, Off, Definition invalid; **Frozen
   for a
-  release** while a release holds it and it isn't paused), **Queue Settings**, **Change Setup**
+  release** while a release holds it and it isn't paused; **Holding** while a strict branch holds
+  the line with nothing checking, §app.merge-queue/strict-order), **Queue Settings**, **Change Setup**
   (§app.project-setup/start), **Queue Overview**, which opens the queue's own screen
 (§app.merge-queue/explainer), and
   **Pause Queue** or
@@ -1786,8 +2269,11 @@ project it serves, it shows, top to bottom:
   review on, Opus 5.5 · pushes to origin"; "opens pull requests on GitHub"). **Queue Settings**
   opens Settings at its Merge Queue tab, on this project (§app.merge-queue/settings). The queue is
   described as "One branch
-  at a time, in order. Each is merged onto {target} in a separate copy and checked there; {target}
+  at a time, in the order approved: one that needs a fix lets the others pass, unless you landed it
+  in strict order. Each is merged onto {target} in a separate copy and checked there; {target}
   then moves to exactly that commit."
+- **The week**, under the summary line and above the Merge thread card: the readout of the last 7
+  days (§app.merge-queue/health).
 - **The Merge thread card**, under the head: the thread's state, a question waiting on the user,
   **Open Merge Thread** (the tab's only one) and **Start Fresh…**, or a line saying no thread runs
   now
@@ -1808,20 +2294,41 @@ Under them, the same whatever tab is chosen:
   {tip}",
   the current check ("check N of M") with a meter, when it started, how long it takes, how many
   checks the merge thread added, and **View Checks**. While a dry run runs, the card shows it in a
-  landing's place, with **Stop Dry Run** (§app.merge-queue/dry-runs). With nothing checking and no
+  landing's place, with **Stop Dry Run** (§app.merge-queue/dry-runs). While the queue's run or
+  dry run is checking and the server holds the agents back (§app.load-priority/checks), the card
+  says so in a muted line of its own under the landing's or the dry run's progress: "Agents may use
+  at most K cores while this runs.", K being the cores the hold leaves the agents, three quarters
+  of the agents' CPU limit, exactly ("21 cores" for 28, "7.5 cores" for 10, "0.75 cores" for 1).
+  The hold is the server's one hold, so between two steps of its own run a queue may still show it
+  while another project's step holds; a queue with nothing checking never does. With the limit off,
+  or where it can't apply, no line shows. With nothing checking and no
   dry run running, the card says so in its place: "Nothing being checked", then what happens next
-  (or the frozen line above while a release holds the queue).
+  (or the frozen line above while a release holds the queue). While a strict branch holds the line
+  (§app.merge-queue/strict-order), with nothing checking, a **Holding** card stands there instead,
+  with a **Strict order** chip: its chat and branch (tapping it opens that chat), what it waits for ("Back
+  with its chat · try 1 of 3 · Integration failed", "Waiting for your decision · …"), "It runs
+  next once it's fixed. {n} approved after it wait until it lands or you remove it." ("1 approved
+  after it waits"), "Started holding {when}",
+  and **Remove from Queue**, which frees the line at once, its toast naming the branch that starts
+  next. An empty status tab's fact then reads "Holding for {branch}: {n} approved after it wait until it
+  lands or you remove it."
 - **Waiting**, a section that opens and closes. It starts closed each time the Merge Queue tab is
   opened or reloaded, a return from a run's page included, and the project page's **Refresh
   Project** and a page the browser restores from its back-forward cache close it too; switching
   between the status tabs, and the queue's own live updates, leave it as it is. Closed, it is one
   header line with the count and, when the queue has an estimate, when the last one should be done
-  ("Waiting · 3 · the last one done in ~40 min"), set no louder than the tabs under it (their size
+  ("Waiting · 3 · the last one done in ~40 min"; while the line is held, "Waiting · 3 · holding for
+  {branch}", with no estimate), set no louder than the tabs under it (their size
   and weight). With nothing in line it is a plain line reading "Waiting · 0": no toggle, nothing to
   open. Opened, it shows the entries in line order. Each entry shows its place
   as its state chip ("In line · 2"), its branch and commit, its chat, when it was approved and how
-  (the Land button, or typed in its chat), its options (without review, without its specs), "starts
-  in ~N min · takes ~N min", newer commits not included, and **Remove from Queue**. A release's own
+  (the Land button, or typed in its chat), its options (without review, without its specs, strict order), "starts
+  in ~N min · takes ~N min" (while the line is held behind a strict branch approved before it,
+  "starts once {branch} lands or you remove it" instead), newer commits not included, and **Remove
+  from Queue**. An entry's order shows as a mark on its place line: "Strict order", or for a set
+  (§app.merge-queue/land-set) "Any order · 3 together", or for a set in order "Strict order · In
+  order · 2 of 3": a strict entry, one of a set in order included, shows "Strict order" wherever it
+  is listed, at all times while it stands. A release's own
   entry reads **Release** as its chip; while a release holds the queue, the other entries show no
   estimate and say why they wait. While the merge thread holds new starts
   (§app.merge-queue/empty), each waiting entry says "Waiting: Sova is restarting" instead. While a
@@ -1898,8 +2405,8 @@ The tabs' rows:
   (§app.merge-queue/dry-runs, §app.merge-queue/fix).
   Each shows its chat and branch, then its chip, commit and "{n} commits ahead · +{a} −{d} ·
   {when}",
-  and **Land** with the same menu as the modal's (Land Without Review, Land Without Its Specs…,
-  then, last after a separator, Discard Branch…, §app.merge-queue/discard-branch); every Ready to
+  and **Land** with the same menu as the modal's (Land in Strict Order, Land Without Review, Land
+  Without Its Specs…, then, last after a separator, Discard Branch…, §app.merge-queue/discard-branch); every Ready to
   land row shows the ▾, one with only drafts left included.
   {when} is when the branch last changed, its head commit's committer date, said relative to now
   ("2h ago", "yesterday", "3d ago", then the day, "Nov 2", after a week), with the full date and
@@ -1950,7 +2457,8 @@ The tabs' rows:
     thread's question and proposal, Accept when it proposed a resolution, and **Answer in Chat**;
   - **Needs you · {branch}**, a question the merge thread or the chat raised, with its choices
     ("Choices: a · b"), "The merge queue's note to the chat isn't sent yet: it goes with your
-    answer." and **Answer in Chat** ("can't be settled without you" when it came from a chat's "Can't");
+    answer." and **Answer in Chat** ("can't be settled without you" when it came from a chat's "Can't",
+    with **Check Again** beside it, §app.merge-queue/needs-user);
   - **Can't tell whose failure · waiting for you**, with the check that failed on both sides, its
     log, Land Anyway, Try Again and Fix in New Chat (§app.merge-queue/blame, §app.merge-queue/fix); a
     dry run that can't tell waits here the same way, and so does a Land's dry run that fails on
@@ -1983,9 +2491,12 @@ The tabs' rows:
   (§app.merge-queue/standing-approval), and branches **Approved · waiting for a fix**
   (§app.merge-queue/approve), each with its state in the card's words ("Back with the chat · try 2
   of 3 · Unit tests failed", "Waiting for the merge thread", "Paused: you stopped the chat"), **See
-  Why** and **Remove from Queue**,
+  Why** and **Remove from Queue**, with **Check Again** while its chat's Can't waits for the merge thread
+  (§app.merge-queue/needs-user),
   and never Land, a re-land or a send-back button. The row reads "Your Land stands: it goes back in
-  line by itself once its chat's fix is checked." An entry leaves this list once it goes back in
+  line by itself once its chat's fix is checked." A strict entry's row here or in Needs you adds
+  "Holding: {n} approved after it wait" while entries wait behind it, after its "Strict order" mark
+  (§app.merge-queue/strict-order). An entry leaves this list once it goes back in
   line, lands, waits for the user (it moves to Needs you), is removed, or its branch is deleted or
   its worktree folder removed.
 - **Waiting on GitHub** (or GitLab): entries whose request is open, each with its request and its
@@ -2157,7 +2668,9 @@ branch summary's Try Again over the queue's own routes, which the merge thread c
 Restore over `session.worktree.restore` (§app.session-commands/sessions-sweep). Queue
 Settings and Open on GitHub only
 open a place. The view follows the queue live,
-from the session feed's merge-queue frames, at desktop and phone widths. The same frames, every
+from the session feed's merge-queue frames, at desktop and phone widths. Each frame is the
+project's whole view, sent only when it says something the last one sent didn't: a view read again
+with nothing changed but its read time isn't sent. The same frames, every
 served
 project's, also drive the sidebar's landing bar, which answers a waiting decision in place after one
 confirmation and opens this tab only through its links (§app.merge-queue/landing-bar,
@@ -2507,6 +3020,37 @@ list nor the history has. Each such row is marked partial: its branch, commit, r
 run's result, blame and failing tests, and its times are known; its fix rounds, review findings and
 requests are not. A refusal naming a partial row says "partial".
 
+## §app.merge-queue/history-summary — The queue's history, counted
+
+**One count, read-only.** `merge.history` (§app.project-services/merge-verbs) answers what the
+queue's own records say about a period, by default the last 30 days: Sova counts it from the
+history, the events and the run records (§app.merge-queue/history, §app.merge-queue/activity),
+changing nothing. It counts:
+- branches landed;
+- branches that needed more than one Land for one landing (every Land since the branch's previous
+  landing counts toward it, so a Land Again for newer work after a landing starts a new count), and
+  what came just before each extra Land (a decision answered Land, a removal, a send-back, or Land
+  pressed again while the earlier one still stood), and how many of those branches still wait at the
+  period's end;
+- conflicts by file, and how each ended (the merge thread resolved it, the chat fixed it, the user
+  decided, sent back and not answered before the entry moved on, removed, out of tries, still open);
+- failing tests by whose failure it was (the branch's, the target's, flaky, the machine's, a
+  resolution's, the reviewer's, or can't tell), each with when it was first and last seen;
+- the checks the merge thread added by hand, with its reasons;
+- send-backs by cause, and how the chats answered;
+- Land to landed, typical and longest, split by what it waited on (the line, the checks, the merge
+  thread, the chat, the user);
+- how long cards waited on the user, and each card's own wait;
+- pauses and restarts by cause;
+- each check's typical and slowest time.
+
+**Every number names its cases.** Each count names its branches, entries and runs, so a reader can
+open any of them; each list is capped, with how many it left out. Where the records start after the
+period does, it says from when it counted ("Since {date}"), never guessing before it. It is the one count: the
+Merge Queue tab's weekly readout (§app.merge-queue/health), the Setup chat's opening health line
+(§app.project-setup/opening) and its landing review (§app.project-setup/landing-review) all read
+it, so they never disagree.
+
 ## §app.merge-queue/health — The Landed history, searchable, with the queue's health
 
 **Every landing, not just the newest.** The Landed tab (§app.merge-queue/view) shows the newest 20
@@ -2520,6 +3064,13 @@ history and the runs' records: the usual time to land (from approval to landed),
 and the usual reasons a branch was sent back. A number shows only with at least 3 runs behind it;
 with fewer, the summary leaves it out rather than guess. The same summary and history show on the queue screen's Runs, Branch stories
 and Setup history views (§app.merge-queue/explainer).
+
+**The week, in a few lines.** The Merge Queue tab also shows, under its head's summary line, a small
+readout of the last 7 days, read
+from the queue's counted history (§app.merge-queue/history-summary), never counted apart: branches
+landed, how many needed more than one Land and why, the time from Land to landed, and the hours
+cards waited on the user. The reasons are one click away: each number opens to the branches and
+what happened to each.
 
 ## §app.merge-queue/explainer — The queue explained, on one screen
 
@@ -2548,7 +3099,18 @@ so far and **Review Draft**, which opens the Proposal view.
 **Its views**, one at a time:
 - **Setup**: the pipeline drawn from the setup in force, stage by stage (the branch ready, the
   merge, setup and install, the checks, the review, the private names and secrets step, the land and
-  the push or publish), each with what it does and where a failure sends the branch. The checks show
+  the push or publish), each with what it does and where a failure sends the branch. The Approved
+  stage's rule says the two orders (§app.merge-queue/strict-order): "Branches land one at a time, in
+  the order approved. One that needs a fix lets the others pass while its chat fixes it; one landed
+  in strict order holds everything approved after it until it lands or you remove it.", with the
+  facts Order ("Let others pass (Land), or strict order (Land in Strict Order): nothing approved
+  after it starts until it lands or you remove it.") and Several at once ("One go-ahead in a chat may queue several of
+  its branches, in order or in any order, all or none."). The private
+  names and secrets stage reads the project's scan setting in force, this computer's override
+  first (§app.merge-queue/scan-setting): its Secrets fact reads "Keys and tokens."; under secrets
+  only it says the landing is scanned for secrets, its Names fact reads "Not matched: this project
+  scans for secrets only.", and nothing warns of unanswered names; while the scan is off the stage
+  isn't drawn at all. The checks show
   in their order and kind: required, run only when the changed files match (with the rule's paths),
   added by the merge thread. Selecting a stage or a check shows its rule, what triggers it and its
   pass rate.
@@ -2602,8 +3164,11 @@ registered project gets no bullets.
   the chat that owns it (§app.merge-queue/owner) is idle; a branch with no known chat, or whose chat
   is archived, counts as idle. Not at every commit: while its chat works, the row keeps the bullets
   it has. A sweep in the background does it, whether or not anyone is looking: about 30 seconds
-  after Sova starts, then at least every 5 minutes, and within about a minute of the target moving
-  or of a branch's chat being read idle. Its first run after Sova starts writes every branch already
+  after Sova starts, then within about a minute of any of the project's refs moving (a branch made,
+  moved or deleted, the target included), of a branch's chat being read idle, or of a summary's
+  automatic retry coming due. Between those it looks at the refs' files only and asks Git nothing;
+  a project whose refs can't be read that way (a reftable) gets the old sweep, at least every 5
+  minutes and within about a minute of the target moving. Its first run after Sova starts writes every branch already
   on the list, those with no chat included. A branch that reads Ready to land
   (§chat.worktrees/ready-to-land) or is approved at a commit gets bullets for that commit too.
   Writes go one at a time on this computer, whatever started them and across every project; an
@@ -2768,6 +3333,15 @@ waiting for the merge thread's ruling on whose failure it is (§app.merge-queue/
   pushed: {why}", and the merge thread's note (cut short in the row, word for word in the detail). A request project reads "Pull request opened ·
   #{n}" (or the merge request's words, §app.merge-queue/requests), a push-only one "Pushed {branch}".
   A request that is open and waiting on its host never keeps the bar.
+- **Holding** (warn tone, the clock icon), while a strict branch holds the line and nothing else
+  takes the bar (a decision waiting for the user, a landing, a release, a dry run or a pause all
+  come first) (§app.merge-queue/strict-order): "Holding · {branch}", sub line what it waits for,
+  the count of those waiting; the hover card "{n} approved after it wait" ("1 approved after it
+  waits"); the detail "It runs next once it's fixed; {n} approved after it wait until it lands
+  or you remove it.", the next branches, each "starts once {branch} lands or you remove it", and
+  **Remove from Queue**, with its one
+  confirmation ("Remove {branch} from the merge queue?" with "Its branch, folder, commits and drafts
+  stay. The line goes on: {next} starts next."), then **Branch Chat** and **Queue**.
 - **Paused** (warn tone, the stop icon): the pause's title in the tab's plain words, its reason as the
   sub line ("Nothing in line" or "{n} branches in line" when it gives none), with **Resume Queue** and
   **Queue** in the detail. It shows the whole time the queue is paused, even with nothing in line. A queue whose settings don't
@@ -2812,7 +3386,7 @@ Publish isn't offered yet, **Release Chat** and **Releases**.
 **Links and buttons.** In the floating panel, the phone sheet and the collapsed popover alike, the
 places to go (Branch Chat, Checks, Queue, Release Chat, Releases, On GitHub or On GitLab) are plain
 links on one row, which never runs past the panel's edge. The things that do something (Land Anyway,
-Accept, Try Again, Land, Allow, Send Back, Ask the Merge Thread, Answer in Chat, Resume Queue,
+Accept, Try Again, Check Again, Land, Allow, Send Back, Ask the Merge Thread, Answer in Chat, Resume Queue,
 Continue, Retry Step) are buttons on their own row above the links, drawn only when there are any.
 Remove from Queue is never in the bar: it stays on the Needs you row and the run page. The only
 Send Back is a Private names decision's own answer: there is no Send Back of a failure, and no
@@ -2828,8 +3402,8 @@ listed as needing you.
 **Actions in place.** Resume Queue, Retry Step and Continue act right there, through the
 same catalogue commands the tabs use (the verbs `merge.resume`, `release.retry` and `release.continue`,
 §app.project-services/merge-verbs, §app.release/verbs). A decision's answers (Land, Accept, Land
-Anyway, Try Again, and a Private names decision's Allow, Send Back and Ask the Merge Thread) act
-right there too, after **one confirmation in the card**, never by opening the Merge Queue tab, in
+Anyway, Try Again, Check Again on a "can't be settled without you", and a Private names decision's
+Allow, Send Back and Ask the Merge Thread) act right there too, after **one confirmation in the card**, never by opening the Merge Queue tab, in
 the floating panel, the phone sheet and the spine's popover alike: pressing one puts, in place of
 the card's buttons, a question naming the answer and the branch, with its commit where it matters
 ("Land feat/x at 20e78aa?"), one line saying what it does, the answer's own word as its button and
@@ -2960,7 +3534,7 @@ Settings dialog (§app/settings-dialog). **Queue Settings** on a project's Merge
 (§app.merge-queue/view) opens it already showing that project. The tab shows one project at a
 time, picked in its head from the projects that aren't archived (opened any other way, the first);
 the heading stays on one line beside the picker at every width, the picker giving way. A row's tag
-(**Project file**, **This computer**, **Set by Sova**) is a small tag at its own width: at the row's
+(**Project file**, **This computer**, **Set by Sova**) is a chip at its own width: at the row's
 end, or under its value once a narrow screen stacks the row, never stretched across it.
 First in the project's area, the tab has the project's **Merge queue** switch, On or Off, tagged
 **This computer** (§app.merge-queue/switch). While it is off, the groups show read only under one line, "The
@@ -2988,7 +3562,11 @@ queue uses."
 **Set by Sova**.
 - **Landing**: How it lands (§app.merge-queue/strategies), Lands into (the target), Push after each
   landing (only under Merge locally, §app.merge-queue/push), Private names: "Set up · {n}
-  names" or "Not set up", never the names themselves, and Delete branches when cleaning up (On or Off,
+  names" or "Not set up", never the names themselves (with "· not matched while the scan is
+  secrets only" or "… is off" when the scan doesn't match names), under it **Scan for private names
+  and secrets** (what is in force and from where, then Names and secrets, Secrets only or Off, each
+  with a hint; tagged Project file, or with **Clear Override** while this computer overrides it,
+  §app.merge-queue/scan-setting), and Delete branches when cleaning up (On or Off,
   Project file, off by default), with "Automatic cleanup removes a landed branch's folder and keeps the
   branch." while off and "Automatic cleanup removes a landed branch's folder, then the branch. Its last
   commit stays restorable." while on (§chat.worktrees/retirement), and One commit per branch (On or
@@ -3000,8 +3578,10 @@ queue uses."
   on exactly this code isn't run again; a few are re-checked at each landing. Reruns and releases
   always run in full." while on and "Every check runs in full." while off
   (§app.server-runtime/test-reuse), and "Longest a check runs: 30 min" (Set by Sova).
-- **Before the checks**: Setup (its steps), Install (when it runs, offline, its time limit), and "A
-  failed setup: tried again once after 60 s" (Set by Sova).
+- **Before the checks**: Setup (its steps), Install (when it runs, offline, its time limit), "A
+  failed setup: tried again once after 60 s" (Set by Sova), and, when the project declares one,
+  **Regenerated files**: its paths, its command and its time limit (§app.merge-queue/regenerate),
+  read only like setup and install.
 - **Review**: Review each landing (on or off), Instructions (the kit's folder and file count,
   with **Open Folder**), Model with **Change** (§app.merge-queue/models), and Time limit ("20 min,
   tried twice, then the queue pauses", Set by Sova) (§app.merge-queue/review).
@@ -3018,6 +3598,8 @@ queue uses."
 - the review and merge-thread models (This computer);
 - How it lands (§app.merge-queue/strategies);
 - push on or off;
+- the scan for private names and secrets, in the project file or as this computer's override,
+  saved from its own row as §app.merge-queue/scan-setting says, never with the gathered changes;
 - review on or off: off takes the kit's folder out of the definition, and on puts it back, offered
   only while that folder is on the target (§chat.playbooks/playbook-config), else hinting "Turning
   it on needs the review folder on the target: .sova/playbook-config/review.";
@@ -3047,7 +3629,9 @@ which opens this tab on that project, labelled "Settings → Merge Queue"
 these: they are the operator's, here.
 
 **Commands.** `project.merge-queue.settings.get`, `project.merge-queue.models.set`,
-`project.merge-queue.settings.save`, `project.merge-queue.settings.cancel`, and the folder viewer's
+`project.merge-queue.settings.save`, `project.merge-queue.settings.cancel`,
+`project.merge-queue.scan.set` and `project.merge-queue.scan.clear` (the scan for private names and
+secrets, §app.merge-queue/scan-setting), and the folder viewer's
 `project.folder.list` and `project.folder.read` (§app/folder-viewer).
 
 ## §app.merge-queue/settings-save — Saving a queue setting
@@ -3059,7 +3643,8 @@ switched off saves nothing either: its settings are read only until it is turned
 (§app.merge-queue/switch), and a save waiting when it would be turned off keeps the switch from
 turning off until that save is made or cancelled.
 
-A setting kept on this computer (the models, How it lands when kept there) saves as it is picked,
+A setting kept on this computer (the models, How it lands when kept there, this computer's override
+of the scan for private names and secrets) saves as it is picked,
 with no commit, and applies from the next review, the next fresh merge thread or the next approval
 ("Saved the review model. Applies from the next review; one running keeps its model.").
 
@@ -3077,7 +3662,10 @@ that everything reaches the target through the queue: the change itself is not c
   and `optional`, a switch turned off removing its key; `deleteBranches`, written `true` when turned on and
   its key removed when turned off, a project with no `merge` section getting one for it, listed as "Delete
   branches when cleaning up: on" and titled "delete branches on"; `squash` the same way, listed as
-  "One commit per branch: on" and titled "one commit per branch on"); every other byte of
+  "One commit per branch: on" and titled "one commit per branch on"; `scan`, saved from its own row
+  (§app.merge-queue/scan-setting), written `"secrets-only"` or `"off"`, listed as "Scan for private
+  names and secrets: secrets only", titled "scan for private names and secrets: secrets only", and
+  its key removed when set back to names and secrets); every other byte of
   `.sova/project.json` stays as it was. The result must parse as a definition with exactly those
   changes, or nothing is saved.
 - The commit is titled "Merge queue settings: {what changed}" ("Merge queue settings: push off;
@@ -3097,7 +3685,8 @@ outside the queue, until the queue resumes
 (§app.merge-queue/master-moved). A waiting save is kept with the queue's records, so a server
 restart keeps it; one that fails when its turn comes is kept as failed and not retried, shown as
 "The waiting save couldn't be applied." with its changes, the reason and **Cancel Save**. The commit is made once that run has ended, so the run is never
-voided and the queue never pauses for it; the next run uses the new values.
+voided and the queue never pauses for it; the next run uses the new values. A line held behind a
+strict branch with nothing checking holds no save: it goes in at once (§app.merge-queue/strict-order).
 
 **An uncommitted edit blocks it.** While the project folder's `.sova/project.json` has an
 uncommitted edit (or differs from the target's), the project-file controls are greyed out with
@@ -3266,7 +3855,18 @@ language and any layout:
 
 Under Pull request, Merge request and Push branch only (§app.merge-queue/strategies), a branch
 whose checks and review passed is published to `origin`. What goes out is the branch itself, under
-its own name, with its spec docs: the merge with the host's target was only for testing.
+its own name, with its spec docs: the merge with the host's target was only for testing. It goes out
+exactly as the chat's folder has it, its own drafts set aside at Land and the spec docs commit on
+top, never as a copy only the host has, so however the host merges it no draft of the branch's
+reaches the target (§chat.worktrees/drafts-after-landing). An approved commit that still carries its
+own drafts in Git (one below the tip) has them set aside in the chat's folder first, waiting while
+that folder has uncommitted files or isn't on the branch. A head that would still bring them to the
+target is refused, never pushed, and says to Land it again from its folder.
+
+**Old drafts the target has.** A branch's removal of one lands. Its edit of one doesn't: before
+publishing, Sova puts the target's version back on the branch, in the spec docs commit or else in a
+commit of its own ("Old spec drafts left as the main branch has them: {names}"), and the Pushed or
+requested card says "Its change to {names} was left out: old drafts on main are only changed there."
 
 **The spec docs commit, in the chat's folder.** The run's docs commit (§app.merge-queue/run) is
 made again on the approved commit itself and fast-forwarded into the branch's worktree, so the
@@ -3280,8 +3880,10 @@ An approval without its specs, or a branch with no drafts of its own, gets no do
 reviewer on the host sees the docs change with the code.
 
 **Its drafts read as landed.** Once the branch is published, each draft the run made official and
-unedited since gets the spec tool's promotion entries in the branch folder's `draft.json`, under the
-draft tool's lock, as it would have had the tool landed it there; nothing is deleted or moved. The
+unedited since gets the spec tool's promotion entries, under the draft tool's lock, as it would have
+had the tool landed it there: in the branch folder's `draft.json`, or, for a `draft.json` Git still
+tracks, in the worktree's receipt store (§app.merge-queue/land); nothing is deleted or moved, and
+nothing is committed for them. The
 folder holds the docs commit, so that is all the draft tool's own rule needs
 (§tools.spec/draft-official): a draft reads official however the host merges the request, squash
 included, and whether or not the local target has caught up. A record the landing gave
@@ -3292,15 +3894,21 @@ row would say its drafts didn't land (§chat.worktrees/readiness).
 lacks (someone pushed to it on the host) is refused with the reason, never overwritten, and nothing
 is pushed. Nothing is published while a push hold is on (§app.merge-queue/push).
 
-**Scanned by Sova first, always.** Before anything is published, Sova itself scans all of it for
+**Merged on the host.** Once the host merges the request or the pushed branch, by a merge commit, a
+squash or a rebase, the head Sova pushed counts as landed for the branch, beside the approved commit
+(§chat.worktrees/nothing-left), so the branch reads Merged and Land Again pushes on top of it.
+
+**Scanned by Sova first.** Before anything is published, Sova itself scans all of it for
 secrets and the project's private names (§app.merge-queue/push): every commit from the host's target
 to the published tip (their messages, file names and added lines, spec text included; a merge read
 against its first parent) and, for a request, its title and description. This holds whatever checks
-the project lists. A finding, or a scan that can't run (git failing, names that can't be read, more
+the project lists; only the project's scan setting changes it (§app.merge-queue/scan-setting): under
+secrets only it looks for secrets alone and never waits for names, and while it is off nothing is
+scanned before publishing. A finding, or a scan that can't run (git failing, names that can't be read, more
 than 2,000 commits), publishes nothing; the why never repeats the text that matched. A finding in the
 branch's commits sends the entry back to its chat by itself (§app.merge-queue/send-back); one
-in the request's words waits for you with the reason. A project whose private names aren't set up
-publishes nothing, says so, and calls the merge thread in for them (§chat.merge-queue/thread).
+in the request's words waits for you with the reason. A project whose scan matches names and whose
+private names aren't set up publishes nothing, says so, and calls the merge thread in for them (§chat.merge-queue/thread).
 Before this scan, the run's own Private names and secrets step has scanned the branch
 (§app.merge-queue/names-step): a hit there waits for the user's Allow, Send Back or Ask the Merge
 Thread, and this scan skips the matches the user allowed.

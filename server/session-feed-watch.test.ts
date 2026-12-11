@@ -2,11 +2,12 @@
 // a stubbed live-record signature. No server, no ~/.pi.
 import assert from "node:assert/strict";
 import { type FSWatcher, mkdirSync, mkdtempSync, renameSync, rmSync, utimesSync, watch, writeFileSync } from "node:fs";
+import { EventEmitter } from "node:events";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import { sessionsChanged } from "./list-generation";
-import { watchFeedInputs } from "./session-feed-watch";
+import { GAP_MAX_MS, START_CHECKS_MS, watchFeedInputs } from "./session-feed-watch";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const dirs: string[] = [];
@@ -125,6 +126,103 @@ describe("watchFeedInputs", () => {
     }
   });
 
+  test("with no window (periodicWhile false) no clock reads the records; a record written still does, and `live` hears a move", async () => {
+    const f = fixture();
+    let sig = "alive";
+    let reads = 0;
+    let lives = 0;
+    let listening = false;
+    const stop = watchFeedInputs(() => {}, {
+      sessionsDir: f.sessionsDir,
+      liveDir: f.liveDir,
+      roots: () => [],
+      liveSignature: () => (reads++, sig),
+      liveCheckMs: 50,
+      live: () => void lives++,
+      periodicWhile: () => listening,
+    });
+    try {
+      const first = reads;
+      // Several periods pass (50 ms each): the event that would set a read off is the clock alone.
+      await sleep(300);
+      assert.equal(reads, first, "no read on the clock");
+      sig = "busy";
+      writeFileSync(join(f.liveDir, "1.json"), "{}");
+      assert.ok(await until(() => lives === 1), "a record written is read, and its move heard");
+      listening = true;
+      const now = reads;
+      assert.ok(await until(() => reads > now + 1), "a window listening: the periodic check runs again");
+    } finally {
+      stop();
+    }
+  });
+
+  test("with no window, a heartbeat that moves nothing asks for no active folders; a record that moves does", async () => {
+    const f = fixture();
+    let sig = "a";
+    let asked = 0;
+    let lives = 0;
+    const stop = watchFeedInputs(() => {}, {
+      sessionsDir: f.sessionsDir,
+      liveDir: f.liveDir,
+      roots: () => [],
+      liveSignature: () => sig,
+      live: () => void lives++,
+      periodicWhile: () => false,
+      scope: { hot: () => null, active: () => (asked++, new Set<string>()) },
+    });
+    try {
+      const a0 = asked;
+      for (let i = 0; i < 3; i++) {
+        writeFileSync(join(f.liveDir, "1.json"), `{"beat":${i}}`); // a heartbeat: the signature stands
+        await sleep(300);
+      }
+      assert.equal(asked, a0, "three heartbeats, no look at the active folders");
+      sig = "b"; // a chat opened or started: its record moved
+      writeFileSync(join(f.liveDir, "1.json"), "{}");
+      assert.ok(await until(() => lives === 1 && asked === a0 + 1), "a moved record: one look");
+    } finally {
+      stop();
+    }
+  });
+
+  test("a watch lost while no window is open is set again as soon as one opens, not at the next re-sync", async () => {
+    const f = fixture();
+    const cwd = join(f.sessionsDir, "--w--");
+    const handles = new Map<string, FSWatcher>();
+    const heard: (string | null)[] = [];
+    let listening = false;
+    const stop = watchFeedInputs(() => {}, {
+      sessionsDir: f.sessionsDir,
+      liveDir: f.liveDir,
+      roots: () => [],
+      liveSignature: () => "same",
+      liveCheckMs: 50,
+      resyncMs: 60_000,
+      periodicWhile: () => listening,
+      files: (p) => heard.push(p),
+      watch: ((dir: string, ...rest: unknown[]) => {
+        const w = (watch as (...a: unknown[]) => FSWatcher)(dir, ...rest);
+        handles.set(dir, w);
+        return w;
+      }) as typeof watch,
+    });
+    try {
+      handles.get(cwd)!.emit("error", new Error("lost"));
+      await sleep(30);
+      heard.length = 0;
+      writeFileSync(join(cwd, "a.jsonl"), "{}\n");
+      await sleep(200);
+      assert.ok(!heard.includes(join(cwd, "a.jsonl")), "no watch: nothing heard while no window is open");
+      listening = true; // a window opens
+      await sleep(300); // a live check passes
+      writeFileSync(join(cwd, "b.jsonl"), "{}\n");
+      assert.ok(await until(() => heard.includes(join(cwd, "b.jsonl")), 1000), "watched again: a write in it is heard at once");
+    } finally {
+      stop();
+    }
+  });
+
   test("an in-process store write (the list generation) is a change; nothing after stop", async () => {
     const f = fixture();
     let n = 0;
@@ -219,5 +317,111 @@ describe("watchFeedInputs with a scope (§app.session-list/live-watch-scope)", (
     assert.deepEqual(lines, [
       "Session list: the system's file-watch limit is reached (ENOSPC: System limit for number of file watchers reached); 2 folders aren't watched, so their changes reach the list at the next full build.",
     ]);
+  });
+
+  // macOS (Bun): every watch of a process shares one FSEvents stream, remade from "now" when a watch starts, so what
+  // is written meanwhile is reported to no watch, new or old.
+  test("when a watch starts, every watched folder is looked at again: what no watch reported is a change, once; what one reported isn't handled again", async () => {
+    const f = fixture();
+    const heard: (string | null)[] = [];
+    let n = 0;
+    const deaf = new Set<string>([join(f.sessionsDir, "--w--")]);
+    const reports = new Map<string, (event: string, name: string) => void>();
+    const stop = watchFeedInputs(() => n++, {
+      sessionsDir: f.sessionsDir,
+      liveDir: f.liveDir,
+      roots: () => [f.extra],
+      liveSignature: () => "same",
+      files: (p) => heard.push(p),
+      startGap: true,
+      // A watch that reports only what the test says, as a new FSEvents watch does in its first moments.
+      watch: ((dir: string, _o: unknown, cb: (event: string, name: string) => void) => {
+        reports.set(dir, cb);
+        return Object.assign(new EventEmitter(), { close: () => reports.delete(dir) }) as unknown as FSWatcher;
+      }) as typeof watch,
+    });
+    try {
+      const a = join(f.sessionsDir, "--w--", "a.jsonl");
+      const b = join(f.extra, "b.jsonl");
+      writeFileSync(a, "{}\n"); // never reported
+      writeFileSync(b, "{}\n");
+      reports.get(f.extra)!("rename", "b.jsonl"); // reported at once
+      writeFileSync(join(f.sessionsDir, "--w--", "notes.txt"), "x"); // no session
+      assert.ok(deaf.size === 1 && n === 1, "only b reported so far");
+      assert.ok(await until(() => heard.includes(a), 1_000), "the unreported write is found by the first look");
+      assert.equal(n, 2, "and is one change");
+      await sleep(1_600);
+      assert.equal(heard.filter((p) => p === a).length, 1, "handled once, not again at the second look");
+      assert.equal(heard.filter((p) => p === b).length, 1, "a reported write is never handled again");
+      assert.equal(heard.some((p) => p?.endsWith("notes.txt")), false);
+      assert.equal(n, 2);
+      // A watch started later remakes the stream for the old ones too.
+      const fresh = join(f.sessionsDir, "--new--");
+      mkdirSync(fresh);
+      reports.get(f.sessionsDir)!("rename", "--new--");
+      assert.ok(await until(() => reports.has(fresh), 1_000), "the new folder is watched");
+      const late = join(f.extra, "late.jsonl");
+      writeFileSync(late, "{}\n"); // to an old watch's folder, never reported
+      assert.ok(await until(() => heard.includes(late), 1_000), "found by the look after the new watch started");
+      assert.equal(heard.filter((p) => p === a).length, 1, "what was handled before isn't again");
+    } finally {
+      stop();
+    }
+  });
+
+  test("watches starting all the time never put the look off past GAP_MAX_MS", async () => {
+    const f = fixture();
+    const heard: (string | null)[] = [];
+    const reports = new Map<string, (event: string, name: string) => void>();
+    const stop = watchFeedInputs(() => {}, {
+      sessionsDir: f.sessionsDir,
+      liveDir: f.liveDir,
+      roots: () => [f.extra],
+      liveSignature: () => "same",
+      files: (p) => heard.push(p),
+      startGap: true,
+      watch: ((dir: string, _o: unknown, cb: (event: string, name: string) => void) => {
+        reports.set(dir, cb);
+        return Object.assign(new EventEmitter(), { close: () => reports.delete(dir) }) as unknown as FSWatcher;
+      }) as typeof watch,
+    });
+    try {
+      const late = join(f.extra, "late.jsonl");
+      const t0 = Date.now();
+      let k = 0;
+      // A new folder every 50 ms: a sync (so new watches) every 200 ms, faster than START_CHECKS_MS[0]; the
+      // write comes after the first look, so only a last look can find it.
+      while (!heard.includes(late) && Date.now() - t0 < GAP_MAX_MS + 2_000) {
+        mkdirSync(join(f.sessionsDir, `--n${++k}--`));
+        reports.get(f.sessionsDir)!("rename", `--n${k}--`);
+        if (k === 12) writeFileSync(late, "{}\n"); // never reported
+        await sleep(50);
+      }
+      assert.ok(heard.includes(late), "found while watches kept starting");
+      assert.ok(Date.now() - t0 <= GAP_MAX_MS + 1_000, `found by ${Date.now() - t0} ms, within GAP_MAX_MS of the first watch`);
+      assert.ok(Date.now() - t0 >= START_CHECKS_MS[1], "not before watches kept starting for a while");
+    } finally {
+      stop();
+    }
+  });
+
+  test("with no start gap (Linux), a new watch's folder is never looked at again", async () => {
+    const f = fixture();
+    let n = 0;
+    const stop = watchFeedInputs(() => n++, {
+      sessionsDir: f.sessionsDir,
+      liveDir: f.liveDir,
+      roots: () => [],
+      liveSignature: () => "same",
+      startGap: false,
+      watch: (() => Object.assign(new EventEmitter(), { close: () => {} }) as unknown as FSWatcher) as typeof watch,
+    });
+    try {
+      writeFileSync(join(f.sessionsDir, "--w--", "a.jsonl"), "{}\n");
+      await sleep(600);
+      assert.equal(n, 0);
+    } finally {
+      stop();
+    }
   });
 });

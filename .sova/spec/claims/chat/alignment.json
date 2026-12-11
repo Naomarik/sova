@@ -27,9 +27,9 @@
       "§chat.composer/disabled-states"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-30T10:02Z",
-      "source": "pi-session:3b5bce27-ace8-4f14-9386-9748782e3a49#3697c640"
+      "by": "user",
+      "at": "2026-12-09T20:15Z",
+      "source": "pi-session:af97b588-cc58-4cbb-a9d9-03a449b07715#9c887b49"
     }
   },
   "§chat.alignment/chip": {
@@ -203,7 +203,17 @@
       "shared/transcript-cards.ts",
       "server/session-offers.ts",
       "server/transcript-cards.ts",
-      "server/extension-openings.integration.test.ts"
+      "server/extension-openings.integration.test.ts",
+      "server/session-scan.ts",
+      "server/session-summaries-saved.test.ts",
+      "server/harness/pi/golden/expected/synthetic/align-merge/align-scan.json",
+      "server/session-summaries-store.ts",
+      "server/session-summaries.snapshot.json",
+      "shared/wire-areas.json",
+      "src/lib/summary-diff.test.ts",
+      "src/components/WaitingGlyph.tsx",
+      "src/lib/waiting.ts",
+      "src/lib/waiting.test.ts"
     ],
     "requires": [
       "§chat.alignment/state",
@@ -213,8 +223,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-11T01:35Z",
-      "source": "pi-session:01a1c5d6-77b4-7248-87d0-5225867cac4b#b6ce9470"
+      "at": "2026-12-09T19:38Z",
+      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
     }
   },
   "§chat.alignment/settings-file": {
@@ -262,12 +272,12 @@
       "pi-config/extensions/mode/align.ts",
       "server/modes/engine.ts",
       "server/modes/slim-tools-align.test.ts",
-      "server/modes/tests/fixtures/slim-tools-off.json"
+      "server/modes/tests/fixtures/align-flag-off-master.json"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-02T15:47Z",
-      "source": "pi-session:01a2331a-2b84-749d-a49c-e8888b965ea4#421f2e62"
+      "at": "2026-12-06T15:12Z",
+      "source": "pi-session:9c064622-2e88-44e9-a73c-12dcfcc9791b#6996715a"
     }
   },
   "§chat.alignment/state": {
@@ -325,15 +335,16 @@
       "server/modes/tests/fixtures/align-flag-off-master.json",
       "pi-config/extensions/mode/modes.test.ts",
       "pi-config/extensions/mode/minor.ts",
-      "pi-config/extensions/mode/prompt.ts"
+      "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/mode/align-slim.ts"
     ],
     "requires": [
       "§chat.alignment/document"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-01T15:09Z",
-      "source": "pi-session:3b5bce27-ace8-4f14-9386-9748782e3a49#1c12ead6"
+      "by": "user",
+      "at": "2026-12-06T15:12Z",
+      "source": "pi-session:9c064622-2e88-44e9-a73c-12dcfcc9791b#6996715a"
     }
   },
   "§chat.alignment/tui": {

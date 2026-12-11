@@ -2,6 +2,7 @@
 // the trial reads another process's state. Nothing here signals a process. Builtins only.
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, readdirSync, readlinkSync } from "node:fs";
+import { join } from "node:path";
 
 export const darwin = process.platform === "darwin";
 
@@ -117,6 +118,20 @@ export function cgroupOf(pid) {
   } catch {
     return "";
   }
+}
+
+/** The cgroup v2 path in a `/proc/<pid>/cgroup` text (its unified `0::` line, `/user.slice/…`), or null. A v1
+ *  controller line (`1:net_cls:/`, when something mounts one) may come before or after it. */
+export function unifiedCgroup(text) {
+  const line = (text ?? "").split("\n").find((l) => l.startsWith("0::"));
+  return line ? line.slice(3).trim() : null;
+}
+
+/** Linux only: the process's cgroup folder (`/sys/fs/cgroup/user.slice/…`); throws when it is gone or has none. */
+export function cgroupDirOf(pid) {
+  const path = unifiedCgroup(readFileSync(`/proc/${pid}/cgroup`, "utf8"));
+  if (path === null) throw new Error(`no cgroup v2 line for ${pid}`);
+  return join("/sys/fs/cgroup", path);
 }
 
 /**

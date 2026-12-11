@@ -1,28 +1,28 @@
-// Run: pnpm test server/project-services/slim-tools-verbs.test.ts. The Slim tools setting's project_verbs
+// Run: pnpm test server/project-services/slim-tools-verbs.test.ts. A main chat's project_verbs
 // (server/project-services/tools.ts slimSessionVerbs): an ordinary chat lists only the verbs it may call; Sova's own
-// chats keep the whole tool; off is byte-identical to Off's golden (tests/fixtures/slim-tools-off.json in server/modes).
+// chats and workers keep the whole tool, byte-identical to its pin (tests/fixtures/project-verbs-whole.json in server/modes).
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { DEPLOY_VERBS, MERGE_VERBS, RELEASE_VERBS, VERBS } from "../../shared/project-contract";
 import { RELEASE_THREAD_PROFILE } from "../../shared/fixed-names";
-import { ORDINARY_CHAT_VERBS, ORDINARY_CHAT_VERBS_DESCRIPTION_FOLD, REVIEWER_TOOL_VERBS, sessionVerbsForm, sessionVerbsTool, slimSessionVerbs } from "./tools";
+import { ORDINARY_CHAT_VERBS, ORDINARY_CHAT_VERBS_DESCRIPTION_FOLD, REVIEWER_TOOL_VERBS, sessionVerbsSlim, sessionVerbsTool, slimSessionVerbs } from "./tools";
 
-const fixture = JSON.parse(readFileSync(new URL("../modes/tests/fixtures/slim-tools-off.json", import.meta.url), "utf8")) as { projectVerbs: string };
+const fixture = JSON.parse(readFileSync(new URL("../modes/tests/fixtures/project-verbs-whole.json", import.meta.url), "utf8")) as { projectVerbs: string };
 const decl = (t: { name: string; label?: string; description: string; promptSnippet?: string; parameters: unknown }) =>
   JSON.stringify({ name: t.name, label: t.label, description: t.description, promptSnippet: t.promptSnippet, parameters: t.parameters });
 const full = sessionVerbsTool(() => ({}) as never);
 type Params = { properties: Record<string, { enum?: string[]; description?: string }> };
 
-test("off: the ordinary chat's project_verbs is Off's golden (today's), byte for byte", () => {
+test("the whole tool (Sova's own chats, workers) is its pin, byte for byte", () => {
   assert.equal(createHash("sha256").update(decl(full)).digest("hex"), fixture.projectVerbs);
-  assert.equal(slimSessionVerbs(full, "off"), full, "off hands the spec back untouched");
+  assert.equal(slimSessionVerbs(full, false), full, "not slim hands the spec back untouched");
 });
 
-test("fold lists only what an ordinary chat may call, and names no verb it leaves out", () => {
-  for (const slim of ["fold"] as const) {
-    const t = slimSessionVerbs(full, slim);
+test("an ordinary chat's lists only what it may call, and names no verb it leaves out", () => {
+  {
+    const t = slimSessionVerbs(full, true);
     const p = t.parameters as Params;
     assert.deepEqual(p.properties.verb!.enum, [...ORDINARY_CHAT_VERBS]);
     assert.equal(t.execute, full.execute, "the same tool runs: the server's checks still decide");
@@ -40,7 +40,7 @@ test("fold lists only what an ordinary chat may call, and names no verb it leave
   }
   assert.ok(ORDINARY_CHAT_VERBS_DESCRIPTION_FOLD.includes("Run tests with test {select: [...]} rather than by hand"));
   // fold: the merge, release and deploy params carry no words (a merge queue request's note says how to answer it).
-  const fold = slimSessionVerbs(full, "fold").parameters as Params;
+  const fold = slimSessionVerbs(full, true).parameters as Params;
   for (const key of ["answer", "request", "choices", "text", "drafts", "entry", "release", "target"]) assert.equal(fold.properties[key]!.description, undefined, key);
 });
 
@@ -51,19 +51,19 @@ test("a chat in a process of its own: the server's declaration of the whole tool
   const { serverToolSpec } = await import("../chat-manager");
   const served = serverToolSpec("/c.jsonl", declOfTool(full));
   assert.equal(served.description, full.description, "the declaration is the whole tool");
-  const slim = slimSessionVerbs(served, "fold");
+  const slim = slimSessionVerbs(served, true);
   assert.equal(slim.description, ORDINARY_CHAT_VERBS_DESCRIPTION_FOLD);
   assert.deepEqual((slim.parameters as Params).properties.verb!.enum, [...ORDINARY_CHAT_VERBS]);
   assert.equal(slim.execute, served.execute, "still runs on the server");
-  assert.equal(decl(slimSessionVerbs(served, "fold")), decl(slimSessionVerbs(full, "fold")), "the same narrowed tool either way");
+  assert.equal(decl(slimSessionVerbs(served, true)), decl(slimSessionVerbs(full, true)), "the same narrowed tool either way");
 });
 
-test("Sova's own chats keep the whole tool whatever the setting; every other chat takes the setting", () => {
-  for (const id of ["merge-thread", "merge-reviewer", "merge-reviewer-shell", "merge-reviewer-fix", RELEASE_THREAD_PROFILE]) assert.equal(sessionVerbsForm({ id, source: "sova" }, "fold"), "off", id);
-  assert.equal(sessionVerbsForm({ id: "merge-thread", source: "user" }, "fold"), "fold", "a user's profile of the same id is an ordinary chat");
-  assert.equal(sessionVerbsForm(null, "fold"), "fold");
-  assert.equal(sessionVerbsForm({ id: "mine" }, "off"), "off");
+test("Sova's own chats keep the whole tool; every other main chat lists only its verbs", () => {
+  for (const id of ["merge-thread", "merge-reviewer", "merge-reviewer-shell", "merge-reviewer-fix", RELEASE_THREAD_PROFILE]) assert.equal(sessionVerbsSlim({ id, source: "sova" }), false, id);
+  assert.equal(sessionVerbsSlim({ id: "merge-thread", source: "user" }), true, "a user's profile of the same id is an ordinary chat");
+  assert.equal(sessionVerbsSlim(null), true);
+  assert.equal(sessionVerbsSlim({ id: "mine" }), true);
   // A reviewer's verbs are all in the whole tool it keeps.
   for (const v of REVIEWER_TOOL_VERBS) assert.ok((full.parameters as Params).properties.verb!.enum!.includes(v), v);
-  console.log(`project_verbs tokens (chars/2.82): off ${Math.round(decl(full).length / 2.82)}, fold ${Math.round(decl(slimSessionVerbs(full, "fold")).length / 2.82)}`);
+  console.log(`project_verbs tokens (chars/2.82): whole ${Math.round(decl(full).length / 2.82)}, ordinary chat ${Math.round(decl(slimSessionVerbs(full, true)).length / 2.82)}`);
 });

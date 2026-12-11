@@ -80,6 +80,14 @@ const str = (v: unknown): string | undefined => (typeof v === "string" ? v : und
 /** A worker's `modes` (sessions schema WorkerEntry): short lower-case names, else nothing at all. */
 const workerModesOf = (v: unknown): string[] | undefined =>
   Array.isArray(v) && v.length > 0 && v.length <= 8 && v.every((m) => typeof m === "string" && m.length <= 32 && /^[a-z][a-z0-9-]*$/.test(m)) ? [...v] : undefined;
+/** A worker's `plan` (sessions schema WorkerEntry): the alignment it started from, id and title, else nothing at all. */
+const workerPlanOf = (v: unknown): { id: string; title: string } | undefined => {
+  if (!isRec(v)) return undefined;
+  const { id, title } = v;
+  if (typeof id !== "string" || !/^al_[1-9][0-9]*$/.test(id)) return undefined;
+  if (typeof title !== "string" || title.trim() === "" || title.length > 120) return undefined;
+  return { id, title };
+};
 const num = (v: unknown): number | undefined => (typeof v === "number" && Number.isFinite(v) ? v : undefined);
 const count = (v: unknown): number => (typeof v === "number" && Number.isInteger(v) && v >= 0 ? v : 0);
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : []);
@@ -1119,6 +1127,8 @@ function decodeWorker(w: unknown, hosted: boolean): WorkerInfo | null {
   if (effort) out.effort = effort;
   const modes = workerModesOf(w.modes);
   if (modes) out.modes = modes;
+  const plan = workerPlanOf(w.plan);
+  if (plan) out.plan = plan;
   if (backend) out.backend = backend;
   if (preview) out.preview = preview;
   const sessionFile = str(w.sessionFile);

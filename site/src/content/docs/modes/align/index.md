@@ -191,3 +191,18 @@ or commands there.
 Workers never get align: aligning is a conversation with you. A planning worker can still write an
 alignment for the agent to import, as a file in the chat's shared folder, which a sandboxed worker
 can write too.
+
+## Handing a plan to its workers
+
+Settings → Experimental has **Hand a chat's plan to its workers**, off until you turn it on. On, a
+chat that is building a plan you agreed to (an alignment it has moved to implementing) hands that
+plan to each worker it starts, so it doesn't have to retype the decisions into every brief: the
+title, the summary, each decided question with your answer, the steps, the technical notes and the
+findings. The options you chose between, the drawings and the alternatives you turned down stay on
+its card, where you read them, and never reach a worker. A team's coordinator gets the whole plan;
+the rest of the team is told it's held by the coordinator and asks it for what they need. The
+worker's row in its session view carries a quiet mark naming the plan it started from.
+
+Off, nothing changes: a worker gets its brief alone, and the chat's own instructions read exactly as
+they did before. Turning it on is safe to undo, and a worker already running keeps what it started
+with.

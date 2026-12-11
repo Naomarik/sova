@@ -50,6 +50,24 @@ export const WORKER_TEAM_ID_MAX = 64;
 /** WorkerEntry.modes caps: at most this many names, each at most WORKER_MODE_MAX chars ("spec"). */
 export const WORKER_MODES_MAX = 8;
 export const WORKER_MODE_MAX = 32;
+/** WorkerEntry.plan's title cap, in characters (the mode events' own bound, mode/events.ts). */
+export const WORKER_PLAN_TITLE_MAX = 120;
+
+/** The plan a worker started from (§chat.alignment/worker-handoff): the alignment's id and its title. */
+export interface WorkerPlanEntry {
+  id: string;
+  title: string;
+}
+
+/** WorkerEntry.plan as a reader may trust it: an alignment id and a short title, else undefined (dropped whole, like a
+    truncated path: a title cut short names a different plan). */
+export function workerPlan(value: unknown): WorkerPlanEntry | undefined {
+  if (!isObj(value)) return;
+  const { id, title } = value;
+  if (typeof id !== "string" || !/^al_[1-9][0-9]*$/.test(id)) return;
+  if (typeof title !== "string" || title.trim() === "" || title.length > WORKER_PLAN_TITLE_MAX) return;
+  return { id: clean(id), title: clean(title) };
+}
 
 /** WorkerEntry.modes as a reader may trust it: a short list of short lower-case names ("spec"), else undefined (dropped whole). */
 export function workerModes(value: unknown): string[] | undefined {
@@ -97,6 +115,9 @@ export interface WorkerEntry {
   effort?: string;
   /** The mode extension's minor modes the worker was given at its start (e.g. ["spec"]); absent when none, or unpublished. */
   modes?: string[];
+  /** The plan it started from, when its chat handed it one (§chat.alignment/worker-handoff); absent when none, or
+      unpublished (an older writer). Never a mode: `modes` and the modes a worker was given are untouched by it. */
+  plan?: WorkerPlanEntry;
   /** The team the worker is a member of (its session team, or a restored member's saved one); absent = none, or unpublished. */
   teamId?: string;
   startedAt?: number;
@@ -284,6 +305,7 @@ function parseWorker(value: unknown): WorkerEntry | undefined {
     // A truncated level would name a different one: same drop-don't-truncate rule.
     effort: whole(value.effort, WORKER_EFFORT_MAX),
     modes: workerModes(value.modes),
+    plan: workerPlan(value.plan),
     teamId: whole(value.teamId, WORKER_TEAM_ID_MAX),
     startedAt: num(value.startedAt) ? value.startedAt : undefined,
     lastActivity: num(value.lastActivity) ? value.lastActivity : undefined,

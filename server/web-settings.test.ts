@@ -31,10 +31,11 @@ const stored = () => JSON.parse(readFileSync(FILE, "utf8"));
 beforeEach(() => rmSync(BRIEFING_FILE, { force: true }));
 // "Nothing switched on" by the user: the defaults (Experimental's switches off, the briefing mode all at once).
 const STORAGE_ON = { chatHomes: true, autoCompress: true };
-const EXPERIMENTAL_OFF = { antigravity: false };
 // Team briefing is not in this file: its own file at the agent dir root, absent reads as off and all at once.
 const BRIEFING_FILE = join(agentDir, "team-briefing.json");
 const BRIEFING_OFF = { on: false, mode: "all", file: BRIEFING_FILE };
+// Every Experimental switch off: the page reads both, and each lives in its own store (below).
+const EXPERIMENTAL_OFF = { antigravity: false, alignWorkerCard: false };
 const NOTHING_ON = { experimental: EXPERIMENTAL_OFF, alignment: { review: false }, storage: STORAGE_ON, teamBriefing: BRIEFING_OFF };
 const REVIEW_ON = { experimental: EXPERIMENTAL_OFF, alignment: { review: true }, storage: STORAGE_ON, teamBriefing: BRIEFING_OFF };
 
@@ -295,7 +296,7 @@ test("Antigravity (Google): off unless stored true; a write takes only a boolean
   assert.equal(readWebSettings().experimental.antigravity, false);
   for (const value of ["yes", 1, null]) assert.deepEqual(writeWebSettings({ experimental: { antigravity: value } }), { error: "Expected experimental.antigravity to be a boolean" });
   put('{"version":1,"experimental":{"slimTools":"fold"}}');
-  assert.deepEqual((writeWebSettings({ experimental: { antigravity: true } }) as WebSettings).experimental, { ...EXPERIMENTAL_OFF, antigravity: true });
+  assert.deepEqual((writeWebSettings({ experimental: { antigravity: true } }) as WebSettings).experimental, { ...EXPERIMENTAL_OFF, antigravity: true }, "the page reads both switches; only Antigravity is this file's");
   assert.deepEqual(stored().experimental, { slimTools: "fold", antigravity: true }, "a retired key stored earlier is left as it was");
   assert.equal(readWebSettings().experimental.antigravity, true);
   put('{"version":1,"experimental":{"antigravity":"true"}}');

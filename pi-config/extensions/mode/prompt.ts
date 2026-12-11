@@ -112,20 +112,33 @@ export function buildDelegatePrompt(routes: readonly ProfileRoute[], teamBriefin
 export const PLANNER_VISUALS_PARAGRAPH = `Drawings: where a picture explains faster than words (a wireframe for a simple screen or a flow across screens; an html prototype for a screen beyond a simple one; a flow, state or steps for a change in behaviour), give that question, or the alignment, a "visual", at most 3 in all. In the Project manager writing style never use the code, tree or layers kinds. Before drawing a kind, read shared.md and <kind>.md in ${VIS_GUIDE_DIR} and use only that syntax.`;
 
 /**
+ * The sentence a main chat gets in place of the bridge's "give implementation workers the decided questions" clause while
+ * Settings → Experimental hands its plan to its workers (§chat.alignment/worker-handoff): every worker it starts already
+ * carries the plan, so the chat says what to do instead of copying the plan into each brief, where a decision can drop out.
+ */
+export const WORKER_CARD_PARAGRAPH = `Your workers are handed the plan you are implementing, with the decisions, the steps, the technical notes and the findings. Say what to do in each brief instead of copying the plan into it: a plan retyped by hand can lose a decision, and the worker would then carry it twice.`;
+
+/**
  * Appended to the delegate block while align is also on. Without it the delegate block's "delegate all
  * else" wins: the orchestrator spawns an implementation worker before any alignment is recorded, or
  * relays a planning worker's report as a freeform plan. The planning worker's whole hand-off is said
  * here, once. `visuals` (the chat's, fixed at its start): the file schema carries `visual`, and the
- * worker's prompt gets the drawing paragraph, so the import brings the drawings with it.
+ * worker's prompt gets the drawing paragraph, so the import brings the drawings with it. `workerCard`
+ * (the Experimental switch, §chat.alignment/worker-handoff): its workers are handed the plan themselves, so
+ * the clause that told the chat to give implementation workers the decided questions is superseded by
+ * WORKER_CARD_PARAGRAPH.
  */
-export function buildDelegateAlignBridge(visuals = false): string {
+export function buildDelegateAlignBridge(visuals = false, workerCard = false): string {
 	const draw = visuals ? ` Visuals are on: also copy this paragraph word for word into its prompt:\n\n${PLANNER_VISUALS_PARAGRAPH}` : "";
+	// The one clause the switch supersedes: with it on, the workers are handed the plan themselves, and the chat is told
+	// so here, in the clause's place (WORKER_CARD_PARAGRAPH), so it says what to do instead of copying the plan.
+	const handout = ` ${workerCard ? WORKER_CARD_PARAGRAPH : "Give implementation workers the decided questions (align get)."}`;
 	// When an alignment opens is said once, in the align block. The hand-off keeps the words whose cutting made the chat
 	// dig before it spawned: the shared folder every worker has, and that the planning worker does the investigating.
 	// It also says outright that the chat does no searching of its own before the spawn: the delegate block's
 	// self-contained prompts otherwise sent it digging. A remote session's import refusal says to use create with the
 	// file's fields.
-	return `The align minor mode is on and takes precedence over delegation, for change requests only. The align block says which prompts those are. Any other prompt is answered (or delegated) as the delegate block says, with no planning worker for an alignment. On a change request, mark the run (align {op: "change_request"}) and spawn at most one non-editing Planning & specs worker to investigate (never the Investigation profile: it is design work). The planning worker does the code reading: start it right after marking the run, with no searching of your own, and give it the user's ask and what you already know instead of file paths. When a lighter worker (an Investigation worker you sent on a bug report or a question) already investigated the same matter and the user then asks for the change, put the root cause it found in the planning worker's prompt, so it starts from it rather than investigating again from nothing. Workers have no align tool: tell the planning worker that its one permitted write is the alignment JSON (${alignFileSchema(visuals)}), in this chat's shared folder, outside the repository, at a name you give in its prompt (e.g. $SOVA_SHARED_DIR/align-<topic>-<n>.json: every worker has SOVA_SHARED_DIR set, and agent_ops spawn's result names the folder; never /tmp, which a sandboxed worker can't share), and to report the absolute path it wrote; then import it with align {op: "import", path: that absolute path} — never relay or retype its plan. Give implementation workers the decided questions (align get). When the align instructions, or a later note, carry a "Writing style" paragraph, copy the one in effect word for word into the planning worker's prompt, so the JSON it writes follows it.${draw}`;
+	return `The align minor mode is on and takes precedence over delegation, for change requests only. The align block says which prompts those are. Any other prompt is answered (or delegated) as the delegate block says, with no planning worker for an alignment. On a change request, mark the run (align {op: "change_request"}) and spawn at most one non-editing Planning & specs worker to investigate (never the Investigation profile: it is design work). The planning worker does the code reading: start it right after marking the run, with no searching of your own, and give it the user's ask and what you already know instead of file paths. When a lighter worker (an Investigation worker you sent on a bug report or a question) already investigated the same matter and the user then asks for the change, put the root cause it found in the planning worker's prompt, so it starts from it rather than investigating again from nothing. Workers have no align tool: tell the planning worker that its one permitted write is the alignment JSON (${alignFileSchema(visuals)}), in this chat's shared folder, outside the repository, at a name you give in its prompt (e.g. $SOVA_SHARED_DIR/align-<topic>-<n>.json: every worker has SOVA_SHARED_DIR set, and agent_ops spawn's result names the folder; never /tmp, which a sandboxed worker can't share), and to report the absolute path it wrote; then import it with align {op: "import", path: that absolute path} — never relay or retype its plan.${handout} When the align instructions, or a later note, carry a "Writing style" paragraph, copy the one in effect word for word into the planning worker's prompt, so the JSON it writes follows it.${draw}`;
 }
 
 /** The bridge in a chat without Visuals. */
@@ -162,17 +175,23 @@ export function composePrompt(
 	align?: AlignPromptOptions,
 	/** The head's project mode blocks (their saved copies' text), in turn-on order: after every built-in. */
 	projectBlocks: readonly string[] = [],
+	/** Settings → Experimental hands the plan to this chat's workers (§chat.alignment/worker-handoff): the chat is told
+	    once, in the bridge in a Delegate+align chat, else in WORKER_CARD_PARAGRAPH. Off: today's bytes, untouched. */
+	workerCard = false,
 	/** Settings → Experimental's team-briefing switch as it stands now (§app.teams/briefing), read here unless passed. */
 	teamBriefing = teamBriefingOn(),
 ): string | undefined {
 	const blocks: string[] = [];
+	// The switch's sentence, said once: the align bridge carries it in a Delegate chat, in place of its own clause.
+	const saidByBridge = orchestrates(state.mode) && state.minorModes.includes("align");
 	if (orchestrates(state.mode)) {
 		const delegate = buildDelegatePrompt(routes, teamBriefing);
-		blocks.push(state.minorModes.includes("align") ? `${delegate}\n\n${buildDelegateAlignBridge(align?.visuals === true)}` : delegate);
+		blocks.push(state.minorModes.includes("align") ? `${delegate}\n\n${buildDelegateAlignBridge(align?.visuals === true, workerCard)}` : delegate);
 	}
 	// Create's own block follows Delegate's, whole, and changes none of it.
 	if (state.mode === "create") blocks.push(CREATE_INSTRUCTIONS);
 	for (const minor of promptedMinorModes(headMinors)) blocks.push(minorBlock(minor, writer, false, align));
+	if (workerCard === true && !saidByBridge) blocks.push(WORKER_CARD_PARAGRAPH);
 	blocks.push(...projectBlocks);
 	if (blocks.length === 0) return undefined;
 	// A main chat has agent_ops / team_ops in place of the agent_* / team_* tools: the section names those.

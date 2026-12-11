@@ -1405,9 +1405,12 @@ export function buildApp(deps: AppDeps) {
     }
     const wasAntigravity = readWebSettings().experimental.antigravity;
     const result = writeWebSettings(body);
-    if ("error" in result) return c.json({ error: result.error }, 400);
     // Antigravity (Google) turned on asks agy at once (and lists its models); turned off drops them from every list.
-    if (result.experimental.antigravity !== wasAntigravity) void antigravitySwitched(result.experimental.antigravity);
+    // Read from the file: a save that failed part way (`partial`) may still have written it.
+    const antigravity = readWebSettings().experimental.antigravity;
+    if (antigravity !== wasAntigravity) void antigravitySwitched(antigravity);
+    // `partial`: the rest of the save was written and the plan hand-off's own file refused its key.
+    if ("error" in result) return c.json({ error: result.error, ...(result.partial ? { partial: true } : {}) }, 400);
     return c.json(result);
   });
 

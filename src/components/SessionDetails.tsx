@@ -15,7 +15,7 @@ import { archiveSession, deleteScratch, deletingScratch } from "../lib/session-a
 import { DELETE_SCRATCH_LABEL, deleteFailedText, scratchDeleteBlock } from "../lib/scratch";
 import { cwdLabel, remotePlaceOf } from "../lib/remote-session";
 import { addProject, ApiError, listProjects } from "../lib/api";
-import { projectAt } from "../lib/projects";
+import { sessionProjectOf } from "../lib/projects";
 import { projectHref } from "../lib/projects-route";
 import { addedLine } from "./AddProjectDialog";
 import { resumeCommand } from "../lib/session-command";
@@ -212,7 +212,7 @@ export function SessionDetails(props: {
               {/* A folder on this host can become a project (§app.projects/registration); one that is a project's says so.
                   Not a scratch session's: its folder is Sova's own, deleted with it. */}
               <Show when={!remotePlaceOf(s()) && !hostOf(props.path) && !s().scratch}>
-                <ProjectFact cwd={s().cwd} />
+                <ProjectFact cwd={s().cwd} row={s()} />
               </Show>
               <Fact label="Created">
                 <span title={absoluteTime(s().createdAt, now())}>{relativeTime(s().createdAt, now())}</span>
@@ -844,11 +844,12 @@ function DeleteScratchAction(props: { session: SessionSummary; working: number }
 /** One label/value pair in the Identity list. `<dd>` carries its own reset: base.css has none. */
 /**
  * The session's project: the registered project its folder is in, linked, or Add as Project, which
- * registers the folder (its checkout root, said when it differs). A refusal is said in the server's words.
+ * registers the folder (its checkout root, said when it differs). A refusal is said in the server's words. The row's
+ * own project comes first: the server knows a worktree's or a coding session's, outside the project's root.
  */
-function ProjectFact(props: { cwd: string }) {
+function ProjectFact(props: { cwd: string; row: SessionSummary }) {
   const [projects, { refetch }] = createResource(() => listProjects().catch(() => null));
-  const project = () => projectAt(props.cwd, projects()?.projects ?? []);
+  const project = () => sessionProjectOf(props.row, props.cwd, projects()?.projects ?? []);
   const [adding, setAdding] = createSignal(false);
   const [err, setErr] = createSignal<string | null>(null);
   const add = async () => {
@@ -868,7 +869,7 @@ function ProjectFact(props: { cwd: string }) {
     }
   };
   return (
-    <Show when={projects()}>
+    <Show when={props.row.project || projects()}>
       <Fact label="Project">
         <Show
           when={project()}

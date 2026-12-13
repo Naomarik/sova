@@ -39,3 +39,13 @@ export function projectAt<P extends Pick<ProjectSummary, "root">>(cwd: string, p
   const inside = projects.filter((p) => cwd === p.root || cwd.startsWith(p.root.endsWith("/") ? p.root : `${p.root}/`));
   return inside.sort((a, b) => b.root.length - a.root.length)[0] ?? null;
 }
+
+/**
+ * The project a session is in, as its details say it: the session row's own `project` when the server sent one (it
+ * knows worktrees and coding sessions, outside the root), else the registered project whose root holds `cwd`.
+ */
+export function sessionProjectOf<P extends Pick<ProjectSummary, "id" | "name" | "root">>(row: { project?: { projectId: string; projectName: string } } | undefined, cwd: string, projects: readonly P[]): { id: string; name: string } | null {
+  if (row?.project) return { id: row.project.projectId, name: row.project.projectName };
+  const p = projectAt(cwd, projects);
+  return p ? { id: p.id, name: p.name } : null;
+}

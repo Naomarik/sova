@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canonicalProjectHash, PROJECT_TABS, projectHref, projectOverseerHref, projectsRouteFromHash, projectTabHref } from "./projects-route";
+import { canonicalProjectHash, PROJECT_TABS, projectHref, projectHrefOn, projectOverseerHref, projectsRouteFromHash, projectTabHref } from "./projects-route";
 
 test("the list, one project, its tabs and its overseer", () => {
   assert.deepEqual(projectsRouteFromHash("#/projects"), { kind: "list" });
@@ -60,6 +60,24 @@ test("a project on a peer: every href of it carries its host, and parses back; a
     assert.deepEqual(projectsRouteFromHash(projectTabHref("prj_far", "settings")), { kind: "project", projectId: "prj_far", tab: "settings", host: "vps" });
     assert.deepEqual(projectsRouteFromHash(projectOverseerHref("prj_far")), { kind: "overseer", projectId: "prj_far", host: "vps" });
     assert.equal(projectHref("prj_here"), "#/projects/prj_here");
+  } finally {
+    resetHosts();
+  }
+});
+
+test("a project on a named host: its page carries that host whether or not a list placed it, and parses back; no host is this one", async () => {
+  const { notePeerProjects, resetHosts } = await import("./mesh");
+  resetHosts();
+  try {
+    // No list has placed prj_far anywhere: the session's own host still names it.
+    assert.equal(projectHrefOn("vps", "prj_far"), "#/projects/prj_far?host=vps");
+    assert.deepEqual(projectsRouteFromHash(projectHrefOn("my box", "prj_far")), { kind: "project", projectId: "prj_far", host: "my box" });
+    // A host the caller names wins over a list's placement; null is this host, even for a project a peer holds too.
+    notePeerProjects("vps", ["prj_far"]);
+    assert.equal(projectHrefOn("laptop", "prj_far"), "#/projects/prj_far?host=laptop");
+    assert.equal(projectHrefOn(null, "prj_here"), projectHref("prj_here"));
+    assert.equal(projectHrefOn(null, "prj_far"), "#/projects/prj_far");
+    assert.deepEqual(projectsRouteFromHash(projectHrefOn(null, "prj_here")), { kind: "project", projectId: "prj_here" });
   } finally {
     resetHosts();
   }

@@ -130,6 +130,9 @@ const onHost = (id: string, tail: string): string => {
   return `${PROJECTS_HREF}/${id}${tail}${host ? `?host=${encodeURIComponent(host)}` : ""}`;
 };
 export const projectHref = (projectId: string): string => onHost(projectId, "");
+/** Project `id`'s page on a host the caller already knows (a session's: `hostOf(path)`; null is this one), whether
+    or not any list has placed the project there yet. */
+export const projectHrefOn = (host: string | null, projectId: string): string => `${PROJECTS_HREF}/${projectId}${host ? `?host=${encodeURIComponent(host)}` : ""}`;
 /** One tab of a project's page; Sessions is the bare project address. */
 export const projectTabHref = (projectId: string, tab: ProjectTab): string => onHost(projectId, tab === "sessions" ? "" : `/${tab}`);
 /** One of the Merge Queue tab's tabs; Ready to land is the bare tab address. */

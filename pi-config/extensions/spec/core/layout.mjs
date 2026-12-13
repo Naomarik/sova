@@ -19,6 +19,13 @@ const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 const toPosix = (p) => String(p).split("\\").join("/");
 const sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys) : obj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v;
 export const canonRecord = (v) => (v === undefined ? null : JSON.stringify(sortKeys(v)));
+
+// Only a kept check excludes decision history. Draft integrity, promotion and receipts bind the whole record.
+export function canonBehavior(rec) {
+  if (rec?.decisions === undefined) return canonRecord(rec);
+  const { decisions, ...behavior } = rec;
+  return canonRecord(behavior);
+}
 /** The records a parsed record file or manifest holds: the § keys themselves, or those under a format 1
     manifest's `claims`. Callers outside this module read records through it, never off `claims` directly. */
 export const recordsIn = (j) => (obj(j) && obj(j.claims) ? j.claims : obj(j) ? j : {});

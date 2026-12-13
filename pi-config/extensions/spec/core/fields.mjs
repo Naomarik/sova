@@ -6,6 +6,42 @@
 export const FRAME_CAP = 12000;
 const ID_LIST = ["embeds", "about", "notOwned"];
 
+// Decisions are project facts, not alignment snapshots. Reject extra fields rather than copying a
+// session reference, quote, or caller-supplied target into the record. Never infer an actor or a basis.
+const DECISION_KEYS = new Set(["id", "statement", "ask", "chosenOption", "basis", "rule", "by", "recordedBy", "at", "reason", "supersedes"]);
+const DECISION_ID = /^dec_[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
+const DECISION_AT = /^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))?$/;
+
+export function decisionsProblem(rec) {
+  if (rec?.decisions === undefined) return null;
+  if (!["behavior", "surface"].includes(rec.kind)) return "decisions belong on a behavior or surface";
+  if (!Array.isArray(rec.decisions) || !rec.decisions.length) return "decisions must be a non-empty list";
+  const seen = new Set(), replaced = new Set();
+  for (const d of rec.decisions) {
+    if (!d || typeof d !== "object" || Array.isArray(d) || Object.keys(d).some((k) => !DECISION_KEYS.has(k))) return "invalid decision or unexpected field";
+    for (const k of ["id", "statement", "recordedBy", "at", ...Object.keys(d)]) {
+      if (typeof d[k] !== "string" || !d[k].trim() || /[\0-\x08\x0b-\x1f\x7f]|pi-session:/i.test(d[k])) return `decision ${k} must be non-empty project-safe text`;
+    }
+    if (!DECISION_ID.test(d.id) || seen.has(d.id)) return "decision id must be a unique dec_<UUIDv4>";
+    const day = DECISION_AT.exec(d.at)?.[1];
+    if (!day || !Number.isFinite(Date.parse(d.at)) || new Date(day).toISOString().slice(0, 10) !== day) return "decision at must be an ISO date or timestamp";
+    if (d.chosenOption && !d.ask) return "a chosen option needs its ask";
+    if (!["stated", "accepted-recommendation", "automatic", "unknown"].includes(d.basis ?? "unknown")) return "invalid decision basis";
+    if ((d.basis === "automatic") !== !!d.rule) return "only automatic decisions take a rule and must keep it";
+    if (d.supersedes) {
+      if (!seen.has(d.supersedes) || replaced.has(d.supersedes)) return "supersedes must name an earlier, unreplaced decision on this record";
+      replaced.add(d.supersedes);
+    }
+    seen.add(d.id);
+  }
+  return null;
+}
+
+export function decisionsOf(rec) {
+  if (rec?.decisions === undefined || decisionsProblem(rec)) return {};
+  return { decisions: rec.decisions.map((d) => ({ ...d, basis: d.basis ?? "unknown" })) };
+}
+
 // Shape errors, checked with the record (a malformed field is a record error, like a malformed requires).
 // bad(code, message, id) records the error; idRe is the core's § grammar.
 export function fieldShape(rec, id, bad, idRe) {
@@ -15,12 +51,19 @@ export function fieldShape(rec, id, bad, idRe) {
     for (const t of rec[key]) if (typeof t !== "string" || !idRe.test(t)) bad("id-invalid", `${key} entry ${JSON.stringify(t)} is not a § identifier`, id);
   }
   if (rec.core !== undefined && typeof rec.core !== "boolean") bad("record-invalid", "core must be true or false", id);
+  const problem = decisionsProblem(rec);
+  if (problem) bad("record-invalid", problem, id);
 }
 
 // Targets that exist and are the right kind; the frame under its cap. add(severity, code, message, where).
 export function checkFields(ctx, add, parentOf) {
   const areaOf = (t) => (ctx.decls.get(t)?.level === 2 && parentOf ? parentOf(t, ctx.dirKinds ?? []) ?? t : t);
+  const owners = new Map();
   for (const [id, r] of ctx.claims) {
+    for (const decision of r.decisions ?? []) {
+      if (owners.has(decision.id)) add("error", "decision-duplicate", `${id} and ${owners.get(decision.id)} share a decision id`, { id });
+      owners.set(decision.id, id);
+    }
     if (r.notOwned !== undefined && ctx.decls.has(id) && ctx.decls.get(id).level !== 1)
       add("warn", "not-owned-not-area", `${id} is not an area (H1); notOwned belongs on areas`, { id });
     for (const owner of r.notOwned ?? []) {

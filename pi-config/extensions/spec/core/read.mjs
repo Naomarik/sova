@@ -2,7 +2,7 @@
 import { pullArgs, openGraph, titleOf, childrenInOrder, sizeOf, namedIn, kb, fingerprintOf, tokenFor, decodeToken,
   boundedRefusal, emit, sizeIn, agreedOf, agreedText, notOwnedOf, notOwnedText } from "./toc.mjs";
 import { marksOf, marksText } from "./checks.mjs";
-import { embedsOf, aboutNotes, frameOf, frameSummary, frameLine } from "./fields.mjs";
+import { decisionsOf, embedsOf, aboutNotes, frameOf, frameSummary, frameLine } from "./fields.mjs";
 import { splitOf } from "./parts.mjs";
 
 const READ_NOTICE = "One passage, exact scope text; nothing it requires, contains or mentions is delivered. The footer names those links. Finish fragments at end == total.";
@@ -28,7 +28,7 @@ const labelsOf = (rec) => {
 // still reaches them, a candidate part marked as one.
 function passage(ctx, id, embeddedIn, codeState, reading) {
   const d = ctx.decls.get(id), rec = ctx.claims.get(id), parts = splitOf(ctx).down.get(id);
-  return { id, kind: rec.kind, ...labelsOf(rec), ...agreedOf(rec), marks: marksOf(ctx, id, reading), ...codeOf(ctx, rec, codeState), ...notOwnedOf(ctx, id), title: titleOf(d), file: d.file, lines: d.lines,
+  return { id, kind: rec.kind, ...labelsOf(rec), ...agreedOf(rec), ...decisionsOf(rec), marks: marksOf(ctx, id, reading), ...codeOf(ctx, rec, codeState), ...notOwnedOf(ctx, id), title: titleOf(d), file: d.file, lines: d.lines,
     ...(embeddedIn ? { embeddedIn } : {}), ...(parts ? { parts: parts.map((p) => ({ id: p, title: titleOf(ctx.decls.get(p)), ...labelsOf(ctx.claims.get(p)) })) } : {}), text: d.text };
 }
 

@@ -737,14 +737,30 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
     return ai - bi || (a.promise < b.promise ? -1 : a.promise > b.promise ? 1 : 0);
   });
   const rows: SpecActivityRow[] = pendingRows.map((r, i) => ({ id: `r${i + 1}`, ...r }));
+  // Groups are for actors that were read: a row's actor, and a readable parent named by a relation.
+  // An unread actor stays in `unread` with its own why; it never gets an all-zero group that reads as
+  // "nothing happened".
   const groups = new Map<string, SpecActivityGroup>();
-  for (const s of order) groups.set(s.key, { actor: actorByKey.get(s.key)!, rows: [], counts: countClasses() });
+  const groupOf = (key: string | undefined): SpecActivityGroup | null => {
+    if (!key) return null;
+    const state = states.get(key);
+    if (!state || state.why) return null;
+    let g = groups.get(key);
+    if (!g) {
+      g = { actor: actorByKey.get(key)!, rows: [], counts: countClasses() };
+      groups.set(key, g);
+    }
+    return g;
+  };
+  const stateKeyOfActor = (key: string): string | undefined => order.find((s) => actorByKey.get(s.key)!.key === key)?.key;
   for (const row of rows) {
-    const owner = order.find((s) => actorByKey.get(s.key)!.key === row.actor.key)!;
-    const g = groups.get(owner.key)!;
+    const owner = stateKeyOfActor(row.actor.key)!;
+    const g = groupOf(owner)!;
     g.rows.push(row.id);
     g.counts[row.classification]++;
+    if (row.actor.parent) groupOf(stateKeyOfActor(row.actor.parent));
   }
+  for (const u of unread) if (u.actor.parent) groupOf(stateKeyOfActor(u.actor.parent));
   const gaps: SpecActivityMappingGap[] = pendingGaps
     .sort((a, b) => actorIndex.get(order.find((s) => actorByKey.get(s.key) === a.actor)!.key)! - actorIndex.get(order.find((s) => actorByKey.get(s.key) === b.actor)!.key)!)
     .map((g, i) => ({ id: `g${i + 1}`, ...g }));
@@ -774,7 +790,7 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
     interval: { since: query.since, until: query.until, bounds: "[)" },
     rows,
     mappingGaps: gaps,
-    actors: order.map((s) => groups.get(s.key)!),
+    actors: order.filter((s) => groups.has(s.key)).map((s) => groups.get(s.key)!),
     unread,
   };
   const local: SpecLocalDecisions = { read: "ok", decisions };

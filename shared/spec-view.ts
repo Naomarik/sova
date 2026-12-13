@@ -50,7 +50,7 @@ export interface SpecDecision {
   basis: "stated" | "accepted-recommendation" | "automatic" | "unknown";
   rule?: string;
   by?: string;
-  recordedBy: string;
+  recordedBy?: string;
   at: string;
   reason?: string;
   supersedes?: string;

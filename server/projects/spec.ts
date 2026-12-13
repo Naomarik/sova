@@ -33,13 +33,14 @@ function refuseLinks(root: string, relative: string) {
   let path = root;
   for (const name of relative.split("/")) {
     path = join(path, name);
-    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw unreadable();
+    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw new OrgError("This project's spec and checks must be inside the project, not links.", 409);
+    }
   }
 }
 
 function fromFolder(root: string) {
   const file = `${DEFAULT_SPEC}/${ROOT_FILE}`;
-  refuseLinks(root, file);
   return readSpecFs(root, DEFAULT_SPEC, {
     withProse: true,
     read: (rel) => {
@@ -94,6 +95,8 @@ function movement(check: KeptCheck | undefined, blobs: Source["blobs"]): SpecPro
 async function source(root: string, git: GitRunner): Promise<Source> {
   try {
     if (!lstatSync(root).isDirectory()) throw unreadable();
+    refuseLinks(root, `${DEFAULT_SPEC}/${ROOT_FILE}`);
+    refuseLinks(root, `${DEFAULT_SPEC}/checks`);
     const head = await git(["rev-parse", "--show-prefix", "--verify", "HEAD"], { cwd: root });
     const [subdir, sha] = head.stdout.split("\n");
     const revision = head.code === 0 && sha ? sha : null;
@@ -112,12 +115,14 @@ async function source(root: string, git: GitRunner): Promise<Source> {
         declarations.set(id, { file, title, text: lines.slice(a - 1, b).join("\n") + "\n" });
       }
     }
-    refuseLinks(root, `${DEFAULT_SPEC}/checks`);
     const checks = readChecks(root);
     const named = readNamedTests(root);
     const blobs = revision && checks.size ? await codeTree(root, revision, git) : undefined;
     return { revision, records: spec.records, declarations, checks, named, blobs };
-  } catch { throw unreadable(); }
+  } catch (error) {
+    if (error instanceof OrgError) throw error;
+    throw unreadable();
+  }
 }
 
 function promiseAt(source: Source, id: string, interval: SpecInterval) {
@@ -216,7 +221,8 @@ export async function readSpecView(project: { id: string; root: string }, interv
     if (known.has(d.id) || (d.promise && data.records && Object.hasOwn(data.records, d.promise))) continue;
     known.add(d.id);
     decisions.push({
-      id: d.id, statement: d.statement, basis: d.basis, by: d.by, recordedBy: d.recordedBy, at: d.at,
+      id: d.id, ...(d.legacy ? { statementGap: "legacy" as const } : { statement: d.statement }),
+      basis: d.basis, by: d.by, recordedBy: d.recordedBy, at: d.at,
       reason: d.reason, supersedes: d.supersedes, promise: null, inPeriod: inPeriod(interval, day(Date.parse(d.at))),
       unlinked: d.promise ? "promise-not-in-spec" : "names-no-promise",
     });

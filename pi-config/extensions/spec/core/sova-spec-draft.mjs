@@ -1403,9 +1403,14 @@ async function cmdDecision(root, o) {
     if (pc.exit === 2) refuse(`ambiguous or invalid proposed spec (${pc.findings.find((f) => f.severity === "error")?.code ?? "check failed"})`);
     if (!rec || !pc.decls.has(id)) refuse("no matching record and declaration in the proposed spec");
     if (!AGREED_KINDS.has(rec.kind)) refuse("target is not a behavior or surface");
+    const warnings = [];
+    if (align && typeof entry.supersedes === "string" && entry.supersedes !== entry.id && !rec.decisions?.some((d) => d.id === entry.supersedes)) {
+      delete entry.supersedes;
+      warnings.push({ code: "decision-prior-unlinked", message: `${id}: prior decision not in this spec record; omitted supersedes` });
+    }
     const existing = rec.decisions?.find((d) => d.id === entry.id);
     if (existing && (!align || canon(existing) !== canon(entry))) refuse("decision id already recorded with different facts");
-    const out = { name: o.name, id, decision: entry, exit: 0, written: false };
+    const out = { name: o.name, id, decision: entry, exit: 0, written: false, ...(warnings.length ? { warnings } : {}) };
     if (existing) return { ...out, unchanged: true };
     for (const r of Object.values(prop.manifest.claims)) {
       if (r.decisions?.some((d) => d.id === entry.id)) refuse("decision id already belongs to another record");
@@ -1553,6 +1558,11 @@ async function plan(root, o) {
   for (const u of [...files.map((f) => ({ what: f.spanConflicts ? `${f.path}: ${f.spanConflicts.join(", ")}` : f.path, merge: f.merge })), ...records.map((r) => ({ what: `record ${r.id}`, merge: r.merge })), ...meta.map((m) => ({ what: `manifest ${m.key}`, merge: m.merge }))])
     if (u.merge === "conflict") refuse("conflict", `${u.what} changed in current since the draft was made, differently; current and draft are left as they are: ${IN_TREE_RECOVERY}`);
 
+  // Keep a decision attached to its original record even when this selection deletes that record.
+  const owners = new Map();
+  for (const [id, rec] of Object.entries(a.cur.manifest?.claims ?? {})) {
+    if (Array.isArray(rec?.decisions)) for (const d of rec.decisions) owners.set(d?.id, id);
+  }
   // Every selected ID that stays current must say, explicitly, that it is not a proposal.
   const notes = [];
   for (const id of [...ids].filter((x) => a.changed.has(x) && !a.changed.get(x).deleted && !landed(x)).sort()) {
@@ -1562,8 +1572,18 @@ async function plan(root, o) {
     else if (auth === "candidate") refuse("candidate-label", `${id} is still labelled authority "candidate" in the draft; a promoted record is current, so relabel it ("accepted" once the user adopted it) before recording evidence`);
     else if (auth !== "accepted" && auth !== "migrated") refuse("authority-missing", `${id} declares no authority label; set "authority": "accepted" (or keep "migrated" for ported text) in the draft record before recording evidence`);
     const prior = recOf(a.cur, id)?.decisions, proposed = recOf(a.prop, id)?.decisions;
-    if (Array.isArray(prior) && prior.some((entry, i) => entry.id !== proposed?.[i]?.id))
-      refuse("decision-rewritten", `${id}: keep earlier decisions in order; append replacements with supersedes`);
+    const rewritten = (entry, field) => refuse("decision-rewritten", `${id}: ${entry} changed ${field}; keep earlier entries in order and append a new decision that supersedes the old one`);
+    if (Array.isArray(prior)) for (const [i, entry] of prior.entries()) {
+      if (!obj(entry)) continue; // current-invalid reports it
+      const next = proposed?.[i];
+      if (entry.id !== next?.id) { rewritten(entry.id, "id or position"); break; }
+      const key = [...new Set([...Object.keys(entry), ...Object.keys(next)])].find((k) => k !== "reason" && next[k] !== entry[k]);
+      if (key) rewritten(entry.id, key);
+    }
+    if (Array.isArray(proposed)) for (const d of proposed) {
+      const owner = owners.get(d?.id);
+      if (owner && owner !== id) rewritten(d.id, `record (was ${owner})`);
+    }
     const bad = agreedProblem(recOf(a.prop, id));
     if (bad) refuse("agreed-invalid", `${id}: ${bad}`);
     // `agreed` names who decided: the build and a rewording keep it; a new agreement replaces it only with reworded prose.
@@ -2892,7 +2912,7 @@ function human(out) {
   }
   if (out.command === "evidence" && out.ids) L.push(`evidence ${out.mode}${out.commit ? ` ${out.commit}` : ""} for ${out.ids.map((i) => i.id).join(", ")} ${out.written ? "(recorded)" : "(preview; nothing written — pass --write)"}`,
     ...out.inputs.map((i) => `  ${i.path} ${i.state}${i.sha256 ? ` ${i.sha256.slice(0, 12)}` : ""}`));
-  if (out.command === "decision" && out.decision) L.push(`${out.id}: ${out.decision.id} ${out.unchanged ? "already recorded" : out.written ? "recorded" : "preview; nothing written — pass --write"}`);
+  if (out.command === "decision" && out.decision) L.push(...(out.warnings ?? []).map((w) => w.message), `${out.id}: ${out.decision.id} ${out.unchanged ? "already recorded" : out.written ? "recorded" : "preview; nothing written — pass --write"}`);
   if (out.command === "agree" && out.ids) {
     L.push(`agree ${out.name}: ${out.written ? "stamped in the draft" : "preview; nothing written — pass --write"}`,
       ...out.ids.map((i) => `  ${i.id} agreed by ${i.agreed.by} at ${i.agreed.at}${i.agreed.source ? `, source ${i.agreed.source}` : ""}${i.created ? " (record created)" : ""}${i.stamped ? "" : " (already so)"}; ${i.docOnly ? "doc-only" : "maps code: stamped only"}`));

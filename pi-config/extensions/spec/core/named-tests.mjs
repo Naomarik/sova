@@ -24,7 +24,7 @@ const byCodePoint = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const OUTCOMES = new Set(["passing", "failed"]);
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const NAME_MAX = 500;
-const REVISION_MAX = 200;
+const REVISION_RE = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 // A single printable line: no control character, line break or separator a reader could take for a second line.
 const ONE_LINE = /^[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+$/;
 
@@ -34,12 +34,9 @@ export function testNameOf(x) {
   const s = x.trim();
   return s && s.length <= NAME_MAX && ONE_LINE.test(s) ? s : null;
 }
-/** A revision as it is kept and compared: one printable token (a commit id in a Git project), else null. */
-export function revisionOf(x) {
-  if (typeof x !== "string") return null;
-  const s = x.trim();
-  return s && s.length <= REVISION_MAX && ONE_LINE.test(s) && !/\s/.test(s) ? s : null;
-}
+/** A revision as it is kept and compared: a whole commit id (40 or 64 lowercase hex characters), else null. A short or
+    upper-case id is no revision: two spellings of one commit would never compare equal. */
+export const revisionOf = (x) => (typeof x === "string" && REVISION_RE.test(x) ? x : null);
 /** A UTC day as it is kept: a real calendar date written YYYY-MM-DD, else null. */
 export function dayOf(x) {
   if (typeof x !== "string" || !DAY_RE.test(x)) return null;
@@ -53,7 +50,7 @@ const byObservation = (a, b) => byCodePoint(a.test, b.test) || byCodePoint(a.day
 function observationOf(r) {
   if (!obj(r)) return null;
   const test = testNameOf(r.test), revision = revisionOf(r.revision), day = dayOf(r.day);
-  if (test === null || test !== r.test || !OUTCOMES.has(r.state) || revision === null || revision !== r.revision || day === null) return null;
+  if (test === null || test !== r.test || !OUTCOMES.has(r.state) || revision === null || day === null) return null;
   return { test, state: r.state, revision, day };
 }
 /** Observations as a set in canonical order: the same test, outcome, revision and day twice is one observation. */
@@ -159,8 +156,8 @@ export function testsText(reading) {
   const revs = [...new Set((reading.tests ?? []).filter((t) => t.state === "stale").map((t) => shortRevision(t.revision)))];
   return `tests stale (ran at ${revs.join(", ")})`;
 }
-/** A revision shortened for a line: a commit id's first seven characters, anything else whole. */
-export const shortRevision = (r) => (/^[0-9a-f]{12,}$/.test(String(r)) ? String(r).slice(0, 7) : String(r));
+/** A revision shortened for a line: its first seven characters. */
+export const shortRevision = (r) => String(r).slice(0, 7);
 
 // ---------------------------------------------------------------- writing (on a parsed check file; checks.mjs serializes)
 
@@ -184,7 +181,8 @@ export function nameTests(parsed, namesById) {
   return put(parsed, entries);
 }
 
-/** Record what a trusted runner observed, in a parsed check file: `{ revision, day, results: [{ test, state, id? }] }`.
+/** Record what a trusted runner observed, in a parsed check file: `[{ test, state, revision, day, id? }]`, or one run
+    as `{ revision, day, results: [{ test, state, id? }] }` (a result's own revision or day wins over the run's).
     Each result is added to the history of every promise in the file that names its test (with `id`, of that promise
     only); nothing already kept is replaced or dropped, and the same observation twice is kept once. A result with `id`
     whose promise does not name the test, with a state that is not passing or failed, or under a revision or day that
@@ -192,9 +190,9 @@ export function nameTests(parsed, namesById) {
     → { recorded: [{id, test, state}] (each new observation), refused: [{id, test, reason}], matched: [test, …] } */
 export function recordResults(parsed, run) {
   const recorded = [], refused = [], matched = new Set();
-  const revision = revisionOf(run?.revision), day = dayOf(run?.day);
   const entries = entriesOf(parsed);
-  for (const r of Array.isArray(run?.results) ? run.results : []) {
+  for (const r of Array.isArray(run) ? run : Array.isArray(run?.results) ? run.results : []) {
+    const revision = revisionOf(obj(r) && r.revision !== undefined ? r.revision : run?.revision), day = dayOf(obj(r) && r.day !== undefined ? r.day : run?.day);
     const hasId = obj(r) && r.id !== undefined && r.id !== null;
     const id = hasId && typeof r.id === "string" && r.id.startsWith("§") ? r.id : null, test = obj(r) ? testNameOf(r.test) : null;
     const refuse = (reason) => refused.push({ id: hasId && typeof r.id === "string" ? r.id : null, test: obj(r) && typeof r.test === "string" ? r.test : null, reason });

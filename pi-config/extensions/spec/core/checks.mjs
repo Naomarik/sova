@@ -11,12 +11,12 @@
 // stale; and writing a check never discards them.
 // Node standard library only; the check files are written by the draft tool's landing, never by the read-only core.
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { canonRecord, recordFileOf } from "./layout.mjs";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { canonBehavior, recordFileOf } from "./layout.mjs";
 import { TESTS_KEY, testsIn, nameTests, recordResults, dropTests } from "./named-tests.mjs";
 
-export { TESTS_KEY, TEST_STATES, testNameOf, namedTestsOf, testStateAt, testsText, shortRevision } from "./named-tests.mjs";
+export { TESTS_KEY, TEST_STATES, testNameOf, revisionOf, dayOf, namedTestsOf, namedTestList, resultsBetween, testStateAt, testsText, shortRevision } from "./named-tests.mjs";
 
 export const CHECKS_DIR = "checks";
 const sha = (text) => createHash("sha256").update(text).digest("hex");
@@ -25,24 +25,57 @@ const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 /** The file a promise's check is kept in, relative to the spec directory: the record's own path, in checks/. */
 export const checkFileOf = (id, dirKinds = ["section"]) => `${CHECKS_DIR}/${recordFileOf(id, dirKinds)}`;
 
-/** What a check binds: the record's canonical fingerprint and the words' — the two a verification note binds to. */
-export const bindingOf = (rec, words) => ({ recordSha: sha(canonRecord(rec)), wordsSha256: sha(String(words)) });
+/** What a check binds: the fingerprint of the record's behavior (every field but its `decisions` history, so a record
+    without that field fingerprints exactly as it always did) and the words' — the two a verification note binds to. */
+export const bindingOf = (rec, words) => ({ recordSha: sha(canonBehavior(rec)), wordsSha256: sha(String(words)) });
 
 /** Whether a check still binds the record and the words it reads now. */
 const binds = (c, binding) => obj(c) && typeof c.by === "string" && typeof c.at === "string" &&
   c.recordSha === binding.recordSha && c.wordsSha256 === binding.wordsSha256;
 
-// Everything a spec's check files keep: <spec>/checks/**/*.json, each an object of § id → check, plus the named tests
-// under its reserved key. A file that isn't one keeps nothing (a check is evidence beside the spec, never a record: a
-// malformed one is reported as unchecked, not refused). Symlinks are never followed.
-// → { checks: Map(id → check), tests: Map(id → {named, results}) }
-function readCheckData(root, specRel) {
-  const checks = new Map(), tests = new Map();
-  const walk = (dir) => {
+// A path below the root, one component at a time, never through a symbolic link: a link could point into another
+// project and serve its checks under this one's ids. → "absent" | "directory" | "file" | {refused: <the component>}
+function walkDown(root, rel) {
+  let p = root, at = "";
+  const parts = String(rel).split(/[\\/]+/).filter((x) => x && x !== ".");
+  for (let i = 0; i < parts.length; i++) {
+    p = join(p, parts[i]); at = at ? `${at}/${parts[i]}` : parts[i];
+    let st;
+    try { st = lstatSync(p); } catch (e) { if (e?.code === "ENOENT") return "absent"; return { refused: at }; }
+    const last = i === parts.length - 1;
+    if (st.isSymbolicLink() || parts[i] === ".." || (!last && !st.isDirectory())) return { refused: at };
+    if (last) return st.isDirectory() ? "directory" : st.isFile() ? "file" : { refused: at };
+  }
+  return "directory";
+}
+
+/** Everything a spec's check files keep: every .json file under <spec>/checks, each an object of id → check, plus the named tests
+    under its reserved key. A file that isn't one keeps nothing (a check is evidence beside the spec, never a record: a
+    malformed one is reported as unchecked, not refused). A symbolic link is never followed, at any depth: when the
+    spec directory, a folder above it below the root, or its checks folder is a link or not a folder, nothing is read
+    from it and `problems` says so in its own words, so "no checks" is never the answer for a tree that was not read.
+    → { checks: Map(id → check), tests: Map(id → {named, results}), problems: [{ code, path, message }] } */
+export function readCheckData(root, specRel = ".sova/spec") {
+  const checks = new Map(), tests = new Map(), problems = [];
+  const spec = walkDown(root, specRel);
+  if (spec === "absent") return { checks, tests, problems };
+  if (spec !== "directory") {
+    const path = spec === "file" ? String(specRel) : spec.refused;
+    problems.push({ code: "spec-not-a-directory", path, message: `${path} is a symbolic link or not a folder: nothing is read through it, so this spec's checks and named tests were not read` });
+    return { checks, tests, problems };
+  }
+  const dir = join(root, specRel, CHECKS_DIR), rel = `${String(specRel).replace(/[\\/]+$/, "")}/${CHECKS_DIR}`;
+  let top;
+  try { top = lstatSync(dir); } catch (e) { if (e?.code === "ENOENT") return { checks, tests, problems }; }
+  if (!top || top.isSymbolicLink() || !top.isDirectory()) {
+    problems.push({ code: "checks-not-a-directory", path: rel, message: `${rel} is a symbolic link or not a folder: nothing is read through it, so this spec's checks and named tests were not read` });
+    return { checks, tests, problems };
+  }
+  const walk = (d) => {
     let names;
-    try { names = readdirSync(dir).sort(); } catch { return; }
+    try { names = readdirSync(d).sort(); } catch { return; }
     for (const n of names) {
-      const p = join(dir, n);
+      const p = join(d, n);
       let st;
       try { st = lstatSync(p); } catch { continue; }
       if (st.isSymbolicLink()) continue;
@@ -55,13 +88,12 @@ function readCheckData(root, specRel) {
       for (const [id, e] of testsIn(j)) if (!tests.has(id)) tests.set(id, e);
     }
   };
-  const dir = join(root, specRel, CHECKS_DIR);
-  if (existsSync(dir)) walk(dir);
-  return { checks, tests };
+  walk(dir);
+  return { checks, tests, problems };
 }
-/** Every check a spec keeps, by § id. */
+/** Every check a spec keeps, by id. */
 export const readChecks = (root, specRel = ".sova/spec") => readCheckData(root, specRel).checks;
-/** Every promise's named tests and their kept results, by § id: only promises that name a test. */
+/** Every promise's named tests and every result observed for them, by id: each promise that names a test or keeps a result. */
 export const readNamedTests = (root, specRel = ".sova/spec") => readCheckData(root, specRel).tests;
 
 /** A promise's reading in the label spot: checked with its day and who, else unchecked — a check that no longer binds
@@ -87,7 +119,7 @@ export function marksOf(ctx, id, reading) {
 /** Those marks as a line prints them: " · checked 2026-12-11 by naomarik · out of date", or " · unchecked". */
 export const marksText = (m) => (m ? ` · ${checkText(m)}${m.freshness ? ` · ${m.freshness}` : ""}` : "");
 
-/** Values by § id, grouped by the check file each id's data lives in. → Map(rel → {id: value}), rel under the spec. */
+/** Values by id, grouped by the check file each id's data lives in. → Map(rel → {id: value}), rel under the spec. */
 export function groupByCheckFile(byId, dirKinds = ["section"]) {
   const out = new Map();
   for (const [id, v] of byId instanceof Map ? byId : Object.entries(byId ?? {})) {
@@ -121,7 +153,7 @@ const serializeCheckFile = (cur) => {
 };
 
 /** A check file's text with these checks merged in (ids in code-point order, 2-space indent, trailing newline). Only a
-    § id is written or removed, so the named tests and their results the file keeps are never discarded by a check; a
+    promise's id is written or removed, so the named tests and their results the file keeps are never discarded by a check; a
     removed promise's named tests go with its check. */
 export function mergeCheckFile(existingText, updates, removed = []) {
   const cur = parseCheckFile(existingText);
@@ -138,20 +170,50 @@ export function nameTestsInCheckFile(existingText, namesById) {
   return serializeCheckFile(nameTests(parseCheckFile(existingText), namesById));
 }
 
-/** A check file's text with a trusted runner's results recorded: `{ revision, day, results: [{ id, test, state }] }`.
-    Only named tests take a result; the rest are refused and reported. No check changes.
-    → { text, recorded: [{id, test, state}], refused: [{id, test, reason}] } */
+/** A check file's text with a trusted runner's observations added: `[{ test, state, revision, day, id? }]`, or
+    `{ revision, day, results: [{ test, state, id? }] }` for one run. Each is added to the history of every promise in
+    the file that names its test (with `id`, that promise only); nothing kept is replaced or dropped and the same
+    observation twice is kept once, so recording is the same in any order. The rest are refused and reported. No check
+    changes. → { text, recorded: [{id, test, state}], refused: [{id, test, reason}], matched: [test, …] } */
 export function recordResultsInCheckFile(existingText, run) {
   const cur = parseCheckFile(existingText);
-  const { recorded, refused } = recordResults(cur, run);
-  return { text: serializeCheckFile(cur), recorded, refused };
+  const { recorded, refused, matched } = recordResults(cur, run);
+  return { text: serializeCheckFile(cur), recorded, refused, matched };
 }
 
-/** Read one check file's bytes (null when absent): what a landing keeps to put back if it fails. */
-export const readCheckFile = (root, rel) => { try { return readFileSync(join(root, rel)); } catch { return null; } };
+/** The refusal a check file's reader and writer share: its path runs through a symbolic link or something that is not
+    a folder, or the file itself is not a regular file. */
+function refuseLink(rel, at) {
+  const e = new Error(`${at} is a symbolic link or not a ${at === rel ? "regular file" : "folder"}: a check file is never read or written through it`);
+  e.code = "checks-not-a-directory"; e.path = at;
+  return e;
+}
 
-/** Write one check file, making its folders. */
+/** Read one check file's bytes (null when absent): what a landing keeps to put back if it fails. Throws (code
+    `checks-not-a-directory`) rather than read through a symbolic link. */
+export const readCheckFile = (root, rel) => {
+  const at = walkDown(root, rel);
+  if (at === "absent") return null;
+  if (at !== "file") throw refuseLink(String(rel), at === "directory" ? String(rel) : at.refused);
+  return readFileSync(join(root, rel));
+};
+
+/** Write one check file, making its folders one at a time. Throws (code `checks-not-a-directory`) rather than write
+    through a symbolic link, over one, or over anything that is not a regular file; it never creates a link. */
 export function writeCheckFile(root, rel, text) {
-  mkdirSync(dirname(join(root, rel)), { recursive: true });
-  writeFileSync(join(root, rel), text);
+  const parts = String(rel).split(/[\\/]+/).filter((x) => x && x !== ".");
+  if (!parts.length || parts.includes("..")) throw refuseLink(String(rel), String(rel));
+  let p = root, at = "";
+  for (let i = 0; i < parts.length - 1; i++) {
+    p = join(p, parts[i]); at = at ? `${at}/${parts[i]}` : parts[i];
+    let st = null;
+    try { st = lstatSync(p); } catch (e) { if (e?.code !== "ENOENT") throw e; }
+    if (st === null) { try { mkdirSync(p); } catch (e) { if (e?.code !== "EEXIST") throw e; } st = lstatSync(p); }
+    if (st.isSymbolicLink() || !st.isDirectory()) throw refuseLink(String(rel), at);
+  }
+  const file = join(p, parts.at(-1));
+  let st = null;
+  try { st = lstatSync(file); } catch (e) { if (e?.code !== "ENOENT") throw e; }
+  if (st && (st.isSymbolicLink() || !st.isFile())) throw refuseLink(String(rel), String(rel));
+  writeFileSync(file, text);
 }

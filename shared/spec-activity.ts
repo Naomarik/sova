@@ -96,7 +96,7 @@ export interface SpecActivityMappingGap {
 /** A candidate session whose saved record could not be read, so its activity is unknown, never zero. */
 export interface SpecActivityUnread {
   actor: SpecActivityActor;
-  why: "session-missing" | "session-unreadable";
+  why: "session-missing" | "session-unreadable" | "session-ownership-unknown";
 }
 
 /** One actor's rows, kept apart from the parent's and every other worker's. */
@@ -114,6 +114,8 @@ export interface SpecRecordedDecision {
   id: string;
   /** The project-safe statement; absent for a legacy decision, whose text is withheld. */
   statement?: string;
+  /** Why a legacy decision has no statement; its text may be a private message. */
+  statementGap?: "legacy";
   ask?: string;
   chosenOption?: string;
   basis: "stated" | "accepted-recommendation" | "automatic" | "unknown";
@@ -130,8 +132,6 @@ export interface SpecRecordedDecision {
   supersedes?: string;
   /** The record id the decision names, or null when it names none. The linked/unlinked check is the caller's. */
   promise: string | null;
-  /** A decision recorded before decisions carried a project-safe statement; its text is withheld. */
-  legacy?: true;
 }
 
 /** The selected UTC interval: its start included, its end excluded. */

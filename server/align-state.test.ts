@@ -14,7 +14,7 @@ after(() => rmSync(agentDir, { recursive: true, force: true }));
 
 const { applyAlignCall } = await import("../pi-config/extensions/mode/align.ts");
 const { entryOf, normalizeEntries, normalizeEntry } = await import("./transcript");
-const { openAlignOf, readAlignScan, sessionAlignOf } = await import("./align-state");
+const { alignmentText, openAlignOf, readAlignScan, sessionAlignOf } = await import("./align-state");
 const { cachedAlignScan, getSessionSummary, listSessions, releaseOldScans } = await import("./sessions-index");
 const { OLD_SCAN_MS } = await import("./old-scans");
 const { canonicalPath } = await import("./paths");
@@ -58,6 +58,24 @@ const [created, second, answered, finished] = calls([
 ]) as [AlignDetails, AlignDetails, AlignDetails, AlignDetails];
 
 describe("transcript: an align tool result is its own row", () => {
+  test("the Overseer reads old basis markers, never a person's name or an unrecorded basis", () => {
+    const original = answered.doc!.questions[0]!.decision!;
+    assert.ok(original.id);
+    const legacy = { text: original.text, at: original.at };
+    for (const [decision, label] of [
+      [{ ...legacy, by: "user" }, "the user"],
+      [{ ...legacy, by: "accepted-recommendation" }, "the recommendation accepted"],
+      [{ ...original, basis: undefined }, "unknown"],
+      [{ ...original, by: "user", basis: undefined }, "unknown"],
+      [{ ...original, basis: "automatic", rule: "Keep the format" }, "automatic"],
+    ] as const) {
+      const doc = structuredClone(answered.doc!);
+      const details = { ...answered, doc: { ...doc, questions: [{ ...doc.questions[0], decision }] } };
+      const text = alignmentText([result(details, null)], { waits: false });
+      assert.ok(text.includes(`Decision (${label},`), text);
+    }
+  });
+
   test("a changing call: kind align, the checked details, paired with its call by toolCallId", () => {
     const [row, ...rest] = normalizeEntry(result(created, null));
     assert.equal(rest.length, 0);

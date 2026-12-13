@@ -256,7 +256,8 @@ export function readLocalObservations(file) {
     folder made if absent; a store that is a link, or can't be read as one, is refused and left as it is.
     The store is bounded at `max` rows by dropping the oldest ones a landing has already shared (`shared`: the results
     the spec's check files hold): a shared row lives on in the check file, while an unshared one is the only copy there
-    is, so an unshared row is never dropped, whatever the bound.
+    is, so an unshared row is never dropped, whatever the bound. Shared means identical: the same test, revision, day
+    and outcome. A local failure where the check file holds a pass at that key is not that row and is never dropped.
     → { kept: <observations the store now holds>, added: <new or changed>, ignored: <rows that were none>,
         dropped: <shared rows let go for the bound>, problem? } */
 export function keepLocalObservations(file, rows, { max = LOCAL_OBSERVATIONS_MAX, shared = [] } = {}) {
@@ -270,8 +271,8 @@ export function keepLocalObservations(file, rows, { max = LOCAL_OBSERVATIONS_MAX
   const ignored = list.length - list.filter((r) => observationsOf([r]).length).length;
   let dropped = 0;
   if (next.length > max) {
-    const isShared = new Set(observationsOf(shared).map(keyOf));
-    const oldestShared = next.filter((r) => isShared.has(keyOf(r))).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)).slice(0, next.length - max);
+    const isShared = new Map(observationsOf(shared).map((r) => [keyOf(r), r.state]));
+    const oldestShared = next.filter((r) => isShared.get(keyOf(r)) === r.state).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)).slice(0, next.length - max);
     const go = new Set(oldestShared.map(keyOf));
     dropped = go.size;
     next = next.filter((r) => !go.has(keyOf(r)));

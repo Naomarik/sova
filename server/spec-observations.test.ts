@@ -39,8 +39,8 @@ test("a named test passes when the runner named it as passed under its file, and
 
 test("a failure is kept for the test the runner named and for its file", () => {
   const failed = ran({ failingFiles: [FILE], failures: [{ name: "build > runs once", file: FILE }], passedByFile: { [FILE]: ["build > other"] } });
-  assert.deepEqual(at(failed, [FILE, CASE, testInFile(FILE, "build > other")], 1), [[CASE, "failed"], [FILE, "failed"], [testInFile(FILE, "build > other"), "passing"]]);
-  // A name the runner printed as both failed and passed in one run is failed.
+  assert.deepEqual(at(failed, [FILE, CASE, testInFile(FILE, "build > other")], 1), [[CASE, "failed"], [FILE, "failed"]], "a passed name under a file that failed is no observation");
+  // A name the runner reported as both failed and passed in one run is failed.
   assert.deepEqual(at(ran({ failures: [{ name: "build > runs once", file: FILE }] }), [CASE], 1), [[CASE, "failed"]]);
   // A file that crashed with no failing test named is failed as a file; its tests have no result of their own.
   assert.deepEqual(at({ ranFiles: [FILE], failingFiles: [FILE], failures: [{ name: FILE, file: FILE }] }, [FILE, CASE], 1), [[FILE, "failed"]]);
@@ -55,8 +55,12 @@ test("nothing is guessed: no pass from an exit code, a count, a reused file, ano
   assert.deepEqual(at(ran(), [FILE], null), [], "a run that timed out or was stopped has no exit to stand on");
   // The file was not run: an earlier pass on identical code stood.
   assert.deepEqual(at(ran({ reused: { list: [{ file: FILE }] } }), [FILE, CASE]), []);
-  // The runner does not say which files it ran.
-  assert.deepEqual(at({ failingFiles: [], failures: [], passedByFile: { [FILE]: ["build > runs once"] } }, [FILE]), []);
+  // The runner does not say which files it ran: a passed name under a file it never said it ran is no observation.
+  assert.deepEqual(at({ failingFiles: [], failures: [], passedByFile: { [FILE]: ["build > runs once"] } }, [FILE, CASE]), []);
+  // A file that ran and skipped everything, whose output merely held a pass line: the runner names no pass for it.
+  assert.deepEqual(at({ ranFiles: [FILE], failingFiles: [], failures: [] }, [FILE, testInFile(FILE, "foo")]), []);
+  // A failure named under the file without the file being listed as failing still makes its passes no observation.
+  assert.deepEqual(at(ran({ failures: [{ name: "build > other", file: FILE }] }), [FILE, CASE], 1), []);
   // A name is the runner's own, whole: a near match is another test.
   for (const near of ["build > runs once ", "Build > runs once", "runs once", "build > runs once [1ms]"]) assert.deepEqual(at(ran(), [testInFile(FILE, near)]), [], near);
   assert.deepEqual(at(ran(), ["./server/build.test.ts", "build.test.ts", "build > runs once"]), [], "nor a file by another spelling, nor a name without its file");

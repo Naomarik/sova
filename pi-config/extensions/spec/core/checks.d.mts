@@ -36,16 +36,18 @@ export interface NamedTests {
   results: TestResult[];
 }
 /** One named test at the revision read. `revision` and `day` are the observation's; on `stale`, `observed` is what that
-    other revision recorded and is never the state to show. */
+    other revision recorded and is never the state to show. `local` (only when local observations are passed in): the
+    shared results read passing here but a local observation at this revision failed; never passing, never shared. */
 export interface TestReading {
   test: string;
-  state: "passing" | "failed" | "stale" | "missing";
+  state: "passing" | "failed" | "local" | "stale" | "missing";
   revision?: string;
   day?: string;
   observed?: "passing" | "failed";
 }
-/** What a promise's named tests say at the revision read; `none` is "no tests linked". */
-export type PromiseTestState = "passing" | "failed" | "stale" | "missing" | "partial" | "none";
+/** What a promise's named tests say at the revision read; `none` is "no tests linked"; `local` is "a local failure
+    stands against the shared passes": not all passing, and not a shared failure. */
+export type PromiseTestState = "passing" | "failed" | "local" | "stale" | "missing" | "partial" | "none";
 export interface PromiseTests {
   state: PromiseTestState;
   tests: TestReading[];
@@ -91,7 +93,7 @@ export function dayOf(x: unknown): string | null;
 export function namedTestsOf(tests: Map<string, NamedTests> | undefined, id: string): NamedTests;
 export function namedTestList(tests: Map<string, NamedTests> | undefined): string[];
 export function resultsBetween(entry: Partial<NamedTests> | null | undefined, period?: { from?: string; before?: string }): TestResult[];
-export function testStateAt(entry: Partial<NamedTests> | null | undefined, revision: string | null | undefined): PromiseTests;
+export function testStateAt(entry: Partial<NamedTests> | null | undefined, revision: string | null | undefined, local?: readonly TestResult[] | null): PromiseTests;
 export function testsText(reading: PromiseTests | null | undefined): string;
 export function observationsOf(list: unknown): TestResult[];
 export function localResultsOf(entry: Partial<NamedTests> | null | undefined, local: readonly TestResult[] | null | undefined): LocalResult[];

@@ -5,8 +5,9 @@
  * its message the error lines bun printed since the test before it; a file that failed with no such
  * line is an error named by its file. `failingFiles` lists every failing file, uncapped; `ranFiles` every file it
  * ran, so a merge run can tell a file that passed from one the selection never ran. `passedByFile` names each test
- * bun printed as passed, exactly as printed, under the file that ran it: only what this run printed, so a file whose
- * earlier pass was reused (it did not run) names none.
+ * bun printed as passed, exactly as printed, under the file that ran it, and only for a file whose own result says so:
+ * it ran in this run (never one whose earlier pass was reused), exited 0 and counted at least one pass. A `(pass)`
+ * line in the output of any other file (one that failed, skipped everything, or only printed such text) names nothing.
  */
 export function bunReport(results) {
   const failures = [];
@@ -16,10 +17,11 @@ export function bunReport(results) {
     const lines = r.out.split("\n");
     let since = 0;
     let named = 0;
+    const passes = r.code === 0 && r.pass > 0 && !r.reused;
     for (let i = 0; i < lines.length; i++) {
       const m = /^\((pass|fail|skip|todo)\) (.*?)(?: \[[\d.]+m?s\])?$/.exec(lines[i]);
       if (!m) continue;
-      if (m[1] === "pass" && !r.reused && m[2]) (passedByFile[r.file] ??= []).push(m[2]);
+      if (m[1] === "pass" && passes && m[2]) (passedByFile[r.file] ??= []).push(m[2]);
       if (m[1] === "fail") {
         named++;
         const message = lines.slice(since, i).join("\n").trim();

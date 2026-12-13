@@ -609,8 +609,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
   // An ordinary landing shares what was observed at the revision it builds on (the target's head): never a dry run,
   // a release, a landing the host makes, or a squash. A squash's tested commit never becomes a target head, so the
   // rows kept at it are carried by no later landing and stay local; it shares none itself either.
-  const shares = !input.tryOnly && !isReleaseRun(input) && !squash && (input.entry.approval.via ?? input.entry.approval.how ?? "local") === "local";
-  const docs = await makeDocs({ input, copy, steps, ident, deps, signal, locks, share: shares ? base : null });
+  const docs = await makeDocs({ input, copy, steps, ident, deps, signal, locks, share: sharesPriorResults(input, squash) ? base : null });
   if (signal.aborted) return voided("aborted");
   if (docs.kind === "machine") return out({ verdict: "machine", why: docs.why, copy, mergeSha });
   if (docs.kind === "refused") return out({ verdict: "failed", blame: "branch", cause: "drafts", why: docs.why, copy, mergeSha });
@@ -1470,6 +1469,14 @@ async function fillSteps(copy: string, steps: Steps, signal: AbortSignal, locks:
   return null;
 }
 
+/** Whether this run may share the test results observed at the revision it builds on: only an ordinary landing the
+ *  queue itself makes by moving the target to the tested commit. Never a dry run (nothing lands), a release, a landing
+ *  the host makes (a request or a pushed branch), or a squash (one new commit, not the tested one). */
+export function sharesPriorResults(input: Pick<RunInput, "entry" | "tryOnly" | "releaseChecks">, squash: boolean): boolean {
+  if (input.tryOnly || isReleaseRun(input) || squash) return false;
+  return (input.entry.approval.via ?? input.entry.approval.how ?? "local") === "local";
+}
+
 /** Whether this run lands as one commit: the project merges locally with `merge.squash`, and it isn't a release's. */
 export function squashes(def: ProjectDef | null, input: Pick<RunInput, "entry" | "tryOnly" | "releaseChecks">): boolean {
   if (def?.merge?.squash !== true || input.tryOnly || isReleaseRun(input)) return false;
@@ -1682,7 +1689,9 @@ async function landDrafts(o: { input: RunInput; copy: string; ident: Record<stri
     }
     return { p, j };
   };
-  let { p, j } = await land(shareFile ? [...base, "--share-results", shareFile] : base);
+  // Every row ran at the one revision this landing builds on, and the tool is told which: it refuses a row at any
+  // other revision, a revision the landing does not carry, and the landing's own commit.
+  let { p, j } = await land(shareFile ? [...base, "--share-results", shareFile, "--prior", results[0]!.revision] : base);
   if (p.aborted) return (st.end("failed", { detail: "aborted" }), { kind: "machine", why: "aborted" });
   // Results the tool refuses never hold a branch's drafts: they stay local, and the drafts land without them.
   const refusedResults = !!shareFile && (!j || typeof j.exit !== "number" || (j.exit !== 0 && (j.findings ?? []).length > 0 && (j.findings ?? []).every((x) => String(x.code ?? "").startsWith("results-"))));

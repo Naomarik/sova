@@ -45,10 +45,12 @@ export const utcDayOf = (ms: number): string => new Date(ms).toISOString().slice
 /**
  * The observations one run yields for the tests `named`, at `revision` on `day`. Pure.
  * - `<file> > <name>` failed: the report's failures hold that file and that name.
- * - `<file> > <name>` passing: the report names that test as passed under that file, and no failure names it.
+ * - `<file> > <name>` passing: the report names that test as passed under that file, and that file ran clean: the
+ *   report says it ran it, lists it neither as failing nor as reused, and no failure names it. A passed name under a
+ *   file that did not run, was reused, or failed is no observation.
  * - `<file>` failed: the report lists the file as failing.
- * - `<file>` passing: the run exited 0, the report says it ran the file, lists it neither as failing nor as reused, no
- *   failure names it, and it names at least one test that passed in it. Otherwise nothing: an exit code is no pass.
+ * - `<file>` passing: that same clean file, with at least one passed test named in it, in a run that exited 0.
+ *   Otherwise nothing: an exit code is no pass, and neither is a count.
  * A test nobody names yields nothing, and a name that differs by a character is another test.
  */
 export function observationsFromReport(report: RunFacts | null, o: { exit: number | null; revision: string; day: string; named: readonly string[] }): TestResult[] {
@@ -66,15 +68,11 @@ export function observationsFromReport(report: RunFacts | null, o: { exit: numbe
     if (f.name) fail(testInFile(f.file, f.name));
   }
   for (const file of failingFiles) fail(file);
-  for (const [file, names] of Object.entries(report.passedByFile ?? {})) {
-    if (reused.has(file)) continue;
+  for (const file of report.ranFiles ?? []) {
+    if (failingFiles.has(file) || failedIn.has(file) || reused.has(file)) continue;
+    const names = report.passedByFile?.[file] ?? [];
     for (const name of names) pass(testInFile(file, name));
-  }
-  if (o.exit === 0) {
-    for (const file of report.ranFiles ?? []) {
-      if (failingFiles.has(file) || failedIn.has(file) || reused.has(file)) continue;
-      if (report.passedByFile?.[file]?.length) pass(file);
-    }
+    if (names.length && o.exit === 0) pass(file);
   }
   return [...out].map(([test, state]) => ({ test, state, revision: o.revision, day: o.day }));
 }

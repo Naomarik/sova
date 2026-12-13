@@ -321,3 +321,22 @@ describe("one commit per branch (merge.squash)", () => {
     expect(squashes(declared, entry({}))).toBe(false);
   });
 });
+
+describe("which landing shares the test results observed at the revision it builds on", () => {
+  test("only an ordinary landing the queue makes itself: never a dry run, a release, a host's landing or a squash", async () => {
+    const { sharesPriorResults } = await import("./run");
+    const input = (approval: Record<string, unknown>, more: Record<string, unknown> = {}) => ({ entry: { approval, ...(more.release ? { release: more.release } : {}) }, ...(more.tryOnly ? { tryOnly: true } : {}), ...(more.releaseChecks ? { releaseChecks: [] } : {}) }) as unknown as Parameters<typeof sharesPriorResults>[0];
+    expect(sharesPriorResults(input({}), false)).toBe(true);
+    expect(sharesPriorResults(input({ how: "local" }), false)).toBe(true);
+    // A dry run lands nothing; a release is no ordinary landing, by its entry or by its gating checks.
+    expect(sharesPriorResults(input({}, { tryOnly: true }), false)).toBe(false);
+    expect(sharesPriorResults(input({}, { release: "rl_1" }), false)).toBe(false);
+    expect(sharesPriorResults(input({}, { releaseChecks: true }), false)).toBe(false);
+    // The host lands a request or a pushed branch: the queue's tested commit is not what the target gets.
+    expect(sharesPriorResults(input({ how: "github-pr" }), false)).toBe(false);
+    expect(sharesPriorResults(input({ how: "push-branch" }), false)).toBe(false);
+    expect(sharesPriorResults(input({ how: "local", via: "gitlab-mr" }), false)).toBe(false);
+    // A squash makes one new commit: the tested one never becomes a target head, so it neither carries nor shares.
+    expect(sharesPriorResults(input({ how: "local" }), true)).toBe(false);
+  });
+});

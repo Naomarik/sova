@@ -19,7 +19,7 @@
 /** The check file's reserved key for named tests: never a promise's id, so no reader takes it for a check. */
 export const TESTS_KEY = "tests";
 /** What a promise's named tests read as at a revision, in the order the rule decides them. */
-export const TEST_STATES = ["none", "failed", "missing", "partial", "stale", "passing"];
+export const TEST_STATES = ["none", "failed", "local", "missing", "partial", "stale", "passing"];
 
 const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 const byCodePoint = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
@@ -30,11 +30,11 @@ const REVISION_RE = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/;
 // A single printable line: no control character, line break or separator a reader could take for a second line.
 const ONE_LINE = /^[^\u0000-\u001f\u007f-\u009f\u2028\u2029]+$/;
 
-/** A test's name as it is kept: one printable line, trimmed, at most 500 characters; anything else is no name (null). */
+/** A test's name as it is kept and matched: exactly the string given, when it is one printable line of at most 500
+    characters with no space around it; anything else is no name (null). A name is never trimmed, folded or otherwise
+    made to agree with another: two that differ by one character, a trailing space included, are two tests. */
 export function testNameOf(x) {
-  if (typeof x !== "string") return null;
-  const s = x.trim();
-  return s && s.length <= NAME_MAX && ONE_LINE.test(s) ? s : null;
+  return typeof x === "string" && x.length > 0 && x.length <= NAME_MAX && ONE_LINE.test(x) && x === x.trim() ? x : null;
 }
 /** A revision as it is kept and compared: a whole commit id (40 or 64 lowercase hex characters), else null. A short or
     upper-case id is no revision: two spellings of one commit would never compare equal. */
@@ -52,7 +52,7 @@ const byObservation = (a, b) => byCodePoint(a.test, b.test) || byCodePoint(a.day
 function observationOf(r) {
   if (!obj(r)) return null;
   const test = testNameOf(r.test), revision = revisionOf(r.revision), day = dayOf(r.day);
-  if (test === null || test !== r.test || !OUTCOMES.has(r.state) || revision === null || day === null) return null;
+  if (test === null || !OUTCOMES.has(r.state) || revision === null || day === null) return null;
   return { test, state: r.state, revision, day };
 }
 /** Observations in canonical order, one per test, revision and day: the same three twice is one result, and a failure
@@ -70,12 +70,14 @@ export function observationsOf(list) {
 
 /** A promise's local observations: those its named tests have in the trusted runner's local store that no landing has
     shared into its check file yet. Each reads `local` at the revision it ran, with what it observed there; it is never
-    a shared result and never the promise's current state, whatever revision is being read.
+    a shared result and never the promise's current state, whatever revision is being read. Only a row the check file
+    holds identically (the same test, revision, day and outcome) is already shared and left out: a local failure where
+    the check file holds a pass at that key, or the reverse, is a different fact and stays, as local.
     → [{ test, state: "local", observed, revision, day }], in canonical order */
 export function localResultsOf(entry, local) {
   const { named, results } = cleanEntry(entry);
-  const names = new Set(named), shared = new Set(results.map(keyOf));
-  return observationsOf(local).filter((r) => names.has(r.test) && !shared.has(keyOf(r)))
+  const names = new Set(named), shared = new Map(results.map((r) => [keyOf(r), r.state]));
+  return observationsOf(local).filter((r) => names.has(r.test) && shared.get(keyOf(r)) !== r.state)
     .map((r) => ({ test: r.test, state: "local", observed: r.state, revision: r.revision, day: r.day }));
 }
 
@@ -138,15 +140,26 @@ function outcomeAt(observations) {
     no named test has an observation → `missing`; some have and some don't → `partial`; every one has but any only at
     another revision → `stale`; otherwise `passing`. A missing or stale result never reads passing, and an unknown
     revision (null) makes every observation stale.
+    `local` (optional): the trusted runner's local observations. They never make a test passing, failed, stale or
+    present: what is shared decides those. But a failure beats a pass across the two stores as within one: where the
+    shared results read passing at this revision and a local observation at this same revision failed, the test reads
+    `local` (with `observed: "failed"`), never passing, and the promise reads `local` after `failed` in the order
+    above: its tests are not all passing, and the failure is still only a local one.
     → { state, tests: [{ test, state, revision?, day?, observed? }] } */
-export function testStateAt(entry, revision) {
+export function testStateAt(entry, revision, local) {
   const { named, results } = cleanEntry(entry);
   const at = revisionOf(revision);
+  const unshared = at === null || !local ? [] : observationsOf(local).filter((r) => r.revision === at && r.state === "failed");
   const tests = named.map((test) => {
     const mine = results.filter((r) => r.test === test);
     if (!mine.length) return { test, state: "missing" };
     const here = at === null ? [] : mine.filter((r) => r.revision === at);
-    if (here.length) { const o = outcomeAt(here); return { test, state: o.state, revision: at, day: o.day }; }
+    if (here.length) {
+      const o = outcomeAt(here);
+      const localFailure = o.state === "passing" ? unshared.filter((r) => r.test === test).map((r) => r.day).sort(byCodePoint).at(-1) : undefined;
+      if (localFailure) return { test, state: "local", revision: at, day: localFailure, observed: "failed" };
+      return { test, state: o.state, revision: at, day: o.day };
+    }
     const newest = mine.map((r) => r.day).sort(byCodePoint).at(-1);
     const candidates = [...new Set(mine.filter((r) => r.day === newest).map((r) => r.revision))].sort(byCodePoint)
       .map((rev) => ({ rev, ...outcomeAt(mine.filter((r) => r.revision === rev)) }));
@@ -156,6 +169,7 @@ export function testStateAt(entry, revision) {
   const has = (s) => tests.some((t) => t.state === s);
   const state = !tests.length ? "none"
     : has("failed") ? "failed"
+    : has("local") ? "local"
     : tests.every((t) => t.state === "missing") ? "missing"
     : has("missing") ? "partial"
     : has("stale") ? "stale"
@@ -164,10 +178,12 @@ export function testStateAt(entry, revision) {
 }
 
 /** That reading as a line prints it: "tests passing", "tests failed", "tests stale (ran at 1a2b3c4)", "tests missing",
-    "tests partial", "no tests linked". A stale reading names each revision its results ran at, shortened. */
+    "tests partial", "no tests linked", "tests failed locally (not shared)". A stale reading names each revision its
+    results ran at, shortened. */
 export function testsText(reading) {
   const state = reading?.state ?? "none";
   if (state === "none") return "no tests linked";
+  if (state === "local") return "tests failed locally (not shared)";
   if (state !== "stale") return `tests ${state}`;
   const revs = [...new Set((reading.tests ?? []).filter((t) => t.state === "stale").map((t) => shortRevision(t.revision)))];
   return `tests stale (ran at ${revs.join(", ")})`;

@@ -49,8 +49,8 @@ function readChecksOf(text) {
 }
 
 test("named-tests: a name is one printable line, kept verbatim, and never run", () => {
-  assert.equal(testNameOf(" a/b.test.ts > does it "), "a/b.test.ts > does it");
-  for (const bad of ["", "   ", "two\nlines", "tab\there", "nul\0", "x".repeat(501), 7, null, undefined, ["a"]]) assert.equal(testNameOf(bad), null, JSON.stringify(bad));
+  assert.equal(testNameOf("a/b.test.ts > does  it"), "a/b.test.ts > does  it", "kept exactly, inner spacing and all");
+  for (const bad of ["", "   ", " padded", "padded ", "two\nlines", "tab\there", "nul\0", "x".repeat(501), 7, null, undefined, ["a"]]) assert.equal(testNameOf(bad), null, JSON.stringify(bad));
   // A name that would be a command to a shell is a string like any other: kept, derived, and nothing happens.
   const root = scratch(), marker = join(root, "ran");
   const hostile = `$(touch ${marker}); touch ${marker} #`;
@@ -153,6 +153,27 @@ test("named-tests: what is not an observation is refused and reported, never sto
   assert.deepEqual(stray.matched, [T], "a result whose test no promise names is reported by its absence from `matched`");
   assert.deepEqual(stray.refused, []);
   assert.deepEqual(entryOf(stray.text).results, [obs(T, "passing", R1, "2026-12-01")], "and is not kept under any promise");
+});
+
+test("named-tests: two identities that differ only by a trailing space are two tests — nothing is trimmed into a match", () => {
+  const named = nameTestsInCheckFile(undefined, { [ID]: [U, `${T} `, ` ${T}`] });
+  assert.deepEqual(entryOf(named).named, [U], "a padded name is no name: it is not quietly kept as its trimmed form");
+  const spaced = `${U} `;
+  // The runner reports the padded identity: it attaches to nothing and is reported, never joined to the unpadded name.
+  const r = recordResultsInCheckFile(named, [obs(spaced, "passing", R1, "2026-12-01")]);
+  assert.deepEqual(r.recorded, []);
+  assert.deepEqual(r.matched, [], "unmatched");
+  assert.deepEqual(r.refused, [{ id: null, test: spaced, reason: "malformed" }], "and said so, with the identity as it was given");
+  assert.equal(r.text, named);
+  assert.deepEqual(resultProblems([obs(spaced, "passing", R1, "2026-12-01")]).map((p) => p.reason), ["no exact test name"], "the batch check and the recording agree");
+  assert.equal(stateOf(named, R1).state, "missing", "the promise's own test still has no result");
+  // Case and inner spacing are identity too.
+  for (const near of [U.toUpperCase(), U.replace(" > ", ">"), U.replace("keeps", "keeps ")]) {
+    const x = recordResultsInCheckFile(named, [obs(near, "passing", R1, "2026-12-01")]);
+    assert.deepEqual([x.recorded, x.matched, x.refused], [[], [], []], `${near}: a well-formed name nobody names is unmatched`);
+  }
+  // A local observation under a near name is not the promise's either.
+  assert.deepEqual(localResultsOf(entryOf(named), [obs(spaced, "failed", R1, "2026-12-01"), obs(U.toUpperCase(), "failed", R1, "2026-12-01")]), []);
 });
 
 test("named-tests: one runner result reaches every promise in the file that names its test, and only those", () => {
@@ -280,6 +301,37 @@ test("named-tests: an observation kept locally and not yet shared reads local at
   const clash = [obs(T, "passing", R2, "2026-12-02"), obs(T, "failed", R2, "2026-12-02")];
   assert.deepEqual(localResultsOf(shared, clash), localResultsOf(shared, [...clash].reverse()));
   assert.equal(localResultsOf(shared, clash)[0].observed, "failed");
+});
+
+test("named-tests: a shared pass never hides a local failure at the same test, revision and day", () => {
+  const shared = entryOf(fileWith([T, U], [obs(T, "passing", R1, "2026-12-01"), obs(U, "passing", R1, "2026-12-01")]));
+  const local = [obs(T, "failed", R1, "2026-12-01"), obs(U, "passing", R1, "2026-12-01")];
+  assert.equal(testStateAt(shared, R1).state, "passing", "the shared results alone read passing");
+  // The failure stays visible and stays local: it is neither hidden as already shared nor turned into a shared failure.
+  assert.deepEqual(localResultsOf(shared, local), [{ test: T, state: "local", observed: "failed", revision: R1, day: "2026-12-01" }], "only the identical row (the pass of U) counts as already shared");
+  const reading = testStateAt(shared, R1, local);
+  assert.equal(reading.state, "local", "the promise's tests are not all passing");
+  assert.notEqual(reading.state, "passing");
+  assert.notEqual(reading.state, "failed", "and the local failure is not counted as a shared one");
+  assert.deepEqual(reading.tests, [{ test: T, state: "local", revision: R1, day: "2026-12-01", observed: "failed" }, { test: U, state: "passing", revision: R1, day: "2026-12-01" }]);
+  assert.equal(testsText(reading), "tests failed locally (not shared)");
+  // The same whichever store is read first, and for a local failure on another day at that revision.
+  assert.deepEqual(testStateAt(shared, R1, [...local].reverse()), reading);
+  assert.equal(testStateAt(shared, R1, [obs(T, "failed", R1, "2026-12-02")]).state, "local");
+  // A local failure at another revision is not this revision's: it is shown in the local list, and changes no state.
+  assert.equal(testStateAt(shared, R1, [obs(T, "failed", R2, "2026-12-01")]).state, "passing");
+  assert.equal(localResultsOf(shared, [obs(T, "failed", R2, "2026-12-01")]).length, 1);
+  // A local pass never lifts anything: shared failed stays failed, missing stays missing, stale stays stale.
+  const failedShared = entryOf(fileWith([T], [obs(T, "failed", R1, "2026-12-01")]));
+  assert.equal(testStateAt(failedShared, R1, [obs(T, "passing", R1, "2026-12-01")]).state, "failed");
+  assert.deepEqual(localResultsOf(failedShared, [obs(T, "passing", R1, "2026-12-01")]).map((r) => r.observed), ["passing"], "the differing local row is still shown, as local");
+  assert.equal(testStateAt(entryOf(nameTestsInCheckFile(undefined, { [ID]: [T] })), R1, [obs(T, "passing", R1, "2026-12-01")]).state, "missing");
+  assert.equal(testStateAt(failedShared, R2, [obs(T, "passing", R2, "2026-12-02")]).state, "stale");
+  // The bound on the local store never lets go of that local failure for the pass the check file holds at its key.
+  const file = join(scratch(), "observations.json");
+  keepLocalObservations(file, local);
+  assert.deepEqual(keepLocalObservations(file, [], { max: 0, shared: shared.results }), { kept: 1, added: 0, ignored: 0, dropped: 1 });
+  assert.deepEqual(readLocalObservations(file).observations, [obs(T, "failed", R1, "2026-12-01")]);
 });
 
 test("named-tests: the local store keeps each observation at once and loses none", () => {

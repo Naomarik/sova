@@ -9,6 +9,7 @@ import type { SpecCount, SpecDecision, SpecDetailAnswer, SpecInterval, SpecPromi
 import { OrgError } from "../org-error";
 import { readSpecActivity } from "../spec-activity";
 import { execGit, type GitRunner } from "../worktrees";
+import { activityMetrics } from "./spec-metrics";
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 // Keep a calendar day at day precision. Offset timestamps are compared and returned in UTC.
@@ -269,7 +270,7 @@ function events(decisions: SpecDecision[], tests: SpecTest[], activity: SpecView
 
 function unavailable(interval: SpecInterval, why: string): SpecActivityAnswer {
   return {
-    activity: { read: "not-read", why, interval, rows: [], unread: [], mappingGaps: [], actors: [] },
+    activity: { read: "not-read", why, interval, adoption: [], rows: [], unread: [], mappingGaps: [], actors: [] },
     decisions: { read: "not-read", why },
   };
 }
@@ -281,7 +282,7 @@ export async function readSpecView(project: { id: string; root: string }, interv
     const unlinked = { read: "not-read" as const, why: data.why };
     const notRead = (count: SpecCount) => ({ ...count, rows: null, denominator: null, why: data.why });
     return {
-      ...data, interval, revisionRead: null, activity, unlinked,
+      ...data, interval, revisionRead: null, activity, unlinked, metrics: activityMetrics(activity),
       checks: { read: "not-read", why: data.why, problems: [{ code: "spec-unreadable", message: data.why }] },
       promises: [], tests: [], decisions: [],
       snapshot: snapshot([]).map(notRead), events: events([], [], activity, unlinked).map(notRead),
@@ -309,6 +310,6 @@ export async function readSpecView(project: { id: string; root: string }, interv
   return {
     state: !data.records ? "no-spec" : promises.length ? "ok" : "no-records", revisionRead: data.revision, interval,
     snapshot: snapshot(promises).map(withChecks), events: events(decisions, tests, activity, unlinked).map(withChecks),
-    checks: data.checkRead, promises, tests, activity, decisions, unlinked,
+    checks: data.checkRead, promises, tests, activity, decisions, unlinked, metrics: activityMetrics(activity),
   };
 }

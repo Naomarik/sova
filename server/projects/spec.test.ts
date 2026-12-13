@@ -21,6 +21,10 @@ linkPiConfigExtensions(agent);
 const { registerProjectRoutes } = await import("./routes");
 const { closeAllOrgHosts } = await import("../org-engine");
 const { readSpecView, specInterval } = await import("./spec");
+const { activityMetrics } = await import("./spec-metrics");
+const { readRuleUpdates } = await import("./spec-updates");
+const { projectKey } = await import("../merge-queue/store");
+const { stateRoot } = await import("../state-root");
 const { RELAYED_HEADER } = await import("../mesh/proxy");
 after(() => closeAllOrgHosts());
 const app = new Hono();
@@ -85,11 +89,11 @@ test("snapshot rows stay put; period counts include start, exclude end and never
     assert.deepEqual(q.promises.map((p) => p.id), [id, top]);
     return {
       activity: {
-        read: "ok", interval, mappingGaps: [], unread: [],
+        read: "ok", interval, mappingGaps: [], unread: [], adoption: [],
         actors: [{ actor, rows: ["edit"], counts: {
           before: 0, after: 0, partial: 0, "title-only": 0, "none-full-capture": 0, "incomplete-record": 0, unknown: 1,
         } }],
-        rows: [{ id: "edit", promise: id, promiseTitle: "Pear", actor, edit: { at: start, tool: "write", path: "fruit.ts" }, classification: "unknown" }],
+        rows: [{ id: "edit", preExisting: true, promise: id, promiseTitle: "Pear", actor, edit: { at: start, tool: "write", path: "fruit.ts" }, classification: "unknown" }],
       },
       decisions: { read: "ok", decisions: [
         { ...local, id: "d1", promise: null, ask: "private-ask" },
@@ -114,6 +118,7 @@ test("snapshot rows stay put; period counts include start, exclude end and never
   assert.equal(readLocal, false, "a relay must not even open the project session index");
   assert.equal(relayed.activity.read, "not-read");
   assert.equal(relayed.unlinked.read, "not-read");
+  assert.ok(relayed.metrics.every((m) => m.read === "not-read" && m.why));
   assert.deepEqual(relayed.decisions, view.decisions);
   assert.doesNotMatch(JSON.stringify(view), /private-/);
   assert.ok(view.unlinked.read === "ok" && view.unlinked.hasOutsidePeriod);
@@ -141,6 +146,72 @@ test("snapshot rows stay put; period counts include start, exclude end and never
   ]);
 });
 
+test("adoption includes sessions without edits; use requires an existing promise; handoffs keep unknowns and each worker separate", () => {
+  const chat = { key: "a1", label: "Chat", kind: "parent" as const };
+  const worker = { key: "a2", parent: "a1", label: "Worker 1", kind: "worker" as const };
+  const peer = { ...worker, key: "a3", label: "Worker 2" };
+  const row = { promise: id, promiseTitle: "Pear", edit: { at: start, path: "fruit.ts", tool: "edit" as const }, preExisting: true };
+  const [adoption, use, handoffs] = activityMetrics({
+    read: "ok", interval, unread: [], actors: [], mappingGaps: [],
+    adoption: [
+      { id: "s1", firstTurnAt: start, actor: chat, mode: { spec: true, rest: "" } },
+      { id: "s2", firstTurnAt: start, actor: { ...chat, key: "a4" }, mode: { spec: false, rest: "" } },
+      { id: "s3", firstTurnAt: start, actor: { ...chat, key: "a5" } },
+    ],
+    rows: [
+      { ...row, id: "r1", actor: chat, classification: "before" },
+      { ...row, id: "r2", actor: chat, promise: top, classification: "before", preExisting: false },
+      { ...row, id: "r3", actor: worker, classification: "after", handoff: "attached" },
+      { ...row, id: "r4", actor: peer, classification: "unknown", handoff: "unknown" },
+      { ...row, id: "r5", actor: peer, promise: top, classification: "before", handoff: "independent" },
+    ],
+  });
+  assert.ok(adoption?.read === "ok" && use?.read === "ok" && handoffs?.read === "ok");
+  assert.deepEqual(adoption.buckets.map((b) => b.rows), [["s1"], ["s2"], ["s3"]]);
+  assert.deepEqual(use.groups.map((g) => [g.actor.key, g.timely]), [["a1", ["r1"]], ["a2", []], ["a3", ["r5"]]]);
+  assert.deepEqual(handoffs.groups.map((g) => [g.actor.key, g.denominator, g.buckets.find((b) => b.unknown)?.rows]), [["a2", 1, []], ["a3", 2, ["r4"]]]);
+  for (const metric of [adoption, use, handoffs]) {
+    const all = [...metric.buckets, ...metric.groups.flatMap((g) => g.buckets)].flatMap((b) => b.rows);
+    assert.equal(new Set(all).size, metric.denominator);
+    assert.equal(all.length, metric.denominator);
+    assert.ok(metric.definition && metric.denominatorLabel);
+  }
+});
+
+test("landing pairs compare exact wording at both revisions, not the whole file or pending text", async () => {
+  const root = folder();
+  const save = (words: string) => {
+    const spec = join(root, DEFAULT_SPEC);
+    put(spec, ROOT_FILE, JSON.stringify({ claims: {
+      [top]: { kind: "surface", code: ["fruit.ts"] }, [id]: { kind: "behavior", code: ["fruit.ts"] }, [note]: { kind: "note", code: ["fruit.ts"] },
+    } }));
+    put(spec, `claims/${path}`, `# ${top} — Bowl\n\n## ${id} — Pear\n\n${words}\n`);
+    put(root, "fruit.ts", words);
+    git(root, "add", "-f", DEFAULT_SPEC, "fruit.ts");
+    git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "fruit");
+    return git(root, "rev-parse", "HEAD");
+  };
+  git(root, "init", "-q");
+  const from = save("Old"), sha = save("New");
+  assert.equal((await readRuleUpdates(root, interval, true)).read, "not-read");
+  const line = (id: string, at: string, revision: string) => JSON.stringify({ id, finalAt: at, state: "landed", entry: { landed: { at, from, sha: revision } } });
+  const history = join(stateRoot(), "merge-queue", projectKey(root), "history");
+  put(history, "2024-02.jsonl", [line("first", start, sha), line("lost", start, earlier)].join("\n"));
+  put(history, "2024-03.jsonl", line("late", end, sha));
+  const draft = join(root, DEFAULT_SPEC, "drafts", "wording");
+  for (const tree of ["base", "spec"]) {
+    put(draft, `${tree}/${ROOT_FILE}`, JSON.stringify({ claims: { [top]: { kind: "surface" } } }));
+    put(draft, `${tree}/claims/${path}`, `# ${top} — Bowl\n\n${tree}\n`);
+  }
+  const metric = await readRuleUpdates(root, interval, true);
+  assert.ok(metric.read === "ok");
+  assert.equal(metric.denominator, 3);
+  assert.deepEqual(metric.buckets.map((b) => b.rows.length), [1, 1, 1]);
+  assert.deepEqual(metric.landings.map((r) => [r.promise, r.state]), [[top, "neutral"], [id, "updated"], [null, "unknown"]]);
+  assert.deepEqual(metric.pending.map((p) => p.promise), [top]);
+  assert.equal((await readRuleUpdates(root, interval, false)).read, "not-read");
+});
+
 test("unread local sessions are unknown; a saved session with only an unconfirmed edit contributes one gap but no edit", async () => {
   const root = folder();
   fixture(root, "Fresh");
@@ -148,7 +219,7 @@ test("unread local sessions are unknown; a saved session with only an unconfirme
   const actor = { key: "a1", kind: "parent" as const, label: "Chat" };
   const why = "No candidate session was readable.";
   const view = await readSpecView(project, interval, true, async () => ({
-    activity: { read: "not-read", why, interval, unread: [{ actor, why: "session-missing" }], actors: [], rows: [], mappingGaps: [] },
+    activity: { read: "not-read", why, interval, adoption: [], unread: [{ actor, why: "session-missing" }], actors: [], rows: [], mappingGaps: [] },
     decisions: { read: "not-read", why },
   }));
   assert.equal(view.activity.why, why);
@@ -157,7 +228,7 @@ test("unread local sessions are unknown; a saved session with only an unconfirme
     assert.deepEqual([count.rows, count.denominator, count.why], [null, null, why]);
   }
   const gap = await readSpecView(project, interval, true, async () => ({
-    activity: { read: "ok", interval, unread: [], actors: [], rows: [], mappingGaps: [{ id: "g1", actor, at: start, why: "edit-unconfirmed" }] },
+    activity: { read: "ok", interval, adoption: [], unread: [], actors: [], rows: [], mappingGaps: [{ id: "g1", actor, at: start, why: "edit-unconfirmed" }] },
     decisions: { read: "ok", decisions: [] },
   }));
   assert.deepEqual(gap.events.find((c) => c.id === "edits")?.rows, []);

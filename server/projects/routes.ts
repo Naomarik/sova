@@ -19,6 +19,7 @@ import { readGlance } from "./glance";
 import { registerIconRoutes } from "./icon-routes";
 import { registerRuntimeRoutes } from "./runtime-routes";
 import { readSpecDetail, readSpecView, specInterval } from "./spec";
+import { readRuleUpdates } from "./spec-updates";
 import { editProject, listProjects, readProject, registerProjectIn, setProjectArchived, type OperatorBy } from "./spaces";
 import { readJsonObject } from "../json-body";
 
@@ -118,6 +119,11 @@ export function registerProjectRoutes(app: Hono<any>): void {
     const project = readProject(pidOf(c), { icons: false });
     const { since, until } = c.req.query();
     return c.json(await readSpecView(project, specInterval(since, until), localRequest(c)), 200, NO_STORE);
+  }));
+  app.get("/api/projects/:pid/spec/updates", handle(async (c) => {
+    const { root } = readProject(pidOf(c), { icons: false });
+    const { since, until } = c.req.query();
+    return c.json(await readRuleUpdates(root, specInterval(since, until), localRequest(c)), 200, NO_STORE);
   }));
   app.get("/api/projects/:pid/spec/promise", handle(async (c) => {
     const { root } = readProject(pidOf(c), { icons: false });

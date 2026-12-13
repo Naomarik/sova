@@ -1,4 +1,5 @@
-import type { SpecActivity } from "./spec-activity";
+import type { SpecActivity, SpecActivityActor, SpecAdoption } from "./spec-activity";
+export type { SpecAdoption } from "./spec-activity";
 
 /** UTC calendar days. An event belongs to this interval iff since <= day < until. */
 export interface SpecInterval {
@@ -96,12 +97,65 @@ export type SpecChecks =
   | { read: "partial"; problems: [CheckProblem, ...CheckProblem[]]; why?: never }
   | { read: "not-read"; problems: [CheckProblem, ...CheckProblem[]]; why: string };
 
+export interface SpecLanding {
+  id: string;
+  day: string;
+  revision?: string;
+  state: "updated" | "neutral" | "unknown";
+  promise: string | null;
+  promiseTitle: string;
+  why?: string;
+}
+
+export interface SpecPending {
+  id: string;
+  promise: string;
+  promiseTitle: string;
+}
+
+export interface SpecMetricBucket {
+  id: string;
+  label: string;
+  rows: string[];
+  unknown?: true;
+}
+
+export interface SpecMetricGroup {
+  actor: SpecActivityActor;
+  denominator: number;
+  buckets: SpecMetricBucket[];
+  /** Row ids with a whole passage before the first edit, for this actor only. */
+  timely: string[];
+}
+
+export type SpecMetric = {
+  id: "spec-adoption" | "rule-use" | "rule-updates" | "worker-handoffs";
+  label: string;
+  definition: string;
+  denominatorLabel: string;
+  of: "sessions" | "activity" | "landings";
+  pendingWhy?: string;
+} & (
+  | { read: "not-read"; why: string; pending?: SpecPending[] }
+  | {
+      read: "ok";
+      denominator: number;
+      /** Session and landing counts. Actor-specific counts are in groups, never combined. */
+      buckets: SpecMetricBucket[];
+      groups: SpecMetricGroup[];
+      sessions: SpecAdoption[];
+      landings: SpecLanding[];
+      pending: SpecPending[];
+    }
+);
+
 /** GET /api/projects/:pid/spec?since=YYYY-MM-DD&until=YYYY-MM-DD */
 export type SpecView = {
   revisionRead: string | null;
   interval: SpecInterval;
   snapshot: SpecCount[];
   events: SpecCount[];
+  metrics: SpecMetric[];
   promises: SpecPromise[];
   decisions: SpecDecision[];
   tests: SpecTest[];

@@ -57,6 +57,9 @@ export const utcDayOf = (ms: number): string => new Date(ms).toISOString().slice
  * - `<file>` passing: that same clean file, with at least one passed test named in it, in a run that exited 0.
  *   Otherwise nothing: an exit code is no pass, and neither is a count.
  * A test nobody names yields nothing, and a name that differs by a character is another test.
+ * One limit: a report keeps at most 50 failures, so a failing test beyond them is named nowhere and yields no result of
+ * its own here (never a pass: its file is listed as failing, and a failing file's passes are no observation). Its file
+ * still reads failed; the test itself keeps whatever was observed for it before.
  */
 export function observationsFromReport(report: RunFacts | null, o: { exit: number | null; revision: string; day: string; named: readonly string[] }): TestResult[] {
   if (!report || !o.named.length) return [];

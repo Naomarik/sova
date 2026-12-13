@@ -8,6 +8,12 @@
  * bun printed as passed, exactly as printed, under the file that ran it, and only for a file whose own result says so:
  * it ran in this run (never one whose earlier pass was reused), exited 0 and counted at least one pass. A `(pass)`
  * line in the output of any other file (one that failed, skipped everything, or only printed such text) names nothing.
+ *
+ * A limit a reader of named-test results must know: the report written to SOVA_OUT keeps at most 50 `failures`
+ * (run-tests.mjs cuts the list; `failingFiles` stays whole). A failing test beyond those 50 is therefore named nowhere
+ * in the report: a promise that names `<file> > <name>` for it gets no result of its own from that run (its file, when
+ * named, still reads failed, and none of that file's tests can read passing from the run, since a failing file names
+ * no pass). What the run cannot do is overturn an earlier pass of that same test at the same revision.
  */
 export function bunReport(results) {
   const failures = [];

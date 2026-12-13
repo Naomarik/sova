@@ -23,6 +23,11 @@ test("favorites lead only their own section, which keeps its place among the sec
   assert.deepEqual(refs(designModelOrder(models)), ["claude-code-cli/claude-opus-5-5", "claude-code-cli/claude-haiku-4-5", "openai-codex/gpt-6-astra", "openai-codex/gpt-6-luna", "zai/glm-5.3", "deepseek/deepseek-flash", "ollama-cloud/kimi-k3", "ollama/gemma3:1b"]);
 });
 
+test("the OpenAI section leads with the Astras, newest first, then the Sols; 6.2 Astra is no longer last", () => {
+  const models = [{ ref: "openai-codex/gpt-6-luna" }, { ref: "openai-codex/gpt-6.2-sol" }, { ref: "openai-codex/gpt-6-astra" }, { ref: "openai-codex/gpt-6.2-astra" }, { ref: "openai-codex/gpt-6.3-astra" }];
+  assert.deepEqual(refs(designModelOrder(models)), ["openai-codex/gpt-6.3-astra", "openai-codex/gpt-6.2-astra", "openai-codex/gpt-6-astra", "openai-codex/gpt-6.2-sol", "openai-codex/gpt-6-luna"]);
+});
+
 test("the ranked lists name each model once", () => {
   for (const [section, list] of Object.entries(DESIGN_MODEL_RANK)) assert.equal(new Set(list).size, list.length, section);
 });

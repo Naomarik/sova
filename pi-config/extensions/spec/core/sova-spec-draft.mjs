@@ -323,7 +323,7 @@ async function readTree(root, rel, optional, { raw = false } = {}) {
   const a = assemble(manifest, recTexts, mds, { fix: fixFor(root, rel), specRel: rel });
   const mixed = a.problems.find((p) => p.code === "layout-mixed");
   if (mixed || !a.manifest) throw new Fail(2, "layout-mixed", mixed?.message ?? `${where("manifest.json")}: records unreadable`);
-  return { exists: true, claimsRoot, layout: a.layout, manifest: a.manifest, files, recordFiles: a.layout === 2 ? a.recordFiles : [], total };
+  return { exists: true, claimsRoot, layout: a.layout, manifest: a.manifest, records: a.records, files, recordFiles: a.layout === 2 ? a.recordFiles : [], total };
 }
 // A file of the tree that is prose or support, not the records (manifest.json, or a layout-2 record file).
 const isProseOf = (...trees) => (p) => p !== "manifest.json" && !trees.some((t) => t.layout === 2 && t.claimsRoot && isRecordFile(p, t.claimsRoot));
@@ -900,9 +900,10 @@ async function analyze(root, name, readPolicy) {
     // A kept draft can have landed before. Compare against what the promotion will replace, not
     // just the original base: an already-landed wording isn't a new behavior change this time.
     const before = recOf(cur, c.id), after = recOf(prop, c.id);
-    if (before && after && canon(before.decisions) !== canon(after.decisions) && canonBehavior(before) === canonBehavior(after)) {
+    if (before && after && canonBehavior(before) === canonBehavior(after)) {
       if (c.text) currentGraph ??= await declsOf(root, SPEC, readPolicy);
-      c.decisionsOnly = !c.text || currentGraph.decls.get(c.id)?.textSha256 === c.binding.textSha256;
+      c.behaviorUnchanged = !c.text || currentGraph.decls.get(c.id)?.textSha256 === c.binding.textSha256;
+      c.decisionsOnly = c.behaviorUnchanged && canon(before.decisions) !== canon(after.decisions);
     }
   }
   return { ...draft, prop, cur, pc, bc, files, records, meta, changed };
@@ -1412,14 +1413,14 @@ async function cmdDecision(root, o) {
     if (existing && (!align || canon(existing) !== canon(entry))) refuse("decision id already recorded with different facts");
     const out = { name: o.name, id, decision: entry, exit: 0, written: false, ...(warnings.length ? { warnings } : {}) };
     if (existing) return { ...out, unchanged: true };
-    for (const r of Object.values(prop.manifest.claims)) {
+    for (const r of Object.values(prop.records)) {
       if (r.decisions?.some((d) => d.id === entry.id)) refuse("decision id already belongs to another record");
     }
     const updated = { ...rec, decisions: [...(rec.decisions ?? []), entry] };
     const problem = decisionsProblem(updated);
     if (problem) refuse(problem);
     if (o.write) {
-      prop.manifest.claims[id] = updated;
+      prop.records[id] = updated;
       await writeTreeFiles(root, `${rel}/spec`, prop, recordWrites(prop.layout, prop.manifest, prop));
     }
     return { ...out, written: o.write === true };
@@ -1560,7 +1561,7 @@ async function plan(root, o) {
 
   // Keep a decision attached to its original record even when this selection deletes that record.
   const owners = new Map();
-  for (const [id, rec] of Object.entries(a.cur.manifest?.claims ?? {})) {
+  for (const [id, rec] of Object.entries(a.cur.records ?? {})) {
     if (Array.isArray(rec?.decisions)) for (const d of rec.decisions) owners.set(d?.id, id);
   }
   // Every selected ID that stays current must say, explicitly, that it is not a proposal.
@@ -1925,7 +1926,7 @@ async function cmdLand(root, o) {
       }
       // The kept check keeps each code file's state at the commit, whether the evidence is commit or doc-only
       // (§tools.spec/kept-check). A deleted promise gets none: there is nothing left to read it against.
-      if (!c.deleted && !c.decisionsOnly) checksWanted.push({ id, tests: e.tests, note: String(e.verification),
+      if (!c.deleted && !c.behaviorUnchanged) checksWanted.push({ id, tests: e.tests, note: String(e.verification),
         files: (docOnly ? c.code.map((p) => ({ path: p, ...blobAt(root, g, commit, p) })) : inputs).map((f) => ({ path: f.path, state: f.state, ...(f.sha256 ? { sha256: f.sha256 } : {}), ...(f.oid ? { oid: f.oid } : {}) })) });
       entries.push({ recordedAt: at, by: o.by, verification: `${o.verification} | the chat's note (${e.by}, ${e.recordedAt}): ${e.verification}`.slice(0, 8000), mode: docOnly ? "doc-only" : "commit",
         ids: [{ id, kind: c.kind, deleted: c.deleted, ...c.binding }], ...(docOnly ? {} : { commit }), inputs, landing: true });

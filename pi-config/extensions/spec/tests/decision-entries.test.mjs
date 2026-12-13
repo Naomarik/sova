@@ -174,6 +174,10 @@ test("a mixed landing in one file replaces only the behavioral check; evidence s
     assert.deepEqual(readNamedTests(root).get(id).results, oldTests.get(id).results);
   }
   assert.deepEqual(readNamedTests(root).get(B).named, ["another test", testB]);
+  // Both promises changed relative to the original draft base, but only B changes this time.
+  put(md, words("Second surface.", "Fourth build.")); note(B);
+  assert.deepEqual(run(...land).checks.map((c) => c.id), [B]);
+  assert.deepEqual(readChecks(root).get(A), oldChecks.get(A));
   const keep = read(kept);
   run(...decide(A, { ...direct, supersedes: first.id })); note(A);
   assert.deepEqual(run(...land).checks, []);

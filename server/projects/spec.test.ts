@@ -45,7 +45,7 @@ function fixture(root: string, statement: string) {
     kind: "behavior", authority: "accepted", evidence: "verified", code: ["fruit.ts"],
     agreed: { by: "author", at: start, source: "private-reference" },
     decisions: [
-      { id: previous, statement, at: start, recordedBy: "writer" },
+      { id: previous, statement, at: "2024-02-28T23:00:00-01:00", recordedBy: "writer" },
       { id: next, statement: "Ripe too", at: end, recordedBy: "writer", by: "owner", basis: "stated", reason: "New variety", supersedes: previous },
     ],
   };
@@ -113,6 +113,7 @@ test("snapshot rows stay put; period counts include start, exclude end and never
   assert.equal(view.unlinked.decisions[5]?.supersedes, "d3");
   assert.deepEqual(view.unlinked.decisions.map((d) => d.unlinked), ["no-target", "target-absent-from-spec", "no-target", "target-a-note", "target-not-a-promise", "export-missing"]);
   assert.deepEqual(view.decisions.map((d) => [d.basis, d.inPeriod, d.supersedes]), [["unknown", true, undefined], ["stated", false, previous]]);
+  assert.equal(view.decisions[0]?.at, new Date(start).toISOString());
   assert.deepEqual(view.promises.find((p) => p.id === top)?.decisionIds, []);
   assert.equal(view.promises.find((p) => p.id === top)?.testState, "none-linked");
   assert.equal(view.promises.find((p) => p.id === id)?.testState, "partial");

@@ -11,6 +11,9 @@ import { readSpecActivity } from "../spec-activity";
 import { execGit, type GitRunner } from "../worktrees";
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+// Keep a calendar day at day precision. Offset timestamps are compared and returned in UTC.
+const utc = (s: string) => s.length === 10 ? s : new Date(s).toISOString();
+const recordedTime = (s: unknown) => typeof s === "string" && Number.isFinite(Date.parse(s)) ? utc(s) : undefined;
 const validDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && day(Date.parse(s)) === s;
 
 export function specInterval(since?: string, until?: string, now = Date.now()): SpecInterval {
@@ -132,7 +135,7 @@ function promiseAt(source: Source, id: string, interval: SpecInterval) {
   const check = source.checks.get(id);
   const mark = checkMarkOf(source.checks, id, record, text).check;
   const decisions: SpecDecision[] = (decisionsOf(record).decisions ?? []).map((d) => ({
-    ...d, promise: id, inPeriod: inPeriod(interval, day(Date.parse(d.at))),
+    ...d, at: utc(d.at), promise: id, inPeriod: inPeriod(interval, day(Date.parse(d.at))),
   }));
   const named = namedTestsOf(source.named, id);
   const reading = testStateAt(named, source.revision);
@@ -144,17 +147,18 @@ function promiseAt(source: Source, id: string, interval: SpecInterval) {
     })),
   }));
   const agreed = record.agreed as { by?: unknown; at?: unknown } | undefined;
+  const agreedAt = recordedTime(agreed?.at);
   const promise: SpecPromise = {
     id, title, file, kind: record.kind,
     labels: {
       authority: typeof record.authority === "string" ? record.authority : undefined,
       evidence: typeof record.evidence === "string" ? record.evidence : undefined,
     },
-    agreed: typeof agreed?.by === "string" && typeof agreed.at === "string" ? { by: agreed.by, at: agreed.at } : undefined,
+    agreed: typeof agreed?.by === "string" && agreedAt ? { by: agreed.by, at: agreedAt } : undefined,
     check: {
       mark, binding: !check ? "no-check" : mark === "checked" ? "matches" : "changed",
       by: typeof check?.by === "string" ? check.by : undefined,
-      at: typeof check?.at === "string" ? check.at : undefined,
+      at: recordedTime(check?.at),
       revision: typeof check?.commit === "string" ? check.commit : undefined,
     },
     codeMoved: movement(check, source.blobs), decisionIds: decisions.map((d) => d.id),
@@ -210,7 +214,7 @@ function unlinkedIn(data: Source, local: SpecLocalDecisions, interval: SpecInter
     return [{ id, d, unlinked }];
   });
   const decisions = rows.map(({ id, d, unlinked }): SpecDecision => ({
-    id, unlinked, promise: null, inPeriod: true, at: d.at, basis: d.basis,
+    id, unlinked, promise: null, inPeriod: true, at: utc(d.at), basis: d.basis,
     ...(d.statementGap ? { statementGap: d.statementGap } : {
       statement: d.statement, by: d.by, recordedBy: d.recordedBy, reason: d.reason, rule: d.rule,
     }),

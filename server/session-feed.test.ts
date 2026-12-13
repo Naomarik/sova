@@ -367,7 +367,8 @@ describe("change-driven comparisons (§app.decisions/push)", () => {
     const stream = setInterval(() => (nudges++, feed.nudge()), 3);
     await sleep(5 * (BUILD + GAP));
     // A list read asked mid-stream: it waits behind the build running now, never behind a queue of them.
-    while (!building) await sleep(1);
+    for (let i = 0; i < 2_000 && !building; i++) await sleep(1);
+    assert.ok(building, "a build runs mid-stream");
     const asked = builds;
     const read = await feed.snapshot(async () => "read");
     assert.equal(read.body, "read");
@@ -380,7 +381,8 @@ describe("change-driven comparisons (§app.decisions/push)", () => {
     assert.ok(builds - before <= elapsed / (BUILD + GAP) + 1, `${builds - before} builds in ${elapsed} ms`);
     // The follow-up for what the running build missed, then nothing: no build once nothing new is heard.
     // Clean: no comparison scheduled, and the last one started after every change heard.
-    while (!feed.cleanRows()) await sleep(1);
+    for (let i = 0; i < 2_000 && !feed.cleanRows(); i++) await sleep(1);
+    assert.ok(feed.cleanRows(), "clean once the follow-up compared every change heard");
     await feed.idle();
     const settled = builds;
     await sleep(3 * (BUILD + GAP)); // past a gap and a debounce after the follow-up ended: nothing more may start
@@ -391,21 +393,83 @@ describe("change-driven comparisons (§app.decisions/push)", () => {
     off();
   });
 
-  test("a change-driven comparison with nothing heard since the last one started is skipped", async () => {
+  test("a change-driven comparison is skipped only when nothing was heard and the list generation stayed put since the last one started", async () => {
+    // [the list generation moves while a join's build runs, comparisons wanted]: the join's build started before that
+    // move, so only a comparison of its own holds it. Seen failing with the generation left out of the skip.
+    for (const [moves, want] of [
+      [false, 2],
+      [true, 3],
+    ] as const) {
+      let listed = 0;
+      let joining = false;
+      const feed = new SessionFeed({
+        list: async () => {
+          listed++;
+          if (joining && moves) sessionsChanged();
+          return [row("a")];
+        },
+        intervalMs: 60_000,
+        debounceMs: 30,
+        minGapMs: 0,
+      });
+      const off = feed.add(() => {});
+      await feed.idle();
+      feed.nudge();
+      // A second window joins before the nudge's comparison runs: its own build already holds the nudge's change.
+      joining = true;
+      const off2 = feed.add(() => {});
+      await feed.idle();
+      joining = false;
+      assert.equal(listed, 2);
+      await sleep(60); // past the nudge's debounce
+      await feed.idle();
+      assert.equal(listed, want, moves ? "the generation moved during the join's build: compared" : "nothing new since the join's build: no build of its own");
+      off();
+      off2();
+    }
+  });
+
+  test("a feed stopped with a comparison waiting (its last window closed) compares again on the next window's first change", async () => {
     let listed = 0;
-    const feed = new SessionFeed({ list: async () => (listed++, [row("a")]), intervalMs: 60_000, debounceMs: 30, minGapMs: 0 });
+    const feed = new SessionFeed({ list: async () => (listed++, [row("a")]), intervalMs: 60_000, debounceMs: 20, minGapMs: 0 });
     const off = feed.add(() => {});
     await feed.idle();
     feed.nudge();
-    // A second window joins before the nudge's comparison runs: its own build already holds the change.
+    off(); // before the nudge's debounce: its comparison never runs
+    await sleep(40);
     const off2 = feed.add(() => {});
     await feed.idle();
-    assert.equal(listed, 2);
-    await sleep(60); // past the nudge's debounce
+    assert.equal(listed, 2, "the join's build");
+    feed.nudge();
+    await sleep(40); // past the debounce
     await feed.idle();
-    assert.equal(listed, 2, "nothing new heard since the join's build: no build of its own");
-    off();
+    assert.equal(listed, 3, "the change compares: the stopped run's waiting comparison holds no turn");
     off2();
+  });
+
+  test("a comparison whose list build fails still schedules the follow-up for a change heard while it ran", async () => {
+    let listed = 0;
+    let fail = false;
+    const feed = new SessionFeed({
+      list: async () => {
+        listed++;
+        if (!fail) return [row("a")];
+        fail = false;
+        feed.nudge(); // heard while this build runs
+        throw new Error("a build that failed (test)");
+      },
+      intervalMs: 60_000,
+      debounceMs: 10,
+      minGapMs: 0,
+    });
+    const off = feed.add(() => {});
+    await feed.idle();
+    fail = true;
+    feed.nudge();
+    for (let i = 0; i < 500 && listed < 3; i++) await sleep(2);
+    await feed.idle();
+    assert.equal(listed, 3, "the failed build, then the follow-up");
+    off();
   });
 
   test("after-frames: the first of each type is the baseline, then each is sent only when it changed", async () => {

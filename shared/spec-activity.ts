@@ -16,8 +16,13 @@ export interface SpecActivityPromise {
   title: string;
   /** The record's `code` files, project-relative with `/` separators. */
   code: readonly string[];
-  /** The record's own agreement time, when it has one: rule use reads whether the promise existed then. */
-  agreedAt?: string;
+  /**
+   * For each of the promise's code files, the earliest landed revision that carried the promise and
+   * mapped that file, with the revision's id and time. Existence is per promise and file: the
+   * record's own `agreed` is restamped on every rewrite, so it never proves when the promise began.
+   * Absent means the landed history was not readable: existence is unknown, never false.
+   */
+  mappedSince?: readonly { file: string; revision: string; at: string }[];
 }
 
 /** One actor session: the parent chat, or one worker it ran. The parent and each worker are separate. */

@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { SessionSummary } from "../shared/protocol";
+import type { SpecActivityPromise } from "../shared/spec-activity";
 import { readSessionRecord, readSpecActivity, SESSION_READ_LIMIT } from "./spec-activity";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "spec-activity-test-")));
@@ -97,6 +98,22 @@ function editPair(atCall: string, atResult: string | undefined, path: string, ca
   return [call(atCall, callId, "edit", { path, edits: [{ oldText: "old-secret", newText: "new-secret" }] }), result(atResult, callId, "edit", "ok")];
 }
 
+function userEntry(at: string, text = "hi"): Entry {
+  return { at, message: { role: "user", content: [{ type: "text", text }] } };
+}
+
+/** One session's own mode snapshot: the active triple a `mode` custom entry carries. */
+function modeEntry(at: string, active: { mode?: string; strict?: boolean; minorModes?: string[]; projectModes?: unknown[] } = {}): Entry {
+  return {
+    at,
+    raw: {
+      type: "custom",
+      customType: "mode",
+      data: { active: { version: 1, mode: active.mode ?? "normal", strict: active.strict ?? false, minorModes: active.minorModes ?? [], projectModes: active.projectModes ?? [] } },
+    },
+  };
+}
+
 const B = { id: "promise-b", title: "Promise B", code: ["server/x.ts"] };
 const A = { id: "promise-a", title: "Promise A", code: ["server/y.ts"] };
 const C = { id: "promise-c", title: "Promise C", code: ["server/z.ts"] };
@@ -152,7 +169,7 @@ function tocAnswer(id: string, lineId: string): Record<string, unknown> {
 
 async function run(
   rows: readonly SessionSummary[],
-  o: { root: string; promises?: readonly { id: string; title: string; code: readonly string[] }[]; since?: string; until?: string; projectId?: string } = { root: "" },
+  o: { root: string; promises?: readonly { id: string; title: string; code: readonly string[]; mappedSince?: readonly { file: string; revision: string; at: string }[] }[]; since?: string; until?: string; projectId?: string } = { root: "" },
 ): Promise<Awaited<ReturnType<typeof readSpecActivity>>> {
   return readSpecActivity(
     {
@@ -662,4 +679,216 @@ test("no session branch outlives the callback: the peak outstanding is the read 
   assert.ok(peak >= 1);
   assert.ok(peak <= SESSION_READ_LIMIT, `peak ${peak} must stay within the read limit`);
   assert.ok(peak < rows.length, `peak ${peak} must be less than all ${rows.length} sessions`);
+});
+
+test("adoption: a first turn with spec off inside the period is an adoption row and a rule-use gap", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-21";
+  const path = writeSession(dir, id, root, [
+    modeEntry("2026-12-02T08:00:00.000Z"),
+    userEntry("2026-12-02T09:00:00.000Z", "a private first message"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  assert.equal(out.activity.read, "ok");
+  assert.equal(out.activity.rows.length, 0);
+  assert.equal(out.activity.adoption.length, 1);
+  const a = out.activity.adoption[0]!;
+  assert.equal(a.id, "ad1");
+  assert.equal(a.firstTurnAt, "2026-12-02T09:00:00.000Z");
+  assert.deepEqual(a.mode, { spec: false, rest: "normal" });
+  assert.equal(out.activity.mappingGaps.length, 1);
+  const gap = out.activity.mappingGaps[0]!;
+  assert.equal(gap.actor.key, a.actor.key);
+  assert.equal(gap.at, undefined);
+  assert.equal(gap.why, undefined);
+  assert.ok(!JSON.stringify(out).includes("a private first message"));
+});
+
+test("adoption: spec on at the first turn is spec true, and no recorded mode is unknown, never a default", async () => {
+  const { root, dir } = workdir();
+  const onId = "parent-22-on";
+  const onPath = writeSession(dir, onId, root, [
+    modeEntry("2026-12-02T08:00:00.000Z", { minorModes: ["spec"] }),
+    userEntry("2026-12-02T09:00:00.000Z"),
+  ]);
+  const on = await run([summary({ id: onId, path: onPath, cwd: root, projectId: "p1" })], { root });
+  assert.deepEqual(on.activity.adoption[0]?.mode, { spec: true, rest: "normal" });
+
+  const unrecordedId = "parent-22-unknown";
+  const unrecordedPath = writeSession(dir, unrecordedId, root, [userEntry("2026-12-02T09:00:00.000Z")]);
+  const unrecorded = await run([summary({ id: unrecordedId, path: unrecordedPath, cwd: root, projectId: "p1" })], { root });
+  assert.equal(unrecorded.activity.adoption.length, 1);
+  assert.ok(!("mode" in unrecorded.activity.adoption[0]!), "no mode entry is unknown, not a default");
+});
+
+test("adoption: a first turn before the period is not counted, even when the session is active in it", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-23";
+  const path = writeSession(dir, id, root, [
+    modeEntry("2026-12-01T22:00:00.000Z"),
+    userEntry("2026-12-01T23:00:00.000Z"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  assert.equal(out.activity.read, "ok");
+  assert.equal(out.activity.adoption.length, 0);
+  assert.equal(out.activity.mappingGaps.length, 0);
+  assert.equal(out.activity.actors.length, 0);
+});
+
+test("rule use: a promise whose edited file already mapped it is pre-existing", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-24";
+  const path = writeSession(dir, id, root, [
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const sessions = [summary({ id, path, cwd: root, projectId: "p1" })];
+  const mapped = await run(sessions, {
+    root,
+    promises: [{ ...B, mappedSince: [{ file: "server/x.ts", revision: "rev-1", at: "2026-12-01T00:00:00.000Z" }] }],
+  });
+  assert.equal(mapped.activity.rows[0]!.preExisting, true);
+  const atEdit = await run(sessions, {
+    root,
+    promises: [{ ...B, mappedSince: [{ file: "server/x.ts", revision: "rev-1", at: "2026-12-02T10:01:00.000Z" }] }],
+  });
+  assert.equal(atEdit.activity.rows[0]!.preExisting, true, "a mapping exactly at the edit already existed");
+});
+
+test("rule use: re-agreement after the edit still reads pre-existing, because the record's agreement is restamped", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-24-restamped";
+  const path = writeSession(dir, id, root, [
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  // The current record was re-agreed after the edit; its restamped agreement must never be read as existence.
+  const restamped = {
+    ...B,
+    mappedSince: [{ file: "server/x.ts", revision: "rev-1", at: "2026-12-01T00:00:00.000Z" }],
+    agreedAt: "2026-12-03T00:00:00.000Z",
+  } as unknown as SpecActivityPromise;
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root, promises: [restamped] });
+  assert.equal(out.activity.rows[0]!.preExisting, true);
+});
+
+test("rule use: a file the promise only started mapping after the edit is not pre-existing", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-24-added-file";
+  const path = writeSession(dir, id, root, [
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], {
+    root,
+    promises: [{ ...B, mappedSince: [
+      { file: "server/y.ts", revision: "rev-1", at: "2026-12-01T00:00:00.000Z" },
+      { file: "server/x.ts", revision: "rev-2", at: "2026-12-03T00:00:00.000Z" },
+    ] }],
+  });
+  assert.equal(out.activity.rows[0]!.preExisting, false, "the promise existed, but this file did not map it yet");
+});
+
+test("rule use: a landless history is unknown, and so is one with no mapping at or before the edit", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-24-unknown";
+  const path = writeSession(dir, id, root, [
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const sessions = [summary({ id, path, cwd: root, projectId: "p1" })];
+  const landless = await run(sessions, { root, promises: [B] });
+  assert.equal(landless.activity.rows[0]!.preExisting, null);
+  const later = await run(sessions, {
+    root,
+    promises: [{ ...B, mappedSince: [{ file: "server/x.ts", revision: "rev-1", at: "2026-12-03T00:00:00.000Z" }] }],
+  });
+  assert.equal(later.activity.rows[0]!.preExisting, null, "no landed revision covers the edit's time");
+});
+
+test("handoff: a brief naming the promise attaches it, its own passage is independent, neither is unknown", async () => {
+  const { root, dir } = workdir();
+  const parentId = "parent-25";
+  const parentPath = writeSession(dir, parentId, root, []);
+  const parent = summary({ id: parentId, path: parentPath, cwd: root, projectId: "p1" });
+  const worker = (name: string, path: string) => summary({
+    id: name, path, cwd: root, projectId: "p1", workerSession: true,
+    workerOf: { id: parentId, path: parentPath, name: "ag_42" },
+  });
+
+  const attachedId = "worker-25-attached";
+  const attachedPath = writeSession(dir, attachedId, root, [
+    userEntry("2026-12-02T08:00:00.000Z", "Please map promise-b."),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const attached = await run([parent, worker(attachedId, attachedPath)], { root });
+  assert.equal(attached.activity.rows[0]!.actor.kind, "worker");
+  assert.equal(attached.activity.rows[0]!.handoff, "attached");
+
+  const independentId = "worker-25-independent";
+  const independentPath = writeSession(dir, independentId, root, [
+    userEntry("2026-12-02T08:00:00.000Z", "Do the assigned work."),
+    ...specPair("2026-12-02T09:00:00.000Z", "2026-12-02T09:01:00.000Z", "read", B.id, passage(B.id)),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const independent = await run([parent, worker(independentId, independentPath)], { root });
+  assert.equal(independent.activity.rows[0]!.handoff, "independent");
+
+  const unknownId = "worker-25-unknown";
+  const unknownPath = writeSession(dir, unknownId, root, [
+    userEntry("2026-12-02T08:00:00.000Z", "Do the assigned work."),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const unknown = await run([parent, worker(unknownId, unknownPath)], { root });
+  assert.equal(unknown.activity.rows[0]!.handoff, "unknown");
+});
+
+test("handoff: a longer id in the brief never attaches a shorter promise id", async () => {
+  const { root, dir } = workdir();
+  const parentId = "parent-26";
+  const parentPath = writeSession(dir, parentId, root, []);
+  const P1 = { id: "promise-1", title: "Promise One", code: ["server/x.ts"] };
+  const workerId = "worker-26";
+  const workerPath = writeSession(dir, workerId, root, [
+    userEntry("2026-12-02T08:00:00.000Z", "Finish the promise-10 work."),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run(
+    [summary({ id: parentId, path: parentPath, cwd: root, projectId: "p1" }), summary({
+      id: workerId, path: workerPath, cwd: root, projectId: "p1", workerSession: true,
+      workerOf: { id: parentId, path: parentPath, name: "ag_42" },
+    })],
+    { root, promises: [P1] },
+  );
+  assert.equal(out.activity.rows[0]!.handoff, "unknown");
+});
+
+test("handoff: a title-only read is no delivery, so the worker's handoff is unknown", async () => {
+  const { root, dir } = workdir();
+  const parentId = "parent-27";
+  const parentPath = writeSession(dir, parentId, root, []);
+  const workerId = "worker-27";
+  const workerPath = writeSession(dir, workerId, root, [
+    userEntry("2026-12-02T08:00:00.000Z", "Do the assigned work."),
+    ...specPair("2026-12-02T09:00:00.000Z", "2026-12-02T09:01:00.000Z", "toc", B.id, tocAnswer(B.id, "some-line")),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run(
+    [summary({ id: parentId, path: parentPath, cwd: root, projectId: "p1" }), summary({
+      id: workerId, path: workerPath, cwd: root, projectId: "p1", workerSession: true,
+      workerOf: { id: parentId, path: parentPath, name: "ag_42" },
+    })],
+    { root },
+  );
+  assert.equal(out.activity.rows[0]!.handoff, "unknown", "only a title was returned, so nothing was delivered");
+});
+
+test("handoff: a parent row never carries a worker's handoff field", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-26";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z", "Map promise-b."),
+    ...specPair("2026-12-02T09:00:00.000Z", "2026-12-02T09:01:00.000Z", "read", B.id, passage(B.id)),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const row = out.activity.rows[0]!;
+  assert.equal(row.actor.kind, "parent");
+  assert.ok(!("handoff" in row));
 });

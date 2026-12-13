@@ -329,6 +329,48 @@ export function modeRest(active: Pick<ModeActive, "mode" | "strict" | "minorMode
   return [active.mode, ...(active.strict ? ["strict"] : []), ...active.minorModes.filter((m) => m !== "spec"), ...(active.projectModes ?? []).map((p) => p.id)].join(" · ");
 }
 
+/** A character an id token continues through: `promise-10` is not `promise-1` plus `0`. */
+const ID_CHAR = /[A-Za-z0-9_./-]/;
+
+/**
+ * Whether a text names `id` as its own token. `promise-10` never names `promise-1`, and a sentence
+ * period after the id (`promise-b.`) is punctuation, not a longer token.
+ */
+export function namesToken(text: string, id: string): boolean {
+  if (!text || !id) return false;
+  for (let i = text.indexOf(id); i >= 0; i = text.indexOf(id, i + 1)) {
+    const before = i > 0 ? text[i - 1]! : "";
+    const after = text[i + id.length] ?? "";
+    if (before && ID_CHAR.test(before)) continue;
+    if (!after || !ID_CHAR.test(after)) return true;
+    if (after === ".") {
+      const next = text[i + id.length + 1] ?? "";
+      if (!next || !ID_CHAR.test(next)) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether a promise existed at an edit, from the per-file first mapping the landed history recorded:
+ * true when that file already mapped the promise at the edit; false when the promise is known earlier
+ * but the edited file only mapped later; unknown (null) when no landed mapping covers the edit's time.
+ */
+export function preExistingAt(
+  mappedSince: readonly { file: string; revision: string; at: string }[] | undefined,
+  path: string,
+  editAt: number,
+): boolean | null {
+  if (!mappedSince) return null;
+  const entries = mappedSince.flatMap((e) => {
+    const at = Date.parse(e.at);
+    return typeof e.file === "string" && e.file && Number.isFinite(at) ? [{ file: specPath(e.file), at }] : [];
+  });
+  const edited = specPath(path);
+  if (entries.some((e) => e.file === edited && e.at <= editAt)) return true;
+  return entries.some((e) => e.at <= editAt) ? false : null;
+}
+
 /** The parent chat or the worker as its own actor; labels and keys are assigned by the answer, never here. */
 export function actorKind(s: SessionSummary): "parent" | "worker" {
   return s.workerSession === true || s.workerOf !== undefined ? "worker" : "parent";
@@ -393,7 +435,7 @@ export function scanSession(s: SessionSummary, record: SessionRecord, root: stri
           .map((b) => b.text)
           .join("\n")
       : "";
-  const briefNames = firstUserText ? promiseIds.filter((id) => firstUserText.includes(id)) : [];
+  const briefNames = firstUserText ? promiseIds.filter((id) => namesToken(firstUserText, id)) : [];
   let modeAtFirstUser: { spec: boolean; rest: string } | undefined;
   for (let i = firstUserIndex - 1; i >= 0 && !modeAtFirstUser; i--) {
     const h = branch[i]!;
@@ -784,9 +826,8 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
         const classification = classifyActivity({ editOrder: edit.order, deliveries, fullCaptures: captures, recordCutHides });
         const beforeDeliveries = deliveries.filter((d) => d.order < edit.order).sort((a, b) => a.order - b.order);
         const shown = beforeDeliveries.find((d) => d.kind === "whole") ?? beforeDeliveries[0] ?? deliveries.filter((d) => d.order > edit.order).sort((a, b) => a.order - b.order)[0];
-        const agreedMs = p.agreedAt ? Date.parse(p.agreedAt) : NaN;
-        const preExisting = Number.isFinite(agreedMs) ? agreedMs <= edit.at : null;
-        const handoff = actor.kind === "worker" ? (scan.briefNames.includes(p.id) ? "attached" as const : deliveries.length ? "independent" as const : "unknown" as const) : undefined;
+        const preExisting = preExistingAt(p.mappedSince, edit.path, edit.at);
+        const handoff = actor.kind === "worker" ? (scan.briefNames.includes(p.id) ? "attached" as const : deliveries.some((d) => d.kind !== "title-only") ? "independent" as const : "unknown" as const) : undefined;
         pendingRows.push({
           promise: p.id,
           promiseTitle: p.title,

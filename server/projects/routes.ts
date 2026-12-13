@@ -129,7 +129,7 @@ export function registerProjectRoutes(app: Hono<any>): void {
     const { root } = readProject(pidOf(c), { icons: false });
     const { id, since, until } = c.req.query();
     if (!id) throw new OrgError("Choose a promise to read.");
-    return c.json(await readSpecDetail(root, id, specInterval(since, until)), 200, NO_STORE);
+    return c.json(await readSpecDetail(root, id, specInterval(since, until), localRequest(c) ? pidOf(c) : undefined), 200, NO_STORE);
   }));
 
   // The project's Claude login (§app.claude-logins/project-login): kept on this host, new chats only.

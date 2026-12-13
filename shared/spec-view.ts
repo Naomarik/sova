@@ -22,7 +22,7 @@ export type SpecCount = {
   | { rows: null; denominator: null; why: string }
 );
 
-export type SpecPromiseTestState = "passing" | "failed" | "stale" | "missing" | "partial" | "none-linked";
+export type SpecPromiseTestState = "passing" | "failed" | "local" | "stale" | "missing" | "partial" | "none-linked";
 
 export interface SpecPromise {
   id: string;
@@ -83,7 +83,7 @@ export interface SpecTest {
   id: string;
   promise: string;
   name: string;
-  state: "passing" | "failed" | "stale" | "missing";
+  state: "passing" | "failed" | "local" | "stale" | "missing";
   /** All observations, newest day first; empty when missing. */
   results: SpecResult[];
   /** Only on the owning host. Never counted in results or used to derive the test's state. */

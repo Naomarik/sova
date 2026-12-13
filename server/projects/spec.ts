@@ -162,7 +162,7 @@ function promiseAt(source: Source, id: string, interval: SpecInterval, observati
     ...d, at: utc(d.at), promise: id, inPeriod: inPeriod(interval, day(Date.parse(d.at))),
   }));
   const named = namedTestsOf(source.named, id);
-  const reading = testStateAt(named, source.revision);
+  const reading = testStateAt(named, source.revision, named.named.length ? observations : undefined);
   const local = named.named.length && observations.length ? localResultsOf(named, observations) : [];
   const tests: SpecTest[] = reading.tests.map(({ test, state }) => ({
     id: JSON.stringify([id, test]), promise: id, name: test, state,
@@ -197,11 +197,11 @@ function readFailure(error: unknown) {
   return { state: "unreadable" as const, why: error instanceof OrgError ? error.message : unreadable().message };
 }
 
-export async function readSpecDetail(root: string, id: string, interval: SpecInterval, git = execGit): Promise<SpecDetailAnswer> {
-  const data = await source(root, git).catch(readFailure);
+export async function readSpecDetail(root: string, id: string, interval: SpecInterval, localProjectId?: string): Promise<SpecDetailAnswer> {
+  const data = await source(root, execGit).catch(readFailure);
   if ("state" in data) return data;
   if (!isPromise(data.records?.[id])) throw new OrgError("This promise isn't in the current spec.", 404);
-  const { promise, text } = promiseAt(data, id, interval);
+  const { promise, text } = promiseAt(data, id, interval, localProjectId ? localObservationsOf(localProjectId).observations : undefined);
   return { promise, text, checks: data.checkRead };
 }
 

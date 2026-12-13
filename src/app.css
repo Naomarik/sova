@@ -433,7 +433,7 @@ html, body { overflow: clip; overscroll-behavior: none; }
   .session-head .code-state-icon { display: inline-block; }
   .session-head .code-state-say { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
-/* The head's project button: the folder icon and the project's name, a 44px ghost target. It gives way before the
+/* The head's project button: the compass icon and the project's name, a 44px ghost target. It gives way before the
    title does (flex-shrink, the name ellipsized under its cap); at folded width only the icon stays, the name living
    on in its label and tooltip. This rule contracts, so the container query has a @media floor. */
 .session-head-project { flex: 0 1 auto; min-width: var(--tap-min); max-width: 200px; padding-inline: var(--space-2); gap: var(--space-1); }

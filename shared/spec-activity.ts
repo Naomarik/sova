@@ -171,8 +171,8 @@ export interface SpecActivityQuery {
 /** The provider's complete answer: the activity, then the decisions the same sessions recorded in the interval. */
 export interface SpecActivityAnswer {
   activity: SpecActivity;
-  /** Decisions dated in the same [since, until) interval, response-local d1, d2, ... */
-  decisions: SpecRecordedDecision[];
+  /** The same read's local decisions, dated in the same [since, until) interval. */
+  decisions: SpecLocalDecisions;
 }
 
 /** The Spec view's local-decisions part, apart from the activity rows. */

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import { ALIGN_FILE_MAX_BYTES, readAlignFile } from "./align-file.ts";
-import { readAlignArgs } from "./align-tool.ts";
+import { alignSpecAgreeText, readAlignArgs } from "./align-tool.ts";
 import {
 	ALIGN_ENTRY_TYPE,
 	ALIGN_OP_FIELDS,
@@ -16,6 +16,7 @@ import {
 	alignStateNote,
 	alignStatus,
 	applyAlignCall,
+	basisOfDecision,
 	changeLine,
 	CHANGE_REQUEST_TEXT,
 	marksChangeRequest,
@@ -187,7 +188,7 @@ test("hints: the names models reached for in the eval point at the op or field m
 test("\"1 yes, 2 your rec\": decide one, accept the other, the third stays open and blocks implementing", () => {
 	const { docs, last } = run([{ ops: [CREATE] }, { ops: [{ op: "decide", q: "q1", decision: "yes" }, { op: "accept", qs: ["q2"] }] }]);
 	assert.equal(last.details.line, "q1 decided · q2 accepted");
-	assert.deepEqual(docs[0]!.questions.map((q) => q.decision?.by ?? "open"), ["user", "accepted-recommendation", "open"]);
+	assert.deepEqual(docs[0]!.questions.map((q) => q.decision ? basisOfDecision(q.decision) : "open"), ["unknown", "accepted-recommendation", "open"]);
 	throwsAlign(() => applyAlignCall(docs, { ops: [{ op: "status", to: "implementing" }] }, env), /still has 1 open question \(q3\): only once the user has answered it/);
 	// "go": a plain go-ahead takes the recommendation for what is left.
 	const going = run([{ ops: [{ op: "accept_all" }, { op: "status", to: "implementing" }] }], docs).last.details;
@@ -299,17 +300,73 @@ test("edit, edit_question, edit_rejected, edit_doc: each target takes its own fi
 	throwsAlign(() => applyAlignCall(docs, { ops: [{ op: "edit_doc", ask: "x" }] }, env), /ops\[0\] \(edit_doc\): unknown field "ask"/);
 });
 
-test("answers: decide records the user's words, accept takes the recommendation, reopen and drop; status follows the data", () => {
+test("the call alone supplies basis and person, even for the exact recommendation; another chat's same answer gets its own id", () => {
+	const decide = { op: "decide", q: "q2", decision: "plain JSONL" };
+	const ids = new Set<string>();
+	for (const fields of [{}, { basis: "stated" }, { basis: "unknown", by: "user" }, { basis: "automatic", rule: "Use the source format" }]) {
+		for (let chat = 0; chat < 2; chat++) {
+			const { last } = run([{ ops: [CREATE, { ...decide, ...fields }, { op: "accept_all" }] }]);
+			const doc = normalizeAlignDetails(last.details)!.doc!;
+			const d = doc.questions[1]!.decision!;
+			assert.deepEqual(d, { id: d.id, text: decide.decision, ask: "Format?", basis: "unknown", ...fields, recordedBy: "agent", at: NOW });
+			for (const q of doc.questions) {
+				const id = q.decision!.id!;
+				assert.ok(id && !ids.has(id), `missing or reused id ${id}`);
+				ids.add(id);
+			}
+		}
+	}
+	for (const [op, error] of [
+		[{ ...decide, basis: "automatic" }, /rule/], [{ ...decide, basis: "guessed" }, /basis/],
+		[{ ...decide, by: " " }, /by/], [{ ...decide, rule: "default" }, /only for an automatic/],
+		[{ ...decide, supersedes: "other" }, /unknown field "supersedes"/],
+		[{ op: "accept", qs: ["q2"], basis: "automatic" }, /unknown field "basis"/],
+		[{ op: "accept_all", rule: "x" }, /unknown field "rule"/],
+		[decide, /already decided/],
+	] as const) throwsAlign(() => run([{ ops: [CREATE, decide, op] }]), error);
+});
+
+test("edit, drop and reopen keep the original decision frozen; replacements and their exports follow the same chain across calls", () => {
+	const ops = [
+		{ ...CREATE, questions: [{ ...CREATE.questions[0], spec: "original target" }] },
+		{ op: "decide", q: "q1", decision: "Full", basis: "stated", by: "Sam", reason: "Keep all data" },
+		{ op: "edit_question", q: "q1", spec: "another target", ask: "Which?", options: [{ label: "Weekly", tradeoff: "Less often" }], recommendation: { choice: "Weekly", why: "Not a decision reason" } },
+		{ op: "drop_question", q: "q1", reason: "Later" }, { op: "reopen", q: "q1" }, { op: "accept_all" },
+		{ op: "edit_question", q: "q1", spec: "" }, { op: "status", to: "implementing" },
+	];
+	for (const calls of [[{ ops }], ops.map((op) => ({ ops: [op] }))]) {
+		const { last } = run(calls);
+		assert.equal(last.goAhead, true);
+		const doc = normalizeAlignDetails(JSON.parse(JSON.stringify(last.details)))!.doc!;
+		const q = doc.questions[0]!;
+		assert.equal(q.spec, undefined);
+		const a = q.decisionHistory![0]!;
+		assert.deepEqual(a, { id: a.id, text: "Full", ask: "Tool output?", chosenOption: "Full", target: "original target", basis: "stated", by: "Sam", recordedBy: "agent", reason: "Keep all data", at: NOW });
+		assert.deepEqual(q.decision, { id: q.decision!.id, supersedes: a.id, text: "Weekly", ask: "Which?", chosenOption: "Weekly", target: "another target", basis: "accepted-recommendation", recordedBy: "agent", at: NOW });
+		const { docs } = run([{ ops: [{ op: "reopen", q: "q1" }, { op: "decide", q: "q1", decision: "Daily" }] }], [doc]);
+		const changed = docs[0]!.questions[0]!;
+		assert.deepEqual(changed.decisionHistory, [a, q.decision]);
+		const c = changed.decision!;
+		assert.ok(c.id && q.decision?.id);
+		assert.equal(c.supersedes, q.decision.id);
+		assert.equal(c.target, undefined);
+		const [step, ...rows] = alignSpecAgreeText(docs[0]!).split("\n");
+		assert.match(step!, /decisions list.*--from-align.*unlinked.*absent or ambiguous/);
+		assert.deepEqual(rows.map((r) => JSON.parse(r)), [a, q.decision, c].map(({ text, ...rest }) => ({ ...(rest.target ? { spec: rest.target } : {}), decision: { ...rest, statement: text } })));
+	}
+});
+
+test("answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data", () => {
 	const { docs } = run([{ ops: [CREATE] }, { ops: [{ op: "decide", q: "q1", decision: "collapsed, like the web" }, { op: "accept", qs: ["q2"] }] }]);
 	const doc = docs[0]!;
-	assert.deepEqual(doc.questions[0]!.decision, { text: "collapsed, like the web", by: "user", at: NOW });
-	assert.deepEqual(doc.questions[1]!.decision, { text: "plain JSONL", by: "accepted-recommendation", at: NOW });
+	assert.equal(doc.questions[0]!.decision!.text, "collapsed, like the web");
+	assert.equal(doc.questions[1]!.decision!.text, "plain JSONL");
 	assert.equal(openText(doc), "1 of 3 open");
 	assert.equal(alignStatus(doc), "aligning");
 	// accept never replaces what the user said, and one id named twice is refused, not doubled.
 	throwsAlign(() => applyAlignCall(docs, { ops: [{ op: "accept", qs: ["q1"] }] }, env), /q1 is already decided \("collapsed, like the web"\); reopen it first/);
 	throwsAlign(() => applyAlignCall(docs, { ops: [{ op: "accept", qs: ["q3", "q3"] }] }, env), /q3 is named twice/);
-	assert.deepEqual(run([{ ops: [{ op: "accept_all" }] }], docs).docs[0]!.questions[0]!.decision?.by, "user", "accept_all leaves decided questions alone");
+	assert.deepEqual(run([{ ops: [{ op: "accept_all" }] }], docs).docs[0]!.questions[0]!.decision, doc.questions[0]!.decision, "accept_all leaves decided questions alone");
 
 	const dropped = run([{ ops: [{ op: "drop_question", q: "q3", reason: "out of scope" }] }], docs).docs[0]!;
 	assert.equal(alignStatus(dropped), "confirmed", "every live question decided: confirmed, with no explicit op");
@@ -499,7 +556,7 @@ test("changeLine: one short word per change, consecutive decisions merged", () =
 test("toMarkdown: every section and every question's parts", () => {
 	const { docs } = run([{ ops: [CREATE] }, { ops: [{ op: "decide", q: "q1", decision: "full" }] }]);
 	const md = toMarkdown(docs[0]!);
-	for (const needle of ["## al_1: Session export", "_Let the user download a session as a file._", "### Questions", "**q1 · Tool output** (decided)", "a. **Collapsed** — smaller", "b. **Full** — complete", "Recommended: **yes** — because Tool output", "Decided: full (user)", "### Findings", "- f1: The exporter", "### Approach", "1. a1: Add a route.", "### Rejected", "- x1: Client-side export — too slow"]) {
+	for (const needle of ["## al_1: Session export", "_Let the user download a session as a file._", "### Questions", "**q1 · Tool output** (decided)", "a. **Collapsed** — smaller", "b. **Full** — complete", "Recommended: **yes** — because Tool output", "Decided: full (unknown)", "### Findings", "- f1: The exporter", "### Approach", "1. a1: Add a route.", "### Rejected", "- x1: Client-side export — too slow"]) {
 		assert.ok(md.includes(needle), needle);
 	}
 });

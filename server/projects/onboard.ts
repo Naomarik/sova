@@ -39,12 +39,17 @@ export interface ModelChoice {
   model: string;
   thinking: string;
 }
-/** The run's models in order of preference, each at medium: the Claude catalog's current Opus through Claude Code, then the fallback. */
-export const onboardModels = (): readonly string[] => [`claude-code-cli/${latestClaude("opus").id}`, "openai-codex/gpt-6-astra"];
+/** The run's models in order of preference, each at medium: the Claude catalog's current Opus through Claude Code, then the
+    fallbacks, gpt-6.3-astra and then gpt-6-astra. */
+export const onboardModels = (): readonly string[] => [
+  `claude-code-cli/${latestClaude("opus").id}`,
+  "openai-codex/gpt-6.3-astra",
+  "openai-codex/gpt-6-astra",
+];
 export const ONBOARD_THINKING = "medium";
 
 export const noOnboardModel = (): string =>
-  `No model for the Project verbs playbook: this host offers neither Claude Code ${latestClaude("opus").name} nor openai-codex gpt-6-astra. Pick a model to run it with.`;
+  `No model for the Project verbs playbook: this host offers none of Claude Code ${latestClaude("opus").name}, openai-codex gpt-6.3-astra or gpt-6-astra. Pick a model to run it with.`;
 
 /**
  * The run's model: the one asked for (thinking as asked, else medium); else the first of

@@ -6,7 +6,8 @@
         "gpt-5.6-sol": { "contextWindow": 1050000 },
         "gpt-5.6-terra": { "contextWindow": 1050000 },
         "gpt-6-astra": { "contextWindow": 1050000 },
-        "gpt-6.1-sol": { "contextWindow": 1050000 }
+        "gpt-6.1-sol": { "contextWindow": 1050000 },
+        "gpt-6.2-astra": { "contextWindow": 1050000 }
       },
       "models": [
         {
@@ -21,6 +22,23 @@
           "cost": {
             "input": 2, "output": 10, "cacheRead": 0.1, "cacheWrite": 2.5,
             "tiers": [{ "inputTokensAbove": 272000, "input": 4, "output": 15, "cacheRead": 0.2, "cacheWrite": 5 }]
+          },
+          "contextWindow": 1050000,
+          "maxTokens": 128000,
+          "compat": { "supportsOpenAIGrammarTools": true, "supportsAdditionalTools": true, "supportsToolSearch": true, "supportsMidConvoSystemMessages": true }
+        },
+        {
+          "id": "gpt-6.3-astra",
+          "name": "GPT-6.3 Astra",
+          "api": "openai-codex-responses",
+          "baseUrl": "https://chatgpt.com/backend-api",
+          "reasoning": true,
+          "thinkingLevelMap": { "off": null, "minimal": "low", "low": "low", "medium": "medium", "high": "high", "xhigh": "xhigh", "max": "max" },
+          "input": ["text", "image"],
+          "inputLimits": { "images": { "resize": { "maxWidth": 2000, "maxHeight": 2000, "maxBytes": 4718592, "jpegQuality": 80 } } },
+          "cost": {
+            "input": 8, "output": 40, "cacheRead": 0.4, "cacheWrite": 10,
+            "tiers": [{ "inputTokensAbove": 272000, "input": 16, "output": 60, "cacheRead": 0.8, "cacheWrite": 20 }]
           },
           "contextWindow": 1050000,
           "maxTokens": 128000,

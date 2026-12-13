@@ -1,6 +1,6 @@
 // What `verbs/onboard` starts (§app.project-runtime/onboard): the shipped Project verbs playbook as the
 // first prompt with the run's why, its title, the model (asked, else the first of claude-code's current
-// Opus and openai-codex gpt-6-astra the host lists, at medium; none: refused), and the host's
+// Opus, openai-codex gpt-6.3-astra and gpt-6-astra the host lists, at medium; none: refused), and the host's
 // refusals in their order.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -13,7 +13,7 @@ import { linkedPlaybook } from "../../shared/playbooks";
 const PLAYBOOK = { title: "Project verbs", dir: "/x/playbooks/project-verbs", body: "# Project verbs\n", proposes: "definition" as const };
 const facts = (over: Partial<OnboardFacts> = {}): OnboardFacts => ({ name: "Motors", root: "/w/motors", remote: null, rootExists: true, playbook: PLAYBOOK, ...over });
 
-test("the model: asked wins (medium unless given); else the catalog's current Opus, then gpt-6-astra, when the host lists it, at medium; never an unlisted ref", () => {
+test("the model: asked wins (medium unless given); else the catalog's current Opus, then gpt-6.3-astra, then gpt-6-astra, when the host lists it, at medium; never an unlisted ref", () => {
   assert.deepEqual(onboardModel({ model: "zai/glm-5.3" }, null), { model: "zai/glm-5.3", thinking: "medium" });
   assert.deepEqual(onboardModel({ model: "zai/glm-5.3", thinking: "high" }, []), { model: "zai/glm-5.3", thinking: "high" });
   // This host's list: Sova's Claude catalog.
@@ -21,14 +21,16 @@ test("the model: asked wins (medium unless given); else the catalog's current Op
     onboardModel({}, ["claude-code-cli/claude-sonnet-5-5", "claude-code-cli/claude-opus-5-5", "claude-code-cli/claude-haiku-4-5", "openai-codex/gpt-6-astra"]),
     { model: "claude-code-cli/claude-opus-5-5", thinking: "medium" },
   );
+  assert.deepEqual(onboardModel({}, ["anthropic/claude-sonnet-5", "openai-codex/gpt-6-astra", "openai-codex/gpt-6.3-astra"]), { model: "openai-codex/gpt-6.3-astra", thinking: "medium" });
+  // A host that turned 6.3 Astra off still gets GPT-6 Astra.
   assert.deepEqual(onboardModel({}, ["anthropic/claude-sonnet-5", "openai-codex/gpt-6-astra"]), { model: "openai-codex/gpt-6-astra", thinking: "medium" });
   // An old alias is no catalog ref: a host listing only it has no Opus to give.
   assert.deepEqual(onboardModel({}, ["claude-code-cli/opus[1m]", "openai-codex/gpt-6-astra"]), { model: "openai-codex/gpt-6-astra", thinking: "medium" });
   // Nothing usable listed, or the list unreadable: no model, never a guess.
   assert.equal(onboardModel({ model: "  " }, ["zai/glm-5.3", "claude-code-cli/claude-sonnet-5-5"]), null);
   assert.equal(onboardModel({}, null), null);
-  assert.deepEqual([...onboardModels()], ["claude-code-cli/claude-opus-5-5", "openai-codex/gpt-6-astra"]);
-  assert.equal(noOnboardModel(), "No model for the Project verbs playbook: this host offers neither Claude Code Opus 5.5 nor openai-codex gpt-6-astra. Pick a model to run it with.");
+  assert.deepEqual([...onboardModels()], ["claude-code-cli/claude-opus-5-5", "openai-codex/gpt-6.3-astra", "openai-codex/gpt-6-astra"]);
+  assert.equal(noOnboardModel(), "No model for the Project verbs playbook: this host offers none of Claude Code Opus 5.5, openai-codex gpt-6.3-astra or gpt-6-astra. Pick a model to run it with.");
   const none = onboardStartFrom(facts(), { why: "x" }, ["zai/glm-5.3"]);
   assert.equal(none.invalid, noOnboardModel());
   assert.equal(none.prompt, "");

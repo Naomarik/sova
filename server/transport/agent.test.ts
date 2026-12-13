@@ -198,12 +198,15 @@ test("a folder outside the home or inside Sova's own folders is refused before a
   assert.deepEqual((await needsAnswer({ remotes: [REMOTE], path: "~/webapps/motors" }, d.deps)).needs, [`${join(root, "webapps", "motors")} doesn't exist: clone ${REMOTE} there`]);
 });
 
-test("the default model is the strongest this device can run: Claude Code only with a usable login, else gpt-6-astra, else the chat's own", async () => {
-  const [opus, astra] = onboardModels();
-  const all = ["zai/glm-5.3", opus!, astra!];
+test("the default model is the strongest this device can run: Claude Code only with a usable login, else gpt-6.3-astra, else gpt-6-astra, else the chat's own", async () => {
+  const [opus, astra63, astra6] = onboardModels();
+  assert.deepEqual([astra63, astra6], ["openai-codex/gpt-6.3-astra", "openai-codex/gpt-6-astra"]);
+  const all = ["zai/glm-5.3", astra6!, opus!, astra63!];
   assert.equal(strongestRunnable(all, { claudeUsable: true }), opus);
   // Claude Code is listed on every device (always on), signed in or not: without a login it is never the default.
-  assert.equal(strongestRunnable(all, { claudeUsable: false }), astra);
+  assert.equal(strongestRunnable(all, { claudeUsable: false }), astra63);
+  // A device that turned 6.3 Astra off falls back to GPT-6 Astra.
+  assert.equal(strongestRunnable(["zai/glm-5.3", opus!, astra6!], { claudeUsable: false, chatModel: "zai/glm-5.3" }), astra6);
   assert.equal(strongestRunnable(["zai/glm-5.3", opus!], { claudeUsable: false, chatModel: "zai/glm-5.3" }), "zai/glm-5.3");
   assert.equal(strongestRunnable(["zai/glm-5.3", opus!], { claudeUsable: false }), null);
   assert.deepEqual(agentModelChoices(["zai/glm-5.3", opus!], { claudeUsable: false, chatModel: "zai/glm-5.3" }), { models: ["zai/glm-5.3", opus!], default: "zai/glm-5.3" });

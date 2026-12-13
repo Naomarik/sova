@@ -85,7 +85,10 @@ test("snapshot rows stay put; period counts include start, exclude end and never
     assert.deepEqual(q.promises.map((p) => p.id), [id, top]);
     return {
       activity: {
-        read: "ok", interval, mappingGaps: [], actors: [], unread: [],
+        read: "ok", interval, mappingGaps: [], unread: [],
+        actors: [{ actor, rows: ["edit"], counts: {
+          before: 0, after: 0, partial: 0, "title-only": 0, "none-full-capture": 0, "incomplete-record": 0, unknown: 1,
+        } }],
         rows: [{ id: "edit", promise: id, promiseTitle: "Pear", actor, edit: { at: start, tool: "write", path: "fruit.ts" }, classification: "unknown" }],
       },
       decisions: { read: "ok", decisions: [
@@ -101,6 +104,11 @@ test("snapshot rows stay put; period counts include start, exclude end and never
     };
   };
   const view = await readSpecView(project, interval, true, activity);
+  assert.ok(view.activity.rows.length > 0 && view.activity.actors.length > 0);
+  for (const row of view.activity.rows) {
+    const group = view.activity.actors.find((g) => g.actor.key === row.actor.key);
+    assert.ok(group?.rows.includes(row.id), "each row belongs to its own actor's group");
+  }
   let readLocal = false;
   const relayed = await readSpecView(project, interval, false, async (q) => { readLocal = true; return activity(q); });
   assert.equal(readLocal, false, "a relay must not even open the project session index");

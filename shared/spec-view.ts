@@ -43,7 +43,7 @@ export interface SpecPromise {
   testState: SpecPromiseTestState;
 }
 
-export interface SpecDecision {
+interface DecisionFacts {
   id: string;
   statement?: string;
   statementGap?: "legacy";
@@ -56,10 +56,20 @@ export interface SpecDecision {
   at: string;
   reason?: string;
   supersedes?: string;
-  promise: string | null;
-  /** Local decisions not held on a current promise, in the period only. */
-  unlinked?: "no-target" | "target-not-a-promise" | "target-a-note" | "target-absent-from-spec" | "export-missing";
+}
+
+export interface SpecDecision extends DecisionFacts {
+  promise: string;
   inPeriod: boolean;
+}
+
+export type SpecUnlinkedReason = "no-target" | "target-not-a-promise" | "target-a-note" | "target-absent-from-spec" | "export-missing";
+
+/** Local decisions not held on a current promise, in the period only. */
+export interface SpecUnlinkedDecision extends DecisionFacts {
+  promise: null;
+  unlinked: SpecUnlinkedReason;
+  inPeriod: true;
 }
 
 export interface SpecTest {
@@ -92,7 +102,7 @@ export interface SpecView {
   tests: SpecTest[];
   activity: SpecActivity;
   /** Recorded alignment decisions dated in this interval, response-local ids, no legacy text. */
-  unlinked: { read: "ok"; decisions: SpecDecision[]; hasOutsidePeriod: boolean } | { read: "not-read"; why: string };
+  unlinked: { read: "ok"; decisions: SpecUnlinkedDecision[]; hasOutsidePeriod: boolean } | { read: "not-read"; why: string };
 }
 
 /** GET /api/projects/:pid/spec/promise?id=… ; related rows are in the view, keyed by promise ID. */

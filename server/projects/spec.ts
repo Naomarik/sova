@@ -5,7 +5,7 @@ import { decisionsOf } from "../../pi-config/extensions/spec/core/fields.mjs";
 import { DEFAULT_SPEC, ROOT_FILE, claimsRootOf, readSpecFs, readSpecGit, type SpecRecord } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { declarationSpans } from "../../pi-config/extensions/spec/core/sova-spec.mjs";
 import type { SpecActivityAnswer, SpecActivityPromise, SpecLocalDecisions, SpecRecordedDecision } from "../../shared/spec-activity";
-import type { SpecCount, SpecDecision, SpecDetail, SpecInterval, SpecPromise, SpecTest, SpecView } from "../../shared/spec-view";
+import type { SpecCount, SpecDecision, SpecDetail, SpecInterval, SpecPromise, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
 import { OrgError } from "../org-error";
 import { readSpecActivity } from "../spec-activity";
 import { execGit, type GitRunner } from "../worktrees";
@@ -190,9 +190,7 @@ function snapshot(promises: SpecPromise[]): SpecCount[] {
 
 const isPromise = (record?: SpecRecord) => record?.kind === "behavior" || record?.kind === "surface";
 
-type UnlinkedDecision = SpecDecision & { unlinked: NonNullable<SpecDecision["unlinked"]> };
-
-function targetGap(data: Source, d: SpecRecordedDecision): UnlinkedDecision["unlinked"] | "already-on-the-record" {
+function targetGap(data: Source, d: SpecRecordedDecision): SpecUnlinkedReason | "already-on-the-record" {
   if (!d.promise) return "no-target";
   if (!data.records || !Object.hasOwn(data.records, d.promise)) return "target-absent-from-spec";
   const record = data.records[d.promise];
@@ -215,7 +213,7 @@ function unlinkedIn(data: Source, local: SpecLocalDecisions, interval: SpecInter
     keys.set(d.id, id);
     return [{ id, d, unlinked }];
   });
-  const decisions = rows.map(({ id, d, unlinked }): UnlinkedDecision => ({
+  const decisions = rows.map(({ id, d, unlinked }): SpecUnlinkedDecision => ({
     id, unlinked, promise: null, inPeriod: true, at: utc(d.at), basis: d.basis,
     ...(d.statementGap ? { statementGap: d.statementGap } : {
       statement: d.statement, by: d.by, recordedBy: d.recordedBy, reason: d.reason, rule: d.rule,

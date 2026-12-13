@@ -11,6 +11,7 @@
 // the run reused from an earlier pass, a tree with a tracked file modified, or a tree whose revision moved while the
 // tests ran yields nothing. A name is compared as the runner wrote it: never trimmed, rewritten or matched nearly.
 // No command from a spec, a record or a note is run here: a result exists only because a runner already ran.
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { keepLocalObservations, namedTestList, observationsAt, readCheckData, readLocalObservations, type LocalStoreProblem, type TestResult } from "../pi-config/extensions/spec/core/checks.mjs";
@@ -34,9 +35,13 @@ export interface RunFacts {
   reused?: { list: readonly { file: string }[] };
 }
 
-/** The store of one project: `<state>/spec-observations/<project id>.json`. An id is used only as a file name. */
+/** The store of one project: `<state>/spec-observations/<project id>.json`. The id is only ever a file name: one that
+ *  is not a plain name (a project the queue knows by its folder, whose id is that path) is named by its digest, so no
+ *  id can point the store anywhere else. Null only for no id at all. */
 export function observationStoreOf(projectId: string): string | null {
-  return /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(projectId) ? join(stateRoot(), "spec-observations", `${projectId}.json`) : null;
+  if (typeof projectId !== "string" || !projectId) return null;
+  const name = /^[A-Za-z0-9][A-Za-z0-9._-]{0,120}$/.test(projectId) ? projectId : `by-${createHash("sha256").update(projectId).digest("hex").slice(0, 40)}`;
+  return join(stateRoot(), "spec-observations", `${name}.json`);
 }
 
 /** The UTC day of an instant, as an observation keeps it. */

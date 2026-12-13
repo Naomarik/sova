@@ -8,7 +8,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
 import { nameTestsInCheckFile, readLocalObservations } from "../pi-config/extensions/spec/core/checks.mjs";
-import { cleanRevisionOf, observationsFromReport, observationsToShare, observed, readRunFacts, testInFile, TEST_IN_FILE, utcDayOf, type RunFacts } from "./spec-observations";
+import { cleanRevisionOf, observationsFromReport, observationStoreOf, observationsToShare, observed, readRunFacts, testInFile, TEST_IN_FILE, utcDayOf, type RunFacts } from "./spec-observations";
+import { stateRoot } from "./state-root";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "sova-spec-observations-")));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -23,6 +24,19 @@ const FILE = "server/build.test.ts";
 const CASE = testInFile(FILE, "build > runs once");
 const at = (report: RunFacts | null, named: string[], exit: number | null = 0) => observationsFromReport(report, { exit, revision: R, day: DAY, named }).map((r) => [r.test, r.state]);
 const ran = (more: Partial<RunFacts> = {}): RunFacts => ({ ranFiles: [FILE], failingFiles: [], failures: [], passedByFile: { [FILE]: ["build > runs once"] }, ...more });
+
+test("a project's store is one file under the server's state, whatever its id looks like", () => {
+  const dir = join(stateRoot(), "spec-observations");
+  assert.equal(observationStoreOf("proj_1a2b"), join(dir, "proj_1a2b.json"));
+  // A project the queue knows by its folder has that path for an id: it names a file by its digest, never a place.
+  const byPath = observationStoreOf("/home/someone/work/../../etc/project");
+  assert.match(byPath ?? "", /spec-observations\/by-[0-9a-f]{40}\.json$/);
+  assert.equal(dirname(byPath!), dir);
+  assert.equal(observationStoreOf("/home/someone/work/../../etc/project"), byPath, "the same id is the same store");
+  assert.notEqual(observationStoreOf("/home/someone/other"), byPath);
+  assert.equal(dirname(observationStoreOf("../escape")!), dir);
+  assert.equal(observationStoreOf(""), null);
+});
 
 test("a test in its file is named by the file, a fixed separator and the runner's exact name", () => {
   assert.equal(TEST_IN_FILE, " > ");

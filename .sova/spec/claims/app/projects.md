@@ -31,8 +31,10 @@ written before (a bookmark, a server's sentence, a card) keep working.
   answer names both (`normalizedFrom`) and the form says "Added {root}, the checkout root of
   {folder}." A folder that is no checkout is registered as it is.
 - The Session tab's Identity shows a **Project** row for a session on this host: the registered
-  project its folder is in (that project's root or a folder inside it, the deepest root), linked to
-  its page, else **Add as Project**. A session on a peer has no such row, and a scratch session
+  project its folder is in (that project's root, a folder inside it, or a folder inside one of its
+  worktrees, as §app.projects/folder-sessions matches them; the deepest root), linked to its page,
+  else **Add as Project**. A chat in a branch's worktree folder shows its project's link, never Add
+  as Project. A session on a peer has no such row, and a scratch session
   (§app.session-list/scratch) offers no Add as Project: its folder is Sova's own, made to be deleted.
 - **One project per checkout root.** A root already registered here, standalone or placed in an org
   attached here, is refused (409, "{root} is already the project {name}.").
@@ -512,6 +514,35 @@ started: from the project, from New Session's folder tab, from a TUI or from Cla
   `SessionSummary.folderOrg` (the org and project, as an org session's reference names them) so the
   Organizations region can place them; the project layer never names the org
   (§app.projects/seam).
+
+## §app.projects/head-button — A project's chat shows its project in the head
+
+A chat that belongs to a registered project carries a **project button** in its head, so the
+project's page is one click away from the conversation.
+
+- **Which chats.** A chat belongs to a project when its folder is that project's root, a folder
+  inside it, or a folder inside one of its worktrees (a branch's folder), the deepest root winning
+  (§app.projects/folder-sessions); and a coding session the project started or the operator started
+  from it is that project's wherever it runs. A chat from another computer belongs to the project
+  that computer lists it under. A chat that belongs to no project shows no button: **Add as
+  Project** stays only on the Session details pane's Session tab (§app.projects/registration),
+  never in the head.
+- **Where.** Among the head's right-side controls (§chat.transcript/anatomy), before the context
+  readout, Share session and Session details: a small project icon (the compass icon: a ring with a diamond needle), then the project's name. Its
+  tooltip and accessible name are "Open the {name} page".
+- **Where it goes.** A click opens that project's page at its own address, `#/projects/<pid>`, the
+  tab the page opens on (§app.organizations/project-page), whatever tab was last open there; a
+  chat in a branch's folder opens the same page, never a branch view. A chat from another
+  computer opens that computer's project page (`?host=<peer>`, §mesh.remote-sessions/org-pages).
+- **Its size.** A 44px target. Where the head and the window are both at least 768px wide it shows
+  the icon and the name, at most 200px wide, the name cut with an ellipsis when it is long, and it
+  gives way before the title does. Below 768px (the head's width or the window's: a phone, or a
+  narrow pane) it shows the icon only, 44px square, the name kept in its tooltip and accessible
+  name. The head never grows taller for it, and the line under the title (the folder and, for a
+  watched chat, the model) is unchanged.
+- **In Focus** (§chat.transcript/focus-view) it is hidden, as every head action is.
+- **Not on an overseer's page.** A project overseer's chat keeps its own head
+  (§app.project-overseer/page), which gains no project button.
 
 ## §app.projects/seam — The project layer never knows organizations exist
 

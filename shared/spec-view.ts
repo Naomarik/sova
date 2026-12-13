@@ -1,4 +1,4 @@
-import type { SpecActivity } from "./spec-activity";
+import type { SpecActivity, SpecLocalDecisions } from "./spec-activity";
 
 /** UTC calendar days. An event belongs to this interval iff since <= day < until. */
 export interface SpecInterval {
@@ -43,7 +43,8 @@ export interface SpecPromise {
 
 export interface SpecDecision {
   id: string;
-  statement: string;
+  statement?: string;
+  statementGap?: "legacy";
   ask?: string;
   chosenOption?: string;
   basis: "stated" | "accepted-recommendation" | "automatic" | "unknown";
@@ -87,9 +88,9 @@ export interface SpecView {
   promises: SpecPromise[];
   decisions: SpecDecision[];
   tests: SpecTest[];
-  activity: Omit<SpecActivity, "decisions" | "actors">;
-  /** Local unlinked decisions outside this period are not returned. */
-  unlinked: { read: "ok"; hasOutsidePeriod: boolean } | { read: "not-read"; why: string };
+  activity: SpecActivity;
+  /** Recorded alignment decisions dated in this interval, response-local ids, no legacy text. */
+  unlinked: SpecLocalDecisions;
 }
 
 /** GET /api/projects/:pid/spec/promise?id=… ; related rows are in the view, keyed by promise ID. */

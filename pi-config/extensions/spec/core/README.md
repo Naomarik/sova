@@ -557,6 +557,22 @@ outside the record and outside the record's fingerprint. The check binds the ent
 record except `decisions`; editing only history changes no check. Draft evidence still binds the
 entire record, history included.
 
+**Named tests** (`named-tests.mjs`, read and written through `checks.mjs`; §tools.spec/named-tests) sit in the same
+check file under the reserved key `tests`, which no promise id can spell:
+`{"tests": {"<id>": {"named": [name], "results": [{test, state, revision, day}]}}}`. A name is the test's identity to
+the project's own runner. A result is one observation a trusted runner handed in: `state` is `passing` or `failed`,
+`revision` a whole commit id, `day` the UTC day. Observations are a set in one order (test, day, revision, state):
+recording adds, never replaces, and the same observation is kept once. `testStateAt(entry, revision)` is the one
+derivation: a test is `failed` when any observation at the revision read failed, else `passing`; with observations only
+at other revisions it is `stale`, naming the newest one's revision; with none it is `missing`. A promise reads
+`none` (no tests linked), `failed`, `missing`, `partial`, `stale` or `passing`, in that order of precedence.
+`resultsBetween(entry, {from, before})` gives the observations dated in a period of UTC days. The tools never run a
+test or a name, and no command records a result: `evidence --test` only names. `mergeCheckFile` writes and removes
+promise ids only, so a check never discards named tests or results; no fingerprint reads them, so they never make a
+promise `checked` or a check stale. `readCheckData` returns `{checks, tests, problems}`: a spec folder, a folder above
+it below the root, or a `checks` folder that is a symbolic link or not a folder is not read and is named in `problems`
+(`spec-not-a-directory`, `checks-not-a-directory`); `readCheckFile` and `writeCheckFile` throw that code instead.
+
 ## Evidence
 
 - `code` paths are the union across the closure. They are evidence locations, not

@@ -1422,6 +1422,24 @@ hashes are not on master; they are listed only to map old references.
     not results. The writing procedure distinguishes projects without specs and describes the step.
   - §: +`§tools.spec/decision-entries`, `§tools.spec/align-agree`, `§tools.spec/kept-check`,
     +`§tools.spec/named-tests`.
+- **Named tests and what a runner observed, beside the check** (Goal 4).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: a check file may keep, under the reserved key `tests`, the tests each promise names and
+    every result a trusted runner handed in for them: `{test, state, revision, day}`, an observation
+    kept for good (a later run never replaces an earlier one; the same observation is kept once).
+    `core/named-tests.mjs` (no imports) holds the one derivation, `testStateAt(entry, revision)`:
+    passing, failed, stale (naming the revision it ran at), missing, partial or no tests linked; any
+    failure at the revision read wins, in any order, and a missing or stale result never reads
+    passing. `checks.mjs` reads and writes them (`readCheckData`, `nameTestsInCheckFile`,
+    `recordResultsInCheckFile`, `resultsBetween`); `mergeCheckFile` writes only promise ids, so a new
+    check never discards them. They are evidence, not a check: no fingerprint reads them.
+    `bindingOf` fingerprints a record's behavior (`canonBehavior`), which is the whole record's text
+    when it carries no `decisions`, so every check kept before this still binds.
+    A spec or `checks` folder reached through a symbolic link is not read and is reported
+    (`spec-not-a-directory`, `checks-not-a-directory`); a check file is never written through one.
+    Nothing in the tools runs a test or records a result by itself: no command writes one yet.
+  - §: +`§tools.spec/named-tests`, `§tools.spec/kept-check`.
+  - Numbers: none measured; `tests/named-tests.test.mjs` and `tests/check-fingerprint.test.mjs` hold the rules.
 
 ## UPGRADING another project
 
@@ -1664,4 +1682,8 @@ The tools are Node standard library only. Nothing is installed.
 23. **Decisions and test names** (branch `feat/alignment-spec-pilot`). Copy all of `core/*.mjs`
     together (including `named-tests.mjs`) and `WRITING.md`. No data migration: readers add
     `decisions` only for records that have them. Older checks keep binding. Use the new writer
-    and reader together so they agree about the check fingerprint.
+    and reader together so they agree about the check fingerprint. A check file may now hold a
+    `tests` key beside its promise ids (names and observed results); an older reader ignores it and an
+    older writer keeps it. A script of yours that calls `readCheckFile` or `writeCheckFile` must
+    expect a thrown error with code `checks-not-a-directory` where the path runs through a symbolic
+    link, and one that reads checks should read `readCheckData(...).problems` too.

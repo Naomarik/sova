@@ -1,6 +1,6 @@
 import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import type { SpecActivityActor } from "../../shared/spec-activity";
-import type { SpecMetric, SpecView } from "../../shared/spec-view";
+import type { SpecMetric } from "../../shared/spec-view";
 import {
   actorLine,
   actorName,
@@ -16,6 +16,7 @@ import {
   periodDays,
   shortRevision,
   type SpecIndex,
+  type SpecPage,
   type SpecMetricRead,
   timelyLine,
   utcDay,
@@ -28,7 +29,7 @@ import { Icon, Placeholder } from "./ui";
  * out of, its buckets (unknown a bucket of its own), and each session's figures apart from every other's. A figure is
  * the number of rows a bucket names; the page adds none up and works out no rate. A bucket opens the rows it counted.
  */
-export function ProjectSpecMetrics(props: { projectId: string; view: SpecView; index: SpecIndex; /** Rule updates, read on their own: the measure once it lands, or why its read failed. */ updates: { metric(): SpecMetric | undefined; error(): string | null; retry(): void }; /** Rows on show when the section is first drawn, per measure: `b:<bucket id>` or `g:<session key>`. */ opened?: Partial<Record<SpecMetric["id"], string>> }) {
+export function ProjectSpecMetrics(props: { projectId: string; view: SpecPage; index: SpecIndex; /** Rule updates, read on their own: the measure once it lands, why its read failed, or that this host doesn't serve it. */ updates: { metric(): SpecMetric | undefined; error(): string | null; unserved(): boolean; retry(): void }; /** Rows on show when the section is first drawn, per measure: `b:<bucket id>` or `g:<session key>`. */ opened?: Partial<Record<SpecMetric["id"], string>> }) {
   return (
     <section class="card orgs-section" aria-labelledby="spec-measures">
       <div class="spec-head-text">
@@ -37,6 +38,7 @@ export function ProjectSpecMetrics(props: { projectId: string; view: SpecView; i
         </h3>
         <p class="spec-note">{periodDays(props.view.interval)}. Each figure is a count of rows, shown with what it's out of. Unknown is a bucket of its own.</p>
       </div>
+      <Show when={props.view.measured} fallback={<p class="spec-line">This host's answer doesn't report these measures. It may be running older code.</p>}>
       <ul class="spec-items">
         <For each={metricsInOrder(props.view, props.updates.metric())}>
           {(slot) => (
@@ -45,6 +47,7 @@ export function ProjectSpecMetrics(props: { projectId: string; view: SpecView; i
               fallback={
                 <li class="spec-item" data-measure="rule-updates">
                   <h4 class="orgs-h3">Rule updates</h4>
+                  <Show when={!props.updates.unserved()} fallback={<p class="spec-line">Not available. This host doesn't serve rule updates; it may be running older code.</p>}>
                   <Show when={props.updates.error()} fallback={<Placeholder lines={2} label="Reading rule updates from landed history" />}>
                     {(e) => (
                       <div class="spec-more">
@@ -57,6 +60,7 @@ export function ProjectSpecMetrics(props: { projectId: string; view: SpecView; i
                       </div>
                     )}
                   </Show>
+                  </Show>
                 </li>
               }
             >
@@ -65,11 +69,12 @@ export function ProjectSpecMetrics(props: { projectId: string; view: SpecView; i
           )}
         </For>
       </ul>
+      </Show>
     </section>
   );
 }
 
-function Metric(props: { projectId: string; metric: SpecMetric; view: SpecView; index: SpecIndex; opened?: string }) {
+function Metric(props: { projectId: string; metric: SpecMetric; view: SpecPage; index: SpecIndex; opened?: string }) {
   const m = () => props.metric;
   const read = (): SpecMetricRead | undefined => {
     const metric = m();
@@ -102,7 +107,7 @@ function Metric(props: { projectId: string; metric: SpecMetric; view: SpecView; 
   );
 }
 
-function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: SpecView; index: SpecIndex; opened?: string }) {
+function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: SpecPage; index: SpecIndex; opened?: string }) {
   const m = () => props.metric;
   // The rows on show: one bucket's, or one session's (every bucket of its group), by its key in this measure.
   const [open, setOpen] = createSignal<string | null>(props.opened ?? null);
@@ -173,7 +178,7 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
                           <Show when={actorLine(g.actor, parentOf(g.actor))}>{(line) => <span class="spec-row-meta">{line()}</span>}</Show>
                         </span>
                       </th>
-                      <td data-label="By bucket">{groupBucketsLine(g) || <span class="spec-cell-note">No rows</span>}</td>
+                      <td data-label="By bucket">{groupBucketsLine(g) || <span class="spec-cell-note">In no bucket: counted for timely delivery only.</span>}</td>
                       <td data-label="Timely">{timelyLine(g)}</td>
                       <td data-label="Rows">
                         <button type="button" class="button" aria-pressed={pressed() ? "true" : "false"} aria-label={`${pressed() ? "Hide" : "Show"} rows of ${actorName(g.actor)}`} onClick={() => setOpen(pressed() ? null : `g:${g.actor.key}`)}>

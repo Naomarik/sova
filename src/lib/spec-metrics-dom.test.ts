@@ -70,13 +70,14 @@ const view = {
   promises: [], decisions: [], tests: [], checks: { read: "ok", problems: [] },
   activity: { read: "ok", interval, rows, mappingGaps: [], unread: [], actors: [] },
   unlinked: { read: "ok", decisions: [], hasOutsidePeriod: false },
+  missing: [], measured: true,
 } as unknown as SpecView;
 
-type Updates = { metric?: SpecMetric; error?: string };
+type Updates = { metric?: SpecMetric; error?: string; unserved?: boolean; view?: SpecView };
 /** The section's markup, hydration markers left out, with `updates` as its own read stands and `opened` rows on show. */
 function draw(u: Updates, opened: Record<string, string> = {}): string {
   const html: string = renderToString(() =>
-    solid.createComponent(ProjectSpecMetrics, { projectId: "p", view, index: indexView(view), updates: { metric: () => u.metric, error: () => u.error ?? null, retry: () => {} }, opened }),
+    solid.createComponent(ProjectSpecMetrics, { projectId: "p", view: u.view ?? view, index: indexView(u.view ?? view), updates: { metric: () => u.metric, error: () => u.error ?? null, unserved: () => !!u.unserved, retry: () => {} }, opened }),
   );
   return html.replace(/<!--[\s\S]*?-->/g, "").replace(/ data-hk="[^"]*"/g, "");
 }
@@ -182,6 +183,22 @@ test("rule updates, until its own read answers: pending, failed or not read in w
   assert.doesNotMatch(text(part), /Out of/);
   // A draft's pending wording still shows, apart, when the history wasn't read.
   assert.match(part, /data-pending/);
+});
+
+test("a host on older code: rule updates it doesn't serve, and measures it doesn't report, are said in words with nothing pending and no figure", () => {
+  // The read for rule updates answered "no such route": not pending, not a failure to retry, and the other three still draw.
+  const unserved = draw({ unserved: true });
+  const slot = measure(unserved, "rule-updates");
+  assert.match(text(slot), /^Rule updates Not available\. This host doesn't serve rule updates/);
+  assert.doesNotMatch(slot, /aria-busy/);
+  assert.doesNotMatch(text(slot), /\d|Read Again/);
+  assert.ok(text(measure(unserved, "spec-adoption")).includes("Out of 4 sessions"));
+
+  // The answer carries no measures at all: one sentence, no measure drawn, nothing left loading.
+  const none = draw({ view: { ...view, metrics: [], measured: false } as unknown as SpecView });
+  assert.match(text(none), /This host's answer doesn't report these measures\./);
+  assert.doesNotMatch(none, /data-measure|aria-busy|data-bucket/);
+  assert.doesNotMatch(text(none).replace(/Nov 15 to Dec 14/, ""), /\d/);
 });
 
 test("a draft's pending wording is listed apart and is in no bucket", () => {

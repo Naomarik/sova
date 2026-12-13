@@ -20,6 +20,8 @@ import {
   checkMark,
   codeMovedLine,
   codeMovedWord,
+  completeMetric,
+  completeView,
   countFigure,
   countOf,
   countRows,
@@ -34,6 +36,7 @@ import {
   metricOf,
   metricRows,
   metricsInOrder,
+  missingLine,
   mappingGapLine,
   missingRowsLine,
   ownWords,
@@ -411,4 +414,48 @@ test("a measure is the read's rows in the read's buckets: figures are row counts
   assert.equal(handoffLine(edit("r1", "p/one", chat)), null);
   const handoffs = (["attached", "independent", "unknown"] as const).map((handoff) => handoffLine(edit("r1", "p/one", worker, "before", { handoff })));
   assert.equal(new Set(handoffs).size, 3);
+});
+
+test("an answer is made whole at the boundary: a host on older code lacks parts, each is named, and nothing past it meets a missing list", () => {
+  const asked = { since: "2026-11-15", until: "2026-12-15" };
+  // As a host from before the measures answers: no metrics, no checks, unlinked without its list, activity without its groups.
+  const old = { state: "ok", revisionRead: "0123456789abcdef0123", interval, snapshot: [count({ rows: ["p/one"] })], events: [], promises: [promise("p/one")], decisions: [decision("d1")], tests: [{ id: "t1", promise: "p/one", name: "a.test.ts", state: "missing" }], activity: { read: "ok", interval, rows: [edit("r1", "p/one", chat)] }, unlinked: { read: "ok", hasOutsidePeriod: false } };
+  const page = completeView(old, asked);
+  assert.equal(page.measured, false);
+  assert.deepEqual(page.metrics, []);
+  assert.deepEqual(page.missing.sort(), ["how its checks were read", "the period's measures", "unlinked decisions"]);
+  assert.match(missingLine(page.missing) ?? "", /doesn't carry .*the period's measures/);
+  // Every reader past the boundary runs on it: lookups, the measures' order, the unlinked and activity parts.
+  const index = indexView(page);
+  assert.equal(index.activity("r1")?.promise, "p/one");
+  assert.deepEqual(index.testsOf("p/one")[0]?.results, []);
+  assert.deepEqual(metricsInOrder(page, undefined).map((s) => s.id), ["rule-updates"]);
+  assert.equal(unlinkedPart(page).read, "not-read");
+  assert.deepEqual([page.activity.actors, page.activity.mappingGaps, page.activity.unread], [[], [], []]);
+  assert.ok(checksRead(page.checks));
+
+  // The least an answer can be: an empty object. Still a page, with every part named as lacking; never a throw.
+  const bare = completeView({}, asked);
+  assert.deepEqual([bare.state, bare.interval.since, bare.interval.until, bare.promises.length], ["no-records", asked.since, asked.until, 0]);
+  assert.equal(bare.activity.read, "not-read");
+  for (const part of ["promises", "decisions", "named tests", "snapshot counts", "period events", "local activity", "unlinked decisions", "the period's measures", "its state", "the period it answers"]) assert.ok(bare.missing.includes(part), part);
+  for (const junk of [{ promises: "x", snapshot: [null, 3, {}], metrics: [null, { id: "nope" }, { id: "rule-use", read: "ok" }], activity: [], unlinked: 7, checks: "ok", tests: [{}] }]) {
+    const page2 = completeView(junk, asked);
+    assert.doesNotThrow(() => indexView(page2));
+    // A read measure with nothing to be out of is not read, with words; one that isn't a measure is dropped and said.
+    assert.deepEqual(page2.metrics.map((m) => [m.id, m.read]), [["rule-use", "not-read"]]);
+    assert.ok(page2.missing.includes("some of the period's measures"));
+  }
+  // Only an answer that is no object at all is a failed read.
+  for (const none of [null, "x", 3, []]) assert.throws(() => completeView(none, asked));
+
+  // A whole answer passes through with nothing named, and a measure keeps its rows.
+  const whole = completeView({ ...old, metrics: [{ id: "spec-adoption", label: "Spec adoption", definition: "d", denominatorLabel: "sessions", of: "sessions", read: "ok", denominator: 1, buckets: [{ id: "on", label: "Spec on", rows: ["s1"] }], groups: [], sessions: [], landings: [], pending: [] }], checks: { read: "ok", problems: [] }, unlinked: { read: "ok", decisions: [], hasOutsidePeriod: true }, activity: { read: "ok", interval, adoption: [], rows: [], mappingGaps: [], unread: [], actors: [] } }, asked);
+  assert.deepEqual(whole.missing, []);
+  assert.equal(missingLine(whole.missing), null);
+  assert.ok(whole.measured);
+  const first = whole.metrics[0]!;
+  assert.deepEqual(first.read === "ok" && first.buckets[0]?.rows, ["s1"]);
+  assert.equal(completeMetric({ id: "rule-updates", label: "Rule updates", read: "not-read", why: "Not here." })?.read, "not-read");
+  assert.equal(completeMetric("x"), null);
 });

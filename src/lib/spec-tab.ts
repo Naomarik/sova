@@ -489,6 +489,110 @@ export function metricRows(m: SpecMetricRead, ids: readonly string[], index: Spe
   return { of: "activity", ...pick(index.activity) };
 }
 
+// ---- the data boundary: an answer made whole ------------------------------------------------------
+// A host on older code answers without parts this page reads. Nothing past this point may meet a missing list or
+// object: `completeView` gives every part a value, and names each part the answer lacked so the page can say so.
+// It never throws on a part; only an answer that isn't an object at all is a failed read.
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+const listOf = <T,>(v: unknown): T[] | null => (Array.isArray(v) ? (v as T[]) : null);
+const text = (v: unknown): string | null => (typeof v === "string" ? v : null);
+
+/** A view every part of which is there, with what the host's answer lacked. */
+export type SpecPage = SpecView & {
+  /** Parts the answer didn't carry, each as the page names it. */
+  missing: string[];
+  /** Whether the answer reports the period's measures at all (an older host reports none). */
+  measured: boolean;
+};
+
+const NOT_REPORTED = "This host's answer doesn't report it.";
+
+/** One measure made whole; null when it isn't one. A read measure with no figure to be out of reads as not read. */
+export function completeMetric(raw: unknown): SpecMetric | null {
+  if (!isObj(raw) || !METRIC_ORDER.includes(raw.id as SpecMetric["id"])) return null;
+  const head = { id: raw.id as SpecMetric["id"], label: text(raw.label) ?? String(raw.id), definition: text(raw.definition) ?? "", denominatorLabel: text(raw.denominatorLabel) ?? "", of: (["sessions", "activity", "landings"].includes(raw.of as string) ? raw.of : "activity") as SpecMetric["of"], ...(text(raw.pendingWhy) !== null && { pendingWhy: raw.pendingWhy as string }) };
+  const pending = listOf<SpecMetricRead["pending"][number]>(raw.pending);
+  if (raw.read !== "ok" || typeof raw.denominator !== "number") return { ...head, read: "not-read", why: text(raw.why) ?? NOT_REPORTED, ...(pending && { pending }) };
+  const buckets = (v: unknown): SpecMetricBucket[] => (listOf<SpecMetricBucket>(v) ?? []).filter(isObj).map((b) => ({ ...b, rows: listOf<string>(b.rows) ?? [] }));
+  return {
+    ...head,
+    read: "ok",
+    denominator: raw.denominator,
+    buckets: buckets(raw.buckets),
+    groups: (listOf<SpecMetricGroup>(raw.groups) ?? []).filter((g) => isObj(g) && isObj(g.actor)).map((g) => ({ ...g, buckets: buckets(g.buckets), timely: listOf<string>(g.timely) ?? [], denominator: typeof g.denominator === "number" ? g.denominator : 0 })),
+    sessions: listOf(raw.sessions) ?? [],
+    landings: listOf(raw.landings) ?? [],
+    pending: pending ?? [],
+  };
+}
+
+/** The host's answer as a view with every part present. `asked`: the period the page asked for, used when the answer echoes none. */
+export function completeView(raw: unknown, asked: { since: string; until: string }): SpecPage {
+  if (!isObj(raw)) throw new Error("The answer isn't one this page can read.");
+  const missing: string[] = [];
+  const lacks = (name: string) => void (missing.includes(name) || missing.push(name));
+  const list = <T,>(key: string, name: string): T[] => listOf<T>(raw[key]) ?? (lacks(name), []);
+
+  const interval: SpecInterval = isObj(raw.interval) && text(raw.interval.since) && text(raw.interval.until) ? { since: raw.interval.since as string, until: raw.interval.until as string, bounds: "[)" } : (lacks("the period it answers"), { ...asked, bounds: "[)" });
+  const promises = list<SpecPromise>("promises", "promises")
+    .filter((p) => isObj(p) && text(p.id) !== null)
+    .map((p): SpecPromise => {
+      if (!isObj(p.check) || !text(p.testState)) lacks("some promises' check or test state");
+      return {
+        ...p,
+        title: text(p.title) ?? p.id,
+        kind: text(p.kind) ?? "",
+        file: text(p.file) ?? "",
+        labels: isObj(p.labels) ? p.labels : {},
+        check: isObj(p.check) ? p.check : { mark: "unchecked", binding: "no-check" },
+        codeMoved: p.codeMoved ?? "unknown",
+        decisionIds: listOf<string>(p.decisionIds) ?? [],
+        testState: p.testState ?? "none-linked",
+      };
+    });
+  const counts = (key: "snapshot" | "events", name: string): SpecCount[] => {
+    const all = list<SpecCount>(key, name);
+    const good = all.filter((c) => isObj(c) && text(c.label) !== null && (c.rows === null ? text(c.why) !== null : Array.isArray(c.rows) && typeof c.denominator === "number"));
+    if (good.length !== all.length) lacks(`some ${name}`);
+    return good;
+  };
+  const tests = list<SpecTest>("tests", "named tests").filter(isObj).map((t) => ({ ...t, results: listOf<SpecResult>(t.results) ?? [] }));
+
+  const a = raw.activity;
+  const activityOk = isObj(a) && (a.read === "ok" || (a.read === "not-read" && text(a.why) !== null));
+  if (!activityOk) lacks("local activity");
+  const part = isObj(a) ? a : {};
+  const activityLists = { interval: (isObj(part.interval) ? part.interval : interval) as SpecView["activity"]["interval"], adoption: listOf(part.adoption) ?? [], rows: listOf<SpecActivityRow>(part.rows) ?? [], mappingGaps: listOf<SpecActivityMappingGap>(part.mappingGaps) ?? [], actors: listOf<SpecActivityGroup>(part.actors) ?? [], unread: listOf<SpecActivityUnread>(part.unread) ?? [] };
+  const activity = (activityOk && part.read === "ok" ? { ...part, ...activityLists, read: "ok" } : { ...part, ...activityLists, read: "not-read", why: text(part.why) ?? NOT_REPORTED }) as SpecView["activity"];
+
+  const u = raw.unlinked;
+  let unlinked: SpecView["unlinked"];
+  if (isObj(u) && u.read === "ok" && Array.isArray(u.decisions)) unlinked = { read: "ok", decisions: u.decisions as SpecUnlinkedDecision[], hasOutsidePeriod: u.hasOutsidePeriod === true };
+  else if (isObj(u) && u.read === "not-read" && text(u.why) !== null) unlinked = { read: "not-read", why: u.why as string };
+  else unlinked = (lacks("unlinked decisions"), { read: "not-read", why: NOT_REPORTED });
+
+  const c = raw.checks;
+  let checks: SpecChecks;
+  if (isObj(c) && (c.read === "ok" || c.read === "partial" || c.read === "not-read") && Array.isArray(c.problems)) checks = (c.read === "not-read" && text(c.why) === null ? { ...c, why: NOT_REPORTED } : c) as SpecChecks;
+  else checks = (lacks("how its checks were read"), { read: "ok", problems: [] });
+
+  const measures = listOf<unknown>(raw.metrics);
+  if (!measures) lacks("the period's measures");
+  const metrics = (measures ?? []).map(completeMetric).filter((m): m is SpecMetric => m !== null);
+  if (measures && metrics.length !== measures.length) lacks("some of the period's measures");
+
+  const known = raw.state === "ok" || raw.state === "no-spec" || raw.state === "no-records";
+  if (!known && raw.state !== "unreadable") lacks("its state");
+  const rest = { revisionRead: text(raw.revisionRead), interval, snapshot: counts("snapshot", "snapshot counts"), events: counts("events", "period events"), metrics, promises, decisions: list<SpecDecision>("decisions", "decisions").filter(isObj), tests, checks, activity, unlinked, missing, measured: !!measures };
+  if (raw.state === "unreadable") return { ...rest, state: "unreadable", why: text(raw.why) ?? NOT_REPORTED };
+  return { ...rest, state: known ? (raw.state as "ok" | "no-spec" | "no-records") : promises.length ? "ok" : "no-records" };
+}
+
+/** What the host's answer lacked, in one sentence; null when it carried every part. */
+export const missingLine = (missing: readonly string[]): string | null =>
+  missing.length ? `This host's answer doesn't carry ${missing.join(", ")}. It may be running older code. Those parts aren't shown, and nothing stands in for them.` : null;
+
 // ---- the whole read -----------------------------------------------------------------------------
 
 /** A spec that is there and couldn't be read: the read's own reason, and nothing listed or counted under it. */

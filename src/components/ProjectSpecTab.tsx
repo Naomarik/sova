@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, type JSX, Match, on, onCleanup, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, ErrorBoundary, For, type JSX, Match, on, onCleanup, Show, Switch } from "solid-js";
 import type { SpecActivityActor } from "../../shared/spec-activity";
 import type { SpecCount, SpecMetric, SpecPromise, SpecView } from "../../shared/spec-view";
 import { ApiError, getProjectSpec, getProjectSpecUpdates } from "../lib/api";
@@ -15,6 +15,8 @@ import {
   checksNote,
   checksRead,
   codeMovedWord,
+  completeMetric,
+  completeView,
   countFigure,
   countOf,
   countRows,
@@ -25,6 +27,7 @@ import {
   indexView,
   labelsLine,
   mappingGapLine,
+  missingLine,
   missingRowsLine,
   periodDays,
   periodLabel,
@@ -68,7 +71,10 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
     async () => {
       setReading(true);
       try {
-        return await getProjectSpec(projectId, periodOf(days()));
+        // Made whole at the boundary: a host on older code answers without parts this page reads, and each is then
+        // named on the page rather than met as a missing list halfway through drawing.
+        const period = periodOf(days());
+        return completeView(await getProjectSpec(projectId, period), period);
       } finally {
         setReading(false);
       }
@@ -84,22 +90,43 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
   // again for each period the view answers, and with Refresh Project.
   const [updates, setUpdates] = createSignal<SpecMetric | undefined>();
   const [updatesError, setUpdatesError] = createSignal<string | null>(null);
-  const answered = createMemo(() => (view() && view()!.state === "ok" ? `${view()!.interval.since}\n${view()!.interval.until}` : null));
+  // The host doesn't serve that read at all (older code): a state of its own, never a read still pending or one that failed.
+  const [updatesUnserved, setUpdatesUnserved] = createSignal(false);
+  const answered = createMemo(() => (view() && view()!.state === "ok" && view()!.measured ? `${view()!.interval.since}\n${view()!.interval.until}` : null));
   let updatesRun = 0;
   const readUpdates = () => {
     const key = answered();
     const mine = ++updatesRun;
     setUpdates(undefined);
     setUpdatesError(null);
+    setUpdatesUnserved(false);
     if (!key) return;
     const [since, until] = key.split("\n") as [string, string];
     getProjectSpecUpdates(projectId, { since, until })
-      .then((m) => mine === updatesRun && setUpdates(m))
-      .catch((err) => mine === updatesRun && setUpdatesError(err instanceof ApiError || err instanceof Error ? err.message : String(err)));
+      .then((answer) => {
+        if (mine !== updatesRun) return;
+        const metric = completeMetric(answer);
+        if (metric) setUpdates(metric);
+        else setUpdatesError("Its answer isn't one this page can read.");
+      })
+      .catch((err) => {
+        if (mine !== updatesRun) return;
+        if (err instanceof ApiError && err.status === 404) setUpdatesUnserved(true);
+        else setUpdatesError(err instanceof ApiError || err instanceof Error ? err.message : String(err));
+      });
   };
   createEffect(on([answered, props.refreshed], readUpdates));
   onCleanup(() => updatesRun++);
-  const index = createMemo(() => (view() ? indexView(view()!) : undefined));
+  const index = createMemo(() => {
+    const v = view();
+    if (!v) return undefined;
+    try {
+      return indexView(v);
+    } catch {
+      // Never a throw from here: it would end in the read's own catch and leave the placeholder up with no word said.
+      return undefined;
+    }
+  });
   const host = () => projectHostOf(projectId);
   const promise = createMemo(() => props.promise);
 
@@ -131,6 +158,21 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
   );
 
   return (
+    // The last resort: whatever fails while drawing an answer is said here, in the tab, and never leaves it blank.
+    <ErrorBoundary
+      fallback={(err) => (
+        <Banner
+          tone="error"
+          title="This tab couldn't draw what it read."
+          body={`${err instanceof Error ? err.message : String(err)} Nothing was changed.`}
+          action={
+            <button type="button" class="button button-sm" onClick={() => location.reload()}>
+              Reload
+            </button>
+          }
+        />
+      )}
+    >
     <Show
       when={!promise()}
       fallback={
@@ -162,6 +204,7 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
                 />
               )}
             </Show>
+            <Show when={missingLine(v().missing)}>{(line) => <Banner tone="warn" title={line()} />}</Show>
             <Show when={unreadableState(v())}>{(u) => <Unreadable state={u()} onRead={() => poll.refetch()} />}</Show>
             <Show when={!unreadableState(v())}>
             <Show
@@ -235,7 +278,7 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
                 <Counts counts={v().events} open={open()} onOpen={showRows} />
               </section>
 
-              <ProjectSpecMetrics projectId={projectId} view={v()} index={index()!} updates={{ metric: updates, error: updatesError, retry: readUpdates }} />
+              <ProjectSpecMetrics projectId={projectId} view={v()} index={index()!} updates={{ metric: updates, error: updatesError, unserved: updatesUnserved, retry: readUpdates }} />
 
               <section class="card orgs-section" aria-labelledby="spec-rows">
                 <div class="spec-head">
@@ -281,6 +324,7 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
         )}
       </Show>
     </Show>
+    </ErrorBoundary>
   );
 }
 

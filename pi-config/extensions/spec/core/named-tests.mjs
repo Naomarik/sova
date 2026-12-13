@@ -230,7 +230,7 @@ export function resultProblems(run) {
     if (!OUTCOMES.has(r.state)) return bad("not passing or failed");
     if (revisionOf(r.revision !== undefined ? r.revision : run?.revision) === null) return bad("no revision");
     if (dayOf(r.day !== undefined ? r.day : run?.day) === null) return bad("no day");
-    if (r.id !== undefined && r.id !== null && !(typeof r.id === "string" && r.id.startsWith("\u00a7"))) return bad("malformed");
+    if (r.id !== undefined && r.id !== null && !(typeof r.id === "string" && r.id.startsWith("§"))) return bad("malformed");
   });
   return out;
 }

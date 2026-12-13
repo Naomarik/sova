@@ -1,0 +1,54 @@
+{
+  "§design.copy-deck/project-setup": {
+    "by": "the user (Land)",
+    "at": "2026-12-13T16:21:30.972Z",
+    "commit": "ac0486bcac86f331b2e71624162a6e8f84bb7d8e",
+    "recordSha": "12ff53299f7cca9ac7523c192cc15c6bda4059e72cba70f7c9ec4962fa1a3cf3",
+    "wordsSha256": "40df11abcb0ec17df097f33f30456771cd69d42b4641bf88c4491661960a810d",
+    "files": [
+      {
+        "path": "server/projects/runtime-routes.ts",
+        "state": "present",
+        "sha256": "d9a9a35c8074438cd95dfbfe8b78b0071595b1048e98a86a8abc14dcfe30fb2d",
+        "oid": "875502c33ce202e6ef56a2a943dcd86eb2aa70d3"
+      },
+      {
+        "path": "server/projects/setup-chat.ts",
+        "state": "present",
+        "sha256": "f14f205cffa6dd80680700a3a3acc882660ddb0517980374fe01080a975ecf5c",
+        "oid": "48e6a074c9e64b86dd2e23a4d75be8f823fb37a2"
+      },
+      {
+        "path": "shared/playbook-review.ts",
+        "state": "present",
+        "sha256": "1ff67faf997bf2b7efb15019bf39aa3808cc4c66176ae335a1745e99cd45485a",
+        "oid": "729eb027dcb02ae4ae550ddf7621695ea95569a4"
+      },
+      {
+        "path": "shared/setup-start.ts",
+        "state": "present",
+        "sha256": "186629cb44ffacf00034f9082bdd9116c9478f540112031d1187f63dbcfbc82f",
+        "oid": "2516d20c6895d9ef6befe848158f61565aee8685"
+      },
+      {
+        "path": "src/components/SetupChat.tsx",
+        "state": "present",
+        "sha256": "ae3e7304b533b5faba5289a4e100e8fdcd94b6623991e714d52c85cf9ead26ae",
+        "oid": "06985366d645ea273487bfed5f04315f9568b49f"
+      },
+      {
+        "path": "src/components/SetupStart.tsx",
+        "state": "present",
+        "sha256": "b75ae96732e0c904c46eab63eae01a05fcefed5c035053013592d5407c8a886a",
+        "oid": "96d060bdf2ba02660b132616cbc678aa2f973ad2"
+      },
+      {
+        "path": "src/lib/setup-chat.ts",
+        "state": "present",
+        "sha256": "ee72e38940bd93ea658caa7d2400feff5c983a6876f0018c9d3a45f9e1bb4320",
+        "oid": "64c393e4f65b0bf5da58e0eae612819ab2b0b130"
+      }
+    ],
+    "note": "Wording synced to the new no-model message in ad94cac08."
+  }
+}

@@ -1,0 +1,72 @@
+{
+  "§app.openai-login/gpt-astra": {
+    "by": "the user (Land)",
+    "at": "2026-12-13T16:21:30.972Z",
+    "commit": "ac0486bcac86f331b2e71624162a6e8f84bb7d8e",
+    "recordSha": "a40edd4c68f4a093626b3c1e918a2fb15cab68c633b31db42b1f50ac73437c1f",
+    "wordsSha256": "179e39b2d43f18b714f8f3c5aa4ea4fc558607a076f3363be0171db8c1af3359",
+    "files": [
+      {
+        "path": "pi-config/models.json",
+        "state": "present",
+        "sha256": "ccf0f84cc64aefc86669a27d3951c8df19a893553209b410e845c62ee408d511"
+      },
+      {
+        "path": "server/harness/pi/models-json.test.ts",
+        "state": "present",
+        "sha256": "6998fd3548fafed9dcd402cb871f7cd20c8e2b27f41b9645f113a66e0c759e55"
+      },
+      {
+        "path": "server/projects/onboard.ts",
+        "state": "present",
+        "sha256": "08125e49c1329c3c4fbd6abbba7709375f9839a50e896b06bbf9c5e360e75902"
+      },
+      {
+        "path": "server/transport/agent.ts",
+        "state": "present",
+        "sha256": "3890b82bb67aec78a07addbd1421b33b7de7ef0a9e3cabb1246f8bd9866c49aa"
+      },
+      {
+        "path": "shared/design-models.ts",
+        "state": "present",
+        "sha256": "a91f8e59733dfa853923732f4006f87695db9b070148bfea2e561e2ea329fe30"
+      }
+    ],
+    "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
+  },
+  "§app.openai-login/gpt-sol": {
+    "by": "the user (Land)",
+    "at": "2026-12-13T16:21:30.972Z",
+    "commit": "ac0486bcac86f331b2e71624162a6e8f84bb7d8e",
+    "recordSha": "8221ff4341010bd264e657c62024118bcccc3e1a182e41f80e746e7262d81c11",
+    "wordsSha256": "e1182903ce01621298989b652ae09ee7ce0eab412b974c746ca858d02cdc683a",
+    "files": [
+      {
+        "path": "pi-config/extensions/subagents/subagent-profiles.ts",
+        "state": "present",
+        "sha256": "14b54f164a35aa24f3026956cc2afaf7d37b90a4b516440819ae09a519784d71"
+      },
+      {
+        "path": "pi-config/models.json",
+        "state": "present",
+        "sha256": "ccf0f84cc64aefc86669a27d3951c8df19a893553209b410e845c62ee408d511"
+      },
+      {
+        "path": "server/design/describe.ts",
+        "state": "present",
+        "sha256": "d27324844def19af567219ea064ad8338a156122ba52f8ba99418e4b21d3254d"
+      },
+      {
+        "path": "server/harness/pi/models-json.test.ts",
+        "state": "present",
+        "sha256": "6998fd3548fafed9dcd402cb871f7cd20c8e2b27f41b9645f113a66e0c759e55"
+      },
+      {
+        "path": "shared/design-models.ts",
+        "state": "present",
+        "sha256": "a91f8e59733dfa853923732f4006f87695db9b070148bfea2e561e2ea329fe30"
+      }
+    ],
+    "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
+  }
+}

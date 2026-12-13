@@ -116,13 +116,13 @@ An archived Setup chat, current or replaced, lists nothing in Needs you,
 not even a failed turn or worker (§app.overseer/attention-digest); an open one's failures still show.
 
 **Its model** is the one the project's setup asks for, else claude-code's current Opus in Sova's
-catalog (`claude-opus-5-5`) when this computer offers it, else openai-codex `gpt-6-astra`, each at
-medium thinking, the same choice a verb playbook's run makes (§app.project-runtime/onboard). Release setup and
+catalog (`claude-opus-5-5`) when this computer offers it, else openai-codex `gpt-6.3-astra`, else
+`gpt-6-astra`, each at medium thinking, the same choice a verb playbook's run makes (§app.project-runtime/onboard). Release setup and
 deploy setup are never started on their own: `verbs/onboard` naming either opens this chat, and the
 Playbooks dialog and every other list of playbooks leave them out (§app.release/maker,
 §app.project-runtime/deploy-playbook). With none of them
-offered, nothing starts: "No model for the Setup chat: this host offers neither Claude Code Opus 5.5
-nor openai-codex gpt-6-astra. Pick a model to run it with."
+offered, nothing starts: "No model for the Setup chat: this host offers none of Claude Code Opus 5.5,
+openai-codex gpt-6.3-astra or gpt-6-astra. Pick a model to run it with."
 
 **Full coding access, in its own copy.** The chat works in a worktree of its own, on a setup branch
 cut from the target's newest commit, with every coding tool an ordinary project chat has: it reads

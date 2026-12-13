@@ -1,0 +1,207 @@
+{
+  "§app.transport/agent": {
+    "by": "the user (Land)",
+    "at": "2026-12-13T16:21:30.972Z",
+    "commit": "ac0486bcac86f331b2e71624162a6e8f84bb7d8e",
+    "recordSha": "3f13cb4d5df8f5398f201c2b1cab4c5e474878f221544226d338c930a03ca384",
+    "wordsSha256": "b3ade5fd70323e97456a93984fa96571ade8ebb56c1515208e90a1979e579f01",
+    "files": [
+      {
+        "path": "server/chat-handle.test.ts",
+        "state": "present",
+        "sha256": "a2e71eb8a1182a33f1a0b665666452f6f4debb5391aab78ce36e6c2611ac9331"
+      },
+      {
+        "path": "server/chat-handle.ts",
+        "state": "present",
+        "sha256": "01008765ab09f4d611e95f9a89aeeac3f5567d9df4110e7e1329f29d02a65443"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "b3454d8eeaae80a91e5a65d22749dcf5d467985a595b664363fdb4a4e64c00ce"
+      },
+      {
+        "path": "server/project-services/store.ts",
+        "state": "present",
+        "sha256": "a75fbdd0dd5014d96e8029a1210d42afcffa6a0ba1b3e7a45ca201c867f86521"
+      },
+      {
+        "path": "server/transcript.ts",
+        "state": "present",
+        "sha256": "2de7c93ff0ce34162776d1bc758c2dc0cd94a8b29727342189900b1c66af0dc1"
+      },
+      {
+        "path": "server/transport/agent-asks.test.ts",
+        "state": "present",
+        "sha256": "99d21192e7dd0e36a74c0027dead9ad2d96a45cc426b3b9a634ba8d3d5d58feb"
+      },
+      {
+        "path": "server/transport/agent-asks.ts",
+        "state": "present",
+        "sha256": "b8ce9f99f58bac2e03ab69d244f06a2afcf2be05ce9ed5afb1c8a248b84085cd"
+      },
+      {
+        "path": "server/transport/agent-modes.test.ts",
+        "state": "present",
+        "sha256": "03c1442870b17c8164824ad7000f9db81fe0bb95bf91b5a09b18e11224f60f10"
+      },
+      {
+        "path": "server/transport/agent-prompt.ts",
+        "state": "present",
+        "sha256": "7f2df6dd8a4f1d8bc284da0cb3366fd16a4aa6ac156639134edd73a433b17bc6"
+      },
+      {
+        "path": "server/transport/agent-scope.ts",
+        "state": "present",
+        "sha256": "665e318258017637b20b4183a48d845a1af10ed33350cc7828671c0eec058fb9"
+      },
+      {
+        "path": "server/transport/agent-tool.ts",
+        "state": "present",
+        "sha256": "f0272f0896efe181a17216ac1966faf6cefc49c40abf0d499f1bef06305f8f48"
+      },
+      {
+        "path": "server/transport/agent-wire.ts",
+        "state": "present",
+        "sha256": "95f2fedcb486930a6b5580889e917cf69922496769f032066427bf2d0da15c43"
+      },
+      {
+        "path": "server/transport/agent.test.ts",
+        "state": "present",
+        "sha256": "693ee276dbd40cf61175c594a2c6dea6d3d62455925248c80c3764f938d76d5c"
+      },
+      {
+        "path": "server/transport/agent.ts",
+        "state": "present",
+        "sha256": "3890b82bb67aec78a07addbd1421b33b7de7ef0a9e3cabb1246f8bd9866c49aa"
+      },
+      {
+        "path": "server/transport/arrival-agent.test.ts",
+        "state": "present",
+        "sha256": "9caf95615d7a226b942e507ff254b44afe8cf1de4d07c0fabe7e65daa483722b"
+      },
+      {
+        "path": "server/transport/arrival-copy.test.ts",
+        "state": "present",
+        "sha256": "2814a18fce6d2799a161bd6e93efb8355e6b3853ae531e764beceba21c984c37"
+      },
+      {
+        "path": "server/transport/arrival-copy.ts",
+        "state": "present",
+        "sha256": "c68f3d381c148f9189b88062661a0dcdcad10ca72183d323fa90fbe2befb018d"
+      },
+      {
+        "path": "server/transport/caches-stay.test.ts",
+        "state": "present",
+        "sha256": "bab7e2ed5ce31c55ce9fd8f50873d4ce89389d36c684521bb1f8ecd4ffb02bd3"
+      },
+      {
+        "path": "server/transport/destination.ts",
+        "state": "present",
+        "sha256": "3b21875f2c70139095d513146e22e22b7dcaca0db033016742f0e3ec48292de8"
+      },
+      {
+        "path": "server/transport/hooks.ts",
+        "state": "present",
+        "sha256": "6815f98972b2c098f49434a7e1be6a5cebccb18c9bfbe89989f1cb03f037b464"
+      },
+      {
+        "path": "server/transport/outside-file.test.ts",
+        "state": "present",
+        "sha256": "bd86b3b9babb0e5e9c5176355db34f343509547e454bbf75ca1fe732db49d0dc"
+      },
+      {
+        "path": "server/transport/outside-file.ts",
+        "state": "present",
+        "sha256": "54c256b127bc1495ff40eacbb6d4ff5bb6e591a58de0a1aea63bd24157461f86"
+      },
+      {
+        "path": "server/transport/project-carry.test.ts",
+        "state": "present",
+        "sha256": "c6930081e8f7822dd68134baa3c7060d4a5e6824abb694a31fbbdd45fd0988e8"
+      },
+      {
+        "path": "server/transport/project-carry.ts",
+        "state": "present",
+        "sha256": "e5cb97a8059c5e3681b10b6a4cc5ff497b1ffe31dced8a580ff9bec4c5825b18"
+      },
+      {
+        "path": "server/transport/routes.ts",
+        "state": "present",
+        "sha256": "797b4f241069c0cd6e9f8dacdde8386399a0fbc5095446772efcdc375c6736c5"
+      },
+      {
+        "path": "server/transport/source.ts",
+        "state": "present",
+        "sha256": "4ab4b547b5bc7f4adb4e57140ce0bdfe9cdb668b7dd0ab57dc38e7fc7f3b5776"
+      },
+      {
+        "path": "server/transport/store.ts",
+        "state": "present",
+        "sha256": "1971d33bcdf42d30d14bf5e613c6d2c233d3be1c5de5adc90d7b7e33d559012b"
+      },
+      {
+        "path": "server/transport/wire.ts",
+        "state": "present",
+        "sha256": "7c45fef46a011f58ba512e29c429db82a91ec7a9cfa9024c47487c53bbc17771"
+      },
+      {
+        "path": "shared/commands/transport.ts",
+        "state": "present",
+        "sha256": "e382213d9b71933f6ce931404ba55b0f960429f200ddabc4a398421916a4e509"
+      },
+      {
+        "path": "shared/transport-agent-card.ts",
+        "state": "present",
+        "sha256": "4a2b2016f65ccd8d2cd445ea4fdc0e3e3f88f832950ffdbad34df402335bb6fa"
+      },
+      {
+        "path": "src/components/BuiltinKinds.tsx",
+        "state": "present",
+        "sha256": "a096b5e3c445015e901c70ea300cecf6af79bb607f3ec065f05218617ee4e240"
+      },
+      {
+        "path": "src/components/TransportAgentCard.css",
+        "state": "present",
+        "sha256": "5274520b002fbd0a4a4d36829acc8283684e604ef5c9c3960adc5071b11765a8"
+      },
+      {
+        "path": "src/components/TransportAgentCard.tsx",
+        "state": "present",
+        "sha256": "9cc968b9acb2f22276b756876444f9555c4269f0bcab131aa98c2b621ac15f68"
+      },
+      {
+        "path": "src/components/TransportDialog.tsx",
+        "state": "present",
+        "sha256": "5324c8f153f854d988b212d877a7bdf619ce34354a7dc4261053b65693032659"
+      },
+      {
+        "path": "src/components/TransportHelpers.tsx",
+        "state": "present",
+        "sha256": "1ddd81cd1d4261a438959200f588d1416fc828a151ff492247887b30fdc9288a"
+      },
+      {
+        "path": "src/lib/transcript-kinds.ts",
+        "state": "present",
+        "sha256": "d1b0ff188ef021c2d81eeed21e46bf7ab61b597076fa40c7d9d46280c7ed7f92"
+      },
+      {
+        "path": "src/lib/transport-api.ts",
+        "state": "present",
+        "sha256": "068c8e181413d7957eabe35feb99010f34f49363c24dcab98153818dfb764026"
+      },
+      {
+        "path": "src/lib/transport-card-actions.test.ts",
+        "state": "present",
+        "sha256": "0395fbe7e9d5bc57122fdef7858ae72f6628cbc736b06188b72f140a4fe96763"
+      },
+      {
+        "path": "src/lib/transport-card-actions.ts",
+        "state": "present",
+        "sha256": "adc425c79ffa9beb0d4dd95f5d211f1410e8e72597f72c52ec623c09a3b7794d"
+      }
+    ],
+    "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
+  }
+}

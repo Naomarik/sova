@@ -208,6 +208,8 @@ export interface RouterDeps {
   slowStartMs?: number;
   /** Tests only: how long a chat may keep refusing a reconnect for holding this server's previous link (90 s). */
   busyRefusedMs?: number;
+  /** Tests only: how long a dropped link is dialed again while its chat's process is up, before the chat stopped answering (30 s). */
+  relinkForMs?: number;
   /** Each chat process's key (§app.command-audit/keys); default the server's own. */
   callerKeys?: CallerKeys;
   /** The agents' CPU (a starting unit's head start); default the server's agentCpu(). */
@@ -259,6 +261,7 @@ export class ChatHostRouter {
   private readonly openWaitMs: number;
   private readonly slowStartMs: number;
   private readonly busyRefusedMs: number;
+  private readonly relinkForMs: number;
   private readonly callerKeys: CallerKeys;
   /** Unused code generations collected (after the take-back, hourly, after a run of reloads). */
   private gc: { collect: () => Promise<void>; stop: () => void } | null = null;
@@ -277,6 +280,7 @@ export class ChatHostRouter {
     this.openWaitMs = deps.openWaitMs ?? OPEN_WAIT_MS;
     this.slowStartMs = deps.slowStartMs ?? SLOW_START_MS;
     this.busyRefusedMs = deps.busyRefusedMs ?? BUSY_REFUSED_MS;
+    this.relinkForMs = deps.relinkForMs ?? 30_000;
     this.resumeCrashed = deps.resumeCrashed ?? resumeCrashedChat;
     this.callerKeys = deps.callerKeys ?? serverCallerKeys;
     this.cpu = deps.cpu ?? agentCpu();
@@ -565,7 +569,7 @@ export class ChatHostRouter {
     } else this.busyRefused.delete(h);
     // A link that keeps ending at once never spins connect → repoint → end.
     if (Date.now() - (this.relinkedAt.get(h) ?? 0) < 1_000) await new Promise((r) => setTimeout(r, 1_000));
-    const until = Date.now() + 30_000;
+    const until = Date.now() + this.relinkForMs;
     while (Date.now() < until && this.remotes.get(h.path) === h) {
       // A check that can't be read (the driver failing) says nothing either way: dialed again, as for a chat still up.
       const state = await sup.check(id).catch(() => null);

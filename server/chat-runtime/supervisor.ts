@@ -639,7 +639,9 @@ export class ChatSupervisor {
     const t = this.chats.get(chatId);
     if (!t) return "its process ended before it answered";
     const st = await this.deps.driver.status(t.rec.unit);
-    if (!isGone(st)) return null;
+    // Its own process still running is not gone, whatever the status said (the second look, as check's): a start
+    // that was handed that process never fails, nor stops it, on one status read that said gone.
+    if (!isGone(st) || this.ownProcessRuns(t.rec)) return null;
     const how = st.exit !== undefined && st.exit !== null ? ` (exit ${st.exit})` : st.signal ? ` (${st.signal})` : "";
     return `its process ended before it answered${how}`;
   }

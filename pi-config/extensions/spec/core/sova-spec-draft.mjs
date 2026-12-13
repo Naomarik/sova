@@ -6,6 +6,7 @@
 //   check NAME [--base REV]                              the sibling core's `check` over the draft graph, plus drift checks
 //   evidence NAME --id §x... --by WHO --verification TEXT (--commit REV | --snapshot | --doc-only)
 //            [--path P]... [--log FILE] [--write]        record implementation + verification evidence
+//   decision NAME --id §x (--decision JSON | --from-align JSON) [--write]
 //   agree NAME --id §x... --by WHO --verification TEXT [--at ISO] [--write]
 //                                                        stamp agreed {by, at}; with no code, doc-only evidence + a clean promote
 //   promote NAME (--id §x... | --all) [--meta KEY]... [--file PATH]... [--plan SHA] [--write]
@@ -37,14 +38,15 @@
 import { open, lstat, mkdir, writeFile, rename, link, unlink, rm, readdir, rmdir, mkdtemp } from "node:fs/promises";
 import { constants } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { resolve, join, dirname, posix, relative, isAbsolute, basename } from "node:path";
 import { realpathSync, existsSync, mkdtempSync, writeFileSync, rmSync, readdirSync, readFileSync, openSync, readSync, closeSync } from "node:fs";
 import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createInspection, declarationSpans } from "./sova-spec.mjs";
 import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
-import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonRecord, dirKindsOf } from "./layout.mjs";
+import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, dirKindsOf } from "./layout.mjs";
+import { decisionsProblem } from "./fields.mjs";
 import { checkFileOf, groupChecks, mergeCheckFile, readCheckFile, writeCheckFile } from "./checks.mjs";
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), "sova-spec.mjs");
@@ -82,6 +84,7 @@ const uniqSorted = (a) => [...new Set(a)].sort();
 const FLAGS = { new: ["purpose", "write", "all"], status: [], diff: ["against"], check: ["base", "all"],
   evidence: ["id", "by", "verification", "commit", "snapshot", "doc-only", "note", "path", "log", "write"],
   land: ["commit", "by", "verification", "draft", "write"], refresh: ["write"],
+  decision: ["id", "decision", "from-align", "write"],
   agree: ["id", "by", "verification", "at", "source", "write"],
   promote: ["id", "all", "meta", "file", "plan", "write", "own-base", "days"], recover: ["write"],
   drafts: ["days", "worktrees"], prune: ["approved", "official", "from", "write"], "merge-manifest": ["base", "ours", "theirs", "write"],
@@ -94,7 +97,8 @@ function parseArgs(argv) {
     if (!a.startsWith("--")) { o.pos.push(a); continue; }
     const k = a.slice(2);
     if (BOOL.has(k)) { o[k] = true; o.seen.add(k); continue; }
-    if (!["root", "purpose", "against", "by", "verification", "at", "source", "commit", "log", "plan", "base", "ours", "theirs", "days", "approved", "from", "draft", ...MULTI].includes(k)) throw new Fail(2, "usage", `unknown flag ${a}`);
+    if (["decision", "from-align"].includes(k) && o.seen.has(k)) throw new Fail(2, "usage", `pass ${a} only once`);
+    if (!["root", "decision", "from-align", "purpose", "against", "by", "verification", "at", "source", "commit", "log", "plan", "base", "ours", "theirs", "days", "approved", "from", "draft", ...MULTI].includes(k)) throw new Fail(2, "usage", `unknown flag ${a}`);
     if (i + 1 >= argv.length) throw new Fail(2, "usage", `${a} needs a value`);
     if (MULTI.has(k)) o[k].push(argv[++i]); else o[k] = argv[++i];
     if (k === "draft") o.draftList.push(o.draft);
@@ -156,6 +160,8 @@ function parseArgs(argv) {
     if (o.commit !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._/~^@{}-]{0,199}$/.test(o.commit)) throw new Fail(2, "usage", "--commit is not a plain revision name");
     if (o["doc-only"] && o.path.length) throw new Fail(2, "usage", "--doc-only takes no --path");
   }
+  if (cmd === "decision" && (o.id.length !== 1 || o.seen.has("decision") === o.seen.has("from-align")))
+    throw new Fail(2, "usage", "decision needs one --id and exactly one of --decision JSON or --from-align JSON");
   if (cmd === "agree") {
     if (!o.id.length) throw new Fail(2, "usage", "agree needs at least one --id");
     text("by", 128); text("verification", 8000);
@@ -174,6 +180,7 @@ function parseArgs(argv) {
 const USAGE = "usage: sova-spec-draft <new NAME [--purpose T] | status NAME | diff NAME [--against base|current] | check NAME | " +
   "evidence NAME --id §x --by WHO --verification T (--commit REV|--snapshot|--doc-only|--note) [--path P] [--log FILE] | " +
   "land --commit REV --by WHO --verification T [--draft NAME]... | refresh NAME | " +
+  "decision NAME --id §x (--decision JSON|--from-align JSON) | " +
   "agree NAME --id §x --by WHO --verification T [--source REF] [--at ISO] | " +
   "promote NAME (--id §x|--all) [--meta K] [--file P] [--plan SHA] [--own-base REV]... [--days N] | check NAME [--base REV] | recover | " +
   "drafts [--days N] [--worktrees] | prune (--approved FILE | --official [--from DIR]) | " +
@@ -749,6 +756,7 @@ function agreedProblem(rec) {
 // reader is handed, not what the code does: doc-only too. Anything else changed on it as well is bundled.
 // Judged by both kinds: a behavior or surface the draft turns into a note or section is not thereby doc-only.
 function docOnlyRefusal(c) {
+  if (c.decisionsOnly) return null;
   if (c.baseKind && !DOC_ONLY_KINDS.has(c.baseKind) && DOC_ONLY_KINDS.has(c.kind))
     return `kind changed from ${c.baseKind} to ${c.kind}: doc-only is judged by the kind current has too`;
   if (DOC_ONLY_KINDS.has(c.kind)) return null;
@@ -878,6 +886,7 @@ async function analyze(root, name, readPolicy) {
   const touch = (id) => changed.get(id) ?? changed.set(id, { id, record: false, text: false, files: [] }).get(id);
   for (const r of records) if (r.merge !== "unchanged") touch(r.id).record = true;
   for (const f of files) for (const id of f.ids) { const t = touch(id); t.files.push(f.path); if (bc.decls.get(id)?.textSha256 !== pc.decls.get(id)?.textSha256) t.text = true; }
+  let currentGraph = cc;
   for (const c of changed.values()) {
     const rec = recOf(prop, c.id) ?? recOf(base, c.id);
     c.kind = rec?.kind ?? null; c.baseKind = recOf(base, c.id)?.kind ?? null;
@@ -886,6 +895,13 @@ async function analyze(root, name, readPolicy) {
     c.code = uniqSorted((rec?.code ?? []).filter((p) => typeof p === "string"));
     c.agreed = rec?.agreed; c.agreedProblem = agreedProblem(rec); c.evidenceLabel = rec?.evidence;
     c.fieldChange = fieldChangeOf(c, recOf(base, c.id), recOf(prop, c.id));
+    // A kept draft can have landed before. Compare against what the promotion will replace, not
+    // just the original base: an already-landed wording isn't a new behavior change this time.
+    const before = recOf(cur, c.id), after = recOf(prop, c.id);
+    if (before && after && canon(before.decisions) !== canon(after.decisions) && canonBehavior(before) === canonBehavior(after)) {
+      if (c.text) currentGraph ??= await declsOf(root, SPEC, readPolicy);
+      c.decisionsOnly = !c.text || currentGraph.decls.get(c.id)?.textSha256 === c.binding.textSha256;
+    }
   }
   return { ...draft, prop, cur, pc, bc, files, records, meta, changed };
 }
@@ -1353,6 +1369,56 @@ async function cmdEvidence(root, o) {
   });
 }
 
+// A decision attaches to one existing, unambiguous draft record, never a nearby declaration or an
+// alias. An align export reuses the answer's identity and facts verbatim, and is safe to retry.
+async function cmdDecision(root, o) {
+  const id = o.id[0], align = o.seen.has("from-align");
+  const refuse = (why) => { throw new Fail(1, "decision-unlinked", `${id}: decision unlinked: ${why}; nothing recorded`); };
+  let data;
+  try { data = JSON.parse(align ? o["from-align"] : o.decision); }
+  catch { throw new Fail(2, "usage", "decision needs valid JSON"); }
+  if (!obj(data)) refuse("expected a JSON object");
+  let entry;
+  if (align) {
+    if (!obj(data.decision) || Object.keys(data).some((k) => k !== "decision" && k !== "spec")) refuse("expected only spec and decision");
+    const { target, ...facts } = data.decision;
+    if (!data.spec || !target) refuse("missing question spec or decision target");
+    if (data.spec !== id || target !== id) refuse(`question spec ${JSON.stringify(data.spec)} and decision target ${JSON.stringify(target)} must both equal --id`);
+    if (!facts.ask) refuse("the alignment decision needs its ask");
+    entry = facts;
+  } else {
+    if ("id" in data) refuse("a direct decision gets a new id");
+    entry = { id: `dec_${randomUUID()}`, at: new Date().toISOString(), ...data };
+  }
+  if (entry.basis === undefined) entry.basis = "unknown";
+  const run = async () => {
+    if (o.write) await refusePending(root);
+    const { rel } = await loadDraft(root, o.name);
+    const prop = await readTree(root, `${rel}/spec`, false);
+    const pc = await declsOf(root, `${rel}/spec`);
+    const rec = recOf(prop, id);
+    if (pc.exit === 2) refuse(`ambiguous or invalid proposed spec (${pc.findings.find((f) => f.severity === "error")?.code ?? "check failed"})`);
+    if (!rec || !pc.decls.has(id)) refuse("no matching record and declaration in the proposed spec");
+    if (!AGREED_KINDS.has(rec.kind)) refuse("target is not a behavior or surface");
+    const existing = rec.decisions?.find((d) => d.id === entry.id);
+    if (existing && (!align || canon(existing) !== canon(entry))) refuse("decision id already recorded with different facts");
+    const out = { name: o.name, id, decision: entry, exit: 0, written: false };
+    if (existing) return { ...out, unchanged: true };
+    for (const r of Object.values(prop.manifest.claims)) {
+      if (r.decisions?.some((d) => d.id === entry.id)) refuse("decision id already belongs to another record");
+    }
+    const updated = { ...rec, decisions: [...(rec.decisions ?? []), entry] };
+    const problem = decisionsProblem(updated);
+    if (problem) refuse(problem);
+    if (o.write) {
+      prop.manifest.claims[id] = updated;
+      await writeTreeFiles(root, `${rel}/spec`, prop, recordWrites(prop.layout, prop.manifest, prop));
+    }
+    return { ...out, written: o.write === true };
+  };
+  return o.write ? withLock(root, run) : run();
+}
+
 // The Agree step in one call: stamp who agreed, and when, on draft records (creating the record of a declaration
 // that has prose but none), and record doc-only evidence for those that map no code. It promotes nothing: the
 // records become official when their branch lands (`land`), the doc-only evidence's verification counting as the
@@ -1492,6 +1558,9 @@ async function plan(root, o) {
     if (auth === undefined && o.landing && a.changed.get(id).text) { o.landing.accepted.add(id); Object.assign(recOf(a.prop, id), { authority: "accepted" }); }
     else if (auth === "candidate") refuse("candidate-label", `${id} is still labelled authority "candidate" in the draft; a promoted record is current, so relabel it ("accepted" once the user adopted it) before recording evidence`);
     else if (auth !== "accepted" && auth !== "migrated") refuse("authority-missing", `${id} declares no authority label; set "authority": "accepted" (or keep "migrated" for ported text) in the draft record before recording evidence`);
+    const prior = recOf(a.cur, id)?.decisions, proposed = recOf(a.prop, id)?.decisions;
+    if (Array.isArray(prior) && prior.some((entry, i) => entry.id !== proposed?.[i]?.id))
+      refuse("decision-rewritten", `${id}: keep earlier decisions in order; append replacements with supersedes`);
     const bad = agreedProblem(recOf(a.prop, id));
     if (bad) refuse("agreed-invalid", `${id}: ${bad}`);
     // `agreed` names who decided: the build and a rewording keep it; a new agreement replaces it only with reworded prose.
@@ -1730,7 +1799,7 @@ async function writeLandingChecks(root, { commit, by, at, wanted }) {
   for (const w of wanted) {
     const rec = recOf(t, w.id), words = decls.get(w.id)?.textSha256;
     if (!rec || !words) continue;
-    entries.push({ id: w.id, dirKinds, check: { by, at, commit, recordSha: sha(canonRecord(rec)), wordsSha256: words, files: w.files, note: w.note } });
+    entries.push({ id: w.id, dirKinds, check: { by, at, commit, recordSha: sha(canonBehavior(rec)), wordsSha256: words, files: w.files, note: w.note } });
   }
   const written = [];
   for (const [rel, updates] of groupChecks(entries)) {
@@ -1826,7 +1895,7 @@ async function cmdLand(root, o) {
       }
       // The kept check keeps each code file's state at the commit, whether the evidence is commit or doc-only
       // (§tools.spec/kept-check). A deleted promise gets none: there is nothing left to read it against.
-      if (!c.deleted) checksWanted.push({ id, note: String(e.verification),
+      if (!c.deleted && !c.decisionsOnly) checksWanted.push({ id, note: String(e.verification),
         files: (docOnly ? c.code.map((p) => ({ path: p, ...blobAt(root, g, commit, p) })) : inputs).map((f) => ({ path: f.path, state: f.state, ...(f.sha256 ? { sha256: f.sha256 } : {}), ...(f.oid ? { oid: f.oid } : {}) })) });
       entries.push({ recordedAt: at, by: o.by, verification: `${o.verification} | the chat's note (${e.by}, ${e.recordedAt}): ${e.verification}`.slice(0, 8000), mode: docOnly ? "doc-only" : "commit",
         ids: [{ id, kind: c.kind, deleted: c.deleted, ...c.binding }], ...(docOnly ? {} : { commit }), inputs, landing: true });
@@ -2754,6 +2823,7 @@ function human(out) {
   }
   if (out.command === "evidence" && out.ids) L.push(`evidence ${out.mode}${out.commit ? ` ${out.commit}` : ""} for ${out.ids.map((i) => i.id).join(", ")} ${out.written ? "(recorded)" : "(preview; nothing written — pass --write)"}`,
     ...out.inputs.map((i) => `  ${i.path} ${i.state}${i.sha256 ? ` ${i.sha256.slice(0, 12)}` : ""}`));
+  if (out.command === "decision" && out.decision) L.push(`${out.id}: ${out.decision.id} ${out.unchanged ? "already recorded" : out.written ? "recorded" : "preview; nothing written — pass --write"}`);
   if (out.command === "agree" && out.ids) {
     L.push(`agree ${out.name}: ${out.written ? "stamped in the draft" : "preview; nothing written — pass --write"}`,
       ...out.ids.map((i) => `  ${i.id} agreed by ${i.agreed.by} at ${i.agreed.at}${i.agreed.source ? `, source ${i.agreed.source}` : ""}${i.created ? " (record created)" : ""}${i.stamped ? "" : " (already so)"}; ${i.docOnly ? "doc-only" : "maps code: stamped only"}`));
@@ -2817,7 +2887,7 @@ async function evaluate(argv, readPolicy) {
     // A kept draft (set aside at Land: untracked, its own `.gitignore` of `*`) the chat put back in Git (`git add -f`):
     // the ignore file goes at the draft's next write, so its new files show to Git; the next Land sets it aside again.
     const unkept = o.write && o.name && ["evidence", "agree", "promote", "refresh"].includes(o.cmd) && (await unkeepTracked(root, o.name));
-    const cmds = { new: cmdNew, status: cmdStatus, diff: cmdDiff, check: cmdCheck, evidence: cmdEvidence, agree: cmdAgree, promote: cmdPromote, land: cmdLand, refresh: cmdRefresh, recover: cmdRecover, drafts: cmdDrafts, prune: cmdPrune, "merge-manifest": cmdMergeManifest, "merge-claims": cmdMergeClaims, migrate: cmdMigrate };
+    const cmds = { new: cmdNew, status: cmdStatus, diff: cmdDiff, check: cmdCheck, evidence: cmdEvidence, decision: cmdDecision, agree: cmdAgree, promote: cmdPromote, land: cmdLand, refresh: cmdRefresh, recover: cmdRecover, drafts: cmdDrafts, prune: cmdPrune, "merge-manifest": cmdMergeManifest, "merge-claims": cmdMergeClaims, migrate: cmdMigrate };
     out = { ...out, ...(await cmds[o.cmd](root, o)) };
     if (unkept) out.findings = [...(out.findings ?? []), { severity: "note", code: "kept-draft-tracked", message: `draft ${o.name} is in Git again, so its keep-local ${DRAFTS}/${o.name}/.gitignore was removed: its new files show to Git; the next Land sets it aside again` }];
   } catch (e) {

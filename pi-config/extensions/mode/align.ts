@@ -10,6 +10,8 @@
  * the tool's input errors throw AlignError with a sentence the model can act on.
  */
 
+import { randomUUID } from "node:crypto";
+
 /** The tool's name, in the loadout and on every tool result. */
 export const ALIGN_TOOL = "align";
 /** customType of an older session's alignment entry (a parsed markdown block, before the tool). Read-only. */
@@ -49,11 +51,30 @@ export interface AlignRecommendation {
 	why: string;
 }
 
-export interface AlignDecision {
+export const DECISION_BASES = ["stated", "accepted-recommendation", "automatic", "unknown"] as const;
+export type DecisionBasis = (typeof DECISION_BASES)[number];
+
+export interface RecordedDecision {
+	id: string;
 	text: string;
-	by: "user" | "accepted-recommendation";
-	/** ISO timestamp. */
+	ask: string;
+	chosenOption?: string;
+	basis: DecisionBasis;
+	rule?: string;
+	by?: string;
+	recordedBy: string;
 	at: string;
+	reason?: string;
+	supersedes?: string;
+	target?: string;
+}
+
+/** The old `by` was a basis, not a name. Keep those snapshots exactly as written. */
+export type AlignDecision = RecordedDecision | { id?: never; text: string; by: "user" | "accepted-recommendation"; at: string };
+
+export function basisOfDecision(d: AlignDecision): DecisionBasis {
+	if (d.id === undefined) return d.by === "user" ? "stated" : "accepted-recommendation";
+	return d.basis ?? "unknown";
 }
 
 export interface AlignQuestion {
@@ -63,7 +84,10 @@ export interface AlignQuestion {
 	context?: string;
 	options?: AlignOption[];
 	recommendation: AlignRecommendation;
+	spec?: string;
 	decision?: AlignDecision;
+	/** Oldest first. Reopening or dropping retires the current decision, not its record. */
+	decisionHistory?: RecordedDecision[];
 	dropped?: { why: string; at: string };
 	/** A drawing on the card (§chat.alignment/visuals), only in a session started with Visuals on. */
 	visual?: AlignVisual;
@@ -366,6 +390,7 @@ function recommendation(value: unknown, where: string): AlignRecommendation {
 /** A question as a create or add supplies it: no id, no decision. */
 export interface AlignQuestionInput {
 	topic: string;
+	spec?: string;
 	ask: string;
 	context?: string;
 	options?: AlignOption[];
@@ -391,14 +416,15 @@ function linkList(value: unknown, where: string, kind: "f" | "a"): string[] {
 }
 
 export function questionInput(value: unknown, where: string, visuals = false): AlignQuestionInput {
-	need(isRecord(value), `${where} must be an object {topic, ask, context?, options?, recommendation, basedOn?, shapes?${visuals ? ", visual?" : ""}}`);
+	need(isRecord(value), `${where} must be an object {topic, ask, context?, options?, recommendation, basedOn?, shapes?, spec?${visuals ? ", visual?" : ""}}`);
 	const v = value as Record<string, unknown>;
-	onlyKeys(v, ["topic", "ask", "context", "options", "recommendation", "basedOn", "shapes", ...(visuals ? ["visual"] : [])], where);
+	onlyKeys(v, ["topic", "ask", "context", "options", "recommendation", "basedOn", "shapes", "spec", ...(visuals ? ["visual"] : [])], where);
 	const q: AlignQuestionInput = {
 		topic: text(v.topic, `${where}.topic`),
 		ask: text(v.ask, `${where}.ask`),
 		recommendation: recommendation(v.recommendation, `${where}.recommendation`),
 	};
+	if (v.spec !== undefined) q.spec = text(v.spec, `${where}.spec`);
 	if (v.context !== undefined) q.context = text(v.context, `${where}.context`);
 	if (v.options !== undefined) {
 		const options = list(v.options, `${where}.options`, option);
@@ -489,7 +515,7 @@ export function parseDocInput(value: unknown, where: string, visuals = false): A
  */
 export function alignFileSchema(visuals = false): string {
 	const visual = visuals ? `, "visual"?: {"kind": string, "source": string}` : "";
-	return `{"title": string, "summary": string (one line), "findings"?: [string], "approach"?: [string; say which steps can run at the same time], "rejected"?: [{"option": string, "why": string}], "technical"?: [string (a technical note)], "questions"?: [{"topic": string, "ask": string, "context"?: string, "options"?: [{"label": string, "tradeoff": string}], "recommendation": {"choice": string, "why": string}, "basedOn"?: [string (the findings it rests on: "f1" is the first finding above)], "shapes"?: [string (the approach steps its answer shapes: "a1" is the first step)]${visual}}]${visual}}`;
+	return `{"title": string, "summary": string (one line), "findings"?: [string], "approach"?: [string; say which steps can run at the same time], "rejected"?: [{"option": string, "why": string}], "technical"?: [string (a technical note)], "questions"?: [{"topic": string, "ask": string, "context"?: string, "options"?: [{"label": string, "tradeoff": string}], "recommendation": {"choice": string, "why": string}, "basedOn"?: [string (the findings it rests on: "f1" is the first finding above)], "shapes"?: [string (the approach steps its answer shapes: "a1" is the first step)], "spec"?: string (the promise's §id)${visual}}]${visual}}`;
 }
 export const ALIGN_FILE_SCHEMA = alignFileSchema();
 
@@ -548,11 +574,11 @@ export const ALIGN_OP_FIELDS: Record<AlignOpName, { required: readonly string[];
 	import: { required: ["path"], optional: [] },
 	add: { required: [], optional: ["findings", "approach", "rejected", "technical", "questions"], atLeast: 1 },
 	edit: { required: ["id", "text"], optional: [] },
-	edit_question: { required: ["q"], optional: ["topic", "ask", "context", "options", "recommendation", "basedOn", "shapes"], atLeast: 1 },
+	edit_question: { required: ["q"], optional: ["topic", "ask", "context", "options", "recommendation", "basedOn", "shapes", "spec"], atLeast: 1 },
 	edit_rejected: { required: ["id"], optional: ["option", "why"], atLeast: 1 },
 	edit_doc: { required: [], optional: ["title", "summary"], atLeast: 1 },
 	remove: { required: ["ids"], optional: [] },
-	decide: { required: ["q", "decision"], optional: [] },
+	decide: { required: ["q", "decision"], optional: ["by", "reason", "basis", "rule"] },
 	accept: { required: ["qs"], optional: [] },
 	accept_all: { required: [], optional: [] },
 	reopen: { required: ["q"], optional: [] },
@@ -654,6 +680,8 @@ export const workerLine = (w: AlignWorker): string => `${w.backend} · ${w.model
 
 export interface AlignOutcome {
 	details: AlignDetails;
+	/** An explicit go-ahead, not a late review's automatic return to implementing. */
+	goAhead?: boolean;
 	/** The tool result's text: the compact echo, plus markdown for `get`. */
 	text: string;
 }
@@ -946,7 +974,16 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 			case "decide": {
 				const q = findQuestion(d, questionIdOf(o.q, `${where}: q`), where);
 				need(!q.dropped, `${where}: ${q.id} is dropped; reopen it first`);
-				q.decision = { text: oneLine(text(o.decision, `${where}: decision`)), by: "user", at: env.now };
+				const basis = o.basis === undefined ? "stated" : o.basis;
+				need(isBasis(basis), `${where}: basis must be ${DECISION_BASES.join(", ")}`);
+				need(basis !== "automatic" || nonEmpty(o.rule), `${where}: automatic needs the rule that made this decision`);
+				need(basis === "automatic" || o.rule === undefined, `${where}: rule is only for an automatic decision`);
+				recordDecision(q, oneLine(text(o.decision, `${where}: decision`)), env.now, where, {
+					basis,
+					...(o.rule !== undefined ? { rule: text(o.rule, `${where}: rule`) } : {}),
+					...(o.by !== undefined ? { by: text(o.by, `${where}: by`) } : {}),
+					...(o.reason !== undefined ? { reason: text(o.reason, `${where}: reason`) } : {}),
+				});
 				changes.push({ kind: "decided", q: q.id });
 				break;
 			}
@@ -966,15 +1003,14 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 				// replace the user's own answer with the recommendation, silently.
 				const dup = targets.find((q, i) => targets.indexOf(q) !== i);
 				need(dup === undefined, `${where}: ${dup?.id} is named twice`);
-				for (const q of targets) need(!q.decision, `${where}: ${q.id} is already decided ("${q.decision?.text}"); reopen it first to replace that`);
-				for (const q of targets) q.decision = { text: q.recommendation.choice, by: "accepted-recommendation", at: env.now };
+				for (const q of targets) recordDecision(q, q.recommendation.choice, env.now, where, { basis: "accepted-recommendation" });
 				changes.push({ kind: "accepted", qs: targets.map((q) => q.id) });
 				break;
 			}
 			case "reopen": {
 				const q = findQuestion(d, questionIdOf(o.q, `${where}: q`), where);
 				need(q.decision !== undefined || q.dropped !== undefined, `${where}: ${q.id} is already open`);
-				delete q.decision;
+				retireDecision(q);
 				delete q.dropped;
 				changes.push({ kind: "reopened", q: q.id });
 				break;
@@ -983,7 +1019,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 				const q = findQuestion(d, questionIdOf(o.q, `${where}: q`), where);
 				const reason = oneLine(text(o.reason, `${where}: reason`));
 				need(!q.dropped, `${where}: ${q.id} is already dropped`);
-				delete q.decision;
+				retireDecision(q);
 				q.dropped = { why: reason, at: env.now };
 				changes.push({ kind: "question-dropped", q: q.id });
 				break;
@@ -1060,7 +1096,8 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 	if (!doc) lines.push(...otherDocsLine(after, undefined));
 	const body = gets.length > 0 ? `\n\n${gets.map((doc) => toMarkdown(doc, true)).join("\n\n---\n\n")}` : "";
 	const more = extra.length > 0 ? `\n\n${extra.join("\n\n")}` : "";
-	return { details, text: `${marked}${lines.filter((l) => l !== "").join("\n")}${body}${more}`.trim() };
+	const goAhead = ops.some((o) => o.op === "status" && o.to === "implementing");
+	return { details, ...(goAhead ? { goAhead } : {}), text: `${marked}${lines.filter((l) => l !== "").join("\n")}${body}${more}`.trim() };
 }
 
 function reviewPhaseOf(value: unknown, where: string): AlignReviewPhase {
@@ -1162,11 +1199,12 @@ function editQuestion(d: AlignDocument, o: Record<string, unknown>, where: strin
 	const q = findQuestion(d, questionIdOf(o.q, `${where}: q`), where);
 	if (o.topic !== undefined) q.topic = text(o.topic, `${where}: topic`);
 	if (o.ask !== undefined) q.ask = text(o.ask, `${where}: ask`);
-	if (o.context !== undefined) {
-		// "" clears it.
-		need(typeof o.context === "string", `${where}: context must be a string ("" clears it)`);
-		if ((o.context as string).trim() === "") delete q.context;
-		else q.context = (o.context as string).trim();
+	for (const key of ["context", "spec"] as const) {
+		const value = o[key];
+		if (value === undefined) continue;
+		need(typeof value === "string", `${where}: ${key} must be a string ("" clears it)`);
+		if (value.trim() === "") delete q[key];
+		else q[key] = value.trim();
 	}
 	if (o.options !== undefined) {
 		const options = list(o.options, `${where}: options`, option);
@@ -1214,13 +1252,42 @@ function takesRecommendation(q: AlignQuestion, said: string): boolean {
 	const t = bareLabel(said).replace(/[`"]/g, "").replace(/[.!]+$/, "").trim();
 	if (t === bareLabel(q.recommendation.choice) || /^(?:(?:take|go with) )?(?:your rec|your recommendation|the recommendation)$/.test(t)) return true;
 	const i = recommendedOption(q);
-	if (i === undefined) return false;
+	return i !== undefined && namesOption(q, t, i);
+}
+
+function namesOption(q: AlignQuestion, t: string, i: number): boolean {
 	const label = bareLabel(q.options![i]!.label);
 	const l = optionLetter(i);
 	const n = q.id.slice(1);
 	const letters = [l, `${n}${l}`, `${n} ${l}`, `q${n}${l}`, `q${n} ${l}`, `(${l})`, `option ${l}`];
 	if (t === label || letters.includes(t) || t === `${label} (${l})`) return true;
 	return letters.some((f) => t.length > f.length + label.length && t.startsWith(f) && t.endsWith(label) && /^\s*[—–:).,-]\s*$/.test(t.slice(f.length, t.length - label.length)));
+}
+
+/**
+ * Freeze the answer with the question as it stood then. The option label can resolve a letter,
+ * but neither a matching label nor a matching recommendation says anything about the basis.
+ */
+function recordDecision(q: AlignQuestion, answer: string, at: string, where: string, fields: Pick<RecordedDecision, "basis" | "by" | "reason" | "rule">): void {
+	need(!q.decision, `${where}: ${q.id} is already decided ("${q.decision?.text}"); reopen it first to replace that`);
+	const normalized = bareLabel(answer).replace(/[`\"]/g, "").replace(/[.!]+$/, "").trim();
+	const recommended = recommendedOption(q);
+	const chosenOption = recommended !== undefined && answer === q.recommendation.choice
+		? q.options![recommended]!.label
+		: q.options?.find((_, i) => namesOption(q, normalized, i))?.label;
+	const previous = q.decisionHistory?.at(-1);
+	q.decision = {
+		id: `dec_${randomUUID()}`, text: answer, ask: q.ask,
+		...(chosenOption ? { chosenOption } : {}),
+		...fields, recordedBy: "agent", at,
+		...(previous ? { supersedes: previous.id } : {}),
+		...(q.spec ? { target: q.spec } : {}),
+	};
+}
+
+function retireDecision(q: AlignQuestion): void {
+	if (q.decision?.id !== undefined) (q.decisionHistory ??= []).push(q.decision);
+	delete q.decision;
 }
 
 /**
@@ -1232,7 +1299,7 @@ function decidedOtherLine(doc: AlignDocument, changes: readonly AlignChange[]): 
 	const decided = new Set(changes.flatMap((c) => (c.kind === "decided" ? [c.q] : [])));
 	const named: string[] = [];
 	for (const q of doc.questions) {
-		if (!decided.has(q.id) || q.decision?.by !== "user" || !q.shapes?.length || q.shapes.some((id) => edited.has(id))) continue;
+		if (!decided.has(q.id) || !q.decision || !q.shapes?.length || q.shapes.some((id) => edited.has(id))) continue;
 		if (!takesRecommendation(q, q.decision.text)) named.push(`${q.id} (${q.shapes.join(", ")})`);
 	}
 	return named.length === 0
@@ -1318,7 +1385,29 @@ function normText(v: unknown, prefix: string): AlignText | undefined {
 	return { id: v.id, text: v.text };
 }
 
-function normQuestion(v: unknown): AlignQuestion | undefined {
+const isBasis = (v: unknown): v is DecisionBasis => DECISION_BASES.some((b) => b === v);
+
+/** Reconstruct only the decision fields. A person's name on a new record never supplies its basis. */
+function normDecision(v: unknown): AlignDecision | undefined {
+	if (!isRecord(v) || !nonEmpty(v.text) || !str(v.at)) return undefined;
+	if (v.id === undefined) {
+		if (v.by !== "user" && v.by !== "accepted-recommendation") return undefined;
+		return { text: v.text, by: v.by, at: v.at };
+	}
+	if (!nonEmpty(v.id) || !nonEmpty(v.ask) || !nonEmpty(v.recordedBy)) return undefined;
+	const basis = v.basis === undefined ? "unknown" : v.basis;
+	if (!isBasis(basis) || (basis === "automatic") !== (v.rule !== undefined)) return undefined;
+	const d: RecordedDecision = { id: v.id, text: v.text, ask: v.ask, at: v.at, recordedBy: v.recordedBy, basis };
+	for (const k of ["by", "rule", "reason", "chosenOption", "supersedes", "target"] as const) {
+		const value = v[k];
+		if (value === undefined) continue;
+		if (!nonEmpty(value)) return undefined;
+		d[k] = value;
+	}
+	return d;
+}
+
+function normQuestion(v: unknown, ids: Set<string>): AlignQuestion | undefined {
 	if (!isRecord(v) || !str(v.id) || itemKind(v.id) !== "q" || !nonEmpty(v.topic) || !nonEmpty(v.ask)) return undefined;
 	const r = v.recommendation;
 	if (!isRecord(r) || !nonEmpty(r.choice) || !nonEmpty(r.why)) return undefined;
@@ -1336,10 +1425,28 @@ function normQuestion(v: unknown): AlignQuestion | undefined {
 		}
 		if (options.length > 0) q.options = options;
 	}
+	if (v.spec !== undefined) {
+		if (!nonEmpty(v.spec)) return undefined;
+		q.spec = v.spec;
+	}
+	if (v.decisionHistory !== undefined) {
+		if (!Array.isArray(v.decisionHistory)) return undefined;
+		q.decisionHistory = [];
+		for (const item of v.decisionHistory) {
+			const d = normDecision(item);
+			if (d?.id === undefined || ids.has(d.id) || d.supersedes !== q.decisionHistory.at(-1)?.id) return undefined;
+			ids.add(d.id);
+			q.decisionHistory.push(d);
+		}
+	}
 	if (v.decision !== undefined) {
-		const d = v.decision;
-		if (!isRecord(d) || !nonEmpty(d.text) || (d.by !== "user" && d.by !== "accepted-recommendation") || !str(d.at)) return undefined;
-		q.decision = { text: d.text, by: d.by, at: d.at };
+		const d = normDecision(v.decision);
+		if (!d) return undefined;
+		if (d.id !== undefined) {
+			if (ids.has(d.id) || d.supersedes !== q.decisionHistory?.at(-1)?.id) return undefined;
+			ids.add(d.id);
+		}
+		q.decision = d;
 	}
 	if (v.dropped !== undefined) {
 		const d = v.dropped;
@@ -1436,7 +1543,8 @@ export function normalizeAlignDocument(v: unknown): AlignDocument | undefined {
 		const rejected = normAll(v.rejected, (x) =>
 			isRecord(x) && str(x.id) && itemKind(x.id) === "x" && nonEmpty(x.option) && nonEmpty(x.why) ? { id: x.id, option: x.option, why: x.why } : undefined,
 		);
-		const questions = normAll(v.questions, normQuestion);
+		const decisionIds = new Set<string>();
+		const questions = normAll(v.questions, (q) => normQuestion(q, decisionIds));
 		const technical = v.technical === undefined ? [] : normAll(v.technical, (x) => normText(x, "t"));
 		if (!findings || !approach || !rejected || !questions || !technical) return undefined;
 		if (v.phase !== "open" && v.phase !== "implementing" && v.phase !== "done" && v.phase !== "dropped") return undefined;
@@ -1830,7 +1938,10 @@ export function toMarkdown(doc: AlignDocument, forAgent = false): string {
 			out.push("", `Recommended: ${rec === undefined ? `**${q.recommendation.choice}**` : `${optionLetter(rec)} — **${q.options![rec]!.label}**`} — ${q.recommendation.why}`);
 			const links = [q.basedOn?.length ? `Based on: ${q.basedOn.join(", ")}` : "", q.shapes?.length ? `Shapes: ${q.shapes.join(", ")}` : ""].filter(Boolean);
 			if (links.length > 0) out.push("", links.join(" · "));
-			if (q.decision) out.push("", `Decided: ${q.decision.text} (${q.decision.by === "user" ? "user" : "accepted recommendation"})`);
+			if (q.decision) {
+				const basis = basisOfDecision(q.decision);
+				out.push("", `Decided: ${q.decision.text} (${basis === "stated" ? "user" : basis.replace("-", " ")})`);
+			}
 			if (q.dropped) out.push("", `Dropped: ${q.dropped.why}`);
 		}
 	}

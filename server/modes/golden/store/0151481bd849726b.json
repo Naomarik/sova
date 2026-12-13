@@ -294,7 +294,7 @@
  },
  {
   "name": "align",
-  "description": "@04d6d37a78c31eba",
+  "description": "@db57e6875f86726c",
   "parameters": {
    "type": "object",
    "required": [
@@ -311,7 +311,7 @@
       "required": [
        "op"
       ],
-      "properties": "@a462c86abb2307ae",
+      "properties": "@ca02fbdf119b30e3",
       "additionalProperties": false
      },
      "minItems": 1
@@ -381,192 +381,6 @@
    "required": [
     "kind",
     "source"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "record_tour",
-  "description": "@07f380afe95faf0c",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "op": {
-     "type": "string",
-     "enum": [
-      "look",
-      "dry-run",
-      "record",
-      "status",
-      "cancel",
-      "inspect",
-      "check"
-     ]
-    },
-    "script": {
-     "type": "object"
-    },
-    "tourId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    },
-    "source": {
-     "type": "object"
-    },
-    "sites": {
-     "type": "array",
-     "items": {
-      "type": "string"
-     }
-    },
-    "signIn": {
-     "type": "object"
-    },
-    "signInRoute": {
-     "type": "string"
-    },
-    "pages": {
-     "type": "array",
-     "maxItems": 10,
-     "items": {
-      "type": "object"
-     }
-    },
-    "credentials": {
-     "type": "object"
-    },
-    "dryRunId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    },
-    "jobId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    },
-    "capture": {
-     "type": "string",
-     "maxLength": 124
-    },
-    "verification": {
-     "type": "object",
-     "properties": {
-      "overviewReviewed": {
-       "type": "boolean"
-      },
-      "suspiciousCapturesReviewed": {
-       "type": "array",
-       "maxItems": 672,
-       "items": {
-        "type": "string",
-        "maxLength": 124
-       }
-      },
-      "notes": {
-       "type": "string",
-       "minLength": 1,
-       "maxLength": 2000
-      }
-     },
-     "required": [
-      "overviewReviewed",
-      "suspiciousCapturesReviewed",
-      "notes"
-     ],
-     "additionalProperties": false
-    }
-   },
-   "required": [
-    "op"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "show_tour",
-  "description": "Show one of this chat's checked tour editions (tourId, editionId?), only after record_tour's check; it never records. See vis_guide with kind \"tour\".",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "tourId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    },
-    "editionId": {
-     "type": "string",
-     "minLength": 1,
-     "maxLength": 100
-    }
-   },
-   "required": [
-    "tourId"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "zoom",
-  "description": "@9fb1f34e406e16f8",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "id": {
-     "type": "integer",
-     "minimum": 0,
-     "description": "The line's first message id"
-    },
-    "n": {
-     "type": "integer",
-     "minimum": 1,
-     "description": "How many messages the line covers (a power of 2)"
-    }
-   },
-   "required": [
-    "id",
-    "n"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "date",
-  "description": "The date and time of message id in the memory view.",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "id": {
-     "type": "integer",
-     "minimum": 0,
-     "description": "The message id"
-    }
-   },
-   "required": [
-    "id"
-   ],
-   "additionalProperties": false
-  }
- },
- {
-  "name": "recall",
-  "description": "@477e826208c0f88b",
-  "parameters": {
-   "type": "object",
-   "properties": {
-    "words": {
-     "type": "string",
-     "description": "Space-separated; all in one message."
-    },
-    "before": {
-     "type": "integer",
-     "minimum": 1,
-     "description": "Only messages below this id, to look at older ones."
-    }
-   },
-   "required": [
-    "words"
    ],
    "additionalProperties": false
   }

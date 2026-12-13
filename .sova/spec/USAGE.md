@@ -125,6 +125,20 @@ node $d diff composer-paste --root .
 node $d check composer-paste --root .
 ```
 
+To record a decision on a draft's behavior or surface record, use the exact §:
+
+```sh
+node $d decision composer-paste --id '§chat.composer/behavior' --root . \
+  --decision '{"statement":"Attach pasted images.","recordedBy":"writer"}' --write
+```
+
+Include the ask, chosen option, basis, decider and reason when recorded. With align, pass
+`--from-align '<export JSON>'` instead, once for the exact § named by the question. An absent or
+ambiguous target stays unlinked. See `pi-config/extensions/spec/DRAFTS.md`. `read --json` shows
+`decisions` in full; `where` and `toc` JSON show only each id, basis and date. A decision-only
+promotion keeps earlier checks and results, but still needs fresh evidence after a record edit.
+`evidence --test NAME` (repeatable) names a test, never a result.
+
 A draft is a proposal. Agreeing on it approves the intent, and makes nothing current. In this repo a
 branch's drafts become official when it lands: the merge round's check (or the `worktree` tool's merge)
 runs `land` after every check passed and commits the docs with the code. What a chat does after

@@ -148,20 +148,9 @@
      },
      "description": "Ids of the approach steps its answer shapes (in a create, a1 is the first listed)."
     },
-    "visual": {
-     "type": "object",
-     "required": [
-      "kind",
-      "source"
-     ],
-     "properties": {
-      "kind": {
-       "type": "string"
-      },
-      "source": {
-       "type": "string"
-      }
-     }
+    "spec": {
+     "type": "string",
+     "description": "The §id of the promise this decides, if known."
     }
    }
   },
@@ -170,10 +159,6 @@
  "path": {
   "type": "string",
   "description": "import: the planning worker's JSON file, by absolute path."
- },
- "id": {
-  "type": "string",
-  "description": "edit: a finding, step or technical note (\"a2\"); edit_rejected: \"x1\"."
  },
  "text": {
   "type": "string",
@@ -237,6 +222,9 @@
    "type": "string"
   }
  },
+ "spec": {
+  "type": "string"
+ },
  "option": {
   "type": "string"
  },
@@ -252,7 +240,25 @@
  },
  "decision": {
   "type": "string",
-  "description": "decide: the user's answer, in their words."
+  "description": "decide: what was decided in project-safe wording, never a quote, pasted message or transcript line."
+ },
+ "basis": {
+  "type": "string",
+  "enum": [
+   "stated",
+   "accepted-recommendation",
+   "automatic",
+   "unknown"
+  ],
+  "description": "decide: pass stated for the user's own answer. Omitted means unknown."
+ },
+ "rule": {
+  "type": "string",
+  "description": "decide: required only for automatic."
+ },
+ "by": {
+  "type": "string",
+  "description": "decide: who decided, only if supplied."
  },
  "qs": {
   "type": "array",
@@ -263,7 +269,7 @@
  },
  "reason": {
   "type": "string",
-  "description": "Why (drop_question, drop_alignment, exempt), or a review's one line."
+  "description": "Why (decide only if supplied; drop_question, drop_alignment, exempt, review)."
  },
  "to": {
   "type": "string",
@@ -277,29 +283,6 @@
  "note": {
   "type": "string",
   "description": "change_request: what was asked, in a few words."
- },
- "visual": {
-  "anyOf": [
-   {
-    "type": "object",
-    "required": [
-     "kind",
-     "source"
-    ],
-    "properties": {
-     "kind": {
-      "type": "string"
-     },
-     "source": {
-      "type": "string"
-     }
-    }
-   },
-   {
-    "type": "null"
-   }
-  ],
-  "description": "A drawing (the align block's Visuals paragraph); null removes it."
  },
  "about": {
   "type": "string",

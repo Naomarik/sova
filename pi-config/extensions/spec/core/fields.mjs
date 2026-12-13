@@ -12,6 +12,7 @@ const DECISION_KEYS = new Set(["id", "statement", "ask", "chosenOption", "basis"
 const DECISION_ID = /^dec_[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const DECISION_AT = /^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))?$/;
 
+const LOCAL_REF = /(?:\b(?:ag|al)_\d+\b|\b[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}\b|\b(?:pi-)?session:|(?:^|\s)(?:~\/|\/(?:home|Users)\/|[A-Z]:\\Users\\))/i;
 export function decisionsProblem(rec) {
   if (rec?.decisions === undefined) return null;
   if (!["behavior", "surface"].includes(rec.kind)) return "decisions belong on a behavior or surface";
@@ -20,7 +21,10 @@ export function decisionsProblem(rec) {
   for (const d of rec.decisions) {
     if (!d || typeof d !== "object" || Array.isArray(d) || Object.keys(d).some((k) => !DECISION_KEYS.has(k))) return "invalid decision or unexpected field";
     for (const k of ["id", "statement", "recordedBy", "at", ...Object.keys(d)]) {
-      if (typeof d[k] !== "string" || !d[k].trim() || /[\0-\x08\x0b-\x1f\x7f]|pi-session:/i.test(d[k])) return `decision ${k} must be non-empty project-safe text`;
+      if (typeof d[k] !== "string" || !d[k].trim() || /[\0-\x1f\x7f\u2028\u2029]/.test(d[k]) ||
+          (k !== "id" && k !== "supersedes" && LOCAL_REF.test(d[k])) ||
+          ((k === "by" || k === "recordedBy") && /^(?:dec_|ag_|al_|session[_-])/i.test(d[k])))
+        return `decision ${k} must be non-empty project-safe text on one line`;
     }
     if (!DECISION_ID.test(d.id) || seen.has(d.id)) return "decision id must be a unique dec_<UUIDv4>";
     const day = DECISION_AT.exec(d.at)?.[1];
@@ -40,6 +44,21 @@ export function decisionsProblem(rec) {
 export function decisionsOf(rec) {
   if (rec?.decisions === undefined || decisionsProblem(rec)) return {};
   return { decisions: rec.decisions.map((d) => ({ ...d, basis: d.basis ?? "unknown" })) };
+}
+
+// Navigation carries references, not the answer or anyone's identity. Only a read opens the history.
+export function decisionRefsOf(rec) {
+  const { decisions } = decisionsOf(rec);
+  return decisions ? recentDecisions(decisions.map(({ id, basis, at }) => ({ id, basis, at })), 1024) : {};
+}
+
+// Keep whole newest entries in record order. Never split a decision or present a clipped history
+// as the whole thing. This is a delivery limit only: the record and decisionsOf remain complete.
+export function recentDecisions(list, bytes) {
+  if (!list?.length) return {};
+  let i = list.length;
+  while (i && (bytes -= Buffer.byteLength(JSON.stringify(list[i - 1])) + 1) >= 0) i--;
+  return { decisions: list.slice(i), ...(i ? { decisionsOmitted: `${i} earlier decisions not shown` } : {}) };
 }
 
 // Shape errors, checked with the record (a malformed field is a record error, like a malformed requires).

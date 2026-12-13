@@ -1,0 +1,331 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import type { SpecActivityActor, SpecActivityClass, SpecActivityGroup, SpecActivityRow } from "../../shared/spec-activity";
+import type { SpecCount, SpecDecision, SpecPromise, SpecResult, SpecTest, SpecView } from "../../shared/spec-view";
+import {
+  activityEmptyLine,
+  activityLine,
+  activityMark,
+  actorGroups,
+  actorLine,
+  actorName,
+  actorsOf,
+  answersPeriod,
+  basisLine,
+  byActor,
+  changesOf,
+  checkMark,
+  codeMovedLine,
+  codeMovedWord,
+  countFigure,
+  countOf,
+  countRows,
+  countWhy,
+  emptyState,
+  groupLine,
+  indexView,
+  labelsLine,
+  mappingGapLine,
+  missingRowsLine,
+  passageLine,
+  periodDays,
+  periodOf,
+  periodRule,
+  promiseMatches,
+  resultLine,
+  SPEC_PERIOD_DAYS,
+  statementLine,
+  testLine,
+  testMark,
+  unlinkedEmptyLine,
+  unlinkedLine,
+  unlinkedOutsideLine,
+  unlinkedPart,
+  unreadLine,
+  utcDay,
+  utcStamp,
+} from "./spec-tab";
+
+const NOW = Date.UTC(2026, 11, 14, 9, 30);
+const interval = { since: "2026-11-15", until: "2026-12-15", bounds: "[)" as const };
+
+const promise = (id: string, over: Partial<SpecPromise> = {}): SpecPromise => ({
+  id,
+  title: `Title of ${id}`,
+  kind: "behavior",
+  file: `claims/${id}.md`,
+  labels: { authority: "accepted", evidence: "verified" },
+  check: { mark: "checked", binding: "matches", at: "2026-12-01T10:00:00Z", by: "ana", revision: "0123456789abcdef0123" },
+  codeMoved: "not-moved",
+  decisionIds: [],
+  testState: "none-linked",
+  ...over,
+});
+const decision = (id: string, over: Partial<SpecDecision> = {}): SpecDecision => ({ id, statement: `Statement ${id}`, basis: "stated", recordedBy: "agent", at: "2026-12-02T10:00:00Z", promise: "p/one", inPeriod: true, ...over });
+const result = (id: string, over: Partial<SpecResult> = {}): SpecResult => ({ id, outcome: "passing", revision: "0123456789abcdef0123", day: "2026-12-03", atRevisionRead: true, inPeriod: true, ...over });
+const named = (id: string, promiseId: string, results: SpecResult[], state: SpecTest["state"] = "passing"): SpecTest => ({ id, promise: promiseId, name: `${id}.test.ts`, state, results });
+const chat: SpecActivityActor = { key: "a1", kind: "parent", label: "Chat" };
+const worker: SpecActivityActor = { key: "a2", kind: "worker", label: "Worker 1", parent: "a1" };
+const edit = (id: string, promiseId: string, actor: SpecActivityActor, classification: SpecActivityClass = "before", over: Partial<SpecActivityRow> = {}): SpecActivityRow => ({
+  id,
+  promise: promiseId,
+  promiseTitle: `Title of ${promiseId}`,
+  actor,
+  edit: { at: "2026-12-04T08:00:00Z", path: "src/a.ts", tool: "edit" },
+  classification,
+  ...over,
+});
+const count = (over: Partial<SpecCount>): SpecCount => ({ id: "promises", label: "Promises", definition: "All of them.", denominator: 2, denominatorLabel: "current promises", of: "promises", rows: [], ...over });
+
+function view(over: Record<string, unknown> = {}): SpecView {
+  const base = {
+    state: "ok",
+    revisionRead: "0123456789abcdef0123",
+    interval,
+    snapshot: [],
+    events: [],
+    promises: [promise("p/one"), promise("p/two")],
+    decisions: [],
+    tests: [],
+    activity: { read: "ok", interval, rows: [], mappingGaps: [], unread: [], actors: [] },
+    unlinked: { read: "ok", decisions: [], hasOutsidePeriod: false },
+  };
+  return { ...base, ...over } as unknown as SpecView;
+}
+
+test("a period is whole UTC days ending with today: its end is tomorrow, and an instant on a day's boundary belongs to the day it starts", () => {
+  for (const days of SPEC_PERIOD_DAYS) {
+    for (const [now, today] of [
+      [Date.UTC(2026, 11, 14, 0, 0, 0, 0), "2026-12-14"],
+      [Date.UTC(2026, 11, 14, 23, 59, 59, 999), "2026-12-14"],
+      [Date.UTC(2026, 11, 15, 0, 0, 0, 0), "2026-12-15"],
+      [Date.UTC(2027, 0, 1, 0, 0, 0, 0), "2027-01-01"],
+    ] as const) {
+      const p = periodOf(days, now);
+      assert.equal(Date.parse(p.until) - Date.parse(today), 86_400_000, `${days} ${today}`);
+      assert.equal((Date.parse(p.until) - Date.parse(p.since)) / 86_400_000, days, `${days} ${today}`);
+      assert.ok(answersPeriod({ ...p, bounds: "[)" }, days, now));
+      // A read for another length, or for yesterday's days, is not this period's answer.
+      assert.ok(!answersPeriod({ ...p, bounds: "[)" }, days + 1, now));
+      assert.ok(!answersPeriod({ ...p, bounds: "[)" }, days, now + 86_400_000));
+    }
+  }
+  assert.deepEqual(periodOf(30, NOW), { since: "2026-11-15", until: "2026-12-15" });
+});
+
+test("days and instants are written in UTC, as recorded: never shifted, a year only when it isn't this one, and anything unreadable kept as it is", () => {
+  assert.equal(utcDay("2026-12-03", NOW), "Dec 3");
+  assert.equal(utcDay("2025-12-03", NOW), "Dec 3, 2025");
+  for (const kept of ["2026-02-30", "2026-13-01", "soon", ""]) assert.equal(utcDay(kept, NOW), kept, kept);
+  // The last minute of a UTC day stays on that day, whatever the reader's zone.
+  assert.equal(utcStamp("2026-12-03T23:59:00Z", NOW), "Dec 3, 23:59 UTC");
+  assert.equal(utcStamp("2026-12-04T01:30:00+02:00", NOW), "Dec 3, 23:30 UTC");
+  assert.equal(utcStamp("2026-12-09T20:15Z", NOW), "Dec 9, 20:15 UTC");
+  assert.equal(utcStamp("2026-12-03", NOW), "Dec 3");
+  assert.equal(utcStamp("not a time", NOW), "not a time");
+});
+
+test("the period's words: its last day is the day before its end, and the rule names both boundary days and which one counts", () => {
+  assert.equal(periodDays(interval, NOW), "Nov 15 to Dec 14");
+  assert.equal(periodDays({ since: "2026-12-14", until: "2026-12-15", bounds: "[)" }, NOW), "Dec 14");
+  const rule = periodRule(interval, NOW);
+  assert.match(rule, /UTC/);
+  assert.match(rule, /starts at 00:00 on Nov 15/);
+  assert.match(rule, /before 00:00 on Dec 15/);
+  assert.match(rule, /at the start counts/);
+  assert.match(rule, /at the end doesn't/);
+});
+
+test("a count's figure is the number of rows it names; an unread count is words with a reason, never a digit", () => {
+  assert.equal(countFigure(count({ rows: ["a", "b", "c"] })), "3");
+  assert.equal(countFigure(count({ rows: Array.from({ length: 1852 }, (_, i) => `r${i}`) })), "1,852");
+  assert.equal(countFigure(count({ rows: [] })), "0");
+  const unread = count({ rows: null, denominator: null });
+  assert.doesNotMatch(countFigure(unread), /\d/);
+  assert.ok(countWhy(unread));
+  assert.equal(countWhy(count({ rows: null, why: "Read on the host that holds the sessions." })), "Read on the host that holds the sessions.");
+  assert.equal(countWhy(count({ rows: ["a"] })), null);
+  assert.equal(countWhy(count({ rows: [], why: "No current promise matches." })), "No current promise matches.");
+  assert.equal(countOf(count({ denominator: 1852 })), "of 1,852 current promises");
+  assert.match(countOf(count({ denominator: null, denominatorLabel: "recorded test results" })), /^No denominator/);
+  assert.equal(countOf(count({ denominator: null, denominatorLabel: "" })), "No denominator");
+});
+
+test("a count opens the rows it counted: each id is looked up in the one list the count keys into, and an id the read lacks is counted apart", () => {
+  const v = view({
+    decisions: [decision("x1", { statement: "linked" })],
+    unlinked: { read: "ok", decisions: [decision("x1", { statement: "apart", promise: null, unlinked: "no-target" })], hasOutsidePeriod: false },
+    tests: [named("t1", "p/one", [result("x1")])],
+    activity: { read: "ok", interval, rows: [edit("x1", "p/two", chat)], mappingGaps: [], unread: [], actors: [] },
+    promises: [promise("x1"), promise("p/two")],
+  });
+  const index = indexView(v);
+  // One id, five lists: each count gets its own list's row.
+  const promises = countRows(count({ of: "promises", rows: ["x1", "p/two"] }), index);
+  assert.deepEqual(promises?.of === "promises" && promises.rows.map((p) => p.id), ["x1", "p/two"]);
+  const linked = countRows(count({ of: "decisions", rows: ["x1"] }), index);
+  assert.equal(linked?.of === "decisions" && linked.rows[0]?.statement, "linked");
+  const apart = countRows(count({ of: "unlinked", rows: ["x1"] }), index);
+  assert.equal(apart?.of === "unlinked" && apart.rows[0]?.statement, "apart");
+  const results = countRows(count({ of: "results", rows: ["x1"] }), index);
+  assert.equal(results?.of === "results" && results.rows[0]?.test.id, "t1");
+  const edits = countRows(count({ of: "activity", rows: ["x1"] }), index);
+  assert.equal(edits?.of === "activity" && edits.rows[0]?.promise, "p/two");
+  // Named but not carried: listed rows are only the real ones, and the rest is said.
+  const short = countRows(count({ of: "promises", rows: ["x1", "gone", "also-gone"] }), index);
+  assert.equal(short?.rows.length, 1);
+  assert.equal(short?.missing, 2);
+  assert.match(missingRowsLine(2) ?? "", /^2 rows/);
+  assert.match(missingRowsLine(1) ?? "", /^1 row /);
+  assert.equal(missingRowsLine(0), null);
+  assert.equal(countRows(count({ rows: null }), index), null);
+});
+
+test("a decision is its promise's only by the link the read gives: one on no promise is never listed under one, and replacements read in order", () => {
+  const first = decision("d1", { at: "2026-11-20T10:00:00Z" });
+  const second = decision("d2", { at: "2026-12-05T10:00:00Z", supersedes: "d1" });
+  const other = decision("d3", { promise: "p/two" });
+  // Between two of p/one's decisions in the list, worded like them: still on no promise.
+  const loose = decision("d4", { promise: null, unlinked: "no-target", statement: first.statement });
+  const index = indexView(view({ decisions: [second, loose, first, other] }));
+  assert.deepEqual(index.decisionsOf("p/one").map((d) => d.id), ["d1", "d2"]);
+  assert.deepEqual(index.decisionsOf("p/two").map((d) => d.id), ["d3"]);
+  assert.deepEqual(index.decisionsOf("p/none"), []);
+  assert.equal(index.replacedBy("d1")?.id, "d2");
+  assert.equal(index.replacedBy("d2"), undefined);
+});
+
+test("every state has its own words: no two test states, activity readings, unlinked reasons or unread reasons read alike", () => {
+  const distinct = (words: string[], what: string) => assert.equal(new Set(words).size, words.length, `${what}: ${words.join(" | ")}`);
+  const states = ["passing", "failed", "stale", "partial", "missing", "none-linked"] as const;
+  distinct(states.map((s) => testMark(s).word), "test words");
+  distinct(states.map(testLine), "test lines");
+  // Only a pass at the revision read is drawn as a pass.
+  assert.deepEqual(states.filter((s) => testMark(s).tone === "success"), ["passing"]);
+  const classes: SpecActivityClass[] = ["before", "after", "partial", "title-only", "none-full-capture", "incomplete-record", "unknown"];
+  distinct(classes.map((c) => activityMark(c).word), "activity words");
+  distinct(classes.map(activityLine), "activity lines");
+  assert.deepEqual(classes.filter((c) => activityMark(c).tone === "success"), ["before"]);
+  // "None" is only ever said of a session whose full read was captured.
+  assert.deepEqual(classes.filter((c) => /none/i.test(activityMark(c).word)), ["none-full-capture"]);
+  const codes = ["no-target", "target-not-a-promise", "target-a-note", "target-absent-from-spec", "export-missing"] as const;
+  distinct([...codes.map((c) => unlinkedLine(decision("d", { promise: null, unlinked: c }))), unlinkedLine(decision("d", { promise: null, unlinked: undefined }))], "unlinked reasons");
+  const unread = ["session-missing", "session-unreadable", "session-ownership-unknown", "edit-unconfirmed"] as const;
+  distinct(unread.map((why) => unreadLine({ actor: chat, why })), "unread reasons");
+  for (const why of unread) assert.match(unreadLine({ actor: chat, why }), /unknown/);
+  const gaps = ["no-path", "no-time", "outside-project", "edit-unconfirmed", undefined] as const;
+  distinct(gaps.map((why) => mappingGapLine({ id: "g1", actor: chat, at: "2026-12-04T08:00:00Z", why }, NOW)), "gap reasons");
+});
+
+test("a promise's check and code: checked is the only success, and a promise with no check never says its code moved or didn't", () => {
+  assert.deepEqual(checkMark(promise("p")), { word: "Checked", tone: "success" });
+  assert.equal(checkMark(promise("p", { check: { mark: "unchecked", binding: "no-check" } })).tone, undefined);
+  const lines = (["moved", "not-moved", "unknown"] as const).map((codeMoved) => codeMovedLine(promise("p", { codeMoved })));
+  assert.equal(new Set(lines).size, 3);
+  for (const p of [promise("p", { codeMoved: "no-check" }), promise("p", { check: { mark: "unchecked", binding: "no-check" }, codeMoved: "moved" })]) {
+    assert.doesNotMatch(codeMovedLine(p), /moved/);
+    assert.doesNotMatch(codeMovedWord(p), /moved/i);
+  }
+  assert.match(codeMovedLine(promise("p", { check: { mark: "unchecked", binding: "changed" }, codeMoved: "moved" })), /promise changed since the check.*code moved/);
+  assert.equal(labelsLine(promise("p", { labels: {} })), "Authority: not labelled · Evidence: not labelled");
+  assert.equal(labelsLine(promise("p", { labels: { authority: "migrated", evidence: "unreviewed" } })), "Authority: migrated · Evidence: unreviewed");
+});
+
+test("a result belongs to the revision it ran at: one from another revision says which, and which revision the read is at", () => {
+  assert.equal(resultLine(result("r1"), "0123456789abcdef0123"), "Ran at the revision read.");
+  const stale = resultLine(result("r2", { atRevisionRead: false, revision: "fedcba9876543210fedc" }), "0123456789abcdef0123");
+  assert.match(stale, /^Stale/);
+  assert.match(stale, /fedcba987/);
+  assert.match(stale, /012345678/);
+  assert.match(resultLine(result("r3", { atRevisionRead: false }), null), /revision read is unknown/);
+});
+
+test("a decision's words: a withheld statement is never shown, an automatic basis names its rule or says it wasn't kept, an unknown basis says so", () => {
+  assert.equal(statementLine(decision("d")), "Statement d");
+  const legacy = decision("d", { statement: undefined, statementGap: "legacy" });
+  assert.match(statementLine(legacy), /isn't shown/);
+  assert.match(statementLine(decision("d", { statement: undefined })), /wasn't recorded/);
+  assert.match(basisLine(decision("d", { basis: "automatic", rule: "Tabs keep their order." })), /Tabs keep their order\./);
+  assert.match(basisLine(decision("d", { basis: "automatic" })), /not recorded/);
+  assert.match(basisLine(decision("d", { basis: "unknown" })), /no basis was recorded/);
+  assert.notEqual(basisLine(decision("d", { basis: "stated" })), basisLine(decision("d", { basis: "accepted-recommendation" })));
+});
+
+test("unlinked decisions: an unread part says why and shows no figure; a read one says what it knows of the days outside the period", () => {
+  const unread = unlinkedPart(view({ unlinked: { read: "not-read", why: "They're read on the host that holds the sessions." } }));
+  assert.equal(unread.read, "not-read");
+  const line = unlinkedEmptyLine(unread, interval, NOW);
+  assert.match(line, /weren't read\. They're read on the host that holds the sessions\./);
+  assert.doesNotMatch(line, /\bNo\b|\b0\b/);
+  assert.equal(unlinkedOutsideLine(unread), null);
+
+  const rows = [decision("d2", { promise: null, at: "2026-12-05T10:00:00Z" }), decision("d1", { promise: null, at: "2026-12-01T10:00:00Z" })];
+  const some = unlinkedPart(view({ unlinked: { read: "ok", decisions: rows, hasOutsidePeriod: true } }));
+  assert.deepEqual(some.read === "ok" && some.rows.map((d) => d.id), ["d1", "d2"]);
+  assert.match(unlinkedOutsideLine(some) ?? "", /outside this period/);
+  const none = unlinkedPart(view({ unlinked: { read: "ok", decisions: [], hasOutsidePeriod: false } }));
+  assert.equal(unlinkedOutsideLine(none), null);
+  assert.match(unlinkedEmptyLine(none, interval, NOW), /Nov 15 to Dec 14/);
+  // A read that doesn't say what lies outside the period: the page says only this period was read.
+  const silent = unlinkedPart(view({ unlinked: { read: "ok", decisions: [] } }));
+  assert.match(unlinkedOutsideLine(silent) ?? "", /Only this period was read/);
+  // Without the read's reason, a row says only what it names.
+  assert.equal(unlinkedLine({ ...decision("d", { promise: null }), unlinked: undefined }), "It names no promise.");
+  assert.match(unlinkedLine({ ...decision("d", { promise: "p/gone" }), unlinked: undefined }), /names p\/gone/);
+});
+
+test("a promise's changes are only what its records date, oldest first, a decision outside the period marked so", () => {
+  const p = promise("p/one", { agreed: { by: "ana", at: "2026-10-01T09:00:00Z" } });
+  const changes = changesOf(p, [decision("d2", { at: "2026-12-05T10:00:00Z", supersedes: "d1" }), decision("d1", { at: "2026-11-01T10:00:00Z", inPeriod: false })]);
+  assert.deepEqual(changes.map((c) => c.at), ["2026-10-01T09:00:00Z", "2026-11-01T10:00:00Z", "2026-12-01T10:00:00Z", "2026-12-05T10:00:00Z"]);
+  assert.deepEqual(changes.map((c) => !!c.outside), [false, true, false, false]);
+  assert.match(changes[3]!.text, /replaced/);
+  assert.match(changes[2]!.text, /Checked by ana/);
+  // No agreement, no decision, no check: nothing is made up.
+  assert.deepEqual(changesOf(promise("p", { check: { mark: "unchecked", binding: "no-check" } }), []), []);
+});
+
+test("local activity: sessions stay apart, a worker names the chat that ran it, and a session's figures are the read's own", () => {
+  const rows = [edit("r1", "p/one", chat), edit("r2", "p/one", worker, "after"), edit("r3", "p/two", chat, "unknown")];
+  const groups = byActor(rows);
+  assert.deepEqual(groups.map((g) => [g.actor.key, g.rows.map((r) => r.id)]), [["a1", ["r1", "r3"]], ["a2", ["r2"]]]);
+  assert.equal(actorName(chat), "Chat a1");
+  assert.notEqual(actorName(chat), actorName({ ...chat, key: "a3" }));
+  assert.equal(actorLine(chat, undefined), null);
+  assert.equal(actorLine(worker, chat), "A worker of Chat a1.");
+  assert.match(actorLine(worker, undefined) ?? "", /the chat a1/);
+  assert.match(actorLine({ ...worker, parent: undefined }, undefined) ?? "", /isn't in this read/);
+
+  const zero = { before: 0, after: 0, partial: 0, "title-only": 0, "none-full-capture": 0, "incomplete-record": 0, unknown: 0 };
+  const sent: SpecActivityGroup[] = [{ actor: chat, rows: ["r1", "r3"], counts: { ...zero, before: 1, unknown: 1 } }];
+  const v = view({ activity: { read: "ok", interval, rows, mappingGaps: [{ id: "g1", actor: { key: "a4", kind: "parent", label: "Chat" } }], unread: [{ actor: { key: "a5", kind: "parent", label: "Chat" }, why: "session-missing" }], actors: sent } });
+  assert.equal(groupLine(actorGroups(v)![0]!), "Before 1 · Unknown 1");
+  assert.deepEqual([...actorsOf(v).keys()].sort(), ["a1", "a2", "a4", "a5"]);
+  // A read that carries no groups: the page has none to show, and counts none itself.
+  const bare = view();
+  delete (bare.activity as { actors?: unknown }).actors;
+  assert.equal(actorGroups(bare), null);
+  assert.deepEqual(indexView(v).activityOf("p/one").map((r) => r.id), ["r1", "r2"]);
+});
+
+test("a passage and an empty activity part: what was returned is said as recorded, and an unread part never reads as none", () => {
+  assert.equal(passageLine(edit("r1", "p/one", chat), NOW), "No passage returned");
+  const whole = edit("r1", "p/one", chat, "before", { passage: { id: "p/one", version: { kind: "agreed", at: "2026-12-01T10:00:00Z" }, delivery: "whole", at: "2026-12-04T07:00:00Z" } });
+  assert.equal(passageLine(whole, NOW), "Returned whole, as agreed Dec 1, 10:00 UTC, at Dec 4, 07:00 UTC");
+  assert.match(passageLine(edit("r1", "p/one", chat, "partial", { passage: { id: "p/one", version: null, delivery: "clipped" } }), NOW), /^Returned clipped, carrying no agreement$/);
+  assert.match(activityEmptyLine(view(), NOW), /No local session edited a file this promise maps from Nov 15 to Dec 14/);
+  const unread = activityEmptyLine(view({ activity: { read: "not-read", why: "It's read on the host that holds the sessions.", interval, rows: [], mappingGaps: [], unread: [], actors: [] } }), NOW);
+  assert.match(unread, /wasn't read\. It's read on the host that holds the sessions\./);
+  assert.doesNotMatch(unread, /\bNo\b|\b0\b/);
+});
+
+test("finding a promise, and the two empty reads: a project with no spec and a spec with no records are different sentences", () => {
+  const p = promise("area.part/name", { title: "The card in the list", file: "claims/area/part.md" });
+  for (const typed of ["", "  ", "card", "CARD", "area.part", "part.md"]) assert.ok(promiseMatches(p, typed), typed);
+  for (const typed of ["cards", "other"]) assert.ok(!promiseMatches(p, typed), typed);
+  const none = emptyState(view({ state: "no-spec" }), "Harbor");
+  const bare = emptyState(view({ state: "no-records" }), "Harbor");
+  assert.match(none!.title, /^Harbor has no spec\.$/);
+  assert.notEqual(none!.title, bare!.title);
+  assert.equal(emptyState(view(), "Harbor"), null);
+});

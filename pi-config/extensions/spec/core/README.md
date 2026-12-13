@@ -197,6 +197,15 @@ root, spec, request and the whole computed stream, so a spec change that alters 
 manifest, `token-malformed`, `token-mismatch-or-stale`, `token-range`, `budget-refused`) are small
 JSON within the budget. Nothing is stored.
 
+## Decision history
+
+A behavior or surface may carry `decisions`. `read --json` returns the full ordered list on the
+passage. `where --json` and `toc --json` return references only on each matching line and the
+`toc` seed: `decisions: [{id, basis, at}]`, never the statement. `at` is the recorded ISO date or
+timestamp. Missing basis reads `unknown`; records without decisions add nothing to the output.
+These are record fields, not text extracted from the passage. See [DRAFTS.md](../DRAFTS.md) for
+authoring, the full entry shape and the distinction between recording a decision and agreement.
+
 ## Optional record fields: `embeds`, `core`, `about`, `notOwned`
 
 Four optional manifest record fields, handled in their own module (`fields.mjs`). None is a kind,
@@ -544,7 +553,9 @@ working tree and not committed are no date, and a promise whose committed claim 
 official: `{by, at, commit, recordSha, wordsSha256, files: [{path, state, sha256, oid}], note}`. It prints
 `checked <at's day> by <by>` while both fingerprints still bind the record and the words read now, else
 `unchecked`; `check` counts `checks: {checked, unchecked, unbacked}`. A check can never certify itself: it lives
-outside the record and outside the record's fingerprint.
+outside the record and outside the record's fingerprint. The check binds the entire canonical
+record except `decisions`; editing only history changes no check. Draft evidence still binds the
+entire record, history included.
 
 ## Evidence
 

@@ -1,9 +1,9 @@
-// A project's Spec tab (§app.organizations/project-spec): what the page says about the view the server reads
+// A project's Spec tab: what the page says about the view the server reads
 // (`shared/spec-view.ts`). Every count, state and gap is worded here from the fields the view carries and nothing
 // else: a figure is the length of the rows a count names, a missing field is said in words, and an unread part is
 // never a zero. No DOM and no Solid: the page draws these, the tests read them.
 
-import type { SpecActivityClass, SpecActivityRow, SpecActivityUnread, SpecRecordedDecision } from "../../shared/spec-activity";
+import type { SpecActivityActor, SpecActivityClass, SpecActivityGroup, SpecActivityMappingGap, SpecActivityRow, SpecActivityUnread } from "../../shared/spec-activity";
 import type { SpecCount, SpecDecision, SpecInterval, SpecPromise, SpecResult, SpecTest, SpecView } from "../../shared/spec-view";
 
 // ---- the period ---------------------------------------------------------------------------------
@@ -74,6 +74,8 @@ export interface SpecResultRow {
 export interface SpecIndex {
   promise(id: string): SpecPromise | undefined;
   decision(id: string): SpecDecision | undefined;
+  /** A decision on no current promise, from the list the read keeps apart. */
+  unlinked(id: string): UnlinkedRow | undefined;
   result(id: string): SpecResultRow | undefined;
   activity(id: string): SpecActivityRow | undefined;
   /** A promise's decisions, in the order they were made; the one each replaces comes before it. */
@@ -92,6 +94,7 @@ const byAt = (a: { at: string }, b: { at: string }): number => {
 export function indexView(view: SpecView): SpecIndex {
   const promises = new Map(view.promises.map((p) => [p.id, p]));
   const decisions = new Map(view.decisions.map((d) => [d.id, d]));
+  const unlinked = new Map<string, UnlinkedRow>((view.unlinked.read === "ok" ? view.unlinked.decisions : []).map((d) => [d.id, d]));
   const results = new Map<string, SpecResultRow>();
   for (const test of view.tests) for (const result of test.results) results.set(result.id, { result, test });
   const rows = view.activity.read === "ok" ? view.activity.rows : [];
@@ -101,6 +104,7 @@ export function indexView(view: SpecView): SpecIndex {
   return {
     promise: (id) => promises.get(id),
     decision: (id) => decisions.get(id),
+    unlinked: (id) => unlinked.get(id),
     result: (id) => results.get(id),
     activity: (id) => activity.get(id),
     // A decision is its promise's by the link the read gives it, never by where it sits or what it says.
@@ -129,6 +133,7 @@ export const countWhy = (c: SpecCount): string | null => c.why ?? (c.rows === nu
 export type SpecCountRows =
   | { of: "promises"; rows: SpecPromise[]; missing: number }
   | { of: "decisions"; rows: SpecDecision[]; missing: number }
+  | { of: "unlinked"; rows: UnlinkedRow[]; missing: number }
   | { of: "results"; rows: SpecResultRow[]; missing: number }
   | { of: "activity"; rows: SpecActivityRow[]; missing: number };
 
@@ -144,6 +149,7 @@ export function countRows(c: SpecCount, index: SpecIndex): SpecCountRows | null 
   };
   if (c.of === "promises") return { of: "promises", ...pick(index.promise) };
   if (c.of === "decisions") return { of: "decisions", ...pick(index.decision) };
+  if (c.of === "unlinked") return { of: "unlinked", ...pick(index.unlinked) };
   if (c.of === "results") return { of: "results", ...pick(index.result) };
   return { of: "activity", ...pick(index.activity) };
 }
@@ -235,21 +241,45 @@ export const basisLine = (d: DecisionFacts): string => (d.basis === "automatic" 
 
 export const OUTSIDE_PERIOD = "Outside the selected period";
 
-/** The decisions local sessions recorded that are on no current promise: read (in the period only), or not read. */
-export type UnlinkedPart = { read: "ok"; rows: SpecRecordedDecision[] } | { read: "not-read"; why: string };
+/** A decision on no current promise, as the read lists it: the facts every decision shows, the promise it names, and the read's reason when it gives one. */
+export type UnlinkedRow = DecisionFacts & { promise: string | null; unlinked?: SpecDecision["unlinked"] };
+
+/** The decisions local sessions recorded that are on no current promise: read (the period's only), or not read.
+    `outside`: whether others are dated outside the period, or null when the read doesn't say. */
+export type UnlinkedPart = { read: "ok"; rows: UnlinkedRow[]; outside: boolean | null } | { read: "not-read"; why: string };
 
 export function unlinkedPart(view: SpecView): UnlinkedPart {
-  if (view.unlinked.read !== "ok") return { read: "not-read", why: view.unlinked.why };
-  return { read: "ok", rows: [...view.unlinked.decisions].sort(byAt) };
+  const u = view.unlinked;
+  if (u.read !== "ok") return { read: "not-read", why: u.why };
+  const rows: UnlinkedRow[] = [...u.decisions];
+  const outside: unknown = "hasOutsidePeriod" in u ? u.hasOutsidePeriod : null;
+  return { read: "ok", rows: rows.sort(byAt), outside: typeof outside === "boolean" ? outside : null };
 }
 
-/** Why a decision is on no promise, as far as the read says: it names none, or names one. Nothing is guessed past that. */
-export const unlinkedLine = (d: SpecRecordedDecision): string => (d.promise === null ? "It names no promise." : "It names a promise this spec doesn't hold.");
+const UNLINKED: Record<NonNullable<SpecDecision["unlinked"]>, string> = {
+  "no-target": "It names no promise.",
+  "target-not-a-promise": "It names a record that isn't a promise.",
+  "target-a-note": "It names a note, and a note isn't a promise.",
+  "target-absent-from-spec": "It names a promise this spec doesn't hold.",
+  "export-missing": "It names a promise this spec holds, and the spec doesn't carry the decision yet.",
+};
+/** Why a decision is on no promise: the reason the read gives, else only what the decision itself names. Nothing is guessed past that. */
+export function unlinkedLine(d: UnlinkedRow): string {
+  if (d.unlinked) return UNLINKED[d.unlinked];
+  return d.promise === null ? "It names no promise." : `It names ${d.promise}, which isn't a current promise of this spec.`;
+}
+
+/** Under the unlinked list: what the read says of decisions dated outside the period, which it never lists. */
+export function unlinkedOutsideLine(part: UnlinkedPart): string | null {
+  if (part.read !== "ok") return null;
+  if (part.outside === null) return "Only this period was read: one dated outside it isn't listed.";
+  return part.outside ? "Others are dated outside this period and aren't listed. Pick a longer period to see them." : null;
+}
 
 /** The unlinked part when it lists none: not read, or read for this period and empty. Never a zero for an unread part. */
 export function unlinkedEmptyLine(part: UnlinkedPart, interval: SpecInterval, now = Date.now()): string {
   if (part.read === "not-read") return `Unlinked decisions weren't read. ${part.why}`;
-  return `No unlinked decision is dated from ${periodDays(interval, now)}. Only this period was read; one dated outside it isn't listed.`;
+  return `No unlinked decision is dated from ${periodDays(interval, now)}.`;
 }
 
 // ---- a promise's changes: only what its records date ---------------------------------------------
@@ -308,17 +338,70 @@ const DELIVERY: Record<NonNullable<SpecActivityRow["passage"]>["delivery"], stri
 export function passageLine(row: SpecActivityRow, now = Date.now()): string {
   const p = row.passage;
   if (!p) return "No passage returned";
-  const version = p.version ? `, version ${utcStamp(p.version, now)}` : ", version not carried";
+  const version = p.version ? `, as agreed ${utcStamp(p.version.at, now)}` : ", carrying no agreement";
   return `Returned ${DELIVERY[p.delivery]}${version}${p.at ? `, at ${utcStamp(p.at, now)}` : ""}`;
 }
 
-/** Who a row's session is: the chat, or a worker and the chat that ran it. */
-export function actorLine(actor: SpecActivityRow["actor"]): string {
-  if (actor.kind === "parent") return "The chat itself";
-  return actor.parentKey ? `A worker of chat ${actor.parentKey.slice(0, 8)}` : "A worker; its chat isn't recorded";
+/** A session as the read names it: its made-up label and its key in this read (two chats share the label "Chat"). */
+export const actorName = (actor: SpecActivityActor): string => `${actor.label} ${actor.key}`;
+
+/** A worker's relationship to the chat that ran it, by that chat's key in this read; a chat says nothing more. */
+export function actorLine(actor: SpecActivityActor, parent: SpecActivityActor | undefined): string | null {
+  if (actor.kind === "parent") return null;
+  if (!actor.parent) return "A worker; the chat that ran it isn't in this read.";
+  return `A worker of ${parent ? actorName(parent) : `the chat ${actor.parent}`}.`;
 }
 
-export const unreadLine = (u: SpecActivityUnread): string => (u.why === "session-missing" ? "Its saved record is gone, so its activity is unknown." : "Its saved record couldn't be read, so its activity is unknown.");
+/** Every session the activity names, by its key: a row's, a mapping gap's or an unread one's. */
+export function actorsOf(view: SpecView): Map<string, SpecActivityActor> {
+  const out = new Map<string, SpecActivityActor>();
+  for (const list of [view.activity.rows, view.activity.mappingGaps, view.activity.unread]) for (const { actor } of list) out.set(actor.key, actor);
+  return out;
+}
+
+/** Each session's figures by reading, as the read counted them; null when the read carries none (the page never counts them itself). */
+export function actorGroups(view: SpecView): readonly SpecActivityGroup[] | null {
+  const a = view.activity;
+  const groups: unknown = "actors" in a ? a.actors : null;
+  return Array.isArray(groups) ? (groups as SpecActivityGroup[]) : null;
+}
+
+/** One session's figures in words, a reading with none left out: "Before 2 · Late 1". */
+export function groupLine(g: SpecActivityGroup): string {
+  const parts = (Object.keys(ACTIVITY_MARK) as SpecActivityClass[]).filter((c) => g.counts[c] > 0).map((c) => `${ACTIVITY_MARK[c].word} ${g.counts[c]}`);
+  return parts.join(" · ");
+}
+
+/** One session's rows together, in the read's order; sessions are never merged or added up. */
+export function byActor(rows: readonly SpecActivityRow[]): { actor: SpecActivityActor; rows: SpecActivityRow[] }[] {
+  const groups = new Map<string, { actor: SpecActivityActor; rows: SpecActivityRow[] }>();
+  for (const row of rows) {
+    const g = groups.get(row.actor.key) ?? { actor: row.actor, rows: [] };
+    g.rows.push(row);
+    groups.set(row.actor.key, g);
+  }
+  return [...groups.values()];
+}
+
+const UNREAD: Record<SpecActivityUnread["why"], string> = {
+  "session-missing": "Its saved record is gone, so its activity is unknown.",
+  "session-unreadable": "Its saved record couldn't be read, so its activity is unknown.",
+  "session-ownership-unknown": "Whether it belongs to this project couldn't be told, so its activity is unknown.",
+  "edit-unconfirmed": "Its edits couldn't be confirmed, so its activity is unknown.",
+};
+export const unreadLine = (u: SpecActivityUnread): string => UNREAD[u.why];
+
+const GAP: Record<NonNullable<SpecActivityMappingGap["why"]>, string> = {
+  "no-path": "Its edit recorded no file.",
+  "no-time": "Its edit recorded no time.",
+  "outside-project": "Its edit was outside this project.",
+  "edit-unconfirmed": "Its edit couldn't be confirmed.",
+};
+/** A session that edited in the period and mapped no promise: charged to none, with the reason when the read gives one. */
+export function mappingGapLine(g: SpecActivityMappingGap, now = Date.now()): string {
+  const first = g.at ? `First edit ${utcStamp(g.at, now)}.` : "It made no dated edit in the period.";
+  return `${first} ${g.why ? GAP[g.why] : "No file it edited is mapped by a promise."}`;
+}
 
 /** A promise's local activity when it lists no row: not read, or read and none mapped it. */
 export function activityEmptyLine(view: SpecView, now = Date.now()): string {

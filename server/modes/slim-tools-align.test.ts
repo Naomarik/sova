@@ -141,7 +141,7 @@ test("the compact schema: one flat op object that takes every call; applyAlignCa
   await assert.rejects(exec({ ops: [{ op: "decide", q: "q1", decision: "Yes" }, { op: "decide", q: "q1", text: "x" }] }), (e: Error) => {
     assert.match(e.message, /ops\[1\] \(decide\): unknown field "text"/);
     assert.match(e.message, /Nothing was changed\./);
-    assert.match(e.message, /Rules for decide:\n- decide \{q, decision\}: Record the user's own answer/);
+    assert.match(e.message, /Rules for decide:\n- decide \{q, decision, by\?, reason\?, basis\?, rule\?\}: Record what was decided, not a quote/);
     return true;
   });
   const after = await exec({ ops: [{ op: "get" }] });

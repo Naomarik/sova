@@ -290,7 +290,7 @@
  },
  {
   "name": "align",
-  "description": "@1234c8a0e32eb81b",
+  "description": "@db57e6875f86726c",
   "parameters": {
    "type": "object",
    "required": [
@@ -307,7 +307,7 @@
       "required": [
        "op"
       ],
-      "properties": "@24c80b364267d195",
+      "properties": "@60021261a5048e03",
       "additionalProperties": false
      },
      "minItems": 1

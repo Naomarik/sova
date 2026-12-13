@@ -170,8 +170,9 @@ node core/sova-spec-draft.mjs new NAME [--purpose TEXT] --root DIR [--write] [--
 node core/sova-spec-draft.mjs status NAME --root DIR [--json]
 node core/sova-spec-draft.mjs diff NAME [--against base|current] --root DIR [--json]
 node core/sova-spec-draft.mjs check NAME --root DIR [--json]
+node core/sova-spec-draft.mjs decision NAME --id '<§id>' (--decision JSON | --from-align JSON) --root DIR [--write] [--json]
 node core/sova-spec-draft.mjs evidence NAME --id '<§id>' --by WHO --verification TEXT \
-  (--commit REV | --snapshot | --doc-only) [--path P] [--log FILE] --root DIR [--write] [--json]
+  (--commit REV | --snapshot | --doc-only | --note) [--test NAME]... [--path P] [--log FILE] --root DIR [--write] [--json]
 node core/sova-spec-draft.mjs agree NAME --id '<§id>' --by WHO --verification TEXT [--source REF] [--at ISO] \
   --root DIR [--write] [--json]
 node core/sova-spec-draft.mjs promote NAME (--id '<§id>' | --all) [--meta KEY] [--file PATH] \
@@ -188,7 +189,11 @@ node core/sova-spec-draft.mjs migrate [--reverse] [--drafts | --draft NAME] --ro
    starts the same way.
 2. Edit `spec/` only. `status`, `diff` and `check` (the core over the draft,
    through `--spec`) never write. The draft is a proposal. Agreeing on it
-   approves the intent, and makes nothing current.
+   approves the intent, and makes nothing current. **`decision`** appends a project-safe decision
+   to a behavior or surface record, directly or from an alignment targeting that exact record.
+   `read --json` returns its `decisions`; `toc` and `where` JSON show only each decision's id,
+   basis and date. A change to decisions alone may take `--doc-only` evidence even on built promises;
+   it writes no kept check and preserves any existing one. [DRAFTS.md](DRAFTS.md) has the fields.
 3. Implement, then verify each changed promise against the result. Relabel
    each record as it should read once current: promotion needs an explicit
    `authority` on every record it writes, and refuses `candidate` or none. New
@@ -225,7 +230,8 @@ node core/sova-spec-draft.mjs migrate [--reverse] [--drafts | --draft NAME] --ro
    nothing: they become official when their branch lands.
    **`land`** makes every draft official at a branch's landing in one step:
    each pending record needs its chat's note (`evidence --note`), its evidence is
-   recorded at the landing commit, and any refusal or failure writes nothing
+   recorded at the landing commit, and any refusal or failure writes nothing. `evidence --test NAME`
+   names a test for that landing's check data, not an outcome or a command to run
    ([DRAFTS.md](DRAFTS.md), steps 5 and 6, with **`refresh`**; [PROMOTE.md](PROMOTE.md)).
 5. **`recover`** rolls back an interrupted promotion. Until it runs, every
    other write refuses.

@@ -341,6 +341,7 @@ test("edit, drop and reopen keep the original decision frozen; replacements and 
 		const q = doc.questions[0]!;
 		assert.equal(q.spec, undefined);
 		const a = q.decisionHistory![0]!;
+		assert.ok(a.id);
 		assert.deepEqual(a, { id: a.id, text: "Full", ask: "Tool output?", chosenOption: "Full", target: "original target", basis: "stated", by: "Sam", recordedBy: "agent", reason: "Keep all data", at: NOW });
 		assert.deepEqual(q.decision, { id: q.decision!.id, supersedes: a.id, text: "Weekly", ask: "Which?", chosenOption: "Weekly", target: "another target", basis: "accepted-recommendation", recordedBy: "agent", at: NOW });
 		const { docs } = run([{ ops: [{ op: "reopen", q: "q1" }, { op: "decide", q: "q1", decision: "Daily" }] }], [doc]);
@@ -351,6 +352,7 @@ test("edit, drop and reopen keep the original decision frozen; replacements and 
 		assert.equal(c.supersedes, q.decision.id);
 		assert.equal(c.target, undefined);
 		const [step, ...rows] = alignSpecAgreeText(docs[0]!).split("\n");
+		assert.match(step!, /With no spec, decisions stay in the alignment and session; write nothing to a spec/);
 		assert.match(step!, /decisions list.*--from-align.*unlinked.*absent or ambiguous/);
 		assert.deepEqual(rows.map((r) => JSON.parse(r)), [a, q.decision, c].map(({ text, ...rest }) => ({ ...(rest.target ? { spec: rest.target } : {}), decision: { ...rest, statement: text } })));
 	}
@@ -476,6 +478,15 @@ test("fold: a session written with the old op names (create + fromFile, accept \
 	]);
 	assert.equal(imported!.questions[2]!.ask, "Call it export or dump?");
 	assert.equal(dropped!.droppedWhy, "user changed course");
+	// Reopening a legacy decision preserves it exactly; it has no id to supersede or safe text to export.
+	const old = imported!.questions[0]!.decision!;
+	const revised = applyAlignCall(docs, { doc: "al_1", ops: [{ op: "reopen", q: "q1" }, { op: "decide", q: "q1", decision: "New answer" }] }, env);
+	const revision = normalizeAlignDetails(revised.details)!.doc!;
+	assert.deepEqual(revision.questions[0]!.decisionHistory, [old]);
+	assert.ok(!("supersedes" in revision.questions[0]!.decision!));
+	const exported = alignSpecAgreeText(revision);
+	assert.match(exported, /q1: legacy decision, unlinked/);
+	assert.ok(!exported.includes(JSON.stringify(old.text)));
 	// New ops continue from the old state.
 	const done = applyAlignCall(docs, { doc: "al_1", ops: [{ op: "status", to: "done" }] }, env).details.doc!;
 	assert.equal(done.rev, 4);

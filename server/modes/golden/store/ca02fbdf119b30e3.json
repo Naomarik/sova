@@ -74,84 +74,7 @@
   },
   "description": "Technical notes: the files, code and technical detail the other fields leave out (the writing style says when); each becomes tN."
  },
- "questions": {
-  "type": "array",
-  "items": {
-   "type": "object",
-   "required": [
-    "topic",
-    "ask",
-    "recommendation"
-   ],
-   "properties": {
-    "topic": {
-     "type": "string",
-     "description": "Short label."
-    },
-    "ask": {
-     "type": "string",
-     "description": "The question to the user, one sentence."
-    },
-    "context": {
-     "type": "string",
-     "description": "What the user needs to know to answer it."
-    },
-    "options": {
-     "type": "array",
-     "items": {
-      "type": "object",
-      "required": [
-       "label",
-       "tradeoff"
-      ],
-      "properties": {
-       "label": {
-        "type": "string",
-        "description": "The choice, short."
-       },
-       "tradeoff": {
-        "type": "string",
-        "description": "What happens if the user picks this, in one plain line: what they will see, what it costs and what it buys (e.g. \"Old rows are deleted for good; the export runs twice as fast\")."
-       }
-      }
-     },
-     "description": "The real choices."
-    },
-    "recommendation": {
-     "type": "object",
-     "required": [
-      "choice",
-      "why"
-     ],
-     "properties": {
-      "choice": {
-       "type": "string",
-       "description": "The answer you recommend (an option's label when there are options)."
-      },
-      "why": {
-       "type": "string",
-       "description": "Why, in a sentence."
-      }
-     }
-    },
-    "basedOn": {
-     "type": "array",
-     "items": {
-      "type": "string"
-     },
-     "description": "Ids of the findings it rests on (in a create, f1 is the first listed)."
-    },
-    "shapes": {
-     "type": "array",
-     "items": {
-      "type": "string"
-     },
-     "description": "Ids of the approach steps its answer shapes (in a create, a1 is the first listed)."
-    }
-   }
-  },
-  "description": "Decisions the user must make; each becomes qN."
- },
+ "questions": "@e7932be5cef20e50",
  "path": {
   "type": "string",
   "description": "import: the planning worker's JSON file, by absolute path."
@@ -222,6 +145,9 @@
    "type": "string"
   }
  },
+ "spec": {
+  "type": "string"
+ },
  "option": {
   "type": "string"
  },
@@ -237,7 +163,25 @@
  },
  "decision": {
   "type": "string",
-  "description": "decide: the user's answer, in their words."
+  "description": "decide: what was decided in project-safe wording, never a quote, pasted message or transcript line."
+ },
+ "basis": {
+  "type": "string",
+  "enum": [
+   "stated",
+   "accepted-recommendation",
+   "automatic",
+   "unknown"
+  ],
+  "description": "decide: pass stated for the user's own answer. Omitted means unknown."
+ },
+ "rule": {
+  "type": "string",
+  "description": "decide: required only for automatic."
+ },
+ "by": {
+  "type": "string",
+  "description": "decide: who decided, only if supplied."
  },
  "qs": {
   "type": "array",
@@ -248,7 +192,7 @@
  },
  "reason": {
   "type": "string",
-  "description": "Why (drop_question, drop_alignment, exempt), or a review's one line."
+  "description": "Why (decide only if supplied; drop_question, drop_alignment, exempt, review)."
  },
  "to": {
   "type": "string",
@@ -262,6 +206,29 @@
  "note": {
   "type": "string",
   "description": "change_request: what was asked, in a few words."
+ },
+ "visual": {
+  "anyOf": [
+   {
+    "type": "object",
+    "required": [
+     "kind",
+     "source"
+    ],
+    "properties": {
+     "kind": {
+      "type": "string"
+     },
+     "source": {
+      "type": "string"
+     }
+    }
+   },
+   {
+    "type": "null"
+   }
+  ],
+  "description": "A drawing (the align block's Visuals paragraph); null removes it."
  },
  "about": {
   "type": "string",

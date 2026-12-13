@@ -222,6 +222,10 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
+    "id": {
+     "type": "string",
+     "description": "A §id (toc, read, impact, map)"
+    },
     "dir": {
      "type": "string",
      "enum": [
@@ -272,7 +276,7 @@
    "required": [
     "op"
    ],
-   "properties": "@04c425cc0b6da7f6",
+   "properties": "@2d90132759038d56",
    "additionalProperties": false
   }
  },
@@ -290,7 +294,7 @@
  },
  {
   "name": "align",
-  "description": "@04d6d37a78c31eba",
+  "description": "@aecb0be5febb468f",
   "parameters": {
    "type": "object",
    "required": [
@@ -307,7 +311,7 @@
       "required": [
        "op"
       ],
-      "properties": "@0d56fa1697f9ebe6",
+      "properties": "@4aaab4dad76a9edd",
       "additionalProperties": false
      },
      "minItems": 1
@@ -509,6 +513,11 @@
   "parameters": {
    "type": "object",
    "properties": {
+    "id": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "The line's first message id"
+    },
     "n": {
      "type": "integer",
      "minimum": 1,
@@ -527,7 +536,13 @@
   "description": "The date and time of message id in the memory view.",
   "parameters": {
    "type": "object",
-   "properties": {},
+   "properties": {
+    "id": {
+     "type": "integer",
+     "minimum": 0,
+     "description": "The message id"
+    }
+   },
    "required": [
     "id"
    ],

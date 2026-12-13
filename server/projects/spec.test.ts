@@ -8,7 +8,7 @@ import { after, test } from "node:test";
 import { Hono } from "hono";
 import { bindingOf, checkFileOf } from "../../pi-config/extensions/spec/core/checks.mjs";
 import { DEFAULT_SPEC, ROOT_FILE } from "../../pi-config/extensions/spec/core/layout.mjs";
-import type { SpecActivity, SpecActivityQuery } from "../../shared/spec-activity";
+import type { SpecActivityAnswer, SpecActivityQuery } from "../../shared/spec-activity";
 import type { SpecDetail, SpecView } from "../../shared/spec-view";
 import { linkPiConfigExtensions } from "../testing/agent-dir";
 
@@ -30,6 +30,8 @@ const interval = specInterval("2024-02-29", "2024-03-01");
 const start = "2024-02-29T00:00:00Z", end = "2024-03-01T00:00:00Z";
 const top = "§" + "fruit/bowl", id = "§" + "fruit.bowl/pear";
 const previous = `dec_${randomUUID()}`, next = `dec_${randomUUID()}`;
+const note = top.replace("/", ".") + "/orchard", section = top.replace("/", ".") + "/items";
+const earlier = "a".repeat(40), later = "b".repeat(40);
 const path = "fruit/bowl.md";
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 const put = (root: string, rel: string, body: string) => {
@@ -48,13 +50,16 @@ function fixture(root: string, statement: string) {
     ],
   };
   const spec = join(root, DEFAULT_SPEC);
-  put(spec, ROOT_FILE, JSON.stringify({ formatVersion: 1, claims: { [top]: { kind: "surface" }, [id]: record } }));
+  put(spec, ROOT_FILE, JSON.stringify({ formatVersion: 1, claims: {
+    [top]: { kind: "surface" }, [id]: record, [note]: { kind: "note" }, [section]: { kind: "section" },
+  } }));
   put(spec, `claims/${path}`, `# ${top} — Bowl\n\n${prose}`);
   put(spec, checkFileOf(id), JSON.stringify({
     [id]: { ...bindingOf(record, prose), by: "reader", at: start, commit: "earlier", files: [{ path: "fruit.ts", state: "present", oid: "old" }], note: "private-note" },
     tests: { [id]: { named: ["green", "ripe", "yellow"], results: [
-      { test: "green", state: "passing", revision: "earlier", day: interval.since },
-      { test: "ripe", state: "failed", revision: "later", day: interval.until },
+      { test: "green", state: "passing", revision: earlier, day: interval.since },
+      { test: "green", state: "failed", revision: later, day: interval.until },
+      { test: "ripe", state: "failed", revision: later, day: interval.until },
     ] } },
   }));
   return prose;
@@ -71,59 +76,74 @@ test("snapshot rows stay put; period counts include start, exclude end and never
   const root = folder();
   fixture(root, "Pear");
   const project = { root, id: randomUUID() };
-  const activity = async (q: SpecActivityQuery): Promise<SpecActivity> => {
+  const activity = async (q: SpecActivityQuery): Promise<SpecActivityAnswer> => {
     assert.equal(q.projectId, project.id);
     assert.equal(q.projectRoot, root);
     assert.deepEqual(q.promises.find((p) => p.id === id)?.code, ["fruit.ts"]);
     const actor = { key: "a1", kind: "parent" as const, label: "Chat" };
     const local = { statement: "Pear", basis: "stated" as const, at: start };
+    assert.deepEqual(q.promises.map((p) => p.id), [id, top]);
     return {
-      read: "ok", interval, mappingGaps: [], actors: [], unread: [],
-      rows: [{ id: "edit", promise: id, promiseTitle: "Pear", actor, edit: { at: start, tool: "write", path: "fruit.ts" }, classification: "unknown" }],
-      decisions: [
+      activity: {
+        read: "ok", interval, mappingGaps: [], actors: [], unread: [],
+        rows: [{ id: "edit", promise: id, promiseTitle: "Pear", actor, edit: { at: start, tool: "write", path: "fruit.ts" }, classification: "unknown" }],
+      },
+      decisions: { read: "ok", decisions: [
         { ...local, id: "d1", promise: null, ask: "private-ask" },
         { ...local, id: "d2", promise: id + "s" },
         { ...local, id: "d3", promise: null, at: end, statement: "private-outside" },
-        { ...local, id: "d4", promise: id, statement: "private-local" },
-        { ...local, id: "d5", promise: null, legacy: true, statement: "private-legacy" },
-      ],
+        { ...local, id: "d4", promise: id, durableId: previous, statement: "private-local" },
+        { ...local, id: "d5", promise: null, statementGap: "legacy", statement: "private-legacy" },
+        { ...local, id: "d6", promise: note },
+        { ...local, id: "d7", promise: section },
+        { ...local, id: "d8", promise: id, durableId: "private-not-exported", supersedes: "d5" },
+      ] },
     };
   };
-  const view = await readSpecView(project, interval, undefined, activity);
+  const view = await readSpecView(project, interval, true, activity);
+  const relayed = await readSpecView(project, interval, false, activity);
+  assert.equal(relayed.activity.read, "not-read");
+  assert.equal(relayed.unlinked.read, "not-read");
+  assert.deepEqual(relayed.decisions, view.decisions);
   assert.doesNotMatch(JSON.stringify(view), /private-/);
-  assert.deepEqual(view.unlinked, { read: "ok", hasOutsidePeriod: true });
-  assert.equal(view.decisions.find((d) => d.id === "d5")?.statementGap, "legacy");
-  assert.deepEqual(view.decisions.slice(2).map((d) => d.unlinked), ["names-no-promise", "promise-not-in-spec", "names-no-promise"]);
+  assert.ok(view.unlinked.read === "ok" && view.unlinked.hasOutsidePeriod);
+  assert.equal(view.unlinked.decisions[2]?.statementGap, "legacy");
+  assert.equal(view.unlinked.decisions[5]?.supersedes, "d3");
+  assert.deepEqual(view.unlinked.decisions.map((d) => d.unlinked), ["no-target", "target-absent-from-spec", "no-target", "target-a-note", "target-not-a-promise", "export-missing"]);
   assert.deepEqual(view.decisions.slice(0, 2).map((d) => [d.basis, d.inPeriod, d.supersedes]), [["unknown", true, undefined], ["stated", false, previous]]);
   assert.deepEqual(view.promises.find((p) => p.id === top)?.decisionIds, []);
   assert.equal(view.promises.find((p) => p.id === top)?.testState, "none-linked");
   assert.equal(view.promises.find((p) => p.id === id)?.testState, "partial");
-  assert.deepEqual(view.tests.map((t) => [t.name, t.state, t.results[0]?.revision]), [["green", "stale", "earlier"], ["ripe", "stale", "later"], ["yellow", "missing", undefined]]);
+  assert.deepEqual(view.tests.map((t) => [t.name, t.state, t.results.map((r) => r.revision)]), [["green", "stale", [later, earlier]], ["ripe", "stale", [later]], ["yellow", "missing", []]]);
+  assert.match(view.snapshot[0]!.definition, /behavior and surface/i);
+  assert.ok(view.snapshot.every((c) => c.denominatorLabel === "current promises"));
   for (const c of [...view.snapshot, ...view.events]) assert.ok(c.definition && c.denominatorLabel);
   assert.deepEqual(view.snapshot.map((c) => [c.id, c.denominator, c.rows]), [
     ["promises", 2, [id, top]], ["checked", 2, [id]], ["with-decisions", 2, [id]], ["with-tests", 2, [id]],
   ]);
   assert.deepEqual(view.events.map((c) => [c.id, c.denominator, c.rows]), [
-    ["decisions", 2, [previous]], ["unlinked", 4, ["d1", "d2", "d5"]], ["results", 2, [view.tests[0]!.results[0]!.id]], ["edits", 1, ["edit"]],
+    ["decisions", 2, [previous]], ["unlinked", 6, ["d1", "d2", "d3", "d4", "d5", "d6"]], ["results", 3, [view.tests[0]!.results[1]!.id]], ["edits", 1, ["edit"]],
   ]);
 });
 
 test("absent, empty, unreadable and not-read are distinct; a linked directory cannot supply another project's evidence", async () => {
   const root = folder(), other = folder();
   fixture(other, "Never show this");
-  const read = () => readSpecView({ root, id: randomUUID() }, interval, undefined, async () => { throw new Error("private-session"); });
+  const read = () => readSpecView({ root, id: randomUUID() }, interval, true, async () => { throw new Error("private-session"); });
   assert.equal((await read()).state, "no-spec");
   put(root, `${DEFAULT_SPEC}/${ROOT_FILE}`, JSON.stringify({ claims: {} }));
   const empty = await read();
   assert.equal(empty.state, "no-records");
   assert.deepEqual(empty.events.map((c) => c.rows), [[], null, [], null]);
+  assert.deepEqual(empty.events.map((c) => c.denominator), [0, null, 0, null]);
+  assert.ok(empty.activity.read === "not-read" && empty.activity.why);
   assert.ok(empty.events.every((c) => c.why));
   assert.doesNotMatch(JSON.stringify(empty), /private-session/);
   symlinkSync(join(other, DEFAULT_SPEC, "checks"), join(root, DEFAULT_SPEC, "checks"));
-  await assert.rejects(read(), { status: 409 });
+  await assert.rejects(read(), { status: 409, message: /links/ });
   rmSync(join(root, DEFAULT_SPEC), { recursive: true });
   symlinkSync(join(other, DEFAULT_SPEC), join(root, DEFAULT_SPEC));
-  await assert.rejects(read(), { status: 409 });
+  await assert.rejects(read(), { status: 409, message: /links/ });
 });
 
 test("a relay sees only this host's exact registered project and committed promise, never a same-named promise or a draft", async () => {
@@ -145,6 +165,9 @@ test("a relay sees only this host's exact registered project and committed promi
     assert.equal(response.headers.get("Cache-Control"), "no-store");
     const view = await response.json() as SpecView;
     assert.equal(view.decisions[0]?.statement, statement);
+    assert.ok(view.activity.read === "not-read" && view.activity.why?.includes("relayed"));
+    assert.equal(view.unlinked.read, "not-read");
+    assert.equal((await get(pid, `/promise?id=${encodeURIComponent(note)}`)).status, 404);
     assert.equal(view.revisionRead, git(root, "rev-parse", "HEAD"));
     assert.equal((await get(pid, "?since=invalid")).status, 400);
     const tail = `/promise?id=${encodeURIComponent(id)}`;

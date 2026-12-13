@@ -266,21 +266,26 @@ Visuals on a question, and the document once, can carry a `visual`
 (`{kind, source}`, a `vis` drawing; at most 3 per alignment). A
 question has a topic, the ask, optional context and options (a label and its
 `tradeoff`: one plain line on what happens if the user picks it), a recommendation (choice and why) and, once answered, a decision
-(its text, `user` or `accepted-recommendation`, and when). A question may also
+(a project-safe statement, never a quote). Its id, time, basis, ask, chosen option and target
+(the question's optional `spec` at the time) stay with the answer. `recordedBy` is the agent;
+`by` and `reason` are kept only when supplied. Reopening or dropping keeps the earlier decision
+in `decisionHistory`. Its replacement names it in `supersedes` unless the earlier decision predates
+ids. Those old decisions keep `user` or `accepted-recommendation` as their basis marker.
+A question may also
 link to the findings it rests on (`basedOn`: `fN` ids) and the approach steps its
 answer shapes (`shapes`: `aN` ids); absent means none, as on every older document. Ids are never
 reused, so "q3" means one question for the document's life.
 
 One call applies a batch of ops to one document, atomically (one bad op fails
-the call, with the reason, and changes nothing). The schema has one branch per
-op, each with exactly its fields, the required ones required: `create` (inline),
+the call, with the reason, and changes nothing). The schema lists the fields once;
+each op checks its own: `create` (inline),
 `import` (`path`: a JSON file a planning worker wrote at an absolute path
 outside the repository, validated strictly; only a regular file up to 256 KB,
 and refused in a remote session, whose files live on the target: create inline
 there; the file takes `technical`, and with Visuals the document's and each
 question's `visual`; with Visuals, a create or import that leaves the new
 alignment without a visual adds one line to its answer saying so), `add`, `edit` (a finding's,
-step's or technical note's `text`), `edit_question` (`basedOn` and `shapes`
+step's or technical note's `text`), `edit_question` (`spec: ""` clears the promise id; `basedOn` and `shapes`
 replace the lists, `[]` removing one; with Visuals, `visual`,
 `null` removing it), `edit_rejected`, `edit_doc` (title, summary; with Visuals,
 `visual`), `remove` (a removed finding or step leaves every question's links, and
@@ -311,7 +316,11 @@ there are none yet), `confirmed` once every question is decided or dropped,
 and `implementing`, `done` or `dropped` when the agent moved it there. The
 agent answers nothing itself: the user answers in chat ("q2: yes", "your
 recs", or "3a": q3's option a, recorded as that option's label), and the
-agent records it with `decide`/`accept`. Options are lettered a, b, c… wherever
+agent records it with `decide` (`basis: "stated"` for the user's own answer;
+missing means `unknown`, `automatic` requires the `rule`) or `accept` / `accept_all`
+(`accepted-recommendation`). It must reopen first to replace any answer. With spec on,
+the explicit go-ahead offers the decisions to the agent to record in a draft. Without a spec
+they stay in the session; align itself neither validates a promise nor writes to a spec. Options are lettered a, b, c… wherever
 they are listed, and a recommendation that names an option by its label reads
 "b — <label>".
 

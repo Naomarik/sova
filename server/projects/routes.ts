@@ -117,7 +117,7 @@ export function registerProjectRoutes(app: Hono<any>): void {
   app.get("/api/projects/:pid/spec", handle(async (c) => {
     const project = readProject(pidOf(c), { icons: false });
     const { since, until } = c.req.query();
-    return c.json(await readSpecView(project, specInterval(since, until)), 200, NO_STORE);
+    return c.json(await readSpecView(project, specInterval(since, until), localRequest(c)), 200, NO_STORE);
   }));
   app.get("/api/projects/:pid/spec/promise", handle(async (c) => {
     const { root } = readProject(pidOf(c), { icons: false });

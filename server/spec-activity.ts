@@ -73,8 +73,10 @@ export interface SpecAnswerScan {
   incomplete: boolean;
 }
 
-/** A read is only evidence when the tool itself succeeded and finished. */
-export const successfulRead = (status: unknown, exit: unknown): boolean => status === "done" && exit === 0;
+/** A read is evidence when it finished a page: a complete answer, or a next-page answer with its token.
+    A refusal, an error or any other non-zero exit is a failed read, never evidence. */
+export const successfulRead = (status: unknown, exit: unknown, next?: unknown): boolean =>
+  (status === "done" && exit === 0) || (status === "more" && exit === 1 && typeof next === "string" && next.length > 0);
 
 /** One confirmed edit result: the project-relative file it names and the order the session recorded it. */
 export interface SessionEdit {
@@ -225,8 +227,9 @@ export function scanSpecAnswer(text: string): SpecAnswerScan {
   const o = json as Record<string, unknown>;
   const command = typeof o.command === "string" ? o.command : "";
   if (command === "read") {
-    if (!successfulRead(o.status, o.exit) || (o.next !== undefined && o.next !== null)) return empty(true);
+    if (!successfulRead(o.status, o.exit, o.next)) return empty(true);
     if (!Array.isArray(o.items)) return empty(true);
+    const paged = o.next !== undefined && o.next !== null;
     let complete = true;
     for (const item of o.items) {
       if (!item || typeof item !== "object") continue;
@@ -244,7 +247,7 @@ export function scanSpecAnswer(text: string): SpecAnswerScan {
       if (item && typeof item === "object") offer(deliveries, versions, (item as Record<string, unknown>).id, "whole", agreedAt(item));
     }
     const requestedId = typeof o.id === "string" && o.id ? o.id : undefined;
-    return { ...empty(false), fullCapture: complete && requestedId !== undefined, requestedId };
+    return { ...empty(false), fullCapture: complete && !paged && requestedId !== undefined, requestedId };
   }
   if (typeof o.status === "string" && (o.status === "refused" || o.status === "error")) return empty(false);
   if (command === "toc") {
@@ -344,7 +347,8 @@ interface ScannedSession {
   unconfirmedSpec: number[];
   workerRefs: { ref: string; at: number | null }[];
   deliveries: Map<string, SpecDelivery[]>;
-  fullCaptures: { id: string; order: number }[];
+  /** The orders of complete reads: any one before an edit, with no passage for the promise, is its none. */
+  fullCaptures: number[];
   decisions: ExtractedDecision[];
 }
 
@@ -400,7 +404,7 @@ export function scanSession(s: SessionSummary, record: SessionRecord, root: stri
   }
 
   const deliveries = new Map<string, SpecDelivery[]>();
-  const fullCaptures: { id: string; order: number }[] = [];
+  const fullCaptures: number[] = [];
   const decisions: ExtractedDecision[] = [];
   const unconfirmedSpec: number[] = [];
   for (const [callId, call] of calls) if (call.name === SPEC_TOOL_NAME && !results.has(callId)) unconfirmedSpec.push(call.order);
@@ -419,7 +423,7 @@ export function scanSession(s: SessionSummary, record: SessionRecord, root: stri
         list.push({ order: i, kind, ...(at ? { at } : {}), ...(version ? { version } : {}) });
         deliveries.set(id, list);
       }
-      if (scan.fullCapture && scan.requestedId) fullCaptures.push({ id: scan.requestedId, order: i });
+      if (scan.fullCapture) fullCaptures.push(i);
     } else if (h.tool === ALIGN_TOOL) {
       if (h.isError === true) continue;
       decisions.push(...decisionsFromDetails(h.details, s.id));
@@ -465,7 +469,8 @@ export function decisionsFromDetails(details: unknown, sessionKey: string): Extr
       const key = `legacy\0${sessionKey}\0${q.id}\0${legacy.at}\0${basis}`;
       if (!out.has(key)) out.set(key, { key, statementGap: "legacy", basis, at: legacy.at, promise: typeof q.spec === "string" && q.spec ? q.spec : null });
     }
-    const current: RecordedDecision[] = [...(q.decisionHistory ?? []), ...(q.decision && q.decision.id !== undefined ? [q.decision] : [])];
+    const currentDecision = q.decision && q.decision.id !== undefined ? (q.decision as RecordedDecision) : undefined;
+    const current: RecordedDecision[] = [...(q.decisionHistory ?? []), ...(currentDecision ? [currentDecision] : [])];
     for (const d of current) {
       if (out.has(d.id)) continue;
       out.set(d.id, {
@@ -551,6 +556,9 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
   }
 
   const own = projectSessions(sessions, query.projectId);
+  if (own.included.length === 0 && own.ownershipUnknown.length === 0) {
+    return notReadAnswer(query.since, query.until, "This project has no local sessions on this host, so its activity was not read.");
+  }
   const active = (s: SessionSummary): boolean => {
     const last = Date.parse(s.lastActiveAt);
     const born = Date.parse(s.createdAt);
@@ -677,7 +685,7 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
         mapped.add(p.id);
         const deliveries = scan.deliveries.get(p.id) ?? [];
         const recordCutHides = scan.torn || scan.unconfirmedSpec.some((o) => o < edit.order);
-        const captures = scan.fullCaptures.filter((f) => f.id === p.id).map((f) => f.order);
+        const captures = scan.fullCaptures;
         const classification = classifyActivity({ editOrder: edit.order, deliveries, fullCaptures: captures, recordCutHides });
         const beforeDeliveries = deliveries.filter((d) => d.order < edit.order).sort((a, b) => a.order - b.order);
         const shown = beforeDeliveries.find((d) => d.kind === "whole") ?? beforeDeliveries[0] ?? deliveries.filter((d) => d.order > edit.order).sort((a, b) => a.order - b.order)[0];

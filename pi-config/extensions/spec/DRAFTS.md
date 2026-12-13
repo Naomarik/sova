@@ -278,6 +278,42 @@ compared as whole-file bytes, as before. The selection rule is unchanged: files 
 ID the draft changed in a merged file is selected (`selection-incomplete` otherwise). In the
 `promote` output a merged file shows `merge: "merge"`; `status` shows the merged bytes' hash.
 
+### Recording a decision
+
+Write the promise and its behavior or surface record in the draft first. Preview with `decision`
+(add `--write` to append to that record's `decisions` list). For example, with no alignment:
+
+```sh
+node core/sova-spec-draft.mjs decision export --root . --id '§files/export' \
+  --decision '{"statement":"Keep the original format.","ask":"Which format?","chosenOption":"Original","basis":"stated","recordedBy":"writer"}' --write
+```
+
+`--decision JSON` needs a project-safe `statement` and `recordedBy`, the recorder. It creates no
+alignment. Include `ask` and `chosenOption` when applicable, `by` only when the decider was
+recorded, and `reason` only if supplied. `basis` is `stated`, `accepted-recommendation`, `automatic`
+(requires `rule`) or `unknown` (the default, not an inference). `at` is an ISO date or timestamp,
+default now. The tool supplies `id` (`dec_` and a UUIDv4). Never include a quote, transcript,
+private reference, session or local id. No other keys are accepted. To replace a decision, pass
+`supersedes` with its id: the old entry stays. A decision id belongs to one record and is never
+reused. Earlier entries stay in order; only their `reason` may change (`decision-rewritten`).
+
+With both modes on, use `--from-align JSON` instead, copying the export object `{spec, decision}`
+from the go-ahead. This takes the recorded fields including `id`, `at`, `ask`, `basis` and
+`target` without asking again. `spec`, `target` and `--id` must match one exact record and its
+declaration in the proposed spec, including a new one in that draft. Missing, wrong or ambiguous:
+`decision-unlinked`, no write. An identical retry adds nothing. If the superseded decision isn't
+on this record, the export omits `supersedes` and reports `decision-prior-unlinked`. The record
+itself is the target: neither `target` nor `spec` is stored on the entry. Without a project spec,
+the decision stays in the alignment and session. Recording history doesn't stamp agreement: use
+`agree` below for the person's go-ahead.
+
+`read --json` gives the history on the passage; `where` and `toc` JSON list only id, basis and date.
+A decision-only change may take `--doc-only` evidence even where the record is agreed and maps
+code. Evidence and the chat's note still bind the entire record: re-record them after an edit.
+A landing that changes only a record's decisions preserves its check and test observations unchanged.
+To name tests when landing behavior, repeat `--test NAME` on `evidence` with exact runner names.
+These names are added to any already kept; they never run a command or record an outcome.
+
 ### Agreed, not built
 
 A requirements chat can end with its promises in current before any code exists. Put

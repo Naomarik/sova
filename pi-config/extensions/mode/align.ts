@@ -87,7 +87,7 @@ export interface AlignQuestion {
 	spec?: string;
 	decision?: AlignDecision;
 	/** Oldest first. Reopening or dropping retires the current decision, not its record. */
-	decisionHistory?: RecordedDecision[];
+	decisionHistory?: AlignDecision[];
 	dropped?: { why: string; at: string };
 	/** A drawing on the card (§chat.alignment/visuals), only in a session started with Visuals on. */
 	visual?: AlignVisual;
@@ -1280,13 +1280,13 @@ function recordDecision(q: AlignQuestion, answer: string, at: string, where: str
 		id: `dec_${randomUUID()}`, text: answer, ask: q.ask,
 		...(chosenOption ? { chosenOption } : {}),
 		...fields, recordedBy: "agent", at,
-		...(previous ? { supersedes: previous.id } : {}),
+		...(previous?.id ? { supersedes: previous.id } : {}),
 		...(q.spec ? { target: q.spec } : {}),
 	};
 }
 
 function retireDecision(q: AlignQuestion): void {
-	if (q.decision?.id !== undefined) (q.decisionHistory ??= []).push(q.decision);
+	if (q.decision) (q.decisionHistory ??= []).push(q.decision);
 	delete q.decision;
 }
 
@@ -1434,8 +1434,11 @@ function normQuestion(v: unknown, ids: Set<string>): AlignQuestion | undefined {
 		q.decisionHistory = [];
 		for (const item of v.decisionHistory) {
 			const d = normDecision(item);
-			if (d?.id === undefined || ids.has(d.id) || d.supersedes !== q.decisionHistory.at(-1)?.id) return undefined;
-			ids.add(d.id);
+			if (!d) return undefined;
+			if (d.id !== undefined) {
+				if (ids.has(d.id) || d.supersedes !== q.decisionHistory.at(-1)?.id) return undefined;
+				ids.add(d.id);
+			} else if (q.decisionHistory.length) return undefined; // Only the initial answer can predate ids.
 			q.decisionHistory.push(d);
 		}
 	}

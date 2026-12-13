@@ -20,9 +20,70 @@ export interface KeptCheck {
 }
 /** What a promise's label spot reads: checked with its day and who, else unchecked. */
 export type CheckMark = { check: "unchecked" } | { check: "checked"; at: string; by: string };
+/** One observation a trusted runner handed in: the test's identity to the project's runner, what it saw, the whole
+    commit id it ran at and the UTC day (YYYY-MM-DD) it ran. Kept for good; the same observation is kept once. */
+export interface TestResult {
+  test: string;
+  state: "passing" | "failed";
+  revision: string;
+  day: string;
+}
+/** What a check file keeps for one promise beside its check: the tests it names and every observation of them, in one
+    order (test, day, revision, state). `results` may hold observations of a test the promise no longer names. */
+export interface NamedTests {
+  named: string[];
+  results: TestResult[];
+}
+/** One named test at the revision read. `revision` and `day` are the observation's; on `stale`, `observed` is what that
+    other revision recorded and is never the state to show. */
+export interface TestReading {
+  test: string;
+  state: "passing" | "failed" | "stale" | "missing";
+  revision?: string;
+  day?: string;
+  observed?: "passing" | "failed";
+}
+/** What a promise's named tests say at the revision read; `none` is "no tests linked". */
+export type PromiseTestState = "passing" | "failed" | "stale" | "missing" | "partial" | "none";
+export interface PromiseTests {
+  state: PromiseTestState;
+  tests: TestReading[];
+}
+/** A runner's results as they are recorded: a list of observations (with `id`, for that promise only), or one run. */
+export type TestRunResult = { test: string; state: "passing" | "failed"; id?: string; revision?: string; day?: string };
+export type TestRun = readonly TestRunResult[] | { revision?: string; day?: string; results: readonly TestRunResult[] };
+/** Why a tree's checks and named tests were not read: it is reached through a symbolic link or is not a folder. */
+export interface CheckDataProblem {
+  code: "spec-not-a-directory" | "checks-not-a-directory";
+  path: string;
+  message: string;
+}
+export const CHECKS_DIR: "checks";
+export const TESTS_KEY: "tests";
+export const TEST_STATES: readonly PromiseTestState[];
 export function checkFileOf(id: string, dirKinds?: string[]): string;
 export function bindingOf(rec: unknown, words: string): { recordSha: string; wordsSha256: string };
+export function readCheckData(root: string, specRel?: string): { checks: Map<string, KeptCheck>; tests: Map<string, NamedTests>; problems: CheckDataProblem[] };
 export function readChecks(root: string, specRel?: string): Map<string, KeptCheck>;
+export function readNamedTests(root: string, specRel?: string): Map<string, NamedTests>;
+export function testNameOf(x: unknown): string | null;
+export function revisionOf(x: unknown): string | null;
+export function dayOf(x: unknown): string | null;
+export function namedTestsOf(tests: Map<string, NamedTests> | undefined, id: string): NamedTests;
+export function namedTestList(tests: Map<string, NamedTests> | undefined): string[];
+export function resultsBetween(entry: Partial<NamedTests> | null | undefined, period?: { from?: string; before?: string }): TestResult[];
+export function testStateAt(entry: Partial<NamedTests> | null | undefined, revision: string | null | undefined): PromiseTests;
+export function testsText(reading: PromiseTests | null | undefined): string;
+export function shortRevision(revision: string): string;
+export function resultProblems(run: unknown): { index: number; test: string | null; reason: string }[];
+export function groupByCheckFile<T>(byId: Map<string, T> | Record<string, T>, dirKinds?: string[]): Map<string, Record<string, T>>;
+export function nameTestsInCheckFile(existingText: string | undefined, namesById: Record<string, readonly string[]>): string;
+export function recordResultsInCheckFile(existingText: string | undefined, run: TestRun): {
+  text: string;
+  recorded: { id: string; test: string; state: "passing" | "failed" }[];
+  refused: { id: string | null; test: string | null; reason: string }[];
+  matched: string[];
+};
 export function checkMarkOf(checks: Map<string, KeptCheck> | undefined, id: string, rec: unknown, words: string | undefined): CheckMark;
 export function checkText(mark: CheckMark): string;
 export function groupChecks(entries: readonly { id: string; dirKinds?: string[]; check: KeptCheck }[]): Map<string, Record<string, KeptCheck>>;

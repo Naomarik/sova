@@ -1,10 +1,10 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkMarkOf, namedTestsOf, readChecks, readNamedTests, testStateAt, type KeptCheck } from "../../pi-config/extensions/spec/core/checks.mjs";
+import { checkMarkOf, namedTestsOf, readCheckData, testStateAt, type KeptCheck } from "../../pi-config/extensions/spec/core/checks.mjs";
 import { decisionsOf } from "../../pi-config/extensions/spec/core/fields.mjs";
 import { DEFAULT_SPEC, ROOT_FILE, claimsRootOf, readSpecFs, readSpecGit, type SpecRecord } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { declarationSpans } from "../../pi-config/extensions/spec/core/sova-spec.mjs";
-import type { SpecActivityPromise } from "../../shared/spec-activity";
+import type { SpecActivityAnswer, SpecActivityPromise, SpecLocalDecisions, SpecRecordedDecision } from "../../shared/spec-activity";
 import type { SpecCount, SpecDecision, SpecDetail, SpecInterval, SpecPromise, SpecTest, SpecView } from "../../shared/spec-view";
 import { OrgError } from "../org-error";
 import { readSpecActivity } from "../spec-activity";
@@ -59,8 +59,8 @@ interface Source {
   revision: string | null;
   records: Record<string, SpecRecord> | null;
   declarations: Map<string, { file: string; text: string; title: string }>;
-  checks: ReturnType<typeof readChecks>;
-  named: ReturnType<typeof readNamedTests>;
+  checks: ReturnType<typeof readCheckData>["checks"];
+  named: ReturnType<typeof readCheckData>["tests"];
   blobs?: Map<string, string>;
 }
 
@@ -95,8 +95,9 @@ function movement(check: KeptCheck | undefined, blobs: Source["blobs"]): SpecPro
 async function source(root: string, git: GitRunner): Promise<Source> {
   try {
     if (!lstatSync(root).isDirectory()) throw unreadable();
+    const { checks, tests: named, problems } = readCheckData(root);
+    if (problems.length) throw new OrgError("This project's spec and checks must be readable folders inside the project, not links.", 409);
     refuseLinks(root, `${DEFAULT_SPEC}/${ROOT_FILE}`);
-    refuseLinks(root, `${DEFAULT_SPEC}/checks`);
     const head = await git(["rev-parse", "--show-prefix", "--verify", "HEAD"], { cwd: root });
     const [subdir, sha] = head.stdout.split("\n");
     const revision = head.code === 0 && sha ? sha : null;
@@ -115,8 +116,6 @@ async function source(root: string, git: GitRunner): Promise<Source> {
         declarations.set(id, { file, title, text: lines.slice(a - 1, b).join("\n") + "\n" });
       }
     }
-    const checks = readChecks(root);
-    const named = readNamedTests(root);
     const blobs = revision && checks.size ? await codeTree(root, revision, git) : undefined;
     return { revision, records: spec.records, declarations, checks, named, blobs };
   } catch (error) {
@@ -166,7 +165,7 @@ function promiseAt(source: Source, id: string, interval: SpecInterval) {
 
 export async function readSpecDetail(root: string, id: string, interval: SpecInterval, git = execGit): Promise<SpecDetail> {
   const data = await source(root, git);
-  if (!data.records || !Object.hasOwn(data.records, id)) throw new OrgError("This promise isn't in the current spec.", 404);
+  if (!isPromise(data.records?.[id])) throw new OrgError("This promise isn't in the current spec.", 404);
   const { promise, text } = promiseAt(data, id, interval);
   return { promise, text };
 }
@@ -178,33 +177,76 @@ function snapshot(promises: SpecPromise[]): SpecCount[] {
     rows: ids(matches), ...(!matches.length && { why: promises.length ? "No current promise matches." : "No current promises." }),
   });
   return [
-    count("promises", "Promises", "All promises in the current spec.", promises),
+    count("promises", "Promises", "Behavior and surface records in the current spec.", promises),
     count("checked", "Checked", "Promises whose check still matches the record and its words.", promises.filter((p) => p.check.mark === "checked")),
     count("with-decisions", "With decisions", "Promises with at least one recorded decision.", promises.filter((p) => p.decisionIds.length)),
     count("with-tests", "With tests", "Promises that name at least one test, whether or not it ran.", promises.filter((p) => p.testState !== "none-linked")),
   ];
 }
 
-function events(decisions: SpecDecision[], tests: SpecTest[], activity: SpecView["activity"]): SpecCount[] {
+const isPromise = (record?: SpecRecord) => record?.kind === "behavior" || record?.kind === "surface";
+
+function targetGap(data: Source, d: SpecRecordedDecision): SpecDecision["unlinked"] | "already-on-the-record" {
+  if (!d.promise) return "no-target";
+  if (!data.records || !Object.hasOwn(data.records, d.promise)) return "target-absent-from-spec";
+  const record = data.records[d.promise];
+  if (record?.kind === "note") return "target-a-note";
+  if (!isPromise(record)) return "target-not-a-promise";
+  return decisionsOf(record).decisions?.some((entry) => entry.id === d.durableId) ? "already-on-the-record" : "export-missing";
+}
+
+// Join on the exact promise and durable decision first. Mint presentation keys only for the
+// rows the page can actually open; neither provider keys nor target ids go on the wire.
+function unlinkedIn(data: Source, local: SpecLocalDecisions, interval: SpecInterval): SpecView["unlinked"] {
+  if (local.read === "not-read") return local;
+  const keys = new Map<string, string>();
+  let hasOutsidePeriod = false;
+  const rows = local.decisions.flatMap((d) => {
+    const unlinked = targetGap(data, d);
+    if (unlinked === "already-on-the-record") return [];
+    if (!inPeriod(interval, day(Date.parse(d.at)))) { hasOutsidePeriod = true; return []; }
+    const id = `d${keys.size + 1}`;
+    keys.set(d.id, id);
+    return [{ id, d, unlinked }];
+  });
+  const decisions = rows.map(({ id, d, unlinked }): SpecDecision => ({
+    id, unlinked, promise: null, inPeriod: true, at: d.at, basis: d.basis,
+    ...(d.statementGap ? { statementGap: d.statementGap } : {
+      statement: d.statement, by: d.by, recordedBy: d.recordedBy, reason: d.reason, rule: d.rule,
+    }),
+    supersedes: d.supersedes ? keys.get(d.supersedes) : undefined,
+  }));
+  return { read: "ok", decisions, hasOutsidePeriod };
+}
+
+function events(decisions: SpecDecision[], tests: SpecTest[], activity: SpecView["activity"], unlinked: SpecView["unlinked"]): SpecCount[] {
   const event = (id: SpecCount["id"], label: string, definition: string, of: SpecCount["of"], denominatorLabel: string,
-    all: { id: string; inPeriod: boolean }[], local = false): SpecCount => {
-    const unread = local && activity.read === "not-read";
-    const rows = unread ? null : ids(all.filter((r) => r.inPeriod));
-    const why = !rows ? activity.why : !all.length ? `No ${denominatorLabel}.` : !rows.length ? "All records fall outside this period." : undefined;
-    return { id, label, definition, denominator: unread ? null : all.length, denominatorLabel, of, rows, why };
+    all: { id: string; inPeriod?: boolean }[], notRead?: string): SpecCount => {
+    const rows = notRead ? null : ids(all.filter((r) => r.inPeriod !== false));
+    const why = notRead ?? (!all.length ? `No ${denominatorLabel}.` : !rows?.length ? "All records fall outside this period." : undefined);
+    return { id, label, definition, denominator: notRead ? null : all.length, denominatorLabel, of, rows, why };
   };
   return [
-    event("decisions", "Decisions", "Decisions on current promises dated in this period.", "decisions", "decisions on current promises", decisions.filter((d) => d.promise !== null)),
-    event("unlinked", "Unlinked decisions", "Local decisions dated in this period that name no current promise.", "decisions", "unlinked decisions in readable sessions", decisions.filter((d) => d.promise === null), true),
+    event("decisions", "Decisions", "Decisions on current promises dated in this period.", "decisions", "decisions on current promises", decisions),
+    event("unlinked", "Unlinked decisions", "Local decisions dated in this period not held on their named promise.", "unlinked", "unlinked decisions in readable sessions in this period",
+      unlinked.read === "ok" ? unlinked.decisions : [], unlinked.read === "not-read" ? unlinked.why : undefined),
     event("results", "Test results", "Results for named tests run in this period.", "results", "recorded test results", tests.flatMap((t) => t.results)),
-    event("edits", "First mapped edits", "First edit in this period of a file mapped by a promise, once per actor and promise.", "activity", "observed actor and promise pairs with mapped edits in this period", activity.rows.map(({ id }) => ({ id, inPeriod: true })), true),
+    event("edits", "First mapped edits", "First edit in this period of a file mapped by a promise, once per actor and promise.", "activity", "observed actor and promise pairs with mapped edits in this period", activity.rows, activity.read === "not-read" ? activity.why : undefined),
   ];
 }
 
-export async function readSpecView(project: { id: string; root: string }, interval: SpecInterval, git = execGit, local = readSpecActivity): Promise<SpecView> {
-  const data = await source(project.root, git);
+function unavailable(interval: SpecInterval, why: string): SpecActivityAnswer {
+  return {
+    activity: { read: "not-read", why, interval, rows: [], unread: [], mappingGaps: [], actors: [] },
+    decisions: { read: "not-read", why },
+  };
+}
+
+export async function readSpecView(project: { id: string; root: string }, interval: SpecInterval, local: boolean, sessions = readSpecActivity): Promise<SpecView> {
+  const data = await source(project.root, execGit);
   const promises: SpecPromise[] = [], decisions: SpecDecision[] = [], tests: SpecTest[] = [], mappings: SpecActivityPromise[] = [];
   for (const id of Object.keys(data.records ?? {}).sort()) {
+    if (!isPromise(data.records?.[id])) continue;
     const row = promiseAt(data, id, interval);
     promises.push(row.promise);
     decisions.push(...row.decisions);
@@ -212,26 +254,14 @@ export async function readSpecView(project: { id: string; root: string }, interv
     const files = data.records![id]!.code;
     mappings.push({ id, title: row.promise.title, code: Array.isArray(files) ? files.filter((p) => typeof p === "string") : [] });
   }
-  const candidates = await local({ projectId: project.id, projectRoot: project.root, promises: mappings, since: interval.since, until: interval.until })
-    .catch(() => ({ read: "not-read" as const, why: "Couldn't read this project's local sessions.", interval, rows: [], unread: [], mappingGaps: [], decisions: [] }));
-  const { read, why, rows, mappingGaps, unread } = candidates;
-  const activity = { read, why, rows, mappingGaps, unread, interval };
-  const known = new Set(ids(decisions));
-  for (const d of candidates.decisions) {
-    if (known.has(d.id) || (d.promise && data.records && Object.hasOwn(data.records, d.promise))) continue;
-    known.add(d.id);
-    decisions.push({
-      id: d.id, ...(d.legacy ? { statementGap: "legacy" as const } : { statement: d.statement }),
-      basis: d.basis, by: d.by, recordedBy: d.recordedBy, at: d.at,
-      reason: d.reason, supersedes: d.supersedes, promise: null, inPeriod: inPeriod(interval, day(Date.parse(d.at))),
-      unlinked: d.promise ? "promise-not-in-spec" : "names-no-promise",
-    });
-  }
+  const answer = local
+    ? await sessions({ projectId: project.id, projectRoot: project.root, promises: mappings, since: interval.since, until: interval.until })
+      .catch(() => unavailable(interval, "Couldn't read this project's local sessions."))
+    : unavailable(interval, "This request was relayed. Open the project on its own host to see local sessions.");
+  const { activity } = answer;
+  const unlinked = unlinkedIn(data, answer.decisions, interval);
   return {
     state: !data.records ? "no-spec" : promises.length ? "ok" : "no-records", revisionRead: data.revision, interval,
-    snapshot: snapshot(promises), events: events(decisions, tests, activity), promises, tests, activity,
-    decisions: decisions.filter((d) => d.promise !== null || d.inPeriod),
-    unlinked: read === "ok" ? { read, hasOutsidePeriod: decisions.some((d) => d.promise === null && !d.inPeriod) }
-      : { read, why: why ?? "Couldn't read the local decisions." },
+    snapshot: snapshot(promises), events: events(decisions, tests, activity, unlinked), promises, tests, activity, decisions, unlinked,
   };
 }

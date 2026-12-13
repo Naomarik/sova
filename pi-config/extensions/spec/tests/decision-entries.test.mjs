@@ -58,6 +58,11 @@ test("a missing basis reads unknown; no invented field, hidden identifier, non-t
   for (const key of ["source", "target", "sessionId", "entryId", "alignmentId", "quote", "transcript", "extra"]) assert.deepEqual(decisionsOf(rec({ ...old, [key]: "private" })), {});
   for (const patch of [{ basis: "automatic" }, { basis: "inferred" }, { rule: "no basis" }, { id: "q1" }, { at: "2026-02-30" }, { recordedBy: "" }, { reason: {} }, { supersedes: first.id }]) assert.ok(decisionsProblem(rec({ ...old, ...patch })));
   assert.equal(decisionsProblem(rec({ ...old, basis: "automatic", rule: "follow policy" })), null);
+  for (const key of ["by", "recordedBy", "ask", "statement", "chosenOption", "reason"]) {
+    for (const local of ["ag_42", "al_1", "~/private", "/home/example/notes", "one\ntwo", first.id.slice(4), "pi-session:secret"]) {
+      assert.ok(decisionsProblem(rec({ ...first, [key]: local })), `${key}: ${local}`);
+    }
+  }
 });
 
 test("only the exact proposed record receives an export; retries, replacements and direct writing use one list", (t) => {
@@ -88,8 +93,26 @@ test("only the exact proposed record receives an export; retries, replacements a
   assert.match(second.id, /^dec_/); assert.ok(Number.isFinite(Date.parse(second.at)));
   assert.deepEqual(second, { id: second.id, at: second.at, ...direct, supersedes: first.id, basis: "unknown" });
   const history = [first, second];
-  for (const r of [core("read", C, "--spec", draftSpec).items[0], core("toc", C, "--dir", "out", "--spec", draftSpec).seed,
-    core("toc", A, "--dir", "down", "--spec", draftSpec).lines.find((r) => r.id === C), core("where", "build.js", "--spec", draftSpec).lines.find((r) => r.id === C)]) assert.deepEqual(r?.decisions, history);
+  assert.deepEqual(core("read", C, "--spec", draftSpec).items[0].decisions, history);
+  const refs = history.map(({ id, basis, at }) => ({ id, basis, at }));
+  for (const r of [core("toc", C, "--dir", "out", "--spec", draftSpec).seed,
+    core("toc", A, "--dir", "down", "--spec", draftSpec).lines.find((r) => r.id === C), core("where", "build.js", "--spec", draftSpec).lines.find((r) => r.id === C)]) assert.deepEqual(r?.decisions, refs);
+});
+
+test("a long decision history cannot crowd out a short promise", (t) => {
+  const decisions = Array.from({ length: 64 }, (_, i) => ({ ...first, id: `${first.id.slice(0, -2)}${String(i).padStart(2, "0")}`, statement: `${i}: ${"x".repeat(768)}` }));
+  const { core } = project(t, { ...original, [B]: { ...original[B], decisions } });
+  const read = core("read", B);
+  assert.equal(read.exit, 0);
+  const passage = read.items[0];
+  assert.ok(passage.fragment.complete);
+  assert.equal(passage.decisions.at(-1).statement, decisions.at(-1).statement);
+  assert.equal(passage.decisionsOmitted, `${decisions.length - passage.decisions.length} earlier decisions not shown`);
+  for (const item of [core("toc", B, "--dir", "out").seed, core("where", "build.js").lines.find((r) => r.id === B)]) {
+    assert.equal(item.decisions.at(-1).id, decisions.at(-1).id);
+    assert.ok(item.decisions.every((d) => !Object.hasOwn(d, "statement")));
+    assert.ok(item.decisionsOmitted);
+  }
 });
 
 test("an old id cannot move or change historical facts at promotion", (t) => {
@@ -110,17 +133,22 @@ test("an old id cannot move or change historical facts at promotion", (t) => {
 });
 
 test("a mixed landing in one file replaces only the behavioral check; evidence still binds every decision fact", (t) => {
-  const { root, tmp, put, git, read, run, draft, core, note, land } = project(t);
-  const md = `${draftSpec}/${prose}`, path = `${draftSpec}/${records}`, resultPath = join(tmp, "results.json");
+  const { root, put, git, read, run, draft, core, note, land } = project(t);
+  const md = `${draftSpec}/${prose}`, path = `${draftSpec}/${records}`, kept = `${spec}/checks/g/dep.json`;
   const testA = "touch never-run", testB = "build.test.js";
   const row = { test: testA, state: "passing", revision: git("rev-parse", "HEAD"), day: "2026-03-10" };
-  const results = [row, { ...row, test: testB, state: "failed" }, { ...row, test: "not linked" }];
-  writeFileSync(resultPath, JSON.stringify(results));
-  const withResults = [...land, "--test-results", resultPath];
+  const results = [row, { ...row, test: testB, state: "failed" }];
   put(md, words("Second surface.", "Second build."));
   note(A, "--test", testA); note(B, "--test", testB);
-  const r = run(...withResults);
-  assert.deepEqual(r.unmatchedTests, { count: 1, examples: ["not linked"] });
+  run(...land);
+  // A previous runner saw these results. A draft can only name a test, never report an observation.
+  const prior = JSON.parse(read(kept));
+  for (const [i, id] of [A, B].entries()) {
+    assert.deepEqual(prior.tests[id].named, [results[i].test]);
+    assert.equal(prior.tests[id].results?.length ?? 0, 0);
+    prior.tests[id].results = [results[i]];
+  }
+  put(kept, prior);
   const oldChecks = readChecks(root), oldTests = readNamedTests(root);
   assert.deepEqual(oldTests.get(A).results, [row]); assert.deepEqual(oldTests.get(B).results, [results[1]]);
   assert.equal(existsSync(join(root, "never-run")), false);
@@ -146,31 +174,12 @@ test("a mixed landing in one file replaces only the behavioral check; evidence s
     assert.deepEqual(readNamedTests(root).get(id).results, oldTests.get(id).results);
   }
   assert.deepEqual(readNamedTests(root).get(B).named, ["another test", testB]);
-  const keep = readChecks(root);
-  writeFileSync(resultPath, JSON.stringify([{ ...row, day: "2026-03-11", state: "failed" }]));
-  const resultsOnly = run(...withResults);
-  assert.deepEqual(resultsOnly.checks, []);
-  assert.deepEqual(readChecks(root), keep);
-  assert.equal(readNamedTests(root).get(A).results.length, 2);
-  assert.deepEqual(readNamedTests(root).get(B).results, [results[1]]);
-});
-
-test("runner input is all-or-nothing, regular and outside the project", (t) => {
-  const { root, tmp, git, put, read, draft, note, land } = project(t);
-  const good = { test: "a", state: "passing", revision: git("rev-parse", "HEAD"), day: "2026-02-28" };
-  put(`${draftSpec}/${prose}`, words("Change.", "First build.")); note(A, "--test", good.test);
-  const external = join(tmp, "external"), link = join(tmp, "link"), local = join(root, "inside");
-  const refused = (p) => {
-    const r = draft(...land, "--test-results", p);
-    assert.equal(r.exit, 1, JSON.stringify(r)); assert.match(JSON.stringify(r), /test-results-invalid/);
-    assert.equal(read(`${spec}/${prose}`), initial);
-    assert.equal(readChecks(root).size + readNamedTests(root).size, 0);
-  };
-  for (const patch of [{ day: "2026-02-29" }, { state: "passed" }, { revision: "1234567" }, { revision: "A".repeat(40) }, { command: "unexpected" }, { test: "" }]) {
-    writeFileSync(external, JSON.stringify([good, { ...good, ...patch }])); refused(external);
-  }
-  writeFileSync(external, JSON.stringify([good])); symlinkSync(external, link); refused(link);
-  writeFileSync(local, JSON.stringify([good])); refused(local);
+  const keep = read(kept);
+  run(...decide(A, { ...direct, supersedes: first.id })); note(A);
+  assert.deepEqual(run(...land).checks, []);
+  assert.equal(read(kept), keep);
+  assert.equal(run(...land).nothingToLand, true);
+  assert.equal(read(kept), keep);
 });
 
 test("a symlink at a walk root never exposes another spec", (t) => {

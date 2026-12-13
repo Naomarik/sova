@@ -22,6 +22,8 @@ export interface SpecCount {
   why?: string;
 }
 
+export type SpecPromiseTestState = "passing" | "failed" | "stale" | "missing" | "partial" | "none-linked";
+
 export interface SpecPromise {
   id: string;
   title: string;
@@ -38,7 +40,7 @@ export interface SpecPromise {
   };
   codeMoved: "moved" | "not-moved" | "no-check" | "unknown";
   decisionIds: string[];
-  testState: SpecTest["state"] | "partial" | "none-linked";
+  testState: SpecPromiseTestState;
 }
 
 export interface SpecDecision {
@@ -88,7 +90,7 @@ export interface SpecView {
   promises: SpecPromise[];
   decisions: SpecDecision[];
   tests: SpecTest[];
-  activity: Omit<SpecActivity, "actors">;
+  activity: SpecActivity;
   /** Recorded alignment decisions dated in this interval, response-local ids, no legacy text. */
   unlinked: { read: "ok"; decisions: SpecDecision[]; hasOutsidePeriod: boolean } | { read: "not-read"; why: string };
 }

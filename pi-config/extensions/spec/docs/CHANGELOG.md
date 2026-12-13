@@ -1412,6 +1412,17 @@ hashes are not on master; they are listed only to map old references.
 | c8b27686 | 85f4e788 | R1 and the seam fix |
 | 30175581 | 3239c26a | harness update |
 
+### 2026-12-14
+
+- **Keep a decision on the promise it shaped** (Goal 1).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: `decision` records history directly or from the exact question target. `read` projects
+    the list; `where` and `toc` give only id, basis and date. A decision change still invalidates
+    draft evidence but never invalidates or replaces a kept check. `evidence --test` adds names,
+    not results. The writing procedure distinguishes projects without specs and describes the step.
+  - §: +`§tools.spec/decision-entries`, `§tools.spec/align-agree`, `§tools.spec/kept-check`,
+    +`§tools.spec/named-tests`.
+
 ## UPGRADING another project
 
 The tools are Node standard library only. Nothing is installed.
@@ -1650,3 +1661,7 @@ The tools are Node standard library only. Nothing is installed.
     `paths`: commit them with the spec. Your first `check` shows most promises out of date, because none was dated
     before; nothing is refused for it. A project that points at `WRITING.md` picks up one rule (a decision rewrites
     the promise it changes where it lives) and loses the hand-relabelling sentence about `evidence`.
+23. **Decisions and test names** (branch `feat/alignment-spec-pilot`). Copy all of `core/*.mjs`
+    together (including `named-tests.mjs`) and `WRITING.md`. No data migration: readers add
+    `decisions` only for records that have them. Older checks keep binding. Use the new writer
+    and reader together so they agree about the check fingerprint.

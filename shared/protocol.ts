@@ -609,7 +609,7 @@ export interface AlignQuestionInfo {
     supersedes?: string;
     target?: string;
   };
-  decisionHistory?: Extract<AlignQuestionInfo["decision"], { id: string }>[];
+  decisionHistory?: NonNullable<AlignQuestionInfo["decision"]>[];
   dropped?: { why: string; at: string };
   visual?: AlignVisualInfo;
   /** The findings (fN) the question rests on (§chat.alignment/document); absent: none linked. Each names one of the document's findings. */

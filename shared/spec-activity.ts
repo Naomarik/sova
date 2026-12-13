@@ -16,6 +16,8 @@ export interface SpecActivityPromise {
   title: string;
   /** The record's `code` files, project-relative with `/` separators. */
   code: readonly string[];
+  /** The record's own agreement time, when it has one: rule use reads whether the promise existed then. */
+  agreedAt?: string;
 }
 
 /** One actor session: the parent chat, or one worker it ran. The parent and each worker are separate. */
@@ -80,11 +82,15 @@ export interface SpecActivityRow {
   edit: SpecActivityEdit;
   passage?: SpecActivityPassage;
   classification: SpecActivityClass;
+  /** Whether the promise already existed at the edit: true, false, or unknown when no agreement time is kept. */
+  preExisting: boolean | null;
+  /** A worker row: the rule was attached by the handoff, delivered independently, or the evidence is missing. */
+  handoff?: "attached" | "independent" | "unknown";
   /** A short machine reason for an unknown or incomplete row; never conversation text or guessed facts. */
   why?: string;
 }
 
-/** A session in the project that edited files in the interval but mapped no promise. */
+/** A session whose first user turn is in the interval that mapped no promise: a rule-use gap, not an adoption gap. */
 export interface SpecActivityMappingGap {
   /** Response-local row key: g1, g2, ... */
   id: string;
@@ -145,8 +151,21 @@ export interface SpecActivityInterval {
   bounds: "[)";
 }
 
+/** One session in the Spec adoption denominator: its first user turn and the mode then in force. */
+export interface SpecAdoption {
+  /** Response-local: ad1, ad2, ... */
+  id: string;
+  actor: SpecActivityActor;
+  /** ISO 8601 UTC of the session's first user turn, inside the interval. */
+  firstTurnAt: string;
+  /** The mode in force at that turn; absent when the session did not record it (unknown, not a default). */
+  mode?: { spec: boolean; rest: string };
+}
+
 interface SpecActivityBase {
   interval: SpecActivityInterval;
+  /** Every readable project session whose first user turn is in the interval, no-edit and spec-off included. */
+  adoption: SpecAdoption[];
   rows: SpecActivityRow[];
   mappingGaps: SpecActivityMappingGap[];
   /** One group for the parent chat and one for each worker; never merged or added together. */

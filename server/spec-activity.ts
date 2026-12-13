@@ -10,6 +10,7 @@
 import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, posix, relative, resolve as resolvePath } from "node:path";
 import { ALIGN_TOOL, normalizeAlignDetails, type AlignDecision } from "../pi-config/extensions/mode/align.ts";
+import { normalizeActive, type ModeActive } from "../pi-config/extensions/mode/state.ts";
 import { SPEC_TOOL_NAME } from "../pi-config/extensions/mode/spec-guard.ts";
 import type {
   SpecActivity,
@@ -21,6 +22,7 @@ import type {
   SpecActivityQuery,
   SpecActivityRow,
   SpecActivityUnread,
+  SpecAdoption,
   SpecLocalDecisions,
   SpecRecordedDecision,
 } from "../shared/spec-activity";
@@ -322,6 +324,11 @@ const callPath = (args: unknown): string | null => {
   return typeof path === "string" && path.trim() ? path : null;
 };
 
+/** The mode at a first turn, without the spec minor: major, strict, the other minors, project modes. */
+export function modeRest(active: Pick<ModeActive, "mode" | "strict" | "minorModes" | "projectModes">): string {
+  return [active.mode, ...(active.strict ? ["strict"] : []), ...active.minorModes.filter((m) => m !== "spec"), ...(active.projectModes ?? []).map((p) => p.id)].join(" · ");
+}
+
 /** The parent chat or the worker as its own actor; labels and keys are assigned by the answer, never here. */
 export function actorKind(s: SessionSummary): "parent" | "worker" {
   return s.workerSession === true || s.workerOf !== undefined ? "worker" : "parent";
@@ -346,6 +353,11 @@ interface ScannedSession {
   unconfirmedEdits: UnconfirmedEdit[];
   unconfirmedSpec: number[];
   workerRefs: { ref: string; at: number | null }[];
+  /** The first user turn and the mode recorded before it; absent when not recorded. */
+  firstUserAt?: string;
+  modeAtFirstUser?: { spec: boolean; rest: string };
+  /** Promise ids the first user turn names exactly; ids only, never the brief's words. */
+  briefNames: string[];
   deliveries: Map<string, SpecDelivery[]>;
   /** The orders of complete reads: any one before an edit, with no passage for the promise, is its none. */
   fullCaptures: number[];
@@ -353,7 +365,7 @@ interface ScannedSession {
 }
 
 /** Read one session's branch into the projections the rows need. The branch does not leave this call. */
-export function scanSession(s: SessionSummary, record: SessionRecord, root: string): ScannedSession {
+export function scanSession(s: SessionSummary, record: SessionRecord, root: string, promiseIds: readonly string[] = []): ScannedSession {
   const cwd = record.header?.cwd ?? s.cwd;
   const worktree = s.project?.kind === "coding" || s.project?.kind === "folder";
   const calls = new Map<string, { name: string; args: unknown; order: number; at: number | null }>();
@@ -369,6 +381,25 @@ export function scanSession(s: SessionSummary, record: SessionRecord, root: stri
     } else if (h.kind === "tool-result" && typeof h.callId === "string" && !results.has(h.callId)) {
       results.set(h.callId, { h, order: i });
     }
+  }
+
+  const firstUserIndex = branch.findIndex((h) => h.kind === "user");
+  const firstUser = firstUserIndex >= 0 ? branch[firstUserIndex]! : null;
+  const firstUserAt = firstUser ? isoOf(firstUser) : undefined;
+  const firstUserText =
+    firstUser && firstUser.kind === "user"
+      ? firstUser.blocks
+          .filter((b): b is Extract<HBlock, { type: "text" }> => b.type === "text")
+          .map((b) => b.text)
+          .join("\n")
+      : "";
+  const briefNames = firstUserText ? promiseIds.filter((id) => firstUserText.includes(id)) : [];
+  let modeAtFirstUser: { spec: boolean; rest: string } | undefined;
+  for (let i = firstUserIndex - 1; i >= 0 && !modeAtFirstUser; i--) {
+    const h = branch[i]!;
+    if (h.kind !== "state" || h.key !== "mode") continue;
+    const active = normalizeActive((h.data as { active?: unknown } | null)?.active);
+    if (active) modeAtFirstUser = { spec: active.minorModes.includes("spec"), rest: modeRest(active) };
   }
 
   const edits: SessionEdit[] = [];
@@ -430,7 +461,7 @@ export function scanSession(s: SessionSummary, record: SessionRecord, root: stri
     }
   }
 
-  return { torn: record.torn, edits, unresolvedEdits, unconfirmedEdits, unconfirmedSpec, workerRefs, deliveries, fullCaptures, decisions };
+  return { torn: record.torn, edits, unresolvedEdits, unconfirmedEdits, unconfirmedSpec, workerRefs, firstUserAt, modeAtFirstUser, briefNames, deliveries, fullCaptures, decisions };
 }
 
 /** An internal decision projection: the durable id and the session stay here, never on the wire. */
@@ -544,7 +575,7 @@ export function decisionsFromDetails(details: unknown, sessionKey: string): Extr
 const countClasses = (): Record<SpecActivityClass, number> => Object.fromEntries(ACTIVITY_CLASSES.map((c) => [c, 0])) as Record<SpecActivityClass, number>;
 
 const notReadAnswer = (since: string, until: string, why: string): SpecActivityAnswer => ({
-  activity: { read: "not-read", why, interval: { since, until, bounds: "[)" }, rows: [], mappingGaps: [], actors: [], unread: [] },
+  activity: { read: "not-read", why, interval: { since, until, bounds: "[)" }, adoption: [], rows: [], mappingGaps: [], actors: [], unread: [] },
   decisions: { read: "not-read", why },
 });
 
@@ -557,6 +588,8 @@ interface State {
   scan?: ScannedSession;
   why?: SpecActivityUnread["why"];
   needed: boolean;
+  /** Its first user turn is in the interval: it is in the Spec adoption and rule-use denominator. */
+  adoption: boolean;
 }
 
 /** Resolve a parent's worker reference against the listed sessions: a path first, then a bare id. */
@@ -609,13 +642,14 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
   };
   const candidates = own.included.filter(active);
   const unknownOwnership = own.ownershipUnknown.filter(active);
+  const promises = query.promises.map((p) => ({ ...p, code: p.code.map(specPath).filter((c) => !outward(c)) })).filter((p) => p.id);
 
   // Each record is read and projected inside this callback. Only the projection leaves it: no branch,
   // no history entry and no whole session file outlives the callback.
   const projections = await mapLimit(candidates, SESSION_READ_LIMIT, async (session) => {
     try {
       const record = await deps.readSession(session.path);
-      return { session, scan: scanSession(session, record, root) } as const;
+      return { session, scan: scanSession(session, record, root, promises.map((p) => p.id)) } as const;
     } catch (err) {
       const why: SpecActivityUnread["why"] = (err as NodeJS.ErrnoException)?.code === "ENOENT" ? "session-missing" : "session-unreadable";
       return { session, why } as const;
@@ -634,7 +668,7 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
   const states = new Map<string, State>();
   for (const p of projections) {
     if ("why" in p) {
-      states.set(p.session.id, { key: p.session.id, kind: actorKind(p.session), parentId: p.session.workerOf?.id, firstEdit: Infinity, why: p.why, needed: true });
+      states.set(p.session.id, { key: p.session.id, kind: actorKind(p.session), parentId: p.session.workerOf?.id, firstEdit: Infinity, why: p.why, needed: true, adoption: false });
       continue;
     }
     const scan = p.scan;
@@ -642,17 +676,20 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
     const unresolved = scan.unresolvedEdits.filter((e) => e.at === undefined || (e.at >= bounds.sinceMs && e.at < bounds.untilMs));
     const unconfirmed = scan.unconfirmedEdits.filter((e) => e.at === null || (e.at >= bounds.sinceMs && e.at < bounds.untilMs));
     const times = [...confirmed.map((e) => e.at), ...unresolved.flatMap((e) => (e.at === undefined ? [] : [e.at])), ...unconfirmed.flatMap((e) => (e.at === null ? [] : [e.at]))];
+    const firstUserMs = scan.firstUserAt ? Date.parse(scan.firstUserAt) : NaN;
+    const adoption = Number.isFinite(firstUserMs) && firstUserMs >= bounds.sinceMs && firstUserMs < bounds.untilMs;
     states.set(p.session.id, {
       key: p.session.id,
       kind: actorKind(p.session),
       parentId: p.session.workerOf?.id,
       firstEdit: times.length ? Math.min(...times) : Infinity,
       scan,
-      needed: confirmed.length > 0 || unresolved.length > 0 || unconfirmed.length > 0,
+      needed: adoption || confirmed.length > 0 || unresolved.length > 0 || unconfirmed.length > 0,
+      adoption,
     });
   }
   for (const session of unknownOwnership) {
-    states.set(session.id, { key: session.id, kind: "worker", parentId: session.workerOf?.id, firstEdit: Infinity, why: "session-ownership-unknown", needed: true });
+    states.set(session.id, { key: session.id, kind: "worker", parentId: session.workerOf?.id, firstEdit: Infinity, why: "session-ownership-unknown", needed: true, adoption: false });
   }
 
   // A worker named by its parent's own record is a candidate even when its file is gone. Resolve the
@@ -670,9 +707,9 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
       if (resolved) {
         if (states.has(resolved.id)) continue;
         if (resolved.project?.projectId !== undefined) continue; // another project's own session
-        states.set(resolved.id, { key: resolved.id, kind: "worker", parentId: resolved.workerOf?.id ?? p.session.id, firstEdit: Infinity, why: "session-ownership-unknown", needed: true });
+        states.set(resolved.id, { key: resolved.id, kind: "worker", parentId: resolved.workerOf?.id ?? p.session.id, firstEdit: Infinity, why: "session-ownership-unknown", needed: true, adoption: false });
       } else {
-        states.set(`ref:${ref}`, { key: `ref:${ref}`, kind: "worker", parentId: p.session.id, firstEdit: Infinity, why: "session-missing", needed: true });
+        states.set(`ref:${ref}`, { key: `ref:${ref}`, kind: "worker", parentId: p.session.id, firstEdit: Infinity, why: "session-missing", needed: true, adoption: false });
       }
     }
   }
@@ -704,11 +741,12 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
     if (s.kind === "worker" && parent) actor.parent = parent.key;
   }
 
-  const promises = query.promises.map((p) => ({ ...p, code: p.code.map(specPath).filter((c) => !outward(c)) })).filter((p) => p.id);
+  const pendingAdoption: Omit<SpecAdoption, "id">[] = [];
   const pendingRows: Omit<SpecActivityRow, "id">[] = [];
   const pendingGaps: Omit<SpecActivityMappingGap, "id">[] = [];
   const unread: SpecActivityUnread[] = [];
   const actorIndex = new Map(order.map((s, i) => [s.key, i]));
+  const actorKeyIndex = new Map(order.map((s, i) => [actorByKey.get(s.key)!.key, i]));
 
   // A planning-only chat may record a decision and no edit: decisions are collected from every
   // readable session of the project, never only from the actors an edit made.
@@ -726,6 +764,13 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
       continue;
     }
     const scan = s.scan!;
+    if (s.adoption && scan.firstUserAt) {
+      pendingAdoption.push({
+        actor,
+        firstTurnAt: scan.firstUserAt,
+        ...(scan.modeAtFirstUser ? { mode: scan.modeAtFirstUser } : {}),
+      });
+    }
 
     const inInterval = scan.edits.filter((e) => e.at >= bounds.sinceMs && e.at < bounds.untilMs);
     const mapped = new Set<string>();
@@ -739,6 +784,9 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
         const classification = classifyActivity({ editOrder: edit.order, deliveries, fullCaptures: captures, recordCutHides });
         const beforeDeliveries = deliveries.filter((d) => d.order < edit.order).sort((a, b) => a.order - b.order);
         const shown = beforeDeliveries.find((d) => d.kind === "whole") ?? beforeDeliveries[0] ?? deliveries.filter((d) => d.order > edit.order).sort((a, b) => a.order - b.order)[0];
+        const agreedMs = p.agreedAt ? Date.parse(p.agreedAt) : NaN;
+        const preExisting = Number.isFinite(agreedMs) ? agreedMs <= edit.at : null;
+        const handoff = actor.kind === "worker" ? (scan.briefNames.includes(p.id) ? "attached" as const : deliveries.length ? "independent" as const : "unknown" as const) : undefined;
         pendingRows.push({
           promise: p.id,
           promiseTitle: p.title,
@@ -746,6 +794,8 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
           edit: { at: edit.iso, path: edit.path, tool: edit.tool },
           ...(shown ? { passage: { id: p.id, version: shown.version ? { kind: "agreed" as const, at: shown.version } : null, delivery: shown.kind, ...(shown.at ? { at: shown.at } : {}) } } : {}),
           classification,
+          preExisting,
+          ...(handoff ? { handoff } : {}),
           ...(classification === "incomplete-record" ? { why: "The session's saved record is cut short before its evidence." } : classification === "unknown" ? { why: "No earlier read can be observed in the session's saved record." } : {}),
         });
         continue;
@@ -761,6 +811,7 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
         else {
           const unconfirmed = scan.unconfirmedEdits.find((e) => e.at === null || (e.at >= bounds.sinceMs && e.at < bounds.untilMs));
           if (unconfirmed) pendingGaps.push({ actor, ...(unconfirmed.at !== null ? { at: new Date(unconfirmed.at).toISOString() } : {}), why: "edit-unconfirmed" });
+          else if (s.adoption) pendingGaps.push({ actor });
         }
       }
     }
@@ -772,6 +823,9 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
     return ai - bi || (a.promise < b.promise ? -1 : a.promise > b.promise ? 1 : 0);
   });
   const rows: SpecActivityRow[] = pendingRows.map((r, i) => ({ id: `r${i + 1}`, ...r }));
+  const adoption: SpecAdoption[] = pendingAdoption
+    .sort((a, b) => (a.firstTurnAt < b.firstTurnAt ? -1 : a.firstTurnAt > b.firstTurnAt ? 1 : actorKeyIndex.get(a.actor.key)! - actorKeyIndex.get(b.actor.key)!))
+    .map((a, i) => ({ id: `ad${i + 1}`, ...a }));
   // Groups are for actors that were read: a row's actor, and a readable parent named by a relation.
   // An unread actor stays in `unread` with its own why; it never gets an all-zero group that reads as
   // "nothing happened".
@@ -823,6 +877,7 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
   const activity: SpecActivity = {
     read: "ok",
     interval: { since: query.since, until: query.until, bounds: "[)" },
+    adoption,
     rows,
     mappingGaps: gaps,
     actors: order.filter((s) => groups.has(s.key)).map((s) => groups.get(s.key)!),

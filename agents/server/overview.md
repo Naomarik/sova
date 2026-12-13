@@ -152,7 +152,8 @@ starts first (`server/stall-recorder-boot.ts` is `server/index.ts`'s first impor
 - **Stacks reach the log when a stall ends.** They come from JSC's sampling profiler at 10 Hz, which
   only the main thread can read: a process killed inside a stall leaves the board and the watchdog's
   /proc readings instead. It is the sampler behind `bun --cpu-prof`, whose unread buffer took a live
-  run to 60 GB: this one is drained every 30 s and stops itself at the second memory rung. **Never
+  run to 60 GB: this one is drained every 30 s and stops itself at the second memory rung, starting again only once
+  the watchdog's ladder re-arms (memory under three quarters of the first rung for 10 minutes). **Never
   raise its rate or stop its drain.** One sampler per process: `--cpu-prof`, `--inspect` and
   `BUN_INSPECT` keep it for themselves, and the recorder runs without stacks.
 - **A name on the board is a route pattern or fixed text**, never a value from a request, session

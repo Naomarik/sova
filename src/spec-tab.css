@@ -1,0 +1,101 @@
+/* A project's Spec tab (components/ProjectSpecTab.tsx): layout only. Its surfaces are the app's own: `.card
+   .orgs-section` sections, `.chip` marks, the `.md` table look, `.select`, `.input`, `.button`, `.empty`. Folded first;
+   the page's container (`insights`) is the box every rule here asks. */
+
+.spec-note { margin: 0; color: var(--color-ink-muted); font-size: var(--fs-caption); line-height: var(--lh-caption); overflow-wrap: anywhere; }
+.spec-line { margin: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
+.spec-mono { font-family: var(--font-mono); font-size: var(--fs-mono); overflow-wrap: anywhere; }
+.spec-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
+.spec-head-text { flex: 1 1 16rem; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.spec-head-text:focus-visible, .spec-focus:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--r-xs); }
+.spec-period { flex: 0 1 12rem; min-width: 10rem; }
+
+/* ---- Counts: a tile per count. One that was read is a button that opens its rows; one that wasn't says so. ---- */
+.spec-counts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--space-3); }
+.spec-counts > li { display: flex; min-width: 0; }
+.spec-count {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--tap-min);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  padding: var(--space-3);
+  border: var(--stroke-icon) solid var(--color-border-strong);
+  border-radius: var(--r-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+button.spec-count { cursor: pointer; transition: background-color var(--dur-fast) var(--ease-standard), border-color var(--dur-fast) var(--ease-standard); }
+button.spec-count:hover { background: var(--color-sunken); }
+button.spec-count:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+button.spec-count[aria-pressed="true"] { border-color: var(--color-accent); background: var(--color-accent-tint); }
+.spec-count-unread { border: var(--stroke-thin) solid var(--color-border); background: var(--color-sunken); }
+.spec-count-label { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-semibold); color: var(--color-ink-2); }
+.spec-count-figure { font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); font-weight: var(--fw-semibold); font-variant-numeric: tabular-nums; }
+.spec-count-unread .spec-count-figure { font-size: var(--fs-heading-s); line-height: var(--lh-heading-m); color: var(--color-ink-2); }
+.spec-count-of, .spec-count-def, .spec-count-why { font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-muted); }
+.spec-count-of { color: var(--color-ink-2); }
+.spec-count-open { font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); color: var(--color-ink); }
+
+/* ---- Rows ---- */
+.spec-find { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
+.spec-find .field { flex: 1 1 14rem; max-width: 28rem; }
+.spec-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+
+/* The `.md` table look, with cells that wrap: the page never scrolls sideways. */
+.spec-table-wrap { margin: 0; overflow-x: visible; }
+.md .spec-table { width: 100%; table-layout: auto; }
+.md .spec-table th, .md .spec-table td { overflow-wrap: anywhere; }
+.md .spec-table thead th { white-space: normal; }
+.md .spec-table tbody th[scope="row"] { background: none; font-weight: var(--fw-regular); white-space: normal; font-size: var(--fs-body); line-height: var(--lh-body); }
+.md .spec-table tbody tr:last-child th { border-bottom: 0; }
+.spec-cell { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.spec-cell-note { color: var(--color-ink-muted); }
+/* A promise's row is one target: its title is the link, stretched over the row. */
+.spec-table tr.spec-row-link { position: relative; }
+.spec-row-link:hover { background: var(--color-sunken); }
+.spec-row-title { display: block; min-height: calc(var(--tap-min) - 2 * var(--space-2)); color: var(--color-ink); font-weight: var(--fw-medium); text-decoration: none; }
+.spec-row-title::after { content: ""; position: absolute; inset: 0; }
+.spec-row-title:focus-visible { outline: none; }
+.spec-row-title:focus-visible::after { outline: var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); border-radius: var(--r-xs); }
+.spec-row-meta { display: block; color: var(--color-ink-muted); font-size: var(--fs-caption); line-height: var(--lh-caption); }
+
+/* Under 768px of page a table is a stack: one block per row, its name first, then a labelled line per cell. */
+@container insights (max-width: 767px) {
+  .spec-table, .spec-table tbody { display: block; }
+  .spec-table thead { display: none; }
+  .spec-table tr { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); padding: var(--space-3); border-bottom: var(--stroke-thin) solid var(--color-border); }
+  .spec-table tbody tr:last-child { border-bottom: 0; }
+  .md .spec-table th, .md .spec-table td { display: block; padding: 0; border: 0; background: none; }
+  .md .spec-table td[data-label] { display: grid; grid-template-columns: minmax(5.5rem, 30%) minmax(0, 1fr); gap: var(--space-2); align-items: start; }
+  .spec-table td[data-label]::before { content: attr(data-label); color: var(--color-ink-muted); }
+}
+
+/* ---- A decision, a named test, a session: blocks in a plain list, a rule between them ---- */
+.spec-items { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.spec-item { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) 0; border-bottom: var(--stroke-thin) solid var(--color-border); min-width: 0; }
+.spec-item:first-child { padding-top: 0; }
+.spec-item:last-child { padding-bottom: 0; border-bottom: 0; }
+.spec-item-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); }
+.spec-statement { margin: 0; color: var(--color-ink); overflow-wrap: anywhere; }
+.spec-statement-gap { color: var(--color-ink-muted); }
+.spec-facts { display: grid; grid-template-columns: minmax(6.5rem, max-content) minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; }
+.spec-facts dt { font-size: var(--fs-caption); line-height: var(--lh-body); color: var(--color-ink-muted); }
+.spec-facts dd { margin: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
+.spec-gap { color: var(--color-ink-muted); }
+.spec-link { display: inline-flex; align-items: center; min-height: var(--tap-min); overflow-wrap: anywhere; }
+
+/* ---- One promise ---- */
+.spec-crumbs { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-1); color: var(--color-ink-muted); font-size: var(--fs-caption); }
+.spec-crumbs > span { overflow-wrap: anywhere; min-width: 0; }
+.spec-crumbs .spec-back { flex: none; width: var(--tap-min); min-height: var(--tap-min); margin-inline-start: calc((var(--tap-min) - 16px) / -2); color: var(--color-ink-2); }
+.spec-crumbs .spec-link { color: inherit; }
+.spec-title { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); font-weight: var(--fw-semibold); letter-spacing: var(--ls-heading); color: var(--color-ink); overflow-wrap: anywhere; }
+.spec-marks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.spec-text { min-width: 0; }
+.spec-text .message-body { max-width: none; }

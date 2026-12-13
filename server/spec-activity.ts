@@ -470,7 +470,8 @@ export function decisionsFromDetails(details: unknown, sessionKey: string): Extr
       if (!out.has(key)) out.set(key, { key, statementGap: "legacy", basis, at: legacy.at, promise: typeof q.spec === "string" && q.spec ? q.spec : null });
     }
     const currentDecision = q.decision && q.decision.id !== undefined ? (q.decision as RecordedDecision) : undefined;
-    const current: RecordedDecision[] = [...(q.decisionHistory ?? []), ...(currentDecision ? [currentDecision] : [])];
+    const history = (q.decisionHistory ?? []).flatMap((d) => (d.id !== undefined ? [d as RecordedDecision] : []));
+    const current: RecordedDecision[] = [...history, ...(currentDecision ? [currentDecision] : [])];
     for (const d of current) {
       if (out.has(d.id)) continue;
       out.set(d.id, {

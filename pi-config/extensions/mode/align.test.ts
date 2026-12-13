@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -354,8 +354,46 @@ test("edit, drop and reopen keep the original decision frozen; replacements and 
 		const [step, ...rows] = alignSpecAgreeText(docs[0]!).split("\n");
 		assert.match(step!, /With no spec, decisions stay in the alignment and session; write nothing to a spec/);
 		assert.match(step!, /decisions list.*--from-align.*unlinked.*absent or ambiguous/);
-		assert.deepEqual(rows.map((r) => JSON.parse(r)), [a, q.decision, c].map(({ text, ...rest }) => ({ ...(rest.target ? { spec: rest.target } : {}), decision: { ...rest, statement: text } })));
+		assert.deepEqual(rows.map((r) => JSON.parse(r).spec), ["original target", "another target", undefined]);
 	}
+});
+
+test("retrying the go-ahead's actual JSON against a draft records each answer just once, oldest first", (t) => {
+	const root = mkdtempSync(join(tmpdir(), "align-draft-"));
+	t.after(() => rmSync(root, { recursive: true, force: true }));
+	const spec = join(root, ".sova/spec");
+	const target = "§files/export";
+	const claim = "claims/files/export";
+	mkdirSync(join(spec, "claims/files"), { recursive: true });
+	writeFileSync(join(spec, "manifest.json"), JSON.stringify({ formatVersion: 2, claims: "records live beside each claim file, in claims/**/*.json" }));
+	writeFileSync(join(spec, `${claim}.md`), `# ${target} — Export\n\nChoose the export format.\n`);
+	writeFileSync(join(spec, `${claim}.json`), JSON.stringify({ [target]: { kind: "surface", authority: "accepted", requires: [] } }));
+	const draft = (...args: string[]) => {
+		const result = spawnSync(process.execPath, [join(import.meta.dirname, "../spec/core/sova-spec-draft.mjs"), ...args, "--root", root, "--json", "--write"], { cwd: root, encoding: "utf8" });
+		assert.equal(result.status, 0, result.stdout + result.stderr);
+	};
+	draft("new", "export");
+	const { docs } = run([{ ops: [
+		{ ...CREATE, questions: [{ ...CREATE.questions[0], spec: target, recommendation: { choice: "Full", why: "Not a decision reason" } }] },
+		{ op: "decide", q: "q1", decision: "Collapsed", basis: "stated", by: "Sam", reason: "Save space" },
+		{ op: "reopen", q: "q1" }, { op: "accept_all" }, { op: "status", to: "implementing" },
+	] }]);
+	const doc = docs[0]!;
+	const q = doc.questions[0]!;
+	const stored = () => readFileSync(join(spec, "drafts/export/spec", `${claim}.json`), "utf8");
+	let once: string | undefined;
+	for (let i = 0; i < 2; i++) {
+		const rows = alignSpecAgreeText(doc).split("\n").slice(1);
+		assert.equal(rows.length, 2);
+		for (const row of rows) draft("decision", "export", "--id", target, "--from-align", row);
+		once ??= stored();
+		assert.equal(stored(), once);
+	}
+	const first = q.decisionHistory![0]!.id;
+	assert.deepEqual(JSON.parse(stored())[target].decisions, [
+		{ id: first, statement: "Collapsed", ask: "Tool output?", chosenOption: "Collapsed", by: "Sam", reason: "Save space", basis: "stated", recordedBy: "agent", at: NOW },
+		{ id: q.decision!.id, statement: "Full", ask: "Tool output?", chosenOption: "Full", supersedes: first, basis: "accepted-recommendation", recordedBy: "agent", at: NOW },
+	]);
 });
 
 test("answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data", () => {

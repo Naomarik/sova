@@ -101,7 +101,9 @@ test("snapshot rows stay put; period counts include start, exclude end and never
     };
   };
   const view = await readSpecView(project, interval, true, activity);
-  const relayed = await readSpecView(project, interval, false, activity);
+  let readLocal = false;
+  const relayed = await readSpecView(project, interval, false, async (q) => { readLocal = true; return activity(q); });
+  assert.equal(readLocal, false, "a relay must not even open the project session index");
   assert.equal(relayed.activity.read, "not-read");
   assert.equal(relayed.unlinked.read, "not-read");
   assert.deepEqual(relayed.decisions, view.decisions);
@@ -110,13 +112,17 @@ test("snapshot rows stay put; period counts include start, exclude end and never
   assert.equal(view.unlinked.decisions[2]?.statementGap, "legacy");
   assert.equal(view.unlinked.decisions[5]?.supersedes, "d3");
   assert.deepEqual(view.unlinked.decisions.map((d) => d.unlinked), ["no-target", "target-absent-from-spec", "no-target", "target-a-note", "target-not-a-promise", "export-missing"]);
-  assert.deepEqual(view.decisions.slice(0, 2).map((d) => [d.basis, d.inPeriod, d.supersedes]), [["unknown", true, undefined], ["stated", false, previous]]);
+  assert.deepEqual(view.decisions.map((d) => [d.basis, d.inPeriod, d.supersedes]), [["unknown", true, undefined], ["stated", false, previous]]);
   assert.deepEqual(view.promises.find((p) => p.id === top)?.decisionIds, []);
   assert.equal(view.promises.find((p) => p.id === top)?.testState, "none-linked");
   assert.equal(view.promises.find((p) => p.id === id)?.testState, "partial");
   assert.deepEqual(view.tests.map((t) => [t.name, t.state, t.results.map((r) => r.revision)]), [["green", "stale", [later, earlier]], ["ripe", "stale", [later]], ["yellow", "missing", []]]);
   assert.match(view.snapshot[0]!.definition, /behavior and surface/i);
   assert.ok(view.snapshot.every((c) => c.denominatorLabel === "current promises"));
+  assert.deepEqual(view.events.map((c) => c.denominatorLabel), [
+    "decisions on current promises", "unlinked decisions in readable sessions in this period",
+    "recorded test results", "observed actor and promise pairs with mapped edits in this period",
+  ]);
   for (const c of [...view.snapshot, ...view.events]) assert.ok(c.definition && c.denominatorLabel);
   assert.deepEqual(view.snapshot.map((c) => [c.id, c.denominator, c.rows]), [
     ["promises", 2, [id, top]], ["checked", 2, [id]], ["with-decisions", 2, [id]], ["with-tests", 2, [id]],
@@ -124,6 +130,29 @@ test("snapshot rows stay put; period counts include start, exclude end and never
   assert.deepEqual(view.events.map((c) => [c.id, c.denominator, c.rows]), [
     ["decisions", 2, [previous]], ["unlinked", 6, ["d1", "d2", "d3", "d4", "d5", "d6"]], ["results", 3, [view.tests[0]!.results[1]!.id]], ["edits", 1, ["edit"]],
   ]);
+});
+
+test("unread local sessions are unknown; a saved session with only an unconfirmed edit contributes one gap but no edit", async () => {
+  const root = folder();
+  fixture(root, "Fresh");
+  const project = { id: randomUUID(), root };
+  const actor = { key: "a1", kind: "parent" as const, label: "Chat" };
+  const why = "No candidate session was readable.";
+  const view = await readSpecView(project, interval, true, async () => ({
+    activity: { read: "not-read", why, interval, unread: [{ actor, why: "session-missing" }], actors: [], rows: [], mappingGaps: [] },
+    decisions: { read: "not-read", why },
+  }));
+  assert.equal(view.activity.why, why);
+  assert.deepEqual(view.unlinked, { read: "not-read", why });
+  for (const count of view.events.filter((e) => e.id === "edits" || e.id === "unlinked")) {
+    assert.deepEqual([count.rows, count.denominator, count.why], [null, null, why]);
+  }
+  const gap = await readSpecView(project, interval, true, async () => ({
+    activity: { read: "ok", interval, unread: [], actors: [], rows: [], mappingGaps: [{ id: "g1", actor, at: start, why: "edit-unconfirmed" }] },
+    decisions: { read: "ok", decisions: [] },
+  }));
+  assert.deepEqual(gap.events.find((c) => c.id === "edits")?.rows, []);
+  assert.deepEqual(gap.activity.mappingGaps.map((g) => g.why), ["edit-unconfirmed"]);
 });
 
 test("absent, empty, unreadable and not-read are distinct; a linked directory cannot supply another project's evidence", async () => {
@@ -167,6 +196,9 @@ test("a relay sees only this host's exact registered project and committed promi
     assert.equal(view.decisions[0]?.statement, statement);
     assert.ok(view.activity.read === "not-read" && view.activity.why?.includes("relayed"));
     assert.equal(view.unlinked.read, "not-read");
+    const own = await (await app.request(`/api/projects/${pid}/spec`)).json() as SpecView;
+    assert.ok(own.activity.read === "not-read" && own.activity.why && !own.activity.why.includes("relay"));
+    assert.equal(own.unlinked.read, "not-read");
     assert.equal((await get(pid, `/promise?id=${encodeURIComponent(note)}`)).status, 404);
     assert.equal(view.revisionRead, git(root, "rev-parse", "HEAD"));
     assert.equal((await get(pid, "?since=invalid")).status, 400);

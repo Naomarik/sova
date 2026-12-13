@@ -12,6 +12,8 @@ import {
   EXCEPTIONS_LINE,
   EXCEPTIONS_UNREAD,
   labelsLine,
+  LOCAL_NOTE,
+  localLine,
   OUTSIDE_PERIOD,
   ownWords,
   periodDays,
@@ -19,6 +21,7 @@ import {
   type SpecIndex,
   testLine,
   testMark,
+  utcDay,
 } from "../lib/spec-tab";
 import { Markdown } from "./Markdown";
 import { ActivityTable, DecisionItem, Gap, MarkChip, ResultsTable, Stamp } from "./ProjectSpecParts";
@@ -266,8 +269,36 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
                     <span class="spec-mono">{t.name}</span>
                     <MarkChip mark={testMark(t.state)} />
                   </div>
-                  <Show when={t.results.length} fallback={<p class="orgs-empty">No result is recorded for this test.</p>}>
-                    <ResultsTable rows={t.results.map((result) => ({ result, test: t }))} revisionRead={props.view.revisionRead} caption={`Results of ${t.name}`} />
+                  <Show when={t.results.length} fallback={<p class="orgs-empty">No shared result is recorded for this test.</p>}>
+                    <ResultsTable rows={t.results.map((result) => ({ result, test: t }))} revisionRead={props.view.revisionRead} caption={`Shared results of ${t.name}`} />
+                  </Show>
+                  {/* Observations made on this computer: apart from the shared results, never a chip and never counted. */}
+                  <Show when={t.local?.length ? t.local : undefined}>
+                    {(local) => (
+                      <>
+                        <h5 class="orgs-h3">Local observations</h5>
+                        <p class="spec-note">{LOCAL_NOTE}</p>
+                        <ul class="spec-items">
+                          <For each={local()}>
+                            {(r) => (
+                              <li class="spec-item">
+                                <p class="spec-line">
+                                  {localLine(r)}
+                                  {" · revision "}
+                                  <span class="spec-mono" title={r.revision}>
+                                    {shortRevision(r.revision)}
+                                  </span>
+                                  {" · "}
+                                  <time class="spec-mono" datetime={r.day}>
+                                    {utcDay(r.day)}
+                                  </time>
+                                </p>
+                              </li>
+                            )}
+                          </For>
+                        </ul>
+                      </>
+                    )}
                   </Show>
                 </li>
               )}

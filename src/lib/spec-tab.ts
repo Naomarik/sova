@@ -197,6 +197,8 @@ export function codeMovedWord(p: SpecPromise): string {
 const TEST_MARK: Record<SpecPromise["testState"], Mark> = {
   passing: { word: "Passing", tone: "success" },
   failed: { word: "Failed", tone: "error" },
+  // Seen on this computer only: never drawn as a pass, whatever was observed.
+  local: { word: "Local only", tone: undefined },
   stale: { word: "Stale", tone: "warn" },
   partial: { word: "Partial", tone: "warn" },
   missing: { word: "No result", tone: undefined },
@@ -207,12 +209,18 @@ export const testMark = (state: SpecPromise["testState"]): Mark => TEST_MARK[sta
 const TEST_LINE: Record<SpecPromise["testState"], string> = {
   passing: "Every named test passed at the revision read.",
   failed: "A named test failed at the revision read.",
+  local: "Its tests were only observed on this computer. No shared result counts for it, so it doesn't read as passing.",
   stale: "Its results are from another revision, so none counts as passing here.",
   partial: "Some named tests have a result and some don't.",
   missing: "Tests are named for it, and none has a result.",
   "none-linked": "No test is named for this promise.",
 };
 export const testLine = (state: SpecPromise["testState"]): string => TEST_LINE[state];
+
+/** What stands apart from the shared results: observations made on this computer, which count toward no state and no figure. */
+export const LOCAL_NOTE = "Seen on this computer only. They aren't shared results, and they count toward no state or figure here.";
+/** One local observation, as recorded; a pass seen locally is still only an observation. */
+export const localLine = (r: { observed: "passing" | "failed" }): string => (r.observed === "passing" ? "Observed passing, locally" : "Observed failing, locally");
 
 /** One result, against the revision the read was taken at. */
 export function resultLine(r: SpecResult, revisionRead: string | null): string {

@@ -32,6 +32,7 @@ import {
   groupLine,
   indexView,
   labelsLine,
+  localLine,
   landingLine,
   metricOf,
   metricRows,
@@ -222,11 +223,16 @@ test("a decision is its promise's only by the link the read gives: one on no pro
 
 test("every state has its own words: no two test states, activity readings, unlinked reasons or unread reasons read alike", () => {
   const distinct = (words: string[], what: string) => assert.equal(new Set(words).size, words.length, `${what}: ${words.join(" | ")}`);
-  const states = ["passing", "failed", "stale", "partial", "missing", "none-linked"] as const;
+  const states = ["passing", "failed", "local", "stale", "partial", "missing", "none-linked"] as const;
   distinct(states.map((s) => testMark(s).word), "test words");
   distinct(states.map(testLine), "test lines");
   // Only a pass at the revision read is drawn as a pass.
   assert.deepEqual(states.filter((s) => testMark(s).tone === "success"), ["passing"]);
+  // A test observed only on this computer never reads as passing, in its mark, its sentence or its rows.
+  assert.doesNotMatch(testMark("local").word, /pass/i);
+  assert.match(testLine("local"), /doesn't read as passing/);
+  assert.notEqual(localLine({ observed: "passing" }), localLine({ observed: "failed" }));
+  for (const observed of ["passing", "failed"] as const) assert.match(localLine({ observed }), /locally/);
   const classes: SpecActivityClass[] = ["before", "after", "partial", "title-only", "none-full-capture", "incomplete-record", "unknown"];
   distinct(classes.map((c) => activityMark(c).word), "activity words");
   distinct(classes.map(activityLine), "activity lines");

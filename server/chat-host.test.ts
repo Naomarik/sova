@@ -559,6 +559,29 @@ test("a reconnect the chat refuses: for holding this server's own previous link 
     assert.deepEqual(t.driver.stopped, [unit], "stopped once the refusals outlast the cap");
     assert.equal(dials.length, before + 2, "no dial after it");
   }
+  // Each look at the unit slow (a stalled user manager: a status read that takes 11 s, more than the gap between two
+  // refusals ever was): the run's clock still counts from its first refusal, and the cap (here 20 s) trips.
+  {
+    const realNow = Date.now;
+    let skew = 0;
+    Date.now = () => realNow() + skew;
+    try {
+      const { t, refuse, dials, dialed } = dialing({ deps: { busyRefusedMs: 20_000 } });
+      const s = session();
+      await t.router.acquire(s.path, false);
+      const unit = t.driver.started[0]!.unit;
+      const real = t.driver.status.bind(t.driver);
+      t.driver.status = async (u) => ((skew += 11_000), real(u));
+      const before = dials.length;
+      refuse.push("busy-controller", "busy-controller", "busy-controller", "busy-controller");
+      dials.at(-1)!.link.close({ reason: "lost" });
+      await dialed(before + 3);
+      for (let i = 0; i < 200 && !t.driver.stopped.includes(unit); i++) await new Promise((r) => setTimeout(r, 10));
+      assert.deepEqual(t.driver.stopped, [unit], "stopped once the run outlasts the cap, however slow each look");
+    } finally {
+      Date.now = realNow;
+    }
+  }
   // Another server's epoch (stale): it controls the chat now; no dial again.
   {
     const { t, refuse, dials, dialed } = dialing();

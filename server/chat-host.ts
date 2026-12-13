@@ -120,8 +120,6 @@ const SLOW_START_MS = 5_000;
 /** How long a chat may keep refusing this server's reconnect for holding its previous link (busy-controller):
     past the chat's own drop of a dead link (3 unanswered 10 s pings, shared/chat-runtime-wire.ts). */
 const BUSY_REFUSED_MS = 90_000;
-/** Refusals this far apart are separate runs, not one. */
-const BUSY_RUN_GAP_MS = 10_000;
 
 const secs = (ms: number) => `${(Math.max(0, ms) / 1000).toFixed(1)} s`;
 
@@ -226,8 +224,10 @@ export class ChatHostRouter {
   private readonly remotes = new Map<string, RemoteChatHandle>();
   /** When each handle's link was last dialed again: one that ends within a second waits a second. */
   private readonly relinkedAt = new WeakMap<RemoteChatHandle, number>();
-  /** Each handle's current run of busy-controller refusals (its own previous link still held): since when, and the last. */
-  private readonly busyRefused = new WeakMap<RemoteChatHandle, { since: number; last: number }>();
+  /** When each handle's current run of busy-controller refusals (its own previous link still held) began. A refusal
+      only ever answers a dial, so a link the chat took ends some other way, which ends the run: however slow each
+      look at the unit between two dials, the run's clock keeps its start. */
+  private readonly busyRefused = new WeakMap<RemoteChatHandle, number>();
   /** Worker chats' session files: their handles are the registry's, never a browser's chat. */
   private readonly workerPaths = new Set<string>();
   /** Every worker, team member and hidden chat (§app.chat-processes/workers). */
@@ -553,9 +553,8 @@ export class ChatHostRouter {
     // past busyRefusedMs (90 s) is a chat that stopped answering. A stale epoch is another server's: it controls the chat.
     if (end.reason === "refused" && end.refusal.reason === "busy-controller") {
       const now = Date.now();
-      const run = this.busyRefused.get(h);
-      const since = run && now - run.last < BUSY_RUN_GAP_MS ? run.since : now;
-      this.busyRefused.set(h, { since, last: now });
+      const since = this.busyRefused.get(h) ?? now;
+      this.busyRefused.set(h, since);
       if (since === now) log(`${h.path}: the chat still holds this server's previous link; dialing it again until it lets go`);
       if (now - since >= this.busyRefusedMs) {
         this.busyRefused.delete(h);

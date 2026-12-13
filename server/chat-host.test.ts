@@ -126,7 +126,7 @@ function fakeCpu(): { cpu: StartBoostCpu; calls: string[]; resets: string[][] } 
 /** `wrap`: the router's connect seen through it (a link that misbehaves). */
 /** `sup`: the supervisor's own knobs (its clock, idle time, exit wait). */
 /** `deps`: the router's test-only waits; `openTrail`: each in-process chat host's open trail. */
-function setup(o: { bun?: string | null; build?: string; gen?: { id: string; dir: string; live: boolean }; resumes?: ResumeCall[]; wrap?: (c: Connect) => Connect; sup?: { now?: () => number; idleMs?: number; exitWaitMs?: number; cpuSeconds?: (pid: number) => number | null }; later?: boolean; deps?: { bootWaitMs?: number; openWaitMs?: number; slowStartMs?: number; startBudgetMs?: number; cpuSampleMs?: number; cpuWindowMs?: number }; openTrail?: ConstructorParameters<typeof ChatRuntimeHost>[0]["openTrail"]; cpu?: StartBoostCpu } = {}) {
+function setup(o: { bun?: string | null; build?: string; gen?: { id: string; dir: string; live: boolean }; resumes?: ResumeCall[]; wrap?: (c: Connect) => Connect; sup?: { now?: () => number; idleMs?: number; exitWaitMs?: number; cpuSeconds?: (pid: number) => number | null; isChatProcess?: (pid: number, who?: { chatId: string; unit: string }) => boolean }; later?: boolean; deps?: { bootWaitMs?: number; openWaitMs?: number; slowStartMs?: number; startBudgetMs?: number; cpuSampleMs?: number; cpuWindowMs?: number; busyRefusedMs?: number }; openTrail?: ConstructorParameters<typeof ChatRuntimeHost>[0]["openTrail"]; cpu?: StartBoostCpu } = {}) {
   const driver = new FakeDriver();
   // Its own records and socket paths: a later router takes back only these units.
   const dir = mkdtempSync(join(agentDir, "sup-"));
@@ -471,6 +471,106 @@ test("a link that ends at once each time it is dialed again is dialed about once
   await new Promise((r) => setImmediate(r));
   assert.equal(t.router.get(s.path), h, "the chat is still this server's");
   t.router.detach();
+});
+
+/** A router whose dials can be made to fail as a chat refusing them would (`refuse`: the next dials, each refused for
+    that reason), and a wait on the dials themselves. */
+type SetupOpts = NonNullable<Parameters<typeof setup>[0]>;
+function dialing(o: { sup?: SetupOpts["sup"]; deps?: SetupOpts["deps"] } = {}) {
+  const refuse: ("busy-controller" | "stale-epoch")[] = [];
+  const dials: { refused: string | null; link: InstanceType<typeof Link> }[] = [];
+  let hello: unknown = null;
+  let onDial: (() => void) | null = null;
+  const t = setup({
+    ...o,
+    wrap: (c) =>
+      (async (sock: string, opts: never) => {
+        const reason = refuse.shift();
+        let r: { link: InstanceType<typeof Link>; hello: unknown };
+        if (reason) {
+          // The chat says hello, then refuses the control, as serveLink does.
+          const [a, b] = pair();
+          const runtimeEnd = new Link(a as never, { log: quiet });
+          r = { link: new Link(b as never, { log: quiet }), hello };
+          made.links.push(runtimeEnd, r.link);
+          setImmediate(() => runtimeEnd.close({ reason: "closed" }, { t: "refuse", reason, message: `refused (${reason})` }));
+        } else {
+          r = await (c as (s: string, o: never) => Promise<typeof r>)(sock, opts);
+          hello ??= r.hello;
+        }
+        dials.push({ refused: reason ?? null, link: r.link });
+        onDial?.();
+        return r;
+      }) as never,
+  });
+  const dialed = async (n: number) => {
+    while (dials.length < n) await new Promise<void>((r) => (onDial = r));
+  };
+  return { t, refuse, dials, dialed };
+}
+
+test("a dropped link whose chat's unit reads gone while the chat's own process still runs is dialed again and the handle repointed: no death, the chat stays this server's", async () => {
+  let pid = 0;
+  const { t, dials, dialed } = dialing({ sup: { isChatProcess: (p, who) => p === pid && who?.unit === t.driver.started[0]?.unit } });
+  const s = session();
+  const h = await t.router.acquire(s.path, false);
+  assert.equal(h?.where, "process");
+  const unit = t.driver.started[0]!.unit;
+  pid = (t.driver.table.get(unit)!.status.pid as number) ?? 0;
+  // Every status read says the unit is gone (a user manager that can't be asked): only the second look sees the process.
+  t.driver.status = async () => ({ state: "missing", pid: null });
+  const before = dials.length;
+  dials.at(-1)!.link.close({ reason: "lost" });
+  await dialed(before + 1);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(t.router.get(s.path), h, "the same handle, still this server's");
+  const at = (h as unknown as { at: { unit: string; pid: number } }).at;
+  assert.deepEqual([at.unit, at.pid], [unit, pid], "repointed to the chat's own process");
+  assert.deepEqual(t.driver.stopped, [], "never stopped");
+});
+
+test("a reconnect the chat refuses: for holding this server's own previous link (busy controller) it is dialed again until the chat lets go, for 90 s at most; for another server's epoch the chat is let go", async () => {
+  // Busy, then accepted: the same handle on a new link.
+  {
+    const { t, refuse, dials, dialed } = dialing();
+    const s = session();
+    const h = await t.router.acquire(s.path, false);
+    const before = dials.length;
+    refuse.push("busy-controller");
+    dials.at(-1)!.link.close({ reason: "lost" });
+    await dialed(before + 2);
+    await new Promise((r) => setImmediate(r));
+    assert.deepEqual(dials.slice(before).map((d) => d.refused), ["busy-controller", null]);
+    assert.equal(t.router.get(s.path), h, "kept through its own stale link's refusal");
+    assert.deepEqual(t.driver.stopped, []);
+  }
+  // Busy past the cap (here 0.5 s): a chat that stopped answering, stopped as any lost chat.
+  {
+    const { t, refuse, dials, dialed } = dialing({ deps: { busyRefusedMs: 500 } });
+    const s = session();
+    await t.router.acquire(s.path, false);
+    const unit = t.driver.started[0]!.unit;
+    const before = dials.length;
+    refuse.push("busy-controller", "busy-controller", "busy-controller");
+    dials.at(-1)!.link.close({ reason: "lost" });
+    await dialed(before + 2);
+    for (let i = 0; i < 200 && !t.driver.stopped.includes(unit); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(t.driver.stopped, [unit], "stopped once the refusals outlast the cap");
+    assert.equal(dials.length, before + 2, "no dial after it");
+  }
+  // Another server's epoch (stale): it controls the chat now; no dial again.
+  {
+    const { t, refuse, dials, dialed } = dialing();
+    const s = session();
+    await t.router.acquire(s.path, false);
+    const before = dials.length;
+    refuse.push("stale-epoch");
+    dials.at(-1)!.link.close({ reason: "lost" });
+    await dialed(before + 1);
+    for (let i = 0; i < 100 && t.router.get(s.path); i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(t.router.get(s.path), undefined, "let go");
+    assert.deepEqual(t.driver.stopped, [], "another server's chat is never stopped");
+  }
 });
 
 test("a chat whose profile grants powers runs in a process of its own too", async () => {

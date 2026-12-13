@@ -379,6 +379,78 @@ test("a lost chat whose unit status can't be read is settled by its recorded pro
   assert.deepEqual(deaths.map((x) => [x.chatId, x.cause]), [["c1", "lost"]]);
 });
 
+/** Who runs the recorded pid when one status read says the unit is gone (issue #38): the chat's own process, another
+    chat's process that took the pid (its command is a chat's, its identity not this one's), or nothing. */
+const HOLDERS = { own: "this chat's own process", other: "another chat's process", none: "no process" } as const;
+type Holder = keyof typeof HOLDERS;
+/** isChatProcess as the real check answers for `holder`: by command alone (no identity asked) or as that very chat. */
+const holding = (holder: () => Holder, chatId: string, unit: () => string) => (_pid: number, who?: { chatId: string; unit: string }) =>
+  holder() === "own" ? !who || (who.chatId === chatId && who.unit === unit()) : holder() === "other" ? !who : false;
+
+test("one status read that says gone (a failed systemctl show, a failed ps look) is a death only when the chat's own process is gone: on every platform, from the watch and from a link's check", async () => {
+  for (const platform of ["linux", "darwin"] as const)
+    for (const holder of Object.keys(HOLDERS) as Holder[])
+      for (const via of ["tick", "check"] as const) {
+        // Without the second look the own process reads dead; with a look by command alone (no identity) another
+        // chat's process keeps this dead chat alive: either breaks a row below.
+        const what = `${platform}, ${HOLDERS[holder]}, via ${via}`;
+        const d = new FakeDriver();
+        let unit = "";
+        const lines: string[] = [];
+        const { sup, deaths, owned } = make(d, { platform, isChatProcess: holding(() => holder, "c1", () => unit), log: (l) => void lines.push(l) });
+        const rec = await sup.start(chat);
+        unit = rec.unit;
+        sup.noteConnected("c1");
+        await sup.tick();
+        const real = d.status.bind(d);
+        // Reads that say gone: the look below, a second check, and a start's own two reads.
+        let misses = 4;
+        d.status = async (u) => (misses-- > 0 ? { state: "missing", pid: null } : real(u));
+        // On Linux the fast look answers from /proc for RECONCILE_MS after the driver last said up: past it, the driver is asked.
+        clock += 31_000;
+        if (via === "tick") await sup.tick();
+        else assert.equal(await sup.check("c1"), holder === "own" ? "up" : "died", what);
+        if (holder === "own") {
+          assert.equal(deaths.length, 0, `${what}: no death`);
+          assert.equal(sup.record("c1")?.pid, rec.pid, `${what}: still tracked`);
+          assert.ok(owned.has(rec.pid!), `${what}: its pid stays this server's own (never read as a terminal's)`);
+          assert.ok(existsSync(join(reg, "c1.json")), `${what}: its record kept`);
+          // A second read that says gone: still the same chat, said once.
+          assert.equal(await sup.check("c1"), "up", what);
+          assert.equal(lines.filter((l) => /reads missing, but its process \d+ still runs; kept/.test(l)).length, 1, `${what}: logged once`);
+          // A start asked for meanwhile is answered by that process, never a second one.
+          assert.equal((await sup.start(chat)).pid, rec.pid, what);
+          assert.equal(d.started.length, 1, `${what}: no second process`);
+        } else {
+          assert.deepEqual(deaths.map((x) => [x.chatId, x.cause]), [["c1", "lost"]], `${what}: one death`);
+          assert.equal(owned.has(rec.pid!), false, `${what}: the pid let go`);
+          assert.equal(sup.record("c1"), undefined, what);
+        }
+      }
+});
+
+test("at a server start, a recorded chat whose unit reads gone is taken back while its own process still runs, never reported dead nor stopped as unrecorded; one whose pid another chat took is a death", async () => {
+  for (const holder of Object.keys(HOLDERS) as Holder[]) {
+    const d = new FakeDriver();
+    const first = make(d);
+    const rec = await first.sup.start(chat);
+    first.sup.noteConnected("c1");
+    first.sup.detach();
+    const real = d.status.bind(d);
+    let misses = 1;
+    d.status = async (u) => (u === rec.unit && misses-- > 0 ? { state: "missing", pid: null } : real(u));
+    const next = make(d, { isChatProcess: holding(() => holder, "c1", () => rec.unit) });
+    const { adopted, died } = await next.sup.adopt();
+    if (holder === "own") {
+      assert.deepEqual([adopted.map((r) => [r.chatId, r.pid]), died.length], [[["c1", rec.pid]], 0], HOLDERS[holder]);
+      assert.deepEqual(d.stopped, [], "its unit is never stopped");
+      assert.ok(next.owned.has(rec.pid!));
+    } else {
+      assert.deepEqual([adopted.length, died.map((x) => [x.chatId, x.cause])], [0, [["c1", "lost"]]], HOLDERS[holder]);
+    }
+  }
+});
+
 test("start waits for the chat's previous process still exiting, and its writer lock", async () => {
   const d = new FakeDriver();
   let locked = true;
@@ -1166,6 +1238,32 @@ test("5d: a recorded pid is a chat process only by its command: /proc on Linux, 
   assert.equal(chatProcessAlive(process.pid, "darwin", ps("/usr/local/bin/pi --session x.jsonl\n")), false, "a reused pid: another program");
   assert.equal(chatProcessAlive(process.pid, "darwin", ps("", 1)), false);
   assert.equal(chatProcessAlive(0x3ffffff, "darwin", () => assert.fail("a dead pid needs no ps")), false);
+});
+
+test("a recorded pid is one chat's own process only when its environment names that chat and its unit (Linux /proc, ps -E elsewhere): another chat's process is not", () => {
+  const who = { chatId: "c1", unit: "sova-chat-h1-c1" };
+  const env = (id: string, unit: string) => [`PATH=/usr/bin`, `SOVA_CHAT_ID=${id}`, `SOVA_CHAT_UNIT=${unit}`, "HOME=/h"];
+  // [what runs the pid, its command, its environment, whether it is chat c1's own]
+  const cases: [string, string, string[], boolean][] = [
+    ["chat c1's process", "/opt/bun/bin/bun /copies/g1/server/chat-runtime/main.ts", env("c1", who.unit), true],
+    ["another chat's process", "/opt/bun/bin/bun /copies/g1/server/chat-runtime/main.ts", env("c2", "sova-chat-h1-c2"), false],
+    ["c1's reload replacement (a unit of its own)", "/opt/bun/bin/bun server/chat-runtime/main.ts", env("c1", `${who.unit}-r1-1`), false],
+    ["c1 under another server's state root", "/opt/bun/bin/bun server/chat-runtime/main.ts", env("c1", "sova-chat-h2-c1"), false],
+    ["another program with c1's environment", "/usr/local/bin/pi --session x.jsonl", env("c1", who.unit), false],
+  ];
+  const proc = mkdtempSync(join(dir, "proc-"));
+  mkdirSync(join(proc, String(process.pid)));
+  for (const [what, command, vars, own] of cases) {
+    writeFileSync(join(proc, String(process.pid), "cmdline"), `${command.split(" ").join("\0")}\0`);
+    writeFileSync(join(proc, String(process.pid), "environ"), `${vars.join("\0")}\0`);
+    assert.equal(chatProcessAlive(process.pid, "linux", () => assert.fail("no ps on Linux"), who, proc), own, `linux: ${what}`);
+    const ps = (file: string, args: string[]) => (assert.deepEqual([file, ...args], ["ps", "-E", "-ww", "-o", "command=", "-p", String(process.pid)]), { code: 0, stdout: `${command} ${vars.join(" ")}\n` });
+    assert.equal(chatProcessAlive(process.pid, "darwin", ps, who), own, `darwin: ${what}`);
+  }
+  // An environment that can't be read (macOS prints none for a protected program; /proc refused): not this chat's.
+  rmSync(join(proc, String(process.pid), "environ"));
+  assert.equal(chatProcessAlive(process.pid, "linux", () => ({ code: 1, stdout: "" }), who, proc), false);
+  assert.equal(chatProcessAlive(process.pid, "darwin", () => ({ code: 0, stdout: "/opt/bun/bin/bun server/chat-runtime/main.ts\n" }), who), false);
 });
 
 test("the controller epoch only grows, across starts and a clock that went back", () => {

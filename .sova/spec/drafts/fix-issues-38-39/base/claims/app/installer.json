@@ -1,0 +1,190 @@
+{
+  "§app.installer/app-entry": {
+    "kind": "behavior",
+    "requires": [
+      "§app/installer",
+      "§app.installer/service",
+      "§app.access/token",
+      "§app.access/unlock",
+      "§app.installer/mac-app"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "scripts/install.sh",
+      "scripts/install.test.sh",
+      "README.md",
+      "docs/getting-started.md",
+      "site/src/content/docs/install.md",
+      "scripts/mac-app.ts"
+    ],
+    "agreed": {
+      "by": "Omar (user)",
+      "at": "2026-11-28T10:45Z",
+      "source": "pi-session:da51b198-e85e-4589-9f17-dc13998d2baf#7d8292ae"
+    }
+  },
+  "§app.installer/bun": {
+    "kind": "behavior",
+    "requires": [
+      "§app.server-runtime/choice"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "scripts/install.sh",
+      "scripts/install.test.sh",
+      "scripts/fetch-bun.sh",
+      "scripts/bun-release.txt"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-05T04:07Z",
+      "source": "pi-session:acc171bf-620a-497e-9494-116d3a0b1243#a0dd6569"
+    }
+  },
+  "§app.installer/claude-code-provider": {
+    "kind": "behavior",
+    "requires": [],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/install.sh",
+      "scripts/install.test.sh"
+    ]
+  },
+  "§app.installer/idempotent": {
+    "kind": "behavior",
+    "requires": [],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/install.sh",
+      "scripts/install.test.sh"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-10-11T11:27Z"
+    }
+  },
+  "§app.installer/mac-app": {
+    "kind": "behavior",
+    "requires": [
+      "§app.shell/installable",
+      "§app.shell/window-controls-overlay",
+      "§app.access/unlock",
+      "§app.access/gate"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "scripts/install.sh",
+      "scripts/install.test.sh",
+      "scripts/mac-app.ts",
+      "scripts/mac-app-store.ts",
+      "scripts/mac-app-store.test.ts",
+      "scripts/mac-app.integration.test.ts",
+      "docs/getting-started.md",
+      "site/src/content/docs/install.md",
+      "scripts/mac-mic-launch-check.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-05T10:13Z",
+      "source": "pi-session:01a1a892-d585-769d-9cd1-84cd37d84c7a#98a32133"
+    }
+  },
+  "§app.installer/pi-extensions": {
+    "kind": "behavior",
+    "requires": [],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/install.sh",
+      "scripts/install.test.sh",
+      "pi-config/install.sh",
+      "pi-config/install.test.mjs",
+      "scripts/hermetic-agent-dir.mjs"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-29T03:12Z",
+      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1d07c6a"
+    }
+  },
+  "§app.installer/portable": {
+    "kind": "behavior",
+    "requires": [],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/install.sh",
+      "scripts/install.test.sh",
+      "scripts/install.integration.test.ts"
+    ]
+  },
+  "§app.installer/ref": {
+    "kind": "behavior",
+    "requires": [],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/install.sh",
+      "scripts/install.test.sh",
+      "scripts/install.integration.test.ts",
+      "site/src/data/site.ts"
+    ],
+    "agreed": {
+      "by": "user (al_2 go-ahead)",
+      "at": "2026-10-13T13:02Z"
+    }
+  },
+  "§app.installer/service": {
+    "kind": "behavior",
+    "requires": [],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "scripts/install.sh",
+      "scripts/install.test.sh",
+      "scripts/install.integration.test.ts",
+      "docs/running-as-a-service.md"
+    ]
+  },
+  "§app.installer/version-managers": {
+    "kind": "behavior",
+    "requires": [
+      "§app/installer"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/install.sh"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-05T04:07Z",
+      "source": "pi-session:acc171bf-620a-497e-9494-116d3a0b1243#a0dd6569"
+    }
+  },
+  "§app/installer": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "scripts/install.sh",
+      "scripts/install.test.sh",
+      "scripts/install.integration.test.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-11-05T04:07Z",
+      "source": "pi-session:acc171bf-620a-497e-9494-116d3a0b1243#a0dd6569"
+    },
+    "notOwned": [
+      "§app/access",
+      "§app/updates",
+      "§app.server-runtime/choice"
+    ]
+  }
+}

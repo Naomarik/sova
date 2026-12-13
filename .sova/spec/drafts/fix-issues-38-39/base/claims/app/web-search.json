@@ -1,0 +1,350 @@
+{
+  "§app.web-search/changeover": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/web/offered.ts",
+      "pi-config/settings.json",
+      "pi-config/README.md",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/explain/README.md",
+      "pi-config/extensions/mode/create/tools.md",
+      "scripts/chat-key-census.mjs",
+      "scripts/chat-key-census.test.ts",
+      "server/web/offered.test.ts",
+      "server/harness/pi/QUIRKS.md",
+      "pi-config/extensions/claude-code/provider/DESIGN-bridge.md",
+      "playbooks/ab-cycle/scripts/tokens.mjs",
+      "playbooks/ab-cycle/references/ledger.md",
+      "site/src/content/docs/web-search.md"
+    ],
+    "requires": [
+      "§app/web-search",
+      "§app.web-search/who-gets"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T12:58Z",
+      "source": "pi-session:1e3afdb0-c87d-46fb-aea4-ee75e5614177#3605f52d"
+    }
+  },
+  "§app.web-search/deadlines": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/web/deadline.ts",
+      "server/web/tools.ts",
+      "server/web/http.ts",
+      "server/web/depth.ts",
+      "server/web/web.integration.test.ts",
+      "server/web/depth.test.ts"
+    ],
+    "requires": [
+      "§app.web-search/search",
+      "§app.web-search/read",
+      "§app.web-search/depth",
+      "§app.web-search/local-service"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-06T10:08Z",
+      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+    }
+  },
+  "§app.web-search/depth": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/web/depth.ts",
+      "server/web/tools.ts",
+      "server/web/depth.test.ts",
+      "server/web/tools.test.ts"
+    ],
+    "requires": [
+      "§app.web-search/search",
+      "§app.claude-code-provider/pinned-model",
+      "§app.claude-code-provider/no-memory",
+      "§app.claude-logins/pool",
+      "§app.insights/usage-ledger",
+      "§app/openai-login"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-06T10:07Z",
+      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+    }
+  },
+  "§app.web-search/descriptions": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/web/tools.ts",
+      "server/web/tools.test.ts"
+    ],
+    "requires": [
+      "§app/web-search"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-06T10:08Z",
+      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+    }
+  },
+  "§app.web-search/local-service": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/web/local-service.ts",
+      "server/web/local-engine.ts",
+      "server/web/readers.ts",
+      "server/web/tools.ts",
+      "services/sharp-search/Dockerfile",
+      "services/sharp-search/SOVA.md",
+      "services/sharp-search/LICENSE",
+      "services/sharp-search/searxng/settings.yml",
+      "services/sharp-search/src/server.py",
+      "services/sharp-search/src/fetch.py",
+      "services/sharp-search/challenge/challenge.mjs",
+      "services/sharp-search/challenge/package.json",
+      "services/sharp-search/challenge/deno.lock",
+      "server/testing/hermetic-server.ts",
+      "scripts/run-tests.mjs",
+      "scripts/test-env.mjs",
+      "server/web/local-service.test.ts",
+      "server/web/local-service.integration.test.ts",
+      "server/web/sharp-search-source.test.ts",
+      "server/web/readers.test.ts"
+    ],
+    "requires": [
+      "§app/web-search"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-06T10:08Z",
+      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+    }
+  },
+  "§app.web-search/outside-sandbox": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/chat-handle.ts",
+      "server/chat-manager.ts",
+      "server/web/tools.ts"
+    ],
+    "requires": [
+      "§app/web-search",
+      "§chat.sandbox/states",
+      "§app.project-services/tool-offered"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-06T10:08Z",
+      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+    }
+  },
+  "§app.web-search/public-only": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/web/guard.ts",
+      "server/web/http.ts",
+      "server/web/guard.test.ts",
+      "server/web/http.test.ts",
+      "server/web/web.integration.test.ts"
+    ],
+    "requires": [
+      "§app/web-search"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-06T10:08Z",
+      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+    }
+  },
+  "§app.web-search/read": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/web/readers.ts",
+      "server/web/http.ts",
+      "server/web/html.ts",
+      "server/web/helpers.ts",
+      "server/web/tools.ts",
+      "server/web/readers.test.ts",
+      "server/web/http.test.ts",
+      "server/web/html.test.ts",
+      "server/web/web.integration.test.ts",
+      "server/web/tools.test.ts"
+    ],
+    "requires": [
+      "§app/web-search",
+      "§app.web-search/public-only",
+      "§app.web-search/untrusted",
+      "§app.web-search/local-service"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T12:58Z",
+      "source": "pi-session:1e3afdb0-c87d-46fb-aea4-ee75e5614177#3605f52d"
+    }
+  },
+  "§app.web-search/read-parts": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/web/parts.ts",
+      "server/web/tools.ts",
+      "server/web/parts.test.ts",
+      "server/web/tools.test.ts",
+      "server/web/web.integration.test.ts"
+    ],
+    "requires": [
+      "§app.web-search/read"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T12:58Z",
+      "source": "pi-session:1e3afdb0-c87d-46fb-aea4-ee75e5614177#3605f52d"
+    }
+  },
+  "§app.web-search/search": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/web/tools.ts",
+      "server/web/exa.ts",
+      "server/web/exa.test.ts",
+      "server/web/tools.test.ts",
+      "server/web/web.integration.test.ts"
+    ],
+    "requires": [
+      "§app/web-search",
+      "§app.web-search/local-service"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-06T10:07Z",
+      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+    }
+  },
+  "§app.web-search/settings": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/components/SearchSettings.tsx",
+      "src/components/SearchSettings.css",
+      "src/lib/search-settings.ts",
+      "src/components/SettingsDialog.tsx",
+      "src/lib/settings-nav.ts",
+      "src/lib/api.ts",
+      "server/web/search-settings-routes.ts",
+      "server/web/helpers.ts",
+      "shared/protocol.ts",
+      "server/app.ts",
+      "shared/commands/other.ts",
+      "src/lib/search-settings.test.ts",
+      "src/lib/settings-nav.test.ts",
+      "server/web/search-settings-routes.test.ts",
+      "server/web/search-settings.integration.test.ts",
+      "pi-config/extensions/mode/create/tools.md",
+      "server/create-guide-growth.json",
+      "docs/commands.md",
+      "server/commands-settings.test.ts"
+    ],
+    "requires": [
+      "§app/settings-dialog",
+      "§app.web-search/local-service",
+      "§app/settings-commands"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-06T10:08Z",
+      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+    }
+  },
+  "§app.web-search/untrusted": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/web/untrusted.ts",
+      "server/web/tools.ts",
+      "server/web/untrusted.test.ts"
+    ],
+    "requires": [
+      "§app/web-search",
+      "§chat.memory/recall"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-06T10:08Z",
+      "source": "pi-session:058d103b-4826-4ec8-9797-223599cfeab5#2006f2fb"
+    }
+  },
+  "§app.web-search/who-gets": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/web/offered.ts",
+      "server/harness/pi/system-replay.ts",
+      "server/chat-handle.ts",
+      "server/chat-host.ts",
+      "server/chat-manager.ts",
+      "shared/profiles.ts",
+      "pi-config/extensions/subagents/fork/mirror.ts",
+      "pi-config/extensions/explain/explain.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "server/web/offered.test.ts",
+      "server/chat-handle.test.ts",
+      "server/session-profiles-runtime.test.ts",
+      "pi-config/extensions/subagents/fork/mirror.test.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/explain/index.test.ts"
+    ],
+    "requires": [
+      "§app/web-search",
+      "§chat.profiles/model",
+      "§app.chat-processes/workers"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T12:58Z",
+      "source": "pi-session:1e3afdb0-c87d-46fb-aea4-ee75e5614177#3605f52d"
+    }
+  },
+  "§app/web-search": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "server/web/tools.ts",
+      "server/chat-handle.ts",
+      "server/chat-manager.ts",
+      "shared/profiles.ts",
+      "server/web/tools.test.ts"
+    ],
+    "notOwned": [
+      "§app/openai-login",
+      "§chat/sandbox",
+      "§app/mcp"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-09T12:58Z",
+      "source": "pi-session:1e3afdb0-c87d-46fb-aea4-ee75e5614177#3605f52d"
+    }
+  }
+}

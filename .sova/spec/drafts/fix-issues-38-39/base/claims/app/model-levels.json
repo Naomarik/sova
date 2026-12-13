@@ -1,0 +1,227 @@
+{
+  "§app.model-levels/cache": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/model-levels/core.ts",
+      "pi-config/extensions/model-levels/core.test.ts",
+      "pi-config/extensions/model-levels/index.ts",
+      "server/harness/pi/model-sync.ts"
+    ],
+    "requires": [],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-05T16:57Z",
+      "source": "pi-session:01a1ac90-4675-77e8-b78d-582f796d19ae#e68fe904"
+    }
+  },
+  "§app.model-levels/mapping": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/model-levels/core.ts",
+      "pi-config/extensions/model-levels/core.test.ts",
+      "pi-config/extensions/model-levels/tests/seam.mjs",
+      "server/harness/pi/model-levels.test.ts",
+      "server/harness/pi/model-levels.integration.test.ts",
+      "pi-config/extensions/model-levels/tests/fixture-cache.json",
+      "pi-config/extensions/model-levels/tests/run.mjs"
+    ],
+    "requires": [
+      "§app.model-levels/sources",
+      "§chat.composer/composer-flyout"
+    ]
+  },
+  "§app.model-levels/new-models": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "code": [
+      "pi-config/extensions/model-levels/core.ts",
+      "pi-config/extensions/model-levels/index.ts",
+      "server/harness/pi/open.ts",
+      "server/harness/pi/model-sync.ts",
+      "pi-config/extensions/model-levels/core.test.ts",
+      "server/harness/pi/model-levels.test.ts"
+    ],
+    "requires": [
+      "§app.model-levels/server-check",
+      "§app.model-levels/precedence",
+      "§app.settings-dialog/models"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-05T16:58Z",
+      "source": "pi-session:01a1ac90-4675-77e8-b78d-582f796d19ae#e68fe904"
+    },
+    "evidence": "verified"
+  },
+  "§app.model-levels/precedence": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/model-levels/core.ts",
+      "pi-config/extensions/model-levels/core.test.ts",
+      "pi-config/extensions/model-levels/index.ts"
+    ],
+    "requires": [
+      "§app.model-levels/mapping"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-05T16:57Z",
+      "source": "pi-session:01a1ac90-4675-77e8-b78d-582f796d19ae#e68fe904"
+    }
+  },
+  "§app.model-levels/retired": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "pi-config/extensions/model-levels/core.ts",
+      "pi-config/extensions/model-levels/core.test.ts",
+      "server/harness/pi/model-sync.ts"
+    ],
+    "requires": [
+      "§app.model-levels/sources",
+      "§chat.model-menu/saved-default"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-05T16:57Z",
+      "source": "pi-session:01a1ac90-4675-77e8-b78d-582f796d19ae#e68fe904"
+    }
+  },
+  "§app.model-levels/scope": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/model-levels/core.ts",
+      "pi-config/extensions/model-levels/core.test.ts",
+      "pi-config/extensions/model-levels/tests/seam.mjs",
+      "server/harness/pi/model-levels.test.ts",
+      "server/harness/pi/model-levels.integration.test.ts"
+    ],
+    "requires": [],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-05T16:57Z",
+      "source": "pi-session:01a1ac90-4675-77e8-b78d-582f796d19ae#e68fe904"
+    }
+  },
+  "§app.model-levels/server-check": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "code": [
+      "pi-config/extensions/model-levels/core.ts",
+      "server/harness/pi/open.ts",
+      "server/harness/pi/model-sync.ts",
+      "server/harness/pi/model-sync.test.ts",
+      "server/harness/pi/model-sync.integration.test.ts",
+      "pi-config/extensions/model-levels/core.test.ts",
+      "server/app.ts",
+      "server/index.ts",
+      "shared/commands/other.ts",
+      "shared/protocol.ts"
+    ],
+    "requires": [
+      "§app.model-levels/cache",
+      "§app.model-levels/sources",
+      "§app.model-levels/mapping"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-05T16:57Z",
+      "source": "pi-session:01a1ac90-4675-77e8-b78d-582f796d19ae#e68fe904"
+    },
+    "evidence": "verified"
+  },
+  "§app.model-levels/settings-line": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "code": [
+      "src/components/SettingsDialog.tsx",
+      "src/lib/model-check.ts",
+      "src/lib/model-check.test.ts",
+      "src/lib/api.ts",
+      "src/design/base.css",
+      "server/app.ts",
+      "shared/commands/other.ts"
+    ],
+    "requires": [
+      "§app.model-levels/server-check",
+      "§app.settings-dialog/models"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-05T16:58Z",
+      "source": "pi-session:01a1ac90-4675-77e8-b78d-582f796d19ae#e68fe904"
+    },
+    "evidence": "reviewed"
+  },
+  "§app.model-levels/sources": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/model-levels/core.ts",
+      "pi-config/extensions/model-levels/core.test.ts"
+    ],
+    "requires": [
+      "§app.model-levels/cache"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-05T16:57Z",
+      "source": "pi-session:01a1ac90-4675-77e8-b78d-582f796d19ae#e68fe904"
+    }
+  },
+  "§app.model-levels/sova-boot": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/harness/pi/open.ts",
+      "server/harness/pi/model-levels.test.ts",
+      "server/harness/pi/model-levels.integration.test.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "server/harness/pi/model-sync.ts",
+      "server/index.ts",
+      "server/claude-models-sync.ts",
+      "server/chat-manager.ts"
+    ],
+    "requires": [
+      "§app.model-levels/cache",
+      "§app.harness/session-open"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-09T23:07Z",
+      "source": "pi-session:11c2d12a-bd23-4062-86b0-4bda053a8931#e9d77662"
+    }
+  },
+  "§app/model-levels": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/model-levels/index.ts",
+      "pi-config/extensions/model-levels/core.ts",
+      "pi-config/extensions/model-levels/README.md",
+      "pi-config/README.md"
+    ],
+    "notOwned": [
+      "§chat.composer/composer-flyout",
+      "§chat/model-menu"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-11-05T16:57Z",
+      "source": "pi-session:01a1ac90-4675-77e8-b78d-582f796d19ae#e68fe904"
+    }
+  }
+}

@@ -1,0 +1,117 @@
+{
+  "§app.projects/head-button": {
+    "by": "the user (Land)",
+    "at": "2026-12-13T10:20:55.810Z",
+    "commit": "c99f93c0d838a509c92516c1f57c35b3c8f74fef",
+    "recordSha": "6a807f6edcdd3843334a4d9c7f4a55c9b83807e8dee391c9a51a0b06032a20d0",
+    "wordsSha256": "451794826d41233bc4e4b1e7766d6d0ab5ef0aea1f8aaa6789a7dcae90d89a88",
+    "files": [
+      {
+        "path": "public/icons/compass.svg",
+        "state": "present",
+        "sha256": "351ec4920d770b2f7e91802185d096aa66a0cb7584c56e42c8d141a1376c88b0"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+      },
+      {
+        "path": "src/components/SessionProjectLink.tsx",
+        "state": "present",
+        "sha256": "849b953c097099f064884424ce6815914aa64ea4b32f6af5105de77905296762"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "9ca6382b97bd19bdd6bfdd450650c90ea54325090f3d9c2a09555e32fce24288"
+      },
+      {
+        "path": "src/components/ui.tsx",
+        "state": "present",
+        "sha256": "d4cd52f204b051bf5aa6ea268990323c3817777a8f880d35fa4c1c916df6e669"
+      },
+      {
+        "path": "src/lib/head-project-link.test.ts",
+        "state": "present",
+        "sha256": "b683ba1c5fb2cc4d96efd1a0e4e74cf4f7b9b158908a4867dfdcf265b47257af"
+      },
+      {
+        "path": "src/lib/projects-route.test.ts",
+        "state": "present",
+        "sha256": "9f55809109ad4220f0a548087036fb02f4fd18bb9e21010dbf04400f8f4810e9"
+      },
+      {
+        "path": "src/lib/projects-route.ts",
+        "state": "present",
+        "sha256": "de5478df9768a72797bf2bd73d5302098e7f95334a73d11b743361aee4dc0cf6"
+      }
+    ],
+    "note": "typecheck, build, pnpm test 18662 pass; compass icon swap a6ce7af67; no browser check of the new icon"
+  },
+  "§app.projects/registration": {
+    "by": "the user (Land)",
+    "at": "2026-12-13T10:20:55.810Z",
+    "commit": "c99f93c0d838a509c92516c1f57c35b3c8f74fef",
+    "recordSha": "4b8f4eeb2a47d9aa544344b863bc459666a16409ef895e545dd8ebc4be413d5c",
+    "wordsSha256": "4254a8c4d93162e9c07cf4baf783e545637d181a6cddf60348fd9585555ab788",
+    "files": [
+      {
+        "path": "server/overseer-folders.ts",
+        "state": "present",
+        "sha256": "4cff4768fe7864d29ffcc6205ac1e19b94865d6d37ba684be0fbfc1b433d5a5a"
+      },
+      {
+        "path": "server/project-services/tool-offered.test.ts",
+        "state": "present",
+        "sha256": "bcd8e5bee6b623bf7485e50d1a1531f62e1730601ba3007a23780474026e3ca1"
+      },
+      {
+        "path": "server/projects/registry.test.ts",
+        "state": "present",
+        "sha256": "43daff468f7e40665e504d3f2c15dce41bfb3f4f3dd1e4c8b6371f69840278ce"
+      },
+      {
+        "path": "server/projects/registry.ts",
+        "state": "present",
+        "sha256": "33f12120c914a8ec798a88ae2a4ea267fa8bbb09d4f4cc18a4ab5719ace55e4c"
+      },
+      {
+        "path": "server/projects/routes.test.ts",
+        "state": "present",
+        "sha256": "49af2740e3fb5320e56b12b5a5915aa5e074ccddb11eb40b57325a8048f6e479"
+      },
+      {
+        "path": "server/projects/routes.ts",
+        "state": "present",
+        "sha256": "814d61566f989e20dcdc70017d949d844b409d36bb0e03fbf20f272636671802"
+      },
+      {
+        "path": "server/projects/spaces.ts",
+        "state": "present",
+        "sha256": "81bf63132e1c12e886ceb92f1e0246adcf0d35b84271fa1254697cea30f153c9"
+      },
+      {
+        "path": "src/components/AddProjectDialog.tsx",
+        "state": "present",
+        "sha256": "22e1ecb673ae6837e6c3fb038f730b79525785aa33f30f883517095c287f419f"
+      },
+      {
+        "path": "src/components/SessionDetails.tsx",
+        "state": "present",
+        "sha256": "f70cd3aba311277646b4c7104431292790145a02d1cd4d0ba04ce18a69a04a49"
+      },
+      {
+        "path": "src/lib/projects.test.ts",
+        "state": "present",
+        "sha256": "7798ac82ac8e3ea855b947b323e2eb57982cb58211f247c453297481517a700d"
+      },
+      {
+        "path": "src/lib/projects.ts",
+        "state": "present",
+        "sha256": "0cbb29b1a2e91bde4dd4e93206124d06d891b021e746e4d215785dcb1b49bd44"
+      }
+    ],
+    "note": "typecheck, build, pnpm test (18662 pass), unit tests projects/sessionProjectOf; merged with master's scratch-session rule at 4b1308f6b (SessionDetails hides the row for a scratch session); no browser check"
+  }
+}

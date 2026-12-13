@@ -27,6 +27,7 @@ import {
   labelsLine,
   mappingGapLine,
   missingRowsLine,
+  ownWords,
   passageLine,
   periodDays,
   periodOf,
@@ -328,4 +329,10 @@ test("finding a promise, and the two empty reads: a project with no spec and a s
   assert.match(none!.title, /^Harbor has no spec\.$/);
   assert.notEqual(none!.title, bare!.title);
   assert.equal(emptyState(view(), "Harbor"), null);
+});
+
+test("a promise's own words: only its heading line is left out, and a passage with no heading is shown whole", () => {
+  assert.equal(ownWords("## area/one — The title\n\nFirst line.\n\n### Not the heading\nLast."), "First line.\n\n### Not the heading\nLast.");
+  assert.equal(ownWords("\n\n# Title\nBody"), "Body");
+  for (const whole of ["First line.\n## Later heading\nMore.", "#hashtag first\nMore.", "", "   "]) assert.equal(ownWords(whole), whole, whole);
 });

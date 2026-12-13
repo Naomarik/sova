@@ -1,0 +1,270 @@
+import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import type { SpecPromise, SpecView } from "../../shared/spec-view";
+import { ApiError, getProjectSpecPromise } from "../lib/api";
+import {
+  activityEmptyLine,
+  actorsOf,
+  changesOf,
+  checkMark,
+  codeMovedLine,
+  EXCEPTIONS_LINE,
+  EXCEPTIONS_UNREAD,
+  labelsLine,
+  OUTSIDE_PERIOD,
+  ownWords,
+  periodDays,
+  shortRevision,
+  type SpecIndex,
+  testLine,
+  testMark,
+} from "../lib/spec-tab";
+import { Markdown } from "./Markdown";
+import { ActivityTable, DecisionItem, Gap, MarkChip, ResultsTable, Stamp } from "./ProjectSpecParts";
+import { Icon, Placeholder } from "./ui";
+
+/**
+ * One promise on a project's Spec tab: its labels and check, its own words, the decisions on it in the order they were
+ * made, what its records date, the tests named for it with every observed result, and its local activity in the
+ * period. Everything but its words comes from the tab's own read (`view`); its words are read here.
+ */
+export function ProjectSpecPromise(props: { projectId: string; id: string; view: SpecView; index: SpecIndex; backHref: string }) {
+  const promise = createMemo((): SpecPromise | undefined => props.index.promise(props.id));
+  let title: HTMLHeadingElement | undefined;
+  onMount(() => title?.focus());
+
+  return (
+    <>
+      <nav class="spec-crumbs" aria-label="Breadcrumb">
+        <a class="button button-ghost button-icon spec-back" href={props.backHref} aria-label="Back to Spec" title="Back to Spec">
+          <Icon name="chevron-left" small />
+        </a>
+        <a class="spec-link" href={props.backHref}>
+          Spec
+        </a>
+        <span aria-hidden="true"> › </span>
+        <span>{promise()?.title ?? props.id}</span>
+      </nav>
+      <Show
+        when={promise()}
+        fallback={
+          <section class="card orgs-section" aria-labelledby="spec-promise-title">
+            <h3 class="spec-title spec-focus" id="spec-promise-title" tabindex="-1" ref={title}>
+              This promise isn't in the spec as read.
+            </h3>
+            <p class="spec-line">
+              <span class="spec-mono">{props.id}</span> isn't one of its current promises. It may have been renamed or removed since the link was made.
+            </p>
+          </section>
+        }
+      >
+        {(p) => <PromiseBody projectId={props.projectId} promise={p()} view={props.view} index={props.index} titleRef={(el) => (title = el)} />}
+      </Show>
+    </>
+  );
+}
+
+function PromiseBody(props: { projectId: string; promise: SpecPromise; view: SpecView; index: SpecIndex; titleRef(el: HTMLHeadingElement): void }) {
+  const p = () => props.promise;
+  // The id as a value: the promise object is a fresh one on every read, the id isn't.
+  const id = createMemo(() => props.promise.id);
+  const decisions = createMemo(() => props.index.decisionsOf(id()));
+  const unlisted = () => p().decisionIds.filter((d) => !props.index.decision(d)).length;
+  const tests = createMemo(() => props.index.testsOf(id()));
+  const activity = createMemo(() => props.index.activityOf(id()));
+  const actors = createMemo(() => actorsOf(props.view));
+  const changes = createMemo(() => changesOf(p(), decisions()));
+
+  // Its own words, read per promise; a read that failed says so and offers the read again.
+  const [words, setWords] = createSignal<string | null>(null);
+  const [failed, setFailed] = createSignal<string | null>(null);
+  let run = 0;
+  const read = () => {
+    const mine = ++run;
+    setFailed(null);
+    setWords(null);
+    getProjectSpecPromise(props.projectId, id(), props.view.interval)
+      .then((d) => mine === run && setWords(d.text))
+      .catch((err) => mine === run && setFailed(err instanceof ApiError || err instanceof Error ? err.message : String(err)));
+  };
+  createEffect(on(id, read));
+  onCleanup(() => run++);
+
+  return (
+    <>
+      <section class="card orgs-section" aria-labelledby="spec-promise-title">
+        <h3 class="spec-title spec-focus" id="spec-promise-title" tabindex="-1" ref={props.titleRef}>
+          {p().title}
+        </h3>
+        <p class="spec-note">
+          <span class="spec-mono">{p().id}</span>
+          {" · "}
+          <span class="spec-mono">{p().file}</span>
+          {" · "}
+          {p().kind}
+        </p>
+        <div class="spec-marks">
+          <MarkChip mark={checkMark(p())} />
+          <MarkChip mark={testMark(p().testState)} />
+        </div>
+        <dl class="spec-facts">
+          <dt>Labels</dt>
+          <dd>{labelsLine(p())}</dd>
+          <dt>Check</dt>
+          <dd>
+            <Show when={p().check.binding !== "no-check"} fallback={<Gap>No check is kept for it.</Gap>}>
+              {p().check.mark === "checked" ? "Checked" : "Unchecked: its last check no longer matches it"}
+              <Show when={p().check.at} fallback=", at a time that wasn't recorded">
+                {(at) => (
+                  <>
+                    {", "}
+                    <Stamp at={at()} />
+                  </>
+                )}
+              </Show>
+              {p().check.by ? `, by ${p().check.by}` : ", by nobody recorded"}
+              <Show when={p().check.revision} fallback=", at a revision that wasn't recorded">
+                {(rev) => (
+                  <>
+                    {", at revision "}
+                    <span class="spec-mono" title={rev()}>
+                      {shortRevision(rev())}
+                    </span>
+                  </>
+                )}
+              </Show>
+              .
+            </Show>
+          </dd>
+          <dt>Code</dt>
+          <dd>{codeMovedLine(p())}</dd>
+          <dt>Agreed</dt>
+          <dd>
+            <Show when={p().agreed} fallback={<Gap>No agreement is recorded.</Gap>}>
+              {(a) => (
+                <>
+                  By {a().by}, <Stamp at={a().at} />
+                </>
+              )}
+            </Show>
+          </dd>
+          <dt>Named tests</dt>
+          <dd>{testLine(p().testState)}</dd>
+        </dl>
+      </section>
+
+      <section class="card orgs-section" aria-labelledby="spec-promise-words">
+        <h4 class="orgs-h2" id="spec-promise-words">
+          In its own words
+        </h4>
+        <Show
+          when={words() !== null}
+          fallback={
+            <Show when={failed()} fallback={<Placeholder lines={4} label="Reading the promise's words" />}>
+              {(e) => (
+                <div class="spec-more">
+                  <p class="field-error" role="alert">
+                    Couldn't read this promise's words. {e()}
+                  </p>
+                  <button type="button" class="button" onClick={read}>
+                    Read Again
+                  </button>
+                </div>
+              )}
+            </Show>
+          }
+        >
+          <div class="spec-text">
+            <Markdown text={ownWords(words()!)} />
+          </div>
+        </Show>
+        <h5 class="orgs-h3">Conditions and exclusions</h5>
+        <p class="spec-line">{words() !== null ? EXCEPTIONS_LINE : EXCEPTIONS_UNREAD}</p>
+      </section>
+
+      <section class="card orgs-section" aria-labelledby="spec-promise-decisions">
+        <h4 class="orgs-h2" id="spec-promise-decisions">
+          Decisions
+        </h4>
+        <Show when={decisions().length} fallback={<p class="orgs-empty">No decision is recorded for this promise.</p>}>
+          <p class="spec-note">Oldest first. A replaced decision stays in the list.</p>
+          <ul class="spec-items">
+            <For each={decisions()}>{(d) => <DecisionItem d={d} outside={!d.inPeriod} lookup={props.index.decision} replacedBy={props.index.replacedBy(d.id)} />}</For>
+          </ul>
+        </Show>
+        <Show when={unlisted() > 0}>
+          <p class="spec-line">
+            {unlisted()} {unlisted() === 1 ? "decision this promise names isn't" : "decisions this promise names aren't"} in the read, so {unlisted() === 1 ? "it isn't" : "they aren't"} listed.
+          </p>
+        </Show>
+      </section>
+
+      <section class="card orgs-section" aria-labelledby="spec-promise-changes">
+        <h4 class="orgs-h2" id="spec-promise-changes">
+          Changes its records date
+        </h4>
+        <Show when={changes().length} fallback={<p class="orgs-empty">Its records date no change: no agreement, no decision, no check.</p>}>
+          <ul class="spec-items">
+            <For each={changes()}>
+              {(c) => (
+                <li class="spec-item">
+                  <p class="spec-line">
+                    <Show when={c.at} fallback={<Gap>Undated</Gap>}>
+                      {(at) => <Stamp at={at()} />}
+                    </Show>
+                    {" · "}
+                    {c.text}
+                    <Show when={c.outside}> {OUTSIDE_PERIOD}.</Show>
+                  </p>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+        <p class="spec-line">{codeMovedLine(p())}</p>
+      </section>
+
+      <section class="card orgs-section" aria-labelledby="spec-promise-tests">
+        <h4 class="orgs-h2" id="spec-promise-tests">
+          Named tests
+        </h4>
+        <Show when={tests().length} fallback={<p class="orgs-empty">{testLine(p().testState === "none-linked" ? "none-linked" : p().testState)}</p>}>
+          <p class="spec-note">
+            {testLine(p().testState)} <Show when={props.view.revisionRead} fallback="The revision this read was taken at is unknown.">{(rev) => <>This read is at revision <span class="spec-mono" title={rev()}>{shortRevision(rev())}</span>.</>}</Show>
+          </p>
+          <ul class="spec-items">
+            <For each={tests()}>
+              {(t) => (
+                <li class="spec-item">
+                  <div class="spec-item-head">
+                    <span class="spec-mono">{t.name}</span>
+                    <MarkChip mark={testMark(t.state)} />
+                  </div>
+                  <Show when={t.results.length} fallback={<p class="orgs-empty">No result is recorded for this test.</p>}>
+                    <ResultsTable rows={t.results.map((result) => ({ result, test: t }))} revisionRead={props.view.revisionRead} caption={`Results of ${t.name}`} />
+                  </Show>
+                </li>
+              )}
+            </For>
+          </ul>
+        </Show>
+      </section>
+
+      <section class="card orgs-section" aria-labelledby="spec-promise-activity">
+        <h4 class="orgs-h2" id="spec-promise-activity">
+          Local activity
+        </h4>
+        <Show when={props.view.activity.read === "ok" && activity().length} fallback={<p class="orgs-empty">{activityEmptyLine(props.view)}</p>}>
+          <p class="spec-note">Each session's first edit, {periodDays(props.view.interval)}, of a file this promise maps, and the passage its own spec read returned.</p>
+          <ActivityTable rows={activity()} actorOf={(key) => actors().get(key)} caption="Local activity for this promise" />
+        </Show>
+        <Show when={props.view.activity.read === "ok" && props.view.activity.unread.length}>
+          {(n) => (
+            <p class="spec-line">
+              {n()} {n() === 1 ? "session's record" : "sessions' records"} couldn't be read, so whether {n() === 1 ? "it" : "they"} edited this promise's files is unknown.
+            </p>
+          )}
+        </Show>
+      </section>
+    </>
+  );
+}

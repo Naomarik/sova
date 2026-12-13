@@ -214,6 +214,19 @@ export const decisionsWord = (n: number): string => (n === 0 ? "No decision" : `
 /** The labels a record carries, as it writes them; one it doesn't carry says so. */
 export const labelsLine = (p: SpecPromise): string => `Authority: ${p.labels.authority ?? "not labelled"} · Evidence: ${p.labels.evidence ?? "not labelled"}`;
 
+/** A promise's own words as the page shows them under its title: the passage as kept, without its heading line (the
+    title and id above it are that line). Nothing else is cut, reworded or picked out. */
+export function ownWords(text: string): string {
+  const lines = text.split("\n");
+  const first = lines.findIndex((l) => l.trim() !== "");
+  if (first < 0 || !/^#{1,6}\s/.test(lines[first]!)) return text;
+  return lines.slice(first + 1).join("\n").replace(/^\n+/, "");
+}
+
+/** The exceptions line: the spec keeps a promise's conditions and exclusions only in its words, never as a list. */
+export const EXCEPTIONS_LINE = "The spec keeps no separate list of conditions or exclusions. Any this promise states are in its own words above.";
+export const EXCEPTIONS_UNREAD = "Its words weren't read, so any condition or exclusion it states isn't shown here.";
+
 /** Whether a promise's row matches what was typed: its title, its id or its file, any case. */
 export function promiseMatches(p: SpecPromise, typed: string): boolean {
   const q = typed.trim().toLowerCase();

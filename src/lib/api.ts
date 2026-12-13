@@ -138,7 +138,7 @@ import type { UsageTime } from "../../shared/usage/time";
 import { MAX_USAGE_SESSIONS, type PricesInfo, type UsageCosts, type UsageSessionSpend, type UsageSessionsRequest, type UsageSessionsTotals, type UsageToday } from "../../shared/usage/wire";
 import type { ProjectRuntimeView, VerbsChatOpened, VerbsChatStatus } from "../../shared/project-runtime";
 import type { ArchiveCopies, ProjectIconInfo, ProjectList, ProjectRegistered, ProjectSummary } from "../../shared/projects";
-import type { SpecDetailAnswer, SpecView } from "../../shared/spec-view";
+import type { SpecDetailAnswer, SpecMetric, SpecView } from "../../shared/spec-view";
 import type { CodingStartInput, CodingStartResult, ItemCodeInput, ItemCodeResult, ItemSendInput, ItemSendResult, ProjectOverseerInfo, ProjectOverseerPatch, ProjectWorktrees } from "../../shared/project-overseer";
 import type { HostBrowserAccessChange, HostBrowserAccessResult, HostRename, HostRenameResult, MeshDetails } from "../../shared/mesh-details";
 import type { MeshResync, ResyncJob, ResyncStart } from "../../shared/mesh-resync";
@@ -1764,6 +1764,9 @@ export const getProjectCost = (projectId: string, fresh = false) => request<Proj
 /** A project's Spec tab: its promises, decisions, named tests and local activity over the UTC days `since` up to, not including, `until`. A project a peer holds is read on that peer. */
 export const getProjectSpec = (projectId: string, period: { since: string; until: string }) =>
   request<SpecView>(`${projectPath(projectId)}/spec?since=${encodeURIComponent(period.since)}&until=${encodeURIComponent(period.until)}`, { cache: "no-store" });
+/** Its rule updates over the same period, read from landed history on their own (slower than the records). */
+export const getProjectSpecUpdates = (projectId: string, period: { since: string; until: string }) =>
+  request<SpecMetric>(`${projectPath(projectId)}/spec/updates?since=${encodeURIComponent(period.since)}&until=${encodeURIComponent(period.until)}`, { cache: "no-store" });
 /** One promise of it, with its own text as the spec keeps it; or that it couldn't be read, and why. */
 export const getProjectSpecPromise = (projectId: string, id: string, period: { since: string; until: string }) =>
   request<SpecDetailAnswer>(`${projectPath(projectId)}/spec/promise?id=${encodeURIComponent(id)}&since=${encodeURIComponent(period.since)}&until=${encodeURIComponent(period.until)}`, { cache: "no-store" });

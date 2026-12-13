@@ -4,7 +4,7 @@
 // never a zero. No DOM and no Solid: the page draws these, the tests read them.
 
 import type { SpecActivityActor, SpecActivityClass, SpecActivityGroup, SpecActivityMappingGap, SpecActivityRow, SpecActivityUnread } from "../../shared/spec-activity";
-import type { SpecChecks, SpecCount, SpecDecision, SpecInterval, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
+import type { SpecAdoption, SpecChecks, SpecCount, SpecDecision, SpecLanding, SpecMetric, SpecMetricBucket, SpecMetricGroup, SpecInterval, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
 
 // ---- the period ---------------------------------------------------------------------------------
 
@@ -418,6 +418,76 @@ export function activityEmptyLine(view: SpecView, now = Date.now()): string {
 
 /** Local activity that wasn't read, with the read's reason; null when it was read. Nothing is counted or listed under it. */
 export const activityUnreadLine = (view: SpecView): string | null => (view.activity.read === "not-read" ? `Local activity wasn't read. ${view.activity.why}` : null);
+
+// ---- measures: adoption, rule use, rule updates, worker handoffs ---------------------------------
+// Each is the read's own rows in the read's own buckets. The page adds nothing up and works out no rate:
+// a figure is the number of rows a bucket names, and what it is out of is the denominator the read sent.
+
+export type SpecMetricRead = Extract<SpecMetric, { read: "ok" }>;
+
+/** The measures in the page's order. Rule updates is read on its own, from landed history: `updates` is that read once it lands. */
+export const METRIC_ORDER: readonly SpecMetric["id"][] = ["spec-adoption", "rule-use", "rule-updates", "worker-handoffs"];
+export function metricsInOrder(view: SpecView, updates: SpecMetric | undefined): { id: SpecMetric["id"]; metric: SpecMetric | undefined }[] {
+  const all = [...view.metrics, ...(updates ? [updates] : [])];
+  return METRIC_ORDER.map((id) => ({ id, metric: all.find((m) => m.id === id) })).filter((slot) => slot.metric || slot.id === "rule-updates");
+}
+
+/** A bucket's figure: the number of rows it names. */
+export const bucketFigure = (b: SpecMetricBucket): string => b.rows.length.toLocaleString("en-US");
+
+/** What a measure's buckets are out of, as the read counted it. */
+export const metricOf = (m: SpecMetricRead): string => `Out of ${m.denominator.toLocaleString("en-US")} ${m.denominatorLabel}`.trimEnd();
+
+/** One session's buckets in words, every bucket named, an empty or unknown one included: "Full before 2 · Late 0 · Unknown 1". */
+export const groupBucketsLine = (g: SpecMetricGroup): string => g.buckets.map((b) => `${b.label} ${bucketFigure(b)}`).join(" · ");
+
+/** One session's timely deliveries out of its own rows, as two figures the read sent; never a percentage. */
+export const timelyLine = (g: SpecMetricGroup): string => (g.denominator === 0 ? "No rows" : `${g.timely.length.toLocaleString("en-US")} of ${g.denominator.toLocaleString("en-US")} timely`);
+
+/** The mode in force at a session's first turn in the period, as recorded; one with none recorded is unknown, and says so. */
+export const adoptionLine = (s: SpecAdoption): string => (s.mode ? `Spec ${s.mode.spec ? "on" : "off"}${s.mode.rest ? ` · ${s.mode.rest}` : ""}` : "Unknown: its mode at that turn wasn't recorded");
+
+const LANDING: Record<SpecLanding["state"], string> = {
+  updated: "Updated the wording",
+  neutral: "Neutral: wording unchanged",
+  unknown: "Unknown: its history is missing",
+};
+/** What a landed change did to a promise's wording: updated it, left it (neutral), or unknown where its history is missing. */
+export const landingLine = (state: SpecLanding["state"]): string => LANDING[state];
+
+/** Whether the promise already existed when the session first edited its code; null when it did (nothing to add to the row). */
+export function preExistingLine(row: SpecActivityRow): string | null {
+  if (row.preExisting === true) return null;
+  return row.preExisting === false ? "The promise was added after this edit." : "Whether the promise existed at this edit is unknown.";
+}
+
+const HANDOFF: Record<NonNullable<SpecActivityRow["handoff"]>, string> = {
+  attached: "The rule was attached by the handoff.",
+  independent: "The worker delivered the rule itself.",
+  unknown: "Whether the handoff attached the rule is unknown.",
+};
+/** A worker row's handoff, as the read records it; null on a row that carries none. */
+export const handoffLine = (row: SpecActivityRow): string | null => (row.handoff ? HANDOFF[row.handoff] : null);
+
+/** The rows a bucket (or a session's buckets) names, looked up in the one list its measure keys into; an id the read lacks is counted apart. */
+export type SpecMetricRows =
+  | { of: "sessions"; rows: SpecAdoption[]; missing: number }
+  | { of: "landings"; rows: SpecLanding[]; missing: number }
+  | { of: "activity"; rows: SpecActivityRow[]; missing: number };
+
+export function metricRows(m: SpecMetricRead, ids: readonly string[], index: SpecIndex): SpecMetricRows {
+  const pick = <T,>(get: (id: string) => T | undefined): { rows: T[]; missing: number } => {
+    const rows: T[] = [];
+    for (const id of ids) {
+      const row = get(id);
+      if (row !== undefined) rows.push(row);
+    }
+    return { rows, missing: ids.length - rows.length };
+  };
+  if (m.of === "sessions") return { of: "sessions", ...pick((id) => m.sessions.find((s) => s.id === id)) };
+  if (m.of === "landings") return { of: "landings", ...pick((id) => m.landings.find((l) => l.id === id)) };
+  return { of: "activity", ...pick(index.activity) };
+}
 
 // ---- the whole read -----------------------------------------------------------------------------
 

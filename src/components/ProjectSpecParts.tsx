@@ -7,11 +7,13 @@ import {
   actorLine,
   actorName,
   basisLine,
+  handoffLine,
   type DecisionFacts,
   hasStatement,
   type Mark,
   OUTSIDE_PERIOD,
   passageLine,
+  preExistingLine,
   resultLine,
   shortRevision,
   type SpecResultRow,
@@ -251,6 +253,8 @@ export function ActivityTable(props: { rows: readonly SpecActivityRow[]; actorOf
                   <span class="spec-cell">
                     <MarkChip mark={activityMark(row.classification)} />
                     <span class="spec-cell-note">{activityLine(row.classification)}</span>
+                    <Show when={preExistingLine(row)}>{(line) => <span class="spec-cell-note">{line()}</span>}</Show>
+                    <Show when={handoffLine(row)}>{(line) => <span class="spec-cell-note">{line()}</span>}</Show>
                     <Show when={row.why}>{(w) => <span class="spec-mono spec-cell-note">{w()}</span>}</Show>
                   </span>
                 </td>

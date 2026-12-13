@@ -1,7 +1,7 @@
-import { createEffect, createMemo, createSignal, For, type JSX, Match, on, Show, Switch } from "solid-js";
+import { createEffect, createMemo, createSignal, For, type JSX, Match, on, onCleanup, Show, Switch } from "solid-js";
 import type { SpecActivityActor } from "../../shared/spec-activity";
-import type { SpecCount, SpecPromise, SpecView } from "../../shared/spec-view";
-import { getProjectSpec } from "../lib/api";
+import type { SpecCount, SpecMetric, SpecPromise, SpecView } from "../../shared/spec-view";
+import { ApiError, getProjectSpec, getProjectSpecUpdates } from "../lib/api";
 import { hostLabel, projectHostOf } from "../lib/mesh";
 import { createPoll } from "../lib/poll";
 import { projectTabHref, specPromiseHref } from "../lib/projects-route";
@@ -45,6 +45,7 @@ import {
   unreadLine,
 } from "../lib/spec-tab";
 import { announce } from "../lib/ui-state";
+import { ProjectSpecMetrics } from "./ProjectSpecMetrics";
 import { ProjectSpecPromise } from "./ProjectSpecPromise";
 import { ActivityTable, DecisionItem, MarkChip, PromiseLink, ResultsTable } from "./ProjectSpecParts";
 import { Banner, Icon, Placeholder } from "./ui";
@@ -79,6 +80,25 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
   createEffect(on(props.refreshed, () => poll.refetch(), { defer: true }));
 
   const view = poll.data;
+  // Rule updates come from landed history, on their own read: the records paint first, this lands when it lands. Read
+  // again for each period the view answers, and with Refresh Project.
+  const [updates, setUpdates] = createSignal<SpecMetric | undefined>();
+  const [updatesError, setUpdatesError] = createSignal<string | null>(null);
+  const answered = createMemo(() => (view() && view()!.state === "ok" ? `${view()!.interval.since}\n${view()!.interval.until}` : null));
+  let updatesRun = 0;
+  const readUpdates = () => {
+    const key = answered();
+    const mine = ++updatesRun;
+    setUpdates(undefined);
+    setUpdatesError(null);
+    if (!key) return;
+    const [since, until] = key.split("\n") as [string, string];
+    getProjectSpecUpdates(projectId, { since, until })
+      .then((m) => mine === updatesRun && setUpdates(m))
+      .catch((err) => mine === updatesRun && setUpdatesError(err instanceof ApiError || err instanceof Error ? err.message : String(err)));
+  };
+  createEffect(on([answered, props.refreshed], readUpdates));
+  onCleanup(() => updatesRun++);
   const index = createMemo(() => (view() ? indexView(view()!) : undefined));
   const host = () => projectHostOf(projectId);
   const promise = createMemo(() => props.promise);
@@ -214,6 +234,8 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
                 </Show>
                 <Counts counts={v().events} open={open()} onOpen={showRows} />
               </section>
+
+              <ProjectSpecMetrics projectId={projectId} view={v()} index={index()!} updates={{ metric: updates, error: updatesError, retry: readUpdates }} />
 
               <section class="card orgs-section" aria-labelledby="spec-rows">
                 <div class="spec-head">

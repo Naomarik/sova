@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SpecActivityActor, SpecActivityClass, SpecActivityGroup, SpecActivityRow } from "../../shared/spec-activity";
-import type { SpecChecks, SpecCount, SpecDecision, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecView } from "../../shared/spec-view";
+import type { SpecAdoption, SpecChecks, SpecCount, SpecDecision, SpecLanding, SpecMetric, SpecMetricGroup, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecView } from "../../shared/spec-view";
 import {
   activityEmptyLine,
   activityLine,
   activityMark,
+  adoptionLine,
   actorLine,
   actorName,
   actorsOf,
   answersPeriod,
   basisLine,
+  bucketFigure,
   byActor,
   changesOf,
   checksNote,
@@ -23,9 +25,15 @@ import {
   countRows,
   countWhy,
   emptyState,
+  groupBucketsLine,
+  handoffLine,
   groupLine,
   indexView,
   labelsLine,
+  landingLine,
+  metricOf,
+  metricRows,
+  metricsInOrder,
   mappingGapLine,
   missingRowsLine,
   ownWords,
@@ -33,12 +41,14 @@ import {
   periodDays,
   periodOf,
   periodRule,
+  preExistingLine,
   promiseMatches,
   resultLine,
   SPEC_PERIOD_DAYS,
   statementLine,
   testLine,
   testMark,
+  timelyLine,
   unlinkedEmptyLine,
   unlinkedLine,
   unlinkedOutsideLine,
@@ -78,6 +88,7 @@ const edit = (id: string, promiseId: string, actor: SpecActivityActor, classific
   actor,
   edit: { at: "2026-12-04T08:00:00Z", path: "src/a.ts", tool: "edit" },
   classification,
+  preExisting: true,
   ...over,
 });
 const count = (over: Partial<SpecCount>): SpecCount => ({ id: "promises", label: "Promises", definition: "All of them.", denominator: 2, denominatorLabel: "current promises", of: "promises", rows: [], ...over }) as SpecCount;
@@ -91,6 +102,7 @@ function view(over: Record<string, unknown> = {}): SpecView {
     interval,
     snapshot: [],
     events: [],
+    metrics: [],
     promises: [promise("p/one"), promise("p/two")],
     decisions: [],
     tests: [],
@@ -353,4 +365,50 @@ test("checks that weren't all read: the read's own words are shown, a partial re
   // The read's reason first, then its other messages; the same sentence is never said twice.
   assert.equal(checksNote(unread)!.body, "The checks folder isn't readable. One test list isn't readable.");
   assert.notEqual(checksNote(partial)!.title, checksNote(unread)!.title);
+});
+
+test("a measure is the read's rows in the read's buckets: figures are row counts, unknown is a bucket of its own, and sessions are never added up", () => {
+  const session = (id: string, mode?: SpecAdoption["mode"]): SpecAdoption => ({ id, actor: { key: id, kind: "parent", label: "Chat" }, firstTurnAt: "2026-12-04T08:00:00Z", ...(mode && { mode }) });
+  const sessions = [session("s1", { spec: true, rest: "align on" }), session("s2", { spec: false, rest: "" }), session("s3")];
+  const adoption = { id: "spec-adoption", label: "Spec adoption", definition: "d", denominatorLabel: "sessions", of: "sessions", read: "ok", denominator: 3, buckets: [{ id: "on", label: "Spec on", rows: ["s1"] }, { id: "off", label: "Spec off", rows: ["s2"] }, { id: "unknown", label: "Unknown", rows: ["s3", "gone"], unknown: true }], groups: [], sessions, landings: [], pending: [] } as SpecMetric & { read: "ok" };
+  assert.equal(metricOf(adoption), "Out of 3 sessions");
+  assert.deepEqual(adoption.buckets.map(bucketFigure), ["1", "1", "2"]);
+  // A bucket opens exactly its own rows, in its measure's own list; a row the read lacks is counted apart.
+  const index = indexView(view({ activity: { read: "ok", interval, rows: [edit("s1", "p/one", chat)], mappingGaps: [], unread: [], actors: [] } }));
+  const unknown = metricRows(adoption, adoption.buckets[2]!.rows, index);
+  assert.deepEqual(unknown.of === "sessions" && unknown.rows.map((r) => r.id), ["s3"]);
+  assert.equal(unknown.missing, 1);
+  // The three mode lines are three sentences, and an unrecorded mode never reads as on or off.
+  assert.deepEqual(sessions.map(adoptionLine), ["Spec on · align on", "Spec off", "Unknown: its mode at that turn wasn't recorded"]);
+  assert.doesNotMatch(adoptionLine(sessions[2]!), /\bon\b|\boff\b/);
+
+  // The same id in another measure's list is another row: activity rows are looked up in the activity list.
+  const use = { ...adoption, id: "rule-use", of: "activity", buckets: [], sessions: [] } as SpecMetric & { read: "ok" };
+  const rows = metricRows(use, ["s1"], index);
+  assert.equal(rows.of === "activity" && rows.rows[0]?.promise, "p/one");
+  const landing: SpecLanding = { id: "l1", day: "2026-12-05", state: "neutral", promise: "p/one", promiseTitle: "One" };
+  const updates = { ...adoption, id: "rule-updates", of: "landings", sessions: [], landings: [landing] } as SpecMetric & { read: "ok" };
+  assert.deepEqual(metricRows(updates, ["l1", "s1"], index), { of: "landings", rows: [landing], missing: 1 });
+  assert.equal(new Set((["updated", "neutral", "unknown"] as const).map(landingLine)).size, 3);
+
+  // One session's figures: every bucket is named, an empty and an unknown one too, and timely is two figures, never a rate.
+  const group: SpecMetricGroup = { actor: worker, denominator: 4, timely: ["r1", "r2"], buckets: [{ id: "before", label: "Full before", rows: ["r1", "r2"] }, { id: "late", label: "Late", rows: [] }, { id: "unknown", label: "Unknown", rows: ["r3", "r4"], unknown: true }] };
+  assert.equal(groupBucketsLine(group), "Full before 2 · Late 0 · Unknown 2");
+  assert.equal(timelyLine(group), "2 of 4 timely");
+  assert.doesNotMatch(timelyLine(group), /%/);
+  assert.equal(timelyLine({ ...group, denominator: 0, timely: [], buckets: [] }), "No rows");
+
+  // The page's order is fixed, whatever order the reads land in; rule updates keeps its place while its own read is out.
+  const handoffsMetric = { ...use, id: "worker-handoffs" } as SpecMetric;
+  const three = view({ metrics: [handoffsMetric, use, adoption] });
+  assert.deepEqual(metricsInOrder(three, undefined).map((s) => [s.id, !!s.metric]), [["spec-adoption", true], ["rule-use", true], ["rule-updates", false], ["worker-handoffs", true]]);
+  assert.deepEqual(metricsInOrder(three, updates).map((s) => s.metric?.id), ["spec-adoption", "rule-use", "rule-updates", "worker-handoffs"]);
+
+  // A row's own facts for these measures: a promise added later, or of unknown age, says so; a handoff reads as recorded.
+  assert.equal(preExistingLine(edit("r1", "p/one", chat)), null);
+  assert.match(preExistingLine(edit("r1", "p/one", chat, "before", { preExisting: false })) ?? "", /added after/);
+  assert.match(preExistingLine(edit("r1", "p/one", chat, "before", { preExisting: null })) ?? "", /unknown/);
+  assert.equal(handoffLine(edit("r1", "p/one", chat)), null);
+  const handoffs = (["attached", "independent", "unknown"] as const).map((handoff) => handoffLine(edit("r1", "p/one", worker, "before", { handoff })));
+  assert.equal(new Set(handoffs).size, 3);
 });

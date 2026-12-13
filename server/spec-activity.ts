@@ -609,8 +609,9 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
   const byId = new Map(sessions.map((s) => [s.id, s]));
   const refs = new Set<string>();
   for (const p of projections) {
-    if (!("scan" in p)) continue;
-    for (const { ref, at } of p.scan.workerRefs) {
+    const scan = "scan" in p ? p.scan : undefined;
+    if (!scan) continue;
+    for (const { ref, at } of scan.workerRefs) {
       if (at !== null && at < bounds.sinceMs) continue;
       if (refs.has(ref)) continue;
       refs.add(ref);

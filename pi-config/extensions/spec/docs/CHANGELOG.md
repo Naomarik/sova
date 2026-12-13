@@ -1437,6 +1437,8 @@ hashes are not on master; they are listed only to map old references.
     when it carries no `decisions`, so every check kept before this still binds.
     A spec or `checks` folder reached through a symbolic link is not read and is reported
     (`spec-not-a-directory`, `checks-not-a-directory`); a check file is never written through one.
+    Inside `checks`, a link or an unreadable folder or file is reported too (`checks-link-not-read`,
+    `checks-unreadable`) and the rest is read, so a tree that was not read never reads as "no checks".
     Nothing in the tools runs a test or records a result by itself: no command writes one yet.
   - §: +`§tools.spec/named-tests`, `§tools.spec/kept-check`.
   - Numbers: none measured; `tests/named-tests.test.mjs` and `tests/check-fingerprint.test.mjs` hold the rules.

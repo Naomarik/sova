@@ -54,6 +54,9 @@ function walkDown(root, rel) {
     malformed one is reported as unchecked, not refused). A symbolic link is never followed, at any depth: when the
     spec directory, a folder above it below the root, or its checks folder is a link or not a folder, nothing is read
     from it and `problems` says so in its own words, so "no checks" is never the answer for a tree that was not read.
+    Inside the checks folder the same holds entry by entry: a link (`checks-link-not-read`) and a folder or file that
+    can't be read (`checks-unreadable`) are named in `problems`, and everything beside them is still read. A problem
+    carries a path relative to the root, never an absolute path or where a link points.
     → { checks: Map(id → check), tests: Map(id → {named, results}), problems: [{ code, path, message }] } */
 export function readCheckData(root, specRel = ".sova/spec") {
   const checks = new Map(), tests = new Map(), problems = [];
@@ -65,30 +68,33 @@ export function readCheckData(root, specRel = ".sova/spec") {
     return { checks, tests, problems };
   }
   const dir = join(root, specRel, CHECKS_DIR), rel = `${String(specRel).replace(/[\\/]+$/, "")}/${CHECKS_DIR}`;
+  const unreadable = (path) => problems.push({ code: "checks-unreadable", path, message: `${path} can't be read: the checks and named tests it keeps were not read` });
   let top;
-  try { top = lstatSync(dir); } catch (e) { if (e?.code === "ENOENT") return { checks, tests, problems }; }
-  if (!top || top.isSymbolicLink() || !top.isDirectory()) {
+  try { top = lstatSync(dir); } catch (e) { if (e?.code !== "ENOENT") unreadable(rel); return { checks, tests, problems }; }
+  if (top.isSymbolicLink() || !top.isDirectory()) {
     problems.push({ code: "checks-not-a-directory", path: rel, message: `${rel} is a symbolic link or not a folder: nothing is read through it, so this spec's checks and named tests were not read` });
     return { checks, tests, problems };
   }
-  const walk = (d) => {
+  const walk = (d, at) => {
     let names;
-    try { names = readdirSync(d).sort(); } catch { return; }
+    try { names = readdirSync(d).sort(); } catch { unreadable(at); return; }
     for (const n of names) {
-      const p = join(d, n);
+      const p = join(d, n), here = `${at}/${n}`;
       let st;
-      try { st = lstatSync(p); } catch { continue; }
-      if (st.isSymbolicLink()) continue;
-      if (st.isDirectory()) { walk(p); continue; }
+      try { st = lstatSync(p); } catch { unreadable(here); continue; }
+      if (st.isSymbolicLink()) { problems.push({ code: "checks-link-not-read", path: here, message: `${here} is a symbolic link: nothing is read through it, so any checks and named tests behind it were not read` }); continue; }
+      if (st.isDirectory()) { walk(p, here); continue; }
       if (!st.isFile() || !n.endsWith(".json")) continue;
+      let text;
+      try { text = readFileSync(p, "utf8"); } catch { unreadable(here); continue; }
       let j;
-      try { j = JSON.parse(readFileSync(p, "utf8")); } catch { continue; }
+      try { j = JSON.parse(text); } catch { continue; }
       if (!obj(j)) continue;
       for (const [id, c] of Object.entries(j)) if (id.startsWith("§") && obj(c) && !checks.has(id)) checks.set(id, c);
       for (const [id, e] of testsIn(j)) if (!tests.has(id)) tests.set(id, e);
     }
   };
-  walk(dir);
+  walk(dir, rel);
   return { checks, tests, problems };
 }
 /** Every check a spec keeps, by id. */

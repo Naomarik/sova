@@ -4,7 +4,7 @@
 // Node stdlib only; every fixture is a throwaway folder.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -363,14 +363,43 @@ test("named-tests: a spec folder reached through a symbolic link is not read, at
   assert.equal(real.tests.size, 1);
 });
 
-test("named-tests: a link inside the checks folder is skipped, and the files beside it are still read", () => {
+test("named-tests: a link inside the checks folder is not read and is named, and the files beside it are still read", () => {
   const other = foreignSpec(), root = scratch();
   put(root, ".sova/spec/checks/h/own.json", nameTestsInCheckFile(undefined, { "§h/own": [T] }));
   symlinkSync(join(other, ".sova/spec/checks/g"), join(root, ".sova/spec/checks/g"), "dir");
   symlinkSync(join(other, ".sova/spec/checks/g/dep.json"), join(root, ".sova/spec/checks/h/dep.json"));
+  symlinkSync(join(root, "nowhere"), join(root, ".sova/spec/checks/h/dangling.json"));
   const d = readCheckData(root);
-  assert.deepEqual([...d.tests.keys()], ["§h/own"]);
-  assert.equal(d.checks.size, 0);
+  assert.deepEqual([...d.tests.keys()], ["§h/own"], "what is really this project's is read");
+  assert.equal(d.checks.size, 0, "and the other project's check is not served");
+  assert.deepEqual(d.problems.map((p) => [p.code, p.path]), [
+    ["checks-link-not-read", ".sova/spec/checks/g"],
+    ["checks-link-not-read", ".sova/spec/checks/h/dangling.json"],
+    ["checks-link-not-read", ".sova/spec/checks/h/dep.json"],
+  ], "each link is named by its place in this project, so the folder never reads as simply having no checks");
+  for (const p of d.problems) {
+    assert.ok(!p.path.startsWith("/") && !p.message.includes(other) && !p.message.includes(root), `no absolute path and no link target: ${p.message}`);
+  }
+  // The two maps alone still answer for a good tree exactly as before.
+  assert.deepEqual([...readNamedTests(root).keys()], ["§h/own"]);
+});
+
+test("named-tests: a folder or file under checks that cannot be read is named, never read as holding nothing", (t) => {
+  if (process.platform === "win32" || process.getuid?.() === 0) return t.skip("permissions do not stop this user from reading");
+  const root = scratch(), text = nameTestsInCheckFile(mergeCheckFile(undefined, { [ID]: CHECK }), { [ID]: [T] });
+  put(root, ".sova/spec/checks/g/dep.json", text);
+  put(root, ".sova/spec/checks/locked/area.json", text.replaceAll(ID, "§locked/area"));
+  put(root, ".sova/spec/checks/h/sealed.json", text.replaceAll(ID, "§h/sealed"));
+  chmodSync(join(root, ".sova/spec/checks/locked"), 0o000);
+  chmodSync(join(root, ".sova/spec/checks/h/sealed.json"), 0o000);
+  t.after(() => { chmodSync(join(root, ".sova/spec/checks/locked"), 0o700); chmodSync(join(root, ".sova/spec/checks/h/sealed.json"), 0o600); });
+  const d = readCheckData(root);
+  assert.deepEqual([...d.checks.keys()], [ID], "the readable file is read");
+  assert.deepEqual(d.problems.map((p) => [p.code, p.path]), [["checks-unreadable", ".sova/spec/checks/h/sealed.json"], ["checks-unreadable", ".sova/spec/checks/locked"]]);
+  assert.ok(d.problems.every((p) => !p.message.includes(root)), "by its place in the project, never an absolute path");
+  // A file that is readable but is not a check file is still just no check: it is evidence beside the spec, not a record.
+  put(root, ".sova/spec/checks/g/broken.json", "{ not json");
+  assert.equal(readCheckData(root).problems.length, 2);
 });
 
 test("named-tests: a check file is never written or read through a symbolic link", () => {

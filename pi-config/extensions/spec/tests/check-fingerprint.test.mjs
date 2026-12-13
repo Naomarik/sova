@@ -225,9 +225,9 @@ test("check-fingerprint: a checks-only landing keeps every named test and observ
   // Only B's words change: the landing writes B's check and has nothing to say about tests.
   put(`${DRAFT}/${PROSE}`, words("Second surface.", "Fourth build."));
   note(B);
-  assert.ok(run(...LAND, "--write").checks.some((c) => c.id === B), "the landing wrote B's check");
+  assert.deepEqual(run(...LAND, "--write").checks.map((c) => c.id), [B], "the landing wrote B's check and no other");
   assert.notEqual(readChecks(root).get(B).wordsSha256, kept.checks.get(B).wordsSha256, "a check for the new words");
-  assert.ok(readChecks(root).has(A), "the neighbour in the same file still has a check");
+  assert.deepEqual(readChecks(root).get(A), kept.checks.get(A), "the neighbour in the same file keeps the check it had");
   assert.deepEqual(readNamedTests(root), kept.tests, "names and results of both promises survive the new check");
   assert.deepEqual(JSON.parse(read(CHECKS)).tests, JSON.parse(kept.bytes).tests);
   assert.equal(testStateAt(readNamedTests(root).get(B), head).state, "failed", "a new check is not a new result");

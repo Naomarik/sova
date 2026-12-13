@@ -52,9 +52,11 @@ export interface PromiseTests {
 /** A runner's results as they are recorded: a list of observations (with `id`, for that promise only), or one run. */
 export type TestRunResult = { test: string; state: "passing" | "failed"; id?: string; revision?: string; day?: string };
 export type TestRun = readonly TestRunResult[] | { revision?: string; day?: string; results: readonly TestRunResult[] };
-/** Why a tree's checks and named tests were not read: it is reached through a symbolic link or is not a folder. */
+/** Why checks and named tests were not read: the spec or its checks folder is reached through a symbolic link or is not
+    a folder (nothing was read), or one entry inside the checks folder is a link or can't be read (the rest was).
+    `path` is relative to the root: never an absolute path, never where a link points. */
 export interface CheckDataProblem {
-  code: "spec-not-a-directory" | "checks-not-a-directory";
+  code: "spec-not-a-directory" | "checks-not-a-directory" | "checks-link-not-read" | "checks-unreadable";
   path: string;
   message: string;
 }

@@ -571,7 +571,9 @@ test or a name, and no command records a result: `evidence --test` only names. `
 promise ids only, so a check never discards named tests or results; no fingerprint reads them, so they never make a
 promise `checked` or a check stale. `readCheckData` returns `{checks, tests, problems}`: a spec folder, a folder above
 it below the root, or a `checks` folder that is a symbolic link or not a folder is not read and is named in `problems`
-(`spec-not-a-directory`, `checks-not-a-directory`); `readCheckFile` and `writeCheckFile` throw that code instead.
+(`spec-not-a-directory`, `checks-not-a-directory`); inside the `checks` folder a link (`checks-link-not-read`) and a
+folder or file that can't be read (`checks-unreadable`) are named the same way while the rest is read, each by a path
+relative to the root. `readCheckFile` and `writeCheckFile` throw `checks-not-a-directory` instead.
 
 ## Evidence
 

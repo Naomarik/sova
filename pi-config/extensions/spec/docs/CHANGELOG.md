@@ -1454,6 +1454,12 @@ hashes are not on master; they are listed only to map old references.
     landing returns just the affected check files, without changing a check, record or passage.
   - §: `§tools.spec/named-tests`, `§tools.spec/land`.
 
+- **Keep each decision's supplied reason intact** (Goal 1).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: promotion and landing reject a changed, removed or backfilled reason under an
+    existing id. A superseding entry can record a new reason without replacing the kept check.
+  - §: `§tools.spec/decision-entries`.
+
 ## UPGRADING another project
 
 The tools are Node standard library only. Nothing is installed.

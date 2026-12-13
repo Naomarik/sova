@@ -1579,7 +1579,7 @@ async function plan(root, o) {
       if (!obj(entry)) continue; // current-invalid reports it
       const next = proposed?.[i];
       if (entry.id !== next?.id) { rewritten(entry.id, "id or position"); break; }
-      const key = [...new Set([...Object.keys(entry), ...Object.keys(next)])].find((k) => k !== "reason" && next[k] !== entry[k]);
+      const key = [...new Set([...Object.keys(entry), ...Object.keys(next)])].find((k) => next[k] !== entry[k]);
       if (key) rewritten(entry.id, key);
     }
     if (Array.isArray(proposed)) for (const d of proposed) {

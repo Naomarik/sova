@@ -295,7 +295,9 @@ recorded, and `reason` only if supplied. `basis` is `stated`, `accepted-recommen
 default now. The tool supplies `id` (`dec_` and a UUIDv4). Never include a quote, transcript,
 private reference, session or local id. No other keys are accepted. To replace a decision, pass
 `supersedes` with its id: the old entry stays. A decision id belongs to one record and is never
-reused. Earlier entries stay in order; only their `reason` may change (`decision-rewritten`).
+reused. Earlier entries stay unchanged and in order. Changing, removing or filling in a `reason`
+under an existing id is refused (`decision-rewritten`), even with fresh evidence. To record a
+newly supplied reason, append a decision with `supersedes`, even if its statement stays the same.
 
 With both modes on, use `--from-align JSON` instead, copying the export object `{spec, decision}`
 from the go-ahead. This takes the recorded fields including `id`, `at`, `ask`, `basis` and

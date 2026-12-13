@@ -132,6 +132,23 @@ test("an old id cannot move or change historical facts at promotion", (t) => {
   refuses("record");
 });
 
+for (const [change, before, after] of [
+  ["replace", "Follow the release train.", "Save compute time."],
+  ["remove", "Follow the release train.", undefined],
+  ["backfill", undefined, "Save compute time."],
+]) test(`fresh evidence cannot ${change} a reason under a decision's existing id`, (t) => {
+  const withReason = (reason) => ({ ...original, [B]: { ...original[B], decisions: [{ ...first, reason }] } });
+  const { put, read, draft, note, land } = project(t, withReason(before));
+  const current = read(`${spec}/${records}`);
+  put(`${draftSpec}/${records}`, withReason(after));
+  note(B);
+  const r = draft(...land);
+  const refusal = r.findings.find((f) => f.code === "decision-rewritten");
+  assert.ok(refusal?.message.includes(first.id) && refusal.message.includes("reason"), JSON.stringify(r));
+  assert.equal(r.exit, 1);
+  assert.equal(read(`${spec}/${records}`), current);
+});
+
 test("a mixed landing in one file replaces only the behavioral check; evidence still binds every decision fact", (t) => {
   const { root, put, git, read, run, draft, core, note, land } = project(t);
   const md = `${draftSpec}/${prose}`, path = `${draftSpec}/${records}`, kept = `${spec}/checks/g/dep.json`;
@@ -152,7 +169,7 @@ test("a mixed landing in one file replaces only the behavioral check; evidence s
   const oldChecks = readChecks(root), oldTests = readNamedTests(root);
   assert.deepEqual(oldTests.get(A).results, [row]); assert.deepEqual(oldTests.get(B).results, [results[1]]);
   assert.equal(existsSync(join(root, "never-run")), false);
-  const a = run(...fromAlign(A, A, A)).decision;
+  const a = run(...fromAlign(A, A, A, { ...first, reason: "Follow the release train." })).decision;
   const proposed = JSON.parse(read(path));
   note(A);
   for (const patch of [{ reason: "Changed" }, { basis: "unknown" }, { at: "2026-02-02" }]) {
@@ -179,8 +196,12 @@ test("a mixed landing in one file replaces only the behavioral check; evidence s
   assert.deepEqual(run(...land).checks.map((c) => c.id), [B]);
   assert.deepEqual(readChecks(root).get(A), oldChecks.get(A));
   const keep = read(kept);
-  run(...decide(A, { ...direct, supersedes: first.id })); note(A);
+  const replacement = run(...decide(A, { ...direct, statement: a.statement, reason: "Save compute time.", supersedes: a.id })).decision;
+  note(A);
   assert.deepEqual(run(...land).checks, []);
+  const passage = core("read", A).items[0];
+  assert.deepEqual(passage.decisions, [a, replacement]);
+  assert.equal(passage.marks.check, "checked");
   assert.equal(read(kept), keep);
   assert.equal(run(...land).nothingToLand, true);
   assert.equal(read(kept), keep);

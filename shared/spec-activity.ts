@@ -145,12 +145,7 @@ export interface SpecActivityInterval {
   bounds: "[)";
 }
 
-/** What the project Spec tab reads for one interval. */
-export interface SpecActivity {
-  /** `not-read`: no candidate session could be read at all. */
-  read: "ok" | "not-read";
-  /** Why the whole part is not-read; a sentence the page can word, never a conversation's. */
-  why?: string;
+interface SpecActivityBase {
   interval: SpecActivityInterval;
   rows: SpecActivityRow[];
   mappingGaps: SpecActivityMappingGap[];
@@ -159,6 +154,11 @@ export interface SpecActivity {
   /** Candidate sessions whose files are gone or unreadable; never confused with a session that mapped nothing. */
   unread: SpecActivityUnread[];
 }
+
+/** What the project Spec tab reads for one interval: a read part, or a not-read part that says why. */
+export type SpecActivity =
+  | (SpecActivityBase & { read: "ok"; why?: never })
+  | (SpecActivityBase & { read: "not-read"; why: string });
 
 /** What the reader needs: the project, its current promises, and the UTC interval. */
 export interface SpecActivityQuery {

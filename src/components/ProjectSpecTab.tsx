@@ -6,6 +6,7 @@ import { hostLabel, projectHostOf } from "../lib/mesh";
 import { createPoll } from "../lib/poll";
 import { projectTabHref, specPromiseHref } from "../lib/projects-route";
 import {
+  activityUnreadLine,
   actorLine,
   actorName,
   actorsOf,
@@ -518,7 +519,7 @@ function Sessions(props: { view: SpecView }) {
         </h3>
         <p class="spec-note">Each local session's first edits, {periodDays(props.view.interval)}, of files a promise maps. The chat and each worker are kept apart.</p>
       </div>
-      <Show when={a().read === "ok"} fallback={<p class="spec-line">Local activity wasn't read. {a().why ?? "The read didn't say why."}</p>}>
+      <Show when={a().read === "ok"} fallback={<p class="spec-line">{activityUnreadLine(props.view)}</p>}>
         <Show when={!nothing()} fallback={<p class="orgs-empty">No local session edited a file a promise maps {periodDays(props.view.interval)}.</p>}>
           <Show when={a().rows.length}>
             <Show when={a().actors.length ? a().actors : undefined} fallback={<p class="spec-line">The read lists rows and no figures by session.</p>}>

@@ -104,11 +104,12 @@ function checksStatus(problems: CheckDataProblem[]): SpecView["checks"] {
     "checks-unreadable": "A check file or folder couldn't be read.",
     "checks-not-json": "A check file doesn't contain a JSON object.",
   };
-  const unavailable = problems.some((p) => p.code === "spec-not-a-directory" || p.code === "checks-not-a-directory" || p.path === `${DEFAULT_SPEC}/${CHECKS_DIR}`);
-  return {
-    read: unavailable ? "not-read" : problems.length ? "partial" : "ok",
-    problems: problems.map(({ code }) => ({ code, message: messages[code] })),
-  };
+  const unavailable = problems.find((p) => p.code === "spec-not-a-directory" || p.code === "checks-not-a-directory" || p.path === `${DEFAULT_SPEC}/${CHECKS_DIR}`);
+  const [first, ...rest] = problems.map(({ code }) => ({ code, message: messages[code] }));
+  if (!first) return { read: "ok", problems: [] };
+  return unavailable
+    ? { read: "not-read", why: messages[unavailable.code], problems: [first, ...rest] }
+    : { read: "partial", problems: [first, ...rest] };
 }
 
 async function source(root: string, git: GitRunner): Promise<Source> {
@@ -251,9 +252,11 @@ function unlinkedIn(data: Source, local: SpecLocalDecisions, interval: SpecInter
 function events(decisions: SpecDecision[], tests: SpecTest[], activity: SpecView["activity"], unlinked: SpecView["unlinked"]): SpecCount[] {
   const event = (id: SpecCount["id"], label: string, definition: string, of: SpecCount["of"], denominatorLabel: string,
     all: { id: string; inPeriod?: boolean }[], notRead?: string): SpecCount => {
-    const rows = notRead ? null : ids(all.filter((r) => r.inPeriod !== false));
-    const why = notRead ?? (!all.length ? `No ${denominatorLabel}.` : !rows?.length ? "All records fall outside this period." : undefined);
-    return { id, label, definition, denominator: notRead ? null : all.length, denominatorLabel, of, rows, why };
+    const fields = { id, label, definition, denominatorLabel, of };
+    if (notRead !== undefined) return { ...fields, rows: null, denominator: null, why: notRead };
+    const rows = ids(all.filter((r) => r.inPeriod !== false));
+    const why = !all.length ? `No ${denominatorLabel}.` : !rows.length ? "All records fall outside this period." : undefined;
+    return { ...fields, denominator: all.length, rows, why };
   };
   return [
     event("decisions", "Decisions", "Decisions on current promises dated in this period.", "decisions", "decisions on current promises", decisions),
@@ -279,7 +282,7 @@ export async function readSpecView(project: { id: string; root: string }, interv
     const notRead = (count: SpecCount) => ({ ...count, rows: null, denominator: null, why: data.why });
     return {
       ...data, interval, revisionRead: null, activity, unlinked,
-      checks: { read: "not-read", problems: [{ code: "spec-unreadable", message: data.why }] },
+      checks: { read: "not-read", why: data.why, problems: [{ code: "spec-unreadable", message: data.why }] },
       promises: [], tests: [], decisions: [],
       snapshot: snapshot([]).map(notRead), events: events([], [], activity, unlinked).map(notRead),
     };
@@ -300,17 +303,12 @@ export async function readSpecView(project: { id: string; root: string }, interv
     : unavailable(interval, "This request was relayed. Open the project on its own host to see local sessions.");
   const { activity } = answer;
   const unlinked = unlinkedIn(data, answer.decisions, interval);
-  const counts = { snapshot: snapshot(promises), events: events(decisions, tests, activity, unlinked) };
-  if (data.checkRead.read === "not-read") {
-    for (const c of [...counts.snapshot, ...counts.events]) {
-      if (c.id === "checked" || c.id === "with-tests" || c.id === "results") {
-        c.rows = c.denominator = null;
-        c.why = data.checkRead.problems[0]?.message;
-      }
-    }
-  }
+  const withChecks = (count: SpecCount): SpecCount => data.checkRead.read === "not-read" && ["checked", "with-tests", "results"].includes(count.id)
+    ? { ...count, rows: null, denominator: null, why: data.checkRead.why }
+    : count;
   return {
     state: !data.records ? "no-spec" : promises.length ? "ok" : "no-records", revisionRead: data.revision, interval,
-    ...counts, checks: data.checkRead, promises, tests, activity, decisions, unlinked,
+    snapshot: snapshot(promises).map(withChecks), events: events(decisions, tests, activity, unlinked).map(withChecks),
+    checks: data.checkRead, promises, tests, activity, decisions, unlinked,
   };
 }

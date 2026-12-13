@@ -9,18 +9,17 @@ export interface SpecInterval {
 
 export type SpecCountId = "promises" | "checked" | "with-decisions" | "with-tests" | "decisions" | "unlinked" | "results" | "edits";
 
-export interface SpecCount {
+export type SpecCount = {
   id: SpecCountId;
   label: string;
   definition: string;
-  denominator: number | null;
   denominatorLabel: string;
   /** IDs in this list, not indexes. Results live under tests, activity under activity.rows. */
   of: "promises" | "decisions" | "unlinked" | "results" | "activity";
-  /** The count is rows.length; null means not read. Empty and unread counts say why. */
-  rows: string[] | null;
-  why?: string;
-}
+} & (
+  | { rows: string[]; denominator: number; why?: string }
+  | { rows: null; denominator: null; why: string }
+);
 
 export type SpecPromiseTestState = "passing" | "failed" | "stale" | "missing" | "partial" | "none-linked";
 
@@ -91,16 +90,14 @@ export interface SpecResult {
 }
 
 /** Only the readable checks and named tests contribute to a partial answer. */
-export interface SpecChecks {
-  read: "ok" | "partial" | "not-read";
-  problems: { code: string; message: string }[];
-}
+type CheckProblem = { code: string; message: string };
+export type SpecChecks =
+  | { read: "ok"; problems: []; why?: never }
+  | { read: "partial"; problems: [CheckProblem, ...CheckProblem[]]; why?: never }
+  | { read: "not-read"; problems: [CheckProblem, ...CheckProblem[]]; why: string };
 
 /** GET /api/projects/:pid/spec?since=YYYY-MM-DD&until=YYYY-MM-DD */
-export interface SpecView {
-  state: "ok" | "no-spec" | "no-records" | "unreadable";
-  /** Safe explanation when the spec could not be read. */
-  why?: string;
+export type SpecView = {
   revisionRead: string | null;
   interval: SpecInterval;
   snapshot: SpecCount[];
@@ -112,7 +109,10 @@ export interface SpecView {
   activity: SpecActivity;
   /** Recorded alignment decisions dated in this interval, response-local ids, no legacy text. */
   unlinked: { read: "ok"; decisions: SpecUnlinkedDecision[]; hasOutsidePeriod: boolean } | { read: "not-read"; why: string };
-}
+} & (
+  | { state: "ok" | "no-spec" | "no-records"; why?: never }
+  | { state: "unreadable"; why: string }
+);
 
 /** GET /api/projects/:pid/spec/promise?id=… ; related rows are in the view, keyed by promise ID. */
 export type SpecDetailAnswer = SpecDetail | { state: "unreadable"; why: string };

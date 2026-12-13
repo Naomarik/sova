@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SpecActivityActor, SpecActivityClass, SpecActivityGroup, SpecActivityRow } from "../../shared/spec-activity";
-import type { SpecCount, SpecDecision, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecView } from "../../shared/spec-view";
+import type { SpecChecks, SpecCount, SpecDecision, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecView } from "../../shared/spec-view";
 import {
   activityEmptyLine,
   activityLine,
@@ -80,7 +80,9 @@ const edit = (id: string, promiseId: string, actor: SpecActivityActor, classific
   classification,
   ...over,
 });
-const count = (over: Partial<SpecCount>): SpecCount => ({ id: "promises", label: "Promises", definition: "All of them.", denominator: 2, denominatorLabel: "current promises", of: "promises", rows: [], ...over });
+const count = (over: Partial<SpecCount>): SpecCount => ({ id: "promises", label: "Promises", definition: "All of them.", denominator: 2, denominatorLabel: "current promises", of: "promises", rows: [], ...over }) as SpecCount;
+/** A count that wasn't read: no rows, no denominator, and always the read's reason. */
+const unreadCount = (why: string, over: Partial<SpecCount> = {}): SpecCount => count({ ...over, rows: null, denominator: null, why });
 
 function view(over: Record<string, unknown> = {}): SpecView {
   const base = {
@@ -146,15 +148,15 @@ test("a count's figure is the number of rows it names; an unread count is words 
   assert.equal(countFigure(count({ rows: ["a", "b", "c"] })), "3");
   assert.equal(countFigure(count({ rows: Array.from({ length: 1852 }, (_, i) => `r${i}`) })), "1,852");
   assert.equal(countFigure(count({ rows: [] })), "0");
-  const unread = count({ rows: null, denominator: null });
+  const unread = unreadCount("Read on the host that holds the sessions.", { denominatorLabel: "recorded test results" });
   assert.doesNotMatch(countFigure(unread), /\d/);
-  assert.ok(countWhy(unread));
-  assert.equal(countWhy(count({ rows: null, why: "Read on the host that holds the sessions." })), "Read on the host that holds the sessions.");
+  assert.equal(countWhy(unread), "Read on the host that holds the sessions.");
+  // Its denominator wasn't read either: what it would be out of is named, with no figure.
+  assert.equal(countOf(unread), "Would be out of recorded test results");
+  assert.doesNotMatch(countOf(unread), /\d/);
   assert.equal(countWhy(count({ rows: ["a"] })), null);
   assert.equal(countWhy(count({ rows: [], why: "No current promise matches." })), "No current promise matches.");
   assert.equal(countOf(count({ denominator: 1852 })), "of 1,852 current promises");
-  assert.match(countOf(count({ denominator: null, denominatorLabel: "recorded test results" })), /^No denominator/);
-  assert.equal(countOf(count({ denominator: null, denominatorLabel: "" })), "No denominator");
 });
 
 test("a count opens the rows it counted: each id is looked up in the one list the count keys into, and an id the read lacks is counted apart", () => {
@@ -184,7 +186,7 @@ test("a count opens the rows it counted: each id is looked up in the one list th
   assert.match(missingRowsLine(2) ?? "", /^2 rows/);
   assert.match(missingRowsLine(1) ?? "", /^1 row /);
   assert.equal(missingRowsLine(0), null);
-  assert.equal(countRows(count({ rows: null }), index), null);
+  assert.equal(countRows(unreadCount("Not read here."), index), null);
 });
 
 test("a decision is its promise's only by the link the read gives: one on no promise is never listed under one, and replacements read in order", () => {
@@ -330,7 +332,6 @@ test("finding a promise, and the two empty reads: a project with no spec and a s
   const unreadable = view({ state: "unreadable", why: "Its claims folder is a link, which isn't followed." });
   assert.equal(emptyState(unreadable, "Harbor"), null);
   assert.match(unreadableState(unreadable)!.body, /^Its claims folder is a link, which isn't followed\. /);
-  assert.match(unreadableState(view({ state: "unreadable" }))!.body, /didn't say why/);
   assert.equal(unreadableState(view()), null);
 });
 
@@ -340,17 +341,16 @@ test("a promise's own words: only its heading line is left out, and a passage wi
   for (const whole of ["First line.\n## Later heading\nMore.", "#hashtag first\nMore.", "", "   "]) assert.equal(ownWords(whole), whole, whole);
 });
 
-test("checks that weren't all read: the read's own messages are shown, a partial read keeps its states, and an unread one shows none", () => {
+test("checks that weren't all read: the read's own words are shown, a partial read keeps its states, and an unread one shows none", () => {
   assert.equal(checksNote({ read: "ok", problems: [] }), null);
   assert.ok(checksRead({ read: "ok", problems: [] }));
-  const partial = { read: "partial" as const, problems: [{ code: "check-unreadable", message: "One check file isn't readable." }, { code: "tests-unreadable", message: "One test list isn't readable." }] };
+  const partial: SpecChecks = { read: "partial", problems: [{ code: "check-unreadable", message: "One check file isn't readable." }, { code: "tests-unreadable", message: "One test list isn't readable." }] };
   assert.ok(checksRead(partial));
   assert.equal(checksNote(partial)!.body, "One check file isn't readable. One test list isn't readable.");
-  const unread = { read: "not-read" as const, problems: [] };
+  const unread: SpecChecks = { read: "not-read", why: "The checks folder isn't readable.", problems: [{ code: "checks-unreadable", message: "The checks folder isn't readable." }, { code: "tests-unreadable", message: "One test list isn't readable." }] };
   assert.ok(!checksRead(unread));
   assert.match(checksNote(unread)!.title, /weren't read/);
-  assert.match(checksNote(unread)!.body, /didn't say why/);
-  // Each reading has its own sentence, and a problem reported beside a full read is still said.
-  const titles = [checksNote(partial)!.title, checksNote(unread)!.title, checksNote({ read: "ok", problems: partial.problems })!.title];
-  assert.equal(new Set(titles).size, 3);
+  // The read's reason first, then its other messages; the same sentence is never said twice.
+  assert.equal(checksNote(unread)!.body, "The checks folder isn't readable. One test list isn't readable.");
+  assert.notEqual(checksNote(partial)!.title, checksNote(unread)!.title);
 });

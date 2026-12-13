@@ -191,8 +191,11 @@ test("absent, empty, unreadable and not-read are distinct; a linked directory ca
   rmSync(checks, { recursive: true });
   symlinkSync(join(other, DEFAULT_SPEC, "checks"), checks);
   const blocked = await read();
-  assert.equal(blocked.checks.read, "not-read");
+  assert.ok(blocked.checks.read === "not-read" && blocked.checks.why);
   assert.equal(blocked.checks.problems[0]?.code, "checks-not-a-directory");
+  for (const checks of [partial.checks, blocked.checks]) {
+    assert.ok(checks.problems.length > 0 && checks.problems.every((p) => p.message.trim()));
+  }
   assert.equal(blocked.promises.length, 2);
   for (const count of [...blocked.snapshot, ...blocked.events].filter((c) => ["checked", "with-tests", "results"].includes(c.id))) {
     assert.ok(count.rows === null && count.denominator === null && count.why);
@@ -201,6 +204,9 @@ test("absent, empty, unreadable and not-read are distinct; a linked directory ca
   symlinkSync(join(other, DEFAULT_SPEC), join(root, DEFAULT_SPEC));
   const unreadable = await read();
   assert.ok(unreadable.state === "unreadable" && unreadable.why);
+  for (const section of [unreadable.checks, unreadable.activity, unreadable.unlinked]) {
+    assert.ok(section.read === "not-read" && section.why.trim());
+  }
   assert.ok([...unreadable.snapshot, ...unreadable.events].every((c) => c.rows === null && c.denominator === null && c.why));
 });
 

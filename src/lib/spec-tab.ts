@@ -120,14 +120,14 @@ export function indexView(view: SpecView): SpecIndex {
 /** A count's figure: the number of rows it names, or that it wasn't read. Never a number of its own. */
 export const countFigure = (c: SpecCount): string => (c.rows === null ? "Not read" : c.rows.length.toLocaleString("en-US"));
 
-/** What the figure is out of, in the read's own unit; a count with no denominator says so. */
+/** What the figure is out of, in the read's own unit. An unread count has no figure and no denominator: it says only what it would be out of. */
 export function countOf(c: SpecCount): string {
-  if (c.denominator === null) return c.denominatorLabel ? `No denominator: ${c.denominatorLabel}` : "No denominator";
+  if (c.denominator === null) return `Would be out of ${c.denominatorLabel}`.trimEnd();
   return `of ${c.denominator.toLocaleString("en-US")} ${c.denominatorLabel}`.trimEnd();
 }
 
-/** Why a count is empty or unread, when the read says; an unread one always says something. */
-export const countWhy = (c: SpecCount): string | null => c.why ?? (c.rows === null ? "The read didn't say why." : null);
+/** Why a count is empty or unread, as the read says it; an unread count always carries its reason. */
+export const countWhy = (c: SpecCount): string | null => c.why ?? null;
 
 /** The rows a count names, each looked up in the list it keys into; an id the read doesn't hold is counted apart, never dropped. */
 export type SpecCountRows =
@@ -170,16 +170,12 @@ export const checksRead = (c: SpecChecks): boolean => c.read !== "not-read";
 /** What stands where a check or a test state would, when the checks weren't read. */
 export const CHECKS_NOT_READ = "Not read";
 
-/** What the read says went wrong with its checks and named tests, in its own messages; null when it read them all. */
+/** What the read says went wrong with its checks and named tests, in its own words; null when it read them all. */
 export function checksNote(c: SpecChecks): { title: string; body: string } | null {
-  if (c.read === "ok" && c.problems.length === 0) return null;
-  const title =
-    c.read === "not-read"
-      ? "Checks and named tests weren't read, so no promise shows a check or a test state."
-      : c.read === "partial"
-        ? "Some checks or named tests couldn't be read. A promise among them shows only what was read for it."
-        : "The read reported a problem with its checks or named tests.";
-  return { title, body: c.problems.length ? c.problems.map((p) => p.message).join(" ") : "The read didn't say why." };
+  if (c.read === "ok") return null;
+  const messages = c.problems.map((p) => p.message);
+  if (c.read === "partial") return { title: "Some checks or named tests couldn't be read. A promise among them shows only what was read for it.", body: messages.join(" ") };
+  return { title: "Checks and named tests weren't read, so no promise shows a check or a test state.", body: [c.why, ...messages.filter((m) => m !== c.why)].join(" ") };
 }
 
 export const checkMark = (p: SpecPromise): Mark => (p.check.mark === "checked" ? { word: "Checked", tone: "success" } : { word: "Unchecked", tone: undefined });
@@ -417,16 +413,18 @@ export function mappingGapLine(g: SpecActivityMappingGap, now = Date.now()): str
 
 /** A promise's local activity when it lists no row: not read, or read and none mapped it. */
 export function activityEmptyLine(view: SpecView, now = Date.now()): string {
-  if (view.activity.read !== "ok") return `Local activity wasn't read. ${view.activity.why ?? "The read didn't say why."}`;
-  return `No local session edited a file this promise maps from ${periodDays(view.interval, now)}.`;
+  return activityUnreadLine(view) ?? `No local session edited a file this promise maps from ${periodDays(view.interval, now)}.`;
 }
+
+/** Local activity that wasn't read, with the read's reason; null when it was read. Nothing is counted or listed under it. */
+export const activityUnreadLine = (view: SpecView): string | null => (view.activity.read === "not-read" ? `Local activity wasn't read. ${view.activity.why}` : null);
 
 // ---- the whole read -----------------------------------------------------------------------------
 
 /** A spec that is there and couldn't be read: the read's own reason, and nothing listed or counted under it. */
 export function unreadableState(view: SpecView): { title: string; body: string } | null {
   if (view.state !== "unreadable") return null;
-  return { title: "This project's spec couldn't be read.", body: `${view.why ?? "The read didn't say why."} Nothing was changed.` };
+  return { title: "This project's spec couldn't be read.", body: `${view.why} Nothing was changed.` };
 }
 
 /** The page's empty state when the read holds nothing to list: a project with no spec, or a spec with no records. */

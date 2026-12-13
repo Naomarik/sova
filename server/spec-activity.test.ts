@@ -322,7 +322,7 @@ test("one project-relative path: cwd /A/sub editing x is sub/x, never x", async 
   mkdirSync(sessions, { recursive: true });
   writeFileSync(join(cwd, "server", "x.ts"), "x\n");
   const id = "parent-8";
-  const path = writeSession(sessions, id, cwd, [...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "x")]);
+  const path = writeSession(sessions, id, cwd, [...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "x.ts")]);
   const out = await run([summary({ id, path, cwd, projectId: "p1", kind: "folder" })], {
     root,
     promises: [

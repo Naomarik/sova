@@ -171,25 +171,39 @@ test("adoption includes sessions without edits; use requires an existing promise
       { ...row, id: "r1", actor: chat, classification: "before" },
       { ...row, id: "r2", actor: chat, promise: top, classification: "before", preExisting: false },
       { ...row, id: "r3", actor: worker, classification: "after", handoff: "attached" },
-      { ...row, id: "r4", actor: peer, classification: "unknown", handoff: "unknown" },
+      { ...row, id: "r4", actor: peer, preExisting: null, classification: "before", handoff: "attached" },
       { ...row, id: "r5", actor: peer, promise: top, classification: "before", handoff: "independent" },
+      { ...row, id: "r6", actor: worker, promise: top, classification: "before", handoff: "attached", preExisting: false },
     ],
   });
   assert.ok(adoption?.read === "ok" && use?.read === "ok" && handoffs?.read === "ok");
   assert.deepEqual(adoption.buckets.map((b) => b.rows), [["s1"], ["s2"], ["s3"]]);
   assert.deepEqual(use.groups.map((g) => [g.actor.key, g.timely]), [["a1", ["r1"]], ["a2", []], ["a3", ["r5"]]]);
   assert.deepEqual(handoffs.groups.map((g) => [g.actor.key, g.denominator, g.timely, g.buckets.find((b) => b.unknown)?.rows]), [
-    ["a1", 2, ["r1", "r2"], undefined], ["a2", 1, [], []], ["a3", 2, ["r5"], ["r4"]],
+    ["a1", 1, ["r1"], undefined], ["a2", 1, [], []], ["a3", 2, ["r5"], ["r4"]],
   ]);
+  assert.deepEqual(use.buckets.map((b) => [b.id, b.rows]), [
+    ["before", ["r1", "r5"]], ["after", ["r3"]], ["partial", []], ["title-only", []], ["none-full-capture", []], ["unknown", ["r4"]],
+  ]);
+  assert.deepEqual(handoffs.buckets.map((b) => [b.id, b.rows]), [
+    ["attached", ["r3"]], ["independent", ["r5"]], ["unknown", ["r4"]],
+  ]);
+  for (const metric of [use, handoffs]) {
+    assert.ok(metric.buckets.find((b) => b.id === "unknown")?.unknown);
+    for (const bucket of metric.buckets) {
+      const perActor = metric.groups.flatMap((g) => g.buckets.find((b) => b.id === bucket.id)?.rows ?? []);
+      assert.deepEqual(perActor.sort(), [...bucket.rows].sort());
+    }
+  }
   for (const metric of [adoption, use, handoffs]) {
-    const all = [...metric.buckets, ...metric.groups.flatMap((g) => g.buckets)].flatMap((b) => b.rows);
+    const all = metric.buckets.flatMap((b) => b.rows);
     assert.equal(new Set(all).size, metric.denominator);
     assert.equal(all.length, metric.denominator);
     assert.ok(metric.definition && metric.denominatorLabel);
   }
 });
 
-test("parent and worker timing use the same population even when every mapping is new", () => {
+test("a mapping added after the edit contributes neither delivery nor a handoff, even if the reader found a passage", () => {
   const row = { promise: id, promiseTitle: "Pear", edit: { at: start, path: "fruit.ts", tool: "edit" as const }, preExisting: false };
   const handoff = activityMetrics({
     read: "ok", interval, unread: [], actors: [], mappingGaps: [], adoption: [],
@@ -199,9 +213,46 @@ test("parent and worker timing use the same population even when every mapping i
     ],
   }).find((m) => m.id === "worker-handoffs");
   assert.ok(handoff?.read === "ok");
-  assert.equal(handoff.denominator, 1);
-  assert.deepEqual(handoff.groups.map((g) => [g.actor.kind, g.denominator, g.timely]), [["parent", 1, ["one"]], ["worker", 1, []]]);
-  assert.deepEqual(handoff.groups[0]?.buckets, []);
+  assert.equal(handoff.denominator, 0);
+  assert.deepEqual(handoff.groups, []);
+  assert.deepEqual(handoff.buckets.flatMap((b) => b.rows), []);
+});
+
+test("the adoption measure discloses excluded candidates separately from sessions with an unknown mode", async () => {
+  const root = folder(), project = { id: randomUUID(), root };
+  const candidates = ["known", "missing", "undated"].map((label) => {
+    const session = randomUUID();
+    const path = join(tmp, `${session}.jsonl`);
+    const header = { type: "session", version: 3, id: session, timestamp: start, cwd: root };
+    const turn = { type: "message", id: "turn", parentId: null, timestamp: start, message: { role: "user", content: "private-content" } };
+    if (label !== "missing") writeFileSync(path, (label === "known" ? [header, turn] : [header]).map((v) => JSON.stringify(v)).join("\n") + "\n");
+    return { id: session, path, cwd: root, createdAt: start, lastActiveAt: start, project: { projectId: project.id, kind: "coding" } } as SessionSummary;
+  });
+  const measure = async (sessions: SessionSummary[]) => {
+    const { activity } = await readSpecActivity({ projectId: project.id, projectRoot: root, promises: [], ...interval }, {
+      listSessions: async () => sessions, readSession: readSessionRecord,
+    });
+    return activityMetrics(activity).find((m) => m.id === "spec-adoption")!;
+  };
+  const mixed = await measure(candidates);
+  assert.ok(mixed.read === "ok");
+  assert.equal(mixed.denominator, 1);
+  assert.deepEqual(mixed.buckets.find((b) => b.unknown)?.rows, [mixed.sessions[0]!.id]);
+  assert.deepEqual(mixed.excluded?.map((e) => e.why), ["session-missing", "first-turn-unknown"]);
+  const missing = await measure([candidates[1]!]);
+  assert.ok(missing.read === "not-read" && missing.why);
+  assert.deepEqual(missing.excluded?.map((e) => e.why), ["session-missing"]);
+  assert.ok(mixed.excluded?.every((e) => e.actor.key !== mixed.sessions[0]!.actor.key));
+  assert.doesNotMatch(JSON.stringify(mixed), /private-content/);
+  const actor = { key: "a1", label: "Chat", kind: "parent" as const };
+  const ownership = { actor: { key: "a2", label: "Worker 1", kind: "worker" as const }, why: "session-ownership-unknown" as const };
+  const empty = { read: "ok" as const, interval, unread: [ownership], actors: [], rows: [], mappingGaps: [], adoption: [] };
+  const absent = activityMetrics(empty)[0]!;
+  assert.ok(absent.excludedWhy);
+  const reported = activityMetrics({ ...empty, unknownFirstTurn: [actor] })[0]!;
+  assert.equal(reported.excludedWhy, undefined);
+  assert.deepEqual(reported.excluded, [ownership, { actor, why: "first-turn-unknown" }]);
+  assert.equal(activityMetrics({ ...empty, unknownFirstTurn: [] })[0]!.excludedWhy, undefined);
 });
 
 test("the activity read joins the file mapping at the edit, never a later mapping or a restamped agreement", async () => {
@@ -288,6 +339,7 @@ test("unread local sessions are unknown; a saved session with only an unconfirme
     decisions: { read: "not-read", why },
   }));
   assert.equal(view.activity.why, why);
+  assert.deepEqual(view.metrics.find((m) => m.id === "spec-adoption")?.excluded, [{ actor, why: "session-missing" }]);
   assert.deepEqual(view.unlinked, { read: "not-read", why });
   for (const count of view.events.filter((e) => e.id === "edits" || e.id === "unlinked")) {
     assert.deepEqual([count.rows, count.denominator, count.why], [null, null, why]);

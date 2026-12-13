@@ -137,19 +137,28 @@ export interface SpecMetricGroup {
   timely: string[];
 }
 
+export interface SpecAdoptionExclusion {
+  actor: SpecActivityActor;
+  why: "session-missing" | "session-unreadable" | "session-ownership-unknown" | "first-turn-unknown";
+}
+
 export type SpecMetric = {
   id: "spec-adoption" | "rule-use" | "rule-updates" | "worker-handoffs";
   label: string;
   definition: string;
   denominatorLabel: string;
   of: "sessions" | "activity" | "landings";
+  /** Candidate sessions whose ownership or first turn could not be established. Never part of adoption's denominator. */
+  excluded?: SpecAdoptionExclusion[];
+  /** The reader could not say how many more candidates lacked a first turn. */
+  excludedWhy?: string;
   pendingWhy?: string;
 } & (
   | { read: "not-read"; why: string; pending?: SpecPending[] }
   | {
       read: "ok";
       denominator: number;
-      /** Session and landing counts. Actor-specific counts are in groups, never combined. */
+      /** Disjoint period buckets. Per-actor timing comparisons stay separate in groups. */
       buckets: SpecMetricBucket[];
       groups: SpecMetricGroup[];
       sessions: SpecAdoption[];

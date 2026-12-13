@@ -186,12 +186,22 @@ test("a mixed landing in one file replaces only the behavioral check; evidence s
   assert.equal(read(kept), keep);
 });
 
-test("a landing shares only a carried revision, for existing and newly named tests, without certifying the new tip", (t) => {
-  const { root, tmp, put, git, read, run, draft, note, land } = project(t);
+function sharing(t) {
+  const p = project(t), { git, tmp, land, put, note } = p;
+  const grandparent = git("rev-parse", "HEAD");
+  git("commit", "--allow-empty", "-qm", "prior target head");
   const revision = git("rev-parse", "HEAD"), file = join(tmp, "observations.json"), kept = `${spec}/checks/g/dep.json`;
-  const share = [...land, "--share-results", file];
+  git("commit", "--allow-empty", "-qm", "landing");
+  put(`${draftSpec}/${prose}`, words("Second surface.", "Second build."));
+  const share = [...land, "--share-results", file, "--prior", revision];
   const row = { test: "build.test.js", state: "passing", revision, day: "2026-03-10" };
   const batch = (...rows) => writeFileSync(file, JSON.stringify(rows));
+  note(A, "--test", row.test); note(B, "--test", row.test);
+  return { ...p, revision, grandparent, file, kept, share, row, batch };
+}
+
+test("land refuses a whole batch unless every observation is at the exact carried target head", (t) => {
+  const { root, tmp, put, git, read, draft, land, revision, grandparent, file, kept, share, row, batch } = sharing(t);
   const rejected = (args = share) => {
     const r = draft(...args);
     assert.equal(r.exit, 1, JSON.stringify(r));
@@ -199,21 +209,25 @@ test("a landing shares only a carried revision, for existing and newly named tes
     assert.equal(read(`${spec}/${prose}`), initial);
     assert.equal(existsSync(join(root, kept)), false);
   };
-  put(`${draftSpec}/${prose}`, words("Second surface.", "Second build."));
-  note(A, "--test", row.test); note(B, "--test", row.test);
-  batch(row); rejected(); // Equal, even though HEAD is a commit.
-  git("commit", "--allow-empty", "-qm", "next");
-  const next = git("rev-parse", "HEAD");
-  git("commit", "--allow-empty", "-qm", "tip");
-  for (const patch of [{ day: "2026-02-30" }, { test: "" }, { state: "ok" }, { revision: next }, { id: B }, { source: "invalid" }]) {
+  batch(row); rejected(share.slice(0, -2)); // --prior is required, never inferred from the batch
+  const head = git("rev-parse", "HEAD"), unrelated = git("commit-tree", "HEAD^{tree}", "-m", "unrelated");
+  for (const rev of [head, unrelated]) {
+    batch({ ...row, revision: rev });
+    rejected([...share.slice(0, -1), rev]);
+  }
+  for (const patch of [{ day: "2026-02-30" }, { test: "" }, { state: "ok" }, { revision: grandparent }, { id: B }, { source: "invalid" }]) {
     batch(row, { ...row, ...patch }); rejected();
   }
-  for (const rev of ["0".repeat(40), revision.slice(0, 12), "HEAD"]) { batch({ ...row, revision: rev }); rejected(); }
-  batch({ ...row, revision: next });
-  rejected(share.map((arg) => arg === "HEAD" ? revision : arg)); // Ancestor of HEAD but not of --commit.
+  for (const rev of [grandparent, unrelated, "0".repeat(40), revision.slice(0, 12), "HEAD"]) { batch({ ...row, revision: rev }); rejected(); }
+  batch(row);
+  rejected(share.map((arg) => arg === "HEAD" ? grandparent : arg)); // Ancestor of HEAD but not of --commit.
   const link = join(tmp, "link"), local = join(root, "untrusted");
   batch(row); symlinkSync(file, link); put("untrusted", [row]);
-  for (const path of [link, local]) rejected([...land, "--share-results", path]);
+  for (const path of [link, local]) rejected([...land, "--share-results", path, "--prior", revision]);
+});
+
+test("a landing shares the immediate base's observations for existing and newly named tests, without certifying the new tip", (t) => {
+  const { root, read, run, land, kept, share, row, batch } = sharing(t);
   batch(row, { ...row, test: "unmatched" }, { ...row, test: "unknown" });
   const preview = run(...share.filter((s) => s !== "--write"));
   assert.equal(preview.sharedResults, 2);

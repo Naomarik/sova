@@ -23,7 +23,7 @@ node $d evidence NAME --id '§x' [--id …] --by WHO --verification TEXT \
         (--commit REV | --snapshot | --doc-only) [--path P]… [--log FILE] [--write]   --root DIR [--json]
 node $d agree NAME --id '§x' [--id …] --by WHO --verification TEXT [--source REF] [--at ISO] [--write]   --root DIR [--json]
 node $d promote NAME (--id '§x'… | --all) [--meta KEY]… [--file PATH]… [--plan SHA] [--write]  --root DIR [--json]
-node $d land --commit REV --by WHO --verification TEXT [--draft NAME]… [--share-results FILE] [--write] --root DIR [--json]
+node $d land --commit REV --by WHO --verification TEXT [--draft NAME]… [--share-results FILE --prior SHA] [--write] --root DIR [--json]
 node $d recover [--write]                               --root DIR [--json]
 node $d drafts [--days N] [--worktrees]                 --root DIR [--json]
 node $d prune --approved FILE [--write]                 --root DIR [--json]
@@ -316,11 +316,11 @@ These names are added to any already kept; they never run a command or record an
 
 ### Sharing earlier test observations
 
-On the next eligible ordinary landing, the trusted runner may supply `land --share-results FILE`.
+On the next eligible ordinary landing, the trusted runner may supply `land --share-results FILE --prior SHA`.
 `FILE` is an absolute path to a regular file outside the project, not a symlink, up to 2 MiB. It is
 a non-empty JSON array of `{test, state, revision, day}`: exact runner name, `passing` or `failed`,
-full lowercase commit id, UTC `YYYY-MM-DD`. Every row must name the same strict ancestor of
-`--commit`, never the landing revision itself. A bad batch refuses the whole landing before any
+full lowercase commit id, UTC `YYYY-MM-DD`. Every row must name exactly `--prior`, the target
+head this landing builds on. It must be a strict ancestor of `--commit`, never the landing revision itself. A bad batch refuses the whole landing before any
 write (`results-not-carried`). The runner supplies observations, not a command in a record or note.
 
 Each exact name matches every promise naming that test, even if it was first named at this landing.

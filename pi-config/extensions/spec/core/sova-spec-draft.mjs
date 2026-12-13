@@ -84,7 +84,7 @@ const uniqSorted = (a) => [...new Set(a)].sort();
 // ---------------------------------------------------------------- args
 const FLAGS = { new: ["purpose", "write", "all"], status: [], diff: ["against"], check: ["base", "all"],
   evidence: ["id", "by", "verification", "commit", "snapshot", "doc-only", "note", "path", "log", "test", "write"],
-  land: ["commit", "by", "verification", "draft", "share-results", "write"], refresh: ["write"],
+  land: ["commit", "by", "verification", "draft", "share-results", "prior", "write"], refresh: ["write"],
   decision: ["id", "decision", "from-align", "write"],
   agree: ["id", "by", "verification", "at", "source", "write"],
   promote: ["id", "all", "meta", "file", "plan", "write", "own-base", "days"], recover: ["write"],
@@ -98,8 +98,8 @@ function parseArgs(argv) {
     if (!a.startsWith("--")) { o.pos.push(a); continue; }
     const k = a.slice(2);
     if (BOOL.has(k)) { o[k] = true; o.seen.add(k); continue; }
-    if (["decision", "from-align", "share-results"].includes(k) && o.seen.has(k)) throw new Fail(2, "usage", `pass ${a} only once`);
-    if (!["root", "decision", "from-align", "share-results", "purpose", "against", "by", "verification", "at", "source", "commit", "log", "plan", "base", "ours", "theirs", "days", "approved", "from", "draft", ...MULTI].includes(k)) throw new Fail(2, "usage", `unknown flag ${a}`);
+    if (["decision", "from-align", "share-results", "prior"].includes(k) && o.seen.has(k)) throw new Fail(2, "usage", `pass ${a} only once`);
+    if (!["root", "decision", "from-align", "share-results", "prior", "purpose", "against", "by", "verification", "at", "source", "commit", "log", "plan", "base", "ours", "theirs", "days", "approved", "from", "draft", ...MULTI].includes(k)) throw new Fail(2, "usage", `unknown flag ${a}`);
     if (i + 1 >= argv.length) throw new Fail(2, "usage", `${a} needs a value`);
     if (MULTI.has(k)) o[k].push(argv[++i]); else o[k] = argv[++i];
     if (k === "draft") o.draftList.push(o.draft);
@@ -181,7 +181,7 @@ function parseArgs(argv) {
 }
 const USAGE = "usage: sova-spec-draft <new NAME [--purpose T] | status NAME | diff NAME [--against base|current] | check NAME | " +
   "evidence NAME --id §x --by WHO --verification T (--commit REV|--snapshot|--doc-only|--note) [--path P] [--log FILE] [--test NAME]... | " +
-  "land --commit REV --by WHO --verification T [--draft NAME]... [--share-results FILE] | refresh NAME | " +
+  "land --commit REV --by WHO --verification T [--draft NAME]... [--share-results FILE --prior SHA] | refresh NAME | " +
   "decision NAME --id §x (--decision JSON|--from-align JSON) | " +
   "agree NAME --id §x --by WHO --verification T [--source REF] [--at ISO] | " +
   "promote NAME (--id §x|--all) [--meta K] [--file P] [--plan SHA] [--own-base REV]... [--days N] | check NAME [--base REV] | recover | " +
@@ -1814,9 +1814,14 @@ async function draftsHashOf(root, only = null) {
 }
 // The trusted runner supplies this file, never a project record or note. Ancestry checks which
 // revision is carried, not who ran the tests. Validate the entire input before any draft can land.
-async function carriedResults(root, commit, file) {
-  if (file === undefined) return [];
+async function carriedResults(root, commit, file, prior) {
+  if (file === undefined && prior === undefined) return [];
   const refuse = (why) => { throw new Fail(1, "results-not-carried", `--share-results: ${why}; nothing written`); };
+  if (file === undefined) refuse("--prior requires --share-results FILE");
+  if (!prior || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(prior)) refuse("expected --prior with the full target head commit id");
+  if (prior === commit) refuse("--prior must not equal the landing commit");
+  if (resolveCommit(root, prior) !== prior || git(root, ["merge-base", "--is-ancestor", prior, commit]).status !== 0)
+    refuse("--prior must be an ancestor of the landing commit");
   if (!isAbsolute(file) || !relative(root, resolve(file)).startsWith("../")) refuse("expected an absolute path outside the project");
   const input = await readFileSafe(resolve("/"), resolve(file).slice(1));
   if (input.state !== "present") refuse(input.why ?? "file not found");
@@ -1825,11 +1830,8 @@ async function carriedResults(root, commit, file) {
   if (!Array.isArray(rows) || !rows.length) refuse("expected a non-empty array of observations");
   const [problem] = resultProblems(rows);
   if (problem) refuse(`entry ${problem.index}: ${problem.reason}`);
-  const revision = rows[0].revision;
-  if (rows.some((r) => Object.keys(r).length !== 4 || r.revision !== revision)) refuse("expected only test, state, revision and day, all at one revision");
-  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(revision) || resolveCommit(root, revision) !== revision ||
-      revision === commit || git(root, ["merge-base", "--is-ancestor", revision, commit]).status !== 0)
-    refuse("the full observed revision must be a strict ancestor of the landing commit");
+  if (rows.some((r) => Object.keys(r).length !== 4)) refuse("expected only test, state, revision and day");
+  if (rows.some((r) => r.revision !== prior)) refuse("every observed revision must equal --prior, the target head");
   return observationsOf(rows);
 }
 
@@ -1955,7 +1957,7 @@ async function cmdLand(root, o) {
   const commit = resolveCommit(root, o.commit);
   if (!commit) throw new Fail(1, "commit-missing", `${o.commit} is not an existing commit`);
   if (!isAncestor(root, commit)) throw new Fail(1, "commit-not-ancestor", `${commit} is not an ancestor of HEAD: land at the commit the branch is at`);
-  const results = await carriedResults(root, commit, o["share-results"]);
+  const results = await carriedResults(root, commit, o["share-results"], o.prior);
   // --draft NAME...: only those drafts land (the branch's own); every other draft is left as it is, unread.
   const only = o.draftList?.length ? uniqSorted(o.draftList) : null;
   if (only) {

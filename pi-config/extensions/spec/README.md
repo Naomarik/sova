@@ -177,7 +177,7 @@ node core/sova-spec-draft.mjs evidence NAME --id '<§id>' --by WHO --verificatio
 node core/sova-spec-draft.mjs agree NAME --id '<§id>' --by WHO --verification TEXT [--source REF] [--at ISO] \
   --root DIR [--write] [--json]
 node core/sova-spec-draft.mjs land --commit REV --by WHO --verification TEXT [--draft NAME]... \
-  [--share-results FILE] --root DIR [--write] [--json]
+  [--share-results FILE --prior SHA] --root DIR [--write] [--json]
 node core/sova-spec-draft.mjs promote NAME (--id '<§id>' | --all) [--meta KEY] [--file PATH] \
   [--plan SHA] --root DIR [--write] [--json]
 node core/sova-spec-draft.mjs recover --root DIR [--write] [--json]
@@ -235,8 +235,8 @@ node core/sova-spec-draft.mjs migrate [--reverse] [--drafts | --draft NAME] --ro
    each pending record needs its chat's note (`evidence --note`), its evidence is
    recorded at the landing commit, and any refusal or failure writes nothing. `evidence --test NAME`
    names a test for that landing's check data, not an outcome or a command to run. Only the
-   trusted runner passes `--share-results FILE` to `land` for observations at one prior revision
-   carried into this landing. The observations never certify the new tip; they are stale there
+   trusted runner passes `--share-results FILE --prior SHA` to `land` for observations at the
+   target head this landing builds on. The observations never certify the new tip; they are stale there
    ([DRAFTS.md](DRAFTS.md), steps 5 and 6, with **`refresh`**; [PROMOTE.md](PROMOTE.md)).
 5. **`recover`** rolls back an interrupted promotion. Until it runs, every
    other write refuses.

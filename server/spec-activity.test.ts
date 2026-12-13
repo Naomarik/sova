@@ -892,3 +892,55 @@ test("handoff: a parent row never carries a worker's handoff field", async () =>
   assert.equal(row.actor.kind, "parent");
   assert.ok(!("handoff" in row));
 });
+
+test("not-read keeps unread actors and reasons, including a worker whose ownership is unknown", async () => {
+  const { root, dir } = workdir();
+  const parentId = "parent-28";
+  const workerId = "worker-28";
+  const parentPath = join(dir, `${parentId}.jsonl`); // never written: the record is gone
+  const workerPath = join(dir, `${workerId}.jsonl`);
+  const out = await run([
+    summary({ id: parentId, path: parentPath, cwd: root, projectId: "p1" }),
+    summary({ id: workerId, path: workerPath, cwd: root, workerSession: true, workerOf: { id: parentId, path: parentPath, name: "ag_42" } }),
+  ], { root });
+  assert.equal(out.activity.read, "not-read");
+  assert.ok(out.activity.why);
+  assert.equal(out.activity.adoption.length, 0);
+  assert.equal(out.activity.rows.length, 0);
+  assert.equal(out.activity.unread.length, 2);
+  assert.deepEqual(out.activity.unread.map((u) => u.why).sort(), ["session-missing", "session-ownership-unknown"]);
+  const keys = new Set(out.activity.unread.map((u) => u.actor.key));
+  assert.equal(keys.size, 2, "each unread actor keeps its own response-local key");
+  assert.ok(out.activity.unread.some((u) => u.actor.kind === "worker" && u.actor.parent && keys.has(u.actor.parent)));
+  assert.deepEqual(out.activity.unknownFirstTurn, []);
+  assert.equal(out.decisions.read, "not-read");
+});
+
+test("unknownFirstTurn: a readable session with no observable first turn is listed apart, never in adoption", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-29";
+  const path = writeSession(dir, id, root, [modeEntry("2026-12-02T08:00:00.000Z")]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  assert.equal(out.activity.read, "ok");
+  assert.equal(out.activity.adoption.length, 0);
+  assert.equal(out.activity.rows.length, 0);
+  assert.equal(out.activity.mappingGaps.length, 0);
+  assert.equal(out.activity.unknownFirstTurn?.length, 1);
+  const actor = out.activity.unknownFirstTurn[0]!;
+  assert.equal(actor.kind, "parent");
+  assert.equal(actor.label, "Chat");
+  assert.ok(!JSON.stringify(out).includes(id), "the actor is response-local, never the session id");
+});
+
+test("unknownFirstTurn: a first user turn before the period is placeable, not an unknown turn", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-30";
+  const path = writeSession(dir, id, root, [
+    modeEntry("2026-12-01T22:00:00.000Z"),
+    userEntry("2026-12-01T23:00:00.000Z"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  assert.equal(out.activity.read, "ok");
+  assert.equal(out.activity.adoption.length, 0);
+  assert.equal(out.activity.unknownFirstTurn?.length, 0);
+});

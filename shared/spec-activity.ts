@@ -177,6 +177,11 @@ interface SpecActivityBase {
   actors: SpecActivityGroup[];
   /** Candidate sessions whose files are gone or unreadable; never confused with a session that mapped nothing. */
   unread: SpecActivityUnread[];
+  /**
+   * Readable sessions with no observable first user turn: they cannot be placed in or out of the
+   * period, so they are listed apart and never enter the adoption denominator. Response-local keys.
+   */
+  unknownFirstTurn?: SpecActivityActor[];
 }
 
 /** What the project Spec tab reads for one interval: a read part, or a not-read part that says why. */

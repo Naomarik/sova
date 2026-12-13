@@ -617,7 +617,7 @@ export function decisionsFromDetails(details: unknown, sessionKey: string): Extr
 const countClasses = (): Record<SpecActivityClass, number> => Object.fromEntries(ACTIVITY_CLASSES.map((c) => [c, 0])) as Record<SpecActivityClass, number>;
 
 const notReadAnswer = (since: string, until: string, why: string): SpecActivityAnswer => ({
-  activity: { read: "not-read", why, interval: { since, until, bounds: "[)" }, adoption: [], rows: [], mappingGaps: [], actors: [], unread: [] },
+  activity: { read: "not-read", why, interval: { since, until, bounds: "[)" }, adoption: [], rows: [], mappingGaps: [], actors: [], unread: [], unknownFirstTurn: [] },
   decisions: { read: "not-read", why },
 });
 
@@ -699,13 +699,16 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
   });
 
   const readable = projections.filter((p) => "scan" in p).length;
-  if (candidates.length > 0 && readable === 0) {
-    const missing = projections.filter((p) => "why" in p && p.why === "session-missing").length;
-    const why = missing === projections.length
-      ? `None of this project's ${projections.length} sessions could be read on this host: the session files are gone.`
-      : `None of this project's ${projections.length} sessions could be read on this host: the session files are gone or unreadable.`;
-    return notReadAnswer(query.since, query.until, why);
-  }
+  // When every candidate's record is unreadable the whole read is not-read, but its actors and
+  // reasons still leave: the page discloses who could not be placed, never an empty zero.
+  const unreadOnlyWhy = candidates.length > 0 && readable === 0
+    ? (() => {
+        const missing = projections.filter((p) => "why" in p && p.why === "session-missing").length;
+        return missing === projections.length
+          ? `None of this project's ${projections.length} sessions could be read on this host: the session files are gone.`
+          : `None of this project's ${projections.length} sessions could be read on this host: the session files are gone or unreadable.`;
+      })()
+    : null;
 
   const states = new Map<string, State>();
   for (const p of projections) {
@@ -726,7 +729,7 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
       parentId: p.session.workerOf?.id,
       firstEdit: times.length ? Math.min(...times) : Infinity,
       scan,
-      needed: adoption || confirmed.length > 0 || unresolved.length > 0 || unconfirmed.length > 0,
+      needed: adoption || scan.firstUserAt === undefined || confirmed.length > 0 || unresolved.length > 0 || unconfirmed.length > 0,
       adoption,
     });
   }
@@ -781,6 +784,15 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
     const actor = actorByKey.get(s.key)!;
     const parent = s.parentId ? actorByKey.get(s.parentId) : undefined;
     if (s.kind === "worker" && parent) actor.parent = parent.key;
+  }
+
+  // No record could be read: keep every unread actor and its reason, listed apart, and still answer not-read.
+  if (unreadOnlyWhy) {
+    const unread: SpecActivityUnread[] = order.flatMap((s) => (s.why ? [{ actor: actorByKey.get(s.key)!, why: s.why }] : []));
+    return {
+      activity: { read: "not-read", why: unreadOnlyWhy, interval: { since: query.since, until: query.until, bounds: "[)" }, adoption: [], rows: [], mappingGaps: [], actors: [], unread, unknownFirstTurn: [] },
+      decisions: { read: "not-read", why: unreadOnlyWhy },
+    };
   }
 
   const pendingAdoption: Omit<SpecAdoption, "id">[] = [];
@@ -915,6 +927,9 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
     promise: d.promise,
   }));
 
+  const unknownFirstTurn: SpecActivityActor[] = order
+    .filter((s) => !s.why && s.scan && s.scan.firstUserAt === undefined)
+    .map((s) => actorByKey.get(s.key)!);
   const activity: SpecActivity = {
     read: "ok",
     interval: { since: query.since, until: query.until, bounds: "[)" },
@@ -923,6 +938,7 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
     mappingGaps: gaps,
     actors: order.filter((s) => groups.has(s.key)).map((s) => groups.get(s.key)!),
     unread,
+    unknownFirstTurn,
   };
   const local: SpecLocalDecisions = { read: "ok", decisions };
   return { activity, decisions: local };

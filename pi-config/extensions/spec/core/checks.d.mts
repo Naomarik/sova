@@ -53,10 +53,11 @@ export interface PromiseTests {
 export type TestRunResult = { test: string; state: "passing" | "failed"; id?: string; revision?: string; day?: string };
 export type TestRun = readonly TestRunResult[] | { revision?: string; day?: string; results: readonly TestRunResult[] };
 /** Why checks and named tests were not read: the spec or its checks folder is reached through a symbolic link or is not
-    a folder (nothing was read), or one entry inside the checks folder is a link or can't be read (the rest was).
+    a folder (nothing was read), or one entry inside the checks folder is a link, can't be read or is not a JSON object
+    (the rest was; its promises read unchecked).
     `path` is relative to the root: never an absolute path, never where a link points. */
 export interface CheckDataProblem {
-  code: "spec-not-a-directory" | "checks-not-a-directory" | "checks-link-not-read" | "checks-unreadable";
+  code: "spec-not-a-directory" | "checks-not-a-directory" | "checks-link-not-read" | "checks-unreadable" | "checks-not-json";
   path: string;
   message: string;
 }

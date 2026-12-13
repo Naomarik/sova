@@ -397,9 +397,31 @@ test("named-tests: a folder or file under checks that cannot be read is named, n
   assert.deepEqual([...d.checks.keys()], [ID], "the readable file is read");
   assert.deepEqual(d.problems.map((p) => [p.code, p.path]), [["checks-unreadable", ".sova/spec/checks/h/sealed.json"], ["checks-unreadable", ".sova/spec/checks/locked"]]);
   assert.ok(d.problems.every((p) => !p.message.includes(root)), "by its place in the project, never an absolute path");
-  // A file that is readable but is not a check file is still just no check: it is evidence beside the spec, not a record.
-  put(root, ".sova/spec/checks/g/broken.json", "{ not json");
-  assert.equal(readCheckData(root).problems.length, 2);
+});
+
+test("named-tests: a check file that is not a JSON object is named, and its promises read unchecked, never as a record", () => {
+  const root = scratch(), secret = "by-the-author-only";
+  put(root, ".sova/spec/checks/g/dep.json", nameTestsInCheckFile(mergeCheckFile(undefined, { [ID]: CHECK }), { [ID]: [T] }));
+  put(root, ".sova/spec/checks/h/cut.json", `{ "§h/cut": { "by": "${secret}", "at": "2026-12-01T09:00:00.000Z"`);
+  put(root, ".sova/spec/checks/h/list.json", JSON.stringify([{ "§h/list": CHECK }]));
+  put(root, ".sova/spec/checks/h/empty.json", "");
+  put(root, ".sova/spec/checks/h/notes.txt", "not a check file at all");
+  const d = readCheckData(root);
+  assert.deepEqual(d.problems.map((p) => [p.code, p.path]), [
+    ["checks-not-json", ".sova/spec/checks/h/cut.json"],
+    ["checks-not-json", ".sova/spec/checks/h/empty.json"],
+    ["checks-not-json", ".sova/spec/checks/h/list.json"],
+  ], "each by its place in the project; a file that is not .json was never a check file");
+  assert.ok(d.problems.every((p) => !p.path.startsWith("/") && !p.message.includes(root) && !p.message.includes(secret)), "no absolute path and nothing of the file's contents");
+  // Its promises have no check: the file is not repaired, and nothing in it becomes a check or a named test.
+  assert.deepEqual([...d.checks.keys()], [ID], "the well-formed file beside it is read");
+  assert.deepEqual([...d.tests.keys()], [ID]);
+  assert.deepEqual(checkMarkOf(d.checks, "§h/cut", REC, WORDS), { check: "unchecked" });
+  assert.deepEqual(checkMarkOf(d.checks, "§h/list", REC, WORDS), { check: "unchecked" });
+  assert.deepEqual(testStateAt(namedTestsOf(d.tests, "§h/cut"), R1), { state: "none", tests: [] });
+  // A well-formed tree reports nothing.
+  rmSync(join(root, ".sova/spec/checks/h"), { recursive: true });
+  assert.deepEqual(readCheckData(root).problems, []);
 });
 
 test("named-tests: a check file is never written or read through a symbolic link", () => {

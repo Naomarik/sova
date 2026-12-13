@@ -51,7 +51,8 @@ function walkDown(root, rel) {
 
 /** Everything a spec's check files keep: every .json file under <spec>/checks, each an object of id → check, plus the named tests
     under its reserved key. A file that isn't one keeps nothing (a check is evidence beside the spec, never a record: a
-    malformed one is reported as unchecked, not refused). A symbolic link is never followed, at any depth: when the
+    malformed one is reported as unchecked, not refused) and is named in `problems` (`checks-not-json`), by its path
+    and never its contents. A symbolic link is never followed, at any depth: when the
     spec directory, a folder above it below the root, or its checks folder is a link or not a folder, nothing is read
     from it and `problems` says so in its own words, so "no checks" is never the answer for a tree that was not read.
     Inside the checks folder the same holds entry by entry: a link (`checks-link-not-read`) and a folder or file that
@@ -88,8 +89,8 @@ export function readCheckData(root, specRel = ".sova/spec") {
       let text;
       try { text = readFileSync(p, "utf8"); } catch { unreadable(here); continue; }
       let j;
-      try { j = JSON.parse(text); } catch { continue; }
-      if (!obj(j)) continue;
+      try { j = JSON.parse(text); } catch { j = undefined; }
+      if (!obj(j)) { problems.push({ code: "checks-not-json", path: here, message: `${here} is not a JSON object: it keeps no check and no named test, and whatever it held was not read` }); continue; }
       for (const [id, c] of Object.entries(j)) if (id.startsWith("§") && obj(c) && !checks.has(id)) checks.set(id, c);
       for (const [id, e] of testsIn(j)) if (!tests.has(id)) tests.set(id, e);
     }

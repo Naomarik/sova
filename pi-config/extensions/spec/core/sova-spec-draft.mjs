@@ -1384,13 +1384,13 @@ async function cmdDecision(root, o) {
     const { target, ...facts } = data.decision;
     if (!data.spec || !target) refuse("missing question spec or decision target");
     if (data.spec !== id || target !== id) refuse(`question spec ${JSON.stringify(data.spec)} and decision target ${JSON.stringify(target)} must both equal --id`);
-    if (!facts.ask) refuse("the alignment decision needs its ask");
+    if (!facts.ask || !facts.basis) refuse("the alignment decision needs its ask and basis");
     entry = facts;
   } else {
     if ("id" in data) refuse("a direct decision gets a new id");
     entry = { id: `dec_${randomUUID()}`, at: new Date().toISOString(), ...data };
   }
-  if (entry.basis === undefined) entry.basis = "unknown";
+  if (!align && entry.basis === undefined) entry.basis = "unknown";
   const run = async () => {
     if (o.write) await refusePending(root);
     const { rel } = await loadDraft(root, o.name);

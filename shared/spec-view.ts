@@ -87,7 +87,7 @@ export interface SpecView {
   promises: SpecPromise[];
   decisions: SpecDecision[];
   tests: SpecTest[];
-  activity: SpecActivity;
+  activity: Omit<SpecActivity, "decisions" | "actors">;
   /** Local unlinked decisions outside this period are not returned. */
   unlinked: { read: "ok"; hasOutsidePeriod: boolean } | { read: "not-read"; why: string };
 }

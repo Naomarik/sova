@@ -728,7 +728,13 @@ function AlignQuestion(props: { q: AlignQuestionInfo; doc: string; answer?: Alig
     const st = t?.stakes[props.q.id];
     return t && st ? stakesChip(st, t) : null;
   };
-  const by = (d: NonNullable<AlignQuestionInfo["decision"]>) => (d.by === "user" ? "you" : "accepted recommendation");
+  const by = (d: NonNullable<AlignQuestionInfo["decision"]>) => {
+    // Only pre-id snapshots used by to record the basis. A person's name never decides the label.
+    const basis = d.id === undefined ? (d.by === "user" ? "stated" : d.by) : d.basis;
+    if (basis === "stated") return "you";
+    if (basis === "accepted-recommendation") return "accepted recommendation";
+    return basis === "automatic" ? "automatic" : "unknown";
+  };
   // The outcome: under an opened fold in full, and in its folded summary as one truncated line.
   const outcome = () => {
     const d = props.q.decision;

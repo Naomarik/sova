@@ -974,7 +974,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 			case "decide": {
 				const q = findQuestion(d, questionIdOf(o.q, `${where}: q`), where);
 				need(!q.dropped, `${where}: ${q.id} is dropped; reopen it first`);
-				const basis = o.basis === undefined ? "stated" : o.basis;
+				const basis = o.basis === undefined ? "unknown" : o.basis;
 				need(isBasis(basis), `${where}: basis must be ${DECISION_BASES.join(", ")}`);
 				need(basis !== "automatic" || nonEmpty(o.rule), `${where}: automatic needs the rule that made this decision`);
 				need(basis === "automatic" || o.rule === undefined, `${where}: rule is only for an automatic decision`);
@@ -1847,7 +1847,7 @@ export function alignStateNote(docs: readonly AlignDocument[], afterCompaction =
 	const lines = [
 		afterCompaction
 			? "[align] The context was just compacted. The open alignments on this branch, exactly as recorded (the summary above may describe them loosely; recommendations are not decisions until decided or accepted); ids are stable."
-			: "[align] Open alignments on this branch. If the user's message answers any of these questions, record it with the align tool (decide with their words, accept for \"your recommendation\"), in one call per alignment; ids are stable.",
+			: "[align] Open alignments on this branch. If the user's message answers any of these questions, record it with the align tool (decide with basis stated for their own answer, not a quote, accept for \"your recommendation\"), in one call per alignment; ids are stable.",
 	];
 	for (const doc of open) {
 		lines.push(`${docLine(doc)}`);

@@ -1,13 +1,16 @@
-// The project Spec tab's local activity (§app.organizations/project-spec-activity), as one provider
-// answers it: the first edit in the selected UTC interval of a file a promise maps, the passage the
-// session's own spec tool result delivered for that promise, and the recorded alignment decisions of
-// those sessions. Read in place from the local session files through the neutral history reader; no
-// copy is kept. Types only: no runtime code, no harness or pi import.
+// A project's local Spec activity, as one provider answers it: the first edit in the selected UTC
+// interval of a file a promise maps, the passage the session's own spec tool result delivered for
+// that promise, and the recorded alignment decisions of those sessions. Read in place from the local
+// session files through the neutral history reader; no copy is kept.
+//
+// Nothing host-local reaches this contract. Actors are response-local (a1, a2, ...), their labels are
+// synthetic, and every row, gap, group and decision refers to those keys only: no session id, worker
+// id, parent session id, path below the project, entry id or hash of one. Types only.
 import type { SpecDecision } from "./spec-view";
 
 /** One promise as the page has it now: the id, its safe title, and the code files its record maps. */
 export interface SpecActivityPromise {
-  /** The promise's § id, as the spec writes it. */
+  /** The promise's id, as the spec writes it. */
   id: string;
   /** The promise's title: spec text, never a conversation's. */
   title: string;
@@ -17,36 +20,38 @@ export interface SpecActivityPromise {
 
 /** One actor session: the parent chat, or one worker it ran. The parent and each worker are separate. */
 export interface SpecActivityActor {
-  /** The session id. It is the actor's identity and its row key; never its conversation. */
+  /** Response-local: a1, a2, ... The same session in another answer may be another key. */
   key: string;
   kind: "parent" | "worker";
-  /** A project-safe name built from ids and worker names, never a session title or first message. */
+  /** Synthetic: "Chat" for a parent, "Worker 1", "Worker 2", ... for workers in a deterministic order. */
   label: string;
-  /** For a worker: the session id of the chat that ran it, when the record names one. */
-  parentKey?: string;
-  /** For a worker: its name in the parent (a team id or role), when the record names one. */
-  name?: string;
+  /** For a worker: the response-local key of its parent actor, when the parent is an actor in this answer. */
+  parent?: string;
 }
 
 /** The first edit in the interval, in the project's own relative paths. */
 export interface SpecActivityEdit {
   /** ISO 8601 UTC, from the session's own record. */
   at: string;
-  /** Project-relative, `/`-separated: the file the promise maps that the edit touched. */
+  /** Project-relative, `/`-separated: the file the promise maps that the edit touched. Never absolute. */
   path: string;
   /** The harness tool that made the edit: `edit` or `write`. */
   tool: string;
 }
 
+/** The promise's version as the delivered passage carried it: never a content digest. */
+export interface SpecActivityVersion {
+  kind: "agreed";
+  /** The promise's recorded agreement time (`agreed.at`) the result carried. */
+  at: string;
+}
+
 /** The passage the session's own spec tool result delivered for the promise. */
 export interface SpecActivityPassage {
-  /** The § the result delivered; the promise's id when it delivered the promise itself. */
+  /** The id the result delivered; the promise's id when it delivered the promise itself. */
   id: string;
-  /**
-   * The record's version as the result carried it: its `agreed.at` when the result had one.
-   * Absent when the result carried no agreement, never guessed.
-   */
-  version?: string;
+  /** The agreement the result carried, or null when it carried none. */
+  version: SpecActivityVersion | null;
   /** `whole`: the full passage; `clipped`: a partial fragment; `title-only`: only its id and title. */
   delivery: "whole" | "clipped" | "title-only";
   /** When the session recorded the result, ISO 8601 UTC; absent when its record had no time. */
@@ -65,7 +70,7 @@ export type SpecActivityClass =
 
 /** One actor session × one promise it mapped. */
 export interface SpecActivityRow {
-  /** Unique in this answer: the actor's key and the promise id. */
+  /** Response-local row key: r1, r2, ... */
   id: string;
   /** The promise the edit mapped: data, never a conclusion about what the edit meant. */
   promise: string;
@@ -81,6 +86,7 @@ export interface SpecActivityRow {
 
 /** A session in the project that edited files in the interval but mapped no promise. */
 export interface SpecActivityMappingGap {
+  /** Response-local row key: g1, g2, ... */
   id: string;
   actor: SpecActivityActor;
   /** The session's first edit in the interval, ISO 8601 UTC; absent when it made none. */
@@ -96,17 +102,37 @@ export interface SpecActivityUnread {
 /** One actor's rows, kept apart from the parent's and every other worker's. */
 export interface SpecActivityGroup {
   actor: SpecActivityActor;
-  /** The row ids this actor contributed, in row order. */
+  /** The response-local row ids this actor contributed, in row order. */
   rows: string[];
   /** How many rows fall in each classification. */
   counts: Record<SpecActivityClass, number>;
 }
 
 /** A decision an alignment recorded in a local session: only the fields the spec may keep. */
-export type SpecRecordedDecision = Omit<SpecDecision, "promise" | "unlinked" | "inPeriod"> & {
-  /** The § the decision names, or null when it names none. The target check is the caller's. */
+export interface SpecRecordedDecision {
+  /** Response-local: d1, d2, ... Never the durable decision id or a session's. */
+  id: string;
+  /** The project-safe statement; absent for a legacy decision, whose text is withheld. */
+  statement?: string;
+  ask?: string;
+  chosenOption?: string;
+  basis: "stated" | "accepted-recommendation" | "automatic" | "unknown";
+  rule?: string;
+  /** Who decided, only when the decision recorded a person. */
+  by?: string;
+  /** Who recorded it; absent for a legacy decision, which recorded no caller. */
+  recordedBy?: string;
+  /** ISO 8601, the decision's own time. */
+  at: string;
+  /** The reason only when one was supplied. */
+  reason?: string;
+  /** The response-local d-key of the decision this replaces, when both are in this answer. */
+  supersedes?: string;
+  /** The record id the decision names, or null when it names none. The linked/unlinked check is the caller's. */
   promise: string | null;
-};
+  /** A decision recorded before decisions carried a project-safe statement; its text is withheld. */
+  legacy?: true;
+}
 
 /** The selected UTC interval: its start included, its end excluded. */
 export interface SpecActivityInterval {
@@ -117,7 +143,7 @@ export interface SpecActivityInterval {
 
 /** What the project Spec tab reads for one interval. */
 export interface SpecActivity {
-  /** `not-read`: the project's local sessions could not be listed or read at all. */
+  /** `not-read`: no candidate session could be read at all. */
   read: "ok" | "not-read";
   /** Why the whole part is not-read; a sentence the page can word, never a conversation's. */
   why?: string;
@@ -126,8 +152,6 @@ export interface SpecActivity {
   mappingGaps: SpecActivityMappingGap[];
   /** One group for the parent chat and one for each worker; never merged or added together. */
   actors: SpecActivityGroup[];
-  /** Local alignment decisions dated in the interval, for the caller's linked/unlinked check. */
-  decisions: SpecRecordedDecision[];
   /** Candidate sessions whose files are gone or unreadable; never confused with a session that mapped nothing. */
   unread: SpecActivityUnread[];
 }
@@ -143,3 +167,18 @@ export interface SpecActivityQuery {
   /** An ISO date or date-time; a bare date means 00:00:00.000Z. */
   until: string;
 }
+
+/** The provider's complete answer: the activity, then the decisions the same sessions recorded in the interval. */
+export interface SpecActivityAnswer {
+  activity: SpecActivity;
+  /** Decisions dated in the same [since, until) interval, response-local d1, d2, ... */
+  decisions: SpecRecordedDecision[];
+}
+
+/** The Spec view's local-decisions part, apart from the activity rows. */
+export type SpecLocalDecisions =
+  | { read: "ok"; decisions: SpecRecordedDecision[] }
+  | { read: "not-read"; why: string };
+
+/** Re-exported for the view's decision type, which the local decisions mirror where they can. */
+export type SpecViewDecision = SpecDecision;

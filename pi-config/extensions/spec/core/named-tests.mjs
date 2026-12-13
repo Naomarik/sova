@@ -1,17 +1,20 @@
-// Named tests (§tools.spec/named-tests): the tests a promise names, the results a trusted runner observed for them at a
-// revision, and the one derivation every reader shares of what those results say at the revision being read.
+// Named tests: the tests a promise names, every result a trusted runner observed for them, and the one derivation every
+// reader shares of what those observations say at the revision being read.
 //
 // A name is the test's identity to the project's own runner and nothing more: naming one says what shows the behavior,
-// not that it ran. A result holds only that identity, passing or failed, the revision it ran at and the day it ran. It
+// not that it ran. A result is an observation, never a current value: it holds only that identity, passing or failed,
+// the revision it ran at and the UTC day it ran, and it is kept for good, so a later run never erases an earlier one. It
 // is handed in by the trusted runner (the landing and its checks, or the merge queue's test run); nothing here runs a
 // test, a name or any other text: this module is pure (no file, no shell, no child process) and every name is an inert
 // string. Results are evidence of what ran, never a kept check: nothing in checks.mjs's binding reads them.
 //
-// Both live in the promise's check file under one reserved key that no § id can spell:
-//   { "tests": { "§a.b/c": { "named": [name, …], "results": [{ test, state, revision, day }, …] } }, "§a.b/c": { …check… } }
+// Both live in the promise's check file under one reserved key that no promise's id can spell:
+//   { "tests": { "<id>": { "named": [name, …], "results": [{ test, state, revision, day }, …] } }, "<id>": { …check… } }
+// `results` is a set of observations in one canonical order (test, day, revision, state), so the same observations read,
+// derive and serialize the same whatever order they were recorded in.
 // Node standard library only (nothing is imported at all).
 
-/** The check file's reserved key for named tests: never a § id, so no reader takes it for a check. */
+/** The check file's reserved key for named tests: never a promise's id, so no reader takes it for a check. */
 export const TESTS_KEY = "tests";
 /** What a promise's named tests read as at a revision, in the order the rule decides them. */
 export const TEST_STATES = ["none", "failed", "missing", "partial", "stale", "passing"];
@@ -37,29 +40,41 @@ export function revisionOf(x) {
   const s = x.trim();
   return s && s.length <= REVISION_MAX && ONE_LINE.test(s) && !/\s/.test(s) ? s : null;
 }
-const dayOf = (x) => {
+/** A UTC day as it is kept: a real calendar date written YYYY-MM-DD, else null. */
+export function dayOf(x) {
   if (typeof x !== "string" || !DAY_RE.test(x)) return null;
   const t = Date.parse(`${x}T00:00:00Z`);
   return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === x ? x : null;
-};
+}
 const namesOf = (list) => [...new Set((Array.isArray(list) ? list : []).map(testNameOf).filter((n) => n !== null))].sort(byCodePoint);
-
-/** One promise's entry as a reader may trust it: its names (deduped, code-point order) and, for those names only, one
-    well-formed result each. Anything malformed is dropped, never repaired: a broken result reads as no result. */
-export function cleanEntry(raw) {
-  if (!obj(raw)) return { named: [], results: [] };
-  const named = namesOf(raw.named);
-  const keep = new Set(named), byTest = new Map();
-  for (const r of Array.isArray(raw.results) ? raw.results : []) {
-    if (!obj(r)) continue;
-    const test = testNameOf(r.test), revision = revisionOf(r.revision), day = dayOf(r.day);
-    if (test === null || test !== r.test || !keep.has(test) || !OUTCOMES.has(r.state) || revision === null || revision !== r.revision || day === null) continue;
-    byTest.set(test, { test, state: r.state, revision, day });
+const keyOf = (r) => JSON.stringify([r.test, r.day, r.revision, r.state]);
+const byObservation = (a, b) => byCodePoint(a.test, b.test) || byCodePoint(a.day, b.day) || byCodePoint(a.revision, b.revision) || byCodePoint(a.state, b.state);
+/** One well-formed observation, or null: exactly a kept name, passing or failed, a revision and a day. */
+function observationOf(r) {
+  if (!obj(r)) return null;
+  const test = testNameOf(r.test), revision = revisionOf(r.revision), day = dayOf(r.day);
+  if (test === null || test !== r.test || !OUTCOMES.has(r.state) || revision === null || revision !== r.revision || day === null) return null;
+  return { test, state: r.state, revision, day };
+}
+/** Observations as a set in canonical order: the same test, outcome, revision and day twice is one observation. */
+function observationsOf(list) {
+  const seen = new Map();
+  for (const raw of Array.isArray(list) ? list : []) {
+    const r = observationOf(raw);
+    if (r && !seen.has(keyOf(r))) seen.set(keyOf(r), r);
   }
-  return { named, results: named.filter((n) => byTest.has(n)).map((n) => byTest.get(n)) };
+  return [...seen.values()].sort(byObservation);
 }
 
-/** Every promise's named tests one parsed check file keeps. → [[id, {named, results}], …], only § ids that name a test. */
+/** One promise's entry as a reader may trust it: its names (deduped, code-point order) and every well-formed
+    observation it keeps, each once, in canonical order. An observation of a test the promise no longer names is still
+    history and stays. Anything malformed is dropped, never repaired: a broken result reads as no result. */
+export function cleanEntry(raw) {
+  return obj(raw) ? { named: namesOf(raw.named), results: observationsOf(raw.results) } : { named: [], results: [] };
+}
+
+/** Every promise's named tests one parsed check file keeps. → [[id, {named, results}], …]: each id that names a test
+    or keeps an observation. */
 export function testsIn(parsed) {
   const t = obj(parsed) ? parsed[TESTS_KEY] : undefined;
   if (!obj(t)) return [];
@@ -67,33 +82,63 @@ export function testsIn(parsed) {
   for (const id of Object.keys(t).sort(byCodePoint)) {
     if (!id.startsWith("§")) continue;
     const e = cleanEntry(t[id]);
-    if (e.named.length) out.push([id, e]);
+    if (e.named.length || e.results.length) out.push([id, e]);
   }
   return out;
 }
 
-/** A promise's named tests and their kept results, from the map `readNamedTests` returns: always an object. */
+/** A promise's named tests and every observation kept for it, from the map `readNamedTests` returns: always an object. */
 export function namedTestsOf(tests, id) {
   const e = tests?.get?.(id);
   return e ? cleanEntry(e) : { named: [], results: [] };
 }
 
+/** Every test a spec's promises name, each once, in code-point order: what a project's runner is asked to run. */
+export function namedTestList(tests) {
+  const out = new Set();
+  for (const e of tests?.values?.() ?? []) for (const n of cleanEntry(e).named) out.add(n);
+  return [...out].sort(byCodePoint);
+}
+
+/** A promise's observations dated inside a period of UTC days: `from` on (inclusive), before `before` (exclusive);
+    either bound may be left out. A day that isn't one bounds nothing. → the observations, in canonical order. */
+export function resultsBetween(entry, { from, before } = {}) {
+  const lo = dayOf(from), hi = dayOf(before);
+  return cleanEntry(entry).results.filter((r) => (lo === null || r.day >= lo) && (hi === null || r.day < hi));
+}
+
+// What one test's observations at one revision say: failed when any of them failed, whatever order they were recorded
+// in and whatever day; its day is the newest day that outcome was seen.
+function outcomeAt(observations) {
+  const failed = observations.filter((r) => r.state === "failed");
+  const of = failed.length ? failed : observations;
+  return { state: failed.length ? "failed" : "passing", day: of.map((r) => r.day).sort(byCodePoint).at(-1) };
+}
+
 /** What a promise's named tests say at the revision being read: the one derivation the CLI and a host both call.
-    Per test: a result at this revision reads `passing` or `failed`; a result at any other revision reads `stale` and
-    says which revision it ran at (with `observed`, what it recorded there: never the state to show); no result reads
-    `missing`. For the promise, in this order: no named test → `none` (no tests linked); any failure at this revision →
-    `failed`; no named test has a result → `missing`; some have and some don't → `partial`; every one has a result but
-    any is at another revision → `stale`; otherwise `passing`. A missing or stale result never reads passing, and an
-    unknown revision (null) makes every result stale.
+    Per test: observations at this revision read `failed` when any of them failed, else `passing`; with none at this
+    revision but some at another, the test reads `stale` and names the revision of its newest observation (with
+    `observed`, what that revision's observations say by the same rule: never the state to show); with none at all it
+    reads `missing`. Days order observations, not revisions: when the newest day holds runs at more than one revision,
+    one that failed is named, else the first in code-point order, so the answer never depends on recording order.
+    For the promise, in this order: no named test → `none` (no tests linked); any failure at this revision → `failed`;
+    no named test has an observation → `missing`; some have and some don't → `partial`; every one has but any only at
+    another revision → `stale`; otherwise `passing`. A missing or stale result never reads passing, and an unknown
+    revision (null) makes every observation stale.
     → { state, tests: [{ test, state, revision?, day?, observed? }] } */
 export function testStateAt(entry, revision) {
   const { named, results } = cleanEntry(entry);
-  const at = revisionOf(revision), byTest = new Map(results.map((r) => [r.test, r]));
+  const at = revisionOf(revision);
   const tests = named.map((test) => {
-    const r = byTest.get(test);
-    if (!r) return { test, state: "missing" };
-    if (at !== null && r.revision === at) return { test, state: r.state, revision: r.revision, day: r.day };
-    return { test, state: "stale", revision: r.revision, day: r.day, observed: r.state };
+    const mine = results.filter((r) => r.test === test);
+    if (!mine.length) return { test, state: "missing" };
+    const here = at === null ? [] : mine.filter((r) => r.revision === at);
+    if (here.length) { const o = outcomeAt(here); return { test, state: o.state, revision: at, day: o.day }; }
+    const newest = mine.map((r) => r.day).sort(byCodePoint).at(-1);
+    const candidates = [...new Set(mine.filter((r) => r.day === newest).map((r) => r.revision))].sort(byCodePoint)
+      .map((rev) => ({ rev, ...outcomeAt(mine.filter((r) => r.revision === rev)) }));
+    const pick = candidates.find((c) => c.state === "failed") ?? candidates[0];
+    return { test, state: "stale", revision: pick.rev, day: newest, observed: pick.state };
   });
   const has = (s) => tests.some((t) => t.state === s);
   const state = !tests.length ? "none"
@@ -111,7 +156,7 @@ export function testsText(reading) {
   const state = reading?.state ?? "none";
   if (state === "none") return "no tests linked";
   if (state !== "stale") return `tests ${state}`;
-  const revs = [...new Set(reading.tests.filter((t) => t.state === "stale").map((t) => shortRevision(t.revision)))];
+  const revs = [...new Set((reading.tests ?? []).filter((t) => t.state === "stale").map((t) => shortRevision(t.revision)))];
   return `tests stale (ran at ${revs.join(", ")})`;
 }
 /** A revision shortened for a line: a commit id's first seven characters, anything else whole. */
@@ -121,49 +166,57 @@ export const shortRevision = (r) => (/^[0-9a-f]{12,}$/.test(String(r)) ? String(
 
 const entriesOf = (parsed) => new Map(testsIn(parsed));
 const put = (parsed, entries) => {
-  const kept = [...entries].filter(([, e]) => e.named.length).sort(([a], [b]) => byCodePoint(a, b));
+  const kept = [...entries].filter(([, e]) => e.named.length || e.results.length).sort(([a], [b]) => byCodePoint(a, b));
   if (kept.length) parsed[TESTS_KEY] = Object.fromEntries(kept.map(([id, e]) => [id, e.results.length ? { named: e.named, results: e.results } : { named: e.named }]));
   else delete parsed[TESTS_KEY];
   return parsed;
 };
 
-/** Name tests in a parsed check file: each id's list becomes exactly these names (an empty list names none and drops
-    the entry). A result is kept while its test is still named and dropped with its name. No check is read or changed. */
+/** Name tests in a parsed check file: each id's list becomes exactly these names (an empty list names none). Every
+    observation already kept stays, a no longer named test's included: naming changes what is shown, never what ran.
+    No check is read or changed. */
 export function nameTests(parsed, namesById) {
   const entries = entriesOf(parsed);
   for (const [id, list] of Object.entries(obj(namesById) ? namesById : {})) {
     if (!id.startsWith("§")) continue;
-    const named = namesOf(list), keep = new Set(named);
-    entries.set(id, { named, results: (entries.get(id)?.results ?? []).filter((r) => keep.has(r.test)) });
+    entries.set(id, { named: namesOf(list), results: entries.get(id)?.results ?? [] });
   }
   return put(parsed, entries);
 }
 
-/** Record what a trusted runner observed, in a parsed check file: `{ revision, day, results: [{ id, test, state }] }`.
-    Only a named test takes a result (one per test, the newest replacing the last); a result for a test the promise does
-    not name, with a state that is not passing or failed, or under a revision or day that is not one, is refused and
-    reported, never stored. No check is read or changed. → { recorded: [{id, test, state}], refused: [{id, test, reason}] } */
+/** Record what a trusted runner observed, in a parsed check file: `{ revision, day, results: [{ test, state, id? }] }`.
+    Each result is added to the history of every promise in the file that names its test (with `id`, of that promise
+    only); nothing already kept is replaced or dropped, and the same observation twice is kept once. A result with `id`
+    whose promise does not name the test, with a state that is not passing or failed, or under a revision or day that
+    is not one, is refused and reported, never stored. No check is read or changed.
+    → { recorded: [{id, test, state}] (each new observation), refused: [{id, test, reason}], matched: [test, …] } */
 export function recordResults(parsed, run) {
-  const recorded = [], refused = [];
+  const recorded = [], refused = [], matched = new Set();
   const revision = revisionOf(run?.revision), day = dayOf(run?.day);
   const entries = entriesOf(parsed);
   for (const r of Array.isArray(run?.results) ? run.results : []) {
-    const id = obj(r) && typeof r.id === "string" ? r.id : null, test = obj(r) ? testNameOf(r.test) : null;
-    const refuse = (reason) => refused.push({ id, test: obj(r) && typeof r.test === "string" ? r.test : null, reason });
+    const hasId = obj(r) && r.id !== undefined && r.id !== null;
+    const id = hasId && typeof r.id === "string" && r.id.startsWith("§") ? r.id : null, test = obj(r) ? testNameOf(r.test) : null;
+    const refuse = (reason) => refused.push({ id: hasId && typeof r.id === "string" ? r.id : null, test: obj(r) && typeof r.test === "string" ? r.test : null, reason });
     if (revision === null) { refuse("no revision"); continue; }
     if (day === null) { refuse("no day"); continue; }
-    if (id === null || test === null) { refuse("malformed"); continue; }
+    if (test === null || (hasId && id === null)) { refuse("malformed"); continue; }
     if (!OUTCOMES.has(r.state)) { refuse("not passing or failed"); continue; }
-    const e = entries.get(id);
-    if (!e || !e.named.includes(test)) { refuse("not named"); continue; }
-    e.results = [...e.results.filter((x) => x.test !== test), { test, state: r.state, revision, day }].sort((a, b) => byCodePoint(a.test, b.test));
-    recorded.push({ id, test, state: r.state });
+    const targets = id !== null ? (entries.get(id)?.named.includes(test) ? [id] : []) : [...entries].filter(([, e]) => e.named.includes(test)).map(([k]) => k);
+    if (id !== null && !targets.length) { refuse("not named"); continue; }
+    for (const target of targets) {
+      matched.add(test);
+      const e = entries.get(target), next = observationsOf([...e.results, { test, state: r.state, revision, day }]);
+      if (next.length === e.results.length) continue;
+      e.results = next;
+      recorded.push({ id: target, test, state: r.state });
+    }
   }
   put(parsed, entries);
-  return { recorded, refused };
+  return { recorded, refused, matched: [...matched].sort(byCodePoint) };
 }
 
-/** Drop these ids' named tests from a parsed check file: a promise that is gone names nothing. */
+/** Drop these ids' named tests and observations from a parsed check file: a promise that is gone keeps nothing. */
 export function dropTests(parsed, ids) {
   const entries = entriesOf(parsed);
   for (const id of ids ?? []) entries.delete(id);

@@ -1447,6 +1447,13 @@ hashes are not on master; they are listed only to map old references.
   - §: +`§tools.spec/named-tests`, `§tools.spec/kept-check`.
   - Numbers: none measured; `tests/named-tests.test.mjs` and `tests/check-fingerprint.test.mjs` hold the rules.
 
+- **Share earlier observations at the next eligible landing** (Goal 4).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: `land --share-results FILE` accepts the trusted runner's observations at a single
+    carried ancestor, not the new tip. Exact names include those added in this landing. A results-only
+    landing returns just the affected check files, without changing a check, record or passage.
+  - §: `§tools.spec/named-tests`, `§tools.spec/land`.
+
 ## UPGRADING another project
 
 The tools are Node standard library only. Nothing is installed.

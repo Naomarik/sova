@@ -47,7 +47,8 @@ import { createInspection, declarationSpans } from "./sova-spec.mjs";
 import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
 import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, dirKindsOf } from "./layout.mjs";
 import { decisionsProblem } from "./fields.mjs";
-import { checkFileOf, groupChecks, mergeCheckFile, readNamedTests, nameTestsInCheckFile, testNameOf, readCheckFile, writeCheckFile } from "./checks.mjs";
+import { checkFileOf, groupChecks, mergeCheckFile, readCheckData, nameTestsInCheckFile, testNameOf, readCheckFile, writeCheckFile,
+  resultProblems, recordResultsInCheckFile, observationsOf } from "./checks.mjs";
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), "sova-spec.mjs");
 const FORMAT = "sova-spec-draft/1";
@@ -83,7 +84,7 @@ const uniqSorted = (a) => [...new Set(a)].sort();
 // ---------------------------------------------------------------- args
 const FLAGS = { new: ["purpose", "write", "all"], status: [], diff: ["against"], check: ["base", "all"],
   evidence: ["id", "by", "verification", "commit", "snapshot", "doc-only", "note", "path", "log", "test", "write"],
-  land: ["commit", "by", "verification", "draft", "write"], refresh: ["write"],
+  land: ["commit", "by", "verification", "draft", "share-results", "write"], refresh: ["write"],
   decision: ["id", "decision", "from-align", "write"],
   agree: ["id", "by", "verification", "at", "source", "write"],
   promote: ["id", "all", "meta", "file", "plan", "write", "own-base", "days"], recover: ["write"],
@@ -97,8 +98,8 @@ function parseArgs(argv) {
     if (!a.startsWith("--")) { o.pos.push(a); continue; }
     const k = a.slice(2);
     if (BOOL.has(k)) { o[k] = true; o.seen.add(k); continue; }
-    if (["decision", "from-align"].includes(k) && o.seen.has(k)) throw new Fail(2, "usage", `pass ${a} only once`);
-    if (!["root", "decision", "from-align", "purpose", "against", "by", "verification", "at", "source", "commit", "log", "plan", "base", "ours", "theirs", "days", "approved", "from", "draft", ...MULTI].includes(k)) throw new Fail(2, "usage", `unknown flag ${a}`);
+    if (["decision", "from-align", "share-results"].includes(k) && o.seen.has(k)) throw new Fail(2, "usage", `pass ${a} only once`);
+    if (!["root", "decision", "from-align", "share-results", "purpose", "against", "by", "verification", "at", "source", "commit", "log", "plan", "base", "ours", "theirs", "days", "approved", "from", "draft", ...MULTI].includes(k)) throw new Fail(2, "usage", `unknown flag ${a}`);
     if (i + 1 >= argv.length) throw new Fail(2, "usage", `${a} needs a value`);
     if (MULTI.has(k)) o[k].push(argv[++i]); else o[k] = argv[++i];
     if (k === "draft") o.draftList.push(o.draft);
@@ -180,7 +181,7 @@ function parseArgs(argv) {
 }
 const USAGE = "usage: sova-spec-draft <new NAME [--purpose T] | status NAME | diff NAME [--against base|current] | check NAME | " +
   "evidence NAME --id §x --by WHO --verification T (--commit REV|--snapshot|--doc-only|--note) [--path P] [--log FILE] [--test NAME]... | " +
-  "land --commit REV --by WHO --verification T [--draft NAME]... | refresh NAME | " +
+  "land --commit REV --by WHO --verification T [--draft NAME]... [--share-results FILE] | refresh NAME | " +
   "decision NAME --id §x (--decision JSON|--from-align JSON) | " +
   "agree NAME --id §x --by WHO --verification T [--source REF] [--at ISO] | " +
   "promote NAME (--id §x|--all) [--meta K] [--file P] [--plan SHA] [--own-base REV]... [--days N] | check NAME [--base REV] | recover | " +
@@ -1811,14 +1812,89 @@ async function draftsHashOf(root, only = null) {
   for (const n of names) await walk(join(root, DRAFTS, n, "spec"), `${n}`);
   return { hash: sha(lines.sort().join("\n")), names };
 }
+// The trusted runner supplies this file, never a project record or note. Ancestry checks which
+// revision is carried, not who ran the tests. Validate the entire input before any draft can land.
+async function carriedResults(root, commit, file) {
+  if (file === undefined) return [];
+  const refuse = (why) => { throw new Fail(1, "results-not-carried", `--share-results: ${why}; nothing written`); };
+  if (!isAbsolute(file) || !relative(root, resolve(file)).startsWith("../")) refuse("expected an absolute path outside the project");
+  const input = await readFileSafe(resolve("/"), resolve(file).slice(1));
+  if (input.state !== "present") refuse(input.why ?? "file not found");
+  let rows;
+  try { rows = JSON.parse(input.buf.toString("utf8")); } catch { refuse("invalid JSON"); }
+  if (!Array.isArray(rows) || !rows.length) refuse("expected a non-empty array of observations");
+  const [problem] = resultProblems(rows);
+  if (problem) refuse(`entry ${problem.index}: ${problem.reason}`);
+  const revision = rows[0].revision;
+  if (rows.some((r) => Object.keys(r).length !== 4 || r.revision !== revision)) refuse("expected only test, state, revision and day, all at one revision");
+  if (!/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(revision) || resolveCommit(root, revision) !== revision ||
+      revision === commit || git(root, ["merge-base", "--is-ancestor", revision, commit]).status !== 0)
+    refuse("the full observed revision must be a strict ancestor of the landing commit");
+  return observationsOf(rows);
+}
+
+// Stage check data, separately from the checks themselves, for preview and for the undo journal.
+// Match exact names, including those added here. An observation stays at the previous revision:
+// even when this landing first names its test, it immediately reads stale at the new tip.
+async function stageCheckData(root, landing, results) {
+  const wanted = landing.flatMap((s) => s.checksWanted ?? []), files = new Map();
+  const matched = new Set();
+  let count = 0;
+  if (wanted.length || results.length) {
+    const t = await readTree(root, SPEC, true), dirKinds = dirKindsOf(t.manifest);
+    const stage = (id) => {
+      const file = `${SPEC}/${checkFileOf(id, dirKinds)}`;
+      if (!files.has(file)) {
+        let before;
+        try { before = readCheckFile(root, file); }
+        catch (e) { throw new Fail(1, e.code ?? "path-refused", e.message); }
+        files.set(file, { before, text: before?.toString("utf8"), names: {}, observations: [] });
+      }
+      return files.get(file);
+    };
+    const { tests, problems } = readCheckData(root);
+    if (problems.length) throw new Fail(1, problems[0].code, problems[0].message);
+    const removed = new Set(landing.flatMap((s) => s.removed));
+    for (const w of wanted) {
+      const f = stage(w.id);
+      if (!w.tests?.length) continue;
+      const named = uniqSorted([...(tests.get(w.id)?.named ?? []), ...w.tests]);
+      f.names[w.id] = named;
+      tests.set(w.id, { named });
+    }
+    if (results.length) {
+      const targets = new Map(), newIds = new Set(wanted.map((w) => w.id));
+      for (const [id, { named }] of tests) {
+        if (!ID_RE.test(id) || removed.has(id) || (!t.records?.[id] && !newIds.has(id))) continue;
+        for (const name of named) {
+          if (!targets.has(name)) targets.set(name, []);
+          targets.get(name).push(id);
+        }
+      }
+      for (const row of results) for (const id of targets.get(row.test) ?? []) stage(id).observations.push({ ...row, id });
+    }
+    for (const f of files.values()) {
+      if (Object.keys(f.names).length) f.text = nameTestsInCheckFile(f.text, f.names);
+      if (!f.observations.length) continue;
+      const merged = recordResultsInCheckFile(f.text, f.observations);
+      if (merged.refused.length) throw new Fail(1, "results-not-carried", merged.refused[0].reason);
+      for (const name of merged.matched) matched.add(name);
+      if (merged.recorded.length) f.text = merged.text;
+      count += merged.recorded.length;
+    }
+  }
+  const unmatchedTests = uniqSorted(results.filter((r) => !matched.has(r.test)).map((r) => r.test));
+  return { files, wanted, summary: results.length ? { sharedResults: count, unmatchedTests } : {} };
+}
+
 // What a landing keeps beside each promise it made official: who checked it, when, at which commit, the record's and
 // the words' fingerprints, each code file's state there and the note itself (§tools.spec/kept-check). It is read back
 // from the spec as the landing wrote it, so the fingerprints bind what a reader finds. → the files it wrote.
-async function writeLandingChecks(root, { commit, by, at, wanted, before }) {
-  if (!wanted.length) return [];
+async function writeLandingChecks(root, { commit, by, at, wanted, files }) {
+  if (!files.size) return [];
   const t = await readTree(root, SPEC);
   const dirKinds = dirKindsOf(t.manifest);
-  const { decls } = await declsOf(root, SPEC, undefined);
+  const { decls } = wanted.length ? await declsOf(root, SPEC, undefined) : {};
   const entries = [];
   for (const w of wanted) {
     const rec = recOf(t, w.id), words = decls.get(w.id)?.textSha256;
@@ -1826,16 +1902,13 @@ async function writeLandingChecks(root, { commit, by, at, wanted, before }) {
     entries.push({ id: w.id, dirKinds, check: { by, at, commit, recordSha: sha(canonBehavior(rec)), wordsSha256: words, files: w.files, note: w.note } });
   }
   const written = [];
-  // Evidence names tests; it can never report their outcome. Add to, don't replace, earlier names.
-  const linked = wanted.some((w) => w.tests?.length) ? readNamedTests(root) : null;
-  const names = new Map(wanted.filter((w) => w.tests?.length).map((w) => [w.id, uniqSorted([...(linked.get(w.id)?.named ?? []), ...w.tests])]));
   for (const [rel, updates] of groupChecks(entries)) {
-    const file = `${SPEC}/${rel}`, now = before.get(file)?.toString("utf8");
-    if (!before.has(file)) throw new Fail(1, "race", "check location changed while landing");
-    let text = mergeCheckFile(now, updates);
-    const named = Object.keys(updates).filter((id) => names.has(id));
-    if (named.length) text = nameTestsInCheckFile(text, Object.fromEntries(named.map((id) => [id, names.get(id)])));
-    if (now === text) continue;
+    const f = files.get(`${SPEC}/${rel}`);
+    if (!f) throw new Fail(1, "race", "check location changed while landing");
+    f.text = mergeCheckFile(f.text, updates);
+  }
+  for (const [file, { before, text }] of files) {
+    if (before?.toString("utf8") === text) continue;
     writeCheckFile(root, file, text);
     written.push(file);
   }
@@ -1882,6 +1955,7 @@ async function cmdLand(root, o) {
   const commit = resolveCommit(root, o.commit);
   if (!commit) throw new Fail(1, "commit-missing", `${o.commit} is not an existing commit`);
   if (!isAncestor(root, commit)) throw new Fail(1, "commit-not-ancestor", `${commit} is not an ancestor of HEAD: land at the commit the branch is at`);
+  const results = await carriedResults(root, commit, o["share-results"]);
   // --draft NAME...: only those drafts land (the branch's own); every other draft is left as it is, unread.
   const only = o.draftList?.length ? uniqSorted(o.draftList) : null;
   if (only) {
@@ -1978,30 +2052,32 @@ async function cmdLand(root, o) {
       draftsHash: hashed?.hash ?? null, commitMessage: { subject, body } };
   };
   const first = await surveyAll(), hashed = await draftsHashOf(root, only);
-  const r0 = report(first, hashed);
+  const active = (all) => all.filter((s) => s.ids.length && !s.left && !s.unreadable);
+  const preview = async (all, hash) => {
+    const out = report(all, hash);
+    if (out.findings.length) return { out };
+    const staged = await stageCheckData(root, active(all), results);
+    Object.assign(out, staged.summary);
+    if (!out.drafts.length && out.sharedResults) out.commitMessage = {
+      subject: `Spec: share test results from ${results[0].revision.slice(0, 7)}`,
+      body: `${out.sharedResults} observations at ${results[0].revision}. No promise or check changed.` };
+    return { out, staged };
+  };
+  const { out: r0 } = await preview(first, hashed);
   const done = (r, extra) => ({ exit: r.findings.length ? 1 : 0, ...r, ...extra });
-  if (!r0.drafts.length && !r0.findings.length) return { exit: 0, written: false, nothingToLand: true, ...r0, paths: [] };
+  if (!r0.drafts.length && !r0.findings.length && !r0.sharedResults) return { exit: 0, written: false, nothingToLand: true, ...r0, paths: [] };
   if (r0.findings.length || !o.write) return done(r0, { written: false, nothingToLand: false, paths: [] });
   return withLock(root, async () => {
     await refusePending(root);
-    const all = await surveyAll(), now = report(all, await draftsHashOf(root, only));
+    const all = await surveyAll(), { out: now, staged } = await preview(all, await draftsHashOf(root, only));
     if (now.findings.length) return done(now, { written: false, nothingToLand: false, paths: [] });
     if (JSON.stringify(now.drafts) !== JSON.stringify(r0.drafts) || now.draftsHash !== r0.draftsHash) throw new Fail(1, "race", "the drafts changed while the landing was prepared; nothing was written, retry");
     // The journal first: every byte this land may change, so a failure, or an interrupted land, puts it all back.
     const before = await specSnapshot(root);
-    const landing = all.filter((s) => s.ids.length && !s.left && !s.unreadable);
+    const landing = active(all);
     for (const s of landing) before.set(`${draftRel(s.name)}/draft.json`, (await readFileSafe(root, `${draftRel(s.name)}/draft.json`)).buf);
     // The check files the landing may write, with what they hold now, so a failure puts those back too.
-    const wanted = landing.flatMap((s) => s.checksWanted ?? []);
-    if (wanted.length) {
-      const t = await readTree(root, SPEC, true), dirKinds = dirKindsOf(t.manifest);
-      for (const w of wanted) {
-        const file = `${SPEC}/${checkFileOf(w.id, dirKinds)}`;
-        if (before.has(file)) continue;
-        try { before.set(file, readCheckFile(root, file)); }
-        catch (e) { throw new Fail(1, e.code ?? "path-refused", e.message); }
-      }
-    }
+    for (const [file, check] of staged.files) before.set(file, check.before);
     await mkdir(join(root, LAND));
     const listed = [...before].map(([rel, buf], i) => ({ rel, i, sha256: buf ? sha(buf) : null }));
     for (const f of listed) if (f.sha256) await writeFile(join(root, LAND, `f-${f.i}`), before.get(f.rel), { flag: "wx" });
@@ -2024,7 +2100,7 @@ async function cmdLand(root, o) {
         await applyTxn(root, s.name, p.targets, p.cand, { before: p.a.sha, buf: Buffer.from(JSON.stringify(d, null, 2) + "\n") });
       }
       // The landing keeps its note as the promise's check, beside the record, in files no reader takes for records.
-      writeCheckRels = await writeLandingChecks(root, { commit, by: o.by, at, wanted, before });
+      writeCheckRels = await writeLandingChecks(root, { commit, by: o.by, at, ...staged });
     } catch (e) {
       try { await restoreSnapshot(root, before); await rm(join(root, TXN), { recursive: true, force: true }); }
       catch (r) { throw new Fail(2, "rollback-failed", `land failed (${e.message}) and putting it back failed (${r.message}); ${LAND} is kept: run recover --write`, { pending: true }); }
@@ -2891,6 +2967,7 @@ function human(out) {
   }
   if (out.command === "land" && out.counts) {
     L.push(out.nothingToLand ? "land: nothing to land" : `land at ${out.commit.slice(0, 12)}: ${out.counts.drafts} draft(s), ${out.counts.added} new, ${out.counts.changed} changed, ${out.counts.removed} removed ${out.written ? "(written; commit the paths below)" : out.findings.length ? "(refused; nothing written)" : "(preview; nothing written: pass --write)"}`);
+    if (out.unmatchedTests) L.push(`  ${out.sharedResults} observations${out.written ? " shared" : " to share"}`, ...out.unmatchedTests.map((test) => `  unmatched test: ${test}`));
     for (const d of out.drafts) L.push(`  ${d.name}: ${d.ids.join(", ")}`);
     for (const l of out.left ?? []) L.push(`  left ${l.draft} (${l.why}): ${l.ids.join(", ")}`);
     for (const w of out.sizeWarnings ?? []) L.push(`  warn declaration-over-cap: ${w}`);

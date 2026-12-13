@@ -186,6 +186,62 @@ test("a mixed landing in one file replaces only the behavioral check; evidence s
   assert.equal(read(kept), keep);
 });
 
+test("a landing shares only a carried revision, for existing and newly named tests, without certifying the new tip", (t) => {
+  const { root, tmp, put, git, read, run, draft, note, land } = project(t);
+  const revision = git("rev-parse", "HEAD"), file = join(tmp, "observations.json"), kept = `${spec}/checks/g/dep.json`;
+  const share = [...land, "--share-results", file];
+  const row = { test: "build.test.js", state: "passing", revision, day: "2026-03-10" };
+  const batch = (...rows) => writeFileSync(file, JSON.stringify(rows));
+  const rejected = (args = share) => {
+    const r = draft(...args);
+    assert.equal(r.exit, 1, JSON.stringify(r));
+    assert.match(JSON.stringify(r), /results-not-carried/);
+    assert.equal(read(`${spec}/${prose}`), initial);
+    assert.equal(existsSync(join(root, kept)), false);
+  };
+  put(`${draftSpec}/${prose}`, words("Second surface.", "Second build."));
+  note(A, "--test", row.test); note(B, "--test", row.test);
+  batch(row); rejected(); // Equal, even though HEAD is a commit.
+  git("commit", "--allow-empty", "-qm", "next");
+  const next = git("rev-parse", "HEAD");
+  git("commit", "--allow-empty", "-qm", "tip");
+  for (const patch of [{ day: "2026-02-30" }, { test: "" }, { state: "ok" }, { revision: next }, { id: B }, { source: "invalid" }]) {
+    batch(row, { ...row, ...patch }); rejected();
+  }
+  for (const rev of ["0".repeat(40), revision.slice(0, 12), "HEAD"]) { batch({ ...row, revision: rev }); rejected(); }
+  batch({ ...row, revision: next });
+  rejected(share.map((arg) => arg === "HEAD" ? revision : arg)); // Ancestor of HEAD but not of --commit.
+  const link = join(tmp, "link"), local = join(root, "untrusted");
+  batch(row); symlinkSync(file, link); put("untrusted", [row]);
+  for (const path of [link, local]) rejected([...land, "--share-results", path]);
+  batch(row, { ...row, test: "unmatched" }, { ...row, test: "unknown" });
+  const preview = run(...share.filter((s) => s !== "--write"));
+  assert.equal(preview.sharedResults, 2);
+  assert.equal(read(`${spec}/${prose}`), initial);
+  const first = run(...share);
+  assert.deepEqual(first.unmatchedTests, ["unknown", "unmatched"]);
+  assert.equal(first.sharedResults, 2);
+  for (const id of [A, B]) assert.deepEqual(readNamedTests(root).get(id).results, [row]);
+  const oldChecks = readChecks(root), oldRecords = read(`${spec}/${records}`), oldProse = read(`${spec}/${prose}`);
+  rmSync(join(root, spec, "drafts"), { recursive: true });
+  const failed = { ...row, state: "failed" }, later = { ...row, day: "2026-03-11" };
+  batch(failed, row, later);
+  const only = run(...share);
+  assert.deepEqual(only.paths, [kept]);
+  assert.deepEqual(only.checks, []);
+  assert.equal(only.drafts.length, 0);
+  assert.equal(only.sharedResults, 4);
+  assert.equal(read(`${spec}/${records}`), oldRecords);
+  assert.equal(read(`${spec}/${prose}`), oldProse);
+  assert.deepEqual(readChecks(root), oldChecks);
+  for (const id of [A, B]) assert.deepEqual(readNamedTests(root).get(id).results, [failed, later]);
+  const unchanged = read(kept);
+  batch(row); // A pass never replaces an earlier failure with this exact observation key.
+  assert.equal(run(...share).nothingToLand, true);
+  assert.equal(read(kept), unchanged);
+  assert.equal(run(...land).nothingToLand, true);
+});
+
 test("a symlink at a walk root never exposes another spec", (t) => {
   const { tmp, root } = project(t);
   for (const [i, part] of [".sova", spec, `${spec}/claims`].entries()) {

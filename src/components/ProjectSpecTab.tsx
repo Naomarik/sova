@@ -10,6 +10,9 @@ import {
   actorName,
   actorsOf,
   checkMark,
+  CHECKS_NOT_READ,
+  checksNote,
+  checksRead,
   codeMovedWord,
   countFigure,
   countOf,
@@ -148,6 +151,7 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
                 </section>
               }
             >
+              <Show when={checksNote(v().checks)}>{(n) => <Banner tone="warn" title={n().title} body={n().body} />}</Show>
               <section class="card orgs-section" aria-labelledby="spec-now">
                 <div class="spec-head-text">
                   <h3 class="orgs-h2" id="spec-now">
@@ -330,7 +334,7 @@ function Rows(props: {
         <Match when={rows().rows.length === 0}>
           <p class="orgs-empty">{(props.count && countWhy(props.count)) ?? "This count names no rows."}</p>
         </Match>
-        <Match when={rows().of === "promises" && (rows().rows as SpecPromise[])}>{(list) => <PromiseRows projectId={props.projectId} rows={list()} typed={props.typed} onTyped={props.onTyped} drawn={props.drawn} onMore={props.onMore} rowRef={props.rowRef} />}</Match>
+        <Match when={rows().of === "promises" && (rows().rows as SpecPromise[])}>{(list) => <PromiseRows projectId={props.projectId} rows={list()} checksRead={checksRead(props.view.checks)} typed={props.typed} onTyped={props.onTyped} drawn={props.drawn} onMore={props.onMore} rowRef={props.rowRef} />}</Match>
         <Match when={rows().of === "decisions" && rows()}>
           {(r) => {
             const list = r();
@@ -372,7 +376,7 @@ function Rows(props: {
 }
 
 /** Promises as a table that stacks on a phone: a row opens its promise. A find field narrows them; the line beside it says how many show. */
-function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; typed: string; onTyped(t: string): void; drawn: number; onMore(): void; rowRef(id: string, el: HTMLAnchorElement): void }) {
+function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; /** False: the checks weren't read, so no row shows a check or a test state. */ checksRead: boolean; typed: string; onTyped(t: string): void; drawn: number; onMore(): void; rowRef(id: string, el: HTMLAnchorElement): void }) {
   const found = createMemo(() => (props.typed.trim() ? props.rows.filter((p) => promiseMatches(p, props.typed)) : props.rows));
   const shown = createMemo(() => found().slice(0, props.drawn));
   return (
@@ -411,14 +415,18 @@ function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; t
                       <span class="spec-row-meta">{labelsLine(p)}</span>
                     </th>
                     <td data-label="Check">
-                      <span class="spec-cell">
-                        <MarkChip mark={checkMark(p)} />
-                        <span class="spec-cell-note">{codeMovedWord(p)}</span>
-                      </span>
+                      <Show when={props.checksRead} fallback={<span class="spec-cell-note">{CHECKS_NOT_READ}</span>}>
+                        <span class="spec-cell">
+                          <MarkChip mark={checkMark(p)} />
+                          <span class="spec-cell-note">{codeMovedWord(p)}</span>
+                        </span>
+                      </Show>
                     </td>
                     <td data-label="Named tests">
-                      <Show when={p.testState !== "none-linked"} fallback={<span class="spec-cell-note">{testMark(p.testState).word}</span>}>
-                        <MarkChip mark={testMark(p.testState)} />
+                      <Show when={props.checksRead} fallback={<span class="spec-cell-note">{CHECKS_NOT_READ}</span>}>
+                        <Show when={p.testState !== "none-linked"} fallback={<span class="spec-cell-note">{testMark(p.testState).word}</span>}>
+                          <MarkChip mark={testMark(p.testState)} />
+                        </Show>
                       </Show>
                     </td>
                     <td data-label="Decisions">

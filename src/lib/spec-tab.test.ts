@@ -13,6 +13,8 @@ import {
   basisLine,
   byActor,
   changesOf,
+  checksNote,
+  checksRead,
   checkMark,
   codeMovedLine,
   codeMovedWord,
@@ -89,6 +91,7 @@ function view(over: Record<string, unknown> = {}): SpecView {
     promises: [promise("p/one"), promise("p/two")],
     decisions: [],
     tests: [],
+    checks: { read: "ok", problems: [] },
     activity: { read: "ok", interval, rows: [], mappingGaps: [], unread: [], actors: [] },
     unlinked: { read: "ok", decisions: [], hasOutsidePeriod: false },
   };
@@ -328,4 +331,19 @@ test("a promise's own words: only its heading line is left out, and a passage wi
   assert.equal(ownWords("## area/one — The title\n\nFirst line.\n\n### Not the heading\nLast."), "First line.\n\n### Not the heading\nLast.");
   assert.equal(ownWords("\n\n# Title\nBody"), "Body");
   for (const whole of ["First line.\n## Later heading\nMore.", "#hashtag first\nMore.", "", "   "]) assert.equal(ownWords(whole), whole, whole);
+});
+
+test("checks that weren't all read: the read's own messages are shown, a partial read keeps its states, and an unread one shows none", () => {
+  assert.equal(checksNote({ read: "ok", problems: [] }), null);
+  assert.ok(checksRead({ read: "ok", problems: [] }));
+  const partial = { read: "partial" as const, problems: [{ code: "check-unreadable", message: "One check file isn't readable." }, { code: "tests-unreadable", message: "One test list isn't readable." }] };
+  assert.ok(checksRead(partial));
+  assert.equal(checksNote(partial)!.body, "One check file isn't readable. One test list isn't readable.");
+  const unread = { read: "not-read" as const, problems: [] };
+  assert.ok(!checksRead(unread));
+  assert.match(checksNote(unread)!.title, /weren't read/);
+  assert.match(checksNote(unread)!.body, /didn't say why/);
+  // Each reading has its own sentence, and a problem reported beside a full read is still said.
+  const titles = [checksNote(partial)!.title, checksNote(unread)!.title, checksNote({ read: "ok", problems: partial.problems })!.title];
+  assert.equal(new Set(titles).size, 3);
 });

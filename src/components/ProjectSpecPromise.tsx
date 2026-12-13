@@ -1,11 +1,13 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
-import type { SpecPromise, SpecView } from "../../shared/spec-view";
+import type { SpecChecks, SpecPromise, SpecView } from "../../shared/spec-view";
 import { ApiError, getProjectSpecPromise } from "../lib/api";
 import {
   activityEmptyLine,
   actorsOf,
   changesOf,
   checkMark,
+  checksNote,
+  checksRead,
   codeMovedLine,
   EXCEPTIONS_LINE,
   EXCEPTIONS_UNREAD,
@@ -76,17 +78,26 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
 
   // Its own words, read per promise; a read that failed says so and offers the read again.
   const [words, setWords] = createSignal<string | null>(null);
+  // What this promise's own read says of its checks, once it lands; until then, what the tab's read says.
+  const [ownChecks, setOwnChecks] = createSignal<SpecChecks | null>(null);
+  const checks = () => ownChecks() ?? props.view.checks;
+  const read = () => checksRead(checks()) && checksRead(props.view.checks);
   const [failed, setFailed] = createSignal<string | null>(null);
   let run = 0;
-  const read = () => {
+  const readWords = () => {
     const mine = ++run;
     setFailed(null);
     setWords(null);
+    setOwnChecks(null);
     getProjectSpecPromise(props.projectId, id(), props.view.interval)
-      .then((d) => mine === run && setWords(d.text))
+      .then((d) => {
+        if (mine !== run) return;
+        setWords(d.text);
+        setOwnChecks(d.checks);
+      })
       .catch((err) => mine === run && setFailed(err instanceof ApiError || err instanceof Error ? err.message : String(err)));
   };
-  createEffect(on(id, read));
+  createEffect(on(id, readWords));
   onCleanup(() => run++);
 
   return (
@@ -102,15 +113,25 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
           {" · "}
           {p().kind}
         </p>
-        <div class="spec-marks">
-          <MarkChip mark={checkMark(p())} />
-          <MarkChip mark={testMark(p().testState)} />
-        </div>
+        <Show when={read()}>
+          <div class="spec-marks">
+            <MarkChip mark={checkMark(p())} />
+            <MarkChip mark={testMark(p().testState)} />
+          </div>
+        </Show>
+        <Show when={checksNote(checks())}>
+          {(n) => (
+            <p class="spec-line">
+              {n().title} {n().body}
+            </p>
+          )}
+        </Show>
         <dl class="spec-facts">
           <dt>Labels</dt>
           <dd>{labelsLine(p())}</dd>
           <dt>Check</dt>
           <dd>
+            <Show when={read()} fallback={<Gap>Not read.</Gap>}>
             <Show when={p().check.binding !== "no-check"} fallback={<Gap>No check is kept for it.</Gap>}>
               {p().check.mark === "checked" ? "Checked" : "Unchecked: its last check no longer matches it"}
               <Show when={p().check.at} fallback=", at a time that wasn't recorded">
@@ -134,9 +155,10 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
               </Show>
               .
             </Show>
+            </Show>
           </dd>
           <dt>Code</dt>
-          <dd>{codeMovedLine(p())}</dd>
+          <dd>{read() ? codeMovedLine(p()) : <Gap>Not read.</Gap>}</dd>
           <dt>Agreed</dt>
           <dd>
             <Show when={p().agreed} fallback={<Gap>No agreement is recorded.</Gap>}>
@@ -148,7 +170,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
             </Show>
           </dd>
           <dt>Named tests</dt>
-          <dd>{testLine(p().testState)}</dd>
+          <dd>{read() ? testLine(p().testState) : <Gap>Not read.</Gap>}</dd>
         </dl>
       </section>
 
@@ -165,7 +187,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
                   <p class="field-error" role="alert">
                     Couldn't read this promise's words. {e()}
                   </p>
-                  <button type="button" class="button" onClick={read}>
+                  <button type="button" class="button" onClick={readWords}>
                     Read Again
                   </button>
                 </div>
@@ -220,14 +242,17 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
             </For>
           </ul>
         </Show>
-        <p class="spec-line">{codeMovedLine(p())}</p>
+        <Show when={read()}>
+          <p class="spec-line">{codeMovedLine(p())}</p>
+        </Show>
       </section>
 
       <section class="card orgs-section" aria-labelledby="spec-promise-tests">
         <h4 class="orgs-h2" id="spec-promise-tests">
           Named tests
         </h4>
-        <Show when={tests().length} fallback={<p class="orgs-empty">{testLine(p().testState === "none-linked" ? "none-linked" : p().testState)}</p>}>
+        <Show when={read()} fallback={<p class="spec-line">Named tests and their results weren't read.</p>}>
+        <Show when={tests().length} fallback={<p class="orgs-empty">{testLine(p().testState)}</p>}>
           <p class="spec-note">
             {testLine(p().testState)} <Show when={props.view.revisionRead} fallback="The revision this read was taken at is unknown.">{(rev) => <>This read is at revision <span class="spec-mono" title={rev()}>{shortRevision(rev())}</span>.</>}</Show>
           </p>
@@ -246,6 +271,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
               )}
             </For>
           </ul>
+        </Show>
         </Show>
       </section>
 

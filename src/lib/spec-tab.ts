@@ -4,7 +4,7 @@
 // never a zero. No DOM and no Solid: the page draws these, the tests read them.
 
 import type { SpecActivityActor, SpecActivityClass, SpecActivityGroup, SpecActivityMappingGap, SpecActivityRow, SpecActivityUnread } from "../../shared/spec-activity";
-import type { SpecCount, SpecDecision, SpecInterval, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
+import type { SpecChecks, SpecCount, SpecDecision, SpecInterval, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
 
 // ---- the period ---------------------------------------------------------------------------------
 
@@ -163,6 +163,23 @@ export type ChipTone = "success" | "warn" | "error" | "info" | undefined;
 export interface Mark {
   word: string;
   tone: ChipTone;
+}
+
+/** Whether the read has checks and named tests to show at all; when it doesn't, no promise shows a check or a test state. */
+export const checksRead = (c: SpecChecks): boolean => c.read !== "not-read";
+/** What stands where a check or a test state would, when the checks weren't read. */
+export const CHECKS_NOT_READ = "Not read";
+
+/** What the read says went wrong with its checks and named tests, in its own messages; null when it read them all. */
+export function checksNote(c: SpecChecks): { title: string; body: string } | null {
+  if (c.read === "ok" && c.problems.length === 0) return null;
+  const title =
+    c.read === "not-read"
+      ? "Checks and named tests weren't read, so no promise shows a check or a test state."
+      : c.read === "partial"
+        ? "Some checks or named tests couldn't be read. A promise among them shows only what was read for it."
+        : "The read reported a problem with its checks or named tests.";
+  return { title, body: c.problems.length ? c.problems.map((p) => p.message).join(" ") : "The read didn't say why." };
 }
 
 export const checkMark = (p: SpecPromise): Mark => (p.check.mark === "checked" ? { word: "Checked", tone: "success" } : { word: "Unchecked", tone: undefined });

@@ -23,4 +23,6 @@ export function bunReport(results: FileResult[]): {
   ranFiles: string[];
   /** Each test bun printed as passed, exactly as printed, under the file that ran it; absent when none was. */
   passedByFile?: Record<string, string[]>;
+  /** Each test bun printed as failed, exactly as printed, under its file, every one of them; absent when none was. */
+  failedByFile?: Record<string, string[]>;
 };

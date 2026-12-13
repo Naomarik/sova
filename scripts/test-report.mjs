@@ -8,16 +8,14 @@
  * bun printed as passed, exactly as printed, under the file that ran it, and only for a file whose own result says so:
  * it ran in this run (never one whose earlier pass was reused), exited 0 and counted at least one pass. A `(pass)`
  * line in the output of any other file (one that failed, skipped everything, or only printed such text) names nothing.
- *
- * A limit a reader of named-test results must know: the report written to SOVA_OUT keeps at most 50 `failures`
- * (run-tests.mjs cuts the list; `failingFiles` stays whole). A failing test beyond those 50 is therefore named nowhere
- * in the report: a promise that names `<file> > <name>` for it gets no result of its own from that run (its file, when
- * named, still reads failed, and none of that file's tests can read passing from the run, since a failing file names
- * no pass). What the run cannot do is overturn an earlier pass of that same test at the same revision.
+ * `failedByFile` names each test bun printed as failed, exactly as printed, under its file, and every one of them:
+ * the report written to SOVA_OUT keeps at most 50 `failures` (run-tests.mjs cuts that list for display), so this is
+ * where a failing test beyond the fiftieth is still named, and its failure recorded against an earlier pass.
  */
 export function bunReport(results) {
   const failures = [];
   const passedByFile = {};
+  const failedByFile = {};
   let errors = 0;
   for (const r of results) {
     const lines = r.out.split("\n");
@@ -30,6 +28,7 @@ export function bunReport(results) {
       if (m[1] === "pass" && passes && m[2]) (passedByFile[r.file] ??= []).push(m[2]);
       if (m[1] === "fail") {
         named++;
+        if (!r.reused && m[2]) (failedByFile[r.file] ??= []).push(m[2]);
         const message = lines.slice(since, i).join("\n").trim();
         failures.push({ name: m[2], file: r.file, ...(message ? { message: message.slice(-2000) } : {}) });
       }
@@ -44,6 +43,6 @@ export function bunReport(results) {
   // Every failing file, uncapped (failures stops at 50): what a merge run reruns to tell flaky from broken.
   const failingFiles = [...new Set(results.filter((r) => r.code !== 0).map((r) => r.file))];
   const ranFiles = [...new Set(results.map((r) => r.file))];
-  return { passed: sum("pass"), failed: sum("fail"), errors, skipped: sum("skip"), failures, failingFiles, ranFiles, ...(Object.keys(passedByFile).length ? { passedByFile } : {}) };
+  return { passed: sum("pass"), failed: sum("fail"), errors, skipped: sum("skip"), failures, failingFiles, ranFiles, ...(Object.keys(passedByFile).length ? { passedByFile } : {}), ...(Object.keys(failedByFile).length ? { failedByFile } : {}) };
 }
 

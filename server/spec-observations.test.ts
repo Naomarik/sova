@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { after, test } from "node:test";
-import { nameTestsInCheckFile, readLocalObservations } from "../pi-config/extensions/spec/core/checks.mjs";
+import { nameTestsInCheckFile, readLocalObservations, testStateAt } from "../pi-config/extensions/spec/core/checks.mjs";
 import { cleanRevisionOf, observationsFromReport, observationStoreOf, observationsToShare, observed, readRunFacts, testInFile, TEST_IN_FILE, utcDayOf, type RunFacts } from "./spec-observations";
 import { stateRoot } from "./state-root";
 
@@ -95,6 +95,8 @@ test("a runner's report file is read leniently, and what it does not say stays u
   assert.deepEqual(at(readRunFacts(f), [FILE, CASE]), []);
   writeFileSync(f, JSON.stringify({ passed: 1, failed: 1, ranFiles: [FILE, "b.test.ts", 4], failures: [{ name: "b fails", file: "b.test.ts", message: "boom" }, { bogus: 1 }], passedByFile: { [FILE]: ["build > runs once", 9], "": ["x"] }, reused: { files: 1, of: 3, list: [{ file: "c.test.ts" }, {}] } }));
   assert.deepEqual(readRunFacts(f), { ranFiles: [FILE, "b.test.ts"], failingFiles: ["b.test.ts"], failures: [{ name: "b fails", file: "b.test.ts" }], passedByFile: { [FILE]: ["build > runs once"] }, reused: { list: [{ file: "c.test.ts" }] } });
+  writeFileSync(f, JSON.stringify({ passed: 0, failed: 2, failures: [{ name: "one", file: "b.test.ts" }], failedByFile: { "b.test.ts": ["one", "two", 3], "c.test.ts": [] } }));
+  assert.deepEqual(readRunFacts(f), { failingFiles: ["b.test.ts"], failures: [{ name: "one", file: "b.test.ts" }], failedByFile: { "b.test.ts": ["one", "two"] } });
 });
 
 /** A committed project whose spec names a file and one test in it. */
@@ -132,6 +134,38 @@ test("a run in a clean checkout keeps what it observed at once, at that checkout
   assert.equal(observationsToShare("p", head, store).length, 4);
   assert.deepEqual(observationsToShare("p", "b".repeat(40), store), []);
   assert.deepEqual(observationsToShare("p", head.slice(0, 12), store), []);
+});
+
+/** Sixty failures in the named file, the named test the sixtieth: what the runner printed, and the fifty a report keeps. */
+const SIXTY = [...Array.from({ length: 59 }, (_, i) => `build > other ${i + 1}`), "build > runs once"];
+const cappedRun = (more: Partial<RunFacts> = {}): RunFacts => ({ ranFiles: [FILE], failingFiles: [FILE], failures: SIXTY.slice(0, 50).map((name) => ({ name, file: FILE })), ...more });
+const readingOf = (store: string, head: string) => testStateAt({ named: [FILE, CASE], results: readLocalObservations(store).observations }, head);
+
+test("a failure past the fifty a report keeps still overturns an earlier pass of that test at that revision", async () => {
+  const { root, head, store } = project();
+  await observed({ projectId: "p", checkout: root, store, factsOf, now: NOW }, async () => result(0));
+  assert.deepEqual(kept(store), [[FILE, "passing", head, DAY], [CASE, "passing", head, DAY]], "the earlier pass, at this test, revision and day");
+  // The same day, the same revision: the test fails, as the sixtieth failure of its file.
+  const run = cappedRun({ failedByFile: { [FILE]: SIXTY } });
+  assert.ok(!run.failures.some((f) => f.name === "build > runs once"), "the report's own list of failures was cut before it");
+  await observed({ projectId: "p", checkout: root, store, factsOf, now: NOW }, async () => result(1, run));
+  assert.deepEqual(kept(store), [[FILE, "failed", head, DAY], [CASE, "failed", head, DAY]], "the failure is recorded and beats the pass kept at that key");
+  const reading = readingOf(store, head);
+  assert.equal(reading.state, "failed");
+  assert.deepEqual(reading.tests.map((t) => [t.test, t.state]), [[FILE, "failed"], [CASE, "failed"]], "the name reads failed at that revision, not passing, and so does its file");
+  // The rule itself: every name in failedByFile is a failure of that file, whatever `failures` kept.
+  assert.deepEqual(at(run, [CASE, testInFile(FILE, "build > other 59"), testInFile(FILE, "build > other 1")], 1).map((r) => r[1]), ["failed", "failed", "failed"]);
+  assert.deepEqual(at({ ranFiles: [FILE], failingFiles: [], failures: [], failedByFile: { [FILE]: ["build > runs once"] }, passedByFile: { [FILE]: ["build > other"] } }, [FILE, CASE, testInFile(FILE, "build > other")], 1), [[CASE, "failed"]], "a file with a named failure names no pass, listed as failing or not");
+});
+
+test("a report with no failedByFile reads exactly as before: a failing test it left out has no result of its own", async () => {
+  const { root, head, store } = project();
+  await observed({ projectId: "p", checkout: root, store, factsOf, now: NOW }, async () => result(0));
+  await observed({ projectId: "p", checkout: root, store, factsOf, now: NOW }, async () => result(1, cappedRun()));
+  assert.deepEqual(kept(store), [[FILE, "failed", head, DAY], [CASE, "passing", head, DAY]], "its file reads failed; the test keeps what was observed before, since this report never named it");
+  // The failures such a report does keep are taken from it, as they always were.
+  assert.deepEqual(at(cappedRun(), [testInFile(FILE, "build > other 1"), testInFile(FILE, "build > other 50"), testInFile(FILE, "build > other 51")], 1), [[testInFile(FILE, "build > other 1"), "failed"], [testInFile(FILE, "build > other 50"), "failed"]]);
+  assert.deepEqual(at(ran({ failingFiles: [FILE], failures: [{ name: "build > runs once", file: FILE }] }), [FILE, CASE], 1), [[CASE, "failed"], [FILE, "failed"]]);
 });
 
 test("a tree that is at no revision keeps nothing: a tracked file modified before, after, or a revision that moved", async () => {

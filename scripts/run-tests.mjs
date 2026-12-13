@@ -109,7 +109,7 @@
 // --landing/--changed/--groups selection, so a merge run tells a file that passed from one never run): one per failing test (bun's `(fail)` lines, the error printed above each as its
 // message), and a file that failed with no failing test (a crash, a load error, a kill) counts as an
 // error with the file as its name. `passedByFile: {file: [name]}` names each test bun printed as passed, exactly as
-// printed, under the file that ran it (a reused file ran nothing and names none). On Node (whose output isn't read) only failing files are named. A usage
+// printed, under the file that ran it (a reused file ran nothing and names none), and `failedByFile` each test it printed as failed, every one (the 50 in `failures` are for display). On Node (whose output isn't read) only failing files are named. A usage
 // error writes a report counting nothing too (exit 2), so a merge check can tell "no test ran" from a crash (no report).
 // --plan and an empty selection write none. With reuse, reused files count as passed (and in
 // ranFiles), and `reused: {files, of, at, from, rechecked, list: [{file, at, from, run}]}` says which

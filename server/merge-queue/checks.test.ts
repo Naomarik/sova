@@ -177,6 +177,22 @@ describe("a rerun of named files", () => {
     writeFileSync(f, JSON.stringify({ ...base, passedByFile: ["a.test.ts"] }));
     expect(readCheckOut(f)?.passedByFile).toBeUndefined();
   });
+  test("SOVA_OUT's failedByFile names every failed test, past the 50 failures kept for display, and changes nothing else", () => {
+    const dir = scratchRoot("mq-failed-");
+    const f = join(dir, "o.json");
+    const failures = Array.from({ length: 60 }, (_, i) => ({ name: `case ${i + 1}`, file: "big.test.ts" }));
+    const base = { passed: 0, failed: 60, failures, failingFiles: ["big.test.ts"] };
+    writeFileSync(f, JSON.stringify(base));
+    const without = readCheckOut(f);
+    expect(without?.failures.length).toBe(50);
+    expect(without?.failedByFile).toBeUndefined();
+    writeFileSync(f, JSON.stringify({ ...base, failedByFile: { "big.test.ts": [...failures.map((x) => x.name), "case 60", 7, ""], "": ["x"], "b.test.ts": "no list" } }));
+    const withIt = readCheckOut(f);
+    expect(withIt?.failedByFile?.["big.test.ts"]?.length).toBe(60);
+    expect(withIt?.failedByFile?.["big.test.ts"]?.[59]).toBe("case 60");
+    expect(Object.keys(withIt?.failedByFile ?? {})).toEqual(["big.test.ts"]);
+    expect({ ...withIt, failedByFile: undefined }).toEqual({ ...without, failedByFile: undefined });
+  });
 });
 
 describe("reuse of passes from identical code", () => {

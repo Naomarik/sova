@@ -254,6 +254,10 @@ export function reportOfCases(cases: readonly TestCase[], o: { cwd: string; copy
   const passedByFile: Record<string, string[]> = {};
   for (const x of named) if (x.c.status === "passed" && x.file && x.c.name.length <= 500) (passedByFile[x.file] ??= []).push(x.c.name);
   for (const f of Object.keys(passedByFile)) passedByFile[f] = [...new Set(passedByFile[f])];
+  // And each failed one, every one of them: `failures` above is cut for display.
+  const failedByFile: Record<string, string[]> = {};
+  for (const x of failed) if (x.file && x.c.name.length <= 500) (failedByFile[x.file] ??= []).push(x.c.name);
+  for (const f of Object.keys(failedByFile)) failedByFile[f] = [...new Set(failedByFile[f])];
   return {
     passed: named.filter((x) => x.c.status === "passed").length,
     failed: failed.length,
@@ -265,6 +269,7 @@ export function reportOfCases(cases: readonly TestCase[], o: { cwd: string; copy
     ...(allNamed ? { ranFiles: [...new Set(named.map((x) => x.file!))] } : {}),
     passedNames: [...new Set(named.filter((x) => x.c.status === "passed").map((x) => x.name.slice(0, 500)))],
     ...(Object.keys(passedByFile).length ? { passedByFile } : {}),
+    ...(Object.keys(failedByFile).length ? { failedByFile } : {}),
     notes: [`read from the ${o.format === "junit" ? "JUnit XML" : "TAP"} report`],
   };
 }

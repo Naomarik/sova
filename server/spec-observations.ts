@@ -31,6 +31,8 @@ export interface RunFacts {
   failures: readonly { name?: string; file?: string }[];
   /** Each passed test's exact name under the file that ran it. */
   passedByFile?: Readonly<Record<string, readonly string[]>>;
+  /** Each failed test's exact name under its file, every one; absent from a report that keeps only `failures`. */
+  failedByFile?: Readonly<Record<string, readonly string[]>>;
   /** Files whose earlier pass stood and that did not run. */
   reused?: { list: readonly { file: string }[] };
 }
@@ -49,7 +51,8 @@ export const utcDayOf = (ms: number): string => new Date(ms).toISOString().slice
 
 /**
  * The observations one run yields for the tests `named`, at `revision` on `day`. Pure.
- * - `<file> > <name>` failed: the report's failures hold that file and that name.
+ * - `<file> > <name>` failed: the report names that test as failed under that file: in `failedByFile`, which names
+ *   every failure, when the report has it; else in `failures`, which a report may have cut short.
  * - `<file> > <name>` passing: the report names that test as passed under that file, and that file ran clean: the
  *   report says it ran it, lists it neither as failing nor as reused, and no failure names it. A passed name under a
  *   file that did not run, was reused, or failed is no observation.
@@ -57,9 +60,8 @@ export const utcDayOf = (ms: number): string => new Date(ms).toISOString().slice
  * - `<file>` passing: that same clean file, with at least one passed test named in it, in a run that exited 0.
  *   Otherwise nothing: an exit code is no pass, and neither is a count.
  * A test nobody names yields nothing, and a name that differs by a character is another test.
- * One limit: a report keeps at most 50 failures, so a failing test beyond them is named nowhere and yields no result of
- * its own here (never a pass: its file is listed as failing, and a failing file's passes are no observation). Its file
- * still reads failed; the test itself keeps whatever was observed for it before.
+ * A report without `failedByFile` (an older runner) names at most the failures it kept: a failing test it left out
+ * yields no result of its own (never a pass: its file is failing, and a failing file's passes are no observation).
  */
 export function observationsFromReport(report: RunFacts | null, o: { exit: number | null; revision: string; day: string; named: readonly string[] }): TestResult[] {
   if (!report || !o.named.length) return [];
@@ -73,7 +75,12 @@ export function observationsFromReport(report: RunFacts | null, o: { exit: numbe
   for (const f of report.failures) {
     if (!f.file) continue;
     failedIn.add(f.file);
-    if (f.name) fail(testInFile(f.file, f.name));
+    if (f.name && !report.failedByFile) fail(testInFile(f.file, f.name));
+  }
+  for (const [file, names] of Object.entries(report.failedByFile ?? {})) {
+    if (!names.length) continue;
+    failedIn.add(file);
+    for (const name of names) fail(testInFile(file, name));
   }
   for (const file of failingFiles) fail(file);
   for (const file of report.ranFiles ?? []) {
@@ -104,13 +111,18 @@ export function readRunFacts(file: string): RunFacts | null {
     const at = typeof x.file === "string" && x.file && x.file.length <= 500 ? x.file : undefined;
     if (name || at) failures.push({ ...(name ? { name } : {}), ...(at ? { file: at } : {}) });
   }
-  const passedByFile: Record<string, string[]> = {};
-  if (o.passedByFile && typeof o.passedByFile === "object" && !Array.isArray(o.passedByFile)) {
-    for (const [f, names] of Object.entries(o.passedByFile as Record<string, unknown>).slice(0, 20_000)) {
-      const kept = strings(names).slice(0, 5000);
-      if (f && f.length <= 500 && kept.length) passedByFile[f] = kept;
+  const namesByFile = (v: unknown, maxFiles: number, maxNames: number): Record<string, string[]> => {
+    const out: Record<string, string[]> = {};
+    if (!v || typeof v !== "object" || Array.isArray(v)) return out;
+    for (const [f, names] of Object.entries(v as Record<string, unknown>).slice(0, maxFiles)) {
+      const kept = strings(names).slice(0, maxNames);
+      if (f && f.length <= 500 && kept.length) out[f] = kept;
     }
-  }
+    return out;
+  };
+  const passedByFile = namesByFile(o.passedByFile, 20_000, 5000);
+  // Wide bounds on purpose: a bound that could drop a failure would hide it behind an earlier pass.
+  const failedByFile = namesByFile(o.failedByFile, 5000, 20_000);
   const listed = strings(o.failingFiles);
   const reusedList = o.reused && typeof o.reused === "object" && Array.isArray((o.reused as { list?: unknown }).list) ? ((o.reused as { list: unknown[] }).list.flatMap((x) => (x && typeof x === "object" && typeof (x as { file?: unknown }).file === "string" ? [{ file: (x as { file: string }).file }] : []))) : null;
   return {
@@ -118,6 +130,7 @@ export function readRunFacts(file: string): RunFacts | null {
     failingFiles: listed.length ? listed : [...new Set(failures.flatMap((f) => (f.file ? [f.file] : [])))],
     failures,
     ...(Object.keys(passedByFile).length ? { passedByFile } : {}),
+    ...(Object.keys(failedByFile).length ? { failedByFile } : {}),
     ...(reusedList ? { reused: { list: reusedList } } : {}),
   };
 }

@@ -73,6 +73,22 @@ Received: 1
     assert.equal("passedByFile" in bunReport([{ file: "c.test.ts", code: 1, pass: 0, fail: 1, skip: 0, out: "(fail) x\n" }]), false);
   });
 
+  test("names every failed test under its file (failedByFile), beyond the fifty kept for display", () => {
+    const sixty = Array.from({ length: 60 }, (_, i) => `(fail) case ${i + 1} [1ms]`).join("\n");
+    const r = bunReport([
+      { file: "big.test.ts", code: 1, pass: 0, fail: 60, skip: 0, out: `${sixty}\n` },
+      { file: "ok.test.ts", code: 0, pass: 1, fail: 0, skip: 0, out: "(pass) fine\n" },
+      { file: "reused.test.ts", code: 0, pass: 1, fail: 0, skip: 0, reused: true, out: "(fail) printed by an earlier run\n" },
+      { file: "crash.test.ts", code: 1, pass: 0, fail: 0, skip: 0, out: "segfault\n" },
+    ]);
+    assert.deepEqual(Object.keys(r.failedByFile ?? {}), ["big.test.ts"], "a file that crashed with no failing test names none; a reused file ran nothing");
+    assert.equal(r.failedByFile?.["big.test.ts"]?.length, 60);
+    assert.equal(r.failedByFile?.["big.test.ts"]?.[59], "case 60", "the sixtieth failure is named exactly as printed");
+    assert.equal(r.failures.filter((f: { file: string }) => f.file === "big.test.ts").length, 60, "the report itself still lists them; the runner cuts that list when it writes it");
+    // A run with no failed test has no such key: its report reads exactly as before.
+    assert.equal("failedByFile" in bunReport([{ file: "ok.test.ts", code: 0, pass: 1, fail: 0, skip: 0, out: "(pass) fine\n" }]), false);
+  });
+
   test("lists every file it ran, passing or not (ranFiles): a reader can tell a file that ran from one never selected", () => {
     const r = bunReport([
       { file: "a.test.ts", code: 0, pass: 1, fail: 0, skip: 0, out: "(pass) a\n" },

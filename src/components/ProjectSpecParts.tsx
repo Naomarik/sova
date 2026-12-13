@@ -223,7 +223,7 @@ export function ActivityTable(props: { rows: readonly SpecActivityRow[]; actorOf
         <tbody>
           <For each={props.rows}>
             {(row) => (
-              <tr>
+              <tr data-row={row.id}>
                 <th scope="row">
                   <span class="spec-cell">
                     <span>{actorName(row.actor)}</span>

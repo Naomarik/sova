@@ -6,7 +6,10 @@
 .spec-line { margin: 0; color: var(--color-ink-2); overflow-wrap: anywhere; }
 .spec-mono { font-family: var(--font-mono); font-size: var(--fs-mono); overflow-wrap: anywhere; }
 .spec-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: var(--space-3); }
-.spec-head-text { flex: 1 1 16rem; min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+/* A section's title and its one line. Its basis is a width, so it is set only where the block sits in a row
+   (`.spec-head`): straight in a section, which is a column, the same basis would be 16rem of height. */
+.spec-head-text { min-width: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.spec-head > .spec-head-text { flex: 1 1 16rem; }
 .spec-head-text:focus-visible, .spec-focus:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--r-xs); }
 .spec-period { flex: 0 1 12rem; min-width: 10rem; }
 

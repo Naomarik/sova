@@ -597,9 +597,14 @@ export function completeView(raw: unknown, asked: { since: string; until: string
   return { ...rest, state: known ? (raw.state as "ok" | "no-spec" | "no-records") : promises.length ? "ok" : "no-records" };
 }
 
-/** What the host's answer lacked, in one sentence; null when it carried every part. */
-export const missingLine = (missing: readonly string[]): string | null =>
-  missing.length ? `This host's answer doesn't carry ${missing.join(", ")}. It may be running older code. Those parts aren't shown, and nothing stands in for them.` : null;
+/** What the host's answer lacked, in one short sentence; null when it carried every part. */
+export function missingLine(missing: readonly string[]): string | null {
+  if (!missing.length) return null;
+  const list = missing.length === 1 ? missing[0]! : `${missing.slice(0, -1).join(", ")}, and ${missing[missing.length - 1]}`;
+  return `This host doesn't report ${list}.`;
+}
+/** What that means, once, under it. */
+export const MISSING_NOTE = "It may be running older code.";
 
 // ---- the whole read -----------------------------------------------------------------------------
 

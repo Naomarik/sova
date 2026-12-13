@@ -189,14 +189,14 @@ test("a host on older code: rule updates it doesn't serve, and measures it doesn
   // The read for rule updates answered "no such route": not pending, not a failure to retry, and the other three still draw.
   const unserved = draw({ unserved: true });
   const slot = measure(unserved, "rule-updates");
-  assert.match(text(slot), /^Rule updates Not available\. This host doesn't serve rule updates/);
+  assert.equal(text(slot), "Rule updates This host doesn't report rule updates.");
   assert.doesNotMatch(slot, /aria-busy/);
   assert.doesNotMatch(text(slot), /\d|Read Again/);
   assert.ok(text(measure(unserved, "spec-adoption")).includes("Out of 4 sessions"));
 
   // The answer carries no measures at all: one sentence, no measure drawn, nothing left loading.
   const none = draw({ view: { ...view, metrics: [], measured: false } as unknown as SpecView });
-  assert.match(text(none), /This host's answer doesn't report these measures\./);
+  assert.match(text(none), /This host doesn't report these measures\./);
   assert.doesNotMatch(none, /data-measure|aria-busy|data-bucket/);
   assert.doesNotMatch(text(none).replace(/Nov 15 to Dec 14/, ""), /\d/);
 });

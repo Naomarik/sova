@@ -27,6 +27,7 @@ import {
   indexView,
   labelsLine,
   mappingGapLine,
+  MISSING_NOTE,
   missingLine,
   missingRowsLine,
   periodDays,
@@ -204,7 +205,7 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
                 />
               )}
             </Show>
-            <Show when={missingLine(v().missing)}>{(line) => <Banner tone="warn" title={line()} />}</Show>
+            <Show when={missingLine(v().missing)}>{(line) => <Banner tone="warn" title={line()} body={MISSING_NOTE} />}</Show>
             <Show when={unreadableState(v())}>{(u) => <Unreadable state={u()} onRead={() => poll.refetch()} />}</Show>
             <Show when={!unreadableState(v())}>
             <Show

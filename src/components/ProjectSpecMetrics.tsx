@@ -38,7 +38,7 @@ export function ProjectSpecMetrics(props: { projectId: string; view: SpecPage; i
         </h3>
         <p class="spec-note">{periodDays(props.view.interval)}. Each figure is a count of rows, shown with what it's out of. Unknown is a bucket of its own.</p>
       </div>
-      <Show when={props.view.measured} fallback={<p class="spec-line">This host's answer doesn't report these measures. It may be running older code.</p>}>
+      <Show when={props.view.measured} fallback={<p class="spec-line">This host doesn't report these measures.</p>}>
       <ul class="spec-items">
         <For each={metricsInOrder(props.view, props.updates.metric())}>
           {(slot) => (
@@ -47,7 +47,7 @@ export function ProjectSpecMetrics(props: { projectId: string; view: SpecPage; i
               fallback={
                 <li class="spec-item" data-measure="rule-updates">
                   <h4 class="orgs-h3">Rule updates</h4>
-                  <Show when={!props.updates.unserved()} fallback={<p class="spec-line">Not available. This host doesn't serve rule updates; it may be running older code.</p>}>
+                  <Show when={!props.updates.unserved()} fallback={<p class="spec-line">This host doesn't report rule updates.</p>}>
                   <Show when={props.updates.error()} fallback={<Placeholder lines={2} label="Reading rule updates from landed history" />}>
                     {(e) => (
                       <div class="spec-more">

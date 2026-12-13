@@ -1,0 +1,231 @@
+import { lstatSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { checkMarkOf, namedTestsOf, readChecks, readNamedTests, testStateAt, type KeptCheck } from "../../pi-config/extensions/spec/core/checks.mjs";
+import { decisionsOf } from "../../pi-config/extensions/spec/core/fields.mjs";
+import { DEFAULT_SPEC, ROOT_FILE, claimsRootOf, readSpecFs, readSpecGit, type SpecRecord } from "../../pi-config/extensions/spec/core/layout.mjs";
+import { declarationSpans } from "../../pi-config/extensions/spec/core/sova-spec.mjs";
+import type { SpecActivityPromise } from "../../shared/spec-activity";
+import type { SpecCount, SpecDecision, SpecDetail, SpecInterval, SpecPromise, SpecTest, SpecView } from "../../shared/spec-view";
+import { OrgError } from "../org-error";
+import { readSpecActivity } from "../spec-activity";
+import { execGit, type GitRunner } from "../worktrees";
+
+const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
+const validDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(s)) && day(Date.parse(s)) === s;
+
+export function specInterval(since?: string, until?: string, now = Date.now()): SpecInterval {
+  if (since === undefined && until === undefined) {
+    since = day(now - 29 * 86_400_000);
+    until = day(now + 86_400_000);
+  }
+  if (!since || !until || !validDay(since) || !validDay(until) || since >= until) {
+    throw new OrgError("Choose 2 UTC dates in YYYY-MM-DD format. The end must be after the start.");
+  }
+  return { since, until, bounds: "[)" };
+}
+
+const inPeriod = ({ since, until }: SpecInterval, date: string) => since <= date && date < until;
+const unreadable = () => new OrgError("Couldn't read this project's spec. Check its files and try again.", 409);
+
+// The layout reader skips links within the claims tree. Refuse links in the paths leading to
+// the readers' roots too: a project's spec or checks must never point into another project.
+function refuseLinks(root: string, relative: string) {
+  let path = root;
+  for (const name of relative.split("/")) {
+    path = join(path, name);
+    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) throw unreadable();
+  }
+}
+
+function fromFolder(root: string) {
+  const file = `${DEFAULT_SPEC}/${ROOT_FILE}`;
+  refuseLinks(root, file);
+  return readSpecFs(root, DEFAULT_SPEC, {
+    withProse: true,
+    read: (rel) => {
+      const text = readFileSync(join(root, rel), "utf8");
+      if (rel === file) {
+        const claims = claimsRootOf(JSON.parse(text));
+        if (!claims) throw unreadable();
+        refuseLinks(root, `${DEFAULT_SPEC}/${claims}`);
+      }
+      return text;
+    },
+  });
+}
+
+interface Source {
+  revision: string | null;
+  records: Record<string, SpecRecord> | null;
+  declarations: Map<string, { file: string; text: string; title: string }>;
+  checks: ReturnType<typeof readChecks>;
+  named: ReturnType<typeof readNamedTests>;
+  blobs?: Map<string, string>;
+}
+
+// One tree at the revision read, never one subprocess per promise or file. The file names
+// from checks are only map keys, never arguments to git or paths to open.
+async function codeTree(cwd: string, revision: string, git: GitRunner) {
+  const result = await git(["ls-tree", "-rz", revision, "--", "."], { cwd });
+  if (result.code !== 0) return undefined;
+  const blobs = new Map<string, string>();
+  for (const line of result.stdout.split("\0")) {
+    const [mode, type, oid] = line.slice(0, line.indexOf("\t")).split(" ");
+    if (mode && type === "blob" && oid) blobs.set(line.slice(line.indexOf("\t") + 1), oid);
+  }
+  return blobs;
+}
+
+function movement(check: KeptCheck | undefined, blobs: Source["blobs"]): SpecPromise["codeMoved"] {
+  if (!check) return "no-check";
+  if (!blobs || !Array.isArray(check.files) || !check.files.length) return "unknown";
+  let unknown = false;
+  for (const f of check.files) {
+    if (!f || typeof f.path !== "string") { unknown = true; continue; }
+    if (f.state === "absent") {
+      if (blobs.has(f.path)) return "moved";
+    } else if (f.state === "present" && f.oid) {
+      if (blobs.get(f.path) !== f.oid) return "moved";
+    } else unknown = true;
+  }
+  return unknown ? "unknown" : "not-moved";
+}
+
+async function source(root: string, git: GitRunner): Promise<Source> {
+  try {
+    if (!lstatSync(root).isDirectory()) throw unreadable();
+    const head = await git(["rev-parse", "--show-prefix", "--verify", "HEAD"], { cwd: root });
+    const [subdir, sha] = head.stdout.split("\n");
+    const revision = head.code === 0 && sha ? sha : null;
+    const prefix = subdir?.replace(/\/$/, "");
+    const spec = revision ? readSpecGit(root, revision, { prefix, withProse: true }) : fromFolder(root);
+    if (spec.state === "error" || (spec.state === "present" && spec.problems.length)) throw unreadable();
+    const declarations: Source["declarations"] = new Map();
+    if (spec.state === "absent") return { revision, records: null, declarations, checks: new Map(), named: new Map() };
+    for (const [path, body] of spec.claimBodies ?? []) {
+      const file = revision ? path : `${DEFAULT_SPEC}/${path}`;
+      const lines = body.split(/\r?\n/);
+      for (const { id, lines: [a, b] } of declarationSpans(body)) {
+        if (declarations.has(id)) throw unreadable();
+        const heading = lines[a - 1]!;
+        const title = heading.slice(heading.indexOf(id) + id.length).replace(/^\s*[—–-]?\s*/, "");
+        declarations.set(id, { file, title, text: lines.slice(a - 1, b).join("\n") + "\n" });
+      }
+    }
+    refuseLinks(root, `${DEFAULT_SPEC}/checks`);
+    const checks = readChecks(root);
+    const named = readNamedTests(root);
+    const blobs = revision && checks.size ? await codeTree(root, revision, git) : undefined;
+    return { revision, records: spec.records, declarations, checks, named, blobs };
+  } catch { throw unreadable(); }
+}
+
+function promiseAt(source: Source, id: string, interval: SpecInterval) {
+  const record = source.records?.[id];
+  const declaration = source.declarations.get(id);
+  if (!record || !declaration || typeof record.kind !== "string") throw unreadable();
+  const { title, file, text } = declaration;
+  const check = source.checks.get(id);
+  const mark = checkMarkOf(source.checks, id, record, text).check;
+  const decisions: SpecDecision[] = (decisionsOf(record).decisions ?? []).map((d) => ({
+    ...d, promise: id, inPeriod: inPeriod(interval, day(Date.parse(d.at))),
+  }));
+  const named = namedTestsOf(source.named, id);
+  const reading = testStateAt(named, source.revision);
+  const tests: SpecTest[] = reading.tests.map(({ test, state }) => ({
+    id: JSON.stringify([id, test]), promise: id, name: test, state,
+    results: named.results.filter((r) => r.test === test).sort((a, b) => b.day.localeCompare(a.day)).map((r, index) => ({
+      id: JSON.stringify([id, test, index]), outcome: r.state, revision: r.revision, day: r.day,
+      atRevisionRead: r.revision === source.revision, inPeriod: inPeriod(interval, r.day),
+    })),
+  }));
+  const agreed = record.agreed as { by?: unknown; at?: unknown } | undefined;
+  const promise: SpecPromise = {
+    id, title, file, kind: record.kind,
+    labels: {
+      authority: typeof record.authority === "string" ? record.authority : undefined,
+      evidence: typeof record.evidence === "string" ? record.evidence : undefined,
+    },
+    agreed: typeof agreed?.by === "string" && typeof agreed.at === "string" ? { by: agreed.by, at: agreed.at } : undefined,
+    check: {
+      mark, binding: !check ? "no-check" : mark === "checked" ? "matches" : "changed",
+      by: typeof check?.by === "string" ? check.by : undefined,
+      at: typeof check?.at === "string" ? check.at : undefined,
+      revision: typeof check?.commit === "string" ? check.commit : undefined,
+    },
+    codeMoved: movement(check, source.blobs), decisionIds: decisions.map((d) => d.id),
+    testState: reading.state === "none" ? "none-linked" : reading.state,
+  };
+  return { promise, text, decisions, tests };
+}
+
+export async function readSpecDetail(root: string, id: string, interval: SpecInterval, git = execGit): Promise<SpecDetail> {
+  const data = await source(root, git);
+  if (!data.records || !Object.hasOwn(data.records, id)) throw new OrgError("This promise isn't in the current spec.", 404);
+  const { promise, text } = promiseAt(data, id, interval);
+  return { promise, text };
+}
+
+const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
+function snapshot(promises: SpecPromise[]): SpecCount[] {
+  const count = (id: SpecCount["id"], label: string, definition: string, matches: SpecPromise[]): SpecCount => ({
+    id, label, definition, denominator: promises.length, denominatorLabel: "current promises", of: "promises",
+    rows: ids(matches), ...(!matches.length && { why: promises.length ? "No current promise matches." : "No current promises." }),
+  });
+  return [
+    count("promises", "Promises", "All promises in the current spec.", promises),
+    count("checked", "Checked", "Promises whose check still matches the record and its words.", promises.filter((p) => p.check.mark === "checked")),
+    count("with-decisions", "With decisions", "Promises with at least one recorded decision.", promises.filter((p) => p.decisionIds.length)),
+    count("with-tests", "With tests", "Promises that name at least one test, whether or not it ran.", promises.filter((p) => p.testState !== "none-linked")),
+  ];
+}
+
+function events(decisions: SpecDecision[], tests: SpecTest[], activity: SpecView["activity"]): SpecCount[] {
+  const event = (id: SpecCount["id"], label: string, definition: string, of: SpecCount["of"], denominatorLabel: string,
+    all: { id: string; inPeriod: boolean }[], local = false): SpecCount => {
+    const unread = local && activity.read === "not-read";
+    const rows = unread ? null : ids(all.filter((r) => r.inPeriod));
+    const why = !rows ? activity.why : !all.length ? `No ${denominatorLabel}.` : !rows.length ? "All records fall outside this period." : undefined;
+    return { id, label, definition, denominator: unread ? null : all.length, denominatorLabel, of, rows, why };
+  };
+  return [
+    event("decisions", "Decisions", "Decisions on current promises dated in this period.", "decisions", "decisions on current promises", decisions.filter((d) => d.promise !== null)),
+    event("unlinked", "Unlinked decisions", "Local decisions dated in this period that name no current promise.", "decisions", "unlinked decisions in readable sessions", decisions.filter((d) => d.promise === null), true),
+    event("results", "Test results", "Results for named tests run in this period.", "results", "recorded test results", tests.flatMap((t) => t.results)),
+    event("edits", "First mapped edits", "First edit in this period of a file mapped by a promise, once per actor and promise.", "activity", "observed actor and promise pairs with mapped edits in this period", activity.rows.map(({ id }) => ({ id, inPeriod: true })), true),
+  ];
+}
+
+export async function readSpecView(project: { id: string; root: string }, interval: SpecInterval, git = execGit, local = readSpecActivity): Promise<SpecView> {
+  const data = await source(project.root, git);
+  const promises: SpecPromise[] = [], decisions: SpecDecision[] = [], tests: SpecTest[] = [], mappings: SpecActivityPromise[] = [];
+  for (const id of Object.keys(data.records ?? {}).sort()) {
+    const row = promiseAt(data, id, interval);
+    promises.push(row.promise);
+    decisions.push(...row.decisions);
+    tests.push(...row.tests);
+    const files = data.records![id]!.code;
+    mappings.push({ id, title: row.promise.title, code: Array.isArray(files) ? files.filter((p) => typeof p === "string") : [] });
+  }
+  const candidates = await local({ projectId: project.id, projectRoot: project.root, promises: mappings, since: interval.since, until: interval.until })
+    .catch(() => ({ read: "not-read" as const, why: "Couldn't read this project's local sessions.", interval, rows: [], unread: [], mappingGaps: [], decisions: [] }));
+  const { read, why, rows, mappingGaps, unread } = candidates;
+  const activity = { read, why, rows, mappingGaps, unread, interval };
+  const known = new Set(ids(decisions));
+  for (const d of candidates.decisions) {
+    if (known.has(d.id) || (d.promise && data.records && Object.hasOwn(data.records, d.promise))) continue;
+    known.add(d.id);
+    decisions.push({
+      id: d.id, statement: d.statement, basis: d.basis, by: d.by, recordedBy: d.recordedBy, at: d.at,
+      reason: d.reason, supersedes: d.supersedes, promise: null, inPeriod: inPeriod(interval, day(Date.parse(d.at))),
+      unlinked: d.promise ? "promise-not-in-spec" : "names-no-promise",
+    });
+  }
+  return {
+    state: !data.records ? "no-spec" : promises.length ? "ok" : "no-records", revisionRead: data.revision, interval,
+    snapshot: snapshot(promises), events: events(decisions, tests, activity), promises, tests, activity,
+    decisions: decisions.filter((d) => d.promise !== null || d.inPeriod),
+    unlinked: read === "ok" ? { read, hasOutsidePeriod: decisions.some((d) => d.promise === null && !d.inPeriod) }
+      : { read, why: why ?? "Couldn't read the local decisions." },
+  };
+}

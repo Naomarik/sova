@@ -40,6 +40,7 @@ import {
   unlinkedLine,
   unlinkedOutsideLine,
   unlinkedPart,
+  unreadableState,
   unreadLine,
 } from "../lib/spec-tab";
 import { announce } from "../lib/ui-state";
@@ -112,7 +113,7 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
     <Show
       when={!promise()}
       fallback={
-        <Show when={view() && index()} fallback={<ReadState poll={poll} host={host()} />}>
+        <Show when={view() && index() && !unreadableState(view()!)} fallback={<Show when={view() && unreadableState(view()!)} fallback={<ReadState poll={poll} host={host()} />}>{(u) => <Unreadable state={u()} onRead={() => poll.refetch()} />}</Show>}>
           <ProjectSpecPromise projectId={projectId} id={promise()!} view={view()!} index={index()!} backHref={projectTabHref(projectId, "spec")} />
         </Show>
       }
@@ -140,6 +141,8 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
                 />
               )}
             </Show>
+            <Show when={unreadableState(v())}>{(u) => <Unreadable state={u()} onRead={() => poll.refetch()} />}</Show>
+            <Show when={!unreadableState(v())}>
             <Show
               when={!emptyState(v(), props.name)}
               fallback={
@@ -250,10 +253,27 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
               <Unlinked view={v()} index={index()!} />
               <Sessions view={v()} />
             </Show>
+            </Show>
           </>
         )}
       </Show>
     </Show>
+  );
+}
+
+/** The spec is there and couldn't be read: the reason, and the read again. Nothing is listed or counted under it. */
+function Unreadable(props: { state: { title: string; body: string }; onRead(): void }) {
+  return (
+    <Banner
+      tone="error"
+      title={props.state.title}
+      body={props.state.body}
+      action={
+        <button type="button" class="button button-sm" onClick={props.onRead}>
+          Read Again
+        </button>
+      }
+    />
   );
 }
 

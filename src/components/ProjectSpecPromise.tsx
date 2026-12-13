@@ -92,6 +92,8 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
     getProjectSpecPromise(props.projectId, id(), props.view.interval)
       .then((d) => {
         if (mine !== run) return;
+        // The promise's file couldn't be read: the read's own reason, shown where its words would be.
+        if ("state" in d) return void setFailed(d.why);
         setWords(d.text);
         setOwnChecks(d.checks);
       })

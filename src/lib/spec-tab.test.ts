@@ -43,6 +43,7 @@ import {
   unlinkedLine,
   unlinkedOutsideLine,
   unlinkedPart,
+  unreadableState,
   unreadLine,
   utcDay,
   utcStamp,
@@ -325,6 +326,12 @@ test("finding a promise, and the two empty reads: a project with no spec and a s
   assert.match(none!.title, /^Harbor has no spec\.$/);
   assert.notEqual(none!.title, bare!.title);
   assert.equal(emptyState(view(), "Harbor"), null);
+  // A spec that couldn't be read is neither of them: it says the read's reason, and is no empty state.
+  const unreadable = view({ state: "unreadable", why: "Its claims folder is a link, which isn't followed." });
+  assert.equal(emptyState(unreadable, "Harbor"), null);
+  assert.match(unreadableState(unreadable)!.body, /^Its claims folder is a link, which isn't followed\. /);
+  assert.match(unreadableState(view({ state: "unreadable" }))!.body, /didn't say why/);
+  assert.equal(unreadableState(view()), null);
 });
 
 test("a promise's own words: only its heading line is left out, and a passage with no heading is shown whole", () => {

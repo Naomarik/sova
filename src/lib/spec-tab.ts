@@ -423,6 +423,12 @@ export function activityEmptyLine(view: SpecView, now = Date.now()): string {
 
 // ---- the whole read -----------------------------------------------------------------------------
 
+/** A spec that is there and couldn't be read: the read's own reason, and nothing listed or counted under it. */
+export function unreadableState(view: SpecView): { title: string; body: string } | null {
+  if (view.state !== "unreadable") return null;
+  return { title: "This project's spec couldn't be read.", body: `${view.why ?? "The read didn't say why."} Nothing was changed.` };
+}
+
 /** The page's empty state when the read holds nothing to list: a project with no spec, or a spec with no records. */
 export function emptyState(view: SpecView, name: string): { title: string; body: string } | null {
   if (view.state === "no-spec") return { title: `${name} has no spec.`, body: "Its promises, the decisions behind them and the tests named for them show here once it keeps one." };

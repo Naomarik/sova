@@ -16,7 +16,13 @@
       "src/lib/row-profile.ts",
       "src/lib/row-profile.test.ts",
       "src/lib/profiles.ts",
-      "src/lib/row-card.ts"
+      "src/lib/row-card.ts",
+      "src/lib/api.ts",
+      "src/lib/scratch.ts",
+      "src/lib/scratch.test.ts",
+      "server/app.ts",
+      "server/scratch-routes.test.ts",
+      "server/default-start.ts"
     ],
     "requires": [
       "§chat.profiles/model",
@@ -25,8 +31,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T17:20Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
+      "at": "2026-12-11T17:35Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
     }
   },
   "§chat.profiles/applying": {
@@ -105,12 +111,14 @@
       "src/lib/profile-switch.ts",
       "src/lib/profile-switch.test.ts",
       "src/lib/row-profile.ts",
-      "src/lib/profiles-draft.ts"
+      "src/lib/profiles-draft.ts",
+      "server/scratch-routes.test.ts",
+      "shared/scratch-sessions.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T17:20Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
+      "at": "2026-12-11T17:35Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
     }
   },
   "§chat.profiles/delivery": {
@@ -449,12 +457,19 @@
       "server/session-profile-routes.ts",
       "server/session-profiles-runtime.test.ts",
       "server/session-profiles.test.ts",
-      "shared/profiles.ts"
+      "shared/profiles.ts",
+      "server/overseer-read-archived.test.ts",
+      "server/session-guards.test.ts"
     ],
     "requires": [
       "§chat.profiles/enforcement",
       "§app.overseer/tools"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T10:12Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
+    }
   },
   "§chat.profiles/singleton": {
     "kind": "behavior",

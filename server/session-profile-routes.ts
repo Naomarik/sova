@@ -22,8 +22,9 @@ import { projectRootOf } from "./project-root";
 import { type PowersHost, type PowersSend, type PowersSendResult, sendInviting, setPowersHost } from "./session-powers";
 import { resolveChoice, singletonHolder, SingletonRefusal, snapshotKey, type ProfileChoice } from "./session-profile";
 import { getSessionSummary, listedSession, listSessions } from "./sessions-index";
-import { rowsOf } from "./transcript";
-import { readBranch } from "./harness/pi/reader";
+import { allRows } from "./transcript-rows";
+import { readablePath } from "./archive-compress/read";
+import { compressedRowOfId } from "./archive-compress/store";
 import { noteDefaultNotApplied } from "./default-start-notes";
 
 /**
@@ -371,9 +372,12 @@ export const powersHost: PowersHost = {
   sessions: () => listSessions(),
   async session(id) {
     const s = await listedSession(id);
-    return s ? ((await getSessionSummary(s.path)) ?? s) : null;
+    // A compressed archived chat is read too, by its kept row (§app.session-list/archive-compression); its acts go
+    // through routes, which refuse it.
+    return s ? ((await getSessionSummary(s.path)) ?? s) : (compressedRowOfId(id) ?? null);
   },
-  transcript: async (path) => rowsOf(await readBranch(path)),
+  // The rows the Overseer reads (server/overseer.ts host.transcript): an archived chat's, a compressed one's too.
+  transcript: async (path) => allRows(await readablePath(path)),
   insight: (path) => getSessionInsight(path),
   held(path) {
     const chat = chatHandle(path);

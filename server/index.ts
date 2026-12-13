@@ -55,7 +55,7 @@ import { usageHistory } from "./usage-history";
 import { readCache } from "../pi-config/extensions/usage-status/fetch.ts";
 import { startSharedUsageHelper, stopSharedUsageHelper } from "./usage-helper/client";
 import { wireRequestChats } from "./owner-request-chat";
-import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, lastReplyOf, listedSessionAt, listSessions, onRowsBuilt, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, saveSummariesOnStop, savedListing, startSavedListing, trackSessionFiles } from "./sessions-index";
+import { cachedTitleOf, getSessionSummary, idOf, indexedSessionPaths, lastListedRows, lastReplyOf, listedSessionAt, listSessions, onRowsBuilt, listSessionsTracked, listStamps, monitorFixedOf, onSessionArchived, onSummaryLineChanged, saveSummariesOnStop, savedListing, setWorkerStopper, startSavedListing, trackSessionFiles } from "./sessions-index";
 import { hotFolders } from "./session-watch-scope";
 import { startArchiveCompression } from "./archive-compress/start";
 import { serverStart } from "./project-services/self-host";
@@ -306,6 +306,8 @@ startChatHost();
 void agentCpu().applyAtStart();
 // An archived chat's workers stop with it (§app.chat-processes/workers).
 onSessionArchived((sessionId) => void stopWorkersOf(sessionId, "its parent was archived").catch(() => {}));
+// A scratch session's Delete stops its workers and waits for them before its home goes.
+setWorkerStopper(stopWorkersOf);
 // Archiving or deleting a chat cancels its wake nudges for good, its workers' too (§chat.wake-nudges/archive).
 onSessionArchived(cancelChatWakes);
 // Archiving or deleting a chat stops its background jobs and its workers' (§app.background-jobs/stopping);

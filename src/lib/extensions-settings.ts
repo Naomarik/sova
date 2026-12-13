@@ -1,6 +1,8 @@
 // Settings → Extensions' words and small rules, apart from the
 // component so a test can read them.
 import type { ExtensionAsks, ExtensionRowState } from "../../shared/extension-loader";
+import type { ScreenPlace } from "../../shared/protocol";
+import { SCREEN_PLACES } from "../../shared/extension-offers";
 
 export const EXT_INTRO = "On this computer, for every project and chat. Install only what you trust.";
 export const EXT_CARDS_NOTE = "New chats can use an extension's cards. Open chats keep the cards they started with. Its page, chips and commands work everywhere right away.";
@@ -18,6 +20,18 @@ export const EXT_TRUST = "Install only what you trust.";
 /** The review's line for an extension that says `reads: ["chats"]` (§app.extensions/reads-chats). */
 export const EXT_READS_CHATS =
   "Reads every chat on this computer: conversations as written, titles, tags, memory, attachments and helpers' work. It never gets your unsent drafts.";
+/** The review's line per place on Sova's screens an extension adds to (its `screens`), in Sova's order. A place
+    Sova doesn't know never reaches the review (offersOf drops it), so every one listed has its words. */
+export const PLACE_WORDS: Record<ScreenPlace, string> = {
+  reply: "Adds lines under replies",
+  row: "Adds chips to session rows",
+  card: "Adds a status line to its home card",
+  list: "Adds its people to the session list",
+  "new-session": "Adds a tab to New Session",
+};
+/** The places' lines, one each, in the order Sova draws them. */
+export const placeLines = (screens: readonly string[] | undefined): string[] =>
+  SCREEN_PLACES.filter((p) => screens?.includes(p)).map((p) => PLACE_WORDS[p]);
 export const EXT_APPROVE_CHANGED = "This extension changed since you looked. Check what it asks for, then approve it again.";
 
 export const STATE_WORD: Record<ExtensionRowState, string> = {

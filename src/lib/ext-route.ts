@@ -1,4 +1,5 @@
 import type { SessionSummary } from "../../shared/protocol";
+import { parseStartAck, parseStartSession, START_SESSION, START_SESSION_ACK, type StartRefusal, type StartRequest } from "./start-session";
 
 // The extension route: `#/ext/<id>` shows the installed extension `<id>` in the main pane, its UI
 // iframed from `/ext/<id>/` (served and proxied by server/extensions.ts), and `#/ext/<id>/<sub>`
@@ -78,8 +79,14 @@ export const ROUTE = "sova:route";
 /** Sova's answer to MAXIMIZE and RESTORE, posted into the iframe once applied. */
 export const MAXIMIZED = "sova:maximized";
 
+/** Open New Session, on this extension's own tab with `tab: true` (ext-contract-v1.23). */
+export const OPEN_NEW_SESSION = "sova:open-new-session";
+
 export type ExtMessage =
   | { kind: "open-session"; session: SessionSummary }
+  | { kind: "open-new-session"; tab: boolean }
+  | { kind: "start-session"; request: StartRequest }
+  | { kind: "start-ack"; id: string | undefined }
   | { kind: "maximize" }
   | { kind: "restore" }
   | { kind: "route"; hash: string };
@@ -93,14 +100,24 @@ export type ExtMessage =
 export function parseExtMessage(
   event: { origin: string; source: unknown; data: unknown },
   expected: { origin: string; frame: unknown },
-): ExtMessage | { error: string } | null {
+): ExtMessage | { error: string } | StartRefusal | null {
   if (event.origin !== expected.origin || !expected.frame || event.source !== expected.frame) return null;
-  const data = event.data as { type?: unknown; session?: unknown; hash?: unknown } | null;
+  const data = event.data as { type?: unknown; session?: unknown; hash?: unknown; tab?: unknown } | null;
   if (!data || typeof data !== "object") return null;
   switch (data.type) {
     case OPEN_SESSION: {
       const problem = sessionSummaryProblem(data.session);
       return problem ? { error: `${OPEN_SESSION}: ${problem}` } : { kind: "open-session", session: data.session as SessionSummary };
+    }
+    case OPEN_NEW_SESSION:
+      return data.tab === undefined || typeof data.tab === "boolean" ? { kind: "open-new-session", tab: data.tab === true } : { error: `${OPEN_NEW_SESSION}: tab must be true or false` };
+    case START_SESSION: {
+      const r = parseStartSession(data as Record<string, unknown>);
+      return "error" in r ? r : { kind: "start-session", request: r };
+    }
+    case START_SESSION_ACK: {
+      const a = parseStartAck(data as Record<string, unknown>);
+      return a ? { kind: "start-ack", id: a.id } : { error: `${START_SESSION_ACK}: id must be the request's id` };
     }
     case MAXIMIZE:
       return { kind: "maximize" };

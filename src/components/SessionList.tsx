@@ -443,6 +443,7 @@ export function createRowLand(o: {
                 ahead={o.ahead?.(b())}
                 target={targetOf(b())}
                 caution={b().caution}
+                specLine={b().spec}
                 busy={busy()}
                 onLand={() => {
                   // The confirm closes before this runs, which ends this Show: read the branch again.

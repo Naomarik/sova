@@ -206,7 +206,12 @@ mesh peer needs the `full` grant.
 
 While the last check found an update this copy can install, the Settings gear at the foot of the
 sidebar (and the spine's Settings button) carries a small accent dot at its top right, and its
-label says "Settings · update available". Nothing else announces it: no popup, no toast.
+label says "Settings · update available". Inside Settings the same dot leads you to the part to
+look at: the General tab carries it at the end of its row, and its name reads "General · update
+available"; the "Updates · this machine" heading in General carries it after its words. The gear,
+the tab and the heading show and clear together, from one answer: there is no "seen" state, and
+Settings still opens where it did. Should more than one reason ever need a look, the gear's label
+names each reason once. Nothing else announces it: no popup, no toast.
 
 While you hold a release (§app.updates/source), the dot shows only when the release you hold was
 withdrawn (§app.updates/held-release), on a copy that can upgrade. A newer release, the move forward to the

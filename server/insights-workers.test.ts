@@ -57,6 +57,25 @@ test("decodeWorkers carries the modes a worker was given, whole or not at all", 
   assert.deepEqual((JSON.parse(JSON.stringify(workers[0])) as WorkerInfo).modes, ["spec"]);
 });
 
+test("decodeWorkers carries the plan a worker started from (§chat.alignment/worker-handoff): its id and title, whole or not at all", () => {
+  const plan = { id: "al_3", title: "Export settings" };
+  const workers = decodeWorkers({ workers: [
+    { id: "ag_01", name: "a", status: "running", plan },
+    { id: "ag_02", name: "b", status: "running" },
+    { id: "ag_03", name: "c", status: "running", plan: { id: "al_3" } },
+    { id: "ag_04", name: "d", status: "running", plan: { id: "3", title: "Export settings" } },
+    { id: "ag_05", name: "e", status: "running", plan: { id: "al_3", title: "" } },
+    { id: "ag_06", name: "f", status: "running", plan: { id: "al_3", title: "x".repeat(121) } },
+    { id: "ag_07", name: "g", status: "running", plan: "al_3" },
+    { id: "ag_08", name: "h", status: "running", plan: { id: "al_3", title: "Export settings" }, modes: ["spec"] },
+  ] }) as WorkerInfo[];
+  assert.deepEqual(workers[0]!.plan, plan, "the row's mark names the plan");
+  for (const w of workers.slice(1, 7)) assert.ok(!("plan" in w), `${w.id}: absent, never half a plan`);
+  assert.deepEqual(workers[7]!.plan, plan, "and it sits beside the modes a worker was given, never in them");
+  assert.deepEqual(workers[7]!.modes, ["spec"]);
+  assert.deepEqual((JSON.parse(JSON.stringify(workers[0])) as WorkerInfo).plan, plan, "the wire keeps it as published");
+});
+
 test("decodeWorkers carries a worker's turns (model replies): a non-negative integer, else unknown", () => {
   const workers = decodeWorkers({ workers: [
     { id: "ag_01", name: "a", status: "running", turns: 12 },

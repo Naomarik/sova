@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
 import type { MeshLinkView } from "../shared/mesh-links";
-import type { SessionSummary } from "../shared/protocol";
+import type { SessionSummary, TranscriptItem } from "../shared/protocol";
 import type { OverseerToolHost, PeerRef } from "./overseer-tools";
 
 const agentDir = mkdtempSync(join(tmpdir(), "sova-overseer-link-tools-"));
@@ -206,7 +206,7 @@ describe("sova_unlink and sova_links", () => {
 });
 
 describe("sova_read_session with host", () => {
-  const slice = renderTranscript([{ id: "u", kind: "user", text: "remote ask" }], { from: "tail", items: 20, chars: 6000, title: "Remote work", id: "r1" });
+  const slice = renderTranscript([{ id: "u", kind: "user", text: "remote ask" }], { from: "tail", items: 20, chars: 6000, title: "Remote work", id: "r1" }).text;
 
   test("reads the peer's own rendered slice over the peer hop, never through this host's routes or with the sender mark", async () => {
     const h = harness({ peerRoutes: { "GET /api/peer/links/read": [200, { text: slice, from: 0, total: 1, title: "Remote work" }] } });
@@ -218,6 +218,30 @@ describe("sova_read_session with host", () => {
     const q = new URL(`http://x${h.remote[0]!.path}`).searchParams;
     assert.deepEqual(Object.fromEntries(q), { id: "r1", from: "tail", items: "5", chars: "6000" });
     assert.equal(h.remote[0]!.headers.get("x-sova-overseer"), null);
+  });
+
+  test("offset reads a page from the middle: passed to the peer, its page shown when it starts there; a peer that answers from row 0 (an older Sova) is refused", async () => {
+    const rows = Array.from({ length: 60 }, (_, i) => ({ id: `u${i}`, kind: "user", text: `#${i}` })) as TranscriptItem[];
+    const page = renderTranscript(rows, { from: "start", offset: 20, items: 20, chars: 6000, title: "Remote work", id: "r1" });
+    const h = harness({ peerRoutes: { "GET /api/peer/links/read": [200, { ...page, title: "Remote work" }] } });
+    const out = await h.run("sova_read_session", { host: "vps", session: "r1", offset: 20 });
+    assert.match(out.text, /^On VPS \(vps\):\n<<untrusted content[^\n]*\n\(rows 21–40 of 60; next: from start, offset 40\)\nUSER: #20\n/);
+    assert.deepEqual(Object.fromEntries(new URL(`http://x${h.remote[0]!.path}`).searchParams), { id: "r1", from: "start", items: "20", chars: "6000", offset: "20" });
+    const old = harness({ peerRoutes: { "GET /api/peer/links/read": [200, { text: slice, from: 0, total: 1, title: "Remote work" }] } });
+    assert.match((await old.run("sova_read_session", { host: "vps", session: "r1", offset: 20 })).text, /^ERROR: VPS \(vps\) runs an older Sova that can't read from a row \(offset\)/);
+    assert.match((await old.run("sova_read_session", { host: "vps", session: "r1", offset: 20, from: "tail" })).text, /^ERROR: offset counts rows from the start/);
+    assert.equal(old.remote.length, 1, "a refused from never reaches the peer");
+  });
+
+  test("char_offset reads on within one long row: passed to the peer, its part shown when it starts there; a peer that answers no charFrom (an older Sova) is refused", async () => {
+    const rows = [{ id: "a", kind: "assistant-text", text: "z".repeat(20000) }] as TranscriptItem[];
+    const part = renderTranscript(rows, { from: "start", offset: 0, charOffset: 6000, items: 1, chars: 6000, title: "Remote work", id: "r1" });
+    const h = harness({ peerRoutes: { "GET /api/peer/links/read": [200, { ...part, title: "Remote work" }] } });
+    const out = await h.run("sova_read_session", { host: "vps", session: "r1", offset: 0, items: 1, char_offset: 6000 });
+    assert.match(out.text, /\(row 1 of 1; characters 6,001–12,000 of 20,011; rest of this row: offset 0, items 1, char_offset 12000\)\nz{6000}\n/);
+    assert.equal(new URL(`http://x${h.remote[0]!.path}`).searchParams.get("char_offset"), "6000");
+    const old = harness({ peerRoutes: { "GET /api/peer/links/read": [200, { text: slice, from: 0, total: 1, title: "Remote work" }] } });
+    assert.match((await old.run("sova_read_session", { host: "vps", session: "r1", offset: 0, items: 1, char_offset: 6000 })).text, /^ERROR: VPS \(vps\) runs an older Sova that can't read within a row \(char_offset\)/);
   });
 
   test("reads a peer this host grants nothing: the read is the peer's grant to this host, never this host's", async () => {
@@ -405,5 +429,15 @@ describe("renderPeerRead (this host answering a peer's read)", () => {
     assert.ok(!out.text.includes("hunter2"));
     assert.ok(out.text.endsWith("<<end of untrusted content>>"));
     assert.equal(out.total, 1);
+    // from and total count the rendered rows (for paging); an offset reads from the start, wherever from says.
+    writeFileSync(path, [lines[0], ...Array.from({ length: 30 }, (_, i) => ({ type: "message", id: `m${i}`, parentId: i ? `m${i - 1}` : null, timestamp: "2026-01-01T00:00:01.000Z", message: { role: "user", content: `#${i}` } }))].map((l) => JSON.stringify(l)).join("\n") + "\n");
+    const tail = await renderPeerRead(path, { items: 5 }, redactor);
+    assert.deepEqual([tail.from, tail.total], [25, 30]);
+    const mid = await renderPeerRead(path, { from: "tail", offset: 10, items: 5 }, redactor);
+    assert.deepEqual([mid.from, mid.total], [10, 30]);
+    assert.match(mid.text, /\(rows 11–15 of 30; next: from start, offset 15\)\nUSER: #10\n/);
+    const part = await renderPeerRead(path, { offset: 3, items: 1, chars: 500, charOffset: 2 }, redactor);
+    assert.deepEqual([part.from, part.charFrom], [3, 2]);
+    assert.match(part.text, /\n\(row 4 of 30; characters 3–8 of 8; next: from start, offset 4\)\nER: #3\n<<end of untrusted content>>$/);
   });
 });

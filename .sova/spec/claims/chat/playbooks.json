@@ -730,7 +730,11 @@
       "src/components/Composer.tsx",
       "src/components/PlaybooksDialog.tsx",
       "src/lib/playbook-runs.ts",
-      "src/lib/api.ts"
+      "src/lib/api.ts",
+      "src/lib/scratch.ts",
+      "src/lib/scratch.test.ts",
+      "server/app.ts",
+      "server/scratch-routes.test.ts"
     ]
   },
   "§chat.playbooks/what-gets-sent": {

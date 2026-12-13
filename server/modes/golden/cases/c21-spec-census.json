@@ -92,7 +92,7 @@
        "cwd": "<cwd>\n<ws:spec>\n</cwd>",
        "mode": "@618bec740c81086b"
       },
-      "toolsAdded": "@33ec086904536180"
+      "toolsAdded": "@e58a534affe23d93"
      },
      {
       "role": "user",
@@ -152,7 +152,7 @@
        },
        {
         "type": "text",
-        "text": "@f283de0305a26442"
+        "text": "@9e5754d578ea306c"
        }
       ],
       "isError": false
@@ -187,7 +187,7 @@
       "cwd": "<cwd>\n<ws:spec>\n</cwd>",
       "mode": "@618bec740c81086b"
      },
-     "toolsAdded": "@5e765d59883d217a"
+     "toolsAdded": "@5b22db84a6cdedff"
     }
    }
   ],

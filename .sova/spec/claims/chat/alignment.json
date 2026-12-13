@@ -430,6 +430,54 @@
     },
     "evidence": "verified"
   },
+  "§chat.alignment/worker-handoff": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/mode/align.ts",
+      "pi-config/extensions/mode/align.test.ts",
+      "pi-config/extensions/mode/align-worker-card.ts",
+      "pi-config/extensions/mode/align-worker-card.test.ts",
+      "pi-config/extensions/mode/events.ts",
+      "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/mode/modes.test.ts",
+      "server/modes/engine.ts",
+      "server/modes/engine-hooks.test.ts",
+      "server/web-settings.ts",
+      "server/align-worker-card.test.ts",
+      "server/insights.ts",
+      "server/insights-workers.test.ts",
+      "shared/protocol.ts",
+      "src/lib/experimental-draft.ts",
+      "src/components/SettingsDialog.tsx",
+      "src/components/SubagentPane.tsx",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/registry.ts",
+      "pi-config/extensions/subagents/worker-transcript.ts",
+      "pi-config/extensions/sessions/schema.ts",
+      "pi-config/extensions/sessions/workers.ts",
+      "pi-config/extensions/sessions/index.ts",
+      "server/align-worker-card.integration.test.ts",
+      "src/lib/experimental-draft.test.ts",
+      "src/lib/subagent-row-plan-dom.test.ts"
+    ],
+    "requires": [
+      "§chat.alignment/document",
+      "§chat.alignment/state",
+      "§chat.mode-menu/workers",
+      "§app.settings-dialog/save-bar",
+      "§design.copy-deck/settings-experimental",
+      "§app.subagents-pane/transcript-view",
+      "§app.subagents-pane/worker-rows"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-11T18:07Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
+    }
+  },
   "§chat/alignment": {
     "kind": "surface",
     "authority": "accepted",
@@ -446,9 +494,9 @@
       "§chat.composer/anatomy"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-13T05:15Z",
-      "source": "pi-session:01a1d023-6988-7481-af78-b02082042586#f37a584f"
+      "by": "naomarik",
+      "at": "2026-12-11T18:07Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
     }
   }
 }

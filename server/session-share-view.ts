@@ -23,6 +23,7 @@ import { parseWakeNudge } from "../shared/wake";
 import { parsePi, strictBranchTo, typedText, type PiFile } from "./harness/pi/reader";
 import { serverRedactor } from "./overseer-redact";
 import { designDocument, lookbookAnchors, lookbooksUseSignedIn, shareLookbooks, type LookbookAnchor } from "./session-share-designs";
+import { readablePath } from "./archive-compress/read";
 
 /**
  * The session share view (§app/session-share/content, /never): a session's branch reduced to what a
@@ -83,9 +84,12 @@ const IMAGE_TYPES: ReadonlySet<string> = new Set(SESSION_SHARE_IMAGE_TYPES);
 /** Parsed files, re-read only when their size or mtime changed (a live share reads on each append). */
 const parsed = new Map<string, { size: number; mtimeMs: number; file: PiFile }>();
 
-async function fileOf(path: string): Promise<PiFile | null> {
+async function fileOf(shared: string): Promise<PiFile | null> {
   let st;
+  let path: string;
   try {
+    // A compressed archived chat's share reads its checked private copy (§app.session-list/archive-compression).
+    path = await readablePath(shared);
     st = await stat(path);
   } catch {
     return null;

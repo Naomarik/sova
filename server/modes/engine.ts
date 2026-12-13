@@ -21,11 +21,14 @@ import {
   marksChangeRequest,
   openDocsOf,
   reviewRequestMessage,
+  workerCardPlan,
+  workerCardText,
   type AlignDocument,
   type AlignReviewerSlot,
   type AlignReviewPhase,
   type LegacyAlignDoc,
 } from "../../pi-config/extensions/mode/align.ts";
+import { alignWorkerCardOn } from "../../pi-config/extensions/mode/align-worker-card.ts";
 import type { AlignToolHost } from "../../pi-config/extensions/mode/align-tool.ts";
 import { foldToolNames } from "../../pi-config/extensions/mode/slim-tools.ts";
 import { reviewStartText } from "../../pi-config/extensions/mode/review-prompt.ts";
@@ -251,6 +254,9 @@ export class ModeEngine {
       docs: () => this.alignDocs,
       changed: (doc) => {
         this.alignDocs = [...this.alignDocs.filter((d) => d.id !== doc.id), doc];
+        // A worker started after this call is handed the change; the switch is read at every publish, so a save needs
+        // no other push.
+        this.publishWorkerModes();
       },
       remoteTarget: () => this.remoteTarget,
       review: () => (this.reviewFlag ? { reviewer: () => this.reviewerSlot(), startText: reviewStartText } : undefined),
@@ -325,6 +331,10 @@ export class ModeEngine {
   private specOn(): boolean {
     return hasMinor(this.active, "spec") && this.remoteTarget === undefined;
   }
+  /** Settings → Experimental's "Hand a chat's plan to its workers" as its file holds it now (off unless it says on). */
+  private workerCardOn(): boolean {
+    return alignWorkerCardOn(this.opts.agentDir);
+  }
   private censusOff(): boolean {
     return this.env.PI_SPEC_CENSUS_HOOK === "0";
   }
@@ -347,11 +357,17 @@ export class ModeEngine {
     const copies = this.workerRole ? [] : this.activeSnapshots();
     const projects = workerProjectModes(minors.length, copies);
     const prompt = composeWorkerPrompt(this.active, copies);
+    // The plan the chat hands its workers (§chat.alignment/worker-handoff): read from the Experimental switch's
+    // file at every publish, so a save reaches the next worker a chat starts. A worker hands nothing on.
+    const card = this.workerRole || !this.workerCardOn() ? undefined : workerCardText(this.alignDocs);
+    const plan = card === undefined ? undefined : workerCardPlan(this.alignDocs);
     const event: ModeWorkerEvent = {
       version: 1,
       minorModes: minors,
       ...(prompt === undefined ? {} : { prompt }),
       ...(projects.length > 0 ? { projectModes: projects } : {}),
+      ...(card === undefined ? {} : { card }),
+      ...(plan === undefined ? {} : { plan }),
     };
     try {
       this.port.emit(MODE_WORKER_EVENT, event);
@@ -396,6 +412,7 @@ export class ModeEngine {
       this.headMinors(),
       this.alignOptions(this.headStyle ?? this.alignNow().style, this.headEagerness ?? this.alignNow().eagerness),
       this.copiesOf(this.headProjects()).map((copy) => copy.text),
+      this.workerCardOn(),
     );
     return this.port.flag(REPLY_SHAPE_OFF_FLAG) === true ? blocks : withReplyShape(blocks);
   }
@@ -1010,12 +1027,16 @@ export class ModeEngine {
     this.listing = this.workerRole ? { root: null, name: "", modes: [], problems: [] } : this.source.listing(ctx.cwd());
     this.restoreActiveState(reason, ctx);
     this.restoreAlign(ctx);
+    // The active state published its worker text before the alignments were restored: a worker started now would
+    // get a card one call old, so publish again with them.
+    if (!this.workerRole) this.publishWorkerModes();
   }
 
   tree(ctx: ModeCtx): void {
     this.refreshPick(ctx);
     this.restoreActiveState("tree", ctx);
     this.restoreAlign(ctx);
+    if (!this.workerRole) this.publishWorkerModes();
   }
 
   shutdown(): void {

@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { piSession } from "./harness/pi/testing/handle";
 
@@ -100,6 +100,31 @@ test("fork route: a happy fork is a web-owned session with a parent reference", 
     "through the selected reply, nothing later",
   );
   assert.equal(readFileSync(path, "utf8"), before, "the source bytes never change");
+});
+
+test("fork route: a fork of a scratch session is scratch, in its source's folder; neither goes into a group", async () => {
+  const path = source(conversation("src-scratch", later));
+  const { isScratch, markScratch } = await import("./scratch-sessions");
+  const { SCRATCH_NO_GROUP } = await import("../shared/scratch-sessions");
+  markScratch("src-scratch");
+  // This fixture's file name doesn't carry its header's id; the routes that key on a path read the name's.
+  markScratch(basename(path, ".jsonl"));
+  const res = await post({ path, entryId: "a1" });
+  const text = await res.text();
+  assert.equal(res.status, 201, text);
+  const summary = JSON.parse(text) as Record<string, any>;
+  assert.equal(summary.scratch, true);
+  assert.equal(summary.cwd, dir, "a fork keeps its source's folder");
+  assert.equal(isScratch(summary.id), true, "the mark is stored, not only answered");
+  const g = (await (await request("POST", "/api/session-groups", { name: "G" })).json()) as { id: string };
+  for (const p of [path, summary.path]) {
+    const r = await request("POST", "/api/session-groups/assign", { path: p, groupId: g.id });
+    assert.equal(r.status, 409);
+    assert.deepEqual(await r.json(), { error: SCRATCH_NO_GROUP });
+  }
+  // An ordinary fork stays ordinary.
+  const plain = JSON.parse(await (await post({ path: source(conversation("src-plain", later)), entryId: "a1" })).text()) as Record<string, any>;
+  assert.equal(plain.scratch, undefined);
 });
 
 test("fork route: the fork's memory starts as a copy of its source's (§chat.memory/log)", async () => {

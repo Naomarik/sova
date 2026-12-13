@@ -811,7 +811,7 @@ cannot compile without deciding):
   Never the Delegate block, the align block or bridge, the vis guide, or the
   writer paragraph.
 - **Delivered over the bus** (`events.ts`), like the sandbox's state: the
-  extension emits `mode:worker` `{version: 1, minorModes, prompt?}` whenever the
+  extension emits `mode:worker` `{version: 1, minorModes, prompt?, projectModes?, card?, plan?}` whenever the
   session's state is resolved or switched, at `/mode sync`, and on
   `mode:worker-discover`. It follows the active modes, not the prompt head: a
   minor toggle that reaches the chat only as a hidden note reaches the next
@@ -819,6 +819,23 @@ cannot compile without deciding):
   subagents extension appends `prompt` last to each worker's system prompt at
   spawn (pi and Claude Code alike), and takes it afresh at a resume. A switch
   never reaches a running worker.
+- **The plan the chat agreed** (`align.ts` `workerCardText`): while Settings →
+  Experimental's **Hand a chat's plan to its workers** is on (its own file,
+  `align-worker-card.ts`: `<agent dir>/align-worker-card.json`, off unless it
+  says `on`), the event also carries `card` — the alignments the chat is
+  `implementing`, last touched first, at most 3 in full and the rest named by id
+  and title: the title, summary, each decided question's topic and decision, the
+  steps, the technical notes and the findings, and never an option list, a
+  drawing, a recommendation, a rejected alternative, a review record or a
+  dropped question. The subagents extension appends it after `prompt`, hands a
+  coordinated team's member one line naming its coordinator instead
+  (`workerCardHeldText`), and records `plan` (`{id, title}`) with the worker so
+  its row can name what it started from. The card is not a mode: `minorModes`
+  and the modes chip are untouched. A chat that is implementing an alignment
+  also has one paragraph of its own text say so (`WORKER_CARD_PARAGRAPH`, or
+  the Delegate+align bridge's clause in its place), because otherwise the chat
+  retypes the plan into every brief. Off, no event field appears and every text
+  is exactly today's bytes.
 - **The worker role.** A worker on its worktree's own agent dir loads that
   tree's copy of this extension. The worker marker (`subagents/worker-mark.ts`,
   loaded first) answers `subagents:worker-discover`, which this extension asks
@@ -847,7 +864,8 @@ node --test delegate.test.ts  # the routing file: defaults, parsing, persistence
 node --test routing.test.ts   # primary → fallback → ask, discovery failure, policy
 node --test spec.test.ts      # the spec writer file: parsing, persistence, per-turn re-read
 node --test align-settings.test.ts # mode-align.json: strict parse, tolerant read, profile override, the paragraphs, the trigger per Eagerness, the style and eagerness notes, visToolsWanted
-node --test align.test.ts     # alignments: ops, strict input and import, hints, fold, echo, note, nudge heuristic, legacy entries
+node --test align.test.ts     # alignments: ops, strict input and import, hints, fold, echo, note, nudge heuristic, legacy entries, the slice a chat hands its workers
+node --test align-worker-card.test.ts # the Experimental plan hand-off's file: strict parse, tolerant read (absent or foreign = off), atomic write, refusal to overwrite a person's file
 node --test review.test.ts    # adversarial review: the review and close_blocker ops, slots, guards, the record's normalization, the reviewer prompt
 node --test spec-guard.test.ts # the census: digest, per tree (real Git + spec tools), failure once per cause, write guard, drift note, command detection
 node tests/spec-worker.mjs    # real pi session loading only spec-worker.ts (a pi worker's -e): the census digest; no turn-end check, no ledger

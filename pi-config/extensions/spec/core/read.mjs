@@ -1,6 +1,7 @@
 // One passage, exact, at its own size: no closure. Node stdlib only; never writes.
 import { pullArgs, openGraph, titleOf, childrenInOrder, sizeOf, namedIn, kb, fingerprintOf, tokenFor, decodeToken,
   boundedRefusal, emit, sizeIn, agreedOf, agreedText, notOwnedOf, notOwnedText } from "./toc.mjs";
+import { marksOf, marksText } from "./checks.mjs";
 import { embedsOf, aboutNotes, frameOf, frameSummary, frameLine } from "./fields.mjs";
 import { splitOf } from "./parts.mjs";
 
@@ -25,9 +26,9 @@ const labelsOf = (rec) => {
 };
 // A split topic's passage names its parts (with their labels), so a reader that cannot follow the summary's § ids
 // still reaches them, a candidate part marked as one.
-function passage(ctx, id, embeddedIn, codeState) {
+function passage(ctx, id, embeddedIn, codeState, reading) {
   const d = ctx.decls.get(id), rec = ctx.claims.get(id), parts = splitOf(ctx).down.get(id);
-  return { id, kind: rec.kind, ...labelsOf(rec), ...agreedOf(rec), ...codeOf(ctx, rec, codeState), ...notOwnedOf(ctx, id), title: titleOf(d), file: d.file, lines: d.lines,
+  return { id, kind: rec.kind, ...labelsOf(rec), ...agreedOf(rec), marks: marksOf(ctx, id, reading), ...codeOf(ctx, rec, codeState), ...notOwnedOf(ctx, id), title: titleOf(d), file: d.file, lines: d.lines,
     ...(embeddedIn ? { embeddedIn } : {}), ...(parts ? { parts: parts.map((p) => ({ id: p, title: titleOf(ctx.decls.get(p)), ...labelsOf(ctx.claims.get(p)) })) } : {}), text: d.text };
 }
 
@@ -63,7 +64,7 @@ const codeLine = (p) => `   code: ${p.code.map((c) => c.state === "present" ? c.
 export function renderRead(out) {
   const L = [];
   for (const p of out.items) {
-    const f = p.fragment, lb = p.labels ? `; ${[p.labels.authority ?? "-", p.labels.evidence ?? "-"].join("/")}` : "";
+    const f = p.fragment, lb = (p.labels ? `; ${[p.labels.authority ?? "-", p.labels.evidence ?? "-"].join("/")}` : "") + marksText(p.marks);
     const part = f.complete ? kb(f.total) : `bytes ${f.start}-${f.end} of ${f.total}`;
     L.push(`── ${p.id} — ${p.title} [${p.kind}${lb}] ${p.file}:${p.lines[0]}-${p.lines[1]} (${part})${p.embeddedIn ? ` · embedded in ${p.embeddedIn}` : ""}${agreedText(p)}`, ...(p.code && p.fragment.start === 0 ? [codeLine(p)] : []), ...(p.notOwned && p.fragment.start === 0 ? [`   ${notOwnedText(p.notOwned)}`] : []), p.text.replace(/\n$/, ""));
   }
@@ -94,7 +95,8 @@ export function readMain(argv, core) {
   const whole = !o.frame && !!o.whole && ctx.decls.get(o.id).level === 1;
   const ids = o.frame ? (frameAll?.passages ?? []).map((p) => p.id) : whole ? [o.id, ...kids] : [o.id];
   const all = o.frame ? ids.map((id) => [id, null]) : withEmbeds(ctx, ids);
-  const records = all.map(([id, via]) => passage(ctx, id, via, core.codeState)), delivered = new Set(all.map(([id]) => id));
+  const reading = core.freshness(ctx, all.map(([id]) => id));
+  const records = all.map(([id, via]) => passage(ctx, id, via, core.codeState, reading)), delivered = new Set(all.map(([id]) => id));
   const about = o.frame ? [] : aboutNotDelivered(ctx, [...delivered], delivered, core.parentOf);
   const fp = fingerprintOf({ root, spec: o.spec, id: o.frame ? null : o.id, whole, records, ...(frame ? { frame } : {}) });
   let index = 0, offset = 0;
@@ -106,7 +108,7 @@ export function readMain(argv, core) {
     if (!bytes || offset < 0 || offset >= bytes.length || !boundary(bytes, offset)) return done(boundedRefusal("read", budget, "token-range"));
   }
   // The frame rides on the first page only, outside the page budget; never on a continuation.
-  const rides = frameAll && !o.frame && !o.noFrame && o.cursor === undefined ? frameAll.passages.filter((p) => !delivered.has(p.id)).map((p) => passage(ctx, p.id)) : null;
+  const rides = frameAll && !o.frame && !o.noFrame && o.cursor === undefined ? frameAll.passages.filter((p) => !delivered.has(p.id)).map((p) => passage(ctx, p.id, null, undefined, reading)) : null;
   const envelope = (items, at, byteOffset) => {
     const more = at < records.length;
     const shown = [...new Set(items.map((p) => p.id))];

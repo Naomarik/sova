@@ -71,7 +71,10 @@ The rest are whole-chain views:
   section gives its members. Then everything they `requires`, depth-first. `--budget BYTES` keeps
   whole passages and names the rest as unread.
 - **`impact §id`** lists what `requires` or `embeds` it, directly or indirectly.
-- **`check`** validates the whole graph. **`census`** needs a `boundary` in the manifest; this one
+- **`check`** validates the whole graph, and prints two readings that never change its exit: freshness
+  (each promise's own words against its own code, from Git history: `freshness: N current · N out of date · N
+  unknown`, then the worst few) and the kept checks (`checks: N checked · N unchecked · N labelled verified with
+  no kept check`). **`census`** needs a `boundary` in the manifest; this one
   includes `server`, `shared`, `site` (its docs pages and what they are built from; the rest of the
   site is excluded), `src` and `vite.config.ts`; files Git ignores there (`site/node_modules`, `site/dist`)
   are not counted. **`census --changed [--base REV]`** checks only the

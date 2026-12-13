@@ -220,7 +220,9 @@ strip, empty or not, so the strip never shifts under the reader.
   own and the path wraps below them at full width: Move into group (a small square folder icon,
   named "Move into group", opening the group menu anchored to it) and, for web sessions only, to
   its right Archive (a small square red trash icon named "Archive Session"; on an archived session
-  the same square, not red, with the undo icon, named "Unarchive Session"). Neither has words; each
+  the same square, not red, with the undo icon, named "Unarchive Session"; on a scratch session the
+  red trash is named "Delete Scratch Session" and deletes it at once, §app.session-list/scratch).
+  Neither has words; each
   is named by its `aria-label` and `title`, and each keeps a 44px touch target. Nothing that loads
   sits above them, so they don't move under a reader about to press one. Repository and Worktrees
   load after the rest, so each holds a placeholder the common case's size:
@@ -730,7 +732,11 @@ list/detail. From 1280 the column is 40vw and asks its own box, so it's side by 
 - **Anatomy.** The whole row is the button, 44px minimum. Line 1 is the name (the team role when
   the worker is a team member, else its own name), with the context ring and the status chip at
   the right; a team member with open inbox items also shows its `{n} open` count chip
-  (§app.subagents-pane/member-inbox). Line 2 is the meta. Every line ellipsizes. **There's no excerpt of the worker's reply**, whether that's
+  (§app.subagents-pane/member-inbox). A worker whose chat handed it a plan shows a quiet
+  `plan {id}` chip before its status chip, its `title` naming the plan ("The plan this chat handed
+  it when it started: "{title}" ({id})."); a worker given none, or recorded by an older pi-config,
+  shows nothing (§chat.alignment/worker-handoff). Line 2 is the meta. Every line ellipsizes.
+  **There's no excerpt of the worker's reply**, whether that's
   "No response yet." or the reply itself: one clipped line of a reply said little and cost every
   row a line. The transcript says it whole, one tap away.
 - **The meta line ranks its facts** (`.meta-line`, shared with the transcript view's meta). It is
@@ -749,13 +755,41 @@ list/detail. From 1280 the column is 40vw and asks its own box, so it's side by 
   is the `title`**, here and in the transcript view's head, so nothing shortened is lost. When the
   model that answered is another catalog model than the one asked for, ⚠ follows the name
   (§app.claude-code-provider/model-identity).
-- **Status** is §app/insights's member table, word for word. The chip always carries the word:
+- **Context ring.** Each row shows how full that worker's **own** context is
+  (§app.subagents-pane/context-fill) as the session row does: §chat.context-window/sidebar-ring's
+  12px ring, the same `contextStep` warn (≥80%) and error (≥95%) steps, and a `title` that is the
+  view head's exact sentence ("Context: 64,210 of 1,000,000 tokens (6%), as of the last reply.").
+  It sits in line 1's status slot, before the chip, not on the meta line: there the name gives
+  up the 20px, and the meta line, already the row's tightest, keeps every fact. It is a different
+  fact from the tokens beside it, which stay: the tokens are what the worker has spent, the ring
+  how close its next reply is to its limit. No ring when there is nothing honest to draw — no fill
+  yet, a fill with no known window, or a compaction since the last reply — exactly the sidebar
+  ring's three cases (§chat.context-window/sidebar-ring's table); for a worker, what words there
+  are to say live in the pane's view head ("Context compacted", "Context 64k" with the window
+  unknown — and before the first reply there is nothing yet to say). For the selected worker the
+  ring follows the open transcript's value, so row and head never disagree.
+- **Order.** Working first, then the most recent activity first. Rows keep their identity across
+  updates, so a row never jumps under the pointer except when its status changes.
+- **Selected** is `aria-current="true"`: the house accent tint (like a selected session row) plus
+  a semibold name, so the state isn't hue alone. Hover is sunken. Focus-visible is the ring, inset.
+- **Selection.** Opening the pane selects the first row if nothing is selected yet. The
+  selection is sticky while the pane is open: if the selected worker drops out of the live list,
+  its last known record, and so its transcript, stays shown until you pick another row or close
+  the pane. That keeps a finished worker's transcript readable after the parent prunes it.
+- **Status** — the chip's word and tone for each worker state, the badges beside it and what
+  the meta line adds: §app.subagents-pane/worker-status.
+
+## §app.subagents-pane/worker-status — A worker row's status chip
+
+The chip's word and tone are §app/insights's member table, word for word, and the chip always
+carries the word:
 
   | Worker | Chip | Meta |
   |---|---|---|
   | `running` | `.chip.chip-accent.chip-live` Working | `{provider}` · `{model}` · `{tokens}` |
   | `starting` | `.chip.chip-accent.chip-live` Starting | `{provider}` · `{model}` |
   | `waiting` | `.chip` + dot, Idle | `{provider}` · `{model}` · `{tokens}` · as of `{HH:MM}` · after a failure: · last task failed |
+  | `waiting`, a team member with no instruction yet (§app.teams/briefing) | `.chip` + dot, Waiting for brief | `{provider}` · `{model}` |
   | `stopping` | `.chip` + dot, Stopping | `{provider}` · `{model}` · `{tokens}` |
   | `done` | `.chip.chip-success` Done | `{provider}` · `{model}` · `{tokens}` · as of `{HH:MM}` |
   | `error` | `.chip.chip-error` Failed | `{provider}` · `{model}` · `{tokens}` · as of `{HH:MM}` |
@@ -779,27 +813,11 @@ list/detail. From 1280 the column is 40vw and asks its own box, so it's side by 
   finished), and one that had ended keeps its ending's chip; its tokens are the ledger's, as for
   any worker, so a restart never changes them. While
   the pane's connection is down, nothing pulses and every row reads "as of" the last update.
-- **Context ring.** Each row shows how full that worker's **own** context is
-  (§app.subagents-pane/context-fill) as the session row does: §chat.context-window/sidebar-ring's
-  12px ring, the same `contextStep` warn (≥80%) and error (≥95%) steps, and a `title` that is the
-  view head's exact sentence ("Context: 64,210 of 1,000,000 tokens (6%), as of the last reply.").
-  It sits in line 1's status slot, before the chip, not on the meta line: there the name gives
-  up the 20px, and the meta line, already the row's tightest, keeps every fact. It is a different
-  fact from the tokens beside it, which stay: the tokens are what the worker has spent, the ring
-  how close its next reply is to its limit. No ring when there is nothing honest to draw — no fill
-  yet, a fill with no known window, or a compaction since the last reply — exactly the sidebar
-  ring's three cases (§chat.context-window/sidebar-ring's table); for a worker, what words there
-  are to say live in the pane's view head ("Context compacted", "Context 64k" with the window
-  unknown — and before the first reply there is nothing yet to say). For the selected worker the
-  ring follows the open transcript's value, so row and head never disagree.
-- **Order.** Working first, then the most recent activity first. Rows keep their identity across
-  updates, so a row never jumps under the pointer except when its status changes.
-- **Selected** is `aria-current="true"`: the house accent tint (like a selected session row) plus
-  a semibold name, so the state isn't hue alone. Hover is sunken. Focus-visible is the ring, inset.
-- **Selection.** Opening the pane selects the first row if nothing is selected yet. The
-  selection is sticky while the pane is open: if the selected worker drops out of the live list,
-  its last known record, and so its transcript, stays shown until you pick another row or close
-  the pane. That keeps a finished worker's transcript readable after the parent prunes it.
+  **Waiting for brief** is a team member with a role and no instruction yet (§app.team-briefing/switch):
+  it never reads Working, never pulses and never counts as working, and its meta carries no context
+  ring and no "as of" time. It carries no tokens either: a member that has never been given an
+  instruction has run no turn, so it has no spend. Its team's section head carries a count chip, `{n} waiting for brief`, over the whole roster, listed or not, leaving out a retired or ejected member
+  (§design.copy-deck/subagents-pane); the session's working count leaves these members out.
 
 ## §app.subagents-pane/hidden-workers — Workers the live record doesn't list
 
@@ -852,6 +870,12 @@ resume: that is the parent agent's `agent_resume` or `/agent-resume` (§app.work
 A worker that had ended shows no note. The transcript itself stays read-only. A worker's session belongs to its worker, and the
 webapp never writes to it (AGENTS.md: no file locking).
 
+**A member waiting for its brief** (§app.teams/briefing) has only its session header, so this view
+shows no first user message: its role is its standing instructions, never a row. Until the
+coordinator's brief arrives its transcript is the empty state for a selected file ("0 entries in
+{name}'s session so far"), and the brief is its first row when it does. Its head carries the
+Waiting for brief chip (§app.subagents-pane/worker-rows).
+
 **A design session and the design coordinator have a message box.** These two kinds, and no other
 worker, are opened from the Gallery and the Lookbook card and read with a message box and Send under
 their transcript (§chat.design-mode/chat-with, §chat.design-mode/chat-placement). What is sent goes
@@ -868,6 +892,7 @@ That reading is for the sessions a chat's Lookbook names, and changes nothing th
   <header class="subagents-view-head">
     <div class="subagents-view-name"><h3 class="subagents-view-title">designer</h3> <span class="subagents-view-wid text-mono text-muted">ag_03</span></div>
     <span class="chip chip-count" title="The modes this worker was given when it started.">spec</span>   <!-- only when it was given modes -->
+    <span class="chip chip-count" title="The plan this chat handed it when it started: &quot;Autonomy settings&quot; (al_3).">plan al_3</span>   <!-- only when it started with a plan -->
     <span class="chip chip-accent chip-live"><i class="chip-dot"></i>Working</span>
     <p class="subagents-view-meta meta-line"><span class="text-mono meta-line-shrink" title="anthropic · anthropic/claude-opus-5">Opus 5</span> <span class="text-mono" title="effort medium"><span class="meta-line-sep" aria-hidden="true">·</span> medium</span> <span class="text-mono" title="18.4k in · 5.3k out · 242k cache read · 32.1k cache write · $0.41"><span class="meta-line-sep" aria-hidden="true">·</span> 23.7k tok</span> <span class="subagents-view-context"><span class="context-readout"><span class="context-compact" title="{the sentence}"><span class="context-ring" title="{the sentence}">…</span><span class="context-pct" aria-hidden="true">6%</span></span><span class="visually-hidden">{the sentence}</span></span></span></p>
   </header>
@@ -879,14 +904,28 @@ That reading is for the sessions a chat's Lookbook names, and changes nothing th
 </div>
 ```
 
-- **Sub-header.** `.subagents-view-head` names the worker on surface above the scroll region, so
+- **Thread.** The same §chat/transcript rows, capped at the transcript column (`--measure` + `--space-9`) and
+  centred, 16px side padding. Auto-follow and Jump to Latest behave exactly as §chat.transcript/live-watch.
+  `.subagents-jump` is `.jump-latest` held inside the view's width.
+- **Its sub-header and the transcript's last fact** — the name, id, modes chip, the plan chip
+  when it started with a plan, status chip and the meta line with the context readout:
+  §app.subagents-pane/transcript-head.
+- **Every other state of the view** — banners, the empty states, a gone file, a lost connection:
+  §app.subagents-pane/transcript-states.
+
+## §app.subagents-pane/transcript-head — The view head
+
+`.subagents-view-head` names the worker on surface above the scroll region, so
   it never scrolls away (sticky by construction, not by `position: sticky`). The title is body
   semibold, with **the worker id** right beside it, quieter (`.subagents-view-wid`: mono, caption
   size, muted ink); the title truncates (two lines at most) before the id or the chips go anywhere
   odd. Then **the modes it was given** at its start as a quiet `chip chip-count`, right before
   the status chip (§chat.mode-menu/workers: the names, comma-joined, e.g. `spec`; `title` "The
   modes this worker was given when it started."; a worker given none, or recorded by an older
-  pi-config, shows no chip), then the same status chip as the row (then its team and badge chips,
+  pi-config, shows no chip). A worker whose chat handed it a plan shows a quiet `chip chip-count`
+  beside them, `plan {id}`, its `title` naming the plan ("The plan this chat handed it when it
+  started: "{title}" ({id})."); a worker given none, or recorded by an older pi-config, shows
+  nothing (§chat.alignment/worker-handoff). Then the same status chip as the row (then its team and badge chips,
   when it has them), then a meta line of four short facts, so it holds one row at a normal pane
   width: **the model** leads, bare and in mono, the only fact that clips
   (`.meta-line-shrink`); its `title` carries the route that serves it and the full id
@@ -907,7 +946,7 @@ That reading is for the sessions a chat's Lookbook names, and changes nothing th
   The head repeats the row on purpose: in list/detail, the list
   isn't on screen. There, the back button leads the head, and title, chips and meta sit beside
   it in `.subagents-view-id`.
-- **Context readout.** Last in the meta line, after the tokens, the meta line carries the worker's
+- **Context readoutContext readout.** Last in the meta line, after the tokens, the meta line carries the worker's
   context fill (§app.subagents-pane/context-fill) in **compact form**, so the meta line spends as
   little width as it can: the worker row's ring (§chat.context-window/sidebar-ring, the
   same component, steps and hues) followed by the percent ("6%", hued at the same steps), with
@@ -920,10 +959,10 @@ That reading is for the sessions a chat's Lookbook names, and changes nothing th
   steps don't apply, and it never disappears on a phone. Where even the short line doesn't fit,
   the meta line wraps to a second line rather than clip the facts at its end, and because each dot belongs to the fact it introduces, a wrapped line begins with that
   fact's own `·` rather than leaving a dot stranded at the end of the line above.
-- **Thread.** The same §chat/transcript rows, capped at the transcript column (`--measure` + `--space-9`) and
-  centred, 16px side padding. Auto-follow and Jump to Latest behave exactly as §chat.transcript/live-watch.
-  `.subagents-jump` is `.jump-latest` held inside the view's width.
-- **Banners** go in `.subagents-banner`, sticky at the top of the scroll region, taking no space
+
+## §app.subagents-pane/transcript-states — What the view shows instead
+
+Banners go in `.subagents-banner`, sticky at the top of the scroll region, taking no space
   when empty, like `.transcript-banner`.
 
 | State | Renders in `.subagents-view` |
@@ -931,7 +970,7 @@ That reading is for the sessions a chat's Lookbook names, and changes nothing th
 | No workers (the list is empty) | `.empty.subagents-empty`, no view head: **0 subagents in this session.** Workers it starts show up here while they run. The list is empty, not hidden |
 | Workers, none selected | `.empty.subagents-empty`: **{n} subagents, {w} working.** Pick one to read its transcript. |
 | Workers list couldn't be fetched | `.banner-warn`: **Couldn't load this session's subagents.** {message} Your workers keep running. We'll retry on our own. Whatever is shown stays |
-| Selected, file empty (just started) | View head, then `.empty.subagents-empty`: **0 entries in {name}'s session so far.** Entries show up here as it writes them. |
+| Selected, file empty (just started) | View head, then `.empty.subagents-empty`: **0 entries in {name}'s session so far.** Entries show up here as it writes them. · a team member with no instruction yet: the same title, and the body says it waits for its coordinator's brief (§app.team-briefing/switch) |
 | Loading (after 300ms) | View head, then §chat/transcript's loading skeletons in the thread. `aria-busy="true"` on the section |
 | Selected, no session yet (older native Claude Code worker) | View head, then `.empty.subagents-empty`: **Its transcript isn't available in Sova.** `{name}` is starting — no Claude session yet. Latest: {preview, mono}. (Pi worker from an older pi-config: …runs on a pi that doesn't publish its session file yet.) |
 | File gone, first load | View head, then `.empty.subagents-empty`: **Couldn't find this worker's transcript.** `{path}` is gone (an older native claude-code worker reads `Claude session {id}`). Nothing else changed. |

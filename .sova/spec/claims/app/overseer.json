@@ -1270,6 +1270,37 @@
       "source": "pi-session:01a16fb6-1014-7539-b91a-750b94daff7d#6f6f4e53"
     }
   },
+  "§app.overseer/read-paging": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "code": [
+      "server/session-guards.ts",
+      "server/overseer-tools.ts",
+      "server/overseer.ts",
+      "shared/mesh-links.ts",
+      "server/mesh/links-routes.ts",
+      "server/session-powers.ts",
+      "server/session-profile-routes.ts",
+      "server/project-overseer-tools.ts",
+      "server/session-guards.test.ts",
+      "server/overseer-read-archived.test.ts",
+      "server/overseer-link-tools.test.ts",
+      "server/mesh/links.test.ts",
+      "server/overseer-tools.test.ts",
+      "server/project-overseer.ts",
+      "server/overseer-redact.test.ts"
+    ],
+    "requires": [
+      "§app.overseer/tools",
+      "§mesh.links/by-id"
+    ],
+    "evidence": "verified",
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T10:12Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
+    }
+  },
   "§app.overseer/roundup": {
     "kind": "behavior",
     "authority": "accepted",
@@ -1601,7 +1632,9 @@
       "server/overseer-profiles.ts",
       "server/session-profiles-runtime.test.ts",
       "server/default-start.ts",
-      "server/share/tunnel/account-token.test.ts"
+      "server/share/tunnel/account-token.test.ts",
+      "server/sessions-index.ts",
+      "server/scratch-delete.test.ts"
     ],
     "requires": [
       "§app.overseer/caps",
@@ -1612,9 +1645,9 @@
       "§chat.create-mode/per-chat-only"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "by": "user",
+      "at": "2026-12-11T10:59Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
     }
   },
   "§app.overseer/transcript-window": {

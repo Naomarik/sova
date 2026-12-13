@@ -131,9 +131,11 @@ export function startsOfRow(row: { session?: Pick<Profile, "mode" | "minorModes"
  * Whether Update {name} is offered (§chat.subagent-profiles/menu): for one of yours or a built-in
  * one (whose first save makes it yours), never a project's file, while saving would change what a
  * new chat on it starts with: its mode, its add-on modes (only those a profile can hold: memory and
- * project modes never count), its model or effort. Unknown on either side is no difference.
+ * project modes never count), its model or effort. Unknown on either side is no difference. Never in a scratch session,
+ * which starts without Delegate, align and spec whatever its profile holds (§app.session-list/scratch).
  */
-export function updateOffered(row: Pick<SwitchRow, "kind" | "group" | "unusable"> | null | undefined, s: { starts: Partial<ChatStarts> | null | undefined; chat: UpdateSides["chat"] }): boolean {
+export function updateOffered(row: Pick<SwitchRow, "kind" | "group" | "unusable"> | null | undefined, s: { starts: Partial<ChatStarts> | null | undefined; chat: UpdateSides["chat"]; scratch?: boolean }): boolean {
+  if (s.scratch) return false;
   if (!row || (row.group !== "yours" && row.group !== "builtin") || row.kind === "off" || row.unusable) return false;
   const p = s.starts;
   if (!p) return false;

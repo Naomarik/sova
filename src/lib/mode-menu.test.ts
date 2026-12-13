@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { APPROVAL_FOOT, approvalLead, CHOOSE_DEFAULT_NOTE, type FootFacts, barePrograms, bareProgramsNote, commandLine, createLimits, filterProfiles, FOOT_NOTE, footNote, nextProjectModes, projectGroupLabel, projectRowState, isDefaultMode, modeSummary, noProfileMatch, savableMode } from "./mode-menu";
+import { APPROVAL_FOOT, approvalLead, CHOOSE_DEFAULT_NOTE, type FootFacts, barePrograms, bareProgramsNote, commandLine, createLimits, filterProfiles, FOOT_NOTE, footNote, nextProjectModes, projectGroupLabel, SCRATCH_FOOT_NOTE, projectRowState, isDefaultMode, modeSummary, noProfileMatch, savableMode } from "./mode-menu";
 
 const def = (mode: string, minorModes: string[], strict = false) => ({ mode, minorModes, strict });
 
@@ -164,6 +164,25 @@ test("the foot says what new chats really start with: after a press, off the def
   // In Create a press's confirmation still wins; before one, Create's own sentence.
   assert.equal(footNote({ ...chat, mode: "create", saveMode: "delegate" }, "Claude", facts({ differs: true })), "Create is chosen in each chat, so no profile starts in it. Update Claude saves delegate · align · spec.");
   assert.equal(footNote({ ...chat, mode: "create", saveMode: "delegate" }, null, facts({ saved: "Claude" })), "Saved. New chats start in delegate · align · spec.");
+});
+
+test("a scratch session's foot says what scratch sessions start without, in place of what new chats start with", () => {
+  assert.equal(SCRATCH_FOOT_NOTE, "Scratch sessions start without Delegate, align and spec.");
+  const n = { name: "Claude", mode: "delegate", minorModes: ["align", "spec"] };
+  const facts = (over: Partial<FootFacts> = {}): FootFacts => ({ newChats: n, onDefault: true, differs: false, saved: null, scratch: true, ...over });
+  const chat = { mode: "normal", minorModes: ["vis"], strict: false };
+  assert.equal(footNote(chat, null, facts()), SCRATCH_FOOT_NOTE);
+  assert.equal(footNote(chat, null, facts({ onDefault: false })), SCRATCH_FOOT_NOTE, "never sends you to choose the default");
+  assert.equal(footNote(chat, null, facts({ newChats: null })), SCRATCH_FOOT_NOTE, "an older server's listing too");
+  assert.equal(footNote({ ...chat, mode: "create" }, null, facts()), SCRATCH_FOOT_NOTE, "in Create too");
+  assert.equal(footNote(chat, null, facts({ scratch: false })), "A switch here is this chat's own. New chats start from Claude.", "an ordinary chat as before");
+});
+
+test("the menu hands its scratch fact to both the Update offer and the foot; the chat view gives it from the summary", () => {
+  const menu = readFileSync(new URL("../components/ModeMenu.tsx", import.meta.url), "utf8");
+  assert.equal(menu.match(/scratch: !!props\.control\.scratch\?\.\(\)/g)?.length, 2, "updateOffered's and footNote's");
+  const view = readFileSync(new URL("../components/ChatView.tsx", import.meta.url), "utf8");
+  assert.match(view, /scratch: \(\) => !!props\.summary\?\.\(\)\?\.scratch/);
 });
 
 test("what a chat that can do less can't do in Create: nothing when it can do everything", () => {

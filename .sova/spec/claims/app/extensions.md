@@ -6,7 +6,7 @@ any of a built UI (a folder with an `index.html`), a program that runs on this m
 adds to Sova's screens and chats. Sova shows it as a card on the landing page and as a page at
 `#/ext/<id>`, serves its UI and forwards its API and sockets from Sova's own
 origin, and knows nothing about what it does. The host is generic: no extension is named, special
-cased or shipped by Sova. The interface is `ext-contract-v1.21`; any change to it is a version bump
+cased or shipped by Sova. The interface is `ext-contract-v1.23`; any change to it is a version bump
 agreed with the extensions built on it. v1.15 added what an extension offers (§app.extensions/offers)
 and what it adds under replies (§app.commands/reply-slot). v1.16 added each backend's own key
 (§app.extensions/backend-key), a command's `menu` key (§app.extensions/session-menu), and the `row`
@@ -26,6 +26,10 @@ v1.21 added the extension that reads your chats (§app.extensions/reads-chats), 
 (§app.extensions/chat-usage), the `chat` field and the `chat.*` events (§app.events/names) and the socket
 that hears only what Sova raises (§app.events/idle), additions only: an extension that declares none of
 them sees no change but the `chat` field on its events.
+v1.22 added the `list` place (an extension's people on the session list) and its `records` key, which
+has Sova record who started each chat and typed each message only for an extension that asks. v1.23 added a tab of its own in New Session and the
+messages it and the extension's page use to start a session (§app.extensions/new-session-tab), additions
+only: an extension that declares none of it sees no change.
 
 An extension is a guest with a name badge. It can hear what happens, show things, ask the user with a
 card and say things to a chat, always under its own name. It can never be the user.
@@ -160,8 +164,9 @@ that said they add to it.
   declared them validly (§app.commands/extension-commands). `params` and `description` stay the
   command line's and the Overseer's.
 - **`offers.screens`**: the places it adds to, from its `screens` list: only names Sova knows
-  (today `reply`, §app.commands/reply-place; `row`, §app.extensions/row-chips; and `card`,
-  §app.extensions/card-status), each once, the first 16 names read. An unknown name is
+  (today `reply`, §app.commands/reply-place; `row`, §app.extensions/row-chips; `card`,
+  §app.extensions/card-status; `list`, an extension's people on the session list; and `new-session`,
+  §app.extensions/new-session-tab), each once, the first 16 names read. An unknown name is
   left out, so a newer extension works on an older Sova.
 - **`offers.cards`** and **`offers.drawings`**: its valid card types and drawing kinds
   (§app.extensions/views), each as its checked declaration, by its namespaced name.
@@ -222,7 +227,10 @@ is a main-pane page like a session (`data-view="session"`), with the back link.
   For an extension that adds to session rows, the head also has `Hide on Session Rows` (or `Show
   on Session Rows`) before the icon buttons, and its meta line says when Sova has muted it there
   (§app.extensions/row-chips). One that adds a home card status line has `Hide on Home Card` (or
-  `Show on Home Card`) the same way (§app.extensions/card-status).
+  `Show on Home Card`) the same way (§app.extensions/card-status). One that adds a tab to New Session
+  has `Hide in New Session` (or `Show in New Session`), and while Sova has muted it there the meta line
+  adds "Hidden in New Session until you reload: what it sent broke Sova's rules for it."
+  (§app.extensions/new-session-tab).
 - **Under it, the iframe**: `src="/ext/<id>/"`, `title` = the extension's title, filling the rest of
   the pane. It is **not sandboxed**. The extension needs Sova's origin to mirror the theme and call
   Sova's API (§app.extensions/trust). An extension that is down still loads its UI; its own API
@@ -262,6 +270,10 @@ is a main-pane page like a session (`data-view="session"`), with the back link.
   the list, and the composer takes the focus. Setting `parent.location.hash` to `#/s/<path>`
   still opens a session the list already has. For a brand-new one it shows "Couldn't find this
   session", and that is why the message exists.
+- **New Session from the page** (v1.23). The page also takes `sova:open-new-session`,
+  `sova:start-session` and `sova:start-session-ack`, under the same origin and source check
+  (§app.extensions/new-session-tab). While a session it started is opening, the meta line says
+  "Opening the new session…".
 
 ## §app.extensions/cards — Landing-page cards
 
@@ -295,7 +307,8 @@ HTTP 2xx, draws nothing and counts as a miss.
 
 ## §app.extensions/trust — What an extension can do
 
-An extension's UI runs on Sova's origin, unsandboxed. It can read Sova's `localStorage` and call
+An extension's UI runs on Sova's origin, unsandboxed, on its page and in its New Session tab, which
+shows the same page (§app.extensions/new-session-tab). It can read Sova's `localStorage` and call
 every Sova API, including adding other extensions: Sova's refusal of a request it can tell comes from an
 extension's page stops accidents, not a hostile page (§app.extensions/loader). For example, it can create a
 session with `POST /api/sessions`. That is acceptable
@@ -687,6 +700,69 @@ is on an older host, and it maximizes inside its own iframe instead.
   button, a shortcut) is how the user leaves.
 - **Browser fullscreen** is the extension's choice: the iframe carries `allow="fullscreen"` and
   `allowfullscreen`, so it may call `requestFullscreen` itself.
+
+## §app.extensions/new-session-tab — A tab in New Session
+
+An extension adds a tab to New Session (§app.new-session-dialog/extension-tab) by naming `new-session` in
+its `screens` (v1.23). Each time the dialog opens, Sova asks every running extension whose offers name it,
+`GET /ext/<id>/api/screens/new-session`, and reads the answer as data:
+`{"tab": {"label": "Office Box", "icon": "building", "host": "office", "route": "new-session"}}`, or
+`{}` for no tab this time.
+
+- **The answer.** `label` is plain text of 1 to 24 characters (the card line's alphabet, and `…`); `icon`, when
+  present, a name from Sova's icons (`[a-z0-9-]+`; one Sova doesn't have draws the extension's own icon, else `sliders`),
+  else the extension's own icon; `host`, when present and not null, a linked computer's id; `route`, when
+  present, its own route in the page's alphabet (`[A-Za-z0-9._~:%/-]*`, without `#/`). An answer that
+  breaks any of these, is past 16 KiB, isn't HTTP 2xx or comes after 2 s gives no tab, warned once in the
+  console. Never more than one tab per extension.
+- **Off and mute.** The extension's page has `Hide in New Session`, which becomes `Show in New Session`
+  while hidden (§app.extensions/page), kept in this browser; while it is hidden Sova asks it nothing and
+  draws no tab. Three missed answers in a row (wrong, failed or late) mute it in New Session until the
+  page reloads, and its page then says so. An extension that doesn't name `new-session` is never asked.
+- **What the tab says to Sova** (`postMessage` to its parent; Sova takes a message only from Sova's own
+  origin and that tab's frame, ignores an unknown type and warns once about a bad one):
+  - `{type: "sova:size", height}` sets its height in px; one sent while another tab is shown is ignored,
+    so a page reports its height again when shown (a `ResizeObserver` does);
+  - `{type: "sova:primary", label?, enabled?, busy?}` sets the dialog's main button: a plain label of at
+    most 24 characters, enabled, busy;
+  - `{type: "sova:start-session", host?, cwd}` or `{type: "sova:start-session", host?, target, remoteCwd}`,
+    with an optional `id` of at most 64 characters, asks Sova to create the session and open it. Exactly
+    one of `cwd` or `target` with `remoteCwd`; `cwd` and `remoteCwd` absolute paths of at most 4096
+    characters with no control characters; `target` a target's name of at most 128 characters; `host` a
+    linked computer's id (this computer's own id counts as this computer) or null for this one, and
+    absent for the tab's own host (the one its answer names, even while the tab is hidden and the dialog
+    shows another Host), else the dialog's Host. Sova creates it there as New Session does; nothing but
+    the place is ever sent;
+  - `{type: "sova:start-session-ack", id?}`, after a successful result, with that request's `id` (none
+    when it had none): Sova opens the session now instead of waiting longer. An acknowledgement from
+    another frame, or with another `id`, counts for nothing.
+- **What Sova says to the tab:** `{type: "sova:new-session-context", contract: 23, extension, host,
+  hostLabel}` when its frame loads and whenever the Host changes, where `host` is the host the tab works
+  on (its own, for a tab that names one; else the dialog's Host); `{type: "sova:primary-pressed"}` when
+  the main button is pressed while it is enabled and not busy; and `{type: "sova:start-session-result",
+  ok: true, path, host}` or `{ok: false, error}`, with the request's `id` when it had one, for each
+  start, a refused one included. Sova posts only to Sova's own origin, never `*`.
+- **Opening waits for the acknowledgement.** After an ok result Sova waits, at most 2 s, for
+  `sova:start-session-ack` before it closes the dialog and opens the session, so the result reaches a
+  page that is about to be removed: on ok, do what you need (a call to your own backend, say), then
+  acknowledge. With no acknowledgement Sova opens it at 2 s all the same.
+- **One start at a time.** One start runs at a time in the whole page, Sova's own (New Session's
+  buttons and every scratch start) included; a start asked meanwhile answers
+  `{ok: false, error: "busy"}`.
+- **Esc.** Esc pressed inside the tab's page closes the dialog, as anywhere in it, unless the page
+  handles the key itself (`preventDefault`).
+- **From its own page.** The extension's page (§app.extensions/page) may post `{type:
+  "sova:open-new-session", tab: true}`, which opens New Session on its tab (or as usual when it offers
+  none this time; without `tab: true`, as usual), and the same `sova:start-session`, where an absent
+  `host` is this computer. Sova answers the page with `sova:start-session-result` too, waits for its
+  `sova:start-session-ack` the same way, at most 2 s, saying "Opening the new session…" in the page's
+  head meanwhile (`role="status"`), and then leaves the page for the new session. A start that ends
+  after the person left the page posts nothing and opens nothing.
+- **Knowing it is there.** `GET /api/commands` gives `server.extensionContract` (§app.served-commands/route):
+  23 or more means all of the above. An older Sova never asks and ignores these messages.
+- **No new power.** The tab runs the extension's own page code with its page's trust
+  (§app.extensions/trust): everything it asks Sova here it could already do through Sova's API. The
+  review in Settings → Extensions names the place (§app.settings-dialog/extensions).
 
 ## §app.extensions/row-chips — Chips on a session row
 

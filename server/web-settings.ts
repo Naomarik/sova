@@ -1,13 +1,20 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { readTeamBriefing, writeTeamBriefing } from "../pi-config/extensions/subagents/briefing.ts";
 import { seedReviewer } from "../pi-config/extensions/subagents/subagent-profiles.ts";
+import { alignWorkerCardOn, writeAlignWorkerCard } from "../pi-config/extensions/mode/align-worker-card.ts";
 import { agentRoot, stateRoot } from "./state-root";
-import type { AlignmentWebSettings, ExperimentalSettings, StorageWebSettings, WebSettings } from "../shared/protocol";
+import type { AlignmentWebSettings, BriefingMode, ExperimentalSettings, StorageWebSettings, TeamBriefingInfo, WebSettings } from "../shared/protocol";
 
 /**
  * Sova's own settings — the ones that belong to the webapp rather than to pi or to an
  * extension's shared file. Today that is Settings → Alignment's Adversarial review switch
- * (`alignment.review`, §chat.alignment-review/flag) and Settings → Experimental's switches: Antigravity (Google), `experimental.antigravity`, off unless stored `true`.
+ * (`alignment.review`, §chat.alignment-review/flag) and Settings → Experimental's switches: Antigravity (Google),
+ * `experimental.antigravity`, off unless stored `true`, and Hand a chat's plan to its workers (off unless its own
+ * file says on, §chat.alignment/worker-handoff). Settings → Experimental's Team briefing switch and mode
+ * (§app/team-briefing) travel on this same wire but are stored in their own file (`team-briefing.json`, at the
+ * agent dir root), because the subagents extension reads them; this module reads that file for the screen and
+ * writes it through its writer.
  * Adversarial review used to be Experimental's `adversarialReview`: a file
  * that has no `alignment.review` reads that value instead, and the first write stores it as
  * `alignment.review` (the old key is left as it was, never read again). The Claude Code provider used
@@ -24,22 +31,43 @@ import type { AlignmentWebSettings, ExperimentalSettings, StorageWebSettings, We
 const FILE = join(stateRoot(), "settings.json");
 
 
-type ExperimentalKey = keyof ExperimentalSettings;
+/**
+ * The Experimental switches stored here, each a boolean, off unless stored `true`: Antigravity (Google). A new switch is
+ * one key here and in ExperimentalSettings (shared/protocol.ts); reading, validating and the merge-write all follow this
+ * list. Any other key in this file or in a request is ignored. Team briefing is deliberately not one: its on/off and its
+ * mode are one file of their own at the agent dir root (`team-briefing.json`, pi-config/extensions/subagents/briefing.ts),
+ * which the subagents extension reads at use and this file only points at (below, §app/team-briefing).
+ */
+type ExperimentalFlag = keyof ExperimentalSettings;
+const EXPERIMENTAL_FLAGS: readonly ExperimentalFlag[] = ["antigravity"];
 
 /**
- * The experimental switches Sova knows, each a boolean, off unless stored `true`: Antigravity (Google). A new
- * switch is one key here and in ExperimentalSettings (shared/protocol.ts); reading, validating and the
- * merge-write all follow this list. Any other key in the file or in a request is ignored.
+ * The switch stored in a file of its own rather than in this one (§chat.alignment/worker-handoff): its value is
+ * `<agent dir>/align-worker-card.json`, where Sova's mode engine reads it at every worker start, so GET carries it
+ * as a normal Experimental setting and PUT writes that file (pi-config/extensions/mode/align-worker-card.ts).
  */
-const EXPERIMENTAL_KEYS: readonly ExperimentalKey[] = ["antigravity"];
+const ALIGN_WORKER_CARD_KEY = "alignWorkerCard" as const;
+
+/** Every Experimental switch as the page reads them: this file's, then the one stored in its own file. */
+const experimentalNow = (stored: Record<string, unknown>): ExperimentalSettings => ({ ...knownSwitches(stored), [ALIGN_WORKER_CARD_KEY]: alignWorkerCardOn(agentRoot()) });
 
 const isObject = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === "object" && !Array.isArray(v);
 
-/** The known switches out of a stored or requested `experimental` object: `true` is on, anything else off. */
+/** The known switches out of a stored `experimental` object: `true` is on, anything else off. */
 function knownSwitches(experimental: Record<string, unknown>): ExperimentalSettings {
   const out: Record<string, boolean> = {};
-  for (const key of EXPERIMENTAL_KEYS) out[key] = experimental[key] === true;
+  for (const key of EXPERIMENTAL_FLAGS) out[key] = experimental[key] === true;
   return out as unknown as ExperimentalSettings;
+}
+
+/**
+ * Settings → Experimental's Team briefing switch and mode as the extension stores them (§app/team-briefing): its own file
+ * at the agent dir root, read here for the screen, never mirrored into this one. A missing or foreign-shaped file reads as
+ * off, all at once; one that exists and can't be read says why, and a save is refused with it.
+ */
+function storedTeamBriefing(agentDir: string = agentRoot()): TeamBriefingInfo {
+  const read = readTeamBriefing(agentDir);
+  return { on: read.value.on, mode: read.value.mode, file: read.file, ...(read.state === "malformed" ? { error: (read.errors ?? []).join("; ") } : {}) };
 }
 
 /**
@@ -63,7 +91,7 @@ function storedStorage(data: Record<string, unknown>): StorageWebSettings {
 }
 
 /** The defaults (every experimental switch off, storage on): what a missing, unreadable or foreign-shaped file reads as. */
-const defaults = (): WebSettings => ({ experimental: knownSwitches({}), alignment: { review: false }, storage: storedStorage({}) });
+const defaults = (): WebSettings => ({ experimental: experimentalNow({}), alignment: { review: false }, storage: storedStorage({}), teamBriefing: storedTeamBriefing() });
 
 /**
  * Read the stored settings, tolerantly: anything unexpected reads as the defaults rather than
@@ -73,26 +101,34 @@ export function readWebSettings(): WebSettings {
   try {
     const data = JSON.parse(readFileSync(FILE, "utf8")) as unknown;
     if (!isObject(data) || data.version !== 1) return defaults();
-    return { experimental: knownSwitches(isObject(data.experimental) ? data.experimental : {}), alignment: { review: storedReview(data) }, storage: storedStorage(data) };
+    return { experimental: experimentalNow(isObject(data.experimental) ? data.experimental : {}), alignment: { review: storedReview(data) }, storage: storedStorage(data), teamBriefing: storedTeamBriefing() };
   } catch {
     return defaults(); // missing or corrupt: the defaults
   }
 }
 
 /**
- * Validate and persist. The body is `{ experimental?: {...}, alignment?: { review? } }`: each part,
- * when present, must be an object, and a known key a boolean; an unknown key (an old
- * `claudeCodeProvider` or `adversarialReview`, a newer build's switch) is ignored, and `{}` writes
- * nothing new. Writes are re-read + merge (like web-sessions.ts): the file on disk is the source of
- * truth, and only the known keys this request carries are replaced, so a setting another server
- * instance added survives. Atomic via tmp + rename.
+ * Validate and persist. The body is `{ experimental?: {...}, alignment?: { review? }, storage?: {...}, teamBriefing?: {on, mode} }`:
+ * each part, when present, must be an object, a known switch a boolean and the mode one of its two words; an
+ * unknown key (an old `claudeCodeProvider` or `adversarialReview`, a newer build's switch) is ignored, and `{}`
+ * writes nothing new. Writes are re-read + merge (like web-sessions.ts): the file on disk is the source of
+ * truth, and only the known keys this request carries are replaced, so a setting another server instance added
+ * survives. Atomic via tmp + rename.
+ *
+ * Two parts are not this file. `experimental.alignWorkerCard` lives in `<agent dir>/align-worker-card.json`
+ * (pi-config/extensions/mode/align-worker-card.ts) and is written after this file: a file that refuses it (the
+ * user's, malformed) leaves this save's other switches written, and the answer says so with `partial`. Its
+ * refusal never costs the other Experimental switch its save. `teamBriefing` goes to the extension's own file at
+ * the agent dir root, whole, through its writer (§app/team-briefing/switch) before this file — a refusal there is
+ * this PUT's refusal, and this file is left as it was.
  */
-export function writeWebSettings(raw: unknown): WebSettings | { error: string } {
-  const bad = { error: "Expected { experimental?: { <switch>: boolean }, alignment?: { review?: boolean }, storage?: { chatHomes?: boolean, autoCompress?: boolean } }" };
+export function writeWebSettings(raw: unknown): WebSettings | { error: string; partial?: true } {
+  const bad = { error: "Expected { experimental?: { <switch>: boolean }, alignment?: { review?: boolean }, storage?: { chatHomes?: boolean, autoCompress?: boolean }, teamBriefing?: { on?: boolean, mode?: \"all\" | \"one\" } }" };
   if (!isObject(raw)) return bad;
   if (raw.experimental !== undefined && !isObject(raw.experimental)) return bad;
   if (raw.alignment !== undefined && !isObject(raw.alignment)) return bad;
   if (raw.storage !== undefined && !isObject(raw.storage)) return bad;
+  if (raw.teamBriefing !== undefined && !isObject(raw.teamBriefing)) return bad;
   const requestedStorage = isObject(raw.storage) ? raw.storage : {};
   const storageChanges: Record<string, boolean> = {};
   for (const key of STORAGE_KEYS) {
@@ -102,12 +138,26 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string } 
     storageChanges[key] = value;
   }
   const requested = isObject(raw.experimental) ? raw.experimental : {};
-  const changes: Record<string, boolean> = {};
-  for (const key of EXPERIMENTAL_KEYS) {
+  const changes: Record<string, unknown> = {};
+  for (const key of EXPERIMENTAL_FLAGS) {
     if (!(key in requested)) continue;
     const value = requested[key];
     if (typeof value !== "boolean") return { error: `Expected experimental.${key} to be a boolean` };
     changes[key] = value;
+  }
+  // Hand a chat's plan to its workers lives in its own file. Its value is validated here, with every other key,
+  // before anything is written; the file itself is written last, so a file it refuses cannot cost this save's
+  // other switches theirs.
+  const alignWorkerCard = requested[ALIGN_WORKER_CARD_KEY];
+  if (alignWorkerCard !== undefined && typeof alignWorkerCard !== "boolean") return { error: "Expected experimental.alignWorkerCard to be a boolean" };
+  const requestedBriefing = isObject(raw.teamBriefing) ? raw.teamBriefing : null;
+  let briefing: { on: boolean; mode: BriefingMode; file: string } | null = null;
+  if (requestedBriefing) {
+    const now = storedTeamBriefing();
+    if (now.error) return { error: `The team briefing setting can't be saved: ${now.error}` };
+    if (requestedBriefing.on !== undefined && typeof requestedBriefing.on !== "boolean") return { error: "Expected teamBriefing.on to be a boolean" };
+    if (requestedBriefing.mode !== undefined && requestedBriefing.mode !== "all" && requestedBriefing.mode !== "one") return { error: 'Expected teamBriefing.mode to be "all" or "one"' };
+    briefing = { on: requestedBriefing.on ?? now.on, mode: (requestedBriefing.mode as BriefingMode | undefined) ?? now.mode, file: now.file };
   }
   const requestedAlignment = isObject(raw.alignment) ? raw.alignment : {};
   if (requestedAlignment.review !== undefined && typeof requestedAlignment.review !== "boolean") return { error: "Expected alignment.review to be a boolean" };
@@ -139,12 +189,21 @@ export function writeWebSettings(raw: unknown): WebSettings | { error: string } 
     }
   }
   const storage = { ...(isObject(stored.storage) ? stored.storage : {}), ...storageChanges };
+  // Team briefing first: its file refuses a save over one it cannot read, and then nothing of this request is written.
+  if (briefing) {
+    const refused = writeTeamBriefing(agentRoot(), { on: briefing.on, mode: briefing.mode });
+    if (refused) return { error: `The team briefing setting can't be saved: ${refused.error}` };
+  }
   const next = { ...stored, version: 1, experimental, alignment, storage, ...(Object.keys(seeded).length > 0 ? { seeded } : {}) };
   mkdirSync(dirname(FILE), { recursive: true });
   const tmp = `${FILE}.${process.pid}.tmp`;
   writeFileSync(tmp, `${JSON.stringify(next, null, "\t")}\n`);
   renameSync(tmp, FILE);
-  return { experimental: knownSwitches(experimental), alignment: { review: alignment.review }, storage: storedStorage({ storage }) };
+  if (typeof alignWorkerCard === "boolean") {
+    const refusal = writeAlignWorkerCard(agentRoot(), alignWorkerCard);
+    if (refusal) return { error: `${refusal.error} The rest of this save was written.`, partial: true };
+  }
+  return { experimental: experimentalNow(experimental), alignment: { review: alignment.review }, storage: storedStorage({ storage }), teamBriefing: briefing ? { on: briefing.on, mode: briefing.mode, file: briefing.file } : storedTeamBriefing() };
 }
 
 /** The review switch as saved now, for a chat's first start (chat-manager.ts sessionFlags). */

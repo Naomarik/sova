@@ -88,6 +88,13 @@ list, or an extension, by default, without anyone re-implementing it. Spec: `§a
   owner mark on a row, any host's, and the person menu in the pane's foot beside the host menu).
   App runs the one lane and hands it down through `ListPlaceContext` (the transcript reads its
   callers). With no extension naming `list`: no request, no timer, no node, and today's URLs.
+- The New Session place, `new-session`, a tab after Sova's own in New Session (`§app.extensions/new-session-tab`,
+  contract v1.23): `src/lib/ns-ext-tab.ts` (the answer's validator, asking each such extension once per
+  opening, the frame's messages, the blocked-host rule), `src/lib/start-session.ts` (the start request,
+  its run and the page's one guard; `start-session-sova.ts` binds it to `createSession`), the tab model in
+  `src/lib/new-session.ts` (`tabsForHost`/`whereForHost` with extension tabs), and
+  `src/components/NewSessionDialog.tsx` (the frames, the held Host, the main button). Sova's own tabs are
+  its built-ins and stand first; with no extension naming the place: no request and today's strip.
 - Menu places: a menu Sova's own items and extensions both add to. Today there is one, `session`,
   the Agents board row's ⋯ menu: `src/lib/menu-place.ts` (built-ins, which commands are entries
   (`"menu": "session"` on a manifest command, `MENU_PLACES` in `shared/extension-offers.ts`), the
@@ -110,7 +117,7 @@ list, or an extension, by default, without anyone re-implementing it. Spec: `§a
 | Ids are append-only; core ids never start with `ext.` | `shared/commands-catalog.test.ts` against `shared/commands-ids.json` |
 | A retired id stays listed and no live entry ever uses it again | `shared/commands-retired.test.ts` |
 | An extension's actions are only ever `ext.<id>.<name>`, run through the existing proxy (which strips the token) | `shared/commands-ext.test.ts`, `server/sova-cli.integration.test.ts` |
-| Extension content on Sova's screens is data Sova draws, or a walled-off frame (`sandbox=""`, its own CSP, no pointer or focus), never markup in the page | `src/lib/reply-slot.test.ts`, `src/lib/reply-place-rule.test.ts` |
+| Extension content on Sova's screens is data Sova draws, or a walled-off frame (`sandbox=""`, its own CSP, no pointer or focus), never markup in the page; the one exception is the extension's own page (unsandboxed, the trust the user approved), at `#/ext/<id>` and as its New Session tab, whose frame loads only `/ext/<id>/` and whose messages are taken only from its own frame on Sova's origin | `src/lib/reply-slot.test.ts`, `src/lib/reply-place-rule.test.ts`, `src/lib/ns-ext-tab.test.ts`, `src/lib/ns-ext-tab-rule.test.ts` |
 | Sova's own features use the same places as extensions: a place draws its built-ins first, then what extensions add, through one component; no second strip beside it | `src/lib/reply-place-rule.test.ts`, `src/lib/reply-place.browser.test.ts` |
 | The session ⋯ menu draws Sova's items exactly as before (snapshot), its built-ins through the place, then extension rows through `MenuAdded` only; a down backend or a session on another host shows none | `src/lib/session-row-menu.test.ts`, `src/lib/menu-place-rule.test.ts`, `src/lib/menu-place.test.ts` |
 | A command's `menu` key is validated on the server; a bad value drops the menu entry, never the command | `server/extension-offers-menu.test.ts` |

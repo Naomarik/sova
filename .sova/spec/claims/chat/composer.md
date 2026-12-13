@@ -415,7 +415,7 @@ one of the rows below: a notice takes the composer's place, Stop included
 | New chat whose setup card has a flip made here whose save hasn't settled (before its first message; §chat.context-approval/at-once) | enabled (typing and the draft kept) | Send `aria-disabled` until the server has answered every such save and a read of the card started after the answer has come back, or the save fails or times out (then its items go back as they were); a New item never holds it (§chat.context-approval/held-send) | `clock` — "Saving…" |
 | Model switch pending (§chat/model-menu) | enabled | Send `aria-disabled` until `{type:"model"}` or an error | `clock` — "Switching model…" |
 | A chat on an Antigravity model on this computer while Settings → Experimental's Antigravity (Google) switch is off (§app.antigravity-provider/switch) | enabled | Send `aria-disabled`; the model picker stays usable | `attention` — "Antigravity is off. Turn it on in Settings → Experimental, or pick another model for this chat.", once the chat has messages "Antigravity is off. Turn it on in Settings → Experimental to send in this chat, or start a new chat on another model." |
-| Session is archived (§chat.transcript/instant-open, "An archived chat"; no socket is held) | enabled (typing and the draft kept) | `Unarchive` in place of Send; the model, mode, sandbox and login controls wait | `archive` — "This session is archived. Unarchive it to send." |
+| Session is archived (§chat.transcript/instant-open, "An archived chat"; no socket is held) | not shown: a bar with the reason and one primary `Unarchive` (undo icon) takes its place; no message box, attachments or controls (the draft is kept and comes back on Unarchive) | only `Unarchive` | `archive` — "This session is archived. Unarchive it to send." |
 | Server `error` with `code:"busy"` (the session reopens read only) | `disabled` | Send hidden | `attention` — "Read only while this session is open in the TUI." |
 
 The mic (§chat.voice/button) follows the textarea, not Send: it is hidden when the session is live
@@ -1179,7 +1179,14 @@ passes, it lands by itself." in place of the line above, with the same buttons
 (§app.project-setup/land-gate). When the row shows a caution for its chat's own failing check run
 (§chat.worktrees/ready-to-land), the confirmation repeats that line under its own, "Caution: Chat's last test run failed at {sha7}: 1
 failing file.", its first word in the warning tone; it changes neither the buttons nor what Land does. Not Yet, or Escape, puts the row's
-actions back and queues nothing. A decision's Land (Out of tries, a fix that needs your OK, Drafts
+actions back and queues nothing. When the branch's changed files carry promises, the confirmation
+ends with one line more: "9 of the promises its files carry were checked before this branch; 4 have
+no kept check." It counts those whose kept check is older than the branch's own change to their
+files, and, as its own number, those with no check at all (§tools.spec/kept-check,
+§tools.spec/freshness); a 0 leaves its clause out, and a branch mapping no promise shows no line. It
+is a caution, nothing more: it never holds the branch from Ready to land, never refuses, delays or
+reorders a Land, and adds no question, step or confirmation; the buttons and what Land does are as
+without it. A decision's Land (Out of tries, a fix that needs your OK, Drafts
 changed) in the Worktrees modal opens the same confirmation first, its order line saying the order
 it keeps ("It keeps its place, in strict order: nothing approved after it starts until it lands or
 you remove it.", or "It keeps its place in line."); on the queue card and the Merge

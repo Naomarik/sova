@@ -2,6 +2,7 @@ import { existsSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { readStore, type StoreParse, writeJsonStore } from "../state-file";
 import { chatHome, hasHome, homesRoot, listHomeIds, noteHomeArrived, onHomesRootSwitch, sweepHomeNegatives } from "./root";
+import { viewHome } from "../archive-compress/view";
 import { appendChange, onChanges, pollChanges, startTail, type ChangeLine } from "./changes";
 import { CHAT_HOME_ENV, setChatHomesRoot } from "../../pi-config/extensions/sandbox/shared-folder.ts";
 
@@ -455,6 +456,9 @@ function adopt(s: State, id: string): string | null {
     null for a chat with no home (its records stay where they always were). */
 export function homeOf(id: string): string | null {
   if (!id) return null;
+  // A compressed chat read through its copy (server/archive-compress/view.ts): its home for this request only,
+  // never loaded into the records every request shares.
+  if (viewHome(id)) return id;
   const s = state();
   const k = known(s, id);
   if (k) return k;

@@ -1,9 +1,10 @@
-import { existsSync, watch, type FSWatcher } from "node:fs";
+import { watch, type FSWatcher } from "node:fs";
 import { onDesignChanged } from "../design/store";
 import { closeLink, onViewersChanged, openViewerCount, pushView, sweepViewers, viewerCount } from "../session-share-presence";
 import { sessionShareView, sourceReadable } from "../session-share-view";
 import { getShare, linkByHash, linkState, listShares, type ShareRecord } from "../session-shares";
 import { sourceKey, sourceOf } from "./session-routes";
+import { isReadable } from "../archive-compress/read";
 
 /**
  * The live side of session shares (§app.session-share/snapshot): open pages get a `view` push when
@@ -114,7 +115,7 @@ function closeDeadViewers(now = Date.now(), unreadable: ReadonlySet<string> = ne
     const hit = linkByHash(key.hash);
     if (!hit) return { ok: false };
     // A session file that is gone, or a cut no longer in it, answers the dead page: its pages close.
-    if (unreadable.has(hit.share.id) || !existsSync(hit.share.sessionPath)) return { ok: false };
+    if (unreadable.has(hit.share.id) || !isReadable(hit.share.sessionPath)) return { ok: false };
     const state = linkState(hit.link, hit.share, now);
     return state === "live" ? { ok: true } : state === "expired" ? { ok: false, why: "expired" } : { ok: false };
   });

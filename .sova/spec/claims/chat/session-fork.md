@@ -8,7 +8,9 @@ and Regenerate, except in a chat on an Antigravity model, which offers no fork
 an accessible name and a branch icon. User-message actions are unchanged.
 
 Fork from here opens a new ordinary web-owned session containing the conversation through the
-selected assistant response. Later conversation and abandoned branches are excluded. The source
+selected assistant response. A fork of a scratch session is a scratch session too
+(§app.session-list/scratch), listed in Scratch, deleted only by hand, and running in its parent's
+scratch folder. Later conversation and abandoned branches are excluded. The source
 session is not modified, navigated, prompted or notified; neither model is called by creation.
 Creating a fork of a Claude Code chat only seeds, in memory, the fork's first turn to resume the
 source's live CLI session (§chat.session-fork/claude-resume).

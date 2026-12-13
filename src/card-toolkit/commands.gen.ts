@@ -8,6 +8,9 @@ export type CommandId =
   | "session.read"
   | "session.senders.get"
   | "session.create"
+  | "session.scratch.create"
+  | "session.scratch.delete"
+  | "session.scratch.delete-all"
   | "session.title.set"
   | "session.title.reset"
   | "session.tags.set"
@@ -366,6 +369,20 @@ export interface CommandParams {
     /** Its first message (with a profile) */
     "prompt"?: string;
   };
+  /** A new scratch session on this computer, in an empty folder of its own; it is never archived and goes only when you delete it. (changes something; needs the card's owner trusted) */
+  "session.scratch.create": {
+    /** A profile id to start it with */
+    "profile"?: string;
+    /** Its first message (with a profile) */
+    "prompt"?: string;
+  };
+  /** Delete one scratch session now, with its folder: no archive first, no undo. Refused while its agent works or a terminal has it open. (changes something; needs the card's owner trusted) */
+  "session.scratch.delete": {
+    /** The session, by id or by path */
+    "session"?: string;
+  };
+  /** Delete every scratch session now; each one still working is left and listed with why. (changes something; needs the card's owner trusted) */
+  "session.scratch.delete-all": Record<string, never>;
   /** Give a session a title, in Sova only; its file is never written. (changes something; needs the card's owner trusted) */
   "session.title.set": {
     /** The session, by id or by path */
@@ -5737,6 +5754,9 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "session.read": "looks",
   "session.senders.get": "looks",
   "session.create": "changes",
+  "session.scratch.create": "changes",
+  "session.scratch.delete": "changes",
+  "session.scratch.delete-all": "changes",
   "session.title.set": "changes",
   "session.title.reset": "changes",
   "session.tags.set": "changes",

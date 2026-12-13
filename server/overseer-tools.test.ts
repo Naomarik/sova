@@ -17,6 +17,7 @@ process.env.PI_CODING_AGENT_DIR = agentDir;
 const { concurrencyRefusal, overseerTools, renderTranscript, TurnLimits, BUILTIN_ALLOWED, SANDBOX_LOWER_REFUSAL, SANDBOX_LOWER_CREATE_REFUSAL } = await import("./overseer-tools");
 const { buildOverseerTools, countRunning, renderOverseerPrompt, briefDecision, BRIEF_MIN_GAP_MS, BRIEF_REPEAT_MS } = await import("./overseer");
 const { DEFAULT_CAPS, readOverseerSettings } = await import("./overseer-store");
+const { ARCHIVED_REFUSAL } = await import("./archived-sessions");
 const { disposeAllChats } = await import("./chat-manager");
 const { historyOf } = await import("./harness/pi/reader");
 const { stateViewOf } = await import("./harness/pi/state");
@@ -224,7 +225,7 @@ describe("bounded, untrusted transcript reads", () => {
   }
 
   test("wrapped as data, thinking dropped, each row ≤1000 chars, total within the budget", () => {
-    const out = renderTranscript(items, { from: "tail", items: 40, chars: 5000, title: "T", id: "x" });
+    const out = renderTranscript(items, { from: "tail", items: 40, chars: 5000, title: "T", id: "x" }).text;
     assert.match(out, /^<<untrusted content from another session: "T" \(x\)/);
     assert.match(out, /<<end of untrusted content>>$/);
     assert.ok(!out.includes("secret thoughts"));
@@ -234,8 +235,8 @@ describe("bounded, untrusted transcript reads", () => {
   });
 
   test("from start keeps the oldest rows; last_user starts at the last user message", () => {
-    assert.ok(renderTranscript(items, { from: "start", items: 2, chars: 12000, title: "T", id: "x" }).includes("USER: ask 0"));
-    const last = renderTranscript(items, { from: "last_user", items: 40, chars: 12000, title: "T", id: "x" });
+    assert.ok(renderTranscript(items, { from: "start", items: 2, chars: 12000, title: "T", id: "x" }).text.includes("USER: ask 0"));
+    const last = renderTranscript(items, { from: "last_user", items: 40, chars: 12000, title: "T", id: "x" }).text;
     assert.ok(last.includes("USER: ask 29") && !last.includes("ask 28"));
   });
 });
@@ -314,6 +315,36 @@ describe("Brief me", () => {
     // Badge-only mode keeps the baseline current, so switching to brief later does not dump old blockers.
     const badge = briefDecision({ ...base, proactivity: "badge", current: ["old"], announced });
     assert.deepEqual(briefDecision({ ...base, current: ["old"], announced: badge.announced }).brief, []);
+  });
+});
+
+describe("a compressed chat is view-only: it takes no act (§app.session-list/archive-compression)", () => {
+  test("sova_send, sova_set_session and archiving refuse it as an archived chat (unarchive it first) before any route; unarchiving reaches the route", async () => {
+    const calls: string[] = [];
+    const row = { id: "z", path: "/s/z.jsonl", title: "Old work", archived: true, compressed: true } as SessionSummary;
+    const host = {
+      request: async (path: string) => {
+        calls.push(path);
+        return Response.json({ ok: true });
+      },
+      overseerId: () => "ov",
+      confirmed: () => null,
+      caps: () => DEFAULT_CAPS,
+      session: async (ref: string) => (ref === "z" ? row : null),
+      attended: () => true,
+    } as unknown as OverseerToolHost;
+    const tools = overseerTools(host, new TurnLimits());
+    const run = (name: string, params: Record<string, unknown>) =>
+      tools.find((t) => t.name === name)!.execute("tc", params as never, undefined, undefined, undefined as never).then(
+        (r) => (r.content[0] as { text: string }).text,
+        (e: Error) => `ERROR: ${e.message}`,
+      );
+    assert.equal(await run("sova_send", { session: "z", text: "wake up" }), `ERROR: ${ARCHIVED_REFUSAL}`);
+    assert.equal(await run("sova_set_session", { session: "z", title: "Renamed" }), `ERROR: ${ARCHIVED_REFUSAL}`);
+    assert.ok((await run("sova_archive", { sessions: ["z"] })).includes(ARCHIVED_REFUSAL));
+    assert.deepEqual(calls, [], "no route asked");
+    assert.match(await run("sova_archive", { sessions: ["z"], archived: false }), /unarchived/);
+    assert.deepEqual(calls, ["/api/sessions/archive"], "Unarchive goes to its route, which unpacks it");
   });
 });
 
@@ -760,7 +791,7 @@ describe("sova_alignment and the transcript's ALIGN rows (§app.overseer/alignme
   });
 
   test("a transcript read shows each changing align call as one ALIGN row, and an exemption", () => {
-    const out = renderTranscript(items, { from: "start", items: 40, chars: 12000, title: "T", id: "x" });
+    const out = renderTranscript(items, { from: "start", items: 40, chars: 12000, title: "T", id: "x" }).text;
     const rows = out.split("\n").filter((l) => l.startsWith("ALIGN: "));
     assert.deepEqual(rows, [
       'ALIGN: al_1 "Export" · aligning · 3 of 3 open · created',

@@ -37,6 +37,8 @@ the chat never runs on two devices at once.
   - a Moved row, which runs on the other device now: "This chat moved to {device}; it runs there now.
     Transport it from there.";
   - a compressed chat (§app.session-list/archive-compression): "A compressed chat can't be transported."
+  - a scratch session (§app.session-list/scratch): `Transport…` isn't offered on one at all, and the
+    server refuses one (409): "A scratch session stays on this computer."
 
 ## §app.transport/dialog — The Transport dialog
 

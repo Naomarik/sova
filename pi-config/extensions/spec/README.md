@@ -28,6 +28,8 @@ to assert that those decisions have been implemented.
 | --- | --- |
 | `core/sova-spec.mjs` | The read-only core: `map`, `where`, `toc`, `read`, `impact` (and `impact --near`), `packet`, `scope`, `graph`, `check`, `census`, `foreign`, `records` |
 | `core/layout.mjs`, `core/layout.d.mts` | The one reader and writer of records, in both layouts (one list in `manifest.json`, or one beside each claim file); every tool and Sova reader goes through it (`core/README.md`, "Record layouts") |
+| `core/checks.mjs`, `core/checks.d.mts` | The kept check (§tools.spec/kept-check): what a landing verified, kept in `checks/<area>.json` beside the records, in a file no reader takes for a record and no record's fingerprint covers |
+| `core/freshness.mjs` | Freshness (§tools.spec/freshness): each promise's own words dated against its own code from Git history, per promise, never per claim file |
 | `core/packet.mjs` | The standalone core's bounded packet serialization and stateless navigation module |
 | `core/toc.mjs`, `core/read.mjs` | Pull: `toc`, a one-hop contents view (what, why, size per line), and `read`, one exact passage without its chain |
 | `core/fields.mjs` | The optional record fields `embeds`, `core` (the always-on frame stream, capped at 12,000 bytes), `about` and `notOwned` (what an area does not own, by owner) |

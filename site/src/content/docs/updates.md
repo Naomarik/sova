@@ -114,7 +114,9 @@ release starts with one line, such as "This copy is 12 changes past v0.3.2. Thos
 release notes yet." The button shows whenever this copy's commit has a changelog.
 
 While an update is waiting, the Settings gear at the foot of the sidebar carries a small dot, and
-its label reads "Settings · update available". Nothing else announces it.
+its label reads "Settings · update available". Inside Settings the same dot marks the General tab
+and the Updates · this machine heading, so you can find the part to look at. Nothing else announces
+it.
 
 ## Upgrade
 

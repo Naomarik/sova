@@ -3,7 +3,7 @@
 // process, linked to the router over an in-memory stream pair (the unit tier opens no sockets). On a
 // throwaway PI_CODING_AGENT_DIR with no credentials: no model is ever called.
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Duplex } from "node:stream";
@@ -317,6 +317,37 @@ test("archive: a chat archived while it is still starting ends closed the moment
   assert.deepEqual(t.exits, ["archived"], "its process was closed, as an archive");
   assert.equal((t.router as unknown as { remotes: Map<string, unknown> }).remotes.has(s.path), false);
   t.router.detach();
+});
+
+test("scratch Delete while the chat is still starting is refused as working; once started, Delete closes it and no handle is left", async () => {
+  const { setChatRouter } = await import("./chat-handle");
+  const { deleteScratchSession } = await import("./sessions-index");
+  const { markScratch } = await import("./scratch-sessions");
+  const { SCRATCH_WORKING } = await import("../shared/scratch-sessions");
+  let release!: () => void;
+  const gate = new Promise<void>((r) => (release = r));
+  const t = setup({ later: true, wrap: (c) => (async (sock: string, opts: never) => (await gate, (c as (s: string, o: never) => Promise<unknown>)(sock, opts))) as never });
+  setChatRouter(t.router as never);
+  try {
+    const s = session();
+    markScratch(s.id);
+    const opening = t.router.acquire(s.path, false).then(
+      () => "opened",
+      (err: unknown) => err,
+    );
+    for (let i = 0; i < 50 && t.driver.started.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
+    assert.equal(t.driver.started.length, 1, "its start is in flight");
+    assert.deepEqual(await deleteScratchSession(s.path), { ok: false, status: 409, error: SCRATCH_WORKING });
+    assert.equal(existsSync(s.path), true, "nothing went");
+    release();
+    assert.equal(await opening, "opened");
+    assert.deepEqual(await deleteScratchSession(s.path), { ok: true, id: s.id });
+    assert.equal(t.router.get(s.path), undefined, "no handle remains");
+    assert.equal(existsSync(s.path), false);
+  } finally {
+    setChatRouter(null);
+    t.router.detach();
+  }
 });
 
 test("archive: a chat left running while archived is closed quietly when the next server takes it back, and never started again", { timeout: 30_000 }, async () => {

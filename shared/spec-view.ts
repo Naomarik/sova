@@ -90,9 +90,17 @@ export interface SpecResult {
   inPeriod: boolean;
 }
 
+/** Only the readable checks and named tests contribute to a partial answer. */
+export interface SpecChecks {
+  read: "ok" | "partial" | "not-read";
+  problems: { code: string; message: string }[];
+}
+
 /** GET /api/projects/:pid/spec?since=YYYY-MM-DD&until=YYYY-MM-DD */
 export interface SpecView {
-  state: "ok" | "no-spec" | "no-records";
+  state: "ok" | "no-spec" | "no-records" | "unreadable";
+  /** Safe explanation when the spec could not be read. */
+  why?: string;
   revisionRead: string | null;
   interval: SpecInterval;
   snapshot: SpecCount[];
@@ -100,13 +108,17 @@ export interface SpecView {
   promises: SpecPromise[];
   decisions: SpecDecision[];
   tests: SpecTest[];
+  checks: SpecChecks;
   activity: SpecActivity;
   /** Recorded alignment decisions dated in this interval, response-local ids, no legacy text. */
   unlinked: { read: "ok"; decisions: SpecUnlinkedDecision[]; hasOutsidePeriod: boolean } | { read: "not-read"; why: string };
 }
 
 /** GET /api/projects/:pid/spec/promise?id=… ; related rows are in the view, keyed by promise ID. */
+export type SpecDetailAnswer = SpecDetail | { state: "unreadable"; why: string };
+
 export interface SpecDetail {
   promise: SpecPromise;
+  checks: SpecChecks;
   text: string;
 }

@@ -177,11 +177,31 @@ test("absent, empty, unreadable and not-read are distinct; a linked directory ca
   assert.ok(empty.activity.read === "not-read" && empty.activity.why);
   assert.ok(empty.events.every((c) => c.why));
   assert.doesNotMatch(JSON.stringify(empty), /private-session/);
-  symlinkSync(join(other, DEFAULT_SPEC, "checks"), join(root, DEFAULT_SPEC, "checks"));
-  await assert.rejects(read(), { status: 409, message: /links/ });
+  fixture(root, "Kept");
+  const checks = join(root, DEFAULT_SPEC, "checks");
+  put(checks, "malformed.json", "private-broken-file");
+  symlinkSync(other, join(checks, "foreign"));
+  const partial = await read();
+  assert.equal(partial.checks.read, "partial");
+  assert.deepEqual(partial.checks.problems.map((p) => p.code).sort(), ["checks-link-not-read", "checks-not-json"]);
+  assert.equal(partial.promises.find((p) => p.id === id)?.check.mark, "checked");
+  assert.equal(partial.tests.length, 3);
+  assert.doesNotMatch(JSON.stringify(partial.checks), /private-/);
+  assert.ok(!JSON.stringify(partial.checks).includes(tmp));
+  rmSync(checks, { recursive: true });
+  symlinkSync(join(other, DEFAULT_SPEC, "checks"), checks);
+  const blocked = await read();
+  assert.equal(blocked.checks.read, "not-read");
+  assert.equal(blocked.checks.problems[0]?.code, "checks-not-a-directory");
+  assert.equal(blocked.promises.length, 2);
+  for (const count of [...blocked.snapshot, ...blocked.events].filter((c) => ["checked", "with-tests", "results"].includes(c.id))) {
+    assert.ok(count.rows === null && count.denominator === null && count.why);
+  }
   rmSync(join(root, DEFAULT_SPEC), { recursive: true });
   symlinkSync(join(other, DEFAULT_SPEC), join(root, DEFAULT_SPEC));
-  await assert.rejects(read(), { status: 409, message: /links/ });
+  const unreadable = await read();
+  assert.ok(unreadable.state === "unreadable" && unreadable.why);
+  assert.ok([...unreadable.snapshot, ...unreadable.events].every((c) => c.rows === null && c.denominator === null && c.why));
 });
 
 test("a relay sees only this host's exact registered project and committed promise, never a same-named promise or a draft", async () => {

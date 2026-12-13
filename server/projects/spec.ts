@@ -1,11 +1,11 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { checkMarkOf, namedTestsOf, readCheckData, testStateAt, type KeptCheck } from "../../pi-config/extensions/spec/core/checks.mjs";
+import { CHECKS_DIR, checkMarkOf, namedTestsOf, readCheckData, testStateAt, type CheckDataProblem, type KeptCheck } from "../../pi-config/extensions/spec/core/checks.mjs";
 import { decisionsOf } from "../../pi-config/extensions/spec/core/fields.mjs";
 import { DEFAULT_SPEC, ROOT_FILE, claimsRootOf, readSpecFs, readSpecGit, type SpecRecord } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { declarationSpans } from "../../pi-config/extensions/spec/core/sova-spec.mjs";
 import type { SpecActivityAnswer, SpecActivityPromise, SpecLocalDecisions, SpecRecordedDecision } from "../../shared/spec-activity";
-import type { SpecCount, SpecDecision, SpecDetail, SpecInterval, SpecPromise, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
+import type { SpecCount, SpecDecision, SpecDetailAnswer, SpecInterval, SpecPromise, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
 import { OrgError } from "../org-error";
 import { readSpecActivity } from "../spec-activity";
 import { execGit, type GitRunner } from "../worktrees";
@@ -63,6 +63,7 @@ interface Source {
   records: Record<string, SpecRecord> | null;
   declarations: Map<string, { file: string; text: string; title: string }>;
   checks: ReturnType<typeof readCheckData>["checks"];
+  checkRead: SpecView["checks"];
   named: ReturnType<typeof readCheckData>["tests"];
   blobs?: Map<string, string>;
 }
@@ -95,11 +96,27 @@ function movement(check: KeptCheck | undefined, blobs: Source["blobs"]): SpecPro
   return unknown ? "unknown" : "not-moved";
 }
 
+function checksStatus(problems: CheckDataProblem[]): SpecView["checks"] {
+  const messages: Record<CheckDataProblem["code"], string> = {
+    "spec-not-a-directory": "The spec isn't a readable folder inside this project.",
+    "checks-not-a-directory": "The checks aren't in a readable folder inside this project.",
+    "checks-link-not-read": "A link inside the checks folder was skipped.",
+    "checks-unreadable": "A check file or folder couldn't be read.",
+    "checks-not-json": "A check file doesn't contain a JSON object.",
+  };
+  const unavailable = problems.some((p) => p.code === "spec-not-a-directory" || p.code === "checks-not-a-directory" || p.path === `${DEFAULT_SPEC}/${CHECKS_DIR}`);
+  return {
+    read: unavailable ? "not-read" : problems.length ? "partial" : "ok",
+    problems: problems.map(({ code }) => ({ code, message: messages[code] })),
+  };
+}
+
 async function source(root: string, git: GitRunner): Promise<Source> {
   try {
     if (!lstatSync(root).isDirectory()) throw unreadable();
     const { checks, tests: named, problems } = readCheckData(root);
-    if (problems.length) throw new OrgError("This project's spec and checks must be readable folders inside the project, not links.", 409);
+    const checkRead = checksStatus(problems);
+    if (problems.some((p) => p.code === "spec-not-a-directory")) throw new OrgError("This project's spec isn't a readable folder inside the project. Check its location and permissions.", 409);
     refuseLinks(root, `${DEFAULT_SPEC}/${ROOT_FILE}`);
     const head = await git(["rev-parse", "--show-prefix", "--verify", "HEAD"], { cwd: root });
     const [subdir, sha] = head.stdout.split("\n");
@@ -108,7 +125,7 @@ async function source(root: string, git: GitRunner): Promise<Source> {
     const spec = revision ? readSpecGit(root, revision, { prefix, withProse: true }) : fromFolder(root);
     if (spec.state === "error" || (spec.state === "present" && spec.problems.length)) throw unreadable();
     const declarations: Source["declarations"] = new Map();
-    if (spec.state === "absent") return { revision, records: null, declarations, checks: new Map(), named: new Map() };
+    if (spec.state === "absent") return { revision, records: null, declarations, checkRead, checks: new Map(), named: new Map() };
     for (const [path, body] of spec.claimBodies ?? []) {
       const file = revision ? path : `${DEFAULT_SPEC}/${path}`;
       const lines = body.split(/\r?\n/);
@@ -119,8 +136,11 @@ async function source(root: string, git: GitRunner): Promise<Source> {
         declarations.set(id, { file, title, text: lines.slice(a - 1, b).join("\n") + "\n" });
       }
     }
+    for (const [id, record] of Object.entries(spec.records)) {
+      if (isPromise(record) && !declarations.has(id)) throw unreadable();
+    }
     const blobs = revision && checks.size ? await codeTree(root, revision, git) : undefined;
-    return { revision, records: spec.records, declarations, checks, named, blobs };
+    return { revision, records: spec.records, declarations, checkRead, checks, named, blobs };
   } catch (error) {
     if (error instanceof OrgError) throw error;
     throw unreadable();
@@ -167,11 +187,16 @@ function promiseAt(source: Source, id: string, interval: SpecInterval) {
   return { promise, text, decisions, tests };
 }
 
-export async function readSpecDetail(root: string, id: string, interval: SpecInterval, git = execGit): Promise<SpecDetail> {
-  const data = await source(root, git);
+function readFailure(error: unknown) {
+  return { state: "unreadable" as const, why: error instanceof OrgError ? error.message : unreadable().message };
+}
+
+export async function readSpecDetail(root: string, id: string, interval: SpecInterval, git = execGit): Promise<SpecDetailAnswer> {
+  const data = await source(root, git).catch(readFailure);
+  if ("state" in data) return data;
   if (!isPromise(data.records?.[id])) throw new OrgError("This promise isn't in the current spec.", 404);
   const { promise, text } = promiseAt(data, id, interval);
-  return { promise, text };
+  return { promise, text, checks: data.checkRead };
 }
 
 const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
@@ -247,7 +272,18 @@ function unavailable(interval: SpecInterval, why: string): SpecActivityAnswer {
 }
 
 export async function readSpecView(project: { id: string; root: string }, interval: SpecInterval, local: boolean, sessions = readSpecActivity): Promise<SpecView> {
-  const data = await source(project.root, execGit);
+  const data = await source(project.root, execGit).catch(readFailure);
+  if ("state" in data) {
+    const { activity } = unavailable(interval, data.why);
+    const unlinked = { read: "not-read" as const, why: data.why };
+    const notRead = (count: SpecCount) => ({ ...count, rows: null, denominator: null, why: data.why });
+    return {
+      ...data, interval, revisionRead: null, activity, unlinked,
+      checks: { read: "not-read", problems: [{ code: "spec-unreadable", message: data.why }] },
+      promises: [], tests: [], decisions: [],
+      snapshot: snapshot([]).map(notRead), events: events([], [], activity, unlinked).map(notRead),
+    };
+  }
   const promises: SpecPromise[] = [], decisions: SpecDecision[] = [], tests: SpecTest[] = [], mappings: SpecActivityPromise[] = [];
   for (const id of Object.keys(data.records ?? {}).sort()) {
     if (!isPromise(data.records?.[id])) continue;
@@ -264,8 +300,17 @@ export async function readSpecView(project: { id: string; root: string }, interv
     : unavailable(interval, "This request was relayed. Open the project on its own host to see local sessions.");
   const { activity } = answer;
   const unlinked = unlinkedIn(data, answer.decisions, interval);
+  const counts = { snapshot: snapshot(promises), events: events(decisions, tests, activity, unlinked) };
+  if (data.checkRead.read === "not-read") {
+    for (const c of [...counts.snapshot, ...counts.events]) {
+      if (c.id === "checked" || c.id === "with-tests" || c.id === "results") {
+        c.rows = c.denominator = null;
+        c.why = data.checkRead.problems[0]?.message;
+      }
+    }
+  }
   return {
     state: !data.records ? "no-spec" : promises.length ? "ok" : "no-records", revisionRead: data.revision, interval,
-    snapshot: snapshot(promises), events: events(decisions, tests, activity, unlinked), promises, tests, activity, decisions, unlinked,
+    ...counts, checks: data.checkRead, promises, tests, activity, decisions, unlinked,
   };
 }

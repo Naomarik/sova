@@ -47,12 +47,13 @@ function grouped(fields: Fields, rows: SpecActivityRow[]): SpecMetric {
   const groups: SpecMetricGroup[] = [];
   for (const members of byActor.values()) {
     const buckets = fields.id === "rule-use"
-      ? bucketRows(members, delivery, (r) => r.classification === "incomplete-record" ? "unknown" : r.classification)
-      : bucketRows(members, attachment, (r) => r.handoff ?? "unknown");
+      ? bucketRows(members, delivery, (r) => r.preExisting !== true || r.classification === "incomplete-record" ? "unknown" : r.classification)
+      : members[0]!.actor.kind === "parent" ? [] : bucketRows(members, attachment, (r) => r.handoff ?? "unknown");
     groups.push({ actor: members[0]!.actor, denominator: members.length, buckets,
-      timely: members.filter((r) => r.classification === "before").map((r) => r.id) });
+      timely: members.filter((r) => r.classification === "before" && (fields.id !== "rule-use" || r.preExisting === true)).map((r) => r.id) });
   }
-  return { ...fields, read: "ok", denominator: rows.length, groups, buckets: [], sessions: [], landings: [], pending: [] };
+  const denominator = fields.id === "worker-handoffs" ? rows.filter((r) => r.actor.kind === "worker").length : rows.length;
+  return { ...fields, read: "ok", denominator, groups, buckets: [], sessions: [], landings: [], pending: [] };
 }
 
 export function activityMetrics(activity: SpecActivity): SpecMetric[] {
@@ -61,7 +62,7 @@ export function activityMetrics(activity: SpecActivity): SpecMetric[] {
   const buckets = bucketRows(sessions, { on: "Spec on", off: "Spec off", unknown: "Unknown" }, (s) => s.mode ? (s.mode.spec ? "on" : "off") : "unknown");
   return [
     { ...adoption, read: "ok", denominator: sessions.length, buckets, sessions, groups: [], landings: [], pending: [] },
-    grouped(use, activity.rows.filter((r) => r.preExisting === true)),
-    grouped(handoffs, activity.rows.filter((r) => r.actor.kind === "worker")),
+    grouped(use, activity.rows.filter((r) => r.preExisting !== false)),
+    grouped(handoffs, activity.rows),
   ];
 }

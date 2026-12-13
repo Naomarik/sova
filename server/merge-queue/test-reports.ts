@@ -250,6 +250,10 @@ export function reportOfCases(cases: readonly TestCase[], o: { cwd: string; copy
   const failed = named.filter((x) => x.c.status === "failed");
   const failures = failed.slice(0, 50).map((x) => ({ name: x.name.slice(0, 500), ...(x.file ? { file: x.file } : {}), ...(x.c.message ? { message: x.c.message } : {}) }));
   const allNamed = named.length > 0 && named.every((x) => x.file);
+  // Each passed case under the file that ran it, by the case's own name exactly as the report wrote it.
+  const passedByFile: Record<string, string[]> = {};
+  for (const x of named) if (x.c.status === "passed" && x.file && x.c.name.length <= 500) (passedByFile[x.file] ??= []).push(x.c.name);
+  for (const f of Object.keys(passedByFile)) passedByFile[f] = [...new Set(passedByFile[f])];
   return {
     passed: named.filter((x) => x.c.status === "passed").length,
     failed: failed.length,
@@ -260,6 +264,7 @@ export function reportOfCases(cases: readonly TestCase[], o: { cwd: string; copy
     ...(failed.length ? { failingTests: failed.slice(0, 200).map((x) => ({ test: x.c.name.slice(0, 500), ...(x.file ? { file: x.file } : {}) })) } : {}),
     ...(allNamed ? { ranFiles: [...new Set(named.map((x) => x.file!))] } : {}),
     passedNames: [...new Set(named.filter((x) => x.c.status === "passed").map((x) => x.name.slice(0, 500)))],
+    ...(Object.keys(passedByFile).length ? { passedByFile } : {}),
     notes: [`read from the ${o.format === "junit" ? "JUnit XML" : "TAP"} report`],
   };
 }

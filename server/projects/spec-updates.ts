@@ -1,6 +1,6 @@
 import { lstatSync } from "node:fs";
 import { join } from "node:path";
-import { DEFAULT_SPEC, readSpecFs, readSpecGit, type SpecRead } from "../../pi-config/extensions/spec/core/layout.mjs";
+import { DEFAULT_SPEC, ROOT_FILE, claimsRootOf, gitBlobs, readSpecFs, readSpecGit, recordsIn, type SpecRead, type SpecRecord } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { declarationSpans } from "../../pi-config/extensions/spec/core/sova-spec.mjs";
 import type { SpecInterval, SpecLanding, SpecMetric, SpecPending } from "../../shared/spec-view";
 import { MergeHistory } from "../merge-queue/history";
@@ -10,30 +10,76 @@ import { stateRoot } from "../state-root";
 import { execGit } from "../worktrees";
 import { bucketRows, updates } from "./spec-metrics";
 
-interface Landing { day: string; from?: string; revision?: string }
+interface Landing { at: string; day: string; from?: string; revision?: string }
 interface Words { title: string; text: string; code: string[] }
 type Snapshot = Map<string, Words>;
 const revision = (v: unknown) => typeof v === "string" && /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(v) ? v : undefined;
 
 // Only the queue's immutable history. Opening a queue would also reconcile it and write state.
-function historyOf(root: string, interval: SpecInterval): Landing[] | undefined {
+function historyOf(root: string, interval?: SpecInterval): Landing[] | undefined {
   const history = new MergeHistory(join(stateRoot(), "merge-queue", projectKey(root)));
   const months = history.months();
   if (!months.length) return undefined;
   const landings = new Map<string, Landing>();
   for (const month of months) {
-    if (month < interval.since.slice(0, 7) || month > interval.until.slice(0, 7)) continue;
-    for (const row of history.readMonth(month)) {
+    if (interval && (month < interval.since.slice(0, 7) || month > interval.until.slice(0, 7))) continue;
+    for (const row of history.readMonth(month, true)) {
       if (row.state !== "landed") continue;
       const landed = row.entry?.landed;
       const at = Date.parse(landed?.at ?? row.finalAt);
       if (!Number.isFinite(at)) return undefined;
       const day = new Date(at).toISOString().slice(0, 10);
-      if (day < interval.since || day >= interval.until) continue;
-      landings.set(row.id, { day, from: revision(landed?.from), revision: revision(landed?.sha) });
+      if (interval && (day < interval.since || day >= interval.until)) continue;
+      landings.set(row.id, { at: new Date(at).toISOString(), day, from: revision(landed?.from), revision: revision(landed?.sha) });
     }
   }
-  return [...landings.values()];
+  return [...landings.values()].sort((a, b) => a.at.localeCompare(b.at));
+}
+
+type Mapping = { file: string; revision: string; at: string };
+
+/** The first landed record naming both this promise and this file. An agreement is not a
+ * mapping date. Read the first tree through the layout reader, then only changed record files
+ * between successive landings. A layout change starts a fresh read. No state survives the read. */
+export async function mappedSince(root: string): Promise<Map<string, Mapping[]>> {
+  const found = new Map<string, Map<string, Mapping>>();
+  const landings = historyOf(root);
+  if (!landings?.length) return new Map();
+  const base = await execGit(["rev-parse", "--show-prefix"], { cwd: root });
+  if (base.code !== 0) return new Map();
+  const prefix = base.stdout.replace(/\/?\n$/, "");
+  let last: string | undefined;
+  let claims = "";
+  for (const { revision: rev, at } of landings) {
+    if (!rev || Date.parse(at) > Date.now()) continue;
+    const remember = (records: Record<string, SpecRecord>) => {
+      for (const [id, r] of Object.entries(records)) {
+        if ((r?.kind !== "behavior" && r?.kind !== "surface") || !Array.isArray(r.code)) continue;
+        const files = found.get(id) ?? new Map<string, Mapping>();
+        for (const file of r.code) if (typeof file === "string" && !files.has(file)) files.set(file, { file, revision: rev, at });
+        found.set(id, files);
+      }
+    };
+    if (last && claims) {
+      const diff = await execGit(["diff", "--relative", "--no-ext-diff", "--no-renames", "--name-only", "-z", last, rev, "--", DEFAULT_SPEC], { cwd: root });
+      const changed = diff.stdout.split("\0");
+      if (diff.code === 0 && !changed.includes(`${DEFAULT_SPEC}/${ROOT_FILE}`)) {
+        const paths = changed.filter((p) => p.startsWith(claims) && p.endsWith(".json"));
+        if (paths.some((p) => /[\r\n]/.test(p))) return new Map();
+        const blobs = gitBlobs(root, paths.map((p) => `${rev}:${prefix ? prefix + "/" : ""}${p}`));
+        if (!(blobs instanceof Map)) return new Map();
+        for (const body of blobs.values()) if (body) remember(recordsIn(JSON.parse(body)));
+        last = rev;
+        continue;
+      }
+    }
+    const spec = readSpecGit(root, rev, { prefix });
+    if (spec.state !== "present" || spec.problems.length) { last = undefined; continue; }
+    remember(spec.records);
+    last = rev;
+    claims = `${DEFAULT_SPEC}/${claimsRootOf(spec.manifest)}/`;
+  }
+  return new Map([...found].map(([id, files]) => [id, [...files.values()]]));
 }
 
 // Compare declarations, never whole-file differences: a neighbouring promise in the same file
@@ -132,7 +178,10 @@ async function readChanges(root: string, landings: Landing[]): Promise<SpecLandi
 export async function readRuleUpdates(root: string, interval: SpecInterval, local: boolean): Promise<SpecMetric> {
   if (!local) return { ...updates, read: "not-read", why: "Open the project on its own host to read landing history and pending wording." };
   const pending = drafts(root);
-  const landings = historyOf(root, interval);
+  let landings: Landing[] | undefined;
+  try { landings = historyOf(root, interval); } catch {
+    return { ...updates, ...pending, read: "not-read", why: "The project's landing history couldn't be read in full." };
+  }
   if (!landings) return { ...updates, ...pending, read: "not-read", why: "The project's landing history isn't available on this host." };
   const rows = await readChanges(root, landings);
   const buckets = bucketRows(rows, { updated: "Wording updated", neutral: "Neutral", unknown: "Unknown" }, (r) => r.state);

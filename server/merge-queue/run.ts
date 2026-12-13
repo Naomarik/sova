@@ -28,6 +28,7 @@ import { nothingToLandWords } from "./notices";
 import { blameCheck, blameFile, blameSetup, brokenOnTarget, type CheckBlame, type RedRun, summarize } from "./attribute";
 import { type CheckRun, checksOf, countsOf, type CopyScope, envOf, firstOutputLine, freshOf, isTestCheck, type PlannedCheck, picksOf, planChecks, ranNoTest, reusedWords, runCheck, templateVarsOf, testKey } from "./checks";
 import type { RunHooks, RunInput, RunMerge, RunOutcome } from "./contract";
+import { observationsToShare, observed } from "../spec-observations";
 import type { FlakySeen } from "./flaky";
 import { copyGit, type CopyLockOpts, MERGE_UNDO, unheeded } from "./copy";
 import type { LockBlock, LockDeps } from "./copy-lock";
@@ -605,7 +606,11 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
 
   // 5. docs
   let tip = mergeSha;
-  const docs = await makeDocs({ input, copy, steps, ident, deps, signal, locks });
+  // An ordinary landing shares what was observed at the revision it builds on (the target's head): never a dry run,
+  // a release, a landing the host makes, or a squash. A squash's tested commit never becomes a target head, so the
+  // rows kept at it are carried by no later landing and stay local; it shares none itself either.
+  const shares = !input.tryOnly && !isReleaseRun(input) && !squash && (input.entry.approval.via ?? input.entry.approval.how ?? "local") === "local";
+  const docs = await makeDocs({ input, copy, steps, ident, deps, signal, locks, share: shares ? base : null });
   if (signal.aborted) return voided("aborted");
   if (docs.kind === "machine") return out({ verdict: "machine", why: docs.why, copy, mergeSha });
   if (docs.kind === "refused") return out({ verdict: "failed", blame: "branch", cause: "drafts", why: docs.why, copy, mergeSha });
@@ -755,7 +760,10 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       const missing = check.requires.filter((s) => !needs.includes(s));
       if (missing.length) return finish(voided(`${check.label}, added after the run started, needs ${missing.join(", ")}: running again with it`));
       const st = steps.start(`check:${check.id}`, "check", check.label, { source: check.source, ...(check.why ? { why: check.why } : {}) });
-      const r = await runCheck({ def, scope, check, stepId: check.id, logFile: st.file, fresh: fresh({ release }), signal });
+      // What this run observes for the tests the spec names is kept at once, at the copy's revision (never a dry run's:
+      // its merge exists nowhere else). The rerun on the tip below is the same tree, so it is kept the same way.
+      const seen = { projectId: scope.projectId, checkout: scope.copy, eligible: !input.tryOnly, factsOf: (x: CheckRun) => ({ report: x.report, exit: x.proc.code }) };
+      const r = await observed(seen, () => runCheck({ def, scope, check, stepId: check.id, logFile: st.file, fresh: fresh({ release }), signal }));
       if (r.proc.aborted || signal.aborted) return finish((st.end("failed", { detail: "aborted" }), voided("aborted")));
       if (r.proc.timedOut) {
         const lim = slowedOf(r);
@@ -801,7 +809,7 @@ async function runOnce(input: RunInput, hooks: RunHooks, deps: RunDeps): Promise
       const seenAs = (n: string): FlakySeen => (byName && r.report?.failingNames.length ? { check: check.id, label: check.label, name: n, ...(fileOfName(n) ? { file: fileOfName(n)! } : {}) } : { check: check.id, label: check.label, file: n });
       const again = steps.start(`rerun-tip:${check.id}`, "rerun-tip", `${check.label} again${tests.length ? ` (${tests.length} test${tests.length === 1 ? "" : "s"})` : files.length ? ` (${files.length} file${files.length === 1 ? "" : "s"})` : ""}`);
       hookEvent(hooks, { kind: "note", by: "queue", note: "narrow-rerun", step: `check:${check.id}`, why: tests.length ? `${check.label} again on the merge, only its failing test${tests.length === 1 ? "" : "s"}: ${tests.slice(0, 5).join(", ")}${tests.length > 5 ? ", …" : ""}` : files.length ? `${check.label} again on the merge, only its failing file${files.length === 1 ? "" : "s"}: ${files.slice(0, 5).join(", ")}${files.length > 5 ? ", …" : ""}` : `${check.label} again on the merge, whole: it named no failing test or file` });
-      const r2 = await runCheck({ def, scope, check, stepId: `rerun-tip:${check.id}`, logFile: again.file, ...(files.length ? { files } : {}), ...(tests.length ? { tests } : {}), fresh: fresh({ rerun: true }), signal });
+      const r2 = await observed(seen, () => runCheck({ def, scope, check, stepId: `rerun-tip:${check.id}`, logFile: again.file, ...(files.length ? { files } : {}), ...(tests.length ? { tests } : {}), fresh: fresh({ rerun: true }), signal }));
       if (r2.proc.aborted || signal.aborted) return finish((again.end("failed", { detail: "aborted" }), voided("aborted")));
       if (r2.proc.timedOut) {
         const lim = slowedOf(r2);
@@ -1568,7 +1576,7 @@ async function leaveDraftsOut(copy: string, base: string, env: Record<string, st
 }
 
 /** The docs step: the approved drafts copied into the copy and made official as one commit, before any check. */
-async function makeDocs(o: { input: RunInput; copy: string; steps: Steps; ident: Record<string, string>; deps: RunDeps; signal: AbortSignal; locks: CopyLockOpts }): Promise<{ kind: "none" } | { kind: "made"; sha: string } | { kind: "refused"; why: string } | { kind: "machine"; why: string }> {
+async function makeDocs(o: { input: RunInput; copy: string; steps: Steps; ident: Record<string, string>; deps: RunDeps; signal: AbortSignal; locks: CopyLockOpts; share?: string | null }): Promise<{ kind: "none" } | { kind: "made"; sha: string } | { kind: "refused"; why: string } | { kind: "machine"; why: string }> {
   const src = o.input.draftsDir;
   const snapshot = src && existsSync(src) ? readdirSync(src, { withFileTypes: true }).filter((d) => d.isDirectory() && !d.name.startsWith(".")).map((d) => d.name).sort() : [];
   const st = o.steps.start("docs", "docs", "Spec docs");
@@ -1585,11 +1593,18 @@ async function makeDocs(o: { input: RunInput; copy: string; steps: Steps; ident:
   }
   const others = snapshot.filter((n) => !names.includes(n));
   if (others.length) st.log(`not the branch's (tracked, unchanged by it): ${others.length} draft${others.length === 1 ? "" : "s"}${others.length <= 10 ? ` (${others.join(", ")})` : ""}\n`);
-  if (!names.length) {
+  // The test results this landing shares: what the trusted runner kept locally at the revision it builds on, and only
+  // when the copy really carries that revision behind its head (a merge that changed nothing is that revision itself).
+  const hasSpec = existsSync(join(o.copy, ".sova", "spec", "claims"));
+  let results: ReturnType<typeof observationsToShare> = [];
+  if (o.share && hasSpec && (await gitOut(o.copy, ["rev-parse", "HEAD"])) !== o.share && (await gitProc(o.copy, ["merge-base", "--is-ancestor", o.share, "HEAD"])).code === 0) {
+    results = observationsToShare(o.input.project.id, o.share);
+  }
+  if (!names.length && !results.length) {
     st.end("skipped", { detail: o.input.entry.approval.withoutSpecs ? "landing without its specs" : others.length ? "no spec drafts of the branch's own" : "no spec drafts" });
     return { kind: "none" };
   }
-  if (!existsSync(join(o.copy, ".sova", "spec", "claims"))) {
+  if (!hasSpec) {
     st.end("failed", { detail: "the target has no .sova/spec to land drafts into" });
     return { kind: "refused", why: `spec drafts (${names.join(", ")}) but ${o.input.project.target} has no .sova/spec` };
   }
@@ -1613,7 +1628,7 @@ async function makeDocs(o: { input: RunInput; copy: string; steps: Steps; ident:
     if ((await gitProc(o.copy, ["cat-file", "-e", "HEAD:.sova/spec/drafts"])).code === 0) await copyGit(o.copy, ["checkout", "HEAD", "--", ".sova/spec/drafts"], { log: st.log, locks: unheeded(o.locks) });
   };
   try {
-    return await landDrafts(o, st, names, tool);
+    return await landDrafts(o, st, names, tool, results);
   } finally {
     await restore();
   }
@@ -1640,29 +1655,55 @@ export async function ownDrafts(copy: string, base: string, commit: string, snap
   return sharedOwnDrafts((args, cwd) => gitProc(cwd, args).then((r) => ({ code: r.code ?? 1, stdout: r.out })), copy, { target: base, commit, names: snapshot });
 }
 
-async function landDrafts(o: { input: RunInput; copy: string; ident: Record<string, string>; signal: AbortSignal; locks: CopyLockOpts }, st: Step, names: string[], tool: string): Promise<{ kind: "none" } | { kind: "made"; sha: string } | { kind: "refused"; why: string } | { kind: "machine"; why: string }> {
+async function landDrafts(o: { input: RunInput; copy: string; ident: Record<string, string>; signal: AbortSignal; locks: CopyLockOpts }, st: Step, names: string[], tool: string, results: readonly { test: string; state: string; revision: string; day: string }[] = []): Promise<{ kind: "none" } | { kind: "made"; sha: string } | { kind: "refused"; why: string } | { kind: "machine"; why: string }> {
   const a = o.input.entry.approval;
   const dry = !!o.input.tryOnly;
   const by = dry ? "the merge queue (a dry run, never landed)" : a.by === "typed" ? "the user (land it, typed in the branch's chat)" : "the user (Land)";
   const verification = dry
     ? `Made official in the merge copy for a dry run of ${o.input.trialOf ?? o.input.entry.branch} at ${short(o.input.commit)}: never landed, published or kept (run ${o.input.runId})`
     : `Made official by the merge queue: ${o.input.entry.branch} at ${short(o.input.commit)}, approved ${a.at.slice(0, 16).replace("T", " ")}; committed before the run's checks (run ${o.input.runId})`;
-  const argv = [process.execPath, tool, "land", "--commit", "HEAD", "--by", by, "--verification", verification, "--write", "--root", o.copy, "--json"];
-  st.log(`$ ${argv.slice(1).join(" ")}\n`);
-  const p = await runInLimit(argv, { cwd: o.copy, env: { ...process.env as Record<string, string> }, timeoutMs: 300_000, signal: o.signal, log: st.log, label: o.input.runId });
+  const base = [process.execPath, tool, "land", "--commit", "HEAD", "--by", by, "--verification", verification, "--write", "--root", o.copy, "--json"];
+  // The rows to share go in a file of the run's own folder, outside the copy: written here from the local store, never
+  // from a path or a report the project supplies.
+  let shareFile: string | null = null;
+  if (results.length && !dry) {
+    shareFile = join(o.input.runDir, "share-results.json");
+    writeFileSync(shareFile, `${JSON.stringify(results)}\n`);
+  }
+  type Answer = { exit?: number; written?: boolean; nothingToLand?: boolean; paths?: unknown[]; sharedResults?: number; unmatchedTests?: unknown[]; findings?: { id?: string; draft?: string; code?: string; message?: string }[]; commitMessage?: { subject?: string; body?: string } };
+  const land = async (argv: string[]): Promise<{ p: Awaited<ReturnType<typeof runInLimit>>; j: Answer | null }> => {
+    st.log(`$ ${argv.slice(1).join(" ")}\n`);
+    const p = await runInLimit(argv, { cwd: o.copy, env: { ...process.env as Record<string, string> }, timeoutMs: 300_000, signal: o.signal, log: st.log, label: o.input.runId });
+    let j: Answer | null = null;
+    try {
+      j = JSON.parse(p.out.slice(p.out.indexOf("{")));
+    } catch {
+      /* no answer */
+    }
+    return { p, j };
+  };
+  let { p, j } = await land(shareFile ? [...base, "--share-results", shareFile] : base);
   if (p.aborted) return (st.end("failed", { detail: "aborted" }), { kind: "machine", why: "aborted" });
-  let j: { exit?: number; written?: boolean; nothingToLand?: boolean; paths?: unknown[]; findings?: { id?: string; draft?: string; code?: string; message?: string }[]; commitMessage?: { subject?: string; body?: string } } | null = null;
-  try {
-    j = JSON.parse(p.out.slice(p.out.indexOf("{")));
-  } catch {
-    /* no answer */
+  // Results the tool refuses never hold a branch's drafts: they stay local, and the drafts land without them.
+  const refusedResults = !!shareFile && (!j || typeof j.exit !== "number" || (j.exit !== 0 && (j.findings ?? []).length > 0 && (j.findings ?? []).every((x) => String(x.code ?? "").startsWith("results-"))));
+  if (refusedResults) {
+    st.log("the test results weren't shared (they stay local): landing the drafts without them\n");
+    shareFile = null;
+    if (!names.length) return (st.end("skipped", { detail: "no spec drafts; the test results weren't shared" }), { kind: "none" });
+    ({ p, j } = await land(base));
+    if (p.aborted) return (st.end("failed", { detail: "aborted" }), { kind: "machine", why: "aborted" });
   }
   if (!j || typeof j.exit !== "number") {
     st.end("failed", { detail: `the draft tool gave no answer (exit ${p.code})` });
     return { kind: "machine", why: `the spec draft tool gave no answer (exit ${p.code})` };
   }
-  if (j.nothingToLand) {
-    st.end("skipped", { detail: "every draft is already official" });
+  const paths = (j.paths ?? []).filter((x): x is string => typeof x === "string" && x.startsWith(".sova/spec/") && !x.startsWith(".sova/spec/drafts/"));
+  if (j.nothingToLand && !paths.length) {
+    st.end("skipped", { detail: names.length ? "every draft is already official" : "no spec drafts, and no test result to share" });
+    return { kind: "none" };
+  }
+  if (j.exit === 0 && !paths.length && !names.length) {
+    st.end("skipped", { detail: "no spec drafts, and no test result to share" });
     return { kind: "none" };
   }
   if (j.exit !== 0 || !j.written) {
@@ -1670,19 +1711,20 @@ async function landDrafts(o: { input: RunInput; copy: string; ident: Record<stri
     st.end("failed", { detail: `drafts don't fit: ${f.join("; ").slice(0, 300)}` });
     return { kind: "refused", why: `your spec drafts don't fit, so nothing was made official: ${f.join("; ").slice(0, 400)}. Fix them in your drafts (no commit needed) and answer the request: your user's Land stands.` };
   }
-  const paths = (j.paths ?? []).filter((x): x is string => typeof x === "string" && x.startsWith(".sova/spec/") && !x.startsWith(".sova/spec/drafts/"));
   if (!paths.length) {
     st.end("skipped", { detail: "land wrote no spec file" });
     return { kind: "none" };
   }
+  const shared = shareFile && typeof j.sharedResults === "number" && j.sharedResults > 0 ? j.sharedResults : 0;
+  if (shareFile) st.log(`test results shared: ${shared} of ${results.length} observed at ${short(results[0]!.revision)}${Array.isArray(j.unmatchedTests) && j.unmatchedTests.length ? `; ${j.unmatchedTests.length} for tests no promise names` : ""}\n`);
   const add = await copyGit(o.copy, ["add", "--", ...paths], { log: st.log, locks: o.locks });
   if (add.code !== 0) return (st.end("failed", { detail: add.locked?.why ?? tail(add.out) }), { kind: "machine", why: add.locked?.why ?? `staging the docs failed: ${tail(add.out)}` });
-  const subject = String(j.commitMessage?.subject || `Spec: land ${names.join(", ")}`);
+  const subject = String(j.commitMessage?.subject || (names.length ? `Spec: land ${names.join(", ")}` : `Spec: share test results observed at ${short(results[0]?.revision ?? "")}`));
   const c = await copyGit(o.copy, [...NO_BACKGROUND_CLEANUP, "commit", "--no-verify", "-m", subject, "-m", String(j.commitMessage?.body || verification), "-m", `Sova-Spec-Landing: merge-queue ${o.input.runId}`], { env: o.ident, log: st.log, locks: o.locks });
   if (c.code !== 0) return (st.end("failed", { detail: c.locked?.why ?? tail(c.out) }), { kind: "machine", why: c.locked?.why ?? `committing the docs failed: ${tail(c.out)}` });
   const sha = await gitOut(o.copy, ["rev-parse", "HEAD"]);
   // A dry run lands nothing: no record for the branch folder's drafts.
-  if (!dry) keepLandedDrafts(o.input.runDir, o.copy, sha, names, st.log);
+  if (!dry && names.length) keepLandedDrafts(o.input.runDir, o.copy, sha, names, st.log);
   st.end("passed", { detail: `${short(sha)}: ${subject}` });
   return { kind: "made", sha };
 }

@@ -232,6 +232,8 @@ export function writeCheckFile(root, rel, text) {
 //   { "format": "spec-observations-1", "observations": [{ test, state, revision, day }, …] }
 
 export const OBSERVATIONS_FORMAT = "spec-observations-1";
+/** How many observations a local store holds before the oldest already shared ones are let go. */
+export const LOCAL_OBSERVATIONS_MAX = 20000;
 
 /** A local store's observations (one per test, revision and day, a failure beating a pass). An absent file holds none;
     one that can't be read, is a link or is not such a store holds none and says so in `problem` (a code and words,
@@ -252,22 +254,35 @@ export function readLocalObservations(file) {
     file holds (nothing kept is dropped; one result per test, revision and day; a failure replaces a pass). What is not
     an observation is left out and counted. The file is replaced whole (written beside itself, then renamed), its
     folder made if absent; a store that is a link, or can't be read as one, is refused and left as it is.
-    → { kept: <observations the store now holds>, added: <new or changed>, ignored: <rows that were none>, problem? } */
-export function keepLocalObservations(file, rows) {
+    The store is bounded at `max` rows by dropping the oldest ones a landing has already shared (`shared`: the results
+    the spec's check files hold): a shared row lives on in the check file, while an unshared one is the only copy there
+    is, so an unshared row is never dropped, whatever the bound.
+    → { kept: <observations the store now holds>, added: <new or changed>, ignored: <rows that were none>,
+        dropped: <shared rows let go for the bound>, problem? } */
+export function keepLocalObservations(file, rows, { max = LOCAL_OBSERVATIONS_MAX, shared = [] } = {}) {
   const now = readLocalObservations(file);
-  if (now.problem) return { kept: 0, added: 0, ignored: 0, problem: now.problem };
+  if (now.problem) return { kept: 0, added: 0, ignored: 0, dropped: 0, problem: now.problem };
   const list = Array.isArray(rows) ? rows : [], valid = observationsOf(list);
-  const next = observationsOf([...now.observations, ...valid]);
-  const before = new Map(now.observations.map((r) => [JSON.stringify([r.test, r.day, r.revision]), r.state]));
-  const added = next.filter((r) => before.get(JSON.stringify([r.test, r.day, r.revision])) !== r.state).length;
+  const keyOf = (r) => JSON.stringify([r.test, r.day, r.revision]);
+  let next = observationsOf([...now.observations, ...valid]);
+  const before = new Map(now.observations.map((r) => [keyOf(r), r.state]));
+  const added = next.filter((r) => before.get(keyOf(r)) !== r.state).length;
   const ignored = list.length - list.filter((r) => observationsOf([r]).length).length;
-  if (added) {
+  let dropped = 0;
+  if (next.length > max) {
+    const isShared = new Set(observationsOf(shared).map(keyOf));
+    const oldestShared = next.filter((r) => isShared.has(keyOf(r))).sort((a, b) => (a.day < b.day ? -1 : a.day > b.day ? 1 : 0)).slice(0, next.length - max);
+    const go = new Set(oldestShared.map(keyOf));
+    dropped = go.size;
+    next = next.filter((r) => !go.has(keyOf(r)));
+  }
+  if (added || dropped) {
     mkdirSync(dirname(file), { recursive: true });
     const tmp = join(dirname(file), `.${basename(file)}.${process.pid}.tmp`);
     try { writeFileSync(tmp, JSON.stringify({ format: OBSERVATIONS_FORMAT, observations: next }, null, 2) + "\n", { flag: "wx" }); renameSync(tmp, file); }
-    catch (e) { rmSync(tmp, { force: true }); return { kept: now.observations.length, added: 0, ignored, problem: { code: "observations-unreadable", message: "the local store of test results can't be written" } }; }
+    catch (e) { rmSync(tmp, { force: true }); return { kept: now.observations.length, added: 0, ignored, dropped: 0, problem: { code: "observations-unreadable", message: "the local store of test results can't be written" } }; }
   }
-  return { kept: next.length, added, ignored };
+  return { kept: next.length, added, ignored, dropped };
 }
 
 /** The observations that ran at exactly one revision: what a landing that carries that revision may share. A revision

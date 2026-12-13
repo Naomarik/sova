@@ -252,7 +252,22 @@ export interface CheckReport {
   ranFiles?: string[];
   /** Test files that already passed on identical code and weren't run again (SOVA_OUT `reused`), when any. */
   reused?: ReusedReport;
+  /** Each test the runner says ran and passed, by its exact name under the file that ran it (SOVA_OUT's
+   *  `passedByFile`, a JUnit or TAP case that names its file): never rewritten, and read by nothing that judges a run. */
+  passedByFile?: Record<string, string[]>;
   notes: string[];
+}
+
+/** SOVA_OUT's `passedByFile`, read leniently and capped; undefined when absent, unreadable or empty. */
+function readPassedByFile(v: unknown): Record<string, string[]> | undefined {
+  if (!v || typeof v !== "object" || Array.isArray(v)) return undefined;
+  const out: Record<string, string[]> = {};
+  for (const [file, names] of Object.entries(v as Record<string, unknown>).slice(0, 20_000)) {
+    if (!file || file.length > 500 || !Array.isArray(names)) continue;
+    const kept = [...new Set(names.filter((n): n is string => typeof n === "string" && !!n && n.length <= 500))].slice(0, 5000);
+    if (kept.length) out[file] = kept;
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** SOVA_OUT's `reused`: `files` of the `of` selected weren't run (an earlier pass on identical code stands), `rechecked`
@@ -343,6 +358,7 @@ export function readCheckOut(file: string): CheckReport | null {
   const ranFiles = Array.isArray(o.ranFiles) ? [...new Set(o.ranFiles.filter((f): f is string => typeof f === "string" && !!f))] : undefined;
   const passedNames = Array.isArray(o.passedTests) ? [...new Set(o.passedTests.filter((f): f is string => typeof f === "string" && !!f).map((f) => testKey(f.slice(0, 500))))] : undefined;
   const reused = readReused(o.reused);
+  const passedByFile = readPassedByFile(o.passedByFile);
   return {
     passed: n(o.passed),
     failed: n(o.failed),
@@ -356,6 +372,7 @@ export function readCheckOut(file: string): CheckReport | null {
     ...(ranFiles ? { ranFiles } : {}),
     ...(passedNames ? { passedNames } : {}),
     ...(reused ? { reused } : {}),
+    ...(passedByFile ? { passedByFile } : {}),
     notes: Array.isArray(o.notes) ? o.notes.filter((x): x is string => typeof x === "string").map((x) => x.slice(0, 300)).slice(0, 10) : [],
   };
 }
@@ -503,6 +520,7 @@ function rootedReport(r: CheckReport, cwd: string, copy: string): CheckReport {
     ...(r.failingTests ? { failingTests: r.failingTests.map((t) => (t.file ? { ...t, file: p(t.file) } : t)) } : {}),
     ...(r.ranFiles ? { ranFiles: r.ranFiles.map(p) } : {}),
     ...(r.reused ? { reused: { ...r.reused, list: r.reused.list.map((x) => ({ ...x, file: p(x.file) })) } } : {}),
+    ...(r.passedByFile ? { passedByFile: Object.fromEntries(Object.entries(r.passedByFile).map(([f, names]) => [p(f), names])) } : {}),
   };
 }
 

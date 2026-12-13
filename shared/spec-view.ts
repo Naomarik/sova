@@ -72,6 +72,13 @@ export interface SpecUnlinkedDecision extends DecisionFacts {
   inPeriod: true;
 }
 
+export interface SpecLocalResult {
+  state: "local";
+  observed: "passing" | "failed";
+  revision: string;
+  day: string;
+}
+
 export interface SpecTest {
   id: string;
   promise: string;
@@ -79,6 +86,8 @@ export interface SpecTest {
   state: "passing" | "failed" | "stale" | "missing";
   /** All observations, newest day first; empty when missing. */
   results: SpecResult[];
+  /** Only on the owning host. Never counted in results or used to derive the test's state. */
+  local?: SpecLocalResult[];
 }
 
 export interface SpecResult {

@@ -5,6 +5,8 @@ export interface FileResult {
   fail: number;
   skip: number;
   out: string;
+  /** An earlier pass on identical code stood and the file did not run. */
+  reused?: boolean;
 }
 export interface Failure {
   name: string;
@@ -19,4 +21,6 @@ export function bunReport(results: FileResult[]): {
   failures: Failure[];
   failingFiles: string[];
   ranFiles: string[];
+  /** Each test bun printed as passed, exactly as printed, under the file that ran it; absent when none was. */
+  passedByFile?: Record<string, string[]>;
 };

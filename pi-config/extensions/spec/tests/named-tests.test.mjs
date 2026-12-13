@@ -285,20 +285,35 @@ test("named-tests: an observation kept locally and not yet shared reads local at
 test("named-tests: the local store keeps each observation at once and loses none", () => {
   const dir = scratch(), file = join(dir, "state", "observations.json");
   assert.deepEqual(readLocalObservations(file), { observations: [] }, "no store yet holds nothing, and that is no problem");
-  assert.deepEqual(keepLocalObservations(file, [obs(T, "passing", R1, "2026-12-01"), obs(U, "failed", R1, "2026-12-01"), obs(T, "maybe", R1, "2026-12-01"), obs(T, "passing", "abc1234", "2026-12-01"), "x"]), { kept: 2, added: 2, ignored: 3 });
+  assert.deepEqual(keepLocalObservations(file, [obs(T, "passing", R1, "2026-12-01"), obs(U, "failed", R1, "2026-12-01"), obs(T, "maybe", R1, "2026-12-01"), obs(T, "passing", "abc1234", "2026-12-01"), "x"]), { kept: 2, added: 2, ignored: 3, dropped: 0 });
   assert.equal(JSON.parse(readFileSync(file, "utf8")).format, OBSERVATIONS_FORMAT);
   // A later run at another revision adds to it; the same observation again changes nothing; a failure replaces a pass.
-  assert.deepEqual(keepLocalObservations(file, [obs(T, "passing", R2, "2026-12-02")]), { kept: 3, added: 1, ignored: 0 });
+  assert.deepEqual(keepLocalObservations(file, [obs(T, "passing", R2, "2026-12-02")]), { kept: 3, added: 1, ignored: 0, dropped: 0 });
   const bytes = readFileSync(file, "utf8");
-  assert.deepEqual(keepLocalObservations(file, [obs(T, "passing", R2, "2026-12-02"), obs(U, "passing", R1, "2026-12-01")]), { kept: 3, added: 0, ignored: 0 }, "a pass never replaces the failure kept at that key");
+  assert.deepEqual(keepLocalObservations(file, [obs(T, "passing", R2, "2026-12-02"), obs(U, "passing", R1, "2026-12-01")]), { kept: 3, added: 0, ignored: 0, dropped: 0 }, "a pass never replaces the failure kept at that key");
   assert.equal(readFileSync(file, "utf8"), bytes);
-  assert.deepEqual(keepLocalObservations(file, [obs(T, "failed", R2, "2026-12-02")]), { kept: 3, added: 1, ignored: 0 });
+  assert.deepEqual(keepLocalObservations(file, [obs(T, "failed", R2, "2026-12-02")]), { kept: 3, added: 1, ignored: 0, dropped: 0 });
   assert.deepEqual(readLocalObservations(file).observations, [obs(T, "passing", R1, "2026-12-01"), obs(T, "failed", R2, "2026-12-02"), obs(U, "failed", R1, "2026-12-01")]);
   // A landing shares one revision's observations only.
   assert.deepEqual(observationsAt(readLocalObservations(file).observations, R1), [obs(T, "passing", R1, "2026-12-01"), obs(U, "failed", R1, "2026-12-01")]);
   assert.deepEqual(observationsAt(readLocalObservations(file).observations, R3), [], "a revision nothing ran at shares nothing");
   assert.deepEqual(observationsAt(readLocalObservations(file).observations, R1.slice(0, 7)), [], "nor does part of a revision");
   assert.deepEqual(observationsOf([obs(T, "passing", R1, "2026-12-01"), { test: T }]), [obs(T, "passing", R1, "2026-12-01")]);
+});
+
+test("named-tests: a full local store lets go of the oldest results a landing already shared, and never of an unshared one", () => {
+  const file = join(scratch(), "observations.json");
+  const days = ["2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"];
+  const rows = days.map((day) => obs(T, "passing", R1, day));
+  keepLocalObservations(file, rows);
+  // Bound of three with two of them shared: the oldest shared one goes, the unshared ones all stay.
+  const shared = [rows[0], rows[2]];
+  assert.deepEqual(keepLocalObservations(file, [obs(U, "failed", R2, "2026-12-05")], { max: 4, shared }), { kept: 4, added: 1, ignored: 0, dropped: 1 });
+  assert.deepEqual(readLocalObservations(file).observations.map((r) => r.day), ["2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]);
+  // Nothing shared is left to drop but one: the store stays over its bound rather than lose the only copy of a result.
+  assert.deepEqual(keepLocalObservations(file, [obs(U, "failed", R3, "2026-12-06")], { max: 2, shared }), { kept: 4, added: 1, ignored: 0, dropped: 1 });
+  assert.deepEqual(readLocalObservations(file).observations.map((r) => r.day), ["2026-12-02", "2026-12-04", "2026-12-05", "2026-12-06"]);
+  assert.deepEqual(keepLocalObservations(file, [], { max: 1, shared }), { kept: 4, added: 0, ignored: 0, dropped: 0 }, "with only unshared rows left, none is dropped");
 });
 
 test("named-tests: a local store that is a link, not a store, or without an absolute path is refused and left as it is", () => {

@@ -161,6 +161,22 @@ describe("a rerun of named files", () => {
     writeFileSync(f, JSON.stringify({ passed: 1, failed: 0 }));
     expect(readCheckOut(f)?.ranFiles).toBeUndefined();
   });
+  test("SOVA_OUT's passedByFile is read as written, capped and lenient, and changes nothing else in the report", () => {
+    const dir = scratchRoot("mq-passed-");
+    const f = join(dir, "o.json");
+    const base = { passed: 2, failed: 0, ranFiles: ["a.test.ts"] };
+    writeFileSync(f, JSON.stringify(base));
+    const without = readCheckOut(f);
+    expect(without?.passedByFile).toBeUndefined();
+    writeFileSync(f, JSON.stringify({ ...base, passedByFile: { "a.test.ts": ["FAIL in (looks like a verdict) (x.ts:3)", "grp > ok", "grp > ok", 7, ""], "": ["x"], "b.test.ts": "not a list", "c.test.ts": [] } }));
+    const withIt = readCheckOut(f);
+    // A name is kept exactly as the runner wrote it: never read through testKey, never trimmed.
+    expect(withIt?.passedByFile).toEqual({ "a.test.ts": ["FAIL in (looks like a verdict) (x.ts:3)", "grp > ok"] });
+    expect({ ...withIt, passedByFile: undefined }).toEqual({ ...without, passedByFile: undefined });
+    expect(withIt?.passedNames).toBeUndefined();
+    writeFileSync(f, JSON.stringify({ ...base, passedByFile: ["a.test.ts"] }));
+    expect(readCheckOut(f)?.passedByFile).toBeUndefined();
+  });
 });
 
 describe("reuse of passes from identical code", () => {

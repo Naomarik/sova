@@ -1,6 +1,6 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CHECKS_DIR, checkMarkOf, namedTestsOf, readCheckData, testStateAt, type CheckDataProblem, type KeptCheck } from "../../pi-config/extensions/spec/core/checks.mjs";
+import { CHECKS_DIR, checkMarkOf, localResultsOf, namedTestsOf, readCheckData, testStateAt, type CheckDataProblem, type KeptCheck, type TestResult } from "../../pi-config/extensions/spec/core/checks.mjs";
 import { decisionsOf } from "../../pi-config/extensions/spec/core/fields.mjs";
 import { DEFAULT_SPEC, ROOT_FILE, claimsRootOf, readSpecFs, readSpecGit, type SpecRecord } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { declarationSpans } from "../../pi-config/extensions/spec/core/sova-spec.mjs";
@@ -8,8 +8,10 @@ import type { SpecActivityAnswer, SpecActivityPromise, SpecLocalDecisions, SpecR
 import type { SpecCount, SpecDecision, SpecDetailAnswer, SpecInterval, SpecPromise, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
 import { OrgError } from "../org-error";
 import { readSpecActivity } from "../spec-activity";
+import { localObservationsOf } from "../spec-observations";
 import { execGit, type GitRunner } from "../worktrees";
 import { activityMetrics } from "./spec-metrics";
+import { mappedSince } from "./spec-updates";
 
 const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 // Keep a calendar day at day precision. Offset timestamps are compared and returned in UTC.
@@ -149,7 +151,7 @@ async function source(root: string, git: GitRunner): Promise<Source> {
   }
 }
 
-function promiseAt(source: Source, id: string, interval: SpecInterval) {
+function promiseAt(source: Source, id: string, interval: SpecInterval, observations: TestResult[] = []) {
   const record = source.records?.[id];
   const declaration = source.declarations.get(id);
   if (!record || !declaration || typeof record.kind !== "string") throw unreadable();
@@ -161,8 +163,10 @@ function promiseAt(source: Source, id: string, interval: SpecInterval) {
   }));
   const named = namedTestsOf(source.named, id);
   const reading = testStateAt(named, source.revision);
+  const local = named.named.length && observations.length ? localResultsOf(named, observations) : [];
   const tests: SpecTest[] = reading.tests.map(({ test, state }) => ({
     id: JSON.stringify([id, test]), promise: id, name: test, state,
+    ...(local.some((r) => r.test === test) && { local: local.filter((r) => r.test === test).map(({ state, observed, revision, day }) => ({ state, observed, revision, day })) }),
     results: named.results.filter((r) => r.test === test).sort((a, b) => b.day.localeCompare(a.day)).map((r, index) => ({
       id: JSON.stringify([id, test, index]), outcome: r.state, revision: r.revision, day: r.day,
       atRevisionRead: r.revision === source.revision, inPeriod: inPeriod(interval, r.day),
@@ -289,14 +293,21 @@ export async function readSpecView(project: { id: string; root: string }, interv
     };
   }
   const promises: SpecPromise[] = [], decisions: SpecDecision[] = [], tests: SpecTest[] = [], mappings: SpecActivityPromise[] = [];
+  const history = local && data.records ? await mappedSince(project.root).catch(() => undefined) : undefined;
+  const store = local && data.records ? localObservationsOf(project.id) : undefined;
+  if (store?.problem && data.checkRead.read !== "not-read") {
+    const { code, message } = store.problem;
+    data.checkRead = { read: "partial", problems: [{ code, message }, ...data.checkRead.problems] };
+  }
   for (const id of Object.keys(data.records ?? {}).sort()) {
     if (!isPromise(data.records?.[id])) continue;
-    const row = promiseAt(data, id, interval);
+    const row = promiseAt(data, id, interval, store?.observations);
     promises.push(row.promise);
     decisions.push(...row.decisions);
     tests.push(...row.tests);
     const files = data.records![id]!.code;
-    mappings.push({ id, title: row.promise.title, code: Array.isArray(files) ? files.filter((p) => typeof p === "string") : [] });
+    mappings.push({ id, title: row.promise.title, mappedSince: history?.get(id),
+      code: Array.isArray(files) ? files.filter((p) => typeof p === "string") : [] });
   }
   const answer = local
     ? await sessions({ projectId: project.id, projectRoot: project.root, promises: mappings, since: interval.since, until: interval.until })

@@ -55,6 +55,18 @@ Received: 1
     assert.equal(r.failures.length, 60);
   });
 
+  test("names each passed test exactly as bun printed it, under its file (passedByFile); a reused or silent file names none", () => {
+    const r = bunReport([
+      { file: "a.test.ts", code: 1, pass: 2, fail: 1, skip: 1, out: "(pass) grp > ok [0.21ms]\n(fail) grp > one fails\n(skip) sk\n(pass) grp > a (b) [c] > d\n" },
+      { file: "b.test.ts", code: 0, pass: 1, fail: 0, skip: 0, out: "(pass) ok\n" },
+      { file: "reused.test.ts", code: 0, pass: 4, fail: 0, skip: 0, reused: true, out: "(pass) printed by an earlier run\n" },
+      { file: "silent.test.ts", code: 0, pass: 0, fail: 0, skip: 0, out: "" },
+    ]);
+    assert.deepEqual(r.passedByFile, { "a.test.ts": ["grp > ok", "grp > a (b) [c] > d"], "b.test.ts": ["ok"] });
+    // A run that printed no passed test has no such key at all: its report reads exactly as before.
+    assert.equal("passedByFile" in bunReport([{ file: "c.test.ts", code: 1, pass: 0, fail: 1, skip: 0, out: "(fail) x\n" }]), false);
+  });
+
   test("lists every file it ran, passing or not (ranFiles): a reader can tell a file that ran from one never selected", () => {
     const r = bunReport([
       { file: "a.test.ts", code: 0, pass: 1, fail: 0, skip: 0, out: "(pass) a\n" },

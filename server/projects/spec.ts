@@ -190,7 +190,9 @@ function snapshot(promises: SpecPromise[]): SpecCount[] {
 
 const isPromise = (record?: SpecRecord) => record?.kind === "behavior" || record?.kind === "surface";
 
-function targetGap(data: Source, d: SpecRecordedDecision): SpecDecision["unlinked"] | "already-on-the-record" {
+type UnlinkedDecision = SpecDecision & { unlinked: NonNullable<SpecDecision["unlinked"]> };
+
+function targetGap(data: Source, d: SpecRecordedDecision): UnlinkedDecision["unlinked"] | "already-on-the-record" {
   if (!d.promise) return "no-target";
   if (!data.records || !Object.hasOwn(data.records, d.promise)) return "target-absent-from-spec";
   const record = data.records[d.promise];
@@ -213,7 +215,7 @@ function unlinkedIn(data: Source, local: SpecLocalDecisions, interval: SpecInter
     keys.set(d.id, id);
     return [{ id, d, unlinked }];
   });
-  const decisions = rows.map(({ id, d, unlinked }): SpecDecision => ({
+  const decisions = rows.map(({ id, d, unlinked }): UnlinkedDecision => ({
     id, unlinked, promise: null, inPeriod: true, at: utc(d.at), basis: d.basis,
     ...(d.statementGap ? { statementGap: d.statementGap } : {
       statement: d.statement, by: d.by, recordedBy: d.recordedBy, reason: d.reason, rule: d.rule,

@@ -8,6 +8,7 @@ import {
   adoptionLine,
   bucketFigure,
   groupBucketsLine,
+  groupRowIds,
   landingLine,
   metricOf,
   metricRows,
@@ -18,6 +19,7 @@ import {
   type SpecIndex,
   type SpecPage,
   type SpecMetricRead,
+  TIMELY_ONLY_NOTE,
   timelyLine,
   utcDay,
 } from "../lib/spec-tab";
@@ -117,9 +119,12 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
     const key = open();
     if (!key) return undefined;
     const bucket = m().buckets.find((b) => `b:${b.id}` === key);
-    if (bucket) return { label: bucket.label, rows: metricRows(m(), bucket.rows, props.index) };
+    if (bucket) return { label: bucket.label, rows: metricRows(m(), bucket.rows, props.index), note: undefined };
     const group = m().groups.find((g) => `g:${g.actor.key}` === key);
-    return group ? { label: actorName(group.actor), rows: metricRows(m(), group.buckets.flatMap((b) => b.rows), props.index) } : undefined;
+    if (!group) return undefined;
+    // A session in no bucket lists its timely rows: all this measure names for it, and said as that.
+    const named = groupRowIds(group);
+    return { label: named.timelyOnly ? `${actorName(group.actor)}, timely` : actorName(group.actor), rows: metricRows(m(), named.ids, props.index), note: named.timelyOnly ? TIMELY_ONLY_NOTE : undefined };
   });
   const titleOf = (id: string) => props.index.promise(id)?.title;
   return (
@@ -170,6 +175,8 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
               <For each={m().groups}>
                 {(g) => {
                   const pressed = () => open() === `g:${g.actor.key}`;
+                  const named = () => groupRowIds(g);
+                  const what = () => (named().timelyOnly ? "Timely Rows" : "Rows");
                   return (
                     <tr data-group={g.actor.key}>
                       <th scope="row">
@@ -181,9 +188,11 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
                       <td data-label="By bucket">{groupBucketsLine(g) || <span class="spec-cell-note">In no bucket: counted for timely delivery only.</span>}</td>
                       <td data-label="Timely">{timelyLine(g)}</td>
                       <td data-label="Rows">
-                        <button type="button" class="button" aria-pressed={pressed() ? "true" : "false"} aria-label={`${pressed() ? "Hide" : "Show"} rows of ${actorName(g.actor)}`} onClick={() => setOpen(pressed() ? null : `g:${g.actor.key}`)}>
-                          {pressed() ? "Hide Rows" : "Show Rows"}
-                        </button>
+                        <Show when={named().ids.length} fallback={<span class="spec-cell-note">None listed</span>}>
+                          <button type="button" class="button" aria-pressed={pressed() ? "true" : "false"} aria-label={`${pressed() ? "Hide" : "Show"} ${what().toLowerCase()} of ${actorName(g.actor)}`} onClick={() => setOpen(pressed() ? null : `g:${g.actor.key}`)}>
+                            {pressed() ? `Hide ${what()}` : `Show ${what()}`}
+                          </button>
+                        </Show>
                       </td>
                     </tr>
                   );
@@ -197,7 +206,7 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
         {(s) => (
           <div role="region" data-shown aria-label={`${m().label}: ${s().label}`}>
             <p class="spec-note" role="status">
-              {s().label}: {s().rows.rows.length.toLocaleString("en-US")} {s().rows.rows.length === 1 ? "row" : "rows"}.
+              {s().label}: {s().rows.rows.length.toLocaleString("en-US")} {s().rows.rows.length === 1 ? "row" : "rows"}.{s().note ? ` ${s().note}` : ""}
             </p>
             <Switch>
               <Match when={s().rows.rows.length === 0}>

@@ -154,7 +154,11 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
   createEffect(
     on(promise, (now, before) => {
       if (now || !before) return;
-      queueMicrotask(() => (rowLinks.get(before) ?? rowsHead)?.focus());
+      queueMicrotask(() => {
+        // A link kept from an earlier draw may be off the page by now: only one still drawn takes focus.
+        const link = rowLinks.get(before);
+        (link?.isConnected ? link : rowsHead)?.focus();
+      });
     }),
   );
 

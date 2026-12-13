@@ -94,11 +94,14 @@ button.spec-count[aria-pressed="true"] { border-color: var(--color-accent); back
 .spec-link { display: inline-flex; align-items: center; min-height: var(--tap-min); overflow-wrap: anywhere; }
 
 /* ---- One promise ---- */
-.spec-crumbs { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-1); color: var(--color-ink-muted); font-size: var(--fs-caption); }
+/* The trail is a tap-height row of caption text: the room its Back target adds above and below is given back to the
+   panel's gap, as the tab's own heading does (`.project-tab-head`), so it sits as close to the card as that heading. */
+.spec-crumbs { display: flex; flex-wrap: wrap; align-items: center; column-gap: var(--space-1); margin-block: calc(-1 * var(--space-2)); color: var(--color-ink-muted); font-size: var(--fs-caption); }
 .spec-crumbs > span { overflow-wrap: anywhere; min-width: 0; }
 .spec-crumbs .spec-back { flex: none; width: var(--tap-min); min-height: var(--tap-min); margin-inline-start: calc((var(--tap-min) - 16px) / -2); color: var(--color-ink-2); }
 .spec-crumbs .spec-link { color: inherit; }
-.spec-title { margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); font-weight: var(--fw-semibold); letter-spacing: var(--ls-heading); color: var(--color-ink); overflow-wrap: anywhere; }
+/* Its own width, not the card's: the focus ring it takes when a promise opens hugs the words. */
+.spec-title { align-self: flex-start; max-width: 100%; margin: 0; font-size: var(--fs-heading-m); line-height: var(--lh-heading-m); font-weight: var(--fw-semibold); letter-spacing: var(--ls-heading); color: var(--color-ink); overflow-wrap: anywhere; }
 .spec-marks { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .spec-text { min-width: 0; }
 .spec-text .message-body { max-width: none; }

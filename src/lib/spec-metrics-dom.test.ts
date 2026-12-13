@@ -154,6 +154,30 @@ test("each session's figures stay apart: the chat and each worker are their own 
   assert.deepEqual([...measure(html, "worker-handoffs").matchAll(/data-group="([^"]*)"/g)].map((m) => m[1]), ["a2"]);
 });
 
+test("a session in no bucket lists its timely rows, said as that, and one that names none offers no list", () => {
+  // The chat under worker handoffs: counted for timely delivery only, so the measure names only its timely rows for it.
+  const withChat = { ...handoffs, groups: [{ actor: chat, denominator: 4, timely: ["r1", "r4"], buckets: [] }, ...(handoffs.read === "ok" ? handoffs.groups : [])] } as SpecMetric;
+  const own = { ...view, metrics: [adoption, use, withChat] } as unknown as SpecView;
+  const closed = measure(draw({ metric: updates, view: own }), "worker-handoffs");
+  assert.match(groupRow(closed, "a1"), /In no bucket: counted for timely delivery only\./);
+  assert.match(groupRow(closed, "a1"), /2 of 4 timely/);
+  assert.match(groupRow(closed, "a1"), /Show Timely Rows/);
+  assert.match(groupRow(closed, "a2"), /Show Rows/);
+  const opened = measure(draw({ metric: updates, view: own }, { "worker-handoffs": "g:a1" }), "worker-handoffs");
+  assert.deepEqual(shownRows(opened), ["r1", "r4"]);
+  assert.match(text(opened.split("data-shown")[1]!), /Chat a1, timely: 2 rows\. These are its timely rows\. This measure names no others for it\./);
+  // A worker's rows are its buckets' as before, with no such sentence.
+  const worker2 = measure(draw({ metric: updates, view: own }, { "worker-handoffs": "g:a2" }), "worker-handoffs");
+  assert.deepEqual(shownRows(worker2), ["r5", "r6"]);
+  assert.doesNotMatch(text(worker2), /These are its timely rows/);
+  // No timely row and no bucket: nothing to open, said in words, never a button that lists nothing.
+  const none = { ...handoffs, groups: [{ actor: chat, denominator: 4, timely: [], buckets: [] }] } as SpecMetric;
+  const bare = groupRow(measure(draw({ metric: updates, view: { ...view, metrics: [adoption, use, none] } as unknown as SpecView }), "worker-handoffs"), "a1");
+  assert.match(bare, /0 of 4 timely/);
+  assert.match(bare, /None listed/);
+  assert.doesNotMatch(bare, /Show/);
+});
+
 test("timely is two figures the read sent, per session: \"2 of 4\", never a percentage", () => {
   const html = draw({ metric: updates });
   const part = measure(html, "rule-use");

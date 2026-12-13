@@ -433,6 +433,7 @@ test("an answer is made whole at the boundary: a host on older code lacks parts,
   assert.match(missingLine(page.missing) ?? "", /^This host doesn't report .*the period's measures.*\.$/);
   // One part, two parts, many: a plain list each time, no trailing clause.
   assert.equal(missingLine(["local activity"]), "This host doesn't report local activity.");
+  assert.equal(missingLine(["a", "b"]), "This host doesn't report a and b.");
   assert.equal(missingLine(["a", "b", "c"]), "This host doesn't report a, b, and c.");
   // Every reader past the boundary runs on it: lookups, the measures' order, the unlinked and activity parts.
   const index = indexView(page);

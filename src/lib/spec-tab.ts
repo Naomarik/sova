@@ -452,6 +452,16 @@ export const groupBucketsLine = (g: SpecMetricGroup): string => g.buckets.map((b
 /** One session's timely deliveries out of its own rows, as two figures the read sent; never a percentage. */
 export const timelyLine = (g: SpecMetricGroup): string => (g.denominator === 0 ? "No rows" : `${g.timely.length.toLocaleString("en-US")} of ${g.denominator.toLocaleString("en-US")} timely`);
 
+/**
+ * The rows a session's group can list: every bucket's; or, for a session in no bucket (the chat under worker handoffs,
+ * counted for timely delivery only), its timely rows, which are all the measure names for it. `timelyOnly` says which.
+ */
+export function groupRowIds(g: SpecMetricGroup): { ids: string[]; timelyOnly: boolean } {
+  return g.buckets.length ? { ids: g.buckets.flatMap((b) => b.rows), timelyOnly: false } : { ids: g.timely, timelyOnly: true };
+}
+/** Said over a bucketless session's rows: what the list is, and that it isn't the session's every row. */
+export const TIMELY_ONLY_NOTE = "These are its timely rows. This measure names no others for it.";
+
 /** The mode in force at a session's first turn in the period, as recorded; one with none recorded is unknown, and says so. */
 export const adoptionLine = (s: SpecAdoption): string => (s.mode ? `Spec ${s.mode.spec ? "on" : "off"}${s.mode.rest ? ` · ${s.mode.rest}` : ""}` : "Unknown: its mode at that turn wasn't recorded");
 
@@ -600,7 +610,8 @@ export function completeView(raw: unknown, asked: { since: string; until: string
 /** What the host's answer lacked, in one short sentence; null when it carried every part. */
 export function missingLine(missing: readonly string[]): string | null {
   if (!missing.length) return null;
-  const list = missing.length === 1 ? missing[0]! : `${missing.slice(0, -1).join(", ")}, and ${missing[missing.length - 1]}`;
+  // "a", "a and b", "a, b, and c".
+  const list = missing.length <= 2 ? missing.join(" and ") : `${missing.slice(0, -1).join(", ")}, and ${missing[missing.length - 1]}`;
   return `This host doesn't report ${list}.`;
 }
 /** What that means, once, under it. */

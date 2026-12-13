@@ -204,8 +204,11 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
             <Markdown text={ownWords(words()!)} />
           </div>
         </Show>
-        <h5 class="orgs-h3">Conditions and exclusions</h5>
-        <p class="spec-line">{words() !== null ? EXCEPTIONS_LINE : EXCEPTIONS_UNREAD}</p>
+        {/* Said once the read has answered: while it is still reading, "weren't read" would be a claim it can't make yet. */}
+        <Show when={words() !== null || failed()}>
+          <h5 class="orgs-h3">Conditions and exclusions</h5>
+          <p class="spec-line">{words() !== null ? EXCEPTIONS_LINE : EXCEPTIONS_UNREAD}</p>
+        </Show>
       </section>
 
       <section class="card orgs-section" aria-labelledby="spec-promise-decisions">

@@ -101,7 +101,7 @@ test("when an alignment opens is said once, and the answers, the trade-off wordi
       // Each thing is said once: the answer rules are the align block's (step 5), the tool keeps the answer example,
       // and its guide op has the create example and the answers paragraph too.
       assert.ok(rules.includes(slim.ALIGN_EXAMPLE_ANSWER), `${s}: the answer example`);
-      assert.match(prompt, /Record each answer they gave with decide \(in their words\), accept only the questions they told you to take your recommendation on \(accept_all only when they said it for every open one\), and leave the rest open/);
+      assert.match(prompt, /Record each answer they gave with decide \(basis "stated", a project-safe statement, not a quote\), accept only the questions they told you to take your recommendation on \(accept_all only when they said it for every open one\), and leave the rest open/);
       assert.ok(!rules.includes(slim.ALIGN_EXAMPLE_CREATE) && !rules.includes(slim.ALIGN_ANSWERS), "said once, elsewhere");
       const tradeoff = "what they will see, what it costs and what it buys";
       assert.ok(JSON.stringify(tool.parameters).includes(tradeoff), `${s}: the trade-off wording`);

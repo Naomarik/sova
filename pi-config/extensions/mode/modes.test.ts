@@ -255,7 +255,7 @@ test("composePrompt joins the delegate block and minor blocks", () => {
 	assert.match(align, /record every alignment with the `align` tool/);
 	assert.match(align, /Never write an alignment as reply text/);
 	assert.match(align, /\(or import, for a planning worker's file\)/);
-	assert.match(align, /decide \(in their words\), accept only the questions they told you to take your recommendation on/);
+	assert.match(align, /decide \(basis "stated", a project-safe statement, not a quote\), accept only the questions they told you to take your recommendation on/);
 	assert.match(align, /leave the rest open/);
 	assert.match(align, /An answer to only some questions is not a go-ahead/);
 	assert.match(align, /set status implementing before you build/);

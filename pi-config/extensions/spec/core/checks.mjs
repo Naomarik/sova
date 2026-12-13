@@ -16,7 +16,7 @@ import { join } from "node:path";
 import { canonBehavior, recordFileOf } from "./layout.mjs";
 import { TESTS_KEY, testsIn, nameTests, recordResults, dropTests } from "./named-tests.mjs";
 
-export { TESTS_KEY, TEST_STATES, testNameOf, revisionOf, dayOf, namedTestsOf, namedTestList, resultsBetween, testStateAt, testsText, shortRevision } from "./named-tests.mjs";
+export { TESTS_KEY, TEST_STATES, testNameOf, revisionOf, dayOf, namedTestsOf, namedTestList, resultsBetween, resultProblems, testStateAt, testsText, shortRevision } from "./named-tests.mjs";
 
 export const CHECKS_DIR = "checks";
 const sha = (text) => createHash("sha256").update(text).digest("hex");

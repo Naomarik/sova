@@ -214,6 +214,27 @@ export function recordResults(parsed, run) {
   return { recorded, refused, matched: [...matched].sort(byCodePoint) };
 }
 
+/** Why a runner's batch can't be recorded as it stands, entry by entry: `[{ index, test, reason }]`, empty when every
+    entry is one observation (an exact test name, passing or failed, a whole revision, a real day). A caller that must
+    take a batch whole or not at all asks this before it writes anything. Whether a promise names the test is not
+    asked here: a test nobody names is reported by the recording (`matched`), never an error. */
+export function resultProblems(run) {
+  const list = Array.isArray(run) ? run : Array.isArray(run?.results) ? run.results : null;
+  if (list === null) return [{ index: -1, test: null, reason: "not a list of results" }];
+  const out = [];
+  list.forEach((r, index) => {
+    const test = obj(r) && typeof r.test === "string" ? r.test : null;
+    const bad = (reason) => out.push({ index, test, reason });
+    if (!obj(r)) return bad("malformed");
+    if (test === null || testNameOf(test) !== test) return bad("no exact test name");
+    if (!OUTCOMES.has(r.state)) return bad("not passing or failed");
+    if (revisionOf(r.revision !== undefined ? r.revision : run?.revision) === null) return bad("no revision");
+    if (dayOf(r.day !== undefined ? r.day : run?.day) === null) return bad("no day");
+    if (r.id !== undefined && r.id !== null && !(typeof r.id === "string" && r.id.startsWith("\u00a7"))) return bad("malformed");
+  });
+  return out;
+}
+
 /** Drop these ids' named tests and observations from a parsed check file: a promise that is gone keeps nothing. */
 export function dropTests(parsed, ids) {
   const entries = entriesOf(parsed);

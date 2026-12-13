@@ -1,0 +1,336 @@
+// A project's Spec tab (§app.organizations/project-spec): what the page says about the view the server reads
+// (`shared/spec-view.ts`). Every count, state and gap is worded here from the fields the view carries and nothing
+// else: a figure is the length of the rows a count names, a missing field is said in words, and an unread part is
+// never a zero. No DOM and no Solid: the page draws these, the tests read them.
+
+import type { SpecActivityClass, SpecActivityRow, SpecActivityUnread, SpecRecordedDecision } from "../../shared/spec-activity";
+import type { SpecCount, SpecDecision, SpecInterval, SpecPromise, SpecResult, SpecTest, SpecView } from "../../shared/spec-view";
+
+// ---- the period ---------------------------------------------------------------------------------
+
+/** The periods the page offers, in UTC days ending with today; the first listed is where it opens. */
+export const SPEC_PERIOD_DAYS = [30, 7, 90] as const;
+export type SpecPeriodDays = (typeof SPEC_PERIOD_DAYS)[number];
+export const periodLabel = (days: number): string => `Last ${days} days`;
+
+const DAY_MS = 86_400_000;
+const ymd = (ms: number): string => new Date(ms).toISOString().slice(0, 10);
+const dayMs = (day: string): number | null => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day);
+  if (!m) return null;
+  const ms = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  return ymd(ms) === day ? ms : null;
+};
+
+/** The last `days` UTC days, today included: it starts at `since` and ends before `until` (tomorrow). */
+export function periodOf(days: number, now = Date.now()): { since: string; until: string } {
+  const until = Math.floor(now / DAY_MS) * DAY_MS + DAY_MS;
+  return { since: ymd(until - days * DAY_MS), until: ymd(until) };
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+/** A UTC calendar day as written, never shifted by the reader's time zone: "Dec 3" ("Dec 3, 2025" in another year). */
+export function utcDay(day: string, now = Date.now()): string {
+  const ms = dayMs(day);
+  if (ms === null) return day;
+  const d = new Date(ms);
+  const year = d.getUTCFullYear() === new Date(now).getUTCFullYear() ? "" : `, ${d.getUTCFullYear()}`;
+  return `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}${year}`;
+}
+
+/** A recorded instant in UTC, to the minute: "Dec 3, 14:06 UTC". A bare day stays a day; anything unreadable is shown as kept. */
+export function utcStamp(at: string, now = Date.now()): string {
+  if (dayMs(at) !== null) return utcDay(at, now);
+  const ms = Date.parse(at);
+  if (!Number.isFinite(ms)) return at;
+  const iso = new Date(ms).toISOString();
+  return `${utcDay(iso.slice(0, 10), now)}, ${iso.slice(11, 16)} UTC`;
+}
+
+/** The period in a few words, by its first and last day: "Nov 15 to Dec 14". */
+export function periodDays(i: SpecInterval, now = Date.now()): string {
+  const end = dayMs(i.until);
+  const last = end === null ? i.until : ymd(end - DAY_MS);
+  return last === i.since ? utcDay(i.since, now) : `${utcDay(i.since, now)} to ${utcDay(last, now)}`;
+}
+
+/** The rule the period keeps, said once on the page: its start counts, its end doesn't. */
+export const periodRule = (i: SpecInterval, now = Date.now()): string =>
+  `UTC days. It starts at 00:00 on ${utcDay(i.since, now)} and ends just before 00:00 on ${utcDay(i.until, now)}: an event exactly at the start counts, one exactly at the end doesn't.`;
+
+/** Whether the view shown answers the period picked (a remembered or earlier answer may not, until its read lands). */
+export const answersPeriod = (i: SpecInterval, days: number, now = Date.now()): boolean => {
+  const p = periodOf(days, now);
+  return i.since === p.since && i.until === p.until;
+};
+
+// ---- lookups: every row by the id its list gives it ---------------------------------------------
+
+export interface SpecResultRow {
+  result: SpecResult;
+  test: SpecTest;
+}
+
+export interface SpecIndex {
+  promise(id: string): SpecPromise | undefined;
+  decision(id: string): SpecDecision | undefined;
+  result(id: string): SpecResultRow | undefined;
+  activity(id: string): SpecActivityRow | undefined;
+  /** A promise's decisions, in the order they were made; the one each replaces comes before it. */
+  decisionsOf(promise: string): SpecDecision[];
+  testsOf(promise: string): SpecTest[];
+  activityOf(promise: string): SpecActivityRow[];
+  /** The decision that replaced this one, when the read holds it. */
+  replacedBy(decision: string): SpecDecision | undefined;
+}
+
+const byAt = (a: { at: string }, b: { at: string }): number => {
+  const [x, y] = [Date.parse(a.at), Date.parse(b.at)];
+  return Number.isFinite(x) && Number.isFinite(y) && x !== y ? x - y : 0;
+};
+
+export function indexView(view: SpecView): SpecIndex {
+  const promises = new Map(view.promises.map((p) => [p.id, p]));
+  const decisions = new Map(view.decisions.map((d) => [d.id, d]));
+  const results = new Map<string, SpecResultRow>();
+  for (const test of view.tests) for (const result of test.results) results.set(result.id, { result, test });
+  const rows = view.activity.read === "ok" ? view.activity.rows : [];
+  const activity = new Map(rows.map((r) => [r.id, r]));
+  const replacedBy = new Map<string, SpecDecision>();
+  for (const d of view.decisions) if (d.supersedes) replacedBy.set(d.supersedes, d);
+  return {
+    promise: (id) => promises.get(id),
+    decision: (id) => decisions.get(id),
+    result: (id) => results.get(id),
+    activity: (id) => activity.get(id),
+    // A decision is its promise's by the link the read gives it, never by where it sits or what it says.
+    decisionsOf: (promise) => view.decisions.filter((d) => d.promise === promise).sort(byAt),
+    testsOf: (promise) => view.tests.filter((t) => t.promise === promise),
+    activityOf: (promise) => rows.filter((r) => r.promise === promise),
+    replacedBy: (id) => replacedBy.get(id),
+  };
+}
+
+// ---- counts -------------------------------------------------------------------------------------
+
+/** A count's figure: the number of rows it names, or that it wasn't read. Never a number of its own. */
+export const countFigure = (c: SpecCount): string => (c.rows === null ? "Not read" : c.rows.length.toLocaleString("en-US"));
+
+/** What the figure is out of, in the read's own unit; a count with no denominator says so. */
+export function countOf(c: SpecCount): string {
+  if (c.denominator === null) return c.denominatorLabel ? `No denominator: ${c.denominatorLabel}` : "No denominator";
+  return `of ${c.denominator.toLocaleString("en-US")} ${c.denominatorLabel}`.trimEnd();
+}
+
+/** Why a count is empty or unread, when the read says; an unread one always says something. */
+export const countWhy = (c: SpecCount): string | null => c.why ?? (c.rows === null ? "The read didn't say why." : null);
+
+/** The rows a count names, each looked up in the list it keys into; an id the read doesn't hold is counted apart, never dropped. */
+export type SpecCountRows =
+  | { of: "promises"; rows: SpecPromise[]; missing: number }
+  | { of: "decisions"; rows: SpecDecision[]; missing: number }
+  | { of: "results"; rows: SpecResultRow[]; missing: number }
+  | { of: "activity"; rows: SpecActivityRow[]; missing: number };
+
+export function countRows(c: SpecCount, index: SpecIndex): SpecCountRows | null {
+  if (c.rows === null) return null;
+  const pick = <T,>(get: (id: string) => T | undefined): { rows: T[]; missing: number } => {
+    const rows: T[] = [];
+    for (const id of c.rows!) {
+      const row = get(id);
+      if (row !== undefined) rows.push(row);
+    }
+    return { rows, missing: c.rows!.length - rows.length };
+  };
+  if (c.of === "promises") return { of: "promises", ...pick(index.promise) };
+  if (c.of === "decisions") return { of: "decisions", ...pick(index.decision) };
+  if (c.of === "results") return { of: "results", ...pick(index.result) };
+  return { of: "activity", ...pick(index.activity) };
+}
+
+/** A count's rows that the read named but didn't carry. */
+export const missingRowsLine = (n: number): string | null => (n > 0 ? `${n} ${n === 1 ? "row" : "rows"} this count names ${n === 1 ? "isn't" : "aren't"} in the read, so ${n === 1 ? "it isn't" : "they aren't"} listed.` : null);
+
+// ---- a promise's row ----------------------------------------------------------------------------
+
+export type ChipTone = "success" | "warn" | "error" | "info" | undefined;
+export interface Mark {
+  word: string;
+  tone: ChipTone;
+}
+
+export const checkMark = (p: SpecPromise): Mark => (p.check.mark === "checked" ? { word: "Checked", tone: "success" } : { word: "Unchecked", tone: undefined });
+
+/** Whether the code moved since the check, in words; a promise with no check says that instead. */
+export function codeMovedLine(p: SpecPromise): string {
+  if (p.check.binding === "no-check" || p.codeMoved === "no-check") return "No check is kept for it.";
+  const moved = p.codeMoved === "moved" ? "The code moved since the check." : p.codeMoved === "not-moved" ? "The code hasn't moved since the check." : "Whether the code moved since the check is unknown.";
+  return p.check.binding === "changed" ? `The promise changed since the check. ${moved}` : moved;
+}
+
+/** The short form of `codeMovedLine`, for a row. */
+export function codeMovedWord(p: SpecPromise): string {
+  if (p.check.binding === "no-check" || p.codeMoved === "no-check") return "No check kept";
+  if (p.check.binding === "changed") return "Promise changed since";
+  return p.codeMoved === "moved" ? "Code moved since" : p.codeMoved === "not-moved" ? "Code unmoved since" : "Code movement unknown";
+}
+
+const TEST_MARK: Record<SpecPromise["testState"], Mark> = {
+  passing: { word: "Passing", tone: "success" },
+  failed: { word: "Failed", tone: "error" },
+  stale: { word: "Stale", tone: "warn" },
+  partial: { word: "Partial", tone: "warn" },
+  missing: { word: "No result", tone: undefined },
+  "none-linked": { word: "No test linked", tone: undefined },
+};
+export const testMark = (state: SpecPromise["testState"]): Mark => TEST_MARK[state];
+
+const TEST_LINE: Record<SpecPromise["testState"], string> = {
+  passing: "Every named test passed at the revision read.",
+  failed: "A named test failed at the revision read.",
+  stale: "Its results are from another revision, so none counts as passing here.",
+  partial: "Some named tests have a result and some don't.",
+  missing: "Tests are named for it, and none has a result.",
+  "none-linked": "No test is named for this promise.",
+};
+export const testLine = (state: SpecPromise["testState"]): string => TEST_LINE[state];
+
+/** One result, against the revision the read was taken at. */
+export function resultLine(r: SpecResult, revisionRead: string | null): string {
+  if (r.atRevisionRead) return "Ran at the revision read.";
+  return revisionRead ? `Stale: it ran at ${shortRevision(r.revision)}, and this read is at ${shortRevision(revisionRead)}.` : `Stale: it ran at ${shortRevision(r.revision)}, and the revision read is unknown.`;
+}
+/** A revision as a row shows it; the whole one is the cell's title. */
+export const shortRevision = (rev: string): string => (/^[0-9a-f]{12,}$/i.test(rev) ? rev.slice(0, 9) : rev);
+
+export const decisionsWord = (n: number): string => (n === 0 ? "No decision" : `${n} ${n === 1 ? "decision" : "decisions"}`);
+
+/** The labels a record carries, as it writes them; one it doesn't carry says so. */
+export const labelsLine = (p: SpecPromise): string => `Authority: ${p.labels.authority ?? "not labelled"} · Evidence: ${p.labels.evidence ?? "not labelled"}`;
+
+/** Whether a promise's row matches what was typed: its title, its id or its file, any case. */
+export function promiseMatches(p: SpecPromise, typed: string): boolean {
+  const q = typed.trim().toLowerCase();
+  return !q || [p.title, p.id, p.file].some((s) => s.toLowerCase().includes(q));
+}
+
+// ---- a decision ---------------------------------------------------------------------------------
+
+/** What the page shows of a decision, whichever list carries it: a promise's own, or one a local session recorded. */
+export type DecisionFacts = Pick<SpecDecision, "id" | "statement" | "statementGap" | "ask" | "chosenOption" | "basis" | "rule" | "by" | "recordedBy" | "at" | "reason" | "supersedes">;
+
+/** A decision's statement, in the spec's own wording; one kept from before that wording is withheld, and says so. */
+export const statementLine = (d: DecisionFacts): string =>
+  d.statement ?? (d.statementGap === "legacy" ? "Its wording isn't shown: it was recorded before decisions kept a statement that is safe to show." : "Its statement wasn't recorded.");
+export const hasStatement = (d: DecisionFacts): boolean => d.statement !== undefined;
+
+const BASIS: Record<SpecDecision["basis"], string> = {
+  stated: "Stated",
+  "accepted-recommendation": "Accepted the recommendation",
+  automatic: "Automatic",
+  unknown: "Unknown: no basis was recorded",
+};
+/** A decision's basis as recorded; an automatic one names its rule, or says the rule wasn't kept. */
+export const basisLine = (d: DecisionFacts): string => (d.basis === "automatic" ? `Automatic, by this rule: ${d.rule ?? "not recorded"}` : BASIS[d.basis]);
+
+export const OUTSIDE_PERIOD = "Outside the selected period";
+
+/** The decisions local sessions recorded that are on no current promise: read (in the period only), or not read. */
+export type UnlinkedPart = { read: "ok"; rows: SpecRecordedDecision[] } | { read: "not-read"; why: string };
+
+export function unlinkedPart(view: SpecView): UnlinkedPart {
+  if (view.unlinked.read !== "ok") return { read: "not-read", why: view.unlinked.why };
+  return { read: "ok", rows: [...view.unlinked.decisions].sort(byAt) };
+}
+
+/** Why a decision is on no promise, as far as the read says: it names none, or names one. Nothing is guessed past that. */
+export const unlinkedLine = (d: SpecRecordedDecision): string => (d.promise === null ? "It names no promise." : "It names a promise this spec doesn't hold.");
+
+/** The unlinked part when it lists none: not read, or read for this period and empty. Never a zero for an unread part. */
+export function unlinkedEmptyLine(part: UnlinkedPart, interval: SpecInterval, now = Date.now()): string {
+  if (part.read === "not-read") return `Unlinked decisions weren't read. ${part.why}`;
+  return `No unlinked decision is dated from ${periodDays(interval, now)}. Only this period was read; one dated outside it isn't listed.`;
+}
+
+// ---- a promise's changes: only what its records date ---------------------------------------------
+
+export interface SpecChange {
+  /** The instant the record keeps, as kept; absent when it keeps none. */
+  at?: string;
+  text: string;
+  outside?: boolean;
+}
+
+/** What the records date for one promise, oldest first, undated last: its agreement, each decision and what it replaced, its check. */
+export function changesOf(p: SpecPromise, decisions: readonly SpecDecision[]): SpecChange[] {
+  const out: SpecChange[] = [];
+  if (p.agreed) out.push({ at: p.agreed.at, text: `Agreed by ${p.agreed.by}.` });
+  for (const d of decisions) out.push({ at: d.at, text: d.supersedes ? "A decision replaced an earlier one." : "A decision was recorded.", outside: !d.inPeriod });
+  if (p.check.at) out.push({ at: p.check.at, text: p.check.by ? `Checked by ${p.check.by}.` : "Checked." });
+  const t = (c: SpecChange) => (c.at ? Date.parse(c.at) : NaN);
+  return out
+    .map((c, i) => ({ c, i }))
+    .sort((a, b) => {
+      const [x, y] = [t(a.c), t(b.c)];
+      if (Number.isFinite(x) && Number.isFinite(y) && x !== y) return x - y;
+      if (Number.isFinite(x) !== Number.isFinite(y)) return Number.isFinite(x) ? -1 : 1;
+      return a.i - b.i;
+    })
+    .map(({ c }) => c);
+}
+
+// ---- local activity -----------------------------------------------------------------------------
+
+const ACTIVITY_MARK: Record<SpecActivityClass, Mark> = {
+  before: { word: "Before", tone: "success" },
+  after: { word: "Late", tone: "warn" },
+  partial: { word: "Partial", tone: "warn" },
+  "title-only": { word: "Title only", tone: "warn" },
+  "none-full-capture": { word: "None returned", tone: undefined },
+  "incomplete-record": { word: "Incomplete record", tone: undefined },
+  unknown: { word: "Unknown", tone: undefined },
+};
+export const activityMark = (c: SpecActivityClass): Mark => ACTIVITY_MARK[c];
+
+const ACTIVITY_LINE: Record<SpecActivityClass, string> = {
+  before: "The full passage was returned before the first mapped edit.",
+  after: "Late: the first mapped edit came before the passage was returned.",
+  partial: "The passage was returned clipped.",
+  "title-only": "Only the promise's title was returned.",
+  "none-full-capture": "The session's full read was captured, and it held no passage for this promise.",
+  "incomplete-record": "The session's saved record is cut short, so what it read can't be told.",
+  unknown: "The session is missing, or no earlier read can be observed.",
+};
+export const activityLine = (c: SpecActivityClass): string => ACTIVITY_LINE[c];
+
+const DELIVERY: Record<NonNullable<SpecActivityRow["passage"]>["delivery"], string> = { whole: "whole", clipped: "clipped", "title-only": "title only" };
+/** The passage a session's own spec result returned, or that none was. */
+export function passageLine(row: SpecActivityRow, now = Date.now()): string {
+  const p = row.passage;
+  if (!p) return "No passage returned";
+  const version = p.version ? `, version ${utcStamp(p.version, now)}` : ", version not carried";
+  return `Returned ${DELIVERY[p.delivery]}${version}${p.at ? `, at ${utcStamp(p.at, now)}` : ""}`;
+}
+
+/** Who a row's session is: the chat, or a worker and the chat that ran it. */
+export function actorLine(actor: SpecActivityRow["actor"]): string {
+  if (actor.kind === "parent") return "The chat itself";
+  return actor.parentKey ? `A worker of chat ${actor.parentKey.slice(0, 8)}` : "A worker; its chat isn't recorded";
+}
+
+export const unreadLine = (u: SpecActivityUnread): string => (u.why === "session-missing" ? "Its saved record is gone, so its activity is unknown." : "Its saved record couldn't be read, so its activity is unknown.");
+
+/** A promise's local activity when it lists no row: not read, or read and none mapped it. */
+export function activityEmptyLine(view: SpecView, now = Date.now()): string {
+  if (view.activity.read !== "ok") return `Local activity wasn't read. ${view.activity.why ?? "The read didn't say why."}`;
+  return `No local session edited a file this promise maps from ${periodDays(view.interval, now)}.`;
+}
+
+// ---- the whole read -----------------------------------------------------------------------------
+
+/** The page's empty state when the read holds nothing to list: a project with no spec, or a spec with no records. */
+export function emptyState(view: SpecView, name: string): { title: string; body: string } | null {
+  if (view.state === "no-spec") return { title: `${name} has no spec.`, body: "Its promises, the decisions behind them and the tests named for them show here once it keeps one." };
+  if (view.state === "no-records") return { title: `${name} has a spec, and it holds no records.`, body: "Promises show here as its spec gains them." };
+  return null;
+}

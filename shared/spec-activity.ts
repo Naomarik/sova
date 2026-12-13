@@ -91,12 +91,14 @@ export interface SpecActivityMappingGap {
   actor: SpecActivityActor;
   /** The session's first edit in the interval, ISO 8601 UTC; absent when it made none. */
   at?: string;
+  /** Why a confirmed edit could not be charged: no path, no time, outside the project, or unconfirmed. */
+  why?: "no-path" | "no-time" | "outside-project" | "edit-unconfirmed";
 }
 
 /** A candidate session whose saved record could not be read, so its activity is unknown, never zero. */
 export interface SpecActivityUnread {
   actor: SpecActivityActor;
-  why: "session-missing" | "session-unreadable" | "session-ownership-unknown";
+  why: "session-missing" | "session-unreadable" | "session-ownership-unknown" | "edit-unconfirmed";
 }
 
 /** One actor's rows, kept apart from the parent's and every other worker's. */
@@ -110,8 +112,10 @@ export interface SpecActivityGroup {
 
 /** A decision an alignment recorded in a local session: only the fields the spec may keep. */
 export interface SpecRecordedDecision {
-  /** Response-local: d1, d2, ... Never the durable decision id or a session's. */
+  /** Response-local: d1, d2, ... */
   id: string;
+  /** The decision's durable spec id, for dedup before the response-local key; absent for a legacy decision. */
+  durableId?: string;
   /** The project-safe statement; absent for a legacy decision, whose text is withheld. */
   statement?: string;
   /** Why a legacy decision has no statement; its text may be a private message. */

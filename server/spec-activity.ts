@@ -1,32 +1,35 @@
-// A project's local Spec activity: read in place from the
-// project's own session files through the neutral history reader and the session index, and keep no
-// copy. One provider answers the activity rows, the sessions that mapped no promise, the per-actor
-// grouping, the recorded alignment decisions and the sessions that could not be read.
+// A project's local Spec activity: read in place from the project's own session files through the
+// neutral history reader and the session index, and keep no copy. One provider answers the activity
+// rows, the sessions that mapped no promise, the per-actor grouping, the recorded alignment decisions
+// and the sessions that could not be read.
 //
 // The evidence is never a tool call's name, a file-overlap match, a shell `read` or an `agreed` stamp:
-// a row exists only when an executed edit call (edit/write) touches a file the promise's record maps,
-// and its classification is decided from the session's own spec tool results, in the order the
+// a row exists only when an executed edit result (edit/write) touches a file the promise's record
+// maps, and its classification is decided from the session's own spec tool results, in the order the
 // session recorded them.
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, posix, relative, resolve as resolvePath } from "node:path";
 import { ALIGN_TOOL, normalizeAlignDetails, type RecordedDecision } from "../pi-config/extensions/mode/align.ts";
 import { SPEC_TOOL_NAME } from "../pi-config/extensions/mode/spec-guard.ts";
 import type {
   SpecActivity,
   SpecActivityActor,
+  SpecActivityAnswer,
   SpecActivityClass,
   SpecActivityGroup,
   SpecActivityMappingGap,
-  SpecActivityPromise,
   SpecActivityQuery,
   SpecActivityRow,
   SpecActivityUnread,
+  SpecLocalDecisions,
   SpecRecordedDecision,
 } from "../shared/spec-activity";
 import type { HBlock, HEntry, HHeader } from "../shared/harness";
 import type { SessionSummary } from "../shared/protocol";
 import { parsePiBranchYielding } from "./harness/pi/reader";
 import { mapLimit } from "./map-limit";
+import { canonicalPath } from "./paths";
+import { entryFacts } from "./worker-marks";
 
 /** The harness tools that edit a named file. A shell command's own file changes are not this evidence. */
 export const EDIT_TOOLS = new Set(["edit", "write"]);
@@ -60,21 +63,42 @@ export interface SpecDelivery {
 
 /** What one spec tool result delivered, and whether the whole answer was captured. */
 export interface SpecAnswerScan {
+  /** The read's requested id: only a complete read of that record can be a full capture for it. */
+  requestedId?: string;
   deliveries: Map<string, DeliveryKind>;
   versions: Map<string, string>;
-  /** A complete `read`: parsed whole, not paged and not cut, with every delivered item complete. */
+  /** A successful, complete read: parsed whole, not paged or refused, with every delivered item complete. */
   fullCapture: boolean;
-  /** The tool cut its own answer at its output limit, or its JSON is malformed: no evidence either way. */
+  /** A failed read (refused, error, non-zero exit, cut answer or unreadable JSON): no evidence either way. */
   incomplete: boolean;
 }
 
-/** One confirmed edit call: the file candidates it names and the order the session recorded it. */
+/** A read is only evidence when the tool itself succeeded and finished. */
+export const successfulRead = (status: unknown, exit: unknown): boolean => status === "done" && exit === 0;
+
+/** One confirmed edit result: the project-relative file it names and the order the session recorded it. */
 export interface SessionEdit {
+  /** The edit result's entry index: an edit happened when its result arrived, never when its call was written. */
   order: number;
   at: number;
   iso: string;
   tool: string;
-  candidates: string[];
+  path: string;
+}
+
+/** A confirmed edit result that cannot be charged to a promise: no path, no time, or outside the project. */
+export interface UnresolvedEdit {
+  order: number;
+  at?: number;
+  why: "no-path" | "no-time" | "outside-project";
+}
+
+/** An edit call whose result the saved record does not hold: it may or may not have happened. */
+export interface UnconfirmedEdit {
+  order: number;
+  at: number | null;
+  path: string | null;
+  tool: string;
 }
 
 /** A session file's record as this reader needs it: the header, the active branch, and whether the file is malformed. */
@@ -136,23 +160,19 @@ export function specPath(path: string): string {
 const outward = (p: string): boolean => p === "" || p === ".." || p.startsWith("../");
 
 /**
- * The project-relative forms an edit's path can mean: the path as written (when relative), and its
- * path below the session's own folder and below the project root. Only one may match a record's code
- * file; a basename alone never does. A worktree session's cwd makes its own relative path right.
+ * One project-relative path for an edit, or null. Resolve the path against the session's actual
+ * worktree/cwd, then keep it only when it lands inside the project root; when the session runs in a
+ * project worktree, the same relative layout inside its cwd is the project's path. The path as
+ * written is never a candidate by itself, so `/A/sub` plus `x` is `sub/x`, not also `x`.
  */
-export function editCandidates(path: string, cwd: string | undefined, root: string): string[] {
-  const out = new Set<string>();
-  const written = specPath(path);
-  if (!isAbsolute(path) && !outward(written)) out.add(written);
+export function editPath(path: string, cwd: string | undefined, root: string, worktree: boolean): string | null {
   const abs = isAbsolute(path) ? resolvePath(path) : cwd ? resolvePath(cwd, path) : null;
-  if (abs) {
-    for (const base of [cwd, root]) {
-      if (!base) continue;
-      const rel = specPath(relative(base, abs));
-      if (!outward(rel)) out.add(rel);
-    }
-  }
-  return [...out];
+  if (!abs) return null;
+  const under = (base: string): string | null => {
+    const rel = specPath(relative(base, abs));
+    return outward(rel) ? null : rel;
+  };
+  return under(root) ?? (worktree && cwd ? under(cwd) : null);
 }
 
 /** A result's answer text: its text blocks joined as the tool wrote them. */
@@ -186,27 +206,29 @@ const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 /**
  * One `spec` tool result's answer, read as deliveries: a read's passages (whole or clipped, with the
  * parts it names), a read's frame passages, and the ids and titles a contents or lookup result lists.
- * An answer the tool cut at its own limit, or a JSON that does not parse, is incomplete: it proves
- * neither a delivery nor its absence. A failed call never reaches here: the caller checks `isError`.
+ * A read that was refused, errored, exited non-zero, was paged, was cut at the tool's limit, or whose
+ * JSON does not parse is failed: it proves neither a delivery nor its absence. Only a successful,
+ * complete read of a record can be that record's full capture.
  */
 export function scanSpecAnswer(text: string): SpecAnswerScan {
   const deliveries = new Map<string, DeliveryKind>();
   const versions = new Map<string, string>();
-  const out = (): SpecAnswerScan => ({ deliveries, versions, fullCapture: false, incomplete: false });
-  if (/\[cut at \d+ bytes:/.test(text)) return { deliveries, versions, fullCapture: false, incomplete: true };
+  const empty = (incomplete: boolean): SpecAnswerScan => ({ deliveries, versions, fullCapture: false, incomplete });
+  if (/\[cut at \d+ bytes:/.test(text)) return empty(true);
   let json: unknown;
   try {
     json = JSON.parse(text);
   } catch {
-    return { deliveries, versions, fullCapture: false, incomplete: true };
+    return empty(true);
   }
-  if (!json || typeof json !== "object" || Array.isArray(json)) return out();
+  if (!json || typeof json !== "object" || Array.isArray(json)) return empty(true);
   const o = json as Record<string, unknown>;
   const command = typeof o.command === "string" ? o.command : "";
-  let complete = true;
   if (command === "read") {
-    const items = arr(o.items);
-    for (const item of items) {
+    if (!successfulRead(o.status, o.exit) || (o.next !== undefined && o.next !== null)) return empty(true);
+    if (!Array.isArray(o.items)) return empty(true);
+    let complete = true;
+    for (const item of o.items) {
       if (!item || typeof item !== "object") continue;
       const it = item as Record<string, unknown>;
       const fragment = it.fragment as Record<string, unknown> | undefined;
@@ -221,14 +243,15 @@ export function scanSpecAnswer(text: string): SpecAnswerScan {
     for (const item of arr(frame?.items)) {
       if (item && typeof item === "object") offer(deliveries, versions, (item as Record<string, unknown>).id, "whole", agreedAt(item));
     }
-    const paged = o.next !== undefined && o.next !== null;
-    return { deliveries, versions, fullCapture: complete && !paged && o.status !== "more", incomplete: false };
+    const requestedId = typeof o.id === "string" && o.id ? o.id : undefined;
+    return { ...empty(false), fullCapture: complete && requestedId !== undefined, requestedId };
   }
+  if (typeof o.status === "string" && (o.status === "refused" || o.status === "error")) return empty(false);
   if (command === "toc") {
     const seed = o.seed as Record<string, unknown> | undefined;
     if (seed) offer(deliveries, versions, seed.id, "title-only", agreedAt(seed));
     for (const line of arr(o.lines)) if (line && typeof line === "object") offer(deliveries, versions, (line as Record<string, unknown>).id, "title-only", agreedAt(line));
-    return out();
+    return empty(false);
   }
   if (command === "where") {
     for (const line of arr(o.lines)) {
@@ -237,28 +260,28 @@ export function scanSpecAnswer(text: string): SpecAnswerScan {
       offer(deliveries, versions, l.id, "title-only", agreedAt(l));
       if (l.part && typeof l.part === "object") offer(deliveries, versions, (l.part as Record<string, unknown>).id, "title-only");
     }
-    return out();
+    return empty(false);
   }
   if (command === "impact") {
     const seed = o.seed as Record<string, unknown> | undefined;
     if (seed) offer(deliveries, versions, seed.id, "title-only", agreedAt(seed));
     for (const line of arr(o.lines)) if (line && typeof line === "object") offer(deliveries, versions, (line as Record<string, unknown>).id, "title-only", agreedAt(line));
-    return out();
+    return empty(false);
   }
   if (command === "map") {
     const area = o.area as Record<string, unknown> | undefined;
     if (area) offer(deliveries, versions, area.id, "title-only", agreedAt(area));
     for (const line of arr(o.lines)) if (line && typeof line === "object") offer(deliveries, versions, (line as Record<string, unknown>).id, "title-only", agreedAt(line));
-    return out();
+    return empty(false);
   }
-  return out();
+  return empty(false);
 }
 
 /**
- * The one classification a row reads. A record cut short before the evidence (or before the first
- * edit) is incomplete; otherwise what the session had before the edit decides, then a complete read
- * that held no passage, then a delivery that came after the edit, then unknown. A failed or clipped
- * read is never before.
+ * The one classification a row reads. A torn record outranks everything: its saved sequence is cut,
+ * so a passage before the edit is still incomplete, never before. Otherwise what the session had
+ * before the edit decides, then a delivery that came after it, then a complete read of the promise
+ * that held no passage, then unknown. A failed or clipped read is never before.
  */
 export function classifyActivity(input: {
   editOrder: number;
@@ -271,8 +294,8 @@ export function classifyActivity(input: {
   if (before.some((d) => d.kind === "whole")) return "before";
   if (before.some((d) => d.kind === "clipped")) return "partial";
   if (before.some((d) => d.kind === "title-only")) return "title-only";
-  if (input.fullCaptures.some((o) => o < input.editOrder)) return "none-full-capture";
   if (input.deliveries.some((d) => d.order > input.editOrder)) return "after";
+  if (input.fullCaptures.some((o) => o < input.editOrder)) return "none-full-capture";
   return "unknown";
 }
 
@@ -296,65 +319,41 @@ const callPath = (args: unknown): string | null => {
   return typeof path === "string" && path.trim() ? path : null;
 };
 
-const shortId = (id: string): string => id.slice(0, 8);
-
-/** The parent chat or the worker as its own actor; a worker's relationship is named by parentKey and name. */
-export function actorOf(s: SessionSummary): SpecActivityActor {
-  const isWorker = s.workerSession === true || s.workerOf !== undefined;
-  if (isWorker) {
-    const name = s.workerOf?.name?.trim() || undefined;
-    return {
-      key: s.id,
-      kind: "worker",
-      label: name ? `Worker ${name}` : `Worker ${shortId(s.id)}`,
-      ...(s.workerOf?.id ? { parentKey: s.workerOf.id } : {}),
-      ...(name ? { name } : {}),
-    };
-  }
-  return { key: s.id, kind: "parent", label: `Chat ${shortId(s.id)}` };
+/** The parent chat or the worker as its own actor; labels and keys are assigned by the answer, never here. */
+export function actorKind(s: SessionSummary): "parent" | "worker" {
+  return s.workerSession === true || s.workerOf !== undefined ? "worker" : "parent";
 }
 
-/** The project's own sessions: its rows, then every worker whose parent is one of them, transitively. */
-export function projectSessions(all: readonly SessionSummary[], projectId: string): SessionSummary[] {
-  const chosen = new Map<string, SessionSummary>();
-  for (const s of all) if (s.project?.projectId === projectId) chosen.set(s.id, s);
-  for (let grew = true; grew; ) {
-    grew = false;
-    for (const s of all) {
-      if (chosen.has(s.id)) continue;
-      const parent = s.workerOf?.id;
-      if (parent && chosen.has(parent)) {
-        chosen.set(s.id, s);
-        grew = true;
-      }
-    }
-  }
-  return [...chosen.values()];
-}
-
-interface SpecCall {
-  order: number;
-  hasResult: boolean;
+/**
+ * The project's own sessions: only those whose own record places them in this project. A worker is
+ * never inherited from its parent's project; a worker whose own ownership is unknown is returned
+ * apart, never borrowed, and a session of another project is not returned at all.
+ */
+export function projectSessions(all: readonly SessionSummary[], projectId: string): { included: SessionSummary[]; ownershipUnknown: SessionSummary[] } {
+  const included = all.filter((s) => s.project?.projectId === projectId);
+  const ids = new Set(included.map((s) => s.id));
+  const ownershipUnknown = all.filter((s) => s.project === undefined && s.workerOf?.id !== undefined && ids.has(s.workerOf.id) && actorKind(s) === "worker");
+  return { included, ownershipUnknown };
 }
 
 interface ScannedSession {
-  actor: SpecActivityActor;
-  cwd: string | undefined;
   torn: boolean;
   edits: SessionEdit[];
-  unconfirmedEdits: SessionEdit[];
+  unresolvedEdits: UnresolvedEdit[];
+  unconfirmedEdits: UnconfirmedEdit[];
   unconfirmedSpec: number[];
+  workerRefs: { ref: string; at: number | null }[];
   deliveries: Map<string, SpecDelivery[]>;
-  fullCaptures: number[];
-  decisions: SpecRecordedDecision[];
+  fullCaptures: { id: string; order: number }[];
+  decisions: ExtractedDecision[];
 }
 
-/** Read one session's branch into the facts the activity rows need. Pure over the record. */
+/** Read one session's branch into the projections the rows need. The branch does not leave this call. */
 export function scanSession(s: SessionSummary, record: SessionRecord, root: string): ScannedSession {
-  const actor = actorOf(s);
   const cwd = record.header?.cwd ?? s.cwd;
+  const worktree = s.project?.kind === "coding" || s.project?.kind === "folder";
   const calls = new Map<string, { name: string; args: unknown; order: number; at: number | null }>();
-  const results = new Map<string, HEntry>();
+  const results = new Map<string, { h: HEntry; order: number }>();
   const branch = record.branch;
   for (let i = 0; i < branch.length; i++) {
     const h = branch[i]!;
@@ -364,37 +363,47 @@ export function scanSession(s: SessionSummary, record: SessionRecord, root: stri
         calls.set(b.id, { name: b.name, args: b.arguments, order: i, at: timeOf(h) });
       }
     } else if (h.kind === "tool-result" && typeof h.callId === "string" && !results.has(h.callId)) {
-      results.set(h.callId, h);
+      results.set(h.callId, { h, order: i });
     }
   }
 
   const edits: SessionEdit[] = [];
-  const unconfirmedEdits: SessionEdit[] = [];
-  for (const [callId, call] of calls) {
-    if (!EDIT_TOOLS.has(call.name)) continue;
-    const path = callPath(call.args);
-    if (!path) continue;
-    const candidates = editCandidates(path, cwd, root);
-    if (!candidates.length) continue;
-    const result = results.get(callId);
-    const at = call.at ?? (result ? timeOf(result) : null);
-    if (at === null) continue;
-    const edit: SessionEdit = { order: call.order, at, iso: new Date(at).toISOString(), tool: call.name, candidates };
-    if (result && result.isError === true) continue; // the edit failed: it is not an edit
-    if (!result) {
-      unconfirmedEdits.push(edit); // the saved record has no outcome: it may or may not have happened
+  const unresolvedEdits: UnresolvedEdit[] = [];
+  const unconfirmedEdits: UnconfirmedEdit[] = [];
+  const workerRefs: { ref: string; at: number | null }[] = [];
+  for (let i = 0; i < branch.length; i++) {
+    const h = branch[i]!;
+    for (const ref of entryFacts(h).refs) workerRefs.push({ ref, at: timeOf(h) });
+    if (h.kind !== "tool-result" || !EDIT_TOOLS.has(h.tool ?? "") || h.isError === true) continue;
+    const call = h.callId ? calls.get(h.callId) : undefined;
+    const written = call ? callPath(call.args) : null;
+    const at = timeOf(h);
+    if (at === null) {
+      unresolvedEdits.push({ order: i, why: "no-time" });
       continue;
     }
-    edits.push(edit);
+    if (!written) {
+      unresolvedEdits.push({ order: i, at, why: "no-path" });
+      continue;
+    }
+    const path = editPath(written, cwd, root, worktree);
+    if (!path) {
+      unresolvedEdits.push({ order: i, at, why: "outside-project" });
+      continue;
+    }
+    edits.push({ order: i, at, iso: new Date(at).toISOString(), tool: h.tool ?? "edit", path });
   }
-  edits.sort((a, b) => a.order - b.order);
+  for (const [callId, call] of calls) {
+    if (!EDIT_TOOLS.has(call.name) || results.has(callId)) continue;
+    const written = callPath(call.args);
+    unconfirmedEdits.push({ order: call.order, at: call.at, path: written ? editPath(written, cwd, root, worktree) : null, tool: call.name });
+  }
 
   const deliveries = new Map<string, SpecDelivery[]>();
-  const fullCaptures: number[] = [];
-  const decisions = new Map<string, SpecRecordedDecision>();
-  const specCalls: SpecCall[] = [];
-  for (const [callId, call] of calls) if (call.name === SPEC_TOOL_NAME) specCalls.push({ order: call.order, hasResult: results.has(callId) });
-  const unconfirmedSpec = specCalls.filter((c) => !c.hasResult).map((c) => c.order);
+  const fullCaptures: { id: string; order: number }[] = [];
+  const decisions: ExtractedDecision[] = [];
+  const unconfirmedSpec: number[] = [];
+  for (const [callId, call] of calls) if (call.name === SPEC_TOOL_NAME && !results.has(callId)) unconfirmedSpec.push(call.order);
 
   for (let i = 0; i < branch.length; i++) {
     const h = branch[i]!;
@@ -402,7 +411,7 @@ export function scanSession(s: SessionSummary, record: SessionRecord, root: stri
     if (h.tool === SPEC_TOOL_NAME) {
       if (h.isError === true) continue; // a failed read never reads as before
       const scan = scanSpecAnswer(answerText(h));
-      if (scan.incomplete) continue; // a cut or malformed answer proves nothing
+      if (scan.incomplete) continue; // refused, paged, cut or unreadable: no evidence either way
       const at = isoOf(h);
       for (const [id, kind] of scan.deliveries) {
         const version = scan.versions.get(id);
@@ -410,54 +419,68 @@ export function scanSession(s: SessionSummary, record: SessionRecord, root: stri
         list.push({ order: i, kind, ...(at ? { at } : {}), ...(version ? { version } : {}) });
         deliveries.set(id, list);
       }
-      if (scan.fullCapture) fullCaptures.push(i);
+      if (scan.fullCapture && scan.requestedId) fullCaptures.push({ id: scan.requestedId, order: i });
     } else if (h.tool === ALIGN_TOOL) {
       if (h.isError === true) continue;
-      for (const d of decisionsFromDetails(h.details)) if (!decisions.has(d.id)) decisions.set(d.id, d);
+      decisions.push(...decisionsFromDetails(h.details, s.id));
     }
   }
 
-  return {
-    actor,
-    cwd,
-    torn: record.torn,
-    edits,
-    unconfirmedEdits,
-    unconfirmedSpec,
-    deliveries,
-    fullCaptures,
-    decisions: [...decisions.values()],
-  };
+  return { torn: record.torn, edits, unresolvedEdits, unconfirmedEdits, unconfirmedSpec, workerRefs, deliveries, fullCaptures, decisions };
 }
 
-const basisOf = (d: RecordedDecision): SpecRecordedDecision["basis"] => d.basis ?? "unknown";
+/** An internal decision projection: the durable id and the session stay here, never on the wire. */
+export interface ExtractedDecision {
+  /** Internal identity: a durable decision id, or a session-scoped legacy key. Never returned. */
+  key: string;
+  durableId?: string;
+  statement?: string;
+  statementGap?: "legacy";
+  ask?: string;
+  chosenOption?: string;
+  basis: SpecRecordedDecision["basis"];
+  rule?: string;
+  by?: string;
+  recordedBy?: string;
+  at: string;
+  reason?: string;
+  supersedesDurable?: string;
+  promise: string | null;
+}
 
 /**
  * The recorded decisions one `align` tool result carries, from its newest document snapshot: the
  * current decision and its replacement history (oldest first). Only the fields the spec may keep:
  * no quote, transcript, title, summary, topic, context, session id or entry id. A legacy decision
- * without a durable id is withheld: its words are not project-safe.
+ * (no durable id) is kept apart with no statement: its text may literally be a private message.
  */
-export function decisionsFromDetails(details: unknown): SpecRecordedDecision[] {
+export function decisionsFromDetails(details: unknown, sessionKey: string): ExtractedDecision[] {
   const normalized = normalizeAlignDetails(details);
   if (!normalized?.doc) return [];
-  const out = new Map<string, SpecRecordedDecision>();
+  const out = new Map<string, ExtractedDecision>();
   for (const q of normalized.doc.questions) {
-    const all: RecordedDecision[] = [...(q.decisionHistory ?? []), ...(q.decision && q.decision.id !== undefined ? [q.decision] : [])];
-    for (const d of all) {
+    const legacy = q.decision && q.decision.id === undefined ? q.decision : undefined;
+    if (legacy) {
+      const basis = legacy.by === "user" ? "stated" : "accepted-recommendation";
+      const key = `legacy\0${sessionKey}\0${q.id}\0${legacy.at}\0${basis}`;
+      if (!out.has(key)) out.set(key, { key, statementGap: "legacy", basis, at: legacy.at, promise: typeof q.spec === "string" && q.spec ? q.spec : null });
+    }
+    const current: RecordedDecision[] = [...(q.decisionHistory ?? []), ...(q.decision && q.decision.id !== undefined ? [q.decision] : [])];
+    for (const d of current) {
       if (out.has(d.id)) continue;
       out.set(d.id, {
-        id: d.id,
+        key: d.id,
+        durableId: d.id,
         statement: d.text,
         ...(d.ask ? { ask: d.ask } : {}),
         ...(d.chosenOption ? { chosenOption: d.chosenOption } : {}),
-        basis: basisOf(d),
+        basis: d.basis ?? "unknown",
         ...(d.rule ? { rule: d.rule } : {}),
         ...(d.by ? { by: d.by } : {}),
         recordedBy: d.recordedBy,
         at: d.at,
         ...(d.reason ? { reason: d.reason } : {}),
-        ...(d.supersedes ? { supersedes: d.supersedes } : {}),
+        ...(d.supersedes ? { supersedesDurable: d.supersedes } : {}),
         promise: d.target ?? null,
       });
     }
@@ -465,129 +488,285 @@ export function decisionsFromDetails(details: unknown): SpecRecordedDecision[] {
   return [...out.values()];
 }
 
-const notRead = (since: string, until: string, why: string): SpecActivity => ({
-  read: "not-read",
-  why,
-  interval: { since, until, bounds: "[)" },
-  rows: [],
-  mappingGaps: [],
-  actors: [],
-  decisions: [],
-  unread: [],
+const countClasses = (): Record<SpecActivityClass, number> => Object.fromEntries(ACTIVITY_CLASSES.map((c) => [c, 0])) as Record<SpecActivityClass, number>;
+
+const notReadAnswer = (since: string, until: string, why: string): SpecActivityAnswer => ({
+  activity: { read: "not-read", why, interval: { since, until, bounds: "[)" }, rows: [], mappingGaps: [], actors: [], unread: [] },
+  decisions: { read: "not-read", why },
 });
 
-const countClasses = (rows: readonly SpecActivityRow[]): Record<SpecActivityClass, number> => {
-  const counts = Object.fromEntries(ACTIVITY_CLASSES.map((c) => [c, 0])) as Record<SpecActivityClass, number>;
-  for (const row of rows) counts[row.classification]++;
-  return counts;
+interface State {
+  /** Internal identity: a session id or a parent's worker reference. Never returned. */
+  key: string;
+  kind: "parent" | "worker";
+  parentId?: string;
+  firstEdit: number;
+  scan?: ScannedSession;
+  why?: SpecActivityUnread["why"];
+  needed: boolean;
+}
+
+const inWindow = (at: string, sinceMs: number, untilMs: number): boolean => {
+  const t = Date.parse(at);
+  return Number.isFinite(t) && t >= sinceMs && t < untilMs;
 };
+
+/** Resolve a parent's worker reference against the listed sessions: a path first, then a bare id. */
+function resolveWorkerRef(ref: string, all: readonly SessionSummary[], byId: ReadonlyMap<string, SessionSummary>): SessionSummary | undefined {
+  const clean = ref.trim();
+  if (!clean) return undefined;
+  if (clean.includes("/")) {
+    let canonical = clean;
+    try {
+      canonical = canonicalPath(clean);
+    } catch {
+      canonical = clean;
+    }
+    return all.find((s) => s.path === canonical || s.path === clean);
+  }
+  return byId.get(clean);
+}
 
 /**
  * One project's local activity for the selected UTC interval. The caller supplies the project and its
- * current promises; the reader resolves the project's own parent chat and each of its workers from the
- * session index, reads their saved records in place, and answers typed rows, mapping gaps, the groups
- * and the recorded decisions. It never throws for one unreadable session: that session is `unread`.
+ * current promises; the reader resolves the project's own sessions from the session index, reads each
+ * saved record in place, and answers typed rows, mapping gaps, the groups and the recorded decisions.
+ * It never throws for one unreadable session: that session is `unread`.
  */
-export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActivityDeps = liveSources): Promise<SpecActivity> {
+export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActivityDeps = liveSources): Promise<SpecActivityAnswer> {
   const bounds = intervalOf(query.since, query.until);
-  if (!bounds) return notRead(query.since, query.until, "The interval's start must be before its end, as UTC dates or times.");
+  if (!bounds) return notReadAnswer(query.since, query.until, "The interval's start must be before its end, as UTC dates or times.");
   const root = resolvePath(query.projectRoot);
-  let rows: SpecActivityRow[] = [];
-  const gaps: SpecActivityMappingGap[] = [];
-  const unread: SpecActivityUnread[] = [];
-  const decisions: SpecRecordedDecision[] = [];
+  try {
+    if (!(await stat(root)).isDirectory()) return notReadAnswer(query.since, query.until, "This project's folder is not a folder on this host.");
+  } catch {
+    return notReadAnswer(query.since, query.until, "This project's folder is not on this host.");
+  }
 
   let sessions: readonly SessionSummary[];
   try {
     sessions = await deps.listSessions();
   } catch {
-    return notRead(query.since, query.until, "This project's session list could not be read on this host.");
+    return notReadAnswer(query.since, query.until, "This project's session list could not be read on this host.");
   }
 
-  const candidates = projectSessions(sessions, query.projectId).filter((s) => {
+  const own = projectSessions(sessions, query.projectId);
+  const active = (s: SessionSummary): boolean => {
     const last = Date.parse(s.lastActiveAt);
     const born = Date.parse(s.createdAt);
-    return !(Number.isFinite(last) && last < bounds.sinceMs) && !(Number.isFinite(born) && born >= bounds.untilMs);
-  });
+    return (Number.isNaN(last) || last >= bounds.sinceMs) && (Number.isNaN(born) || born < bounds.untilMs);
+  };
+  const candidates = own.included.filter(active);
+  const unknownOwnership = own.ownershipUnknown.filter(active);
 
-  const records = await mapLimit(candidates, SESSION_READ_LIMIT, async (s) => {
+  // Each record is read and projected inside this callback. Only the projection leaves it: no branch,
+  // no history entry and no whole session file outlives the callback.
+  const projections = await mapLimit(candidates, SESSION_READ_LIMIT, async (session) => {
     try {
-      return { session: s, record: await deps.readSession(s.path) } as const;
+      const record = await deps.readSession(session.path);
+      return { session, scan: scanSession(session, record, root) } as const;
     } catch (err) {
-      const why = (err as NodeJS.ErrnoException)?.code === "ENOENT" ? "session-missing" : "session-unreadable";
-      return { session: s, why } as const;
+      const why: SpecActivityUnread["why"] = (err as NodeJS.ErrnoException)?.code === "ENOENT" ? "session-missing" : "session-unreadable";
+      return { session, why } as const;
     }
   });
 
-  const promises = query.promises
-    .map((p) => ({ ...p, code: p.code.map(specPath).filter((c) => !outward(c)) }))
-    .filter((p) => p.id);
+  const readable = projections.filter((p) => "scan" in p).length;
+  if (candidates.length > 0 && readable === 0) {
+    const missing = projections.filter((p) => "why" in p && p.why === "session-missing").length;
+    const why = missing === projections.length
+      ? `None of this project's ${projections.length} sessions could be read on this host: the session files are gone.`
+      : `None of this project's ${projections.length} sessions could be read on this host: the session files are gone or unreadable.`;
+    return notReadAnswer(query.since, query.until, why);
+  }
 
-  for (const item of records) {
-    if ("why" in item) {
-      unread.push({ actor: actorOf(item.session), why: item.why });
+  const states = new Map<string, State>();
+  for (const p of projections) {
+    if ("why" in p) {
+      states.set(p.session.id, { key: p.session.id, kind: actorKind(p.session), parentId: p.session.workerOf?.id, firstEdit: Infinity, why: p.why, needed: true });
       continue;
     }
-    const scan = scanSession(item.session, item.record, root);
-    for (const d of scan.decisions) decisions.push(d);
+    const scan = p.scan;
+    const confirmed = scan.edits.filter((e) => e.at >= bounds.sinceMs && e.at < bounds.untilMs);
+    const unresolved = scan.unresolvedEdits.filter((e) => e.at === undefined || (e.at >= bounds.sinceMs && e.at < bounds.untilMs));
+    const unconfirmed = scan.unconfirmedEdits.filter((e) => e.at === null || (e.at >= bounds.sinceMs && e.at < bounds.untilMs));
+    const times = [...confirmed.map((e) => e.at), ...unresolved.flatMap((e) => (e.at === undefined ? [] : [e.at])), ...unconfirmed.flatMap((e) => (e.at === null ? [] : [e.at]))];
+    states.set(p.session.id, {
+      key: p.session.id,
+      kind: actorKind(p.session),
+      parentId: p.session.workerOf?.id,
+      firstEdit: times.length ? Math.min(...times) : Infinity,
+      scan,
+      needed: confirmed.length > 0 || unresolved.length > 0 || unconfirmed.length > 0,
+    });
+  }
+  for (const session of unknownOwnership) {
+    states.set(session.id, { key: session.id, kind: "worker", parentId: session.workerOf?.id, firstEdit: Infinity, why: "session-ownership-unknown", needed: true });
+  }
 
-    const mapped = new Set<string>();
-    let firstEditAt: string | undefined;
-    for (const p of promises) {
-      const edit = scan.edits.find((e) => e.at >= bounds.sinceMs && e.at < bounds.untilMs && e.candidates.some((c) => p.code.includes(c)));
-      if (!edit) continue;
-      mapped.add(p.id);
-      if (!firstEditAt) firstEditAt = edit.iso;
-      const deliveries = scan.deliveries.get(p.id) ?? [];
-      const before = deliveries.some((d) => d.order < edit.order);
-      const unconfirmedBefore = scan.unconfirmedSpec.some((o) => o < edit.order) || scan.unconfirmedEdits.some((e) => e.order < edit.order && e.candidates.some((c) => p.code.includes(c)));
-      const recordCutHides = unconfirmedBefore || (scan.torn && !before);
-      const classification = classifyActivity({ editOrder: edit.order, deliveries, fullCaptures: scan.fullCaptures, recordCutHides });
-      const passageDelivery = deliveries
-        .filter((d) => d.order < edit.order)
-        .sort((a, b) => (a.kind === "whole" ? -1 : b.kind === "whole" ? 1 : a.order - b.order))[0];
-      const shown = passageDelivery ?? deliveries.filter((d) => d.order > edit.order).sort((a, b) => a.order - b.order)[0];
-      rows.push({
-        id: `${scan.actor.key}:${p.id}`,
-        promise: p.id,
-        promiseTitle: p.title,
-        actor: scan.actor,
-        edit: { at: edit.iso, path: edit.candidates.find((c) => p.code.includes(c))!, tool: edit.tool },
-        ...(shown ? { passage: { id: p.id, ...(shown.version ? { version: shown.version } : {}), delivery: shown.kind, ...(shown.at ? { at: shown.at } : {}) } } : {}),
-        classification,
-        ...(classification === "incomplete-record" ? { why: "The session's saved record is cut short before its evidence." } : classification === "unknown" ? { why: "No earlier read can be observed in the session's saved record." } : {}),
-      });
-    }
-    // A session with edits in the interval that map no promise is a gap, charged to no promise.
-    if (!mapped.size) {
-      const edit = scan.edits.find((e) => e.at >= bounds.sinceMs && e.at < bounds.untilMs);
-      if (edit) gaps.push({ id: scan.actor.key, actor: scan.actor, at: edit.iso });
+  // A worker named by its parent's own record is a candidate even when its file is gone. Resolve the
+  // reference against the listing; an unresolved one is unread, never a zero and never the parent's edit.
+  const byId = new Map(sessions.map((s) => [s.id, s]));
+  const refs = new Set<string>();
+  for (const p of projections) {
+    if (!("scan" in p)) continue;
+    for (const { ref, at } of p.scan.workerRefs) {
+      if (at !== null && at < bounds.sinceMs) continue;
+      if (refs.has(ref)) continue;
+      refs.add(ref);
+      const resolved = resolveWorkerRef(ref, sessions, byId);
+      if (resolved) {
+        if (states.has(resolved.id)) continue;
+        if (resolved.project?.projectId !== undefined) continue; // another project's own session
+        states.set(resolved.id, { key: resolved.id, kind: "worker", parentId: resolved.workerOf?.id ?? p.session.id, firstEdit: Infinity, why: "session-ownership-unknown", needed: true });
+      } else {
+        states.set(`ref:${ref}`, { key: `ref:${ref}`, kind: "worker", parentId: p.session.id, firstEdit: Infinity, why: "session-missing", needed: true });
+      }
     }
   }
 
-  rows = rows.sort((a, b) => (a.actor.key < b.actor.key ? -1 : a.actor.key > b.actor.key ? 1 : a.promise < b.promise ? -1 : 1));
-  gaps.sort((a, b) => (a.actor.key < b.actor.key ? -1 : 1));
-  unread.sort((a, b) => (a.actor.key < b.actor.key ? -1 : 1));
-  const seen = new Set<string>();
-  const uniqueDecisions = decisions
-    .filter((d) => (seen.has(d.id) ? false : (seen.add(d.id), true)))
-    .sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : a.id < b.id ? -1 : 1));
+  // Every needed worker's parent is an actor of this answer when it is the same project's own session:
+  // a parent with no edits is still an actor so the relationship has a key to point at.
+  for (let grew = true; grew; ) {
+    grew = false;
+    for (const state of states.values()) {
+      if (!state.needed || !state.parentId) continue;
+      const parent = states.get(state.parentId);
+      if (parent && !parent.needed) {
+        parent.needed = true;
+        grew = true;
+      }
+    }
+  }
 
+  const order = [...states.values()].filter((s) => s.needed).sort((a, b) => a.firstEdit - b.firstEdit || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const actorByKey = new Map<string, SpecActivityActor>();
+  let workerNumber = 0;
+  for (let i = 0; i < order.length; i++) {
+    const s = order[i]!;
+    actorByKey.set(s.key, { key: `a${i + 1}`, kind: s.kind, label: s.kind === "worker" ? `Worker ${++workerNumber}` : "Chat" });
+  }
+  for (const s of order) {
+    const actor = actorByKey.get(s.key)!;
+    const parent = s.parentId ? actorByKey.get(s.parentId) : undefined;
+    if (s.kind === "worker" && parent) actor.parent = parent.key;
+  }
+
+  const promises = query.promises.map((p) => ({ ...p, code: p.code.map(specPath).filter((c) => !outward(c)) })).filter((p) => p.id);
+  const pendingRows: Omit<SpecActivityRow, "id">[] = [];
+  const pendingGaps: Omit<SpecActivityMappingGap, "id">[] = [];
+  const unread: SpecActivityUnread[] = [];
+  const rawDecisions = new Map<string, ExtractedDecision>();
+  const actorIndex = new Map(order.map((s, i) => [s.key, i]));
+
+  for (const s of order) {
+    const actor = actorByKey.get(s.key)!;
+    if (s.why) {
+      unread.push({ actor, why: s.why });
+      continue;
+    }
+    const scan = s.scan!;
+    for (const d of scan.decisions) if (!rawDecisions.has(d.key)) rawDecisions.set(d.key, d);
+
+    const inInterval = scan.edits.filter((e) => e.at >= bounds.sinceMs && e.at < bounds.untilMs);
+    const mapped = new Set<string>();
+    for (const p of promises) {
+      const edit = inInterval.find((e) => p.code.includes(e.path));
+      if (edit) {
+        mapped.add(p.id);
+        const deliveries = scan.deliveries.get(p.id) ?? [];
+        const recordCutHides = scan.torn || scan.unconfirmedSpec.some((o) => o < edit.order);
+        const captures = scan.fullCaptures.filter((f) => f.id === p.id).map((f) => f.order);
+        const classification = classifyActivity({ editOrder: edit.order, deliveries, fullCaptures: captures, recordCutHides });
+        const beforeDeliveries = deliveries.filter((d) => d.order < edit.order).sort((a, b) => a.order - b.order);
+        const shown = beforeDeliveries.find((d) => d.kind === "whole") ?? beforeDeliveries[0] ?? deliveries.filter((d) => d.order > edit.order).sort((a, b) => a.order - b.order)[0];
+        pendingRows.push({
+          promise: p.id,
+          promiseTitle: p.title,
+          actor,
+          edit: { at: edit.iso, path: edit.path, tool: edit.tool },
+          ...(shown ? { passage: { id: p.id, version: shown.version ? { kind: "agreed" as const, at: shown.version } : null, delivery: shown.kind, ...(shown.at ? { at: shown.at } : {}) } } : {}),
+          classification,
+          ...(classification === "incomplete-record" ? { why: "The session's saved record is cut short before its evidence." } : classification === "unknown" ? { why: "No earlier read can be observed in the session's saved record." } : {}),
+        });
+        continue;
+      }
+      // An edit whose success the record does not hold is not a confirmed first edit, but it must not
+      // vanish: it is one unknown row for this actor and promise, never also an unread entry.
+      const unconfirmed = scan.unconfirmedEdits.find((u) => u.at !== null && u.at >= bounds.sinceMs && u.at < bounds.untilMs && u.path !== null && p.code.includes(u.path));
+      if (unconfirmed && unconfirmed.at !== null && unconfirmed.path) {
+        mapped.add(p.id);
+        pendingRows.push({
+          promise: p.id,
+          promiseTitle: p.title,
+          actor,
+          edit: { at: new Date(unconfirmed.at).toISOString(), path: unconfirmed.path, tool: unconfirmed.tool },
+          classification: "unknown",
+          why: "The edit's result is not in the session's saved record.",
+        });
+      }
+    }
+    if (mapped.size === 0) {
+      const first = inInterval[0];
+      if (first) {
+        pendingGaps.push({ actor, at: first.iso });
+      } else {
+        const unresolved = scan.unresolvedEdits.find((e) => e.at === undefined || (e.at >= bounds.sinceMs && e.at < bounds.untilMs));
+        if (unresolved) pendingGaps.push({ actor, ...(unresolved.at !== undefined ? { at: new Date(unresolved.at).toISOString() } : {}), why: unresolved.why });
+        else {
+          const unconfirmed = scan.unconfirmedEdits.find((e) => e.at === null || (e.at >= bounds.sinceMs && e.at < bounds.untilMs));
+          if (unconfirmed) pendingGaps.push({ actor, ...(unconfirmed.at !== null ? { at: new Date(unconfirmed.at).toISOString() } : {}), why: "edit-unconfirmed" });
+        }
+      }
+    }
+  }
+
+  pendingRows.sort((a, b) => {
+    const ai = actorIndex.get(order.find((s) => actorByKey.get(s.key) === a.actor)!.key)!;
+    const bi = actorIndex.get(order.find((s) => actorByKey.get(s.key) === b.actor)!.key)!;
+    return ai - bi || (a.promise < b.promise ? -1 : a.promise > b.promise ? 1 : 0);
+  });
+  const rows: SpecActivityRow[] = pendingRows.map((r, i) => ({ id: `r${i + 1}`, ...r }));
   const groups = new Map<string, SpecActivityGroup>();
+  for (const s of order) groups.set(s.key, { actor: actorByKey.get(s.key)!, rows: [], counts: countClasses() });
   for (const row of rows) {
-    const g = groups.get(row.actor.key) ?? { actor: row.actor, rows: [], counts: countClasses([]) };
+    const owner = order.find((s) => actorByKey.get(s.key)!.key === row.actor.key)!;
+    const g = groups.get(owner.key)!;
     g.rows.push(row.id);
     g.counts[row.classification]++;
-    groups.set(row.actor.key, g);
   }
+  const gaps: SpecActivityMappingGap[] = pendingGaps
+    .sort((a, b) => actorIndex.get(order.find((s) => actorByKey.get(s.key) === a.actor)!.key)! - actorIndex.get(order.find((s) => actorByKey.get(s.key) === b.actor)!.key)!)
+    .map((g, i) => ({ id: `g${i + 1}`, ...g }));
 
-  return {
+  const windowed = [...rawDecisions.values()].filter((d) => inWindow(d.at, bounds.sinceMs, bounds.untilMs));
+  windowed.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const decisionKey = new Map(windowed.map((d, i) => [d.key, `d${i + 1}`]));
+  const decisions: SpecRecordedDecision[] = windowed.map((d) => ({
+    id: decisionKey.get(d.key)!,
+    ...(d.durableId ? { durableId: d.durableId } : {}),
+    ...(d.statement ? { statement: d.statement } : {}),
+    ...(d.statementGap ? { statementGap: d.statementGap } : {}),
+    ...(d.ask ? { ask: d.ask } : {}),
+    ...(d.chosenOption ? { chosenOption: d.chosenOption } : {}),
+    basis: d.basis,
+    ...(d.rule ? { rule: d.rule } : {}),
+    ...(d.by ? { by: d.by } : {}),
+    ...(d.recordedBy ? { recordedBy: d.recordedBy } : {}),
+    at: d.at,
+    ...(d.reason ? { reason: d.reason } : {}),
+    ...(d.supersedesDurable && decisionKey.has(d.supersedesDurable) ? { supersedes: decisionKey.get(d.supersedesDurable)! } : {}),
+    promise: d.promise,
+  }));
+
+  const activity: SpecActivity = {
     read: "ok",
     interval: { since: query.since, until: query.until, bounds: "[)" },
     rows,
     mappingGaps: gaps,
-    actors: [...groups.values()],
-    decisions: uniqueDecisions,
+    actors: order.map((s) => groups.get(s.key)!),
     unread,
   };
+  const local: SpecLocalDecisions = { read: "ok", decisions };
+  return { activity, decisions: local };
 }

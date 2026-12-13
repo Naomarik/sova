@@ -1,4 +1,4 @@
-import type { SpecActivity, SpecLocalDecisions } from "./spec-activity";
+import type { SpecActivity } from "./spec-activity";
 
 /** UTC calendar days. An event belongs to this interval iff since <= day < until. */
 export interface SpecInterval {
@@ -16,7 +16,7 @@ export interface SpecCount {
   denominator: number | null;
   denominatorLabel: string;
   /** IDs in this list, not indexes. Results live under tests, activity under activity.rows. */
-  of: "promises" | "decisions" | "results" | "activity";
+  of: "promises" | "decisions" | "unlinked" | "results" | "activity";
   /** The count is rows.length; null means not read. Empty and unread counts say why. */
   rows: string[] | null;
   why?: string;
@@ -56,7 +56,7 @@ export interface SpecDecision {
   supersedes?: string;
   promise: string | null;
   /** Local decisions not held on a current promise, in the period only. */
-  unlinked?: "names-no-promise" | "promise-not-in-spec";
+  unlinked?: "no-target" | "target-not-a-promise" | "target-a-note" | "target-absent-from-spec" | "export-missing";
   inPeriod: boolean;
 }
 
@@ -88,9 +88,9 @@ export interface SpecView {
   promises: SpecPromise[];
   decisions: SpecDecision[];
   tests: SpecTest[];
-  activity: SpecActivity;
+  activity: Omit<SpecActivity, "actors">;
   /** Recorded alignment decisions dated in this interval, response-local ids, no legacy text. */
-  unlinked: SpecLocalDecisions;
+  unlinked: { read: "ok"; decisions: SpecDecision[]; hasOutsidePeriod: boolean } | { read: "not-read"; why: string };
 }
 
 /** GET /api/projects/:pid/spec/promise?id=… ; related rows are in the view, keyed by promise ID. */

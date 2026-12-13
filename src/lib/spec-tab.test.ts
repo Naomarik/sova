@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { SpecActivityActor, SpecActivityClass, SpecActivityGroup, SpecActivityRow } from "../../shared/spec-activity";
-import type { SpecCount, SpecDecision, SpecPromise, SpecResult, SpecTest, SpecView } from "../../shared/spec-view";
+import type { SpecCount, SpecDecision, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecView } from "../../shared/spec-view";
 import {
   activityEmptyLine,
   activityLine,
@@ -62,6 +62,8 @@ const promise = (id: string, over: Partial<SpecPromise> = {}): SpecPromise => ({
   ...over,
 });
 const decision = (id: string, over: Partial<SpecDecision> = {}): SpecDecision => ({ id, statement: `Statement ${id}`, basis: "stated", recordedBy: "agent", at: "2026-12-02T10:00:00Z", promise: "p/one", inPeriod: true, ...over });
+/** A decision on no current promise: it comes in the read's own list, apart, with the read's reason. */
+const onNoPromise = (id: string, over: Partial<SpecUnlinkedDecision> = {}): SpecUnlinkedDecision => ({ id, statement: `Statement ${id}`, basis: "stated", recordedBy: "agent", at: "2026-12-02T10:00:00Z", promise: null, unlinked: "no-target", inPeriod: true, ...over });
 const result = (id: string, over: Partial<SpecResult> = {}): SpecResult => ({ id, outcome: "passing", revision: "0123456789abcdef0123", day: "2026-12-03", atRevisionRead: true, inPeriod: true, ...over });
 const named = (id: string, promiseId: string, results: SpecResult[], state: SpecTest["state"] = "passing"): SpecTest => ({ id, promise: promiseId, name: `${id}.test.ts`, state, results });
 const chat: SpecActivityActor = { key: "a1", kind: "parent", label: "Chat" };
@@ -154,7 +156,7 @@ test("a count's figure is the number of rows it names; an unread count is words 
 test("a count opens the rows it counted: each id is looked up in the one list the count keys into, and an id the read lacks is counted apart", () => {
   const v = view({
     decisions: [decision("x1", { statement: "linked" })],
-    unlinked: { read: "ok", decisions: [decision("x1", { statement: "apart", promise: null, unlinked: "no-target" })], hasOutsidePeriod: false },
+    unlinked: { read: "ok", decisions: [onNoPromise("x1", { statement: "apart" })], hasOutsidePeriod: false },
     tests: [named("t1", "p/one", [result("x1")])],
     activity: { read: "ok", interval, rows: [edit("x1", "p/two", chat)], mappingGaps: [], unread: [], actors: [] },
     promises: [promise("x1"), promise("p/two")],
@@ -185,12 +187,14 @@ test("a decision is its promise's only by the link the read gives: one on no pro
   const first = decision("d1", { at: "2026-11-20T10:00:00Z" });
   const second = decision("d2", { at: "2026-12-05T10:00:00Z", supersedes: "d1" });
   const other = decision("d3", { promise: "p/two" });
-  // Between two of p/one's decisions in the list, worded like them: still on no promise.
-  const loose = decision("d4", { promise: null, unlinked: "no-target", statement: first.statement });
-  const index = indexView(view({ decisions: [second, loose, first, other] }));
+  // Worded exactly like one of p/one's decisions, and dated between them: still on no promise.
+  const loose = onNoPromise("d4", { statement: first.statement, at: "2026-11-25T10:00:00Z" });
+  const index = indexView(view({ decisions: [second, first, other], unlinked: { read: "ok", decisions: [loose], hasOutsidePeriod: false } }));
   assert.deepEqual(index.decisionsOf("p/one").map((d) => d.id), ["d1", "d2"]);
   assert.deepEqual(index.decisionsOf("p/two").map((d) => d.id), ["d3"]);
   assert.deepEqual(index.decisionsOf("p/none"), []);
+  assert.equal(index.decision("d4"), undefined);
+  assert.equal(index.unlinked("d4")?.statement, first.statement);
   assert.equal(index.replacedBy("d1")?.id, "d2");
   assert.equal(index.replacedBy("d2"), undefined);
 });
@@ -209,7 +213,7 @@ test("every state has its own words: no two test states, activity readings, unli
   // "None" is only ever said of a session whose full read was captured.
   assert.deepEqual(classes.filter((c) => /none/i.test(activityMark(c).word)), ["none-full-capture"]);
   const codes = ["no-target", "target-not-a-promise", "target-a-note", "target-absent-from-spec", "export-missing"] as const;
-  distinct([...codes.map((c) => unlinkedLine(decision("d", { promise: null, unlinked: c }))), unlinkedLine(decision("d", { promise: null, unlinked: undefined }))], "unlinked reasons");
+  distinct(codes.map((c) => unlinkedLine(onNoPromise("d", { unlinked: c }))), "unlinked reasons");
   const unread = ["session-missing", "session-unreadable", "session-ownership-unknown", "edit-unconfirmed"] as const;
   distinct(unread.map((why) => unreadLine({ actor: chat, why })), "unread reasons");
   for (const why of unread) assert.match(unreadLine({ actor: chat, why }), /unknown/);
@@ -259,17 +263,13 @@ test("unlinked decisions: an unread part says why and shows no figure; a read on
   assert.doesNotMatch(line, /\bNo\b|\b0\b/);
   assert.equal(unlinkedOutsideLine(unread), null);
 
-  const rows = [decision("d2", { promise: null, at: "2026-12-05T10:00:00Z" }), decision("d1", { promise: null, at: "2026-12-01T10:00:00Z" })];
+  const rows = [onNoPromise("d2", { at: "2026-12-05T10:00:00Z" }), onNoPromise("d1", { at: "2026-12-01T10:00:00Z" })];
   const some = unlinkedPart(view({ unlinked: { read: "ok", decisions: rows, hasOutsidePeriod: true } }));
   assert.deepEqual(some.read === "ok" && some.rows.map((d) => d.id), ["d1", "d2"]);
   assert.match(unlinkedOutsideLine(some) ?? "", /outside this period/);
   const none = unlinkedPart(view({ unlinked: { read: "ok", decisions: [], hasOutsidePeriod: false } }));
   assert.equal(unlinkedOutsideLine(none), null);
   assert.match(unlinkedEmptyLine(none, interval, NOW), /Nov 15 to Dec 14/);
-  // A row the read gave no reason for says exactly that: nothing is worked out from what it names.
-  const bare = unlinkedLine(decision("d", { promise: "p/gone", unlinked: undefined }));
-  assert.match(bare, /gave no reason/);
-  assert.doesNotMatch(bare, /p\/gone/);
 });
 
 test("a promise's changes are only what its records date, oldest first, a decision outside the period marked so", () => {

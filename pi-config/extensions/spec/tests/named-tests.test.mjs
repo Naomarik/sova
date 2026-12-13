@@ -9,9 +9,10 @@ import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  TESTS_KEY, bindingOf, checkMarkOf, groupByCheckFile, mergeCheckFile, nameTestsInCheckFile, namedTestList, namedTestsOf,
-  readCheckData, readCheckFile, readChecks, readNamedTests, recordResultsInCheckFile, resultProblems, resultsBetween,
-  testNameOf, testStateAt, testsText, writeCheckFile,
+  OBSERVATIONS_FORMAT, TESTS_KEY, bindingOf, checkMarkOf, groupByCheckFile, keepLocalObservations, localResultsOf, mergeCheckFile,
+  nameTestsInCheckFile, namedTestList, namedTestsOf, observationsAt, observationsOf, readCheckData, readCheckFile, readChecks,
+  readLocalObservations, readNamedTests, recordResultsInCheckFile, resultProblems, resultsBetween, testNameOf, testStateAt,
+  testsText, writeCheckFile,
 } from "../core/checks.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -85,6 +86,19 @@ test("named-tests: a result is an observation of a test at a revision on a day â
   assert.equal(entryOf(third.text).results.length, 4);
 });
 
+test("named-tests: one test at one revision on one day is one result, and a failure there beats a pass in either order", () => {
+  const passThenFail = fileWith([T], [obs(T, "passing", R1, "2026-12-01")], [obs(T, "failed", R1, "2026-12-01")]);
+  const failThenPass = fileWith([T], [obs(T, "failed", R1, "2026-12-01")], [obs(T, "passing", R1, "2026-12-01")]);
+  assert.deepEqual(entryOf(passThenFail).results, [obs(T, "failed", R1, "2026-12-01")], "one result at that key, the failure");
+  assert.equal(failThenPass, passThenFail, "the same bytes whichever was recorded first");
+  // The later pass recorded nothing; the later failure did.
+  assert.deepEqual(recordResultsInCheckFile(fileWith([T], [obs(T, "failed", R1, "2026-12-01")]), [obs(T, "passing", R1, "2026-12-01")]).recorded, []);
+  assert.deepEqual(recordResultsInCheckFile(fileWith([T], [obs(T, "passing", R1, "2026-12-01")]), [obs(T, "failed", R1, "2026-12-01")]).recorded, [{ id: ID, test: T, state: "failed" }]);
+  // Another day or another revision is another result, untouched by it.
+  const more = fileWith([T], [obs(T, "passing", R1, "2026-12-02"), obs(T, "passing", R2, "2026-12-01"), obs(T, "failed", R1, "2026-12-01")]);
+  assert.deepEqual(entryOf(more).results.map((r) => r.state), ["failed", "passing", "passing"]);
+});
+
 test("named-tests: the same test, revision, day and outcome twice is one observation", () => {
   const once = fileWith([T], [obs(T, "passing", R1, "2026-12-01")]);
   const again = recordResultsInCheckFile(once, [obs(T, "passing", R1, "2026-12-01"), obs(T, "passing", R1, "2026-12-01")]);
@@ -100,9 +114,9 @@ test("named-tests: recording is the same in any order, byte for byte", () => {
   assert.equal(backward, forward);
   assert.equal(oneByOne, forward);
   assert.deepEqual(entryOf(forward).results.map((r) => [r.test, r.day, r.revision.slice(0, 1), r.state]), [
-    [T, "2026-12-01", "1", "passing"], [T, "2026-12-02", "2", "failed"], [T, "2026-12-02", "2", "passing"],
+    [T, "2026-12-01", "1", "passing"], [T, "2026-12-02", "2", "failed"],
     [U, "2026-11-30", "1", "failed"], [U, "2026-12-01", "1", "passing"],
-  ], "kept in one order: test, day, revision, outcome");
+  ], "kept in one order (test, day, revision), the pass and the failure of one day and revision being one result");
 });
 
 test("named-tests: a result holds only the test, passing or failed, the revision and the day", () => {
@@ -245,6 +259,64 @@ test("named-tests: the results of a period are those dated from its first day to
   // A rerun that observed the same thing on the same day does not add to the period.
   const rerun = recordResultsInCheckFile(text, [obs(T, "failed", R1, "2026-12-01")]).text;
   assert.equal(resultsBetween(entryOf(rerun), { from: "2026-12-01", before: "2026-12-03" }).length, 3);
+});
+
+// ---------------------------------------------------------------- kept locally, shared by a landing
+
+test("named-tests: an observation kept locally and not yet shared reads local at the revision it ran, never as shared or current", () => {
+  const shared = entryOf(fileWith([T, U], [obs(T, "passing", R1, "2026-12-01")]));
+  const local = [obs(T, "passing", R1, "2026-12-01"), obs(T, "failed", R2, "2026-12-02"), obs(U, "passing", R2, "2026-12-02"), obs("tests/unnamed.test.ts", "passing", R2, "2026-12-02")];
+  assert.deepEqual(localResultsOf(shared, local), [
+    { test: T, state: "local", observed: "failed", revision: R2, day: "2026-12-02" },
+    { test: U, state: "local", observed: "passing", revision: R2, day: "2026-12-02" },
+  ], "the one a landing already shared is not local, and a test the promise does not name is not its result");
+  // What is shared says the same with or without the local store: local is never counted as shared or as current.
+  assert.equal(testStateAt(shared, R2).state, "partial", "at the local run's own revision the promise is still not passing");
+  assert.deepEqual(testStateAt(shared, R2).tests.map((t) => t.state), ["stale", "missing"]);
+  assert.ok(localResultsOf(shared, local).every((r) => r.state === "local"), "a local pass is never the word passing");
+  assert.deepEqual(localResultsOf(shared, []), []);
+  assert.deepEqual(localResultsOf(undefined, local), [], "a promise that names no test has no local result");
+  // Local observations follow the same key rule: a failure at one test, revision and day beats a pass, in any order.
+  const clash = [obs(T, "passing", R2, "2026-12-02"), obs(T, "failed", R2, "2026-12-02")];
+  assert.deepEqual(localResultsOf(shared, clash), localResultsOf(shared, [...clash].reverse()));
+  assert.equal(localResultsOf(shared, clash)[0].observed, "failed");
+});
+
+test("named-tests: the local store keeps each observation at once and loses none", () => {
+  const dir = scratch(), file = join(dir, "state", "observations.json");
+  assert.deepEqual(readLocalObservations(file), { observations: [] }, "no store yet holds nothing, and that is no problem");
+  assert.deepEqual(keepLocalObservations(file, [obs(T, "passing", R1, "2026-12-01"), obs(U, "failed", R1, "2026-12-01"), obs(T, "maybe", R1, "2026-12-01"), obs(T, "passing", "abc1234", "2026-12-01"), "x"]), { kept: 2, added: 2, ignored: 3 });
+  assert.equal(JSON.parse(readFileSync(file, "utf8")).format, OBSERVATIONS_FORMAT);
+  // A later run at another revision adds to it; the same observation again changes nothing; a failure replaces a pass.
+  assert.deepEqual(keepLocalObservations(file, [obs(T, "passing", R2, "2026-12-02")]), { kept: 3, added: 1, ignored: 0 });
+  const bytes = readFileSync(file, "utf8");
+  assert.deepEqual(keepLocalObservations(file, [obs(T, "passing", R2, "2026-12-02"), obs(U, "passing", R1, "2026-12-01")]), { kept: 3, added: 0, ignored: 0 }, "a pass never replaces the failure kept at that key");
+  assert.equal(readFileSync(file, "utf8"), bytes);
+  assert.deepEqual(keepLocalObservations(file, [obs(T, "failed", R2, "2026-12-02")]), { kept: 3, added: 1, ignored: 0 });
+  assert.deepEqual(readLocalObservations(file).observations, [obs(T, "passing", R1, "2026-12-01"), obs(T, "failed", R2, "2026-12-02"), obs(U, "failed", R1, "2026-12-01")]);
+  // A landing shares one revision's observations only.
+  assert.deepEqual(observationsAt(readLocalObservations(file).observations, R1), [obs(T, "passing", R1, "2026-12-01"), obs(U, "failed", R1, "2026-12-01")]);
+  assert.deepEqual(observationsAt(readLocalObservations(file).observations, R3), [], "a revision nothing ran at shares nothing");
+  assert.deepEqual(observationsAt(readLocalObservations(file).observations, R1.slice(0, 7)), [], "nor does part of a revision");
+  assert.deepEqual(observationsOf([obs(T, "passing", R1, "2026-12-01"), { test: T }]), [obs(T, "passing", R1, "2026-12-01")]);
+});
+
+test("named-tests: a local store that is a link, not a store, or without an absolute path is refused and left as it is", () => {
+  const dir = scratch(), real = join(dir, "real.json"), link = join(dir, "link.json"), broken = join(dir, "broken.json"), other = join(dir, "other.json");
+  keepLocalObservations(real, [obs(T, "passing", R1, "2026-12-01")]);
+  const bytes = readFileSync(real, "utf8");
+  symlinkSync(real, link);
+  writeFileSync(broken, "{ secret-inside");
+  writeFileSync(other, JSON.stringify({ observations: [obs(T, "passing", R1, "2026-12-01")] }));
+  for (const [file, code] of [[link, "observations-unreadable"], [broken, "observations-not-json"], [other, "observations-not-json"], ["relative/store.json", "observations-unreadable"], [dir, "observations-unreadable"]]) {
+    const read = readLocalObservations(file);
+    assert.deepEqual([read.observations, read.problem.code], [[], code], file);
+    assert.ok(!read.problem.message.includes(dir) && !read.problem.message.includes("secret"), "no path and no contents in the words");
+    const kept = keepLocalObservations(file, [obs(U, "failed", R2, "2026-12-02")]);
+    assert.deepEqual([kept.added, kept.problem.code], [0, code], `nothing is written to ${file}`);
+  }
+  assert.equal(readFileSync(real, "utf8"), bytes, "the file behind the link is untouched");
+  assert.equal(readFileSync(broken, "utf8"), "{ secret-inside", "and a file that is not a store is not overwritten");
 });
 
 // ---------------------------------------------------------------- beside the check, never part of it

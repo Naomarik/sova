@@ -11,12 +11,12 @@
 // stale; and writing a check never discards them.
 // Node standard library only; the check files are written by the draft tool's landing, never by the read-only core.
 import { createHash } from "node:crypto";
-import { lstatSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import { canonBehavior, recordFileOf } from "./layout.mjs";
-import { TESTS_KEY, testsIn, nameTests, recordResults, dropTests } from "./named-tests.mjs";
+import { TESTS_KEY, testsIn, nameTests, recordResults, dropTests, observationsOf, revisionOf } from "./named-tests.mjs";
 
-export { TESTS_KEY, TEST_STATES, testNameOf, revisionOf, dayOf, namedTestsOf, namedTestList, resultsBetween, resultProblems, testStateAt, testsText, shortRevision } from "./named-tests.mjs";
+export { TESTS_KEY, TEST_STATES, testNameOf, revisionOf, dayOf, namedTestsOf, namedTestList, resultsBetween, resultProblems, observationsOf, localResultsOf, testStateAt, testsText, shortRevision } from "./named-tests.mjs";
 
 export const CHECKS_DIR = "checks";
 const sha = (text) => createHash("sha256").update(text).digest("hex");
@@ -223,4 +223,56 @@ export function writeCheckFile(root, rel, text) {
   try { st = lstatSync(file); } catch (e) { if (e?.code !== "ENOENT") throw e; }
   if (st && (st.isSymbolicLink() || !st.isFile())) throw refuseLink(String(rel), String(rel));
   writeFileSync(file, text);
+}
+
+// ---------------------------------------------------------------- the trusted runner's local store
+// Where a trusted runner keeps each observation at once, at the revision it ran, before any landing: one JSON file the
+// host chooses, outside the shared spec and never committed with it. A landing later shares one revision's
+// observations into the check files; until then a reader shows them as local. The file holds observations only:
+//   { "format": "spec-observations-1", "observations": [{ test, state, revision, day }, …] }
+
+export const OBSERVATIONS_FORMAT = "spec-observations-1";
+
+/** A local store's observations (one per test, revision and day, a failure beating a pass). An absent file holds none;
+    one that can't be read, is a link or is not such a store holds none and says so in `problem` (a code and words,
+    never the path or the file's contents). → { observations, problem? } */
+export function readLocalObservations(file) {
+  const none = (code, message) => ({ observations: [], problem: { code, message } });
+  if (typeof file !== "string" || !isAbsolute(file)) return none("observations-unreadable", "the local store of test results has no absolute path");
+  let st;
+  try { st = lstatSync(file); } catch (e) { return e?.code === "ENOENT" ? { observations: [] } : none("observations-unreadable", "the local store of test results can't be read"); }
+  if (st.isSymbolicLink() || !st.isFile()) return none("observations-unreadable", "the local store of test results is a symbolic link or not a file: it was not read");
+  let j;
+  try { j = JSON.parse(readFileSync(file, "utf8")); } catch (e) { return none(e instanceof SyntaxError ? "observations-not-json" : "observations-unreadable", e instanceof SyntaxError ? "the local store of test results is not JSON: it was not read" : "the local store of test results can't be read"); }
+  if (!obj(j) || j.format !== OBSERVATIONS_FORMAT || !Array.isArray(j.observations)) return none("observations-not-json", "the local store of test results is not one: it was not read");
+  return { observations: observationsOf(j.observations) };
+}
+
+/** Keep a trusted runner's observations in its local store: `[{ test, state, revision, day }]`, merged into what the
+    file holds (nothing kept is dropped; one result per test, revision and day; a failure replaces a pass). What is not
+    an observation is left out and counted. The file is replaced whole (written beside itself, then renamed), its
+    folder made if absent; a store that is a link, or can't be read as one, is refused and left as it is.
+    → { kept: <observations the store now holds>, added: <new or changed>, ignored: <rows that were none>, problem? } */
+export function keepLocalObservations(file, rows) {
+  const now = readLocalObservations(file);
+  if (now.problem) return { kept: 0, added: 0, ignored: 0, problem: now.problem };
+  const list = Array.isArray(rows) ? rows : [], valid = observationsOf(list);
+  const next = observationsOf([...now.observations, ...valid]);
+  const before = new Map(now.observations.map((r) => [JSON.stringify([r.test, r.day, r.revision]), r.state]));
+  const added = next.filter((r) => before.get(JSON.stringify([r.test, r.day, r.revision])) !== r.state).length;
+  const ignored = list.length - list.filter((r) => observationsOf([r]).length).length;
+  if (added) {
+    mkdirSync(dirname(file), { recursive: true });
+    const tmp = join(dirname(file), `.${basename(file)}.${process.pid}.tmp`);
+    try { writeFileSync(tmp, JSON.stringify({ format: OBSERVATIONS_FORMAT, observations: next }, null, 2) + "\n", { flag: "wx" }); renameSync(tmp, file); }
+    catch (e) { rmSync(tmp, { force: true }); return { kept: now.observations.length, added: 0, ignored, problem: { code: "observations-unreadable", message: "the local store of test results can't be written" } }; }
+  }
+  return { kept: next.length, added, ignored };
+}
+
+/** The observations that ran at exactly one revision: what a landing that carries that revision may share. A revision
+    that is not a whole commit id selects none. */
+export function observationsAt(observations, revision) {
+  const at = revisionOf(revision);
+  return at === null ? [] : observationsOf(observations).filter((r) => r.revision === at);
 }

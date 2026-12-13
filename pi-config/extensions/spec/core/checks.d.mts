@@ -21,15 +21,16 @@ export interface KeptCheck {
 /** What a promise's label spot reads: checked with its day and who, else unchecked. */
 export type CheckMark = { check: "unchecked" } | { check: "checked"; at: string; by: string };
 /** One observation a trusted runner handed in: the test's identity to the project's runner, what it saw, the whole
-    commit id it ran at and the UTC day (YYYY-MM-DD) it ran. Kept for good; the same observation is kept once. */
+    commit id it ran at and the UTC day (YYYY-MM-DD) it ran. Kept for good: one result per test, revision and day, a
+    failure there beating a pass. */
 export interface TestResult {
   test: string;
   state: "passing" | "failed";
   revision: string;
   day: string;
 }
-/** What a check file keeps for one promise beside its check: the tests it names and every observation of them, in one
-    order (test, day, revision, state). `results` may hold observations of a test the promise no longer names. */
+/** What a check file keeps for one promise beside its check: the tests it names and every observation of them a
+    landing has shared, in one order (test, day, revision). `results` may hold observations of a test the promise no longer names. */
 export interface NamedTests {
   named: string[];
   results: TestResult[];
@@ -61,6 +62,21 @@ export interface CheckDataProblem {
   path: string;
   message: string;
 }
+/** An observation the trusted runner kept locally that no landing has shared yet: shown as local at the revision it
+    ran, never as a shared result and never as the promise's current state. */
+export interface LocalResult {
+  test: string;
+  state: "local";
+  observed: "passing" | "failed";
+  revision: string;
+  day: string;
+}
+/** Why a local store of observations was not read or written; no path and none of the file's contents. */
+export interface LocalStoreProblem {
+  code: "observations-unreadable" | "observations-not-json";
+  message: string;
+}
+export const OBSERVATIONS_FORMAT: "spec-observations-1";
 export const CHECKS_DIR: "checks";
 export const TESTS_KEY: "tests";
 export const TEST_STATES: readonly PromiseTestState[];
@@ -77,6 +93,11 @@ export function namedTestList(tests: Map<string, NamedTests> | undefined): strin
 export function resultsBetween(entry: Partial<NamedTests> | null | undefined, period?: { from?: string; before?: string }): TestResult[];
 export function testStateAt(entry: Partial<NamedTests> | null | undefined, revision: string | null | undefined): PromiseTests;
 export function testsText(reading: PromiseTests | null | undefined): string;
+export function observationsOf(list: unknown): TestResult[];
+export function localResultsOf(entry: Partial<NamedTests> | null | undefined, local: readonly TestResult[] | null | undefined): LocalResult[];
+export function readLocalObservations(file: string): { observations: TestResult[]; problem?: LocalStoreProblem };
+export function keepLocalObservations(file: string, rows: readonly unknown[]): { kept: number; added: number; ignored: number; problem?: LocalStoreProblem };
+export function observationsAt(observations: readonly TestResult[], revision: string | null | undefined): TestResult[];
 export function shortRevision(revision: string): string;
 export function resultProblems(run: unknown): { index: number; test: string | null; reason: string }[];
 export function groupByCheckFile<T>(byId: Map<string, T> | Record<string, T>, dirKinds?: string[]): Map<string, Record<string, T>>;

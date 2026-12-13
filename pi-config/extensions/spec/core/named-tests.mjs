@@ -3,15 +3,17 @@
 //
 // A name is the test's identity to the project's own runner and nothing more: naming one says what shows the behavior,
 // not that it ran. A result is an observation, never a current value: it holds only that identity, passing or failed,
-// the revision it ran at and the UTC day it ran, and it is kept for good, so a later run never erases an earlier one. It
-// is handed in by the trusted runner (the landing and its checks, or the merge queue's test run); nothing here runs a
+// the revision it ran at and the UTC day it ran, and it is kept for good, so a later run never erases an earlier one.
+// One test at one revision on one day is one result, and a failure there beats a pass, in any order. It
+// is handed in by the trusted runner (the landing and its checks, the merge queue's test run, or the project's own test
+// run), which keeps it locally at once; a landing later shares it into the check file. Nothing here runs a
 // test, a name or any other text: this module is pure (no file, no shell, no child process) and every name is an inert
 // string. Results are evidence of what ran, never a kept check: nothing in checks.mjs's binding reads them.
 //
 // Both live in the promise's check file under one reserved key that no promise's id can spell:
 //   { "tests": { "<id>": { "named": [name, …], "results": [{ test, state, revision, day }, …] } }, "<id>": { …check… } }
-// `results` is a set of observations in one canonical order (test, day, revision, state), so the same observations read,
-// derive and serialize the same whatever order they were recorded in.
+// `results` holds one observation per test, day and revision, in that order, so the same observations read, derive and
+// serialize the same whatever order they were recorded in.
 // Node standard library only (nothing is imported at all).
 
 /** The check file's reserved key for named tests: never a promise's id, so no reader takes it for a check. */
@@ -44,8 +46,8 @@ export function dayOf(x) {
   return Number.isFinite(t) && new Date(t).toISOString().slice(0, 10) === x ? x : null;
 }
 const namesOf = (list) => [...new Set((Array.isArray(list) ? list : []).map(testNameOf).filter((n) => n !== null))].sort(byCodePoint);
-const keyOf = (r) => JSON.stringify([r.test, r.day, r.revision, r.state]);
-const byObservation = (a, b) => byCodePoint(a.test, b.test) || byCodePoint(a.day, b.day) || byCodePoint(a.revision, b.revision) || byCodePoint(a.state, b.state);
+const keyOf = (r) => JSON.stringify([r.test, r.day, r.revision]);
+const byObservation = (a, b) => byCodePoint(a.test, b.test) || byCodePoint(a.day, b.day) || byCodePoint(a.revision, b.revision);
 /** One well-formed observation, or null: exactly a kept name, passing or failed, a revision and a day. */
 function observationOf(r) {
   if (!obj(r)) return null;
@@ -53,14 +55,28 @@ function observationOf(r) {
   if (test === null || test !== r.test || !OUTCOMES.has(r.state) || revision === null || day === null) return null;
   return { test, state: r.state, revision, day };
 }
-/** Observations as a set in canonical order: the same test, outcome, revision and day twice is one observation. */
-function observationsOf(list) {
+/** Observations in canonical order, one per test, revision and day: the same three twice is one result, and a failure
+    there beats a pass whichever came first. Anything that is not an observation is left out. */
+export function observationsOf(list) {
   const seen = new Map();
   for (const raw of Array.isArray(list) ? list : []) {
     const r = observationOf(raw);
-    if (r && !seen.has(keyOf(r))) seen.set(keyOf(r), r);
+    if (!r) continue;
+    const had = seen.get(keyOf(r));
+    if (!had || (had.state === "passing" && r.state === "failed")) seen.set(keyOf(r), r);
   }
   return [...seen.values()].sort(byObservation);
+}
+
+/** A promise's local observations: those its named tests have in the trusted runner's local store that no landing has
+    shared into its check file yet. Each reads `local` at the revision it ran, with what it observed there; it is never
+    a shared result and never the promise's current state, whatever revision is being read.
+    → [{ test, state: "local", observed, revision, day }], in canonical order */
+export function localResultsOf(entry, local) {
+  const { named, results } = cleanEntry(entry);
+  const names = new Set(named), shared = new Set(results.map(keyOf));
+  return observationsOf(local).filter((r) => names.has(r.test) && !shared.has(keyOf(r)))
+    .map((r) => ({ test: r.test, state: "local", observed: r.state, revision: r.revision, day: r.day }));
 }
 
 /** One promise's entry as a reader may trust it: its names (deduped, code-point order) and every well-formed
@@ -104,8 +120,8 @@ export function resultsBetween(entry, { from, before } = {}) {
   return cleanEntry(entry).results.filter((r) => (lo === null || r.day >= lo) && (hi === null || r.day < hi));
 }
 
-// What one test's observations at one revision say: failed when any of them failed, whatever order they were recorded
-// in and whatever day; its day is the newest day that outcome was seen.
+// What one test's observations at one revision say: failed when any day's result there failed, whatever order they
+// were recorded in; its day is the newest day that outcome was seen.
 function outcomeAt(observations) {
   const failed = observations.filter((r) => r.state === "failed");
   const of = failed.length ? failed : observations;
@@ -184,7 +200,8 @@ export function nameTests(parsed, namesById) {
 /** Record what a trusted runner observed, in a parsed check file: `[{ test, state, revision, day, id? }]`, or one run
     as `{ revision, day, results: [{ test, state, id? }] }` (a result's own revision or day wins over the run's).
     Each result is added to the history of every promise in the file that names its test (with `id`, of that promise
-    only); nothing already kept is replaced or dropped, and the same observation twice is kept once. A result with `id`
+    only); nothing already kept is dropped, the same test, revision and day twice is one result, and a failure there
+    replaces a pass (never the reverse). A result with `id`
     whose promise does not name the test, with a state that is not passing or failed, or under a revision or day that
     is not one, is refused and reported, never stored. No check is read or changed.
     → { recorded: [{id, test, state}] (each new observation), refused: [{id, test, reason}], matched: [test, …] } */
@@ -205,7 +222,7 @@ export function recordResults(parsed, run) {
     for (const target of targets) {
       matched.add(test);
       const e = entries.get(target), next = observationsOf([...e.results, { test, state: r.state, revision, day }]);
-      if (next.length === e.results.length) continue;
+      if (JSON.stringify(next) === JSON.stringify(e.results)) continue;
       e.results = next;
       recorded.push({ id: target, test, state: r.state });
     }

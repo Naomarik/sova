@@ -1426,7 +1426,11 @@ hashes are not on master; they are listed only to map old references.
   - Branch: `feat/alignment-spec-pilot` (not on master yet).
   - Changed: a check file may keep, under the reserved key `tests`, the tests each promise names and
     every result a trusted runner handed in for them: `{test, state, revision, day}`, an observation
-    kept for good (a later run never replaces an earlier one; the same observation is kept once).
+    kept for good (a later run never replaces an earlier one; one test at one revision on one day is
+    one result, and a failure there beats a pass in any order). The check file holds what a landing
+    shared; the runner's local store (`keepLocalObservations`, `readLocalObservations`, a file the
+    host chooses) holds each observation at once, and `localResultsOf` reads a promise's unshared
+    ones as `local`, never as shared or current.
     `core/named-tests.mjs` (no imports) holds the one derivation, `testStateAt(entry, revision)`:
     passing, failed, stale (naming the revision it ran at), missing, partial or no tests linked; any
     failure at the revision read wins, in any order, and a missing or stale result never reads

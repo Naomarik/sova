@@ -561,12 +561,19 @@ entire record, history included.
 check file under the reserved key `tests`, which no promise id can spell:
 `{"tests": {"<id>": {"named": [name], "results": [{test, state, revision, day}]}}}`. A name is the test's identity to
 the project's own runner. A result is one observation a trusted runner handed in: `state` is `passing` or `failed`,
-`revision` a whole commit id, `day` the UTC day. Observations are a set in one order (test, day, revision, state):
-recording adds, never replaces, and the same observation is kept once. `testStateAt(entry, revision)` is the one
+`revision` a whole commit id, `day` the UTC day. One test at one revision on one day is one result, kept in one order
+(test, day, revision): recording adds and never drops, the same result is kept once, and a failure at that key
+replaces a pass, never the reverse. `testStateAt(entry, revision)` is the one
 derivation: a test is `failed` when any observation at the revision read failed, else `passing`; with observations only
 at other revisions it is `stale`, naming the newest one's revision; with none it is `missing`. A promise reads
 `none` (no tests linked), `failed`, `missing`, `partial`, `stale` or `passing`, in that order of precedence.
-`resultsBetween(entry, {from, before})` gives the observations dated in a period of UTC days. The tools never run a
+`resultsBetween(entry, {from, before})` gives the observations dated in a period of UTC days. The check file holds
+what a landing has shared. Before that, the trusted runner keeps each observation at once in a **local store**, one
+JSON file the host chooses outside the shared spec (`{"format": "spec-observations-1", "observations": [...]}`;
+`keepLocalObservations(file, rows)` merges by the same key rule, `readLocalObservations(file)` reads it and says in
+`problem` when it could not). `localResultsOf(entry, observations)` gives a promise's local results: those of its named
+tests no landing has shared, each `local` with what it observed, its revision and day, never a shared or current
+result. `observationsAt(observations, revision)` picks the one revision a landing that carries it may share. The tools never run a
 test or a name, and no command records a result: `evidence --test` only names. `mergeCheckFile` writes and removes
 promise ids only, so a check never discards named tests or results; no fingerprint reads them, so they never make a
 promise `checked` or a check stale. `readCheckData` returns `{checks, tests, problems}`: a spec folder, a folder above

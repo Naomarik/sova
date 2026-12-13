@@ -336,6 +336,78 @@ describe("change-driven comparisons (§app.decisions/push)", () => {
     off();
   });
 
+  // #39: a build slower than the gap stacked one queued build per debounce behind it, each a full rebuild, a list read
+  // waited behind all of them, and they ran on long after the changes stopped. Seen failing on the code before the fix
+  // (gap counted from a build's start, no one-waiting rule, no skip): the read waited behind 27 builds, 1 allowed.
+  test("under a stream of changes slower builds never queue: one waits at most, a read waits behind one build, and the last change still arrives", async () => {
+    const BUILD = 50;
+    const GAP = 30;
+    let nudges = 0;
+    let builds = 0;
+    let building = false;
+    const feed = new SessionFeed({
+      list: async () => {
+        builds++;
+        const at = nudges;
+        building = true;
+        await sleep(BUILD);
+        building = false;
+        // Each build shows the change it started after: a mark that moves with every nudge.
+        return [row("a", { signals: signals(at) })];
+      },
+      intervalMs: 60_000,
+      debounceMs: 5,
+      minGapMs: GAP,
+    });
+    const got: SessionFeedMessage[] = [];
+    const off = feed.add((m) => got.push(m));
+    await feed.idle();
+    const before = builds;
+    const started = Date.now();
+    const stream = setInterval(() => (nudges++, feed.nudge()), 3);
+    await sleep(5 * (BUILD + GAP));
+    // A list read asked mid-stream: it waits behind the build running now, never behind a queue of them.
+    while (!building) await sleep(1);
+    const asked = builds;
+    const read = await feed.snapshot(async () => "read");
+    assert.equal(read.body, "read");
+    assert.ok(builds - asked <= 1, `the read waited behind ${builds - asked} builds started after it was asked`);
+    await sleep(2 * (BUILD + GAP));
+    clearInterval(stream);
+    const stopped = builds;
+    const elapsed = Date.now() - started;
+    // Each build takes BUILD and the next starts GAP after it ended: no more fit, however the timers run.
+    assert.ok(builds - before <= elapsed / (BUILD + GAP) + 1, `${builds - before} builds in ${elapsed} ms`);
+    // The follow-up for what the running build missed, then nothing: no build once nothing new is heard.
+    // Clean: no comparison scheduled, and the last one started after every change heard.
+    while (!feed.cleanRows()) await sleep(1);
+    await feed.idle();
+    const settled = builds;
+    await sleep(3 * (BUILD + GAP)); // past a gap and a debounce after the follow-up ended: nothing more may start
+    assert.equal(builds, settled, "no build after the changes stopped and the last one was compared");
+    assert.ok(settled - stopped <= 1, `${settled - stopped} builds after the stream stopped`);
+    const lastMark = got.filter((m) => m.type === "marks").flatMap((m) => (m as { sessions: { signals?: { at: number } | null }[] }).sessions).at(-1);
+    assert.equal(lastMark?.signals?.at, nudges, "the last change reached the listener");
+    off();
+  });
+
+  test("a change-driven comparison with nothing heard since the last one started is skipped", async () => {
+    let listed = 0;
+    const feed = new SessionFeed({ list: async () => (listed++, [row("a")]), intervalMs: 60_000, debounceMs: 30, minGapMs: 0 });
+    const off = feed.add(() => {});
+    await feed.idle();
+    feed.nudge();
+    // A second window joins before the nudge's comparison runs: its own build already holds the change.
+    const off2 = feed.add(() => {});
+    await feed.idle();
+    assert.equal(listed, 2);
+    await sleep(60); // past the nudge's debounce
+    await feed.idle();
+    assert.equal(listed, 2, "nothing new heard since the join's build: no build of its own");
+    off();
+    off2();
+  });
+
   test("after-frames: the first of each type is the baseline, then each is sent only when it changed", async () => {
     let digest = 1;
     let changed: () => void = () => {};

@@ -6,7 +6,6 @@ import { hostLabel, projectHostOf } from "../lib/mesh";
 import { createPoll } from "../lib/poll";
 import { projectTabHref, specPromiseHref } from "../lib/projects-route";
 import {
-  actorGroups,
   actorLine,
   actorName,
   actorsOf,
@@ -476,7 +475,6 @@ function Sessions(props: { view: SpecView }) {
   const a = () => props.view.activity;
   const actors = createMemo(() => actorsOf(props.view));
   const parentOf = (actor: SpecActivityActor) => (actor.parent ? actors().get(actor.parent) : undefined);
-  const groups = createMemo(() => actorGroups(props.view));
   const nothing = () => a().rows.length === 0 && a().mappingGaps.length === 0 && a().unread.length === 0;
   const Actor = (p: { actor: SpecActivityActor }) => (
     <span class="spec-cell">
@@ -495,7 +493,7 @@ function Sessions(props: { view: SpecView }) {
       <Show when={a().read === "ok"} fallback={<p class="spec-line">Local activity wasn't read. {a().why ?? "The read didn't say why."}</p>}>
         <Show when={!nothing()} fallback={<p class="orgs-empty">No local session edited a file a promise maps {periodDays(props.view.interval)}.</p>}>
           <Show when={a().rows.length}>
-            <Show when={groups()} fallback={<p class="spec-line">The read carries no figures by session. Open First mapped edits, or a promise, for its rows.</p>}>
+            <Show when={a().actors.length ? a().actors : undefined} fallback={<p class="spec-line">The read lists rows and no figures by session.</p>}>
               {(list) => (
                 <div class="md md-table-wrap spec-table-wrap">
                   <table class="spec-table">

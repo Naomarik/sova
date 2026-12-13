@@ -6,7 +6,6 @@ import {
   activityEmptyLine,
   activityLine,
   activityMark,
-  actorGroups,
   actorLine,
   actorName,
   actorsOf,
@@ -267,12 +266,10 @@ test("unlinked decisions: an unread part says why and shows no figure; a read on
   const none = unlinkedPart(view({ unlinked: { read: "ok", decisions: [], hasOutsidePeriod: false } }));
   assert.equal(unlinkedOutsideLine(none), null);
   assert.match(unlinkedEmptyLine(none, interval, NOW), /Nov 15 to Dec 14/);
-  // A read that doesn't say what lies outside the period: the page says only this period was read.
-  const silent = unlinkedPart(view({ unlinked: { read: "ok", decisions: [] } }));
-  assert.match(unlinkedOutsideLine(silent) ?? "", /Only this period was read/);
-  // Without the read's reason, a row says only what it names.
-  assert.equal(unlinkedLine({ ...decision("d", { promise: null }), unlinked: undefined }), "It names no promise.");
-  assert.match(unlinkedLine({ ...decision("d", { promise: "p/gone" }), unlinked: undefined }), /names p\/gone/);
+  // A row the read gave no reason for says exactly that: nothing is worked out from what it names.
+  const bare = unlinkedLine(decision("d", { promise: "p/gone", unlinked: undefined }));
+  assert.match(bare, /gave no reason/);
+  assert.doesNotMatch(bare, /p\/gone/);
 });
 
 test("a promise's changes are only what its records date, oldest first, a decision outside the period marked so", () => {
@@ -300,12 +297,8 @@ test("local activity: sessions stay apart, a worker names the chat that ran it, 
   const zero = { before: 0, after: 0, partial: 0, "title-only": 0, "none-full-capture": 0, "incomplete-record": 0, unknown: 0 };
   const sent: SpecActivityGroup[] = [{ actor: chat, rows: ["r1", "r3"], counts: { ...zero, before: 1, unknown: 1 } }];
   const v = view({ activity: { read: "ok", interval, rows, mappingGaps: [{ id: "g1", actor: { key: "a4", kind: "parent", label: "Chat" } }], unread: [{ actor: { key: "a5", kind: "parent", label: "Chat" }, why: "session-missing" }], actors: sent } });
-  assert.equal(groupLine(actorGroups(v)![0]!), "Before 1 · Unknown 1");
+  assert.equal(groupLine(v.activity.actors[0]!), "Before 1 · Unknown 1");
   assert.deepEqual([...actorsOf(v).keys()].sort(), ["a1", "a2", "a4", "a5"]);
-  // A read that carries no groups: the page has none to show, and counts none itself.
-  const bare = view();
-  delete (bare.activity as { actors?: unknown }).actors;
-  assert.equal(actorGroups(bare), null);
   assert.deepEqual(indexView(v).activityOf("p/one").map((r) => r.id), ["r1", "r2"]);
 });
 

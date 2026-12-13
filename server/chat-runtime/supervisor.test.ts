@@ -486,6 +486,91 @@ test("start waits for the chat's previous process still exiting, and its writer 
   assert.equal(d.started.length, 2);
 });
 
+test("a start of a chat that said it exits, whose unit reads gone while its own process still runs, waits for that process: refused as still closing (never a second process, its record kept), started once it has ended", async () => {
+  const d = new FakeDriver();
+  let alive = true;
+  let unit = "";
+  let polls = 0;
+  let onPoll = () => {};
+  const { sup, owned } = make(d, {
+    lockHeld: () => false,
+    isChatProcess: (_pid, who) => alive && (!who || (who.chatId === "c1" && who.unit === unit)),
+    sleep: async (ms) => {
+      clock += ms;
+      polls++;
+      onPoll();
+    },
+  });
+  const rec = await sup.start(chat);
+  unit = rec.unit;
+  sup.noteConnected("c1");
+  sup.expectExit("c1", "idle");
+  // The user manager unreachable: every status read says missing while the process finishes its close.
+  const real = d.status.bind(d);
+  d.status = async (u) => (alive ? { state: "missing", pid: null } : real(u));
+  await assert.rejects(sup.start(chat), /still closing/);
+  assert.equal(d.started.length, 1, "no second process");
+  assert.equal(sup.record("c1")?.pid, rec.pid, "still tracked");
+  assert.equal(JSON.parse(readFileSync(join(reg, "c1.json"), "utf8")).pid, rec.pid, "its record kept");
+  assert.ok(owned.has(rec.pid!));
+  // It ends during the next start's wait: that start goes on, once.
+  onPoll = () => {
+    if (polls === 3) {
+      alive = false;
+      d.die(rec.unit);
+    }
+  };
+  polls = 0;
+  const next = await sup.start(chat);
+  assert.equal(d.started.length, 2);
+  assert.notEqual(next.pid, rec.pid);
+});
+
+test("an idle chat whose unit reads gone while its own process still runs is not idle-closed on that reading; a close whose wait reads it gone keeps the chat, stopped, until its own process has ended", async () => {
+  // Not idle-closed on a status that reads gone.
+  {
+    const d = new FakeDriver();
+    const drains: string[] = [];
+    const { sup } = make(d, { isChatProcess: () => true, drain: async (id) => (drains.push(id), { ok: true }) });
+    const rec = await sup.start(chat);
+    sup.noteConnected("c1");
+    sup.noteIdle("c1", true, clock - 31 * 60_000);
+    d.status = async () => ({ state: "missing", pid: null });
+    await sup.tick();
+    assert.deepEqual(drains, [], "no idle close on a reading the second look contradicts");
+    assert.equal(sup.record("c1")?.pid, rec.pid);
+    sup.detach();
+    rmSync(reg, { recursive: true, force: true });
+  }
+  // The unit starts reading gone during the close (the drain accepted): the close waits for the process, then stops
+  // the unit; the chat is forgotten only once its own process has ended, with no death.
+  {
+    const d = new FakeDriver();
+    let alive = true;
+    let reading = false;
+    const { sup, deaths } = make(d, {
+      isChatProcess: () => alive,
+      drain: async () => {
+        reading = true;
+        return { ok: true };
+      },
+    });
+    const rec = await sup.start(chat);
+    sup.noteConnected("c1");
+    sup.noteIdle("c1", true, clock - 31 * 60_000);
+    const real = d.status.bind(d);
+    d.status = async (u) => (reading ? { state: "missing", pid: null } : real(u));
+    await sup.tick();
+    assert.deepEqual(d.stopped, [rec.unit], "stopped once its 30 s ran out, never taken as gone");
+    assert.equal(sup.record("c1")?.pid, rec.pid, "kept while its process still runs");
+    alive = false;
+    clock += 31_000;
+    await sup.tick();
+    assert.equal(sup.record("c1"), undefined, "forgotten once it has ended");
+    assert.equal(deaths.length, 0);
+  }
+});
+
 test("at a server start, running chats are adopted and dead ones reported once; unrecorded units of this server are stopped", async () => {
   const d = new FakeDriver();
   const first = make(d);
@@ -1240,7 +1325,7 @@ test("5d: a recorded pid is a chat process only by its command: /proc on Linux, 
   assert.equal(chatProcessAlive(0x3ffffff, "darwin", () => assert.fail("a dead pid needs no ps")), false);
 });
 
-test("a recorded pid is one chat's own process only when its environment names that chat and its unit (Linux /proc, ps -E elsewhere): another chat's process is not", () => {
+test("a recorded pid is one chat's own process only when its environment names that chat and its unit (Linux /proc, libproc or ps -E on macOS): another chat's process is not", () => {
   const who = { chatId: "c1", unit: "sova-chat-h1-c1" };
   const env = (id: string, unit: string) => [`PATH=/usr/bin`, `SOVA_CHAT_ID=${id}`, `SOVA_CHAT_UNIT=${unit}`, "HOME=/h"];
   // [what runs the pid, its command, its environment, whether it is chat c1's own]
@@ -1259,6 +1344,11 @@ test("a recorded pid is one chat's own process only when its environment names t
     assert.equal(chatProcessAlive(process.pid, "linux", () => assert.fail("no ps on Linux"), who, proc), own, `linux: ${what}`);
     const ps = (file: string, args: string[]) => (assert.deepEqual([file, ...args], ["ps", "-E", "-ww", "-o", "command=", "-p", String(process.pid)]), { code: 0, stdout: `${command} ${vars.join(" ")}\n` });
     assert.equal(chatProcessAlive(process.pid, "darwin", ps, who), own, `darwin: ${what}`);
+    // macOS under Bun reads it from libproc, no ps: a ps that fails (the incident's) never decides it.
+    const failingPs = () => ({ code: 1, stdout: "" });
+    assert.equal(chatProcessAlive(process.pid, "darwin", failingPs, who, undefined, () => ({ argv: command.split(" "), env: vars })), own, `darwin libproc: ${what}`);
+    // libproc can't read it: ps is asked, as before.
+    assert.equal(chatProcessAlive(process.pid, "darwin", ps, who, undefined, () => null), own, `darwin, libproc unreadable: ${what}`);
   }
   // An environment that can't be read (macOS prints none for a protected program; /proc refused): not this chat's.
   rmSync(join(proc, String(process.pid), "environ"));

@@ -2,9 +2,10 @@
  * The macOS process table the agents' CPU throttler reads (server/agent-cpu-mac/throttler.ts), through libSystem by
  * `bun:ffi`: every pid (`proc_listallpids`), each one's parent, group, session, owner, state, flags and start time
  * (`proc_pidinfo(PROC_PIDTBSDINFO)` and `getsid`), its CPU with its reaped children's (`proc_pid_rusage(RUSAGE_INFO_V6)`,
- * in mach time, scaled to ns by `mach_timebase_info`), and its environment (`sysctl(KERN_PROCARGS2)`, own processes
- * only). About 1.4 ms for every pid of a busy Mac. No addon and no program run: `ps` costs ~14 ms a call and loses
- * the CPU of exited children.
+ * in mach time, scaled to ns by `mach_timebase_info`), and its arguments and environment (`sysctl(KERN_PROCARGS2)`,
+ * own processes only; also the chat supervisor's look at a chat's own process, server/chat-runtime/supervisor.ts).
+ * About 1.4 ms for every pid of a busy Mac. No addon and no program run: `ps` costs ~14 ms a call and loses the CPU
+ * of exited children.
  *
  * Bun only (`bun:ffi` is Bun's; Node has none): `loadLibproc()` answers null on Node or off macOS, and the agents'
  * CPU limit then says it needs Bun. Parsers of the raw structs are pure and exported for tests.
@@ -55,12 +56,14 @@ export function parseBsdInfo(buf: Uint8Array): Omit<ProcInfo, "sid"> {
 }
 
 /**
- * The environment in a KERN_PROCARGS2 buffer (pure): argc, the exec path, NUL padding, argc arguments, then the
- * environment's `KEY=value` strings up to an empty one. Only `keys` are returned.
+ * The arguments and environment in a KERN_PROCARGS2 buffer (pure): argc, the exec path, NUL padding, argc arguments,
+ * then the environment's `KEY=value` strings up to an empty one. Only strings read whole: a buffer cut short gives
+ * what came before the cut.
  */
-export function parseProcArgsEnv(buf: Uint8Array, len: number, keys: readonly string[]): Record<string, string> {
-  const out: Record<string, string> = {};
-  if (len < 4) return out;
+export function parseProcArgs(buf: Uint8Array, len: number): { argv: string[]; env: string[] } {
+  const argv: string[] = [];
+  const env: string[] = [];
+  if (len < 4) return { argv, env };
   const argc = new DataView(buf.buffer, buf.byteOffset, len).getInt32(0, true);
   let i = 4;
   const nextString = (): string | null => {
@@ -74,17 +77,30 @@ export function parseProcArgsEnv(buf: Uint8Array, len: number, keys: readonly st
     return str;
   };
   // The exec path, then the NULs that pad it.
-  if (nextString() === null) return out;
+  if (nextString() === null) return { argv, env };
   while (i < len && buf[i] === 0) i++;
-  for (let a = 0; a < argc; a++) if (nextString() === null) return out;
+  for (let a = 0; a < argc; a++) {
+    const arg = nextString();
+    if (arg === null) return { argv, env };
+    argv.push(arg);
+  }
   for (;;) {
     const kv = nextString();
-    if (!kv) return out;
+    if (!kv) return { argv, env };
+    env.push(kv);
+  }
+}
+
+/** The environment in a KERN_PROCARGS2 buffer (pure, parseProcArgs): only `keys` are returned. */
+export function parseProcArgsEnv(buf: Uint8Array, len: number, keys: readonly string[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const kv of parseProcArgs(buf, len).env) {
     const eq = kv.indexOf("=");
     if (eq <= 0) continue;
     const k = kv.slice(0, eq);
     if (keys.includes(k)) out[k] = kv.slice(eq + 1);
   }
+  return out;
 }
 
 let loaded: ProcReader | null | undefined;
@@ -116,6 +132,14 @@ export function loadLibproc(): ProcReader | null {
     const mib = new Int32Array(3);
     const args = new Uint8Array(ARGS_MAX);
     const argsLen = new BigUint64Array(1);
+    /** Read `pid`'s KERN_PROCARGS2 into `args` (its length in `argsLen`); false when unreadable. */
+    const procArgs = (pid: number) => {
+      mib[0] = CTL_KERN;
+      mib[1] = KERN_PROCARGS2;
+      mib[2] = pid;
+      argsLen[0] = BigInt(args.byteLength);
+      return s.sysctl(ptr(mib), 3, ptr(args), ptr(argsLen), null, 0) === 0;
+    };
     loaded = {
       pids() {
         for (;;) {
@@ -138,12 +162,10 @@ export function loadLibproc(): ProcReader | null {
         return Number(ru[2]! + ru[3]! + ru[12]! + ru[13]!) * nsPerTick;
       },
       env(pid, keys) {
-        mib[0] = CTL_KERN;
-        mib[1] = KERN_PROCARGS2;
-        mib[2] = pid;
-        argsLen[0] = BigInt(args.byteLength);
-        if (s.sysctl(ptr(mib), 3, ptr(args), ptr(argsLen), null, 0) !== 0) return null;
-        return parseProcArgsEnv(args, Number(argsLen[0]), keys);
+        return procArgs(pid) ? parseProcArgsEnv(args, Number(argsLen[0]), keys) : null;
+      },
+      args(pid) {
+        return procArgs(pid) ? parseProcArgs(args, Number(argsLen[0])) : null;
       },
       kill(pid, sig) {
         process.kill(pid, sig);

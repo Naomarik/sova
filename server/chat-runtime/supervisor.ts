@@ -14,6 +14,7 @@ import { idlePeriod, noteCall, noteTimerWork } from "../idle-readout";
 import { UNIT_LOOK_DELAY_MS, type UnitWatch, type UnitWatchFactory } from "../project-services/unit-watch";
 import { REAL_TREE, sliceTree } from "../agent-slices";
 import { START_BUDGET_MS } from "./start-budget";
+import { loadLibproc } from "../agent-cpu-mac/libproc";
 
 /**
  * The chat supervisor (al_3 stage 2, design §3): starts an ordinary chat's process as a systemd
@@ -344,12 +345,21 @@ export type ChatIdentity = { chatId: string; unit: string };
 /** Whether `vars` (a process's environment, as `NAME=value` entries) names chat `who` and its unit. */
 const namesChat = (vars: readonly string[], who: ChatIdentity) => vars.includes(`SOVA_CHAT_ID=${who.chatId}`) && vars.includes(`SOVA_CHAT_UNIT=${who.unit}`);
 
+/** A process's arguments and environment read with no program run: libproc's KERN_PROCARGS2 on macOS under Bun. */
+export type ProcArgsReader = (pid: number) => { argv: string[]; env: string[] } | null;
+const macProcArgs = (): ProcArgsReader | null => {
+  const r = loadLibproc();
+  return r?.args ? (pid) => r.args!(pid) : null;
+};
+
 /** Whether `pid` is alive and a chat process (never a pid reused by another program, say a
-    terminal's pi on the same file): its command from /proc on Linux, from `ps` elsewhere. With `who`,
-    also that it is that very chat's own process: its environment (`/proc/<pid>/environ`, `ps -E`) names
-    the chat's id and its unit, which no other chat's process does (a unit's name carries the state root's
-    hash and the chat's id; a reload's replacement has a unit of its own). Unreadable: no. */
-export function chatProcessAlive(pid: number, platform: NodeJS.Platform = process.platform, exec: SyncExec = realSyncExec, who?: ChatIdentity, procRoot = "/proc"): boolean {
+    terminal's pi on the same file): its command from /proc on Linux; elsewhere from libproc (macOS under
+    Bun: no `ps`, whose failure under load is what the second look must not depend on), else from `ps`.
+    With `who`, also that it is that very chat's own process: its environment (`/proc/<pid>/environ`,
+    KERN_PROCARGS2, `ps -E`) names the chat's id and its unit, which no other chat's process does (a unit's
+    name carries the state root's hash and the chat's id; a reload's replacement has a unit of its own).
+    Unreadable: no (libproc unreadable: `ps` is asked). */
+export function chatProcessAlive(pid: number, platform: NodeJS.Platform = process.platform, exec: SyncExec = realSyncExec, who?: ChatIdentity, procRoot = "/proc", procArgs: ProcArgsReader | null = platform === "darwin" ? macProcArgs() : null): boolean {
   try {
     process.kill(pid, 0);
   } catch (err) {
@@ -366,6 +376,8 @@ export function chatProcessAlive(pid: number, platform: NodeJS.Platform = proces
       return false;
     }
   }
+  const read = procArgs?.(pid);
+  if (read) return read.argv.join(" ").includes("chat-runtime/main.ts") && (!who || namesChat(read.env, who));
   // `ps -E` prints the process's environment after its command line, one reading for both.
   const r = exec("ps", [...(who ? ["-E", "-ww"] : []), "-o", "command=", "-p", String(pid)]);
   if (r.code !== 0) return false;
@@ -673,23 +685,26 @@ export class ChatSupervisor {
     }
   }
 
-  /** Wait until `unit` and its main process are gone; false when it is still there after `ms`. */
-  private async waitGone(unit: string, ms: number, sessionPath?: string): Promise<boolean> {
+  /** Wait until `rec`'s unit and its main process are gone (its own process too, whatever the status says: the
+      second look) and the session's writer lock is free; false when it is still there after `ms`. */
+  private async waitGone(rec: ChatRecord, ms: number): Promise<boolean> {
     const until = this.now() + ms;
     for (;;) {
-      const gone = isGone(await this.deps.driver.status(unit)) && !(sessionPath && this.deps.lockHeld?.(sessionPath));
+      const gone = isGone(await this.deps.driver.status(rec.unit)) && !this.deps.lockHeld?.(rec.sessionPath) && !this.ownProcessRuns(rec);
       if (gone || this.now() >= until) return gone;
       await this.sleep(this.deps.pollMs ?? 100);
     }
   }
 
-  /** Wait until `unit` no longer runs process `pid` (gone, or another process now: never this one's to
-      stop); false when `pid` is still its main process after `ms`. No pid recorded: until the unit is gone. */
-  private async waitProcessGone(unit: string, pid: number | null, ms: number): Promise<boolean> {
+  /** Wait until `rec`'s unit no longer runs process `rec.pid` (gone, or another process now: never this one's to
+      stop); a unit that reads gone while that very process still runs (the second look) is not gone. False when
+      it is still there after `ms`. No pid recorded: until the unit is gone. */
+  private async waitProcessGone(rec: ChatRecord, ms: number): Promise<boolean> {
+    const { pid } = rec;
     const until = this.now() + ms;
     for (;;) {
-      const st = await this.deps.driver.status(unit);
-      const gone = isGone(st) || (pid !== null && st.pid !== null && st.pid !== pid);
+      const st = await this.deps.driver.status(rec.unit);
+      const gone = (isGone(st) && !this.ownProcessRuns(rec)) || (pid !== null && st.pid !== null && st.pid !== pid);
       if (gone || this.now() >= until) return gone;
       await this.sleep(this.deps.pollMs ?? 100);
     }
@@ -698,7 +713,7 @@ export class ChatSupervisor {
   /** Process `rec.pid`'s close: waited for up to 30 s, then its unit stopped, only while the unit still
       runs that process. */
   private async closeProcess(rec: ChatRecord): Promise<void> {
-    if (await this.waitProcessGone(rec.unit, rec.pid, this.deps.exitWaitMs ?? EXIT_WAIT_MS)) return;
+    if (await this.waitProcessGone(rec, this.deps.exitWaitMs ?? EXIT_WAIT_MS)) return;
     const st = await this.deps.driver.status(rec.unit);
     if (rec.pid !== null && st.pid !== null && st.pid !== rec.pid) return this.log(`${rec.unit}: not stopped, it runs another process now (pid ${st.pid}, not ${rec.pid})`);
     await this.deps.driver.stop(rec.unit);
@@ -776,11 +791,14 @@ export class ChatSupervisor {
     if (held) {
       const st = await this.deps.driver.status(held.rec.unit);
       if (!held.rec.exiting && isUp(st)) return held.rec;
-      if (held.rec.exiting && !(await this.waitGone(held.rec.unit, this.deps.predecessorWaitMs ?? PREDECESSOR_WAIT_MS, held.rec.sessionPath)))
+      // An exiting one is waited for until its own process has ended too (the second look), never started over.
+      if (held.rec.exiting && !(await this.waitGone(held.rec, this.deps.predecessorWaitMs ?? PREDECESSOR_WAIT_MS)))
         throw new Error(`The chat's previous process (${held.rec.unit}) is still closing.`);
       // Its unit read gone while its own process still runs (the second look): that process is the chat's.
       const still = (await this.check(chat.chatId)) === "up" ? this.chats.get(chat.chatId) : undefined;
       if (still && !still.rec.exiting) return still.rec;
+      // Exiting, and up again by now (a status that read gone, then running): still closing, never a second process.
+      if (still) throw new Error(`The chat's previous process (${still.rec.unit}) is still closing.`);
     }
     // A process a previous server left running that this one has not taken back yet (a start asked
     // for before adoption finished): never started twice, and its record never overwritten, or the
@@ -1243,8 +1261,14 @@ export class ChatSupervisor {
         return;
       }
       await this.closeProcess(t.rec);
-      if (this.chats.get(chatId) === t) this.forget(chatId);
-      this.log(`${chatId}: closed (idle)`);
+      if (this.chats.get(chatId) !== t) return;
+      // Its own process outlived the close (a stop the manager didn't carry out): kept, its record too, until the
+      // watch sees it end (it said it exits: no death), and a start waits for it as for any closing process.
+      if (this.ownProcessRuns(t.rec)) this.log(`${chatId}: closed (idle), but its process ${t.rec.pid} still runs; kept until it ends`);
+      else {
+        this.forget(chatId);
+        this.log(`${chatId}: closed (idle)`);
+      }
       this.deps.onStopped?.(chatId, "idle");
     } finally {
       t.draining = false;
@@ -1291,7 +1315,8 @@ export class ChatSupervisor {
           t.reaping = null;
           this.capClaude();
         }
-        if (this.idleMs > 0 && !t.rec.exiting && t.idleSince !== null && this.now() - t.idleSince >= this.idleMs) await this.idleStop(id, t);
+        // Never on a status that read gone while its own process ran (the second look): it waits for one that reads it up.
+        if (this.idleMs > 0 && !t.heldGone && !t.rec.exiting && t.idleSince !== null && this.now() - t.idleSince >= this.idleMs) await this.idleStop(id, t);
       }
     } finally {
       this.ticking = false;

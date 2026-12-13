@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
 import type { SessionSummary } from "../shared/protocol";
-import { readSessionRecord, readSpecActivity } from "./spec-activity";
+import { readSessionRecord, readSpecActivity, SESSION_READ_LIMIT } from "./spec-activity";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "spec-activity-test-")));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -280,16 +280,15 @@ test("a worker deleted from the index but named by its parent reads unknown, nev
   assert.ok(out.activity.unread[0]!.actor.parent);
 });
 
-test("an unconfirmed edit has exactly one visible outcome", async () => {
+test("an unconfirmed edit has exactly one visible outcome: a gap, never an observed row", async () => {
   const { root, dir } = workdir();
   const id = "parent-6";
   const path = writeSession(dir, id, root, [call("2026-12-02T10:00:00.000Z", "edit-unconfirmed", "edit", { path: "server/x.ts", edits: [] })]);
   const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
-  assert.equal(out.activity.rows.length, 1);
-  assert.equal(out.activity.rows[0]!.classification, "unknown");
+  assert.equal(out.activity.rows.length, 0);
   assert.equal(out.activity.unread.length, 0);
-  assert.equal(out.activity.mappingGaps.length, 0);
-  assert.match(out.activity.rows[0]!.why ?? "", /result is not/i);
+  assert.equal(out.activity.mappingGaps.length, 1);
+  assert.equal(out.activity.mappingGaps[0]!.why, "edit-unconfirmed");
 });
 
 test("a confirmed edit with no path, time or project is a mapping gap, not a continue", async () => {
@@ -499,4 +498,168 @@ test("no session branch outlives the callback: only projections are returned", a
   };
   walk(out);
   for (const key of ["branch", "entries", "record"]) assert.ok(!keys.has(key), `the answer must not carry ${key}`);
+});
+
+function alignDetails(decision: {
+  id?: string;
+  text?: string;
+  by?: string;
+  recordedBy?: string;
+  at: string;
+  reason?: string;
+  target?: string;
+  chosenOption?: string;
+}): Record<string, unknown> {
+  const d = {
+    ...(decision.id ? { id: decision.id } : {}),
+    text: decision.text ?? "Use A.",
+    ask: "Which way?",
+    basis: "stated",
+    ...(decision.by ? { by: decision.by } : {}),
+    recordedBy: decision.recordedBy ?? "agent",
+    at: decision.at,
+    ...(decision.reason ? { reason: decision.reason } : {}),
+    ...(decision.target ? { target: decision.target } : {}),
+    ...(decision.chosenOption ? { chosenOption: decision.chosenOption } : {}),
+  };
+  return {
+    v: 1,
+    changes: [{ kind: "decided", q: "q1" }],
+    line: "q1 decided",
+    doc: {
+      id: "al_1",
+      title: "A plan",
+      summary: "The plan.",
+      findings: [{ id: "f1", text: "A finding." }],
+      approach: [{ id: "a1", text: "An approach." }],
+      rejected: [],
+      questions: [
+        {
+          id: "q1",
+          topic: "Topic",
+          ask: "Which way?",
+          recommendation: { choice: "A", why: "Because." },
+          ...(decision.target ? { spec: decision.target } : {}),
+          decision: d,
+        },
+      ],
+      phase: "open",
+      next: { f: 1, a: 1, x: 0, q: 1 },
+      rev: 1,
+      createdAt: "2026-12-01T00:00:00.000Z",
+      updatedAt: "2026-12-01T00:00:00.000Z",
+    },
+  };
+}
+
+function alignEntry(at: string | undefined, details: Record<string, unknown>, callId = `align-${++seq}`): Entry {
+  return {
+    at,
+    message: {
+      role: "toolResult",
+      toolCallId: callId,
+      toolName: "align",
+      content: [{ type: "text", text: "created" }],
+      isError: false,
+      details,
+    },
+  };
+}
+
+test("a decision with no edits is returned, outside the period too, and makes no edit row", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-19";
+  const details = alignDetails({
+    id: "dec_00000000-0000-4000-8000-000000000001",
+    at: "2026-12-01T09:00:00.000Z",
+    target: "promise-b",
+  });
+  const path = writeSession(dir, id, root, [alignEntry("2026-12-01T09:00:01.000Z", details)]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  assert.equal(out.activity.read, "ok");
+  assert.equal(out.activity.rows.length, 0);
+  assert.equal(out.activity.mappingGaps.length, 0);
+  assert.equal(out.activity.actors.length, 0);
+  assert.equal(out.decisions.read, "ok");
+  if (out.decisions.read !== "ok") return;
+  assert.equal(out.decisions.decisions.length, 1);
+  const d = out.decisions.decisions[0]!;
+  assert.equal(d.statement, "Use A.");
+  assert.equal(d.promise, "promise-b");
+  assert.equal(d.at, "2026-12-01T09:00:00.000Z");
+});
+
+test("an unsafe stored decision value is withheld, never copied to the page", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-20";
+  const details = alignDetails({
+    id: "dec_00000000-0000-4000-8000-000000000002",
+    text: "line one\nline two",
+    by: "al_1",
+    recordedBy: "ag_42",
+    at: "2026-12-02T09:00:00.000Z",
+    reason: "see /home/u/notes",
+    target: "/home/u/secret",
+  });
+  const path = writeSession(dir, id, root, [alignEntry("2026-12-02T09:00:01.000Z", details)]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const text = JSON.stringify(out);
+  for (const secret of ["line two", "al_1", "ag_42", "/home/"]) assert.ok(!text.includes(secret), `the answer must not carry ${secret}`);
+  if (out.decisions.read !== "ok") return assert.fail("the decision part should be readable");
+  assert.equal(out.decisions.decisions.length, 1);
+  const d = out.decisions.decisions[0]!;
+  assert.equal(d.statement, undefined);
+  assert.equal(d.by, undefined);
+  assert.equal(d.recordedBy, undefined);
+  assert.equal(d.reason, undefined);
+  assert.equal(d.promise, null);
+});
+
+test("no session branch outlives the callback: the peak outstanding is the read limit, never all sessions", async () => {
+  const { root, dir } = workdir();
+  const count = SESSION_READ_LIMIT + 4;
+  const rows: SessionSummary[] = [];
+  for (let i = 0; i < count; i++) {
+    const id = `peak-${i}`;
+    const path = writeSession(dir, id, root, [
+      { at: "2026-12-02T09:00:00.000Z", message: { role: "user", content: [{ type: "text", text: "hi" }] } },
+    ]);
+    rows.push(summary({ id, path, cwd: root, projectId: "p1" }));
+  }
+  let outstanding = 0;
+  let peak = 0;
+  const tracked = async (path: string) => {
+    outstanding++;
+    peak = Math.max(peak, outstanding);
+    const record = await readSessionRecord(path);
+    let seen = 0;
+    let finished = false;
+    const finish = (): void => {
+      if (finished) return;
+      finished = true;
+      outstanding--;
+    };
+    const branch = new Proxy(record.branch, {
+      get(target, prop, receiver) {
+        if (prop === "length" && target.length === 0) {
+          finish();
+          return 0;
+        }
+        if (typeof prop === "string" && /^\d+$/.test(prop)) {
+          seen++;
+          if (seen >= target.length * 2) finish();
+        }
+        return Reflect.get(target, prop, receiver);
+      },
+    });
+    return { ...record, branch };
+  };
+  const out = await readSpecActivity(
+    { projectId: "p1", projectRoot: root, promises: [B], since: "2026-12-02", until: "2026-12-03" },
+    { listSessions: async () => rows, readSession: tracked },
+  );
+  assert.equal(out.activity.read, "ok");
+  assert.ok(peak >= 1);
+  assert.ok(peak <= SESSION_READ_LIMIT, `peak ${peak} must stay within the read limit`);
+  assert.ok(peak < rows.length, `peak ${peak} must be less than all ${rows.length} sessions`);
 });

@@ -172,14 +172,14 @@ export interface SpecActivityQuery {
   until: string;
 }
 
-/** The provider's complete answer: the activity, then the decisions the same sessions recorded in the interval. */
+/** The provider's complete answer: the activity, then the decisions the same sessions recorded. */
 export interface SpecActivityAnswer {
   activity: SpecActivity;
-  /** The same read's local decisions, dated in the same [since, until) interval. */
+  /** Every recorded local decision with its `at`, unfiltered: the API keeps the period and its own flag. */
   decisions: SpecLocalDecisions;
 }
 
-/** The Spec view's local-decisions part, apart from the activity rows. */
+/** The Spec view's local-decisions part, apart from the activity rows; the caller filters its period. */
 export type SpecLocalDecisions =
   | { read: "ok"; decisions: SpecRecordedDecision[] }
   | { read: "not-read"; why: string };

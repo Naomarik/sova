@@ -9,7 +9,7 @@
 // session recorded them.
 import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, posix, relative, resolve as resolvePath } from "node:path";
-import { ALIGN_TOOL, normalizeAlignDetails, type RecordedDecision } from "../pi-config/extensions/mode/align.ts";
+import { ALIGN_TOOL, normalizeAlignDetails, type AlignDecision } from "../pi-config/extensions/mode/align.ts";
 import { SPEC_TOOL_NAME } from "../pi-config/extensions/mode/spec-guard.ts";
 import type {
   SpecActivity,
@@ -452,44 +452,91 @@ export interface ExtractedDecision {
   promise: string | null;
 }
 
+/** Local ids, home paths and newlines are never project-safe: a stored value carrying one is withheld. */
+const LOCAL_TOKEN = /(?:^|[^A-Za-z0-9_])(?:ag|al|sess)[_-][A-Za-z0-9_-]{1,}/i;
+const HOME_PATH = /(?:^|\s)(?:~\/|\/(?:home|Users|tmp|var|private|opt|mnt|Volumes)\/)/;
+const CONTROL = /[\0-\x08\x0b-\x1f\x7f\r\n]/;
+
+/** Free project-safe text, or undefined when it carries a newline, control, local id or home path. */
+export function safeDecisionText(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const s = v.trim();
+  if (!s || CONTROL.test(s) || /pi-session:/i.test(s) || HOME_PATH.test(s) || LOCAL_TOKEN.test(s)) return undefined;
+  return s;
+}
+
+/** A person's or recorder's name: free text, never a local id or a path. */
+export function safeDecisionName(v: unknown): string | undefined {
+  const s = safeDecisionText(v);
+  return s && !/[/~]/.test(s) ? s : undefined;
+}
+
+/** A record id or a target: one word, no space or control, no local id or home path. */
+export function safeDecisionId(v: unknown): string | undefined {
+  if (typeof v !== "string") return undefined;
+  const s = v.trim();
+  if (!s || s.length > 200 || /[\s\0-\x1f\x7f]/.test(s) || /pi-session:/i.test(s) || HOME_PATH.test(s) || LOCAL_TOKEN.test(s)) return undefined;
+  return s;
+}
+
+const safeDecisionAt = (v: unknown): string | undefined => {
+  if (typeof v !== "string") return undefined;
+  const t = Date.parse(v);
+  return Number.isFinite(t) ? new Date(t).toISOString() : undefined;
+};
+
 /**
  * The recorded decisions one `align` tool result carries, from its newest document snapshot: the
  * current decision and its replacement history (oldest first). Only the fields the spec may keep:
  * no quote, transcript, title, summary, topic, context, session id or entry id. A legacy decision
- * (no durable id) is kept apart with no statement: its text may literally be a private message.
+ * (no durable id) is kept apart with no statement: its text may literally be a private message. Every
+ * other value is mapped at this boundary through the safe projection; an unsafe stored value is
+ * withheld, never copied to the page.
  */
 export function decisionsFromDetails(details: unknown, sessionKey: string): ExtractedDecision[] {
   const normalized = normalizeAlignDetails(details);
   if (!normalized?.doc) return [];
   const out = new Map<string, ExtractedDecision>();
+  const add = (d: AlignDecision, questionId: string, named: unknown): void => {
+    if (d.id === undefined) {
+      const at = safeDecisionAt(d.at);
+      if (!at) return;
+      const basis = d.by === "user" ? "stated" : "accepted-recommendation";
+      const key = `legacy\0${sessionKey}\0${questionId}\0${at}\0${basis}`;
+      if (!out.has(key)) out.set(key, { key, statementGap: "legacy", basis, at, promise: safeDecisionId(named) ?? null });
+      return;
+    }
+    const id = safeDecisionId(d.id);
+    const at = safeDecisionAt(d.at);
+    if (!id || !at || out.has(id)) return;
+    const statement = safeDecisionText(d.text);
+    const ask = safeDecisionText(d.ask);
+    const chosenOption = safeDecisionText(d.chosenOption);
+    const rule = safeDecisionText(d.rule);
+    const by = safeDecisionName(d.by);
+    const recordedBy = safeDecisionName(d.recordedBy);
+    const reason = safeDecisionText(d.reason);
+    const supersedes = safeDecisionId(d.supersedes);
+    const target = safeDecisionId(d.target);
+    out.set(id, {
+      key: id,
+      durableId: id,
+      ...(statement ? { statement } : {}),
+      ...(ask ? { ask } : {}),
+      ...(chosenOption ? { chosenOption } : {}),
+      basis: d.basis ?? "unknown",
+      ...(rule ? { rule } : {}),
+      ...(by ? { by } : {}),
+      ...(recordedBy ? { recordedBy } : {}),
+      at,
+      ...(reason ? { reason } : {}),
+      ...(supersedes ? { supersedesDurable: supersedes } : {}),
+      promise: target ?? null,
+    });
+  };
   for (const q of normalized.doc.questions) {
-    const legacy = q.decision && q.decision.id === undefined ? q.decision : undefined;
-    if (legacy) {
-      const basis = legacy.by === "user" ? "stated" : "accepted-recommendation";
-      const key = `legacy\0${sessionKey}\0${q.id}\0${legacy.at}\0${basis}`;
-      if (!out.has(key)) out.set(key, { key, statementGap: "legacy", basis, at: legacy.at, promise: typeof q.spec === "string" && q.spec ? q.spec : null });
-    }
-    const currentDecision = q.decision && q.decision.id !== undefined ? (q.decision as RecordedDecision) : undefined;
-    const history = (q.decisionHistory ?? []).flatMap((d) => (d.id !== undefined ? [d as RecordedDecision] : []));
-    const current: RecordedDecision[] = [...history, ...(currentDecision ? [currentDecision] : [])];
-    for (const d of current) {
-      if (out.has(d.id)) continue;
-      out.set(d.id, {
-        key: d.id,
-        durableId: d.id,
-        statement: d.text,
-        ...(d.ask ? { ask: d.ask } : {}),
-        ...(d.chosenOption ? { chosenOption: d.chosenOption } : {}),
-        basis: d.basis ?? "unknown",
-        ...(d.rule ? { rule: d.rule } : {}),
-        ...(d.by ? { by: d.by } : {}),
-        recordedBy: d.recordedBy,
-        at: d.at,
-        ...(d.reason ? { reason: d.reason } : {}),
-        ...(d.supersedes ? { supersedesDurable: d.supersedes } : {}),
-        promise: d.target ?? null,
-      });
-    }
+    for (const d of q.decisionHistory ?? []) add(d, q.id, q.spec);
+    if (q.decision) add(q.decision, q.id, q.spec);
   }
   return [...out.values()];
 }
@@ -511,11 +558,6 @@ interface State {
   why?: SpecActivityUnread["why"];
   needed: boolean;
 }
-
-const inWindow = (at: string, sinceMs: number, untilMs: number): boolean => {
-  const t = Date.parse(at);
-  return Number.isFinite(t) && t >= sinceMs && t < untilMs;
-};
 
 /** Resolve a parent's worker reference against the listed sessions: a path first, then a bare id. */
 function resolveWorkerRef(ref: string, all: readonly SessionSummary[], byId: ReadonlyMap<string, SessionSummary>): SessionSummary | undefined {
@@ -666,8 +708,16 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
   const pendingRows: Omit<SpecActivityRow, "id">[] = [];
   const pendingGaps: Omit<SpecActivityMappingGap, "id">[] = [];
   const unread: SpecActivityUnread[] = [];
-  const rawDecisions = new Map<string, ExtractedDecision>();
   const actorIndex = new Map(order.map((s, i) => [s.key, i]));
+
+  // A planning-only chat may record a decision and no edit: decisions are collected from every
+  // readable session of the project, never only from the actors an edit made.
+  const rawDecisions = new Map<string, ExtractedDecision>();
+  for (const p of projections) {
+    const scan = "scan" in p ? p.scan : undefined;
+    if (!scan) continue;
+    for (const d of scan.decisions) if (!rawDecisions.has(d.key)) rawDecisions.set(d.key, d);
+  }
 
   for (const s of order) {
     const actor = actorByKey.get(s.key)!;
@@ -676,7 +726,6 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
       continue;
     }
     const scan = s.scan!;
-    for (const d of scan.decisions) if (!rawDecisions.has(d.key)) rawDecisions.set(d.key, d);
 
     const inInterval = scan.edits.filter((e) => e.at >= bounds.sinceMs && e.at < bounds.untilMs);
     const mapped = new Set<string>();
@@ -700,20 +749,6 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
           ...(classification === "incomplete-record" ? { why: "The session's saved record is cut short before its evidence." } : classification === "unknown" ? { why: "No earlier read can be observed in the session's saved record." } : {}),
         });
         continue;
-      }
-      // An edit whose success the record does not hold is not a confirmed first edit, but it must not
-      // vanish: it is one unknown row for this actor and promise, never also an unread entry.
-      const unconfirmed = scan.unconfirmedEdits.find((u) => u.at !== null && u.at >= bounds.sinceMs && u.at < bounds.untilMs && u.path !== null && p.code.includes(u.path));
-      if (unconfirmed && unconfirmed.at !== null && unconfirmed.path) {
-        mapped.add(p.id);
-        pendingRows.push({
-          promise: p.id,
-          promiseTitle: p.title,
-          actor,
-          edit: { at: new Date(unconfirmed.at).toISOString(), path: unconfirmed.path, tool: unconfirmed.tool },
-          classification: "unknown",
-          why: "The edit's result is not in the session's saved record.",
-        });
       }
     }
     if (mapped.size === 0) {
@@ -765,10 +800,10 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
     .sort((a, b) => actorIndex.get(order.find((s) => actorByKey.get(s.key) === a.actor)!.key)! - actorIndex.get(order.find((s) => actorByKey.get(s.key) === b.actor)!.key)!)
     .map((g, i) => ({ id: `g${i + 1}`, ...g }));
 
-  const windowed = [...rawDecisions.values()].filter((d) => inWindow(d.at, bounds.sinceMs, bounds.untilMs));
-  windowed.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
-  const decisionKey = new Map(windowed.map((d, i) => [d.key, `d${i + 1}`]));
-  const decisions: SpecRecordedDecision[] = windowed.map((d) => ({
+  const allDecisions = [...rawDecisions.values()];
+  allDecisions.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || (a.key < b.key ? -1 : a.key > b.key ? 1 : 0));
+  const decisionKey = new Map(allDecisions.map((d, i) => [d.key, `d${i + 1}`]));
+  const decisions: SpecRecordedDecision[] = allDecisions.map((d) => ({
     id: decisionKey.get(d.key)!,
     ...(d.durableId ? { durableId: d.durableId } : {}),
     ...(d.statement ? { statement: d.statement } : {}),

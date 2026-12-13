@@ -255,6 +255,8 @@ export async function open(
   });
   await page.goto(`${ORIGIN}/${hash}`);
   assert.equal(await page.evaluate(() => innerWidth), width);
+  // Everything is answered from memory: a control that isn't there fails in 3 s, never in the runner's 30.
+  page.setDefaultTimeout(3_000);
   return { page, ctx, reads, errors };
 }
 

@@ -257,10 +257,13 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
                       {periodDays(v().interval)}, in {periodRule(v().interval)}
                     </p>
                   </div>
-                  <label class="field spec-period">
-                    <span class="field-label">Period</span>
+                  {/* Labelled by `for`, not by wrapping: a label around a select takes the picked option into the control's name. */}
+                  <div class="field spec-period">
+                    <label class="field-label" for="spec-period-select">
+                      Period
+                    </label>
                     <span class="select-wrap">
-                      <select class="select" value={String(days())} onChange={(e) => setDays(Number(e.currentTarget.value) as SpecPeriodDays)}>
+                      <select class="select" id="spec-period-select" value={String(days())} onChange={(e) => setDays(Number(e.currentTarget.value) as SpecPeriodDays)}>
                         <For each={SPEC_PERIOD_DAYS}>
                           {(d) => (
                             <option value={String(d)} selected={d === days()}>
@@ -273,7 +276,7 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
                         <Icon name="chevron-down" small />
                       </span>
                     </span>
-                  </label>
+                  </div>
                 </div>
                 <Show when={reading()}>
                   <p class="spec-note" role="status">

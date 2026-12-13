@@ -7,6 +7,10 @@ import {
   actorsOf,
   adoptionLine,
   bucketFigure,
+  EXCLUDED_NOTE,
+  excludedHead,
+  excludedLine,
+  excludedUnknownLine,
   groupBucketsLine,
   groupRowIds,
   landingLine,
@@ -83,6 +87,7 @@ function Metric(props: { projectId: string; metric: SpecMetric; view: SpecPage; 
     return metric.read === "ok" ? metric : undefined;
   };
   const pending = () => m().pending ?? [];
+  const excluded = () => m().excluded ?? [];
   return (
     <li class="spec-item" data-measure={m().id}>
       <h4 class="orgs-h3">{m().label}</h4>
@@ -90,6 +95,26 @@ function Metric(props: { projectId: string; metric: SpecMetric; view: SpecPage; 
       <Show when={read()} fallback={<p class="spec-line">Not read. {(m() as Extract<SpecMetric, { read: "not-read" }>).why}</p>}>
         {(r) => <MetricBody projectId={props.projectId} metric={r()} view={props.view} index={props.index} opened={props.opened} />}
       </Show>
+      {/* Candidate sessions the read couldn't place in the period: said on the measure itself, whichever way it read,
+          apart from every bucket and from what it is out of. */}
+      <Show when={excluded().length}>
+        <h5 class="orgs-h3">{excludedHead(excluded().length)}</h5>
+        <p class="spec-note">{EXCLUDED_NOTE}</p>
+        <ul class="spec-items" data-excluded>
+          <For each={excluded()}>
+            {(x) => (
+              <li class="spec-item" data-excluded-actor={x.actor.key}>
+                <span class="spec-cell">
+                  <span>{actorName(x.actor)}</span>
+                  <span class="spec-row-meta">{excludedLine(x)}</span>
+                </span>
+              </li>
+            )}
+          </For>
+        </ul>
+      </Show>
+      {/* How many more it couldn't place is itself unknown: said here even when none is listed above. */}
+      <Show when={m().excludedWhy}>{(w) => <p class="spec-line" data-excluded-unknown>{excludedUnknownLine(w())}</p>}</Show>
       {/* A draft's pending wording: apart from every bucket, and shown whether or not the landed history was read. */}
       <Show when={m().pendingWhy}>{(w) => <p class="spec-line">Pending draft wording wasn't read. {w()}</p>}</Show>
       <Show when={pending().length}>

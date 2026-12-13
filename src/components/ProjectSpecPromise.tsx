@@ -5,6 +5,8 @@ import {
   activityEmptyLine,
   actorsOf,
   changesOf,
+  CHECK_CHANGE_NOT_READ,
+  noChangesLine,
   checkMark,
   checksNote,
   checksRead,
@@ -77,14 +79,16 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
   const tests = createMemo(() => props.index.testsOf(id()));
   const activity = createMemo(() => props.index.activityOf(id()));
   const actors = createMemo(() => actorsOf(props.view));
-  const changes = createMemo(() => changesOf(p(), decisions()));
 
   // Its own words, read per promise; a read that failed says so and offers the read again.
   const [words, setWords] = createSignal<string | null>(null);
   // What this promise's own read says of its checks, once it lands; until then, what the tab's read says.
   const [ownChecks, setOwnChecks] = createSignal<SpecChecks | null>(null);
-  const checks = () => ownChecks() ?? props.view.checks;
+  // The tab's read not having them settles it: its reason is the one shown, whatever this promise's own read says.
+  const checks = () => (checksRead(props.view.checks) ? (ownChecks() ?? props.view.checks) : props.view.checks);
   const read = () => checksRead(checks()) && checksRead(props.view.checks);
+  // After `read`: a check that wasn't read dates nothing here.
+  const changes = createMemo(() => changesOf(p(), decisions(), read()));
   const [failed, setFailed] = createSignal<string | null>(null);
   let run = 0;
   const readWords = () => {
@@ -97,8 +101,11 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
         if (mine !== run) return;
         // The promise's file couldn't be read: the read's own reason, shown where its words would be.
         if ("state" in d) return void setFailed(d.why);
+        // An answer without its words (a host on older code) is a read that didn't bring them: said, never drawn as empty.
+        if (typeof d.text !== "string") return void setFailed("This host's answer doesn't carry them.");
         setWords(d.text);
-        setOwnChecks(d.checks);
+        // Its own word on its checks only when it gives one; silence leaves the tab's read standing.
+        setOwnChecks(d.checks && typeof d.checks === "object" && Array.isArray(d.checks.problems) ? d.checks : null);
       })
       .catch((err) => mine === run && setFailed(err instanceof ApiError || err instanceof Error ? err.message : String(err)));
   };
@@ -232,7 +239,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
         <h4 class="orgs-h2" id="spec-promise-changes">
           Changes its records date
         </h4>
-        <Show when={changes().length} fallback={<p class="orgs-empty">Its records date no change: no agreement, no decision, no check.</p>}>
+        <Show when={changes().length} fallback={<p class="orgs-empty">{noChangesLine(read())}</p>}>
           <ul class="spec-items">
             <For each={changes()}>
               {(c) => (
@@ -250,7 +257,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
             </For>
           </ul>
         </Show>
-        <Show when={read()}>
+        <Show when={read()} fallback={<p class="spec-line">{CHECK_CHANGE_NOT_READ}</p>}>
           <p class="spec-line">{codeMovedLine(p())}</p>
         </Show>
       </section>

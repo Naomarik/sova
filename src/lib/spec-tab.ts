@@ -4,7 +4,7 @@
 // never a zero. No DOM and no Solid: the page draws these, the tests read them.
 
 import type { SpecActivityActor, SpecActivityClass, SpecActivityGroup, SpecActivityMappingGap, SpecActivityRow, SpecActivityUnread } from "../../shared/spec-activity";
-import type { SpecAdoption, SpecChecks, SpecCount, SpecDecision, SpecLanding, SpecMetric, SpecMetricBucket, SpecMetricGroup, SpecInterval, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
+import type { SpecAdoption, SpecAdoptionExclusion, SpecChecks, SpecCount, SpecDecision, SpecLanding, SpecMetric, SpecMetricBucket, SpecMetricGroup, SpecInterval, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
 
 // ---- the period ---------------------------------------------------------------------------------
 
@@ -315,11 +315,11 @@ export interface SpecChange {
 }
 
 /** What the records date for one promise, oldest first, undated last: its agreement, each decision and what it replaced, its check. */
-export function changesOf(p: SpecPromise, decisions: readonly SpecDecision[]): SpecChange[] {
+export function changesOf(p: SpecPromise, decisions: readonly SpecDecision[], /** False: its check wasn't read, so no check is dated here. */ checkRead = true): SpecChange[] {
   const out: SpecChange[] = [];
   if (p.agreed) out.push({ at: p.agreed.at, text: `Agreed by ${p.agreed.by}.` });
   for (const d of decisions) out.push({ at: d.at, text: d.supersedes ? "A decision replaced an earlier one." : "A decision was recorded.", outside: !d.inPeriod });
-  if (p.check.at) out.push({ at: p.check.at, text: p.check.by ? `Checked by ${p.check.by}.` : "Checked." });
+  if (checkRead && p.check.at) out.push({ at: p.check.at, text: p.check.by ? `Checked by ${p.check.by}.` : "Checked." });
   const t = (c: SpecChange) => (c.at ? Date.parse(c.at) : NaN);
   return out
     .map((c, i) => ({ c, i }))
@@ -331,6 +331,11 @@ export function changesOf(p: SpecPromise, decisions: readonly SpecDecision[]): S
     })
     .map(({ c }) => c);
 }
+
+/** Under a promise's dated changes when they are none: what its records don't date, and never "no check" for a check that wasn't read. */
+export const noChangesLine = (checkRead: boolean): string => (checkRead ? "Its records date no change: no agreement, no decision, no check." : "Its records date no agreement and no decision.");
+/** Said under them when its check wasn't read: the list above is silent on it, not empty of it. */
+export const CHECK_CHANGE_NOT_READ = "Its check wasn't read, so no check is dated here.";
 
 // ---- local activity -----------------------------------------------------------------------------
 
@@ -462,6 +467,20 @@ export function groupRowIds(g: SpecMetricGroup): { ids: string[]; timelyOnly: bo
 /** Said over a bucketless session's rows: what the list is, and that it isn't the session's every row. */
 export const TIMELY_ONLY_NOTE = "These are its timely rows. This measure names no others for it.";
 
+const EXCLUDED: Record<SpecAdoptionExclusion["why"], string> = {
+  "session-missing": "Its saved record is gone.",
+  "session-unreadable": "Its saved record couldn't be read.",
+  "session-ownership-unknown": "Whether it belongs to this project couldn't be told.",
+  "first-turn-unknown": "When its first user turn was couldn't be told.",
+};
+/** Why a candidate session is in no bucket of adoption and not in what it is out of, as the read says it. */
+export const excludedLine = (x: SpecAdoptionExclusion): string => EXCLUDED[x.why] ?? "The read gave a reason this page doesn't know.";
+/** Over the list of them: how many, and that none is counted. Never a figure of the measure. */
+export const excludedHead = (n: number): string => `${n.toLocaleString("en-US")} candidate ${n === 1 ? "session isn't" : "sessions aren't"} counted`;
+/** When the read couldn't say how many more there are: that more may be uncounted, then the read's own reason. Never a figure. */
+export const excludedUnknownLine = (why: string): string => `More sessions may be uncounted. ${why}`;
+export const EXCLUDED_NOTE = "Whether each belongs in this period couldn't be established. They're in no bucket and not in what this is out of.";
+
 /** The mode in force at a session's first turn in the period, as recorded; one with none recorded is unknown, and says so. */
 export const adoptionLine = (s: SpecAdoption): string => (s.mode ? `Spec ${s.mode.spec ? "on" : "off"}${s.mode.rest ? ` · ${s.mode.rest}` : ""}` : "Unknown: its mode at that turn wasn't recorded");
 
@@ -525,11 +544,17 @@ export type SpecPage = SpecView & {
 };
 
 const NOT_REPORTED = "This host's answer doesn't report it.";
+/** Why the checks read as not read when the host said nothing of them, or nothing for some promises. */
+export const CHECKS_NOT_REPORTED = "This host doesn't report them.";
+export const PROMISE_CHECKS_NOT_REPORTED = "This host doesn't report them for every promise.";
+const checksNotReported = (why: string): SpecChecks => ({ read: "not-read", problems: [{ code: "not-reported", message: why }], why });
 
 /** One measure made whole; null when it isn't one. A read measure with no figure to be out of reads as not read. */
 export function completeMetric(raw: unknown): SpecMetric | null {
   if (!isObj(raw) || !METRIC_ORDER.includes(raw.id as SpecMetric["id"])) return null;
-  const head = { id: raw.id as SpecMetric["id"], label: text(raw.label) ?? String(raw.id), definition: text(raw.definition) ?? "", denominatorLabel: text(raw.denominatorLabel) ?? "", of: (["sessions", "activity", "landings"].includes(raw.of as string) ? raw.of : "activity") as SpecMetric["of"], ...(text(raw.pendingWhy) !== null && { pendingWhy: raw.pendingWhy as string }) };
+  // Candidate sessions adoption couldn't place: kept whichever way the measure read, each with its session and reason.
+  const excluded = (listOf<SpecAdoptionExclusion>(raw.excluded) ?? []).filter((x) => isObj(x) && isObj(x.actor) && text(x.why) !== null);
+  const head = { id: raw.id as SpecMetric["id"], label: text(raw.label) ?? String(raw.id), definition: text(raw.definition) ?? "", denominatorLabel: text(raw.denominatorLabel) ?? "", of: (["sessions", "activity", "landings"].includes(raw.of as string) ? raw.of : "activity") as SpecMetric["of"], ...(text(raw.pendingWhy) !== null && { pendingWhy: raw.pendingWhy as string }), ...(excluded.length > 0 && { excluded }), ...(text(raw.excludedWhy) !== null && { excludedWhy: raw.excludedWhy as string }) };
   const pending = listOf<SpecMetricRead["pending"][number]>(raw.pending);
   if (raw.read !== "ok" || typeof raw.denominator !== "number") return { ...head, read: "not-read", why: text(raw.why) ?? NOT_REPORTED, ...(pending && { pending }) };
   const buckets = (v: unknown): SpecMetricBucket[] => (listOf<SpecMetricBucket>(v) ?? []).filter(isObj).map((b) => ({ ...b, rows: listOf<string>(b.rows) ?? [] }));
@@ -553,10 +578,16 @@ export function completeView(raw: unknown, asked: { since: string; until: string
   const list = <T,>(key: string, name: string): T[] => listOf<T>(raw[key]) ?? (lacks(name), []);
 
   const interval: SpecInterval = isObj(raw.interval) && text(raw.interval.since) && text(raw.interval.until) ? { since: raw.interval.since as string, until: raw.interval.until as string, bounds: "[)" } : (lacks("the period it answers"), { ...asked, bounds: "[)" });
+  // A promise without its check or its test state: the values put in below only keep it drawable, and are never shown
+  // (the checks then read as not read, so no row says "No test linked" or "No check kept" on the host's silence).
+  let unchecked = false;
   const promises = list<SpecPromise>("promises", "promises")
     .filter((p) => isObj(p) && text(p.id) !== null)
     .map((p): SpecPromise => {
-      if (!isObj(p.check) || !text(p.testState)) lacks("some promises' check or test state");
+      if (!isObj(p.check) || !text(p.testState)) {
+        unchecked = true;
+        lacks("some promises' check or test state");
+      }
       return {
         ...p,
         title: text(p.title) ?? p.id,
@@ -593,7 +624,9 @@ export function completeView(raw: unknown, asked: { since: string; until: string
   const c = raw.checks;
   let checks: SpecChecks;
   if (isObj(c) && (c.read === "ok" || c.read === "partial" || c.read === "not-read") && Array.isArray(c.problems)) checks = (c.read === "not-read" && text(c.why) === null ? { ...c, why: NOT_REPORTED } : c) as SpecChecks;
-  else checks = (lacks("how its checks were read"), { read: "ok", problems: [] });
+  // Silence about the checks is never "read, with no problem": they weren't read, and the page says so in their place.
+  else checks = (lacks("how its checks were read"), checksNotReported(CHECKS_NOT_REPORTED));
+  if (unchecked && checks.read !== "not-read") checks = checksNotReported(PROMISE_CHECKS_NOT_REPORTED);
 
   const measures = listOf<unknown>(raw.metrics);
   if (!measures) lacks("the period's measures");

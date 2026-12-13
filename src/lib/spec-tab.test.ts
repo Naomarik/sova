@@ -15,6 +15,8 @@ import {
   bucketFigure,
   byActor,
   changesOf,
+  CHECK_CHANGE_NOT_READ,
+  noChangesLine,
   checksNote,
   checksRead,
   checkMark,
@@ -61,6 +63,9 @@ import {
   unreadLine,
   utcDay,
   utcStamp,
+  CHECKS_NOT_READ,
+  CHECKS_NOT_REPORTED,
+  PROMISE_CHECKS_NOT_REPORTED,
 } from "./spec-tab";
 
 const NOW = Date.UTC(2026, 11, 14, 9, 30);
@@ -308,6 +313,12 @@ test("a promise's changes are only what its records date, oldest first, a decisi
   assert.match(changes[2]!.text, /Checked by ana/);
   // No agreement, no decision, no check: nothing is made up.
   assert.deepEqual(changesOf(promise("p", { check: { mark: "unchecked", binding: "no-check" } }), []), []);
+  // A check that wasn't read dates nothing: its entry is left out, and the empty line never says "no check".
+  assert.deepEqual(changesOf(promise("p"), []).map((c) => c.text), ["Checked by ana."]);
+  assert.deepEqual(changesOf(promise("p"), [], false), []);
+  assert.match(noChangesLine(true), /no check\.$/);
+  assert.doesNotMatch(noChangesLine(false), /check/);
+  assert.match(CHECK_CHANGE_NOT_READ, /wasn't read/);
 });
 
 test("local activity: sessions stay apart, a worker names the chat that ran it, and a session's figures are the read's own", () => {
@@ -422,6 +433,44 @@ test("a measure is the read's rows in the read's buckets: figures are row counts
   assert.equal(new Set(handoffs).size, 3);
 });
 
+test("an answer that omits its checks: they read as not read with why, and no row is given a check or a test state it wasn't sent", () => {
+  const asked = { since: "2026-11-15", until: "2026-12-15" };
+  const whole = { state: "ok", revisionRead: "0123456789abcdef0123", interval, snapshot: [], events: [], metrics: [], promises: [promise("p/one"), promise("p/two", { testState: "passing" })], decisions: [], tests: [], activity: { read: "ok", interval, adoption: [], rows: [], mappingGaps: [], unread: [], actors: [] }, unlinked: { read: "ok", decisions: [], hasOutsidePeriod: false } };
+
+  // The missing-checks fixture: every part but `checks`.
+  const silent = completeView(whole, asked);
+  assert.deepEqual(silent.missing, ["how its checks were read"]);
+  assert.equal(silent.checks.read, "not-read");
+  assert.equal(checksRead(silent.checks), false);
+  assert.equal(silent.checks.why, CHECKS_NOT_REPORTED);
+  // What the page says in their place: the note with its reason, once, and "Not read" where a mark would be.
+  const note = checksNote(silent.checks);
+  assert.match(note?.title ?? "", /weren't read, so no promise shows a check or a test state/);
+  assert.equal(note?.body, CHECKS_NOT_REPORTED);
+  assert.equal(CHECKS_NOT_READ, "Not read");
+
+  // A malformed `checks` is the same silence, not a pass.
+  for (const checks of [null, "ok", {}, { read: "ok" }, { read: "fine", problems: [] }]) assert.equal(completeView({ ...whole, checks }, asked).checks.read, "not-read", JSON.stringify(checks));
+
+  // Checks reported as read, and one promise sent without its check or its test state: the values that keep it
+  // drawable are never shown as the host's, so the checks read as not read for the page.
+  const { testState: _state, ...noState } = promise("p/two");
+  const { check: _check, ...noCheck } = promise("p/two");
+  for (const [what, lacking] of [["test state", noState], ["check", noCheck]] as const) {
+    const part = completeView({ ...whole, checks: { read: "ok", problems: [] }, promises: [promise("p/one"), lacking] }, asked);
+    assert.equal(checksRead(part.checks), false, what);
+    assert.equal(part.checks.why, PROMISE_CHECKS_NOT_REPORTED, what);
+    assert.deepEqual(part.missing, ["some promises' check or test state"], what);
+  }
+  // The host's own not-read, with its own reason, is kept as sent; and checks it did read stay read.
+  const own = completeView({ ...whole, checks: { read: "not-read", problems: [{ code: "x", message: "The spec tool failed." }], why: "The spec tool failed." } }, asked);
+  assert.equal(own.checks.why, "The spec tool failed.");
+  const read = completeView({ ...whole, checks: { read: "ok", problems: [] } }, asked);
+  assert.ok(checksRead(read.checks));
+  assert.deepEqual(read.missing, []);
+  assert.equal(checksNote(read.checks), null);
+});
+
 test("an answer is made whole at the boundary: a host on older code lacks parts, each is named, and nothing past it meets a missing list", () => {
   const asked = { since: "2026-11-15", until: "2026-12-15" };
   // As a host from before the measures answers: no metrics, no checks, unlinked without its list, activity without its groups.
@@ -442,7 +491,9 @@ test("an answer is made whole at the boundary: a host on older code lacks parts,
   assert.deepEqual(metricsInOrder(page, undefined).map((s) => s.id), ["rule-updates"]);
   assert.equal(unlinkedPart(page).read, "not-read");
   assert.deepEqual([page.activity.actors, page.activity.mappingGaps, page.activity.unread], [[], [], []]);
-  assert.ok(checksRead(page.checks));
+  // It said nothing of its checks: they read as not read, with why, never as read with nothing wrong.
+  assert.equal(checksRead(page.checks), false);
+  assert.deepEqual([page.checks.read, page.checks.why], ["not-read", CHECKS_NOT_REPORTED]);
 
   // The least an answer can be: an empty object. Still a page, with every part named as lacking; never a throw.
   const bare = completeView({}, asked);

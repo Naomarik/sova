@@ -6,7 +6,7 @@
 // or not read, never as a figure, until its own read answers; and "2 of 4", never a percentage.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { SpecActivityActor, SpecActivityRow } from "../../shared/spec-activity";
+import type { SpecActivity, SpecActivityActor, SpecActivityRow } from "../../shared/spec-activity";
 import type { SpecAdoption, SpecMetric, SpecMetricBucket, SpecView } from "../../shared/spec-view";
 
 // @ts-expect-error untyped .mjs import
@@ -14,7 +14,9 @@ const { importSsr } = await import("./align-card-ssr.mjs");
 const solid = await import("solid-js");
 const { renderToString } = await import("solid-js/web");
 const { ProjectSpecMetrics } = await importSsr(new URL("../components/ProjectSpecMetrics.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
-const { indexView } = await import("./spec-tab");
+const { indexView, completeMetric } = await import("./spec-tab");
+// The server's own builder of the measures: what the route answers with, from the activity its provider read.
+const { activityMetrics } = await import("../../server/projects/spec-metrics");
 
 const interval = { since: "2026-11-15", until: "2026-12-15", bounds: "[)" as const };
 const chat: SpecActivityActor = { key: "a1", kind: "parent", label: "Chat" };
@@ -232,4 +234,144 @@ test("a draft's pending wording is listed apart and is in no bucket", () => {
   assert.ok(!buckets(before!).some((b) => b.rows.includes("p1")));
   assert.equal(buckets(before!).reduce((n, b) => n + b.rows.length, 0), 3);
   assert.match(text(part), /counted in no bucket/);
+});
+
+// ---- server to screen: the measures the route builds, drawn ---------------------------------------
+// Not a hand-written measure: the activity as the provider answers it goes through the server's own
+// `activityMetrics`, and what it returns is what is drawn and read back.
+
+const worker2: SpecActivityActor = { key: "a3", kind: "worker", label: "Worker 2", parent: "a1" };
+const lost: SpecActivityActor = { key: "a5", kind: "parent", label: "Chat" };
+const unconfirmed: SpecActivityActor = { key: "a6", kind: "parent", label: "Chat" };
+const undated: SpecActivityActor = { key: "a7", kind: "parent", label: "Chat" };
+const on = (id: string, actor: SpecActivityActor, promiseId: string, classification: SpecActivityRow["classification"], over: Partial<SpecActivityRow> = {}): SpecActivityRow => ({ ...edit(id, actor, classification), promise: promiseId, promiseTitle: `Title of ${promiseId}`, ...over });
+const read: SpecActivity = {
+  read: "ok",
+  interval,
+  adoption: [session("ad1", chat, { spec: true, rest: "align on" }), session("ad2", worker, { spec: false, rest: "" }), session("ad3", worker2)],
+  rows: [
+    on("r1", chat, "area/one", "before"),
+    on("r2", chat, "area/two", "after"),
+    // Whether the promise existed at the edit is unknown: unknown, never a delivery bucket and never timely.
+    on("r3", chat, "area/three", "before", { preExisting: null }),
+    on("r4", worker, "area/one", "before", { handoff: "attached" }),
+    on("r5", worker, "area/two", "partial", { handoff: "independent" }),
+    // A worker's row with no handoff evidence: unknown for the handoff, title only for the delivery.
+    on("r6", worker, "area/three", "title-only"),
+    on("r7", worker2, "area/one", "incomplete-record", { handoff: "unknown" }),
+    // The promise was added after this edit: in neither measure.
+    on("r8", chat, "area/four", "before", { preExisting: false }),
+  ],
+  mappingGaps: [],
+  actors: [],
+  unread: [
+    { actor: lost, why: "session-unreadable" },
+    { actor: unconfirmed, why: "edit-unconfirmed" },
+  ],
+  unknownFirstTurn: [undated],
+};
+/** The view as the page holds it: the server's measures sent as JSON and made whole at the page's own boundary. */
+const served = (activity: SpecActivity): SpecView => ({ ...view, metrics: (JSON.parse(JSON.stringify(activityMetrics(activity))) as unknown[]).map(completeMetric), activity }) as unknown as SpecView;
+const servedMetric = (v: SpecView, id: SpecMetric["id"]) => {
+  const m = v.metrics.find((x) => x.id === id);
+  assert.ok(m && m.read === "ok", `${id} is read`);
+  return m;
+};
+
+test("server to screen: rule use and worker handoffs draw the period's own buckets, unknown among them, and each opens exactly its rows", () => {
+  const v = served(read);
+  const html = draw({ metric: updates, view: v });
+  for (const id of ["rule-use", "worker-handoffs"] as const) {
+    const m = servedMetric(v, id);
+    const part = measure(html, id);
+    const drawn = buckets(part);
+    // Every bucket the server sent is a tile: its id, the rows it names, its figure their number, unknown flagged.
+    assert.ok(m.buckets.length > 0, `${id}: the server sends period buckets`);
+    assert.deepEqual(drawn.map((b) => [b.id, b.rows, b.figure, b.unknown]), m.buckets.map((b) => [b.id, b.rows, String(b.rows.length), b.unknown === true]), id);
+    // The buckets are disjoint and together are what the measure is out of: nothing counted twice, nothing dropped.
+    const all = drawn.flatMap((b) => b.rows);
+    assert.equal(new Set(all).size, all.length, `${id}: no row in two buckets`);
+    assert.equal(all.length, m.denominator, `${id}: the buckets hold what it is out of`);
+    assert.ok(text(part).includes(`Out of ${m.denominator} ${m.denominatorLabel}`), `${id}: what it is out of`);
+    // Unknown is there, flagged, and not empty in this period.
+    const unknown = drawn.filter((b) => b.unknown);
+    assert.deepEqual(unknown.map((b) => b.id), ["unknown"], `${id}: one unknown bucket`);
+    assert.ok(unknown[0]!.rows.length > 0, `${id}: unknown holds rows`);
+    // Each bucket opens its own rows and no other's.
+    for (const b of m.buckets) assert.deepEqual(shownRows(measure(draw({ metric: updates, view: v }, { [id]: `b:${b.id}` }), id)), b.rows, `${id} ${b.id}`);
+  }
+  // What the buckets hold, by the measures' own definitions.
+  const use2 = Object.fromEntries(servedMetric(v, "rule-use").buckets.map((b) => [b.id, b.rows]));
+  assert.deepEqual(use2, { before: ["r1", "r4"], after: ["r2"], partial: ["r5"], "title-only": ["r6"], "none-full-capture": [], unknown: ["r3", "r7"] });
+  // Handoffs count worker rows only: the chat's are in no bucket, and a worker's row with no evidence is unknown.
+  const hand = servedMetric(v, "worker-handoffs");
+  assert.deepEqual(Object.fromEntries(hand.buckets.map((b) => [b.id, b.rows])), { attached: ["r4"], independent: ["r5"], unknown: ["r6", "r7"] });
+  assert.equal(hand.denominator, 4);
+  const handPart = measure(html, "worker-handoffs");
+  assert.match(groupRow(handPart, "a1"), /In no bucket: counted for timely delivery only\./);
+  assert.match(groupRow(handPart, "a2"), /Attached by handoff 1 · Delivered independently 1 · Unknown 1/);
+  assert.match(groupRow(handPart, "a3"), /Attached by handoff 0 · Delivered independently 0 · Unknown 1/);
+  // A promise added after the edit is in neither measure, on the screen as in the answer.
+  assert.doesNotMatch(measure(html, "rule-use") + handPart, /data-rows="[^"]*\br8\b/);
+  // Sessions stay apart under the period's buckets: each its own line, timely as two figures.
+  const usePart = measure(html, "rule-use");
+  assert.match(groupRow(usePart, "a1"), /Full before 1 · Late 1 · Partial 0 · Title only 0 · None with full capture 0 · Unknown 1/);
+  assert.match(groupRow(usePart, "a1"), /1 of 3 timely/);
+  assert.match(groupRow(usePart, "a2"), /1 of 3 timely/);
+  assert.match(groupRow(usePart, "a3"), /0 of 1 timely/);
+  assert.doesNotMatch(text(html), /%|percent/i);
+});
+
+test("server to screen: sessions adoption couldn't place are said on adoption itself, with why, and are in no bucket and no figure", () => {
+  const v = served(read);
+  const m = servedMetric(v, "spec-adoption");
+  const part = measure(draw({ metric: updates, view: v }), "spec-adoption");
+  // The figure and its buckets are the sessions with a known first turn; an unrecorded mode is its unknown bucket.
+  assert.deepEqual(buckets(part).map((b) => [b.id, b.rows, b.figure, b.unknown]), [["on", ["ad1"], "1", false], ["off", ["ad2"], "1", false], ["unknown", ["ad3"], "1", true]]);
+  assert.ok(text(part).includes(`Out of 3 ${m.denominatorLabel}`));
+  // The two that couldn't be placed: listed apart on this measure, each with its own reason.
+  assert.deepEqual(m.excluded, [{ actor: lost, why: "session-unreadable" }, { actor: undated, why: "first-turn-unknown" }]);
+  const list = /<ul[^>]*\bdata-excluded(?!-)[^>]*>/.exec(part);
+  assert.ok(list, "the list is drawn");
+  const [before, apart] = [part.slice(0, list.index), part.slice(list.index)];
+  assert.deepEqual([...part.matchAll(/data-excluded-actor="([^"]*)"/g)].map((x) => x[1]), ["a5", "a7"]);
+  assert.match(text(before), /2 candidate sessions aren't counted Whether each belongs in this period couldn't be established\. They're in no bucket and not in what this is out of\.$/);
+  assert.match(text(apart), /Chat a5 Its saved record couldn't be read\./);
+  assert.match(text(apart), /Chat a7 When its first user turn was couldn't be told\./);
+  // A session whose edits couldn't be confirmed was still placed by its first turn: it isn't among them.
+  assert.doesNotMatch(apart, /a6/);
+  // None of them is a bucket's row, and no figure takes them in: 2 is said only over their list, and 5 (the three
+  // counted and these two) nowhere.
+  assert.equal(buckets(part).reduce((n, b) => n + b.rows.length, 0), 3);
+  assert.doesNotMatch(text(before).replace("2 candidate sessions", ""), /\b[25]\b/);
+
+  // The activity wasn't read at all: adoption says so, shows no figure, and still names the sessions it couldn't place.
+  const unread = served({ ...read, read: "not-read", why: "Local sessions are read on the host that holds the project." } as SpecActivity);
+  const gone = measure(draw({ metric: updates, view: unread }), "spec-adoption");
+  assert.match(text(gone), /Not read\. Local sessions are read on the host that holds the project\./);
+  assert.deepEqual(buckets(gone), []);
+  assert.doesNotMatch(text(gone), /Out of/);
+  assert.deepEqual([...gone.matchAll(/data-excluded-actor="([^"]*)"/g)].map((x) => x[1]), ["a5", "a7"]);
+  // One session: the heading counts one.
+  const one = measure(draw({ metric: updates, view: served({ ...read, unknownFirstTurn: [] }) }), "spec-adoption");
+  assert.match(text(one), /1 candidate session isn't counted/);
+  // None, said by the read as an explicit empty list: nothing is drawn for it.
+  assert.doesNotMatch(measure(draw({ metric: updates, view: served({ ...read, unread: [], unknownFirstTurn: [] }) }), "spec-adoption"), /data-excluded|aren't counted|isn't counted|may be uncounted/);
+
+  // The read didn't say which sessions had no recorded first turn (a reader on older code): that more may be
+  // uncounted is said on adoption with the read's reason, beside the ones it could name, and as no figure.
+  const { unknownFirstTurn: _undated, ...silent } = read;
+  const partial = served(silent as SpecActivity);
+  const why = servedMetric(partial, "spec-adoption").excludedWhy;
+  assert.ok(why, "the server gives its reason");
+  const some = measure(draw({ metric: updates, view: partial }), "spec-adoption");
+  assert.deepEqual([...some.matchAll(/data-excluded-actor="([^"]*)"/g)].map((x) => x[1]), ["a5"]);
+  assert.ok(text(some).includes(`More sessions may be uncounted. ${why}`));
+  assert.ok(text(some).includes("Out of 3 "), "what it is out of is unchanged");
+  // And when it could name none: the reason still stands, alone.
+  const alone = measure(draw({ metric: updates, view: served({ ...silent, unread: [] } as SpecActivity) }), "spec-adoption");
+  assert.doesNotMatch(alone, /data-excluded-actor|aren't counted|isn't counted/);
+  assert.ok(text(alone).includes(`More sessions may be uncounted. ${why}`));
+  // Only adoption carries it.
+  for (const id of ["rule-use", "worker-handoffs"] as const) assert.doesNotMatch(measure(draw({ metric: updates, view: partial }), id), /may be uncounted|data-excluded/);
 });

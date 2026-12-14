@@ -1,0 +1,437 @@
+{
+  "§tools.spec/align-agree": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:10:44.838Z",
+    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
+    "recordSha": "32828418a29bc3b126348dbbf087593678ba025509fe215d3e1be3e5649efd3a",
+    "wordsSha256": "4619f1fabf8098682e2beb06d945f8da02e3721c3569d53352f8091b90b663ec",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/align-slim.ts",
+        "state": "present",
+        "sha256": "368d0c922afbe5750ede0e14912796e9d12c756e4b8da0a1c4fcd050df3f371b"
+      },
+      {
+        "path": "pi-config/extensions/mode/align-tool.ts",
+        "state": "present",
+        "sha256": "e55b0fd278015c06e7b8b99eeaac19e53b48a3dfc1bc5c1fca1c0d1d084e30f5"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.ts",
+        "state": "present",
+        "sha256": "eb487290a66e9607e884bcda6dd8ea55f72ecaff20fe708132c7c1e16d5a8393"
+      },
+      {
+        "path": "pi-config/extensions/mode/modes.test.ts",
+        "state": "present",
+        "sha256": "51ea539e705fe291d682940ea4e9e8949832cfd8c097df43475ba0c99d4f77e3"
+      },
+      {
+        "path": "pi-config/extensions/spec/docs/MODE.md",
+        "state": "present",
+        "sha256": "008eea719c37eb57d5f2d59e8eb93a09776af61154f5c720cda80df66c144526"
+      },
+      {
+        "path": "server/modes/engine-hooks.test.ts",
+        "state": "present",
+        "sha256": "731cce8a720d638a7a8d340173fe3f60795df8aafe872b639deb4c6e564ec396"
+      },
+      {
+        "path": "server/modes/golden/cases/c13-create-align-spec.json",
+        "state": "present",
+        "sha256": "ba98268500a2554a2d84418173a9c63c6032130b00987945bd5bdc3d8ba3206d"
+      },
+      {
+        "path": "server/modes/golden/cases/c15-align-flow.json",
+        "state": "present",
+        "sha256": "ba695135248ad761b374485a92fe3ee6ebdcac62daf0579fb3d2eb2fee13fd1c"
+      },
+      {
+        "path": "server/modes/slim-tools-align.test.ts",
+        "state": "present",
+        "sha256": "ee21ff605feb9803196aa0aeb4775be77155f7d3f17198eda41497d1cdac0dc3"
+      },
+      {
+        "path": "site/src/content/docs/modes/spec.md",
+        "state": "present",
+        "sha256": "e1c47b722fea01e511f0714b74f1d832f86894a297ffd7d2a05aaf30d15df296"
+      }
+    ],
+    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+  },
+  "§tools.spec/decision-entries": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:10:44.838Z",
+    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
+    "recordSha": "08e53c88b4a7eae6bce053895193b82e92a18f905fa3f61e050c608d66ab6176",
+    "wordsSha256": "5dd4c1021a6cb31d03264532c6332fc40160f0b87e94e335f8c6c918d9aa7e14",
+    "files": [
+      {
+        "path": "pi-config/extensions/spec/DRAFTS.md",
+        "state": "present",
+        "sha256": "c9bb70670eddeede434e8b1abfc874c78c7095b97ba2869a8e064ad30462ebda"
+      },
+      {
+        "path": "pi-config/extensions/spec/PROMOTE.md",
+        "state": "present",
+        "sha256": "e3269c4c629d8ff8f9da9b456cd1d015754de03219126a99400359eec1052d55"
+      },
+      {
+        "path": "pi-config/extensions/spec/README.md",
+        "state": "present",
+        "sha256": "5d10cd740c3f65b15a449630e42b5b73a81eedf31f1b78e4f15dbf3e7b43b45d"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/README.md",
+        "state": "present",
+        "sha256": "408995f001e3b9acd32b546b6ceece2cbe3a642544407df8d5249c23495e9ce0"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/fields.d.mts",
+        "state": "present",
+        "sha256": "205de3675750a1827f72ca41384b5a5e18b5817b571a509918e976cfa0e57d85"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/fields.mjs",
+        "state": "present",
+        "sha256": "652e3a9aff3122d069305f8d587d81041e7887983b2cd8ddb58bad26d7b3a00e"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/layout.mjs",
+        "state": "present",
+        "sha256": "7c767c2c7836c0ecf19389e3df0ae02b90cf69d68088a638a17f87abe1250060"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/read.mjs",
+        "state": "present",
+        "sha256": "d2ab33f2e06aaa04a5c76d4e42cc358c7c0dcaa6883c66b1533fff2c5be17275"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+        "state": "present",
+        "sha256": "b007ff337b3913ca989c53ab07a9cced529e0135f6ed93b39b5504ddfe527b33"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/decision-entries.test.mjs",
+        "state": "present",
+        "sha256": "3b67c0289701ca184dd6734f3062e886785907740a4cdc43bb59c7d18fc4df23"
+      },
+      {
+        "path": "site/src/content/docs/modes/spec.md",
+        "state": "present",
+        "sha256": "e1c47b722fea01e511f0714b74f1d832f86894a297ffd7d2a05aaf30d15df296"
+      }
+    ],
+    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+  },
+  "§tools.spec/kept-check": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:10:44.838Z",
+    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
+    "recordSha": "0002699970cc1422c21ea69bb6a14c1df59369ef7a5a93bf1abbd8b919d5b214",
+    "wordsSha256": "ff465da245b8da409d15a197310d9b07cc73de6a42065a62c5fe59b7f232a127",
+    "files": [
+      {
+        "path": "pi-config/extensions/spec/DRAFTS.md",
+        "state": "present",
+        "sha256": "c9bb70670eddeede434e8b1abfc874c78c7095b97ba2869a8e064ad30462ebda"
+      },
+      {
+        "path": "pi-config/extensions/spec/PROMOTE.md",
+        "state": "present",
+        "sha256": "e3269c4c629d8ff8f9da9b456cd1d015754de03219126a99400359eec1052d55"
+      },
+      {
+        "path": "pi-config/extensions/spec/README.md",
+        "state": "present",
+        "sha256": "5d10cd740c3f65b15a449630e42b5b73a81eedf31f1b78e4f15dbf3e7b43b45d"
+      },
+      {
+        "path": "pi-config/extensions/spec/WRITING.md",
+        "state": "present",
+        "sha256": "f39e6eefe008ed80730fe7d0456f274d266aa8a7edc6566729d2fc41b5265baf"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/README.md",
+        "state": "present",
+        "sha256": "408995f001e3b9acd32b546b6ceece2cbe3a642544407df8d5249c23495e9ce0"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/checks.d.mts",
+        "state": "present",
+        "sha256": "74d21630661b073928b5be3eab3b018669b56aa518148a04165c61dc5d5f767f"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/checks.mjs",
+        "state": "present",
+        "sha256": "c916c29b523aaede536a194ebf0889b89d1ff21d2e4d4d147dcb7b8dc353e5e5"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/graph.mjs",
+        "state": "present",
+        "sha256": "eed921d036ac4fe364d45c531bb270933df0501c70da19f08854d427c539aba1"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/layout.mjs",
+        "state": "present",
+        "sha256": "7c767c2c7836c0ecf19389e3df0ae02b90cf69d68088a638a17f87abe1250060"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/map.mjs",
+        "state": "present",
+        "sha256": "a1b0e89fac1941a4a18f526f9abaf51b6497f7954afffb624e19ba62547b9601"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/named-tests.mjs",
+        "state": "present",
+        "sha256": "b6969ebd223d37cbbfa100fd090e6364353f6c12b3fe76f5934e33ced0cdc421"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/read.mjs",
+        "state": "present",
+        "sha256": "d2ab33f2e06aaa04a5c76d4e42cc358c7c0dcaa6883c66b1533fff2c5be17275"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+        "state": "present",
+        "sha256": "b007ff337b3913ca989c53ab07a9cced529e0135f6ed93b39b5504ddfe527b33"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/sova-spec.mjs",
+        "state": "present",
+        "sha256": "a5a2d04f229a0462512dc132173d463fc51aeea19eb86f31de9db1191ad1a3b7"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/toc.mjs",
+        "state": "present",
+        "sha256": "ea7160aeea7f2fcd452b2df5a2f04e1b9c760a3ddc905567c1043195c754cd74"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/where.mjs",
+        "state": "present",
+        "sha256": "fea0d72e6617f030949fe2b4bf6829cd85dc3e9e025c7219c29cb41f2a4ca3f5"
+      },
+      {
+        "path": "pi-config/extensions/spec/docs/CHANGELOG.md",
+        "state": "present",
+        "sha256": "a6a74bfd1116aea48dcbfd1973c8186c173ace4e4928cdf6b25a7fa4f78aebde"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs",
+        "state": "present",
+        "sha256": "8d66d83540fd1913798d13b7a3860b5d2dc3f1b07d7c5dae60d218a56bdce4fd"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/kept-check.test.mjs",
+        "state": "present",
+        "sha256": "d65641e57df7fa3a8554de86680ac5936db2f7ca10e03bbdcd827eb233307c67"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/land.test.mjs",
+        "state": "present",
+        "sha256": "b2dfacae34f61d788268d6e3569973db6ae7bc31214dc51a1acf2198ea24fe77"
+      },
+      {
+        "path": "site/src/content/docs/modes/spec.md",
+        "state": "present",
+        "sha256": "e1c47b722fea01e511f0714b74f1d832f86894a297ffd7d2a05aaf30d15df296"
+      }
+    ],
+    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+  },
+  "§tools.spec/named-tests": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:10:44.838Z",
+    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
+    "recordSha": "f543c25649d4592afeaea2a2cad0e4edf303f81702d5f38e59e6ab90a65fde28",
+    "wordsSha256": "c3c176e0aca1418f06db696e931372cfd17623ce33d6f80916c1bf631e283d33",
+    "files": [
+      {
+        "path": "pi-config/extensions/spec/DRAFTS.md",
+        "state": "present",
+        "sha256": "c9bb70670eddeede434e8b1abfc874c78c7095b97ba2869a8e064ad30462ebda"
+      },
+      {
+        "path": "pi-config/extensions/spec/PROMOTE.md",
+        "state": "present",
+        "sha256": "e3269c4c629d8ff8f9da9b456cd1d015754de03219126a99400359eec1052d55"
+      },
+      {
+        "path": "pi-config/extensions/spec/README.md",
+        "state": "present",
+        "sha256": "5d10cd740c3f65b15a449630e42b5b73a81eedf31f1b78e4f15dbf3e7b43b45d"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/README.md",
+        "state": "present",
+        "sha256": "408995f001e3b9acd32b546b6ceece2cbe3a642544407df8d5249c23495e9ce0"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/checks.d.mts",
+        "state": "present",
+        "sha256": "74d21630661b073928b5be3eab3b018669b56aa518148a04165c61dc5d5f767f"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/checks.mjs",
+        "state": "present",
+        "sha256": "c916c29b523aaede536a194ebf0889b89d1ff21d2e4d4d147dcb7b8dc353e5e5"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/fields.mjs",
+        "state": "present",
+        "sha256": "652e3a9aff3122d069305f8d587d81041e7887983b2cd8ddb58bad26d7b3a00e"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/layout.mjs",
+        "state": "present",
+        "sha256": "7c767c2c7836c0ecf19389e3df0ae02b90cf69d68088a638a17f87abe1250060"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/named-tests.mjs",
+        "state": "present",
+        "sha256": "b6969ebd223d37cbbfa100fd090e6364353f6c12b3fe76f5934e33ced0cdc421"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+        "state": "present",
+        "sha256": "b007ff337b3913ca989c53ab07a9cced529e0135f6ed93b39b5504ddfe527b33"
+      },
+      {
+        "path": "pi-config/extensions/spec/docs/CHANGELOG.md",
+        "state": "present",
+        "sha256": "a6a74bfd1116aea48dcbfd1973c8186c173ace4e4928cdf6b25a7fa4f78aebde"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs",
+        "state": "present",
+        "sha256": "8d66d83540fd1913798d13b7a3860b5d2dc3f1b07d7c5dae60d218a56bdce4fd"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/named-tests.test.mjs",
+        "state": "present",
+        "sha256": "01abcc262a49ae72b8b70081a181875f81e0e861cb82a5ad9a7e0dc26b61351b"
+      },
+      {
+        "path": "scripts/run-tests.mjs",
+        "state": "present",
+        "sha256": "a6b0e103b0db8a3e72d5c49d502efe4579d9ba9d315611de118dedcd727e0f03"
+      },
+      {
+        "path": "scripts/suite-entries.test.ts",
+        "state": "present",
+        "sha256": "3c2527d3e4c67f57488bfcef39100ba22670602afaa227d4a3e6acdb3748017b"
+      },
+      {
+        "path": "scripts/suite-entry-align.integration.test.ts",
+        "state": "present",
+        "sha256": "e48a79ee6d6e5299a53d45cdde613ac03051661678ae9f5c90fdea4bd50ceb98"
+      },
+      {
+        "path": "scripts/suite-entry-check-fingerprint.integration.test.ts",
+        "state": "present",
+        "sha256": "15edc0f44da83ce5638088f11acf5f397d506e5548161dd87ce9c6ac2ab05160"
+      },
+      {
+        "path": "scripts/suite-entry-decision-entries.integration.test.ts",
+        "state": "present",
+        "sha256": "860aa9dee3bc7c2a3eb7d5378cb2be73bcb3413872330240ec84321b85428104"
+      },
+      {
+        "path": "scripts/suite-evidence.test.ts",
+        "state": "present",
+        "sha256": "850330cb8d8c3b85cfdcccaece94669ad2c5d0a409bf677376fd067f1e255c8a"
+      },
+      {
+        "path": "scripts/test-report.d.mts",
+        "state": "present",
+        "sha256": "f788086668b67f609e51f9351c05c1f5837dee3daab74d513e1422e9d78dffb0"
+      },
+      {
+        "path": "scripts/test-report.mjs",
+        "state": "present",
+        "sha256": "7d03e67d7f33b658c16c85cece01b160b24f0998cc8d4ab963165c16651ac5e6"
+      },
+      {
+        "path": "scripts/test-report.test.ts",
+        "state": "present",
+        "sha256": "fe73c6185d8d9260d7d74561007598e72046f34bfe1358852d410e4eb2b1874c"
+      },
+      {
+        "path": "server/merge-queue/checks.test.ts",
+        "state": "present",
+        "sha256": "927c8165bcc1b4835dd754d43ee46a0940654bf4be73b744a0edba559f68bf66"
+      },
+      {
+        "path": "server/merge-queue/checks.ts",
+        "state": "present",
+        "sha256": "5f8e73bbf88fa9020ebfb0fd5bee7673cf8fc79ef277c481de6961aaf81b0246"
+      },
+      {
+        "path": "server/merge-queue/history.ts",
+        "state": "present",
+        "sha256": "fb61809d656dfc32bbdb5e5f4732a9c084bedd06e0c4cb02ce241c86b41091cb"
+      },
+      {
+        "path": "server/merge-queue/run.ts",
+        "state": "present",
+        "sha256": "386a810fe8134f115e58ecf49fcaf2eaaab2a754fc59342e64af00d5d437b273"
+      },
+      {
+        "path": "server/merge-queue/scenarios-test-results.integration.test.ts",
+        "state": "present",
+        "sha256": "55b98dd6c51e3a682636dd18812a30f18e7a865c3971d8bf41f024dfc465173c"
+      },
+      {
+        "path": "server/merge-queue/test-reports.ts",
+        "state": "present",
+        "sha256": "40d3f7f14d38aaf092779b5a944b7c3905ba55c19591687c1f06a0bf06cb53cc"
+      },
+      {
+        "path": "server/merge-queue/testing/repo.ts",
+        "state": "present",
+        "sha256": "cec9c8798103bcfd4cb93cc502f79dec8b023b36a4809c3a7ad7d459326eb825"
+      },
+      {
+        "path": "server/project-services/engine.test.ts",
+        "state": "present",
+        "sha256": "d6ce350c2307f28b50a3803100bedca9a95765481869733b1daaf06a2b4be2c8"
+      },
+      {
+        "path": "server/project-services/engine.ts",
+        "state": "present",
+        "sha256": "4934bdab5ac715c734ccdf5a26772163970b67666059247f58760369c7e82731"
+      },
+      {
+        "path": "server/projects/spec.test.ts",
+        "state": "present",
+        "sha256": "44911075bac0c003858dd1c03205434f42b4c614b2fc92b16816a80b83a2e415"
+      },
+      {
+        "path": "server/projects/spec.ts",
+        "state": "present",
+        "sha256": "2e0745b4086467435a4d71db14522604aba7167f4062acc7cb9c26cb3d39cd4b"
+      },
+      {
+        "path": "server/spec-observations.test.ts",
+        "state": "present",
+        "sha256": "0a0ab38e719ebe63f33ea6698f19b75d5793ef3800db83502ae7a03492d87da5"
+      },
+      {
+        "path": "server/spec-observations.ts",
+        "state": "present",
+        "sha256": "92100558689fc461e7287d6957db2172b4f56df11aa9a389c9c3f3e8fc44926a"
+      },
+      {
+        "path": "shared/spec-view.ts",
+        "state": "present",
+        "sha256": "e74e9ea0014881a91cf21f2bda9a665a66a75819733f42b42affc6b15f7b422a"
+      },
+      {
+        "path": "site/src/content/docs/modes/spec.md",
+        "state": "present",
+        "sha256": "e1c47b722fea01e511f0714b74f1d832f86894a297ffd7d2a05aaf30d15df296"
+      }
+    ],
+    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+  }
+}

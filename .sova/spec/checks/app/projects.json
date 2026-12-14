@@ -113,5 +113,60 @@
       }
     ],
     "note": "typecheck, build, pnpm test (18662 pass), unit tests projects/sessionProjectOf; merged with master's scratch-session rule at 4b1308f6b (SessionDetails hides the row for a scratch session); no browser check"
+  },
+  "§app/projects": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:10:44.838Z",
+    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
+    "recordSha": "468a8b461d8a61b2b25d5013ea365eee058c1a31c295501940667c3e366b0fd3",
+    "wordsSha256": "ab5040ff573434f9b123bd3baf4a94eabb8a4af95e47358c52ef6126fbe26a48",
+    "files": [
+      {
+        "path": "server/projects/routes.ts",
+        "state": "present",
+        "sha256": "a581f9eb9bab4c96c6e754736cf611286388015fab44f82eb71d1218bb801404"
+      },
+      {
+        "path": "shared/projects.ts",
+        "state": "present",
+        "sha256": "546e94ccdf741d32ed807eeaaafdc83d2602c57203c86ead952871617bdd7406"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "6d4212f3b99844290bf616e6b8d9f03f3f9fc362c8b4cd326ff8205bb40ab94b"
+      },
+      {
+        "path": "src/components/OverviewProjects.tsx",
+        "state": "present",
+        "sha256": "7418137f85d569357bc4b4ff5bd5c5d67aa463160c9823f75918fb458b982426"
+      },
+      {
+        "path": "src/components/ProjectIcon.tsx",
+        "state": "present",
+        "sha256": "1d98564a563b280e37eeda4c49abe54c3564acb3aa11c73aff9f75c6991d6986"
+      },
+      {
+        "path": "src/components/ProjectsView.tsx",
+        "state": "present",
+        "sha256": "55a421639b70d64523e3b705df170927db9641ad7bd580e069c651c9467ebfb5"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "9fc932ded68988769bd82dbebe52d0f20c74c1c95a041fed45f0b32334d9b462"
+      },
+      {
+        "path": "src/lib/projects-route.test.ts",
+        "state": "present",
+        "sha256": "4825092a62cd36b863d2a5ec9b85852fec2791442435e9050b63d0970ca5e08b"
+      },
+      {
+        "path": "src/lib/projects-route.ts",
+        "state": "present",
+        "sha256": "30ab61a144babaee254bf6156bc5fa9d7ff89ea7b53fb4a2cc9f016abd80a90b"
+      }
+    ],
+    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
   }
 }

@@ -1,0 +1,367 @@
+{
+  "§app.organizations/project-page": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:10:44.838Z",
+    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
+    "recordSha": "246b8d557d7f3ea89d7eda4fe04bbaa5c6af250535c1b134c83001f34fd9949d",
+    "wordsSha256": "af2f94cc10d92c05cad83ff89d3891a7634b525fd58acb3271ff45b4b863533c",
+    "files": [
+      {
+        "path": "server/project-overseer-fast.integration.test.ts",
+        "state": "present",
+        "sha256": "274899b6bbb3a5f235e8a8331700bc3b4d184b4f32bd34e1ea2584652317adb7"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "6d4212f3b99844290bf616e6b8d9f03f3f9fc362c8b4cd326ff8205bb40ab94b"
+      },
+      {
+        "path": "src/components/InsightsPage.tsx",
+        "state": "present",
+        "sha256": "c17ffc9f1a9887068562d03ed18b95ec2b9b1fc815e00a89816ef73e5c28a7ba"
+      },
+      {
+        "path": "src/components/MergeQueueTab.tsx",
+        "state": "present",
+        "sha256": "112e1ed3bbf1fb76cd35bc02657e206ec7397dc1ef7f2f1dddb20c81069bf4fa"
+      },
+      {
+        "path": "src/components/OrgsView.tsx",
+        "state": "present",
+        "sha256": "1a0014a1a3ed0a9748fe69e2a17dbaba3cabd030882c613b6aa40ae180fd509d"
+      },
+      {
+        "path": "src/components/PipelineCard.tsx",
+        "state": "present",
+        "sha256": "21fe60fa2044e3a1f2244b32844eca30031da3e1878f9826d38eb6f975382016"
+      },
+      {
+        "path": "src/components/PowersGrid.tsx",
+        "state": "present",
+        "sha256": "b41dcaaba1c250e176f18da880326289aed24d39fe721f4f437e495fd9a67b19"
+      },
+      {
+        "path": "src/components/ProjectCostCard.tsx",
+        "state": "present",
+        "sha256": "1a69541031813398460798e2542e314d0e79835ebdfc78594f56438000301adc"
+      },
+      {
+        "path": "src/components/ProjectIcon.tsx",
+        "state": "present",
+        "sha256": "1d98564a563b280e37eeda4c49abe54c3564acb3aa11c73aff9f75c6991d6986"
+      },
+      {
+        "path": "src/components/ProjectIconCard.tsx",
+        "state": "present",
+        "sha256": "7da9c0f97eafc981e707a2fc2634df8c5a0e099c805dcc59b08674d5027d50ea"
+      },
+      {
+        "path": "src/components/ProjectOrgPart.tsx",
+        "state": "present",
+        "sha256": "afabb82a8af17d7e4d1c98ead6d75c631fda66083d8fde89e87220c113a82e47"
+      },
+      {
+        "path": "src/components/ProjectOverseerPanel.tsx",
+        "state": "present",
+        "sha256": "65e1c6b534e632fffd93a956471c1108bcb822c35cf7168e0fac28cabdeced5c"
+      },
+      {
+        "path": "src/components/ProjectPage.tsx",
+        "state": "present",
+        "sha256": "a093c34a6d3763b88969004e284444a8d35dcabe02567b0c716bbdf6c2251819"
+      },
+      {
+        "path": "src/components/ProjectsView.tsx",
+        "state": "present",
+        "sha256": "55a421639b70d64523e3b705df170927db9641ad7bd580e069c651c9467ebfb5"
+      },
+      {
+        "path": "src/components/ReleasesTab.tsx",
+        "state": "present",
+        "sha256": "c618718138388a3ee8d25d2e4b86f76a6e946f0041da0a29d7b881e297e77314"
+      },
+      {
+        "path": "src/components/ui.tsx",
+        "state": "present",
+        "sha256": "d4cd52f204b051bf5aa6ea268990323c3817777a8f880d35fa4c1c916df6e669"
+      },
+      {
+        "path": "src/lib/orgs-route.ts",
+        "state": "present",
+        "sha256": "274db322b03d75a6b68dc16c6f3095e2ce50b8f135401cbdb9b15b30476bbe5c"
+      },
+      {
+        "path": "src/lib/page-cache.test.ts",
+        "state": "present",
+        "sha256": "e3825558bbd3bba75884911c257b6bd466bdcb4f79d7d331d562510cc6ecae27"
+      },
+      {
+        "path": "src/lib/page-cache.ts",
+        "state": "present",
+        "sha256": "d1fe4a87f9a8e3ca03f23a0d0bf1ebfb78c809009dbddf41a636730474215517"
+      },
+      {
+        "path": "src/lib/poll.ts",
+        "state": "present",
+        "sha256": "2ea1a5bd4f3c9ed61b9f8cd363c0b10975a0a8450c08ea7f7c0ac9fe9e5e7822"
+      },
+      {
+        "path": "src/lib/powers-view.ts",
+        "state": "present",
+        "sha256": "0592f8cb485a1c92a4c21365e54280a3897bc6bf1f23a520bb30787e07d5b153"
+      },
+      {
+        "path": "src/lib/project-page.test.ts",
+        "state": "present",
+        "sha256": "c6eed13300e6c2215811e698e65e4e362b78e07bfff1d9be331d03cf7bc3638b"
+      },
+      {
+        "path": "src/lib/project-page.ts",
+        "state": "present",
+        "sha256": "80babbbad482be6d86ea56687e8c0eda3eef35dff902b84154c35eba89af8f11"
+      },
+      {
+        "path": "src/lib/projects-route.test.ts",
+        "state": "present",
+        "sha256": "4825092a62cd36b863d2a5ec9b85852fec2791442435e9050b63d0970ca5e08b"
+      },
+      {
+        "path": "src/lib/projects-route.ts",
+        "state": "present",
+        "sha256": "30ab61a144babaee254bf6156bc5fa9d7ff89ea7b53fb4a2cc9f016abd80a90b"
+      },
+      {
+        "path": "src/orgs.css",
+        "state": "present",
+        "sha256": "c29833a3314249efb434eaac1a24bf2f964558610abc379ca354a42e09ea97f4"
+      },
+      {
+        "path": "src/projects.css",
+        "state": "present",
+        "sha256": "5b52e52add40e104ee8d1fa60d2e4c29e74b0ab9c50b0f5087d0ed93f230f5bd"
+      }
+    ],
+    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+  },
+  "§app.organizations/project-spec": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:10:44.838Z",
+    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
+    "recordSha": "6e94e5bee181c9eba86d8ad1ac3b7033c6d05d252bbec8dce76815992fadbd03",
+    "wordsSha256": "54b79d5a66158d7400a50c622ccaab56549efbda6b54ce881c0b186ff52fd962",
+    "files": [
+      {
+        "path": "docs/commands.md",
+        "state": "present",
+        "sha256": "1acd7fcb1a6835ebd5533cccc4951954edf3a177230c242961265abf5cc47e27"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/checks.mjs",
+        "state": "present",
+        "sha256": "c916c29b523aaede536a194ebf0889b89d1ff21d2e4d4d147dcb7b8dc353e5e5"
+      },
+      {
+        "path": "scripts/test-env.mjs",
+        "state": "present",
+        "sha256": "a262a48d503c14cab08819f55de2ca6cf32e1b6ffb93b3da5646a0a0273ba897"
+      },
+      {
+        "path": "server/commands-inventory/baseline.json",
+        "state": "present",
+        "sha256": "4b54d9fd3a2495ce0fbcbf322cbba3fec00fdbbda31ad2a3a9f4e22e0db5ea18"
+      },
+      {
+        "path": "server/project-spec-ui.integration.test.ts",
+        "state": "present",
+        "sha256": "187a3691d38c34332d4c1218255b01064d79e85becfc9a5092850293f60832fb"
+      },
+      {
+        "path": "server/project-spec-ui.test.helper.ts",
+        "state": "present",
+        "sha256": "4df9d93dfb832e6d09d9694260135bfff5bb32c54fb19f43db5254bb41d0f527"
+      },
+      {
+        "path": "server/projects/routes.ts",
+        "state": "present",
+        "sha256": "a581f9eb9bab4c96c6e754736cf611286388015fab44f82eb71d1218bb801404"
+      },
+      {
+        "path": "server/projects/spec-core.d.ts",
+        "state": "present",
+        "sha256": "94012b559896142be816e877a2bf5383d6b2667d8d4dab7ed4888e9c44f3a198"
+      },
+      {
+        "path": "server/projects/spec-metrics.ts",
+        "state": "present",
+        "sha256": "202f8119d4b63d1f82d55eb2d36158552fffa9216d9d5466593ad7a564790699"
+      },
+      {
+        "path": "server/projects/spec-updates.ts",
+        "state": "present",
+        "sha256": "bf23c00f600163544776e86cff09b4e92962bb19936cc68572eec2dc4dd9c7ef"
+      },
+      {
+        "path": "server/projects/spec.test.ts",
+        "state": "present",
+        "sha256": "44911075bac0c003858dd1c03205434f42b4c614b2fc92b16816a80b83a2e415"
+      },
+      {
+        "path": "server/projects/spec.ts",
+        "state": "present",
+        "sha256": "2e0745b4086467435a4d71db14522604aba7167f4062acc7cb9c26cb3d39cd4b"
+      },
+      {
+        "path": "shared/spec-view.ts",
+        "state": "present",
+        "sha256": "e74e9ea0014881a91cf21f2bda9a665a66a75819733f42b42affc6b15f7b422a"
+      },
+      {
+        "path": "shared/wire-areas.json",
+        "state": "present",
+        "sha256": "183f13111b96f66b9b226ad5c71177400a46e74a8fc319ce9ce2eefcfcdd3b7c"
+      },
+      {
+        "path": "src/components/ProjectPage.tsx",
+        "state": "present",
+        "sha256": "a093c34a6d3763b88969004e284444a8d35dcabe02567b0c716bbdf6c2251819"
+      },
+      {
+        "path": "src/components/ProjectSpecMetrics.tsx",
+        "state": "present",
+        "sha256": "c65403f5dab748bd027f276f9ce638accf5d72260d20b899f41855fb9864e02b"
+      },
+      {
+        "path": "src/components/ProjectSpecParts.tsx",
+        "state": "present",
+        "sha256": "3488c850d3e4368e9d79943abc730a9a6ea81a792bd298600577a019acb9e426"
+      },
+      {
+        "path": "src/components/ProjectSpecPromise.tsx",
+        "state": "present",
+        "sha256": "10162938f8f0cff1ca34fe665acfe5b048982660e3e993bcab16f4ec2e9a3e92"
+      },
+      {
+        "path": "src/components/ProjectSpecTab.tsx",
+        "state": "present",
+        "sha256": "02eeae5177cee66de23c2aaebb9e48cd32d5790ac9a4b18af21d4ec7ca76cb88"
+      },
+      {
+        "path": "src/components/ProjectsView.tsx",
+        "state": "present",
+        "sha256": "55a421639b70d64523e3b705df170927db9641ad7bd580e069c651c9467ebfb5"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "9fc932ded68988769bd82dbebe52d0f20c74c1c95a041fed45f0b32334d9b462"
+      },
+      {
+        "path": "src/lib/projects-route.ts",
+        "state": "present",
+        "sha256": "30ab61a144babaee254bf6156bc5fa9d7ff89ea7b53fb4a2cc9f016abd80a90b"
+      },
+      {
+        "path": "src/lib/spec-metrics-dom.test.ts",
+        "state": "present",
+        "sha256": "e369e6181be8416dc946af5e9d3a1551d7b1bb05bbcfb3d37f8ce2089f10e037"
+      },
+      {
+        "path": "src/lib/spec-tab.test.ts",
+        "state": "present",
+        "sha256": "250e46f96e61876394180b8020b3db3a2f71b91089a408cf595bbd410648ddde"
+      },
+      {
+        "path": "src/lib/spec-tab.ts",
+        "state": "present",
+        "sha256": "e0936725b60d55dc1e83b06fa17de68c1648511cda33f38b1e9fbd4410b59904"
+      },
+      {
+        "path": "src/lib/wire-samples/peer.v1.json",
+        "state": "present",
+        "sha256": "30bd9da119c705791d331c999a66d30f67b758d752a8e1046aa06d0b8e5ea20e"
+      },
+      {
+        "path": "src/lib/wire-samples/transcript.v2.json",
+        "state": "present",
+        "sha256": "fd13c26e894202567e45bb866ae9d0924e1d13339850dc0acd7826760988c831"
+      },
+      {
+        "path": "src/spec-tab.css",
+        "state": "present",
+        "sha256": "dec11b456e9877c593205606e8499f341910ee2fe3872c6e69b0b9b06ceea130"
+      }
+    ],
+    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+  },
+  "§app.organizations/project-spec-activity": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:10:44.838Z",
+    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
+    "recordSha": "e3230e552a74d209ce4a9fcb5602629aeded059226ccd84896aec4aed4923cd9",
+    "wordsSha256": "40eafd2c2d0aefc8c650710eab01f2596f3d00346be704864845432deef90625",
+    "files": [
+      {
+        "path": "server/project-spec-ui.integration.test.ts",
+        "state": "present",
+        "sha256": "187a3691d38c34332d4c1218255b01064d79e85becfc9a5092850293f60832fb"
+      },
+      {
+        "path": "server/project-spec-ui.test.helper.ts",
+        "state": "present",
+        "sha256": "4df9d93dfb832e6d09d9694260135bfff5bb32c54fb19f43db5254bb41d0f527"
+      },
+      {
+        "path": "server/projects/spec.ts",
+        "state": "present",
+        "sha256": "2e0745b4086467435a4d71db14522604aba7167f4062acc7cb9c26cb3d39cd4b"
+      },
+      {
+        "path": "server/spec-activity.test.ts",
+        "state": "present",
+        "sha256": "a0624676d883390c82fec46871f4573450c64336192585c02fe803232b56653b"
+      },
+      {
+        "path": "server/spec-activity.ts",
+        "state": "present",
+        "sha256": "d90cba60429da7f2b3451c8351702e68c63361c7162989c611c6240d621a1ef3"
+      },
+      {
+        "path": "shared/spec-activity.ts",
+        "state": "present",
+        "sha256": "f841b6247e53b7f2b5c50441e193560a968070302c24989b682fd2e4f4b20461"
+      },
+      {
+        "path": "shared/spec-view.ts",
+        "state": "present",
+        "sha256": "e74e9ea0014881a91cf21f2bda9a665a66a75819733f42b42affc6b15f7b422a"
+      },
+      {
+        "path": "src/components/ProjectSpecParts.tsx",
+        "state": "present",
+        "sha256": "3488c850d3e4368e9d79943abc730a9a6ea81a792bd298600577a019acb9e426"
+      },
+      {
+        "path": "src/components/ProjectSpecPromise.tsx",
+        "state": "present",
+        "sha256": "10162938f8f0cff1ca34fe665acfe5b048982660e3e993bcab16f4ec2e9a3e92"
+      },
+      {
+        "path": "src/components/ProjectSpecTab.tsx",
+        "state": "present",
+        "sha256": "02eeae5177cee66de23c2aaebb9e48cd32d5790ac9a4b18af21d4ec7ca76cb88"
+      },
+      {
+        "path": "src/lib/spec-tab.test.ts",
+        "state": "present",
+        "sha256": "250e46f96e61876394180b8020b3db3a2f71b91089a408cf595bbd410648ddde"
+      },
+      {
+        "path": "src/lib/spec-tab.ts",
+        "state": "present",
+        "sha256": "e0936725b60d55dc1e83b06fa17de68c1648511cda33f38b1e9fbd4410b59904"
+      }
+    ],
+    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+  }
+}

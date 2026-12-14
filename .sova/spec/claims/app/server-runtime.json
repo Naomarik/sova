@@ -285,6 +285,14 @@
     "code": [
       "scripts/every-test-runs.test.ts",
       "scripts/run-by-hand-tests.json",
+      "scripts/run-tests.mjs",
+      "scripts/suite-entries.test.ts",
+      "scripts/suite-evidence.test.ts",
+      "scripts/suite-entry-align.integration.test.ts",
+      "scripts/suite-entry-check-fingerprint.integration.test.ts",
+      "scripts/suite-entry-decision-entries.integration.test.ts",
+      "scripts/test-report.d.mts",
+      "scripts/test-report.mjs",
       "scripts/node-test-suite.test.helper.ts",
       "scripts/pi-config-install.integration.test.ts",
       "scripts/hermetic-agent-dir.integration.test.ts",
@@ -307,9 +315,9 @@
       "§app.server-runtime/test-env"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-29T08:27Z",
-      "source": "pi-session:01a221a6-c28c-709c-a46f-bd8ca5b3a098#a41d69b4"
+      "by": "naomarik",
+      "at": "2026-12-14T22:35Z",
+      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#167ed2bb"
     }
   },
   "§app.server-runtime/test-env": {

@@ -1,0 +1,142 @@
+{
+  "§app.server-runtime/test-coverage": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:10:44.838Z",
+    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
+    "recordSha": "9e5895cc998a3fa99d329988aecb1b5b3ee3cf66af1d9f1d85afbab1e1eb6e25",
+    "wordsSha256": "c488fba092f61343ae272a5cd9ca09f40195be38249c231a14443bddb1d1ae47",
+    "files": [
+      {
+        "path": "agents/extensions/overview.md",
+        "state": "present",
+        "sha256": "cf61201ac9598c924a82e35e589540191a7f143ebea38fc95e5f80b030aa293a"
+      },
+      {
+        "path": "agents/testing/overview.md",
+        "state": "present",
+        "sha256": "31eef04dc312cdaaf6cd3ff0a4ab62fc1b20b93e01f3f30c92524c6446e719e4"
+      },
+      {
+        "path": "pi-config/README.md",
+        "state": "present",
+        "sha256": "1037100466ab508b31a92dcf41a3a3aa08a0acec0febf532b1069db809c034fe"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/tests/chat-env.mjs",
+        "state": "present",
+        "sha256": "60df78eec017db10a55323bf716411ce8c75e7052304c549aa2d6293b0c7bab2"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/tests/hermetic-env.mjs",
+        "state": "present",
+        "sha256": "5aaa89653831ab231131f76d04e428a80d7b465c6ba1d30ddb691dfc2a7ff73a"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/tests/with-home.mjs",
+        "state": "present",
+        "sha256": "c5f1e4900517aa0d6308cf86e736b9c400dab89932aed282710dbe10f3e9d01f"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/tests/redteam-home.mjs",
+        "state": "present",
+        "sha256": "36e5c806f15be60c0479a40101c1da5a66225546f57502c5913b065fd402d349"
+      },
+      {
+        "path": "scripts/every-test-runs.test.ts",
+        "state": "present",
+        "sha256": "ce14ecb84ccc32f110825b665be0d4d5a4ed13048030f58523b57118c80ecd47"
+      },
+      {
+        "path": "scripts/hermetic-agent-dir.integration.test.ts",
+        "state": "present",
+        "sha256": "30b763c60f279a03ffbee50140d8dc65f1a94685129d2111baba3eed7fbd0830"
+      },
+      {
+        "path": "scripts/merge-checks/ext-suites.mjs",
+        "state": "present",
+        "sha256": "08bf7d0aba69cba0106e60aef13af868b28ff860ae1bc4564421a5147ce23d74"
+      },
+      {
+        "path": "scripts/merge-checks/lib.mjs",
+        "state": "present",
+        "sha256": "5cc7c33628266a632da2a444c74a292829ed4518183f8512906a97f5d951435a"
+      },
+      {
+        "path": "scripts/merge-checks/suite-homes.test.ts",
+        "state": "present",
+        "sha256": "0d763e1a3bc8cc7c3acca57d6b77888d6904f7efb342143134e7d2f0060f5462"
+      },
+      {
+        "path": "scripts/node-test-suite.test.helper.ts",
+        "state": "present",
+        "sha256": "0d92022f8eeee5fb5a9f86273fa3ad96d4fa3acb4baf1b8ef3239c4df0349223"
+      },
+      {
+        "path": "scripts/pi-config-install.integration.test.ts",
+        "state": "present",
+        "sha256": "86403573bc2bde245fb5c7a96b79d2b9e7e2b34a87bfa2e616970b20f40c6913"
+      },
+      {
+        "path": "scripts/run-by-hand-tests.json",
+        "state": "present",
+        "sha256": "f6ae1c2a4adab2c3621cd36e7c43846d1c222b9a4e707c8223160cc11366b08d"
+      },
+      {
+        "path": "scripts/run-tests.mjs",
+        "state": "present",
+        "sha256": "a6b0e103b0db8a3e72d5c49d502efe4579d9ba9d315611de118dedcd727e0f03"
+      },
+      {
+        "path": "scripts/site-screens.integration.test.ts",
+        "state": "present",
+        "sha256": "20fcc7cf41cd96fbf71e2662471316b841989f800c4310bd59b19fbd55a7bb48"
+      },
+      {
+        "path": "scripts/suite-entries.test.ts",
+        "state": "present",
+        "sha256": "3c2527d3e4c67f57488bfcef39100ba22670602afaa227d4a3e6acdb3748017b"
+      },
+      {
+        "path": "scripts/suite-entry-align.integration.test.ts",
+        "state": "present",
+        "sha256": "e48a79ee6d6e5299a53d45cdde613ac03051661678ae9f5c90fdea4bd50ceb98"
+      },
+      {
+        "path": "scripts/suite-entry-check-fingerprint.integration.test.ts",
+        "state": "present",
+        "sha256": "15edc0f44da83ce5638088f11acf5f397d506e5548161dd87ce9c6ac2ab05160"
+      },
+      {
+        "path": "scripts/suite-entry-decision-entries.integration.test.ts",
+        "state": "present",
+        "sha256": "860aa9dee3bc7c2a3eb7d5378cb2be73bcb3413872330240ec84321b85428104"
+      },
+      {
+        "path": "scripts/suite-evidence.test.ts",
+        "state": "present",
+        "sha256": "850330cb8d8c3b85cfdcccaece94669ad2c5d0a409bf677376fd067f1e255c8a"
+      },
+      {
+        "path": "scripts/test-env.mjs",
+        "state": "present",
+        "sha256": "a262a48d503c14cab08819f55de2ca6cf32e1b6ffb93b3da5646a0a0273ba897"
+      },
+      {
+        "path": "scripts/test-report.d.mts",
+        "state": "present",
+        "sha256": "f788086668b67f609e51f9351c05c1f5837dee3daab74d513e1422e9d78dffb0"
+      },
+      {
+        "path": "scripts/test-report.mjs",
+        "state": "present",
+        "sha256": "7d03e67d7f33b658c16c85cece01b160b24f0998cc8d4ab963165c16651ac5e6"
+      },
+      {
+        "path": "scripts/whatsapp-sender.integration.test.ts",
+        "state": "present",
+        "sha256": "efcb62b5b12de523fabc45ff7e4469c92f0fdf80e0d7029a81be5b08493629cc"
+      }
+    ],
+    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing; 22 coverage/guard tests pass, including scripts/suite-entries.test.ts and scripts/suite-evidence.test.ts. Sova's project test verb at e1a081e16: 305 passed across all five extension suites, 0 skipped, 0 failed, no reuse, 12 Chromium - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered, each of the 45 named identities exactly once. Changed integration suites and the final isolated rehearsal were not run for this note."
+  }
+}

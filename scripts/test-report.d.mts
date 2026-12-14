@@ -13,7 +13,14 @@ export interface Failure {
   file: string;
   message?: string;
 }
-export function bunReport(results: FileResult[]): {
+export const SUITE_ENTRIES: readonly { entry: string; suite: string }[];
+export function selectedFiles(root: string, names: string[]): string[];
+export function ranFiles(files: string[]): string[];
+interface Reused {
+  list: { file: string }[];
+}
+export function bunReport(results: FileResult[], reused?: Reused): {
+  reused?: Reused;
   passed: number;
   failed: number;
   errors: number;

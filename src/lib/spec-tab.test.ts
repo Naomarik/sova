@@ -538,13 +538,13 @@ test("a promise whose own check file wasn't read says Not read for its tests: ne
 });
 
 test("a promise whose own check file wasn't read says Not read for its check and its code: never Unchecked or No check kept", () => {
-  const unread = promise("p/one", { check: { mark: "not-read", binding: "no-check" }, codeMoved: "not-read", testState: "not-read" });
+  const unread = promise("p/one", { check: { mark: "not-read", binding: "no-check" }, codeMoved: "unknown", testState: "not-read" });
   const none = promise("p/two", { check: { mark: "unchecked", binding: "no-check" }, codeMoved: "no-check" });
   assert.equal(checkWasRead(unread), false);
   assert.ok(checkWasRead(none) && checkWasRead(promise("p/three")));
   assert.deepEqual(checkMark(unread), { word: CHECKS_NOT_READ, tone: undefined });
   assert.equal(codeMovedWord(unread), CHECKS_NOT_READ);
-  assert.equal(codeMovedLine(unread), "Not read.");
+  assert.equal(codeMovedLine(unread), "Its check wasn't read.");
   for (const words of [checkMark(unread).word, codeMovedWord(unread), codeMovedLine(unread)]) assert.doesNotMatch(words, /unchecked|no check|kept/i);
   // A promise that was read and keeps no check still says exactly that.
   assert.equal(checkMark(none).word, "Unchecked");

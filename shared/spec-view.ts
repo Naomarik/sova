@@ -40,7 +40,7 @@ export interface SpecPromise {
     by?: string;
     revision?: string;
   };
-  codeMoved: "moved" | "not-moved" | "no-check" | "unknown" | "not-read";
+  codeMoved: "moved" | "not-moved" | "no-check" | "unknown";
   decisionIds: string[];
   testState: SpecPromiseTestState;
 }

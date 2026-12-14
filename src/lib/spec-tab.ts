@@ -179,14 +179,14 @@ export function checksNote(c: SpecChecks): { title: string; body: string } | nul
 }
 
 /** Whether this promise's own check was read; false when its check file wasn't, whatever the rest of the read says. */
-export const checkWasRead = (p: SpecPromise): boolean => p.check.mark !== "not-read" && p.codeMoved !== "not-read";
+export const checkWasRead = (p: SpecPromise): boolean => p.check.mark !== "not-read";
 
 export const checkMark = (p: SpecPromise): Mark =>
   !checkWasRead(p) ? { word: CHECKS_NOT_READ, tone: undefined } : p.check.mark === "checked" ? { word: "Checked", tone: "success" } : { word: "Unchecked", tone: undefined };
 
 /** Whether the code moved since the check, in words; a promise with no check says that instead. */
 export function codeMovedLine(p: SpecPromise): string {
-  if (!checkWasRead(p)) return `${CHECKS_NOT_READ}.`;
+  if (!checkWasRead(p)) return "Its check wasn't read.";
   if (p.check.binding === "no-check" || p.codeMoved === "no-check") return "No check is kept for it.";
   const moved = p.codeMoved === "moved" ? "The code moved since the check." : p.codeMoved === "not-moved" ? "The code hasn't moved since the check." : "Whether the code moved since the check is unknown.";
   return p.check.binding === "changed" ? `The promise changed since the check. ${moved}` : moved;

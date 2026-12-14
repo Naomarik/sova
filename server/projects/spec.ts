@@ -199,7 +199,7 @@ function promiseAt(source: Source, id: string, interval: SpecInterval, observati
       at: recordedTime(check?.at),
       revision: typeof check?.commit === "string" ? check.commit : undefined,
     },
-    codeMoved: notRead ? "not-read" : movement(check, source.blobs), decisionIds: decisions.map((d) => d.id),
+    codeMoved: notRead ? "unknown" : movement(check, source.blobs), decisionIds: decisions.map((d) => d.id),
     testState: notRead ? "not-read" : reading.state === "none" ? "none-linked" : reading.state,
   };
   return { promise, text, decisions, tests };

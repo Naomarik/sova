@@ -508,7 +508,7 @@ test("a promise whose own check file wasn't read reads not read, never no result
   // so its check stands as derived, and it alone counts as checked; the bowl, which keeps none, still says so.
   for (const promise of [plot, leek]) {
     assert.deepEqual(partial.promises.find((p) => p.id === promise)?.check, { mark: "not-read", binding: "no-check" }, promise);
-    assert.equal(partial.promises.find((p) => p.id === promise)?.codeMoved, "not-read", promise);
+    assert.equal(partial.promises.find((p) => p.id === promise)?.codeMoved, "unknown", promise);
   }
   assert.deepEqual(checkOf(partial)[id], checkOf(whole)[id]);
   assert.deepEqual(checkOf(partial)[top], ["unchecked", "no-check", "no-check"]);

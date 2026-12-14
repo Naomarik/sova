@@ -482,8 +482,8 @@ and its team carry on here untouched.
 - **What it asks first:** anything that costs money, a secret it can't find, and deleting anything
   already on that device; downloads, administrator rights and files outside the project as above.
 - **Its model.** The strongest model that device can actually run: Claude Code Opus 5.5 when that
-  device has a Claude login Claude Code can use now, otherwise OpenAI Codex gpt-6-astra, otherwise
-  the chat's own model, each only when that device offers it. With none of them the dialog asks you
+  device has a Claude login Claude Code can use now, otherwise OpenAI Codex gpt-6.3-astra, otherwise
+  gpt-6-astra, otherwise the chat's own model, each only when that device offers it. With none of them the dialog asks you
   to pick one. It can always be changed in the dialog.
 
 ## §app.transport/agent-sandbox — The Transport agent's sandbox

@@ -93,7 +93,7 @@
         "cwd": "<cwd>\n<ws:spec-tool>\n</cwd>",
         "mode": "@618bec740c81086b"
        },
-       "toolsAdded": "@33ec086904536180"
+       "toolsAdded": "@e58a534affe23d93"
       },
       {
        "role": "user",
@@ -149,7 +149,7 @@
        "content": [
         {
          "type": "text",
-         "text": "@b05c1df316187c33"
+         "text": "@8914b360663ec05c"
         }
        ],
        "isError": false
@@ -203,7 +203,7 @@
         },
         {
          "type": "text",
-         "text": "@f283de0305a26442"
+         "text": "@f5ebd3034c4f8ff2"
         }
        ],
        "isError": false
@@ -287,7 +287,7 @@
        "cwd": "<cwd>\n<ws:spec-tool>\n</cwd>",
        "mode": "@618bec740c81086b"
       },
-      "toolsAdded": "@5e765d59883d217a"
+      "toolsAdded": "@5b22db84a6cdedff"
      }
     }
    ],
@@ -390,7 +390,7 @@
         "cwd": "<cwd>\n<ws:spec-bash>\n</cwd>",
         "mode": "@618bec740c81086b"
        },
-       "toolsAdded": "@33ec086904536180"
+       "toolsAdded": "@e58a534affe23d93"
       },
       {
        "role": "user",
@@ -445,7 +445,7 @@
        "content": [
         {
          "type": "text",
-         "text": "@2bf6e93f8804b5fa"
+         "text": "@bc0173e3e533bed2"
         }
        ],
        "isError": false
@@ -499,7 +499,7 @@
         },
         {
          "type": "text",
-         "text": "@f283de0305a26442"
+         "text": "@f5ebd3034c4f8ff2"
         }
        ],
        "isError": false
@@ -583,7 +583,7 @@
        "cwd": "<cwd>\n<ws:spec-bash>\n</cwd>",
        "mode": "@618bec740c81086b"
       },
-      "toolsAdded": "@5e765d59883d217a"
+      "toolsAdded": "@5b22db84a6cdedff"
      }
     }
    ],
@@ -686,7 +686,7 @@
         "cwd": "<cwd>\n<ws:spec-none>\n</cwd>",
         "mode": "@618bec740c81086b"
        },
-       "toolsAdded": "@33ec086904536180"
+       "toolsAdded": "@e58a534affe23d93"
       },
       {
        "role": "user",
@@ -746,7 +746,7 @@
         },
         {
          "type": "text",
-         "text": "@f283de0305a26442"
+         "text": "@f5ebd3034c4f8ff2"
         }
        ],
        "isError": false
@@ -834,7 +834,7 @@
        "cwd": "<cwd>\n<ws:spec-none>\n</cwd>",
        "mode": "@618bec740c81086b"
       },
-      "toolsAdded": "@5e765d59883d217a"
+      "toolsAdded": "@5b22db84a6cdedff"
      }
     }
    ],

@@ -90,6 +90,7 @@ describe("the settings tests see: one list, covering every switch they read", ()
     // Standalone tools' own settings (scripts the tests import pieces of, never set by a run).
     ACCESS_TTL_S: "mesh-lab mock server", HTTP_PORT: "mesh-lab mock server", MOCK_HOST: "mesh-lab mock server", MOCK_TOKEN_URL: "mesh-lab mock server", TLS_CERT: "mesh-lab mock server", TLS_KEY: "mesh-lab mock server",
     SEARCH_AB_COPY: "bench tool", SEARCH_AB_PRIVATE: "bench tool", USAGE_HELPER_MAIN: "set by the helper's launcher",
+    SPEC_TEST_LAYOUT: "spec fixture layout (v1/v2), chosen by the suite for a second pass, never by the caller's shell",
   };
 
   test("every env name a test or the code it imports reads is passed to tests, set by the tests themselves, or held back here with a reason", () => {

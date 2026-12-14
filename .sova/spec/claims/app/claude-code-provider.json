@@ -17,12 +17,15 @@
       "src/lib/api.ts",
       "server/project-coding-runtime.test.ts",
       "pi-config/extensions/claude-code/provider/index.ts",
-      "pi-config/extensions/claude-code/catalog-store.ts"
+      "pi-config/extensions/claude-code/catalog-store.ts",
+      "src/lib/experimental-draft.ts",
+      "src/components/SettingsDialog.tsx",
+      "pi-config/extensions/mode/align-worker-card.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-09T23:07Z",
-      "source": "pi-session:11c2d12a-bd23-4062-86b0-4bda053a8931#e9d77662"
+      "by": "naomarik",
+      "at": "2026-12-11T18:15Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
     }
   },
   "§app.claude-code-provider/catalog": {

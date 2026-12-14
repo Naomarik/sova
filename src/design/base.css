@@ -2413,6 +2413,8 @@ summary.sidebar-region-head .icon-twist { transition: transform var(--dur-fast) 
   grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: var(--space-3);           /* the destructive target never touches Cancel */
 }
+/* A scratch row's bar holds only Cancel (its Delete is in the list): Cancel takes the whole bar. */
+.drop-overlay-bar > :only-child { grid-column: 1 / -1; }
 
 /* A target: a session row's shape — an icon, the name on the first line, what it holds on the
    second, each one line. The full name is its title. Under the pointer only colour and outline
@@ -2485,16 +2487,22 @@ summary.sidebar-region-head .icon-twist { transition: transform var(--dur-fast) 
   border-color: var(--color-ink-2);
   outline-color: var(--color-ink-2);
 }
-/* Archive: outlined in the error colour, as a destructive button is — never filled. It is
-   also set apart by place (the far end) and by its icon, so hue is never the only sign. */
-.drop-tile-archive { border-color: var(--status-error); }
-.drop-tile-archive .drop-tile-icon { color: var(--status-error); }
-.drop-tile-archive.drop-tile-over {
+/* Archive, and a scratch row's Delete: outlined in the error colour, as a destructive button is —
+   never filled. Each is also set apart by its icon and its word (Archive by place too), so hue is
+   never the only sign. Delete's reason, while it can't run, wraps and is read whole. */
+.drop-tile-archive,
+.drop-tile-delete { border-color: var(--status-error); }
+.drop-tile-archive .drop-tile-icon,
+.drop-tile-delete .drop-tile-icon { color: var(--status-error); }
+.drop-tile-delete .drop-tile-line { white-space: normal; overflow: visible; }
+.drop-tile-archive.drop-tile-over,
+.drop-tile-delete.drop-tile-over {
   background: var(--status-error-bg);
   border-color: var(--status-error);
   outline-color: var(--status-error);
 }
-.drop-tile-archive.drop-tile-over .drop-tile-icon { color: var(--status-error); }
+.drop-tile-archive.drop-tile-over .drop-tile-icon,
+.drop-tile-delete.drop-tile-over .drop-tile-icon { color: var(--status-error); }
 
 /* The group picker (Open Groups): the drop overlay's shell and group tiles with nothing in
    flight. So none of the drag's settings — a normal cursor, a finger scrolls the list, text

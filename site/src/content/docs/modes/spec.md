@@ -68,6 +68,21 @@ covers it. Its reply lists each one as "Also updates {claim}: {what}".
 
 ## With align on too
 
+Without a project spec, decisions stay in the alignment and the session. With a spec, each
+question can name the promise it decides. The agent records the answer only on that exact promise
+in the draft. If the target is missing or ambiguous, it reports the decision as unlinked.
+With align off, the agent can record a decision directly in a draft without making a card.
+
+A promise's **decisions** keep the answer, its basis, who recorded it, when, and any recorded
+decider and reason. Replacing an answer keeps the earlier one. The reading tool shows the history;
+`where` and `toc` list only each decision's id, basis and date in JSON. Promoting a change to that
+history or its test names alone leaves the existing check and test results in place. New checks
+cover the behavior and words, not those lists. An older check of the whole record reads `unchecked`
+if the lists it covered change.
+
+A promise can name tests in its record's `tests` list. Those names and any saved with the check
+appear together, once per exact test name. A name without a result reads *missing*, not *passing*.
+
 When you confirm an alignment, that go-ahead is also your agreement to the promises it decides.
 Before it builds anything, the agent writes each decision that changes behavior as a promise in a
 draft and stamps it with who agreed and when, marked *agreed, not built*; the promises become official
@@ -104,7 +119,11 @@ A turn with spec on ends when the model stops, as one with spec off does. Nothin
 and the "Also updates" line is the only spec line a reply carries; nothing checks it.
 
 The tools check structure: that a claim exists, maps to files and is labelled. No check proves a
-claim is true. That is still a reading of the code.
+claim is true. That is still a reading of the code. Two readings a claim's line shows beside its labels
+say how far that reading went: `checked <date> by <who>` when a landing kept a check of the record and
+the words a reader sees now (else `unchecked`), and `out of date` or `unknown` when a promise's own words
+no longer come first in Git — its code moved since, or nothing dates it. Neither is a state of the spec
+or a reason to refuse anything.
 
 ## The spec writer
 

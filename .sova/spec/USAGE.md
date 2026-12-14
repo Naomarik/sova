@@ -71,7 +71,10 @@ The rest are whole-chain views:
   section gives its members. Then everything they `requires`, depth-first. `--budget BYTES` keeps
   whole passages and names the rest as unread.
 - **`impact §id`** lists what `requires` or `embeds` it, directly or indirectly.
-- **`check`** validates the whole graph. **`census`** needs a `boundary` in the manifest; this one
+- **`check`** validates the whole graph, and prints two readings that never change its exit: freshness
+  (each promise's own words against its own code, from Git history: `freshness: N current · N out of date · N
+  unknown`, then the worst few) and the kept checks (`checks: N checked · N unchecked · N labelled verified with
+  no kept check`). **`census`** needs a `boundary` in the manifest; this one
   includes `server`, `shared`, `site` (its docs pages and what they are built from; the rest of the
   site is excluded), `src` and `vite.config.ts`; files Git ignores there (`site/node_modules`, `site/dist`)
   are not counted. **`census --changed [--base REV]`** checks only the
@@ -121,6 +124,20 @@ node $d status composer-paste --root .
 node $d diff composer-paste --root .
 node $d check composer-paste --root .
 ```
+
+To record a decision on a draft's behavior or surface record, use the exact §:
+
+```sh
+node $d decision composer-paste --id '§chat.composer/behavior' --root . \
+  --decision '{"statement":"Attach pasted images.","recordedBy":"writer"}' --write
+```
+
+Include the ask, chosen option, basis, decider and reason when recorded. With align, pass
+`--from-align '<export JSON>'` instead, once for the exact § named by the question. An absent or
+ambiguous target stays unlinked. See `pi-config/extensions/spec/DRAFTS.md`. `read --json` shows
+`decisions` in full; `where` and `toc` JSON show only each id, basis and date. A decision-only
+promotion keeps earlier checks and results, but still needs fresh evidence after a record edit.
+`evidence --test NAME` (repeatable) names a test, never a result.
 
 A draft is a proposal. Agreeing on it approves the intent, and makes nothing current. In this repo a
 branch's drafts become official when it lands: the merge round's check (or the `worktree` tool's merge)

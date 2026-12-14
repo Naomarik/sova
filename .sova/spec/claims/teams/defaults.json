@@ -21,10 +21,12 @@
     }
   },
   "§teams.defaults/coordinator": {
-    "kind": "behavior",
-    "requires": [],
+    "agreed": {
+      "at": "2026-11-08T08:01Z",
+      "by": "user",
+      "source": "pi-session:94b6e71e-3aba-4205-a03b-2fb292ea1d80#132113a8"
+    },
     "authority": "accepted",
-    "evidence": "verified",
     "code": [
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/teams.ts",
@@ -32,17 +34,31 @@
       "pi-config/extensions/subagents/member.ts",
       "pi-config/extensions/subagents/coordination.ts",
       "pi-config/extensions/subagents/team-defaults.ts",
+      "pi-config/extensions/subagents/briefing.ts",
       "pi-config/extensions/subagents/README.md",
       "pi-config/extensions/subagents/inbox.ts",
       "pi-config/docs/native-teams.md",
       "pi-config/extensions/subagents/policy.ts",
       "pi-config/extensions/subagents/index.test.ts"
     ],
-    "agreed": {
-      "by": "user",
-      "at": "2026-11-08T08:01Z",
-      "source": "pi-session:94b6e71e-3aba-4205-a03b-2fb292ea1d80#132113a8"
-    }
+    "evidence": "unreviewed",
+    "kind": "behavior",
+    "requires": []
+  },
+  "§teams.defaults/coordinator-assigns": {
+    "authority": "accepted",
+    "code": [
+      "pi-config/extensions/subagents/teams.ts",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/briefing.ts",
+      "pi-config/extensions/subagents/teams.test.ts"
+    ],
+    "evidence": "unreviewed",
+    "kind": "behavior",
+    "requires": [
+      "§app/teams",
+      "§teams/defaults"
+    ]
   },
   "§teams.defaults/file": {
     "kind": "behavior",
@@ -95,16 +111,12 @@
     }
   },
   "§teams.defaults/member-kinds": {
-    "kind": "behavior",
-    "requires": [
-      "§chat.subagent-profiles/resolution",
-      "§app.settings-dialog/modes",
-      "§teams.defaults/runtime-fallback",
-      "§teams.defaults/handover",
-      "§app.teams/requests"
-    ],
+    "agreed": {
+      "at": "2026-12-09T23:19Z",
+      "by": "user",
+      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#5f5cc19a"
+    },
     "authority": "accepted",
-    "evidence": "reviewed",
     "code": [
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/teams.ts",
@@ -114,11 +126,15 @@
       "pi-config/extensions/subagents/teams.test.ts",
       "pi-config/extensions/subagents/policy.ts"
     ],
-    "agreed": {
-      "by": "user",
-      "at": "2026-12-09T23:19Z",
-      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#5f5cc19a"
-    }
+    "evidence": "unreviewed",
+    "kind": "behavior",
+    "requires": [
+      "§chat.subagent-profiles/resolution",
+      "§app.settings-dialog/modes",
+      "§teams.defaults/runtime-fallback",
+      "§teams.defaults/handover",
+      "§app.teams/requests"
+    ]
   },
   "§teams.defaults/monitor": {
     "kind": "behavior",
@@ -168,12 +184,12 @@
     }
   },
   "§teams.defaults/routing": {
-    "kind": "behavior",
-    "requires": [
-      "§app.chat-processes/worker-reports"
-    ],
+    "agreed": {
+      "at": "2026-11-08T08:01Z",
+      "by": "user",
+      "source": "pi-session:94b6e71e-3aba-4205-a03b-2fb292ea1d80#132113a8"
+    },
     "authority": "accepted",
-    "evidence": "verified",
     "code": [
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/teams.ts",
@@ -184,13 +200,14 @@
       "pi-config/extensions/subagents/README.md",
       "pi-config/extensions/subagents/inbox.ts",
       "pi-config/extensions/subagents/delivery.ts",
+      "pi-config/extensions/subagents/briefing.ts",
       "pi-config/docs/native-teams.md"
     ],
-    "agreed": {
-      "by": "user",
-      "at": "2026-11-08T08:01Z",
-      "source": "pi-session:94b6e71e-3aba-4205-a03b-2fb292ea1d80#132113a8"
-    }
+    "evidence": "unreviewed",
+    "kind": "behavior",
+    "requires": [
+      "§app.chat-processes/worker-reports"
+    ]
   },
   "§teams.defaults/runtime-fallback": {
     "kind": "behavior",

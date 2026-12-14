@@ -327,7 +327,9 @@ description.
   differs from what a new chat on its profile starts with, by the rule of §chat.mode-menu/menu (main
   mode and add-on modes compared separately, each the profile's where it sets one, else this
   computer's starting modes in `mode.json`, else normal and none; only align, spec and vis count; a
-  model or effort that differs from what the profile sets counts too). A profile with no saved
+  model or effort that differs from what the profile sets counts too). Never in a scratch session,
+  which starts without Delegate, align and spec whatever its profile holds
+  (§chat.mode-menu/save-for-new-chats). A profile with no saved
   modes is offered it like any other. On a profile of yours it saves into that profile; on a
   built-in one it saves too, and the built-in one becomes yours, frozen
   (§chat.subagent-profiles/edited-builtin). It is never offered on a project's file or a profile that

@@ -255,6 +255,8 @@ test("a late diff review after done: allowed only when skipped, and a blocker re
 		done.docs,
 	);
 	assert.equal(late.doc.phase, "implementing");
+	assert.ok(!late.last.goAhead, "a blocker does not issue a second Agree or offer a second export");
+	assert.deepEqual(late.doc.questions, done.doc.questions, "no answer was reopened or replaced");
 	assert.equal(late.last.details.line, "implementation review: blocking · → implementing");
 	const clean = run(
 		[

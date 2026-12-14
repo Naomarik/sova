@@ -69,11 +69,13 @@ extension or another computer is refused.
 
 When you archive a chat, Sova indexes it for search, then compresses it, before the Archive
 finishes. It stays in the Archive with its date, folder, title, model and tags, and its row's facts
-line, after its time, reads **Compressed**. You can open and read it as any archived chat;
-**Unarchive** unpacks it to use it again, and you can still delete it. The Overseer's search still
-finds what was said in it, through its index, without unpacking it. A chat that can't be compressed
-at that moment (a helper still running, say) is archived all the same, and Sova tries again in the
-background.
+line, after its time, reads **Compressed**. You can still open and read it, as any archived chat,
+from any device, and opening it never unpacks it; anything that would change it (a send, a
+Transport) is refused as for an archived chat. **Unarchive** unpacks it, checked against what was
+compressed, back into an ordinary chat; if anything doesn't check, it stays compressed as it was.
+You can still delete it. The Overseer's search still finds what was said in it, through its index,
+without unpacking it. A chat that can't be compressed at that moment (a helper still running, say)
+is archived all the same, and Sova tries again in the background.
 
 Every archived chat is compressed this way; there is no setting to turn it off. **Compress** in
 Clean Up compresses at once the archived chats of a range, or one archived chat, that aren't

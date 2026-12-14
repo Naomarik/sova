@@ -38,6 +38,7 @@ export function workerStartOf(o: SpawnOptions, parent: WorkerParent, key: string
 			: { new: { dir } };
 	return {
 		key,
+		...(o.unbriefed && !o.resume ? { waitingForBrief: true as const } : {}),
 		spec: {
 			kind,
 			parent: { sessionId: parent.sessionId, path: parent.path, workerId: o.id },
@@ -54,7 +55,7 @@ export function workerStartOf(o: SpawnOptions, parent: WorkerParent, key: string
 			lowered: true,
 		},
 		session,
-		task: o.resume ? null : o.task,
+		task: o.resume || o.unbriefed ? null : o.task,
 	};
 }
 
@@ -105,6 +106,8 @@ export class ChatWorker extends WorkerFold {
 	private feedSeen?: WorkerCursor;
 	private readonly host: WorkerHost;
 	private readonly resumed: boolean;
+	/** Created with its role and no task: nothing runs, and nothing is owed, until its coordinator's brief. */
+	private readonly waitingForBrief: boolean;
 	private unwatch: (() => void) | null = null;
 	private lastState: WorkerState | null = null;
 	private steers = 0;
@@ -115,6 +118,7 @@ export class ChatWorker extends WorkerFold {
 		this.backend = options.backend ?? "pi";
 		this.host = o.host;
 		this.resumed = !o.attach && Boolean(options.resume);
+		this.waitingForBrief = !o.attach && !this.resumed && options.unbriefed === true;
 		this.usageScope = o.attach ? "session" : "process";
 		if (o.attach) this.attachTo(o.attach);
 		else this.begin(options, o);
@@ -127,6 +131,11 @@ export class ChatWorker extends WorkerFold {
 			// A resumed worker owes no completion, not even for a failed reopen: nothing was asked of it.
 			this.settleAnnounced = true;
 			this.push("system", `Resuming session ${options.resume?.sessionFile ?? ""}; idle until steered`);
+		} else if (this.waitingForBrief) {
+			// A member created with its role alone (§app.teams/briefing): no task item (its transcript
+			// begins with its brief), no completion owed, and steerable at once — its brief is a steer.
+			this.settleAnnounced = true;
+			this.initialPromptAccepted = true;
 		} else this.push("task", options.task);
 		const req = workerStartOf(options, o.parent, o.start!.key, o.start!.defaultSessionDir);
 		let started: Promise<WorkerRef>;
@@ -149,6 +158,10 @@ export class ChatWorker extends WorkerFold {
 				if (this.resumed) {
 					this.status = "waiting";
 					this.push("system", "Session reopened; waiting for instructions");
+				} else if (this.waitingForBrief) {
+					// Still starting: idle and waiting for its brief. A brief delivered meanwhile has
+					// already moved it to running, and must not be undone.
+					if (this.status === "starting") this.status = "waiting";
 				} else if (this.status === "starting") this.status = "running";
 				this.touch();
 			},

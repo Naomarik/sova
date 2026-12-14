@@ -1,8 +1,11 @@
 {
   "§chat.alignment/card": {
-    "kind": "behavior",
+    "agreed": {
+      "at": "2026-12-14T10:32Z",
+      "by": "naomarik",
+      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+    },
     "authority": "accepted",
-    "evidence": "verified",
     "code": [
       "src/components/AlignDocCard.tsx",
       "src/components/Thread.tsx",
@@ -18,19 +21,22 @@
       "src/components/Composer.tsx",
       "src/lib/align-picks.ts",
       "src/lib/align-picks.test.ts",
-      "src/lib/hidden-rows.test.ts"
+      "src/lib/hidden-rows.test.ts",
+      "shared/protocol.ts"
     ],
+    "evidence": "verified",
+    "kind": "behavior",
     "requires": [
       "§chat.alignment/state",
       "§chat.transcript/transcript-items",
       "§chat.alignment/model",
       "§chat.composer/disabled-states"
     ],
-    "agreed": {
-      "by": "user",
-      "at": "2026-12-09T20:15Z",
-      "source": "pi-session:af97b588-cc58-4cbb-a9d9-03a449b07715#9c887b49"
-    }
+    "tests": [
+      "src/lib/align-card.test.ts > DOM: rule over phase × open questions × newest × answer context — the foot's one go button",
+      "src/lib/align-card.test.ts > DOM: the approach reads first — after the summary, before the questions, open; the others folded below",
+      "src/lib/align.test.ts > a live result's details become a row only when they are a changed document or an exemption"
+    ]
   },
   "§chat.alignment/chip": {
     "kind": "behavior",
@@ -60,10 +66,55 @@
       "source": "pi-session:01a16c33-7e87-7753-a545-666b1e9f7f6f#9bc439b4"
     }
   },
-  "§chat.alignment/document": {
-    "kind": "behavior",
+  "§chat.alignment/decision": {
+    "agreed": {
+      "at": "2026-12-14T10:32Z",
+      "by": "naomarik",
+      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+    },
     "authority": "accepted",
-    "evidence": "verified",
+    "code": [
+      "pi-config/extensions/mode/align.ts",
+      "pi-config/extensions/mode/align-tool.ts",
+      "pi-config/extensions/mode/align.test.ts",
+      "shared/protocol.ts",
+      "src/lib/align.ts",
+      "src/lib/align.test.ts",
+      "src/components/AlignDocCard.tsx",
+      "server/align-state.ts",
+      "server/align-state.test.ts",
+      "agents/modes/align/overview.md",
+      "site/src/content/docs/modes/align/index.md",
+      "pi-config/extensions/mode/README.md"
+    ],
+    "decisions": [
+      {
+        "ask": "Should the spec record keep just the decision, the decision and the question it answers, or the whole alignment card?",
+        "at": "2026-12-13T22:18:23.430Z",
+        "basis": "accepted-recommendation",
+        "by": "naomarik",
+        "chosenOption": "Decision + ask + chosen option",
+        "id": "dec_bd3eeab7-48d9-4496-abf8-8897f4f82516",
+        "recordedBy": "agent",
+        "statement": "Decision + ask + chosen option for what travels into the spec, including spec alone without an alignment and reuse with both."
+      }
+    ],
+    "kind": "behavior",
+    "requires": [
+      "§chat.alignment/document"
+    ],
+    "tests": [
+      "pi-config/extensions/mode/align.test.ts > edit, drop and reopen keep the original decision frozen; replacements and their exports follow the same chain across calls",
+      "pi-config/extensions/mode/align.test.ts > the call alone supplies basis and person, even for the exact recommendation; another chat's same answer gets its own id"
+    ]
+  },
+  "§chat.alignment/document": {
+    "agreed": {
+      "at": "2026-12-14T10:32Z",
+      "by": "naomarik",
+      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+    },
+    "authority": "accepted",
     "code": [
       "pi-config/extensions/mode/align.ts",
       "pi-config/extensions/mode/align.test.ts",
@@ -73,12 +124,13 @@
       "server/align-state.test.ts",
       "pi-config/extensions/mode/README.md"
     ],
+    "evidence": "verified",
+    "kind": "behavior",
     "requires": [],
-    "agreed": {
-      "by": "naomarik",
-      "at": "2026-10-23T14:32Z",
-      "source": "pi-session:b12fa70a-e8d8-40c1-89f1-d1099cc1d8de#730a540e"
-    }
+    "tests": [
+      "pi-config/extensions/mode/align.test.ts > create: strict — every question needs a recommendation, unknown fields are named, empty strings refused",
+      "pi-config/extensions/mode/align.test.ts > ids are never reused: add after remove continues the count; a question is dropped, never removed"
+    ]
   },
   "§chat.alignment/eagerness": {
     "kind": "behavior",
@@ -322,9 +374,12 @@
     }
   },
   "§chat.alignment/tool": {
-    "kind": "behavior",
+    "agreed": {
+      "at": "2026-12-14T10:32Z",
+      "by": "naomarik",
+      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+    },
     "authority": "accepted",
-    "evidence": "verified",
     "code": [
       "pi-config/extensions/mode/align.ts",
       "pi-config/extensions/mode/align-tool.ts",
@@ -336,16 +391,25 @@
       "pi-config/extensions/mode/modes.test.ts",
       "pi-config/extensions/mode/minor.ts",
       "pi-config/extensions/mode/prompt.ts",
-      "pi-config/extensions/mode/align-slim.ts"
+      "pi-config/extensions/mode/align-slim.ts",
+      "shared/protocol.ts",
+      "server/modes/golden/cases/c13-create-align-spec.json",
+      "server/modes/golden/cases/c15-align-flow.json",
+      "server/modes/golden/cases/c16-reopen.json",
+      "server/modes/golden/cases/w05-delegate-align-worker.json",
+      "agents/modes/align/overview.md",
+      "site/src/content/docs/modes/align/index.md"
     ],
+    "evidence": "verified",
+    "kind": "behavior",
     "requires": [
       "§chat.alignment/document"
     ],
-    "agreed": {
-      "by": "user",
-      "at": "2026-12-06T15:12Z",
-      "source": "pi-session:9c064622-2e88-44e9-a73c-12dcfcc9791b#6996715a"
-    }
+    "tests": [
+      "pi-config/extensions/mode/align.test.ts > \"1 yes, 2 your rec\": decide one, accept the other, the third stays open and blocks implementing",
+      "pi-config/extensions/mode/align.test.ts > ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required",
+      "pi-config/extensions/mode/align.test.ts > answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data"
+    ]
   },
   "§chat.alignment/tui": {
     "kind": "behavior",
@@ -430,25 +494,79 @@
     },
     "evidence": "verified"
   },
-  "§chat/alignment": {
-    "kind": "surface",
+  "§chat.alignment/worker-handoff": {
+    "kind": "behavior",
     "authority": "accepted",
     "evidence": "verified",
+    "code": [
+      "pi-config/extensions/mode/align.ts",
+      "pi-config/extensions/mode/align.test.ts",
+      "pi-config/extensions/mode/align-worker-card.ts",
+      "pi-config/extensions/mode/align-worker-card.test.ts",
+      "pi-config/extensions/mode/events.ts",
+      "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/mode/modes.test.ts",
+      "server/modes/engine.ts",
+      "server/modes/engine-hooks.test.ts",
+      "server/web-settings.ts",
+      "server/align-worker-card.test.ts",
+      "server/insights.ts",
+      "server/insights-workers.test.ts",
+      "shared/protocol.ts",
+      "src/lib/experimental-draft.ts",
+      "src/components/SettingsDialog.tsx",
+      "src/components/SubagentPane.tsx",
+      "pi-config/extensions/subagents/index.ts",
+      "pi-config/extensions/subagents/index.test.ts",
+      "pi-config/extensions/subagents/registry.ts",
+      "pi-config/extensions/subagents/worker-transcript.ts",
+      "pi-config/extensions/sessions/schema.ts",
+      "pi-config/extensions/sessions/workers.ts",
+      "pi-config/extensions/sessions/index.ts",
+      "server/align-worker-card.integration.test.ts",
+      "src/lib/experimental-draft.test.ts",
+      "src/lib/subagent-row-plan-dom.test.ts"
+    ],
+    "requires": [
+      "§chat.alignment/document",
+      "§chat.alignment/state",
+      "§chat.mode-menu/workers",
+      "§app.settings-dialog/save-bar",
+      "§design.copy-deck/settings-experimental",
+      "§app.subagents-pane/transcript-view",
+      "§app.subagents-pane/worker-rows"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-11T18:07Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
+    }
+  },
+  "§chat/alignment": {
+    "agreed": {
+      "at": "2026-12-14T10:32Z",
+      "by": "naomarik",
+      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+    },
+    "authority": "accepted",
     "code": [
       "pi-config/extensions/mode/README.md",
       "pi-config/extensions/mode/align.ts",
       "src/components/AlignmentSettings.tsx",
-      "pi-config/extensions/mode/align-settings.ts"
+      "pi-config/extensions/mode/align-settings.ts",
+      "agents/modes/align/overview.md",
+      "site/src/content/docs/modes/align/index.md"
     ],
+    "evidence": "verified",
+    "kind": "surface",
     "notOwned": [
       "§chat/alignment-review",
       "§chat/mode-menu",
       "§chat.composer/anatomy"
     ],
-    "agreed": {
-      "by": "user",
-      "at": "2026-11-13T05:15Z",
-      "source": "pi-session:01a1d023-6988-7481-af78-b02082042586#f37a584f"
-    }
+    "tests": [
+      "pi-config/extensions/mode/align-settings.test.ts > parse: strict — both fields, version 1, nothing unknown; each error names its field",
+      "pi-config/extensions/mode/align-settings.test.ts > the styles: Project manager, Simplified, Technical, in that order; the stored \"default\" reads as Technical"
+    ]
   }
 }

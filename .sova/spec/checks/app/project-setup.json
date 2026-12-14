@@ -1,0 +1,142 @@
+{
+  "§app.project-setup/chat": {
+    "by": "the user (Land)",
+    "at": "2026-12-13T16:21:30.972Z",
+    "commit": "ac0486bcac86f331b2e71624162a6e8f84bb7d8e",
+    "recordSha": "1fff3ac5652aa06fd0f90cc9dff570fd00d0b7d8426497308727571f97078680",
+    "wordsSha256": "aedceccdd6c22afdf2b8349f4c1ba77299c0b28dcf6f8c5025eef9af5f9cae19",
+    "files": [
+      {
+        "path": "server/attention.ts",
+        "state": "present",
+        "sha256": "4434cd6a31732a4f75c76253afac4279b1ece7cdb32b79b541d3f80e96bc1ecc"
+      },
+      {
+        "path": "server/merge-queue/card-note.ts",
+        "state": "present",
+        "sha256": "fdc98b4c3d97129941a5f6189717f6360aa769c8d8d400c3f019a8629eb9f372"
+      },
+      {
+        "path": "server/merge-queue/cards.test.ts",
+        "state": "present",
+        "sha256": "2b935cae8720a85ab0f464ced74a9753b9acadcf21606be1b0fe3ee588fcd848"
+      },
+      {
+        "path": "server/project-coding-runtime.test.ts",
+        "state": "present",
+        "sha256": "2752b57955953b67d14b2de545a74cf0435f694cd209e10592a5e66671373eb7"
+      },
+      {
+        "path": "server/project-overseer.ts",
+        "state": "present",
+        "sha256": "ed204b177ed48a203ca20618ad925d0dbf231608b193989569938ad652e72147"
+      },
+      {
+        "path": "server/projects/onboard.ts",
+        "state": "present",
+        "sha256": "08125e49c1329c3c4fbd6abbba7709375f9839a50e896b06bbf9c5e360e75902"
+      },
+      {
+        "path": "server/projects/runtime-routes.ts",
+        "state": "present",
+        "sha256": "d9a9a35c8074438cd95dfbfe8b78b0071595b1048e98a86a8abc14dcfe30fb2d"
+      },
+      {
+        "path": "server/projects/runtime.ts",
+        "state": "present",
+        "sha256": "630f9101b2cbe08e5b1d7623aec4bfa07c015344016e2106cfe86bce910f8a88"
+      },
+      {
+        "path": "server/projects/setup-chat-open.test.ts",
+        "state": "present",
+        "sha256": "bb844fded84055ecf69260d76a4305ab81321432f31ddad1a92b2d51514bc3d6"
+      },
+      {
+        "path": "server/projects/setup-chat.test.ts",
+        "state": "present",
+        "sha256": "ae2d08524c925e88cb2279c92da3a981f330a4a36f88d8a14996b4229a38c935"
+      },
+      {
+        "path": "server/projects/setup-chat.ts",
+        "state": "present",
+        "sha256": "f14f205cffa6dd80680700a3a3acc882660ddb0517980374fe01080a975ecf5c"
+      },
+      {
+        "path": "server/projects/setup-lifecycle.test.ts",
+        "state": "present",
+        "sha256": "a5f571a12ed22ceb01fc1acae1aa34f35279e3f7986ecac85325c9982c560e19"
+      },
+      {
+        "path": "server/transcript.test.ts",
+        "state": "present",
+        "sha256": "d87d7fc728b6e799d5e1441b13d08fd0ec78ba7c1aab312aee67c30021a64030"
+      },
+      {
+        "path": "server/transcript.ts",
+        "state": "present",
+        "sha256": "2de7c93ff0ce34162776d1bc758c2dc0cd94a8b29727342189900b1c66af0dc1"
+      },
+      {
+        "path": "shared/setup-chat.ts",
+        "state": "present",
+        "sha256": "68b8067bd0c10f55d3cec0b7b31e75c8b7ca5398dc086a42cc7ca9827e20f175"
+      },
+      {
+        "path": "shared/setup-start.ts",
+        "state": "present",
+        "sha256": "186629cb44ffacf00034f9082bdd9116c9478f540112031d1187f63dbcfbc82f"
+      },
+      {
+        "path": "src/components/BuiltinKinds.tsx",
+        "state": "present",
+        "sha256": "a096b5e3c445015e901c70ea300cecf6af79bb607f3ec065f05218617ee4e240"
+      },
+      {
+        "path": "src/components/SetupChat.tsx",
+        "state": "present",
+        "sha256": "ae3e7304b533b5faba5289a4e100e8fdcd94b6623991e714d52c85cf9ead26ae"
+      },
+      {
+        "path": "src/components/SetupStart.css",
+        "state": "present",
+        "sha256": "70c0e1d229156efa79531bdf269b6e270e030f729132599ad317350b0cb9dd2b"
+      },
+      {
+        "path": "src/components/SetupStart.tsx",
+        "state": "present",
+        "sha256": "b75ae96732e0c904c46eab63eae01a05fcefed5c035053013592d5407c8a886a"
+      },
+      {
+        "path": "src/lib/setup-chat.test.ts",
+        "state": "present",
+        "sha256": "9aa4ac94e58eedc57ebcb116068b619c440e24ffe362521dcd4e78e3cf8fc79e"
+      },
+      {
+        "path": "src/lib/setup-chat.ts",
+        "state": "present",
+        "sha256": "ee72e38940bd93ea658caa7d2400feff5c983a6876f0018c9d3a45f9e1bb4320"
+      },
+      {
+        "path": "src/lib/setup-start-dom.test.ts",
+        "state": "present",
+        "sha256": "52a4a6fcab72139b17b930577f9c7ae2b283d738f68bbef256873126ddf411e0"
+      },
+      {
+        "path": "src/lib/transcript-kinds-rule.test.ts",
+        "state": "present",
+        "sha256": "ced755ba4caf43d2a990e0fe9c32939a66373fe2ddad92557a5247bfaf70fbc7"
+      },
+      {
+        "path": "src/lib/transcript-kinds.ts",
+        "state": "present",
+        "sha256": "d1b0ff188ef021c2d81eeed21e46bf7ab61b597076fa40c7d9d46280c7ed7f92"
+      },
+      {
+        "path": "system-playbooks/project-setup/PLAYBOOK.md",
+        "state": "present",
+        "sha256": "4a0560f2611807efb2c0d9b9032514687959149362cb78029f786fdfe734ebd4"
+      }
+    ],
+    "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
+  }
+}

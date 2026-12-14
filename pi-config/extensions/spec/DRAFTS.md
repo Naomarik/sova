@@ -23,7 +23,7 @@ node $d evidence NAME --id '§x' [--id …] --by WHO --verification TEXT \
         (--commit REV | --snapshot | --doc-only) [--path P]… [--log FILE] [--write]   --root DIR [--json]
 node $d agree NAME --id '§x' [--id …] --by WHO --verification TEXT [--source REF] [--at ISO] [--write]   --root DIR [--json]
 node $d promote NAME (--id '§x'… | --all) [--meta KEY]… [--file PATH]… [--plan SHA] [--write]  --root DIR [--json]
-node $d land --commit REV --by WHO --verification TEXT [--draft NAME]… [--write]   --root DIR [--json]
+node $d land --commit REV --by WHO --verification TEXT [--draft NAME]… [--share-results FILE --prior SHA] [--write] --root DIR [--json]
 node $d recover [--write]                               --root DIR [--json]
 node $d drafts [--days N] [--worktrees]                 --root DIR [--json]
 node $d prune --approved FILE [--write]                 --root DIR [--json]
@@ -173,6 +173,11 @@ The machine can't tell which label is correct.
      with the record's `code` as it is at REV (`evidence-code-missing`, `input-uncommitted`);
    - gives a record with new or rewritten prose and no `authority` the label `accepted` in current,
      never in the draft (the receipt names them: `promotions[].landing.authority`);
+   - keeps, beside each promise it lands with a note, that note as the promise's kept check
+     (§tools.spec/kept-check): who, when, at REV, the record's and the words' fingerprints, each code
+     file's state there and the note's own text, in `checks/<area>.json` — never in the record, so a
+     check can never certify itself, and `paths` names the check files it wrote. A record it leaves as
+     a proposal, or one it removes, gets no check; a draft made from current carries none of current's;
    - refuses everything `promote` refuses, a declaration still holding `refresh`'s marker lines
      (`conflict-markers`) and two landing drafts changing the same file or record (`drafts-overlap`).
    Without `--write` it only answers. With `--write` it promotes every draft under the drafts lock,
@@ -181,6 +186,7 @@ The machine can't tell which label is correct.
    `draft.json` back byte for byte, and an interrupted land is put back by `recover --write` (every other
    write refuses until then, `pending-transaction`). It never commits. Its answer: `drafts` (each with
    the § it adds, changes and removes), `left`, `findings` (`{draft, id, code, message, fix}`), `counts`,
+   `checks` (each kept check it writes, `{draft, id, checked: "checked <date> by <who> at <sha7>"}`),
    `paths` (the spec files it wrote, to stage), `commitMessage` `{subject, body}`, `draftsHash` (one
    hash over every file under each draft's `spec/`, `draft.json` apart) and `sizeWarnings`, each
    landing draft's plan's size warnings as `promote` gives them (report-only: never a refusal, never
@@ -271,6 +277,67 @@ either side, that holds a carriage return, or whose graph on any side doesn't lo
 compared as whole-file bytes, as before. The selection rule is unchanged: files move whole, so every
 ID the draft changed in a merged file is selected (`selection-incomplete` otherwise). In the
 `promote` output a merged file shows `merge: "merge"`; `status` shows the merged bytes' hash.
+
+### Recording a decision
+
+Write the promise and its behavior or surface record in the draft first. Preview with `decision`
+(add `--write` to append to that record's `decisions` list). For example, with no alignment:
+
+```sh
+node core/sova-spec-draft.mjs decision export --root . --id '§files/export' \
+  --decision '{"statement":"Keep the original format.","ask":"Which format?","chosenOption":"Original","basis":"stated","recordedBy":"writer"}' --write
+```
+
+`--decision JSON` needs a project-safe `statement` and `recordedBy`, the recorder. It creates no
+alignment. Include `ask` and `chosenOption` when applicable, `by` only when the decider was
+recorded, and `reason` only if supplied. `basis` is `stated`, `accepted-recommendation`, `automatic`
+(requires `rule`) or `unknown` (the default, not an inference). `at` is an ISO date or timestamp,
+default now. The tool supplies `id` (`dec_` and a UUIDv4). Never include a quote, transcript,
+private reference, session or local id. No other keys are accepted. To replace a decision, pass
+`supersedes` with its id: the old entry stays. A decision id belongs to one record and is never
+reused. Earlier entries stay unchanged and in order. Changing, removing or filling in a `reason`
+under an existing id is refused (`decision-rewritten`), even with fresh evidence. To record a
+newly supplied reason, append a decision with `supersedes`, even if its statement stays the same.
+
+With both modes on, use `--from-align JSON` instead, copying the export object `{spec, decision}`
+from the go-ahead. This takes the recorded fields including `id`, `at`, `ask`, `basis` and
+`target` without asking again. `spec`, `target` and `--id` must match one exact record and its
+declaration in the proposed spec, including a new one in that draft. Missing, wrong or ambiguous:
+`decision-unlinked`, no write. An identical retry adds nothing. If the superseded decision isn't
+on this record, the export omits `supersedes` and reports `decision-prior-unlinked`. The record
+itself is the target: neither `target` nor `spec` is stored on the entry. Without a project spec,
+the decision stays in the alignment and session. Recording history doesn't stamp agreement: use
+`agree` below for the person's go-ahead.
+
+`read --json` gives the history on the passage; `where` and `toc` JSON list only id, basis and date.
+A decision-only change may take `--doc-only` evidence even where the record is agreed and maps
+code. Evidence and the chat's note still bind the entire record: re-record them after an edit.
+A landing that changes only a record's decisions preserves its check and test observations unchanged.
+
+A behavior or surface record can name tests in `tests: [name, …]`. Use exact runner names: one
+printable line each, at most 500 characters and no surrounding whitespace. A tests-only edit
+on a built promise needs ordinary evidence, not `--doc-only`. Editing only test names or decisions
+never replaces a check. An older check that fingerprinted the whole record only applies while that
+fingerprint still matches; new checks exclude both lists. When a landing writes a check, it adds
+the record's names and any `--test NAME` entries on `evidence` to the names already kept. Names
+never run a command or record an outcome.
+
+### Sharing earlier test observations
+
+On the next eligible ordinary landing, the trusted runner may supply `land --share-results FILE --prior SHA`.
+`FILE` is an absolute path to a regular file outside the project, not a symlink, up to 2 MiB. It is
+a non-empty JSON array of `{test, state, revision, day}`: exact runner name, `passing` or `failed`,
+full lowercase commit id, UTC `YYYY-MM-DD`. Every row must name exactly `--prior`, the target
+head this landing builds on. It must be a strict ancestor of `--commit`, never the landing revision itself. A bad batch refuses the whole landing before any
+write (`results-not-carried`). The runner supplies observations, not a command in a record or note.
+
+Each exact name matches every promise naming that test, even if it was first named at this landing.
+A result at the prior revision is immediately **stale** at the new tip: it says what happened then,
+not what passed now. Failure beats pass for the same test, revision and day; other observations and
+every kept check survive. `unmatchedTests` names every test with no match. `sharedResults` counts
+insertions and upgrades to failed across promises. The files returned in `paths` join the landing's
+single docs commit. With new results alone those are just check files; without new results or draft
+changes, there is nothing to land.
 
 ### Agreed, not built
 

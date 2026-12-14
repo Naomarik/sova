@@ -1,5 +1,6 @@
 import { isCapabilityNeutral } from "../shared/profiles";
-import { acquireChatHandle } from "./chat-handle";
+import { scratchModePatch } from "../shared/scratch-sessions";
+import { acquireChatHandle, ModeRefusedError } from "./chat-handle";
 import { resolveDefaultProfile } from "./default-profile";
 import { modelDenial, readModelPolicy } from "./model-policy";
 import type { ModePatch } from "./mode-state";
@@ -78,4 +79,23 @@ async function startOn(path: string, cwd: string, byOverseer: boolean, helpers?:
     return { ok: false, error: `the default profile's models weren't applied: ${why}`, profile, reason: `its models couldn't be set (${why})` };
   }
   return failed.length ? { ok: false, error: `the default profile's ${failed.join(", ")} weren't applied`, profile, reason: `its ${failed.join(", ")} couldn't be set` } : { ok: true, applied: "models" };
+}
+
+/**
+ * A new scratch session's modes (§app.session-list/scratch): after the default or a named profile was applied and before
+ * any first message, normal with align and spec off (shared/scratch-sessions scratchModePatch), the rest as they came;
+ * pinned even when nothing changed, so a later change of the default never moves it. A chat that has no modes is fine
+ * as it is; any other failure is said, and never undoes the start.
+ */
+export async function startScratchModes(path: string): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const chat = await acquireChatHandle(path);
+    const patch = scratchModePatch(chat.mirror.mode);
+    if (patch.mode || patch.minorModes) await chat.switchMode(patch);
+    if (!(await chat.pinMode())) return { ok: false, error: "its modes couldn't be kept: the session can't be written now" };
+    return { ok: true };
+  } catch (err) {
+    if (err instanceof ModeRefusedError) return { ok: true };
+    return { ok: false, error: `its modes weren't set (${err instanceof Error ? err.message : String(err)})` };
+  }
 }

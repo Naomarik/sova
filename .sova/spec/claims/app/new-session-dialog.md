@@ -76,7 +76,7 @@ opens a folder picker in place, under the field, inside the same dialog.
   </form>
   <div class="modal-foot ns-foot">  <!-- wraps at phone width, so Cancel stays on screen -->
     <button class="button button-primary" type="submit" form="ns-form">Create Session</button>
-    <button class="button" type="button" title="Starts in an empty folder of its own. Delete it when you're done.">Create Scratch Session</button>  <!-- neutral; every tab; only while the Host is this computer -->
+    <button class="button" type="button" title="Starts in an empty folder of its own. Delete it when you're done.">Create Scratch Session</button>  <!-- neutral; Sova's own tabs; only while the Host is this computer -->
     <span class="modal-spacer"></span>
     <button class="button button-ghost" type="button">Cancel</button>
   </div>
@@ -99,7 +99,8 @@ chosen here. Start that session from a TUI.
 The dialog makes one session. There is no type to choose: a group of sessions is made from the
 sidebar or by the Overseer (§workspace.groups/making-a-comparison).
 
-- **Prefill.** The `cwd` of the open session; else, on a project's page (`#/projects/<pid>`, any
+- **Prefill.** The `cwd` of the open session when it lives on the host serving the page (the dialog opens
+  on that host; a session on another host has that host's folders, so it prefills nothing); else, on a project's page (`#/projects/<pid>`, any
   of its tabs, a project of this host), that project's root, so the dialog opens with this project
   already picked (the folder hint below says so, and the Project tab has it selected); else the
   most recently active session's `cwd`, skipping any folder that is hidden (below) while Show hidden folders is off. The field shows the
@@ -151,11 +152,13 @@ sidebar or by the Overseer (§workspace.groups/making-a-comparison).
   starts a scratch session (§app.session-list/scratch): `POST /api/sessions` with `{scratch:
   true}`. It ignores the Folder field and the project hint: the session runs in a fresh, empty
   folder of Sova's own and never starts a project's coding session. It doesn't need a folder
-  chosen, so it is never disabled for lack of one. It sits in the dialog's foot, so every tab
-  (Project, This Computer, Remote) offers it, and it is offered only while the Host is this
+  chosen, so it is never disabled for lack of one. It sits in the dialog's foot, so each of Sova's
+  own tabs (Project, This Computer, Remote) offers it, never an extension's tab
+  (§app.new-session-dialog/extension-tab), and it is offered only while the Host is this
   computer: choosing another computer as host drops it from the foot. Its `title` says "Starts in an
   empty folder of its own. Delete it when you're done." While it is pending it reads "Creating…"
-  and Create Session is `aria-disabled`; while Create Session or Connect is pending it is
+  and Create Session is `aria-disabled`; while Create Session or Connect is pending, or any other
+  start in the page is (one at a time, §app.new-session-dialog/extension-tab), it is
   `aria-disabled`. On success it opens the new session as Create Session does. A failure shows the
   error banner "Couldn't create the scratch session. Nothing was started. {server reason}", and
   the dialog stays.
@@ -188,7 +191,8 @@ sidebar or by the Overseer (§workspace.groups/making-a-comparison).
 ### Remote
 
 Above the Folder field, a `.tabs` strip (`role="tablist"`, `aria-label="Where pi runs"`), in this
-order: **Project** (`branch`, below), **This Computer** (`folder`) and **Remote** (`terminal`).
+order: **Project** (`branch`, below), **This Computer** (`folder`) and **Remote** (`terminal`), then any
+tab an extension adds (§app.new-session-dialog/extension-tab).
 Selection follows ←/→/Home/End, like the session pane's tabs. The order is not where it opens: the
 dialog opens on This Computer with the Folder field focused, as it always has, and on Remote when
 the prefill is a remote session's placeholder (below), with that target and folder chosen — unless
@@ -386,6 +390,76 @@ branch, so the tab asks for nothing that names anything.
   the page (§mesh.remote-sessions/host-picker). Choosing another host drops the tab from the strip,
   and when Project was shown the dialog moves to This Computer.
 
+
+## §app.new-session-dialog/extension-tab — An extension's tab
+
+An extension that names `new-session` among its screens (§app.extensions/new-session-tab) may add one tab
+of its own to the strip, after Remote. Sova asks each such running extension once per opening of the
+dialog, except one the person hid in New Session or Sova muted there (§app.extensions/new-session-tab);
+one that answers nothing, too late or wrongly has no tab this time. Each tab appears as soon as its
+extension answers, after the extension tabs already shown, so a late answer never reorders the strip
+under the person; the arrow keys and focus follow the tabs themselves, never their positions. The tab
+shows the extension's label and icon (one Sova doesn't have draws the extension's own, else `sliders`)
+on every Host.
+
+```html
+<button type="button" role="tab" class="tab tab-active" id="ns-tab-ext-acme" aria-selected="true">…building… Office Box</button>
+<div class="stack" role="tabpanel" id="ns-tabpanel" aria-labelledby="ns-tab-ext-acme">
+  <iframe class="ns-ext-frame" src="/ext/acme/#/new-session" title="Office Box" style="height: 240px"></iframe>
+  <span class="field-error"><!-- Sova's own error for this tab's last start, else empty --></span>
+</div>
+```
+
+- **The panel is the extension's own page**, `/ext/<id>/#/<route>`, same origin and not sandboxed, with
+  its page's trust (§app.extensions/trust). It loads the first time the tab is chosen and stays loaded
+  until the dialog closes, so switching away and back keeps what it showed and what was typed. It starts 240 px tall and takes the height it asks for,
+  never less than 120 px nor more than 60% of the window's height, scrolling inside beyond that; a
+  height it asks for while another tab is shown is ignored, and it keeps the last one.
+- **A tab that names a host**, this computer's own id included. Choosing it sets the Host to that host
+  (§mesh.remote-sessions/host-picker) and holds it there while the tab is chosen: the Host field is
+  disabled and its hint adds "{tab} works on {host}." Choosing one of Sova's own tabs gives back the
+  Host the extension's tab took (and that Host's tabs), in one click, unless the person picked a Host by
+  hand meanwhile, even after passing through another extension's tab. A tab whose host
+  isn't linked, or can't take a session now, stays in the strip disabled (`aria-disabled`, passed over
+  by the arrow keys), its reason (Host's, or with the mesh off "{host} isn't linked to this computer.")
+  a hint line under the strip, "{tab}: {reason}", the tab's `aria-describedby`. A tab that names no host works on whatever Host is chosen. The Project tab's
+  rule is unchanged.
+- **Sova's own main button serves the tab.** While the tab is chosen, the button reads what the tab last
+  set (at most 24 characters; "Create Session" until it sets one), and is enabled, or busy, as the tab
+  says; it starts `aria-disabled`. A press (or Enter in Sova's part of the dialog) is passed to the tab,
+  which does its own steps. **Create Scratch Session** is not in the foot while an extension's tab is
+  chosen. Cancel, Esc and the scrim close the dialog whatever the tab is doing, except while this
+  dialog is creating or opening a session (on any of its tabs), when they do nothing; Esc pressed
+  inside the tab's page closes it too, unless that page handles the key itself (`preventDefault`).
+- **Creating the session.** When the tab asks, Sova creates the session on the host it names (when it
+  names none: the host the tab itself works on, even while another tab and another Host are shown; for a
+  tab that names no host, the dialog's Host) in a folder there, or on one of that host's targets in a
+  folder on it, as This Computer and Remote do (`POST /api/sessions` `{cwd}` or `{target, remoteCwd}`,
+  through that host for a peer), sending nothing else: no title, model or prompt.
+  While it runs the tab's main button reads "Creating…" (`aria-busy`); on another tab the main button
+  is `aria-disabled` and the foot says "{tab} is creating a session…".
+- **Opening it.** On success Sova tells the tab, which may do what it needs (tell its own backend, say)
+  and then acknowledges (§app.extensions/new-session-tab). Until it does, at most 2 s, the dialog stays
+  open and the tab's main button reads "Opening…" (`aria-busy`); then, acknowledged or not, it opens the
+  session as **On success** says: the dialog closes, the session opens, the composer takes focus.
+- **A failure** is told to the tab and shown under that tab's own panel as `.field-error` with the
+  server's message, and the dialog stays with the tab's own state intact. The error belongs to the tab
+  whose start failed: it never shows under another tab, and stays through tab switches until that
+  tab's next start. A request with bad fields is answered as a failure too, never left unanswered.
+- **One start at a time in the whole page.** The dialog's tabs, an extension's page, the dialog's own
+  Create Session, Connect and Create Scratch Session, `/new` in a chat
+  (§chat.slash-commands/in-the-thread) and a playbook picked into a new chat
+  (§app.session-list/scratch) share one: while one is creating or opening a session, a start asked by
+  a tab or a page is answered "busy" (a tab's shows "Another session is still starting. Try again once
+  it opens." under its panel); the dialog's main button, Connect, Create Scratch
+  Session and Host are `aria-disabled`, and when the start runs elsewhere (an extension's page) the
+  foot says "Another session is still starting."; the other starts fail with their own failure toast,
+  whose reason is "Another session is still starting. Try again once it opens."
+- **Opened on the tab.** The extension's own page can open New Session on its tab
+  (§app.extensions/new-session-tab); the dialog then opens as it always opens and moves to the tab,
+  its host chosen, when the extension's answer offers one this time and the tab can be chosen; once
+  the person has pressed a key or the pointer in the dialog, or while a start runs, it stays put. While the dialog is already open, the request
+  changes nothing.
 
 ## §app.new-session-dialog/slow-targets — Slow-to-connect targets
 

@@ -18,7 +18,9 @@
 // than git, sockets, the whole server, timing), every other test file the unit tier (in-process).
 // The files are GLOBS below, of the tier asked for (the unit tier unless --integration or --all),
 // or the ones named, whatever their tier (a project's `test.run` appends its selectors, so each
-// named file is routed like any other). --changed keeps only the files a change may break: those
+// named file is routed like any other). For an extension suite in test-report.mjs's SUITE_ENTRIES,
+// naming the suite or its import-only integration entry (or both) runs just the entry, once.
+// --changed keeps only the files a change may break: those
 // whose import closure holds a file changed since the merge base with --base (master), committed or
 // not, those in the same folder as one, and those whose text names a changed data file (a non-code file, by its
 // root-relative path or its basename with extension), plus every file of each slow group whose triggers the
@@ -108,8 +110,11 @@
 // 50 failures; `failingFiles` lists every failing file, uncapped; `ranFiles` every file it ran, after any
 // --landing/--changed/--groups selection, so a merge run tells a file that passed from one never run): one per failing test (bun's `(fail)` lines, the error printed above each as its
 // message), and a file that failed with no failing test (a crash, a load error, a kill) counts as an
-// error with the file as its name. On Node (whose output isn't read) only failing files are named. A usage
+// error with the file as its name. `passedByFile: {file: [name]}` names each test bun printed as passed, exactly as
+// printed, under the file that ran it (a reused file ran nothing and names none), and `failedByFile` each test it printed as failed, every one (the 50 in `failures` are for display). On Node (whose output isn't read) only failing files are named. A usage
 // error writes a report counting nothing too (exit 2), so a merge check can tell "no test ran" from a crash (no report).
+// For an import-only entry, ranFiles includes both paths; results, failures and reuse name only the
+// original suite. Plans, durations, the audit and reuse keys stay with the executable entry.
 // --plan and an empty selection write none. With reuse, reused files count as passed (and in
 // ranFiles), and `reused: {files, of, at, from, rechecked, list: [{file, at, from, run}]}` says which
 // stood on an earlier pass; a run that ran nothing writes `skipped: "already passed on identical code
@@ -128,7 +133,7 @@ import { chosenRuntime, resolveBun } from "../server/runtime-choice.ts";
 import { affected, changedSince } from "./test-changed.mjs";
 import { GROUPS, groupOf, selectFiles } from "./test-groups.mjs";
 import { makeTestRoot, testRootBase } from "./test-temp-root.mjs";
-import { bunReport } from "./test-report.mjs";
+import { bunReport, ranFiles, selectedFiles } from "./test-report.mjs";
 import { agentCpuFile, agentCpuLimitOn, dropChatEnv, isTestSlice, matchesRecordsNothing, testEnv, testPath, testSliceName } from "./test-env.mjs";
 import {
   contextHash, createTreeWatch, dropRuns, hitWording, lookup, newRunId, packagesHash, prune, record, reuseRefusal, runBy, sample,
@@ -192,6 +197,10 @@ const GLOBS = [
   "pi-config/extensions/model-levels/*.test.ts",
   // Create's guide: its table of contents and each entry's structure (builtins only).
   "pi-config/extensions/mode/create/*.test.ts",
+  // Alignment settings and prompt composition (pi-free, in-process).
+  "pi-config/extensions/mode/align-settings.test.ts",
+  // How a promise's named tests and their results are kept (pi-free, in-process).
+  "pi-config/extensions/spec/tests/named-tests.test.mjs",
   // The Claude Code bridge's memory-view layout (pi-free, pure): a chat that stops caching its view fails here.
   "pi-config/extensions/claude-code/provider/memory-layout.test.ts",
   // Which Claude program every spawn runs (builtins only; the server imports it).
@@ -381,7 +390,7 @@ const folder = named.find((a) => fs.statSync(path.resolve(ROOT, a), { throwIfNoE
 if (folder) usageExit(`run-tests: ${folder} is a folder: name its test files, or use --changed\n${USAGE}`);
 const tiersAsked = opts["--all"] ? ["unit", "integration"] : opts["--integration"] ? ["integration"] : ["unit"];
 let files = named.length
-  ? named
+  ? selectedFiles(ROOT, named)
   : [...new Set(GLOBS.flatMap((g) => fs.globSync(g, { cwd: ROOT })))].sort().filter((f) => tiersAsked.includes(isIntegration(f) ? "integration" : "unit"));
 /** What --changed, --landing, --groups or --picked-groups chose, for --plan: the groups run and those skipped. */
 let picked = null;
@@ -721,7 +730,7 @@ if (runtime === "node") {
     passed: 0, failed: failed || refused.length ? 1 : 0, errors: 0, skipped: 0,
     failures: refused.length ? refused.map((f) => ({ name: f, file: f, message: "refused by the tier guard" })) : failed ? [{ name: "node --test run (see its output)" }] : [],
     failingFiles: refused,
-    ranFiles: sets.flatMap((x) => x.files),
+    ranFiles: ranFiles(sets.flatMap((x) => x.files)),
   });
   process.exit(failed || refused.length ? 1 : 0);
 }
@@ -1092,13 +1101,10 @@ if (ran.length > 1) {
   for (const r of [...ran].sort((a, b) => b.ms - a.ms).slice(0, 10)) console.log(`  ${(r.ms / 1000).toFixed(1).padStart(6)} s  ${r.file}`);
 }
 const newest = reused.reduce((n, e) => (!n || String(e.hit.at) > String(n.at) ? e.hit : n), null);
-const report = bunReport(results);
-if (reused.length || sampled.size) {
-  report.reused = {
-    files: reused.length, of: entries.length, at: newest?.at ?? null, from: newest ? sourceOf(newest.by) : null, rechecked: sampled.size,
-    list: reused.slice(0, 2000).map((e) => ({ file: e.file, at: e.hit.at, from: sourceOf(e.hit.by), run: e.hit.runId })),
-  };
-}
+const report = bunReport(results, reused.length || sampled.size ? {
+  files: reused.length, of: entries.length, at: newest?.at ?? null, from: newest ? sourceOf(newest.by) : null, rechecked: sampled.size,
+  list: reused.slice(0, 2000).map((e) => ({ file: e.file, at: e.hit.at, from: sourceOf(e.hit.by), run: e.hit.runId })),
+} : undefined);
 // Nothing ran at all: the check had nothing left to do.
 if (reused.length && !ran.length) {
   report.skippedTests = report.skipped;

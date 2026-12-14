@@ -1,6 +1,6 @@
 // Run: pnpm test -- server/test-helpers.test.ts
-// A `*.test.helper.ts` file is test code that is not itself a test: the runner's globs (`*.test.ts`)
-// never pick it up, and the product line count (`':!*.test.*'`) leaves it out. That holds only while
+// A `*.test.helper.ts` file is test code that is not itself a test: the runner's globs never
+// pick it up, and the product line count (`':!*.test.*'`) leaves it out. That holds only while
 // nothing but tests imports it: this fails when a product file (anything that is neither a test nor
 // another helper) imports one, and when a helper is a file the runner would run.
 import assert from "node:assert/strict";
@@ -13,6 +13,7 @@ const ROOTS = ["server", "shared", "src", "scripts", "pi-config"];
 const SKIP = new Set(["node_modules", ".git", "dist"]);
 const HELPER = /\.test\.helper\.[cm]?[jt]sx?$/;
 const TEST = /\.test\.[cm]?[jt]sx?$/;
+const safeTestGlob = (glob: string) => /\.test\.(?:ts|mjs)$/.test(glob) && !glob.includes(".helper.");
 
 function walk(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -47,11 +48,16 @@ describe("test helpers (*.test.helper.ts)", () => {
     assert.deepEqual([...src.matchAll(helperImport)].map((m) => m[1]), ["./forms-browser.test.helper", "../server/settings-browser-temp.test.helper.ts"]);
   });
 
-  test("a helper is never a file the runner runs (its globs match *.test.ts) or a unit file", () => {
+  test("the glob check rejects helpers and patterns that can match non-tests", () => {
+    for (const g of ["server/*.test.helper.ts", "server/*.test.helper.mjs", "server/*.helper.test.ts", "server/*.ts", "server/*.test.tsx"]) assert.ok(!safeTestGlob(g), g);
+    for (const g of ["server/*.test.ts", "pi-config/extensions/spec/tests/named-tests.test.mjs"]) assert.ok(safeTestGlob(g), g);
+  });
+
+  test("a helper is never a file the runner runs or a unit file", () => {
     const runner = readFileSync(join(REPO, "scripts/run-tests.mjs"), "utf8");
     const globs = /const GLOBS = \[([\s\S]*?)\];/.exec(runner)?.[1] ?? "";
     assert.ok(globs.includes('"server/*.test.ts"'), "the runner's GLOBS still list server/*.test.ts");
-    for (const g of globs.match(/"[^"]+"/g) ?? []) assert.match(g, /\.test\.ts"$/, `runner glob ${g} could match a helper`);
-    for (const f of files.filter((x) => HELPER.test(x))) assert.ok(!f.endsWith(".test.ts"), f);
+    for (const g of globs.match(/"[^"]+"/g) ?? []) assert.ok(safeTestGlob(g.slice(1, -1)), `runner glob ${g} could match a helper`);
+    for (const f of files.filter((x) => HELPER.test(x))) assert.ok(!TEST.test(f), f);
   });
 });

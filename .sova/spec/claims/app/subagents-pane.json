@@ -519,6 +519,37 @@
     "authority": "accepted",
     "evidence": "unreviewed"
   },
+  "§app.subagents-pane/transcript-head": {
+    "kind": "behavior",
+    "requires": [
+      "§app.subagents-pane/transcript-view"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/components/SubagentPane.tsx",
+      "src/components/ContextRing.tsx",
+      "src/components/ContextGauge.tsx",
+      "src/lib/workers.ts",
+      "src/lib/spend.ts",
+      "src/components/SessionUsage.tsx",
+      "src/design/base.css"
+    ]
+  },
+  "§app.subagents-pane/transcript-states": {
+    "kind": "behavior",
+    "requires": [
+      "§app.subagents-pane/transcript-view"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/components/SubagentPane.tsx",
+      "src/components/ConnectionBanner.tsx",
+      "src/lib/api.ts",
+      "src/design/base.css"
+    ]
+  },
   "§app.subagents-pane/transcript-view": {
     "kind": "behavior",
     "authority": "accepted",
@@ -550,12 +581,14 @@
       "server/design/transcript.ts",
       "src/components/MessageRows.tsx",
       "src/lib/socket.ts",
-      "src/lib/page-back.ts"
+      "src/lib/page-back.ts",
+      "server/insights.ts",
+      "server/insights-workers.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-29T10:11Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1f69c8e"
+      "at": "2026-12-11T18:07Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
     }
   },
   "§app.subagents-pane/trigger": {
@@ -617,9 +650,26 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-10-23T14:32Z",
-      "source": "pi-session:b12fa70a-e8d8-40c1-89f1-d1099cc1d8de#730a540e"
+      "at": "2026-12-11T18:07Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
     }
+  },
+  "§app.subagents-pane/worker-status": {
+    "kind": "behavior",
+    "requires": [
+      "§app.subagents-pane/worker-rows",
+      "§app.team-briefing/switch"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/components/SubagentPane.tsx",
+      "src/lib/insights.ts",
+      "src/lib/insights-teams.test.ts",
+      "shared/protocol.ts",
+      "server/insights.ts",
+      "src/design/base.css"
+    ]
   },
   "§app/subagents-pane": {
     "kind": "surface",

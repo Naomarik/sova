@@ -15,6 +15,9 @@
         <span class="text-mono">claude-opus-5</span>
       </p>
     </div>
+    <!-- a project's chat only, first on the right (§app.projects/head-button); the name hidden on a phone -->
+    <a class="button button-ghost session-head-project" href="#/projects/prj_…" aria-label="Open the Sova page" title="Open the Sova page">…compass… <bdi class="session-head-project-name">Sova</bdi></a>
+    <!-- the context readout (§chat/context-window) -->
     <!-- a session with a profile, once its first message is sent (§chat.profiles/after-first-message) -->
     <span class="profile-chip-wrap"><button class="button button-ghost profile-chip" aria-haspopup="dialog">…icon… Docs reviewer</button></span>
     <span class="chip chip-accent"><i class="chip-dot"></i>TUI</span>   <!-- live only; static, no pulse -->
@@ -39,8 +42,9 @@
 - **Head title.** Uses `.session-head-title`, a single line with the full text in `title`. The
   `h1` is sized as a heading-s on purpose: the page is dense and the title is chrome, not a
   display headline.
-- **What the head holds.** Back, the title block, the context readout (§chat/context-window), the remote
-  chips, the `TUI` chip, a 44px **Share session** icon link (`.session-share-open`, icon `share`, to
+- **What the head holds.** Back, the title block, for a chat that belongs to a registered project
+  its project button first on the right (§app.projects/head-button), the context readout
+  (§chat/context-window), the remote chips, the `TUI` chip, a 44px **Share session** icon link (`.session-share-open`, icon `share`, to
   the share page `#/share/<id>`, §app.session-share/share-page) and Session details, and, in the
   title block under the path line while a transport from this device runs or needs you, its
   progress line (§app.transport/progress). No subagents or team chip (§app/insights). Nothing else: the model and the session's

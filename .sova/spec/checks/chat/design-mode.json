@@ -1,0 +1,102 @@
+{
+  "§chat.design-mode/model-picker": {
+    "by": "the user (Land)",
+    "at": "2026-12-13T16:21:30.972Z",
+    "commit": "ac0486bcac86f331b2e71624162a6e8f84bb7d8e",
+    "recordSha": "fb902c0deb46d562fb4261acafcea7b72f9734a22be2e272a87e188b9c14e440",
+    "wordsSha256": "47122937c4472af4405bdb8858f823c6ad154b6fdc828b9d9bb92cb31a691472",
+    "files": [
+      {
+        "path": "pi-config/models.json",
+        "state": "present",
+        "sha256": "ccf0f84cc64aefc86669a27d3951c8df19a893553209b410e845c62ee408d511"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "ae2f53e0fad298cbdfb555359ae5f0d61a28b33fda4235208d19cde645f94e94"
+      },
+      {
+        "path": "server/design/setup-change.test.ts",
+        "state": "present",
+        "sha256": "bc396afa530aafe67588fc694e9f01dd4522d28b040c41eaa69210ec4a8f1da0"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "3d4e49779cd59eeebe14d97c7480756cb010c3d5f1d6d6255c4e11bdd603ca23"
+      },
+      {
+        "path": "server/design/setup.test.ts",
+        "state": "present",
+        "sha256": "35349b03ab1a7ea9911ea821a55f2af411c328801e7aaae0b7d8220cc774f7a8"
+      },
+      {
+        "path": "server/design/setup.ts",
+        "state": "present",
+        "sha256": "b8a984872484c6384fdd880a2b649b96c1e5c60df9c98bfdfdd05b042c652ab8"
+      },
+      {
+        "path": "server/design/standing.ts",
+        "state": "present",
+        "sha256": "1ea26fbcac92a36b083097d469ccb78c94c9104b8fa2e0ceac4d8b0d0c5ef336"
+      },
+      {
+        "path": "shared/design-models.test.ts",
+        "state": "present",
+        "sha256": "4d445ecd921dc30794be9898eb52edb44c67971551f9f13bff0bc989705237a3"
+      },
+      {
+        "path": "shared/design-models.ts",
+        "state": "present",
+        "sha256": "a91f8e59733dfa853923732f4006f87695db9b070148bfea2e561e2ea329fe30"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "5a0f5a75034454df0ced44036e219645a3b37655561dd14ea0b02ebcd7875c50"
+      },
+      {
+        "path": "shared/sign-in-standing.ts",
+        "state": "present",
+        "sha256": "2713321066e0927bb40b66d98707a0851f9d933613c6c5d54a07526c269d49ee"
+      },
+      {
+        "path": "src/components/DesignCard.css",
+        "state": "present",
+        "sha256": "555f59ef31d3a4941bd59babd165d8feaa301d4728baaf301bdbde950bce7827"
+      },
+      {
+        "path": "src/components/DesignSetupControls.tsx",
+        "state": "present",
+        "sha256": "96bcb9fcef1e22e504449e965d7bae71d2cb6eb963bee6057827a3ebe4e35df5"
+      },
+      {
+        "path": "src/lib/design-api.ts",
+        "state": "present",
+        "sha256": "3cbdb12fd4acacda77404c679c4247982cb59720064ee6083f2197e803f836d9"
+      },
+      {
+        "path": "src/lib/design-setup-view.browser.test.ts",
+        "state": "present",
+        "sha256": "c18adcf00fa2d2d23106ea2b1f1c832ed2ba0ba7e5f89aeaab6299b5b2bfb8f0"
+      },
+      {
+        "path": "src/lib/design-setup-view.ts",
+        "state": "present",
+        "sha256": "8b4fe540d0535e9ea64b8c55c4a230d4173dacf37a0718072105e259d4cf22b7"
+      },
+      {
+        "path": "src/lib/design-ui.test.ts",
+        "state": "present",
+        "sha256": "e389dfdce53be5c221f096e0090bb64e032bcbddb9aba12c648f3555c366a75e"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "2fd2253b15eed2194b3111e6f5d3a949184f22c88dc5ceec18692d2dbb79b30e"
+      }
+    ],
+    "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
+  }
+}

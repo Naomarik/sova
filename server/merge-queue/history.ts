@@ -80,21 +80,26 @@ export class MergeHistory {
     }
   }
 
-  /** A month's rows, in file order (a damaged line is skipped). */
-  readMonth(month: string): MergeHistoryRow[] {
+  /** In file order. A count that must not omit damaged rows opts into a strict read. */
+  readMonth(month: string, strict = false): MergeHistoryRow[] {
     let text: string;
     try {
       text = readFileSync(this.file(month), "utf8");
-    } catch {
+    } catch (error) {
+      if (strict) throw new Error(`${month}.jsonl: ${(error as NodeJS.ErrnoException).code ?? "unreadable"}`);
       return [];
     }
     const out: MergeHistoryRow[] = [];
-    for (const line of text.split("\n")) {
+    for (const [index, line] of text.split("\n").entries()) {
       if (!line.trim()) continue;
       try {
         const r = JSON.parse(line) as MergeHistoryRow;
-        if (r && typeof r.id === "string" && typeof r.finalAt === "string") out.push(r);
+        if (r && typeof r.id === "string" && typeof r.finalAt === "string") {
+          out.push(r);
+          continue;
+        }
       } catch {}
+      if (strict) throw new Error(`${month}.jsonl: damaged line ${index + 1}`);
     }
     return out;
   }

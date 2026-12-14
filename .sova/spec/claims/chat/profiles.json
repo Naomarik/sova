@@ -21,7 +21,8 @@
       "src/lib/scratch.ts",
       "src/lib/scratch.test.ts",
       "server/app.ts",
-      "server/scratch-routes.test.ts"
+      "server/scratch-routes.test.ts",
+      "server/default-start.ts"
     ],
     "requires": [
       "§chat.profiles/model",
@@ -30,8 +31,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T11:27Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+      "at": "2026-12-11T17:35Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
     }
   },
   "§chat.profiles/applying": {
@@ -110,12 +111,14 @@
       "src/lib/profile-switch.ts",
       "src/lib/profile-switch.test.ts",
       "src/lib/row-profile.ts",
-      "src/lib/profiles-draft.ts"
+      "src/lib/profiles-draft.ts",
+      "server/scratch-routes.test.ts",
+      "shared/scratch-sessions.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T17:20Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#e051157f"
+      "at": "2026-12-11T17:35Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
     }
   },
   "§chat.profiles/delivery": {

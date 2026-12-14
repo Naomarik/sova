@@ -94,6 +94,7 @@ import type {
   UsageHistoryStrip,
   UsageInsight,
   WebSettings,
+  WebSettingsPatch,
   AlignSettingsInfo,
   WorktreesInsight,
   MeshCandidate,
@@ -137,6 +138,7 @@ import type { UsageTime } from "../../shared/usage/time";
 import { MAX_USAGE_SESSIONS, type PricesInfo, type UsageCosts, type UsageSessionSpend, type UsageSessionsRequest, type UsageSessionsTotals, type UsageToday } from "../../shared/usage/wire";
 import type { ProjectRuntimeView, VerbsChatOpened, VerbsChatStatus } from "../../shared/project-runtime";
 import type { ArchiveCopies, ProjectIconInfo, ProjectList, ProjectRegistered, ProjectSummary } from "../../shared/projects";
+import type { SpecDetailAnswer, SpecMetric, SpecView } from "../../shared/spec-view";
 import type { CodingStartInput, CodingStartResult, ItemCodeInput, ItemCodeResult, ItemSendInput, ItemSendResult, ProjectOverseerInfo, ProjectOverseerPatch, ProjectWorktrees } from "../../shared/project-overseer";
 import type { HostBrowserAccessChange, HostBrowserAccessResult, HostRename, HostRenameResult, MeshDetails } from "../../shared/mesh-details";
 import type { MeshResync, ResyncJob, ResyncStart } from "../../shared/mesh-resync";
@@ -656,7 +658,7 @@ export const getWebSettings = () => request<WebSettings>("/api/settings");
 export const getAntigravity = () => request<AntigravityInfo>("/api/settings/accounts/antigravity", { cache: "no-store" });
 /** Check Again: start agy and ask it now (no model call), then read its usage. */
 export const checkAntigravity = () => request<AntigravityInfo>("/api/settings/accounts/antigravity/check", { method: "POST" });
-export const putWebSettings = (settings: Partial<WebSettings>) =>
+export const putWebSettings = (settings: WebSettingsPatch) =>
   request<WebSettings>("/api/settings", { method: "PUT", body: JSON.stringify(settings) });
 
 /** Settings → General's Chats folder (server/chat-homes/move-routes.ts): where this computer keeps its chats. */
@@ -1760,6 +1762,15 @@ export const cancelHeldAct = (projectId: string, holdId: string, reason?: string
 
 /** The last count at once (its `asOf` says when), recounted behind it; `fresh` (Refresh Project) waits for a new count. */
 export const getProjectCost = (projectId: string, fresh = false) => request<ProjectCost>(`${projectPath(projectId)}/costs${fresh ? "?fresh=1" : ""}`);
+/** A project's Spec tab: its promises, decisions, named tests and local activity over the UTC days `since` up to, not including, `until`. A project a peer holds is read on that peer. */
+export const getProjectSpec = (projectId: string, period: { since: string; until: string }) =>
+  request<SpecView>(`${projectPath(projectId)}/spec?since=${encodeURIComponent(period.since)}&until=${encodeURIComponent(period.until)}`, { cache: "no-store" });
+/** Its rule updates over the same period, read from landed history on their own (slower than the records). */
+export const getProjectSpecUpdates = (projectId: string, period: { since: string; until: string }) =>
+  request<SpecMetric>(`${projectPath(projectId)}/spec/updates?since=${encodeURIComponent(period.since)}&until=${encodeURIComponent(period.until)}`, { cache: "no-store" });
+/** One promise of it, with its own text as the spec keeps it; or that it couldn't be read, and why. */
+export const getProjectSpecPromise = (projectId: string, id: string, period: { since: string; until: string }) =>
+  request<SpecDetailAnswer>(`${projectPath(projectId)}/spec/promise?id=${encodeURIComponent(id)}&since=${encodeURIComponent(period.since)}&until=${encodeURIComponent(period.until)}`, { cache: "no-store" });
 /** Files people sent the project (§app.organizations/files-card). */
 export const getProjectFiles = (projectId: string) => request<ProjectFilesAnswer>(`${projectPath(projectId)}/files`, { cache: "no-store" });
 export const projectFileHref = (projectId: string, id: string): string => `${projectPath(projectId)}/files/${encodeURIComponent(id)}`;

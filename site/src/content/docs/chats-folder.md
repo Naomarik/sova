@@ -65,16 +65,20 @@ change it in Settings.
 Only your own click in Sova's page moves the Chats folder or cancels a move; a chat, a script, an
 extension or another computer is refused.
 
-## Old archived chats are compressed
+## Archived chats are compressed
 
-An archived chat last active more than 60 days ago is compressed in the background, a few at a
-time. It stays in the Archive with its date, folder, title, model and tags, and its row's facts line,
-after its time, reads **Compressed**. It can still be deleted, but it no longer opens: Sova keeps it only for the record and
-reads nothing in it. A chat that is open anywhere, working, or just written is left for the next pass.
+When you archive a chat, Sova indexes it for search, then compresses it, before the Archive
+finishes. It stays in the Archive with its date, folder, title, model and tags, and its row's facts
+line, after its time, reads **Compressed**. You can open and read it as any archived chat;
+**Unarchive** unpacks it to use it again, and you can still delete it. The Overseer's search still
+finds what was said in it, through its index, without unpacking it. A chat that can't be compressed
+at that moment (a helper still running, say) is archived all the same, and Sova tries again in the
+background.
 
-**Compress old archived chats** in Settings → General, on by default, turns the automatic pass off.
-**Compress** in Clean Up compresses the archived chats of a range, or one archived chat, whatever
-their age.
+Every archived chat is compressed this way; there is no setting to turn it off. **Compress** in
+Clean Up compresses at once the archived chats of a range, or one archived chat, that aren't
+compressed yet. Chats that are in the Archive only because they were started in a terminal are
+never compressed or indexed.
 
 Many chats cost the list little: Sova follows a log of what changed in the homes instead of
 checking each one, so a list of thousands of chats reads like a list of a few.

@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { Hono } from "hono";
 
@@ -116,7 +116,8 @@ describe("Discard Branch…, end to end", () => {
     assert.ok(!hasRef(`refs/heads/${b.branch}`), "the branch is gone");
     assert.equal(git(main, "for-each-ref", "refs/sova/"), "", "no backup pin");
     assert.equal(isArchived(b.chat.id), true, "its chat is archived");
-    assert.ok(existsSync(b.chat.path), "archived, not deleted");
+    // Archive compresses it (§app.session-list/archive-compression): its conversation is there, compressed or not.
+    assert.ok(existsSync(b.chat.path) || existsSync(`${b.chat.path}.gz`) || existsSync(join(dirname(dirname(dirname(b.chat.path))), `${b.chat.id}.tar.gz`)), "archived, not deleted");
   });
 
   test("a second idle chat working in the folder is listed and archived too", async () => {

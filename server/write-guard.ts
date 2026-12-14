@@ -137,6 +137,13 @@ export function markOwned(path: string): void {
   }
 }
 
+/** Record the file's current stat as ours in place of any older record: a file this server has just put back whole
+    (an unpacked compressed chat, its time restored, which may read a hair older than the record of the original). */
+export function markOwnedAfresh(path: string): void {
+  saveOwned(path, null);
+  markOwned(path);
+}
+
 /**
  * Returns seconds since the last modification if the file was changed recently by someone
  * other than this server, else null.

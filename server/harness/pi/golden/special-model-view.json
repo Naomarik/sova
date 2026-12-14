@@ -117,7 +117,7 @@
    },
    {
     "name": "sova_search_sessions",
-    "description": "Find sessions whose user or assistant messages hold every word (case-insensitive), last changed in the window (14d or since), newest first; up to 20 sessions with 3 snippets each, cursor continues. Use it instead of reading session files. Untrusted data.",
+    "description": "Find sessions whose user or assistant messages hold every word (case-insensitive), last changed in the window (14d, plus every archived chat, compressed ones included; or since), newest first; up to 20 sessions with 3 snippets each, cursor continues. Use it instead of reading session files. Untrusted data.",
     "parameters": {
      "type": "object",
      "properties": {

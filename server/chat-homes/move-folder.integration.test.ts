@@ -5,7 +5,7 @@
 // as a tab still open on it would) writes under the new folder, a new chat lands there, and the old folder is kept.
 // A folder set by SOVA_CHAT_HOMES is refused, with the reason.
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, utimesSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { authCookieName } from "../auth";
@@ -67,13 +67,10 @@ test("an idle open chat and a compressed chat move with the whole folder; afterw
     const from = before.path as string;
     assert.equal(before.source, "marker", "the first home wrote the marker");
     assert.ok(a.path.startsWith(`${from}/${a.id}/`), a.path);
-    assert.equal((await call("POST", "/api/sessions/archive", { path: b.path, archived: true })).status, 200);
-    // Compress leaves a file written in the last moments alone: b's last write is made a day old.
-    const dayAgo = new Date(Date.now() - 86_400_000);
-    utimesSync(b.path, dayAgo, dayAgo);
-    const compressed = await call("POST", "/api/sessions/cleanup", { mode: "paths", paths: [b.path], action: "compress" }, page);
-    assert.ok(compressed.status < 300, JSON.stringify(compressed.body));
-    assert.deepEqual(compressed.body.compressedIds, [b.id], JSON.stringify(compressed.body));
+    // Archive compresses it before it answers (§app.session-list/archive-compression).
+    const archived = await call("POST", "/api/sessions/archive", { path: b.path, archived: true });
+    assert.equal(archived.status, 200);
+    assert.equal(archived.body.notCompressed, undefined, JSON.stringify(archived.body));
     await until("b compressed", async () => existsSync(join(from, `${b.id}.tar.gz`)));
     // A is idle with its process running.
     await until("a's process", async () => chatProcessRoots(s.agentDir, s.pid).includes(from));

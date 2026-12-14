@@ -4,6 +4,7 @@ import { stateRoot } from "./state-root";
 import { readStore, writeJsonStore, type StoreParse } from "./state-file";
 import { ownStoreWrite, sessionIdsChanged } from "./list-generation";
 import { homesGeneration, splitOutSet, withHomeSet } from "./chat-homes/records";
+import { isCompressedId } from "./archive-compress/store";
 
 /** The one refusal for anything asked of an archived session (§chat.transcript/instant-open,
     "An archived chat"): a mode, sandbox or profile switch, a worker's resume, a message. */
@@ -65,7 +66,9 @@ function current(): Set<string> {
 }
 
 export function isArchived(id: string): boolean {
-  return current().has(id);
+  // A compressed chat is an archived one (§app.session-list/archive-compression), whatever its home's records say:
+  // compressing a home forgets them, its mark with them, until Unarchive unpacks it.
+  return current().has(id) || isCompressedId(id);
 }
 
 /**

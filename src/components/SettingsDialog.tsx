@@ -501,7 +501,7 @@ function ExperimentalPanel() {
  * line between it and Models, and the reason the sidebar's Recent region has no control of its own:
  * a count that could be set in two places would disagree in one of them. The Updates section at the
  * bottom is the machine's, Save-gated like every server-backed form (UpdatesSettings.tsx); above it,
- * where new chats are kept and whether old archived ones are compressed (ChatStorageSetting.tsx), the agents' CPU
+ * where new chats are kept (ChatStorageSetting.tsx), the agents' CPU
  * ceiling (AgentCpuSettings.tsx), then the machine's server and Restart Sova (ServerSettings.tsx).
  */
 function GeneralPanel() {

@@ -16,6 +16,8 @@ mkdirSync(ordinaryDir, { recursive: true });
 const orgs = await import("./orgs");
 const baton = await import("./baton");
 const { archiveSession, idOf } = await import("./sessions-index");
+// Archive compresses at the click (archive-compress/at-archive.test.ts); this file is about an archived chat that stays a plain file, so compressing is off (a test-only seam).
+(await import("./archive-compress/auto")).compressAtArchiveForTests(false);
 const { isArchived } = await import("./archived-sessions");
 const { addWebSession } = await import("./web-sessions");
 const { settled } = await import("./workspace-git");

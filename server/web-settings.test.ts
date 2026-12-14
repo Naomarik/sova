@@ -28,7 +28,7 @@ const put = (text: string) => {
 };
 const stored = () => JSON.parse(readFileSync(FILE, "utf8"));
 // "Nothing switched on" by the user: the defaults (Experimental's one switch, Antigravity, off).
-const STORAGE_ON = { chatHomes: true, autoCompress: true };
+const STORAGE_ON = { chatHomes: true };
 const NOTHING_ON = { experimental: { antigravity: false }, alignment: { review: false }, storage: STORAGE_ON };
 const REVIEW_ON = { experimental: { antigravity: false }, alignment: { review: true }, storage: STORAGE_ON };
 
@@ -218,14 +218,14 @@ test("a malformed library is never overwritten, and the seeding waits for a late
   assert.deepEqual(stored().seeded, { adversarialReview: true });
 });
 
-test("the storage switches: on unless stored false; a write takes only booleans and keeps the other", () => {
-  put(JSON.stringify({ version: 1 }));
+test("the storage switch: on unless stored false; a write takes only a boolean; an older Sova's autoCompress is ignored, never an error", () => {
+  put(JSON.stringify({ version: 1, storage: { autoCompress: false } }));
   assert.deepEqual(readWebSettings().storage, STORAGE_ON);
-  assert.deepEqual((writeWebSettings({ storage: { chatHomes: false } }) as WebSettings).storage, { chatHomes: false, autoCompress: true });
-  assert.deepEqual((writeWebSettings({ storage: { autoCompress: false } }) as WebSettings).storage, { chatHomes: false, autoCompress: false });
+  assert.deepEqual((writeWebSettings({ storage: { chatHomes: false } }) as WebSettings).storage, { chatHomes: false });
+  assert.deepEqual((writeWebSettings({ storage: { autoCompress: true } }) as WebSettings).storage, { chatHomes: false });
   assert.deepEqual(writeWebSettings({ storage: { chatHomes: "no" } }), { error: "Expected storage.chatHomes to be a boolean" });
   assert.equal("error" in writeWebSettings({ storage: [] }), true);
-  assert.deepEqual(readWebSettings().storage, { chatHomes: false, autoCompress: false });
+  assert.deepEqual(readWebSettings().storage, { chatHomes: false });
 });
 
 test("Antigravity (Google): off unless stored true; a write takes only a boolean and leaves the file's other keys as they were", () => {

@@ -3824,7 +3824,8 @@ async function tw8() {
 const JOB_KNOBS = { ...WAKE_KNOBS, SOVA_JOBS_TICK_MS: "1000" };
 const jobsRoot = () => join(agent, "sova", "background-jobs");
 const jobsOf = (path) => {
-  const id = entries(path)[0]?.id;
+  // From the file's name, never its content: an archived chat is compressed at Archive, its file gone.
+  const id = basename(path, ".jsonl").split("_").pop();
   const dir = join(jobsRoot(), encodeURIComponent(id ?? ""));
   if (!id || !existsSync(dir)) return [];
   return readdirSync(dir).filter((f) => /^j\d+\.json$/.test(f)).map((f) => readJson(join(dir, f))).sort((x, y) => Number(x.id.slice(1)) - Number(y.id.slice(1)));
@@ -4075,9 +4076,10 @@ async function tj4() {
   cc.s.close();
   const sid = entries(cc.path)[0]?.id;
   await post("/api/sessions/archive", { path: cc.path, archived: true });
-  // A chat written to in the last two minutes is skipped by delete: make it older.
+  // A chat written to in the last two minutes is skipped by delete: make it older (Archive may have compressed it, its
+  // file gone: a compressed chat's Delete waits for nothing).
   const old = new Date(Date.now() - 10 * 60_000);
-  utimesSync(cc.path, old, old);
+  if (existsSync(cc.path)) utimesSync(cc.path, old, old);
   const del = await post("/api/sessions/cleanup", { mode: "paths", paths: [cc.path], dryRun: false });
   R.check(!existsSync(cc.path), `tj4: the chat is deleted (${JSON.stringify(del).slice(0, 200)})`);
   const recDir = join(jobsRoot(), encodeURIComponent(sid ?? ""));

@@ -54,7 +54,7 @@ function filePlan(e: CompressedChat, path: string): { copy: string; make: (tmp: 
 }
 
 /** A homed chat's file `path` as the archive names it (`sessions/<file>.jsonl`), or null when it isn't the home's. */
-function memberOf(e: CompressedChat, path: string): string | null {
+export function memberOf(e: CompressedChat, path: string): string | null {
   const home = e.home ?? chatHome(e.id);
   let rel = relative(home, path);
   if (!rel || rel.startsWith("..") || isAbsolute(rel)) {

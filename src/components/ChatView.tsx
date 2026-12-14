@@ -2614,7 +2614,7 @@ export function ChatView(props: {
     setArchiving(true);
     try {
       const res = await setSessionArchived(props.path, true);
-      toast(archivedDropToast(!!res.deleted, archivedProjectOf(props.summary?.() ?? {})).text);
+      toast(archivedDropToast(!!res.deleted, archivedProjectOf(props.summary?.() ?? {}), !!res.notCompressed).text);
       props.onArchiveChanged?.(props.path, true);
       if (!scope.id) location.hash = "#/";
     } catch (err) {
@@ -2749,6 +2749,7 @@ export function ChatView(props: {
                                 type="button"
                                 class={`button button-sm${i() === 0 ? "" : " button-ghost"}`}
                                 disabled={archiving()}
+                                aria-busy={archiving() ? "true" : undefined}
                                 title={a.title}
                                 onClick={() => void archive()}
                               >

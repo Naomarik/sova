@@ -105,7 +105,7 @@ import { getGitSummary } from "./git-summary";
 import { configureCleanup, worktreesSummary } from "./worktree-cleanup";
 import { compressedGuard } from "./archive-compress/guard";
 import { isReadable, readableOrError } from "./archive-compress/read";
-import { COMPRESSED_REFUSAL, compressedAt } from "./archive-compress/store";
+import { COMPRESSED_REFUSAL, compressedAt, compressedRowAt, compressedRowOfId, compressionOf } from "./archive-compress/store";
 import { unpackChat, UnpackError } from "./archive-compress/unpack";
 import { realRetireDeps, removeFinished, restoreRetired } from "./worktree-retire";
 import { retirementViewOf } from "./worktree-retire-view";
@@ -807,6 +807,9 @@ export function buildApp(deps: AppDeps) {
     if (typeof body.archived !== "boolean") return c.json({ error: "archived must be true or false" }, 400);
     const path = resolveSessionPath(typeof body.path === "string" ? body.path : null);
     if (!path) return c.json({ error: "Invalid or missing path (must be a .jsonl under the pi sessions dir)" }, 400);
+    // A compress of it running now (the Archive click's, the background pass's) is waited for: an Unarchive meanwhile
+    // finds it compressed and unpacks it, never removes the mark from under it (§app.session-list/archive-compression).
+    await compressionOf(idOf(path));
     // Unarchive of a compressed chat unpacks it first, checked, into a normal archived chat (§app.session-list/archive-compression).
     const packed = compressedAt(path);
     if (packed) {
@@ -1043,7 +1046,10 @@ export function buildApp(deps: AppDeps) {
     if (typeof body.text !== "string") return c.json({ error: "text must be a string" }, 400);
     const path = resolveSessionPath(typeof body.path === "string" ? body.path : null);
     if (!path) return c.json({ error: "Invalid or missing path (must be a .jsonl under the pi sessions dir)" }, 400);
-    if (!existsSync(path)) return c.json({ error: "Session file not found" }, 404);
+    // A compressed chat's draft saves as an archived one's (§app.session-list/compressed-view-only): by its kept row, into
+    // the draft store only. The composer's last save as it closes comes after the Archive that compressed it.
+    const packed = !existsSync(path) && compressedRowAt(path) !== undefined;
+    if (!existsSync(path) && !packed) return c.json({ error: "Session file not found" }, 404);
     if (body.text.length > MAX_DRAFT_CHARS) return c.json({ error: "Draft too long" }, 400);
     if (body.attachments !== undefined && !Array.isArray(body.attachments)) return c.json({ error: "attachments must be an array" }, 400);
     if (body.mode !== undefined && !isDraftMode(body.mode)) return c.json({ error: 'mode must be "shell" or "private"' }, 400);
@@ -1053,7 +1059,8 @@ export function buildApp(deps: AppDeps) {
     const keep = body.mode !== undefined && notPage(c) === null;
     const text = body.mode !== undefined && !keep ? `${markerOf(body.mode)}${body.text}` : body.text;
     // Invalid entries are dropped by the store rather than failing the whole write.
-    setDraft(idOf(path), text, body.attachments, keep ? body.mode : undefined);
+    // A compressed home's images are in its compressed file: the draft keeps them as stored, unchecked till Unarchive.
+    setDraft(idOf(path), text, body.attachments, keep ? body.mode : undefined, { packed });
     return c.json({ ok: true });
   });
 
@@ -2252,8 +2259,11 @@ export function buildApp(deps: AppDeps) {
   // sova://s/<id> link resolves through when the list doesn't have it.
   async function summaryById(c: Context, id: string) {
     if (!/^[\w-]{1,100}$/.test(id)) return c.json({ error: "Invalid or missing ?id= (a session id)" }, 400);
-    const path = await pathOfId(id);
-    const summary = path ? await getSessionSummary(path) : null;
+    // A compressed chat answers the row it kept, as the list shows it (archived, started in Sova, Compressed): its
+    // home's own records went with its home (§app.session-list/archive-compression).
+    const kept = compressedRowOfId(id);
+    const path = kept ? null : await pathOfId(id);
+    const summary = kept ?? (path ? await getSessionSummary(path) : null);
     if (!summary) return c.json({ error: "No session with that id" }, 404);
     const pairs = parseLabelPairs(c.req.query("labels"));
     return c.json(pairs ? rowWithLabels(summary, pairs) : summary, 200, { "Cache-Control": "no-store" });

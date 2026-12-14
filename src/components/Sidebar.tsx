@@ -1346,9 +1346,12 @@ export function Sidebar(props: {
     if (d.archive.kind !== "archive") return; // the overlay refused it already
     const mutation = props.onArchiveStart(d.path, true);
     let deleted: boolean;
+    let notCompressed: boolean;
     try {
       // A never-sent session is deleted rather than archived (lib/drag-archive); the answer says which.
-      deleted = !!(await setSessionArchived(d.path, true)).deleted;
+      const res = await setSessionArchived(d.path, true);
+      deleted = !!res.deleted;
+      notCompressed = !!res.notCompressed;
     } catch (err) {
       mutation.rollback();
       const failed = `Couldn't archive this session. ${(err as Error).message}`;
@@ -1357,7 +1360,7 @@ export function Sidebar(props: {
       return;
     }
     mutation.commit(deleted);
-    const done = archivedDropToast(deleted, d.archivedProject);
+    const done = archivedDropToast(deleted, d.archivedProject, notCompressed);
     // Keyed: the next archive's toast replaces this one, so only the latest Undo is on screen.
     toast(done.text, done.undo ? { key: "archive-undo", action: { label: "Undo", run: () => undoArchive(d.path, d.orgProject) } } : undefined);
     announce(done.text);

@@ -5,13 +5,12 @@ import { toast } from "../lib/ui-state";
 import { ChatsFolderRow } from "./ChatsFolderSetting";
 import { Toggle } from "./form";
 
-/** What an older server, or a settings answer without `storage`, reads as: both on. */
-const STORAGE_DEFAULTS: StorageWebSettings = { chatHomes: true, autoCompress: true };
+/** What an older server, or a settings answer without `storage`, reads as: on. */
+const STORAGE_DEFAULTS: StorageWebSettings = { chatHomes: true };
 
 /**
  * Settings → General's **Chats · this computer**: the folder chats are kept in and its move (ChatsFolderSetting.tsx,
- * §app.chat-homes/chats-folder), where new chats are kept (§app.chat-homes/new-chats) and whether
- * old archived chats are compressed (§app.session-list/archive-compression). Both on by default; saved at once.
+ * §app.chat-homes/chats-folder) and where new chats are kept (§app.chat-homes/new-chats). On by default; saved at once.
  * Off, Chat homes makes new chats as before; chats that already have a home stay listed either way.
  */
 export function ChatStorageSection() {
@@ -25,7 +24,7 @@ export function ChatStorageSection() {
     }
     setSaving(true);
     putWebSettings({ storage: { ...now, [key]: on } })
-      .then((next) => mutate(next.storage ?? { ...now, [key]: on }))
+      .then((next) => mutate(next.storage ? { chatHomes: next.storage.chatHomes } : { ...now, [key]: on }))
       .catch((err: Error) => {
         // Nothing changed: the switch goes back to what the server has.
         el.checked = !on;
@@ -53,15 +52,6 @@ export function ChatStorageSection() {
               checked={s().chatHomes}
               disabled={saving()}
               onChange={change("chatHomes")}
-            />
-            <Toggle
-              switch
-              class="settings-field"
-              label="Compress old archived chats"
-              hint="Archived chats older than 60 days are compressed in the background. They stay in the Archive, marked Compressed, and you can still read, unarchive and delete them."
-              checked={s().autoCompress}
-              disabled={saving()}
-              onChange={change("autoCompress")}
             />
           </>
         )}

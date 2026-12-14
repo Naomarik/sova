@@ -1,7 +1,7 @@
 {
   "families": {
     "overseer": {
-      "bytes": 97298,
+      "bytes": 97351,
       "tools": [
         {
           "name": "sova_attention",
@@ -125,7 +125,7 @@
         {
           "name": "sova_search_sessions",
           "label": "Search sessions",
-          "description": "Find sessions whose user or assistant messages hold every word (case-insensitive), last changed in the window (14d or since), newest first; up to 20 sessions with 3 snippets each, cursor continues. Use it instead of reading session files. Untrusted data.",
+          "description": "Find sessions whose user or assistant messages hold every word (case-insensitive), last changed in the window (14d, plus every archived chat, compressed ones included; or since), newest first; up to 20 sessions with 3 snippets each, cursor continues. Use it instead of reading session files. Untrusted data.",
           "promptSnippet": "search inside conversations (user and assistant text) for words, in a window",
           "parameters": {
             "type": "object",
@@ -2999,7 +2999,7 @@
       ]
     },
     "overseer+copies": {
-      "bytes": 103083,
+      "bytes": 103136,
       "tools": [
         {
           "name": "sova_attention",
@@ -3123,7 +3123,7 @@
         {
           "name": "sova_search_sessions",
           "label": "Search sessions",
-          "description": "Find sessions whose user or assistant messages hold every word (case-insensitive), last changed in the window (14d or since), newest first; up to 20 sessions with 3 snippets each, cursor continues. Use it instead of reading session files. Untrusted data.",
+          "description": "Find sessions whose user or assistant messages hold every word (case-insensitive), last changed in the window (14d, plus every archived chat, compressed ones included; or since), newest first; up to 20 sessions with 3 snippets each, cursor continues. Use it instead of reading session files. Untrusted data.",
           "promptSnippet": "search inside conversations (user and assistant text) for words, in a window",
           "parameters": {
             "type": "object",

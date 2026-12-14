@@ -84,7 +84,9 @@ profile isn't the default, it says "New chats start from {default}. Choose the d
 Profiles." While this chat's modes, model or effort differ from what a new chat on its profile would
 start with, it says what new chats start with now ("New chats start in normal.") and offers **Update
 {name}**, which saves them into this chat's profile. Otherwise it reads "A switch here is this chat's
-own. New chats start from {default}."
+own. New chats start from {default}." In a scratch session it always reads "Scratch sessions start
+without Delegate, align and spec." and offers no Update button: a scratch session starts in normal
+with align and spec off, whatever its profile sets.
 
 The menu works from the keyboard: arrow keys move between rows, Enter or Space picks or toggles,
 Escape closes, and Tab reaches the foot's button.

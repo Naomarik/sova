@@ -51,6 +51,7 @@ import {
 import { announce } from "../lib/ui-state";
 import { ProjectSpecMetrics } from "./ProjectSpecMetrics";
 import { ProjectSpecPromise } from "./ProjectSpecPromise";
+import { Select, TextField } from "./form";
 import { ActivityTable, DecisionItem, MarkChip, PromiseLink, ResultsTable } from "./ProjectSpecParts";
 import { Banner, Icon, Placeholder } from "./ui";
 import "../spec-tab.css";
@@ -257,26 +258,15 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
                       {periodDays(v().interval)}, in {periodRule(v().interval)}
                     </p>
                   </div>
-                  {/* Labelled by `for`, not by wrapping: a label around a select takes the picked option into the control's name. */}
-                  <div class="field spec-period">
-                    <label class="field-label" for="spec-period-select">
-                      Period
-                    </label>
-                    <span class="select-wrap">
-                      <select class="select" id="spec-period-select" value={String(days())} onChange={(e) => setDays(Number(e.currentTarget.value) as SpecPeriodDays)}>
-                        <For each={SPEC_PERIOD_DAYS}>
-                          {(d) => (
-                            <option value={String(d)} selected={d === days()}>
-                              {periodLabel(d)}
-                            </option>
-                          )}
-                        </For>
-                      </select>
-                      <span class="select-caret" aria-hidden="true">
-                        <Icon name="chevron-down" small />
-                      </span>
-                    </span>
-                  </div>
+                  {/* The kit labels it by `for`, not by wrapping: a label around a select takes the picked option into the control's name. */}
+                  <Select
+                    id="spec-period-select"
+                    class="spec-period"
+                    label="Period"
+                    value={String(days())}
+                    onChange={(v) => setDays(Number(v) as SpecPeriodDays)}
+                    options={SPEC_PERIOD_DAYS.map((d) => ({ value: String(d), label: periodLabel(d) }))}
+                  />
                 </div>
                 <Show when={reading()}>
                   <p class="spec-note" role="status">
@@ -477,10 +467,7 @@ function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; /
   return (
     <>
       <div class="spec-find">
-        <label class="field">
-          <span class="field-label">Find a promise</span>
-          <input class="input" type="search" value={props.typed} autocomplete="off" spellcheck={false} onInput={(e) => props.onTyped(e.currentTarget.value)} />
-        </label>
+        <TextField type="search" label="Find a promise" value={props.typed} autocomplete="off" spellcheck={false} onInput={props.onTyped} />
         <p class="spec-note" role="status">
           {shown().length === props.rows.length ? `All ${props.rows.length.toLocaleString("en-US")} shown` : `${shown().length.toLocaleString("en-US")} of ${props.rows.length.toLocaleString("en-US")} shown`}
           {props.typed.trim() ? `, ${found().length.toLocaleString("en-US")} matching` : ""}

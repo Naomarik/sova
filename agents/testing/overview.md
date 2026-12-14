@@ -152,14 +152,16 @@ environment every runner starts in, and the hermetic dev server.
 
 ### The runner, on Bun
 
-- Name an imported suite or its entry (even both) to run it once. The plan lists the executable
-  entry; the `SOVA_OUT` report lists both paths in `ranFiles`, but the tests, failures and reuse
+- Name an imported suite or its entry (even both) to run it once. In `--plan`, each
+  `scripts/suite-entry-<name>.integration.test.ts` stands for the suite its `SUITE_ENTRIES` pair
+  names. The `SOVA_OUT` report lists both paths in `ranFiles`, but the tests, failures and reuse
   belong only to the original suite. `pnpm test` alone leaves those three suites' 13 linked tests
   unrun: no result in the Spec tab is then expected. They run in the integration tier (`test:int`,
-  `--changed` when selected, `--landing`, `--all`, or naming either path).
-- Only Bun reports individual tests, by the titles it printed. A skipped or todo test is no pass;
-  a file with a skipped test isn't remembered. A reused file reports no new test names. The Node
-  runner sends test output straight to the terminal, so it supplies no per-test results.
+  `--changed` by import closure, `--landing`, `--all`, or naming either path).
+- Only Bun reports individual tests, by the titles it printed. Skipped and todo cases never reach
+  `passedByFile`; an import-only entry adds no stricter failure rule than Bun's. A file with a
+  skipped test isn't remembered. A reused file reports no new test names. The Node runner sends
+  test output straight to the terminal, so it supplies no per-test results.
 - The summary line reads `run-tests (bun): …`. `*.browser.test.ts` files need Solid's browser build
   and run in a second pass with `--conditions=browser`; `pnpm test -- <files>` runs only those, each
   routed to its pass. On Bun it runs files longest first by the times recorded last in the worktree's

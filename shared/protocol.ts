@@ -593,7 +593,23 @@ export interface AlignQuestionInfo {
   context?: string;
   options?: { label: string; tradeoff: string }[];
   recommendation: { choice: string; why: string };
-  decision?: { text: string; by: "user" | "accepted-recommendation"; at: string };
+  spec?: string;
+  /** Before decision ids, by held the basis: user or accepted-recommendation. */
+  decision?: { id?: never; text: string; by: "user" | "accepted-recommendation"; at: string } | {
+    text: string;
+    by?: string;
+    at: string;
+    id: string;
+    ask: string;
+    chosenOption?: string;
+    basis: "stated" | "accepted-recommendation" | "automatic" | "unknown";
+    rule?: string;
+    recordedBy: string;
+    reason?: string;
+    supersedes?: string;
+    target?: string;
+  };
+  decisionHistory?: NonNullable<AlignQuestionInfo["decision"]>[];
   dropped?: { why: string; at: string };
   visual?: AlignVisualInfo;
   /** The findings (fN) the question rests on (§chat.alignment/document); absent: none linked. Each names one of the document's findings. */

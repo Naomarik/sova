@@ -161,6 +161,38 @@ describe("a rerun of named files", () => {
     writeFileSync(f, JSON.stringify({ passed: 1, failed: 0 }));
     expect(readCheckOut(f)?.ranFiles).toBeUndefined();
   });
+  test("SOVA_OUT's passedByFile is read as written, capped and lenient, and changes nothing else in the report", () => {
+    const dir = scratchRoot("mq-passed-");
+    const f = join(dir, "o.json");
+    const base = { passed: 2, failed: 0, ranFiles: ["a.test.ts"] };
+    writeFileSync(f, JSON.stringify(base));
+    const without = readCheckOut(f);
+    expect(without?.passedByFile).toBeUndefined();
+    writeFileSync(f, JSON.stringify({ ...base, passedByFile: { "a.test.ts": ["FAIL in (looks like a verdict) (x.ts:3)", "grp > ok", "grp > ok", 7, ""], "": ["x"], "b.test.ts": "not a list", "c.test.ts": [] } }));
+    const withIt = readCheckOut(f);
+    // A name is kept exactly as the runner wrote it: never read through testKey, never trimmed.
+    expect(withIt?.passedByFile).toEqual({ "a.test.ts": ["FAIL in (looks like a verdict) (x.ts:3)", "grp > ok"] });
+    expect({ ...withIt, passedByFile: undefined }).toEqual({ ...without, passedByFile: undefined });
+    expect(withIt?.passedNames).toBeUndefined();
+    writeFileSync(f, JSON.stringify({ ...base, passedByFile: ["a.test.ts"] }));
+    expect(readCheckOut(f)?.passedByFile).toBeUndefined();
+  });
+  test("SOVA_OUT's failedByFile names every failed test, past the 50 failures kept for display, and changes nothing else", () => {
+    const dir = scratchRoot("mq-failed-");
+    const f = join(dir, "o.json");
+    const failures = Array.from({ length: 60 }, (_, i) => ({ name: `case ${i + 1}`, file: "big.test.ts" }));
+    const base = { passed: 0, failed: 60, failures, failingFiles: ["big.test.ts"] };
+    writeFileSync(f, JSON.stringify(base));
+    const without = readCheckOut(f);
+    expect(without?.failures.length).toBe(50);
+    expect(without?.failedByFile).toBeUndefined();
+    writeFileSync(f, JSON.stringify({ ...base, failedByFile: { "big.test.ts": [...failures.map((x) => x.name), "case 60", 7, ""], "": ["x"], "b.test.ts": "no list" } }));
+    const withIt = readCheckOut(f);
+    expect(withIt?.failedByFile?.["big.test.ts"]?.length).toBe(60);
+    expect(withIt?.failedByFile?.["big.test.ts"]?.[59]).toBe("case 60");
+    expect(Object.keys(withIt?.failedByFile ?? {})).toEqual(["big.test.ts"]);
+    expect({ ...withIt, failedByFile: undefined }).toEqual({ ...without, failedByFile: undefined });
+  });
 });
 
 describe("reuse of passes from identical code", () => {
@@ -303,5 +335,24 @@ describe("one commit per branch (merge.squash)", () => {
     expect(squashes(on, entry({ how: "local", via: "gitlab-mr" }))).toBe(false);
     expect(squashes(on, entry({}, "rl_1"))).toBe(false);
     expect(squashes(declared, entry({}))).toBe(false);
+  });
+});
+
+describe("which landing shares the test results observed at the revision it builds on", () => {
+  test("only an ordinary landing the queue makes itself: never a dry run, a release, a host's landing or a squash", async () => {
+    const { sharesPriorResults } = await import("./run");
+    const input = (approval: Record<string, unknown>, more: Record<string, unknown> = {}) => ({ entry: { approval, ...(more.release ? { release: more.release } : {}) }, ...(more.tryOnly ? { tryOnly: true } : {}), ...(more.releaseChecks ? { releaseChecks: [] } : {}) }) as unknown as Parameters<typeof sharesPriorResults>[0];
+    expect(sharesPriorResults(input({}), false)).toBe(true);
+    expect(sharesPriorResults(input({ how: "local" }), false)).toBe(true);
+    // A dry run lands nothing; a release is no ordinary landing, by its entry or by its gating checks.
+    expect(sharesPriorResults(input({}, { tryOnly: true }), false)).toBe(false);
+    expect(sharesPriorResults(input({}, { release: "rl_1" }), false)).toBe(false);
+    expect(sharesPriorResults(input({}, { releaseChecks: true }), false)).toBe(false);
+    // The host lands a request or a pushed branch: the queue's tested commit is not what the target gets.
+    expect(sharesPriorResults(input({ how: "github-pr" }), false)).toBe(false);
+    expect(sharesPriorResults(input({ how: "push-branch" }), false)).toBe(false);
+    expect(sharesPriorResults(input({ how: "local", via: "gitlab-mr" }), false)).toBe(false);
+    // A squash makes one new commit: the tested one never becomes a target head, so it neither carries nor shares.
+    expect(sharesPriorResults(input({ how: "local" }), true)).toBe(false);
   });
 });

@@ -197,6 +197,15 @@ root, spec, request and the whole computed stream, so a spec change that alters 
 manifest, `token-malformed`, `token-mismatch-or-stale`, `token-range`, `budget-refused`) are small
 JSON within the budget. Nothing is stored.
 
+## Decision history
+
+A behavior or surface may carry `decisions`. `read --json` returns the full ordered list on the
+passage. `where --json` and `toc --json` return references only on each matching line and the
+`toc` seed: `decisions: [{id, basis, at}]`, never the statement. `at` is the recorded ISO date or
+timestamp. Missing basis reads `unknown`; records without decisions add nothing to the output.
+These are record fields, not text extracted from the passage. See [DRAFTS.md](../DRAFTS.md) for
+authoring, the full entry shape and the distinction between recording a decision and agreement.
+
 ## Optional record fields: `embeds`, `core`, `about`, `notOwned`
 
 Four optional manifest record fields, handled in their own module (`fields.mjs`). None is a kind,
@@ -544,7 +553,42 @@ working tree and not committed are no date, and a promise whose committed claim 
 official: `{by, at, commit, recordSha, wordsSha256, files: [{path, state, sha256, oid}], note}`. It prints
 `checked <at's day> by <by>` while both fingerprints still bind the record and the words read now, else
 `unchecked`; `check` counts `checks: {checked, unchecked, unbacked}`. A check can never certify itself: it lives
-outside the record and outside the record's fingerprint.
+outside the record and outside the record's fingerprint. New checks bind the entire canonical
+record except the two top-level lists `decisions` and `tests`. `bindingOf` returns `recordSha` for
+writing and `recordShas` for reading: that behavior hash and the older whole-record hash. An older
+whole-record check still binds on an exact match, lists included. Changing only the lists writes
+no check, so a check specific to the previous lists then reads `unchecked`. Draft evidence still
+binds the entire record, including both lists.
+
+**Named tests** (`named-tests.mjs`, via `checks.mjs`; §tools.spec/named-tests). A behavior or surface
+record may carry `tests: [name, …]`; absent or empty names none. Each name must be one printable
+line of 1–500 characters without surrounding whitespace. “Every reader reads the record's names
+and the check data's as one list: exact names, each once, in code-point order.” Use
+`withRecordTests(readCheckData(root).tests, records)` for that list by id. A record supplies no
+results. The check file keeps names and shared results under `tests`, which no promise id can spell:
+`{"tests": {"<id>": {"named": [name], "results": [{test, state, revision, day}]}}}`. A name is the test's identity to
+the project's own runner. A result is one observation a trusted runner handed in: `state` is `passing` or `failed`,
+`revision` a whole commit id, `day` the UTC day. One test at one revision on one day is one result, kept in one order
+(test, day, revision): recording adds and never drops, the same result is kept once, and a failure at that key
+replaces a pass, never the reverse. `testStateAt(entry, revision)` is the one
+derivation: a test is `failed` when any observation at the revision read failed, else `passing`; with observations only
+at other revisions it is `stale`, naming the newest one's revision; with none it is `missing`. A promise reads
+`none` (no tests linked), `failed`, `missing`, `partial`, `stale` or `passing`, in that order of precedence.
+`resultsBetween(entry, {from, before})` gives the observations dated in a period of UTC days. The check file holds
+what a landing has shared. Before that, the trusted runner keeps each observation at once in a **local store**, one
+JSON file the host chooses outside the shared spec (`{"format": "spec-observations-1", "observations": [...]}`;
+`keepLocalObservations(file, rows)` merges by the same key rule, `readLocalObservations(file)` reads it and says in
+`problem` when it could not). `localResultsOf(entry, observations)` gives a promise's local results: those of its named
+tests no landing has shared, each `local` with what it observed, its revision and day, never a shared or current
+result. `observationsAt(observations, revision)` picks the one revision a landing that carries it may share. The tools never run a
+test or a name, and no command records a result: `evidence --test` only names. `mergeCheckFile` writes and removes
+promise ids only, so a check never discards named tests or results; no fingerprint reads the check file, so its
+contents never make a promise `checked` or a check stale. `readCheckData` returns `{checks, tests, problems}`: a spec folder, a folder above
+it below the root, or a `checks` folder that is a symbolic link or not a folder is not read and is named in `problems`
+(`spec-not-a-directory`, `checks-not-a-directory`); inside the `checks` folder a link (`checks-link-not-read`), a
+folder or file that can't be read (`checks-unreadable`) and a `.json` file that is not a JSON object
+(`checks-not-json`; its promises still read `unchecked`) are named the same way while the rest is read, each by a
+path relative to the root and never by its contents. `readCheckFile` and `writeCheckFile` throw `checks-not-a-directory` instead.
 
 ## Evidence
 

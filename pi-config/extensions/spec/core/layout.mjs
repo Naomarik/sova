@@ -19,6 +19,13 @@ const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 const toPosix = (p) => String(p).split("\\").join("/");
 const sortKeys = (v) => Array.isArray(v) ? v.map(sortKeys) : obj(v) ? Object.fromEntries(Object.keys(v).sort().map((k) => [k, sortKeys(v[k])])) : v;
 export const canonRecord = (v) => (v === undefined ? null : JSON.stringify(sortKeys(v)));
+
+// Only a kept check excludes decision history and test names. Draft integrity, promotion and receipts bind the whole record.
+export function canonBehavior(rec) {
+  if (rec?.decisions === undefined && rec?.tests === undefined) return canonRecord(rec);
+  const { decisions, tests, ...behavior } = rec;
+  return canonRecord(behavior);
+}
 /** The records a parsed record file or manifest holds: the § keys themselves, or those under a format 1
     manifest's `claims`. Callers outside this module read records through it, never off `claims` directly. */
 export const recordsIn = (j) => (obj(j) && obj(j.claims) ? j.claims : obj(j) ? j : {});
@@ -180,7 +187,20 @@ export const split = (manifest, prevRecordFiles = []) => serialize(2, manifest, 
 export const join1 = (manifest, prevRecordFiles = []) => serialize(1, manifest, { prevRecordFiles });
 
 // ---------------------------------------------------------------- readers
-export const hasSpec = (dir, specRel = DEFAULT_SPEC) => existsSync(join(dir, specRel, ROOT_FILE));
+// Walking the children safely isn't enough: readdir follows a symlink at the walk's root.
+function directoryState(root, rel) {
+  let dir = root;
+  if (posix.isAbsolute(rel)) return "refused";
+  for (const part of rel.split("/")) {
+    if (part === "..") return "refused";
+    dir = join(dir, part);
+    const st = lstatSync(dir, { throwIfNoEntry: false });
+    if (!st) return "absent";
+    if (!st.isDirectory()) return "refused";
+  }
+  return "present";
+}
+export const hasSpec = (dir, specRel = DEFAULT_SPEC) => directoryState(dir, specRel) === "present" && !!lstatSync(join(dir, specRel, ROOT_FILE), { throwIfNoEntry: false })?.isFile();
 function parseRoot(text, specRel) {
   let m;
   try { m = JSON.parse(text); } catch (e) { return { problem: { code: "manifest-unreadable", file: `${specRel}/${ROOT_FILE}`, message: `manifest.json: ${e.message}` } }; }
@@ -198,7 +218,13 @@ export const fixFor = (root, specRel = DEFAULT_SPEC) => () => mixedFix({ root, d
 //    claimBodies?, problems}. A symlink anywhere in the claims tree is a problem, never followed.
 export function readSpecFs(root, specRel = DEFAULT_SPEC, { withProse = false, read = (rel) => readFileSync(join(root, rel), "utf8") } = {}) {
   const rootRel = `${specRel}/${ROOT_FILE}`;
-  if (!existsSync(join(root, rootRel))) return { state: "absent" };
+  const refused = (code, file) => ({ state: "present", rootText: "", layout: 1, manifest: null, meta: {}, records: {}, fileOf: null, recordFiles: [], claimFiles: [], problems: [{ code, file, message: `${file} is a symlink or not a plain ${file === rootRel ? "file" : "directory"}` }] });
+  const spec = directoryState(root, specRel);
+  if (spec === "refused") return refused("spec-not-a-directory", specRel);
+  if (spec === "absent") return { state: "absent" };
+  const st = lstatSync(join(root, rootRel), { throwIfNoEntry: false });
+  if (!st) return { state: "absent" };
+  if (!st.isFile()) return refused("manifest-not-a-file", rootRel);
   const rootText = read(rootRel);
   const p = parseRoot(rootText, specRel);
   if (p.problem) return { state: "present", rootText, layout: 1, manifest: null, meta: {}, records: {}, fileOf: null, recordFiles: [], claimFiles: [], problems: [p.problem] };
@@ -215,7 +241,9 @@ export function readSpecFs(root, specRel = DEFAULT_SPEC, { withProse = false, re
       else if (st.isFile() && n.endsWith(".md")) { claimFiles.add(rel.slice(croot.length + 1)); if (withProse) claimBodies.set(rel, read(`${specRel}/${rel}`)); }
     }
   };
-  if (existsSync(join(root, specRel, croot))) walk(croot);
+  const claims = directoryState(join(root, specRel), croot);
+  if (claims === "refused") return refused("claims-not-a-directory", `${specRel}/${croot}`);
+  if (claims === "present") walk(croot);
   const a = assemble(p.m, recordTexts, claimFiles, { fix: fixFor(root, specRel), specRel });
   return { state: "present", rootText, ...a, claimFiles: [...claimFiles].sort().map((f) => `${croot}/${f}`), ...(withProse ? { claimBodies } : {}), problems: [...problems, ...a.problems] };
 }

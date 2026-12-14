@@ -21,6 +21,7 @@ import { ActionMenu } from "./ActionMenu";
 import { createProjectCost, ProjectCostCard } from "./ProjectCostCard";
 import { createRuntimePoll, ProjectServicesTab } from "./ProjectServicesTab";
 import { SessionsTab } from "./ProjectSessionsTab";
+import { ProjectSpecTab } from "./ProjectSpecTab";
 import { landedCopies } from "../lib/free-slots";
 import { MergeQueueTab } from "./MergeQueueTab";
 import { createReleasesPoll, ReleasesTab } from "./ReleasesTab";
@@ -90,7 +91,7 @@ export interface ProjectOrgPart {
 /**
  * One project (`#/projects/<pid>[/<tab>]`, §app.organizations/project-page): a head with its overseer's state word and
  * Open Overseer, then its tabs. Sessions is its coding sessions, what needs the operator first; Backlog its to-dos,
- * ideas and the overseer's activity; Running Copies its copies on this host, one per branch, and their previews;
+ * ideas and the overseer's activity; Spec its promises, decisions, named tests and local activity; Running Copies its copies on this host, one per branch, and their previews;
  * Deploy its deploy targets; Cost what its sessions cost; Settings its overseer's settings (§app/project-overseer) and
  * archiving. While an organization places it, the route adds that org's part (`org`): Requirements and the rest.
  */
@@ -103,6 +104,8 @@ export function ProjectPage(props: {
   queueTab?: QueueTab;
   /** The queue screen (§app.merge-queue/explainer), on the Merge Queue or the Releases tab. */
   pipeline?: PipelineAt;
+  /** On the Spec tab: the promise the address has open. */
+  promise?: string;
   titleRef?(el: HTMLHeadingElement): void;
   onProject(p: ProjectSummary): void;
   refetchProject(): void;
@@ -394,6 +397,10 @@ export function ProjectPage(props: {
             <Show when={!org}>
               <ProjectFilesCard projectId={projectId} placed={false} tick={costTick} />
             </Show>
+          </Match>
+          <Match when={tab() === "spec"}>
+            {/* Every project's, placed or not: its own promises, decisions, named tests and local activity. It reads no organization. */}
+            <ProjectSpecTab projectId={projectId} name={project().name} promise={props.promise} refreshed={costTick} />
           </Match>
           <Match when={tab() === "requirements" && org}>{(o) => o().requirements()}</Match>
           <Match when={tab() === "running-copies"}>

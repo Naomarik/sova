@@ -3,6 +3,7 @@ import type { HBlock, HEntry } from "../shared/harness";
 import type { SessionAlign, SessionAlignOpen } from "../shared/protocol";
 import {
   alignResultOf,
+  basisOfDecision,
   docLine,
   foldAlignments,
   openDocsOf,
@@ -99,7 +100,7 @@ function alignmentBlock(doc: AlignDocument, now: number): string[] {
     out.push(`    Recommendation: ${flat(recommendedText(q))} — ${flat(q.recommendation.why)}`);
     if (q.decision) {
       const at = Date.parse(q.decision.at);
-      const who = q.decision.by === "user" ? "the user" : "the recommendation accepted";
+      const who = { stated: "the user", "accepted-recommendation": "the recommendation accepted", automatic: "automatic", unknown: "unknown" }[basisOfDecision(q.decision)];
       out.push(`    Decision (${who}${Number.isFinite(at) ? `, ${ago(at, now)}` : ""}): ${flat(q.decision.text)}`);
     }
   }

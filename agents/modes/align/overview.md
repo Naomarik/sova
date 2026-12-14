@@ -28,6 +28,12 @@ request chat (§app.project-assistant/feature-chats) gets a Sova-served `align` 
 on `applyAlignCall` with no `technical`, `import`, `status` or `exempt`; its results' documents become the owner
 page's plan card (`server/baton-view.ts` `planOf`). A change to `applyAlignCall`'s op table or the details shape
 reaches both.
+- **Decisions**: `basisOfDecision` reads the recorded basis, with `by` a basis marker only on a pre-id
+  decision. The card mirrors the rule. A new decision has a project-safe statement, never a user quote;
+  `decide` without a basis records `unknown`. Reopen and drop retire it into the question's
+  `decisionHistory`, oldest first. Never rewrite an earlier ask, chosen option or target on edit, or
+  invent an id for a legacy decision. Only an explicit go-ahead with spec on offers the decision JSON
+  for a draft; the agent exports it only if the project has a spec. Align never writes a spec.
 - **An option's `tradeoff` is its consequence line**: one plain line on what happens if the user picks it. Sova
   sends it, with the ask and the recommendation, to the alignment card's triage (`server/align-triage.ts`,
   §app.decisions/align-triage: a stakes chip per open question, one decision per card version). Renaming the field

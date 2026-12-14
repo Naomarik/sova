@@ -255,7 +255,7 @@ test("composePrompt joins the delegate block and minor blocks", () => {
 	assert.match(align, /record every alignment with the `align` tool/);
 	assert.match(align, /Never write an alignment as reply text/);
 	assert.match(align, /\(or import, for a planning worker's file\)/);
-	assert.match(align, /decide \(in their words\), accept only the questions they told you to take your recommendation on/);
+	assert.match(align, /decide \(basis "stated", a project-safe statement, not a quote\), accept only the questions they told you to take your recommendation on/);
 	assert.match(align, /leave the rest open/);
 	assert.match(align, /An answer to only some questions is not a go-ahead/);
 	assert.match(align, /set status implementing before you build/);
@@ -556,7 +556,7 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	const words = short.split(/\s+/).length;
 	assert.ok(words <= 320, `short enough to ride every turn: growing it is a deliberate change (${words} words)`);
 	const procedureWords = writing.split(/\s+/).length;
-	assert.ok(procedureWords <= 1085, `the writing procedure, handed over once: growing it is a deliberate change (${procedureWords} words)`);
+	assert.ok(procedureWords <= 1114, `the writing procedure, handed over once: growing it is a deliberate change (${procedureWords} words)`);
 	// A decision rewrites the promise it changes where it lives (§tools.spec/rewrite-in-place); with the kept check
 	// keeping what a landing verified, the procedure no longer has the chat label a record's evidence by hand
 	// (§tools.spec/kept-check).

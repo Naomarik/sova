@@ -49,6 +49,7 @@ import { countsAsRunning, limitInForce, runningCopies } from "./copy-limit";
 import type { PortOwner } from "../port-owner";
 import { startStaticServe, staticServes, StaticServeError, stopStaticServe } from "../preview-serve";
 import { projectOf } from "../project-root";
+import { observed, readRunFacts } from "../spec-observations";
 import { copyContentsArgv } from "./copy-tree";
 import { adoptedLogs, adoptedPids, adoptedStatus, DriverError, giveUpDetail, ownMemoryOf, RESTART_BURST, type AdoptedStatus, type Driver, type OnceSpec, type UnitSpec, type UnitStatus } from "./drivers";
 import { assess, forgetLimit, freshRecord, LIMIT_BUSY_TICK_MS, LIMIT_TICK_MS, limitUnits, readLimit, restartingOf, sameCount, watchBusy, writeLimit } from "./restart-limit";
@@ -1709,7 +1710,10 @@ export class ProjectEngine {
     const vars = this.vars(def, scope);
     const env = { ...this.env(def, scope, { verb: "test", step: "test", out: outFile }), SOVA_TEST_SELECT: JSON.stringify(select) };
     const t0 = Date.now();
-    const r = await this.driver.runOnce({ unit, argv: [...t.run.map((a) => render(a, vars)), ...select], cwd: scope.checkout, env, timeoutSec: t.timeout, ...(run.signal ? { signal: run.signal } : {}) });
+    // The project's own test run is a trusted runner of its named tests: what it observed is kept at once, at the
+    // checkout's revision, and only when no tracked file is modified there (spec-observations.ts).
+    const seen = { projectId: await this.projectIdOf(rec.project).catch(() => null), checkout: scope.checkout, factsOf: (x: { code: number | null; timedOut?: boolean; aborted?: boolean }) => ({ report: readRunFacts(outFile), exit: x.timedOut || x.aborted ? null : x.code }) };
+    const r = await observed(seen, () => this.driver.runOnce({ unit, argv: [...t.run.map((a) => render(a, vars)), ...select], cwd: scope.checkout, env, timeoutSec: t.timeout, ...(run.signal ? { signal: run.signal } : {}) }));
     const counts = readTestOut(outFile);
     const exit = r.code;
     const pass = !r.timedOut && !r.aborted && exit === 0 && (counts?.failed ?? 0) === 0 && (counts?.errors ?? 0) === 0;

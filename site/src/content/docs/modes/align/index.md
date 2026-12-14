@@ -95,8 +95,14 @@ Answer in the composer, in your own words. Short forms work:
 - A **go-ahead** with questions still open takes the recommendations for them first. An answer to
   only some questions is not a go-ahead.
 
-The agent records what you answered as your decision, and a recommendation you told it to take as
-"accepted recommendation". Questions you didn't answer stay open.
+The agent records what you decided, not a quote of your message. The card says “you” for your
+own answer, “accepted recommendation” when you took the recommendation, “automatic” for a
+recorded rule, or “unknown” when the basis wasn't recorded. Questions you didn't answer stay open.
+If you change your mind, the agent reopens the question and keeps the earlier answer in its history.
+
+With [Spec](../spec/) on, the agent can record your decision in a draft alongside the promise it
+changes. It reports decisions it can't link instead of guessing. Without a spec, the decisions
+stay in the chat.
 
 ## The card
 

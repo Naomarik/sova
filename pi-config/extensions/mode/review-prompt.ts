@@ -6,7 +6,7 @@
  *
  * Builtins-free and pi-free: imports only align.ts's types and helpers, and routing.ts's turned-off wording.
  */
-import { optionLetter, questionState, recommendedOption, reviewPhaseName, workerLine, type AlignDocument, type AlignReviewerSlot, type AlignReviewPhase, type AlignWorker } from "./align.ts";
+import { basisOfDecision, optionLetter, questionState, recommendedOption, reviewPhaseName, workerLine, type AlignDocument, type AlignReviewerSlot, type AlignReviewPhase, type AlignWorker } from "./align.ts";
 import { TURNED_OFF } from "./routing.ts";
 
 /** The reviewer's tools: read and search only, enforced by the spawn's `tools` allowlist. */
@@ -54,7 +54,7 @@ export function alignmentBrief(doc: AlignDocument): string {
 		out.push("Decisions:");
 		for (const q of decided) {
 			const rec = recommendedOption(q);
-			const picked = q.decision!.by === "accepted-recommendation" && rec !== undefined ? `${optionLetter(rec)} — ${q.options![rec]!.label}` : q.decision!.text;
+			const picked = basisOfDecision(q.decision!) === "accepted-recommendation" && rec !== undefined ? `${optionLetter(rec)} — ${q.options![rec]!.label}` : q.decision!.text;
 			out.push(`- ${q.id} ${q.topic}: ${picked}`);
 		}
 	}

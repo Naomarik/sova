@@ -745,7 +745,7 @@ describe("sova_alignment and the transcript's ALIGN rows (§app.overseer/alignme
       ],
     }),
     ...call({ ops: [{ op: "create", title: "Pane", summary: "Show workers.", questions: [{ topic: "Cap", ask: "How many?", recommendation: { choice: "8", why: "fits" } }] }] }),
-    ...call({ doc: "al_1", ops: [{ op: "decide", q: "q1", decision: "CSV, for the spreadsheet" }, { op: "drop_question", q: "q3", reason: "the title is always used" }] }),
+    ...call({ doc: "al_1", ops: [{ op: "decide", q: "q1", decision: "CSV, for the spreadsheet", basis: "stated" }, { op: "drop_question", q: "q3", reason: "the title is always used" }] }),
     ...call({ doc: "al_2", ops: [{ op: "accept_all" }, { op: "status", to: "done" }] }),
     ...call({ ops: [{ op: "exempt", reason: "a question, no change" }] }),
   ];

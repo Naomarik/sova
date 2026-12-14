@@ -1412,6 +1412,62 @@ hashes are not on master; they are listed only to map old references.
 | c8b27686 | 85f4e788 | R1 and the seam fix |
 | 30175581 | 3239c26a | harness update |
 
+### 2026-12-14
+
+- **Keep a decision on the promise it shaped** (Goal 1).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: `decision` records history directly or from the exact question target. `read` projects
+    the list; `where` and `toc` give only id, basis and date. A decision change still invalidates
+    draft evidence but never invalidates or replaces a kept check. `evidence --test` adds names,
+    not results. The writing procedure distinguishes projects without specs and describes the step.
+  - §: +`§tools.spec/decision-entries`, `§tools.spec/align-agree`, `§tools.spec/kept-check`,
+    +`§tools.spec/named-tests`.
+- **Named tests and what a runner observed, beside the check** (Goal 4).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: a check file may keep, under the reserved key `tests`, the tests each promise names and
+    every result a trusted runner handed in for them: `{test, state, revision, day}`, an observation
+    kept for good (a later run never replaces an earlier one; one test at one revision on one day is
+    one result, and a failure there beats a pass in any order). The check file holds what a landing
+    shared; the runner's local store (`keepLocalObservations`, `readLocalObservations`, a file the
+    host chooses) holds each observation at once, and `localResultsOf` reads a promise's unshared
+    ones as `local`, never as shared or current.
+    `core/named-tests.mjs` (no imports) holds the one derivation, `testStateAt(entry, revision)`:
+    passing, failed, stale (naming the revision it ran at), missing, partial or no tests linked; any
+    failure at the revision read wins, in any order, and a missing or stale result never reads
+    passing. `checks.mjs` reads and writes them (`readCheckData`, `nameTestsInCheckFile`,
+    `recordResultsInCheckFile`, `resultsBetween`); `mergeCheckFile` writes only promise ids, so a new
+    check never discards them. They are evidence, not a check: no fingerprint reads them.
+    `bindingOf` fingerprints a record's behavior (`canonBehavior`), which is the whole record's text
+    when it carries no `decisions`, so every check kept before this still binds.
+    A spec or `checks` folder reached through a symbolic link is not read and is reported
+    (`spec-not-a-directory`, `checks-not-a-directory`); a check file is never written through one.
+    Inside `checks`, a link, an unreadable folder or file and a `.json` file that is not a JSON object
+    are reported too (`checks-link-not-read`, `checks-unreadable`, `checks-not-json`) and the rest is read, so a tree that was not read never reads as "no checks".
+    Nothing in the tools runs a test or records a result by itself: no command writes one yet.
+  - §: +`§tools.spec/named-tests`, `§tools.spec/kept-check`.
+  - Numbers: none measured; `tests/named-tests.test.mjs` and `tests/check-fingerprint.test.mjs` hold the rules.
+
+- **Share earlier observations at the next eligible landing** (Goal 4).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: `land --share-results FILE --prior SHA` accepts the trusted runner's observations
+    at the carried target head, not the new tip. Exact names include those added in this landing. A results-only
+    landing returns just the affected check files, without changing a check, record or passage.
+  - §: `§tools.spec/named-tests`, `§tools.spec/land`.
+
+- **Keep each decision's supplied reason intact** (Goal 1).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: promotion and landing reject a changed, removed or backfilled reason under an
+    existing id. A superseding entry can record a new reason without replacing the kept check.
+  - §: `§tools.spec/decision-entries`.
+
+- **Keep named tests through a landing by an older tool** (Goal 4).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: a behavior or surface may carry `tests`. Readers and observation matching combine
+    those names with the check file's names. A landing writing a check adds the names to the file.
+    New checks exclude both `tests` and `decisions`; older whole-record checks require an exact
+    match. Editing only the lists writes no check. Draft notes still cover both lists.
+  - §: `§tools.spec/named-tests`, `§tools.spec/kept-check`.
+
 ## UPGRADING another project
 
 The tools are Node standard library only. Nothing is installed.
@@ -1650,3 +1706,12 @@ The tools are Node standard library only. Nothing is installed.
     `paths`: commit them with the spec. Your first `check` shows most promises out of date, because none was dated
     before; nothing is refused for it. A project that points at `WRITING.md` picks up one rule (a decision rewrites
     the promise it changes where it lives) and loses the hand-relabelling sentence about `evidence`.
+23. **Decisions and test names** (branch `feat/alignment-spec-pilot`). Copy all of `core/*.mjs`
+    together (including `named-tests.mjs`) and `WRITING.md`. No data migration: readers add
+    `decisions` only for records that have them. Whole-record checks still bind on an exact
+    match. Readers use `withRecordTests` to include names on records even before a new writer
+    has added them to check data. A check file may now hold a
+    `tests` key beside its promise ids (names and observed results); an older reader ignores it and an
+    older writer keeps it. A script of yours that calls `readCheckFile` or `writeCheckFile` must
+    expect a thrown error with code `checks-not-a-directory` where the path runs through a symbolic
+    link, and one that reads checks should read `readCheckData(...).problems` too.

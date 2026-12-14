@@ -18,6 +18,8 @@ import { RegistryError, reservedRootProblem } from "./registry";
 import { readGlance } from "./glance";
 import { registerIconRoutes } from "./icon-routes";
 import { registerRuntimeRoutes } from "./runtime-routes";
+import { readSpecDetail, readSpecView, specInterval } from "./spec";
+import { readRuleUpdates } from "./spec-updates";
 import { editProject, listProjects, readProject, registerProjectIn, setProjectArchived, type OperatorBy } from "./spaces";
 import { readJsonObject } from "../json-body";
 
@@ -113,6 +115,22 @@ export function registerProjectRoutes(app: Hono<any>): void {
   );
 
   app.get("/api/projects/:pid", handle((c) => c.json(readProject(pidOf(c)), 200, NO_STORE)));
+  app.get("/api/projects/:pid/spec", handle(async (c) => {
+    const project = readProject(pidOf(c), { icons: false });
+    const { since, until } = c.req.query();
+    return c.json(await readSpecView(project, specInterval(since, until), localRequest(c)), 200, NO_STORE);
+  }));
+  app.get("/api/projects/:pid/spec/updates", handle(async (c) => {
+    const { root } = readProject(pidOf(c), { icons: false });
+    const { since, until } = c.req.query();
+    return c.json(await readRuleUpdates(root, specInterval(since, until), localRequest(c)), 200, NO_STORE);
+  }));
+  app.get("/api/projects/:pid/spec/promise", handle(async (c) => {
+    const { root } = readProject(pidOf(c), { icons: false });
+    const { id, since, until } = c.req.query();
+    if (!id) throw new OrgError("Choose a promise to read.");
+    return c.json(await readSpecDetail(root, id, specInterval(since, until), localRequest(c) ? pidOf(c) : undefined), 200, NO_STORE);
+  }));
 
   // The project's Claude login (§app.claude-logins/project-login): kept on this host, new chats only.
   app.get("/api/projects/:pid/claude-login", handle((c) => c.json({ ...projectLoginView(pidOf(c)), options: loginOptions() }, 200, NO_STORE)));

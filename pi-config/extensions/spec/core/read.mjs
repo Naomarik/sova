@@ -2,7 +2,7 @@
 import { pullArgs, openGraph, titleOf, childrenInOrder, sizeOf, namedIn, kb, fingerprintOf, tokenFor, decodeToken,
   boundedRefusal, emit, sizeIn, agreedOf, agreedText, notOwnedOf, notOwnedText } from "./toc.mjs";
 import { marksOf, marksText } from "./checks.mjs";
-import { embedsOf, aboutNotes, frameOf, frameSummary, frameLine } from "./fields.mjs";
+import { decisionsOf, recentDecisions, embedsOf, aboutNotes, frameOf, frameSummary, frameLine } from "./fields.mjs";
 import { splitOf } from "./parts.mjs";
 
 const READ_NOTICE = "One passage, exact scope text; nothing it requires, contains or mentions is delivered. The footer names those links. Finish fragments at end == total.";
@@ -28,7 +28,7 @@ const labelsOf = (rec) => {
 // still reaches them, a candidate part marked as one.
 function passage(ctx, id, embeddedIn, codeState, reading) {
   const d = ctx.decls.get(id), rec = ctx.claims.get(id), parts = splitOf(ctx).down.get(id);
-  return { id, kind: rec.kind, ...labelsOf(rec), ...agreedOf(rec), marks: marksOf(ctx, id, reading), ...codeOf(ctx, rec, codeState), ...notOwnedOf(ctx, id), title: titleOf(d), file: d.file, lines: d.lines,
+  return { id, kind: rec.kind, ...labelsOf(rec), ...agreedOf(rec), ...recentDecisions(decisionsOf(rec).decisions, 4096), marks: marksOf(ctx, id, reading), ...codeOf(ctx, rec, codeState), ...notOwnedOf(ctx, id), title: titleOf(d), file: d.file, lines: d.lines,
     ...(embeddedIn ? { embeddedIn } : {}), ...(parts ? { parts: parts.map((p) => ({ id: p, title: titleOf(ctx.decls.get(p)), ...labelsOf(ctx.claims.get(p)) })) } : {}), text: d.text };
 }
 
@@ -123,11 +123,23 @@ export function readMain(argv, core) {
   while (index < records.length) {
     const r = records[index], bytes = Buffer.from(r.text), total = bytes.length;
     const item = (end) => {
-      const { text, ...meta } = r;
+      const { text, decisions, decisionsOmitted, ...meta } = r;
+      if (!offset && decisions) {
+        meta.decisions = decisions;
+        if (decisionsOmitted) meta.decisionsOmitted = decisionsOmitted;
+      }
       return { index, ...meta, text: bytes.subarray(offset, end).toString("utf8"), fragment: { start: offset, end, total, complete: offset === 0 && end === total } };
     };
     const fits = (it, end) => size(envelope([...items, it], end === total ? index + 1 : index, end === total ? 0 : end)) <= budget;
-    if (fits(item(total), total)) { items.push(item(total)); index++; offset = 0; continue; }
+    const full = item(total);
+    if (fits(full, total)) { items.push(full); index++; offset = 0; continue; }
+    // A long history cannot force fragmentation of a passage that would otherwise fit.
+    if (full.decisions && !items.length) {
+      const all = decisionsOf(ctx.claims.get(r.id)).decisions;
+      Object.assign(full, recentDecisions(all, 0));
+      if (fits(full, total)) { items.push(full); index++; offset = 0; continue; }
+      Object.assign(r, recentDecisions(all, Math.floor(budget / 4)));
+    }
     let low = offset + 1, high = total - 1, best = offset;
     while (low <= high) {
       const mid = Math.floor((low + high) / 2), end = floorBoundary(bytes, mid);

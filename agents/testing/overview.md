@@ -52,8 +52,14 @@ environment every runner starts in, and the hermetic dev server.
 - A test sets its agent dir before any product module loads: import `server/testing/scratch-agent-dir.ts`
   first (or set `PI_CODING_AGENT_DIR` before dynamic imports), and build fixture paths from that dir,
   never from an imported constant such as `SESSIONS_DIR`.
-- pi-config's own extension tests (self-contained, outside the runner's GLOBS) are an exception:
-  run each with the command its guide names, nothing shorter.
+- For a pi-config extension's own standalone suite, use the command its guide names, nothing shorter.
+  A test a promise names also runs through Sova's runner. Put an in-process file directly in GLOBS
+  (`mode/align-settings.test.ts`, `spec/tests/named-tests.test.mjs` under `pi-config/extensions/`).
+  A suite that starts programs keeps its original file outside GLOBS: give it a
+  `scripts/suite-entry-<name>.integration.test.ts` containing only one static import of that suite,
+  and pair the two paths in `scripts/test-report.mjs` (`SUITE_ENTRIES`). No aggregate test.
+  This is how `mode/align.test.ts`, `spec/tests/check-fingerprint.test.mjs` and
+  `spec/tests/decision-entries.test.mjs` run. `scripts/suite-entries.test.ts` checks the pairs.
 - So are a user-started playbook's own tests, `playbooks/<id>/tests/*.test.mjs` (plain `node:test`,
   needing nothing from Sova, each file safe on its own through `tests/scratch.mjs`): run them as
   `node --test playbooks/<id>/tests/*.test.mjs`, never another path. The runner's GLOBS never match
@@ -95,7 +101,7 @@ environment every runner starts in, and the hermetic dev server.
 
 ### Two tiers, by file name (§app.server-runtime/test-tiers)
 
-- `pnpm test`, the **unit tier**: every `*.test.ts` the runner's GLOBS match except
+- `pnpm test`, the **unit tier**: every test file the runner's GLOBS match except
   `*.integration.test.ts`. In-process only: git is fine (Sova's org store is a repository), but no
   other program, no socket (TCP or unix), no http(s) fetch, no import of `server/index.ts`. Run it
   constantly while working; it must stay fast and never depend on wall-clock speed.
@@ -146,6 +152,16 @@ environment every runner starts in, and the hermetic dev server.
 
 ### The runner, on Bun
 
+- Name an imported suite or its entry (even both) to run it once. In `--plan`, each
+  `scripts/suite-entry-<name>.integration.test.ts` stands for the suite its `SUITE_ENTRIES` pair
+  names. The `SOVA_OUT` report lists both paths in `ranFiles`, but the tests, failures and reuse
+  belong only to the original suite. `pnpm test` alone leaves those three suites' 13 linked tests
+  unrun: no result in the Spec tab is then expected. They run in the integration tier (`test:int`,
+  `--changed` by import closure, `--landing`, `--all`, or naming either path).
+- Only Bun reports individual tests, by the titles it printed. Skipped and todo cases never reach
+  `passedByFile`; an import-only entry adds no stricter failure rule than Bun's. A file with a
+  skipped test isn't remembered. A reused file reports no new test names. The Node runner sends
+  test output straight to the terminal, so it supplies no per-test results.
 - The summary line reads `run-tests (bun): …`. `*.browser.test.ts` files need Solid's browser build
   and run in a second pass with `--conditions=browser`; `pnpm test -- <files>` runs only those, each
   routed to its pass. On Bun it runs files longest first by the times recorded last in the worktree's

@@ -19,7 +19,8 @@ refused. Your click makes a one-time ticket for this chat and that device alone.
 still needs to grant this one sessions.
 
 It is refused, with the reason, for a chat whose branch is in the merge queue, a chat from before
-chat homes, a compressed chat, a chat already being transported or already moved, special chats
+chat homes, a compressed chat, a chat already being transported or already moved, a scratch session
+(which stays on this computer; Transport… isn't offered on one), special chats
 (the Overseer, a project overseer, an organization session, a helper's own chat, a chat open in a
 terminal or running its tools on a remote target), and a device that is offline, needs an update or
 doesn't grant this one sessions.

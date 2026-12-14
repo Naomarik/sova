@@ -519,7 +519,7 @@ function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; /
                     </td>
                     <td data-label="Named tests">
                       <Show when={props.checksRead} fallback={<span class="spec-cell-note">{CHECKS_NOT_READ}</span>}>
-                        <Show when={p.testState !== "none-linked"} fallback={<span class="spec-cell-note">{testMark(p.testState).word}</span>}>
+                        <Show when={p.testState !== "none-linked" && p.testState !== "not-read"} fallback={<span class="spec-cell-note">{testMark(p.testState).word}</span>}>
                           <MarkChip mark={testMark(p.testState)} />
                         </Show>
                       </Show>

@@ -16,6 +16,7 @@ import {
   labelsLine,
   LOCAL_NOTE,
   localLine,
+  noResultsLine,
   OUTSIDE_PERIOD,
   ownWords,
   periodDays,
@@ -279,7 +280,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
                     <span class="spec-mono">{t.name}</span>
                     <MarkChip mark={testMark(t.state)} />
                   </div>
-                  <Show when={t.results.length} fallback={<p class="orgs-empty">No shared result is recorded for this test.</p>}>
+                  <Show when={t.results.length} fallback={<p class="orgs-empty">{noResultsLine(t.state)}</p>}>
                     <ResultsTable rows={t.results.map((result) => ({ result, test: t }))} revisionRead={props.view.revisionRead} caption={`Shared results of ${t.name}`} />
                   </Show>
                   {/* Observations made on this computer: apart from the shared results, never a chip and never counted. */}

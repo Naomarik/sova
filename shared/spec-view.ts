@@ -22,7 +22,8 @@ export type SpecCount = {
   | { rows: null; denominator: null; why: string }
 );
 
-export type SpecPromiseTestState = "passing" | "failed" | "local" | "stale" | "missing" | "partial" | "none-linked";
+/** "not-read": the promise's own check file wasn't read, so which results its tests have is unknown: never "missing" or "none-linked". */
+export type SpecPromiseTestState = "passing" | "failed" | "local" | "stale" | "missing" | "partial" | "none-linked" | "not-read";
 
 export interface SpecPromise {
   id: string;
@@ -83,8 +84,9 @@ export interface SpecTest {
   id: string;
   promise: string;
   name: string;
-  state: "passing" | "failed" | "local" | "stale" | "missing";
-  /** All observations, newest day first; empty when missing. */
+  /** "not-read": named by the promise's record while its check file wasn't read; its results are unknown, not missing. */
+  state: "passing" | "failed" | "local" | "stale" | "missing" | "not-read";
+  /** All observations, newest day first; empty when missing or not read. */
   results: SpecResult[];
   /** Only on the owning host. Never counted in results or used to derive the test's state. */
   local?: SpecLocalResult[];

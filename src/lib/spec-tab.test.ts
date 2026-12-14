@@ -35,6 +35,7 @@ import {
   indexView,
   labelsLine,
   localLine,
+  noResultsLine,
   landingLine,
   metricOf,
   metricRows,
@@ -228,7 +229,7 @@ test("a decision is its promise's only by the link the read gives: one on no pro
 
 test("every state has its own words: no two test states, activity readings, unlinked reasons or unread reasons read alike", () => {
   const distinct = (words: string[], what: string) => assert.equal(new Set(words).size, words.length, `${what}: ${words.join(" | ")}`);
-  const states = ["passing", "failed", "local", "stale", "partial", "missing", "none-linked"] as const;
+  const states = ["passing", "failed", "local", "stale", "partial", "missing", "none-linked", "not-read"] as const;
   distinct(states.map((s) => testMark(s).word), "test words");
   distinct(states.map(testLine), "test lines");
   // Only a pass at the revision read is drawn as a pass.
@@ -519,4 +520,36 @@ test("an answer is made whole at the boundary: a host on older code lacks parts,
   assert.deepEqual(first.read === "ok" && first.buckets[0]?.rows, ["s1"]);
   assert.equal(completeMetric({ id: "rule-updates", label: "Rule updates", read: "not-read", why: "Not here." })?.read, "not-read");
   assert.equal(completeMetric("x"), null);
+});
+
+test("a promise whose own check file wasn't read says Not read for its tests: never No result, No test linked or a pass", () => {
+  // The same words as a read with no checks at all, so an unread test state reads one way wherever it is drawn.
+  assert.deepEqual(testMark("not-read"), { word: CHECKS_NOT_READ, tone: undefined });
+  assert.notEqual(testMark("not-read").word, testMark("missing").word);
+  assert.notEqual(testMark("not-read").word, testMark("none-linked").word);
+  assert.match(testLine("not-read"), /weren't read/);
+  assert.match(testLine("not-read"), /unknown/);
+  assert.doesNotMatch(testLine("not-read"), /no result|none has a result|no test|pass/i);
+  // One of its tests: its results weren't read, which is not the same as none being recorded.
+  assert.match(noResultsLine("not-read"), /weren't read/);
+  assert.match(noResultsLine("missing"), /No shared result/);
+  assert.notEqual(noResultsLine("not-read"), noResultsLine("missing"));
+});
+
+test("a promise's tests are the read's rows, each once: a name its record and its check file both give is one row", () => {
+  const kept = result("r1");
+  const tests: SpecTest[] = [
+    named("both", "p/one", [kept]),
+    named("record-only", "p/one", [], "missing"),
+    named("unread", "p/two", [], "not-read"),
+  ];
+  const page = view({ promises: [promise("p/one", { testState: "partial" }), promise("p/two", { testState: "not-read" })], tests, checks: { read: "partial", problems: [{ code: "checks-not-json", message: "A check file doesn't contain a JSON object." }] } });
+  const index = indexView(page);
+  assert.deepEqual(index.testsOf("p/one").map((t) => [t.name, t.state, t.results.length]), [["both.test.ts", "passing", 1], ["record-only.test.ts", "missing", 0]]);
+  assert.deepEqual(index.testsOf("p/two").map((t) => [t.name, t.state, t.results]), [["unread.test.ts", "not-read", []]]);
+  // The host's answer made whole keeps the state and the rows as sent: nothing is added, merged or renamed.
+  const whole = completeView(JSON.parse(JSON.stringify(page)), interval);
+  assert.deepEqual(whole.tests.map((t) => [t.promise, t.name, t.state]), tests.map((t) => [t.promise, t.name, t.state]));
+  assert.deepEqual(whole.promises.map((p) => p.testState), ["partial", "not-read"]);
+  assert.ok(checksRead(whole.checks), "a partial read with one unread promise is still a read");
 });

@@ -203,6 +203,8 @@ const TEST_MARK: Record<SpecPromise["testState"], Mark> = {
   partial: { word: "Partial", tone: "warn" },
   missing: { word: "No result", tone: undefined },
   "none-linked": { word: "No test linked", tone: undefined },
+  // Its own check file wasn't read: the same words as a read with no checks at all, never "No result".
+  "not-read": { word: CHECKS_NOT_READ, tone: undefined },
 };
 export const testMark = (state: SpecPromise["testState"]): Mark => TEST_MARK[state];
 
@@ -214,8 +216,11 @@ const TEST_LINE: Record<SpecPromise["testState"], string> = {
   partial: "Some named tests have a result and some don't.",
   missing: "Tests are named for it, and none has a result.",
   "none-linked": "No test is named for this promise.",
+  "not-read": "Its checks weren't read, so whether its tests ran is unknown.",
 };
 export const testLine = (state: SpecPromise["testState"]): string => TEST_LINE[state];
+/** What stands where one named test's shared results would. */
+export const noResultsLine = (state: SpecTest["state"]): string => (state === "not-read" ? "Its results weren't read." : "No shared result is recorded for this test.");
 
 /** What stands apart from the shared results: observations made on this computer, which count toward no state and no figure. */
 export const LOCAL_NOTE = "Seen on this computer only. They aren't shared results, and they count toward no state or figure here.";

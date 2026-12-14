@@ -14,7 +14,8 @@
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { keepLocalObservations, namedTestList, observationsAt, readCheckData, readLocalObservations, type LocalStoreProblem, type TestResult } from "../pi-config/extensions/spec/core/checks.mjs";
+import { keepLocalObservations, namedTestList, observationsAt, readCheckData, readLocalObservations, withRecordTests, type LocalStoreProblem, type TestResult } from "../pi-config/extensions/spec/core/checks.mjs";
+import { readSpecGit } from "../pi-config/extensions/spec/core/layout.mjs";
 import { stateRoot } from "./state-root";
 import { execGit, type GitRunner } from "./worktrees";
 
@@ -149,11 +150,21 @@ export async function cleanRevisionOf(checkout: string, git: GitRunner = execGit
   }
 }
 
+/** The records a checkout's spec holds at `revision`, read from that commit and never from the folder, so a file no
+ *  revision holds names nothing and no link is read through. None when the spec isn't there or isn't readable whole. */
+async function recordsAt(checkout: string, revision: string, git: GitRunner = execGit): Promise<Record<string, unknown>> {
+  const at = await git(["rev-parse", "--show-prefix"], { cwd: checkout });
+  if (at.code !== 0) return {};
+  const spec = readSpecGit(checkout, revision, { prefix: at.stdout.trim().replace(/\/$/, "") });
+  return spec.state === "present" && !spec.problems.length ? spec.records : {};
+}
+
 /**
  * Run `fn` (a test run in `checkout`) and keep what it observed, at once. The revision is read before the run and
  * again after it: a tree with a tracked file modified at either end, or whose revision moved meanwhile, is at no
- * revision and keeps nothing. Only tests the checkout's own check data names are kept. Never throws for the store's
- * sake: a run's result is the caller's whatever happens here.
+ * revision and keeps nothing. Only tests the checkout names are kept: the names its promises' records give at that
+ * revision and the names its check data keeps, as one list. Never throws for the store's sake: a run's result is the
+ * caller's whatever happens here.
  */
 export async function observed<T>(
   o: { projectId: string | null | undefined; checkout: string; eligible?: boolean; factsOf: (result: T) => { report: RunFacts | null; exit: number | null }; now?: () => number; git?: GitRunner; store?: string },
@@ -168,7 +179,7 @@ export async function observed<T>(
     if (!report) return result;
     if ((await cleanRevisionOf(o.checkout, o.git)) !== before) return result;
     const data = readCheckData(o.checkout);
-    const named = namedTestList(data.tests);
+    const named = namedTestList(withRecordTests(data.tests, await recordsAt(o.checkout, before, o.git)));
     if (!named.length) return result;
     const rows = observationsFromReport(report, { exit, revision: before, day: utcDayOf((o.now ?? Date.now)()), named });
     if (rows.length) keepLocalObservations(file, rows, { shared: [...data.tests.values()].flatMap((e) => e.results) });

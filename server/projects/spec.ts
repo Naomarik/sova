@@ -1,8 +1,8 @@
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { CHECKS_DIR, checkMarkOf, localResultsOf, namedTestsOf, readCheckData, testStateAt, type CheckDataProblem, type KeptCheck, type TestResult } from "../../pi-config/extensions/spec/core/checks.mjs";
+import { CHECKS_DIR, checkFileOf, checkMarkOf, localResultsOf, namedTestsOf, readCheckData, testStateAt, withRecordTests, type CheckDataProblem, type KeptCheck, type TestResult } from "../../pi-config/extensions/spec/core/checks.mjs";
 import { decisionsOf } from "../../pi-config/extensions/spec/core/fields.mjs";
-import { DEFAULT_SPEC, ROOT_FILE, claimsRootOf, readSpecFs, readSpecGit, type SpecRecord } from "../../pi-config/extensions/spec/core/layout.mjs";
+import { DEFAULT_SPEC, ROOT_FILE, claimsRootOf, dirKindsOf, readSpecFs, readSpecGit, type SpecRecord } from "../../pi-config/extensions/spec/core/layout.mjs";
 import { declarationSpans } from "../../pi-config/extensions/spec/core/sova-spec.mjs";
 import type { SpecActivityAnswer, SpecActivityPromise, SpecLocalDecisions, SpecRecordedDecision } from "../../shared/spec-activity";
 import type { SpecCount, SpecDecision, SpecDetailAnswer, SpecInterval, SpecPromise, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
@@ -67,7 +67,10 @@ interface Source {
   declarations: Map<string, { file: string; text: string; title: string }>;
   checks: ReturnType<typeof readCheckData>["checks"];
   checkRead: SpecView["checks"];
+  /** Each promise's tests: the names its record and its check data give, as one list; results only from check data. */
   named: ReturnType<typeof readCheckData>["tests"];
+  /** Whether the promise's own check file wasn't read: its results are then unknown, never absent. */
+  unread(id: string): boolean;
   blobs?: Map<string, string>;
 }
 
@@ -129,7 +132,7 @@ async function source(root: string, git: GitRunner): Promise<Source> {
     const spec = revision ? readSpecGit(root, revision, { prefix, withProse: true }) : fromFolder(root);
     if (spec.state === "error" || (spec.state === "present" && spec.problems.length)) throw unreadable();
     const declarations: Source["declarations"] = new Map();
-    if (spec.state === "absent") return { revision, records: null, declarations, checkRead, checks: new Map(), named: new Map() };
+    if (spec.state === "absent") return { revision, records: null, declarations, checkRead, checks: new Map(), named: new Map(), unread: () => false };
     for (const [path, body] of spec.claimBodies ?? []) {
       const file = revision ? path : `${DEFAULT_SPEC}/${path}`;
       const lines = body.split(/\r?\n/);
@@ -144,7 +147,13 @@ async function source(root: string, git: GitRunner): Promise<Source> {
       if (isPromise(record) && !declarations.has(id)) throw unreadable();
     }
     const blobs = revision && checks.size ? await codeTree(root, revision, git) : undefined;
-    return { revision, records: spec.records, declarations, checkRead, checks, named, blobs };
+    // A problem names the file or folder that wasn't read: a promise's check file at it or below it wasn't read.
+    const dirKinds = dirKindsOf(spec.manifest);
+    const unread = (id: string) => {
+      const file = `${DEFAULT_SPEC}/${checkFileOf(id, dirKinds)}`;
+      return problems.some((p) => file === p.path || file.startsWith(`${p.path}/`));
+    };
+    return { revision, records: spec.records, declarations, checkRead, checks, named: withRecordTests(named, spec.records), unread, blobs };
   } catch (error) {
     if (error instanceof OrgError) throw error;
     throw unreadable();
@@ -162,9 +171,11 @@ function promiseAt(source: Source, id: string, interval: SpecInterval, observati
     ...d, at: utc(d.at), promise: id, inPeriod: inPeriod(interval, day(Date.parse(d.at))),
   }));
   const named = namedTestsOf(source.named, id);
+  const notRead = source.unread(id);
   const reading = testStateAt(named, source.revision, named.named.length ? observations : undefined);
   const local = named.named.length && observations.length ? localResultsOf(named, observations) : [];
-  const tests: SpecTest[] = reading.tests.map(({ test, state }) => ({
+  // Its check file wasn't read: the names its record gives still show, each with no result and no state drawn from one.
+  const tests: SpecTest[] = notRead ? named.named.map((test) => ({ id: JSON.stringify([id, test]), promise: id, name: test, state: "not-read", results: [] })) : reading.tests.map(({ test, state }) => ({
     id: JSON.stringify([id, test]), promise: id, name: test, state,
     ...(local.some((r) => r.test === test) && { local: local.filter((r) => r.test === test).map(({ state, observed, revision, day }) => ({ state, observed, revision, day })) }),
     results: named.results.filter((r) => r.test === test).sort((a, b) => b.day.localeCompare(a.day)).map((r, index) => ({
@@ -188,7 +199,7 @@ function promiseAt(source: Source, id: string, interval: SpecInterval, observati
       revision: typeof check?.commit === "string" ? check.commit : undefined,
     },
     codeMoved: movement(check, source.blobs), decisionIds: decisions.map((d) => d.id),
-    testState: reading.state === "none" ? "none-linked" : reading.state,
+    testState: notRead ? "not-read" : reading.state === "none" ? "none-linked" : reading.state,
   };
   return { promise, text, decisions, tests };
 }
@@ -206,7 +217,8 @@ export async function readSpecDetail(root: string, id: string, interval: SpecInt
 }
 
 const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
-function snapshot(promises: SpecPromise[]): SpecCount[] {
+function snapshot(promises: SpecPromise[], tests: SpecTest[]): SpecCount[] {
+  const naming = new Set(tests.map((t) => t.promise));
   const count = (id: SpecCount["id"], label: string, definition: string, matches: SpecPromise[]): SpecCount => ({
     id, label, definition, denominator: promises.length, denominatorLabel: "current promises", of: "promises",
     rows: ids(matches), ...(!matches.length && { why: promises.length ? "No current promise matches." : "No current promises." }),
@@ -215,7 +227,7 @@ function snapshot(promises: SpecPromise[]): SpecCount[] {
     count("promises", "Promises", "Behavior and surface records in the current spec.", promises),
     count("checked", "Checked", "Promises whose check still matches the record and its words.", promises.filter((p) => p.check.mark === "checked")),
     count("with-decisions", "With decisions", "Promises with at least one recorded decision.", promises.filter((p) => p.decisionIds.length)),
-    count("with-tests", "With tests", "Promises that name at least one test, whether or not it ran.", promises.filter((p) => p.testState !== "none-linked")),
+    count("with-tests", "With tests", "Promises that name at least one test, whether or not it ran.", promises.filter((p) => naming.has(p.id))),
   ];
 }
 
@@ -289,7 +301,7 @@ export async function readSpecView(project: { id: string; root: string }, interv
       ...data, interval, revisionRead: null, activity, unlinked, metrics: activityMetrics(activity),
       checks: { read: "not-read", why: data.why, problems: [{ code: "spec-unreadable", message: data.why }] },
       promises: [], tests: [], decisions: [],
-      snapshot: snapshot([]).map(notRead), events: events([], [], activity, unlinked).map(notRead),
+      snapshot: snapshot([], []).map(notRead), events: events([], [], activity, unlinked).map(notRead),
     };
   }
   const promises: SpecPromise[] = [], decisions: SpecDecision[] = [], tests: SpecTest[] = [], mappings: SpecActivityPromise[] = [];
@@ -320,7 +332,7 @@ export async function readSpecView(project: { id: string; root: string }, interv
     : count;
   return {
     state: !data.records ? "no-spec" : promises.length ? "ok" : "no-records", revisionRead: data.revision, interval,
-    snapshot: snapshot(promises).map(withChecks), events: events(decisions, tests, activity, unlinked).map(withChecks),
+    snapshot: snapshot(promises, tests).map(withChecks), events: events(decisions, tests, activity, unlinked).map(withChecks),
     checks: data.checkRead, promises, tests, activity, decisions, unlinked, metrics: activityMetrics(activity),
   };
 }

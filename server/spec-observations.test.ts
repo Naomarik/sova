@@ -100,12 +100,16 @@ test("a runner's report file is read leniently, and what it does not say stays u
 });
 
 /** A committed project whose spec names a file and one test in it. */
-function project() {
+/** `record`: the tests the promise's own record names. `checks`: the names its check file keeps; null is a check file
+ *  as a landing that kept no names wrote it: the check alone. */
+const manifestOf = (record?: string[]): string => JSON.stringify({ formatVersion: 1, claims: { "§a/area": { kind: "surface", authority: "accepted", ...(record && { tests: record }) } } }, null, 2) + "\n";
+function project(o: { record?: string[]; checks?: string[] | null } = {}) {
   const root = realpathSync(mkdtempSync(join(tmp, `p${n++}-`)));
+  const checks = o.checks === undefined ? [FILE, CASE] : o.checks;
   put(root, "server/build.test.ts", "// a test\n");
-  put(root, ".sova/spec/manifest.json", JSON.stringify({ formatVersion: 1, claims: { "§a/area": { kind: "surface", authority: "accepted" } } }, null, 2) + "\n");
+  put(root, ".sova/spec/manifest.json", manifestOf(o.record));
   put(root, ".sova/spec/claims/a/area.md", "# §a/area — Area\n\nThe area.\n");
-  put(root, ".sova/spec/checks/a/area.json", nameTestsInCheckFile(undefined, { "§a/area": [FILE, CASE] }));
+  put(root, ".sova/spec/checks/a/area.json", checks ? nameTestsInCheckFile(undefined, { "§a/area": checks }) : JSON.stringify({ "§a/area": { by: "ana", at: "2026-12-01T10:00:00Z", recordSha: "0".repeat(64), wordsSha256: "1".repeat(64) } }, null, 2) + "\n");
   git(root, "init", "-q");
   git(root, "add", "-A");
   git(root, "commit", "-q", "-m", "base");
@@ -214,4 +218,52 @@ test("a run that is not eligible, has no report, or whose project names no test 
   mkdirSync(blocked);
   assert.deepEqual(await observed({ projectId: "p", checkout: root, store: blocked, factsOf, now: NOW }, async () => result(0)), result(0));
   assert.deepEqual(await observed({ projectId: "p", checkout: root, store, now: NOW, factsOf: () => { throw new Error("unreadable report"); } }, async () => result(0)), result(0));
+});
+
+const ONLY = testInFile(FILE, "build > keeps its cache");
+/** A clean run of the file that passed three tests: the one the fixture's check file names, one more, and one nobody names. */
+const three = async () => result(0, ran({ passedByFile: { [FILE]: ["build > runs once", "build > keeps its cache", "build > nobody names this"] } }));
+
+test("a test only a promise's record names is kept at the clean revision, beside the ones its check file names; a name neither gives is not", async () => {
+  // The record names one test the check file also keeps and one it doesn't: one list, each name once.
+  const both = project({ record: [CASE, ONLY] });
+  await observed({ projectId: "p", checkout: both.root, store: both.store, factsOf, now: NOW }, three);
+  assert.deepEqual(kept(both.store), [[FILE, "passing", both.head, DAY], [ONLY, "passing", both.head, DAY], [CASE, "passing", both.head, DAY]]);
+
+  // The check file as a landing that kept no names wrote it: the record's own list is the only link, and it is enough.
+  const legacy = project({ record: [ONLY], checks: null });
+  await observed({ projectId: "p", checkout: legacy.root, store: legacy.store, factsOf, now: NOW }, three);
+  assert.deepEqual(kept(legacy.store), [[ONLY, "passing", legacy.head, DAY]], "the file and the other tests are named by nothing");
+  await observed({ projectId: "p", checkout: legacy.root, store: legacy.store, factsOf, now: NOW }, async () => result(1, ran({ failingFiles: [FILE], failures: [{ name: "build > keeps its cache", file: FILE }], passedByFile: undefined })));
+  assert.deepEqual(kept(legacy.store), [[ONLY, "failed", legacy.head, DAY]], "its failure is kept the same way, over the pass");
+
+  // Exact identity: a record's name that differs by one character is another test, which the runner never ran.
+  const near = project({ record: [testInFile(FILE, "build > Keeps its cache")], checks: null });
+  await observed({ projectId: "p", checkout: near.root, store: near.store, factsOf, now: NOW }, three);
+  assert.equal(existsSync(near.store), false);
+});
+
+test("a record names a test as the revision holds it: an uncommitted record keeps nothing, and a spec in no revision names nothing", async () => {
+  // A name written into the record and not committed: the tree is at no revision, so the run keeps nothing.
+  const edited = project({ checks: null });
+  put(edited.root, ".sova/spec/manifest.json", manifestOf([ONLY]));
+  await observed({ projectId: "p", checkout: edited.root, store: edited.store, factsOf, now: NOW }, three);
+  assert.equal(existsSync(edited.store), false);
+  // Committed, the same name is kept at the revision that holds it.
+  git(edited.root, "commit", "-q", "-am", "name a test");
+  await observed({ projectId: "p", checkout: edited.root, store: edited.store, factsOf, now: NOW }, three);
+  assert.deepEqual(kept(edited.store), [[ONLY, "passing", git(edited.root, "rev-parse", "HEAD"), DAY]]);
+
+  // A spec that is in the folder and in no revision: untracked files leave the tree clean, and their records name nothing.
+  const loose = realpathSync(mkdtempSync(join(tmp, `p${n++}-`)));
+  put(loose, "server/build.test.ts", "// a test\n");
+  git(loose, "init", "-q");
+  git(loose, "add", "-A");
+  git(loose, "commit", "-q", "-m", "base");
+  put(loose, ".sova/spec/manifest.json", manifestOf([ONLY]));
+  put(loose, ".sova/spec/claims/a/area.md", "# §a/area — Area\n\nThe area.\n");
+  const store = join(realpathSync(mkdtempSync(join(tmp, "state-"))), "spec-observations", "p.json");
+  assert.equal(await cleanRevisionOf(loose), git(loose, "rev-parse", "HEAD"));
+  await observed({ projectId: "p", checkout: loose, store, factsOf, now: NOW }, three);
+  assert.equal(existsSync(store), false);
 });

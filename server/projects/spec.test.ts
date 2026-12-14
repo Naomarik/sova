@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -21,7 +21,7 @@ mkdirSync(join(agent, "sessions", "live"), { recursive: true });
 linkPiConfigExtensions(agent);
 const { registerProjectRoutes } = await import("./routes");
 const { closeAllOrgHosts } = await import("../org-engine");
-const { readSpecView, specInterval } = await import("./spec");
+const { readSpecDetail, readSpecView, specInterval } = await import("./spec");
 const { activityMetrics } = await import("./spec-metrics");
 const { readRuleUpdates } = await import("./spec-updates");
 const { readSpecActivity, readSessionRecord } = await import("../spec-activity");
@@ -431,5 +431,103 @@ test("a relay sees only this host's exact registered project and committed promi
     assert.equal(detail.text, prose);
     assert.equal(detail.promise.codeMoved, "moved");
     assert.deepEqual(detail.promise, view.promises.find((p) => p.id === id));
+  }
+});
+
+/** Names tests on promises' own records, as a draft that carries `tests` lands them; `more` adds records. */
+function nameInRecords(root: string, names: Record<string, string[]>, more: Record<string, Record<string, unknown>> = {}) {
+  const file = join(root, DEFAULT_SPEC, ROOT_FILE);
+  const manifest = JSON.parse(readFileSync(file, "utf8")) as { claims: Record<string, Record<string, unknown>> };
+  Object.assign(manifest.claims, more);
+  for (const [promise, tests] of Object.entries(names)) manifest.claims[promise]!.tests = tests;
+  writeFileSync(file, JSON.stringify(manifest));
+}
+const noSessions = async (): Promise<SpecActivityAnswer> => { throw new Error("private-session"); };
+
+test("a record's test names and its check file's read as one list: each name once, and a result only where the check file or the local store holds one", async () => {
+  const root = folder();
+  fixture(root, "Kept");
+  // The pear's record names one test its check file also keeps and one it doesn't; the bowl has no check file at all.
+  const only = "fruit/pear.test.ts > a pear ripens", bowl = "fruit/bowl.test.ts";
+  nameInRecords(root, { [id]: ["green", only], [top]: [bowl] });
+  const project = { root, id: randomUUID() };
+  put(stateRoot(), `spec-observations/${project.id}.json`, JSON.stringify({ format: "spec-observations-1", observations: [
+    { test: only, state: "passing", revision: earlier, day: interval.since },
+  ] }));
+  const view = await readSpecView(project, interval, true, noSessions);
+  assert.equal(view.checks.read, "ok");
+  assert.deepEqual(view.tests.map((t) => [t.promise, t.name, t.state, t.results.length]), [
+    [id, only, "missing", 0], [id, "green", "stale", 2], [id, "ripe", "stale", 1], [id, "yellow", "missing", 0], [top, bowl, "missing", 0],
+  ]);
+  assert.equal(new Set(view.tests.map((t) => t.id)).size, view.tests.length);
+  // A name invents no result: the record's own names are missing, never passing, and the period's results are the check file's 3.
+  assert.equal(view.promises.find((p) => p.id === id)?.testState, "partial");
+  assert.equal(view.promises.find((p) => p.id === top)?.testState, "missing");
+  assert.deepEqual(view.snapshot.find((c) => c.id === "with-tests")?.rows, [id, top]);
+  assert.equal(view.events.find((c) => c.id === "results")?.denominator, 3);
+  // What the runner saw on this computer for the record's name shows as local, and still gives it no shared result.
+  assert.deepEqual(view.tests.find((t) => t.name === only)?.local, [{ state: "local", observed: "passing", revision: earlier, day: interval.since }]);
+  const relayed = await readSpecView(project, interval, false, noSessions);
+  assert.deepEqual(relayed.tests.map((t) => [t.name, t.state, t.local]), view.tests.map((t) => [t.name, t.state, undefined]));
+  const detail = await readSpecDetail(root, top, interval);
+  assert.ok(!("state" in detail) && detail.promise.testState === "missing");
+});
+
+test("a promise whose own check file wasn't read reads not read, never no result or no test linked; the promises beside it keep what was read", async () => {
+  const root = folder(), other = folder();
+  fixture(root, "Kept");
+  const spec = join(root, DEFAULT_SPEC);
+  const plot = "§" + "veg/plot", leek = "§" + "veg.plot/leek", dug = "veg/plot.test.ts > the plot is dug";
+  // Two more promises, kept in another check file: the plot's record names a test, the leek's names none.
+  nameInRecords(root, { [plot]: [dug] }, { [plot]: { kind: "surface" }, [leek]: { kind: "behavior" } });
+  put(spec, "claims/veg/plot.md", `# ${plot} — Plot\n\n## ${leek} — Leek\n\nLeeks stand in rows.\n`);
+  assert.equal(checkFileOf(plot), checkFileOf(leek));
+  const project = { root, id: randomUUID() };
+  put(stateRoot(), `spec-observations/${project.id}.json`, JSON.stringify({ format: "spec-observations-1", observations: [
+    { test: dug, state: "passing", revision: earlier, day: interval.since },
+  ] }));
+  const read = () => readSpecView(project, interval, true, noSessions);
+  const states = (view: SpecView) => Object.fromEntries(view.promises.map((p) => [p.id, p.testState]));
+
+  // Read whole, the two are told apart: a named test with no result, and no test named.
+  put(spec, checkFileOf(plot), "{}");
+  const whole = await read();
+  assert.equal(whole.checks.read, "ok");
+  assert.deepEqual(states(whole), { [id]: "partial", [top]: "none-linked", [leek]: "none-linked", [plot]: "missing" });
+
+  // Their check file isn't a JSON object: what it held is unknown, so neither reads as having no result or no test.
+  put(spec, checkFileOf(plot), "private-broken-file");
+  const partial = await read();
+  assert.equal(partial.checks.read, "partial");
+  assert.deepEqual(partial.checks.problems.map((p) => p.code), ["checks-not-json"]);
+  assert.deepEqual(states(partial), { [id]: "partial", [top]: "none-linked", [leek]: "not-read", [plot]: "not-read" });
+  // The record's name still shows, once, with no result, no state drawn from one and no local observation set beside it.
+  assert.deepEqual(partial.tests.filter((t) => t.promise === plot), [{ id: JSON.stringify([plot, dug]), promise: plot, name: dug, state: "not-read", results: [] }]);
+  assert.deepEqual(partial.tests.filter((t) => t.promise === id).map((t) => [t.name, t.state]), [["green", "stale"], ["ripe", "stale"], ["yellow", "missing"]]);
+  // Counts stay what was read: the plot names a test; whether the leek does is unknown, so it isn't counted as naming one.
+  assert.deepEqual(partial.snapshot.find((c) => c.id === "with-tests")?.rows, [id, plot]);
+  assert.equal(partial.events.find((c) => c.id === "results")?.denominator, 3);
+  assert.doesNotMatch(JSON.stringify(partial), /private-/);
+  for (const promise of [plot, leek]) {
+    const detail = await readSpecDetail(root, promise, interval, project.id);
+    assert.ok(!("state" in detail) && detail.promise.testState === "not-read" && detail.checks.read === "partial");
+  }
+
+  // The folder their check file is in is a link, skipped whole: the same answer for every promise kept below it.
+  rmSync(join(spec, "checks/veg"), { recursive: true });
+  symlinkSync(other, join(spec, "checks/veg"));
+  const linked = await read();
+  assert.deepEqual(linked.checks.problems.map((p) => p.code), ["checks-link-not-read"]);
+  assert.deepEqual(states(linked), states(partial));
+
+  // The checks folder itself wasn't read: every promise reads not read, and the counts that need checks have no figure, as before.
+  rmSync(join(spec, "checks"), { recursive: true });
+  symlinkSync(join(other, "elsewhere"), join(spec, "checks"));
+  const blocked = await read();
+  assert.ok(blocked.checks.read === "not-read" && blocked.checks.why);
+  assert.ok(blocked.promises.length === 4 && blocked.promises.every((p) => p.testState === "not-read"));
+  assert.deepEqual(blocked.tests.map((t) => [t.promise, t.name, t.state, t.results]), [[plot, dug, "not-read", []]]);
+  for (const count of [...blocked.snapshot, ...blocked.events].filter((c) => ["checked", "with-tests", "results"].includes(c.id))) {
+    assert.ok(count.rows === null && count.denominator === null && count.why);
   }
 });

@@ -1,0 +1,112 @@
+{
+  "§app.settings-dialog/general": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:53:28.206Z",
+    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
+    "recordSha": "0a645c68a6f1020ef780185fa31eeb5c8adcfb0aa63763cb86c8bed46c748edc",
+    "wordsSha256": "b9f046333ab43da819686b2658cd8476601e617f45441d84929710c515e18ef6",
+    "files": [
+      {
+        "path": "server/agent-cpu.ts",
+        "state": "present",
+        "sha256": "61ecf52e8aed8a579b8e1e5d738ee46e87bf6660486bb6d74ee60b2a58094475"
+      },
+      {
+        "path": "server/web-settings.ts",
+        "state": "present",
+        "sha256": "e2d050abc2132fb80dd10f05138a1f5e64cac9fb6a700b68be77a79e7e98da95"
+      },
+      {
+        "path": "src/components/AgentCpuSettings.tsx",
+        "state": "present",
+        "sha256": "2e54c62eee2814aa09f0fe12e51e5394afa14a985385c14956b56f52193ce41d"
+      },
+      {
+        "path": "src/components/ChatStorageSetting.tsx",
+        "state": "present",
+        "sha256": "3beddd7fd25602c8d98032dd403d319a863de356375812d334996569c4174765"
+      },
+      {
+        "path": "src/components/ChatsFolderSetting.tsx",
+        "state": "present",
+        "sha256": "cd674e7d193e00828d4318ce4b5f93ffdd0b375fa5a124e2365c43e4bfb2b8f1"
+      },
+      {
+        "path": "src/components/ServerSettings.tsx",
+        "state": "present",
+        "sha256": "84d46b669769d3a1cd7facba500107d520b9668fc1584ca7525e149c13aa118d"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "37017ab380673402e8f7909c9def2889d14acd6d1d13be961523cd5c538b5e92"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "861251d0ca71e7b647c076de00ed9e30924561ff04db669a9866057e0247e230"
+      },
+      {
+        "path": "src/components/UpdatesSettings.tsx",
+        "state": "present",
+        "sha256": "ec3cee941095b0262f09285c7175e9b34ce8c9dd2ad2d67a9f03644f537d97f0"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "92a82a5c80e8fb9a511a3f8b2026ddbb80e7555f3a6eadaa3664af01d3aa2939"
+      },
+      {
+        "path": "src/lib/approvals.ts",
+        "state": "present",
+        "sha256": "fa45484e6d75f2dc37613828c8637b8d30a2bb7abcc8fdfb3ccfa86f0f2bd2ea"
+      },
+      {
+        "path": "src/lib/recent.test.ts",
+        "state": "present",
+        "sha256": "c333bb49510fd6a788e1ed5fe7e7e16723ac00971d5f10b4877d099eaa5a27d2"
+      },
+      {
+        "path": "src/lib/recent.ts",
+        "state": "present",
+        "sha256": "e505f72337862e827b13a3f76b5b3e12b6819be71a699d0682e4f463e7df5777"
+      },
+      {
+        "path": "src/lib/row-hover-card.test.ts",
+        "state": "present",
+        "sha256": "90d738febbe131c37b9f34dac5ede644be4abcb178470cfe3b80d12454db6d30"
+      },
+      {
+        "path": "src/lib/row-hover-card.ts",
+        "state": "present",
+        "sha256": "b58bd3d062f2b2b8c417a62dd1f52c8a4a56398154a8967449f7fc45282f24a8"
+      },
+      {
+        "path": "src/lib/session-row.snapshot.json",
+        "state": "present",
+        "sha256": "6ff7b7172759da38b80136f0246138d37e35a1ca089cad9bf16953bc30760c91"
+      },
+      {
+        "path": "src/lib/session-row.test.ts",
+        "state": "present",
+        "sha256": "c97e0fa446f6d302e874c2c35c935fc3770f7d543acd269145faf64597f1b593"
+      },
+      {
+        "path": "src/lib/summary-line.ts",
+        "state": "present",
+        "sha256": "5225b626f11f45d495e626a21ba9c9abf4219adc042f712f1db19b6357b1a5a1"
+      },
+      {
+        "path": "src/lib/work-compression.test.ts",
+        "state": "present",
+        "sha256": "20087dcbc2dd14c873e845f165bb63c1e38eda2b438406ea13c1ac33f5084823"
+      },
+      {
+        "path": "src/lib/work-compression.ts",
+        "state": "present",
+        "sha256": "7d9812706d0daffee40cc0f5f7939e50ba6ff2d5f238b677aaa99809393985f5"
+      }
+    ],
+    "note": "Compress switch removed from Chats group (ChatStorageSetting.tsx); at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
+  }
+}

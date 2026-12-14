@@ -1,0 +1,17 @@
+{
+  "§workspace.groups/group-lifecycle": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:53:28.206Z",
+    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
+    "recordSha": "c4795221c1cfaab7988470d06cbe285d7c16a73fd2f0249fd395818df6308981",
+    "wordsSha256": "49ea23579d2c434d825369c01949b395dd141cc7dfac512db8312edaa0b75fac",
+    "files": [
+      {
+        "path": "src/components/GroupView.tsx",
+        "state": "present",
+        "sha256": "1b89155a933d032bff15eec7b7153ccd46604e7aa511d03fd9db0115532ec79a"
+      }
+    ],
+    "note": "Group with compressed member unaffected by index/compress changes (sessions-index tests); at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
+  }
+}

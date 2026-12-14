@@ -652,7 +652,8 @@ the session details' `Move into group` (§app.subagents-pane/tabs), or the Overs
     session is readable at `#/s/{path}`, and it sits in the Archive. Getting it back is two
     deliberate gestures — Unarchive, then move it into the group from the sidebar.
 
-  The toast names both writes: "Removed **{title}** and archived it." For a session Sova did not start, the
+  The toast names both writes: "Removed **{title}** and archived it." (and, when the chat couldn't be
+  compressed yet, the sentence that says so, §app.session-list/archive-compression). For a session Sova did not start, the
   archive half is not available (§app/session-list "Archiving" is web-origin only), the button reads
   `Remove From Group`, and its `title` says why: "This session wasn't started in Sova, so
   removing it is all we can do — nothing is archived." One word for two behaviors would be the

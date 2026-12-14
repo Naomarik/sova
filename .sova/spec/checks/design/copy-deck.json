@@ -1,4 +1,50 @@
 {
+  "§design.copy-deck/archive-compression": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:53:28.206Z",
+    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
+    "recordSha": "4a36b98b4b9143eb3626f2fac06011c0b57e44f1b3d50880505d89a4e4a9ef68",
+    "wordsSha256": "891fa1cfdd447de82aecf95f2917fb384835ed1a651f2a286fe7f353d621e145",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "63e66e1482f0dcd35add6957855877504b7982693b33934ee58ebcff9f5e9774",
+        "oid": "c7f415af1b860cd231479cd538ff46e80c0e12e6"
+      },
+      {
+        "path": "server/archive-compress/store.ts",
+        "state": "present",
+        "sha256": "c59865c77ef25798091cf2bf211c8a3e3f867c5e8d634b75daca5fe2434cd622",
+        "oid": "2ff7916078bff6db1587ba701e21824e9ba7c00c"
+      },
+      {
+        "path": "src/components/ArchiveCleanup.tsx",
+        "state": "present",
+        "sha256": "b650aa4f210f1477905fff820e01ccfa8717378d75866eec2be62fb1cc7dbec3",
+        "oid": "9d7c02fdeae54f298b07cfa767b736b632c6a2ef"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "9ca6382b97bd19bdd6bfdd450650c90ea54325090f3d9c2a09555e32fce24288",
+        "oid": "02fe45e6854120cf9e708191892c43097f672101"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "861251d0ca71e7b647c076de00ed9e30924561ff04db669a9866057e0247e230",
+        "oid": "9a829401fc3ba1cb0a5b517fbf9f5fe4577c7078"
+      },
+      {
+        "path": "src/lib/session-context-menu.ts",
+        "state": "present",
+        "sha256": "453a804df796f6d86a7303fc44829ba81c04bbcd44b7b70970c39c42afff997e",
+        "oid": "3be31176c5f54e2f8619a7ccbd3f6d5a084a18be"
+      }
+    ],
+    "note": "Toast and Not searched notes match code strings; at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
+  },
   "§design.copy-deck/project-setup": {
     "by": "the user (Land)",
     "at": "2026-12-13T16:21:30.972Z",

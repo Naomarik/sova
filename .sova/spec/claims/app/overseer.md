@@ -824,19 +824,46 @@ refused, naming `last_user` instead.
 `sova_search_sessions {words, since?, project?, cursor?}` is a read tool that finds sessions by
 what was said in them:
 
-- **What it searches.** The session files of this host's sessions last changed in the window (14
-  days by default, or from `since`, as the roundup takes it), newest first, `project` as the
-  roundup takes it. Only user and assistant text counts: tool calls, tool output and thinking
-  never match and never show. A message matches when it holds every word, case-insensitive. Only
-  the lines that hold the words are parsed. Messages on abandoned branches can match.
+- **What it searches.** By default, this host's sessions last changed in the last 14 days and
+  every chat you archived, whatever its age, compressed ones included, newest first; the result's
+  head says so ("of {n} last changed in the last 14 days, plus every archived chat"). With `since`, as
+  the roundup takes it, that period holds for every session, archived ones included. `project` is
+  taken as the roundup takes it. Only user and assistant text counts: tool calls, tool output and
+  thinking never match and never show. A message matches when it holds every word,
+  case-insensitive. Messages on abandoned branches can match. A chat in the Archive only because a
+  terminal started it is searched as before: only when last changed in the period, by reading it.
+- **Archived chats through their index.** An archived chat with a current search index
+  (§app.session-list/archive-index) is searched through it, never by reading it whole, and gives
+  the same matches and snippets as reading it would; only the messages the index points at are
+  read, for snippets and to check a word with characters other than letters, digits, `_`, `.` and
+  `-` (such as `c++` or `a/b`); that check reads each candidate message, so such a word can take
+  seconds and may meet the time limit. An archived chat that isn't compressed and has no index, or
+  has changed since it was indexed, is read itself, as other sessions are:
+  only the lines that hold the words are parsed.
+- **Compressed chats never unpacked.** A compressed chat is searched only through its index. Its
+  snippets are read in memory, straight from its compressed file, never through the private
+  unpacked copy reading it makes (§app.session-list/compressed-view-only). One with no index yet
+  (before the one-time indexing has reached it), and one whose compressed copy can't be read, are
+  not searched and never counted as searched: the result says so in one note, outside the quoted
+  content, "Not searched: {n} compressed chat(s) in that range, each either not indexed yet (Sova
+  is still indexing archived chats; search again later) or with a compressed copy that couldn't be
+  read (Sova's server log names each such chat)."
+- **One chat never fails the search.** Any other chat whose file can't be read is left out, never
+  counted as searched, and the result adds "Not searched: {n} chat(s) in that range couldn't be read (Sova's
+  server log names it/them)."; the log names each by its id, never its content.
+- **Each hit says where it is.** A hit in a chat you archived says "Archived", or "Compressed" for
+  a compressed one; a hit in a chat in the Archive only because a terminal started it
+  carries no label, as before.
 - **Never these.** The Overseer's own conversations, workers' own sessions, project overseers'
-  conversations and organization and baton sessions are never searched, so their content never
-  shows. Terminal-owned sessions are only read. It writes nothing and takes no cap.
+  conversations and organization and baton sessions are never searched or indexed, so their
+  content never shows. Terminal-owned sessions are only read. It changes no session and takes no
+  cap.
 - **Caps.** At most 20 sessions a call, each with at most 3 snippets of about 200 characters
   around the match (its newest matches), each saying who spoke and how long ago. When more may
   match, the result gives a `cursor` that continues with the next session.
-- **Time limit.** A call stops after about 10 seconds and says plainly that it stopped short, how
-  many sessions it searched of how many, and the `cursor` that continues.
+- **Time limit.** A call stops after about 10 seconds, index lookups and snippet reads included,
+  with the sessions it found by then, and says plainly that it stopped short, how many sessions it
+  searched of how many, and the `cursor` that continues.
 - What it returns is wrapped as untrusted content from other sessions, as a transcript read is,
   and redacted like every tool's output.
 

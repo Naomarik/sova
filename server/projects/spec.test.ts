@@ -488,12 +488,15 @@ test("a promise whose own check file wasn't read reads not read, never no result
   ] }));
   const read = () => readSpecView(project, interval, true, noSessions);
   const states = (view: SpecView) => Object.fromEntries(view.promises.map((p) => [p.id, p.testState]));
+  const checkOf = (view: SpecView) => Object.fromEntries(view.promises.map((p) => [p.id, [p.check.mark, p.check.binding, p.codeMoved]]));
 
   // Read whole, the two are told apart: a named test with no result, and no test named.
   put(spec, checkFileOf(plot), "{}");
   const whole = await read();
   assert.equal(whole.checks.read, "ok");
   assert.deepEqual(states(whole), { [id]: "partial", [top]: "none-linked", [leek]: "none-linked", [plot]: "missing" });
+  assert.equal(checkOf(whole)[id]?.[0], "checked");
+  for (const promise of [top, plot, leek]) assert.deepEqual(checkOf(whole)[promise], ["unchecked", "no-check", "no-check"], promise);
 
   // Their check file isn't a JSON object: what it held is unknown, so neither reads as having no result or no test.
   put(spec, checkFileOf(plot), "private-broken-file");
@@ -501,6 +504,15 @@ test("a promise whose own check file wasn't read reads not read, never no result
   assert.equal(partial.checks.read, "partial");
   assert.deepEqual(partial.checks.problems.map((p) => p.code), ["checks-not-json"]);
   assert.deepEqual(states(partial), { [id]: "partial", [top]: "none-linked", [leek]: "not-read", [plot]: "not-read" });
+  // Nor does either read as unchecked or as keeping no check: whether one is kept wasn't read. The pear's file was read,
+  // so its check stands as derived, and it alone counts as checked; the bowl, which keeps none, still says so.
+  for (const promise of [plot, leek]) {
+    assert.deepEqual(partial.promises.find((p) => p.id === promise)?.check, { mark: "not-read", binding: "no-check" }, promise);
+    assert.equal(partial.promises.find((p) => p.id === promise)?.codeMoved, "not-read", promise);
+  }
+  assert.deepEqual(checkOf(partial)[id], checkOf(whole)[id]);
+  assert.deepEqual(checkOf(partial)[top], ["unchecked", "no-check", "no-check"]);
+  assert.deepEqual(partial.snapshot.find((c) => c.id === "checked")?.rows, [id]);
   // The record's name still shows, once, with no result, no state drawn from one and no local observation set beside it.
   assert.deepEqual(partial.tests.filter((t) => t.promise === plot), [{ id: JSON.stringify([plot, dug]), promise: plot, name: dug, state: "not-read", results: [] }]);
   assert.deepEqual(partial.tests.filter((t) => t.promise === id).map((t) => [t.name, t.state]), [["green", "stale"], ["ripe", "stale"], ["yellow", "missing"]]);
@@ -519,6 +531,7 @@ test("a promise whose own check file wasn't read reads not read, never no result
   const linked = await read();
   assert.deepEqual(linked.checks.problems.map((p) => p.code), ["checks-link-not-read"]);
   assert.deepEqual(states(linked), states(partial));
+  assert.deepEqual(checkOf(linked), checkOf(partial));
 
   // The checks folder itself wasn't read: every promise reads not read, and the counts that need checks have no figure, as before.
   rmSync(join(spec, "checks"), { recursive: true });

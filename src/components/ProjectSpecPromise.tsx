@@ -8,6 +8,7 @@ import {
   CHECK_CHANGE_NOT_READ,
   noChangesLine,
   checkMark,
+  checkWasRead,
   checksNote,
   checksRead,
   codeMovedLine,
@@ -89,7 +90,9 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
   const checks = () => (checksRead(props.view.checks) ? (ownChecks() ?? props.view.checks) : props.view.checks);
   const read = () => checksRead(checks()) && checksRead(props.view.checks);
   // After `read`: a check that wasn't read dates nothing here.
-  const changes = createMemo(() => changesOf(p(), decisions(), read()));
+  // Its own check file wasn't read, though the rest was: its check and its code line say so, never "No check is kept".
+  const checkRead = () => read() && checkWasRead(p());
+  const changes = createMemo(() => changesOf(p(), decisions(), checkRead()));
   const [failed, setFailed] = createSignal<string | null>(null);
   let run = 0;
   const readWords = () => {
@@ -126,7 +129,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
           {" · "}
           {p().kind}
         </p>
-        <Show when={read()}>
+        <Show when={checkRead()}>
           <div class="spec-marks">
             <MarkChip mark={checkMark(p())} />
             <MarkChip mark={testMark(p().testState)} />
@@ -144,7 +147,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
           <dd>{labelsLine(p())}</dd>
           <dt>Check</dt>
           <dd>
-            <Show when={read()} fallback={<Gap>Not read.</Gap>}>
+            <Show when={checkRead()} fallback={<Gap>Not read.</Gap>}>
             <Show when={p().check.binding !== "no-check"} fallback={<Gap>No check is kept for it.</Gap>}>
               {p().check.mark === "checked" ? "Checked" : "Unchecked: its last check no longer matches it"}
               <Show when={p().check.at} fallback=", at a time that wasn't recorded">
@@ -171,7 +174,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
             </Show>
           </dd>
           <dt>Code</dt>
-          <dd>{read() ? codeMovedLine(p()) : <Gap>Not read.</Gap>}</dd>
+          <dd>{checkRead() ? codeMovedLine(p()) : <Gap>Not read.</Gap>}</dd>
           <dt>Agreed</dt>
           <dd>
             <Show when={p().agreed} fallback={<Gap>No agreement is recorded.</Gap>}>
@@ -240,7 +243,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
         <h4 class="orgs-h2" id="spec-promise-changes">
           Changes its records date
         </h4>
-        <Show when={changes().length} fallback={<p class="orgs-empty">{noChangesLine(read())}</p>}>
+        <Show when={changes().length} fallback={<p class="orgs-empty">{noChangesLine(checkRead())}</p>}>
           <ul class="spec-items">
             <For each={changes()}>
               {(c) => (
@@ -258,7 +261,7 @@ function PromiseBody(props: { projectId: string; promise: SpecPromise; view: Spe
             </For>
           </ul>
         </Show>
-        <Show when={read()} fallback={<p class="spec-line">{CHECK_CHANGE_NOT_READ}</p>}>
+        <Show when={checkRead()} fallback={<p class="spec-line">{CHECK_CHANGE_NOT_READ}</p>}>
           <p class="spec-line">{codeMovedLine(p())}</p>
         </Show>
       </section>

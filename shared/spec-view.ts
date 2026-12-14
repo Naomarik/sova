@@ -33,13 +33,14 @@ export interface SpecPromise {
   labels: { authority?: string; evidence?: string };
   agreed?: { by: string; at: string };
   check: {
-    mark: "checked" | "unchecked";
+    /** "not-read": the promise's own check file wasn't read, so whether a check is kept is unknown: never "unchecked". */
+    mark: "checked" | "unchecked" | "not-read";
     binding: "matches" | "changed" | "no-check";
     at?: string;
     by?: string;
     revision?: string;
   };
-  codeMoved: "moved" | "not-moved" | "no-check" | "unknown";
+  codeMoved: "moved" | "not-moved" | "no-check" | "unknown" | "not-read";
   decisionIds: string[];
   testState: SpecPromiseTestState;
 }

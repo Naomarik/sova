@@ -192,13 +192,14 @@ function promiseAt(source: Source, id: string, interval: SpecInterval, observati
       evidence: typeof record.evidence === "string" ? record.evidence : undefined,
     },
     agreed: typeof agreed?.by === "string" && agreedAt ? { by: agreed.by, at: agreedAt } : undefined,
-    check: {
+    // Its check file wasn't read: whether a check is kept is unknown, so it reads neither checked nor unchecked.
+    check: notRead ? { mark: "not-read", binding: "no-check" } : {
       mark, binding: !check ? "no-check" : mark === "checked" ? "matches" : "changed",
       by: typeof check?.by === "string" ? check.by : undefined,
       at: recordedTime(check?.at),
       revision: typeof check?.commit === "string" ? check.commit : undefined,
     },
-    codeMoved: movement(check, source.blobs), decisionIds: decisions.map((d) => d.id),
+    codeMoved: notRead ? "not-read" : movement(check, source.blobs), decisionIds: decisions.map((d) => d.id),
     testState: notRead ? "not-read" : reading.state === "none" ? "none-linked" : reading.state,
   };
   return { promise, text, decisions, tests };

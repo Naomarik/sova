@@ -18,6 +18,7 @@ import {
   CHECK_CHANGE_NOT_READ,
   noChangesLine,
   checksNote,
+  checkWasRead,
   checksRead,
   checkMark,
   codeMovedLine,
@@ -534,6 +535,24 @@ test("a promise whose own check file wasn't read says Not read for its tests: ne
   assert.match(noResultsLine("not-read"), /weren't read/);
   assert.match(noResultsLine("missing"), /No shared result/);
   assert.notEqual(noResultsLine("not-read"), noResultsLine("missing"));
+});
+
+test("a promise whose own check file wasn't read says Not read for its check and its code: never Unchecked or No check kept", () => {
+  const unread = promise("p/one", { check: { mark: "not-read", binding: "no-check" }, codeMoved: "not-read", testState: "not-read" });
+  const none = promise("p/two", { check: { mark: "unchecked", binding: "no-check" }, codeMoved: "no-check" });
+  assert.equal(checkWasRead(unread), false);
+  assert.ok(checkWasRead(none) && checkWasRead(promise("p/three")));
+  assert.deepEqual(checkMark(unread), { word: CHECKS_NOT_READ, tone: undefined });
+  assert.equal(codeMovedWord(unread), CHECKS_NOT_READ);
+  assert.equal(codeMovedLine(unread), "Not read.");
+  for (const words of [checkMark(unread).word, codeMovedWord(unread), codeMovedLine(unread)]) assert.doesNotMatch(words, /unchecked|no check|kept/i);
+  // A promise that was read and keeps no check still says exactly that.
+  assert.equal(checkMark(none).word, "Unchecked");
+  assert.equal(codeMovedWord(none), "No check kept");
+  assert.equal(codeMovedLine(none), "No check is kept for it.");
+  // Its check dates nothing among its changes.
+  assert.deepEqual(changesOf(unread, [], checkWasRead(unread)), []);
+  assert.match(noChangesLine(checkWasRead(unread)), /no agreement and no decision\.$/);
 });
 
 test("a promise's tests are the read's rows, each once: a name its record and its check file both give is one row", () => {

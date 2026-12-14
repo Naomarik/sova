@@ -178,10 +178,15 @@ export function checksNote(c: SpecChecks): { title: string; body: string } | nul
   return { title: "Checks and named tests weren't read, so no promise shows a check or a test state.", body: [c.why, ...messages.filter((m) => m !== c.why)].join(" ") };
 }
 
-export const checkMark = (p: SpecPromise): Mark => (p.check.mark === "checked" ? { word: "Checked", tone: "success" } : { word: "Unchecked", tone: undefined });
+/** Whether this promise's own check was read; false when its check file wasn't, whatever the rest of the read says. */
+export const checkWasRead = (p: SpecPromise): boolean => p.check.mark !== "not-read" && p.codeMoved !== "not-read";
+
+export const checkMark = (p: SpecPromise): Mark =>
+  !checkWasRead(p) ? { word: CHECKS_NOT_READ, tone: undefined } : p.check.mark === "checked" ? { word: "Checked", tone: "success" } : { word: "Unchecked", tone: undefined };
 
 /** Whether the code moved since the check, in words; a promise with no check says that instead. */
 export function codeMovedLine(p: SpecPromise): string {
+  if (!checkWasRead(p)) return `${CHECKS_NOT_READ}.`;
   if (p.check.binding === "no-check" || p.codeMoved === "no-check") return "No check is kept for it.";
   const moved = p.codeMoved === "moved" ? "The code moved since the check." : p.codeMoved === "not-moved" ? "The code hasn't moved since the check." : "Whether the code moved since the check is unknown.";
   return p.check.binding === "changed" ? `The promise changed since the check. ${moved}` : moved;
@@ -189,6 +194,7 @@ export function codeMovedLine(p: SpecPromise): string {
 
 /** The short form of `codeMovedLine`, for a row. */
 export function codeMovedWord(p: SpecPromise): string {
+  if (!checkWasRead(p)) return CHECKS_NOT_READ;
   if (p.check.binding === "no-check" || p.codeMoved === "no-check") return "No check kept";
   if (p.check.binding === "changed") return "Promise changed since";
   return p.codeMoved === "moved" ? "Code moved since" : p.codeMoved === "not-moved" ? "Code unmoved since" : "Code movement unknown";

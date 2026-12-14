@@ -11,6 +11,7 @@ import {
   actorName,
   actorsOf,
   checkMark,
+  checkWasRead,
   CHECKS_NOT_READ,
   checksNote,
   checksRead,
@@ -51,7 +52,7 @@ import {
 import { announce } from "../lib/ui-state";
 import { ProjectSpecMetrics } from "./ProjectSpecMetrics";
 import { ProjectSpecPromise } from "./ProjectSpecPromise";
-import { Select, TextField } from "./form";
+import { SearchField, Select } from "./form";
 import { ActivityTable, DecisionItem, MarkChip, PromiseLink, ResultsTable } from "./ProjectSpecParts";
 import { Banner, Icon, Placeholder } from "./ui";
 import "../spec-tab.css";
@@ -467,7 +468,7 @@ function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; /
   return (
     <>
       <div class="spec-find">
-        <TextField type="search" label="Find a promise" value={props.typed} autocomplete="off" spellcheck={false} onInput={props.onTyped} />
+        <SearchField label="Find a promise" placeholder="Find a promise" spellcheck={false} value={props.typed} onInput={props.onTyped} />
         <p class="spec-note" role="status">
           {shown().length === props.rows.length ? `All ${props.rows.length.toLocaleString("en-US")} shown` : `${shown().length.toLocaleString("en-US")} of ${props.rows.length.toLocaleString("en-US")} shown`}
           {props.typed.trim() ? `, ${found().length.toLocaleString("en-US")} matching` : ""}
@@ -497,7 +498,7 @@ function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; /
                       <span class="spec-row-meta">{labelsLine(p)}</span>
                     </th>
                     <td data-label="Check">
-                      <Show when={props.checksRead} fallback={<span class="spec-cell-note">{CHECKS_NOT_READ}</span>}>
+                      <Show when={props.checksRead && checkWasRead(p)} fallback={<span class="spec-cell-note">{CHECKS_NOT_READ}</span>}>
                         <span class="spec-cell">
                           <MarkChip mark={checkMark(p)} />
                           <span class="spec-cell-note">{codeMovedWord(p)}</span>

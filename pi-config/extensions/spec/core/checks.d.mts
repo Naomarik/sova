@@ -78,10 +78,10 @@ export interface LocalStoreProblem {
   code: "observations-unreadable" | "observations-not-json";
   message: string;
 }
-export const OBSERVATIONS_FORMAT: "spec-observations-1";
-export const CHECKS_DIR: "checks";
-export const TESTS_KEY: "tests";
-export const TEST_STATES: readonly PromiseTestState[];
+export declare const OBSERVATIONS_FORMAT: "spec-observations-1";
+export declare const CHECKS_DIR: "checks";
+export declare const TESTS_KEY: "tests";
+export declare const TEST_STATES: readonly PromiseTestState[];
 export function checkFileOf(id: string, dirKinds?: string[]): string;
 export function bindingOf(rec: unknown, words: string): { recordSha: string; recordShas: string[]; wordsSha256: string };
 export function readCheckData(root: string, specRel?: string): { checks: Map<string, KeptCheck>; tests: Map<string, NamedTests>; problems: CheckDataProblem[] };
@@ -100,7 +100,7 @@ export function observationsOf(list: unknown): TestResult[];
 export function localResultsOf(entry: Partial<NamedTests> | null | undefined, local: readonly TestResult[] | null | undefined): LocalResult[];
 export function readLocalObservations(file: string): { observations: TestResult[]; problem?: LocalStoreProblem };
 export function keepLocalObservations(file: string, rows: readonly unknown[], options?: { max?: number; shared?: readonly TestResult[] }): { kept: number; added: number; ignored: number; dropped: number; problem?: LocalStoreProblem };
-export const LOCAL_OBSERVATIONS_MAX: number;
+export declare const LOCAL_OBSERVATIONS_MAX: number;
 export function observationsAt(observations: readonly TestResult[], revision: string | null | undefined): TestResult[];
 export function shortRevision(revision: string): string;
 export function resultProblems(run: unknown): { index: number; test: string | null; reason: string }[];

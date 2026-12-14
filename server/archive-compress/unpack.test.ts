@@ -23,6 +23,8 @@ after(() => rmSync(scratch, { recursive: true, force: true }));
 
 const { buildApp } = await import("../app");
 const { app } = buildApp({ extensionEntriesOf: async () => [] });
+// Archive compresses at the click (at-archive.test.ts); this file compresses each chat itself, so compressing is off (a test-only seam).
+(await import("./auto")).compressAtArchiveForTests(false);
 const { compressChat } = await import("./compress");
 const { compressedChats, sidecarOf, storeFile } = await import("./store");
 const { insideForTests } = await import("./unpack");

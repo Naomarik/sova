@@ -30,7 +30,7 @@ const stored = () => JSON.parse(readFileSync(FILE, "utf8"));
 // Every test starts with no team-briefing file: it is its own store, and one test's choice must not reach the next.
 beforeEach(() => rmSync(BRIEFING_FILE, { force: true }));
 // "Nothing switched on" by the user: the defaults (Experimental's switches off, the briefing mode all at once).
-const STORAGE_ON = { chatHomes: true, autoCompress: true };
+const STORAGE_ON = { chatHomes: true };
 // Team briefing is not in this file: its own file at the agent dir root, absent reads as off and all at once.
 const BRIEFING_FILE = join(agentDir, "team-briefing.json");
 const BRIEFING_OFF = { on: false, mode: "all", file: BRIEFING_FILE };
@@ -124,7 +124,7 @@ test("team briefing: a bad value is refused, and a file it cannot read is never 
   const briefingBefore = readFileSync(BRIEFING_FILE, "utf8");
   assert.deepEqual(writeWebSettings({ teamBriefing: { on: "yes" } }), { error: "Expected teamBriefing.on to be a boolean" });
   assert.deepEqual(writeWebSettings({ teamBriefing: { mode: "both" } }), { error: 'Expected teamBriefing.mode to be "all" or "one"' });
-  assert.deepEqual(writeWebSettings({ teamBriefing: [] }), { error: 'Expected { experimental?: { <switch>: boolean }, alignment?: { review?: boolean }, storage?: { chatHomes?: boolean, autoCompress?: boolean }, teamBriefing?: { on?: boolean, mode?: "all" | "one" } }' });
+  assert.deepEqual(writeWebSettings({ teamBriefing: [] }), { error: 'Expected { experimental?: { <switch>: boolean }, alignment?: { review?: boolean }, storage?: { chatHomes?: boolean }, teamBriefing?: { on?: boolean, mode?: "all" | "one" } }' });
   assert.equal(readFileSync(FILE, "utf8"), before);
   assert.equal(readFileSync(BRIEFING_FILE, "utf8"), briefingBefore);
   // A malformed file: refused, with its reason, and nothing else in the same request is written either.
@@ -281,14 +281,14 @@ test("a malformed library is never overwritten, and the seeding waits for a late
   assert.deepEqual(stored().seeded, { adversarialReview: true });
 });
 
-test("the storage switches: on unless stored false; a write takes only booleans and keeps the other", () => {
-  put(JSON.stringify({ version: 1 }));
+test("the storage switch: on unless stored false; a write takes only a boolean; an older Sova's autoCompress is ignored, never an error", () => {
+  put(JSON.stringify({ version: 1, storage: { autoCompress: false } }));
   assert.deepEqual(readWebSettings().storage, STORAGE_ON);
-  assert.deepEqual((writeWebSettings({ storage: { chatHomes: false } }) as WebSettings).storage, { chatHomes: false, autoCompress: true });
-  assert.deepEqual((writeWebSettings({ storage: { autoCompress: false } }) as WebSettings).storage, { chatHomes: false, autoCompress: false });
+  assert.deepEqual((writeWebSettings({ storage: { chatHomes: false } }) as WebSettings).storage, { chatHomes: false });
+  assert.deepEqual((writeWebSettings({ storage: { autoCompress: true } }) as WebSettings).storage, { chatHomes: false });
   assert.deepEqual(writeWebSettings({ storage: { chatHomes: "no" } }), { error: "Expected storage.chatHomes to be a boolean" });
   assert.equal("error" in writeWebSettings({ storage: [] }), true);
-  assert.deepEqual(readWebSettings().storage, { chatHomes: false, autoCompress: false });
+  assert.deepEqual(readWebSettings().storage, { chatHomes: false });
 });
 
 test("Antigravity (Google): off unless stored true; a write takes only a boolean and leaves the file's other keys as they were", () => {

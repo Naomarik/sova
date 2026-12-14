@@ -44,7 +44,8 @@ export interface Draft {
 
 /** A display label for a chip: the client's own name when it looks like one (that is what the
     composer showed the user), else the file's name on disk. Never a path, never unbounded, never
-    control characters — the label is only ever rendered, but it comes from the browser. */
+    control characters — the label is only ever rendered, but it comes from the browser. `kept`: entries already
+    stored for this draft that stay as stored when their file can't be checked now (a compressed home's). */
 function labelOf(raw: unknown, path: string): string {
   const fallback = basename(path);
   if (typeof raw !== "string") return fallback;
@@ -56,7 +57,7 @@ function labelOf(raw: unknown, path: string): string {
     attachments folder, a regular image file ≤ 20MB), deduplicated, capped; the rest are dropped
     silently, so one stale chip never costs the user the draft. mimeType and size come from the
     file itself, never from the client; `name` keeps the client's label (see labelOf). */
-export function cleanAttachments(raw: unknown): DraftAttachment[] {
+export function cleanAttachments(raw: unknown, kept: readonly DraftAttachment[] = []): DraftAttachment[] {
   if (!Array.isArray(raw)) return [];
   const out: DraftAttachment[] = [];
   const seen = new Set<string>();
@@ -65,7 +66,14 @@ export function cleanAttachments(raw: unknown): DraftAttachment[] {
     const e = a as Partial<DraftAttachment> | null;
     if (!e || typeof e !== "object" || typeof e.path !== "string" || seen.has(e.path)) continue;
     const check = checkTmpImage(e.path);
-    if (!check.ok) continue;
+    if (!check.ok) {
+      const k = kept.find((x) => x.path === e.path);
+      if (k) {
+        seen.add(e.path);
+        out.push({ ...k });
+      }
+      continue;
+    }
     seen.add(e.path);
     out.push({ path: e.path, name: labelOf(e.name, e.path), mimeType: check.mimeType, size: check.size });
   }
@@ -143,10 +151,12 @@ export function draftForClient(id: string): { text: string | null; mode?: DraftM
  * a chip's file itself (DELETE /api/attachment), and a sent draft's files must stay, since the
  * prompt names them and the transcript renders them. `mode` is the caller's to have checked: only the page's
  * write passes one; every other write, a hand-back included, stores a message (no mode, clearing any).
+ * `packed`: the chat is compressed, so an image already in its stored draft whose file is in the compressed home is
+ * kept as stored (Unarchive puts the file back); a new one still has to check.
  */
-export function setDraft(id: string, text: string, rawAttachments?: unknown, mode?: DraftMode): void {
+export function setDraft(id: string, text: string, rawAttachments?: unknown, mode?: DraftMode, opts: { packed?: boolean } = {}): void {
   const next = load();
-  const attachments = cleanAttachments(rawAttachments);
+  const attachments = cleanAttachments(rawAttachments, opts.packed ? (next[id]?.attachments ?? []) : []);
   if (text.trim() || attachments.length) next[id] = { text, updatedAt: new Date().toISOString(), ...(mode ? { mode } : {}), ...(attachments.length ? { attachments } : {}) };
   else if (id in next) delete next[id];
   else {

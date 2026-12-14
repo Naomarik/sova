@@ -165,6 +165,7 @@ const GLOBS = [
   "server/design/*.test.ts",
   "server/chat-homes/*.test.ts",
   "server/archive-compress/*.test.ts",
+  "server/search-index/*.test.ts",
   "server/transport/*.test.ts",
   "server/playbook-runs/*.test.ts",
   "server/share/*.test.ts",

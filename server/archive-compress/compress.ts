@@ -9,7 +9,7 @@
  */
 import { createHash } from "node:crypto";
 import { createReadStream, createWriteStream, existsSync, renameSync, rmSync, statSync, unlinkSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { pipeline } from "node:stream/promises";
 import { createGunzip, createGzip, constants as zc } from "node:zlib";
 import type { SessionSummary } from "../../shared/protocol";
@@ -17,7 +17,7 @@ import { chatHome, forgetHome, hasHome, homeIdOfPath, homesRoot } from "../chat-
 import { withHomesWork } from "../chat-homes/move-root";
 import { forgetHomeRecords } from "../chat-homes/records";
 import { compressedChats, type CompressedChat, type CompressedFile, dropCompressed, putCompressed } from "./store";
-import { readTarGz, sameEntries, writeTarGz } from "./tar";
+import { readTarGz, sameEntries, type TarEntry, walk, writeTarGz } from "./tar";
 
 /** The row a compressed chat keeps: as it was, marked, with nothing live or held (§app.session-list/archive-compression "In the list"). */
 export function keptRow(row: SessionSummary): SessionSummary {
@@ -54,28 +54,52 @@ export function homeOfChat(path: string): string | null {
 }
 
 /** Compresses a chat with a home: the whole home becomes `<homes root>/<id>.tar.gz`, then the home folder goes. */
-async function compressHome(id: string, row: SessionSummary, by: CompressedChat["by"]): Promise<CompressedChat> {
-  // Its archive goes beside the home in the folder in force at its start: never while a Chats folder move runs, and a
-  // move waits for it (§app.chat-homes/chats-folder).
-  return withHomesWork(`Compressing ${row.title || id}`, () => compressHomeNow(id, row, by));
+/** Whether the home holds exactly the folders, files and links it was tarred with, each file of the same size and time
+    (a stat of each, nothing read). */
+function unchangedSince(home: string, tarred: readonly TarEntry[]): boolean {
+  const now = walk(home).entries;
+  if (now.length !== tarred.length) return false;
+  const was = new Map(tarred.map((e) => [e.name, e]));
+  return now.every((e) => {
+    const w = was.get(e.name);
+    return !!w && w.size === e.size && w.link === e.link && (e.name.endsWith("/") || e.link !== undefined || w.mtimeMs === e.mtimeMs);
+  });
 }
 
-async function compressHomeNow(id: string, row: SessionSummary, by: CompressedChat["by"]): Promise<CompressedChat> {
+/** Thrown when the chat changed while it was being compressed (unarchived, or its conversation written): nothing of
+    it was compressed, its originals are as they are. */
+export class CompressChangedError extends Error {}
+
+async function compressHome(id: string, row: SessionSummary, by: CompressedChat["by"], same?: () => boolean): Promise<CompressedChat> {
+  // Its archive goes beside the home in the folder in force at its start: never while a Chats folder move runs, and a
+  // move waits for it (§app.chat-homes/chats-folder).
+  return withHomesWork(`Compressing ${row.title || id}`, () => compressHomeNow(id, row, by, same));
+}
+
+async function compressHomeNow(id: string, row: SessionSummary, by: CompressedChat["by"], same?: () => boolean): Promise<CompressedChat> {
   const home = chatHome(id);
   const archive = join(homesRoot(), `${id}.tar.gz`);
   const tmp = `${archive}.${process.pid}.tmp`;
   let sum: { sha256: string; size: number };
+  let conv: CompressedChat["conv"];
   try {
     const want = await writeTarGz(home, tmp);
+    const member = relative(home, row.path).split(sep).join("/");
+    const own = want.find((e) => e.name === member && e.sha256 !== undefined);
+    if (own) conv = { size: own.size, sha256: own.sha256! };
     const got = await readTarGz(tmp);
     if (!sameEntries(want, got)) throw new Error("the compressed home doesn't read back as the home");
     sum = await sha256Of(tmp);
+    // From here to the home's removal nothing awaits: checked last, so nothing written meanwhile is lost.
+    if (same && !same()) throw new CompressChangedError(`${row.path} changed while it was being compressed; nothing was compressed`);
+    // Every other file of the home too (a helper's conversation, an attachment, a record): as it was tarred.
+    if (!unchangedSince(home, want)) throw new CompressChangedError(`${home} changed while it was being compressed; nothing was compressed`);
     renameSync(tmp, archive);
   } catch (err) {
     rmQuiet(tmp);
     throw err;
   }
-  const entry: CompressedChat = { id, kind: "home", at: new Date().toISOString(), by, row: keptRow(row), archive, home, archiveSha256: sum.sha256, archiveSize: statSync(archive).size };
+  const entry: CompressedChat = { id, kind: "home", at: new Date().toISOString(), by, row: keptRow(row), archive, home, archiveSha256: sum.sha256, archiveSize: statSync(archive).size, ...(conv ? { conv } : {}) };
   putCompressed(entry);
   // Forgotten first: a store write in flight finds no home and never makes part of it again.
   forgetHome(id);
@@ -85,7 +109,7 @@ async function compressHomeNow(id: string, row: SessionSummary, by: CompressedCh
 }
 
 /** Compresses an older chat: its own and each helper's conversation file, each to `<file>.gz` where it is. */
-async function compressFiles(id: string, row: SessionSummary, helpers: readonly string[], by: CompressedChat["by"]): Promise<CompressedChat> {
+async function compressFiles(id: string, row: SessionSummary, helpers: readonly string[], by: CompressedChat["by"], same?: () => boolean): Promise<CompressedChat> {
   const paths = [row.path, ...helpers.filter((p) => p !== row.path && existsSync(p))];
   const made: CompressedFile[] = [];
   try {
@@ -103,6 +127,8 @@ async function compressFiles(id: string, row: SessionSummary, helpers: readonly 
       renameSync(tmp, gz);
       made.push({ path, gz, size: want.size, sha256: want.sha256, mtimeMs });
     }
+    // From here to the originals' removal nothing awaits: checked last, so nothing written meanwhile is lost.
+    if (same && !same()) throw new CompressChangedError(`${row.path} changed while it was being compressed; nothing was compressed`);
   } catch (err) {
     // Nothing of a half-done chat stays compressed: its originals are all still there.
     for (const f of made) rmQuiet(f.gz);
@@ -116,11 +142,13 @@ async function compressFiles(id: string, row: SessionSummary, helpers: readonly 
 
 /**
  * Compresses one chat. `row`: its row as the list has it now. `helpers`: an older chat's helpers'
- * conversation files (a homed chat's are in its home). Throws when nothing was compressed.
+ * conversation files (a homed chat's are in its home). `same`: asked last, just before the compressed form is
+ * recorded and the originals go; false (the chat was unarchived, or written, meanwhile) leaves everything as it was
+ * and throws CompressChangedError. Throws when nothing was compressed.
  */
-export async function compressChat(row: SessionSummary, helpers: readonly string[], by: CompressedChat["by"]): Promise<CompressedChat> {
+export async function compressChat(row: SessionSummary, helpers: readonly string[], by: CompressedChat["by"], same?: () => boolean): Promise<CompressedChat> {
   const home = homeOfChat(row.path);
-  return home ? compressHome(home, row, by) : compressFiles(row.id, row, helpers, by);
+  return home ? compressHome(home, row, by, same) : compressFiles(row.id, row, helpers, by, same);
 }
 
 /** Your Delete of a compressed chat: its compressed files (a homed chat's compressed home), then its entry. */

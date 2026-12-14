@@ -23,6 +23,8 @@ after(() => rmSync(scratch, { recursive: true, force: true }));
 
 const { buildApp } = await import("../app");
 const { app } = buildApp({ extensionEntriesOf: async () => [] });
+// Archive compresses at the click (at-archive.test.ts); this file compresses each chat itself, so compressing is off (a test-only seam).
+(await import("./auto")).compressAtArchiveForTests(false);
 const { compressChat } = await import("./compress");
 const { compressedChats, storeFile } = await import("./store");
 const { ensureChatHome } = await import("../chat-homes/root");
@@ -83,9 +85,10 @@ const READS = (path: string, id: string): string[] => {
   ];
 };
 
-/** What a request would act on: each refused for a compressed chat as for any archived chat's act. */
+/** What a request would act on: each refused for a compressed chat as for any archived chat's act. A draft's save
+    isn't one: it writes Sova's draft store, never the chat (at-archive.test.ts). */
 const ACTS = (path: string): [string, string, unknown][] => [
-  ["PUT", "/api/sessions/draft", { path, text: "typed" }],
+  ["POST", "/api/sessions/prompt", { path, text: "typed" }],
   ["POST", "/api/sessions/auto-title", { paths: [path], redo: true }],
   ["POST", `/api/mode?path=${encodeURIComponent(path)}`, { mode: "code" }],
   ["POST", "/api/session-shares", { path }],
@@ -282,18 +285,20 @@ describe("an act with a big body", () => {
     await compress(packed.path);
     const other = await archivedChat("files", "019a0000-0000-7000-8000-0000000f5002");
     const big = "x".repeat(70 * 1024);
-    // The path field after the text, so only a scan of the whole body finds it.
+    // The path field after the text, so only a scan of the whole body finds it. A send (refused) and a draft's save
+    // (which may name a compressed chat: at-archive.test.ts), each with the big text.
     const raw = (path: string) => `{"text":${JSON.stringify(big)},"path":${JSON.stringify(path)}}`;
-    const put = (path: string) =>
-      app.request("/api/sessions/draft", { method: "PUT", headers: { "Content-Type": "application/json", "Content-Length": String(Buffer.byteLength(raw(path))) }, body: raw(path) });
-    const refused = await put(packed.path);
+    const send = (route: string, method: string, body: string) =>
+      app.request(route, { method, headers: { "Content-Type": "application/json", "Content-Length": String(Buffer.byteLength(body)) }, body });
+    const put = (path: string) => send("/api/sessions/draft", "PUT", raw(path));
+    const refused = await send("/api/sessions/prompt", "POST", raw(packed.path));
     assert.equal(refused.status, 409);
     assert.deepEqual(await refused.json(), { error: "That session is archived; unarchive it first.", code: "archived" });
     assert.ok(compressedChats()[id] && !existsSync(packed.path));
     // A key spelled with an escape, which only a parse reads as "path".
     const escaped = raw(packed.path).replace('"path":', '"\\u0070ath":');
     assert.ok(escaped.includes("\\u0070ath"));
-    const sly = await app.request("/api/sessions/draft", { method: "PUT", headers: { "Content-Type": "application/json", "Content-Length": String(Buffer.byteLength(escaped)) }, body: escaped });
+    const sly = await send("/api/sessions/prompt", "POST", escaped);
     assert.equal(sly.status, 409, "an escaped key is read as the route reads it");
     assert.equal((await sly.json()).code, "archived");
     const passed = await put(other.path);
@@ -320,7 +325,7 @@ describe("an act with a big body", () => {
     // A JSON body sent as text/plain, and one sent as a form's type: read as the route reads it.
     // Any label: a JSON body called an image is still read by its route as JSON.
     for (const type of ["text/plain", "application/x-www-form-urlencoded", "image/png", "application/octet-stream", "application/pdf"]) {
-      const res = await app.request("/api/sessions/draft", { method: "PUT", headers: { "Content-Type": type }, body: JSON.stringify({ path: packed.path, text: "typed" }) });
+      const res = await app.request("/api/sessions/prompt", { method: "POST", headers: { "Content-Type": type }, body: JSON.stringify({ path: packed.path, text: "typed" }) });
       assert.equal(res.status, 409, type);
       assert.equal((await res.json()).code, "archived", type);
     }

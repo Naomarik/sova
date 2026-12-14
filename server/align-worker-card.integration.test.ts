@@ -27,7 +27,7 @@ test("one PUT saves both Experimental switches, and the file's own value is what
   const res = await put({ experimental: { antigravity: true, alignWorkerCard: true } });
   assert.equal(res.status, 200);
   // Every part of the answer (master's team briefing included), with the briefing file absent: off, all at once.
-  assert.deepEqual(await res.json(), { experimental: { antigravity: true, alignWorkerCard: true }, alignment: { review: false }, storage: { chatHomes: true, autoCompress: true }, teamBriefing: { on: false, mode: "all", file: briefingFile } });
+  assert.deepEqual(await res.json(), { experimental: { antigravity: true, alignWorkerCard: true }, alignment: { review: false }, storage: { chatHomes: true }, teamBriefing: { on: false, mode: "all", file: briefingFile } });
   assert.equal(alignWorkerCardOn(agentDir), true, "the engine's own file says on");
   const stored = JSON.parse(readFileSync(settingsFile, "utf8")) as { experimental?: Record<string, unknown> };
   assert.equal(stored.experimental?.alignWorkerCard, undefined, "and the settings file never holds it");

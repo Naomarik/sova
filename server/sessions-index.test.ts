@@ -20,6 +20,8 @@ mkdirSync(sessionsDir, { recursive: true });
 mkdirSync(liveDir, { recursive: true });
 
 const { archiveSession, cleanupSessions, getSessionSummary, idOf, LIST_REUSE_MS, listSessions, workerParentReadings } = await import("./sessions-index");
+// Archive compresses at the click (archive-compress/at-archive.test.ts); this file is about an archived chat that stays a plain file, so compressing is off (a test-only seam).
+(await import("./archive-compress/auto")).compressAtArchiveForTests(false);
 const { sessionsChanged } = await import("./list-generation");
 const { isArchived, setArchived } = await import("./archived-sessions");
 const { addWebSession, isWebSession } = await import("./web-sessions");

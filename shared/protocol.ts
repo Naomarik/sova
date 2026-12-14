@@ -890,9 +890,12 @@ export interface SessionsDirInfo {
 //                                  no slash commands — images belong to a pane composer.
 //                                  400 bad body, blank text, members not an array of strings, an id that is
 //                                  not a member, or the group is empty; 404 unknown group; 409 refused)
-// POST /api/sessions/archive { path, archived: boolean } -> SessionSummary   (sets/clears the archive mark; never
-//                                  writes the session file. 400 bad body/path, 404 missing, 409 archiving a live
-//                                  or non-web session, or a scratch one: SCRATCH_NO_ARCHIVE)
+// POST /api/sessions/archive { path, archived: boolean } -> SessionSummary & { deleted?: true; notCompressed?: true }
+//                                  (sets/clears the archive mark; never writes the session file. Archive indexes
+//                                  the chat for search and compresses it before answering; notCompressed: it
+//                                  couldn't yet, the background pass tries again. Unarchive drops its index.
+//                                  400 bad body/path, 404 missing, 409 archiving a live or non-web session,
+//                                  or a scratch one: SCRATCH_NO_ARCHIVE)
 // POST /api/sessions/cleanup { mode:"age", minAgeDays:7|30, dryRun? } | { mode:"husks", dryRun? }
 //     | { mode:"paths", paths: string[] (1–100, each validated like the archive route's path), dryRun? }
 //     + action?: "delete" | "compress" (absent: delete; anything else is a 400 "action must be delete or compress")
@@ -1217,13 +1220,11 @@ export interface WebSettingsPatch {
   teamBriefing?: { on?: boolean; mode?: BriefingMode };
 }
 
-/** Where new chats are kept, and whether old archived ones are compressed (§app.chat-homes/new-chats,
-    §app.session-list/archive-compression). */
+/** Where new chats are kept (§app.chat-homes/new-chats). Every archived chat is compressed at Archive, with no switch
+    (§app.session-list/archive-compression); an older server's `autoCompress` is ignored. */
 export interface StorageWebSettings {
   /** New chats get a chat home. Off: new chats are stored as before homes; chats that have a home stay listed. */
   chatHomes: boolean;
-  /** Archived chats older than 60 days are compressed automatically. */
-  autoCompress: boolean;
 }
 
 /** Settings → Experimental's switches, each a boolean, off unless stored `true`. Adversarial review moved to

@@ -47,7 +47,7 @@ import { createInspection, declarationSpans } from "./sova-spec.mjs";
 import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
 import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, dirKindsOf } from "./layout.mjs";
 import { decisionsProblem } from "./fields.mjs";
-import { checkFileOf, groupChecks, mergeCheckFile, readCheckData, nameTestsInCheckFile, testNameOf, readCheckFile, writeCheckFile,
+import { checkFileOf, groupChecks, mergeCheckFile, readCheckData, withRecordTests, nameTestsInCheckFile, testNameOf, readCheckFile, writeCheckFile,
   resultProblems, recordResultsInCheckFile, observationsOf } from "./checks.mjs";
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), "sova-spec.mjs");
@@ -904,7 +904,8 @@ async function analyze(root, name, readPolicy) {
     if (before && after && canonBehavior(before) === canonBehavior(after)) {
       if (c.text) currentGraph ??= await declsOf(root, SPEC, readPolicy);
       c.behaviorUnchanged = !c.text || currentGraph.decls.get(c.id)?.textSha256 === c.binding.textSha256;
-      c.decisionsOnly = c.behaviorUnchanged && canon(before.decisions) !== canon(after.decisions);
+      const testsChanged = canon(before.tests) !== canon(after.tests);
+      c.decisionsOnly = c.behaviorUnchanged && !testsChanged && canon(before.decisions) !== canon(after.decisions);
     }
   }
   return { ...draft, prop, cur, pc, bc, files, records, meta, changed };
@@ -1866,14 +1867,20 @@ async function stageCheckData(root, landing, results) {
     }
     if (results.length) {
       const targets = new Map(), newIds = new Set(wanted.map((w) => w.id));
-      for (const [id, { named }] of tests) {
+      for (const [id, { named }] of withRecordTests(tests, t.records)) {
         if (!ID_RE.test(id) || removed.has(id) || (!t.records?.[id] && !newIds.has(id))) continue;
         for (const name of named) {
           if (!targets.has(name)) targets.set(name, []);
           targets.get(name).push(id);
         }
       }
-      for (const row of results) for (const id of targets.get(row.test) ?? []) stage(id).observations.push({ ...row, id });
+      for (const row of results) for (const id of targets.get(row.test) ?? []) {
+        const f = stage(id);
+        // An earlier landing may have left the name only on the record. Share it before the result.
+        const names = f.names[id] ?? tests.get(id)?.named ?? [];
+        if (!names.includes(row.test)) f.names[id] = [...names, row.test];
+        f.observations.push({ ...row, id });
+      }
     }
     for (const f of files.values()) {
       if (Object.keys(f.names).length) f.text = nameTestsInCheckFile(f.text, f.names);
@@ -2002,7 +2009,9 @@ async function cmdLand(root, o) {
       }
       // The kept check keeps each code file's state at the commit, whether the evidence is commit or doc-only
       // (§tools.spec/kept-check). A deleted promise gets none: there is nothing left to read it against.
-      if (!c.deleted && !c.behaviorUnchanged) checksWanted.push({ id, tests: e.tests, note: String(e.verification),
+      const names = recOf(a.prop, id)?.tests;
+      if (!c.deleted && !c.behaviorUnchanged) checksWanted.push({ id,
+        tests: uniqSorted([...(Array.isArray(names) ? names : []), ...(e.tests ?? [])]), note: String(e.verification),
         files: (docOnly ? c.code.map((p) => ({ path: p, ...blobAt(root, g, commit, p) })) : inputs).map((f) => ({ path: f.path, state: f.state, ...(f.sha256 ? { sha256: f.sha256 } : {}), ...(f.oid ? { oid: f.oid } : {}) })) });
       entries.push({ recordedAt: at, by: o.by, verification: `${o.verification} | the chat's note (${e.by}, ${e.recordedAt}): ${e.verification}`.slice(0, 8000), mode: docOnly ? "doc-only" : "commit",
         ids: [{ id, kind: c.kind, deleted: c.deleted, ...c.binding }], ...(docOnly ? {} : { commit }), inputs, landing: true });

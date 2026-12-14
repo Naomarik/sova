@@ -13,10 +13,10 @@
 import { createHash } from "node:crypto";
 import { lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname, isAbsolute, join } from "node:path";
-import { canonBehavior, recordFileOf } from "./layout.mjs";
+import { canonBehavior, canonRecord, recordFileOf } from "./layout.mjs";
 import { TESTS_KEY, testsIn, nameTests, recordResults, dropTests, observationsOf, revisionOf } from "./named-tests.mjs";
 
-export { TESTS_KEY, TEST_STATES, testNameOf, revisionOf, dayOf, namedTestsOf, namedTestList, resultsBetween, resultProblems, observationsOf, localResultsOf, testStateAt, testsText, shortRevision } from "./named-tests.mjs";
+export { TESTS_KEY, TEST_STATES, testNameOf, revisionOf, dayOf, withRecordTests, namedTestsOf, namedTestList, resultsBetween, resultProblems, observationsOf, localResultsOf, testStateAt, testsText, shortRevision } from "./named-tests.mjs";
 
 export const CHECKS_DIR = "checks";
 const sha = (text) => createHash("sha256").update(text).digest("hex");
@@ -25,13 +25,16 @@ const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
 /** The file a promise's check is kept in, relative to the spec directory: the record's own path, in checks/. */
 export const checkFileOf = (id, dirKinds = ["section"]) => `${CHECKS_DIR}/${recordFileOf(id, dirKinds)}`;
 
-/** What a check binds: the fingerprint of the record's behavior (every field but its `decisions` history, so a record
-    without that field fingerprints exactly as it always did) and the words' — the two a verification note binds to. */
-export const bindingOf = (rec, words) => ({ recordSha: sha(canonBehavior(rec)), wordsSha256: sha(String(words)) });
+/** New checks fingerprint behavior. An older whole-record check still counts only on an exact match,
+    including decisions and tests. Both require the same words. Only recordSha is written. */
+export function bindingOf(rec, words) {
+  const recordSha = sha(canonBehavior(rec));
+  return { recordSha, recordShas: [recordSha, sha(canonRecord(rec))], wordsSha256: sha(String(words)) };
+}
 
 /** Whether a check still binds the record and the words it reads now. */
 const binds = (c, binding) => obj(c) && typeof c.by === "string" && typeof c.at === "string" &&
-  c.recordSha === binding.recordSha && c.wordsSha256 === binding.wordsSha256;
+  binding.recordShas.includes(c.recordSha) && c.wordsSha256 === binding.wordsSha256;
 
 // A path below the root, one component at a time, never through a symbolic link: a link could point into another
 // project and serve its checks under this one's ids. → "absent" | "directory" | "file" | {refused: <the component>}
@@ -100,7 +103,7 @@ export function readCheckData(root, specRel = ".sova/spec") {
 }
 /** Every check a spec keeps, by id. */
 export const readChecks = (root, specRel = ".sova/spec") => readCheckData(root, specRel).checks;
-/** Every promise's named tests and every result observed for them, by id: each promise that names a test or keeps a result. */
+/** Check-file names and results by id. Combine with the records via withRecordTests for a promise's full list. */
 export const readNamedTests = (root, specRel = ".sova/spec") => readCheckData(root, specRel).tests;
 
 /** A promise's reading in the label spot: checked with its day and who, else unchecked — a check that no longer binds

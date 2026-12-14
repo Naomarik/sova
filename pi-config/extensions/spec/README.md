@@ -196,7 +196,10 @@ node core/sova-spec-draft.mjs migrate [--reverse] [--drafts | --draft NAME] --ro
    to a behavior or surface record, directly or from an alignment targeting that exact record.
    `read --json` returns its `decisions`; `toc` and `where` JSON show only each decision's id,
    basis and date. A change to decisions alone may take `--doc-only` evidence even on built promises;
-   it writes no kept check and preserves any existing one. [DRAFTS.md](DRAFTS.md) has the fields.
+   it writes no kept check and preserves any existing one. The record can also name tests in
+   `tests: [name, …]`. Editing only these names writes no check either, but needs ordinary evidence
+   on a built promise. New checks bind behavior and words, excluding both lists; an older whole-record
+   check needs an exact match including the lists. [DRAFTS.md](DRAFTS.md) has the fields.
 3. Implement, then verify each changed promise against the result. Relabel
    each record as it should read once current: promotion needs an explicit
    `authority` on every record it writes, and refuses `candidate` or none. New
@@ -234,7 +237,8 @@ node core/sova-spec-draft.mjs migrate [--reverse] [--drafts | --draft NAME] --ro
    **`land`** makes every draft official at a branch's landing in one step:
    each pending record needs its chat's note (`evidence --note`), its evidence is
    recorded at the landing commit, and any refusal or failure writes nothing. `evidence --test NAME`
-   names a test for that landing's check data, not an outcome or a command to run. Only the
+   names a test for that landing's check data, not an outcome or a command to run. A landing writing
+   a check adds both the note's names and the record's to those already kept. Only the
    trusted runner passes `--share-results FILE --prior SHA` to `land` for observations at the
    target head this landing builds on. The observations never certify the new tip; they are stale there
    ([DRAFTS.md](DRAFTS.md), steps 5 and 6, with **`refresh`**; [PROMOTE.md](PROMOTE.md)).

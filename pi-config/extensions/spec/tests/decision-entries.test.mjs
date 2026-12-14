@@ -247,6 +247,24 @@ test("land refuses a whole batch unless every observation is at the exact carrie
   for (const path of [link, local]) rejected([...land, "--share-results", path, "--prior", revision]);
 });
 
+test("a result-only landing shares an observation for a record-only name without dropping a saved name", (t) => {
+  const { root, read, put, run, land, share, row, batch } = sharing(t);
+  run(...land);
+  rmSync(join(root, spec, "drafts"), { recursive: true });
+  const current = JSON.parse(read(`${spec}/${records}`));
+  const added = { ...row, test: "another.test.js" };
+  current[A].tests = [added.test];
+  put(`${spec}/${records}`, current);
+  const checks = readChecks(root);
+  batch(added);
+  const out = run(...share);
+  assert.equal(out.sharedResults, 1);
+  assert.deepEqual(out.checks, []);
+  assert.deepEqual(readChecks(root), checks);
+  assert.deepEqual(readNamedTests(root).get(A), { named: [added.test, row.test], results: [added] });
+  assert.deepEqual(readNamedTests(root).get(B), { named: [row.test], results: [] });
+});
+
 test("a landing shares the immediate base's observations for existing and newly named tests, without certifying the new tip", (t) => {
   const { root, read, run, land, kept, share, row, batch } = sharing(t);
   batch(row, { ...row, test: "unmatched" }, { ...row, test: "unknown" });

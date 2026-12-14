@@ -313,8 +313,14 @@ the decision stays in the alignment and session. Recording history doesn't stamp
 A decision-only change may take `--doc-only` evidence even where the record is agreed and maps
 code. Evidence and the chat's note still bind the entire record: re-record them after an edit.
 A landing that changes only a record's decisions preserves its check and test observations unchanged.
-To name tests when landing behavior, repeat `--test NAME` on `evidence` with exact runner names.
-These names are added to any already kept; they never run a command or record an outcome.
+
+A behavior or surface record can name tests in `tests: [name, …]`. Use exact runner names: one
+printable line each, at most 500 characters and no surrounding whitespace. A tests-only edit
+on a built promise needs ordinary evidence, not `--doc-only`. Editing only test names or decisions
+never replaces a check. An older check that fingerprinted the whole record only applies while that
+fingerprint still matches; new checks exclude both lists. When a landing writes a check, it adds
+the record's names and any `--test NAME` entries on `evidence` to the names already kept. Names
+never run a command or record an outcome.
 
 ### Sharing earlier test observations
 

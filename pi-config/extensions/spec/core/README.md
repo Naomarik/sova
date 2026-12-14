@@ -553,12 +553,19 @@ working tree and not committed are no date, and a promise whose committed claim 
 official: `{by, at, commit, recordSha, wordsSha256, files: [{path, state, sha256, oid}], note}`. It prints
 `checked <at's day> by <by>` while both fingerprints still bind the record and the words read now, else
 `unchecked`; `check` counts `checks: {checked, unchecked, unbacked}`. A check can never certify itself: it lives
-outside the record and outside the record's fingerprint. The check binds the entire canonical
-record except `decisions`; editing only history changes no check. Draft evidence still binds the
-entire record, history included.
+outside the record and outside the record's fingerprint. New checks bind the entire canonical
+record except the two top-level lists `decisions` and `tests`. `bindingOf` returns `recordSha` for
+writing and `recordShas` for reading: that behavior hash and the older whole-record hash. An older
+whole-record check still binds on an exact match, lists included. Changing only the lists writes
+no check, so a check specific to the previous lists then reads `unchecked`. Draft evidence still
+binds the entire record, including both lists.
 
-**Named tests** (`named-tests.mjs`, read and written through `checks.mjs`; §tools.spec/named-tests) sit in the same
-check file under the reserved key `tests`, which no promise id can spell:
+**Named tests** (`named-tests.mjs`, via `checks.mjs`; §tools.spec/named-tests). A behavior or surface
+record may carry `tests: [name, …]`; absent or empty names none. Each name must be one printable
+line of 1–500 characters without surrounding whitespace. “Every reader reads the record's names
+and the check data's as one list: exact names, each once, in code-point order.” Use
+`withRecordTests(readCheckData(root).tests, records)` for that list by id. A record supplies no
+results. The check file keeps names and shared results under `tests`, which no promise id can spell:
 `{"tests": {"<id>": {"named": [name], "results": [{test, state, revision, day}]}}}`. A name is the test's identity to
 the project's own runner. A result is one observation a trusted runner handed in: `state` is `passing` or `failed`,
 `revision` a whole commit id, `day` the UTC day. One test at one revision on one day is one result, kept in one order
@@ -575,8 +582,8 @@ JSON file the host chooses outside the shared spec (`{"format": "spec-observatio
 tests no landing has shared, each `local` with what it observed, its revision and day, never a shared or current
 result. `observationsAt(observations, revision)` picks the one revision a landing that carries it may share. The tools never run a
 test or a name, and no command records a result: `evidence --test` only names. `mergeCheckFile` writes and removes
-promise ids only, so a check never discards named tests or results; no fingerprint reads them, so they never make a
-promise `checked` or a check stale. `readCheckData` returns `{checks, tests, problems}`: a spec folder, a folder above
+promise ids only, so a check never discards named tests or results; no fingerprint reads the check file, so its
+contents never make a promise `checked` or a check stale. `readCheckData` returns `{checks, tests, problems}`: a spec folder, a folder above
 it below the root, or a `checks` folder that is a symbolic link or not a folder is not read and is named in `problems`
 (`spec-not-a-directory`, `checks-not-a-directory`); inside the `checks` folder a link (`checks-link-not-read`), a
 folder or file that can't be read (`checks-unreadable`) and a `.json` file that is not a JSON object

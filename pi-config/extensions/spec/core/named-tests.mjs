@@ -10,7 +10,7 @@
 // test, a name or any other text: this module is pure (no file, no shell, no child process) and every name is an inert
 // string. Results are evidence of what ran, never a kept check: nothing in checks.mjs's binding reads them.
 //
-// Both live in the promise's check file under one reserved key that no promise's id can spell:
+// A record can name tests too. The shared results live only in the check file, beside its own names:
 //   { "tests": { "<id>": { "named": [name, …], "results": [{ test, state, revision, day }, …] } }, "<id>": { …check… } }
 // `results` holds one observation per test, day and revision, in that order, so the same observations read, derive and
 // serialize the same whatever order they were recorded in.
@@ -22,7 +22,15 @@ export const TESTS_KEY = "tests";
 export const TEST_STATES = ["none", "failed", "local", "missing", "partial", "stale", "passing"];
 
 const obj = (x) => !!x && typeof x === "object" && !Array.isArray(x);
-const byCodePoint = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
+// UTF-16 comparison would put supplementary characters before some of the BMP.
+function byCodePoint(a, b) {
+  for (let i = 0; i < a.length && i < b.length;) {
+    const x = a.codePointAt(i), y = b.codePointAt(i);
+    if (x !== y) return x - y;
+    i += x > 0xffff ? 2 : 1;
+  }
+  return a.length - b.length;
+}
 const OUTCOMES = new Set(["passing", "failed"]);
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 const NAME_MAX = 500;
@@ -102,7 +110,21 @@ export function testsIn(parsed) {
   return out;
 }
 
-/** A promise's named tests and every observation kept for it, from the map `readNamedTests` returns: always an object. */
+/** Read each promise's record and check-file names together. Never derive a result from a record,
+    nor change the names or results in the check-file map. */
+export function withRecordTests(tests, records) {
+  const out = new Map();
+  for (const [id, { named, results }] of tests) out.set(id, { named: namesOf(named), results });
+  for (const [id, rec] of records instanceof Map ? records : Object.entries(records ?? {})) {
+    if (!Array.isArray(rec?.tests) || !rec.tests.length) continue;
+    const entry = out.get(id);
+    const named = namesOf([...(entry?.named ?? []), ...rec.tests]);
+    if (named.length) out.set(id, { named, results: entry?.results ?? [] });
+  }
+  return out;
+}
+
+/** A promise's named tests and every observation kept for it: always an object. */
 export function namedTestsOf(tests, id) {
   const e = tests?.get?.(id);
   return e ? cleanEntry(e) : { named: [], results: [] };

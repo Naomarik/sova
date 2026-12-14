@@ -3,6 +3,8 @@
 // the map prints each owner's heading, so the manifest stays relations only). Node stdlib only; reads the
 // parsed graph, never writes. A spec whose records carry none of these fields gets no output from here.
 
+import { testNameOf } from "./named-tests.mjs";
+
 export const FRAME_CAP = 12000;
 const ID_LIST = ["embeds", "about", "notOwned"];
 
@@ -70,6 +72,12 @@ export function fieldShape(rec, id, bad, idRe) {
     for (const t of rec[key]) if (typeof t !== "string" || !idRe.test(t)) bad("id-invalid", `${key} entry ${JSON.stringify(t)} is not a § identifier`, id);
   }
   if (rec.core !== undefined && typeof rec.core !== "boolean") bad("record-invalid", "core must be true or false", id);
+  if (rec.tests !== undefined) {
+    if (!["behavior", "surface"].includes(rec.kind)) bad("record-invalid", "tests belong on a behavior or surface", id);
+    else if (!Array.isArray(rec.tests)) bad("record-invalid", "tests must be an array", id);
+    else for (const [i, name] of rec.tests.entries()) if (testNameOf(name) === null)
+      bad("record-invalid", `tests[${i}] must be one printable line of 1–500 characters with no surrounding whitespace`, id);
+  }
   const problem = decisionsProblem(rec);
   if (problem) bad("record-invalid", problem, id);
 }

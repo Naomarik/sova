@@ -1460,6 +1460,14 @@ hashes are not on master; they are listed only to map old references.
     existing id. A superseding entry can record a new reason without replacing the kept check.
   - §: `§tools.spec/decision-entries`.
 
+- **Keep named tests through a landing by an older tool** (Goal 4).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: a behavior or surface may carry `tests`. Readers and observation matching combine
+    those names with the check file's names. A landing writing a check adds the names to the file.
+    New checks exclude both `tests` and `decisions`; older whole-record checks require an exact
+    match. Editing only the lists writes no check. Draft notes still cover both lists.
+  - §: `§tools.spec/named-tests`, `§tools.spec/kept-check`.
+
 ## UPGRADING another project
 
 The tools are Node standard library only. Nothing is installed.
@@ -1700,8 +1708,9 @@ The tools are Node standard library only. Nothing is installed.
     the promise it changes where it lives) and loses the hand-relabelling sentence about `evidence`.
 23. **Decisions and test names** (branch `feat/alignment-spec-pilot`). Copy all of `core/*.mjs`
     together (including `named-tests.mjs`) and `WRITING.md`. No data migration: readers add
-    `decisions` only for records that have them. Older checks keep binding. Use the new writer
-    and reader together so they agree about the check fingerprint. A check file may now hold a
+    `decisions` only for records that have them. Whole-record checks still bind on an exact
+    match. Readers use `withRecordTests` to include names on records even before a new writer
+    has added them to check data. A check file may now hold a
     `tests` key beside its promise ids (names and observed results); an older reader ignores it and an
     older writer keeps it. A script of yours that calls `readCheckFile` or `writeCheckFile` must
     expect a thrown error with code `checks-not-a-directory` where the path runs through a symbolic

@@ -40,7 +40,7 @@ test("check-fingerprint: a record with no decisions fingerprints byte for byte a
   ];
   for (const rec of records) assert.equal(canonBehavior(rec), canonRecord(rec), JSON.stringify(rec));
   assert.equal(sha(canonBehavior(REC)), OLD_RECORD_SHA, "the bytes an older tool hashed");
-  assert.deepEqual(bindingOf(REC, WORDS), { recordSha: OLD_RECORD_SHA, wordsSha256: OLD_WORDS_SHA });
+  assert.deepEqual(bindingOf(REC, WORDS), { recordSha: OLD_RECORD_SHA, recordShas: [OLD_RECORD_SHA, OLD_RECORD_SHA], wordsSha256: OLD_WORDS_SHA });
   // The two differ only when the record carries `decisions`, and then by exactly that field.
   for (const rec of records.filter((r) => r && typeof r === "object")) {
     const decided = { ...rec, decisions: [decision(1)] };
@@ -50,6 +50,32 @@ test("check-fingerprint: a record with no decisions fingerprints byte for byte a
   // Only the record's own list is left out: a field that merely contains the word is behavior like any other.
   const inner = { kind: "note", nested: { decisions: [decision(1)] } };
   assert.notEqual(canonBehavior(inner), canonBehavior({ kind: "note", nested: { decisions: [decision(2)] } }));
+});
+
+test("check-fingerprint: only the kept behavior ignores top-level tests and decisions", () => {
+  const rec = { ...REC, decisions: [decision(1)], tests: ["a", "b"] };
+  for (const edit of [{ tests: ["b", "a"] }, { tests: ["a"] }, { decisions: [decision(2)] }]) {
+    const changed = { ...rec, ...edit };
+    assert.notEqual(canonRecord(changed), canonRecord(rec));
+    assert.equal(canonBehavior(changed), canonRecord(REC));
+    assert.deepEqual(markOf(changed), CHECKED);
+  }
+  assert.notEqual(canonBehavior({ ...rec, nested: { tests: [] } }), canonBehavior({ ...rec, nested: {} }));
+});
+
+test("check-fingerprint: whole-record checks with and without tests require matching behavior, decisions and words", () => {
+  const decided = { ...REC, decisions: [decision(1)] };
+  for (const rec of [decided, { ...decided, tests: ["a"] }]) {
+    const recordSha = sha(canonRecord(rec));
+    const check = { ...OLD_CHECK, recordSha };
+    const mark = (record, words = WORDS, entry = check) => checkMarkOf(new Map([[B, entry]]), B, record, words);
+    assert.deepEqual(bindingOf(rec, WORDS).recordShas, [OLD_RECORD_SHA, recordSha]);
+    assert.deepEqual(mark(rec), CHECKED);
+    for (const edit of [{ tests: ["a", "b"] }, { decisions: [decision(2)] }, { code: [] }])
+      assert.equal(mark({ ...rec, ...edit }).check, "unchecked");
+    assert.equal(mark(rec, WORDS + "!").check, "unchecked");
+    assert.equal(mark(rec, WORDS, { ...check, recordSha: sha("forged") }).check, "unchecked");
+  }
 });
 
 test("check-fingerprint: a check written before decisions existed still binds the same record and words", () => {
@@ -217,6 +243,43 @@ test("check-fingerprint: a decision-only promotion writes no check and leaves th
   assert.equal(passage.decisions.length, 2, "both decisions are official, the replaced one still listed");
   assert.equal(passage.marks.check, "checked", "and the promise still reads checked by its old check");
   assert.deepEqual(readNamedTests(root), kept.tests);
+});
+
+test("check-fingerprint: a tests-only promotion keeps a whole-record check byte for byte, not re-certified", (t) => {
+  const { put, read, core, draft, run, note, LAND } = project(t);
+  const records = { ...ORIGINAL, [A]: { ...ORIGINAL[A], decisions: [decision(1)], tests: [TEST_A] } };
+  put(`${DRAFT}/${RECORDS}`, records);
+  put(`${DRAFT}/${PROSE}`, words("Second surface.", "First build."));
+  note(A);
+  run(...LAND, "--write");
+  // The earlier writer checked the whole record, including its lists, and wrote no named-test key.
+  const check = { ...JSON.parse(read(CHECKS))[A], recordSha: sha(canonRecord(records[A])) };
+  put(CHECKS, { [A]: check });
+  const before = read(CHECKS);
+  assert.equal(core("read", A).items[0].marks.check, "checked");
+  records[A].tests.push(TEST_B);
+  put(`${DRAFT}/${RECORDS}`, records);
+  const refused = draft("evidence", "d", "--id", A, "--by", "writer", "--verification", "names only", "--doc-only", "--write");
+  assert.equal(refused.findings[0].code, "doc-only-refused");
+  assert.equal(read(CHECKS), before);
+  note(A);
+  assert.deepEqual(run(...LAND, "--write").checks, []);
+  assert.equal(read(CHECKS), before);
+  assert.deepEqual(JSON.parse(read(`${SPEC}/${RECORDS}`))[A].tests, [TEST_A, TEST_B]);
+  assert.equal(core("read", A).items[0].marks.check, "unchecked");
+});
+
+test("check-fingerprint: a landing keeps the record's tests and adds them to both saved and note names", (t) => {
+  const { root, put, read, run, note, LAND, landedWithResults } = project(t);
+  const kept = landedWithResults();
+  const rec = { ...ORIGINAL[A], tests: [TEST_B, "record"] };
+  put(`${DRAFT}/${RECORDS}`, { ...ORIGINAL, [A]: rec });
+  put(`${DRAFT}/${PROSE}`, words("Another surface.", "Second build."));
+  note(A, "--test", TEST_B, "--test", "note");
+  assert.deepEqual(run(...LAND, "--write").checks.map((c) => c.id), [A]);
+  assert.deepEqual(JSON.parse(read(`${SPEC}/${RECORDS}`))[A].tests, rec.tests);
+  assert.deepEqual(readNamedTests(root).get(A), { named: ["note", "record", TEST_A, TEST_B].sort(), results: kept.tests.get(A).results });
+  assert.equal(readChecks(root).get(A).recordSha, sha(canonBehavior(rec)));
 });
 
 test("check-fingerprint: a checks-only landing keeps every named test and observed result in the file", (t) => {

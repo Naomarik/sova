@@ -12,8 +12,9 @@ import {
   OBSERVATIONS_FORMAT, TESTS_KEY, bindingOf, checkMarkOf, groupByCheckFile, keepLocalObservations, localResultsOf, mergeCheckFile,
   nameTestsInCheckFile, namedTestList, namedTestsOf, observationsAt, observationsOf, readCheckData, readCheckFile, readChecks,
   readLocalObservations, readNamedTests, recordResultsInCheckFile, resultProblems, resultsBetween, testNameOf, testStateAt,
-  testsText, writeCheckFile,
+  testsText, withRecordTests, writeCheckFile,
 } from "../core/checks.mjs";
+import { fieldShape } from "../core/fields.mjs";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const roots = [];
@@ -35,6 +36,43 @@ const entryOf = (text, id = ID) => namedTestsOf(new Map(Object.entries(JSON.pars
 const stateOf = (text, revision, id = ID) => testStateAt(entryOf(text, id), revision);
 
 // ---------------------------------------------------------------- naming
+
+test("named-tests: union keeps exact names, leaves results alone and reads record-only names as missing", () => {
+  const results = [obs(T, "passing", R1, "2026-12-01")];
+  const saved = new Map([[ID, { named: [U, T], results }]]);
+  const records = {
+    [ID]: { tests: [T, "x", "x", "X", "y ", "😀", "\ue000"] },
+    [OTHER]: { tests: ["x ", T], results },
+    "§g/empty": { tests: [] },
+  };
+  const merged = withRecordTests(saved, records);
+  assert.deepEqual(merged, withRecordTests(saved, new Map(Object.entries(records))));
+  assert.deepEqual(merged.get(ID).named, ["X", T, U, "x", "\ue000", "😀"]);
+  assert.equal(merged.get(ID).results, results);
+  assert.deepEqual(merged.get(OTHER), { named: [T], results: [] });
+  assert.equal(testStateAt(merged.get(OTHER), R1).state, "missing");
+  assert.equal(merged.has("§g/empty"), false);
+  assert.deepEqual(saved, new Map([[ID, { named: [U, T], results }]]));
+});
+
+test("named-tests: records accept only arrays of exact names, with errors by id", () => {
+  const errors = (kind, tests) => {
+    const found = [];
+    fieldShape({ kind, tests }, ID, (code, message, id) => found.push({ code, message, id }));
+    return found;
+  };
+  for (const kind of ["behavior", "surface"]) {
+    for (const tests of [undefined, [], [T, T, U, "x".repeat(500)]]) assert.deepEqual(errors(kind, tests), []);
+    for (const bad of ["", " ", " x", "x ", "x\ny", "x".repeat(501), 3, null, {}])
+      assert.match(errors(kind, [T, bad])[0].message, /tests\[1\]/);
+  }
+  for (const [kind, tests] of [["note", [T]], ["section", []], ["behavior", T], ["behavior", null], ["surface", [false]]]) {
+    const [error] = errors(kind, tests);
+    assert.equal(error.code, "record-invalid");
+    assert.equal(error.id, ID);
+    assert.match(error.message, /tests/);
+  }
+});
 
 test("named-tests: naming a test says what shows the behavior, not that it ran", () => {
   const text = nameTestsInCheckFile(undefined, { [ID]: [U, T, T, `  ${T}  `] });
@@ -407,7 +445,7 @@ test("named-tests: a failing test never makes a check stale, and recording one c
   assert.equal(stateOf(failed, R1).state, "failed");
   assert.deepEqual(marksIn(failed), { check: "checked", at: "2026-12-01", by: "checker" });
   assert.deepEqual(JSON.parse(failed)[ID], CHECK, "the check is the one that was kept, field for field");
-  assert.deepEqual(bindingOf(REC, WORDS), { recordSha: CHECK.recordSha, wordsSha256: CHECK.wordsSha256 }, "and neither fingerprint reads the results");
+  assert.deepEqual(bindingOf(REC, WORDS), { recordSha: CHECK.recordSha, recordShas: CHECK.recordShas, wordsSha256: CHECK.wordsSha256 }, "and neither fingerprint reads the results");
 });
 
 test("named-tests: a checks-only landing keeps the named tests and every result already kept", () => {

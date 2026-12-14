@@ -75,6 +75,11 @@ test("check-fingerprint: whole-record checks with and without tests require matc
       assert.equal(mark({ ...rec, ...edit }).check, "unchecked");
     assert.equal(mark(rec, WORDS + "!").check, "unchecked");
     assert.equal(mark(rec, WORDS, { ...check, recordSha: sha("forged") }).check, "unchecked");
+    if (rec.tests) for (const field of ["decisions", "tests"]) {
+      const partial = { ...rec };
+      delete partial[field];
+      assert.equal(mark(rec, WORDS, { ...check, recordSha: sha(canonRecord(partial)) }).check, "unchecked", `omitting only ${field}`);
+    }
   }
 });
 

@@ -103,8 +103,9 @@ as one commit straight onto the main branch, which changes only those values in 
 from the next landing, isn't checked first, and goes to `origin` with the next landing.
 
 - **It never cuts into a run.** While a branch is being checked, the button reads **Save When It
-  Finishes**, and the save waits for that branch, with **Cancel Save**. It also waits while a
-  [release](/docs/releases/) is open.
+  Finishes**, and the save waits for that branch, with **Cancel Save**. A line held behind a
+  branch in strict order, with nothing being checked, doesn't hold it: it goes in at once. It also
+  waits while a [release](/docs/releases/) is open.
 - **An uncommitted edit blocks it.** While the project folder's copy of the file has an edit you
   haven't committed, the project-file controls are greyed out: commit or discard it first. Other
   uncommitted tracked files, or a merge in progress there, refuse the save too.

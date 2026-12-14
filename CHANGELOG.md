@@ -4,6 +4,46 @@ What changed in each Sova release, newest first: the highlights, written by hand
 list. The install command installs the newest release (the `stable` tag); `SOVA_REF=vX.Y.Z` installs
 or keeps one release. How a release is cut: [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## v0.22.0 — 2026-12-14
+
+Scratch sessions, extension tabs in the New Session dialog, landing several branches in a set order,
+compressed chats you can read again, and two Experimental switches for teams and workers. 22 commits
+on the main line since v0.21.0 (11 merged branches). The highlights:
+
+- **Scratch sessions.** **Create Scratch Session** in the New Session dialog starts a chat in an
+  empty folder of its own. Scratch sessions sit in their own Scratch region under Folders and are
+  never archived: **Delete** removes one with its folder, its helpers and their Claude Code copies,
+  and **Delete All** clears the region. A chat started from a scratch session (Run Again, a playbook
+  in a new chat) is a scratch session too. They start in the normal mode with align and spec off.
+- **Extension tabs in New Session.** An extension can add its own tab to the New Session dialog
+  and start a session from it. One session starts at a time across the whole page, each tab shows
+  its own errors, and Esc closes the dialog from inside a tab. **Hide in New Session** on the
+  extension's page takes its tab away, and Sova mutes a tab after 3 bad answers.
+- **Merge queue: land in order.** **Land in Strict Order** holds each branch until the one before it
+  lands; the queue shows Holding and each row says where it lands ("Lands 2nd · after feat/a").
+  **Land All** under a chat's worktrees lands every ready branch at once, in order or not, and
+  typing "land it" for several branches records them as one set in the order the chat chose.
+- **Compressed chats read again.** An archived chat that Sova compressed opens read-only, as any
+  archived chat does, without unpacking it; anything that would change it is refused until you
+  unarchive it, and a share of it keeps working. A compressed chat can't be transported.
+- **Experimental: Team briefing and plan hand-off.** Settings → Experimental gains **Team briefing**:
+  a team member starts with its role alone and waits, running nothing, until the coordinator sends
+  its brief; a team keeps the mode it was created with. **Hand a chat's plan to its workers** passes
+  the chat's plan to the workers it starts, shown as a plan chip on their rows. Both are off by
+  default; off, teams and workers work as before.
+- **Smaller things.** A chat's head has a project button (a compass) that opens its project's page,
+  and the details panel links a chat in a worktree to its project. The update dot also marks
+  Settings' General tab and its Updates heading. Spec: each promise is dated by when its words and
+  its code last changed, a landing keeps the check it ran, and every Land confirm says what the
+  branch's spec files carry. GPT-6.3 Astra joins the ChatGPT sign-in, and GPT-6.2 Astra's context
+  reads 1.05M.
+
+**Going back to v0.21.0:** your settings and ordinary chats keep their format. v0.21.0 doesn't know
+scratch sessions: they show as ordinary chats in their own folders, to archive or keep by hand. It
+ignores both Experimental switches; finish teams started with Team briefing on before going back,
+since their waiting members have no task there. Branches queued in strict order land as a plain
+Land would, and compressed chats no longer open.
+
 ## v0.21.0 — 2026-12-10
 
 New session rows with a details card on hover, every mesh host's sessions on the Agents board, and

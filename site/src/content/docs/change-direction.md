@@ -38,7 +38,7 @@ If you steered the turn partway, the steer is the message that started the later
 
 ## Fork from a reply
 
-**Fork** ("Fork from here") opens a new session with the conversation up to and including that reply. Later messages and abandoned branches stay behind. The original session isn't changed, prompted, or told; no model is called to make the fork.
+**Fork** ("Fork from here") opens a new session with the conversation up to and including that reply. Later messages and abandoned branches stay behind. The original session isn't changed, prompted, or told; no model is called to make the fork. A fork of a [scratch session](/docs/scratch-sessions/) is a scratch session too, in its parent's folder.
 
 The fork has its own id and keeps the reply's model, thinking level, mode, sandbox, and worktree list. Worktrees are shared folders, not copies. Workers, teams, and scheduled wake-ups from the original don't carry over, though their messages are still there to read. The fork opens on the same Sova host as the original.
 

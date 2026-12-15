@@ -240,20 +240,15 @@ a remote target, which never receives it and finds its own machine's tools or sa
 Sova never lets it leak: a server ignores one it was started with, and its tests never inherit a
 chat's.
 
-The writing procedure has the chat record one note per changed promise on what it verified
-(`evidence --note`, §tools.spec/land) and names no doc-only case, which the landing picks per record
-(a test fails if it names `--doc-only` again without the draft tool's cases). It says a decision
-that changes a promise rewrites it where it lives, never beside it as a paragraph
-(§tools.spec/rewrite-in-place). It says the drafts become official when the branch lands, that
-drafts that don't fit come back to the chat to fix with no commit (a clash: `refresh`,
-§tools.spec/draft-refresh), and that where nothing lands branches the
-chat runs `land` once before its last commit; PROMOTE.md keeps the manual path. It says the chat may
-commit its drafts on its branch, where pull requests show them, that Land sets them aside as local
-files and the default branch gets only official spec, that the chat edits a kept draft there with no
-commit, and that merging the default branch into the branch is safe; and that where nothing lands
-branches its drafts stay uncommitted, the main checkout's Git ignoring them even after a branch
-switch (§chat.worktrees/drafts-never-land, §tools.spec/main-checkout-drafts). For a spec conflict
-in a Git merge it sends the agent to the census note. `agree` (§tools.spec/agree-command) is only for
+The procedure requires a verification note per changed promise (`evidence --note`, §tools.spec/land).
+Landing picks doc-only cases per record; a test bars `--doc-only` without the draft tool's cases.
+A decision rewrites its promise in place (§tools.spec/rewrite-in-place). Drafts become official at
+landing; fix returned drafts without committing (`refresh` for clashes, §tools.spec/draft-refresh).
+Branch commits can include drafts for pull requests. Land sets them aside locally; only official
+spec reaches the default branch. Edit kept drafts uncommitted; merging the default branch in is safe.
+Where nothing lands branches, keep drafts uncommitted (ignored in the main checkout even across
+branch switches, §chat.worktrees/drafts-never-land, §tools.spec/main-checkout-drafts) and run `land`
+once before the last commit; PROMOTE.md keeps the manual path. For Git conflicts follow the census note. `agree` (§tools.spec/agree-command) is only for
 a decision the user made in the chat, and a Land is never agreement.
 Its step for behavior no claim covers says that when the user decided it in the chat, the
 agent runs `agree` on it right then, before the first code edit, not at the end; a worker's spec brief
@@ -261,9 +256,12 @@ carries that step too. The exemption from drafts is decided from passages read, 
 census note's `No draft yet` line says the same. While coding, the guide relies on the census note
 (§tools.spec/census-note), with no rule of one file per edit and no census run by hand. Before
 finishing it reads each § the census note's unread line (§tools.spec/unread-landed) marks read
-first; the census command that line gives lists the rest. It tells the session that a branch isn't
-done or ready to land until each promise it changed has its note, and to say what it didn't verify,
-without naming any project's merge process. It says too that a draft its branch landed without lands
+first; its command lists the rest. Before landing the chat or its writer compares affected promises
+with the implementation. Update approved changes only, ask before correcting pre-existing drift and
+flag shortfalls for decision rather than weakening promises. Where offered, use `spec_review` per §
+and version, repeat after edits and record intent separately. The guide names no project's merge
+process: report what wasn't verified, and don't call a branch done or ready to land until each
+changed promise has its note. It says too that a draft its branch landed without lands
 with that branch's next Land.
 Its go-ahead paragraph says that the task's go-ahead covers its drafts and notes, and the user's
 go-ahead to build or merge covers committing the docs with the code on its branch, never asked for
@@ -273,21 +271,24 @@ to commit only when its brief says to, and then only on its brief's branch, neve
 default branch. A worker's spec brief lists `where`, `map`, `toc`,
 `read` and `impact --near` among its read-only commands. The short part rides every turn, so a test
 caps its word count a few words above its length (320), and growing it is a deliberate change; the
-writing procedure has a cap of its own (1060).
+writing procedure has a cap of its own (1188).
 
 ## §tools.spec/no-turn-end-check — A turn ends when the model stops
 
 Replies carry no spec lines but one, "Also updates §X: <what>" (below), which nothing checks;
 no `Also changes:`, `Plumbing:`, `Deferred:` or `Spec check override:` line is asked for or checked. A turn with spec on ends when the model stops, as one
-with spec off does: nothing re-prompts it, and no warning, toast, hidden note, session record or
-card about the turn's spec changes is added, in a pi session, a pi worker or a Claude Code worker.
-A worker writes no spec ledger, and its parent reads none; the one line a finished worker's
+with spec off does: nothing re-prompts it, and ending a turn adds no warning, toast, hidden note,
+session record or card about its spec changes, in a pi session, a pi worker or a Claude Code worker.
+No worker ledger passes to the parent. In Sova each actor's own session can keep draft changes and
+explicit reviews as they happen for Session detail (§app.subagents-pane/spec-tab); reading those
+records neither checks nor resumes a turn. The one line a finished worker's
 summary carries naming where its changes landed (§tools.spec/worker-landed) is read from the
 worker's census state, checks nothing and asks for nothing. A Claude Code worker is a pi worker and gets the pi
 worker's census, never a hook of its own. A foreign § (one that existed before the task
 started) whose text the task's change contradicts, or where it changes what a user sees beyond
 that text, is updated in the task's draft without asking, the task's go-ahead covering it, and
-listed in the reply or report as "Also updates §X: <what>"; it is never asked about. Spec mode stands alone: its guide, notes and
+listed in the reply or report as "Also updates §X: <what>". This permission covers the approved
+change, not a pre-existing discrepancy (§tools.spec/mode-reading). Spec mode stands alone: its guide, notes and
 tools never rely on any one lander, Sova's merge queue included: a branch's drafts become official when it
 lands, by whatever lands it (the draft tool's `land`, §tools.spec/land), and before it calls that
 branch done or ready to land a session has a note on each promise it changed; with spec mode on, in

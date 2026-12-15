@@ -623,8 +623,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-12-11T19:43Z",
-      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
+      "at": "2026-12-15T19:31Z",
+      "source": "pi-session:373f0797-d4cd-410e-a794-a45848ff2852#9f252755"
     }
   },
   "§tools.spec/named-tests": {
@@ -721,6 +721,10 @@
     "requires": [],
     "authority": "accepted",
     "code": [
+      "pi-config/extensions/spec/WRITING.md",
+      "server/spec-tools.ts",
+      "server/spec-history.ts",
+      "server/spec-draft-capture.integration.test.ts",
       "pi-config/extensions/mode/spec-guard.ts",
       "pi-config/extensions/mode/spec-worker.ts",
       "pi-config/extensions/mode/spec-mode.md",
@@ -740,8 +744,8 @@
     "evidence": "reviewed",
     "agreed": {
       "by": "naomarik",
-      "at": "2026-10-28T16:31Z",
-      "source": "pi-session:e71bdc07-0b42-4cbc-89dd-c261c9e10dd3#c123538a"
+      "at": "2026-12-15T19:31Z",
+      "source": "pi-session:373f0797-d4cd-410e-a794-a45848ff2852#9f252755"
     }
   },
   "§tools.spec/promotion-integrity": {

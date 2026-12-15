@@ -211,3 +211,18 @@ or Claude Code, but a team's monitor has a read-only tool for the spec of the pr
 - **Taught.** The spec guide's short part and a code-writing worker's spec brief point their
   lookups at it, and keep the one shell line for the write tools, which runs the chat's own copy of
   the tools (§tools.spec/mode-reading).
+
+**Finishing review is a separate tool.** The same loadout includes `spec_review` beside `spec`,
+not a write operation on `spec`. It refuses unless Spec is on (for a worker, its own launch settings
+or spec writer brief), with the same local root and draft limits. It writes only the caller's
+session history (§app.harness/state), never the checkout, agreement or evidence for landing.
+
+- `begin` names one §, current or in a draft. It returns a single-use version for that caller,
+  root, draft, promise text and record, and the state of its implementation files, including any
+  extra ones named for this check. At least one project-relative file is needed; a link, unsafe
+  path or unreadable version is refused. Starting a comparison records no finding.
+- After comparing, give that version, a finding and `unchanged`, `updated`, `stale` or `disagreement`.
+  A missing, reused or mismatched version, or different file content, requires starting again.
+- `intent` records a reason separately for a specific draft revision. Only `authored: true` attests
+  that the caller made the change, including through the shell. Neither intent nor an edit is a
+  review. Findings and reasons are limited to 600 characters each.

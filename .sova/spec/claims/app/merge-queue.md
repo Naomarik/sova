@@ -713,16 +713,12 @@ own folder, so a failure at any step, the first included, has its log.
    their argv and inputs are unchanged.
 4. **Install.** When the branch changes one of the definition's install inputs (Sova's: the lockfile
    or `package.json`), the install runs offline.
-5. **Docs.** The branch's own drafts pinned at approval, and no other, are copied into the copy and
-   turned into docs there (the spec tool's `land`), as one docs commit on top of the merge. The
-   spec tools that run are the running Sova's own, never the ones a link in the pi folder leads to,
-   so a link into an older Sova's tools can't fail or change a landing (§tools.spec/mode-reading). A
-   branch's own drafts are by the one rule (§chat.worktrees/drafts-never-land): never one the target
-   tracks; else the untracked ones, plus the tracked ones it added or changed since its merge base
-   with the target. Drafts already on the target are never landed or changed here, and only one the
-   branch removed whole is removed with it (§chat.worktrees/drafts-never-land). Each draft is
-   copied with the landing marks its folder keeps for it outside the tracked tree
-   (§app.merge-queue/land), so the spec tool sees what already landed. What lands never carries the
+5. **Docs.** Only the branch's approved, pinned drafts go into the merge copy. The running Sova's
+   own `land`, never tools linked from the pi folder (§tools.spec/mode-reading), makes them official
+   in one docs commit atop the merge. By §chat.worktrees/drafts-never-land, include untracked drafts
+   and tracked ones the branch added or changed since the merge base. Never land or change a draft
+   the target tracks; remove one only if the branch removed it whole. Copy each draft's landing
+   marks from outside the tracked tree (§app.merge-queue/land) so `land` sees what already landed. What lands never carries the
    branch's draft folders: right after the merge (or the thread's resolution), before setup and the
    checks, and whether or not this step makes anything official (an approval without its specs, or
    a branch with no drafts of its own, included), the tree has `.sova/spec/drafts/` exactly as the
@@ -736,8 +732,10 @@ own folder, so a failure at any step, the first included, has its log.
    only fit now, Sova re-pins the approval's drafts and puts the entry back in line at the newest
    commit its Land covers (the newest checked fix, never the first Land's commit), with no new Land (§app.merge-queue/standing-approval). What it made official (the spec
    commit, each draft's hash and the spec tool's promotion entries) is kept with the run, for the
-   landing to mark the branch's drafts with (§app.merge-queue/land, §app.merge-queue/publish);
-   nothing reaches the branch's folder here. The step is skipped, with its reason, for a project
+   landing to mark the branch's drafts with (§app.merge-queue/land, §app.merge-queue/publish).
+   For Session detail, keep a baseline and proposal fingerprint per draft and § promoted in this run
+   when readable, never a landing condition. Nothing reaches the branch's folder here.
+   The step is skipped, with its reason, for a project
    with no spec, an approval without its specs, or a branch with no drafts of its own ("no spec
    drafts of the branch's own"). A dry run (§app.project-setup/trial) runs this step too, on its
    own commit with the branch's drafts as they stand when it starts, and keeps nothing it made.

@@ -1,0 +1,207 @@
+{
+  "§app.merge-queue/run": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T20:14:14.619Z",
+    "commit": "98a72c19ee4fefa3f81fe6b22ef6ef8e92dbb7db",
+    "recordSha": "3c32c4aa8653fe1674ddfc1eed5d1c06ac355ad1dd26a3b42655b125555d3632",
+    "wordsSha256": "960ff00408cb3778554774712f84f12bc20332af4482a87223f138d13a5216d6",
+    "files": [
+      {
+        "path": "pi-config/extensions/worktrees/own-drafts.ts",
+        "state": "present",
+        "sha256": "a3ab34b4b5611fb115124c773f6f427ce008da43160b714052a12f44a7abbb92"
+      },
+      {
+        "path": "server/landed-branch-agreement.integration.test.ts",
+        "state": "present",
+        "sha256": "ece9f920de6cc91c5345052c4ab87d0b48e57b524585f8b66b0d54f1eeb9089a"
+      },
+      {
+        "path": "server/merge-queue/checks.ts",
+        "state": "present",
+        "sha256": "5f8e73bbf88fa9020ebfb0fd5bee7673cf8fc79ef277c481de6961aaf81b0246"
+      },
+      {
+        "path": "server/merge-queue/contract.ts",
+        "state": "present",
+        "sha256": "db9816b94cd5e066fdfff2c481b063256a7e823411202c6f6c85e2725543da9d"
+      },
+      {
+        "path": "server/merge-queue/copy.test.ts",
+        "state": "present",
+        "sha256": "1804544875b98d029befe29af13749e86ab35ce1575dcf5d397e23c367a4a424"
+      },
+      {
+        "path": "server/merge-queue/copy.ts",
+        "state": "present",
+        "sha256": "6d8f8b100f4ab5aee3ebb0d4f44f68675ed5b6b459572dd436a59e04d42c0d4c"
+      },
+      {
+        "path": "server/merge-queue/cpu-limit.ts",
+        "state": "present",
+        "sha256": "ea6580677ad47c37acffb47f77a9b70567cdcd6a6edaa52bcb52d0348e19bf15"
+      },
+      {
+        "path": "server/merge-queue/drafts-out.test.ts",
+        "state": "present",
+        "sha256": "8e4f944eb41da428f8dd96ef84ddde5e80208992aaaa69c4a2c740e1c0d3c2b6"
+      },
+      {
+        "path": "server/merge-queue/drafts-out.ts",
+        "state": "present",
+        "sha256": "369a743be1130ce60cf91ee1aba6f92926d23593a826fb509550764fb713ddff"
+      },
+      {
+        "path": "server/merge-queue/guard.ts",
+        "state": "present",
+        "sha256": "f747fbf9fb66c56235af446fec827e96bf7031a19e97fb053eae72c49b22b799"
+      },
+      {
+        "path": "server/merge-queue/landed-drafts.ts",
+        "state": "present",
+        "sha256": "d6399c3f82b3d66de0d9c99741b244eff271849fb35c165a51ea527c376969d2"
+      },
+      {
+        "path": "server/merge-queue/notices.ts",
+        "state": "present",
+        "sha256": "7c3b4163513d1a506240b72bcadc1f2eb959bea1358c5eacc82a821bb5ff0a25"
+      },
+      {
+        "path": "server/merge-queue/queue-covered.test.ts",
+        "state": "present",
+        "sha256": "3477f8352f22d904719d1ef88ada170172704ec5fbdebb2db3c08d3daa955dfc"
+      },
+      {
+        "path": "server/merge-queue/queue-strict.test.ts",
+        "state": "present",
+        "sha256": "e63adb29b0414b65a67b03364c8761c6715ac82e2f7da032ab7695420f786ea2"
+      },
+      {
+        "path": "server/merge-queue/queue.ts",
+        "state": "present",
+        "sha256": "f3ce6b068031027b5068b72ffbedd181ad0e4303f15eedacaa343f20cfdae4c2"
+      },
+      {
+        "path": "server/merge-queue/regenerate.integration.test.ts",
+        "state": "present",
+        "sha256": "3950fe27c4a2fe0907bd3d8442d34e1100d8ebb071f1b610a55e68a8b15125f5"
+      },
+      {
+        "path": "server/merge-queue/regenerate.ts",
+        "state": "present",
+        "sha256": "8235da08ff3df49e872011ed36a4df2a0390d74125eadd78108781c36329525f"
+      },
+      {
+        "path": "server/merge-queue/resolve-content.ts",
+        "state": "present",
+        "sha256": "d22a2b6ec59bfecfecf395f52d824a479ce9f4be455430af2c7d39712bf269d4"
+      },
+      {
+        "path": "server/merge-queue/run-known.integration.test.ts",
+        "state": "present",
+        "sha256": "8abb7a5a46e9dffdb6291d422a2d346ab2f5c56ad6d0da61d808f632cd1e7f0d"
+      },
+      {
+        "path": "server/merge-queue/run.integration.test.ts",
+        "state": "present",
+        "sha256": "7d915b3be967a98287a3daca6f5dd51229a53429856f32f2c933dba12c7299a6"
+      },
+      {
+        "path": "server/merge-queue/run.ts",
+        "state": "present",
+        "sha256": "b7dbb54e4149fe7f9b71b3e3e1bed3a6ca6b8020adbc270034ff399e8376d926"
+      },
+      {
+        "path": "server/merge-queue/scenarios-committed-drafts-host.integration.test.ts",
+        "state": "present",
+        "sha256": "87bc94184cbc2d6c61abb12fc9ddae9ed6855e1321be83e08948ef9624bdccf4"
+      },
+      {
+        "path": "server/merge-queue/scenarios-committed-drafts.integration.test.ts",
+        "state": "present",
+        "sha256": "86dee96e2f6994a21cd7129b42b5712640b0623195199c8d22e7318449825432"
+      },
+      {
+        "path": "server/merge-queue/scenarios-land.integration.test.ts",
+        "state": "present",
+        "sha256": "01455e517c4d4f9b3c8412a3538d731ea085cde1c47e2ecc9f5a6fed78ec05fa"
+      },
+      {
+        "path": "server/merge-queue/scenarios-landed-drafts-edges.integration.test.ts",
+        "state": "present",
+        "sha256": "39827254615167537c2f37312f1460b67811ea748a1b0104bbdf2d9baff8ea00"
+      },
+      {
+        "path": "server/merge-queue/scenarios-landed-drafts.integration.test.ts",
+        "state": "present",
+        "sha256": "b31642da4214982ec17bc9df5f14a237afaf5c554a33dec5f7a38393ee092ed3"
+      },
+      {
+        "path": "server/merge-queue/scenarios-nothing-left.integration.test.ts",
+        "state": "present",
+        "sha256": "2674c7d547afde7e831bb305b42487b588a17d18f5f31344286e29a9f30c1dbb"
+      },
+      {
+        "path": "server/merge-queue/scenarios-shapes.integration.test.ts",
+        "state": "present",
+        "sha256": "19e9203f4914ce35a9f48f30a7661bf4549840fbbdceb765b7292701decff480"
+      },
+      {
+        "path": "server/merge-queue/strict.test.ts",
+        "state": "present",
+        "sha256": "11eeb7cb38283984c501d6ed03bfdd33239b0f4fc35f83b66a5ecd1c06ff7b5e"
+      },
+      {
+        "path": "server/merge-queue/strict.ts",
+        "state": "present",
+        "sha256": "93d0a35a71c52879916fccd8434695c46f04f2fc6b291bfc6e80995637afb69a"
+      },
+      {
+        "path": "server/merge-queue/testing/expect.ts",
+        "state": "present",
+        "sha256": "9fb984718c3779619db669c518310e5798e781eb054eefdba9ed36c4ea0aa9f0"
+      },
+      {
+        "path": "server/merge-queue/testing/harness.ts",
+        "state": "present",
+        "sha256": "0684e851d6e003ff2a8afd5d0d265d271b876dceed492422b71a4443bf71ed55"
+      },
+      {
+        "path": "server/merge-queue/testing/queue-child.ts",
+        "state": "present",
+        "sha256": "594f8f625f658dc00bf6c42f38bf407743dd0a4637eed4021767acb59daf4917"
+      },
+      {
+        "path": "server/merge-queue/testing/queue-kit.ts",
+        "state": "present",
+        "sha256": "967f6fccf01be46b27a0b507d0aee9a209033fb89851ace16d14f1306d4c5ccb"
+      },
+      {
+        "path": "server/merge-queue/testing/repo.ts",
+        "state": "present",
+        "sha256": "cec9c8798103bcfd4cb93cc502f79dec8b023b36a4809c3a7ad7d459326eb825"
+      },
+      {
+        "path": "server/merge-queue/testing/scenario-kit.ts",
+        "state": "present",
+        "sha256": "92a62f41af402836a6f9b1ac0bf592f8c4da0993b292d704e8f5f3e0cc5be85f"
+      },
+      {
+        "path": "server/project-services/release.test.ts",
+        "state": "present",
+        "sha256": "fd72bebec849fe6d890891051f9a22cd486348010baa41979bb24ff4a09085b6"
+      },
+      {
+        "path": "server/spec-runner.ts",
+        "state": "present",
+        "sha256": "3f8015da269166925916272af25e62eca53809bde26ebfc449cbdabe603f7068"
+      },
+      {
+        "path": "shared/merge-queue.ts",
+        "state": "present",
+        "sha256": "7345e42b90bb9bccf5fb5cc0d41c0d2b1866a01da9684a4430c81d36c272d3c7"
+      }
+    ],
+    "note": "12 landed-draft queue scenarios and draft capture integration passed"
+  }
+}

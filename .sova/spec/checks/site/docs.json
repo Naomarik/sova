@@ -33,5 +33,20 @@
       }
     ],
     "note": "Read site/src/content/docs/modes/vis/lookbook.md at commit 7b00af161 against the changed sentences: the question above 12 with no maximum, every design starting at once, a wait naming the provider and its use, a provider with no number having no queue, and the ranking after more than 2 minutes are all on the page."
+  },
+  "§site.docs/spec-mode": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T20:14:14.619Z",
+    "commit": "98a72c19ee4fefa3f81fe6b22ef6ef8e92dbb7db",
+    "recordSha": "df267acdb3f2bfdb7f44d4bde6a7ee25e83c4fd8a822da64440506c818320d70",
+    "wordsSha256": "7d78f4b580c08995beb617b72e688cf20e708c916334bf2208aaf25750baa992",
+    "files": [
+      {
+        "path": "site/src/content/docs/modes/spec.md",
+        "state": "present",
+        "sha256": "f372585bacadf4a93980862f0b259da3aecb97a781e3e8400223578e428365cb"
+      }
+    ],
+    "note": "Checked finishing instructions against spec_review integration for worker attribution, version invalidation and retained history, and tool loadout verification"
   }
 }

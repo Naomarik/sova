@@ -1801,9 +1801,9 @@
       "§app.merge-queue/strict-order"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-10T17:50Z",
-      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#916d58a8"
+      "by": "naomarik",
+      "at": "2026-12-15T19:31Z",
+      "source": "pi-session:373f0797-d4cd-410e-a794-a45848ff2852#9f252755"
     },
     "code": [
       "server/merge-queue/run.ts",

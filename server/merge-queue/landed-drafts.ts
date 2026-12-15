@@ -11,7 +11,7 @@ import { type Git, isAncestor } from "./guard";
 export const LANDED_DRAFTS_FILE = "docs-landed.json";
 export interface LandedDraftsRecord {
   commit: string;
-  drafts: Record<string, { hash: string; promotions: unknown[] }>;
+  drafts: Record<string, { hash: string; promotions: unknown[]; /** Promise baseline + proposal, only those this run actually promoted. */ pins?: Record<string, string> }>;
 }
 
 /**

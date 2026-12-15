@@ -268,7 +268,13 @@ export function SessionPane(props: {
           </Match>
           <Match when={tab() === "spec"}>
             <Suspense fallback={null}>
-              <SessionSpec path={props.path} now={props.now} />
+              <SessionSpec
+                path={props.path}
+                now={props.now}
+                changed={props.insight.changed}
+                rewound={props.rewound?.path === props.path ? props.rewound.changed : undefined}
+                workers={workers()}
+              />
             </Suspense>
           </Match>
           <Match when={tab() === "gallery"}>

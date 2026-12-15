@@ -222,6 +222,10 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
+    "id": {
+     "type": "string",
+     "description": "A §id (toc, read, impact, map)"
+    },
     "dir": {
      "type": "string",
      "enum": [
@@ -265,6 +269,61 @@
   }
  },
  {
+  "name": "spec_review",
+  "description": "@ebd7aeba6ac6f8f3",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "root": {
+     "type": "string"
+    },
+    "draft": {
+     "type": "string"
+    },
+    "outcome": {
+     "type": "string",
+     "enum": [
+      "begin",
+      "intent",
+      "unchanged",
+      "updated",
+      "stale",
+      "disagreement"
+     ],
+     "description": "unchanged = no wording change needed"
+    },
+    "files": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
+    },
+    "version": {
+     "type": "string",
+     "description": "From begin (not needed for intent)"
+    },
+    "authored": {
+     "type": "boolean",
+     "description": "intent: true only to attest you made this exact draft change, including via shell"
+    },
+    "reason": {
+     "type": "string",
+     "maxLength": 600,
+     "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
+    }
+   },
+   "required": [
+    "id",
+    "outcome"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
   "name": "agent_ops",
   "description": "@d87924c9ba17b18f",
   "parameters": {
@@ -272,7 +331,7 @@
    "required": [
     "op"
    ],
-   "properties": "@04c425cc0b6da7f6",
+   "properties": "@2d90132759038d56",
    "additionalProperties": false
   }
  },
@@ -289,15 +348,96 @@
   }
  },
  {
-  "name": "rel__status",
-  "description": "Print the release status.\n\n(A tool of the project mode rel.)",
+  "name": "align",
+  "description": "@db57e6875f86726c",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "ops"
+   ],
+   "properties": {
+    "doc": {
+     "type": "string"
+    },
+    "ops": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "op"
+      ],
+      "properties": "@ca02fbdf119b30e3",
+      "additionalProperties": false
+     },
+     "minItems": 1
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "vis_guide",
+  "description": "Look up one vis entry before using it: a drawing kind's syntax, or the tour or lookbook workflow, or a part their guide names.",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "kind"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "flow",
+      "sequence",
+      "state",
+      "layers",
+      "tree",
+      "chart",
+      "timeline",
+      "steps",
+      "wireframe",
+      "matrix",
+      "code",
+      "html",
+      "svg",
+      "tour",
+      "lookbook",
+      "tour-signin",
+      "tour-sites",
+      "tour-sova",
+      "tour-sharing",
+      "lookbook-setup",
+      "lookbook-directions",
+      "lookbook-passing-on"
+     ]
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "vis_check",
+  "description": "Check a draft vis html, svg or wireframe fence body (title:/caption: lines included) before you post it: whether it draws, its size (aim under 8192 chars; over 16384 won't draw), cramped wireframe text.",
   "parameters": {
    "type": "object",
    "properties": {
-    "verbose": {
-     "type": "boolean"
+    "kind": {
+     "type": "string",
+     "enum": [
+      "html",
+      "svg",
+      "wireframe"
+     ]
+    },
+    "source": {
+     "type": "string"
     }
-   }
+   },
+   "required": [
+    "kind",
+    "source"
+   ],
+   "additionalProperties": false
   }
  }
 ]

@@ -222,10 +222,6 @@
      "type": "string",
      "description": "where: the words, path or name; map: a namespace"
     },
-    "id": {
-     "type": "string",
-     "description": "A §id (toc, read, impact, map)"
-    },
     "dir": {
      "type": "string",
      "enum": [
@@ -269,6 +265,58 @@
   }
  },
  {
+  "name": "spec_review",
+  "description": "@ebd7aeba6ac6f8f3",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "root": {
+     "type": "string"
+    },
+    "draft": {
+     "type": "string"
+    },
+    "outcome": {
+     "type": "string",
+     "enum": [
+      "begin",
+      "intent",
+      "unchanged",
+      "updated",
+      "stale",
+      "disagreement"
+     ],
+     "description": "unchanged = no wording change needed"
+    },
+    "files": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
+    },
+    "version": {
+     "type": "string",
+     "description": "From begin (not needed for intent)"
+    },
+    "authored": {
+     "type": "boolean",
+     "description": "intent: true only to attest you made this exact draft change, including via shell"
+    },
+    "reason": {
+     "type": "string",
+     "maxLength": 600,
+     "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
+    }
+   },
+   "required": [
+    "id",
+    "outcome"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
   "name": "agent_ops",
   "description": "@d87924c9ba17b18f",
   "parameters": {
@@ -276,7 +324,7 @@
    "required": [
     "op"
    ],
-   "properties": "@2d90132759038d56",
+   "properties": "@04c425cc0b6da7f6",
    "additionalProperties": false
   }
  },
@@ -311,7 +359,7 @@
       "required": [
        "op"
       ],
-      "properties": "@4aaab4dad76a9edd",
+      "properties": "@76c1b5fded48ca8c",
       "additionalProperties": false
      },
      "minItems": 1
@@ -513,11 +561,6 @@
   "parameters": {
    "type": "object",
    "properties": {
-    "id": {
-     "type": "integer",
-     "minimum": 0,
-     "description": "The line's first message id"
-    },
     "n": {
      "type": "integer",
      "minimum": 1,
@@ -536,13 +579,7 @@
   "description": "The date and time of message id in the memory view.",
   "parameters": {
    "type": "object",
-   "properties": {
-    "id": {
-     "type": "integer",
-     "minimum": 0,
-     "description": "The message id"
-    }
-   },
+   "properties": {},
    "required": [
     "id"
    ],

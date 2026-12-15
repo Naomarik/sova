@@ -12,6 +12,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -53,6 +54,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops",
    "align",
@@ -172,7 +174,7 @@
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
        "mode": "@fa190250ad9df8ff"
       },
-      "toolsAdded": "@22f895ec54b4c598"
+      "toolsAdded": "@0bbcfd2983992b88"
      },
      {
       "role": "user",
@@ -209,6 +211,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops",
    "align",
@@ -242,7 +245,7 @@
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
       "mode": "@fa190250ad9df8ff"
      },
-     "toolsAdded": "@614405fc789ae30d"
+     "toolsAdded": "@65936d771fc49791"
     }
    }
   ],

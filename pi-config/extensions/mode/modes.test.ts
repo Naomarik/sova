@@ -520,7 +520,7 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	// Only what the task changed is claimed; neighbours are linked, never spec'd.
 	assert.match(spec, /Claim only files the task changed \(each record's `code`\); unchanged dependencies are not spec'd; `requires` names only existing claims\./);
 	// The finish gate: the census note's one unread line (no census by hand); the boundary is not an exemption.
-	assert.match(spec, /Before finishing:\n- Read each § the census note's `Unread § your change landed in` line \(once, after your last edit\) marks read first; its `census --changed --related` command lists the rest\. Every changed file in the boundary is claimed; any outside it whose change a user sees is spec'd\./, "the unread line replaces the census run by hand before finishing");
+	assert.match(spec, /Before finishing:\n- Before landing, [^\n]+\n- Read each § the census note's `Unread § your change landed in` line \(once, after your last edit\) marks read first; its `census --changed --related` command lists the rest\. Every changed file in the boundary is claimed; any outside it whose change a user sees is spec'd\./, "the unread line replaces the census run by hand before finishing");
 	assert.ok(spec.includes(`\`${UNREAD_PREFIX.replace(/: $/, "")}\``), "the guide names the hook's line in its own words");
 	// Promotion is no longer conditional on a commit: promote, or say why not.
 	assert.match(spec, /- `\$core\/\.\.\/PROMOTE\.md` has the rest, and the manual path\./);
@@ -556,7 +556,8 @@ test("spec: the prompt names the trusted tools, their real flags, and the draft 
 	const words = short.split(/\s+/).length;
 	assert.ok(words <= 320, `short enough to ride every turn: growing it is a deliberate change (${words} words)`);
 	const procedureWords = writing.split(/\s+/).length;
-	assert.ok(procedureWords <= 1114, `the writing procedure, handed over once: growing it is a deliberate change (${procedureWords} words)`);
+	assert.match(writing, /`spec_review`: `begin` per §id before comparing; report `unchanged`, `updated`, `stale` or `disagreement`/);
+	assert.ok(procedureWords <= 1188, `the writing procedure, handed over once: growing it is a deliberate change (${procedureWords} words)`);
 	// A decision rewrites the promise it changes where it lives (§tools.spec/rewrite-in-place); with the kept check
 	// keeping what a landing verified, the procedure no longer has the chat label a record's evidence by hand
 	// (§tools.spec/kept-check).

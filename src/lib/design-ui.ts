@@ -1,6 +1,8 @@
 /** Pure derivations behind the Design card and the Gallery: no DOM, no Solid, so they are unit-tested. */
 import { designModelOrder, designSectionOf, type DesignSection } from "../../shared/design-models";
-import { designEffortOf, designHasEfforts, DESIGN_DEFAULT_EFFORT, designPlan, type DesignCaps, type DesignLeftOut, type DesignChatView, type DesignCombine, type DesignCoordinatorView, type DesignModelChoice, type DesignPlan, type DesignRecord, type DesignRun, type DesignSetup, type DesignStatus } from "../../shared/design";
+import { designEffortOf, designHasEfforts, DESIGN_DEFAULT_EFFORT, designPlan, type DesignLeftOut, type DesignChatView, type DesignCombine, type DesignCoordinatorView, type DesignModelChoice, type DesignPlan, type DesignRecord, type DesignRun, type DesignSetup, type DesignStatus } from "../../shared/design";
+import { waitingSentence, type ProviderWait } from "../../shared/provider-limits";
+import { providerName } from "./cost-history";
 import { claudeModelName } from "./format";
 
 export type DesignRunView = DesignRun;
@@ -227,13 +229,12 @@ export function shufflePairs(setup: DesignSetup, random: () => number = Math.ran
   return setup;
 }
 
-/** Why Start Creative Director can't be pressed yet, or null. */
-export function setupBlocked(setup: DesignSetup, caps: DesignCaps): string | null {
+/** Why Start Creative Director can't be pressed yet, or null. No size is refused: a large launch asks once, at Start on the brief. */
+export function setupBlocked(setup: DesignSetup): string | null {
   const c = setupCount(setup);
   if (!setup.brief.trim()) return "Say what to design first.";
   if (c.models === 0) return "Pick at least 1 model to design.";
   if (c.styles === 0) return "Pick at least 1 style.";
-  if (c.designs > caps.batchMax) return `${c.designs} designs is more than 1 run can make (${caps.batchMax}). Choose fewer models, styles or layouts.`;
   if (!setup.models.some((m) => m.coordinator)) return "Pick a model to be the Creative Director.";
   return null;
 }
@@ -254,28 +255,46 @@ export const STATUS_WORD: Record<DesignStatus, string> = { queued: "Queued", wri
 /** Removed while still waiting for its first session: it never started, so it reads as waiting, never as stopped. */
 export const designNeverStarted = (d: DesignRecord): boolean => d.status === "stopped" && !!d.stopped?.waiting;
 
-/** Its session has started and waits on its model's first reply: it holds a session, so it isn't waiting for one. */
-export const designAwaitsModel = (d: DesignRecord): boolean => d.status === "queued" && !!d.sessionId && !d.sessionEnded;
+/** Its session is at work on it, or about to be: the page isn't finished, or a finished one is being changed. */
+const designAtWork = (d: DesignRecord): boolean => !d.removed && (d.status === "queued" || d.status === "writing" || d.status === "fixing" || (d.status === "ready" && d.workerState === "working"));
 
-/** What a tile with no page yet says over its picture while queued, or "" for none. */
-export function designQueuedLine(d: DesignRecord): string {
+/** Whether it could be waiting for its provider: at work, in a session of its own. */
+export const designMayWait = (d: DesignRecord): boolean => designAtWork(d) && !!d.sessionId && !d.sessionEnded;
+
+/** A session's wait on its provider's At once limit now, by session id (lib/provider-waiting `providerWait`). */
+export type SessionWaits = (sessionId: string | undefined) => ProviderWait | undefined;
+
+/** The design's wait on its provider, at any point in its turn. The waiting feed lags by a poll, so a design that has
+    finished, failed, stopped or been set aside shows none whatever the feed still says. */
+export const designWait = (d: DesignRecord, waits: SessionWaits): ProviderWait | undefined => (designMayWait(d) ? waits(d.sessionId) : undefined);
+
+/** Whether a wait makes it read Queued, on its chip and in the counts alike. A finished design being changed keeps
+    Working and counts as ready: only its waiting line says it waits. */
+export const designReadsQueued = (d: DesignRecord, wait: ProviderWait | undefined): boolean => !!wait && d.status !== "ready";
+
+/** "Waiting for Ollama Cloud · 10 of 10 in use", or "" with no wait: the app's one waiting sentence, the provider by name. */
+export const designWaitLine = (wait: ProviderWait | undefined): string => (wait ? waitingSentence({ ...wait, provider: providerName(wait.provider) }) : "");
+
+/** What a tile says over its picture before its model's first reply, or "" once that has begun. */
+export function designQueuedLine(d: DesignRecord, wait?: ProviderWait): string {
   if (d.status !== "queued") return "";
-  return designAwaitsModel(d) ? "Waiting for its model to answer" : "Waiting for a free session";
+  return designWaitLine(wait) || "Waiting for its model to answer";
 }
 
-/** The word on a design's chip: what its session is doing now, which can be more than its page's status. */
-export function designStatusWord(d: DesignRecord): string {
-  if (d.delivery?.state === "queued") return "Queued";
+/** The word on a design's chip: what its session is doing now, which can be more than its page's status. Queued is a
+    design waiting for its provider (designReadsQueued), or one with a message waiting for it. */
+export function designStatusWord(d: DesignRecord, wait?: ProviderWait): string {
+  if (designReadsQueued(d, wait) || d.delivery?.state === "queued") return "Queued";
   if (d.status === "writing" && d.readingSkill && !d.live) return "Reading";
   if (d.status === "writing" && d.thinking) return "Thinking";
   if (d.status === "ready" && d.workerState === "working") return "Working";
-  if (designAwaitsModel(d)) return "Starting";
+  if (d.status === "queued") return "Starting";
   if (designNeverStarted(d)) return "Not started";
   return STATUS_WORD[d.status];
 }
 
-/** Whether that word stands for work going on (the chip's live dot). */
-export const designIsBusy = (d: DesignRecord): boolean => d.status === "writing" || d.status === "fixing" || (d.status === "ready" && d.workerState === "working");
+/** Whether that word stands for work going on (the chip's live dot): never while it reads Queued for its provider. */
+export const designIsBusy = (d: DesignRecord, wait?: ProviderWait): boolean => !designReadsQueued(d, wait) && (d.status === "writing" || d.status === "fixing" || (d.status === "ready" && d.workerState === "working"));
 
 /** "The page was cut off. Fixing it, try 1 of 2.", for a design being repaired; else "". */
 export function designFixLine(d: DesignRecord): string {
@@ -302,16 +321,18 @@ const dollars = (usd: number): string => (usd < 0.005 ? "under $0.01" : `$${usd.
 export const designsShown = (designs: readonly DesignRecord[]): DesignRecord[] => designs.filter((d) => !d.removed);
 export const designsRemoved = (designs: readonly DesignRecord[]): DesignRecord[] => designs.filter((d) => !!d.removed);
 
-/** "2 ready · 1 writing · 3 queued", omitting what there are none of; stopped and failed counted last. Removed designs aren't counted. */
-export function statusCounts(designs: readonly DesignRecord[]): string {
-  const shown = designsShown(designs);
-  const waits = shown.filter(designNeverStarted).length;
-  const of = (s: DesignStatus) => shown.filter((d) => d.status === s).length - (s === "stopped" ? waits : 0);
-  const parts = (["ready", "writing", "fixing", "queued", "stopped", "failed"] as const).map((s) => (of(s) ? `${of(s)} ${s}` : ""));
-  parts.splice(4, 0, waits ? `${waits} not started` : "");
-  return parts.filter(Boolean).join(" · ") || "0 designs";
+/** "2 ready · 1 writing · 3 queued", omitting what there are none of; stopped and failed counted last. Removed designs
+    aren't counted. Each design counts once: queued is one waiting for its provider, whatever its page's status, and
+    starting one whose first reply hasn't begun. */
+export function statusCounts(designs: readonly DesignRecord[], waitOf: (d: DesignRecord) => ProviderWait | undefined = () => undefined): string {
+  const order = ["ready", "writing", "fixing", "starting", "queued", "not started", "stopped", "failed"] as const;
+  const counts = new Map<(typeof order)[number], number>();
+  for (const d of designsShown(designs)) {
+    const as = designNeverStarted(d) ? "not started" : designReadsQueued(d, waitOf(d)) ? "queued" : d.status === "queued" ? "starting" : d.status;
+    counts.set(as, (counts.get(as) ?? 0) + 1);
+  }
+  return order.filter((w) => counts.has(w)).map((w) => `${counts.get(w)} ${w}`).join(" · ") || "0 designs";
 }
-
 
 /** A launched run's size, worded as Setup's count line: "6 designs · 3 pairs · 2 models". Designs made from others
     count as designs; only the run's own styles and layouts count as styles and layouts. */

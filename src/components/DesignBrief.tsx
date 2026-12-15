@@ -4,6 +4,7 @@ import type { DesignAsset, DesignAssetCatalogue } from "../../shared/design-asse
 import { assetKind, shotWords } from "../../shared/design-assets";
 import { designBriefBlock } from "../../shared/design";
 import type { DesignSpendAsk } from "../lib/design-api";
+import { createSpendAsk } from "../lib/design-spend-ask";
 import { answerLine, assetsOfRun, briefFacts, pickIsRecommended, recommendedPick, runScreenshots, screenUseBy, screenUseOf, shotWordsText, shotWordsToSave, stagedAnswers, startLabel, usedCount, type StagedPick } from "../lib/design-brief";
 import type { DesignStore } from "../lib/design-store";
 import type { DesignOpener } from "../lib/design-history";
@@ -382,7 +383,6 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
   const [changing, setChanging] = createSignal(false);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
-  const [ask, setAsk] = createSignal<DesignSpendAsk | null>(null);
   const [openImage, setOpenImage] = createSignal<string | null>(null);
   // The full-size brief is one step in the browser's history (Back closes it), shared with the chat's
   // other Lookbook views; `focus` is what it was last opened to settle.
@@ -423,7 +423,9 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
     if (left.length !== Object.keys(held).length) setShotUses(Object.fromEntries(left));
   });
   const block = () => designBriefBlock({ brief: brief(), setup: setup.draft(), imagesBusy: props.run.imagesBusy }, shots());
-  const designs = () => setupCount(setup.draft()).designs;
+  const designs = createMemo(() => setupCount(setup.draft()).designs);
+  const spend = createSpendAsk(designs);
+  const ask = spend.ask;
   const guard = async (run: () => Promise<unknown>, fallback: string) => {
     setBusy(true);
     setError("");
@@ -467,15 +469,17 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
     else if (code === "link-use") setDialog({ focus: ".design-link-row" });
     else if (code === "screenshot-use") setDialog({ focus: ".design-shot" });
   };
-  const start = async (confirmSpend: boolean) => {
+  const start = async () => {
     if (block()) return jumpToWhatBlocks();
     setBusy(true);
     setError("");
     try {
-      await setup.flush();
-      const asks = await props.store.api.briefStart(props.run.id, brief().rev, confirmSpend);
-      if (asks) setAsk(asks);
-      else props.store.refresh();
+      await spend.press(async (confirmed) => {
+        await setup.flush();
+        return props.store.api.briefStart(props.run.id, brief().rev, confirmed);
+      });
+      // Started, or asked about a setup this card may not show yet.
+      props.store.refresh();
     } catch (e) {
       setError(message(e, "The designs couldn't start. Try again."));
       props.store.refresh();
@@ -649,7 +653,7 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
                   {a().designs} designs{a().estimateUsd ? `, about $${a().estimateUsd!.toFixed(2)}` : ""}.
                 </span>
                 <span class="text-muted">That's more than {props.store.view()?.caps.askAbove}, so we ask before starting.</span>
-                <button type="button" class="button button-sm button-ghost design-brief-line-cancel" disabled={busy()} onClick={() => setAsk(null)}>
+                <button type="button" class="button button-sm button-ghost design-brief-line-cancel" disabled={busy()} onClick={() => spend.cancel()}>
                   Cancel
                 </button>
               </>
@@ -658,12 +662,12 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
         </div>
         <div class="design-brief-slot">
           <Show when={ask()} fallback={answersButton()}>
-            <button type="button" class="button button-ghost" disabled={busy()} onClick={() => setAsk(null)}>
+            <button type="button" class="button button-ghost" disabled={busy()} onClick={() => spend.cancel()}>
               Cancel
             </button>
           </Show>
         </div>
-        <button type="button" class="button button-primary design-brief-start" aria-disabled={block() ? "true" : undefined} disabled={busy()} title={block()?.label} onClick={() => void start(!!ask())}>
+        <button type="button" class="button button-primary design-brief-start" aria-disabled={block() ? "true" : undefined} disabled={busy()} title={block()?.label} onClick={() => void start()}>
           {/* A new node for each label: new words in the old node would re-centre it, and that counts as a shift. */}
           <Show when={ask() ? `Start ${ask()!.designs} Designs` : startLabel({ brief: brief(), setup: setup.draft(), imagesBusy: props.run.imagesBusy }, designs(), shots())} keyed>
             {(label) => <span>{label}</span>}

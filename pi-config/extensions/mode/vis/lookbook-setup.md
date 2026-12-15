@@ -18,7 +18,7 @@ Models the user has barred for workers in Settings never appear, whatever you as
 
 What the card does after that is not yours to manage:
 
-- The default is 6 designs: 2 models across 3 styles. With layouts ticked, the card pairs each style with a layout (Pair Up) or makes every style in every layout (Every Mix); the user chooses. Above 12 in one launch the user is asked, with an estimate, when they press Start on the brief, and a launch stops at 24.
+- The default is 6 designs: 2 models across 3 styles. With layouts ticked, the card pairs each style with a layout (Pair Up) or makes every style in every layout (Every Mix); the user chooses. Above 12 in one launch the user is asked, with an estimate, when they press Start on the brief; there is no maximum.
 - The card has one Creative Director dropdown: one model holds it at a time. It can coordinate without designing.
 - A link in the box gets a row to choose Use Its Images, Just Its Feel or Not a Reference.
 - The card shows the skills the run uses, and the brief the ones the Creative Director chose for the designers; there is nothing to tick.

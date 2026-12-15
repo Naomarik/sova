@@ -167,7 +167,11 @@
       "pi-config/extensions/mode/design/session/brief.md",
       "pi-config/extensions/mode/design/session/task-pictures.md",
       "server/design/batch.test.ts",
-      "server/design/store.ts"
+      "server/design/store.ts",
+      "src/lib/design-spend-ask.ts",
+      "src/lib/design-spend-ask.browser.test.ts",
+      "src/lib/design-api.ts",
+      "server/design/brief-start.test.ts"
     ],
     "requires": [
       "§chat.design-mode/launch-limits",
@@ -175,8 +179,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:23Z",
-      "source": "pi-session:5862ccef-f32d-4e48-b74a-f05fe6bdcddc#23942f18"
+      "at": "2026-12-15T09:48Z",
+      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
     }
   },
   "§chat.design-mode/building-in-steps": {
@@ -266,7 +270,9 @@
       "server/design/tools.ts",
       "src/lib/design-setup-view.ts",
       "src/lib/design-setup-view.browser.test.ts",
-      "src/lib/pinned-bar.ts"
+      "src/lib/pinned-bar.ts",
+      "src/lib/design-waits.ts",
+      "src/lib/design-waits.browser.test.ts"
     ],
     "requires": [
       "§app.tours/one-card",
@@ -279,8 +285,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-17T18:21Z",
-      "source": "pi-session:01a1e98a-0191-73a5-b351-9401784d2b61#f2e1b5f9"
+      "at": "2026-12-15T09:48Z",
+      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
     }
   },
   "§chat.design-mode/chat-placement": {
@@ -523,7 +529,17 @@
       "pi-config/extensions/mode/design/session/brief.md",
       "src/components/DesignCard.tsx",
       "src/lib/design-ui.ts",
-      "src/lib/design-ui.test.ts"
+      "src/lib/design-ui.test.ts",
+      "server/design/status-words.ts",
+      "server/design/coordinator.ts",
+      "server/design/coordinator.test.ts",
+      "src/components/DesignOpen.tsx",
+      "src/lib/design-waits.ts",
+      "src/lib/design-waits.browser.test.ts",
+      "server/design/provider-gate.integration.test.ts",
+      "server/design/provider-gate-cold.integration.test.ts",
+      "server/design/provider-gate-late.integration.test.ts",
+      "server/design/provider-gate.test.helper.ts"
     ],
     "requires": [
       "§app.chat-processes/workers",
@@ -535,8 +551,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-22T15:29Z",
-      "source": "pi-session:0690221d-509c-4d34-b2b8-f0c80820ea6d#f888578f"
+      "at": "2026-12-15T09:48Z",
+      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
     }
   },
   "§chat.design-mode/directions": {
@@ -585,8 +601,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-22T15:29Z",
-      "source": "pi-session:0690221d-509c-4d34-b2b8-f0c80820ea6d#f888578f"
+      "at": "2026-12-15T09:48Z",
+      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
     }
   },
   "§chat.design-mode/gallery": {
@@ -706,7 +722,16 @@
       "src/components/DesignBrief.tsx",
       "server/design/setup.test.ts",
       "server/design/setup-change.ts",
-      "server/design/setup-change.test.ts"
+      "server/design/setup-change.test.ts",
+      "src/lib/design-ui.ts",
+      "src/lib/design-ui.test.ts",
+      "pi-config/extensions/mode/design/coordinator.md",
+      "pi-config/extensions/mode/vis/lookbook-setup.md",
+      "pi-config/extensions/mode/vis/lookbook-directions.md",
+      "src/lib/design-spend-ask.ts",
+      "src/lib/design-spend-ask.browser.test.ts",
+      "src/lib/design-api.ts",
+      "server/design/brief-start.test.ts"
     ],
     "requires": [
       "§chat.design-mode/card",
@@ -714,8 +739,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:24Z",
-      "source": "pi-session:5862ccef-f32d-4e48-b74a-f05fe6bdcddc#23942f18"
+      "at": "2026-12-15T09:48Z",
+      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
     }
   },
   "§chat.design-mode/layouts": {
@@ -897,20 +922,23 @@
     "kind": "behavior",
     "authority": "accepted",
     "code": [
-      "server/design/batch.ts"
+      "server/design/batch.ts",
+      "server/design/batch.test.ts",
+      "server/provider-limits.ts"
     ],
     "requires": [
       "§chat.design-mode/building-in-steps",
       "§chat.design-mode/stop-remove",
       "§chat.design-mode/failed-designs",
-      "§chat.design-mode/streaming"
+      "§chat.design-mode/streaming",
+      "§chat.design-mode/design-sessions"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-22T15:29Z",
-      "source": "pi-session:0690221d-509c-4d34-b2b8-f0c80820ea6d#f888578f"
+      "at": "2026-12-15T09:48Z",
+      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
     },
-    "evidence": "reviewed"
+    "evidence": "verified"
   },
   "§chat.design-mode/open-history": {
     "kind": "behavior",

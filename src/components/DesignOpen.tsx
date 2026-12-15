@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createResource, createSignal, createUniqueId, For, onCleanup, onMount, Show, untrack } from "solid-js";
 import { Portal } from "solid-js/web";
 import { designDirectionLine, type DesignHistoryItem, type DesignRecord } from "../../shared/design";
+import type { ProviderWait } from "../../shared/provider-limits";
 import type { TranscriptItem } from "../../shared/protocol";
 import { foldedCalls, historyRows, mergeHistory } from "../lib/lookbook-history";
 import { createChatFold, type ChatFold } from "../lib/design-chat-fold";
@@ -8,7 +9,8 @@ import { versionLabel } from "../lib/design-frame";
 import type { DesignOpener } from "../lib/design-history";
 import { createPageSlots } from "../lib/design-page-slots";
 import { designPageText, type DesignStore } from "../lib/design-store";
-import { coordinatorOf, designHoldEnds, designIsBusy, designIsWriting, designNoteLine, designLatest, designMeta, designStatusWord, parentsLine } from "../lib/design-ui";
+import { createDesignWaits } from "../lib/design-waits";
+import { coordinatorOf, designHoldEnds, designIsBusy, designIsWriting, designNoteLine, designLatest, designMeta, designQueuedLine, designReadsQueued, designStatusWord, designWaitLine, parentsLine } from "../lib/design-ui";
 import { DesignActionsMenu, designStatusTone, DesignTiles, designGrid, designWaiting, type DesignOpenTarget } from "./DesignCard";
 import { DesignCoordinatorPanel, DesignMessageBox } from "./DesignCoordinator";
 import { DesignSealedFrame, DesignStreamFrame } from "./DesignFrame";
@@ -16,7 +18,7 @@ import { WorkerTranscript } from "./SubagentPane";
 import { Select } from "./form";
 import { Chip, Icon } from "./ui";
 
-function PageFrame(props: { d: DesignRecord; version: number; following: boolean; store: DesignStore; cacheKey: string }) {
+function PageFrame(props: { d: DesignRecord; wait?: ProviderWait; version: number; following: boolean; store: DesignStore; cacheKey: string }) {
   // Keyed on the version on show by value: every other design's progress, and this one's status and
   // costs, hand in a fresh record and must leave the page (and its scroll) alone.
   const pages = createPageSlots(
@@ -55,11 +57,11 @@ function PageFrame(props: { d: DesignRecord; version: number; following: boolean
       </For>
       <Show when={streaming() || held()}>
         <div inert class="design-frame-layer" style={{ "z-index": 3 }}>
-          <DesignStreamFrame api={props.store.api} label={props.d.label} version={live()?.version} draw={live()?.draw} text={live()?.text ?? ""} title={title()} waiting={designWaiting(props.d)} over={props.version > 0} priority />
+          <DesignStreamFrame api={props.store.api} label={props.d.label} version={live()?.version} draw={live()?.draw} text={live()?.text ?? ""} title={title()} waiting={designWaiting(props.d, props.wait)} over={props.version > 0} priority />
         </div>
       </Show>
       <Show when={props.version === 0 && !designIsWriting(props.d)}>
-        <div class="design-frame-note">No page has been written yet.</div>
+        <div class="design-frame-note">{designQueuedLine(props.d, props.wait) || "No page has been written yet."}</div>
       </Show>
       <Show when={pages.error()}>
         <div class="design-frame-note">{pages.error()}</div>
@@ -156,6 +158,9 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
   });
   const view = () => props.store.view();
   const d = createMemo(() => (props.target.kind === "design" ? view()?.designs.find((x) => x.label === (props.target as { label: string }).label) : undefined));
+  const wait = createDesignWaits(() => (d() ? [d()!] : []));
+  /** The head's line: a click that failed, then a wait on its provider, then a repair or a request that changed nothing. */
+  const headNote = (x: DesignRecord) => actError() || designWaitLine(wait(x)) || designNoteLine(x);
   const coordinator = () => coordinatorOf(view());
   // The Creative Director's chat lists what each design was told among its messages: fetched again
   // whenever the history's count or newest item moves (it rides on the design events, its items don't).
@@ -187,9 +192,9 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
           <h2 class="design-open-title">{title()}</h2>
           <Show when={d()}>
             {(x) => (
-              <span class={`text-caption design-open-meta${actError() ? " field-error" : " text-muted"}`} role={actError() ? "alert" : undefined} title={actError() || designNoteLine(x()) || designMeta(x())}>
-                {actError() || designNoteLine(x()) || designMeta(x())}
-                <Show when={!actError() && x().parents.length && !designNoteLine(x())}> · {parentsLine(x().parents)}</Show>
+              <span class={`text-caption design-open-meta${actError() ? " field-error" : " text-muted"}`} role={actError() ? "alert" : undefined} title={headNote(x()) || designMeta(x())}>
+                {headNote(x()) || designMeta(x())}
+                <Show when={x().parents.length && !headNote(x())}> · {parentsLine(x().parents)}</Show>
               </span>
             )}
           </Show>
@@ -198,8 +203,8 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
           {(x) => (
             <>
               <span class="design-open-chip">
-                <Chip tone={designStatusTone(x())} live={designIsBusy(x())}>
-                  {designStatusWord(x())}
+                <Chip tone={designStatusTone(x(), wait(x()))} live={designIsBusy(x(), wait(x()))} title={designReadsQueued(x(), wait(x())) ? designWaitLine(wait(x())) : undefined}>
+                  {designStatusWord(x(), wait(x()))}
                 </Chip>
               </span>
               {/* Always there, so a new version arriving moves nothing beside it. */}
@@ -221,7 +226,7 @@ export function DesignOpen(props: { target: DesignOpenTarget; store: DesignStore
           {(x) => (
             <>
               <div class="design-open-page">
-                <PageFrame d={x()} version={version()} following={pick() === null} store={props.store} cacheKey={props.path} />
+                <PageFrame d={x()} wait={wait(x())} version={version()} following={pick() === null} store={props.store} cacheKey={props.path} />
               </div>
               <ChatPane
                 fold={chat}

@@ -1,0 +1,177 @@
+{
+  "§app.provider-limits/in-flight": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T16:49:42.072Z",
+    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
+    "recordSha": "554b27fc5c0a2efeb876c2a0b88001e623a566daea2387381ca85b6ca0453fd4",
+    "wordsSha256": "71ae96e9c45f7932f6ba02a7d16c0edd17547770bef1ad3b9e6589bbeb092e73",
+    "files": [
+      {
+        "path": "pi-config/extensions/provider-limits/index.test.ts",
+        "state": "present",
+        "sha256": "427430cdc2d5d3dcb337abf9c087b581cacd593ec47477b334ae88df916520dd"
+      },
+      {
+        "path": "pi-config/extensions/provider-limits/index.ts",
+        "state": "present",
+        "sha256": "7276abfbfe6da3301204dfd85989015aa2cdf59afbc912c8304c39f20e64bf5a"
+      },
+      {
+        "path": "pi-config/extensions/provider-limits/stream.test.ts",
+        "state": "present",
+        "sha256": "0fa19f4ed413bba119388591f7948c22c2578ee8555bbed42985debc00dbe793"
+      },
+      {
+        "path": "pi-config/extensions/provider-limits/stream.ts",
+        "state": "present",
+        "sha256": "5e2bd954ccc74bdb6dbb1b58677bfb2186f0ec0c6a2fcf6d8a7e1d8330afcde4"
+      },
+      {
+        "path": "pi-config/extensions/provider-limits/tests/multiprocess.mjs",
+        "state": "present",
+        "sha256": "7df0b2faa6ecc88842ff0750714766bb2225b1c83de377de7fb809c40780a907"
+      },
+      {
+        "path": "pi-config/extensions/provider-limits/tests/pi-e2e.mjs",
+        "state": "present",
+        "sha256": "5177982511e2772f6f466ebad3d616ef5f2bd2d0dd9f20ffc2dd3650f124d16e"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "d32ef385d7f293abbf0c47e5dc3d414ba5691b25c2ef9b496f985549243dd566"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "41dfcd9a1d79df3b0436af4116e87f3101987350a03199491f2470be3cc03d76"
+      },
+      {
+        "path": "server/decide-llm.test.ts",
+        "state": "present",
+        "sha256": "ba6e8d2b5755dc7c2f0d43ff26071d7875b828ee23433a26590f216a5d9199df"
+      },
+      {
+        "path": "server/decide-llm.ts",
+        "state": "present",
+        "sha256": "7b4c2bd277dde77aaac10c25216d01f3227d12449c31d8399a09cae773c5cc8b"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/provider-gate-cold.integration.test.ts",
+        "state": "present",
+        "sha256": "8f61e6d9345191fd275e28778ecb817824978162bdeed36dd22a827f9e42aa63"
+      },
+      {
+        "path": "server/design/provider-gate-late.integration.test.ts",
+        "state": "present",
+        "sha256": "20bc3ce24d0fd1727595408b995f600e4470f244e1e970570431e096559dad45"
+      },
+      {
+        "path": "server/design/provider-gate.integration.test.ts",
+        "state": "present",
+        "sha256": "11a78c47a47987bc96d0bb8ee49aa7e27c87000e7d06f110e7f83f40abe9a927"
+      },
+      {
+        "path": "server/design/provider-gate.test.helper.ts",
+        "state": "present",
+        "sha256": "7cfd892db49b66d6b7d9767ef514d21a3a0c8063279586125e96697c46fe710e"
+      }
+    ],
+    "note": "The design sessions added to the list only. Read against batch.ts specFor, which loads the extension beside the worker mark. provider-gate.integration, provider-gate-cold.integration and provider-gate-late.integration tests pass for zai, Claude Code and Codex with stand-in providers: a design waits under its own session id, takes one slot and gives it back. Checker, live: 9 zai designs with the limit at 1 waited their turns. Not verified live: Claude Code and Codex designs (tests only). Follow-up fix, read in the working tree on top of 7b00af161 (a confirmation counts only for the number of designs it named). The main chat ran typecheck, build, pnpm test and test:int --changed on it. It is covered by tests and reading only, not clicked through in a browser. It changes nothing this promise says."
+  },
+  "§app.provider-limits/waiting-shown": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T16:49:42.072Z",
+    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
+    "recordSha": "65a7f2f1593d8cb6153f4a44f13d77633022389f6f3a0537260708f99da1ad32",
+    "wordsSha256": "b9dd21bfc0aaa22468a34b0b6ff0884b01752ffee81111e51d3c774e9077b069",
+    "files": [
+      {
+        "path": "pi-config/extensions/provider-limits/index.ts",
+        "state": "present",
+        "sha256": "7276abfbfe6da3301204dfd85989015aa2cdf59afbc912c8304c39f20e64bf5a"
+      },
+      {
+        "path": "server/provider-limits.ts",
+        "state": "present",
+        "sha256": "ea4f358e3e23a0a5155dbe1bc60e6957bdaaa8bc29796f1ecf377c8227443db6"
+      },
+      {
+        "path": "shared/provider-limits.ts",
+        "state": "present",
+        "sha256": "0736910dae9c22386288fb7db6f9dc2c2ef81b211503f76621c889eaf2b2d442"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "b4dc0d78cbe608fed154b8eee2bcee75a0f775fef406ec6edb1aa5a23fd466b6"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "85fa33584e534854cf4df1dce21a748a4ce886b4ac72db4c4b8cafbbeab15973"
+      },
+      {
+        "path": "src/components/DesignOpen.tsx",
+        "state": "present",
+        "sha256": "a75e9f25917681ab060c6d4ce42355bb66066952c28144d2beb243c0312d4d3f"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "861251d0ca71e7b647c076de00ed9e30924561ff04db669a9866057e0247e230"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "5c188670e199c3fef4649887abae46d797f55d92b8a14b11482c2080e2380131"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "c643e173b64c4d0396e09fc569d186746289a499edfb6096bd2b546016a45f74"
+      },
+      {
+        "path": "src/lib/cost-history.ts",
+        "state": "present",
+        "sha256": "63456a42cc288fb4adf0bd8bfbe831822898d62cdf7d9959f42e2d4a2a502f9a"
+      },
+      {
+        "path": "src/lib/design-ui.test.ts",
+        "state": "present",
+        "sha256": "d39eba5d2bcfd9c3ebd568a382f94e2b6a16b38adb37ee726284866a6c63b326"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "2e27db3074e56bfa52ac719bbefdec4c58c1ae24ed8b64c63bbc5a2c9cd0b95f"
+      },
+      {
+        "path": "src/lib/design-waits.browser.test.ts",
+        "state": "present",
+        "sha256": "545cf8ffedcfd466f2d4aa026976178f65aef662024a407f6e819ab15c131acd"
+      },
+      {
+        "path": "src/lib/design-waits.ts",
+        "state": "present",
+        "sha256": "a6cf26f70c942fe320d24958677c68724729e67c867e201c3964172e1ffb8100"
+      },
+      {
+        "path": "src/lib/provider-waiting.ts",
+        "state": "present",
+        "sha256": "aab3b7bd08aba0d36598a443ed777789b1d6871884f58634d8f4189f185a85a5"
+      },
+      {
+        "path": "src/lib/session-row.test.ts",
+        "state": "present",
+        "sha256": "c97e0fa446f6d302e874c2c35c935fc3770f7d543acd269145faf64597f1b593"
+      }
+    ],
+    "note": "The Lookbook sentences only; the rest is unchanged and not checked again. Read against design-ui.ts designWaitLine, design-waits.ts, DesignCard.tsx and DesignOpen.tsx (the tile, and the head when opened). design-ui.test.ts passes: the provider's display name, the lowered limit, and chats and worker rows keeping the id. design-waits.browser.test.ts passes: the feed is read only while a design is at work. Checker, live with a browser: 9 zai designs waited mid-turn 100 times. Not verified live: Claude Code and Codex designs, and a Ready design waiting while it is changed (tests only). The opened design's head was checked by reading the code."
+  }
+}

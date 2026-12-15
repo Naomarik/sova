@@ -63,9 +63,10 @@ export function saveProviderLimits(body: unknown, agentDir = agentRoot()): Provi
 let cache: { at: number; dir: string; value: ProviderWaiting } | null = null;
 const CACHE_MS = 750;
 
-/** Who waits now, by session id, from the queue files (read-only; cached briefly, since every open tab polls it). */
-export function providerWaiting(agentDir = agentRoot(), now = Date.now()): ProviderWaiting {
-  if (cache && cache.dir === agentDir && now - cache.at < CACHE_MS) return cache.value;
+/** Who waits now, by session id, from the queue files (read-only; cached briefly, since every open tab polls it;
+    `fresh` reads them whatever the cache holds). */
+export function providerWaiting(agentDir = agentRoot(), now = Date.now(), fresh = false): ProviderWaiting {
+  if (!fresh && cache && cache.dir === agentDir && Math.abs(now - cache.at) < CACHE_MS) return cache.value;
   const value: ProviderWaiting = { sessions: Object.fromEntries(waitingBySession(queueSnapshot(agentDir, now))) };
   cache = { at: now, dir: agentDir, value };
   return value;

@@ -14,7 +14,7 @@ import { mountDesignLiveRoutes } from "./live-route";
 import { mountDesignAssetRoutes } from "./asset-routes";
 import { showAssets } from "./assets";
 import { mountDescribeRoutes } from "./describe-routes";
-import { assertLaunchAllowed, deleteDesign, deliverDesign, DesignLimitError, DesignRefused, designCount, removeDesign, restoreDesign, retryDesign, stopDesign, type DesignParent } from "./batch";
+import { deleteDesign, deliverDesign, DesignLimitError, DesignRefused, designCount, removeDesign, restoreDesign, retryDesign, stopDesign, type DesignParent } from "./batch";
 import { readHistory } from "./history";
 import { designView, livePage } from "./live";
 import { estimateForRun, launchEffortField } from "./setup";
@@ -99,15 +99,8 @@ export function mountDesignRoutes(app: Hono): void {
     const runId = c.req.param("run");
     if (!run) return c.json({ error: "No such design run." }, 404);
     if (run.phase !== "setup") return c.json({ error: "This run has already started." }, 409);
-    const n = designCount(run.setup);
-    if (!n) return c.json({ error: "Pick at least one model and one style first." }, 400);
-    // The hard stop only: the spending question waits for Start on the brief, when the plan is known.
-    try {
-      assertLaunchAllowed(n, true);
-    } catch (err) {
-      if (err instanceof DesignLimitError) return c.json({ error: err.message }, 400);
-      throw err;
-    }
+    // The spending question waits for Start on the brief, when the plan is known.
+    if (!designCount(run.setup)) return c.json({ error: "Pick at least one model and one style first." }, 400);
     const started = runOf(p.sessionId, runId)!;
     try {
       await startCoordinator(p, started, cwdOf(p));
@@ -122,17 +115,18 @@ export function mountDesignRoutes(app: Hono): void {
     const p = parentOf(c);
     if (!p) return c.json({ error: BAD_PATH }, 400);
     const b = await body(c);
-    if (typeof b.rev !== "number" || (b.confirmSpend !== undefined && typeof b.confirmSpend !== "boolean")) return c.json({ error: "Expected { rev, confirmSpend? }." }, 400);
+    // A page from an older Sova sends `confirmSpend: true`, which names no number: it confirms nothing, so it is asked again.
+    if (typeof b.rev !== "number" || (b.confirmDesigns !== undefined && !Number.isSafeInteger(b.confirmDesigns))) return c.json({ error: "Expected { rev, confirmDesigns? }." }, 400);
     const runId = c.req.param("run");
     try {
-      await startBrief(p, runId, { rev: b.rev, confirmSpend: b.confirmSpend === true });
+      await startBrief(p, runId, { rev: b.rev, ...(b.confirmDesigns === undefined ? {} : { confirmDesigns: b.confirmDesigns as number }) });
       // The run's mark on the chat's own file; best effort, the store is what the card reads.
       void recordRun(p, runId).catch((err) => console.warn(`[design] the run's record was not written: ${message(err)}`));
       return c.json(designView(p.sessionId));
     } catch (err) {
       if (err instanceof DesignLimitError) {
         const run = runOf(p.sessionId, runId);
-        return c.json({ error: err.message, ...(err.needsConfirm && run ? { needsConfirm: true, designs: err.designs, askAbove: DESIGN_ASK_ABOVE, ...priced(run) } : {}) }, err.needsConfirm ? 409 : 400);
+        return c.json({ error: err.message, ...(run ? { needsConfirm: true, designs: err.designs, askAbove: DESIGN_ASK_ABOVE, ...priced(run) } : {}) }, 409);
       }
       if (err instanceof BriefRefused) return c.json({ error: err.message, ...err.detail }, 409);
       return c.json({ error: message(err) }, 500);

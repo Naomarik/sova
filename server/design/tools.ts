@@ -3,7 +3,7 @@
 // session's: `design_stream` (the page, whole, in parts or as edits), `design_page` (its draft read back) and
 // `design_hand_in` (it is done: the page is checked here).
 import type { HEntry, ToolCtx, ToolResult, ToolSpec } from "../../shared/harness";
-import { DESIGN_ASK_ABOVE, DESIGN_BATCH_MAX, DESIGN_MATERIAL, DESIGN_TOOL, designDirectionLine, isDesignLabel, type DesignNote } from "../../shared/design";
+import { DESIGN_ASK_ABOVE, DESIGN_MATERIAL, DESIGN_TOOL, designDirectionLine, isDesignLabel, type DesignNote, type DesignRecord } from "../../shared/design";
 import { coordinatorCard, materialChanged, skillsChanged, tellCoordinator } from "./coordinator";
 import { createRun } from "./setup";
 import { editSetup, leftOutWords, SetupRefused, setupSummary, type EditDeps, type SetupDelta } from "./setup-change";
@@ -18,6 +18,7 @@ import { listSkillFiles, readSkillFile, runSkills, SKILL_LIMITS, SkillReadRefuse
 import { livePage, streamCallTurnedAway } from "./live";
 import { lookAtDesign } from "./look";
 import type { TourSize } from "../../shared/tour";
+import { designStatusWords } from "./status-words";
 import { changeDesigns, designOf, pendingPage, readPage, viewOf } from "./store";
 import { DESIGN_PAGE_END, DESIGN_PAGE_START } from "../../pi-config/extensions/mode/design-guide.ts";
 import { applyEdits, type Edit } from "./edits";
@@ -177,7 +178,11 @@ export function mainDesignTools(parent: () => DesignParent, cwd: () => string): 
       const newest = viewOf(p.sessionId).runs.at(-1);
       if (newest?.phase === "setup") return say(setupSummary(p.sessionId, newest));
       const card = coordinatorCard(p.sessionId);
-      const lines = viewOf(p.sessionId).designs.map((d) => `${d.label} · ${designDirectionLine(d)} · ${d.model} · ${d.status}${d.removed ? " (removed)" : ""} · ${versionCount(d)}`);
+      const said = (d: DesignRecord): string => {
+        const s = designStatusWords(d);
+        return s.waiting ? `${s.status} (${s.waiting})` : s.status;
+      };
+      const lines = viewOf(p.sessionId).designs.map((d) => `${d.label} · ${designDirectionLine(d)} · ${d.model} · ${said(d)}${d.removed ? " (removed)" : ""} · ${versionCount(d)}`);
       return say([card?.card || "The Creative Director has no card yet.", lines.length ? `Designs:\n${lines.join("\n")}` : ""].filter(Boolean).join("\n\n"));
     }
     if (params?.op === "look") return lookAtOne(p, params);

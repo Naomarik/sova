@@ -506,17 +506,54 @@ writes nothing.
 
 ## §tools.spec/align-agree — With align on too, the go-ahead is the Agree step
 
-With the align minor mode also on, agreeing in align and changing the spec are one act. When an
-`align` call sets an alignment implementing while the spec minor mode is on, its result text (never
-its `details`) ends with a paragraph telling the agent that this go-ahead is the Agree step: before
-building, it writes each decision that changes behavior as a promise in a spec draft (a new claim,
-or the claim the decision changes) and runs `agree` with `--by` the person who gave the go-ahead and
-the alignment's id in `--verification`, which stamps who decided before any code exists; the
-records become official when the branch lands (§tools.spec/land). A changed claim that already maps code keeps its new
-`agreed` in the draft and lands with the build, and the build updates those same records. With
-spec off, or align off, nothing is added, and neither mode's prompt block carries this step: it
-rides only that one result. When the session hasn't been told the writing procedure yet, that result
-carries it after this paragraph (§tools.spec/writing-on-demand). What the align tool records is unchanged.
+With the **align** minor mode and the **spec** minor mode both on, agreeing in align and changing
+the spec are one act. When an `align` call sets an alignment implementing while spec is on, its
+result text (never its `details`) ends with a paragraph telling the agent that this go-ahead is the
+Agree step: before building, it writes each decided question that changes behavior as a promise in a
+spec draft — a new claim, or the claim the question's `spec` names — records the decision on that
+promise's record in the draft's `decisions` list (§tools.spec/decision-entries), with the ask,
+chosen option, basis, who decided and who recorded it, when, any supplied reason and what it
+supersedes, and runs `agree` with `--by` the person who gave the go-ahead and the alignment's id in
+`--verification`, which stamps who decided before any code exists; the records become official when
+the branch lands (§tools.spec/land). A changed claim that already maps code keeps its new `agreed`
+and decisions in the draft and lands with the build, and the build updates those same records. A
+question that names no promise, or a target that is absent or ambiguous in the proposed spec — a
+new claim the same draft adds included — leaves its decision unlinked and reported, never attached
+by guess.
+
+With spec off, or align off, nothing is added, and neither mode's prompt block carries this step:
+it rides only that one result. With align off, spec alone records a decision directly in its draft,
+with the question's ask and chosen option when it has them; it creates no alignment and no card.
+With spec off, align records its decisions in the session as it always has and needs no spec. With
+both on, the alignment's answer and its basis are used once: the draft takes the decision from the
+alignment, and no question is asked or recorded twice. What the align tool records is its own
+whether or not spec is on; the spec step only exports it. When the session hasn't been told the
+writing procedure yet, that result carries it after this paragraph (§tools.spec/writing-on-demand).
+
+## §tools.spec/decision-entries — A promise's decisions: the answer, its basis and its replacement history
+
+A behavior or surface record may carry `decisions`, a list of the product decisions that shaped it,
+beside `agreed`; a record without it reads exactly as before, and the field is absent until a
+decision is recorded. Each entry has a durable id, unique in the spec and never reused; the
+decision's project-safe **statement**; the **ask** and **chosen option** when it answered a
+question; its **basis** — `stated`, `accepted-recommendation`, `automatic` (with the rule that made
+it) or `unknown`; **who decided** (`by`, only when recorded) apart from **who recorded it**
+(`recordedBy`); its `at`; the **reason** only when one was supplied; and the id of the entry it
+replaces in `supersedes`, if any. The replaced entry stays in the list, so the replacement history
+reads in order. A decision's facts are fixed under its id: adding or changing a reason, statement,
+ask, choice, basis, person or time is a new entry that names the old one in `supersedes`, never an
+amendment in place. No entry carries a quote, a transcript, a session or entry id, a local identifier,
+or a rationale, approval, identity or basis nobody recorded; a missing basis reads `unknown`.
+
+The reading tools project the list as structured data, never parsed out of prose; a draft author
+writes it, and promotion, evidence and the round trip preserve it. An alignment decision enters a
+draft only for the exact § its question names: the proposed spec, including a new claim the same
+draft adds, must hold that record, and a missing, wrong or ambiguous target refuses the export and
+leaves the decision unlinked rather than guessing. A decision a spec writer records with align off
+uses the same field, with the ask and chosen option when it has them; with both modes on the
+alignment's answer and basis are used once, so no question and no decision is recorded twice. The
+list is history, not verification: recording, replacing or re-reasoning a decision neither verifies
+nor invalidates the promise's behavior, makes no check stale and writes no check.
 
 ## §tools.spec/writing-on-demand — The writing procedure reaches a session once, when it starts to change behavior
 
@@ -807,6 +844,23 @@ The check is kept in the spec, beside the record, in a file the record layout ne
 record and that the record's own fingerprint never covers, so a check can never certify itself and
 every reader of records and prose reads the spec as it did before.
 
+The check's record fingerprint covers the record's behavior: its kind, labels, links, code, every
+other record field, and the words it reads. It leaves out the record's two metadata lists:
+`decisions`, the history of the decision, and `tests`, the names of the tests that show the behavior
+(§tools.spec/named-tests). Neither is behavior a check verified, so with the behavior fingerprint
+adding or replacing a decision, or naming or renaming a test, never makes a check stale. A record
+carrying neither list fingerprints exactly as it always did, so a check written before either field
+existed still binds the same record
+and words. A check an older landing wrote with the whole record's fingerprint — the installed landing
+that knew neither exclusion — also still binds, but only while that whole-record fingerprint matches
+the record exactly, decisions and tests included; a change to either list leaves that older check
+stale, and the next landing that writes a check writes the behavior fingerprint. Draft integrity is
+unchanged: a
+draft's evidence still binds the whole record it promotes, history and named tests included. A
+decision or a test name neither verifies nor invalidates a behavior: it changes no label. A
+promotion that changes only a record's decisions or its tests writes no check, replaces none and
+keeps the check already beside the record.
+
 Only a landing writes a check. A draft made from current carries none of current's checks into its
 tree, so a draft can never show an old check beside new words, and each landing writes a new check
 for each promise it lands. A promise whose check's fingerprints still match the record and the words
@@ -822,6 +876,84 @@ counts the promises that read `checked` and those that read `unchecked`.
 count beside its other gap counts. A promise already labelled `verified` with no check behind it is
 left exactly as it is: no check is invented for it, its label is not rewritten and its prose is not
 changed for it, so the count makes the debt visible without pretending it was paid.
+
+Named tests and their observed results are kept in the same check data beside the record, and are
+not a check (§tools.spec/named-tests): a passing test never turns `unchecked` into `checked`, and a
+failing one never makes a check stale. A record may also name tests in its own `tests` list; the
+record's names and the check data's are read as one list, and neither the list nor the check data is
+a check. The shared check
+data holds the observations an ordinary landing has shared; an observation kept locally and not yet
+shared is **local**, displayed as local, and is not in the shared check data.
+
+## §tools.spec/named-tests — A promise's named tests and the results observed at a revision
+
+A promise may **name tests**, independently of any run, in its record's optional `tests` list and in
+its check data. Each name is the test's identity to the project's runner — exactly the string given,
+when it is one printable line, at most 500 characters, with no space around it, never trimmed or
+folded, so two names differing by one character, a trailing space included, are two tests — and
+naming one says what shows the behavior, not that it ran. A record without the field names none, an
+empty list names none, and the field is absent until a name is written; a behavior or surface record
+may carry it. A `tests` value that is not a list, or a list holding anything but such a name, is a
+record error at `check`, named by its record like a malformed `requires` field. A
+result is written only by the project's **trusted runner** — the landing and its checks, the merge
+queue's test run, or the project's own test run — and holds only the test's identity, passing or
+failed, the revision it ran at and the day it ran; the spec tools never run a command found in a
+claim's words, record or note. The trusted runner keeps each exact observation **locally at once**,
+at the revision it ran, before any landing, and the project's Spec tab reads it there. The shared
+spec receives observations only on the next **eligible ordinary landing**: that landing shares the
+observations for the **prior revision only** — the revision they ran at — and writes none directly
+to the default branch. A release, a direct write to the default branch, or a landing that does not
+carry that revision shares nothing. A result is never guessed: a run that ran no test, an exit code
+alone or another revision never yields a passing result.
+
+An observation is one named test at one full revision on one UTC day: the same three together are
+one result, and a failure at that key beats a pass recorded there, in any order.
+
+Every reader reads the record's names and the check data's as one list: exact names, each once, in
+code-point order. A name both give is one test, never two rows and never two results, and a name
+only the record gives is still that promise's test. That union is what the project's runner is
+asked to run and what its observations are matched against, so a run records a result for a
+record's name as it does for one kept in the check data; results stay in the check data and the
+local store, never in the record. A landing that writes a check also writes the record's names into
+the check data beside any its evidence named, keeping every name already there; the installed
+landing that predates this writes no names there, so the record's own list still shows them. A
+record's list invents no result, no check and no label: a name it gives with no observation is
+**missing**, never passing, and naming changes what is shown, never what ran.
+
+**Routine coverage.** A test a promise names is run by Sova's routine runs of the runner —
+`pnpm test`, `pnpm test:int`, `pnpm test:all`, the project's `test` verb and the merge queue's
+checks (§app.server-runtime/test-tiers) — and never only by hand: the routine run runs the file the
+test lives in, in the tier its cases belong to. A case that launches a child process runs in the
+integration suite, never the unit one; a case that launches none may run in the unit suite. Its
+identity is the original file and the title the real run printed, joined as `<file> > <title>`,
+every nested title included, never trimmed, folded or matched nearly; a run through an import-only
+integration entry still names the original file, and the entry's own path names no result. A
+result is only what a real run printed for that identity, passed or failed: a count, a file's
+exit, a sibling test's result, a skipped or todo case, a reused file or another revision yields
+none, and no other run, suite or by-hand command stands in for those routine runs. A name no
+routine run printed is missing, never passing; naming it starts nothing, and the spec tools run no
+command.
+
+A result belongs to the revision it names: at the revision read it is **passing** or **failed**; at any other
+revision it is **stale** and names the newest revision its observations came from, with a failure
+named over a pass when that newest day holds more than one revision; a named test with no result
+is **missing**; some named tests with results and some without is **partial**; no named test in
+the record or the check data is **no tests linked**. A test a record names while that promise's
+check data wasn't read is **not read**, never **missing**: the name still shows, its results are
+unknown, and no result is inferred from a file that wasn't read. A promise whose own check file, or
+a folder holding it, wasn't read reads **not read** whether or not its record names tests; a partial
+read keeps every promise whose check data was read at the state that data gives. An observation kept
+locally and not yet shared is **local**, displayed as local
+at the revision it ran, and never counted as shared or as current, only as that local observation.
+A local failure is never hidden by a shared pass: at the same named test, full revision and UTC
+day, the failure still wins. Any failure means the promise's tests are not all passing, and a
+missing, local or stale result is never shown as passing. The results a landing has shared live beside the record in the file that keeps its
+check, never in its prose or its record's `tests` list; a local observation lives in the local store and is
+displayed there as local. Neither changes a promise or a check.
+They are evidence of what ran, not a kept check: a passing test never turns `unchecked` into
+`checked`, and a failing one never makes a check stale (§tools.spec/kept-check). A checks-only
+landing, or a promotion of decisions or test names only, never discards the results or checks
+already kept.
 
 ## §tools.spec/main-checkout-drafts — Drafts made on the default branch in the main checkout stay uncommitted
 

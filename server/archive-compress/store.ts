@@ -39,6 +39,9 @@ export interface CompressedChat {
   /** kind "home": the compressed file's own sha256 and size, checked before anything unpacks it (rollback). */
   archiveSha256?: string;
   archiveSize?: number;
+  /** kind "home": the chat's own conversation as it went into the archive (its member's size and sha256), what its
+      search index must have been made from (server/search-index/index.ts). Absent in an entry made before it was kept. */
+  conv?: { size: number; sha256: string };
   /** kind "files": the chat's own conversation and its helpers'. */
   files?: CompressedFile[];
 }
@@ -170,6 +173,24 @@ export const compressedRowAt = (path: string): SessionSummary | undefined => ind
 
 /** The one refusal for a route that would do more than read a compressed chat (§design.copy-deck/archive-compression). */
 export const COMPRESSED_REFUSAL = "This chat is compressed, so Sova only reads it.";
+
+/** The chats being compressed now, each with its compress (§app.session-list/archive-compression): one at a time per
+    chat, and what would change a chat (Unarchive, a start) waits for it first. */
+const inFlight = new Map<string, Promise<unknown>>();
+
+/** The compress of chat `id` running now, settled either way (never throws), or undefined when none runs. */
+export function compressionOf(id: string): Promise<void> | undefined {
+  const p = inFlight.get(id);
+  return p ? p.then(() => undefined, () => undefined) : undefined;
+}
+
+/** Runs `fn` as chat `id`'s one compress; null when one of it already runs (the caller counts the chat as busy). */
+export function whileCompressing<T>(id: string, fn: () => Promise<T>): Promise<T> | null {
+  if (inFlight.has(id)) return null;
+  const p = fn().finally(() => inFlight.delete(id));
+  inFlight.set(id, p);
+  return p;
+}
 
 /** Tests only. */
 export function resetCompressedForTests(): void {

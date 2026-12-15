@@ -1,0 +1,42 @@
+{
+  "§app.overseer/session-search": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:53:28.206Z",
+    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
+    "recordSha": "3c4c3e26cf2a0af4f5c17fc17274af5b24a96aeb521813ae9eaed828bb2cc181",
+    "wordsSha256": "0ff89533d1d14c2dbb855925f254099168863cbc7d35d6f05ab598fa56a27979",
+    "files": [
+      {
+        "path": "server/overseer-roundup.test.ts",
+        "state": "present",
+        "sha256": "b19478667abff072f31dcddce964e219842c31209909a120b2e1aa8635f73381"
+      },
+      {
+        "path": "server/overseer-roundup.ts",
+        "state": "present",
+        "sha256": "56fa14e6e1b4afa2511a7ba1988906068e0027f82b8faed1f99dbad23a62719b"
+      },
+      {
+        "path": "server/overseer-search-index.test.ts",
+        "state": "present",
+        "sha256": "5d6ffd61277c404fc2f88260d5a2f591001f5e10888c18cf5cf8d632613673c6"
+      },
+      {
+        "path": "server/overseer-tools.ts",
+        "state": "present",
+        "sha256": "2b4da6f946eccdc7eb251f091ebd553fdf8f64ef3c490086af2f8876325c298a"
+      },
+      {
+        "path": "server/search-index/index.ts",
+        "state": "present",
+        "sha256": "feb5d9b57e8677019f921407516353f0fdf48c3e314c5e02427c2a0e824a24f3"
+      },
+      {
+        "path": "server/search-index/source.ts",
+        "state": "present",
+        "sha256": "8cd9807f7a74db93ffec00ee5e4aadf130b1a55182881131401480f8f56bb5db"
+      }
+    ],
+    "note": "Index-backed search of archived/compressed chats, whole-archive default, labels, damaged copies counted not searched (overseer-search-index.test.ts notIndexed cases); at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
+  }
+}

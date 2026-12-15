@@ -5,6 +5,7 @@ import type { ProjectSummary } from "../shared/projects";
 import { canonical } from "../pi-config/extensions/worktrees/state.ts";
 import type { RemovedWorktree } from "./removed-worktrees";
 import { UNREADABLE } from "./merge-readiness";
+import type { HEntry } from "../shared/harness";
 import { joinedText, lineEntry, lineMay } from "./harness/pi/reader";
 import { redactPreviewLinks } from "./preview-kept";
 import { cut, hiddenFromProfiles, Refusal, UNTRUSTED_END } from "./session-guards";
@@ -575,7 +576,7 @@ export const LOST_SEARCH_MS = 5_000;
  * of its name), at most 2, each with its newest snippet (§app.overseer/roundup). `scope` is the
  * window's sessions, newest first; the row's own session is left out.
  */
-export async function namedElsewhere(git: GitFacts, scope: readonly SessionSummary[], link: (s: SessionSummary) => string, opts: { limitMs?: number; clock?: () => number } = {}): Promise<void> {
+export async function namedElsewhere(git: GitFacts, scope: readonly SessionSummary[], link: (s: SessionSummary) => string, opts: { limitMs?: number; clock?: () => number; indexed?: IndexedSearcher } = {}): Promise<void> {
   const clock = opts.clock ?? Date.now;
   const deadline = clock() + (opts.limitMs ?? LOST_SEARCH_MS);
   for (const [path, row] of git.launch) {
@@ -583,7 +584,7 @@ export async function namedElsewhere(git: GitFacts, scope: readonly SessionSumma
     const left = deadline - clock();
     if (left <= 0) break;
     const others = scope.filter((s) => s.path !== path);
-    const r = await searchSessions(others, 0, [row.find.hex], { limitMs: left, clock, any: row.find.words, maxHits: 2 });
+    const r = await searchSessions(others, 0, [row.find.hex], { limitMs: left, clock, any: row.find.words, maxHits: 2, ...(opts.indexed ? { indexed: opts.indexed } : {}) });
     const named = r.hits.slice(0, 2).map((h) => `named in ${link(h.s)}: '${cut(h.snippets[0]?.text ?? "", 160)}'`);
     if (named.length) row.text += `; ${named.join("; ")}`;
   }
@@ -654,6 +655,11 @@ export interface SearchResult {
   hits: SearchHit[];
   /** Sessions searched whole in this call. */
   searched: number;
+  /** Compressed chats passed over in this call (not searched): no usable index yet, or a compressed copy that
+      couldn't be read (the server log names each). */
+  notIndexed: number;
+  /** Chats passed over in this call because their file failed to read (not searched; the server log names each). */
+  unreadable: number;
   /** Sessions in the window (all pages). */
   total: number;
   /** Where the next call starts, or null when every session in the window was searched. */
@@ -662,8 +668,14 @@ export interface SearchResult {
 }
 
 const escapeRe = (w: string) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-/** Raw-line prefilters: only for words JSON writes as they are (no quote, backslash or control). */
-const rawTests = (words: readonly string[]) => words.filter((w) => !/["\\\u0000-\u001f]/.test(w)).map((w) => new RegExp(escapeRe(w), "i"));
+/** Raw-line prefilters, which may only skip a line the full check would refuse too: for ASCII words JSON writes as they
+    are (no quote, backslash or control). A word with any other character is left to the full check, since /i and
+    toLowerCase fold differently beyond ASCII; and the two characters whose lowercase holds an ASCII letter, İ (U+0130,
+    "i̇") and the Kelvin sign (U+212A, "k"), stand in for their letter. */
+export const rawTests = (words: readonly string[]) =>
+  words
+    .filter((w) => /^[\u0020-\u007e]*$/.test(w) && !/["\\]/.test(w))
+    .map((w) => new RegExp(escapeRe(w).replace(/[iI]/g, "[i\u0130]").replace(/[kK]/g, "[k\u212a]"), "i"));
 
 /** A ~SNIPPET_CHARS window of `text` around the first word, whitespace collapsed, copied. */
 export function snippetOf(text: string, words: readonly string[]): string {
@@ -674,6 +686,28 @@ export function snippetOf(text: string, words: readonly string[]): string {
   const piece = flat.slice(from, from + SNIPPET_CHARS);
   const out = `${from > 0 ? "…" : ""}${piece}${from + SNIPPET_CHARS < flat.length ? "…" : ""}`;
   return Buffer.from(out, "utf8").toString("utf8");
+}
+
+/** A line's message when it matches: a user or assistant message whose text (never tool calls, tool
+    output or thinking) holds every word, and one of `any` when given. Only a line holding every word
+    raw is parsed. The one rule every search path applies, the file's and the index's alike. */
+export function matchLine(line: string, words: readonly string[], tests: readonly RegExp[], any: readonly string[] = []): { h: HEntry; said: string } | null {
+  if (!lineMay(line, "user") && !lineMay(line, "assistant")) return null;
+  if (!tests.every((re) => re.test(line))) return null;
+  const h = lineEntry(line);
+  if (!h || (h.kind !== "user" && h.kind !== "assistant")) return null;
+  const said = joinedText(h, { images: false });
+  const lower = said.toLowerCase();
+  if (!words.every((w) => lower.includes(w))) return null;
+  if (any.length && !any.some((w) => lower.includes(w))) return null;
+  return { h, said };
+}
+
+/** A matched message's snippet: who spoke, when, and the text around the first word. */
+export function snippetFrom(m: { h: HEntry; said: string }, words: readonly string[]): SearchHit["snippets"][number] {
+  const h = m.h as HEntry & { sentAt?: number };
+  const at = typeof h.sentAt === "number" ? h.sentAt : typeof h.at === "string" ? Date.parse(h.at) || 0 : 0;
+  return { who: h.kind as "user" | "assistant", at, text: snippetOf(m.said, words) };
 }
 
 /** One file's matching user and assistant messages (text only: tool calls, tool output and thinking
@@ -718,65 +752,135 @@ export async function searchFile(path: string, words: readonly string[], deadlin
     while (start < chunk.length) {
       let end = chunk.indexOf("\n", start);
       if (end < 0) end = chunk.length;
-      const line = chunk.slice(start, end);
+      const m = matchLine(chunk.slice(start, end), words, tests, any);
       start = end + 1;
-      if (!lineMay(line, "user") && !lineMay(line, "assistant")) continue;
-      if (!tests.every((re) => re.test(line))) continue;
-      // Only a line that holds every word is parsed.
-      const h = lineEntry(line);
-      if (!h || (h.kind !== "user" && h.kind !== "assistant")) continue;
-      const said = joinedText(h, { images: false });
-      const lower = said.toLowerCase();
-      if (!words.every((w) => lower.includes(w))) continue;
-      if (any.length && !any.some((w) => lower.includes(w))) continue;
+      if (!m) continue;
       matches++;
-      const at = typeof h.sentAt === "number" ? h.sentAt : typeof h.at === "string" ? Date.parse(h.at) || 0 : 0;
-      snippets.push({ who: h.kind, at, text: snippetOf(said, words) });
+      snippets.push(snippetFrom(m, words));
       if (snippets.length > SEARCH_SNIPPETS) snippets.shift();
     }
   }
 }
 
+/** Archived by an archiver (compressed ones included). The search covers all of them by default, asks their index
+    first and labels their hits. A chat in the Archive only because a terminal started it is not one of them: it is
+    searched only inside the window, read from its file, as any other chat. */
+export const inTheArchive = (s: Pick<SessionSummary, "archived" | "compressed">): boolean => s.archived || !!s.compressed;
+
+/** What a chat's search index answers for one chat (server/search-index/index.ts searchIndexed): its
+    matches and newest snippets (newest first); "stale" (a plain file changed since it was indexed: read
+    the file instead); "absent" (no index); "timeout" (the deadline passed mid-chat). */
+export type IndexedSearch =
+  | { state: "hit"; matches: number; snippets: SearchHit["snippets"] }
+  | { state: "stale" }
+  | { state: "absent" }
+  | { state: "timeout" };
+
+export type IndexedSearcher = (
+  s: { id: string; path: string },
+  words: readonly string[],
+  opts: { any?: readonly string[]; deadline: number; clock?: () => number; snippet: (said: string) => string },
+) => Promise<IndexedSearch>;
+
+/** One chat the search passed over for an error, named in the server log (never its content). */
+function skipped(s: SessionSummary, err: unknown): void {
+  console.warn(`[overseer] search: ${s.id} skipped: ${err instanceof Error ? err.message : String(err)}`);
+}
+
 /** Search the window's sessions, newest first from `start`, until SEARCH_SESSIONS have matched or
-    the time limit passes (§app.overseer/session-search). */
+    the time limit passes (§app.overseer/session-search). A chat in the Archive is searched through its
+    index when it has a current one, else read; a compressed chat only through its index: one with
+    none yet is counted in `notIndexed`, never as searched. */
 export async function searchSessions(
   ordered: readonly SessionSummary[],
   start: number,
   words: readonly string[],
-  opts: { limitMs?: number; clock?: () => number; file?: (s: SessionSummary) => string; any?: readonly string[]; maxHits?: number } = {},
+  opts: { limitMs?: number; clock?: () => number; file?: (s: SessionSummary) => string; any?: readonly string[]; maxHits?: number; indexed?: IndexedSearcher } = {},
 ): Promise<SearchResult> {
   const clock = opts.clock ?? Date.now;
   const deadline = clock() + (opts.limitMs ?? SEARCH_LIMIT_MS);
+  const any = opts.any?.map((w) => w.toLowerCase());
   const hits: SearchHit[] = [];
   let searched = 0;
+  let notIndexed = 0;
+  let unreadable = 0;
   let i = start;
   let stoppedShort = false;
   for (; i < ordered.length; i++) {
     if (hits.length >= (opts.maxHits ?? SEARCH_SESSIONS)) break;
     const s = ordered[i]!;
-    const found = await searchFile(opts.file?.(s) ?? s.path, words, deadline, clock, opts.any?.map((w) => w.toLowerCase()));
-    if (found === null) {
-      stoppedShort = true;
-      break;
+    let found: { snippets: SearchHit["snippets"]; matches: number } | null = null;
+    let read = true;
+    if (inTheArchive(s)) {
+      let r: IndexedSearch = { state: "absent" };
+      if (opts.indexed)
+        try {
+          r = await opts.indexed(s, words, { ...(any ? { any } : {}), deadline, clock, snippet: (said) => snippetOf(said, words) });
+        } catch (err) {
+          // One chat's index or compressed copy that can't be read never fails the search: it answers as stale.
+          skipped(s, err);
+          r = { state: "stale" };
+        }
+      if (r.state === "timeout") {
+        stoppedShort = true;
+        break;
+      }
+      if (r.state === "hit") {
+        found = { snippets: r.snippets, matches: r.matches };
+        read = false;
+      } else if (s.compressed) {
+        // Its conversation is only in its compressed copy: without an index it is not searched (never counted as if it were).
+        notIndexed++;
+        continue;
+      }
+    }
+    if (read) {
+      let f: Awaited<ReturnType<typeof searchFile>>;
+      try {
+        f = await searchFile(opts.file?.(s) ?? s.path, words, deadline, clock, any);
+      } catch (err) {
+        // A file that fails mid-read is left out and counted, never counted as searched.
+        skipped(s, err);
+        unreadable++;
+        continue;
+      }
+      if (f === null) {
+        stoppedShort = true;
+        break;
+      }
+      found = { snippets: f.snippets.reverse(), matches: f.matches };
     }
     searched++;
-    if (found.matches) hits.push({ s, snippets: found.snippets.reverse(), matches: found.matches });
+    if (found?.matches) hits.push({ s, snippets: found.snippets, matches: found.matches });
   }
-  return { hits, searched, total: ordered.length, next: i < ordered.length ? ordered[i]! : null, stoppedShort };
+  return { hits, searched, notIndexed, unreadable, total: ordered.length, next: i < ordered.length ? ordered[i]! : null, stoppedShort };
 }
 
 /** The search's text: wrapped as untrusted content, the stopped-short note and cursor outside it. */
-export function renderSearch(r: SearchResult, words: readonly string[], ctx: { start: number; window: string; now: number; link(s: SessionSummary): string; where(s: SessionSummary): string }): string {
+export function renderSearch(
+  r: SearchResult,
+  words: readonly string[],
+  ctx: { start: number; window: string; archive?: boolean; now: number; link(s: SessionSummary): string; where(s: SessionSummary): string },
+): string {
   const body: string[] = [];
   for (const h of r.hits) {
-    body.push(`- ${ctx.link(h.s)} · ${ctx.where(h.s)} · active ${ago(activeAt(h.s), ctx.now)}${h.s.live ? " · TUI-live (read-only)" : ""}${h.s.archived ? " · archived" : ""} · ${h.matches} matching message${h.matches === 1 ? "" : "s"}`);
+    const kept = h.s.compressed ? " · Compressed" : inTheArchive(h.s) ? " · Archived" : "";
+    body.push(`- ${ctx.link(h.s)} · ${ctx.where(h.s)} · active ${ago(activeAt(h.s), ctx.now)}${h.s.live ? " · TUI-live (read-only)" : ""}${kept} · ${h.matches} matching message${h.matches === 1 ? "" : "s"}`);
     for (const sn of h.snippets) body.push(`  ${sn.who === "user" ? "USER" : "ASSISTANT"} (${sn.at ? ago(sn.at, ctx.now) : "time unknown"}): ${sn.text}`);
   }
-  const searchedTo = ctx.start + r.searched;
-  const head = `Searched ${r.searched} session${r.searched === 1 ? "" : "s"} (${ctx.start ? `${ctx.start + 1}–${searchedTo}` : `1–${searchedTo}`} of ${r.total} last changed ${ctx.window}) for ${words.map((w) => `"${w}"`).join(" ")}: ${r.hits.length} with a match.`;
+  // How far down the list this call went: the sessions searched and the compressed ones passed over unsearched.
+  const reachedTo = ctx.start + r.searched + r.notIndexed + r.unreadable;
+  const scope = `${r.total} last changed ${ctx.window}${ctx.archive ? ", plus every archived chat" : ""}`;
+  const head = `Searched ${r.searched} session${r.searched === 1 ? "" : "s"} (${ctx.start ? `${ctx.start + 1}–${reachedTo}` : `1–${reachedTo}`} of ${scope}) for ${words.map((w) => `"${w}"`).join(" ")}: ${r.hits.length} with a match.`;
   const tail: string[] = [];
+  if (r.notIndexed)
+    tail.push(
+      `Not searched: ${plural(r.notIndexed, "compressed chat")} in that range, each either not indexed yet (Sova is still indexing archived chats; search again later) or with a compressed copy that couldn't be read (Sova's server log names each such chat).`,
+    );
+  if (r.unreadable)
+    tail.push(`Not searched: ${plural(r.unreadable, "chat")} in that range couldn't be read (Sova's server log names ${r.unreadable === 1 ? "it" : "them"}).`);
   if (r.stoppedShort)
-    tail.push(`Stopped short: the search's ${Math.round(SEARCH_LIMIT_MS / 1000)}-second limit passed after ${searchedTo} of ${r.total} sessions, so the rest were not searched.`);
+    tail.push(`Stopped short: the search's ${Math.round(SEARCH_LIMIT_MS / 1000)}-second limit passed after ${reachedTo} of ${r.total} sessions, so the rest were not searched.`);
   if (r.next) tail.push(`More: call again with cursor "${cursorOf(r.next)}" to continue with the next session.`);
   return [
     head,

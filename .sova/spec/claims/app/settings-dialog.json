@@ -159,12 +159,13 @@
       "src/lib/session-row.test.ts",
       "src/lib/session-row.snapshot.json",
       "src/lib/row-hover-card.ts",
-      "src/lib/row-hover-card.test.ts"
+      "src/lib/row-hover-card.test.ts",
+      "server/web-settings.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T19:37Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
+      "at": "2026-12-11T16:30Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
     },
     "requires": [
       "§app.updates/source"

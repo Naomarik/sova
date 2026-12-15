@@ -34,6 +34,7 @@ export function ProjectsView(props: { route: ProjectsRoute; titleRef?(el: HTMLHe
   const run = createMemo(() => (props.route.kind === "project" ? props.route.run : undefined));
   const queueTab = createMemo(() => (props.route.kind === "project" ? props.route.queueTab : undefined));
   const pipeline = createMemo(() => (props.route.kind === "project" ? props.route.pipeline : undefined));
+  const promise = createMemo(() => (props.route.kind === "project" ? props.route.promise : undefined));
   return (
     <Switch>
       <Match when={props.route.kind === "list"}>
@@ -41,7 +42,7 @@ export function ProjectsView(props: { route: ProjectsRoute; titleRef?(el: HTMLHe
       </Match>
       {/* Keyed on the project alone: a tab change keeps the page and what it fetched. */}
       <Match when={props.route.kind === "project" && props.route.projectId} keyed>
-        {(pid) => <ProjectRoute projectId={pid} tab={tab()} run={run()} queueTab={queueTab()} pipeline={pipeline()} titleRef={props.titleRef} sessions={props.sessions} attention={props.attention} rowActions={props.rowActions} />}
+        {(pid) => <ProjectRoute projectId={pid} tab={tab()} run={run()} queueTab={queueTab()} pipeline={pipeline()} promise={promise()} titleRef={props.titleRef} sessions={props.sessions} attention={props.attention} rowActions={props.rowActions} />}
       </Match>
       <Match when={props.route.kind === "overseer" && props.route.projectId} keyed>
         {(pid) => <OverseerDoor projectId={pid} titleRef={props.titleRef} />}
@@ -51,7 +52,7 @@ export function ProjectsView(props: { route: ProjectsRoute; titleRef?(el: HTMLHe
 }
 
 /** One project's page, once its read lands: the org's part composed in only while one places it. */
-function ProjectRoute(props: { projectId: string; tab: ProjectTab; run?: string; queueTab?: QueueTab; pipeline?: PipelineAt; titleRef?(el: HTMLHeadingElement): void; sessions?: () => readonly SessionSummary[] | undefined; attention?: () => AttentionDigest | undefined; rowActions?: SessionRowActions }) {
+function ProjectRoute(props: { projectId: string; tab: ProjectTab; run?: string; queueTab?: QueueTab; pipeline?: PipelineAt; promise?: string; titleRef?(el: HTMLHeadingElement): void; sessions?: () => readonly SessionSummary[] | undefined; attention?: () => AttentionDigest | undefined; rowActions?: SessionRowActions }) {
   // What this tab last read of it (here, or the sidebar's project list) draws the page at once; the read updates it.
   const [project, { refetch, mutate }] = createResource(
     () => props.projectId,
@@ -81,7 +82,7 @@ function ProjectRoute(props: { projectId: string; tab: ProjectTab; run?: string;
         </InsightsPage>
       }
     >
-      <Show when={space()} keyed fallback={<ProjectPage project={latest()!} tab={props.tab} run={props.run} queueTab={props.queueTab} pipeline={props.pipeline} titleRef={props.titleRef} onProject={mutate} refetchProject={() => void refetch()} sessions={props.sessions} attention={props.attention} rowActions={props.rowActions} />}>
+      <Show when={space()} keyed fallback={<ProjectPage project={latest()!} tab={props.tab} run={props.run} queueTab={props.queueTab} pipeline={props.pipeline} promise={props.promise} titleRef={props.titleRef} onProject={mutate} refetchProject={() => void refetch()} sessions={props.sessions} attention={props.attention} rowActions={props.rowActions} />}>
         {(orgId) => (
           <ProjectPage
             project={latest()!}
@@ -89,6 +90,7 @@ function ProjectRoute(props: { projectId: string; tab: ProjectTab; run?: string;
             run={props.run}
             queueTab={props.queueTab}
             pipeline={props.pipeline}
+            promise={props.promise}
             titleRef={props.titleRef}
             onProject={mutate}
             refetchProject={() => void refetch()}

@@ -140,6 +140,7 @@ const files = (sel.length ? all.filter((f) => sel.includes(f)) : all).filter((f)
 if (existsSync("unit.basename") && sel.length && !files.length) { console.log("unit: could not locate " + sel.join(" ")); out({ passed: 0, failed: 0, errors: 1, skipped: 0, failures: [{ name: "test run", message: "could not locate " + sel.join(" ") }] }); log("fail"); process.exit(1); }
 const failures = [];
 const passedTests = [];
+const passedFiles = [];
 let passed = 0;
 // "reused": a file that already passed on identical code (as Sova's runner reuses one), unless SOVA_FRESH=1.
 const reused = [];
@@ -166,10 +167,13 @@ for (const f of files) {
   const base = f.replace(/^tests\\//, "");
   const name = existsSync("unit.kaocha") ? "FAIL in (app.unit-test/" + base.replace(/\\.txt$/, "") + ") (unit_test.clj:" + readFileSync(f, "utf8").split("\\n").length + ")" : base;
   if (bad) { failures.push({ ...named, name, message: "expected pass, got " + c }); console.log("not ok " + f); }
-  else { passed++; passedTests.push(name); console.log("ok " + f); }
+  else { passed++; passedTests.push(name); passedFiles.push(f); console.log("ok " + f); }
 }
+// unit.by-file at the root: the report also says which files ran and names each passed test under its file, as a
+// runner that reports per file does (a reused file ran nothing and is in neither).
+const byFile = existsSync("unit.by-file") ? { ranFiles: files.filter((f) => !reused.includes(f)), passedByFile: Object.fromEntries(passedFiles.map((f) => [f, [f.replace(/^tests\\//, "")]])) } : {};
 const at = "2026-11-05T14:02:00.000Z";
-out({ passed, failed: failures.length, errors: 0, skipped: 0, failures, passedTests, ...(reused.length ? { reused: { files: reused.length, of: files.length, rechecked: 0, at, from: "feat/x's chat", list: reused.map((file) => ({ file, at, from: "feat/x's chat", run: "t_src" })) } } : {}) });
+out({ passed, failed: failures.length, errors: 0, skipped: 0, failures, passedTests, ...byFile, ...(reused.length ? { reused: { files: reused.length, of: files.length, rechecked: 0, at, from: "feat/x's chat", list: reused.map((file) => ({ file, at, from: "feat/x's chat", run: "t_src" })) } } : {}) });
 log(failures.length ? "fail" : "pass");
 process.exit(failures.length ? 1 : 0);
 `;

@@ -25,14 +25,14 @@ export const ALIGN_GUIDE_OP = "guide";
 // ── The rules' parts ───────────────────────────────────────────────────────────────────────────────────
 
 export const ALIGN_ANSWERS =
-	"The user's answers: decide each question they answered, in their words; accept only the questions they told you to take your recommendation on (accept_all only when they said it for every open one); leave every other question open. Never set status implementing while a question is open.";
+	"The user's answers: decide each question they answered (basis stated, no quotes); accept only the questions they told you to take your recommendation on (accept_all only when they said it for every open one); leave every other question open. Never set status implementing while a question is open.";
 
 /** The worked example of a create. */
 export const ALIGN_EXAMPLE_CREATE = `Example: start one.
 {"ops": [{"op": "create", "title": "Nightly export", "summary": "Export orders to the warehouse each night.", "findings": ["Orders table has 40M rows"], "approach": ["Add an export job", "Upload to S3"], "questions": [{"topic": "Format", "ask": "CSV or Parquet?", "options": [{"label": "CSV", "tradeoff": "readable, large"}, {"label": "Parquet", "tradeoff": "compact, needs tooling"}], "recommendation": {"choice": "Parquet", "why": "the warehouse reads it natively"}, "basedOn": ["f1"], "shapes": ["a1"]}]}]}`;
 /** The worked example of recording a user's answers (the one example `fold` always carries). */
 export const ALIGN_EXAMPLE_ANSWER = `Example: the user replied "q2: weekly is fine; take your rec on q4", and asked to upload to GCS instead. q1 and q3 stay open.
-{"doc": "al_3", "ops": [{"op": "decide", "q": "q2", "decision": "Weekly"}, {"op": "accept", "qs": ["q4"]}, {"op": "edit", "id": "a2", "text": "Upload to GCS"}]}`;
+{"doc": "al_3", "ops": [{"op": "decide", "q": "q2", "decision": "Weekly", "basis": "stated"}, {"op": "accept", "qs": ["q4"]}, {"op": "edit", "id": "a2", "text": "Upload to GCS"}]}`;
 export const ALIGN_EXAMPLES = `${ALIGN_EXAMPLE_CREATE}\n\n${ALIGN_EXAMPLE_ANSWER}`;
 
 /** The review decision rule: when to review, the Complex criteria and the skip record (always carried with the review ops). */
@@ -86,11 +86,11 @@ const OP_RULES: Record<string, (form: AlignSlimForm) => string> = {
 	add: () => "Append items to the alignment; they get the next free ids. Give at least one list.",
 	edit: () => 'Replace the text of a finding (fN), an approach step (aN) or a technical note (tN). text: its complete new text (the whole item, not a diff).',
 	edit_question: (f) =>
-		`Change fields of a question; omitted fields stay. Does not decide it. context "" removes it; options, basedOn and shapes replace the list, [] removes it.${f.visual ? " visual: the question's drawing; null removes it." : ""}`,
+		`Change fields of a question; omitted fields stay. Does not decide it. context or spec "" removes it; options, basedOn and shapes replace the list, [] removes it.${f.visual ? " visual: the question's drawing; null removes it." : ""}`,
 	edit_rejected: () => "Change a rejected alternative (xN): option, why (why it was rejected).",
 	edit_doc: (f) => `Change the alignment's title and/or summary.${f.visual ? " visual: the alignment's own drawing, under its summary; null removes it." : ""}`,
 	remove: () => 'Delete findings, approach steps, rejected alternatives or technical notes, e.g. ids ["f2", "a4"]; a removed finding or step leaves every question\'s links too. Questions are dropped instead (drop_question).',
-	decide: () => 'Record the user\'s own answer to one question, in their words, e.g. decision "Yes, backfill existing rows". Only a question the user answered.',
+	decide: () => 'Record what was decided, not a quote. For the user\'s own answer pass basis "stated", e.g. decision "Backfill existing rows". Reopen first to replace a decision.',
 	accept: () => 'The user told you to take your recommendation for exactly these questions, e.g. qs ["q1", "q3"]. Only those: one they answered is decide, one they didn\'t mention stays open.',
 	accept_all: () => 'The user told you to take your recommendation for every question still open ("your recs for all", or a go-ahead while questions are open). Not when they answered or named only some.',
 	reopen: () => "Make a decided or dropped question open again.",
@@ -114,7 +114,7 @@ function fieldRules(form: AlignSlimForm): string {
 		: "";
 	return `Fields:
 - findings: facts you established that shape the plan; each becomes fN. approach: the plan's steps, saying which can run at the same time; each becomes aN. rejected: alternatives you ruled out, each {option, why}; each becomes xN. technical: technical notes, the files, code and technical detail the other fields leave out (the writing style says when); each becomes tN. questions: decisions the user must make; each becomes qN.
-- A question: {topic, ask, context?, options?, recommendation, basedOn?, shapes?${form.visual ? ", visual?" : ""}}. topic: short label, e.g. "Counter store". ask: the question to the user, one sentence. context: what the user needs to know to answer it. options: the real choices, each {label, tradeoff}: label is the choice, short; tradeoff is what happens if the user picks this, in one plain line: what they will see, what it costs and what it buys (e.g. "Old rows are deleted for good; the export runs twice as fast"). recommendation {choice, why}, required (the user can accept it as is): choice is the answer you recommend (one of the options' labels when there are options); why, in a sentence. basedOn: the findings this question rests on, by id; shapes: the approach steps its answer shapes, by id (in a create, f1 and a1 are the first finding and step listed); each must exist in the alignment by the end of the call.${visual}`;
+- A question: {topic, ask, context?, options?, recommendation, basedOn?, shapes?, spec?${form.visual ? ", visual?" : ""}}. topic: short label, e.g. "Counter store". ask: the question to the user, one sentence. context: what the user needs to know to answer it. options: the real choices, each {label, tradeoff}: label is the choice, short; tradeoff is what happens if the user picks this, in one plain line: what they will see, what it costs and what it buys (e.g. "Old rows are deleted for good; the export runs twice as fast"). recommendation {choice, why}, required (the user can accept it as is): choice is the answer you recommend (one of the options' labels when there are options); why, in a sentence. basedOn: the findings this question rests on, by id; shapes: the approach steps its answer shapes, by id (in a create, f1 and a1 are the first finding and step listed); each must exist in the alignment by the end of the call. spec: the promise's §id when known.${visual}`;
 }
 
 /** One op's rule line: its fields, then its meaning. */

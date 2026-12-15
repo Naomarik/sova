@@ -1,0 +1,463 @@
+{
+  "tests": {
+    "§chat.alignment/card": {
+      "named": [
+        "src/lib/align-card.test.ts > DOM: rule over phase × open questions × newest × answer context — the foot's one go button",
+        "src/lib/align-card.test.ts > DOM: the approach reads first — after the summary, before the questions, open; the others folded below",
+        "src/lib/align.test.ts > a live result's details become a row only when they are a changed document or an exemption"
+      ],
+      "results": [
+        {
+          "test": "src/lib/align-card.test.ts > DOM: rule over phase × open questions × newest × answer context — the foot's one go button",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/align-card.test.ts > DOM: the approach reads first — after the summary, before the questions, open; the others folded below",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/align.test.ts > a live result's details become a row only when they are a changed document or an exemption",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        }
+      ]
+    },
+    "§chat.alignment/decision": {
+      "named": [
+        "pi-config/extensions/mode/align.test.ts > edit, drop and reopen keep the original decision frozen; replacements and their exports follow the same chain across calls",
+        "pi-config/extensions/mode/align.test.ts > the call alone supplies basis and person, even for the exact recommendation; another chat's same answer gets its own id"
+      ],
+      "results": [
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > edit, drop and reopen keep the original decision frozen; replacements and their exports follow the same chain across calls",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > the call alone supplies basis and person, even for the exact recommendation; another chat's same answer gets its own id",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        }
+      ]
+    },
+    "§chat.alignment/document": {
+      "named": [
+        "pi-config/extensions/mode/align.test.ts > create: strict — every question needs a recommendation, unknown fields are named, empty strings refused",
+        "pi-config/extensions/mode/align.test.ts > ids are never reused: add after remove continues the count; a question is dropped, never removed"
+      ],
+      "results": [
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > create: strict — every question needs a recommendation, unknown fields are named, empty strings refused",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > ids are never reused: add after remove continues the count; a question is dropped, never removed",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        }
+      ]
+    },
+    "§chat.alignment/tool": {
+      "named": [
+        "pi-config/extensions/mode/align.test.ts > \"1 yes, 2 your rec\": decide one, accept the other, the third stays open and blocks implementing",
+        "pi-config/extensions/mode/align.test.ts > ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required",
+        "pi-config/extensions/mode/align.test.ts > answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data"
+      ],
+      "results": [
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > \"1 yes, 2 your rec\": decide one, accept the other, the third stays open and blocks implementing",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        }
+      ]
+    },
+    "§chat/alignment": {
+      "named": [
+        "pi-config/extensions/mode/align-settings.test.ts > parse: strict — both fields, version 1, nothing unknown; each error names its field",
+        "pi-config/extensions/mode/align-settings.test.ts > the styles: Project manager, Simplified, Technical, in that order; the stored \"default\" reads as Technical"
+      ],
+      "results": [
+        {
+          "test": "pi-config/extensions/mode/align-settings.test.ts > parse: strict — both fields, version 1, nothing unknown; each error names its field",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "pi-config/extensions/mode/align-settings.test.ts > the styles: Project manager, Simplified, Technical, in that order; the stored \"default\" reads as Technical",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        }
+      ]
+    }
+  },
+  "§chat.alignment/card": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:10:44.838Z",
+    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
+    "recordSha": "9af5b4bf5ceec6626bb36c1cb7fa7b93c371b9b30e81396c699a4482272663d6",
+    "wordsSha256": "3fcc88f6133e6caf7e21518704f948cf8f680584366b785e2c31326e689719f3",
+    "files": [
+      {
+        "path": "server/align-state.test.ts",
+        "state": "present",
+        "sha256": "ceffc37489fe5606debc0c70ffdc36778e09417e0b6c3a9660855797d62a25c5"
+      },
+      {
+        "path": "server/transcript.ts",
+        "state": "present",
+        "sha256": "2de7c93ff0ce34162776d1bc758c2dc0cd94a8b29727342189900b1c66af0dc1"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7390a2e81e3075dc8508bc860f14d27abe57ec6e5c6a1590a23a332f73b18b68"
+      },
+      {
+        "path": "src/components/AlignDocCard.tsx",
+        "state": "present",
+        "sha256": "a20efdebb4f8349a45a2d52441470588022a00782e732b22abe408b78864fe6d"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "ca0143ae40b08d84c14ca4bf13165b7263ffddaf47600711fb5dcc99d7447629"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "c0e2eaa3047a8b96c5695e7f61f1342a541824d76c70cf997efb20ff5291929e"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "f3b2d4460a80e74537bc7a976e2dbc7f8f35ab2c7ec2564c62ce8816e44b337a"
+      },
+      {
+        "path": "src/design/align-viewer.css",
+        "state": "present",
+        "sha256": "7fbbd326d067d70da457f02bedc4e258429490bfaa1c77f58de656bb27139d54"
+      },
+      {
+        "path": "src/lib/align-card-ssr.mjs",
+        "state": "present",
+        "sha256": "7c070b59a0fffb35d1ad1f403c8bc2514087925de45d479dd6ba9b67d33be050"
+      },
+      {
+        "path": "src/lib/align-card.test.ts",
+        "state": "present",
+        "sha256": "27be318c100d6aca9e040ad5f34bc63066e42e23fb6451eae06a8120443a4444"
+      },
+      {
+        "path": "src/lib/align-picks.test.ts",
+        "state": "present",
+        "sha256": "9f9f4b3e8d700c3e13352f04dd2ce00c0eb04704add89d488f8b9f94156d3293"
+      },
+      {
+        "path": "src/lib/align-picks.ts",
+        "state": "present",
+        "sha256": "c47c7dbfb3e0efea619df8cd25fb24a30c6ebf580995333b5f73a89607afc115"
+      },
+      {
+        "path": "src/lib/align.test.ts",
+        "state": "present",
+        "sha256": "de79e4bdf5d7ff5412329c005663d8018985d7092b4db0cd118ac7335d348cf6"
+      },
+      {
+        "path": "src/lib/align.ts",
+        "state": "present",
+        "sha256": "66ed5988ecfc44c6ef6d74e67415d63bd12c347a349892e580c89b40eaec054e"
+      },
+      {
+        "path": "src/lib/hidden-rows.test.ts",
+        "state": "present",
+        "sha256": "280d3a148215dd8f2864db1eb0b37185750e6e4de9b3e989f5829e567e3a5e6c"
+      },
+      {
+        "path": "src/lib/hidden-rows.ts",
+        "state": "present",
+        "sha256": "3ff185214de4e5a38cffa085668ae06eaae68c4009d4a6d8ab72a70b8165c47c"
+      }
+    ],
+    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+  },
+  "§chat.alignment/decision": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:10:44.838Z",
+    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
+    "recordSha": "6d53aaa082b85f988e99967385cea1d7bfdbba262644c113c929d6d799ac31aa",
+    "wordsSha256": "6cf36cc67f12aeac02e3152ad6907e15436a54a017a3e9151bead2b0fa05dd4d",
+    "files": [
+      {
+        "path": "agents/modes/align/overview.md",
+        "state": "present",
+        "sha256": "d02bfb486b515d066ff49853bce294d7d32cdf0c857b5291f1a3876d26e0e28f"
+      },
+      {
+        "path": "pi-config/extensions/mode/README.md",
+        "state": "present",
+        "sha256": "4e65de8a49c2035ce9c594806e3c197667910ade782d6b28b84ea8d19a242c11"
+      },
+      {
+        "path": "pi-config/extensions/mode/align-tool.ts",
+        "state": "present",
+        "sha256": "e55b0fd278015c06e7b8b99eeaac19e53b48a3dfc1bc5c1fca1c0d1d084e30f5"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.test.ts",
+        "state": "present",
+        "sha256": "6a9a7da16fe0d0b2308df37fe2ac6e27372acc78331f49bd2073517bbf081a0b"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.ts",
+        "state": "present",
+        "sha256": "eb487290a66e9607e884bcda6dd8ea55f72ecaff20fe708132c7c1e16d5a8393"
+      },
+      {
+        "path": "server/align-state.test.ts",
+        "state": "present",
+        "sha256": "ceffc37489fe5606debc0c70ffdc36778e09417e0b6c3a9660855797d62a25c5"
+      },
+      {
+        "path": "server/align-state.ts",
+        "state": "present",
+        "sha256": "7d3c630edd2b16b96f7240f7f6b8ad51fec79766e00605fa009dcfaf5bd2573e"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7390a2e81e3075dc8508bc860f14d27abe57ec6e5c6a1590a23a332f73b18b68"
+      },
+      {
+        "path": "site/src/content/docs/modes/align/index.md",
+        "state": "present",
+        "sha256": "afacf97236df65bf9474321e999c35ce23515d22b8c419fd9c97e6743b68bf7a"
+      },
+      {
+        "path": "src/components/AlignDocCard.tsx",
+        "state": "present",
+        "sha256": "a20efdebb4f8349a45a2d52441470588022a00782e732b22abe408b78864fe6d"
+      },
+      {
+        "path": "src/lib/align.test.ts",
+        "state": "present",
+        "sha256": "de79e4bdf5d7ff5412329c005663d8018985d7092b4db0cd118ac7335d348cf6"
+      },
+      {
+        "path": "src/lib/align.ts",
+        "state": "present",
+        "sha256": "66ed5988ecfc44c6ef6d74e67415d63bd12c347a349892e580c89b40eaec054e"
+      }
+    ],
+    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+  },
+  "§chat.alignment/document": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:10:44.838Z",
+    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
+    "recordSha": "50daa4ac955a4d4cdc26b9fda7cfaa02343060f03999861d5a8f8742abded5d5",
+    "wordsSha256": "1e457f4a671e116dd7b18fb7e381274ea9b328f7a99cd03b71d07431d118b580",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/README.md",
+        "state": "present",
+        "sha256": "4e65de8a49c2035ce9c594806e3c197667910ade782d6b28b84ea8d19a242c11"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.test.ts",
+        "state": "present",
+        "sha256": "6a9a7da16fe0d0b2308df37fe2ac6e27372acc78331f49bd2073517bbf081a0b"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.ts",
+        "state": "present",
+        "sha256": "eb487290a66e9607e884bcda6dd8ea55f72ecaff20fe708132c7c1e16d5a8393"
+      },
+      {
+        "path": "server/align-state.test.ts",
+        "state": "present",
+        "sha256": "ceffc37489fe5606debc0c70ffdc36778e09417e0b6c3a9660855797d62a25c5"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7390a2e81e3075dc8508bc860f14d27abe57ec6e5c6a1590a23a332f73b18b68"
+      },
+      {
+        "path": "src/lib/align.test.ts",
+        "state": "present",
+        "sha256": "de79e4bdf5d7ff5412329c005663d8018985d7092b4db0cd118ac7335d348cf6"
+      },
+      {
+        "path": "src/lib/align.ts",
+        "state": "present",
+        "sha256": "66ed5988ecfc44c6ef6d74e67415d63bd12c347a349892e580c89b40eaec054e"
+      }
+    ],
+    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+  },
+  "§chat.alignment/tool": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:10:44.838Z",
+    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
+    "recordSha": "d4b06afa00b7979bbd3518ae5d78f360b2280e47b3c644f5e832a177951b9743",
+    "wordsSha256": "8f0b33db732bd16a3bbace7e4e3e234dee774d9a7e6c7180dbc48ac3244869de",
+    "files": [
+      {
+        "path": "agents/modes/align/overview.md",
+        "state": "present",
+        "sha256": "d02bfb486b515d066ff49853bce294d7d32cdf0c857b5291f1a3876d26e0e28f"
+      },
+      {
+        "path": "pi-config/extensions/mode/README.md",
+        "state": "present",
+        "sha256": "4e65de8a49c2035ce9c594806e3c197667910ade782d6b28b84ea8d19a242c11"
+      },
+      {
+        "path": "pi-config/extensions/mode/align-file.ts",
+        "state": "present",
+        "sha256": "88dd2268ab1a1edd15ef47187e7a4c4ee180d2c99056e16fb0631ed7c55430b5"
+      },
+      {
+        "path": "pi-config/extensions/mode/align-slim.ts",
+        "state": "present",
+        "sha256": "368d0c922afbe5750ede0e14912796e9d12c756e4b8da0a1c4fcd050df3f371b"
+      },
+      {
+        "path": "pi-config/extensions/mode/align-tool.ts",
+        "state": "present",
+        "sha256": "e55b0fd278015c06e7b8b99eeaac19e53b48a3dfc1bc5c1fca1c0d1d084e30f5"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.test.ts",
+        "state": "present",
+        "sha256": "6a9a7da16fe0d0b2308df37fe2ac6e27372acc78331f49bd2073517bbf081a0b"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.ts",
+        "state": "present",
+        "sha256": "eb487290a66e9607e884bcda6dd8ea55f72ecaff20fe708132c7c1e16d5a8393"
+      },
+      {
+        "path": "pi-config/extensions/mode/minor.ts",
+        "state": "present",
+        "sha256": "8cab677603dcadc28269e9f59deb8547610b58695190484d8e2657103563d190"
+      },
+      {
+        "path": "pi-config/extensions/mode/modes.test.ts",
+        "state": "present",
+        "sha256": "51ea539e705fe291d682940ea4e9e8949832cfd8c097df43475ba0c99d4f77e3"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "903d0820635e4e1579b8e2b581aa4fb5c2bdccd518ae081ce68aaa16cd9ffb25"
+      },
+      {
+        "path": "pi-config/extensions/mode/tests/align-old-ops.jsonl",
+        "state": "present",
+        "sha256": "079c94df6c3de740513d5ee3d4a54160bc4e1873d5c6821fff3afc8fa7a99ec0"
+      },
+      {
+        "path": "server/modes/golden/cases/c13-create-align-spec.json",
+        "state": "present",
+        "sha256": "ba98268500a2554a2d84418173a9c63c6032130b00987945bd5bdc3d8ba3206d"
+      },
+      {
+        "path": "server/modes/golden/cases/c15-align-flow.json",
+        "state": "present",
+        "sha256": "ba695135248ad761b374485a92fe3ee6ebdcac62daf0579fb3d2eb2fee13fd1c"
+      },
+      {
+        "path": "server/modes/golden/cases/c16-reopen.json",
+        "state": "present",
+        "sha256": "d4c4116ba7e6f013cc78ac2d200ebcdbf2612c203ccf6405ef9a5623b75aed98"
+      },
+      {
+        "path": "server/modes/golden/cases/w05-delegate-align-worker.json",
+        "state": "present",
+        "sha256": "65c697b484509ca97d7ae27a21c1ee3fd1e31e86fd50e2dfbdbd1617f8d15bb7"
+      },
+      {
+        "path": "server/modes/tests/fixtures/align-flag-off-master.json",
+        "state": "present",
+        "sha256": "ca51c5c9036357fbe3724753da95c4490ce8a853a19ace6ac2dabcc39f75933a"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "7390a2e81e3075dc8508bc860f14d27abe57ec6e5c6a1590a23a332f73b18b68"
+      },
+      {
+        "path": "site/src/content/docs/modes/align/index.md",
+        "state": "present",
+        "sha256": "afacf97236df65bf9474321e999c35ce23515d22b8c419fd9c97e6743b68bf7a"
+      }
+    ],
+    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+  },
+  "§chat/alignment": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:10:44.838Z",
+    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
+    "recordSha": "25b4782a35c7a620eb58d960efb4a6837b5d69f95016ad0e816b0585c1521849",
+    "wordsSha256": "10a8593eeaf19e61a7a8dd11d0468ada620f0b4539812b5364437ccdb8f2d0d1",
+    "files": [
+      {
+        "path": "agents/modes/align/overview.md",
+        "state": "present",
+        "sha256": "d02bfb486b515d066ff49853bce294d7d32cdf0c857b5291f1a3876d26e0e28f"
+      },
+      {
+        "path": "pi-config/extensions/mode/README.md",
+        "state": "present",
+        "sha256": "4e65de8a49c2035ce9c594806e3c197667910ade782d6b28b84ea8d19a242c11"
+      },
+      {
+        "path": "pi-config/extensions/mode/align-settings.ts",
+        "state": "present",
+        "sha256": "901c8e87c8be7041b10c5511102c4727830767e1ebd6c28f74b376b43497db14"
+      },
+      {
+        "path": "pi-config/extensions/mode/align.ts",
+        "state": "present",
+        "sha256": "eb487290a66e9607e884bcda6dd8ea55f72ecaff20fe708132c7c1e16d5a8393"
+      },
+      {
+        "path": "site/src/content/docs/modes/align/index.md",
+        "state": "present",
+        "sha256": "afacf97236df65bf9474321e999c35ce23515d22b8c419fd9c97e6743b68bf7a"
+      },
+      {
+        "path": "src/components/AlignmentSettings.tsx",
+        "state": "present",
+        "sha256": "986ab7330bcfb3f67859b59b58afdf196cb905a81d72c6eb2030452cde380612"
+      }
+    ],
+    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+  }
+}

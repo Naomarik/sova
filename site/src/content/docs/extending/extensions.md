@@ -78,6 +78,18 @@ under its own name. A message it sends shows **From an extension** with its name
 as you: it can't send your messages, answer your alignment questions, approve anything or turn a
 project mode on.
 
+## A tab in New Session
+
+An extension can add a tab of its own to the New Session dialog, beside Sova's, and start a session
+from it, on this computer or a linked one. The tab shows the extension's own page, with the trust
+you gave that page, and the review names it among the places the extension adds to. One session
+starts at a time in the whole page, whoever asks, and the tab shows its own errors. Esc closes the
+dialog from inside the tab too.
+
+The extension's page has **Hide in New Session** (then **Show in New Session**), kept in this
+browser: while hidden, Sova asks it nothing there. A tab that answers wrong, fails or is late three
+times in a row is hidden until you reload the page, and the extension's page says so.
+
 ## Linking computers
 
 An extension's program can propose linking this computer to another one. A proposal that only takes

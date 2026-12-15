@@ -43,7 +43,7 @@ export async function archiveSession(path: string, archived: boolean, project?: 
     const res = await setSessionArchived(path, archived);
     // `project`: an organization's session, which goes to its group's Done list in that project, not the Archive.
     // `deleted`: an empty husk was deleted instead, and the toast says so.
-    const done = archived ? archivedDropToast(!!res.deleted, project).text : unarchivedToast(project);
+    const done = archived ? archivedDropToast(!!res.deleted, project, !!res.notCompressed).text : unarchivedToast(project);
     toast(done);
     announce(done);
     return true;

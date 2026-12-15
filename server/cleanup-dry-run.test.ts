@@ -15,6 +15,8 @@ mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 
 const { testApp } = await import("./mesh/app-test-fixtures");
 const app = await testApp();
+// Archive compresses at the click (§app.session-list/archive-compression); this file deletes plain archived files, so compressing is off (a test-only seam).
+(await import("./archive-compress/auto")).compressAtArchiveForTests(false);
 const { addWebSession } = await import("./web-sessions");
 const { canonicalPath } = await import("./paths");
 

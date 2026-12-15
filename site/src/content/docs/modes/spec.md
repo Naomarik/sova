@@ -68,6 +68,21 @@ covers it. Its reply lists each one as "Also updates {claim}: {what}".
 
 ## With align on too
 
+Without a project spec, decisions stay in the alignment and the session. With a spec, each
+question can name the promise it decides. The agent records the answer only on that exact promise
+in the draft. If the target is missing or ambiguous, it reports the decision as unlinked.
+With align off, the agent can record a decision directly in a draft without making a card.
+
+A promise's **decisions** keep the answer, its basis, who recorded it, when, and any recorded
+decider and reason. Replacing an answer keeps the earlier one. The reading tool shows the history;
+`where` and `toc` list only each decision's id, basis and date in JSON. Promoting a change to that
+history or its test names alone leaves the existing check and test results in place. New checks
+cover the behavior and words, not those lists. An older check of the whole record reads `unchecked`
+if the lists it covered change.
+
+A promise can name tests in its record's `tests` list. Those names and any saved with the check
+appear together, once per exact test name. A name without a result reads *missing*, not *passing*.
+
 When you confirm an alignment, that go-ahead is also your agreement to the promises it decides.
 Before it builds anything, the agent writes each decision that changes behavior as a promise in a
 draft and stamps it with who agreed and when, marked *agreed, not built*; the promises become official

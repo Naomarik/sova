@@ -38,11 +38,16 @@ export function archiveTileReason(drag: ArchiveDrag, archived: boolean | undefin
  * (`archiveSession`, server/sessions-index.ts), so there is nothing an Undo could bring back.
  * `deleted`: the session is gone from the list after the archive.
  */
-export function archivedDropToast(deleted: boolean, project?: string | null): { text: string; undo: boolean } {
+export function archivedDropToast(deleted: boolean, project?: string | null, notCompressed?: boolean): { text: string; undo: boolean } {
   if (deleted) return { text: "Deleted. It had no messages, so there was nothing to archive.", undo: false };
   // An organization's session never enters the Archive: it goes to its group's Done list in its project.
-  return { text: project ? `Archived. Find it in ${project}, under Done.` : "Archived. Find it under Archive.", undo: true };
+  const where = project ? `Archived. Find it in ${project}, under Done.` : "Archived. Find it under Archive.";
+  // Archive compresses the chat before it answers; when it couldn't yet, the background pass does (§app.session-list/archive-compression).
+  return { text: notCompressed ? `${where} ${NOT_COMPRESSED_YET}` : where, undo: true };
 }
+
+/** What an Archive adds when its chat couldn't be compressed yet. */
+export const NOT_COMPRESSED_YET = "It couldn't be compressed yet; Sova tries again in the background.";
 
 /** What Undo (or Unarchive) says: a session that goes back to a project names it (`unarchivedProjectOf`), the rest go back
     to Folders. */

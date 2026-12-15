@@ -103,10 +103,34 @@ entry only adds a model: nothing else in the list changes.
 - **Sova's own GPT picks are GPT-6.2 Sol.** Where Sova chooses a GPT model itself: the built-in
   OpenAI profile (§chat.subagent-profiles/builtins), the default reviewer route
   (§chat.alignment-review/route), the describers' preferred list (§chat.design-mode/describers) and
-  the design model picker's ranking, where it comes first among the Sols, after GPT-6 Astra
+  the design model picker's ranking, where it comes first among the Sols, after the Astras
   (§chat.design-mode/model-picker).
 - **Saved choices stay.** A profile, setting or chat that names `gpt-6.1-sol` keeps it; nothing is
   moved. pi's own default for the provider, which Sova doesn't override, is still `gpt-6.1-sol`.
+
+## §app.openai-login/gpt-astra — GPT-6.3 Astra
+
+Sova's model list (`pi-config/models.json`) adds **GPT-6.3 Astra**, `openai-codex/gpt-6.3-astra`, on
+the ChatGPT subscription sign-in, as GPT-6.2 Sol was added (§app.openai-login/gpt-sol): pi's
+Responses API on the ChatGPT backend, a 1,050,000-token context window, a 128,000-token reply limit,
+text and image input, and reasoning efforts Minimal to Max with no Off (Minimal runs as Low, as on
+GPT-6 Astra). It is priced as OpenAI prices it: $8 input, $40 output, $0.40 cached input and $10
+cache writes per million tokens, and, above 272,000 input tokens, $16, $60, $0.80 and $20. It is
+offered wherever that sign-in's models are (the chat model menu, the worker model list, the profile
+editors, the design model picker and Settings' model lists), and nowhere without it. Sova's entry
+wins over a definition of the same id that pi's model catalog adds later.
+
+- **GPT-6.2 Astra reads 1,050,000 too.** pi's catalog supplies `openai-codex/gpt-6.2-astra` with a
+  272,000-token window; Sova's list overrides that window to 1,050,000, so every Astra and Sol shows
+  the window OpenAI documents. Where the catalog doesn't list 6.2 Astra, nothing changes.
+- **Sova's own Astra pick.** Where Sova falls back to an Astra by itself (the Setup chat,
+  §app.project-setup/chat; a verb playbook's run, §app.project-runtime/onboard; the Transport agent,
+  §app.transport/agent), GPT-6.3 Astra comes after Claude Code's Opus, and GPT-6 Astra after it.
+  Sova's own GPT picks elsewhere stay GPT-6.2 Sol (§app.openai-login/gpt-sol).
+- **The design picker ranks the Astras first.** GPT-6.3 Astra leads the OpenAI section, then
+  GPT-6.2 Astra, then GPT-6 Astra, then the Sols (§chat.design-mode/model-picker).
+- **Saved choices stay.** A profile, setting, favourite or chat that names another model keeps it;
+  nothing is moved.
 
 ## §app.openai-login/chats — Chats on the new sign-in
 

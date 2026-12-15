@@ -63,6 +63,7 @@ export const PAGE_PLUMBING: readonly RouteKey[] = [
   // Settings → Extensions drawing itself: no action, and no catalogue entry.
   "GET /api/extensions/installed", "GET /api/extensions/:id/log",
   "GET /api/sessions/dir", "GET /api/projects/:pid/mcp", "GET /api/projects/:pid/icon",
+  "GET /api/projects/:pid/spec", "GET /api/projects/:pid/spec/promise", "GET /api/projects/:pid/spec/updates",
   // Time Spent's page report (§app.subagents-pane/time-spent-record): the page's own clock, never an action.
   "POST /api/time-spent/report",
   // An outside link the user clicked in Sova's app window, handed to their browser: only that click passes, never a script.

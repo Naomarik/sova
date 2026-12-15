@@ -32,6 +32,22 @@ Members start together or not at all: every member is checked first, and if one 
 keeps running. A chat runs at most 24 workers at once, idle ones and a team's coordinator and
 monitor included, and a team seats at most 24 members.
 
+## Team briefing (Experimental)
+
+With **Team briefing** on in Settings → Experimental (off by default), your chat names each member
+with its role alone, and the coordinator writes each brief. A member then starts like a new chat:
+its role, the team, what each teammate owns and its tools are its standing instructions, but it runs
+nothing, makes no model call and reads **Waiting for brief** until it is told what to do. Only a
+direct instruction starts it: the coordinator's first message to it, its brief, or your chat's own.
+A teammate's message meanwhile waits and arrives with that first instruction. The brief is recorded
+as the member's assignment, so its handover note and a successor carry it. A member whose program
+can't start says so when its brief arrives, and the rest of the team carries on. A waiting member
+stays waiting across a restart.
+
+**How the coordinator briefs** chooses whether it briefs every member at once in its first turn (the
+default) or one at a time as the work needs it. A team keeps Team briefing on or off as it was when
+the team was created. Off, every member gets its own task and starts at once, as before.
+
 ## How members talk
 
 Each member gets team tools of its own:

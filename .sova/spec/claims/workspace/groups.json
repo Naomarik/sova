@@ -67,7 +67,12 @@
     "evidence": "verified",
     "code": [
       "src/components/GroupView.tsx"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T16:37Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
+    }
   },
   "§workspace.groups/keyboard": {
     "kind": "behavior",

@@ -112,9 +112,9 @@ places is a count that disagrees in one of them.
   browser's: the server keeps it on this computer only. A flip saves at once and is not part of any
   form, so Save Changes neither stages nor writes it; a save that fails puts the switch back with a
   toast. Turning it off is open to any caller; turning it back on is the operator's own page only.
-- **Chats · this computer** — after Context files and skills, under its own heading: **Chat homes**
-  and **Compress old archived chats**, both on by default, this computer's, each saved at once
-  outside every form (§app.chat-homes/switch), and the **Chats folder** row: the folder chats with
+- **Chats · this computer** — after Context files and skills, under its own heading: **Chat homes**,
+  on by default, this computer's, saved at once outside every form (§app.chat-homes/switch; no
+  switch for compressing archived chats, which always happens), and the **Chats folder** row: the folder chats with
   a home are in, a warning when it is missing or not known, and `Change…`, which moves every home to the folder
   you pick (§app.chat-homes/chats-folder). The move is an action that runs on its own confirm, not
   part of any form: Save Changes neither stages nor writes it. Fixed by the server's environment,

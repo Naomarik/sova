@@ -455,7 +455,7 @@ const PROJECTS_SWEEP: CommandEntry[] = [
     fresh: { type: "boolean", description: "Start Fresh: archive the open Setup chat and start a new one", in: "body" },
     from: { type: "string", description: "Which part the user came from: the chat starts there", in: "body", enum: ["merge-queue", "releases", "deploy", "settings"] },
     why: { type: "string", description: "A note for the chat: what to set up or change", in: "body" },
-    model: { type: "string", description: "Its model (provider/model); absent: Opus through Claude Code, else gpt-6-astra", in: "body" },
+    model: { type: "string", description: "Its model (provider/model); absent: Opus through Claude Code, else gpt-6.3-astra, else gpt-6-astra", in: "body" },
     thinking: { type: "string", description: "Its thinking level", in: "body" },
   }),
   changes("project.setup.merge", "Merge Setup Branch", "Merge Branch (or Land, on a project the merge queue serves) on the Setup chat's proposal at the commit shown: on a project the queue serves Land runs a dry run of that head first; Merge Branch refuses a head with no passing dry run. The user's own page only: a chat, an Overseer or a script is refused.", "POST", "/api/projects/:pid/setup/merge", {
@@ -467,7 +467,7 @@ const PROJECTS_SWEEP: CommandEntry[] = [
   changes("project.verbs.open", "Set Up Running Copies", "Open the project's Project verbs chat (Set Up with a Chat, or Change Setup… once set up): the one it has, sending nothing, else a new one on its own branch. Refused, with why, while the project is archived, its folder is elsewhere or missing, or it has no Git. playbook: another verb playbook the project lists runs as its own run.", "POST", "/api/projects/:pid/verbs/onboard", {
     pid,
     why: { type: "string", description: "A note for a new chat: what to set up or change (an open chat is opened as it is)", in: "body" },
-    model: { type: "string", description: "Its model (provider/model); absent: Opus through Claude Code, else gpt-6-astra", in: "body" },
+    model: { type: "string", description: "Its model (provider/model); absent: Opus through Claude Code, else gpt-6.3-astra, else gpt-6-astra", in: "body" },
     thinking: { type: "string", description: "Its thinking level", in: "body" },
     playbook: { type: "string", description: "Another verb playbook's id (default project-verbs)", in: "body" },
   }),

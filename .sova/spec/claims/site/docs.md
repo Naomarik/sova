@@ -264,9 +264,24 @@ Chat homes switch, on by default; the Chats folder's default place, the row and 
 dialog (an empty or new folder or a new `sova-chats` inside, counts and free space, the live-sync
 warning), what refuses a move, everything stopping while it runs, each file checked before the one
 switch, Cancel Move and Resume Move, the old folder kept; a missing Chats folder said, never a short
-list; a folder the environment sets can't be changed; only your own click; old archived chats
-compressed after 60 days, kept in the Archive marked Compressed, never opened, the switch that turns
-the pass off and Clean Up's Compress; the change log keeping a long list cheap.
+list; a folder the environment sets can't be changed; only your own click; archived chats indexed
+for search and compressed when you archive them, kept in the Archive marked Compressed, still opened
+and read as any archived chat without unpacking, every change refused, Unarchive unpacking one
+checked or leaving it as it was, still found by the Overseer's search, with no switch to turn
+compressing off, and Clean Up's Compress; the change log keeping a long list cheap.
+
+## §site.docs/scratch-sessions — Scratch sessions (`/docs/scratch-sessions/`)
+
+A Features page: a scratch session as a throwaway chat in an empty folder of its own, a chat like any
+other while it runs; Create Scratch Session beside Create Session, ignoring the folder, only while
+the Host is this computer; `/new` in one, Run Again, a playbook in a new chat and a fork each giving
+another scratch session, a fork in its parent's folder; every new one starting in normal with align
+and spec off, the rest from the profile, and no save into the profile; the Scratch region under
+Folders, the only place it is listed, Needs you, Recent and search still showing it, the Scratch
+chip; its folder never offered back as a folder or project; never archived, Delete in Archive's
+place, no group and no Transport; Delete at once with no confirm, what it removes, said only once
+done, refused while the agent or a helper works or a terminal holds it; Delete All… with its confirm
+and what went and stayed; nothing deleting one on its own but your own Clean Up.
 
 ## §site.docs/web-search — Web search (`/docs/web-search/`)
 

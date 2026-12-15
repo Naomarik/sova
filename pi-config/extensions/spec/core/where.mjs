@@ -3,6 +3,7 @@
 import { posix } from "node:path";
 import { whatOf, titleOf, fingerprintOf, boundedRefusal, emit } from "./toc.mjs";
 import { marksOf, marksText } from "./checks.mjs";
+import { decisionRefsOf } from "./fields.mjs";
 import { lookArgs, openSpec, refuse, indexOf, labelsOf, labelSpot, occurs, nameRe, paged, pageFields } from "./graph.mjs";
 import { topicIndex, topicRank } from "./topic.mjs";
 import { splitOf, topicOf, unitOf } from "./parts.mjs";
@@ -14,7 +15,7 @@ const ticks = (ts) => ts.slice(0, SHOW).map((t) => `\`${t}\``).join(", ") + (ts.
 
 const claimLine = (ix, id) => {
   const rec = ix.ctx.claims.get(id);
-  return { id, title: titleOf(ix.ctx.decls.get(id)), kind: rec.kind, ...labelsOf(rec) };
+  return { id, title: titleOf(ix.ctx.decls.get(id)), kind: rec.kind, ...labelsOf(rec), ...decisionRefsOf(rec) };
 };
 const partLine = (ix, id) => ({ id, title: titleOf(ix.ctx.decls.get(id)), ...labelsOf(ix.ctx.claims.get(id)) });
 // The lookups' view of the claims: a split topic and its parts are one claim, its interface tokens theirs together,
@@ -150,7 +151,10 @@ export function whereMain(argv, core) {
   }
   // Every row's label spot: its kept check and its freshness, from one reading over the rows shown (§tools.spec/kept-check).
   const reading = core.freshness(ix.ctx, full.flatMap((e) => [e.id, e.part?.id]).filter(Boolean));
-  for (const e of full) { e.marks = marksOf(ix.ctx, e.id, reading); if (e.part) e.part.marks = marksOf(ix.ctx, e.part.id, reading); }
+  for (const e of full) {
+    e.marks = marksOf(ix.ctx, e.id, reading);
+    if (e.part) Object.assign(e.part, decisionRefsOf(ix.ctx.claims.get(e.part.id)), { marks: marksOf(ix.ctx, e.part.id, reading) });
+  }
   // A path-shaped argument that is no file under the root and no record's: say so in both forms, never a silent token search.
   const pathLike = mode === "token" && !o.token && /^[\w.-][^\s]*\/[^\s/]+\.[A-Za-z0-9]+$/.test(path);
   const absent = pathLike ? { file: { path, state: read.state === "missing" ? "absent" : read.state, mapped: false },

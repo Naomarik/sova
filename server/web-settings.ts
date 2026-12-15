@@ -81,13 +81,14 @@ function storedReview(data: Record<string, unknown>): boolean {
 }
 
 /**
- * Settings → General's storage switches (§app.chat-homes/new-chats, §app.session-list/archive-compression): each ON
- * unless stored `false`. `chatHomes` off makes new chats as before homes; chats that have a home stay listed either way.
+ * Settings → General's storage switch (§app.chat-homes/new-chats): ON unless stored `false`. `chatHomes` off makes new
+ * chats as before homes; chats that have a home stay listed either way. An `autoCompress` an older Sova stored is
+ * ignored: every archived chat is compressed at Archive (§app.session-list/archive-compression).
  */
-const STORAGE_KEYS: readonly (keyof StorageWebSettings)[] = ["chatHomes", "autoCompress"];
+const STORAGE_KEYS: readonly (keyof StorageWebSettings)[] = ["chatHomes"];
 function storedStorage(data: Record<string, unknown>): StorageWebSettings {
   const storage = isObject(data.storage) ? data.storage : {};
-  return { chatHomes: storage.chatHomes !== false, autoCompress: storage.autoCompress !== false };
+  return { chatHomes: storage.chatHomes !== false };
 }
 
 /** The defaults (every experimental switch off, storage on): what a missing, unreadable or foreign-shaped file reads as. */
@@ -123,7 +124,7 @@ export function readWebSettings(): WebSettings {
  * this PUT's refusal, and this file is left as it was.
  */
 export function writeWebSettings(raw: unknown): WebSettings | { error: string; partial?: true } {
-  const bad = { error: "Expected { experimental?: { <switch>: boolean }, alignment?: { review?: boolean }, storage?: { chatHomes?: boolean, autoCompress?: boolean }, teamBriefing?: { on?: boolean, mode?: \"all\" | \"one\" } }" };
+  const bad = { error: "Expected { experimental?: { <switch>: boolean }, alignment?: { review?: boolean }, storage?: { chatHomes?: boolean }, teamBriefing?: { on?: boolean, mode?: \"all\" | \"one\" } }" };
   if (!isObject(raw)) return bad;
   if (raw.experimental !== undefined && !isObject(raw.experimental)) return bad;
   if (raw.alignment !== undefined && !isObject(raw.alignment)) return bad;
@@ -216,4 +217,3 @@ export const antigravityOn = (): boolean => readWebSettings().experimental.antig
 /** Settings → General's Chat homes switch as saved now (ON unless stored false): read where a chat is born. */
 export const chatHomesOn = (): boolean => readWebSettings().storage.chatHomes;
 /** Settings → General's automatic compression switch as saved now (ON unless stored false). */
-export const autoCompressOn = (): boolean => readWebSettings().storage.autoCompress;

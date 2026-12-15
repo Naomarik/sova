@@ -121,7 +121,7 @@ refusal says where to click.
 | Sharing a session by public link, and editing a share | **Create Links** on the share page, and the Share sheet's add, relink, update, Extend and edits (its title, Follow live, Save Slice, its start) |
 | Making or extending a preview link | **New Preview** and Extend on the project page's Previews card |
 | Restarting or updating Sova | **Restart Sova** and the update controls in Settings → General (the Sova project's Running Copies tab offers no Apply) |
-| The merge queue's Land, a decision's answers, Cancel and Remove from Queue | Those buttons in Sova's page, or your own words in the branch's chat |
+| The merge queue's Land, Land All, a decision's answers, Cancel and Remove from Queue | Those buttons in Sova's page, or your own words in the branch's chat |
 | A Lookbook's brief | **Start**, **Edit**, **Go With Recommendations** or **Send Answers**, **Keep My Prompt** or **Rewrite It**, a link's use, an image's Use tick and **Not This Screen**, on the Lookbook's brief |
 | Answering a Lookbook Creative Director's question | The question on the Creative Director's card (starting or stopping a copy, opening a site, a sign-in or more than 12 designs in a turn), and images pasted into its box |
 | A Lookbook's images | Bringing your own image in, the yes to capturing a signed-in page, an image's kind or note, and **Describe Again**, on the Lookbook card |

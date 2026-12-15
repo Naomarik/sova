@@ -142,12 +142,15 @@ test("archiving a chat stops its running command and saves it as stopped when th
   await a.find("the command's start", (f) => f.type === "shell_start");
   const r = await api("POST", "/api/sessions/archive", { path: ses.path, archived: true });
   assert.equal(r.status, 200, JSON.stringify(r.body));
+  // Archive compressed it (§app.session-list/archive-compression): Unarchive unpacks it as it was, its record with it.
+  assert.equal(r.body.deleted, undefined, "archived, never deleted as an empty chat: its running command makes it none");
+  const back = await api("POST", "/api/sessions/archive", { path: ses.path, archived: false });
+  assert.equal(back.status, 200, JSON.stringify({ unarchive: back.body, archive: r.body }));
   const [entry] = await until("the stopped command's record", () => (bashEntries(ses).length ? bashEntries(ses) : false));
   assert.equal(entry.message.command, "sleep 60");
   assert.equal(entry.message.cancelled, true);
   const marker = await until("its close marker", () => entries(ses).find((e) => e.type === "custom" && e.customType === "sova-shell-closed"));
   assert.equal(marker.data.targetId, entry.id);
-  await api("POST", "/api/sessions/archive", { path: ses.path, archived: false });
   const rows = (await api("GET", `/api/transcript?path=${encodeURIComponent(ses.path)}&wire=2`)).body.items as any[];
   const { durationMs: _d, ...closedRow } = rows.find((x) => x.id === entry.id)?.shell ?? {};
   assert.deepEqual(closedRow, { command: "sleep 60", output: "", cancelled: true, cancelReason: "closed" });

@@ -6,6 +6,7 @@
 //   check NAME [--base REV]                              the sibling core's `check` over the draft graph, plus drift checks
 //   evidence NAME --id §x... --by WHO --verification TEXT (--commit REV | --snapshot | --doc-only)
 //            [--path P]... [--log FILE] [--write]        record implementation + verification evidence
+//   decision NAME --id §x (--decision JSON | --from-align JSON) [--write]
 //   agree NAME --id §x... --by WHO --verification TEXT [--at ISO] [--write]
 //                                                        stamp agreed {by, at}; with no code, doc-only evidence + a clean promote
 //   promote NAME (--id §x... | --all) [--meta KEY]... [--file PATH]... [--plan SHA] [--write]
@@ -37,15 +38,17 @@
 import { open, lstat, mkdir, writeFile, rename, link, unlink, rm, readdir, rmdir, mkdtemp } from "node:fs/promises";
 import { constants } from "node:fs";
 import { spawn, spawnSync } from "node:child_process";
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { resolve, join, dirname, posix, relative, isAbsolute, basename } from "node:path";
 import { realpathSync, existsSync, mkdtempSync, writeFileSync, rmSync, readdirSync, readFileSync, openSync, readSync, closeSync } from "node:fs";
 import { tmpdir, hostname, homedir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { createInspection, declarationSpans } from "./sova-spec.mjs";
 import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
-import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonRecord, dirKindsOf } from "./layout.mjs";
-import { checkFileOf, groupChecks, mergeCheckFile, readCheckFile, writeCheckFile } from "./checks.mjs";
+import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, dirKindsOf } from "./layout.mjs";
+import { decisionsProblem } from "./fields.mjs";
+import { checkFileOf, groupChecks, mergeCheckFile, readCheckData, withRecordTests, nameTestsInCheckFile, testNameOf, readCheckFile, writeCheckFile,
+  resultProblems, recordResultsInCheckFile, observationsOf } from "./checks.mjs";
 
 const CORE = join(dirname(fileURLToPath(import.meta.url)), "sova-spec.mjs");
 const FORMAT = "sova-spec-draft/1";
@@ -80,21 +83,23 @@ const uniqSorted = (a) => [...new Set(a)].sort();
 
 // ---------------------------------------------------------------- args
 const FLAGS = { new: ["purpose", "write", "all"], status: [], diff: ["against"], check: ["base", "all"],
-  evidence: ["id", "by", "verification", "commit", "snapshot", "doc-only", "note", "path", "log", "write"],
-  land: ["commit", "by", "verification", "draft", "write"], refresh: ["write"],
+  evidence: ["id", "by", "verification", "commit", "snapshot", "doc-only", "note", "path", "log", "test", "write"],
+  land: ["commit", "by", "verification", "draft", "share-results", "prior", "write"], refresh: ["write"],
+  decision: ["id", "decision", "from-align", "write"],
   agree: ["id", "by", "verification", "at", "source", "write"],
   promote: ["id", "all", "meta", "file", "plan", "write", "own-base", "days"], recover: ["write"],
   drafts: ["days", "worktrees"], prune: ["approved", "official", "from", "write"], "merge-manifest": ["base", "ours", "theirs", "write"],
   "merge-claims": ["base", "ours", "theirs", "path", "write"], migrate: ["reverse", "drafts", "draft", "write"] };
-const BOOL = new Set(["json", "write", "snapshot", "doc-only", "note", "all", "worktrees", "official", "reverse", "drafts"]), MULTI = new Set(["id", "path", "meta", "file", "own-base"]);
+const BOOL = new Set(["json", "write", "snapshot", "doc-only", "note", "all", "worktrees", "official", "reverse", "drafts"]), MULTI = new Set(["id", "test", "path", "meta", "file", "own-base"]);
 function parseArgs(argv) {
-  const o = { pos: [], id: [], path: [], meta: [], file: [], "own-base": [], draftList: [], seen: new Set() };
+  const o = { pos: [], id: [], test: [], path: [], meta: [], file: [], "own-base": [], draftList: [], seen: new Set() };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (!a.startsWith("--")) { o.pos.push(a); continue; }
     const k = a.slice(2);
     if (BOOL.has(k)) { o[k] = true; o.seen.add(k); continue; }
-    if (!["root", "purpose", "against", "by", "verification", "at", "source", "commit", "log", "plan", "base", "ours", "theirs", "days", "approved", "from", "draft", ...MULTI].includes(k)) throw new Fail(2, "usage", `unknown flag ${a}`);
+    if (["decision", "from-align", "share-results", "prior"].includes(k) && o.seen.has(k)) throw new Fail(2, "usage", `pass ${a} only once`);
+    if (!["root", "decision", "from-align", "share-results", "prior", "purpose", "against", "by", "verification", "at", "source", "commit", "log", "plan", "base", "ours", "theirs", "days", "approved", "from", "draft", ...MULTI].includes(k)) throw new Fail(2, "usage", `unknown flag ${a}`);
     if (i + 1 >= argv.length) throw new Fail(2, "usage", `${a} needs a value`);
     if (MULTI.has(k)) o[k].push(argv[++i]); else o[k] = argv[++i];
     if (k === "draft") o.draftList.push(o.draft);
@@ -149,6 +154,7 @@ function parseArgs(argv) {
   if (o.against !== undefined && !["base", "current"].includes(o.against)) throw new Fail(2, "usage", "--against must be base or current");
   if (cmd === "evidence") {
     if (!o.id.length) throw new Fail(2, "usage", "evidence needs at least one --id");
+    if (o.test.some((name) => testNameOf(name) !== name)) throw new Fail(2, "usage", "--test needs a non-empty, unpadded runner test name");
     text("by", 128); text("verification", 8000);
     const modes = [o.commit !== undefined, !!o.snapshot, !!o["doc-only"], !!o.note].filter(Boolean).length;
     if (modes !== 1) throw new Fail(2, "usage", "evidence needs exactly one of --commit REV, --snapshot, --doc-only, --note");
@@ -156,6 +162,8 @@ function parseArgs(argv) {
     if (o.commit !== undefined && !/^[A-Za-z0-9][A-Za-z0-9._/~^@{}-]{0,199}$/.test(o.commit)) throw new Fail(2, "usage", "--commit is not a plain revision name");
     if (o["doc-only"] && o.path.length) throw new Fail(2, "usage", "--doc-only takes no --path");
   }
+  if (cmd === "decision" && (o.id.length !== 1 || o.seen.has("decision") === o.seen.has("from-align")))
+    throw new Fail(2, "usage", "decision needs one --id and exactly one of --decision JSON or --from-align JSON");
   if (cmd === "agree") {
     if (!o.id.length) throw new Fail(2, "usage", "agree needs at least one --id");
     text("by", 128); text("verification", 8000);
@@ -172,8 +180,9 @@ function parseArgs(argv) {
   return o;
 }
 const USAGE = "usage: sova-spec-draft <new NAME [--purpose T] | status NAME | diff NAME [--against base|current] | check NAME | " +
-  "evidence NAME --id §x --by WHO --verification T (--commit REV|--snapshot|--doc-only|--note) [--path P] [--log FILE] | " +
-  "land --commit REV --by WHO --verification T [--draft NAME]... | refresh NAME | " +
+  "evidence NAME --id §x --by WHO --verification T (--commit REV|--snapshot|--doc-only|--note) [--path P] [--log FILE] [--test NAME]... | " +
+  "land --commit REV --by WHO --verification T [--draft NAME]... [--share-results FILE --prior SHA] | refresh NAME | " +
+  "decision NAME --id §x (--decision JSON|--from-align JSON) | " +
   "agree NAME --id §x --by WHO --verification T [--source REF] [--at ISO] | " +
   "promote NAME (--id §x|--all) [--meta K] [--file P] [--plan SHA] [--own-base REV]... [--days N] | check NAME [--base REV] | recover | " +
   "drafts [--days N] [--worktrees] | prune (--approved FILE | --official [--from DIR]) | " +
@@ -315,7 +324,7 @@ async function readTree(root, rel, optional, { raw = false } = {}) {
   const a = assemble(manifest, recTexts, mds, { fix: fixFor(root, rel), specRel: rel });
   const mixed = a.problems.find((p) => p.code === "layout-mixed");
   if (mixed || !a.manifest) throw new Fail(2, "layout-mixed", mixed?.message ?? `${where("manifest.json")}: records unreadable`);
-  return { exists: true, claimsRoot, layout: a.layout, manifest: a.manifest, files, recordFiles: a.layout === 2 ? a.recordFiles : [], total };
+  return { exists: true, claimsRoot, layout: a.layout, manifest: a.manifest, records: a.records, files, recordFiles: a.layout === 2 ? a.recordFiles : [], total };
 }
 // A file of the tree that is prose or support, not the records (manifest.json, or a layout-2 record file).
 const isProseOf = (...trees) => (p) => p !== "manifest.json" && !trees.some((t) => t.layout === 2 && t.claimsRoot && isRecordFile(p, t.claimsRoot));
@@ -468,6 +477,7 @@ function draftSchema(d, name) {
     if (!Array.isArray(e.ids) || !e.ids.length || !e.ids.every((x) => obj(x) && ID_RE.test(x.id) && (x.recordSha === null || HEX.test(x.recordSha)) && (x.textSha256 === null || HEX.test(x.textSha256)))) return "evidence ids";
     if (!Array.isArray(e.inputs) || !e.inputs.every((i) => obj(i) && normRel(i.path) === i.path && (i.state === "absent" ? i.sha256 === undefined : i.state === "present" && HEX.test(i.sha256 ?? "")))) return "evidence inputs";
     if (e.mode === "commit" ? !/^[0-9a-f]{40,64}$/.test(e.commit ?? "") : e.commit !== undefined) return "evidence commit";
+    if (e.tests !== undefined && (!Array.isArray(e.tests) || e.tests.some((t) => typeof t !== "string" || testNameOf(t) !== t))) return "evidence tests";
     if (e.log !== undefined && !(obj(e.log) && HEX.test(e.log.sha256 ?? ""))) return "evidence log";
   }
   return null;
@@ -749,6 +759,7 @@ function agreedProblem(rec) {
 // reader is handed, not what the code does: doc-only too. Anything else changed on it as well is bundled.
 // Judged by both kinds: a behavior or surface the draft turns into a note or section is not thereby doc-only.
 function docOnlyRefusal(c) {
+  if (c.decisionsOnly) return null;
   if (c.baseKind && !DOC_ONLY_KINDS.has(c.baseKind) && DOC_ONLY_KINDS.has(c.kind))
     return `kind changed from ${c.baseKind} to ${c.kind}: doc-only is judged by the kind current has too`;
   if (DOC_ONLY_KINDS.has(c.kind)) return null;
@@ -878,6 +889,7 @@ async function analyze(root, name, readPolicy) {
   const touch = (id) => changed.get(id) ?? changed.set(id, { id, record: false, text: false, files: [] }).get(id);
   for (const r of records) if (r.merge !== "unchanged") touch(r.id).record = true;
   for (const f of files) for (const id of f.ids) { const t = touch(id); t.files.push(f.path); if (bc.decls.get(id)?.textSha256 !== pc.decls.get(id)?.textSha256) t.text = true; }
+  let currentGraph = cc;
   for (const c of changed.values()) {
     const rec = recOf(prop, c.id) ?? recOf(base, c.id);
     c.kind = rec?.kind ?? null; c.baseKind = recOf(base, c.id)?.kind ?? null;
@@ -886,6 +898,15 @@ async function analyze(root, name, readPolicy) {
     c.code = uniqSorted((rec?.code ?? []).filter((p) => typeof p === "string"));
     c.agreed = rec?.agreed; c.agreedProblem = agreedProblem(rec); c.evidenceLabel = rec?.evidence;
     c.fieldChange = fieldChangeOf(c, recOf(base, c.id), recOf(prop, c.id));
+    // A kept draft can have landed before. Compare against what the promotion will replace, not
+    // just the original base: an already-landed wording isn't a new behavior change this time.
+    const before = recOf(cur, c.id), after = recOf(prop, c.id);
+    if (before && after && canonBehavior(before) === canonBehavior(after)) {
+      if (c.text) currentGraph ??= await declsOf(root, SPEC, readPolicy);
+      c.behaviorUnchanged = !c.text || currentGraph.decls.get(c.id)?.textSha256 === c.binding.textSha256;
+      const testsChanged = canon(before.tests) !== canon(after.tests);
+      c.decisionsOnly = c.behaviorUnchanged && !testsChanged && canon(before.decisions) !== canon(after.decisions);
+    }
   }
   return { ...draft, prop, cur, pc, bc, files, records, meta, changed };
 }
@@ -1331,6 +1352,7 @@ async function cmdEvidence(root, o) {
   };
   const show = ({ targets, inputs, commit, log }) => ({ name: o.name, mode: o.note ? "note" : o.commit !== undefined ? "commit" : o.snapshot ? "snapshot" : "doc-only",
     ids: targets.map((c) => ({ id: c.id, kind: c.kind, deleted: c.deleted, ...c.binding })), ...(commit ? { commit } : {}),
+    ...(o.test?.length ? { tests: uniqSorted(o.test) } : {}),
     inputs: inputs.map(({ buf, ...i }) => i), ...(log ? { log: { sha256: log.sha256, bytes: log.bytes } } : {}) });
   const first = await build();
   if (!o.write) return { exit: 0, written: false, ...show(first) };
@@ -1351,6 +1373,61 @@ async function cmdEvidence(root, o) {
     await saveDraft(root, now.a.rel, cur.d);
     return { exit: 0, written: true, ...show(now), recordedAt: entry.recordedAt };
   });
+}
+
+// A decision attaches to one existing, unambiguous draft record, never a nearby declaration or an
+// alias. An align export reuses the answer's identity and facts verbatim, and is safe to retry.
+async function cmdDecision(root, o) {
+  const id = o.id[0], align = o.seen.has("from-align");
+  const refuse = (why) => { throw new Fail(1, "decision-unlinked", `${id}: decision unlinked: ${why}; nothing recorded`); };
+  let data;
+  try { data = JSON.parse(align ? o["from-align"] : o.decision); }
+  catch { throw new Fail(2, "usage", "decision needs valid JSON"); }
+  if (!obj(data)) refuse("expected a JSON object");
+  let entry;
+  if (align) {
+    if (!obj(data.decision) || Object.keys(data).some((k) => k !== "decision" && k !== "spec")) refuse("expected only spec and decision");
+    const { target, ...facts } = data.decision;
+    if (!data.spec || !target) refuse("missing question spec or decision target");
+    if (data.spec !== id || target !== id) refuse(`question spec ${JSON.stringify(data.spec)} and decision target ${JSON.stringify(target)} must both equal --id`);
+    if (!facts.ask || !facts.basis) refuse("the alignment decision needs its ask and basis");
+    entry = facts;
+  } else {
+    if ("id" in data) refuse("a direct decision gets a new id");
+    entry = { id: `dec_${randomUUID()}`, at: new Date().toISOString(), ...data };
+  }
+  if (!align && entry.basis === undefined) entry.basis = "unknown";
+  const run = async () => {
+    if (o.write) await refusePending(root);
+    const { rel } = await loadDraft(root, o.name);
+    const prop = await readTree(root, `${rel}/spec`, false);
+    const pc = await declsOf(root, `${rel}/spec`);
+    const rec = recOf(prop, id);
+    if (pc.exit === 2) refuse(`ambiguous or invalid proposed spec (${pc.findings.find((f) => f.severity === "error")?.code ?? "check failed"})`);
+    if (!rec || !pc.decls.has(id)) refuse("no matching record and declaration in the proposed spec");
+    if (!AGREED_KINDS.has(rec.kind)) refuse("target is not a behavior or surface");
+    const warnings = [];
+    if (align && typeof entry.supersedes === "string" && entry.supersedes !== entry.id && !rec.decisions?.some((d) => d.id === entry.supersedes)) {
+      delete entry.supersedes;
+      warnings.push({ code: "decision-prior-unlinked", message: `${id}: prior decision not in this spec record; omitted supersedes` });
+    }
+    const existing = rec.decisions?.find((d) => d.id === entry.id);
+    if (existing && (!align || canon(existing) !== canon(entry))) refuse("decision id already recorded with different facts");
+    const out = { name: o.name, id, decision: entry, exit: 0, written: false, ...(warnings.length ? { warnings } : {}) };
+    if (existing) return { ...out, unchanged: true };
+    for (const r of Object.values(prop.records)) {
+      if (r.decisions?.some((d) => d.id === entry.id)) refuse("decision id already belongs to another record");
+    }
+    const updated = { ...rec, decisions: [...(rec.decisions ?? []), entry] };
+    const problem = decisionsProblem(updated);
+    if (problem) refuse(problem);
+    if (o.write) {
+      prop.records[id] = updated;
+      await writeTreeFiles(root, `${rel}/spec`, prop, recordWrites(prop.layout, prop.manifest, prop));
+    }
+    return { ...out, written: o.write === true };
+  };
+  return o.write ? withLock(root, run) : run();
 }
 
 // The Agree step in one call: stamp who agreed, and when, on draft records (creating the record of a declaration
@@ -1484,6 +1561,11 @@ async function plan(root, o) {
   for (const u of [...files.map((f) => ({ what: f.spanConflicts ? `${f.path}: ${f.spanConflicts.join(", ")}` : f.path, merge: f.merge })), ...records.map((r) => ({ what: `record ${r.id}`, merge: r.merge })), ...meta.map((m) => ({ what: `manifest ${m.key}`, merge: m.merge }))])
     if (u.merge === "conflict") refuse("conflict", `${u.what} changed in current since the draft was made, differently; current and draft are left as they are: ${IN_TREE_RECOVERY}`);
 
+  // Keep a decision attached to its original record even when this selection deletes that record.
+  const owners = new Map();
+  for (const [id, rec] of Object.entries(a.cur.records ?? {})) {
+    if (Array.isArray(rec?.decisions)) for (const d of rec.decisions) owners.set(d?.id, id);
+  }
   // Every selected ID that stays current must say, explicitly, that it is not a proposal.
   const notes = [];
   for (const id of [...ids].filter((x) => a.changed.has(x) && !a.changed.get(x).deleted && !landed(x)).sort()) {
@@ -1492,6 +1574,19 @@ async function plan(root, o) {
     if (auth === undefined && o.landing && a.changed.get(id).text) { o.landing.accepted.add(id); Object.assign(recOf(a.prop, id), { authority: "accepted" }); }
     else if (auth === "candidate") refuse("candidate-label", `${id} is still labelled authority "candidate" in the draft; a promoted record is current, so relabel it ("accepted" once the user adopted it) before recording evidence`);
     else if (auth !== "accepted" && auth !== "migrated") refuse("authority-missing", `${id} declares no authority label; set "authority": "accepted" (or keep "migrated" for ported text) in the draft record before recording evidence`);
+    const prior = recOf(a.cur, id)?.decisions, proposed = recOf(a.prop, id)?.decisions;
+    const rewritten = (entry, field) => refuse("decision-rewritten", `${id}: ${entry} changed ${field}; keep earlier entries in order and append a new decision that supersedes the old one`);
+    if (Array.isArray(prior)) for (const [i, entry] of prior.entries()) {
+      if (!obj(entry)) continue; // current-invalid reports it
+      const next = proposed?.[i];
+      if (entry.id !== next?.id) { rewritten(entry.id, "id or position"); break; }
+      const key = [...new Set([...Object.keys(entry), ...Object.keys(next)])].find((k) => next[k] !== entry[k]);
+      if (key) rewritten(entry.id, key);
+    }
+    if (Array.isArray(proposed)) for (const d of proposed) {
+      const owner = owners.get(d?.id);
+      if (owner && owner !== id) rewritten(d.id, `record (was ${owner})`);
+    }
     const bad = agreedProblem(recOf(a.prop, id));
     if (bad) refuse("agreed-invalid", `${id}: ${bad}`);
     // `agreed` names who decided: the build and a rewording keep it; a new agreement replaces it only with reworded prose.
@@ -1718,24 +1813,111 @@ async function draftsHashOf(root, only = null) {
   for (const n of names) await walk(join(root, DRAFTS, n, "spec"), `${n}`);
   return { hash: sha(lines.sort().join("\n")), names };
 }
+// The trusted runner supplies this file, never a project record or note. Ancestry checks which
+// revision is carried, not who ran the tests. Validate the entire input before any draft can land.
+async function carriedResults(root, commit, file, prior) {
+  if (file === undefined && prior === undefined) return [];
+  const refuse = (why) => { throw new Fail(1, "results-not-carried", `--share-results: ${why}; nothing written`); };
+  if (file === undefined) refuse("--prior requires --share-results FILE");
+  if (!prior || !/^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(prior)) refuse("expected --prior with the full target head commit id");
+  if (prior === commit) refuse("--prior must not equal the landing commit");
+  if (resolveCommit(root, prior) !== prior || git(root, ["merge-base", "--is-ancestor", prior, commit]).status !== 0)
+    refuse("--prior must be an ancestor of the landing commit");
+  if (!isAbsolute(file) || !relative(root, resolve(file)).startsWith("../")) refuse("expected an absolute path outside the project");
+  const input = await readFileSafe(resolve("/"), resolve(file).slice(1));
+  if (input.state !== "present") refuse(input.why ?? "file not found");
+  let rows;
+  try { rows = JSON.parse(input.buf.toString("utf8")); } catch { refuse("invalid JSON"); }
+  if (!Array.isArray(rows) || !rows.length) refuse("expected a non-empty array of observations");
+  const [problem] = resultProblems(rows);
+  if (problem) refuse(`entry ${problem.index}: ${problem.reason}`);
+  if (rows.some((r) => Object.keys(r).length !== 4)) refuse("expected only test, state, revision and day");
+  if (rows.some((r) => r.revision !== prior)) refuse("every observed revision must equal --prior, the target head");
+  return observationsOf(rows);
+}
+
+// Stage check data, separately from the checks themselves, for preview and for the undo journal.
+// Match exact names, including those added here. An observation stays at the previous revision:
+// even when this landing first names its test, it immediately reads stale at the new tip.
+async function stageCheckData(root, landing, results) {
+  const wanted = landing.flatMap((s) => s.checksWanted ?? []), files = new Map();
+  const matched = new Set();
+  let count = 0;
+  if (wanted.length || results.length) {
+    const t = await readTree(root, SPEC, true), dirKinds = dirKindsOf(t.manifest);
+    const stage = (id) => {
+      const file = `${SPEC}/${checkFileOf(id, dirKinds)}`;
+      if (!files.has(file)) {
+        let before;
+        try { before = readCheckFile(root, file); }
+        catch (e) { throw new Fail(1, e.code ?? "path-refused", e.message); }
+        files.set(file, { before, text: before?.toString("utf8"), names: {}, observations: [] });
+      }
+      return files.get(file);
+    };
+    const { tests, problems } = readCheckData(root);
+    if (problems.length) throw new Fail(1, problems[0].code, problems[0].message);
+    const removed = new Set(landing.flatMap((s) => s.removed));
+    for (const w of wanted) {
+      const f = stage(w.id);
+      if (!w.tests?.length) continue;
+      const named = uniqSorted([...(tests.get(w.id)?.named ?? []), ...w.tests]);
+      f.names[w.id] = named;
+      tests.set(w.id, { named });
+    }
+    if (results.length) {
+      const targets = new Map(), newIds = new Set(wanted.map((w) => w.id));
+      for (const [id, { named }] of withRecordTests(tests, t.records)) {
+        if (!ID_RE.test(id) || removed.has(id) || (!t.records?.[id] && !newIds.has(id))) continue;
+        for (const name of named) {
+          if (!targets.has(name)) targets.set(name, []);
+          targets.get(name).push(id);
+        }
+      }
+      for (const row of results) for (const id of targets.get(row.test) ?? []) {
+        const f = stage(id);
+        // An earlier landing may have left the name only on the record. Share it before the result.
+        const names = f.names[id] ?? tests.get(id)?.named ?? [];
+        if (!names.includes(row.test)) f.names[id] = [...names, row.test];
+        f.observations.push({ ...row, id });
+      }
+    }
+    for (const f of files.values()) {
+      if (Object.keys(f.names).length) f.text = nameTestsInCheckFile(f.text, f.names);
+      if (!f.observations.length) continue;
+      const merged = recordResultsInCheckFile(f.text, f.observations);
+      if (merged.refused.length) throw new Fail(1, "results-not-carried", merged.refused[0].reason);
+      for (const name of merged.matched) matched.add(name);
+      if (merged.recorded.length) f.text = merged.text;
+      count += merged.recorded.length;
+    }
+  }
+  const unmatchedTests = uniqSorted(results.filter((r) => !matched.has(r.test)).map((r) => r.test));
+  return { files, wanted, summary: results.length ? { sharedResults: count, unmatchedTests } : {} };
+}
+
 // What a landing keeps beside each promise it made official: who checked it, when, at which commit, the record's and
 // the words' fingerprints, each code file's state there and the note itself (§tools.spec/kept-check). It is read back
 // from the spec as the landing wrote it, so the fingerprints bind what a reader finds. → the files it wrote.
-async function writeLandingChecks(root, { commit, by, at, wanted }) {
-  if (!wanted.length) return [];
+async function writeLandingChecks(root, { commit, by, at, wanted, files }) {
+  if (!files.size) return [];
   const t = await readTree(root, SPEC);
   const dirKinds = dirKindsOf(t.manifest);
-  const { decls } = await declsOf(root, SPEC, undefined);
+  const { decls } = wanted.length ? await declsOf(root, SPEC, undefined) : {};
   const entries = [];
   for (const w of wanted) {
     const rec = recOf(t, w.id), words = decls.get(w.id)?.textSha256;
     if (!rec || !words) continue;
-    entries.push({ id: w.id, dirKinds, check: { by, at, commit, recordSha: sha(canonRecord(rec)), wordsSha256: words, files: w.files, note: w.note } });
+    entries.push({ id: w.id, dirKinds, check: { by, at, commit, recordSha: sha(canonBehavior(rec)), wordsSha256: words, files: w.files, note: w.note } });
   }
   const written = [];
   for (const [rel, updates] of groupChecks(entries)) {
-    const file = `${SPEC}/${rel}`, now = readCheckFile(root, file), text = mergeCheckFile(now?.toString("utf8"), updates);
-    if (now?.toString("utf8") === text) continue;
+    const f = files.get(`${SPEC}/${rel}`);
+    if (!f) throw new Fail(1, "race", "check location changed while landing");
+    f.text = mergeCheckFile(f.text, updates);
+  }
+  for (const [file, { before, text }] of files) {
+    if (before?.toString("utf8") === text) continue;
     writeCheckFile(root, file, text);
     written.push(file);
   }
@@ -1782,6 +1964,7 @@ async function cmdLand(root, o) {
   const commit = resolveCommit(root, o.commit);
   if (!commit) throw new Fail(1, "commit-missing", `${o.commit} is not an existing commit`);
   if (!isAncestor(root, commit)) throw new Fail(1, "commit-not-ancestor", `${commit} is not an ancestor of HEAD: land at the commit the branch is at`);
+  const results = await carriedResults(root, commit, o["share-results"], o.prior);
   // --draft NAME...: only those drafts land (the branch's own); every other draft is left as it is, unread.
   const only = o.draftList?.length ? uniqSorted(o.draftList) : null;
   if (only) {
@@ -1826,7 +2009,9 @@ async function cmdLand(root, o) {
       }
       // The kept check keeps each code file's state at the commit, whether the evidence is commit or doc-only
       // (§tools.spec/kept-check). A deleted promise gets none: there is nothing left to read it against.
-      if (!c.deleted) checksWanted.push({ id, note: String(e.verification),
+      const names = recOf(a.prop, id)?.tests;
+      if (!c.deleted && !c.behaviorUnchanged) checksWanted.push({ id,
+        tests: uniqSorted([...(Array.isArray(names) ? names : []), ...(e.tests ?? [])]), note: String(e.verification),
         files: (docOnly ? c.code.map((p) => ({ path: p, ...blobAt(root, g, commit, p) })) : inputs).map((f) => ({ path: f.path, state: f.state, ...(f.sha256 ? { sha256: f.sha256 } : {}), ...(f.oid ? { oid: f.oid } : {}) })) });
       entries.push({ recordedAt: at, by: o.by, verification: `${o.verification} | the chat's note (${e.by}, ${e.recordedAt}): ${e.verification}`.slice(0, 8000), mode: docOnly ? "doc-only" : "commit",
         ids: [{ id, kind: c.kind, deleted: c.deleted, ...c.binding }], ...(docOnly ? {} : { commit }), inputs, landing: true });
@@ -1878,28 +2063,32 @@ async function cmdLand(root, o) {
       draftsHash: hashed?.hash ?? null, commitMessage: { subject, body } };
   };
   const first = await surveyAll(), hashed = await draftsHashOf(root, only);
-  const r0 = report(first, hashed);
+  const active = (all) => all.filter((s) => s.ids.length && !s.left && !s.unreadable);
+  const preview = async (all, hash) => {
+    const out = report(all, hash);
+    if (out.findings.length) return { out };
+    const staged = await stageCheckData(root, active(all), results);
+    Object.assign(out, staged.summary);
+    if (!out.drafts.length && out.sharedResults) out.commitMessage = {
+      subject: `Spec: share test results from ${results[0].revision.slice(0, 7)}`,
+      body: `${out.sharedResults} observations at ${results[0].revision}. No promise or check changed.` };
+    return { out, staged };
+  };
+  const { out: r0 } = await preview(first, hashed);
   const done = (r, extra) => ({ exit: r.findings.length ? 1 : 0, ...r, ...extra });
-  if (!r0.drafts.length && !r0.findings.length) return { exit: 0, written: false, nothingToLand: true, ...r0, paths: [] };
+  if (!r0.drafts.length && !r0.findings.length && !r0.sharedResults) return { exit: 0, written: false, nothingToLand: true, ...r0, paths: [] };
   if (r0.findings.length || !o.write) return done(r0, { written: false, nothingToLand: false, paths: [] });
   return withLock(root, async () => {
     await refusePending(root);
-    const all = await surveyAll(), now = report(all, await draftsHashOf(root, only));
+    const all = await surveyAll(), { out: now, staged } = await preview(all, await draftsHashOf(root, only));
     if (now.findings.length) return done(now, { written: false, nothingToLand: false, paths: [] });
     if (JSON.stringify(now.drafts) !== JSON.stringify(r0.drafts) || now.draftsHash !== r0.draftsHash) throw new Fail(1, "race", "the drafts changed while the landing was prepared; nothing was written, retry");
     // The journal first: every byte this land may change, so a failure, or an interrupted land, puts it all back.
     const before = await specSnapshot(root);
-    const landing = all.filter((s) => s.ids.length && !s.left && !s.unreadable);
+    const landing = active(all);
     for (const s of landing) before.set(`${draftRel(s.name)}/draft.json`, (await readFileSafe(root, `${draftRel(s.name)}/draft.json`)).buf);
     // The check files the landing may write, with what they hold now, so a failure puts those back too.
-    const wanted = landing.flatMap((s) => s.checksWanted ?? []);
-    if (wanted.length) {
-      const t = await readTree(root, SPEC, true, { raw: true }), dirKinds = dirKindsOf(t.manifest);
-      for (const w of wanted) {
-        const file = `${SPEC}/${checkFileOf(w.id, dirKinds)}`;
-        if (!before.has(file)) before.set(file, readCheckFile(root, file));
-      }
-    }
+    for (const [file, check] of staged.files) before.set(file, check.before);
     await mkdir(join(root, LAND));
     const listed = [...before].map(([rel, buf], i) => ({ rel, i, sha256: buf ? sha(buf) : null }));
     for (const f of listed) if (f.sha256) await writeFile(join(root, LAND, `f-${f.i}`), before.get(f.rel), { flag: "wx" });
@@ -1922,7 +2111,7 @@ async function cmdLand(root, o) {
         await applyTxn(root, s.name, p.targets, p.cand, { before: p.a.sha, buf: Buffer.from(JSON.stringify(d, null, 2) + "\n") });
       }
       // The landing keeps its note as the promise's check, beside the record, in files no reader takes for records.
-      writeCheckRels = await writeLandingChecks(root, { commit, by: o.by, at, wanted });
+      writeCheckRels = await writeLandingChecks(root, { commit, by: o.by, at, ...staged });
     } catch (e) {
       try { await restoreSnapshot(root, before); await rm(join(root, TXN), { recursive: true, force: true }); }
       catch (r) { throw new Fail(2, "rollback-failed", `land failed (${e.message}) and putting it back failed (${r.message}); ${LAND} is kept: run recover --write`, { pending: true }); }
@@ -2754,6 +2943,7 @@ function human(out) {
   }
   if (out.command === "evidence" && out.ids) L.push(`evidence ${out.mode}${out.commit ? ` ${out.commit}` : ""} for ${out.ids.map((i) => i.id).join(", ")} ${out.written ? "(recorded)" : "(preview; nothing written — pass --write)"}`,
     ...out.inputs.map((i) => `  ${i.path} ${i.state}${i.sha256 ? ` ${i.sha256.slice(0, 12)}` : ""}`));
+  if (out.command === "decision" && out.decision) L.push(...(out.warnings ?? []).map((w) => w.message), `${out.id}: ${out.decision.id} ${out.unchanged ? "already recorded" : out.written ? "recorded" : "preview; nothing written — pass --write"}`);
   if (out.command === "agree" && out.ids) {
     L.push(`agree ${out.name}: ${out.written ? "stamped in the draft" : "preview; nothing written — pass --write"}`,
       ...out.ids.map((i) => `  ${i.id} agreed by ${i.agreed.by} at ${i.agreed.at}${i.agreed.source ? `, source ${i.agreed.source}` : ""}${i.created ? " (record created)" : ""}${i.stamped ? "" : " (already so)"}; ${i.docOnly ? "doc-only" : "maps code: stamped only"}`));
@@ -2788,6 +2978,7 @@ function human(out) {
   }
   if (out.command === "land" && out.counts) {
     L.push(out.nothingToLand ? "land: nothing to land" : `land at ${out.commit.slice(0, 12)}: ${out.counts.drafts} draft(s), ${out.counts.added} new, ${out.counts.changed} changed, ${out.counts.removed} removed ${out.written ? "(written; commit the paths below)" : out.findings.length ? "(refused; nothing written)" : "(preview; nothing written: pass --write)"}`);
+    if (out.unmatchedTests) L.push(`  ${out.sharedResults} observations${out.written ? " shared" : " to share"}`, ...out.unmatchedTests.map((test) => `  unmatched test: ${test}`));
     for (const d of out.drafts) L.push(`  ${d.name}: ${d.ids.join(", ")}`);
     for (const l of out.left ?? []) L.push(`  left ${l.draft} (${l.why}): ${l.ids.join(", ")}`);
     for (const w of out.sizeWarnings ?? []) L.push(`  warn declaration-over-cap: ${w}`);
@@ -2817,7 +3008,7 @@ async function evaluate(argv, readPolicy) {
     // A kept draft (set aside at Land: untracked, its own `.gitignore` of `*`) the chat put back in Git (`git add -f`):
     // the ignore file goes at the draft's next write, so its new files show to Git; the next Land sets it aside again.
     const unkept = o.write && o.name && ["evidence", "agree", "promote", "refresh"].includes(o.cmd) && (await unkeepTracked(root, o.name));
-    const cmds = { new: cmdNew, status: cmdStatus, diff: cmdDiff, check: cmdCheck, evidence: cmdEvidence, agree: cmdAgree, promote: cmdPromote, land: cmdLand, refresh: cmdRefresh, recover: cmdRecover, drafts: cmdDrafts, prune: cmdPrune, "merge-manifest": cmdMergeManifest, "merge-claims": cmdMergeClaims, migrate: cmdMigrate };
+    const cmds = { new: cmdNew, status: cmdStatus, diff: cmdDiff, check: cmdCheck, evidence: cmdEvidence, decision: cmdDecision, agree: cmdAgree, promote: cmdPromote, land: cmdLand, refresh: cmdRefresh, recover: cmdRecover, drafts: cmdDrafts, prune: cmdPrune, "merge-manifest": cmdMergeManifest, "merge-claims": cmdMergeClaims, migrate: cmdMigrate };
     out = { ...out, ...(await cmds[o.cmd](root, o)) };
     if (unkept) out.findings = [...(out.findings ?? []), { severity: "note", code: "kept-draft-tracked", message: `draft ${o.name} is in Git again, so its keep-local ${DRAFTS}/${o.name}/.gitignore was removed: its new files show to Git; the next Land sets it aside again` }];
   } catch (e) {

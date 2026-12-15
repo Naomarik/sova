@@ -17,6 +17,8 @@ mkdirSync(join(agentDir, "sessions", "live"), { recursive: true });
 
 const { testApp } = await import("../mesh/app-test-fixtures");
 const app = await testApp();
+// Archive compresses at the click (at-archive.test.ts); this file tests Clean Up's own Compress, so compressing is off (a test-only seam).
+(await import("./auto")).compressAtArchiveForTests(false);
 const { addWebSession } = await import("../web-sessions");
 const { canonicalPath } = await import("../paths");
 const { listSessionsAfresh } = await import("../sessions-index");

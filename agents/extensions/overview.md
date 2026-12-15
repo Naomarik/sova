@@ -25,7 +25,7 @@ with a guide of its own lists its contracts.
 | Extension | Guide | What Sova takes from it |
 |---|---|---|
 | `mode` | [modes](../modes/overview.md) | mode state, minor modes, Delegate routing, align, the spec text (Sova's engine reads them; no pi extension, not linked) |
-| `spec` | [modes/spec](../modes/spec/overview.md) | the `.sova/spec` tools (not a pi extension) |
+| `spec` | [modes/spec](../modes/spec/overview.md) | the `.sova/spec` tools (not a pi extension); the project Spec view imports the `core/` readers (`layout.mjs`, `checks.mjs`), `fields.mjs`'s decision projection and `sova-spec.mjs`'s declaration spans (no CLI on import) |
 | `claude-code` | [claude-code](claude-code/overview.md) | Claude logins and the pool, the model catalog, transcripts, `fixed-settings.ts` |
 | `subagents` | [subagents](subagents/overview.md) | subagent profiles, team defaults, the worker-transcript protocol, the fork core, worker priority |
 | `provider-limits` | [provider-limits](provider-limits/overview.md) | the request limits and the per-provider queue |

@@ -145,7 +145,7 @@ today. A home outlives its chat's archiving. Only your own Delete removes it.
 - **Nothing is deleted on its own.** Nothing removes a home or any file in it by itself. Not
   archiving, a worker or team ending, age, a server start, a Move to another device
   (§app.transport/moved-row), or any automatic cleanup. Compressing an
-  old archived chat keeps all of it (§app.session-list/archive-compression).
+  archived chat keeps all of it (§app.session-list/archive-compression).
 - **Finished helpers are kept.** A finished worker's record, its conversation and its team's
   mailbox stay in the home for as long as the chat does. They are compressed with it when it is
   compressed. Every worker record a home holds is loaded at server start, before any chat or worker
@@ -154,7 +154,8 @@ today. A home outlives its chat's archiving. Only your own Delete removes it.
   compression read them all before deciding whether a helper is in use.
 - **Your Delete removes the home.** Your own Delete of a chat with a home removes its whole home,
   compressed or not. That covers the chat's own conversation, every helper's conversation and
-  record, its mailboxes, wakes, memory, attachments, its shared folder and its extensions' folders. A Delete is Clean Up's
+  record, its mailboxes, wakes, memory, attachments, its shared folder and its extensions' folders,
+  and its search index, kept in Sova's own data folder (§app.session-list/archive-index). A Delete is Clean Up's
   delete, by age or of one archived session (§app.session-list/archive-cleanup), archiving an
   empty husk, which deletes it (§app.session-list/archive-org-guard), or the Delete and Delete
   All of a scratch session, which also remove its scratch folder (§app.session-list/scratch). Before the home goes, the
@@ -176,11 +177,9 @@ today. A home outlives its chat's archiving. Only your own Delete removes it.
 - **Either way.** Chats that already have a home stay listed, open, run and are archived and deleted
   as before; turning the switch off moves nothing and hides nothing. A flip takes effect for the next
   chat that starts, with no restart.
-- **Compression has its own switch.** **Compress old archived chats**, beside it, on by default,
-  hint "Archived chats older than 60 days are compressed in the background. They stay in the
-  Archive, marked Compressed, and you can still read, unarchive and delete them." Off turns off only the
-  automatic pass (§app.session-list/archive-compression); Compress in Clean Up stays
-  (§app.session-list/archive-compress).
+- **Compression has no switch.** Every chat you archive is compressed when you archive it
+  (§app.session-list/archive-compression), and nothing turns that off: Settings has no switch for
+  it, and the value an earlier version's **Compress old archived chats** saved is ignored.
 
 ## §app.chat-homes/chats-folder — Choosing the Chats folder moves every home there
 

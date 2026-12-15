@@ -270,7 +270,7 @@ checkbox on every row.
 - **Best first, and still while you tick.** Within each section the user's favorites come first,
   the same favorites as the composer's model menu (§chat.model-menu/favorites), never a second list.
   Then come the models in the order of a short ranked list Sova keeps for each provider, most
-  capable first. A model that list doesn't know yet goes at the bottom of its section, newest
+  capable first; OpenAI's starts GPT-6.3 Astra, GPT-6.2 Astra, GPT-6 Astra, then the Sols. A model that list doesn't know yet goes at the bottom of its section, newest
   version first. The order is set when the picker draws and never changes while the user ticks, so
   no row jumps.
 - **The Creative Director dropdown.** Exactly one model is the Creative Director. A setup naming two is refused with "Only one model can be the Creative

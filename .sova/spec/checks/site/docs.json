@@ -1,0 +1,22 @@
+{
+  "§site.docs/chats-folder": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:53:28.206Z",
+    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
+    "recordSha": "0f4581042a4442adef3df70d34b4a344915c0ddcc82fcee1177dc5c404fa5348",
+    "wordsSha256": "b0e9b491cf869c689626b2ba3426a4a42d9f98ad9f40de81fa93610df453a1fa",
+    "files": [
+      {
+        "path": "site/src/content/docs/chats-folder.md",
+        "state": "present",
+        "sha256": "df4c916203c096e52c5bc39b9044adbff870e07f5d94bc2239923b11bcf2c543"
+      },
+      {
+        "path": "site/src/data/docs.ts",
+        "state": "present",
+        "sha256": "e1b87d1294559395c3ccdb95fd29958d2bb13660ded252c47161a8308addd55e"
+      }
+    ],
+    "note": "chats-folder.md read against code: compressed and indexed at Archive, no switch, read without unpacking, changes refused, Unarchive checks then unpacks; clash with master rewritten as one text; at c205d1a8c (master merged): typecheck clean, pnpm test --changed 18,274 pass, align-worker-card integration pass, leak scan clean"
+  }
+}

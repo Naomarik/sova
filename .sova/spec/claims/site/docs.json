@@ -147,6 +147,8 @@
       "§app.chat-homes/chats-folder",
       "§app.chat-homes/change-log",
       "§app.session-list/archive-compression",
+      "§app.session-list/compressed-view-only",
+      "§app.session-list/compressed-unarchive",
       "§app.access/your-click",
       "§site.docs/frame"
     ],
@@ -155,7 +157,12 @@
     "code": [
       "site/src/content/docs/chats-folder.md",
       "site/src/data/docs.ts"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T16:30Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
+    }
   },
   "§site.docs/chrome": {
     "kind": "behavior",
@@ -850,6 +857,22 @@
       "at": "2026-11-29T00:28Z",
       "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
+  },
+  "§site.docs/scratch-sessions": {
+    "kind": "behavior",
+    "requires": [
+      "§app.session-list/scratch",
+      "§app.session-list/regions-top-and-archive",
+      "§chat.mode-menu/save-for-new-chats",
+      "§app.transport/start",
+      "§site.docs/frame"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "site/src/content/docs/scratch-sessions.md",
+      "site/src/data/docs.ts"
+    ]
   },
   "§site.docs/scripting": {
     "kind": "behavior",

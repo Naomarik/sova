@@ -479,25 +479,12 @@
     ]
   },
   "§app.organizations/project-page": {
-    "kind": "behavior",
+    "agreed": {
+      "at": "2026-12-14T10:32Z",
+      "by": "naomarik",
+      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+    },
     "authority": "accepted",
-    "evidence": "verified",
-    "requires": [
-      "§app.organizations/org-page",
-      "§app.organizations/archive",
-      "§app.organizations/stakeholder",
-      "§app/project-overseer",
-      "§app.project-overseer/limits",
-      "§app.project-overseer/reviews",
-      "§app.project-overseer/coding-worktrees",
-      "§app.project-overseer/pipeline",
-      "§app.project-overseer/ideas-and-todos",
-      "§app.project-costs/card",
-      "§app/requirements",
-      "§mesh.public/preview-card",
-      "§app.owner-page/controls",
-      "§app.projects/icon"
-    ],
     "code": [
       "src/components/ProjectPage.tsx",
       "src/components/ProjectOverseerPanel.tsx",
@@ -527,11 +514,147 @@
       "src/App.tsx",
       "src/orgs.css"
     ],
+    "evidence": "verified",
+    "kind": "behavior",
+    "requires": [
+      "§app.organizations/org-page",
+      "§app.organizations/archive",
+      "§app.organizations/stakeholder",
+      "§app/project-overseer",
+      "§app.project-overseer/limits",
+      "§app.project-overseer/reviews",
+      "§app.project-overseer/coding-worktrees",
+      "§app.project-overseer/pipeline",
+      "§app.project-overseer/ideas-and-todos",
+      "§app.project-costs/card",
+      "§app/requirements",
+      "§mesh.public/preview-card",
+      "§app.owner-page/controls",
+      "§app.projects/icon"
+    ],
+    "tests": [
+      "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+      "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
+      "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings"
+    ]
+  },
+  "§app.organizations/project-spec": {
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-18T20:26Z",
-      "source": "pi-session:682ac9e0-ebd2-4ad7-8dad-6ccfdc7d16ce#aaa171b7"
-    }
+      "at": "2026-12-15T00:28Z",
+      "source": "pi-session:f42583a2-d08a-429c-899d-45e4172d0af4#e22d4313"
+    },
+    "authority": "accepted",
+    "code": [
+      "docs/commands.md",
+      "pi-config/extensions/spec/core/checks.mjs",
+      "scripts/test-env.mjs",
+      "server/commands-inventory/baseline.json",
+      "server/project-spec-ui.integration.test.ts",
+      "server/project-spec-ui.test.helper.ts",
+      "server/projects/routes.ts",
+      "server/projects/spec-core.d.ts",
+      "server/projects/spec-metrics.ts",
+      "server/projects/spec-updates.ts",
+      "server/projects/spec.test.ts",
+      "server/projects/spec.ts",
+      "shared/spec-view.ts",
+      "shared/wire-areas.json",
+      "src/components/ProjectPage.tsx",
+      "src/components/ProjectSpecMetrics.tsx",
+      "src/components/ProjectSpecParts.tsx",
+      "src/components/ProjectSpecPromise.tsx",
+      "src/components/ProjectSpecTab.tsx",
+      "src/components/ProjectsView.tsx",
+      "src/lib/api.ts",
+      "src/lib/projects-route.ts",
+      "src/lib/spec-metrics-dom.test.ts",
+      "src/lib/spec-tab.test.ts",
+      "src/lib/spec-tab.ts",
+      "src/lib/wire-samples/peer.v1.json",
+      "src/lib/wire-samples/transcript.v2.json",
+      "src/spec-tab.css"
+    ],
+    "decisions": [
+      {
+        "ask": "When a rule’s wording changes but the change has not landed, should the tab show it as pending, count it as an update, or hide it until it lands?",
+        "at": "2026-12-13T22:37:47.333Z",
+        "basis": "accepted-recommendation",
+        "by": "naomarik",
+        "chosenOption": "Pending, separate",
+        "id": "dec_efe65026-acd4-4a8f-9abe-75d792117375",
+        "recordedBy": "agent",
+        "statement": "Pending, separate, for drafts."
+      }
+    ],
+    "kind": "behavior",
+    "requires": [
+      "§app.organizations/project-page",
+      "§tools.spec/kept-check",
+      "§tools.spec/record-layout"
+    ],
+    "tests": [
+      "server/projects/spec.test.ts > a mapping added after the edit contributes neither delivery nor a handoff, even if the reader found a passage",
+      "server/projects/spec.test.ts > adoption includes sessions without edits; use requires an existing promise; handoffs keep unknowns and each worker separate",
+      "server/projects/spec.test.ts > landing pairs compare exact wording at both revisions, not the whole file or pending text",
+      "server/projects/spec.test.ts > the adoption measure discloses excluded candidates separately from sessions with an unknown mode",
+      "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
+      "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
+      "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
+      "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+      "src/lib/spec-metrics-dom.test.ts > a draft's pending wording is listed apart and is in no bucket",
+      "src/lib/spec-metrics-dom.test.ts > four measures in the page's order, each with its label, its definition and what it is out of",
+      "src/lib/spec-metrics-dom.test.ts > server to screen: sessions adoption couldn't place are said on adoption itself, with why, and are in no bucket and no figure",
+      "src/lib/spec-tab.test.ts > checks that weren't all read: the read's own words are shown, a partial read keeps its states, and an unread one shows none"
+    ]
+  },
+  "§app.organizations/project-spec-activity": {
+    "agreed": {
+      "at": "2026-12-14T10:32Z",
+      "by": "naomarik",
+      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+    },
+    "authority": "accepted",
+    "code": [
+      "server/spec-activity.ts",
+      "shared/spec-activity.ts",
+      "shared/spec-view.ts",
+      "server/projects/spec.ts",
+      "src/lib/spec-tab.ts",
+      "server/spec-activity.test.ts",
+      "src/lib/spec-tab.test.ts",
+      "src/components/ProjectSpecPromise.tsx",
+      "src/components/ProjectSpecParts.tsx",
+      "src/components/ProjectSpecTab.tsx",
+      "server/project-spec-ui.integration.test.ts",
+      "server/project-spec-ui.test.helper.ts"
+    ],
+    "decisions": [
+      {
+        "ask": "Should the Spec page’s local session timeline live only as long as the session, a bounded copy, or not at all?",
+        "at": "2026-12-13T22:18:23.430Z",
+        "basis": "accepted-recommendation",
+        "by": "naomarik",
+        "chosenOption": "As long as the session exists; no copy",
+        "id": "dec_2f1361b9-1b68-411c-9c42-5337d31f03eb",
+        "recordedBy": "agent",
+        "statement": "As long as the session exists; no copy, for local activity."
+      }
+    ],
+    "kind": "behavior",
+    "requires": [
+      "§app.harness/reader",
+      "§app.chat-homes/change-log",
+      "§app.spec-lookup/spec-tool"
+    ],
+    "tests": [
+      "server/spec-activity.test.ts > a late delivery is not absence: unrelated read, edit B, then read B is after",
+      "server/spec-activity.test.ts > adoption: a first turn with spec off inside the period is an adoption row and a rule-use gap",
+      "server/spec-activity.test.ts > parent-only: the chat's own full read before its edit is one before row",
+      "server/spec-activity.test.ts > unknownFirstTurn: a readable session with no observable first turn is listed apart, never in adoption",
+      "server/spec-activity.test.ts > worker-only: a worker is its own actor and its chat is a separate group",
+      "src/lib/spec-tab.test.ts > local activity: sessions stay apart, a worker names the chat that ran it, and a session's figures are the read's own"
+    ]
   },
   "§app.organizations/projects": {
     "kind": "behavior",

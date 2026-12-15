@@ -109,8 +109,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-24T11:20Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+      "at": "2026-12-11T14:32Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
     },
     "code": [
       "src/components/ArchiveCleanup.tsx",
@@ -141,8 +141,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:12Z",
-      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
+      "at": "2026-12-11T14:32Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
     },
     "code": [
       "server/archive-compress/tar.ts",
@@ -171,8 +171,45 @@
       "src/components/ArchiveCleanup.tsx",
       "src/components/ChatStorageSetting.tsx",
       "src/lib/row-card.ts",
-      "src/components/ChatView.tsx"
+      "src/components/ChatView.tsx",
+      "src/lib/drag-archive.ts",
+      "src/lib/api.ts",
+      "src/lib/session-actions.ts",
+      "src/components/SessionDetails.tsx",
+      "src/components/GroupView.tsx",
+      "server/archive-compress/at-archive.test.ts",
+      "server/archive-compress/unpack.ts",
+      "server/write-guard.ts"
     ]
+  },
+  "§app.session-list/archive-index": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "code": [
+      "server/search-index/index.ts",
+      "server/search-index/format.ts",
+      "server/search-index/index.test.ts",
+      "server/sessions-index.ts",
+      "server/archive-compress/auto.ts",
+      "server/archive-compress/start.ts",
+      "server/archive-compress/at-archive.test.ts",
+      "server/search-index/source.ts",
+      "server/archive-compress/auto.test.ts",
+      "server/index.ts",
+      "server/archive-compress/compress.ts",
+      "server/archive-compress/store.ts"
+    ],
+    "requires": [
+      "§app.session-list/archive-compression",
+      "§app.overseer/session-search",
+      "§app.session-list/compressed-unarchive",
+      "§app.chat-homes/lifetime"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T14:32Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
+    }
   },
   "§app.session-list/archive-org-guard": {
     "kind": "behavior",
@@ -324,7 +361,9 @@
       "src/lib/session-context-menu.ts",
       "src/lib/session-context-menu.test.ts",
       "src/components/ChatView.tsx",
-      "scripts/e2e/archived-scroll.mjs"
+      "scripts/e2e/archived-scroll.mjs",
+      "server/sessions-index.ts",
+      "server/write-guard.ts"
     ],
     "requires": [
       "§app.session-list/archive-compression",
@@ -333,8 +372,8 @@
     "evidence": "verified",
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:44Z",
-      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
+      "at": "2026-12-11T14:32Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
     }
   },
   "§app.session-list/compressed-view-only": {
@@ -371,7 +410,12 @@
       "server/share/session-live.ts",
       "src/lib/session-context-menu.ts",
       "server/transport/routes.ts",
-      "server/transport/source.ts"
+      "server/transport/source.ts",
+      "server/search-index/source.ts",
+      "server/overseer-search-index.test.ts",
+      "server/archived-sessions.ts",
+      "server/drafts.ts",
+      "server/archive-compress/at-archive.test.ts"
     ],
     "requires": [
       "§app.session-list/archive-compression",
@@ -381,8 +425,8 @@
     "evidence": "verified",
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:44Z",
-      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
+      "at": "2026-12-11T16:37Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
     }
   },
   "§app.session-list/content-rules": {
@@ -1037,12 +1081,13 @@
       "server/archived-sessions.test.ts",
       "server/state-stores.test.ts",
       "server/session-scan.ts",
+      "server/archive-compress/at-archive.test.ts",
       "server/scratch-delete.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:59Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+      "at": "2026-12-11T14:32Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
     }
   },
   "§app.session-list/row-menu": {

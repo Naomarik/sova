@@ -85,9 +85,11 @@ import { queueChatRole } from "../shared/merge-queue";
 import { opTrack } from "./stall-recorder";
 import { type JobCounts, runningJobCount, runningJobCounts } from "./background-jobs";
 import { stateRoot } from "./state-root";
-import { compressedAt, compressedRows } from "./archive-compress/store";
+import { compressedAt, compressedRows, whileCompressing } from "./archive-compress/store";
 import { allMoved, movedOf } from "./transport/moved";
 import { compressChat, deleteCompressed } from "./archive-compress/compress";
+import { compressible, indexable } from "./archive-compress/auto";
+import { dropIndex, indexChat, indexState } from "./search-index/index";
 import { idlePeriod, noteCall } from "./idle-readout";
 import { currentView, viewConversation } from "./archive-compress/view";
 
@@ -2272,7 +2274,8 @@ export const SUBAGENTS_WORKING = "Subagents are working in this session. Stop th
 
 export type ArchiveResult =
   // `deleted`: an empty husk's file was deleted instead of archived (the toast says so, with no Undo).
-  | { ok: true; summary: SessionSummary & { deleted?: true } }
+  // `notCompressed`: archived, but its index or compressed copy couldn't be made yet; the background pass tries again.
+  | { ok: true; summary: SessionSummary & { deleted?: true; notCompressed?: true } }
   | { ok: false; status: 404 | 409; error: string };
 
 /**
@@ -2319,11 +2322,12 @@ export async function archiveSession(path: string, archived: boolean): Promise<A
         const closed = await stat(s.path).catch(() => null);
         if (closed && !(await isZeroInput(s.path, closed.size))) {
           await markArchived(s.id, s.path);
-          return { ok: true, summary: { ...s, archived: true } };
+          return { ok: true, summary: { ...s, archived: true, ...((await indexThenCompress(s)) ? {} : { notCompressed: true as const }) } };
         }
         await unlink(s.path);
         await cleanDeletedTours(s.id);
         dropEntry(s.path);
+        dropIndex(s.id);
         forgetArchived(s.id);
         removeWebSession(s.id);
         dropDrafts([s.id]);
@@ -2342,9 +2346,44 @@ export async function archiveSession(path: string, archived: boolean): Promise<A
       }
     }
   }
-  if (archived) await markArchived(s.id, s.path);
-  else if (s.archived) setArchived(s.id, false);
+  if (archived) {
+    await markArchived(s.id, s.path);
+    return { ok: true, summary: { ...s, archived, ...((await indexThenCompress(s)) ? {} : { notCompressed: true as const }) } };
+  }
+  // Back out of the Archive: its search index goes (a compressed chat's, after the route unpacked it).
+  dropIndex(s.id);
+  // Always cleared, into the home's own records too: a chat just unpacked has its home's mark back on disk before its
+  // records are read again (compressing forgot them), and would read as archived a moment after this answer.
+  setArchived(s.id, false);
   return { ok: true, summary: { ...s, archived } };
+}
+
+/**
+ * Archive's second half (§app.session-list/archive-compression "At the Archive click"): the chat, its runtime closed
+ * by markArchived, is indexed for search, then compressed and checked, before Archive answers. A chat open in a window
+ * or written a moment ago is compressed all the same (it was closed first); one still busy (a helper running, a
+ * command in flight) or whose index or compressed copy failed stays archived as it is, and the background pass
+ * (archive-compress/auto.ts) tries it again within minutes. False only then: Archive's answer says it
+ * (`notCompressed`). A chat that is not to be compressed (a helper's conversation, an Overseer's,
+ * an organization's or a queue chat) answers true, indexed when it gets an index at all.
+ */
+async function indexThenCompress(s: SessionSummary): Promise<boolean> {
+  const row = { ...s, archived: true, live: null, busy: isSessionBusy(s.path) };
+  if (!indexable(row)) return true;
+  // Indexed first, whatever follows: a chat that can't be compressed yet is searched through its index meanwhile.
+  try {
+    if (indexState(s.id, s.path) !== "fresh") await indexChat(s.id, s.path);
+  } catch (err) {
+    console.warn(`[archive] couldn't index ${s.path} (tried again in the background): ${err instanceof Error ? err.message : String(err)}`);
+    // Never compressed without its index: said so when it should have been.
+    return !compressible(row);
+  }
+  if (!compressible(row)) return true;
+  const r = await cleanupSessions({ mode: "paths", paths: [s.path], dryRun: false, action: "compress", by: "user", at: "archive" }).catch((err: unknown) => {
+    console.warn(`[archive] couldn't compress ${s.path} (tried again in the background): ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  });
+  return !!r?.compressedIds?.includes(s.id);
 }
 
 /**
@@ -2397,6 +2436,20 @@ async function deletedChat(id: string, worker: boolean | undefined, keepUntil?: 
 // A full build also picks up homes this server did not make (server/chat-homes/records.ts).
 onFullListBuild(refreshHomeRecords);
 
+/** Whether a background job of the chat `id`, of a helper's conversation in its home or of one of its `helpers` runs. */
+function jobsRunningIn(id: string, homeId: string | null, helpers: readonly string[]): boolean {
+  const ids = [id, ...helpers.map(idOf)];
+  if (homeId) {
+    try {
+      for (const n of readdirSync(join(chatHome(homeId), "sessions"))) if (n.endsWith(".jsonl")) ids.push(idOf(n));
+    } catch {
+      // no conversations folder: its own id only
+    }
+  }
+  const { counts } = runningJobCounts();
+  return ids.some((x) => (counts.get(x) ?? 0) > 0);
+}
+
 /** A helper's conversation inside a chat's home is the chat's, kept as long as the chat is (§app.chat-homes/lifetime):
     no Clean Up takes it alone. */
 const helperInHome = (path: string): boolean => {
@@ -2424,6 +2477,7 @@ async function deleteSessionFile(o: { path: string; id: string; worker: boolean 
   try {
     await cleanDeletedTours(id);
     dropEntry(path);
+    dropIndex(id);
     forgetArchived(id);
     removeWebSession(id);
     dropDrafts([id]);
@@ -2627,6 +2681,10 @@ export type CleanupRequest = (
       compressed instead of deleted; absent is a delete. `by`: who asked (the automatic pass, or you). */
   action?: "delete" | "compress";
   by?: "auto" | "user";
+  /** Compress only: who compresses. "archive": the Archive click itself, which closed the chat first, so neither a
+      window showing it nor a write a moment ago holds it. "retry": the background pass (archive-compress/auto.ts), which
+      a window showing it doesn't hold either, but a recent write still does (the file settles first). */
+  at?: "archive" | "retry";
 };
 
 export interface CleanupResult {
@@ -2693,6 +2751,7 @@ export async function cleanupSessions(req: CleanupRequest, opts: { queueChats?: 
       }
       try {
         deleteCompressed(packed.id);
+        dropIndex(packed.id);
         await cleanDeletedTours(packed.id);
         forgetArchived(packed.id);
         removeWebSession(packed.id);
@@ -2747,7 +2806,8 @@ export async function cleanupSessions(req: CleanupRequest, opts: { queueChats?: 
       continue;
     }
     // Compressing also waits for a chat open in a window anywhere (§app.session-list/archive-compression "What never is").
-    if (live.has(path) || (compress && isViewing(idOf(path)))) {
+    // The Archive click and the background pass compress a chat shown in a window too: it shows read-only.
+    if (live.has(path) || (compress && !req.at && isViewing(idOf(path)))) {
       skipped.live++;
       continue;
     }
@@ -2763,7 +2823,7 @@ export async function cleanupSessions(req: CleanupRequest, opts: { queueChats?: 
       refusals.push({ path, reason: "Not archived — archive it first, then delete it." });
       continue;
     }
-    if (now - st.mtimeMs < RECENT_WRITE_MS) {
+    if (now - st.mtimeMs < RECENT_WRITE_MS && !(compress && req.at === "archive")) {
       skipped.recent++;
       continue;
     }
@@ -2781,7 +2841,9 @@ export async function cleanupSessions(req: CleanupRequest, opts: { queueChats?: 
       continue;
     }
     if (compress) {
-      try {
+      // One compress per chat at a time (the Archive click, the background pass, a second tab's Archive, Clean Up):
+      // one already running counts this one as busy. Unarchive and a start wait for it (archive-compress/store.ts).
+      const run = whileCompressing(id, async (): Promise<"done" | "busy"> => {
         await closeChat(path, "Session compressed by archive cleanup; its runtime was closed.");
         const row = (await listedSessionAt(path)) ?? null;
         if (!row) throw new Error("no row to keep");
@@ -2789,14 +2851,33 @@ export async function cleanupSessions(req: CleanupRequest, opts: { queueChats?: 
         const helpers = homeId ? [] : helperFilesOf(row.id);
         // Helpers outlive their lead: one held, live, mid-turn, written just now or with an unended
         // worker record keeps the whole chat as it is until the next pass.
-        if (helpersInUse({ path, homeId, helpers, live, now })) {
-          skipped.busy++;
-          continue;
-        }
-        await compressChat(row, helpers, req.by ?? "user");
+        if (helpersInUse({ path, homeId, helpers, live, now })) return "busy";
+        // A background job of it or of a helper still running (Archive stops them, after it answers): it keeps the
+        // chat as it is until it ended, whose end is written to the chat.
+        if (jobsRunningIn(id, homeId, helpers)) return "busy";
+        // The conversation as it is now: compressed only if it is still so, and the chat still archived, at the very
+        // end (an Unarchive or a write meanwhile leaves it as it is, tried again later).
+        const at = statSync(path);
+        const same = (): boolean => {
+          if (!isArchived(id)) return false;
+          const now2 = statSync(path, { throwIfNoEntry: false });
+          return !!now2 && now2.size === at.size && now2.mtimeMs === at.mtimeMs && now2.ino === at.ino;
+        };
+        // Indexed for search before anything is compressed, from the conversation as it is now: a chat whose index
+        // can't be made stays as it is, tried again later (§app.session-list/archive-compression).
+        if (indexState(row.id, path) !== "fresh") await indexChat(row.id, path);
+        await compressChat(row, helpers, req.by ?? "user", same);
         dropEntry(path);
         for (const h of helpers) dropEntry(h);
-        deletedIds.push(id);
+        return "done";
+      });
+      if (!run) {
+        skipped.busy++;
+        continue;
+      }
+      try {
+        if ((await run) === "busy") skipped.busy++;
+        else deletedIds.push(id);
       } catch (err) {
         console.warn(`[archive] couldn't compress ${path}: ${err instanceof Error ? err.message : String(err)}`);
         skipped.failed++;

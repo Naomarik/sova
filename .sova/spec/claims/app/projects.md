@@ -11,7 +11,7 @@ organization places it, and every session run in its folder is listed as its own
 layer never knows organizations exist (§app.projects/seam).
 
 Pages: `#/projects` (the list) and `#/projects/<pid>` (one project on its Sessions tab,
-§app.organizations/project-page), `…/backlog`, `…/requirements` (only while placed),
+§app.organizations/project-page), `…/backlog`, `…/spec` (one promise is `…/spec/<promise>`), `…/requirements` (only while placed),
 `…/running-copies`, `…/merge-queue`, `…/releases`, `…/deploy`, `…/cost`, `…/settings`, `…/overseer`,
 each taking `?host=<peer>` for a project held on a peer (§mesh.remote-sessions/org-pages). API: `/api/projects` and
 `/api/projects/:pid/…` for every project-layer read and act; the organization's concerns stay under

@@ -14,7 +14,8 @@
  * path (`<state root>/compressed-reads/<id>/<hash>/…`) can't be part of any other.
  *
  * Left to their own routes: Clean Up (deletes it), a Transport's start (refuses it in its own words), Archive/Unarchive (Unarchive is the one unpack in place, Archive
- * of it is refused), and the transcript's reads (GET /api/transcript, /api/transcript/tool, which read through
+ * of it is refused), a draft's save (PUT /api/sessions/draft: Sova's draft store, by the chat's id, never its files; the
+ * composer's last save as it closes lands after the Archive that compressed it), and the transcript's reads (GET /api/transcript, /api/transcript/tool, which read through
  * readablePath). Free while nothing is compressed (the store is checked first, from memory).
  */
 import type { Context, MiddlewareHandler } from "hono";
@@ -24,10 +25,11 @@ import { CompressedReadError, viewOf } from "./read";
 import { compressedAt, compressedChats, compressedRows, type CompressedChat } from "./store";
 import { type CompressedView, endView, withView } from "./view";
 
-/** The routes that may name a compressed chat and handle it themselves: Clean Up, Archive/Unarchive, and a Transport's
-    start, which refuses it with its own sentence ("A compressed chat can't be transported.", §app.transport). */
+/** The routes that may name a compressed chat and handle it themselves: Clean Up, Archive/Unarchive, a Transport's
+    start, which refuses it with its own sentence ("A compressed chat can't be transported.", §app.transport), and a
+    draft's save, which writes only Sova's draft store (server/drafts.ts), never anything of the chat. */
 const ALLOWED = new Set(["/api/sessions/cleanup", "/api/sessions/archive"]);
-const OWN_ACTS = new Set(["POST /api/transport"]);
+const OWN_ACTS = new Set(["POST /api/transport", "PUT /api/sessions/draft"]);
 const READS = new Set(["/api/transcript", "/api/transcript/tool"]);
 /** The one route whose body is raw bytes Sova buffers itself (an image): never read here, its chat is named in its
     query (`?draft=`), which is checked. Every other body is read whatever its Content-Type says: the routes read

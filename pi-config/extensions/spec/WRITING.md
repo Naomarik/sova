@@ -1,6 +1,6 @@
 # Spec: the writing procedure
 
-Read this before your first edit that changes behavior. Your prompt's spec part (`mode/spec-mode.md`) is how to find your way; this is how to write. `$core` is the trusted tools directory that part's shell line sets; never a guessed path.
+Read before changing behavior. Use `$core` from the prompt's shell line, never a guessed path.
 
 Exempt from drafts, not census: work changing no behavior (refactor, tests, tooling), decided from passages you read, never memory; a test that fails or flakes because of product code is that code's behavior fix, never test-only; say you claim the exemption.
 
@@ -9,6 +9,8 @@ Before coding:
 2. Track unread/unknowns: an unread link isn't absent, "uninvestigated" isn't none. `done`/exit 0: selected stream only, never complete context or reading proof; 1: more/gaps; 2, refused/untrusted. `cause: manifest-not-found` means no spec: start a draft.
 3. Reconcile what the task relies on against source. Labels are declared, never proof: `migrated` text is the requirement with its implementation unreviewed; `candidate` is a proposal. A test found by name is candidate evidence until you read its assertions.
 4. Behavior no claim covers gets a new claim in a feature draft before coding. Write its sentence before the first code edit; `new` alone isn't enough. When the user decided it in this chat, run `agree` on it then, before that edit, not at the end.
+
+With align, each agreed behavior-changing answer becomes a promise carrying that decision in `decisions`, only at its question's exact §. Report missing or ambiguous targets as unlinked. Without a project spec, write nothing: decisions stay in alignment and session. With align off, record directly: `decision <name> --id '<§id>' --decision JSON --write` (DRAFTS.md).
 
 While coding, a `[spec census]` note on a tool result is the census, run for you: act on it. Any § the task didn't create is foreign, your new claim's parent included, wherever you put the claim. Read it with `read`; plumbing (a request, hook, helper or CSS class) never counts. Where the task needs a change that contradicts its text or adds what a user sees that it lacks, even one your new claim describes, update it in your draft without asking (the go-ahead covers it and restamps any `agreed`), never for a gap it already had or a defect; list each foreign § your draft or workers edit in your reply: "Also updates §X: <what>". A decision that changes what a promise says rewrites that promise where it lives, never beside it as another paragraph; one that only records why stays a note.
 

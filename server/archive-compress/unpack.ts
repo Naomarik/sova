@@ -20,6 +20,7 @@ import { homeArrived } from "../chat-homes/records";
 import { chatHome } from "../chat-homes/root";
 import { compressedChats, type CompressedChat, dropCompressed } from "./store";
 import { readTarGz, sameEntries, type TarEntry, walk } from "./tar";
+import { markOwnedAfresh } from "../write-guard";
 
 export class UnpackError extends Error {}
 
@@ -195,8 +196,11 @@ export function unpackChat(id: string): Promise<string> {
   const started = (async () => {
     const e = Object.hasOwn(compressedChats(), id) ? compressedChats()[id] : undefined;
     if (!e) throw new UnpackError("That chat isn't compressed.");
-    if (e.kind === "files") return unpackFiles(e);
-    return withHomesWork(`Unpacking ${e.row.title || id}`, () => unpackHomeNow(e));
+    const path = e.kind === "files" ? await unpackFiles(e) : await withHomesWork(`Unpacking ${e.row.title || id}`, () => unpackHomeNow(e));
+    // Its conversation as unpacked is Sova's own write, so opening it right away (an Undo of Archive) isn't refused
+    // as a file another program just changed: its time is the one it had, its stat this server's.
+    markOwnedAfresh(path);
+    return path;
   })().finally(() => unpacking.delete(id));
   unpacking.set(id, started);
   return started;

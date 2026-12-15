@@ -2,6 +2,7 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, type 
 import type { ChatClaudeLogin, SessionGroup, SessionSummary, WorkerInfo } from "../../shared/protocol";
 import { GROUP_LABEL_MAX } from "../../shared/protocol";
 import { setSessionArchived, unassignSessionById } from "../lib/api";
+import { NOT_COMPRESSED_YET } from "../lib/drag-archive";
 import { groupHref } from "../lib/group-route";
 import {
   defaultPaneWidth,
@@ -503,9 +504,9 @@ export function GroupView(props: {
           : `Removed ${title} from ${quoted(props.group.name)}. It wasn't started in Sova, so nothing was archived.`;
     } else {
       try {
-        await setSessionArchived(path, true);
+        const res = await setSessionArchived(path, true);
         props.wiring.onArchiveChanged(path, true);
-        done = `Removed ${title} and archived it.`;
+        done = `Removed ${title} and archived it.${res.notCompressed ? ` ${NOT_COMPRESSED_YET}` : ""}`;
       } catch (err) {
         // The genuine race the pre-disabled rows can't cover: a turn started between the check and
         // the write. Both halves, and the server's own reason for the one that failed.

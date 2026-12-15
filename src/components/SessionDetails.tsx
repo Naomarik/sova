@@ -805,6 +805,7 @@ function ArchiveAction(props: { session: SessionSummary; archived: boolean; work
       title={blocked() ?? (props.archived ? "Unarchive Session" : "Archive Session")}
       aria-label={props.archived ? "Unarchive Session" : "Archive Session"}
       aria-disabled={blocked() || pending() ? "true" : undefined}
+      aria-busy={pending() ? "true" : undefined}
       onClick={click}
     >
       <Icon name={props.archived ? "undo" : "trash"} small />

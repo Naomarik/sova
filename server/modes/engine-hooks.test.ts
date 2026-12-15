@@ -287,19 +287,33 @@ test("Agree step: align's go-ahead (an alignment moved to implementing) carries 
     for (const m of minors) await p.mode(`${m} on`);
     const align = p.tools.get("align")!;
     const run = (ops: unknown[], doc?: string) => align.execute("c", { ...(doc ? { doc } : {}), ops }, undefined, undefined, p.ctx).then((r) => r.content[0]!.text);
-    await run([{ op: "create", title: "Export", summary: "Add a CSV export." }]);
-    const text = await run([{ op: "status", to: "implementing" }]);
+    assert.ok(p.activeTools().includes("align"));
+    await run([{ op: "create", title: "Export", summary: "Add a CSV export.", questions: [{ topic: "Format", ask: "Which format?", spec: "§files/export", recommendation: { choice: "CSV", why: "Portable" } }] }]);
+    const text = await run([{ op: "decide", q: "q1", decision: "Use JSON", basis: "stated" }, { op: "status", to: "implementing" }]);
     // A second go-ahead (another alignment's) in the same chat: the procedure was handed over already.
     await run([{ op: "create", title: "Import", summary: "Add a CSV import." }]);
     return { text, again: await run([{ op: "status", to: "implementing" }], "al_2") };
   };
+  for (const spec of [false, true]) {
+    const p = fakePi([]);
+    await p.start();
+    await p.mode("align off");
+    await p.mode(`spec ${spec ? "on" : "off"}`);
+    assert.ok(!p.activeTools().includes("align"), "without align there is no card or align answer to export");
+  }
   const both = await goAhead(["align", "spec"]);
+  const rows = both.text.split("\n").filter((line) => line.startsWith('{"spec":')).map((line) => JSON.parse(line));
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].decision.statement, "Use JSON");
+  assert.equal(rows[0].decision.ask, "Which format?");
+  assert.equal(rows[0].decision.basis, "stated");
+  assert.ok(!both.again.includes(rows[0].decision.id), "a later alignment never offers that answer again");
   assert.match(both.text, /Spec mode is on too, so this go-ahead is the Agree step\. .*sova-spec-draft\.mjs" agree <draft> --id '<§id>'/);
   const handover = both.text.search(/Writing procedure \(once; also at [^)]*\/pi-config\/extensions\/spec\/WRITING\.md\):/);
   assert.ok(handover > both.text.indexOf("the Agree step"), "this copy's writing procedure follows the Agree step");
   assert.doesNotMatch(both.again, /Writing procedure \(once/, "handed over once");
   const alignOnly = await goAhead(["align"]);
-  assert.doesNotMatch(alignOnly.text, /Agree step/, "align alone never asks for the agree step");
+  assert.doesNotMatch(alignOnly.text, /Agree step|Use JSON|--from-align/,  "align alone never asks for the agree step");
   assert.doesNotMatch(alignOnly.text, /Writing procedure/, "nor hands the procedure over");
 });
 

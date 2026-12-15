@@ -4,7 +4,7 @@
 import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { canonRecord, claimFileOf, claimsRootOf, dirKindsOf, layoutOf, recordsIn, ROOT_FILE, type SpecRecord } from "../pi-config/extensions/spec/core/layout.mjs";
+import { assemble, canonRecord, claimFileOf, claimsRootOf, dirKindsOf, layoutOf, recordFileOf, recordsIn, ROOT_FILE, type SpecRecord } from "../pi-config/extensions/spec/core/layout.mjs";
 import { declarationSpans } from "../pi-config/extensions/spec/core/sova-spec.mjs";
 
 export type PromiseChange = "added" | "removed" | "rewritten" | "details" | "reverted" | "unknown";
@@ -63,10 +63,23 @@ function side(root: string, prefix: string, id: string, hashes?: Record<string, 
   if (!object(manifest)) throw Error("Invalid manifest");
   const claims = claimsRootOf(manifest);
   if (!claims) throw Error("No claims folder");
-  const md = `${claims}/${claimFileOf(id, dirKindsOf(manifest))}`;
-  const text = passages(read(md) ?? "").get(id);
-  const records = layoutOf(manifest) === 1 ? manifest.claims : JSON.parse(read(md.replace(/\.md$/, ".json")) ?? "{}");
-  if (!object(records)) throw Error("Invalid records");
+  const kinds = dirKindsOf(manifest);
+  const md = claimFileOf(id, kinds);
+  const body = read(`${claims}/${md}`);
+  const text = passages(body ?? "").get(id);
+  let records;
+  if (layoutOf(manifest) === 1) {
+    records = recordsIn(manifest);
+    // A bare record map is valid beside prose, not as a format 1 manifest.
+    if (records === manifest) throw Error("Invalid records");
+  } else {
+    const rel = recordFileOf(id, kinds);
+    const rawRecords = read(`${claims}/${rel}`);
+    // Compare even incomplete edits; only an unreadable record map prevents comparison.
+    const pair = assemble(manifest, new Map(rawRecords === undefined ? [] : [[rel, rawRecords]]), new Set(body === undefined ? [] : [md]));
+    if (!pair.manifest || pair.problems.some(p => p.code === "records-unreadable")) throw Error("Invalid records");
+    records = pair.records;
+  }
   const record: SpecRecord | undefined = recordsIn(records)[id];
   if (record !== undefined && !object(record)) throw Error("Invalid record");
   const files = Array.isArray(record?.code) ? record.code.filter((s): s is string => typeof s === "string") : [];

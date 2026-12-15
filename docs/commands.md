@@ -35,7 +35,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Pending (not yet a command) | 22 |
 | Chat socket frame types | 14 |
 | Document/window keydown listeners | 14 |
-| Hand-written tool specs | 159 |
+| Hand-written tool specs | 160 |
 
 ## Catalogue entries
 
@@ -1311,6 +1311,7 @@ Per file, the tool names its object literals declare (`<computed: …>` where th
 | `server/session-powers.ts` | 4 | `session_list`, `session_detail`, `session_read`, `session_send` |
 | `server/spec-coding-tool.ts` | 1 | `<computed: SPEC_CODING_TOOL>` |
 | `server/spec-lookup.ts` | 2 | `spec_lookup`, `code_read` |
+| `server/spec-review.ts` | 1 | `spec_review` |
 | `server/topics.ts` | 2 | `queue_push`, `queue_open` |
 | `server/tours/tools.ts` | 3 | `<computed: RECORD_TOUR_TOOL>`, `<computed: SHOW_TOUR_TOOL>`, `<computed: SHOW_TOUR_TOOL>` |
 | `server/transcript-cards-tool.ts` | 1 | `<computed: CARD_TOOL>` |

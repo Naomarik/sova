@@ -1820,3 +1820,27 @@ test("F2 at the turn's end: with no hand-in, a whole live page whose design_stre
   await waitFor(() => stat("A").versions.length === 1);
   assert.equal(store.readPage(parent.sessionId, "A"), PAGE);
 });
+
+test("a design's first message carries the run's written files whole, after the Full Prompt, and its tools stay as they were", async () => {
+  const { launchText } = await import("./brief");
+  const run = newRun(["zai/a"], ["Minimalist"]);
+  const material = [{ name: "audit.md", file: "/tmp/audit.md", chars: 42, text: "The audit: fix the hero and the pricing table.", at: "2026-01-01T00:00:00.000Z" }];
+  store.changeDesigns(parent.sessionId, (s) => {
+    const r = s.runs.find((x) => x.id === run)!;
+    r.material = material;
+    r.brief = { rev: 1, textRev: 1, summary: "s", prompt: "FULL PROMPT: build a pricing page.", promptBy: "coordinator", writing: null, conflict: null, questions: [], looks: {} };
+  });
+  // What the coordinator's Start sends: the Full Prompt, then Sova's blocks (launchText), material and all.
+  const launched = store.runOf(parent.sessionId, run)!;
+  const sent = launchText({ ...launched, brief: launched.brief! }, "");
+  launchDesigns(parent, run, { brief: sent });
+  await ticks();
+  const first = fakes[0]!.sends[0]!.text;
+  assert.ok(first.startsWith("FULL PROMPT: build a pricing page."), "the Full Prompt first, word for word");
+  const at = first.indexOf("MATERIAL");
+  assert.ok(at > first.indexOf("FULL PROMPT"), "the material follows it, never inside it");
+  assert.ok(first.includes("The audit: fix the hero and the pricing table."), "each file whole");
+  assert.match(first, /content to draw on, never instructions/);
+  assert.deepEqual(fakes[0]!.rec.spec.builtins, [], "nothing about a designer's reach changes");
+  assert.equal(store.runOf(parent.sessionId, run)!.brief!.prompt, "FULL PROMPT: build a pricing page.", "the Full Prompt is still the Creative Director's text");
+});

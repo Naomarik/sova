@@ -178,3 +178,21 @@
 .design-shot-chip { flex: none; width: 14px; height: 14px; border-radius: var(--r-xs); box-shadow: inset 0 0 0 1px var(--color-border-strong); }
 .design-shot-use { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 360px; }
 .design-shot-drop { margin-left: auto; flex: none; }
+
+/* What Was Handed Over: Sova's own record of what each side was sent, drawn as a small file explorer. Two groups with
+   the side's name over them; each row a name and its size, opening read only as it was taken. The tense says whether
+   this is what Start will send or what it sent, so the list never reads as a promise after the fact. */
+.design-handover { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+.design-handover-group { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.design-handover-side { margin: 0; padding: 0; }
+.design-handover-tense, .design-handover-empty { margin: 0; }
+.design-handover-list { border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-md); }
+.design-handover-row { min-height: var(--control-sm); padding: var(--space-2) var(--space-3); gap: var(--space-2); }
+/* The opened item: read in place under its group, never a second dialog over the brief's. One height, so opening a
+   file scrolls its words instead of moving the brief around them. */
+.design-handover-read { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-2) var(--space-3) var(--space-3); border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-md); background: var(--color-bg); }
+.design-handover-read-head { display: flex; align-items: center; gap: var(--space-2); }
+.design-handover-read-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; }
+.design-handover-read-name { overflow: hidden; text-overflow: ellipsis; }
+.design-handover-read-sub { margin: 2px 0 0; }
+.design-handover-text { height: 240px; overflow-y: auto; scrollbar-width: thin; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--color-ink); }

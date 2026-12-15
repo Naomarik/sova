@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import type { DesignBrief, DesignBriefQuestion, DesignSetup } from "../../shared/design";
-import { answerLine, coordinatorChangeLine, assetsOfRun, assetKindWord, briefStatus, imageUsed, kindChoices, parseShotWords, shotWordsToSave, pickIsRecommended, picturesLine, runScreenshots, screenUseOf, shotWordsText, usedCount, recommendedPick, setupLinks, stagedAnswers, startLabel, withLinkUse } from "./design-brief";
+import type { DesignBrief, DesignBriefQuestion, DesignRun, DesignSetup } from "../../shared/design";
+import { answerLine, briefFacts, coordinatorChangeLine, assetsOfRun, assetKindWord, briefStatus, imageUsed, kindChoices, parseShotWords, shotWordsToSave, pickIsRecommended, picturesLine, runScreenshots, screenUseOf, shotWordsText, usedCount, recommendedPick, setupLinks, stagedAnswers, startLabel, withLinkUse } from "./design-brief";
 
 const q = (id: string, over: Partial<DesignBriefQuestion> = {}): DesignBriefQuestion => ({
   id,
@@ -204,4 +204,14 @@ test("the line under the brief's images says what each designer gets, what goes 
   assert.equal(picturesLine(pics([]), setup()), "");
   assert.equal(picturesLine(undefined, setup()), "");
   assert.equal(picturesLine(pics(["logo"]), setup({ directions: [] })), "");
+});
+
+test("the brief's line under its name counts the files it was handed, and says nothing about files when it has none", () => {
+  const run = (over: Partial<DesignRun> = {}): DesignRun => ({ id: "r", setup: setup(), phase: "brief", labels: [], createdAt: "", updatedAt: "", brief: brief({ rev: 3, questions: [q("q1"), q("q2", { answer: { option: 0, by: "you", at: "2026-12-15T09:10:00.000Z" } })] }), ...over });
+  assert.equal(briefFacts(run(), 0), "Revision 3 · 1 answer");
+  assert.equal(briefFacts(run(), 1), "Revision 3 · 1 answer · 1 image used");
+  const files = [{ name: "audit.md", file: "/tmp/audit.md", chars: 10, text: "0123456789", at: "" }];
+  assert.equal(briefFacts(run({ material: files }), 0), "Revision 3 · 1 answer · 1 file handed over");
+  assert.equal(briefFacts(run({ material: [...files, ...files.map((f) => ({ ...f, name: "b.md" }))] }), 2), "Revision 3 · 1 answer · 2 images used · 2 files handed over");
+  assert.equal(briefFacts({ brief: undefined }, 2), "", "a run with no brief has no facts to read");
 });

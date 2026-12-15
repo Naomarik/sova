@@ -260,7 +260,65 @@ export interface DesignSkillMissing {
   reason: string;
 }
 
+/** A written file a run carries (al_1): handed over by path, its text copied when it was attached, so the card, every
+    design's first message and the brief's record show one and the same text however the file on disk changes. */
+export interface DesignMaterial {
+  /** Its file's name ("audit.md"): one name holds one text, so attaching that name again replaces it. */
+  name: string;
+  /** The path it was read from, as given. */
+  file: string;
+  /** Its length in characters, as taken. */
+  chars: number;
+  /** The text as it stood when it was attached: never read from disk again. */
+  text: string;
+  /** When it was attached. */
+  at: string;
+}
+
+/** What one Lookbook may carry of written material. No character cap: the chat decides, and the estimate says its size. */
+export const DESIGN_MATERIAL = Object.freeze({
+  /** The most files one run carries. */
+  files: 3,
+  /** One file's most bytes, as read. */
+  bytes: 1_000_000,
+});
+
+/** The file types a run's material may be: Markdown or plain text, taken whole. */
+export const MATERIAL_TEXT_TYPES: ReadonlySet<string> = new Set([".md", ".markdown", ".txt"]);
+
 export type DesignRunPhase = "setup" | "researching" | "brief" | "generating" | "done" | "stopped";
+
+/** One thing the brief's What Was Handed Over lists: a name, its size, and how to open it as it was taken. */
+export interface DesignHandoverItem {
+  /** request: the user's words on the card; material: a written file; image/picture: a picture by its short name;
+      skill: a design skill; link: an address and how it is used; plan: the designs the Setup makes; prompt: the Full
+      Prompt; picture: a picture a designer was sent. */
+  kind: "request" | "material" | "image" | "skill" | "link" | "plan" | "prompt" | "picture";
+  /** Its name in the list: a file's name, an image's short name, a skill's name, the Full Prompt's title. */
+  name: string;
+  /** Its size in characters, when it is text: the request, a written file, the Full Prompt. */
+  size?: number;
+  /** A line under its name: how a link is used, that a skill was left out, that a picture went in words. */
+  note?: string;
+  /** The text as it was given, for the read-only viewer: the user's words, a file's text as taken, the Full Prompt. */
+  text?: string;
+}
+
+/** One side of the brief's What Was Handed Over: the Creative Director, or the designers. */
+export interface DesignHandoverSide {
+  side: "coordinator" | "designers";
+  items: DesignHandoverItem[];
+}
+
+/** What the page knows beside the run, so the list is built from what was sent rather than a subset of it. */
+export interface DesignHandoverFacts {
+  /** The chat's images this run may name, by the rule the messages use (`runOwnImage`; src/lib/design-brief.ts assetsOfRun
+      gives exactly these): the page hands over the catalogue's names, so an image added after the run was made is on the
+      Creative Director's side as it is in its first message. Absent: the run's own attached images. */
+  images?: readonly string[];
+  /** Each picture's size in its original bytes, by its short name (a screenshot's or an image's). Absent: no size. */
+  pictureBytes?: Readonly<Record<string, number>>;
+}
 
 /** One run: a Setup card and the batch started from it. */
 export interface DesignRun {
@@ -290,6 +348,10 @@ export interface DesignRun {
   images?: string[];
   /** Images taken off this run by name (they stay in the chat's Page Assets): never the run's own, whatever their age. */
   imagesLeftOut?: string[];
+  /** The written files this run carries, each with its text as taken when it was attached; changed by the main chat's
+      edit until Start on the brief (the designers get them as they stand then). Absent: none (or a run made before
+      material). */
+  material?: DesignMaterial[];
   /** Providers that couldn't run when the card's model list was built, and why: their models aren't on the card. */
   leftOut?: DesignLeftOut[];
   /** Picker sections the user hid (remembered for later cards): their rows stay in setup.models, unticked, undrawn. */
@@ -337,6 +399,8 @@ export interface DesignHistoryItem {
   pictures?: string[];
   /** start, message, new: the images the size limit sent as descriptions instead, by name. */
   picturesInWords?: string[];
+  /** start: the written files it launched with, each by name and size, its text as taken when it was attached (al_1). */
+  material?: { name: string; chars: number; text: string }[];
   /** The version this led to, once it landed (message, new, again). */
   version?: number;
   /** stop: the still kept of what it had written. */
@@ -513,6 +577,59 @@ export function designerSkills(run: Pick<DesignRun, "skills" | "brief">): Design
   const all = run.skills ?? [];
   const picked = run.brief?.skills;
   return picked ? all.filter((s) => picked.includes(s.name)) : all;
+}
+
+/** How a link is used, in the brief's words. */
+const handoverLinkNote = (use: DesignLinkUse | null): string =>
+  use === "images" ? "Use Its Images" : use === "feel" ? "Just Its Feel" : use === "content" ? "Not a Reference" : "not chosen yet";
+
+/**
+ * What each side of a Lookbook was handed, in two groups: the Creative Director (the user's request, the material, the
+ * images, the skills, the links and the plan) and the designers (the Full Prompt, the material, the skills with any left
+ * out named, and the pictures). Worked out from the run alone, the same fields the first messages are built from, so the
+ * list the brief shows can't drift from what was sent. Before Start the pictures are those Start would send
+ * (`brief.pictures`), after it those it sent.
+ */
+export function handoverLines(run: DesignRun, facts: DesignHandoverFacts = {}): DesignHandoverSide[] {
+  const material: DesignHandoverItem[] = (run.material ?? []).map((m) => ({ kind: "material", name: m.name, size: m.chars, text: m.text }));
+  const request: DesignHandoverItem[] = [{ kind: "request", name: "Your request", size: run.setup.brief.length, text: run.setup.brief }];
+  const images: DesignHandoverItem[] = (facts.images ?? run.images ?? []).map((name) => {
+    const bytes = facts.pictureBytes?.[name];
+    return { kind: "image", name, ...(bytes !== undefined ? { size: bytes } : {}) };
+  });
+  const skills: DesignHandoverItem[] = [
+    ...(run.skills ?? []).map((k): DesignHandoverItem => ({ kind: "skill", name: k.name, ...(k.description ? { note: k.description } : {}) })),
+    ...(run.skillsMissing ?? []).map((m): DesignHandoverItem => ({ kind: "skill", name: m.asked, note: "not found" })),
+  ];
+  const links: DesignHandoverItem[] = (run.setup.links ?? []).map((l) => ({ kind: "link", name: l.url, note: handoverLinkNote(l.use) }));
+  const plan = designPlan(run.setup);
+  const planItem: DesignHandoverItem[] = plan.items.length
+    ? [{ kind: "plan", name: `${plan.items.length} designs`, note: `${plan.styles} style${plan.styles === 1 ? "" : "s"}${plan.layouts ? ` × ${plan.layouts} layout${plan.layouts === 1 ? "" : "s"}` : ""} · ${plan.models} model${plan.models === 1 ? "" : "s"}` }]
+    : [];
+  // The designers' side: the same material, the skills they get with the ones left out named, and the pictures Start
+  // sends them (a picture the size limit moves to words says so).
+  const theirs = designerSkills(run);
+  const leftOut = (run.skills ?? []).filter((k) => !theirs.includes(k)).map((k): DesignHandoverItem => ({ kind: "skill", name: k.name, note: "Left out" }));
+  const prompt = run.brief?.prompt;
+  const designerSide: DesignHandoverItem[] = [
+    ...(prompt !== null && prompt !== undefined ? [{ kind: "prompt" as const, name: "The Full Prompt", size: prompt.length, text: prompt }] : []),
+    ...material.map((m) => ({ ...m })),
+    ...theirs.map((k): DesignHandoverItem => ({ kind: "skill", name: k.name, ...(k.description ? { note: k.description } : {}) })),
+    ...leftOut,
+  ];
+  const pictures = run.brief?.pictures;
+  const row = (name: string, inWords: boolean): DesignHandoverItem => {
+    const bytes = facts.pictureBytes?.[name];
+    return { kind: "picture", name, ...(bytes !== undefined ? { size: bytes } : {}), ...(inWords ? { note: "in words" } : {}) };
+  };
+  // `names` are the pictures attached and `words` those the message's size guard moved to descriptions: the two are
+  // never the same list, so each is listed on its own and an overflow picture still has its row.
+  for (const name of pictures?.names ?? []) designerSide.push(row(name, false));
+  for (const name of pictures?.words ?? []) designerSide.push(row(name, true));
+  return [
+    { side: "coordinator", items: [...request, ...material, ...images, ...skills, ...links, ...planItem] },
+    { side: "designers", items: designerSide },
+  ];
 }
 
 /** Why Start can't be pressed: code to branch on, label for the button. */

@@ -452,7 +452,9 @@ export interface WatchIO {
   mainSample(): MainSample | null;
   detail(): ProcDetail | null;
   write(rec: Record<string, unknown>): void;
-  toMain(msg: { k: "memory"; rungBytes: number } | { k: "summaries"; list: StallSummary[] }): void;
+  /** `rearmed`: memory came back down and stayed quiet, the ladder starts again at its first rung (the main thread
+      brings back a sampler the second rung stopped). */
+  toMain(msg: { k: "memory"; rungBytes: number } | { k: "rearmed" } | { k: "summaries"; list: StallSummary[] }): void;
 }
 
 /** What the main thread sends when a stall ends. */
@@ -776,6 +778,7 @@ export class StallWatch {
       this.io.toMain({ k: "memory", rungBytes });
     } else if (this.nextRung > first && held < first * REARM_BELOW && now - this.lastCrossMono >= REARM_AFTER_MS) {
       this.nextRung = first;
+      this.io.toMain({ k: "rearmed" });
     }
     // Over the first rung, the ramp itself, at the steps it actually moves.
     if (held >= first && now - this.lastPointMono >= MEM_POINT_EVERY_MS && Math.abs(held - this.lastPointBytes) >= this.lastPointBytes * MEM_POINT_STEP) {

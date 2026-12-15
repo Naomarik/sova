@@ -31,6 +31,7 @@ import {
   type BatonSentData,
   type BatonWrapupData,
 } from "../../shared/baton";
+import { isAbsolute } from "node:path";
 import type { StateFold, StateKind } from "../../shared/harness";
 import {
   GRANT_ENTRY,
@@ -74,6 +75,32 @@ function kind<T>(type: string, fold: StateFold, parse: (data: unknown) => T | nu
 }
 
 // ---- Sova's own -------------------------------------------------------------------------------------
+
+type SpecVersion = { root: string; draft?: string; id: string; title: string; revision: string; at: number; callId: string };
+export type SpecReview = SpecVersion & {
+  kind: "review"; outcome: "unchanged" | "updated" | "stale" | "disagreement"; reason: string; files: string[]; digest: string;
+};
+export type SpecHistoryEvent = SpecReview | (SpecVersion & (
+  | { kind: "intent"; reason: string }
+  | { kind: "change"; draft: string; change: "added" | "removed" | "rewritten" | "details" | "reverted" | "unknown"; before?: string; after?: string; pin?: string }
+));
+
+export const SPEC_HISTORY = kind<SpecHistoryEvent>("sova-spec-history", "branch-list", (d) => {
+  if (!isRecord(d) || !filled(d.root) || !isAbsolute(d.root) || !filled(d.callId) || !Number.isFinite(d.at) || !filled(d.revision) || typeof d.title !== "string"
+    || !filled(d.id) || !/^§[a-z][a-z-]*(?:\.[a-z][a-z-]*)?\/[a-z][a-z-]*$/.test(d.id)
+    || (d.draft !== undefined && (!filled(d.draft) || !/^[A-Za-z0-9_-][A-Za-z0-9._-]*$/.test(d.draft)))) return null;
+  if (d.kind === "change") {
+    if (!d.draft || !["added", "removed", "rewritten", "details", "reverted", "unknown"].includes(d.change)
+      || [d.before, d.after, d.pin].some((value) => value !== undefined && typeof value !== "string")) return null;
+  } else {
+    if (!filled(d.reason) || !d.reason.trim() || d.reason.length > 600) return null;
+    if (d.kind === "review") {
+      if (!["unchanged", "updated", "stale", "disagreement"].includes(d.outcome) || !filled(d.digest) || !/^[0-9a-f]{64}$/.test(d.digest)
+        || !Array.isArray(d.files) || !d.files.length || !d.files.every(filled)) return null;
+    } else if (d.kind !== "intent") return null;
+  }
+  return d as SpecHistoryEvent;
+});
 
 /** A rewind's marker (harness/pi/history-ops `rewindSession`): pi's leaf on reopen, and insights' rewinds. Any body
     reads (insights keeps a marker with neither id; it drops one with no entry id or time). */
@@ -352,7 +379,7 @@ export const MEMORY = kind<MemoryChoiceData>("sova-memory", "newest-on-branch", 
 /** Every registered kind, by type. */
 export const STATE_KINDS: ReadonlyMap<string, StateKind<unknown>> = new Map(
   [
-    REWIND, TOPIC_DELIVERED, SHELL_CLOSED, SHELL_RUN, FANOUT_MEMBER, PROFILE, CHAT_PROFILE, LOADOUT, MCP_LIST, MCP_NOTE, APPROVAL_PENDING, SESSION_SENT, MEMBER_SENT, OVERSEER, OVERSEER_SENT, OVERSEER_DIALOG_ANSWER,
+    SPEC_HISTORY, REWIND, TOPIC_DELIVERED, SHELL_CLOSED, SHELL_RUN, FANOUT_MEMBER, PROFILE, CHAT_PROFILE, LOADOUT, MCP_LIST, MCP_NOTE, APPROVAL_PENDING, SESSION_SENT, MEMBER_SENT, OVERSEER, OVERSEER_SENT, OVERSEER_DIALOG_ANSWER,
     GRANT, RULE, REVOKE, GRANT_USE, PROJECT_OVERSEER, PROJECT_ASSISTANT, LINK_MEMBER, ALIGN_LAUNCH,
     BATON, BATON_SENT, BATON_HANDOFF, BATON_OFFER, BATON_LEASE, BATON_DECISION, BATON_DONE, BATON_PROPOSAL, BATON_WRAPUP, TOUR_ATTACHMENT, TOUR_DETACHMENT, DESIGN_RUN, PLAYBOOK_RUN,
     MODE, SUBAGENT_PROFILE, FORK_CACHE, WORKER_SESSION, SANDBOX, WORKTREES, CLAUDE_LOGIN, ALIGN_DOC, MEMORY,

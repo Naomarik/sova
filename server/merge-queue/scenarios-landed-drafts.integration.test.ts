@@ -11,6 +11,8 @@ import type { SessionSummary } from "../../shared/protocol";
 import { draftProofVia, draftSettle, draftsLeft, draftWork } from "../spec-drafts-state";
 import { backfillLandedDrafts } from "./landed-drafts";
 import { writeOverride } from "./strategy";
+import { compareVersion } from "../spec-comparison";
+import { createLandingReader } from "../spec-landing";
 
 /**
  * A branch the queue landed with its spec drafts: the drafts stay in the branch folder, marked with the landing's
@@ -105,6 +107,8 @@ describe("drafts a queue landing made official", () => {
     const b = fx.branch("doc", { "src/app.txt": APP("line 3 changed") });
     fx.draft(b.checkout, "doc");
     assert.deepEqual(await draftsLeft(b.checkout, ancestor), ["doc"], "before the landing the draft isn't official");
+    const event = { ...compareVersion(b.checkout, "doc", "§b/doc")!, root: b.checkout, draft: "doc", id: "§b/doc", kind: "change" as const, at: Date.now(), callId: "edited" };
+    assert.ok(event.pin);
     const e = await h.add({ branch: b.branch });
     const landed = await h.waitEntry(e.id, settled);
     assert.equal(landed.state, "landed", `${landed.state}: ${landed.reason}`);
@@ -112,6 +116,11 @@ describe("drafts a queue landing made official", () => {
     assert.match(fx.fileAt(tip, ".sova/spec/claims/b/doc.md") ?? "", /The doc feature does its one thing/);
     const d = draftJson(b.checkout, "doc");
     assert.equal(d.landed?.commit, tip, "the receipt names the spec commit that landed");
+    const read = createLandingReader(STATE);
+    assert.equal(await read(fx.project, e.session!, event), "landed");
+    assert.equal(await read(fx.project, "other-session", event), "unknown");
+    assert.equal(await read(fx.project, e.session!, { ...event, pin: "changed" }), "unknown");
+    assert.equal(await read(fx.project, e.session!, { ...event, root: fx.project }), "unknown");
     assert.equal(d.landed?.target, fx.target);
     assert.ok(d.promotions.length > 0, "the spec tool's own promotion receipt is copied back");
     assert.deepEqual(await draftsLeft(b.checkout, ancestor), [], "a landed draft doesn't count as lost");

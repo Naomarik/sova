@@ -5,7 +5,7 @@
 import { closeSync, existsSync, lstatSync, openSync, readdirSync, readSync, realpathSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from "node:path";
-import type { DesignSkill, DesignSkillMissing } from "../../shared/design";
+import type { DesignMaterial, DesignSkill, DesignSkillMissing } from "../../shared/design";
 import { folderResources } from "../harness/pi/resources";
 import { piSkillsIn } from "../harness/pi/skill-sources";
 import { agentRoot } from "../state-root";
@@ -271,4 +271,13 @@ export function skillReadTokens(skills: readonly Pick<DesignSkill, "dir">[] | un
   }
   // Each read's text is sent again with every later step of the turn: twice what it read is the fair middle.
   return Math.min(SKILL_LIMITS.readTokens, Math.ceil((bytes * 2 * 2) / 4) + 1_000 * skills.length);
+}
+
+/** About how many tokens one design's first message carries of its run's material: the files whole, at about four
+    characters a token, each read again with the later steps of the turn, as a skill's read is. The material has no
+    character cap, so this is where its size shows in the estimate (al_1). */
+export function materialTokens(material: readonly Pick<DesignMaterial, "chars">[] | undefined): number {
+  const chars = (material ?? []).reduce((n, m) => n + Math.max(0, Math.floor(m.chars)), 0);
+  if (!chars) return 0;
+  return Math.ceil((chars * 2) / 4);
 }

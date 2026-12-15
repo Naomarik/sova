@@ -408,6 +408,9 @@ export class WorkerRegistry {
   }
 
   private async startNew(req: WorkerStart): Promise<WorkerRef> {
+    // A team member created with its role and no task (§app.teams/briefing): its record and session
+    // file exist, but nothing runs until its first instruction — a new chat's shape, not a worker's.
+    const waitsForBrief = req.task === null && req.waitingForBrief === true;
     // A helper of a chat with a home writes into that home, at any depth (§app.chat-homes/new-chats).
     const file = createWorkerSession(placedByParent(req.session, req.spec.parent.path), req.spec.cwd);
     const rec: WorkerRecord = {
@@ -426,7 +429,9 @@ export class WorkerRegistry {
     this.write(rec);
     const l = this.track(rec);
     try {
-      await this.open(l);
+      // Waiting for its brief: no process, so no model call and no memory. Its first instruction
+      // opens it (deliver → open), and a start that fails is reported then, in that instruction's answer.
+      if (!waitsForBrief) await this.open(l);
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
       this.end(l, "died", { detail });

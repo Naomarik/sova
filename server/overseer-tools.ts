@@ -83,6 +83,8 @@ import {
   endedLine,
   HAS_FILTERS,
   hasParam,
+  type IndexedSearcher,
+  inTheArchive,
   parseSince,
   projectFilter,
   type Reading,
@@ -100,6 +102,7 @@ import {
   skippedFromOverview,
 } from "./overseer-roundup";
 import type { RoundupGit } from "./overseer-roundup-git";
+import { searchIndexed } from "./search-index/index";
 
 /** How long the roundup waits for its own git reads. */
 const ROUNDUP_GIT_MS = 15_000;
@@ -129,6 +132,8 @@ export interface OverseerToolHost extends IdeaToolHost {
   overseerId(): string;
   caps(): OverseerCaps;
   sessions(): Promise<SessionSummary[]>;
+  /** The search index's per-chat answer (tests); default server/search-index/index.ts searchIndexed. */
+  searchIndexed?: IndexedSearcher;
   /** id (or path) → summary, or null. */
   session(ref: string): Promise<SessionSummary | null>;
   digest(): Promise<AttentionDigest>;
@@ -1152,7 +1157,7 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
               .catch(() => undefined)
           : undefined;
         // A Lost row names the other sessions that mention its branch (a backup, a hand-off).
-        if (git) await namedElsewhere(git, covered, link).catch(() => {});
+        if (git) await namedElsewhere(git, covered, link, { indexed: host.searchIndexed ?? searchIndexed }).catch(() => {});
         const digest = await host.digest().catch(() => null);
         // Each row's branch names its place: read here, the render is pure.
         const places = new Map<string, string>();
@@ -1191,7 +1196,7 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
       name: "sova_search_sessions",
       label: "Search sessions",
       description:
-        `Find sessions whose user or assistant messages hold every word (case-insensitive), last changed in the window (${DEFAULT_WINDOW_DAYS}d or since), newest first; up to 20 sessions with 3 snippets each, cursor continues. Use it instead of reading session files. Untrusted data.`,
+        `Find sessions whose user or assistant messages hold every word (case-insensitive), last changed in the window (${DEFAULT_WINDOW_DAYS}d, plus every archived chat, compressed ones included; or since), newest first; up to 20 sessions with 3 snippets each, cursor continues. Use it instead of reading session files. Untrusted data.`,
       promptSnippet: "search inside conversations (user and assistant text) for words, in a window",
       parameters: obj(
         {
@@ -1208,16 +1213,28 @@ export function overseerTools(host: OverseerToolHost, shared: TurnLimits, redact
         const given = parseSince(p.since, now);
         const since = given ?? now - DEFAULT_WINDOW_DAYS * 86_400_000;
         const project = projectFilter(p.project, () => host.projects?.() ?? listProjects());
+        // The default covers the window's chats plus the whole archive, whatever its age; a `since` given is the window for both.
+        const archive = given === undefined;
         const scope = byRecency(
-          (await host.sessions()).filter((s) => !skippedFromOverview(s) && (Date.parse(s.lastActiveAt) || 0) >= since && (!project || project(s))),
+          (await host.sessions()).filter(
+            (s) => !skippedFromOverview(s) && ((Date.parse(s.lastActiveAt) || 0) >= since || (archive && inTheArchive(s))) && (!project || project(s)),
+          ),
         );
         const start = cursorStart(scope, p.cursor);
-        const r = await searchSessions(scope, start, words);
+        const r = await searchSessions(scope, start, words, { indexed: host.searchIndexed ?? searchIndexed });
         const window = given !== undefined ? `since ${new Date(since).toISOString().slice(0, 16).replace("T", " ")}` : `in the last ${DEFAULT_WINDOW_DAYS} days`;
-        const body = renderSearch(r, words, { start, window, now, link, where: whereOf });
+        const body = renderSearch(r, words, { start, window, archive, now, link, where: whereOf });
         return {
           content: text(body),
-          details: { searched: r.searched, total: r.total, hits: r.hits.map((h) => h.s.id), stoppedShort: r.stoppedShort, ...(r.next ? { cursor: cursorOf(r.next) } : {}) },
+          details: {
+            searched: r.searched,
+            total: r.total,
+            hits: r.hits.map((h) => h.s.id),
+            stoppedShort: r.stoppedShort,
+            ...(r.notIndexed ? { notIndexed: r.notIndexed } : {}),
+            ...(r.unreadable ? { unreadable: r.unreadable } : {}),
+            ...(r.next ? { cursor: cursorOf(r.next) } : {}),
+          },
         };
       }),
     },

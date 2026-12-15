@@ -60,6 +60,31 @@
       "source": "pi-session:01a1735d-d92b-70d4-a656-e4521f0fd84f#d9c4dc3f"
     }
   },
+  "§app.projects/head-button": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/components/SessionProjectLink.tsx",
+      "src/components/SessionView.tsx",
+      "src/app.css",
+      "src/lib/projects-route.ts",
+      "src/lib/projects-route.test.ts",
+      "src/lib/head-project-link.test.ts",
+      "public/icons/compass.svg",
+      "src/components/ui.tsx"
+    ],
+    "requires": [
+      "§app.projects/folder-sessions",
+      "§app.organizations/project-page",
+      "§chat.transcript/anatomy"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T08:31Z",
+      "source": "pi-session:085e11a1-6fae-4dcd-8bae-8c8ab1432111#82ae710a"
+    }
+  },
   "§app.projects/home-cards": {
     "kind": "behavior",
     "authority": "accepted",
@@ -285,7 +310,7 @@
   "§app.projects/registration": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "server/projects/registry.ts",
       "server/projects/registry.test.ts",
@@ -304,8 +329,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T11:28Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+      "at": "2026-12-13T10:19Z",
+      "source": "pi-session:085e11a1-6fae-4dcd-8bae-8c8ab1432111#82ae710a"
     }
   },
   "§app.projects/seam": {
@@ -344,9 +369,12 @@
     ]
   },
   "§app/projects": {
-    "kind": "surface",
+    "agreed": {
+      "at": "2026-12-14T10:32Z",
+      "by": "naomarik",
+      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+    },
     "authority": "accepted",
-    "evidence": "verified",
     "code": [
       "shared/projects.ts",
       "server/projects/routes.ts",
@@ -358,15 +386,17 @@
       "src/components/OverviewProjects.tsx",
       "src/components/ProjectIcon.tsx"
     ],
+    "evidence": "verified",
+    "kind": "surface",
     "notOwned": [
       "§app.session-list/organizations",
       "§app/organizations",
       "§app/project-services"
     ],
-    "agreed": {
-      "by": "user",
-      "at": "2026-11-04T23:28Z",
-      "source": "pi-session:01a1a881-85c2-72d2-b9d3-5a1d4c60dbfe#b1ee7dfc"
-    }
+    "tests": [
+      "src/lib/projects-route.test.ts > a project on a peer: its Spec tab and a promise open on it carry its host, and parse back",
+      "src/lib/projects-route.test.ts > the Spec tab: after Backlog, every project's, and one promise open under it by its whole id",
+      "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings"
+    ]
   }
 }

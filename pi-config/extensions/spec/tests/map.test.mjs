@@ -25,12 +25,13 @@ test("map: every area with its lede's first sentence, label counts, crossing edg
   assert.equal(ed.requiresIn, 2, "§ot/uses and §ot/whole");
   const hubs = j.lines.filter((l) => l.type === "hub");
   assert.deepEqual(hubs[0], { type: "hub", path: "src/editor.ts", records: 2 });
-  assert.deepEqual(j.counts.gaps, { uninvestigated: 3, noCode: 5, noProse: 0, noInterfaceToken: 8 });
+  assert.deepEqual(j.counts.gaps, { uninvestigated: 3, noCode: 5, noProse: 0, noInterfaceToken: 8, unbackedChecks: 2 }, "the two promises labelled verified with no kept check are counted, never quietly given one");
   const text = cli(root, ["map"], { json: false }).r.stdout;
   assert.match(text, /^agreed-not-built: no record here carries agreed$/m);
   assert.match(text, /^ed \(1 area\(s\), 3 claim\(s\)\)$/m);
   assert.match(text, /^  §ed\/seed — Editor \(`EditorPane`\)  3 claim\(s\) · accepted 2 · migrated 1 · unreviewed 1 · verified 2 · requires\/embeds out 1 · in 2$/m);
-  assert.match(text, /^gaps: 3 behavior\(s\) with no requires key/m);
+  assert.match(text, /^gaps: 3 behavior\(s\) with no requires key.*· 2 promise\(s\) labelled verified with no kept check$/m);
+  assert.match(text, /^freshness: \d+ current · \d+ out of date · \d+ unknown$/m, "the reading is counted on the overview too");
 });
 
 test("map NAMESPACE and map §area: one namespace; one area's claims, crossing edges and the tokens it defines", () => {

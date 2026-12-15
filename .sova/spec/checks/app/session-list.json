@@ -1,0 +1,782 @@
+{
+  "§app.session-list/archive-compress": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:53:28.206Z",
+    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
+    "recordSha": "b6141e2415b634cf675fecfef53b55252348771fd2f53dc0d868d3b2460fc8db",
+    "wordsSha256": "3212b8ac03251c71f81da242f472b585741c1e05f84bb9b398265692ce067a9c",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "63e66e1482f0dcd35add6957855877504b7982693b33934ee58ebcff9f5e9774"
+      },
+      {
+        "path": "server/archive-compress/cleanup-compress.test.ts",
+        "state": "present",
+        "sha256": "cacac0e72b40dde2d43418b6d9cb92c28c1c50a4a2998adb5b3826f5a2db632f"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      },
+      {
+        "path": "shared/commands/sessions.ts",
+        "state": "present",
+        "sha256": "b03b82bf49468b9bdac647c51f560f0399bb373a726dd52dee5a709e20121964"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "ad84e3316f07492941e732d458b929a43c3f8b7dd3cfdb11429ab0641cf480af"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+      },
+      {
+        "path": "src/card-toolkit/commands.gen.ts",
+        "state": "present",
+        "sha256": "56020eed3559fb03a066fc49f41e4520abae099907a67527a98eafa827f88825"
+      },
+      {
+        "path": "src/components/ArchiveCleanup.tsx",
+        "state": "present",
+        "sha256": "b650aa4f210f1477905fff820e01ccfa8717378d75866eec2be62fb1cc7dbec3"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "c643e173b64c4d0396e09fc569d186746289a499edfb6096bd2b546016a45f74"
+      },
+      {
+        "path": "src/lib/archive.ts",
+        "state": "present",
+        "sha256": "cf2a1c68af09585093a28eb22f96b74ba2a884def61fc81dbdaab1106df3bf75"
+      }
+    ],
+    "note": "Clean Up compress wording and behaviour checked (cleanup-compress.test.ts); at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
+  },
+  "§app.session-list/archive-compression": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:53:28.206Z",
+    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
+    "recordSha": "fa588a63726dd65ce695c8dc38d1eb7f488e573ac16814675086d6f782295e74",
+    "wordsSha256": "f19af34b316ac84de6e109aa55d0261859a64921964ee876900bee94405e49d9",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "63e66e1482f0dcd35add6957855877504b7982693b33934ee58ebcff9f5e9774"
+      },
+      {
+        "path": "server/archive-compress/at-archive.test.ts",
+        "state": "present",
+        "sha256": "5fa082e8d026b43d65d017496e275e720b6fd70f8496ad070043c94d126b0788"
+      },
+      {
+        "path": "server/archive-compress/auto.test.ts",
+        "state": "present",
+        "sha256": "9daf92fc918e76bf60ff564e960d3538c6ec23d95314e0bbbacf57d6105c6cb2"
+      },
+      {
+        "path": "server/archive-compress/auto.ts",
+        "state": "present",
+        "sha256": "7a0f57c883d4c5378567a0876309bc50c404cbc4146953d941baccaebc1b87ce"
+      },
+      {
+        "path": "server/archive-compress/cleanup-compress.test.ts",
+        "state": "present",
+        "sha256": "cacac0e72b40dde2d43418b6d9cb92c28c1c50a4a2998adb5b3826f5a2db632f"
+      },
+      {
+        "path": "server/archive-compress/compress.test.ts",
+        "state": "present",
+        "sha256": "1530d70805a35b5623af15075eead868a634cd079251a9311ac5ff7a7da56ae3"
+      },
+      {
+        "path": "server/archive-compress/compress.ts",
+        "state": "present",
+        "sha256": "40038d6c3437a872fa5c041528f466a36d6483c08bcc320a963f7e351bbad708"
+      },
+      {
+        "path": "server/archive-compress/guard.ts",
+        "state": "present",
+        "sha256": "033848ab9b3f14fff5f014121bccabdb6a94c32491443ce3bd510a98bb22ba7f"
+      },
+      {
+        "path": "server/archive-compress/start.ts",
+        "state": "present",
+        "sha256": "18f6e498a774e6debc8099b603fb172fdac628e1dafcf1e136a5f05a87b505b9"
+      },
+      {
+        "path": "server/archive-compress/store.ts",
+        "state": "present",
+        "sha256": "c59865c77ef25798091cf2bf211c8a3e3f867c5e8d634b75daca5fe2434cd622"
+      },
+      {
+        "path": "server/archive-compress/tar.ts",
+        "state": "present",
+        "sha256": "128d5df0e4c29e3e7dd13fbe476af173469ca4027b5f5d6d4ecf9d3e6454c9f4"
+      },
+      {
+        "path": "server/archive-compress/unpack.ts",
+        "state": "present",
+        "sha256": "7b1265f8db268553e189a7ed63fbdc7c74374e8e8c8a08b4eab355753f997b5c"
+      },
+      {
+        "path": "server/chat-handle.ts",
+        "state": "present",
+        "sha256": "813eeff0f76d61b738aec741b12e99a4423c30db46fccaf1e38f29ff99c30be4"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "server/session-prompt.ts",
+        "state": "present",
+        "sha256": "7c7a8e60f91fcf7bec6d38ae2344e497c497ab151a194686738c26d2cd923bf7"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      },
+      {
+        "path": "server/write-guard.ts",
+        "state": "present",
+        "sha256": "521450c8be22f28ea13c4c198aeb2e95d22e28737ecdc3e5c2e4eb21c1e6cf47"
+      },
+      {
+        "path": "server/ws.ts",
+        "state": "present",
+        "sha256": "d0a13fbc8eba524b5aa459a337adf60ae95980cdd514c135438ef6ca4d7155be"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "ad84e3316f07492941e732d458b929a43c3f8b7dd3cfdb11429ab0641cf480af"
+      },
+      {
+        "path": "src/components/ArchiveCleanup.tsx",
+        "state": "present",
+        "sha256": "b650aa4f210f1477905fff820e01ccfa8717378d75866eec2be62fb1cc7dbec3"
+      },
+      {
+        "path": "src/components/ChatStorageSetting.tsx",
+        "state": "present",
+        "sha256": "3beddd7fd25602c8d98032dd403d319a863de356375812d334996569c4174765"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "b4dc0d78cbe608fed154b8eee2bcee75a0f775fef406ec6edb1aa5a23fd466b6"
+      },
+      {
+        "path": "src/components/GroupView.tsx",
+        "state": "present",
+        "sha256": "1b89155a933d032bff15eec7b7153ccd46604e7aa511d03fd9db0115532ec79a"
+      },
+      {
+        "path": "src/components/SessionDetails.tsx",
+        "state": "present",
+        "sha256": "181c80366bca0342746b05bbbd388fb4f0fefa445e35204409152d3a527ba8bf"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "9ca6382b97bd19bdd6bfdd450650c90ea54325090f3d9c2a09555e32fce24288"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "861251d0ca71e7b647c076de00ed9e30924561ff04db669a9866057e0247e230"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "c643e173b64c4d0396e09fc569d186746289a499edfb6096bd2b546016a45f74"
+      },
+      {
+        "path": "src/lib/drag-archive.ts",
+        "state": "present",
+        "sha256": "c4ef536f04dd8c2b8e98b466c501b8bcad01222b89156d4f2f47564f34188fa0"
+      },
+      {
+        "path": "src/lib/row-card.ts",
+        "state": "present",
+        "sha256": "ec76ee8bb85991f59094e9dbf5a14404e9889060541e8587fb052b25037684bd"
+      },
+      {
+        "path": "src/lib/session-actions.ts",
+        "state": "present",
+        "sha256": "b99487257af9fb7f8a58a09f63e0dc2684339a50960c180216d7da957f7357e1"
+      },
+      {
+        "path": "src/lib/session-context-menu.test.ts",
+        "state": "present",
+        "sha256": "5aa1458fdea8f67060c5f3b59543bd816cb72675cb6429a1c86b4c8602a895f0"
+      },
+      {
+        "path": "src/lib/session-context-menu.ts",
+        "state": "present",
+        "sha256": "453a804df796f6d86a7303fc44829ba81c04bbcd44b7b70970c39c42afff997e"
+      },
+      {
+        "path": "src/lib/session-row.snapshot.json",
+        "state": "present",
+        "sha256": "6ff7b7172759da38b80136f0246138d37e35a1ca089cad9bf16953bc30760c91"
+      },
+      {
+        "path": "src/lib/session-row.test.ts",
+        "state": "present",
+        "sha256": "c97e0fa446f6d302e874c2c35c935fc3770f7d543acd269145faf64597f1b593"
+      },
+      {
+        "path": "src/lib/summary-diff.ts",
+        "state": "present",
+        "sha256": "1a39b566222df7f17ec0ade0baad8e4ca992d0161da823beeef4c0cf18d00098"
+      }
+    ],
+    "note": "Compress at Archive for every archiver, close-then-compress, retry pass, home re-check before delete (at-archive.test.ts, auto.test.ts); at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
+  },
+  "§app.session-list/archive-index": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:53:28.206Z",
+    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
+    "recordSha": "51bb8530a7e84c85770638db2053aa07bb0ec2208c2b34bca411e1153313083c",
+    "wordsSha256": "42d75e6db6e1592e7b9bd98f1e2aebdd78ff1373267aeb092d2e3314c6208160",
+    "files": [
+      {
+        "path": "server/archive-compress/at-archive.test.ts",
+        "state": "present",
+        "sha256": "5fa082e8d026b43d65d017496e275e720b6fd70f8496ad070043c94d126b0788"
+      },
+      {
+        "path": "server/archive-compress/auto.test.ts",
+        "state": "present",
+        "sha256": "9daf92fc918e76bf60ff564e960d3538c6ec23d95314e0bbbacf57d6105c6cb2"
+      },
+      {
+        "path": "server/archive-compress/auto.ts",
+        "state": "present",
+        "sha256": "7a0f57c883d4c5378567a0876309bc50c404cbc4146953d941baccaebc1b87ce"
+      },
+      {
+        "path": "server/archive-compress/compress.ts",
+        "state": "present",
+        "sha256": "40038d6c3437a872fa5c041528f466a36d6483c08bcc320a963f7e351bbad708"
+      },
+      {
+        "path": "server/archive-compress/start.ts",
+        "state": "present",
+        "sha256": "18f6e498a774e6debc8099b603fb172fdac628e1dafcf1e136a5f05a87b505b9"
+      },
+      {
+        "path": "server/archive-compress/store.ts",
+        "state": "present",
+        "sha256": "c59865c77ef25798091cf2bf211c8a3e3f867c5e8d634b75daca5fe2434cd622"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "server/search-index/format.ts",
+        "state": "present",
+        "sha256": "81d63db31c30abec17d1b73173424378cb954f421ef1ff7a285394e80ada252d"
+      },
+      {
+        "path": "server/search-index/index.test.ts",
+        "state": "present",
+        "sha256": "50c1be02db5b1e47ab707c9902cc34508e6c157f49b633b14e04a6af9d9bdba9"
+      },
+      {
+        "path": "server/search-index/index.ts",
+        "state": "present",
+        "sha256": "feb5d9b57e8677019f921407516353f0fdf48c3e314c5e02427c2a0e824a24f3"
+      },
+      {
+        "path": "server/search-index/source.ts",
+        "state": "present",
+        "sha256": "8cd9807f7a74db93ffec00ee5e4aadf130b1a55182881131401480f8f56bb5db"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      }
+    ],
+    "note": "Word-lookup index per archived chat in state root, stale/damaged never answers, rebuilt by pass, relative paths survive folder move (index.test.ts, move-folder integration); at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
+  },
+  "§app.session-list/compressed-unarchive": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:53:28.206Z",
+    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
+    "recordSha": "2396a2bc457b749d929ad420261a10acb70cd65b13a4546cfe0265af3369940f",
+    "wordsSha256": "95dfc0753c9f97b45041ffa1ca5e1012fc35df82b09e2e1fac775f3d217d16f2",
+    "files": [
+      {
+        "path": "scripts/e2e/archived-scroll.mjs",
+        "state": "present",
+        "sha256": "1e25a879b6f404d67defa1ccf995e3b449ad9cce502ac3eec92365d530ed72ea"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "63e66e1482f0dcd35add6957855877504b7982693b33934ee58ebcff9f5e9774"
+      },
+      {
+        "path": "server/archive-compress/guard.ts",
+        "state": "present",
+        "sha256": "033848ab9b3f14fff5f014121bccabdb6a94c32491443ce3bd510a98bb22ba7f"
+      },
+      {
+        "path": "server/archive-compress/tar.ts",
+        "state": "present",
+        "sha256": "128d5df0e4c29e3e7dd13fbe476af173469ca4027b5f5d6d4ecf9d3e6454c9f4"
+      },
+      {
+        "path": "server/archive-compress/unpack.test.ts",
+        "state": "present",
+        "sha256": "a9b85b5cca4c3e7b502164cd4fcddc6806575a1b191f2659bf07b47913bd8a95"
+      },
+      {
+        "path": "server/archive-compress/unpack.ts",
+        "state": "present",
+        "sha256": "7b1265f8db268553e189a7ed63fbdc7c74374e8e8c8a08b4eab355753f997b5c"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      },
+      {
+        "path": "server/write-guard.ts",
+        "state": "present",
+        "sha256": "521450c8be22f28ea13c4c198aeb2e95d22e28737ecdc3e5c2e4eb21c1e6cf47"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "b4dc0d78cbe608fed154b8eee2bcee75a0f775fef406ec6edb1aa5a23fd466b6"
+      },
+      {
+        "path": "src/lib/session-context-menu.test.ts",
+        "state": "present",
+        "sha256": "5aa1458fdea8f67060c5f3b59543bd816cb72675cb6429a1c86b4c8602a895f0"
+      },
+      {
+        "path": "src/lib/session-context-menu.ts",
+        "state": "present",
+        "sha256": "453a804df796f6d86a7303fc44829ba81c04bbcd44b7b70970c39c42afff997e"
+      }
+    ],
+    "note": "Unarchive unpacks and removes index; single compression at a time (unpack.test.ts, at-archive.test.ts); at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
+  },
+  "§app.session-list/compressed-view-only": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:53:28.206Z",
+    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
+    "recordSha": "097303b7f772b4d462eae8485b6dd4f792a151cdf3a043b073bcf4b36dcb5ad8",
+    "wordsSha256": "cf061d0cff05ed3d34242022952cf6785a8506e8032bde1a4ba9f72893445288",
+    "files": [
+      {
+        "path": "scripts/e2e/archived-scroll.mjs",
+        "state": "present",
+        "sha256": "1e25a879b6f404d67defa1ccf995e3b449ad9cce502ac3eec92365d530ed72ea"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "63e66e1482f0dcd35add6957855877504b7982693b33934ee58ebcff9f5e9774"
+      },
+      {
+        "path": "server/archive-compress/at-archive.test.ts",
+        "state": "present",
+        "sha256": "5fa082e8d026b43d65d017496e275e720b6fd70f8496ad070043c94d126b0788"
+      },
+      {
+        "path": "server/archive-compress/guard.ts",
+        "state": "present",
+        "sha256": "033848ab9b3f14fff5f014121bccabdb6a94c32491443ce3bd510a98bb22ba7f"
+      },
+      {
+        "path": "server/archive-compress/read.test.ts",
+        "state": "present",
+        "sha256": "fdcf637ed082e8b337667d148f3047bf33a24264e2c62753bd7241833d0c5216"
+      },
+      {
+        "path": "server/archive-compress/read.ts",
+        "state": "present",
+        "sha256": "dafcbb607a16aca8199426eb7a3ff36f96838842ef1c8ce3c065ad5dfabd251d"
+      },
+      {
+        "path": "server/archive-compress/store.ts",
+        "state": "present",
+        "sha256": "c59865c77ef25798091cf2bf211c8a3e3f867c5e8d634b75daca5fe2434cd622"
+      },
+      {
+        "path": "server/archive-compress/view.test.ts",
+        "state": "present",
+        "sha256": "d621628fb19df4c29ff2dfb33d03eefd5a8a6d915e8737b1d78e930f52f34652"
+      },
+      {
+        "path": "server/archive-compress/view.ts",
+        "state": "present",
+        "sha256": "ed0735d2d94f0b3fb4c7e70347c7aa14a71c97c6f5bac4d42f4091f15ed5a407"
+      },
+      {
+        "path": "server/archive-compress/ws-refusal.integration.test.ts",
+        "state": "present",
+        "sha256": "de7f7777687e444c470b031f8c1de27f774e1afcba22eefe6c0971c5d0e8a0f0"
+      },
+      {
+        "path": "server/archived-sessions.ts",
+        "state": "present",
+        "sha256": "4e977836044c7aa88f23cb95426b89248d4b3589f9416978ec7b1257f712c494"
+      },
+      {
+        "path": "server/attachments.ts",
+        "state": "present",
+        "sha256": "874bff98bcc05be78b6a372cd70a94baeb5e2aed8429afe7ec491c20e909d1c0"
+      },
+      {
+        "path": "server/chat-handle.ts",
+        "state": "present",
+        "sha256": "813eeff0f76d61b738aec741b12e99a4423c30db46fccaf1e38f29ff99c30be4"
+      },
+      {
+        "path": "server/chat-homes/records.ts",
+        "state": "present",
+        "sha256": "5fa9a4ff84cbdae5ae52911fc89d16bff741d9f0652026d877d55e87e62d664f"
+      },
+      {
+        "path": "server/chat-homes/root.ts",
+        "state": "present",
+        "sha256": "fbbde35f8fd2ba1ee5b419c3161b2c170f10cb15c316f788fc4ddd2d2e6997ff"
+      },
+      {
+        "path": "server/drafts.ts",
+        "state": "present",
+        "sha256": "edc961a3a2d6b0f9324c37091767e4694245a64b1be8e70965cd5890c5b884f1"
+      },
+      {
+        "path": "server/overseer-read-archived.test.ts",
+        "state": "present",
+        "sha256": "8802d0937f3cc0ecec379a09a75634c38fc4616ffab9468d8c19d5ec74945b63"
+      },
+      {
+        "path": "server/overseer-search-index.test.ts",
+        "state": "present",
+        "sha256": "5d6ffd61277c404fc2f88260d5a2f591001f5e10888c18cf5cf8d632613673c6"
+      },
+      {
+        "path": "server/overseer-tools.test.ts",
+        "state": "present",
+        "sha256": "3575c4c58bd97bea9b7b29f862d943f9e756887a736b0b04e736e9950e39b908"
+      },
+      {
+        "path": "server/overseer-tools.ts",
+        "state": "present",
+        "sha256": "2b4da6f946eccdc7eb251f091ebd553fdf8f64ef3c490086af2f8876325c298a"
+      },
+      {
+        "path": "server/paths.ts",
+        "state": "present",
+        "sha256": "01614b97e3c27780c91cef4896380f938bd00dfb41fd86120fa88f9feab32db6"
+      },
+      {
+        "path": "server/search-index/source.ts",
+        "state": "present",
+        "sha256": "8cd9807f7a74db93ffec00ee5e4aadf130b1a55182881131401480f8f56bb5db"
+      },
+      {
+        "path": "server/session-guards.test.ts",
+        "state": "present",
+        "sha256": "2a4b7400b1fa09d6c4bc737302f7b7de91e3f56e773e9bab4e789b671682d698"
+      },
+      {
+        "path": "server/session-guards.ts",
+        "state": "present",
+        "sha256": "969879486e42f233ffe26f343ed8ea916e2add5054b3431112619191751b4fbf"
+      },
+      {
+        "path": "server/session-prompt.ts",
+        "state": "present",
+        "sha256": "7c7a8e60f91fcf7bec6d38ae2344e497c497ab151a194686738c26d2cd923bf7"
+      },
+      {
+        "path": "server/session-share-view.ts",
+        "state": "present",
+        "sha256": "b1076928357d4e41deb1e6b10b8d9caea598b653c06ef63dd09a33d33d284cd1"
+      },
+      {
+        "path": "server/session-shares-routes.ts",
+        "state": "present",
+        "sha256": "e69d17c1227ce17d43e63d951d61e30268d51b949b47d13fadc11b90ed3f7e43"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      },
+      {
+        "path": "server/share/session-live.ts",
+        "state": "present",
+        "sha256": "0fa0261cb47b6bcf1401813cbf0821fce5ca7e4ffb51f2c70a36054d7e91de3b"
+      },
+      {
+        "path": "server/transport/routes.ts",
+        "state": "present",
+        "sha256": "797b4f241069c0cd6e9f8dacdde8386399a0fbc5095446772efcdc375c6736c5"
+      },
+      {
+        "path": "server/transport/source.ts",
+        "state": "present",
+        "sha256": "4ab4b547b5bc7f4adb4e57140ce0bdfe9cdb668b7dd0ab57dc38e7fc7f3b5776"
+      },
+      {
+        "path": "server/ws.ts",
+        "state": "present",
+        "sha256": "d0a13fbc8eba524b5aa459a337adf60ae95980cdd514c135438ef6ca4d7155be"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "b4dc0d78cbe608fed154b8eee2bcee75a0f775fef406ec6edb1aa5a23fd466b6"
+      },
+      {
+        "path": "src/components/SessionDetails.tsx",
+        "state": "present",
+        "sha256": "181c80366bca0342746b05bbbd388fb4f0fefa445e35204409152d3a527ba8bf"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "9ca6382b97bd19bdd6bfdd450650c90ea54325090f3d9c2a09555e32fce24288"
+      },
+      {
+        "path": "src/lib/session-context-menu.ts",
+        "state": "present",
+        "sha256": "453a804df796f6d86a7303fc44829ba81c04bbcd44b7b70970c39c42afff997e"
+      }
+    ],
+    "note": "At 3378a5639: a compressed chat's draft save passes the guard and writes only the draft store (at-archive.test.ts new cases, text and image back after Unarchive); image upload and every other action still refused (view.test.ts); typecheck clean; 69 targeted tests pass; walkthrough archived-scroll 13/13 per worker"
+  },
+  "§app.session-list/list-builds": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T20:57:39.521Z",
+    "commit": "0287bcfe985f4c1eee8706e30c9a534e4dad03c1",
+    "recordSha": "d99506107c1c45b5a256b7b5f562ae93101eed36820cbcba6ae9c5f29489acd5",
+    "wordsSha256": "dca7bf4774dc80dca09c326379297ca23770282ea852aedabe90892a0eadd024",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "5cd36dd4fc5fb3bf35bfa9896f5058875cd83956b134373d3d39a35562ffd654"
+      },
+      {
+        "path": "server/session-feed.test.ts",
+        "state": "present",
+        "sha256": "1e636c71a2417947799f364e4745b7ed3f0c59680fed40ae443bd1f7f104a380"
+      },
+      {
+        "path": "server/session-feed.ts",
+        "state": "present",
+        "sha256": "9709a106d3d22bd77d08d361ea07246b596077e6a437437f392e492911b4c071"
+      },
+      {
+        "path": "server/session-summaries-saved.test.ts",
+        "state": "present",
+        "sha256": "184d9075cb13b0dd1d5efd731b8790174c235c7d7a41b92be5df1b6b2576d77b"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      },
+      {
+        "path": "server/sessions-list-route.test.ts",
+        "state": "present",
+        "sha256": "e71f0e91a60ea0acbdf2cfa59ed921883f16b7a2973fc6c6aa0b9c875bd4b363"
+      }
+    ],
+    "note": "Read snapshot/compare/readsTurn in session-feed.ts against the ordering rule: due comparison first, once per batch, failure caught, never waits for one not due. session-feed.test.ts covers each, shown red by mutation. Real servers, 3 readers: worst mark lag 11.0-12.0 s to 5.5-6.1 s at 60k, 16.7-17.2 s to 11.8-13.5 s at 120k; no read failed. Full suite at e0e47b041: unit 19,227 pass, integration (all groups, SOVA_TEST_SYSTEMD=1) 2,761 pass, 0 fail."
+  },
+  "§app.session-list/regions-top-and-archive": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:53:28.206Z",
+    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
+    "recordSha": "539b31bcc270504ac42126d5d8ea7350b7b8b968dd70ddc9fda56f81ac88400e",
+    "wordsSha256": "aac2e383031b69fba93b3af0a8ccfe0e47ba45a31bde990c3f9f86c742a5855a",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "63e66e1482f0dcd35add6957855877504b7982693b33934ee58ebcff9f5e9774"
+      },
+      {
+        "path": "server/archive-compress/at-archive.test.ts",
+        "state": "present",
+        "sha256": "5fa082e8d026b43d65d017496e275e720b6fd70f8496ad070043c94d126b0788"
+      },
+      {
+        "path": "server/archive-org-guard.test.ts",
+        "state": "present",
+        "sha256": "39876ffa29ca7c066fa4980d1aff47e9db02307c06f7182dc74d2bb8b1ea4c85"
+      },
+      {
+        "path": "server/archived-sessions.test.ts",
+        "state": "present",
+        "sha256": "144fa2a48226c3a0a9a486b1a2463dd3a3daf986ca9c5bbc7d5088a8d25febb2"
+      },
+      {
+        "path": "server/archived-sessions.ts",
+        "state": "present",
+        "sha256": "4e977836044c7aa88f23cb95426b89248d4b3589f9416978ec7b1257f712c494"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "server/scratch-delete.test.ts",
+        "state": "present",
+        "sha256": "158b835f38fee9eed839a15fbc8770320b9f1e1ef8091305e5a6a9622c30f35c"
+      },
+      {
+        "path": "server/session-scan.ts",
+        "state": "present",
+        "sha256": "18ed7c552ca8026595aba95879f9394641523ed733299c1716d9baa2a264c491"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      },
+      {
+        "path": "server/state-stores.test.ts",
+        "state": "present",
+        "sha256": "c0b9645b3df4e442ee798416901c9fe1842ad23ac5c6435f9c4a45521d7e122e"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "6d4212f3b99844290bf616e6b8d9f03f3f9fc362c8b4cd326ff8205bb40ab94b"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+      },
+      {
+        "path": "src/components/AgentsView.tsx",
+        "state": "present",
+        "sha256": "8fb3e7ddc278eb0be6df9b8b585c3bc703e5c04871bae53e82f8ac79d55cadac"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "b4dc0d78cbe608fed154b8eee2bcee75a0f775fef406ec6edb1aa5a23fd466b6"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "c0e2eaa3047a8b96c5695e7f61f1342a541824d76c70cf997efb20ff5291929e"
+      },
+      {
+        "path": "src/components/SessionDetails.tsx",
+        "state": "present",
+        "sha256": "181c80366bca0342746b05bbbd388fb4f0fefa445e35204409152d3a527ba8bf"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "861251d0ca71e7b647c076de00ed9e30924561ff04db669a9866057e0247e230"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "c643e173b64c4d0396e09fc569d186746289a499edfb6096bd2b546016a45f74"
+      },
+      {
+        "path": "src/lib/drag-archive.test.ts",
+        "state": "present",
+        "sha256": "e632825c80d1de851f797401e1dea105fbd2f1ea7f13108ce6e17abfdea94067"
+      },
+      {
+        "path": "src/lib/drag-archive.ts",
+        "state": "present",
+        "sha256": "c4ef536f04dd8c2b8e98b466c501b8bcad01222b89156d4f2f47564f34188fa0"
+      },
+      {
+        "path": "src/lib/optimistic-archive.test.ts",
+        "state": "present",
+        "sha256": "3cfbddeaf48db5a0f6589ad8231e9477f220a08b6faf8013c8d82e5915d8f712"
+      },
+      {
+        "path": "src/lib/optimistic-archive.ts",
+        "state": "present",
+        "sha256": "84267920b4e14e532a6a5858ae0d515c23545956300b65633e89b24e5613ac5f"
+      },
+      {
+        "path": "src/lib/project-region.test.ts",
+        "state": "present",
+        "sha256": "343cad3d4b5981c769275538bf5283feb2ff273fa7fc477ad43decced79e9f94"
+      },
+      {
+        "path": "src/lib/project-region.ts",
+        "state": "present",
+        "sha256": "042855ec4801306bfb60963832e7d75d72a10169b4b3cced23424d76ccb2233e"
+      },
+      {
+        "path": "src/lib/recent.ts",
+        "state": "present",
+        "sha256": "e505f72337862e827b13a3f76b5b3e12b6819be71a699d0682e4f463e7df5777"
+      },
+      {
+        "path": "src/lib/regions.test.ts",
+        "state": "present",
+        "sha256": "c882658db51bc185f4972e1276454c6450fe43a24fb5bca9b9e0a94a4fa4b236"
+      },
+      {
+        "path": "src/lib/regions.ts",
+        "state": "present",
+        "sha256": "660387844dfe63425e871b8c5c6ebc5c58ae6dbb6bdc8a95ad61d7d9d5b24a06"
+      },
+      {
+        "path": "src/lib/section-reveal.browser.test.ts",
+        "state": "present",
+        "sha256": "918fe7b804715b2c61fbab81764af0785d11aba8720a679a75e029b695faae16"
+      },
+      {
+        "path": "src/lib/section-reveal.test.ts",
+        "state": "present",
+        "sha256": "39e2dccc7ccdf815f447c8892139adbae84a1fcb34b8f4d14e0681354d0bae1e"
+      },
+      {
+        "path": "src/lib/section-reveal.ts",
+        "state": "present",
+        "sha256": "ced2b03bef009f7434604163bc713bd0d1b5c60de01e0b969c4221ce711a99bb"
+      },
+      {
+        "path": "src/lib/session-actions.ts",
+        "state": "present",
+        "sha256": "b99487257af9fb7f8a58a09f63e0dc2684339a50960c180216d7da957f7357e1"
+      },
+      {
+        "path": "src/lib/storage-keys.ts",
+        "state": "present",
+        "sha256": "842f27369c0a810f411330463e2e1b72639c2d7aba7822689707adb920ac6bcf"
+      }
+    ],
+    "note": "Archive busy state and not-compressed toast checked against code after merging master's sidebar changes; clash rewritten as one text; at a3dd23d3d (master merged): typecheck clean, pnpm test --changed 18,071 pass; draft check loads, no errors"
+  }
+}

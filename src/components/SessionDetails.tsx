@@ -16,7 +16,7 @@ import { DELETE_SCRATCH_LABEL, deleteFailedText, scratchDeleteBlock } from "../l
 import { withKey } from "../commands/keys";
 import { cwdLabel, remotePlaceOf } from "../lib/remote-session";
 import { addProject, ApiError, listProjects } from "../lib/api";
-import { projectAt } from "../lib/projects";
+import { sessionProjectOf } from "../lib/projects";
 import { projectHref } from "../lib/projects-route";
 import { addedLine } from "./AddProjectDialog";
 import { resumeCommand } from "../lib/session-command";
@@ -48,7 +48,7 @@ import { ChangesDialog } from "./ChangesViewer";
 import { RecipientChip, ShareSheet } from "./ShareSheet";
 import type { SessionShare } from "../../shared/session-share";
 import { hostOf } from "../lib/mesh";
-import { openedLine, SHARES_HREF, shareLine } from "../lib/session-shares";
+import { openedLine, SHARES_HREF, shareLine, sharingSectionLabel } from "../lib/session-shares";
 import { shareHref } from "../lib/share-slice";
 
 /** Long machine facts wrap instead of widening the sheet. */
@@ -213,7 +213,7 @@ export function SessionDetails(props: {
               {/* A folder on this host can become a project (§app.projects/registration); one that is a project's says so.
                   Not a scratch session's: its folder is Sova's own, deleted with it. */}
               <Show when={!remotePlaceOf(s()) && !hostOf(props.path) && !s().scratch}>
-                <ProjectFact cwd={s().cwd} />
+                <ProjectFact cwd={s().cwd} row={s()} />
               </Show>
               <Fact label="Created">
                 <span title={absoluteTime(s().createdAt, now())}>{relativeTime(s().createdAt, now())}</span>
@@ -304,14 +304,17 @@ export function SessionDetails(props: {
 }
 
 /**
- * The Sharing tab's body (§app.session-share/sheet): each share's title, its slice or mode line and
- * its recipients with presence and opens, Manage for each, and Share Session, which opens the share
- * page. The pane owns the read (`shares`, `error`), so its tab's badge and this list agree.
+ * The Session tab's last section: each share's title, its slice or mode
+ * line and its recipients with presence and opens, Manage for each, and Share Session, which opens
+ * the share page. The pane owns the read (`shares`, `error`, `viewing`), so the section's heading
+ * count and its list agree.
  */
 export function SharingSection(props: {
   session: SessionSummary;
   shares: SessionShare[] | null;
   error: string | null;
+  /** Recipients viewing now, over the session's live shares: the heading's count chip. */
+  viewing: number;
   now: number;
   /** The sheet changed a share: read the list again. */
   onChanged(): void;
@@ -322,11 +325,18 @@ export function SharingSection(props: {
   const newShare = () => shareHref(props.session.id, { host: host() });
 
   return (
-    <section class="stack-2" aria-labelledby="sharing-label">
+    <section class="stack-2" id="sharing-section" aria-labelledby="sharing-label" data-sharing-viewing={props.viewing}>
       <div class="spread">
-        <h3 class="text-eyebrow" id="sharing-label">
-          Sharing
-        </h3>
+        <div class="cluster">
+          <h3 class="text-eyebrow" id="sharing-label" aria-label={props.viewing > 0 ? sharingSectionLabel(props.viewing) : undefined}>
+            Sharing
+          </h3>
+          <Show when={props.viewing > 0}>
+            <span class="chip chip-count" id="sharing-viewing" aria-hidden="true">
+              {props.viewing} viewing now
+            </span>
+          </Show>
+        </div>
         <a class="button button-sm button-ghost" href={SHARES_HREF}>
           All Shares
         </a>
@@ -806,6 +816,7 @@ function ArchiveAction(props: { session: SessionSummary; archived: boolean; work
       title={blocked() ?? (props.archived ? "Unarchive Session" : "Archive Session")}
       aria-label={props.archived ? "Unarchive Session" : "Archive Session"}
       aria-disabled={blocked() || pending() ? "true" : undefined}
+      aria-busy={pending() ? "true" : undefined}
       onClick={click}
     >
       <Icon name={props.archived ? "undo" : "trash"} small />
@@ -845,11 +856,12 @@ function DeleteScratchAction(props: { session: SessionSummary; working: number }
 /** One label/value pair in the Identity list. `<dd>` carries its own reset: base.css has none. */
 /**
  * The session's project: the registered project its folder is in, linked, or Add as Project, which
- * registers the folder (its checkout root, said when it differs). A refusal is said in the server's words.
+ * registers the folder (its checkout root, said when it differs). A refusal is said in the server's words. The row's
+ * own project comes first: the server knows a worktree's or a coding session's, outside the project's root.
  */
-function ProjectFact(props: { cwd: string }) {
+function ProjectFact(props: { cwd: string; row: SessionSummary }) {
   const [projects, { refetch }] = createResource(() => listProjects().catch(() => null));
-  const project = () => projectAt(props.cwd, projects()?.projects ?? []);
+  const project = () => sessionProjectOf(props.row, props.cwd, projects()?.projects ?? []);
   const [adding, setAdding] = createSignal(false);
   const [err, setErr] = createSignal<string | null>(null);
   const add = async () => {
@@ -869,7 +881,7 @@ function ProjectFact(props: { cwd: string }) {
     }
   };
   return (
-    <Show when={projects()}>
+    <Show when={props.row.project || projects()}>
       <Fact label="Project">
         <Show
           when={project()}

@@ -55,6 +55,13 @@ if (mode === "memory") {
   process.exit(0);
 }
 
+// A host whose watchdog is a stand-in that plays the memory ladder (stall-recorder-ladder.integration.fixture.ts).
+if (mode === "ladder") {
+  startStallRecorder({ dir, ...quick, workerUrl: new URL("./stall-recorder-ladder.integration.fixture.ts", import.meta.url) });
+  await until(() => existsSync(join(dir, "ladder.json")));
+  process.exit(0);
+}
+
 // A host whose recorder fails: it must go on as if there were none.
 if (mode === "failing") {
   const workerUrl = process.env.FIXTURE_WORKER ? new URL(process.env.FIXTURE_WORKER, import.meta.url) : undefined;

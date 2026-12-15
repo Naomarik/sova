@@ -12,6 +12,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -57,7 +58,7 @@
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
        "mode": "@2a933c3c3baab15d"
       },
-      "toolsAdded": "@33ec086904536180"
+      "toolsAdded": "@7724033252d44234"
      },
      {
       "role": "user",
@@ -81,6 +82,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -98,7 +100,7 @@
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
       "mode": "@2a933c3c3baab15d"
      },
-     "toolsAdded": "@5e765d59883d217a"
+     "toolsAdded": "@38597eb96fd6c04b"
     }
    }
   ],
@@ -117,6 +119,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops",
    "vis_guide",
@@ -217,6 +220,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops",
    "vis_guide",
@@ -267,6 +271,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -394,6 +399,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -453,6 +459,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -538,6 +545,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops"
   ],
@@ -570,6 +578,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops",
    "align"
@@ -634,12 +643,12 @@
       "content": "",
       "sections": {
        "tools": "@0bcd720c63875ca0",
-       "mode": "@be69ea80fe15a1cc"
+       "mode": "@61a57fbde3b28a29"
       },
       "toolsAdded": [
        {
         "name": "align",
-        "description": "@04d6d37a78c31eba",
+        "description": "@aecb0be5febb468f",
         "parameters": {
          "type": "object",
          "required": [
@@ -656,7 +665,7 @@
             "required": [
              "op"
             ],
-            "properties": "@a462c86abb2307ae",
+            "properties": "@4aaab4dad76a9edd",
             "additionalProperties": false
            },
            "minItems": 1
@@ -681,7 +690,7 @@
       "content": [
        {
         "type": "text",
-        "text": "@4f5e33f77bb23c03"
+        "text": "@cb3ef5a66636c8a9"
        }
       ]
      }
@@ -698,6 +707,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops",
    "align"
@@ -710,12 +720,12 @@
      "content": "",
      "sections": {
       "tools": "@0bcd720c63875ca0",
-      "mode": "@be69ea80fe15a1cc"
+      "mode": "@61a57fbde3b28a29"
      },
      "toolsAdded": [
       {
        "name": "align",
-       "description": "@04d6d37a78c31eba",
+       "description": "@aecb0be5febb468f",
        "parameters": {
         "type": "object",
         "required": [
@@ -732,7 +742,7 @@
            "required": [
             "op"
            ],
-           "properties": "@0d56fa1697f9ebe6",
+           "properties": "@76c1b5fded48ca8c",
            "additionalProperties": false
           },
           "minItems": 1
@@ -747,7 +757,7 @@
    {
     "type": "custom_message",
     "customType": "mode-note",
-    "content": "@4f5e33f77bb23c03",
+    "content": "@cb3ef5a66636c8a9",
     "display": false,
     "details": {
      "v": 1,
@@ -782,6 +792,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops",
    "align"
@@ -869,6 +880,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops",
    "align"
@@ -900,6 +912,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops",
    "align"
@@ -980,6 +993,7 @@
    "search_web",
    "read_link",
    "spec",
+   "spec_review",
    "agent_ops",
    "team_ops",
    "align"

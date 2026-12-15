@@ -136,7 +136,7 @@ export function SharesPage(props: { now: number; titleRef?(el: HTMLHeadingElemen
       <Show when={loaded() && shares().length === 0 && orgLinks().length === 0 && tourLinks().length === 0 && previews().length === 0 && down().length === 0}>
         <div class="empty">
           <p class="empty-title">No public links are open.</p>
-          <p class="empty-body">Share a session from its Sharing tab: Session details, then Sharing.</p>
+          <p class="empty-body">Share a session from its Sharing section: Session details, then Sharing, at the bottom of the Session tab.</p>
         </div>
       </Show>
 

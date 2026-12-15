@@ -64,6 +64,22 @@
 }
 /* The run's design skills: one read-only line on Setup and the brief; the folders are in its tooltip. */
 .design-skills-line { margin: 0; color: var(--color-ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* In the brief the line also names the skills the designers were left out of, so it may take a second line rather
+   than cut a name off: it is inside the brief's dialog, where nothing sits under the pointer to be resized. */
+.design-skills-designers { white-space: normal; overflow: visible; text-overflow: clip; overflow-wrap: anywhere; }
+/* Setup's Material: one read-only row per written file, its name and the characters Sova took. The rows open the text
+   as it stood when it was attached; taking a file off is the chat's change, so no control for it is drawn here. */
+.design-setup-material { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.design-material-list { border: var(--stroke-thin) solid var(--color-border); border-radius: var(--r-md); }
+.design-material-row { min-height: var(--control-sm); padding: var(--space-2) var(--space-3); gap: var(--space-2); }
+.design-material-name { font-size: var(--fs-body); }
+/* A read-only look at something a run carries: the request editor's dialog, with nothing to set and nothing to save. */
+.design-read-title { font-size: var(--fs-heading-s); overflow: hidden; text-overflow: ellipsis; }
+.design-read-sub { margin: 2px 0 0; }
+.design-read-dialog .design-read-body { flex: 1 1 auto; min-height: 0; gap: var(--space-3); }
+.design-read-text { white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--fs-body); line-height: var(--lh-body); color: var(--color-ink); }
+.design-handover-picture { display: block; max-width: 100%; max-height: 40dvh; object-fit: contain; align-self: flex-start; border-radius: var(--r-sm); background: var(--color-sunken); }
+.design-handover-note { margin: 0; }
 .design-setup-label { margin: 0; font-size: var(--fs-caption); font-weight: var(--fw-semibold); color: var(--color-ink); }
 /* The direction picker: Style and Layout are closed rows like a provider's; open, a row shows its chips
    below itself. A chip keeps its size pressed or not (a plus becomes a check, the weight stays), so a tick
@@ -210,6 +226,8 @@
 .design-tile-note { position: absolute; left: 0; right: 0; bottom: 100%; z-index: 3; margin: 0; padding: var(--space-1) var(--space-3); border-top: 1px solid var(--color-border); background: var(--color-surface); }
 .design-tile-note:empty { display: none; }
 .design-tile-note { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+/* A wait on the provider is read whole, a narrow tile's and a lowered limit's included. */
+.design-tile-wait { -webkit-line-clamp: 6; }
 .design-tile-error { color: var(--status-error); }
 /* Three places, each one size in every state: the next step (Open, Start Again or Retry), Chat, and More. */
 .design-tile-actions { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) var(--control-sm); gap: var(--space-2); margin-top: var(--space-2); }

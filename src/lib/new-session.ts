@@ -46,6 +46,12 @@ export function newSessionCwd(
   return latest?.cwd || null;
 }
 
+/** What New Session may prefill from: only sessions of the host serving the page, which is where the dialog opens.
+    A session that lives on another host (`elsewhere`) has that host's folders, never this one's. */
+export function thisHostSessions<S extends { path: string }>(current: S | null | undefined, sessions: readonly S[], elsewhere: (path: string) => boolean): { current: S | null; sessions: S[] } {
+  return { current: current && !elsewhere(current.path) ? current : null, sessions: sessions.filter((s) => !elsewhere(s.path)) };
+}
+
 /** The recent local folders a list shows: the remote placeholders out, the hidden ones out while
     Show hidden folders is off, in the order given (newest first), at most MAX_RECENT. */
 export function recentFolders(cwds: readonly string[], showHidden: boolean): string[] {
@@ -181,19 +187,71 @@ export function folderStart(choices: readonly ProjectChoice[], cwd: string, host
 /** The line under the Folder field while it holds a project's folder. */
 export const folderProjectHint = (name: string): string => `This folder is in ${name}: the session starts as one of its coding sessions.`;
 
-/** Where New Session starts pi: a project's root, a folder here, or a folder on a target. */
-export type NewSessionWhere = "project" | "local" | "remote";
-/** The tabs, in this order (the dialog still opens on This Computer, or Remote for a remote prefill). */
-export const NEW_SESSION_TABS: readonly { id: NewSessionWhere; label: string; icon: "branch" | "folder" | "terminal" }[] = [
+/** Where New Session starts pi: a project's root, a folder here, a folder on a target, or an extension's
+    own tab (`ext:<id>`, §app.new-session-dialog/extension-tab). */
+export type NewSessionWhere = "project" | "local" | "remote" | `ext:${string}`;
+/** One of the strip's tabs. `ext` marks an extension's, whose icon is any of Sova's icons. */
+export interface NewSessionTab {
+  id: NewSessionWhere;
+  label: string;
+  icon: string;
+  ext?: true;
+}
+/** Sova's own tabs, in this order (the dialog still opens on This Computer, or Remote for a remote prefill). */
+export const NEW_SESSION_TABS: readonly (NewSessionTab & { icon: "branch" | "folder" | "terminal" })[] = [
   { id: "project", label: "Project", icon: "branch" },
   { id: "local", label: "This Computer", icon: "folder" },
   { id: "remote", label: "Remote", icon: "terminal" },
 ];
-/** The tabs offered for a Host (null: the one serving the page). Projects are this host's: another has no Project tab. */
-export const tabsForHost = (host: string | null) => (host === null ? NEW_SESSION_TABS : NEW_SESSION_TABS.filter((t) => t.id !== "project"));
-/** The tab shown after choosing a Host: Project moves to This Computer when it isn't offered there. */
-export const whereForHost = (where: NewSessionWhere, host: string | null): NewSessionWhere =>
-  tabsForHost(host).some((t) => t.id === where) ? where : "local";
+type ExtTabLike = { id: `ext:${string}`; label: string; icon: string };
+/** Each extension tab's strip entry, made once per tab object: the strip's entries keep their identity whatever the Host,
+    so a list keyed by them never re-creates a tab's button (and drops its focus) when the Host changes. */
+const extEntries = new WeakMap<ExtTabLike, NewSessionTab>();
+const extEntry = (t: ExtTabLike): NewSessionTab => {
+  let e = extEntries.get(t);
+  if (!e) extEntries.set(t, (e = { id: t.id, label: t.label, icon: t.icon, ext: true }));
+  return e;
+};
+/** The tabs offered for a Host (null: the one serving the page): Sova's own, then each extension's, which
+    stand whatever the Host. Projects are this host's: another has no Project tab. The same tab is the same object
+    in every call. */
+export const tabsForHost = (host: string | null, extTabs: readonly ExtTabLike[] = []): readonly NewSessionTab[] => [
+  ...(host === null ? NEW_SESSION_TABS : NEW_SESSION_TABS.filter((t) => t.id !== "project")),
+  ...extTabs.map(extEntry),
+];
+/** The tab shown after choosing a Host: Project moves to This Computer when it isn't offered there; an
+    extension's tab stays. */
+export const whereForHost = (where: NewSessionWhere, host: string | null, extTabs: readonly ExtTabLike[] = []): NewSessionWhere =>
+  tabsForHost(host, extTabs).some((t) => t.id === where) ? where : "local";
+/**
+ * The Host after choosing a tab (§app.new-session-dialog/extension-tab). An extension's tab that names a host takes the
+ * Host and remembers the one it replaced (`hold.before`, kept across further extension tabs); a built-in tab gives it
+ * back. A Host the person picks by hand (`hostByHand`) forgets it: nothing is given back over their choice. `holds`
+ * (default: it names a host) marks a tab that holds the Host at `host`, null included: one naming this computer's own
+ * id holds it at this computer, like any other named host.
+ */
+export type HostHold = { before: string | null } | null;
+export function hostForTab(cur: { host: string | null; hold: HostHold }, tab: { ext: boolean; host: string | null; holds?: boolean }): { host: string | null; hold: HostHold } {
+  if (tab.ext && (tab.holds ?? tab.host !== null)) return { host: tab.host, hold: cur.hold ?? { before: cur.host } };
+  if (tab.ext) return cur;
+  return cur.hold ? { host: cur.hold.before, hold: null } : cur;
+}
+export const hostByHand = (host: string | null): { host: string | null; hold: HostHold } => ({ host, hold: null });
+
+/** Each Host's own folder and target in the dialog: one Host's choice never shows on another, and coming back to a Host
+    finds what was chosen there. */
+export function hostChoices<C>(empty: () => C) {
+  const kept = new Map<string, C>();
+  const key = (h: string | null) => h ?? "";
+  return {
+    /** Keep `from`'s choice and give back `to`'s (empty when it has none yet). */
+    swap(from: string | null, choice: C, to: string | null): C {
+      kept.set(key(from), choice);
+      return kept.get(key(to)) ?? empty();
+    },
+  };
+}
+
 /** What the Project tab posts: no title, model, thinking, mode or prompt; the conversation names its worktree later. */
 export const PROJECT_TAB_START = { worktree: "later" } as const;
 

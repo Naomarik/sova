@@ -125,7 +125,7 @@ function startRecord(s: Start): unknown {
 }
 
 /** Build the worker a captured start describes, in this process, and record its first run. */
-async function runWorker(s: Start): Promise<unknown> {
+async function runWorker(s: Start, drive?: (worker: Recorded) => Promise<void>): Promise<unknown> {
   const dir = s.session.new?.dir;
   assert.ok(dir, "a new worker session");
   mkdirSync(dir, { recursive: true });
@@ -140,7 +140,8 @@ async function runWorker(s: Start): Promise<unknown> {
   try {
     const r = await Recorded.open(path, { worker: true });
     try {
-      await r.prompt(s.task ?? "go");
+      if (drive) await drive(r);
+      else await r.prompt(s.task ?? "go");
       const first = r.model.calls[0]!.context as { messages: unknown[] };
       assertOnce(first.messages, "worker");
     } finally {
@@ -158,7 +159,7 @@ async function runWorker(s: Start): Promise<unknown> {
  * A parent chat in `w` with `patch` switched on, whose model spawns one worker with `args`; the record is the
  * parent's steps, the start Sova's worker host was handed, and (when `run`) the worker's own first run.
  */
-async function workerCase(w: Where, patch: Record<string, unknown>, args: Record<string, unknown>, run = true, before?: () => Promise<void>, entries: unknown[] = []): Promise<unknown> {
+export async function workerCase(w: Where, patch: Record<string, unknown>, args: Record<string, unknown>, run: boolean | ((worker: Recorded) => Promise<void>) = true, before?: () => Promise<void>, entries: unknown[] = []): Promise<unknown> {
   await before?.();
   const from = starts.length;
   const parent = await chatCase(
@@ -177,7 +178,7 @@ async function workerCase(w: Where, patch: Record<string, unknown>, args: Record
   // The spec block reaches the worker once: in its appended prompt, never also in its own sections.
   const block = (start.spec.appendSystemPrompt ?? "").match(/^# Minor mode: spec$/gm)?.length ?? 0;
   assert.ok(block <= 1, "the worker's appended prompt carries the spec block at most once");
-  return { parent, start: startRecord(start), worker: run ? await runWorker(start) : null };
+  return { parent, start: startRecord(start), worker: run ? await runWorker(start, typeof run === "function" ? run : undefined) : null };
 }
 
 /** A worker in a tracked worktree is confined to it by the sandbox extension: the tree cases load it too. */

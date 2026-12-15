@@ -22,7 +22,11 @@ test("where PATH: every claim whose code lists the file, ranked by the rare inte
   const text = cli(root, ["where", "src/shared.ts"], { json: false }).r.stdout;
   assert.match(text, /^src\/shared.ts: 2 claim\(s\) list this file in their code$/m);
   assert.match(text, /^    shares: `draftId`$/m);
-  assert.match(text, /^  §ot\/coder — Coder  note · unlabelled · no interface token$/m);
+  // The label spot carries its kept check (none here: unchecked) and its freshness (a fixture with no history: unknown);
+  // a claim sharing no token keeps its place after the ranked ones.
+  assert.match(text, /^  §ot\/coder — Coder  note · unlabelled · unchecked · unknown · no interface token$/m);
+  assert.equal(shared.lines[1].marks.check, "unchecked");
+  assert.equal(shared.lines[1].marks.freshness, "unknown");
 });
 
 test("where shows the top 10 and names the rest; --all lists every claim, paged, none dropped", () => {

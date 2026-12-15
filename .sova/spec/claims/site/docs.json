@@ -147,6 +147,8 @@
       "§app.chat-homes/chats-folder",
       "§app.chat-homes/change-log",
       "§app.session-list/archive-compression",
+      "§app.session-list/compressed-view-only",
+      "§app.session-list/compressed-unarchive",
       "§app.access/your-click",
       "§site.docs/frame"
     ],
@@ -155,7 +157,12 @@
     "code": [
       "site/src/content/docs/chats-folder.md",
       "site/src/data/docs.ts"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T16:30Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
+    }
   },
   "§site.docs/chrome": {
     "kind": "behavior",
@@ -273,7 +280,7 @@
   "§site.docs/design": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "site/src/content/docs/modes/vis/lookbook.md"
     ],
@@ -282,8 +289,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:25Z",
-      "source": "pi-session:5862ccef-f32d-4e48-b74a-f05fe6bdcddc#23942f18"
+      "at": "2026-12-15T09:48Z",
+      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
     }
   },
   "§site.docs/drawing-kinds": {
@@ -851,6 +858,22 @@
       "source": "pi-session:c87ee21a-51ee-41ce-afd9-0fea2fb2ad3d#7cbfcb5b"
     }
   },
+  "§site.docs/scratch-sessions": {
+    "kind": "behavior",
+    "requires": [
+      "§app.session-list/scratch",
+      "§app.session-list/regions-top-and-archive",
+      "§chat.mode-menu/save-for-new-chats",
+      "§app.transport/start",
+      "§site.docs/frame"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "site/src/content/docs/scratch-sessions.md",
+      "site/src/data/docs.ts"
+    ]
+  },
   "§site.docs/scripting": {
     "kind": "behavior",
     "requires": [
@@ -889,7 +912,8 @@
       "§design.copy-deck/settings-modes-delegate",
       "§tools.spec/unread-landed",
       "§tools.spec/worker-landed",
-      "§tools.spec/agreed-promotion"
+      "§tools.spec/agreed-promotion",
+      "§app.subagents-pane/spec-tab"
     ],
     "authority": "accepted",
     "evidence": "reviewed",
@@ -898,8 +922,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "at": "2026-12-15T19:31Z",
+      "source": "pi-session:373f0797-d4cd-410e-a794-a45848ff2852#9f252755"
     }
   },
   "§site.docs/subagent-profiles": {

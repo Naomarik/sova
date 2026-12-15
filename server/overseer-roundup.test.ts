@@ -488,6 +488,120 @@ describe("sova_search_sessions (§app.overseer/session-search)", () => {
   test("words are required", async () => {
     await assert.rejects(run(hostOf([]), "sova_search_sessions", { words: "  " }), /give one or more words/);
   });
+
+  test("the raw-line prefilter never drops a message the full check matches: a message matches exactly when its lowercased text holds every word", async () => {
+    // Texts whose lowercase differs from what /word/i finds on the raw line: İ lowercases to i + U+0307, the Kelvin
+    // sign to k, final sigma, ß, an escaped quote and backslash.
+    const texts = ["Flying to \u0130stanbul", "the core sat at 300\u212A", "ΟΔΟΣ and ß", 'she said "hi" C:\\path', "plain ascii INK"];
+    const path = file("prefilter", texts.map((t) => userMsg(t)));
+    const words = ["i\u0307stanbul", "istanbul", "300k", "k", "i", "οδος", "σ", "ß", "ss", '"hi"', "c:\\path", "ink", "\u0130", "\u212a"];
+    for (const w of words) {
+      const want = texts.filter((t) => t.toLowerCase().includes(w)).length;
+      const got = (await ru.searchFile(path, [w], Number.MAX_SAFE_INTEGER))!.matches;
+      assert.equal(got, want, `${JSON.stringify(w)}: ${got} matches, ${want} texts hold it`);
+    }
+  });
+
+  // A stand-in index: what each chat's index answers, and which chats were asked.
+  const indexOf = (answers: Record<string, import("./overseer-roundup").IndexedSearch>) => {
+    const asked: string[] = [];
+    const searchIndexed: import("./overseer-roundup").IndexedSearcher = async (s) => {
+      asked.push(s.id);
+      return answers[s.id] ?? { state: "absent" };
+    };
+    return { asked, searchIndexed };
+  };
+
+  test("the default scope is the window's chats plus every archived chat whatever its age, newest first; a terminal-only Archive chat only inside the window; a since given is the window for both", async () => {
+    const word = [userMsg("loquat")];
+    const recent = sess("recentOpen", word);
+    const oldOpen = sess("oldOpen", word, { lastActiveAt: iso(NOW - 40 * DAY) });
+    const oldArch = sess("oldArch", word, { archived: true, lastActiveAt: iso(NOW - 400 * DAY) });
+    const midArch = sess("midArch", word, { archived: true, lastActiveAt: iso(NOW - 30 * DAY) });
+    // In the Archive only because a terminal started it: not archived, so only the window reaches it, read from its file.
+    const oldTerminal = sess("oldTerminal", word, { origin: "external", lastActiveAt: iso(NOW - 100 * DAY) });
+    const recentTerminal = sess("recentTerminal", word, { origin: "external", lastActiveAt: iso(NOW - 2 * DAY) });
+    const idx = indexOf({});
+    const host = hostOf([oldArch, oldOpen, recent, oldTerminal, recentTerminal, midArch], { searchIndexed: idx.searchIndexed });
+    const { text, details } = await run(host, "sova_search_sessions", { words: "loquat" });
+    assert.deepEqual(details.hits, ["recentOpen", "recentTerminal", "midArch", "oldArch"], "newest first; an old open or terminal-only chat is left out");
+    assert.match(text, /of 4 last changed in the last 14 days, plus every archived chat\)/);
+    assert.deepEqual(idx.asked, ["midArch", "oldArch"], "only archived chats ask the index");
+    assert.match(text, /midArch\).* · Archived · 1 matching message/);
+    assert.match(text, /recentTerminal\).* · active 2d ago · 1 matching message/, "a terminal chat's hit reads as before: no label");
+    assert.doesNotMatch(text, /recentOpen\).* · Archived/);
+    const narrow = await run(host, "sova_search_sessions", { words: "loquat", since: "35d" });
+    assert.deepEqual(narrow.details.hits, ["recentOpen", "recentTerminal", "midArch"]);
+    assert.doesNotMatch(narrow.text, /every archived chat/);
+  });
+
+  test("an archived chat's hit comes from its index, labelled; a stale or missing index reads the file; a compressed chat with none is counted as not searched, never as searched", async () => {
+    const fromIndex = sess("viaIndex", [userMsg("not the word here")], { archived: true, lastActiveAt: iso(NOW - 60 * DAY) });
+    const packed = sess("packed", [], { archived: true, compressed: true, lastActiveAt: iso(NOW - 61 * DAY) });
+    const stale = sess("stale", [userMsg("a medlar in the file")], { archived: true, lastActiveAt: iso(NOW - 62 * DAY) });
+    const noIndex = sess("plainNoIndex", [userMsg("medlar again")], { archived: true, lastActiveAt: iso(NOW - 63 * DAY) });
+    const unindexed = sess("packedNoIndex", [userMsg("medlar inside, but compressed")], { archived: true, compressed: true, lastActiveAt: iso(NOW - 64 * DAY) });
+    const at = NOW - 5 * DAY;
+    const idx = indexOf({
+      viaIndex: { state: "hit", matches: 2, snippets: [{ who: "assistant", at, text: "medlar from the index" }] },
+      packed: { state: "hit", matches: 1, snippets: [{ who: "user", at, text: "medlar in a compressed chat" }] },
+      stale: { state: "stale" },
+    });
+    const { text, details } = await run(hostOf([fromIndex, packed, stale, noIndex, unindexed], { searchIndexed: idx.searchIndexed }), "sova_search_sessions", { words: "medlar" });
+    assert.deepEqual(details.hits, ["viaIndex", "packed", "stale", "plainNoIndex"], "the index's answer stands for the file (viaIndex's file has no match)");
+    assert.equal(details.searched, 4);
+    assert.equal(details.notIndexed, 1);
+    assert.match(text, /viaIndex.* · Archived · 2 matching messages\n {2}ASSISTANT \(5d ago\): medlar from the index/);
+    assert.match(text, /packed.* · Compressed · 1 matching message\n {2}USER \(5d ago\): medlar in a compressed chat/);
+    assert.match(text, /Searched 4 sessions \(1–5 of 5 /);
+    assert.match(text, /<<end of untrusted content>>\nNot searched: 1 compressed chat in that range, each either not indexed yet \(Sova is still indexing archived chats; search again later\) or with a compressed copy that couldn't be read \(Sova's server log names each such chat\)\./);
+    assert.doesNotMatch(text, /packedNoIndex/);
+  });
+
+  test("without an index answer a compressed chat is never counted as searched (it was, reading nothing, before)", async () => {
+    const packed = sess("packedOnly", [userMsg("tamarillo")], { archived: true, compressed: true });
+    const r = await ru.searchSessions([packed], 0, ["tamarillo"]);
+    assert.deepEqual({ searched: r.searched, notIndexed: r.notIndexed, hits: r.hits.length }, { searched: 0, notIndexed: 1, hits: 0 });
+  });
+
+  test("one chat's failure never fails the search: a compressed chat whose read throws is not indexed, a plain one's index that throws reads its file, a file that fails mid-read is left out and counted", async () => {
+    const word = [userMsg("sapodilla")];
+    const before = sess("okBefore", word, { archived: true, lastActiveAt: iso(NOW - 30 * DAY) });
+    const damaged = sess("damagedPacked", [], { archived: true, compressed: true, lastActiveAt: iso(NOW - 31 * DAY) });
+    const plainThrows = sess("plainIndexThrows", word, { archived: true, lastActiveAt: iso(NOW - 32 * DAY) });
+    // A path that opens but fails to read (a folder: EISDIR on read).
+    const folder = join(dir, "not-a-file");
+    mkdirSync(folder, { recursive: true });
+    const unreadable = summary("unreadableFile", { path: folder, lastActiveAt: iso(NOW - 33 * DAY) });
+    const after = sess("okAfter", word, { archived: true, lastActiveAt: iso(NOW - 34 * DAY) });
+    const throwing: import("./overseer-roundup").IndexedSearcher = async (s) => {
+      if (s.id === "damagedPacked" || s.id === "plainIndexThrows") throw new Error("unexpected end of file");
+      return { state: "absent" };
+    };
+    const warn = console.warn;
+    const logged: string[] = [];
+    console.warn = (...a: unknown[]) => void logged.push(a.join(" "));
+    try {
+      const r = await ru.searchSessions([before, damaged, plainThrows, unreadable, after], 0, ["sapodilla"], { indexed: throwing });
+      assert.deepEqual(r.hits.map((h) => h.s.id), ["okBefore", "plainIndexThrows", "okAfter"]);
+      assert.deepEqual({ searched: r.searched, notIndexed: r.notIndexed, unreadable: r.unreadable, next: r.next }, { searched: 3, notIndexed: 1, unreadable: 1, next: null });
+      const text = ru.renderSearch(r, ["sapodilla"], { start: 0, window: "in the last 14 days", archive: true, now: NOW, link: (s) => s.id, where: () => "~" });
+      assert.match(text, /Searched 3 sessions \(1–5 of 5 /);
+      assert.match(text, /Not searched: 1 chat in that range couldn't be read \(Sova's server log names it\)\./);
+    } finally {
+      console.warn = warn;
+    }
+    assert.equal(logged.filter((l) => /\[overseer\] search: (damagedPacked|plainIndexThrows|unreadableFile) skipped/.test(l)).length, 3, logged.join("\n"));
+  });
+
+  test("the index's timeout stops the call short as a file read's does", async () => {
+    const a = sess("tA", [userMsg("feijoa")], { archived: true, lastActiveAt: iso(NOW - 30 * DAY) });
+    const b = sess("tB", [userMsg("feijoa")], { archived: true, lastActiveAt: iso(NOW - 31 * DAY) });
+    const r = await ru.searchSessions([a, b], 0, ["feijoa"], { indexed: indexOf({ tA: { state: "timeout" } }).searchIndexed });
+    assert.equal(r.stoppedShort, true);
+    assert.equal(r.searched, 0);
+    assert.equal(r.next?.id, "tA");
+  });
 });
 
 describe("helpers", () => {

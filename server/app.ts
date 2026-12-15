@@ -38,6 +38,7 @@ import { registerTranscriptCardRoutes } from "./transcript-cards-routes";
 import { registerPairRoutes } from "./topic-pairs";
 import { setFileCopyGuards } from "./project-files-tool";
 import { registerProjectRoutes } from "./projects/routes";
+import { registerSessionSpecRoutes } from "./session-spec-routes";
 import { registerProjectServiceRoutes } from "./project-services/routes";
 import { readOnlyRequest } from "./read-only-requests";
 import { registerMergeCardRoutes } from "./merge-queue/routes";
@@ -105,7 +106,7 @@ import { getGitSummary } from "./git-summary";
 import { configureCleanup, worktreesSummary } from "./worktree-cleanup";
 import { compressedGuard } from "./archive-compress/guard";
 import { isReadable, readableOrError } from "./archive-compress/read";
-import { COMPRESSED_REFUSAL, compressedAt } from "./archive-compress/store";
+import { COMPRESSED_REFUSAL, compressedAt, compressedRowAt, compressedRowOfId, compressionOf } from "./archive-compress/store";
 import { unpackChat, UnpackError } from "./archive-compress/unpack";
 import { realRetireDeps, removeFinished, restoreRetired } from "./worktree-retire";
 import { retirementViewOf } from "./worktree-retire-view";
@@ -127,7 +128,7 @@ import { configureSession } from "./sessions-configure";
 import { applyProfile, registerProfileRoutes } from "./session-profile-routes";
 import { registerProfileSwitchRoutes } from "./profile-switch";
 import { makeChatDefault, registerProfileEditorRoutes } from "./profile-editor-routes";
-import { startOnDefault } from "./default-start";
+import { startOnDefault, startScratchModes } from "./default-start";
 import { setupChatRoute } from "./share/setup-chat";
 import { resolveChoice, singletonHolder, snapshotKey } from "./session-profile";
 import type { ProfilePick } from "./profile-sources";
@@ -477,26 +478,43 @@ export function buildApp(deps: AppDeps) {
     // No profile named: the chat starts on this computer's default (§chat.profiles/default), as far as
     // the starter may give it (an Overseer start never gets powers the profile isn't marked for).
     // Helpers named alone stay the chat's pick over the default's.
+    // A scratch session starts in normal with align and spec off, after its default or profile and before any first
+    // message, at every way out (§app.session-list/scratch); a failure is said in the answer and never fails the start.
+    const scratchModes = async (): Promise<{ modesNotSet?: string }> => {
+      if (!scratch) return {};
+      const r = await startScratchModes(made.path);
+      if (r.ok) return {};
+      console.warn(`[scratch] ${made.path}: ${r.error}`);
+      return { modesNotSet: r.error };
+    };
     if (!start && useDefault && !linkMember) {
       const r = await startOnDefault(made.path, cwd, useDefault === "overseer", subagentProfile);
       if (!r.ok) console.warn(`[profiles] ${made.path}: ${r.error}`);
+      const modes = await scratchModes();
       const summary = (await getSessionSummary(made.path)) ?? made;
-      return c.json(r.ok ? summary : { ...summary, defaultNotApplied: r.error }, 201);
+      return c.json({ ...summary, ...(r.ok ? {} : { defaultNotApplied: r.error }), ...modes }, 201);
     }
-    if (!start || !pick) return c.json(made, 201);
+    if (!start || !pick) {
+      const modes = await scratchModes();
+      return c.json(scratch ? { ...((await getSessionSummary(made.path)) ?? made), ...modes } : made, 201);
+    }
     // The model and effort it starts on, instead of the new-chat default (the merge queue's reviewer and thread),
     // as the first open; set again after the profile when the open didn't take them.
     if (start.opening) setOpeningChoice(made.path, start.opening);
     const applied = await applyProfile(made.path, pick, start.by ?? "start");
-    if (!applied.ok) return c.json({ error: `Created the session, but its profile was not set: ${applied.error}`, session: made }, applied.status);
+    if (!applied.ok) {
+      await scratchModes();
+      return c.json({ error: `Created the session, but its profile was not set: ${applied.error}`, session: made }, applied.status);
+    }
     // One that can't be used (turned off, not signed in) leaves it on the new-chat default, and the answer says why.
     const opened = start.opening ? await openingTaken(made.path, start.opening) : null;
+    const modes = await scratchModes();
     if (start.prompt?.trim()) {
       const sent = await promptSession(made.path, start.prompt, { member: memberOfSend(c) });
       if (!sent.ok) return c.json({ error: `Created the session with its profile, but its first message was refused: ${sent.error}`, session: made }, sent.status);
     }
     const summary = (await getSessionSummary(made.path)) ?? made;
-    return c.json(opened && !opened.ok ? { ...summary, modelNotSet: opened.error } : summary, 201);
+    return c.json({ ...summary, ...(opened && !opened.ok ? { modelNotSet: opened.error } : {}), ...modes }, 201);
   }
 
   /** The chat runs on `want` (a model the open skipped is set now); an unusable one is said, never guessed around. */
@@ -682,6 +700,8 @@ export function buildApp(deps: AppDeps) {
   registerUsageRoutes(app);
   registerChatUsageRoutes(app);
   registerProjectRoutes(app);
+  // One session's own Spec use, read in place for its Spec tab.
+  registerSessionSpecRoutes(app);
   // Project services: the verbs over a project's .sova/project.json (server/project-services/; §app/project-services).
   registerProjectServiceRoutes(app);
   // A chat's merge queue cards (server/merge-queue/cards.ts).
@@ -810,6 +830,9 @@ export function buildApp(deps: AppDeps) {
     if (typeof body.archived !== "boolean") return c.json({ error: "archived must be true or false" }, 400);
     const path = resolveSessionPath(typeof body.path === "string" ? body.path : null);
     if (!path) return c.json({ error: "Invalid or missing path (must be a .jsonl under the pi sessions dir)" }, 400);
+    // A compress of it running now (the Archive click's, the background pass's) is waited for: an Unarchive meanwhile
+    // finds it compressed and unpacks it, never removes the mark from under it (§app.session-list/archive-compression).
+    await compressionOf(idOf(path));
     // Unarchive of a compressed chat unpacks it first, checked, into a normal archived chat (§app.session-list/archive-compression).
     const packed = compressedAt(path);
     if (packed) {
@@ -1046,7 +1069,10 @@ export function buildApp(deps: AppDeps) {
     if (typeof body.text !== "string") return c.json({ error: "text must be a string" }, 400);
     const path = resolveSessionPath(typeof body.path === "string" ? body.path : null);
     if (!path) return c.json({ error: "Invalid or missing path (must be a .jsonl under the pi sessions dir)" }, 400);
-    if (!existsSync(path)) return c.json({ error: "Session file not found" }, 404);
+    // A compressed chat's draft saves as an archived one's (§app.session-list/compressed-view-only): by its kept row, into
+    // the draft store only. The composer's last save as it closes comes after the Archive that compressed it.
+    const packed = !existsSync(path) && compressedRowAt(path) !== undefined;
+    if (!existsSync(path) && !packed) return c.json({ error: "Session file not found" }, 404);
     if (body.text.length > MAX_DRAFT_CHARS) return c.json({ error: "Draft too long" }, 400);
     if (body.attachments !== undefined && !Array.isArray(body.attachments)) return c.json({ error: "attachments must be an array" }, 400);
     if (body.mode !== undefined && !isDraftMode(body.mode)) return c.json({ error: 'mode must be "shell" or "private"' }, 400);
@@ -1056,7 +1082,8 @@ export function buildApp(deps: AppDeps) {
     const keep = body.mode !== undefined && notPage(c) === null;
     const text = body.mode !== undefined && !keep ? `${markerOf(body.mode)}${body.text}` : body.text;
     // Invalid entries are dropped by the store rather than failing the whole write.
-    setDraft(idOf(path), text, body.attachments, keep ? body.mode : undefined);
+    // A compressed home's images are in its compressed file: the draft keeps them as stored, unchecked till Unarchive.
+    setDraft(idOf(path), text, body.attachments, keep ? body.mode : undefined, { packed });
     return c.json({ ok: true });
   });
 
@@ -1377,22 +1404,26 @@ export function buildApp(deps: AppDeps) {
   // The playbooks catalog with each schedule's state, and the schedules' routes (server/schedule-routes.ts).
   registerScheduleRoutes(app);
 
-  // Sova's own settings (server/web-settings.ts): Settings → Alignment's review switch and
-  // Experimental's switches. GET reads the
-  // stored values, PUT replaces the known ones it carries and ignores the rest.
+  // Sova's own settings (server/web-settings.ts): Settings → Alignment's review switch and Experimental's switches,
+  // and the Team briefing switch and mode, whose value lives in the subagents extension's own file at the agent dir
+  // root (pi-config/extensions/subagents/briefing.ts) and is read here for the screen. GET reads the stored values,
+  // PUT replaces the known ones it carries and ignores the rest.
   app.get("/api/settings", (c) => c.json(readWebSettings()));
   app.put("/api/settings", async (c) => {
     let body: unknown;
     try {
       body = await c.req.json();
     } catch {
-      return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... } }" }, 400);
+      return c.json({ error: "Expected JSON body { experimental?: { ... }, alignment?: { ... }, storage?: { ... }, teamBriefing?: { ... } }" }, 400);
     }
     const wasAntigravity = readWebSettings().experimental.antigravity;
     const result = writeWebSettings(body);
-    if ("error" in result) return c.json({ error: result.error }, 400);
     // Antigravity (Google) turned on asks agy at once (and lists its models); turned off drops them from every list.
-    if (result.experimental.antigravity !== wasAntigravity) void antigravitySwitched(result.experimental.antigravity);
+    // Read from the file: a save that failed part way (`partial`) may still have written it.
+    const antigravity = readWebSettings().experimental.antigravity;
+    if (antigravity !== wasAntigravity) void antigravitySwitched(antigravity);
+    // `partial`: the rest of the save was written and the plan hand-off's own file refused its key.
+    if ("error" in result) return c.json({ error: result.error, ...(result.partial ? { partial: true } : {}) }, 400);
     return c.json(result);
   });
 
@@ -2255,8 +2286,11 @@ export function buildApp(deps: AppDeps) {
   // sova://s/<id> link resolves through when the list doesn't have it.
   async function summaryById(c: Context, id: string) {
     if (!/^[\w-]{1,100}$/.test(id)) return c.json({ error: "Invalid or missing ?id= (a session id)" }, 400);
-    const path = await pathOfId(id);
-    const summary = path ? await getSessionSummary(path) : null;
+    // A compressed chat answers the row it kept, as the list shows it (archived, started in Sova, Compressed): its
+    // home's own records went with its home (§app.session-list/archive-compression).
+    const kept = compressedRowOfId(id);
+    const path = kept ? null : await pathOfId(id);
+    const summary = kept ?? (path ? await getSessionSummary(path) : null);
     if (!summary) return c.json({ error: "No session with that id" }, 404);
     const pairs = parseLabelPairs(c.req.query("labels"));
     return c.json(pairs ? rowWithLabels(summary, pairs) : summary, 200, { "Cache-Control": "no-store" });

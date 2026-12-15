@@ -125,8 +125,8 @@ export const sliceLine = (s: Pick<SessionShare, "span">): string => (s.span ? ra
 /** The pane's viewing-now count: recipients whose page is visible now, over the session's live
     shares (a background tab doesn't count). */
 export const viewingNow = (shares: readonly SessionShare[]): number => shares.filter(shareLive).reduce((n, s) => n + viewingCount(s), 0);
-/** The Sharing tab's accessible name, the badge's count said in words. */
-export const sharingTabLabel = (viewing: number): string => (viewing > 0 ? `Sharing, ${viewing} viewing now` : "Sharing");
+/** The Sharing section's accessible name, its count said in words. */
+export const sharingSectionLabel = (viewing: number): string => (viewing > 0 ? `Sharing, ${viewing} viewing now` : "Sharing");
 
 // ---- the reviewed snapshot ----
 

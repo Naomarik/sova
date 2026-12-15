@@ -48,6 +48,19 @@ export function briefStatus(run: Pick<DesignRun, "brief" | "setup" | "imagesBusy
   return { text: "Waiting on you", live: false };
 }
 
+/** The brief's line under its name, with the run's file count when it carries any material. */
+export function briefFacts(run: Pick<DesignRun, "brief" | "material">, imagesUsed: number): string {
+  const b = run.brief;
+  if (!b) return "";
+  const answered = b.questions.filter((q) => q.answer).length;
+  const parts = [`Revision ${b.rev}`];
+  if (answered) parts.push(`${answered} answer${answered === 1 ? "" : "s"}`);
+  if (imagesUsed) parts.push(`${imagesUsed} image${imagesUsed === 1 ? "" : "s"} used`);
+  const files = run.material?.length ?? 0;
+  if (files) parts.push(`${files} file${files === 1 ? "" : "s"} handed over`);
+  return parts.join(" · ");
+}
+
 /** Setup's link rows: every address in what the person wrote, with the use already chosen for it. */
 export function setupLinks(setup: Pick<DesignSetup, "brief" | "links">): DesignLink[] {
   return designLinksIn(setup.brief).map((url) => setup.links?.find((l) => l.url === url) ?? { url, use: null });

@@ -294,6 +294,20 @@ extensions' opt-in live tests that spend model calls. A guard test
 and on a list entry that is stale (it matches no file, or only files a runner reaches in full),
 has no reason or command, or names a single test its file lacks.
 
+A test a promise names is run by a routine run of the runner, in the tier its cases belong to
+(§tools.spec/named-tests, §app.server-runtime/test-tiers): a case that launches a child process is
+in the integration suite, never the unit one, and the run prints the test's original file and
+title. A suite whose cases launch a child process stays out of the runner's patterns and gets an
+import-only `*.integration.test.ts` entry in the everyday integration set — the entry imports that
+suite and nothing else — so the suite runs on the runner's throwaway home and under the same
+tier guard as the rest of the tier, and the unit tier still never runs a case that launches a
+child process.
+Naming the suite, its entry or both runs the entry once, and a plan names the entry, never the
+suite. The report lists both paths in `ranFiles`; `failingFiles`, `failures[].file`,
+`passedByFile`, `failedByFile` and `reused` name the original suite; a reused or skipped case is no
+fresh observation. An extension's line, a merge check's set or a by-hand command may run the file
+as well; none of them is where its named result comes from.
+
 **Extension suites start on a throwaway home.** Each command of an extension's Tests line sets up
 a throwaway home before its tests run (`node --test` imports the claude-code extension's
 `tests/hermetic-env.mjs`; `bun test` runs through its `tests/with-home.mjs`, which puts the home

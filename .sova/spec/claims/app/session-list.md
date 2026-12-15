@@ -1156,8 +1156,9 @@ group tiles, the session pane's `Move into group`, the Overseer and the server
 (`POST /api/session-groups/assign`, 400) all refuse it with "Organization sessions stay with their
 project." — on the disabled control, as its reason, before the press (the Overseer says the
 server's reason in its reply). **Scratch sessions are never grouped** either
-(§app.session-list/scratch): the same controls are disabled with "Scratch sessions stay in
-Scratch.", and the server refuses the assignment with that sentence (409). An assignment made before this rule is kept on the server and not
+(§app.session-list/scratch): the row menu's Move to Group… and the session pane's `Move into
+group` are disabled with "Scratch sessions stay in Scratch.", dragging one offers no group at all
+(only Delete, §app.session-list/drop-overlay), and the server refuses the assignment with that sentence (409). An assignment made before this rule is kept on the server and not
 drawn; a group left holding only such sessions shows as empty. A group opened as a workspace
 (§workspace.groups/data) lists exactly the sessions its sidebar group draws, by the same rule
 (`groupMembersOf`).
@@ -1431,7 +1432,7 @@ order, `role="link"` and `aria-disabled`, so its reason is read before any press
 
 Dragging a session row doesn't aim at a target in the list. It opens a **drop overlay**: one
 compact panel that holds every place the row can go, a target per group, `+ New group`, and
-Archive. In the list a group or the Archive region is usually off screen or scrolled away; the
+Archive (a scratch row's one place is Delete, below). In the list a group or the Archive region is usually off screen or scrolled away; the
 overlay puts every target in view at once, each the size of a session row, as a list the eye
 can read without travelling across the window. It grows with the number of groups toward
 filling the window, and only then do its rows get shorter. A copy of the dragged row floats over
@@ -1532,13 +1533,13 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   touch when there is no room above. It is 340px wide at most (300px with a finger) and always
   stays inside the window. Under it one line says where a drop now would put the row:
   "Move to “{name}”" (a grouped row) / "Add to “{name}”" · "Remove from “{name}”" · "Into a new
-  group" · "Archive" · "Cancel", with an arrow, or with a close mark "Already in “{name}”"
-  (its own group), "Can't drop here" (a refused group or New group), "Can't archive", and "Let
-  go to cancel" over nothing. The card has `pointer-events: none`, and hit-testing reads the
+  group" · "Archive" · "Delete" (a scratch row) · "Cancel", with an arrow, or with a close mark
+  "Already in “{name}”" (its own group), "Can't drop here" (a refused group or New group), "Can't
+  archive", "Can't delete", and "Let go to cancel" over nothing. The card has `pointer-events: none`, and hit-testing reads the
   tiles' own rectangles at the pointer, so the card never stands between the pointer and a tile.
   The tile hit is the one under the pointer, never the one under the card's centre.
 - **The target under the pointer** takes the accent tint, an accent border and a 1.5px accent outline; Archive
-  takes the error tint and an error outline, and `Cancel` the sunken look. Its words never change
+  and Delete take the error tint and an error outline, and `Cancel` the sunken look. Its words never change
   and it doesn't move or resize by a pixel: what a drop does is the floating card's line. Hue is
   never the only sign of it: the outline and that line say it too.
 - **The row's current group** is marked `Current` and inert: a drop there does nothing.
@@ -1555,9 +1556,17 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   "Already archived.", and an external row the Archive already lists says "Already in the
   Archive." A drop on a disabled tile does nothing but say its reason, as a toast and through
   the polite region.
-- **A scratch row** (§app.session-list/scratch) has no Archive tile at all: a scratch session is
-  never archived, and the hint reads "Drop it on a group. Let go anywhere else to cancel." Its group tiles are disabled and the head's note says "Scratch sessions stay in
-  Scratch." once, as for an organization session.
+- **A scratch row** (§app.session-list/scratch) has one target, **Delete**, in place of the
+  groups and `+ New group`: the list holds that one row and nothing else, and the bar holds `Cancel`
+  alone, since a scratch session is never archived and never grouped. Delete is drawn as Archive
+  is (outlined in the error colour with an error-coloured icon, never filled), with the trash icon,
+  "Delete" and, on its second line, "It goes at once. There is no undo." The bar's `Cancel` takes
+  its whole width. The head reads "Delete “{title}”" in place of "Move “{title}”", the hint "Drop it
+  on Delete. Let go anywhere else to cancel.", and the head has no note. Where Delete can't run now,
+  it is disabled and its second line says why, wrapped and read whole, in Delete's words: "The agent
+  is working. Stop it first." while its agent is mid-reply or a helper of it works, "It is open in
+  a terminal. Close it there first." while a terminal holds it. A drop on it then says "Couldn't
+  delete “{title}”. {reason}" as a toast and through the polite region, and deletes nothing.
 - **Dropping.** On a group, the row goes into it (`setSessionGroup`) with the group toasts: "Added
   to “{name}”." · "Moved to “{name}”." · "Removed from “{name}”.". On Archive, the row is archived:
   the row moves immediately while `POST /api/sessions/archive` is pending, then
@@ -1565,7 +1574,15 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   stale polls cannot undo the local change. Undo also moves immediately and rolls back on failure; its toast is
   "Moved back to Folders." ("Moved back to {project}." when it goes back to a project of this computer, §app.session-list/regions-top-and-archive). An organization session goes to its project's Done list instead
   (§app.session-list/organizations), and an empty husk is deleted without an Undo
-  (§app.session-list/regions-top-and-archive). On `+ New group`, the overlay closes and the New
+  (§app.session-list/regions-top-and-archive). On Delete (a scratch row), the overlay closes and
+  the session is deleted at once, with no confirm, exactly as its Delete button deletes it
+  (`POST /api/sessions/delete`)
+  (§app.session-list/scratch): "Deleted “{title}”." only once the server's answer names its id,
+  otherwise "Couldn't delete “{title}”." with the server's reason (a refusal while it works
+  included), and the home page (`#/`) if that session was open. The row leaves the list at the
+  server's `chat.removed` event. A delete is a drop only here: no other row has a Delete target,
+  and on a scratch row every other place, Cancel included, cancels.
+  On `+ New group`, the overlay closes and the New
   group dialog opens (below). On `Cancel`, on empty space, or on Escape, a `pointercancel` or the
   window losing focus, the overlay closes and nothing happens. The drop's `click` never reaches
   the row: nothing opens underneath.
@@ -1583,8 +1600,8 @@ is the same gesture with a mouse and a thumb: one Pointer Events path. The pure 
   card still follows the pointer, since that is position rather than animation.
 
 **Accessibility.** Opening it announces "Moving “{title}”. Drop it on a group, Archive, New
-group, or Cancel." through the polite region (for a scratch row, which has no Archive tile:
-"Moving “{title}”. Drop it on a group, New group, or Cancel."). Escape cancels. Every tile carries its words, and
+group, or Cancel." through the polite region (for a scratch row, whose one target is Delete:
+"Moving “{title}”. Drop it on Delete or Cancel."). Escape cancels. Every tile carries its words, and
 disabled tiles carry `aria-disabled` and their reason. The overlay is a pointer gesture: a
 keyboard files a session with the session pane's `Move into group`, which does the same change.
 
@@ -2082,12 +2099,15 @@ the top region doesn't keep every one of them forever.
   immediately too. Pending changes and their settled result survive older list polls. A failed
   request restores the previous archive state without discarding other updated row metadata.
   A response with `deleted: true` removes the optimistic row entirely. The id
-  goes into `~/.pi/agent/sova/archived-sessions.json`; the session file is never written, except
+  goes into `~/.pi/agent/sova/archived-sessions.json`, then the chat is indexed for search and
+  compressed before the answer (§app.session-list/archive-compression), the button busy meanwhile;
+  nothing else in the session is written, except
   that an empty husk outside any organization's workspace is deleted instead
   (§app.session-list/archive-org-guard): the server's answer says so (`deleted: true`), and the
   toast is "Deleted. It had no messages, so there was nothing to archive." with no Undo.
-  Otherwise the toast is "Archived. Find it under Archive." The row moves to the Archive, and case 2 keeps it
-  visible while it's open.
+  Otherwise the toast is "Archived. Find it under Archive.", with "It couldn't be compressed yet;
+  Sova tries again in the background." added when it wasn't. The row moves to the Archive, and
+  case 2 keeps it visible while it's open.
 - **Changed outside this server.** The file is the archived set, whoever wrote it. When another
   process changes `archived-sessions.json` (another Sova server on the same state, a test, a script,
   an edit by hand), this server reads it again at its next look at a session's archived state after
@@ -2101,7 +2121,8 @@ the top region doesn't keep every one of them forever.
   either way its chats read as not archived, and while it is unreadable archiving and unarchiving
   are refused, the reason shown as the Failure toast's server message.
 - **Undo.** On an archived session the same button, not red and with the undo icon
-  (`undo.svg`), is Unarchive Session. Toast: "Moved back to Folders.", or "Moved back to
+  (`undo.svg`), is Unarchive Session; for a compressed one it unpacks it first
+  (§app.session-list/compressed-unarchive). Toast: "Moved back to Folders.", or "Moved back to
   {project}." when it goes back to a project of this computer (a session in its folder, listed
   there and not in Folders).
 - **Live.** A live session stays on top (in Folders, or its project's block when not archived)
@@ -2224,6 +2245,30 @@ in four ways: where it runs, where it is listed, that it can never be archived, 
   picked into a new chat because this one already runs a playbook (§chat.playbooks/ways-in). The
   server keeps to that whatever asks: `POST /api/sessions` with a `cwd` that is a scratch folder
   starts a scratch session in a new folder, never an ordinary chat in a scratch folder.
+  One session starts at a time in the page (§app.new-session-dialog/extension-tab): `/new` in a
+  scratch session, or a playbook picked into a new chat, asked while another session is still
+  starting or opening starts nothing, and its failure toast gives the reason "Another session is
+  still starting. Try again once it opens."
+- **It starts without Delegate, align and spec.** Every new scratch session starts in the normal
+  major mode with the align and spec minor modes off, whatever the default profile or a named one
+  sets. Only those three go off: everything else follows the profile as for any new chat (vis stays
+  on if it is on, and the model, effort, helpers and the profile itself). It is a fixed rule, with no
+  setting. The server applies it once, when it makes the session: after the default or the named
+  profile is applied and before any first message, so the first prompt already runs in it. It
+  writes the session's `mode` entry even when nothing changes, so the session is pinned
+  (§chat/mode-menu) and a later change of the default never moves it. Memory, project and personal
+  modes are left as they came. It holds for every way one
+  starts: Create Scratch Session, `/new` in a scratch session, the catalogue's `scratch: true`,
+  Run Again from a scratch session's profile chip even when that profile turns Delegate, align or
+  spec on (§chat.profiles/after-first-message), and a playbook picked into a new scratch session
+  (§chat.playbooks/ways-in), whose own modes then apply after it as in any new chat. A fork of a
+  scratch session keeps its parent's modes, and a scratch session that already exists is never
+  switched. A chat with no modes to switch counts as done. Any other failure to switch (or to pin)
+  never fails the create and never deletes the session: it is made (201), its answer carries
+  `modesNotSet` with why (as `modelNotSet` does for a model), and the server's log keeps it; the page
+  shows nothing for it. A start whose named profile couldn't be set still gets its scratch modes.
+  You can turn any mode on afterwards, as in any chat; the mode menu offers no Update {name} in a
+  scratch session (§chat.mode-menu/save-for-new-chats).
 - **Its own empty folder.** A new scratch session always runs in a fresh, empty folder of Sova's
   own, one per session, made when it is created under Sova's state folder
   (`<stateRoot>/scratch/<uuid>/`). It never runs in the dialog's folder or in any folder of yours.
@@ -2262,7 +2307,7 @@ in four ways: where it runs, where it is listed, that it can never be archived, 
 - **Never archived.** A scratch session has no Archive anywhere. The Session tab's trash button
   reads **Delete Scratch Session**. The row's menu (§app.session-list/row-menu) and the Agents
   board's ⋯ menu (§app.insights/team-cards) show **Delete** where Archive would be. Dragging its row
-  shows no Archive tile (§app.session-list/drop-overlay). The open-failure banner offers no Archive
+  offers Delete alone, never Archive or a group (§app.session-list/drop-overlay). The open-failure banner offers no Archive
   (§app.shell/the-open-failure-banner), and the profile chip has no Stop {Label}, which archives
   (§chat.profiles/after-first-message). `POST /api/sessions/archive` refuses it
   (409), and so does every other archiver, the Overseer's `sova_archive` (§app.overseer/tools)
@@ -2274,7 +2319,7 @@ in four ways: where it runs, where it is listed, that it can never be archived, 
   Transport (moving it to another computer) is not offered, and the server refuses it too (409):
   "A scratch session stays on this computer." (§app.transport/start).
 - **Deleting one: one click, no confirm, no undo.** Delete (the Session tab's button, the row
-  menu, the board's ⋯) removes the session at once, through `POST /api/sessions/delete {path}`. It
+  menu, the board's ⋯, a drop on the drop overlay's Delete) removes the session at once, through `POST /api/sessions/delete {path}`. It
   removes everything Clean Up's delete of one session removes (the conversation, the chat's home
   with its helpers' conversations and records, its draft, title, tags, group and the rest,
   §app.chat-homes/lifetime), and what an ordinary chat loses when it is archived: the files holding
@@ -2848,14 +2893,14 @@ one archived chat, whatever their age.
   §app.session-list/archive-compression.
 - **The flow** is the delete flow with its own words. The confirm dialog (`alertdialog`,
   focus on **Cancel**) is titled "Compress {n} sessions?", then the scope, then "They stay in the
-  Archive, marked Compressed. You can still read, unarchive and delete them; Sova won't search
-  them." The skipped caption is the same. The foot is `Compress {n} Sessions` (`.button-primary`,
+  Archive, marked Compressed. You can still read, unarchive and delete them, and the Overseer can
+  still search them." The skipped caption is the same. The foot is `Compress {n} Sessions` (`.button-primary`,
   "Compressing…" while pending) · spacer · `Cancel`. With 0, the title is "0 sessions to
   compress." and the foot only `Close`. Done: toast and announce "Compressed {n} sessions.", with
   the skipped sentence appended when nonzero, then refresh the list. Failure: "Couldn't compress
   sessions. Some may be compressed; the list is refreshed. {server message}". For one session the
   scope line is the one-session line, and the body "It stays in the Archive, marked Compressed.
-  You can still read, unarchive and delete it; Sova won't search it."
+  You can still read, unarchive and delete it, and the Overseer can still search it."
 
 ## §app.session-list/cleanup-org-guard — Cleanup never deletes organization sessions
 
@@ -3314,7 +3359,15 @@ a slow start never piles builds on itself: five reads of the list while one buil
 most two builds in all.
 
 **Reads waiting together are one read.** A window's read of `GET /api/sessions` takes its turn in
-the session feed's line, beside the feed's comparisons. Every read already waiting when a turn
+the session feed's line, beside the feed's comparisons, of which at most one waits
+(§app.decisions/push-comparisons). When that comparison is due and reads are waiting, it goes first,
+then those reads. It never interrupts a read that is running, a read never waits for a comparison
+that isn't due yet, and the same waiting reads are passed at most once: they go next even when
+another comparison has come due. So a waiting read starts after at most the turn already running
+plus one comparison, never behind a backlog of them, and constant changes never hold the list back.
+(A window joining the feed is the exception: its own first comparison takes a turn of its own in
+the line, in the order it came.) A comparison that fails never fails the reads behind it: they are
+read and answered as usual. Every read already waiting when a turn
 starts is answered by one read of its kind in that turn, made for the newest of them, so it starts
 after each of them asked. A first read and a repeat read (`again=1`) are two kinds and never share
 an answer, so a repeat read is never answered by a rebuild of every row. Reads of one kind waiting
@@ -3487,43 +3540,70 @@ build.
   full build." It logs this at most once per re-sync. The folders left out are read as unwatched
   ones are.
 
-## §app.session-list/archive-compression — Old archived chats are compressed
+## §app.session-list/archive-compression — Archived chats are compressed
 
-An archived chat you haven't used in 60 days is compressed, so it stops taking room and stops
-costing the list anything. It stays in the Archive, marked Compressed. A compressed chat is
-view-only: you can read it; Unarchive unpacks it to use it again. You can still delete it.
+An archived chat is compressed when you archive it, so it stops taking room and stops costing the
+list anything. It stays in the Archive, marked Compressed. A compressed chat is view-only: you can
+read it; Unarchive unpacks it to use it again. You can still delete it, and searching across chats
+still finds what was said in it (§app.session-list/archive-index).
 
-- **On its own.** By default, Sova compresses every archived chat last active more than 60 days ago.
-  It does this in the background, at least once a day while the server runs, a few chats at a time,
-  never slowing the list.
+- **At the Archive click.** Archiving a chat, whoever archives it (you, from the Archive button, a
+  drop, the row menu or a group; the Overseer; or Sova itself, as when it retires the chat of a
+  landed branch), first indexes it, then compresses it and checks the compressed copy reads back
+  as the chat was, before the archive answers. Sova closes the chat first, so a chat open in a
+  window, or written a moment ago, is compressed too: it shows view-only there at once
+  (§app.session-list/compressed-view-only). While it runs, the Archive button is busy ("Archiving…"
+  on the pane's); a drop on the Archive tile still moves the row at once.
+- **When it can't yet.** A chat that can't be indexed or compressed at that moment (a helper, a
+  command or a background job of it or its helpers still running, a failure) is archived all the
+  same, uncompressed, and, when it would have been compressed, the toast says so:
+  "Archived. Find it under Archive. It couldn't be compressed yet; Sova tries again in the
+  background.", with its `Undo` (§design.copy-deck/archive-compression). It stays an ordinary
+  archived chat until the background pass manages it.
+- **On its own.** While the server runs, a background pass, first 2 minutes after the server
+  starts and then every 5 minutes, takes any chat you archived that has no current index or isn't
+  compressed, whatever its age, newest first, and indexes it, then compresses it; a few chats at a
+  time, never slowing the list. It skips a chat for now on the grounds in "What never is", and a
+  chat written in the last 2 minutes. A chat that fails is tried again 5 minutes later, then after
+  twice as long each time, up to 6 hours, and named once in the server log.
 - **A Moved chat's safety copy** is compressed 7 days after its Move (§app.transport/moved-row). Its
   row still opens the chat on the device it moved to.
 - **By hand.** Clean Up's Compress compresses the archived chats of a range, or one archived chat,
-  whatever their age (§app.session-list/archive-cleanup).
+  whatever their age (§app.session-list/archive-cleanup). Every compression, this one included,
+  indexes the chat first.
 - **What is compressed.** For a chat with a home, the whole home becomes one compressed file:
   conversations, records, helpers, mailboxes and shared folder (§app.chat-homes/layout). For an
   older chat, its own conversation file and its helpers' conversation files are each compressed
   where they are. Nothing is dropped.
 - **What never is.** Only a chat carrying the archive mark is compressed. A chat is left as it is,
-  and tried again at the next pass, when it is open anywhere, live in a TUI, mid-turn, has a worker
-  or a command from shell mode running, or was just written (Clean Up's own "just written"). Organization sessions,
-  the Overseer's files and the merge queue's own chats are never compressed, as Clean Up never
-  deletes them (§app.session-list/cleanup-org-guard).
+  and tried again at the next pass, when it is live in a TUI, mid-turn, has a worker, a command
+  from shell mode or a background job of it or its helpers running, is still being written, or was
+  unarchived or written after its compressed copy was made, or, for a chat with a home, any file
+  in its home changed while it was being compressed; a chat compresses once at a time; the Archive click closes the chat itself and
+  waits for its last write, so a chat open in a window, or written a moment ago, never holds it
+  back. A chat that couldn't be indexed is never compressed. A chat that sits in the Archive only
+  because it was started in a terminal, never archived in Sova, is never indexed or compressed.
+  Nothing turns compressing off (§app.chat-homes/switch). Organization
+  sessions, the Overseer's files and the merge queue's own chats are never compressed, as Clean
+  Up never deletes them (§app.session-list/cleanup-org-guard).
 - **In the list.** A compressed chat keeps its row in the Archive. It keeps its date section,
   folder, title, model and tags, taken from its row as it was when compressed. Its file is never
   read for the row. Its time leads its facts line as on any row, and that line reads "Compressed" (line 3, or line 2 while the row has no summary, §app.session-list/content-rules). The sidebar search still finds it
   by those kept fields.
 - **Deleting it.** Clean Up's Delete, by age or of that one chat, removes its compressed files (for a
   chat with a home, its home) like any archived chat's (§app.chat-homes/lifetime).
-- **Reading it, and unarchiving it.** What it shows, and the one thing that unpacks it:
+- **Reading it, unarchiving it, searching it.** What it shows, the one thing that unpacks it, and
+  the index that searches it:
 
 - §app.session-list/compressed-view-only — A compressed chat is view-only
 - §app.session-list/compressed-unarchive — Unarchive unpacks a compressed chat
+- §app.session-list/archive-index — Archived chats are indexed for search
 
 ## §app.session-list/compressed-view-only — A compressed chat is view-only
 
 A compressed chat (§app.session-list/archive-compression) is view-only: you can read it; Unarchive
-unpacks it to use it again (§app.session-list/compressed-unarchive). Opening or reading it never
+unpacks it to use it again (§app.session-list/compressed-unarchive). It always reads as archived,
+its row and its summary the ones kept when it was compressed. Opening or reading it never
 unpacks it.
 
 - **What you can read.** Opening it, by a click, a link, a reload or another device, shows it as
@@ -3536,8 +3616,10 @@ unpacks it.
   the same archived chat uncompressed. The Overseer reads it page
   by page and one row in full (§app.overseer/read-paging), and so do `session_read`
   (§chat.profiles/session-tools) and a peer reading it by id. Searching across chats (the
-  Overseer's `sova_search_sessions`, §app.overseer/session-search) doesn't look inside it.
-- **One private copy.** Every read goes through one private unpacked copy of it in Sova's own state
+  Overseer's `sova_search_sessions`, §app.overseer/session-search) finds what was said in it
+  through its index (§app.session-list/archive-index), and reads a hit's snippets in memory
+  straight from the compressed file, never through the private copy below.
+- **One private copy.** Every other read goes through one private unpacked copy of it in Sova's own state
   folder, readable only by Sova's user: the whole home for a chat with a home, each file for an
   older chat. It is made from the compressed file only when its size and checksum match what was
   recorded when it was compressed, and removed after 30 minutes unused (checked every 10 minutes;
@@ -3551,27 +3633,33 @@ unpacks it.
   chat's in place. A chat both Moved and compressed (a Moved chat's safety copy) shows its Moved
   panel instead (§app.transport/moved-row).
 - **Nothing changes it.** Every act on it asks you to Unarchive first, with the archived wording,
-  "That session is archived; unarchive it first." (409), and changes nothing: a draft saved, a send,
-  a fork, a rewind, a rename, a mode switch, Regenerate Title, a new share, and the Overseer's and other chats' acts on it (`sova_send`, `sova_set_session`, archiving
-  it, an idea's session link, `session_send`), and a socket to it (`/ws/chat`, `/ws/watch`) or a
+  "That session is archived; unarchive it first." (409), and changes nothing: an image added to its
+  draft, a send, a fork, a rewind, a rename, a mode switch, Regenerate Title, a new share, and the Overseer's and other chats' acts on it (`sova_send`, `sova_set_session`, archiving
+  it, an idea's session link, `session_send`, a message from a script, a tour or a schedule), and a socket to it (`/ws/chat`, `/ws/watch`) or a
   start, refused before anything starts. Its row menu and pane don't offer Regenerate Title or Share
   on it. Archiving it again is refused with "This chat is compressed, so Sova only reads it.", and
   a Transport, in its dialog and at its start, with "A compressed chat can't be transported."
   (§app.transport/edge-cases).
+- **Its draft still saves.** A draft is kept by Sova apart from the chat, so saving one changes
+  nothing of it: what you typed, then archived at once, reaches the draft as the composer closes,
+  after Archive compressed the chat, and Unarchive brings it back in the composer, with the images
+  the draft already held. Saving it never unpacks it.
 
 ## §app.session-list/compressed-unarchive — Unarchive unpacks a compressed chat
 
-Unarchive (the pane's, the row menu's, the session details pane's, the Overseer's) is the one thing
-that unpacks a compressed chat (§app.session-list/archive-compression): it unpacks it back into an
+Unarchive (the pane's, the row menu's, the session details pane's, the Overseer's, and the `Undo`
+on an Archive's toast) is the one thing that unpacks a compressed chat (§app.session-list/archive-compression): it unpacks it back into an
 ordinary chat, then unarchives it.
 
 - **Checked, in order.** Its files are made again beside their places under temporary names,
   checked against the size and checksum recorded when it was compressed and read back from disk,
   then put in place, never over a file already there; its compressed record goes next, its
   compressed files last. Each file keeps its time, so the chat's last activity doesn't move; one
-  chat unpacks once at a time, and nothing is written through a link.
+  chat unpacks once at a time, and nothing is written through a link. An Unarchive, or a start of
+  the chat, while it is being compressed waits for that, then unpacks it.
 - **Then ordinary.** It is no longer marked Compressed, out of the Archive, its row read from its
-  file, and it starts at the first send as any unarchived chat.
+  file, out of the search index (§app.session-list/archive-index), and it opens at once and starts
+  at the first send as any unarchived chat, the `Undo` of the Archive that compressed it included.
 - **Or nothing.** Anything that doesn't check leaves it compressed exactly as it was, refused (409)
   with "{file} doesn't read back as it was compressed; nothing was unpacked." or "{place} is
   already there; nothing was unpacked.". While it unpacks, Unarchive is busy; a failure is
@@ -3579,3 +3667,40 @@ ordinary chat, then unarchives it.
   in the composer.
 - **Not these.** A Moved chat's compressed safety copy is never unarchived: it keeps its Moved row
   and panel (§app.transport/moved-row).
+
+## §app.session-list/archive-index — Archived chats are indexed for search
+
+Every archived chat gets a search index, so searching across chats
+(§app.overseer/session-search) finds what was said in it quickly, compressed or not, without
+unpacking it or reading it whole.
+
+- **What it holds.** The words of what you and the assistant wrote, each pointing at the message
+  it is in (where it is in the conversation, who said it, when, its id); never the messages
+  themselves, tool calls, tool output or thinking. A search through it finds exactly what reading
+  the chat would: every word, case-insensitive, in the same message.
+- **Where.** In Sova's own data folder, one file per chat, readable only by Sova's user; never in
+  the chat's home or beside its conversation, so compressing a chat or moving your Chats folder
+  never touches it; after a move every index still matches its chat, and none names the old
+  folder. Each is written whole or not at all, so a crash never damages another chat's.
+  Each records the conversation it was made from (its size, time and checksum), so a chat that
+  changed since is known, and its format's version. An index of another version, one not made from
+  the chat exactly as it now is (or, for a compressed chat, from exactly what was compressed), and
+  one found damaged when read are never used to answer a search; each is made again by the
+  background pass.
+- **Made at archive.** Every archive, and every compression, Clean Up's included, indexes the
+  chat first (§app.session-list/archive-compression), so a chat archived while it couldn't be
+  compressed is searched through its index at once. A chat that couldn't be indexed then, or
+  that changed since it was indexed, is indexed again by the background pass.
+- **Gone with the archive.** Unarchive, the `Undo` of an Archive included, removes the chat's
+  index; so does every Delete (Clean Up's, by age, of empty sessions or of chosen chats, compressed
+  or not, and the delete of an empty husk at Archive), so the words of a chat you deleted are not
+  kept on disk; an index still being made for it then writes nothing. The background pass, at most
+  once an hour, also removes any index whose chat is gone.
+- **Once, for chats already archived.** After the update, the background pass's first runs index
+  every chat you archived that has no index yet, and compress each not compressed yet, a few at a time, never slowing the list. It reads each
+  compressed one once, in memory, straight from its compressed file, checked against what was
+  recorded when it was compressed; one that doesn't check is left out and named in the server log.
+  Until a compressed chat is indexed, a search says it wasn't searched.
+- **Never these.** The chats a search never looks in (§app.overseer/session-search, "Never these")
+  are never indexed, and neither is a chat in the Archive only because it was started in a
+  terminal, never archived in Sova.

@@ -1179,7 +1179,14 @@ passes, it lands by itself." in place of the line above, with the same buttons
 (§app.project-setup/land-gate). When the row shows a caution for its chat's own failing check run
 (§chat.worktrees/ready-to-land), the confirmation repeats that line under its own, "Caution: Chat's last test run failed at {sha7}: 1
 failing file.", its first word in the warning tone; it changes neither the buttons nor what Land does. Not Yet, or Escape, puts the row's
-actions back and queues nothing. A decision's Land (Out of tries, a fix that needs your OK, Drafts
+actions back and queues nothing. When the branch's changed files carry promises, the confirmation
+ends with one line more: "9 of the promises its files carry were checked before this branch; 4 have
+no kept check." It counts those whose kept check is older than the branch's own change to their
+files, and, as its own number, those with no check at all (§tools.spec/kept-check,
+§tools.spec/freshness); a 0 leaves its clause out, and a branch mapping no promise shows no line. It
+is a caution, nothing more: it never holds the branch from Ready to land, never refuses, delays or
+reorders a Land, and adds no question, step or confirmation; the buttons and what Land does are as
+without it. A decision's Land (Out of tries, a fix that needs your OK, Drafts
 changed) in the Worktrees modal opens the same confirmation first, its order line saying the order
 it keeps ("It keeps its place, in strict order: nothing approved after it starts until it lands or
 you remove it.", or "It keeps its place in line."); on the queue card and the Merge

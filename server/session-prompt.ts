@@ -11,6 +11,7 @@ import type { ExtensionSender } from "./extension-sender";
 import { queueChatRole } from "../shared/merge-queue";
 import { outsideSentHeader } from "../shared/profiles";
 import { viewConversation } from "./archive-compress/view";
+import { compressedAt } from "./archive-compress/store";
 
 /**
  * Prompting one session and finding sessions by id, as every caller does it (the Overseer, a project
@@ -95,6 +96,8 @@ export async function promptSession(path: string, text: string, options: PromptO
   // sender is told it went (§chat.create-mode/per-chat-only).
   if (typedMajorMode(text) === "create") return { ok: false, status: 409, error: sentBy ? createNotNamed("the Overseer") : projectOverseer ? createNotNamed("a project overseer") : CREATE_NOT_SENT };
   const s = await getSessionSummary(path);
+  // A compressed chat is an archived one (Archive compresses it at once): refused as archived, never "not found".
+  if (!s && compressedAt(path)) return { ok: false, status: 409, error: ARCHIVED_REFUSAL };
   if (!s) return { ok: false, status: 404, error: "Session file not found" };
   const overseerId = sentBy && sentBy === readOverseerState()?.current ? sentBy : undefined;
   if (s.overseer) return { ok: false, status: 409, error: "That is the Overseer's own conversation." };

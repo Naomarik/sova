@@ -2,12 +2,12 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { TranscriptItem } from "../../shared/protocol";
 import type { DesignRecord, DesignSetup } from "../../shared/design";
+import { waitingSentence } from "../../shared/provider-limits";
 import type { LiveTool } from "./live";
 import { designFold, liveDesignCalls, newestDesignRows, normalizeDesignCard } from "./design-rows";
 import { designModelName, effortLabel, leftOutLine, leftOutSentence, modelsSummary, setEffort } from "./design-ui";
-import { batchLine, briefTitle, lookbookTitle, canShuffle, designSections, pairsLine, setCombine, shufflePairs, tickedLine, toggleLayout, searchModels, sectionSummary, designFixLine, designCanOpen, designHoldEnds, designIsBusy, designMeta, designOpenFollowsLive, designNoteLine, designUnchangedLine, designStatusWord, designQueuedLine, designCanStop, designCanStartAgain, designsShown, designsRemoved, moveCoordinator, parentsLine, setupBlocked, setupCount, setupSummary, statusCounts, toggleDirection, toggleGroup, toggleModel } from "./design-ui";
+import { batchLine, briefTitle, lookbookTitle, canShuffle, designSections, pairsLine, setCombine, shufflePairs, tickedLine, toggleLayout, searchModels, sectionSummary, designFixLine, designCanOpen, designHoldEnds, designIsBusy, designMeta, designOpenFollowsLive, designNoteLine, designUnchangedLine, designStatusWord, designQueuedLine, designReadsQueued, designWait, designWaitLine, designCanStop, designCanStartAgain, designsShown, designsRemoved, moveCoordinator, parentsLine, setupBlocked, setupCount, setupSummary, statusCounts, toggleDirection, toggleGroup, toggleModel } from "./design-ui";
 
-const caps = { batchDefault: 6, askAbove: 12, batchMax: 24, concurrent: 6 };
 const m = (ref: string, design = true, coordinator = false) => ({ ref, name: ref, design, coordinator, vision: true, route: "tool" as const });
 const setup = (over: Partial<DesignSetup> = {}): DesignSetup => ({
   brief: "Landing page",
@@ -140,15 +140,22 @@ test("a run is models times directions, and says so", () => {
 });
 
 test("Start Creative Director says why it can't go, one reason at a time", () => {
-  assert.equal(setupBlocked(setup(), caps), null);
-  assert.match(setupBlocked(setup({ brief: " " }), caps)!, /what to design/);
-  assert.match(setupBlocked(toggleGroup(toggleGroup(setup(), "claude", false), "ollama-cloud", false), caps)!, /1 model/);
-  assert.match(setupBlocked(toggleDirection(toggleDirection(setup(), "Minimalist", false), "Heritage", false), caps)!, /1 style/);
+  assert.equal(setupBlocked(setup()), null);
+  assert.match(setupBlocked(setup({ brief: " " }))!, /what to design/);
+  assert.match(setupBlocked(toggleGroup(toggleGroup(setup(), "claude", false), "ollama-cloud", false))!, /1 model/);
+  assert.match(setupBlocked(toggleDirection(toggleDirection(setup(), "Minimalist", false), "Heritage", false))!, /1 style/);
   const noMark = setup();
-  assert.match(setupBlocked({ ...noMark, models: noMark.models.map((x) => ({ ...x, coordinator: false })) }, caps)!, /Creative Director/);
-  const many = setup({ directions: Array.from({ length: 13 }, (_, i) => ({ name: `d${i}`, on: true })) });
-  assert.equal(setupCount(many).designs, 26);
-  assert.match(setupBlocked(many, caps)!, /^26 designs is more than 1 run can make \(24\)\. Choose fewer models, styles or layouts\.$/);
+  assert.match(setupBlocked({ ...noMark, models: noMark.models.map((x) => ({ ...x, coordinator: false })) })!, /Creative Director/);
+});
+
+test("no size stops a launch: 30 designs and more can start", () => {
+  const many = setup({ directions: Array.from({ length: 15 }, (_, i) => ({ name: `d${i}`, on: true })) });
+  assert.equal(setupCount(many).designs, 30);
+  assert.equal(setupBlocked(many), null);
+  assert.equal(setupSummary(setupCount(many)), "30 designs · 15 styles · 2 models");
+  const everyMix = setup({ directions: many.directions, layouts: Array.from({ length: 12 }, (_, i) => ({ name: `l${i}`, on: true })), combine: "every" });
+  assert.equal(setupCount(everyMix).designs, 360);
+  assert.equal(setupBlocked(everyMix), null);
 });
 
 const rec = (label: string, status: DesignRecord["status"], direction = "Minimalist", model = "x/y"): DesignRecord => ({ label, runId: "r", direction, model, modelName: "Opus", parents: [], status, route: "tool", versions: [], vision: true, workerState: "idle", createdAt: "", updatedAt: "" });
@@ -191,14 +198,78 @@ test("Stop is offered while a design waits or writes; Start Again once it ended 
   assert.equal(designCanStop({ ...working, workerState: "idle" }), false);
 });
 
-test("a queued design whose session has started waits on its model, not for a session", () => {
-  assert.equal(designQueuedLine(rec("A", "queued")), "Waiting for a free session");
-  assert.equal(designStatusWord(rec("A", "queued")), "Queued");
-  const started: DesignRecord = { ...rec("A", "queued"), sessionId: "s1" };
-  assert.equal(designQueuedLine(started), "Waiting for its model to answer");
-  assert.equal(designStatusWord(started), "Starting");
-  assert.equal(designQueuedLine({ ...started, sessionEnded: true }), "Waiting for a free session", "an ended session is no session");
-  assert.equal(designQueuedLine(rec("A", "writing")), "", "only while queued");
+// ---- waiting for the provider
+
+const OLLAMA = { provider: "ollama-cloud", inUse: 10, limit: 10, lowered: false };
+const OLLAMA_LINE = "Waiting for Ollama Cloud · 10 of 10 in use";
+/** The waiting feed holding one session's wait. */
+const feed = (id: string | undefined) => (id === "s1" ? OLLAMA : undefined);
+const waitOf = (d: DesignRecord) => designWait(d, feed);
+
+test("until its model's first reply a design reads Starting, its session there or not, and claims no provider", () => {
+  for (const d of [rec("A", "queued"), { ...rec("A", "queued"), sessionId: "s2" }, { ...rec("A", "queued"), sessionId: "s1", sessionEnded: true }]) {
+    assert.equal(waitOf(d), undefined);
+    assert.equal(designStatusWord(d, waitOf(d)), "Starting");
+    assert.equal(designQueuedLine(d, waitOf(d)), "Waiting for its model to answer");
+    assert.equal(statusCounts([d], waitOf), "1 starting");
+  }
+  assert.equal(designQueuedLine(rec("A", "writing")), "", "its reply has begun");
+});
+
+test("a design waiting for its provider reads Queued and names it, before its first reply and between steps alike", () => {
+  const first: DesignRecord = { ...rec("A", "queued"), sessionId: "s1" };
+  assert.equal(designStatusWord(first, waitOf(first)), "Queued");
+  assert.equal(designQueuedLine(first, waitOf(first)), OLLAMA_LINE);
+  for (const status of ["writing", "fixing"] as const)
+    for (const over of [{}, { thinking: true as const }, { live: { version: 1, chars: 900 } }]) {
+      const d: DesignRecord = { ...rec("A", status), sessionId: "s1", ...over };
+      assert.equal(designStatusWord(d, waitOf(d)), "Queued");
+      assert.equal(designWaitLine(waitOf(d)), OLLAMA_LINE);
+      assert.equal(designIsBusy(d, waitOf(d)), false, "nothing pulses while it waits");
+    }
+});
+
+test("a design whose turn comes goes back to what it was doing", () => {
+  const d: DesignRecord = { ...rec("A", "writing"), sessionId: "s1" };
+  assert.equal(designStatusWord(d, waitOf(d)), "Queued");
+  const none = designWait(d, () => undefined);
+  assert.equal(designStatusWord(d, none), "Writing");
+  assert.equal(designWaitLine(none), "");
+  assert.equal(designIsBusy(d, none), true);
+  assert.equal(statusCounts([d], () => none), "1 writing");
+});
+
+test("a design that has finished, failed, stopped or been set aside shows no wait, whatever the feed still holds", () => {
+  for (const status of ["ready", "failed", "stopped"] as const) {
+    const d: DesignRecord = { ...rec("A", status), sessionId: "s1" };
+    assert.equal(waitOf(d), undefined, status);
+    assert.equal(statusCounts([d], waitOf), `1 ${status}`);
+  }
+  assert.equal(waitOf({ ...rec("A", "writing"), sessionId: "s1", removed: { at: "", by: "user" } }), undefined, "removed");
+});
+
+test("a finished design being changed stays Working and ready while it waits, and still says what for", () => {
+  const d: DesignRecord = { ...rec("A", "ready"), sessionId: "s1", workerState: "working" };
+  assert.equal(designWaitLine(waitOf(d)), OLLAMA_LINE);
+  assert.equal(designReadsQueued(d, waitOf(d)), false);
+  assert.equal(designStatusWord(d, waitOf(d)), "Working");
+  assert.equal(designIsBusy(d, waitOf(d)), true);
+  assert.equal(statusCounts([d], waitOf), "1 ready");
+});
+
+test("the summary counts each design once: starting, queued for its provider and writing apart", () => {
+  const all: DesignRecord[] = [rec("A", "ready"), rec("B", "writing"), { ...rec("C", "writing"), sessionId: "s1" }, { ...rec("D", "queued"), sessionId: "s1" }, rec("E", "queued"), { ...rec("F", "queued"), sessionId: "s2" }, rec("G", "stopped")];
+  assert.equal(statusCounts(all, waitOf), "1 ready · 1 writing · 2 starting · 2 queued · 1 stopped");
+});
+
+test("the waiting line gives the provider's display name, by the key its limit is kept under; chats and worker rows keep the key", () => {
+  const line = (provider: string, lowered = false) => designWaitLine({ provider, inUse: 5, limit: 5, lowered });
+  assert.equal(line("zai"), "Waiting for z.ai · 5 of 5 in use");
+  assert.equal(line("claude-code"), "Waiting for Claude Code · 5 of 5 in use");
+  assert.equal(line("openai-codex"), "Waiting for Codex · 5 of 5 in use");
+  assert.equal(line("some-provider"), "Waiting for some-provider · 5 of 5 in use", "one with no name is said as it is");
+  assert.equal(line("ollama-cloud", true), "Waiting for Ollama Cloud · 5 of 5 in use (lowered after a rate limit)");
+  assert.equal(waitingSentence(OLLAMA), "Waiting for ollama-cloud · 10 of 10 in use");
 });
 
 test("a design's chip says what its session is doing", () => {
@@ -333,16 +404,6 @@ test("the count line says how the plan combines, read from the same plan as the 
   assert.equal(setupSummary(setupCount(withLayouts(LAYOUTS3, { combine: "every" }))), "18 designs · 3 styles × 3 layouts · 2 models");
   // The longer list sets the pairs: 3 styles and 4 layouts are 4 pairs per model.
   assert.equal(setupSummary(setupCount(withLayouts([...LAYOUTS3, "Dashboard"]))), "8 designs · 4 pairs · 2 models");
-});
-
-test("Every Mix past the hard stop says what to choose fewer of", () => {
-  const big = withLayouts([...LAYOUTS3, "Dashboard"], { combine: "every" });
-  assert.equal(setupCount(big).designs, 24);
-  assert.equal(setupBlocked(big, caps), null, "24 is the most, and allowed");
-  const over = { ...big, directions: big.directions.map((d) => ({ ...d, on: true })) };
-  assert.equal(setupCount(over).designs, 32);
-  assert.match(setupBlocked(over, caps)!, /Choose fewer models, styles or layouts/);
-  assert.equal(setupBlocked({ ...over, combine: "pair" }, caps), null, "the same ticks paired up stay small");
 });
 
 test("the combine line names the pairs that launch, and says so when no layout is ticked", () => {

@@ -336,6 +336,58 @@
       "source": "pi-session:bbe174f6-0b3d-4dad-9f3d-4f4853cba220#7ecbb1f5"
     }
   },
+  "§app.subagents-pane/spec-tab": {
+    "kind": "behavior",
+    "requires": [
+      "§app.subagents-pane/tabs",
+      "§app.spec-lookup/spec-tool",
+      "§app.organizations/project-spec-activity",
+      "§app.harness/state",
+      "§app.merge-queue/run"
+    ],
+    "code": [
+      "docs/commands.md",
+      "server/app.ts",
+      "server/commands-inventory/baseline.json",
+      "server/commands-inventory/scan.ts",
+      "server/harness/state-kinds.test.ts",
+      "server/harness/state-kinds.ts",
+      "server/insights.ts",
+      "server/merge-queue/scenarios-landed-drafts.integration.test.ts",
+      "server/projects/spec.ts",
+      "server/session-spec-reads.ts",
+      "server/session-spec-routes.ts",
+      "server/session-spec-tab-browser.integration.test.ts",
+      "server/session-spec-tab-browser.test.helper.ts",
+      "server/session-spec.test.ts",
+      "server/session-spec.ts",
+      "server/spec-activity.ts",
+      "server/spec-comparison.test.ts",
+      "server/spec-comparison.ts",
+      "server/spec-draft-capture.integration.test.ts",
+      "server/spec-draft-capture.ts",
+      "server/spec-history.ts",
+      "server/spec-landing.ts",
+      "server/spec-review.integration.test.ts",
+      "server/spec-review.test.ts",
+      "server/spec-review.ts",
+      "server/spec-tools.ts",
+      "shared/session-spec.ts",
+      "src/components/SessionPane.tsx",
+      "src/components/SessionSpec.tsx",
+      "src/lib/api.ts",
+      "src/lib/pane-tabs.ts",
+      "src/lib/session-spec.test.ts",
+      "src/lib/session-spec.ts",
+      "src/session-spec.css"
+    ],
+    "authority": "accepted",
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-15T19:30Z",
+      "source": "pi-session:373f0797-d4cd-410e-a794-a45848ff2852#9f252755"
+    }
+  },
   "§app.subagents-pane/tab-strip": {
     "kind": "behavior",
     "authority": "accepted",
@@ -396,13 +448,25 @@
       "src/components/BackgroundJobs.tsx",
       "src/components/TimeSpent.tsx",
       "src/lib/pane-tabs.ts",
-      "src/lib/pane-tabs.test.ts"
+      "src/lib/pane-tabs.test.ts",
+      "server/context-tab-sheet.integration.test.ts",
+      "server/session-spec-tab-browser.integration.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-11T11:30Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
-    }
+      "by": "naomarik",
+      "at": "2026-12-15T19:30Z",
+      "source": "pi-session:373f0797-d4cd-410e-a794-a45848ff2852#9f252755"
+    },
+    "decisions": [
+      {
+        "id": "dec_05e4489a-3359-47dc-adae-ffb46c789cfa",
+        "ask": "Where should the session's counts sit?",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-15T09:35:07.231Z",
+        "statement": "Give Spec its own tab in place of Sharing. Move Sharing to the bottom of the Session tab."
+      }
+    ]
   },
   "§app.subagents-pane/time-spent": {
     "kind": "behavior",
@@ -519,6 +583,37 @@
     "authority": "accepted",
     "evidence": "unreviewed"
   },
+  "§app.subagents-pane/transcript-head": {
+    "kind": "behavior",
+    "requires": [
+      "§app.subagents-pane/transcript-view"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/components/SubagentPane.tsx",
+      "src/components/ContextRing.tsx",
+      "src/components/ContextGauge.tsx",
+      "src/lib/workers.ts",
+      "src/lib/spend.ts",
+      "src/components/SessionUsage.tsx",
+      "src/design/base.css"
+    ]
+  },
+  "§app.subagents-pane/transcript-states": {
+    "kind": "behavior",
+    "requires": [
+      "§app.subagents-pane/transcript-view"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/components/SubagentPane.tsx",
+      "src/components/ConnectionBanner.tsx",
+      "src/lib/api.ts",
+      "src/design/base.css"
+    ]
+  },
   "§app.subagents-pane/transcript-view": {
     "kind": "behavior",
     "authority": "accepted",
@@ -550,12 +645,14 @@
       "server/design/transcript.ts",
       "src/components/MessageRows.tsx",
       "src/lib/socket.ts",
-      "src/lib/page-back.ts"
+      "src/lib/page-back.ts",
+      "server/insights.ts",
+      "server/insights-workers.test.ts"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-29T10:11Z",
-      "source": "pi-session:bbe9f0e6-3a09-4812-859f-3934e669df3d#b1f69c8e"
+      "at": "2026-12-11T18:07Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
     }
   },
   "§app.subagents-pane/trigger": {
@@ -617,9 +714,26 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-10-23T14:32Z",
-      "source": "pi-session:b12fa70a-e8d8-40c1-89f1-d1099cc1d8de#730a540e"
+      "at": "2026-12-11T18:07Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#e1fb99c3"
     }
+  },
+  "§app.subagents-pane/worker-status": {
+    "kind": "behavior",
+    "requires": [
+      "§app.subagents-pane/worker-rows",
+      "§app.team-briefing/switch"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "src/components/SubagentPane.tsx",
+      "src/lib/insights.ts",
+      "src/lib/insights-teams.test.ts",
+      "shared/protocol.ts",
+      "server/insights.ts",
+      "src/design/base.css"
+    ]
   },
   "§app/subagents-pane": {
     "kind": "surface",

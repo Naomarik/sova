@@ -1,0 +1,117 @@
+{
+  "§app.chat-homes/lifetime": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:53:28.206Z",
+    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
+    "recordSha": "a2b11f2a215fefe0d2d95089219419f53d905565f6704b1392e6536c3786523a",
+    "wordsSha256": "ae9752aaeb1f5611004c29694178bf81baadb8912f68419c7c5cf8c3d2f99367",
+    "files": [
+      {
+        "path": "pi-config/extensions/sandbox/shared-folder.ts",
+        "state": "present",
+        "sha256": "312de9f1b437fb19201badf2dad17a8bab5d73efbfeb200497476bccf14032a7"
+      },
+      {
+        "path": "server/archive-compress/at-archive.test.ts",
+        "state": "present",
+        "sha256": "5fa082e8d026b43d65d017496e275e720b6fd70f8496ad070043c94d126b0788"
+      },
+      {
+        "path": "server/chat-homes/many-chats.test.ts",
+        "state": "present",
+        "sha256": "7e5fc07e95c91f85387b77fc27eceeb95285402137560a3a4ad3acded23dc3d9"
+      },
+      {
+        "path": "server/chat-homes/records.ts",
+        "state": "present",
+        "sha256": "5fa9a4ff84cbdae5ae52911fc89d16bff741d9f0652026d877d55e87e62d664f"
+      },
+      {
+        "path": "server/chat-workers.ts",
+        "state": "present",
+        "sha256": "5d82e39d8f508377bace214dd9e9aa6c5a24ac7c498293d87560ebd11f31f995"
+      },
+      {
+        "path": "server/cleanup-moved-guard.test.ts",
+        "state": "present",
+        "sha256": "a0dcf845e168a875d739cebac4ff5e265a4ad032a4882c35ab0c768ea0b93ace"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "server/memory/store.ts",
+        "state": "present",
+        "sha256": "29a256447759e3f4c519ec6679efa09aa377aaea4531edb5380abc09124d94a7"
+      },
+      {
+        "path": "server/scratch-delete.test.ts",
+        "state": "present",
+        "sha256": "158b835f38fee9eed839a15fbc8770320b9f1e1ef8091305e5a6a9622c30f35c"
+      },
+      {
+        "path": "server/scratch-sessions.ts",
+        "state": "present",
+        "sha256": "c7e439d6dc5d264107834a3a03f5edccdac44755dee7574b6efa6ff7b8297ebb"
+      },
+      {
+        "path": "server/search-index/index.ts",
+        "state": "present",
+        "sha256": "feb5d9b57e8677019f921407516353f0fdf48c3e314c5e02427c2a0e824a24f3"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      },
+      {
+        "path": "server/turn-outcomes.ts",
+        "state": "present",
+        "sha256": "4ad1497a6ccb43331941b7a213657778cbd63972e4f9b73917bea8d1f1f22ce4"
+      }
+    ],
+    "note": "Delete removes the chat's search index: dropIndex now inside master's deleteSessionFile after the unlink, so Clean Up, Delete and scratch deletes all drop it; clash with master rewritten as one text; at a3dd23d3d (master merged): typecheck clean, pnpm test --changed 18,071 pass; draft check loads, no errors"
+  },
+  "§app.chat-homes/switch": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:53:28.206Z",
+    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
+    "recordSha": "055551f32837b7a2ee1906648900b150b32ed17d56fbe64991cfcbcc43d915aa",
+    "wordsSha256": "dc064f2394a58fa16ce08818966d2c6f3d1994f5db2ae565aa76acd481ee34b7",
+    "files": [
+      {
+        "path": "server/archive-compress/auto.ts",
+        "state": "present",
+        "sha256": "7a0f57c883d4c5378567a0876309bc50c404cbc4146953d941baccaebc1b87ce"
+      },
+      {
+        "path": "server/chat-homes/place.ts",
+        "state": "present",
+        "sha256": "268de06cbc0f8bd16a470c78a5f19602abbdf031a7188b804a1229eca7515ce2"
+      },
+      {
+        "path": "server/web-settings.ts",
+        "state": "present",
+        "sha256": "e2d050abc2132fb80dd10f05138a1f5e64cac9fb6a700b68be77a79e7e98da95"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "ad84e3316f07492941e732d458b929a43c3f8b7dd3cfdb11429ab0641cf480af"
+      },
+      {
+        "path": "src/components/ChatStorageSetting.tsx",
+        "state": "present",
+        "sha256": "3beddd7fd25602c8d98032dd403d319a863de356375812d334996569c4174765"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "37017ab380673402e8f7909c9def2889d14acd6d1d13be961523cd5c538b5e92"
+      }
+    ],
+    "note": "No compression switch: old autoCompress value in settings.json ignored, Archive still compresses (at-archive.test.ts); at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
+  }
+}

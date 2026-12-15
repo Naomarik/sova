@@ -13,6 +13,7 @@
     "search_web",
     "read_link",
     "spec",
+    "spec_review",
     "agent_ops",
     "team_ops"
    ],
@@ -54,6 +55,7 @@
     "search_web",
     "read_link",
     "spec",
+    "spec_review",
     "agent_ops",
     "team_ops"
    ],
@@ -93,7 +95,7 @@
         "cwd": "<cwd>\n<ws:spec-tool>\n</cwd>",
         "mode": "@618bec740c81086b"
        },
-       "toolsAdded": "@33ec086904536180"
+       "toolsAdded": "@7724033252d44234"
       },
       {
        "role": "user",
@@ -149,7 +151,7 @@
        "content": [
         {
          "type": "text",
-         "text": "@b05c1df316187c33"
+         "text": "@8914b360663ec05c"
         }
        ],
        "isError": false
@@ -203,7 +205,7 @@
         },
         {
          "type": "text",
-         "text": "@f283de0305a26442"
+         "text": "@c3c179ccb035988b"
         }
        ],
        "isError": false
@@ -270,6 +272,7 @@
     "search_web",
     "read_link",
     "spec",
+    "spec_review",
     "agent_ops",
     "team_ops"
    ],
@@ -287,7 +290,7 @@
        "cwd": "<cwd>\n<ws:spec-tool>\n</cwd>",
        "mode": "@618bec740c81086b"
       },
-      "toolsAdded": "@5e765d59883d217a"
+      "toolsAdded": "@38597eb96fd6c04b"
      }
     }
    ],
@@ -310,6 +313,7 @@
     "search_web",
     "read_link",
     "spec",
+    "spec_review",
     "agent_ops",
     "team_ops"
    ],
@@ -351,6 +355,7 @@
     "search_web",
     "read_link",
     "spec",
+    "spec_review",
     "agent_ops",
     "team_ops"
    ],
@@ -390,7 +395,7 @@
         "cwd": "<cwd>\n<ws:spec-bash>\n</cwd>",
         "mode": "@618bec740c81086b"
        },
-       "toolsAdded": "@33ec086904536180"
+       "toolsAdded": "@7724033252d44234"
       },
       {
        "role": "user",
@@ -445,7 +450,7 @@
        "content": [
         {
          "type": "text",
-         "text": "@2bf6e93f8804b5fa"
+         "text": "@bc0173e3e533bed2"
         }
        ],
        "isError": false
@@ -499,7 +504,7 @@
         },
         {
          "type": "text",
-         "text": "@f283de0305a26442"
+         "text": "@c3c179ccb035988b"
         }
        ],
        "isError": false
@@ -566,6 +571,7 @@
     "search_web",
     "read_link",
     "spec",
+    "spec_review",
     "agent_ops",
     "team_ops"
    ],
@@ -583,7 +589,7 @@
        "cwd": "<cwd>\n<ws:spec-bash>\n</cwd>",
        "mode": "@618bec740c81086b"
       },
-      "toolsAdded": "@5e765d59883d217a"
+      "toolsAdded": "@38597eb96fd6c04b"
      }
     }
    ],
@@ -606,6 +612,7 @@
     "search_web",
     "read_link",
     "spec",
+    "spec_review",
     "agent_ops",
     "team_ops"
    ],
@@ -647,6 +654,7 @@
     "search_web",
     "read_link",
     "spec",
+    "spec_review",
     "agent_ops",
     "team_ops"
    ],
@@ -686,7 +694,7 @@
         "cwd": "<cwd>\n<ws:spec-none>\n</cwd>",
         "mode": "@618bec740c81086b"
        },
-       "toolsAdded": "@33ec086904536180"
+       "toolsAdded": "@7724033252d44234"
       },
       {
        "role": "user",
@@ -746,7 +754,7 @@
         },
         {
          "type": "text",
-         "text": "@f283de0305a26442"
+         "text": "@c3c179ccb035988b"
         }
        ],
        "isError": false
@@ -817,6 +825,7 @@
     "search_web",
     "read_link",
     "spec",
+    "spec_review",
     "agent_ops",
     "team_ops"
    ],
@@ -834,7 +843,7 @@
        "cwd": "<cwd>\n<ws:spec-none>\n</cwd>",
        "mode": "@618bec740c81086b"
       },
-      "toolsAdded": "@5e765d59883d217a"
+      "toolsAdded": "@38597eb96fd6c04b"
      }
     }
    ],

@@ -33,6 +33,9 @@ export function savableMode(m: ShownMode): ShownMode {
   return { ...m, mode: m.saveMode ?? (m.mode === "create" ? "normal" : m.mode) };
 }
 
+/** The foot's sentence in a scratch session, in place of what new chats start with: it offers no Update {name}. */
+export const SCRATCH_FOOT_NOTE = "Scratch sessions start without Delegate, align and spec.";
+
 /** Where the default is chosen, named when this chat's profile isn't it. */
 export const CHOOSE_DEFAULT_NOTE = "Choose the default in Settings → Profiles.";
 
@@ -48,6 +51,8 @@ export interface FootFacts {
   modelLine?: string | null;
   /** The profile a press just saved into, while this chat still matches it; else null. */
   saved: string | null;
+  /** This chat is a scratch session: the foot says what scratch sessions start without, and nothing else. */
+  scratch?: boolean;
 }
 
 const startsLine = (n: { mode: string; minorModes: readonly string[] }) => [n.mode, ...n.minorModes].join(" · ");
@@ -57,9 +62,11 @@ const startsLine = (n: { mode: string; minorModes: readonly string[] }) => [n.mo
  * now really start with, from the listing the save answered ("Saved. New chats start in …", or "Saved to {name}. New
  * chats still start from {default}." when this chat's profile isn't the default). In Create: what Update {name} would
  * save. Then the first that applies: this chat's profile isn't the default (it names the default and where it is
- * chosen); this chat differs (what new chats start with now); else the general sentence, naming the default.
+ * chosen); this chat differs (what new chats start with now); else the general sentence, naming the default. A scratch
+ * session's foot is its own sentence before all of these.
  */
 export function footNote(m: ShownMode | null, profile: string | null = null, f?: FootFacts): string {
+  if (f?.scratch) return SCRATCH_FOOT_NOTE;
   const n = f?.newChats ?? null;
   const name = n?.name.trim() ? n.name : "the default profile";
   if (f?.saved && n) return f.onDefault === false ? `Saved to ${f.saved}. New chats still start from ${name}.` : `Saved. New chats start in ${startsLine(n)}.`;

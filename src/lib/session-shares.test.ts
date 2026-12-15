@@ -29,7 +29,7 @@ import {
   shareLine,
   sharesCardLine,
   sharesCounts,
-  sharingTabLabel,
+  sharingSectionLabel,
   sliceLine,
   thumbsLine,
   viewingNow,
@@ -186,7 +186,7 @@ test("a sliced share's rows say which messages; a whole session keeps its mode l
   assert.equal(sliceLine({}), "The whole session.");
 });
 
-test("the Sharing tab counts recipients viewing now, never a background tab, and says so in its name", () => {
+test("the Sharing section counts recipients viewing now, never a background tab, and says so in its name", () => {
   const share = (presences: SessionSharePresence[], extra: Partial<SessionShare> = {}): SessionShare => ({
     id: "ss_1",
     sessionId: "s",
@@ -203,8 +203,8 @@ test("the Sharing tab counts recipients viewing now, never a background tab, and
   assert.equal(viewingNow([share(["viewing", "open"]), share(["viewing"])]), 2);
   // A stopped share serves no page, whatever its last presence said.
   assert.equal(viewingNow([share(["viewing"], { stoppedAt: "2026-09-30T00:00:00Z" })]), 0);
-  assert.equal(sharingTabLabel(0), "Sharing");
-  assert.equal(sharingTabLabel(2), "Sharing, 2 viewing now");
+  assert.equal(sharingSectionLabel(0), "Sharing");
+  assert.equal(sharingSectionLabel(2), "Sharing, 2 viewing now");
 });
 
 test("only a 409 share-changed reads as a share changed meanwhile", () => {

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { TeamEvent, TeamInfo, TeamMember } from "../../shared/protocol";
 import type { AgentsInsight } from "../../shared/protocol";
-import { agentsHref, findTeamGroup, insightsRouteFromHash, memberBadges, memberStatus, newestEventLine, orderedMembers, splitTeamEvents, TEAM_EVENTS_SHOWN, teamAnchor, teamFresh, teamHeadingId, teamKey, teamPause, teamPulse } from "./insights";
+import { agentsHref, awaitingBriefCount, findTeamGroup, insightsRouteFromHash, memberBadges, memberStatus, newestEventLine, orderedMembers, splitTeamEvents, TEAM_EVENTS_SHOWN, teamAnchor, teamFresh, teamHeadingId, teamKey, teamPause, teamPulse } from "./insights";
 
 const m = (workerId: string, role: string, extra: Partial<TeamMember> = {}): TeamMember =>
   ({ workerId, role, orchestrator: false, backend: "pi", ownedPaths: [], addedAt: 0, worker: null, ...extra });
@@ -43,6 +43,25 @@ test("status: Retired as of the retirement, over any worker state; lost reads In
   assert.equal(done.text, "Done");
   assert.equal(done.tone, "success");
   assert.equal(memberStatus(m("ag_02", "w", { lastReport: { status: "interrupted", at: "2026-09-25T19:04:00.000Z" } }), true).text, "Interrupted");
+});
+
+test("a member waiting for its brief: its own word, never Working, and how many the team counts", () => {
+  const idle = { id: "ag_07", name: "writer", status: "waiting" as const, working: false };
+  const waiting = m("ag_07", "writer", { awaitingBrief: true, worker: idle });
+  const status = memberStatus(waiting, true);
+  assert.equal(status.text, "Waiting for brief");
+  assert.equal(status.live, false, "nothing may pulse: no process runs it");
+  assert.equal(status.tone, undefined, "not working (no accent) and not a failure (no warn)");
+  assert.equal(status.failed, false);
+  // A worker state that disagreed wins: a turn in flight is Working, whatever the roster says.
+  assert.equal(memberStatus({ ...waiting, worker: { ...idle, status: "running", working: true } }, true).text, "Working");
+  assert.equal(memberStatus(m("ag_07", "writer", { worker: idle }), true).text, "Idle", "briefed: any idle member");
+  // The head's count: the whole roster, retired and ejected members left out, briefed ones not counted.
+  assert.equal(awaitingBriefCount({ members: [waiting, m("ag_08", "tester", { awaitingBrief: true })] }), 2);
+  assert.equal(awaitingBriefCount({ members: [waiting, m("ag_09", "gone", { awaitingBrief: true, retired: { at: "2026-09-25T19:04:00.000Z" } })] }), 1);
+  assert.equal(awaitingBriefCount({ members: [m("ag_10", "kept", { awaitingBrief: true, ejectedAt: 1 })] }), 0);
+  assert.equal(awaitingBriefCount(null), 0);
+  assert.equal(awaitingBriefCount({ members }), 0);
 });
 
 test("paused: the newest pause/resume decides; other kinds don't", () => {

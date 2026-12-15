@@ -300,7 +300,12 @@
       "src/share-page.css",
       "src/components/ShareDesigns.tsx",
       "src/lib/session-shares.ts"
-    ]
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-15T09:58Z",
+      "source": "pi-session:f42583a2-d08a-429c-899d-45e4172d0af4#388fb2af"
+    }
   },
   "§app.session-share/shares-page": {
     "kind": "behavior",
@@ -324,9 +329,9 @@
       "src/components/OpensAt.tsx"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-17T18:25Z",
-      "source": "pi-session:db324931-6073-4928-bbcb-6efe7088a6cc#cd3727c2"
+      "by": "naomarik",
+      "at": "2026-12-15T09:58Z",
+      "source": "pi-session:f42583a2-d08a-429c-899d-45e4172d0af4#388fb2af"
     }
   },
   "§app.session-share/sheet": {
@@ -350,12 +355,16 @@
       "shared/session-share.ts",
       "src/components/SharePage.tsx",
       "src/components/OpensAt.tsx",
-      "src/components/ShareDesigns.tsx"
+      "src/components/ShareDesigns.tsx",
+      "src/components/SessionPane.tsx",
+      "src/lib/pane-shares.ts",
+      "docs/public-links.md",
+      "server/session-spec-tab-browser.integration.test.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-19T22:31Z",
-      "source": "pi-session:127216cc-7c97-42ca-a8f0-036b35ff9116#77b106c1"
+      "by": "naomarik",
+      "at": "2026-12-15T09:58Z",
+      "source": "pi-session:f42583a2-d08a-429c-899d-45e4172d0af4#388fb2af"
     }
   },
   "§app.session-share/slice": {

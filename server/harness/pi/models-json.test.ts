@@ -35,3 +35,28 @@ test("pi-config/models.json: openai-codex/gpt-6.2-sol is listed beside gpt-6.1-s
   const none = ((await signedOut.getAvailable()) as any[]).filter((m) => m.provider === "openai-codex");
   assert.deepEqual(none, [], "without the sign-in it isn't offered: it carries no key of its own");
 });
+
+test("pi-config/models.json: openai-codex/gpt-6.3-astra is listed beside gpt-6-astra, at 1.05M and its own prices, on the Codex sign-in only", async () => {
+  const authPath = join(dir, "auth.json");
+  writeFileSync(authPath, JSON.stringify({ "openai-codex": { type: "oauth", access: "fake-access", refresh: "fake-refresh", expires: Date.now() + 3_600_000, accountId: "fake-account" } }));
+  const runtime = await ModelRuntime.create({ authPath, modelsPath: MODELS_JSON, allowModelNetwork: false, refreshOnCreate: false });
+  const all = runtime.getModels() as any[];
+  const codex = all.filter((m) => m.provider === "openai-codex").map((m) => m.id);
+  assert.ok(codex.includes("gpt-6-astra"), `the built-in list stays: ${codex.join(", ")}`);
+  assert.ok(codex.includes("gpt-6.3-astra"), `the added model joins it: ${codex.join(", ")}`);
+  const astra63 = all.find((m) => m.provider === "openai-codex" && m.id === "gpt-6.3-astra");
+  const astra6 = all.find((m) => m.provider === "openai-codex" && m.id === "gpt-6-astra");
+  assert.equal(astra63.name, "GPT-6.3 Astra");
+  assert.equal(astra63.contextWindow, 1_050_000);
+  assert.deepEqual(astra63.input, ["text", "image"]);
+  assert.deepEqual(astra63.cost, {
+    input: 8, output: 40, cacheRead: 0.4, cacheWrite: 10,
+    tiers: [{ inputTokensAbove: 272_000, input: 16, output: 60, cacheRead: 0.8, cacheWrite: 20 }],
+  });
+  for (const key of ["api", "baseUrl", "reasoning", "maxTokens", "thinkingLevelMap"]) assert.deepEqual(astra63[key], astra6[key], key);
+  const available = ((await runtime.getAvailable()) as any[]).filter((m) => m.provider === "openai-codex").map((m) => m.id);
+  assert.ok(available.includes("gpt-6.3-astra"), `the Codex sign-in covers it: ${available.join(", ")}`);
+  const signedOut = await ModelRuntime.create({ authPath: join(dir, "none.json"), modelsPath: MODELS_JSON, allowModelNetwork: false, refreshOnCreate: false });
+  const none = ((await signedOut.getAvailable()) as any[]).filter((m) => m.provider === "openai-codex");
+  assert.deepEqual(none, [], "without the sign-in it isn't offered: it carries no key of its own");
+});

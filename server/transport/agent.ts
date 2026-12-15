@@ -58,7 +58,7 @@ export interface PrepareRequest {
   worktrees: { name: string; branch: string; head?: string }[];
   /** The model the dialog chose; absent: the strongest this device can run. */
   model?: string;
-  /** The source chat's own model: the last fallback when this device runs neither Claude Code nor gpt-6-astra. */
+  /** The source chat's own model: the last fallback when this device runs neither Claude Code nor an Astra (gpt-6.3-astra, gpt-6-astra). */
   chatModel?: string;
   /** The project comes in the package (this device lacks it and can't clone it): no agent clones it, and the setup
       checks run once it has arrived. */
@@ -488,12 +488,12 @@ export interface ModelFacts {
 }
 
 /** The strongest model this device can actually run, in order (§app.transport/agent "Its model"): Claude Code's
-    current Opus only with a usable Claude login here, else gpt-6-astra, else the source chat's own model; each only
+    current Opus only with a usable Claude login here, else gpt-6.3-astra, else gpt-6-astra, else the source chat's own model; each only
     when this device's picker lists it. Null: none of them. Pure. */
 export function strongestRunnable(offered: readonly string[] | null, facts: ModelFacts): string | null {
   const list = offered ?? [];
-  const [opus, astra] = onboardModels();
-  const order = [...(facts.claudeUsable ? [opus!] : []), astra!, ...(facts.chatModel ? [facts.chatModel] : [])];
+  const [opus, ...astras] = onboardModels();
+  const order = [...(facts.claudeUsable ? [opus!] : []), ...astras, ...(facts.chatModel ? [facts.chatModel] : [])];
   return order.find((m) => list.includes(m)) ?? null;
 }
 

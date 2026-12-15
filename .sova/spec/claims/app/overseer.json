@@ -1462,16 +1462,19 @@
     "code": [
       "server/overseer-roundup.ts",
       "server/overseer-tools.ts",
-      "server/overseer-roundup.test.ts"
+      "server/overseer-roundup.test.ts",
+      "server/overseer-search-index.test.ts",
+      "server/search-index/index.ts",
+      "server/search-index/source.ts"
     ],
     "requires": [
       "§app.overseer/tools",
       "§app.overseer/roundup"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-10-20T10:36Z",
-      "source": "pi-session:01a158a6-750f-7276-9b13-ca61fad634cd#f6fb6e3b"
+      "by": "user",
+      "at": "2026-12-11T14:16Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
     },
     "evidence": "verified"
   },

@@ -28,6 +28,9 @@ to assert that those decisions have been implemented.
 | --- | --- |
 | `core/sova-spec.mjs` | The read-only core: `map`, `where`, `toc`, `read`, `impact` (and `impact --near`), `packet`, `scope`, `graph`, `check`, `census`, `foreign`, `records` |
 | `core/layout.mjs`, `core/layout.d.mts` | The one reader and writer of records, in both layouts (one list in `manifest.json`, or one beside each claim file); every tool and Sova reader goes through it (`core/README.md`, "Record layouts") |
+| `core/checks.mjs`, `core/checks.d.mts` | The kept check (§tools.spec/kept-check): what a landing verified, kept in `checks/<area>.json` beside the records, in a file no reader takes for a record and no record's fingerprint covers |
+| `core/named-tests.mjs` | Named tests (§tools.spec/named-tests): the tests a promise names and every result a trusted runner observed for them, kept in the promise's check file, and the one derivation of what they say at a revision. It imports nothing and runs nothing |
+| `core/freshness.mjs` | Freshness (§tools.spec/freshness): each promise's own words dated against its own code from Git history, per promise, never per claim file |
 | `core/packet.mjs` | The standalone core's bounded packet serialization and stateless navigation module |
 | `core/toc.mjs`, `core/read.mjs` | Pull: `toc`, a one-hop contents view (what, why, size per line), and `read`, one exact passage without its chain |
 | `core/fields.mjs` | The optional record fields `embeds`, `core` (the always-on frame stream, capped at 12,000 bytes), `about` and `notOwned` (what an area does not own, by owner) |
@@ -168,10 +171,13 @@ node core/sova-spec-draft.mjs new NAME [--purpose TEXT] --root DIR [--write] [--
 node core/sova-spec-draft.mjs status NAME --root DIR [--json]
 node core/sova-spec-draft.mjs diff NAME [--against base|current] --root DIR [--json]
 node core/sova-spec-draft.mjs check NAME --root DIR [--json]
+node core/sova-spec-draft.mjs decision NAME --id '<§id>' (--decision JSON | --from-align JSON) --root DIR [--write] [--json]
 node core/sova-spec-draft.mjs evidence NAME --id '<§id>' --by WHO --verification TEXT \
-  (--commit REV | --snapshot | --doc-only) [--path P] [--log FILE] --root DIR [--write] [--json]
+  (--commit REV | --snapshot | --doc-only | --note) [--test NAME]... [--path P] [--log FILE] --root DIR [--write] [--json]
 node core/sova-spec-draft.mjs agree NAME --id '<§id>' --by WHO --verification TEXT [--source REF] [--at ISO] \
   --root DIR [--write] [--json]
+node core/sova-spec-draft.mjs land --commit REV --by WHO --verification TEXT [--draft NAME]... \
+  [--share-results FILE --prior SHA] --root DIR [--write] [--json]
 node core/sova-spec-draft.mjs promote NAME (--id '<§id>' | --all) [--meta KEY] [--file PATH] \
   [--plan SHA] --root DIR [--write] [--json]
 node core/sova-spec-draft.mjs recover --root DIR [--write] [--json]
@@ -186,7 +192,14 @@ node core/sova-spec-draft.mjs migrate [--reverse] [--drafts | --draft NAME] --ro
    starts the same way.
 2. Edit `spec/` only. `status`, `diff` and `check` (the core over the draft,
    through `--spec`) never write. The draft is a proposal. Agreeing on it
-   approves the intent, and makes nothing current.
+   approves the intent, and makes nothing current. **`decision`** appends a project-safe decision
+   to a behavior or surface record, directly or from an alignment targeting that exact record.
+   `read --json` returns its `decisions`; `toc` and `where` JSON show only each decision's id,
+   basis and date. A change to decisions alone may take `--doc-only` evidence even on built promises;
+   it writes no kept check and preserves any existing one. The record can also name tests in
+   `tests: [name, …]`. Editing only these names writes no check either, but needs ordinary evidence
+   on a built promise. New checks bind behavior and words, excluding both lists; an older whole-record
+   check needs an exact match including the lists. [DRAFTS.md](DRAFTS.md) has the fields.
 3. Implement, then verify each changed promise against the result. Relabel
    each record as it should read once current: promotion needs an explicit
    `authority` on every record it writes, and refuses `candidate` or none. New
@@ -223,7 +236,11 @@ node core/sova-spec-draft.mjs migrate [--reverse] [--drafts | --draft NAME] --ro
    nothing: they become official when their branch lands.
    **`land`** makes every draft official at a branch's landing in one step:
    each pending record needs its chat's note (`evidence --note`), its evidence is
-   recorded at the landing commit, and any refusal or failure writes nothing
+   recorded at the landing commit, and any refusal or failure writes nothing. `evidence --test NAME`
+   names a test for that landing's check data, not an outcome or a command to run. A landing writing
+   a check adds both the note's names and the record's to those already kept. Only the
+   trusted runner passes `--share-results FILE --prior SHA` to `land` for observations at the
+   target head this landing builds on. The observations never certify the new tip; they are stale there
    ([DRAFTS.md](DRAFTS.md), steps 5 and 6, with **`refresh`**; [PROMOTE.md](PROMOTE.md)).
 5. **`recover`** rolls back an interrupted promotion. Until it runs, every
    other write refuses.

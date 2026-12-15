@@ -64,9 +64,14 @@ agent runs and the conversation is stored. It defaults to the host serving the p
 name. Only that host and hosts that work fully (§mesh.compatibility/states) can be chosen: any other
 host, whether down, refusing, Read only, Display may be wrong, Update needed or hiding its sessions
 from this one, is disabled, with its state's word and the reason. Choosing a host re-scopes folders, recent
-folders, targets and models to that host. Remote keeps meaning where the tools run. Project
+folders, targets and models to that host; the folder and target chosen on each host are kept for it,
+so coming back finds them and one host's never shows on another. Remote keeps meaning where the tools run. Project
 (§app/new-session-dialog) is offered only while the Host is the host serving the page: choosing
-another host drops the tab, and moves the dialog to This Computer when Project was shown.
+another host drops the tab, and moves the dialog to This Computer when Project was shown. An
+extension's tab that names a host (this computer's own id included) sets the Host to it when chosen and holds it there, the field
+disabled, until another tab is chosen, and one of Sova's own tabs then gives back the Host it replaced
+unless one was picked by hand meanwhile (§app.new-session-dialog/extension-tab); while any other tab is
+chosen, an extension's tab stays in the strip whichever Host is picked.
 With another host chosen, the Folder field, Recent folders and the folder picker's breadcrumbs
 write that host's paths with **that host's own home** as `~`, asked of that host when it is chosen;
 until it answers, or when it can't, they show those paths in full, never shortened with this

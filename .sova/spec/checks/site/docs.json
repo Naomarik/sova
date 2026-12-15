@@ -1,0 +1,52 @@
+{
+  "§site.docs/chats-folder": {
+    "by": "the user (Land)",
+    "at": "2026-12-14T23:53:28.206Z",
+    "commit": "428fe516da83b8f4c09fc475d58f42c128276e0c",
+    "recordSha": "0f4581042a4442adef3df70d34b4a344915c0ddcc82fcee1177dc5c404fa5348",
+    "wordsSha256": "b0e9b491cf869c689626b2ba3426a4a42d9f98ad9f40de81fa93610df453a1fa",
+    "files": [
+      {
+        "path": "site/src/content/docs/chats-folder.md",
+        "state": "present",
+        "sha256": "df4c916203c096e52c5bc39b9044adbff870e07f5d94bc2239923b11bcf2c543"
+      },
+      {
+        "path": "site/src/data/docs.ts",
+        "state": "present",
+        "sha256": "e1b87d1294559395c3ccdb95fd29958d2bb13660ded252c47161a8308addd55e"
+      }
+    ],
+    "note": "chats-folder.md read against code: compressed and indexed at Archive, no switch, read without unpacking, changes refused, Unarchive checks then unpacks; clash with master rewritten as one text; at c205d1a8c (master merged): typecheck clean, pnpm test --changed 18,274 pass, align-worker-card integration pass, leak scan clean"
+  },
+  "§site.docs/design": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "48473c5bb28bc173e3e2bf8753d49e7d497a1f1f4f1426ca3dd9c26ea93fafc6",
+    "wordsSha256": "d06a93d00b4f300e553390973267fc777d6b852f39995ba371ee8fd125e8211d",
+    "files": [
+      {
+        "path": "site/src/content/docs/modes/vis/lookbook.md",
+        "state": "present",
+        "sha256": "69e90efdd82385c14124f99b6568776d3b480b7aedfa9dffaa500e38d69d21ea"
+      }
+    ],
+    "note": "master's newer text with this branch's material folded back in; read against the merged code at 3d6d739c9; typecheck, both builds and the changed unit set (17,444 pass) green on the merge."
+  },
+  "§site.docs/spec-mode": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T20:14:14.619Z",
+    "commit": "98a72c19ee4fefa3f81fe6b22ef6ef8e92dbb7db",
+    "recordSha": "df267acdb3f2bfdb7f44d4bde6a7ee25e83c4fd8a822da64440506c818320d70",
+    "wordsSha256": "7d78f4b580c08995beb617b72e688cf20e708c916334bf2208aaf25750baa992",
+    "files": [
+      {
+        "path": "site/src/content/docs/modes/spec.md",
+        "state": "present",
+        "sha256": "f372585bacadf4a93980862f0b259da3aecb97a781e3e8400223578e428365cb"
+      }
+    ],
+    "note": "Checked finishing instructions against spec_review integration for worker attribution, version invalidation and retained history, and tool loadout verification"
+  }
+}

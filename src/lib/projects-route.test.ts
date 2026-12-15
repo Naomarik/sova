@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { canonicalProjectHash, PROJECT_TABS, projectHref, projectOverseerHref, projectsRouteFromHash, projectTabHref } from "./projects-route";
+import { canonicalProjectHash, PROJECT_TABS, projectHref, projectHrefOn, projectOverseerHref, projectsRouteFromHash, projectTabHref } from "./projects-route";
 
 test("the list, one project, its tabs and its overseer", () => {
   assert.deepEqual(projectsRouteFromHash("#/projects"), { kind: "list" });
@@ -27,6 +27,42 @@ test("the list, one project, its tabs and its overseer", () => {
   }
   assert.equal(projectTabHref("j1", "sessions"), projectHref("j1"));
   assert.deepEqual(projectsRouteFromHash(projectOverseerHref("j1")), { kind: "overseer", projectId: "j1" });
+});
+
+test("the Spec tab: after Backlog, every project's, and one promise open under it by its whole id", async () => {
+  const { specPromiseHref, TAB_LABEL } = await import("./projects-route");
+  // Its place on the strip: after Backlog, before Requirements (which only a placed project shows).
+  assert.deepEqual(PROJECT_TABS.slice(0, 4), ["sessions", "backlog", "spec", "requirements"]);
+  assert.equal(TAB_LABEL.spec, "Spec");
+  assert.equal(new Set(PROJECT_TABS).size, PROJECT_TABS.length);
+  assert.equal(projectTabHref("prj_1", "spec"), "#/projects/prj_1/spec");
+  assert.deepEqual(projectsRouteFromHash("#/projects/prj_1/spec"), { kind: "project", projectId: "prj_1", tab: "spec" });
+  assert.deepEqual(projectsRouteFromHash("#/projects/prj_1/spec/"), { kind: "project", projectId: "prj_1", tab: "spec" });
+  // A promise's id is the spec's own text (a sign, dots, a slash): whatever it holds, its address is one segment and
+  // parses back to exactly that id.
+  for (const id of ["§area.part/name", "plain", "a/b/c", "with space", "100%", "q?host=x", "h#1", "é§", ".."]) {
+    const href = specPromiseHref("prj_1", id);
+    assert.equal(href.split("/").length, 5, href);
+    assert.deepEqual(projectsRouteFromHash(href), { kind: "project", projectId: "prj_1", tab: "spec", promise: id }, id);
+    assert.equal(canonicalProjectHash(href), null, id);
+  }
+  for (const h of ["#/projects/prj_1/spec/a/b", "#/projects/prj_1/spec/%", "#/projects/prj_1/spec/%E0%A4%A", "#/projects/prj_1/spec/a b", "#/projects/prj_1/Spec", "#/projects/prj_1/backlog/x"])
+    assert.equal(projectsRouteFromHash(h), null, h);
+});
+
+test("a project on a peer: its Spec tab and a promise open on it carry its host, and parse back", async () => {
+  const { notePeerProjects, resetHosts } = await import("./mesh");
+  const { specPromiseHref } = await import("./projects-route");
+  resetHosts();
+  notePeerProjects("vps", ["prj_far"]);
+  try {
+    assert.equal(projectTabHref("prj_far", "spec"), "#/projects/prj_far/spec?host=vps");
+    assert.deepEqual(projectsRouteFromHash(projectTabHref("prj_far", "spec")), { kind: "project", projectId: "prj_far", tab: "spec", host: "vps" });
+    // An id holding `?host=` is escaped, so the address's own host is the only one read.
+    assert.deepEqual(projectsRouteFromHash(specPromiseHref("prj_far", "a/b?host=x")), { kind: "project", projectId: "prj_far", tab: "spec", promise: "a/b?host=x", host: "vps" });
+  } finally {
+    resetHosts();
+  }
 });
 
 test("anything else is not this route", () => {
@@ -60,6 +96,24 @@ test("a project on a peer: every href of it carries its host, and parses back; a
     assert.deepEqual(projectsRouteFromHash(projectTabHref("prj_far", "settings")), { kind: "project", projectId: "prj_far", tab: "settings", host: "vps" });
     assert.deepEqual(projectsRouteFromHash(projectOverseerHref("prj_far")), { kind: "overseer", projectId: "prj_far", host: "vps" });
     assert.equal(projectHref("prj_here"), "#/projects/prj_here");
+  } finally {
+    resetHosts();
+  }
+});
+
+test("a project on a named host: its page carries that host whether or not a list placed it, and parses back; no host is this one", async () => {
+  const { notePeerProjects, resetHosts } = await import("./mesh");
+  resetHosts();
+  try {
+    // No list has placed prj_far anywhere: the session's own host still names it.
+    assert.equal(projectHrefOn("vps", "prj_far"), "#/projects/prj_far?host=vps");
+    assert.deepEqual(projectsRouteFromHash(projectHrefOn("my box", "prj_far")), { kind: "project", projectId: "prj_far", host: "my box" });
+    // A host the caller names wins over a list's placement; null is this host, even for a project a peer holds too.
+    notePeerProjects("vps", ["prj_far"]);
+    assert.equal(projectHrefOn("laptop", "prj_far"), "#/projects/prj_far?host=laptop");
+    assert.equal(projectHrefOn(null, "prj_here"), projectHref("prj_here"));
+    assert.equal(projectHrefOn(null, "prj_far"), "#/projects/prj_far");
+    assert.deepEqual(projectsRouteFromHash(projectHrefOn(null, "prj_here")), { kind: "project", projectId: "prj_here" });
   } finally {
     resetHosts();
   }
@@ -128,11 +182,11 @@ test("a project on a peer: a queue tab and a run opened from it carry its host, 
   }
 });
 
-test("the tabs' order: Sessions, Backlog, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings", async () => {
+test("the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings", async () => {
   const { PROJECT_TABS, TAB_LABEL } = await import("./projects-route");
   assert.deepEqual(
     PROJECT_TABS.map((t) => TAB_LABEL[t]),
-    ["Sessions", "Backlog", "Requirements", "Running Copies", "Merge Queue", "Releases", "Deploy", "Cost", "Settings"],
+    ["Sessions", "Backlog", "Spec", "Requirements", "Running Copies", "Merge Queue", "Releases", "Deploy", "Cost", "Settings"],
   );
 });
 

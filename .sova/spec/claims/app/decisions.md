@@ -369,26 +369,7 @@ commits, and the turn card's stored kind says what counts as this ask. Every oth
   then one message per change (a signal, a manual tag or a turn error set, cleared or pruned). The same socket also carries the LLM calls in flight
   (`llm_inflight`, §app.insights/llm-inflight): a snapshot on every connect, then one frame per
   change of the total or its coverage; it never prompts a list read.
-- The server compares only when something a row reads changed, while a feed is connected,
-  Sova's event stream has a subscriber (§app.events/idle: it observes through these same
-  comparisons), or the Overseer's background loop reads the attention digest (an Overseer exists,
-  or a phone waits for its notifications; the loop reads the digest from these comparisons' list): a store written or a pane attached; anything that starts the next listing afresh
-  (§app.session-list/listing-reuse); a session file written, added or removed in a watched session
-  folder (an organization's included; which ones are watched is §app.session-list/live-watch-scope); an organization's statecharts changing; merge readiness reading a
-  new answer, including for a worktree whose Git state moved with no session-file write (a commit,
-  add, checkout or branch switch there, or its base branch moving: every 5 s, the index, HEAD and
-  branch and base refs of each worktree a row's readiness tracks are compared as file stamps, with
-  no Git run, and only a row whose stamps moved is read again; rows whose worktrees are all merged
-  or removed, and archived ones not open anywhere, are not compared); and a live record whose
-  owner, status or activity changed, or whose process died (the live-record folder is watched, and
-  its records re-judged every 5 s while a window is open; a heartbeat alone is no change). A burst of changes is one comparison, and comparisons run at most once a second, so a
-  change reaches the feed within about 5 s, and a turn that starts in a TUI clears its mark. A
-  safety-net comparison runs once a minute while a feed is connected, for a change none of these
-  tell of (a file written by another program outside the watched folders): it compares the sizes
-  and dates of the files the list reads and builds again only the rows whose files moved
-  (§app.session-list/listing-reuse). The folder watch these comparisons hear from runs from the
-  server's start, with or without a feed (§app.session-list/live-watch-scope). With nothing
-  changing, no comparison runs between safety nets and no row of the list is built at all.
+- When the server compares, and how often: §app.decisions/push-comparisons.
 - The same socket pushes the attention digest and the Overseer's state, so no window polls them:
   `attention` (the digest, as `GET /api/overseer/attention` returns it,
   §app.overseer/attention-digest) and `overseer` (as `GET /api/overseer` returns it: its unread
@@ -422,19 +403,55 @@ commits, and the turn card's stored kind says what counts as this ask. Every oth
   frames and the like) while a window's feed is still joining reaches it once, right after its join
   frames; joined windows get it at once, in the same order as before. A failed or closed join gets
   nothing. The comparison's own frames go to joined windows only.
-- The sidebar holds the feed open while it is mounted. Once the snapshot arrives, the feed's
-  signals, tags and turn error replace the list's on this server's rows, matched by session path (rows from mesh peers keep their list
-  fields); each change applies at once, and a cleared field is removed. While the socket is not
-  open the overlay is dropped and the list poll is the truth again: the app's re-read of the list
-  every 5 s while a row is busy runs only then, since an open feed says when a row changes; when the reader comes
-  back to the page (the tab shown again, the window focused, the network back, the page restored
-  from Back; never while it is hidden), a feed whose socket dropped by accident, still backing off
-  or given up, tries again at once with a fresh set of tries, one try for several signals at once
-  and never two attempts at a time; after the page was hidden for 5 minutes or more, a feed that
-  looks open is replaced by a fresh connection on the return too (hidden for less, it is left
-  alone). Either way the reconnect brings its snapshot and the list re-read, as any reconnect does
-  (§chat.transcript/instant-open, "Coming back to the page").
+- How the sidebar shows them: §app.decisions/push-sidebar.
 - The feed never writes and ignores anything the client sends.
+
+- §app.decisions/push-comparisons — When the server compares
+- §app.decisions/push-sidebar — The sidebar's live marks
+
+## §app.decisions/push-comparisons — When the server compares
+
+The comparisons that drive the live marks (§app.decisions/push).
+
+The server compares only when something a row reads changed, while a feed is connected,
+Sova's event stream has a subscriber (§app.events/idle: it observes through these same
+comparisons), or the Overseer's background loop reads the attention digest (an Overseer exists,
+or a phone waits for its notifications; the loop reads the digest from these comparisons' list): a store written or a pane attached; anything that starts the next listing afresh
+(§app.session-list/listing-reuse); a session file written, added or removed in a watched session
+folder (an organization's included; which ones are watched is §app.session-list/live-watch-scope); an organization's statecharts changing; merge readiness reading a
+new answer, including for a worktree whose Git state moved with no session-file write (a commit,
+add, checkout or branch switch there, or its base branch moving: every 5 s, the index, HEAD and
+branch and base refs of each worktree a row's readiness tracks are compared as file stamps, with
+no Git run, and only a row whose stamps moved is read again; rows whose worktrees are all merged
+or removed, and archived ones not open anywhere, are not compared); and a live record whose
+owner, status or activity changed, or whose process died (the live-record folder is watched, and
+its records re-judged every 5 s while a window is open; a heartbeat alone is no change). A burst of changes is one comparison, and never more than one waits: a second after
+the last one ended, the next compares all heard meanwhile, and with nothing new it is skipped (its
+order among waiting list reads: §app.session-list/list-builds, "Reads waiting together are one
+read"), so a change reaches the feed within about 5 s, and a turn that starts in a TUI clears its mark. A
+safety-net comparison runs once a minute while a feed is connected, for a change none of these
+tell of (a file written by another program outside the watched folders): it compares the sizes
+and dates of the files the list reads and builds again only the rows whose files moved
+(§app.session-list/listing-reuse). The folder watch these comparisons hear from runs from the
+server's start, with or without a feed (§app.session-list/live-watch-scope). With nothing
+changing, no comparison runs between safety nets and no row of the list is built at all.
+
+## §app.decisions/push-sidebar — The sidebar's live marks
+
+How the sidebar shows the live marks (§app.decisions/push).
+
+The sidebar holds the feed open while it is mounted. Once the snapshot arrives, the feed's
+signals, tags and turn error replace the list's on this server's rows, matched by session path (rows from mesh peers keep their list
+fields); each change applies at once, and a cleared field is removed. While the socket is not
+open the overlay is dropped and the list poll is the truth again: the app's re-read of the list
+every 5 s while a row is busy runs only then, since an open feed says when a row changes; when the reader comes
+back to the page (the tab shown again, the window focused, the network back, the page restored
+from Back; never while it is hidden), a feed whose socket dropped by accident, still backing off
+or given up, tries again at once with a fresh set of tries, one try for several signals at once
+and never two attempts at a time; after the page was hidden for 5 minutes or more, a feed that
+looks open is replaced by a fresh connection on the return too (hidden for less, it is left
+alone). Either way the reconnect brings its snapshot and the list re-read, as any reconnect does
+(§chat.transcript/instant-open, "Coming back to the page").
 
 ## §app.decisions/list-rows — Changed rows, not the whole list
 

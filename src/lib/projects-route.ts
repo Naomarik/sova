@@ -1,5 +1,6 @@
 // The projects pages (§app/projects): `#/projects` lists the projects registered on this host (and
-// the peers'), `#/projects/<id>` is one project on its Sessions tab, `…/backlog`, `…/requirements`, `…/running-copies`
+// the peers'), `#/projects/<id>` is one project on its Sessions tab, `…/backlog`, `…/spec` (one promise of it,
+// `…/spec/<promise>`), `…/requirements`, `…/running-copies`
 // (once `…/branches`, which still opens it), `…/merge-queue` (one of its tabs, `…/merge-queue/<tab>`, and one run of it,
 // `…/merge-queue[/<tab>]/<run>`), `…/releases`, `…/deploy`, `…/cost` and `…/settings` on its other tabs (Requirements
 // only while an organization places it), and
@@ -12,12 +13,13 @@ import { hostOf, projectHostOf, sessionHrefOn } from "./mesh";
 const ID_RE = /^[A-Za-z0-9_-]+$/;
 
 /** A project page's tabs, in their order; Sessions is the bare address. Requirements exists only while placed. */
-export const PROJECT_TABS = ["sessions", "backlog", "requirements", "running-copies", "merge-queue", "releases", "deploy", "cost", "settings"] as const;
+export const PROJECT_TABS = ["sessions", "backlog", "spec", "requirements", "running-copies", "merge-queue", "releases", "deploy", "cost", "settings"] as const;
 export type ProjectTab = (typeof PROJECT_TABS)[number];
 /** Each tab's label on the strip. */
 export const TAB_LABEL: Record<ProjectTab, string> = {
   sessions: "Sessions",
   backlog: "Backlog",
+  spec: "Spec",
   requirements: "Requirements",
   "running-copies": "Running Copies",
   "merge-queue": "Merge Queue",
@@ -57,7 +59,7 @@ const ITEM_RE = /^[A-Za-z0-9._~%-]+$/;
 export type ProjectsRoute =
   | { kind: "list" }
   /** No tab = Sessions. */
-  | { kind: "project"; projectId: string; tab?: Exclude<ProjectTab, "sessions">; host?: string; /** On the Merge Queue tab: one run's page. */ run?: string; /** On the Merge Queue tab: which of its tabs (absent: Ready to land). On a run's page: the tab it was opened from. */ queueTab?: QueueTab; /** The queue screen, on the Merge Queue tab (scope queue) or the Releases tab (scope releases). */ pipeline?: PipelineAt }
+  | { kind: "project"; projectId: string; tab?: Exclude<ProjectTab, "sessions">; host?: string; /** On the Merge Queue tab: one run's page. */ run?: string; /** On the Merge Queue tab: which of its tabs (absent: Ready to land). On a run's page: the tab it was opened from. */ queueTab?: QueueTab; /** The queue screen, on the Merge Queue tab (scope queue) or the Releases tab (scope releases). */ pipeline?: PipelineAt; /** On the Spec tab: the promise it has open, by the id its spec gives it. */ promise?: string }
   | { kind: "overseer"; projectId: string; host?: string };
 
 export const PROJECTS_HREF = "#/projects";
@@ -95,11 +97,16 @@ function hashRoute(hash: string): ProjectsRoute | null {
   if (hash === PROJECTS_HREF || hash === `${PROJECTS_HREF}/`) return { kind: "list" };
   const pipe = pipelineRoute(hash);
   if (pipe !== undefined) return pipe;
-  const m = /^#\/projects\/([^/]+)(?:\/(backlog|requirements|running-copies|branches|merge-queue|releases|deploy|cost|settings|overseer))?(?:\/([^/]+))?(?:\/([^/]+))?\/?$/.exec(hash);
+  const m = /^#\/projects\/([^/]+)(?:\/(backlog|spec|requirements|running-copies|branches|merge-queue|releases|deploy|cost|settings|overseer))?(?:\/([^/]+))?(?:\/([^/]+))?\/?$/.exec(hash);
   if (!m || !ID_RE.test(m[1]!)) return null;
   const projectId = m[1]!;
-  // Only the Merge Queue tab has pages under it: one of its tabs by its word, one run by its id, or both (a run opened
-  // from that tab).
+  // Two tabs have pages under them. The Spec tab: one promise, by its id as one encoded segment (an id holds `/`).
+  if (m[2] === "spec" && m[3] !== undefined) {
+    if (m[4] !== undefined || !ITEM_RE.test(m[3])) return null;
+    const promise = decoded(m[3]);
+    return promise ? { kind: "project", projectId, tab: "spec", promise } : null;
+  }
+  // The Merge Queue tab: one of its tabs by its word, one run by its id, or both (a run opened from that tab).
   if (m[3] !== undefined) {
     if (m[2] !== "merge-queue") return null;
     // `ready` names Ready to land, whose address is the bare one: it is read as no tab (canonicalProjectHash drops it).
@@ -113,6 +120,15 @@ function hashRoute(hash: string): ProjectsRoute | null {
   if (m[2] === undefined) return { kind: "project", projectId };
   if (m[2] === "overseer") return { kind: "overseer", projectId };
   return { kind: "project", projectId, tab: TAB_ALIASES[m[2]] ?? (m[2] as Exclude<ProjectTab, "sessions">) };
+}
+
+/** A segment's text, or null when its escapes are not text. */
+function decoded(segment: string): string | null {
+  try {
+    return decodeURIComponent(segment);
+  } catch {
+    return null;
+  }
 }
 
 /** A typed or pasted `…/merge-queue/ready[/<run>]` as its one address, the bare `…/merge-queue[/<run>]`, and a tab's
@@ -130,6 +146,9 @@ const onHost = (id: string, tail: string): string => {
   return `${PROJECTS_HREF}/${id}${tail}${host ? `?host=${encodeURIComponent(host)}` : ""}`;
 };
 export const projectHref = (projectId: string): string => onHost(projectId, "");
+/** Project `id`'s page on a host the caller already knows (a session's: `hostOf(path)`; null is this one), whether
+    or not any list has placed the project there yet. */
+export const projectHrefOn = (host: string | null, projectId: string): string => `${PROJECTS_HREF}/${projectId}${host ? `?host=${encodeURIComponent(host)}` : ""}`;
 /** One tab of a project's page; Sessions is the bare project address. */
 export const projectTabHref = (projectId: string, tab: ProjectTab): string => onHost(projectId, tab === "sessions" ? "" : `/${tab}`);
 /** One of the Merge Queue tab's tabs; Ready to land is the bare tab address. */
@@ -137,6 +156,8 @@ export const mergeQueueTabHref = (projectId: string, tab: QueueTab = "ready"): s
 /** One run of a project's merge queue: its steps, why each ran, and their logs. `from`: the queue's tab it is opened
     from, which its Back to Queue returns to (absent or Ready to land: the bare run address). */
 export const mergeRunHref = (projectId: string, run: string, from?: QueueTab): string => onHost(projectId, `/merge-queue${from && from !== "ready" ? `/${from}` : ""}/${run}`);
+/** One promise open on a project's Spec tab. Its id is the spec's own text: encoded whole, so it stays one segment. */
+export const specPromiseHref = (projectId: string, promise: string): string => onHost(projectId, `/spec/${encodeURIComponent(promise)}`);
 export const projectOverseerHref = (projectId: string): string => onHost(projectId, "/overseer");
 /** The queue screen at one view of one scope, with an item open in it. */
 export const pipelineHref = (projectId: string, scope: PipelineScope = "queue", view?: PipelineView, item?: string): string => {

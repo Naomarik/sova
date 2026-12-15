@@ -1,0 +1,1679 @@
+{
+  "tests": {
+    "§chat.design-mode/brief": {
+      "named": [
+        "src/lib/design-handover.test.ts"
+      ]
+    },
+    "§chat.design-mode/coordinator": {
+      "named": [
+        "server/design/coordinator.test.ts"
+      ]
+    }
+  },
+  "§chat.design-mode/brief": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "3539af0e2448a1f814b669fd044d3b9d689c33127beedf90508c41db2bcddd15",
+    "wordsSha256": "061a4fd29ac9531aa1b5b9578cb9bf5a181df7c28b86848a536e94f8d9d037eb",
+    "files": [
+      {
+        "path": "server/design/brief.test.ts",
+        "state": "present",
+        "sha256": "8c25f790d986413b7c5b114a8944dc720a6b5cac3dbc1cbd201c6b52cadd7593"
+      },
+      {
+        "path": "server/design/brief.ts",
+        "state": "present",
+        "sha256": "cd2a24bf4081abe4ec85b22422fbf83de76f2237254900f5eb98704dc9f92824"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "733d95db64c7fbd95336c38aac30d4649df373de4dc1a818aae10d2f7e53f3da"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "ced4a34cd532f9e11b2b399fd54c36f241676b20ef4cc4922de4f479ed7484d3"
+      },
+      {
+        "path": "server/design/material.test.ts",
+        "state": "present",
+        "sha256": "613e24d6dcf58c99f970ddf43495a29b8e8b2ef49e815b79d37e8f402735e6c9"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "744a0bd18e986720a7ed16821b0c2e6248ed87856bdbb33e4f080df2743f28a1"
+      },
+      {
+        "path": "server/design/setup-change.test.ts",
+        "state": "present",
+        "sha256": "ca9e2d73e07141f8e2577febc4cb05b9286640917f16012a4e9f7ea168ae8002"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "23e14f99baf9194611416bcb755bf7557a8bd5fd95f66b9e6be638623bd8a35b"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+      },
+      {
+        "path": "src/components/DesignBrief.css",
+        "state": "present",
+        "sha256": "3880ffd66d268851dd31eafb7d6b4983f8980ca519f1b92847726fbe7aafada9"
+      },
+      {
+        "path": "src/components/DesignBrief.tsx",
+        "state": "present",
+        "sha256": "8c840fc9d2fe28311ae1a43d734a03ab7e590e26bda3dabf2483535ad0b7879e"
+      },
+      {
+        "path": "src/components/DesignCardFoot.tsx",
+        "state": "present",
+        "sha256": "441c585bf47b39acd89fd8d4d76586bd748891078ed0c860bcf38fcf7d819ac2"
+      },
+      {
+        "path": "src/components/DesignHandover.tsx",
+        "state": "present",
+        "sha256": "4c24899a1c67f9d07d74a6733c916d8e7f3a5d90f401bb4f8c6725209d59569e"
+      },
+      {
+        "path": "src/components/DesignMaterial.tsx",
+        "state": "present",
+        "sha256": "8ea137ad73f213db52601bafca6f2f1f6f08a31e6f166fbda12f98112f5f0af9"
+      },
+      {
+        "path": "src/components/DesignSkills.tsx",
+        "state": "present",
+        "sha256": "99a10a754f48850af4d788d1a1ef21d9bdd33f424426ebb6e9974a13385e0d18"
+      },
+      {
+        "path": "src/lib/design-brief.test.ts",
+        "state": "present",
+        "sha256": "ef3ac03646660850c1a6616adb3493efd9dc13f8288e50f143f5e66124d03d47"
+      },
+      {
+        "path": "src/lib/design-brief.ts",
+        "state": "present",
+        "sha256": "e5cccabda76a323ca5d8ea3461a9c6a98d640d10362c7c674f3af6177201cd3a"
+      },
+      {
+        "path": "src/lib/design-handover.test.ts",
+        "state": "present",
+        "sha256": "0ee9827637ded63a3aff525528d0d70ed4632e71c89e4926165c5789fe156139"
+      },
+      {
+        "path": "src/lib/design-handover.ts",
+        "state": "present",
+        "sha256": "1c7fc88fe9be10638c3ae7aba2b523ac198d2aa70221215591b79e8f5d9bd8a5"
+      },
+      {
+        "path": "src/lib/design-history.ts",
+        "state": "present",
+        "sha256": "249027132d8f7532e888976d0db84a98561ca290deed7d728cf482312071965e"
+      },
+      {
+        "path": "src/lib/design-material.ts",
+        "state": "present",
+        "sha256": "eaa4a6ca120477cb1e70b13ab7ace0995b4107b70898f45d70ebf34335c56665"
+      },
+      {
+        "path": "src/lib/design-setup-view.ts",
+        "state": "present",
+        "sha256": "8b4fe540d0535e9ea64b8c55c4a230d4173dacf37a0718072105e259d4cf22b7"
+      },
+      {
+        "path": "src/lib/design-skills.test.ts",
+        "state": "present",
+        "sha256": "53864c8f0880ecbf8be0b4b1501468c136a2895096ebed1e3f08918f91660e39"
+      },
+      {
+        "path": "src/lib/design-skills.ts",
+        "state": "present",
+        "sha256": "973d21bbd6d6931c82796446d5275aa0b4e1049ca5bad34a3bbef23cb30a4020"
+      }
+    ],
+    "note": "the designers' pictures list names and words separately, so an overflow picture has its row noted in words; the explorer's open state is keyed by side; design-handover.test.ts, 12 tests, at 6b42fa5b5."
+  },
+  "§chat.design-mode/brief-layers": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "3555d79532c845e67ccce51648257536230b642c8a31eef6bf01233e0946b288",
+    "wordsSha256": "af322dec88918631ca647a7e2158da06058bb87e8f195bb2b580f08da714f346",
+    "files": [
+      {
+        "path": "server/design/brief.test.ts",
+        "state": "present",
+        "sha256": "8c25f790d986413b7c5b114a8944dc720a6b5cac3dbc1cbd201c6b52cadd7593"
+      },
+      {
+        "path": "server/design/brief.ts",
+        "state": "present",
+        "sha256": "cd2a24bf4081abe4ec85b22422fbf83de76f2237254900f5eb98704dc9f92824"
+      },
+      {
+        "path": "server/design/coordinator-routes.ts",
+        "state": "present",
+        "sha256": "2048917c31187d229807b731ff7773ab325b43fe3b8387dab759044c19923f82"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "ced4a34cd532f9e11b2b399fd54c36f241676b20ef4cc4922de4f479ed7484d3"
+      },
+      {
+        "path": "server/design/setup-change.test.ts",
+        "state": "present",
+        "sha256": "ca9e2d73e07141f8e2577febc4cb05b9286640917f16012a4e9f7ea168ae8002"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "23e14f99baf9194611416bcb755bf7557a8bd5fd95f66b9e6be638623bd8a35b"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+      },
+      {
+        "path": "src/components/DesignBrief.css",
+        "state": "present",
+        "sha256": "3880ffd66d268851dd31eafb7d6b4983f8980ca519f1b92847726fbe7aafada9"
+      },
+      {
+        "path": "src/components/DesignBrief.tsx",
+        "state": "present",
+        "sha256": "8c840fc9d2fe28311ae1a43d734a03ab7e590e26bda3dabf2483535ad0b7879e"
+      },
+      {
+        "path": "src/lib/design-brief.test.ts",
+        "state": "present",
+        "sha256": "ef3ac03646660850c1a6616adb3493efd9dc13f8288e50f143f5e66124d03d47"
+      },
+      {
+        "path": "src/lib/design-brief.ts",
+        "state": "present",
+        "sha256": "e5cccabda76a323ca5d8ea3461a9c6a98d640d10362c7c674f3af6177201cd3a"
+      }
+    ],
+    "note": "read against the code and the team's tests at 6b42fa5b5; unit tier 19,146 pass on the fixed tree; the diff review's three findings fixed and closed."
+  },
+  "§chat.design-mode/brief-start": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "bd6e3f502b64338e380309872b0d15abc2e7de0966e6a20d37c8bd10b57397c2",
+    "wordsSha256": "93f585f25594fc2417af9c7160d0665cc6d6a07a14b54d53825afdafa22bf375",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/design/session/brief.md",
+        "state": "present",
+        "sha256": "667095655a1a88e51ee3e3ddc83a7d87d835691ac930187d569aa2929b41556a"
+      },
+      {
+        "path": "pi-config/extensions/mode/design/session/task-pictures.md",
+        "state": "present",
+        "sha256": "9bf3d83a82c4e5bb40da68548a254c6eb7dddc301f2ca9ef590a4a07cfbc804c"
+      },
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "107c04d82e052835cd1308e68777589733fd71ab95b66caba6995fa0fbf16bbe"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/brief.test.ts",
+        "state": "present",
+        "sha256": "8c25f790d986413b7c5b114a8944dc720a6b5cac3dbc1cbd201c6b52cadd7593"
+      },
+      {
+        "path": "server/design/brief.ts",
+        "state": "present",
+        "sha256": "cd2a24bf4081abe4ec85b22422fbf83de76f2237254900f5eb98704dc9f92824"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "733d95db64c7fbd95336c38aac30d4649df373de4dc1a818aae10d2f7e53f3da"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "ced4a34cd532f9e11b2b399fd54c36f241676b20ef4cc4922de4f479ed7484d3"
+      },
+      {
+        "path": "server/design/describe.ts",
+        "state": "present",
+        "sha256": "d27324844def19af567219ea064ad8338a156122ba52f8ba99418e4b21d3254d"
+      },
+      {
+        "path": "server/design/material.test.ts",
+        "state": "present",
+        "sha256": "613e24d6dcf58c99f970ddf43495a29b8e8b2ef49e815b79d37e8f402735e6c9"
+      },
+      {
+        "path": "server/design/pictures.ts",
+        "state": "present",
+        "sha256": "a873de42eda747ccb2a634f0066039b7d59bb706f04cd5809cf630f810ce2f24"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "744a0bd18e986720a7ed16821b0c2e6248ed87856bdbb33e4f080df2743f28a1"
+      },
+      {
+        "path": "server/design/setup-change.test.ts",
+        "state": "present",
+        "sha256": "ca9e2d73e07141f8e2577febc4cb05b9286640917f16012a4e9f7ea168ae8002"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "23e14f99baf9194611416bcb755bf7557a8bd5fd95f66b9e6be638623bd8a35b"
+      },
+      {
+        "path": "server/design/store.ts",
+        "state": "present",
+        "sha256": "2cd79e329fa5550a07e67f022dfa789e0fd532a139798ee55016506c6bf0b730"
+      },
+      {
+        "path": "shared/design-assets.ts",
+        "state": "present",
+        "sha256": "d0c4ad735f6e689188503a9bbeb8566e921d5dd4a3da7bbf449c08b9fe1999ee"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+      },
+      {
+        "path": "src/components/DesignBrief.tsx",
+        "state": "present",
+        "sha256": "8c840fc9d2fe28311ae1a43d734a03ab7e590e26bda3dabf2483535ad0b7879e"
+      },
+      {
+        "path": "src/lib/design-brief.ts",
+        "state": "present",
+        "sha256": "e5cccabda76a323ca5d8ea3461a9c6a98d640d10362c7c674f3af6177201cd3a"
+      }
+    ],
+    "note": "master's newer text with this branch's material folded back in; read against the merged code at 3d6d739c9; typecheck, both builds and the changed unit set (17,444 pass) green on the merge."
+  },
+  "§chat.design-mode/card": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T16:49:42.072Z",
+    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
+    "recordSha": "d41c76f55fac31747b8109a80cf1ab5e442010a361abd43b230ad06b2acbfca1",
+    "wordsSha256": "1754d49e20fe4795fa9efc6a1c4bde7b92965c09ca098b01a9c894fb1e7938e8",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "63e66e1482f0dcd35add6957855877504b7982693b33934ee58ebcff9f5e9774"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/live.ts",
+        "state": "present",
+        "sha256": "f367b1991f52bb8f9b5011c745a732c1dfd700d3a3e0ec7da3130069d2d6a823"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "5ba8ee5b28a81a0efad2fb0f33accc2c28bfe1302aa76ca166ae0ae2d944ecf4"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "3d4e49779cd59eeebe14d97c7480756cb010c3d5f1d6d6255c4e11bdd603ca23"
+      },
+      {
+        "path": "server/design/setup.ts",
+        "state": "present",
+        "sha256": "b8a984872484c6384fdd880a2b649b96c1e5c60df9c98bfdfdd05b042c652ab8"
+      },
+      {
+        "path": "server/design/tools.ts",
+        "state": "present",
+        "sha256": "0c6821ae67cc456f9b1869eca0f9c3d4c5c38d14021680f9ad9eef01bbf473d2"
+      },
+      {
+        "path": "server/transcript.ts",
+        "state": "present",
+        "sha256": "2de7c93ff0ce34162776d1bc758c2dc0cd94a8b29727342189900b1c66af0dc1"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "86c7ea655b8c0f1d9e37fc90c978fbb6b95a8bdd4301f9cde24cf07d3c4a7536"
+      },
+      {
+        "path": "src/components/BuiltinKinds.tsx",
+        "state": "present",
+        "sha256": "a096b5e3c445015e901c70ea300cecf6af79bb607f3ec065f05218617ee4e240"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "b4dc0d78cbe608fed154b8eee2bcee75a0f775fef406ec6edb1aa5a23fd466b6"
+      },
+      {
+        "path": "src/components/DesignCard.css",
+        "state": "present",
+        "sha256": "91be342764517c51d19ccd7d79cb1eb244113cbf21b8b57c920d1d41c1839897"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "85fa33584e534854cf4df1dce21a748a4ce886b4ac72db4c4b8cafbbeab15973"
+      },
+      {
+        "path": "src/components/DesignCardFoot.tsx",
+        "state": "present",
+        "sha256": "441c585bf47b39acd89fd8d4d76586bd748891078ed0c860bcf38fcf7d819ac2"
+      },
+      {
+        "path": "src/components/DesignCoordinator.tsx",
+        "state": "present",
+        "sha256": "8d26c37b8793490e79896df604299b906182d2e8ee7131467c3b29f326660574"
+      },
+      {
+        "path": "src/components/DesignGallery.tsx",
+        "state": "present",
+        "sha256": "941a925678f9294552d882121f2a0a2f39605b44e16a17c0e9338abf9f2b2d68"
+      },
+      {
+        "path": "src/components/LiveKinds.tsx",
+        "state": "present",
+        "sha256": "344e4fd0709342d96b23b37d639a49f8469de3b0e9a632fc61b10d5757a666d9"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "f3b2d4460a80e74537bc7a976e2dbc7f8f35ab2c7ec2564c62ce8816e44b337a"
+      },
+      {
+        "path": "src/lib/design-api.ts",
+        "state": "present",
+        "sha256": "d7283a8152eeb0b551cc9a0a14ea3cf41f24b30d063f6c59f4bf39c54057575d"
+      },
+      {
+        "path": "src/lib/design-rows.ts",
+        "state": "present",
+        "sha256": "769954728d23d1a9dd95b674362398757ca69a22e5791828de361ab73ff5eb13"
+      },
+      {
+        "path": "src/lib/design-setup-view.browser.test.ts",
+        "state": "present",
+        "sha256": "c18adcf00fa2d2d23106ea2b1f1c832ed2ba0ba7e5f89aeaab6299b5b2bfb8f0"
+      },
+      {
+        "path": "src/lib/design-setup-view.ts",
+        "state": "present",
+        "sha256": "8b4fe540d0535e9ea64b8c55c4a230d4173dacf37a0718072105e259d4cf22b7"
+      },
+      {
+        "path": "src/lib/design-store-estimates.browser.test.ts",
+        "state": "present",
+        "sha256": "9d4aa171d30f56b6d5b25a6d2d71b93aab9f892346dbff55a1661c387b502588"
+      },
+      {
+        "path": "src/lib/design-store.ts",
+        "state": "present",
+        "sha256": "0f05614acc80816a2e6e3aa7a7ce4c187d1c42dc7a209c82b9aa9fef716c256f"
+      },
+      {
+        "path": "src/lib/design-ui.test.ts",
+        "state": "present",
+        "sha256": "d39eba5d2bcfd9c3ebd568a382f94e2b6a16b38adb37ee726284866a6c63b326"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "2e27db3074e56bfa52ac719bbefdec4c58c1ae24ed8b64c63bbc5a2c9cd0b95f"
+      },
+      {
+        "path": "src/lib/design-waits.browser.test.ts",
+        "state": "present",
+        "sha256": "545cf8ffedcfd466f2d4aa026976178f65aef662024a407f6e819ab15c131acd"
+      },
+      {
+        "path": "src/lib/design-waits.ts",
+        "state": "present",
+        "sha256": "a6cf26f70c942fe320d24958677c68724729e67c867e201c3964172e1ffb8100"
+      },
+      {
+        "path": "src/lib/pinned-bar.ts",
+        "state": "present",
+        "sha256": "3e49a4736e49083a83ede874affac64fcbdbd23187fac460b9605bf642d94ef7"
+      },
+      {
+        "path": "src/lib/transcript-kinds-rule.test.ts",
+        "state": "present",
+        "sha256": "ced755ba4caf43d2a990e0fe9c32939a66373fe2ddad92557a5247bfaf70fbc7"
+      },
+      {
+        "path": "src/lib/transcript-kinds.test.ts",
+        "state": "present",
+        "sha256": "3520899153d84082dd29e9d49d241198755f20937bf84b64a8ac92616800a742"
+      },
+      {
+        "path": "src/lib/transcript-kinds.ts",
+        "state": "present",
+        "sha256": "d1b0ff188ef021c2d81eeed21e46bf7ab61b597076fa40c7d9d46280c7ed7f92"
+      }
+    ],
+    "note": "Read against commit 7b00af161 (design-ui.ts statusCounts and designStatusWord, DesignCard.tsx). design-ui.test.ts passes: each design counted once, starting, queued and writing apart, a waiting design reading Queued, and a Ready design at work again reading Working and counted as ready while it waits. design-waits.browser.test.ts passes: the waiting feed is read only while a design is at work. The checker ran 9 waiting designs live with a browser on zai. Not verified live: a Ready design waiting while it is changed (tests only). Follow-up fix, read in the working tree on top of 7b00af161 (a confirmation counts only for the number of designs it named). The main chat ran typecheck, build, pnpm test and test:int --changed on it. It is covered by tests and reading only, not clicked through in a browser. It changes nothing this promise says."
+  },
+  "§chat.design-mode/coordinator": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "f2689d0a6cb238bcd08ccf11725645114ba3e26c86ac050e294c789dfc5ff5c0",
+    "wordsSha256": "521b4f070402bd3ad59b9cd859310e0c3d3bcfbc5ff8a549edfbaa49103e35e6",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/design/coordinator.md",
+        "state": "present",
+        "sha256": "f38a8c4828fe9d6897da1d461c4f3af53e08b2df6dc0342d89f723ca4a80178f"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "54e3a37b58ef6b223b0c74addf393936512956c55f38ffc34fae003eff896c7c"
+      },
+      {
+        "path": "server/chat-workers.ts",
+        "state": "present",
+        "sha256": "5d82e39d8f508377bace214dd9e9aa6c5a24ac7c498293d87560ebd11f31f995"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "733d95db64c7fbd95336c38aac30d4649df373de4dc1a818aae10d2f7e53f3da"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "ced4a34cd532f9e11b2b399fd54c36f241676b20ef4cc4922de4f479ed7484d3"
+      },
+      {
+        "path": "server/design/material.test.ts",
+        "state": "present",
+        "sha256": "613e24d6dcf58c99f970ddf43495a29b8e8b2ef49e815b79d37e8f402735e6c9"
+      },
+      {
+        "path": "server/design/page-paths.ts",
+        "state": "present",
+        "sha256": "17aaa1b6528a45ecfdeb578c54002111041640c46c5e5fa2049eedcc128c81de"
+      },
+      {
+        "path": "server/design/pictures.ts",
+        "state": "present",
+        "sha256": "a873de42eda747ccb2a634f0066039b7d59bb706f04cd5809cf630f810ce2f24"
+      },
+      {
+        "path": "server/design/setup.ts",
+        "state": "present",
+        "sha256": "dc4b55a9301d2e02b2dd29672ebf697aab30c64aadf080788c54bf6ecf304af5"
+      },
+      {
+        "path": "server/design/skills.ts",
+        "state": "present",
+        "sha256": "cf5d4a7e52be90a3c329d395e75155d1d367d78b4609a878479211057724feae"
+      },
+      {
+        "path": "server/design/tools.ts",
+        "state": "present",
+        "sha256": "238775712cb216520b5f0f99a1895459efd5747e82cafa5bde4d712ddf2770dc"
+      },
+      {
+        "path": "server/design/versions.ts",
+        "state": "present",
+        "sha256": "74aeb24219cb433e45810cdb29e99ecef2e3b2044175df7aa0afe31231f519f4"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+      }
+    ],
+    "note": "a revived Creative Director is told each file, its size and path with the read-before-writing rule; coordinator.test.ts:738 at 6b42fa5b5."
+  },
+  "§chat.design-mode/delivery": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "717306ad4ba2c3061445c677575652aa381faabb8f8fcd157747617206f9c9c7",
+    "wordsSha256": "90e2600b9535f6e1dcf56709aa73fbef0e1decbc369e9998b3615be4c81f48e7",
+    "files": [
+      {
+        "path": "server/chat-workers.ts",
+        "state": "present",
+        "sha256": "5d82e39d8f508377bace214dd9e9aa6c5a24ac7c498293d87560ebd11f31f995"
+      },
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "107c04d82e052835cd1308e68777589733fd71ab95b66caba6995fa0fbf16bbe"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/pictures.ts",
+        "state": "present",
+        "sha256": "a873de42eda747ccb2a634f0066039b7d59bb706f04cd5809cf630f810ce2f24"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "744a0bd18e986720a7ed16821b0c2e6248ed87856bdbb33e4f080df2743f28a1"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "23e14f99baf9194611416bcb755bf7557a8bd5fd95f66b9e6be638623bd8a35b"
+      },
+      {
+        "path": "server/design/store.ts",
+        "state": "present",
+        "sha256": "2cd79e329fa5550a07e67f022dfa789e0fd532a139798ee55016506c6bf0b730"
+      },
+      {
+        "path": "server/design/tools.ts",
+        "state": "present",
+        "sha256": "238775712cb216520b5f0f99a1895459efd5747e82cafa5bde4d712ddf2770dc"
+      },
+      {
+        "path": "src/components/DesignCoordinator.tsx",
+        "state": "present",
+        "sha256": "8d26c37b8793490e79896df604299b906182d2e8ee7131467c3b29f326660574"
+      },
+      {
+        "path": "src/components/DesignOpen.tsx",
+        "state": "present",
+        "sha256": "a75e9f25917681ab060c6d4ce42355bb66066952c28144d2beb243c0312d4d3f"
+      }
+    ],
+    "note": "read against the code and the team's tests at 6b42fa5b5; unit tier 19,146 pass on the fixed tree; the diff review's three findings fixed and closed."
+  },
+  "§chat.design-mode/design-sessions": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "ee69ec6738566d49d6bc24bbd3f4e8d253ed1a538487002c4a809d48fab34b99",
+    "wordsSha256": "6a58a113d6a6ad601622b399d8831e3f830fb40e7391ecfeb6f9774e998bc7dc",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/design/session/brief.md",
+        "state": "present",
+        "sha256": "667095655a1a88e51ee3e3ddc83a7d87d835691ac930187d569aa2929b41556a"
+      },
+      {
+        "path": "pi-config/extensions/subagents/chat-worker.ts",
+        "state": "present",
+        "sha256": "8966d4c7625fd3a0c8e38f421be016494526cd3f9693b11d1e4d77b6448d7828"
+      },
+      {
+        "path": "pi-config/extensions/subagents/runner.ts",
+        "state": "present",
+        "sha256": "cdc92bd7f491121f17259ac422a453b89d35decc59729fa0eee6425cf3906a55"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-host.ts",
+        "state": "present",
+        "sha256": "c61b09ce301d278d505de1710e733d3b04d737788d1afc2ecf787bf21f107fda"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-load.ts",
+        "state": "present",
+        "sha256": "1b2c615a0e9addaba96ae2813ae40380836950817be32798db12b7d00920fc1a"
+      },
+      {
+        "path": "server/chat-handle.ts",
+        "state": "present",
+        "sha256": "813eeff0f76d61b738aec741b12e99a4423c30db46fccaf1e38f29ff99c30be4"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "54e3a37b58ef6b223b0c74addf393936512956c55f38ffc34fae003eff896c7c"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "dbff92b19d54b44fdeeeec246e0492364164538d127af7d3a483411bff6b26dd"
+      },
+      {
+        "path": "server/chat-workers.ts",
+        "state": "present",
+        "sha256": "5d82e39d8f508377bace214dd9e9aa6c5a24ac7c498293d87560ebd11f31f995"
+      },
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "107c04d82e052835cd1308e68777589733fd71ab95b66caba6995fa0fbf16bbe"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/edits.ts",
+        "state": "present",
+        "sha256": "0372e9ba163f62ecd285b6fcfc1160ed35a988f7bf852878911beb2a2efd034b"
+      },
+      {
+        "path": "server/design/tools.ts",
+        "state": "present",
+        "sha256": "238775712cb216520b5f0f99a1895459efd5747e82cafa5bde4d712ddf2770dc"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "41a246d21b34694a468c18230e94726dd095bf0da3ac6d3ac5cc71ad45741924"
+      },
+      {
+        "path": "src/lib/design-ui.test.ts",
+        "state": "present",
+        "sha256": "d39eba5d2bcfd9c3ebd568a382f94e2b6a16b38adb37ee726284866a6c63b326"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "2e27db3074e56bfa52ac719bbefdec4c58c1ae24ed8b64c63bbc5a2c9cd0b95f"
+      }
+    ],
+    "note": "master's newer text with this branch's material folded back in; read against the merged code at 3d6d739c9; typecheck, both builds and the changed unit set (17,444 pass) green on the merge."
+  },
+  "§chat.design-mode/failed-designs": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T16:49:42.072Z",
+    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
+    "recordSha": "76a7a82a13fe0e4dadff552d10f1512f33a0874f75ba8a251bb20ddb4a7a3779",
+    "wordsSha256": "896596f31da469b9a511583f2981dc00441cac3ad03a4ea0c31595dda01a940f",
+    "files": [
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "9d2d217f7d2e5392ff037206190ebd3b81752642b36104cc57ff66dba436bdff"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/live.ts",
+        "state": "present",
+        "sha256": "f367b1991f52bb8f9b5011c745a732c1dfd700d3a3e0ec7da3130069d2d6a823"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "5ba8ee5b28a81a0efad2fb0f33accc2c28bfe1302aa76ca166ae0ae2d944ecf4"
+      },
+      {
+        "path": "server/design/tools.ts",
+        "state": "present",
+        "sha256": "0c6821ae67cc456f9b1869eca0f9c3d4c5c38d14021680f9ad9eef01bbf473d2"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "86c7ea655b8c0f1d9e37fc90c978fbb6b95a8bdd4301f9cde24cf07d3c4a7536"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "85fa33584e534854cf4df1dce21a748a4ce886b4ac72db4c4b8cafbbeab15973"
+      },
+      {
+        "path": "src/components/DesignOpen.tsx",
+        "state": "present",
+        "sha256": "a75e9f25917681ab060c6d4ce42355bb66066952c28144d2beb243c0312d4d3f"
+      },
+      {
+        "path": "src/lib/design-ui.test.ts",
+        "state": "present",
+        "sha256": "d39eba5d2bcfd9c3ebd568a382f94e2b6a16b38adb37ee726284866a6c63b326"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "2e27db3074e56bfa52ac719bbefdec4c58c1ae24ed8b64c63bbc5a2c9cd0b95f"
+      }
+    ],
+    "note": "Only the words on a fix that waits for its provider changed. Read against design-ui.ts designReadsQueued and DesignCard.tsx, where the waiting line takes the place of the fix reason. design-ui.test.ts passes: a design with status fixing that waits reads Queued with the waiting line. Not verified live: a fix waiting for its provider (tests only). Follow-up fix, read in the working tree on top of 7b00af161 (a confirmation counts only for the number of designs it named). The main chat ran typecheck, build, pnpm test and test:int --changed on it. It is covered by tests and reading only, not clicked through in a browser. It changes nothing this promise says."
+  },
+  "§chat.design-mode/guide": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "c7d252c7e42aa0b7da9126b08fb17ea6fd850776b89f6be64afa03e5b2a2eee7",
+    "wordsSha256": "7c98d8c48b7aa0833ca4b52a12bd11171c958ca81e169a32ded8dd505b0de018",
+    "files": [
+      {
+        "path": "agents/modes/design/overview.md",
+        "state": "present",
+        "sha256": "2aae44d2439d47f21239f0fac6db862df6a0a50504437c4ae16ba5180bf69ca2"
+      },
+      {
+        "path": "pi-config/extensions/mode/design-guide.ts",
+        "state": "present",
+        "sha256": "437f8639954b92d97a21cdf1be7b1d48237c8b2e9ecb27fb825be4b604219e19"
+      },
+      {
+        "path": "pi-config/extensions/mode/design/coordinator.md",
+        "state": "present",
+        "sha256": "f38a8c4828fe9d6897da1d461c4f3af53e08b2df6dc0342d89f723ca4a80178f"
+      },
+      {
+        "path": "pi-config/extensions/mode/design/session/brief.md",
+        "state": "present",
+        "sha256": "667095655a1a88e51ee3e3ddc83a7d87d835691ac930187d569aa2929b41556a"
+      },
+      {
+        "path": "pi-config/extensions/mode/design/session/delivery-tool.md",
+        "state": "present",
+        "sha256": "3c1309247515311dbd4b13ab274ecf6c0bef7b0f1a2c94b9ad2ba1c2712a510a"
+      },
+      {
+        "path": "pi-config/extensions/mode/design/session/layout.md",
+        "state": "present",
+        "sha256": "299617a867080c5d038f2b8c765482893803f0be24bc4f6a4cc2e37cd0263c57"
+      },
+      {
+        "path": "pi-config/extensions/mode/design/session/task-create.md",
+        "state": "present",
+        "sha256": "d422f59ca9aae4b92aece575bfe6bd70bfb04b49e43a03d0f7360796ebf55ac6"
+      },
+      {
+        "path": "pi-config/extensions/mode/design/session/task-description-layout.md",
+        "state": "present",
+        "sha256": "df9a2dacf7a1fc95d7f43644e7f906c87e8894f98a4e2c4aea7a081101d0563a"
+      },
+      {
+        "path": "pi-config/extensions/mode/design/session/task-description.md",
+        "state": "present",
+        "sha256": "ad444f66edc28320226c42f2c41706a23f2894df88968b0846717e691097bb7c"
+      },
+      {
+        "path": "pi-config/extensions/mode/design/session/task-pictures.md",
+        "state": "present",
+        "sha256": "9bf3d83a82c4e5bb40da68548a254c6eb7dddc301f2ca9ef590a4a07cfbc804c"
+      },
+      {
+        "path": "pi-config/extensions/mode/design/session/task-screenshot-layout.md",
+        "state": "present",
+        "sha256": "0f6b9c8823cf71089323fa7f3f132ca012096272a8d4e01ea852e7086d419e71"
+      },
+      {
+        "path": "pi-config/extensions/mode/design/session/task-screenshot.md",
+        "state": "present",
+        "sha256": "762751998b4d95aa383686225a9ca491e60a5ed0ae417e06df269df478efd716"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis-guide-tool.ts",
+        "state": "present",
+        "sha256": "57827747379f4bf1f8f3d8765c3145222857b09605782d96429ce476449c6f4f"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/lookbook-directions.md",
+        "state": "present",
+        "sha256": "c3a48079a010fd6fd529d190e2c90b437d8ef8cdce15ead1e38676571edc258f"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/lookbook-passing-on.md",
+        "state": "present",
+        "sha256": "8ccd4fc8d5531fd5f0d18ee51d439f5e12bcf74a95d1aa0f9b973e4fd51e3b3d"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/lookbook-setup.md",
+        "state": "present",
+        "sha256": "89f42af806c2f82565b322e8084391e9a36bf7721ab98e28df3ed11fd78fc241"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/lookbook.md",
+        "state": "present",
+        "sha256": "15fa968779c445131413d6433bd6b3a259180c04a25fc57caa32af6367b9995f"
+      },
+      {
+        "path": "server/design-guide.test.ts",
+        "state": "present",
+        "sha256": "34fc797eba997b0b8b0499e1eb3161ff38d7c735beb4e93da23450690ee01847"
+      },
+      {
+        "path": "server/design/tools.ts",
+        "state": "present",
+        "sha256": "238775712cb216520b5f0f99a1895459efd5747e82cafa5bde4d712ddf2770dc"
+      },
+      {
+        "path": "server/vis-tool-rules.test.ts",
+        "state": "present",
+        "sha256": "7b58264aec6a0a80f00f764c37121d5154000975af72b39c05f750976903fe6c"
+      },
+      {
+        "path": "server/vis-tool-rules.ts",
+        "state": "present",
+        "sha256": "90c1b74d90ccacd90ee840d7fd9e524de31e8ed5f2983867c16bc8fd80033f4b"
+      }
+    ],
+    "note": "read against the code and the team's tests at 6b42fa5b5; unit tier 19,146 pass on the fixed tree; the diff review's three findings fixed and closed."
+  },
+  "§chat.design-mode/launch-limits": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "645337d0df7b731c36f74bd1e7a8992b23ec7ec9b12f1e766ed695ef699ce343",
+    "wordsSha256": "43d9b36a388afcaf0ee5690bfde230a30c47d3f965d65085051739d566ae5af9",
+    "files": [
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "107c04d82e052835cd1308e68777589733fd71ab95b66caba6995fa0fbf16bbe"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "733d95db64c7fbd95336c38aac30d4649df373de4dc1a818aae10d2f7e53f3da"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "ced4a34cd532f9e11b2b399fd54c36f241676b20ef4cc4922de4f479ed7484d3"
+      },
+      {
+        "path": "server/design/material.test.ts",
+        "state": "present",
+        "sha256": "613e24d6dcf58c99f970ddf43495a29b8e8b2ef49e815b79d37e8f402735e6c9"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "744a0bd18e986720a7ed16821b0c2e6248ed87856bdbb33e4f080df2743f28a1"
+      },
+      {
+        "path": "server/design/setup-change.test.ts",
+        "state": "present",
+        "sha256": "ca9e2d73e07141f8e2577febc4cb05b9286640917f16012a4e9f7ea168ae8002"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "23e14f99baf9194611416bcb755bf7557a8bd5fd95f66b9e6be638623bd8a35b"
+      },
+      {
+        "path": "server/design/setup.test.ts",
+        "state": "present",
+        "sha256": "35349b03ab1a7ea9911ea821a55f2af411c328801e7aaae0b7d8220cc774f7a8"
+      },
+      {
+        "path": "server/design/setup.ts",
+        "state": "present",
+        "sha256": "dc4b55a9301d2e02b2dd29672ebf697aab30c64aadf080788c54bf6ecf304af5"
+      },
+      {
+        "path": "server/design/skills.ts",
+        "state": "present",
+        "sha256": "cf5d4a7e52be90a3c329d395e75155d1d367d78b4609a878479211057724feae"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+      },
+      {
+        "path": "src/components/DesignBrief.tsx",
+        "state": "present",
+        "sha256": "8c840fc9d2fe28311ae1a43d734a03ab7e590e26bda3dabf2483535ad0b7879e"
+      }
+    ],
+    "note": "master's newer text with this branch's material folded back in; read against the merged code at 3d6d739c9; typecheck, both builds and the changed unit set (17,444 pass) green on the merge."
+  },
+  "§chat.design-mode/main-chat": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "a208952936499ca25c079e0b59339f6064c244ff5622f8e569b296f10236778d",
+    "wordsSha256": "0b1cc545004c32640fc139a8356bd0e56f3549e26114f61dfe2581feb35c225d",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/vis/lookbook-passing-on.md",
+        "state": "present",
+        "sha256": "8ccd4fc8d5531fd5f0d18ee51d439f5e12bcf74a95d1aa0f9b973e4fd51e3b3d"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/lookbook.md",
+        "state": "present",
+        "sha256": "15fa968779c445131413d6433bd6b3a259180c04a25fc57caa32af6367b9995f"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "5cd36dd4fc5fb3bf35bfa9896f5058875cd83956b134373d3d39a35562ffd654"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "733d95db64c7fbd95336c38aac30d4649df373de4dc1a818aae10d2f7e53f3da"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "ced4a34cd532f9e11b2b399fd54c36f241676b20ef4cc4922de4f479ed7484d3"
+      },
+      {
+        "path": "server/design/own-images.ts",
+        "state": "present",
+        "sha256": "76977bc23c344ca3f25d06f2e7ca1960df5e688c969da8b950e4afa4129d1e1c"
+      },
+      {
+        "path": "server/design/page-paths.test.ts",
+        "state": "present",
+        "sha256": "b8a72d08f9f5d6d3c442afeb1478ad3f1fbfca35664003ad75e2d893d4cd15d3"
+      },
+      {
+        "path": "server/design/page-paths.ts",
+        "state": "present",
+        "sha256": "17aaa1b6528a45ecfdeb578c54002111041640c46c5e5fa2049eedcc128c81de"
+      },
+      {
+        "path": "server/design/read-pages.test.ts",
+        "state": "present",
+        "sha256": "69c09a13d2b206e18e2804765c512031e1c5fafb86d0c2119f17711f7526f112"
+      },
+      {
+        "path": "server/design/setup-change.test.ts",
+        "state": "present",
+        "sha256": "ca9e2d73e07141f8e2577febc4cb05b9286640917f16012a4e9f7ea168ae8002"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "23e14f99baf9194611416bcb755bf7557a8bd5fd95f66b9e6be638623bd8a35b"
+      },
+      {
+        "path": "server/design/setup.ts",
+        "state": "present",
+        "sha256": "dc4b55a9301d2e02b2dd29672ebf697aab30c64aadf080788c54bf6ecf304af5"
+      },
+      {
+        "path": "server/design/tell-images.test.ts",
+        "state": "present",
+        "sha256": "fae2b70cce2989be56880e5f7fe1809176c6b2a158732b534b8e48d345b08345"
+      },
+      {
+        "path": "server/design/tools.ts",
+        "state": "present",
+        "sha256": "238775712cb216520b5f0f99a1895459efd5747e82cafa5bde4d712ddf2770dc"
+      },
+      {
+        "path": "server/design/versions.ts",
+        "state": "present",
+        "sha256": "74aeb24219cb433e45810cdb29e99ecef2e3b2044175df7aa0afe31231f519f4"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "41a246d21b34694a468c18230e94726dd095bf0da3ac6d3ac5cc71ad45741924"
+      }
+    ],
+    "note": "read against the code at 6b63baccb after the queue's review: removals now free a place before the three-file limit, one edit changing material and skills carries both tells, the shared folder's read is one safe-read for pictures and written files; unit tier 19,150 pass, builds green."
+  },
+  "§chat.design-mode/model-picker": {
+    "by": "the user (Land)",
+    "at": "2026-12-13T16:21:30.972Z",
+    "commit": "ac0486bcac86f331b2e71624162a6e8f84bb7d8e",
+    "recordSha": "fb902c0deb46d562fb4261acafcea7b72f9734a22be2e272a87e188b9c14e440",
+    "wordsSha256": "47122937c4472af4405bdb8858f823c6ad154b6fdc828b9d9bb92cb31a691472",
+    "files": [
+      {
+        "path": "pi-config/models.json",
+        "state": "present",
+        "sha256": "ccf0f84cc64aefc86669a27d3951c8df19a893553209b410e845c62ee408d511"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "ae2f53e0fad298cbdfb555359ae5f0d61a28b33fda4235208d19cde645f94e94"
+      },
+      {
+        "path": "server/design/setup-change.test.ts",
+        "state": "present",
+        "sha256": "bc396afa530aafe67588fc694e9f01dd4522d28b040c41eaa69210ec4a8f1da0"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "3d4e49779cd59eeebe14d97c7480756cb010c3d5f1d6d6255c4e11bdd603ca23"
+      },
+      {
+        "path": "server/design/setup.test.ts",
+        "state": "present",
+        "sha256": "35349b03ab1a7ea9911ea821a55f2af411c328801e7aaae0b7d8220cc774f7a8"
+      },
+      {
+        "path": "server/design/setup.ts",
+        "state": "present",
+        "sha256": "b8a984872484c6384fdd880a2b649b96c1e5c60df9c98bfdfdd05b042c652ab8"
+      },
+      {
+        "path": "server/design/standing.ts",
+        "state": "present",
+        "sha256": "1ea26fbcac92a36b083097d469ccb78c94c9104b8fa2e0ceac4d8b0d0c5ef336"
+      },
+      {
+        "path": "shared/design-models.test.ts",
+        "state": "present",
+        "sha256": "4d445ecd921dc30794be9898eb52edb44c67971551f9f13bff0bc989705237a3"
+      },
+      {
+        "path": "shared/design-models.ts",
+        "state": "present",
+        "sha256": "a91f8e59733dfa853923732f4006f87695db9b070148bfea2e561e2ea329fe30"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "5a0f5a75034454df0ced44036e219645a3b37655561dd14ea0b02ebcd7875c50"
+      },
+      {
+        "path": "shared/sign-in-standing.ts",
+        "state": "present",
+        "sha256": "2713321066e0927bb40b66d98707a0851f9d933613c6c5d54a07526c269d49ee"
+      },
+      {
+        "path": "src/components/DesignCard.css",
+        "state": "present",
+        "sha256": "555f59ef31d3a4941bd59babd165d8feaa301d4728baaf301bdbde950bce7827"
+      },
+      {
+        "path": "src/components/DesignSetupControls.tsx",
+        "state": "present",
+        "sha256": "96bcb9fcef1e22e504449e965d7bae71d2cb6eb963bee6057827a3ebe4e35df5"
+      },
+      {
+        "path": "src/lib/design-api.ts",
+        "state": "present",
+        "sha256": "3cbdb12fd4acacda77404c679c4247982cb59720064ee6083f2197e803f836d9"
+      },
+      {
+        "path": "src/lib/design-setup-view.browser.test.ts",
+        "state": "present",
+        "sha256": "c18adcf00fa2d2d23106ea2b1f1c832ed2ba0ba7e5f89aeaab6299b5b2bfb8f0"
+      },
+      {
+        "path": "src/lib/design-setup-view.ts",
+        "state": "present",
+        "sha256": "8b4fe540d0535e9ea64b8c55c4a230d4173dacf37a0718072105e259d4cf22b7"
+      },
+      {
+        "path": "src/lib/design-ui.test.ts",
+        "state": "present",
+        "sha256": "e389dfdce53be5c221f096e0090bb64e032bcbddb9aba12c648f3555c366a75e"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "2fd2253b15eed2194b3111e6f5d3a949184f22c88dc5ceec18692d2dbb79b30e"
+      }
+    ],
+    "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
+  },
+  "§chat.design-mode/no-step-limit": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T16:49:42.072Z",
+    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
+    "recordSha": "20441563df06134ff9fdf11f4f3ce311afa264b85c0e24126f89e9e8b67e3a40",
+    "wordsSha256": "06703033f982638ee56d40e2e0f6b3fed1fcf8529c08096ca7ec03fed9682dc1",
+    "files": [
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "9d2d217f7d2e5392ff037206190ebd3b81752642b36104cc57ff66dba436bdff"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/provider-limits.ts",
+        "state": "present",
+        "sha256": "ea4f358e3e23a0a5155dbe1bc60e6957bdaaa8bc29796f1ecf377c8227443db6"
+      }
+    ],
+    "note": "Read against batch.ts heard(): a silent session is looked up in its provider's queue every 5 s at most, and a wait found there restarts the whole quiet time. Checker, live with zai/glm-5.3, zai limited to 1 and the quiet rule shortened to 30 s: 9 designs, 100 mid-turn waits, 41 over 30 s, the longest 68.6 s, none failed. batch.test.ts passes: a full quiet time runs from the wait's end, before the first reply and with a half-written page, and only then fails; a design that never waits fails after one quiet time. Not verified live: real silence after a wait (tests only). Follow-up fix, read in the working tree on top of 7b00af161 (a confirmation counts only for the number of designs it named). The main chat ran typecheck, build, pnpm test and test:int --changed on it. It is covered by tests and reading only, not clicked through in a browser. It changes nothing this promise says."
+  },
+  "§chat.design-mode/own-images": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "c339e75a306e8681e0d6914eca57484431ded90ec2a01cb32b678dce84cc3c8a",
+    "wordsSha256": "6d80985cc5e247dce34d26eaeed0c84f9f62207274d28b27660ce39f81734456",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/design/coordinator.md",
+        "state": "present",
+        "sha256": "f38a8c4828fe9d6897da1d461c4f3af53e08b2df6dc0342d89f723ca4a80178f"
+      },
+      {
+        "path": "server/attachments.ts",
+        "state": "present",
+        "sha256": "d253f7b496b06fce6c15ac4712c31ea801961527e863c0e9dd47b94e33154017"
+      },
+      {
+        "path": "server/design/asset-routes.ts",
+        "state": "present",
+        "sha256": "48a08c072fccdec1110fa5c1fc5dd67be09ae2c22b14a25c12dbe30f257332bb"
+      },
+      {
+        "path": "server/design/assets.ts",
+        "state": "present",
+        "sha256": "85c6d41baa09bf4278a081c4d1fd0a746617cd91e75e1e9d10f0beaa3ac447be"
+      },
+      {
+        "path": "server/design/coordinator-routes.ts",
+        "state": "present",
+        "sha256": "2048917c31187d229807b731ff7773ab325b43fe3b8387dab759044c19923f82"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "ced4a34cd532f9e11b2b399fd54c36f241676b20ef4cc4922de4f479ed7484d3"
+      },
+      {
+        "path": "server/design/describe.ts",
+        "state": "present",
+        "sha256": "d27324844def19af567219ea064ad8338a156122ba52f8ba99418e4b21d3254d"
+      },
+      {
+        "path": "server/design/material.test.ts",
+        "state": "present",
+        "sha256": "613e24d6dcf58c99f970ddf43495a29b8e8b2ef49e815b79d37e8f402735e6c9"
+      },
+      {
+        "path": "server/design/own-images.ts",
+        "state": "present",
+        "sha256": "76977bc23c344ca3f25d06f2e7ca1960df5e688c969da8b950e4afa4129d1e1c"
+      },
+      {
+        "path": "server/design/page-paths.ts",
+        "state": "present",
+        "sha256": "17aaa1b6528a45ecfdeb578c54002111041640c46c5e5fa2049eedcc128c81de"
+      },
+      {
+        "path": "server/design/pictures.ts",
+        "state": "present",
+        "sha256": "a873de42eda747ccb2a634f0066039b7d59bb706f04cd5809cf630f810ce2f24"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "23e14f99baf9194611416bcb755bf7557a8bd5fd95f66b9e6be638623bd8a35b"
+      },
+      {
+        "path": "server/design/tell-images.test.ts",
+        "state": "present",
+        "sha256": "fae2b70cce2989be56880e5f7fe1809176c6b2a158732b534b8e48d345b08345"
+      },
+      {
+        "path": "server/design/tools.ts",
+        "state": "present",
+        "sha256": "238775712cb216520b5f0f99a1895459efd5747e82cafa5bde4d712ddf2770dc"
+      },
+      {
+        "path": "server/tours/darkroom-child.ts",
+        "state": "present",
+        "sha256": "456140422072f5ce7c19e7f8942d44c504b5be38d767644ed61a8ce3b7c0c3b5"
+      },
+      {
+        "path": "server/tours/palette.test.ts",
+        "state": "present",
+        "sha256": "da3eb0925882e3b949079de1114cfb5972b7f2dd69eaa0860048594ad72332eb"
+      },
+      {
+        "path": "server/tours/palette.ts",
+        "state": "present",
+        "sha256": "22f65b161fef5c722edf43fa8c9b0b9b73c54978c3a9f75cfbbdb9b03a1b0a66"
+      },
+      {
+        "path": "shared/design-assets.ts",
+        "state": "present",
+        "sha256": "d0c4ad735f6e689188503a9bbeb8566e921d5dd4a3da7bbf449c08b9fe1999ee"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+      },
+      {
+        "path": "src/components/DesignBriefImages.tsx",
+        "state": "present",
+        "sha256": "99eec57dca74def06e4727e0e6e98a7c68204960f7964ce69d3fa6984b26780f"
+      },
+      {
+        "path": "src/components/DesignCoordinator.tsx",
+        "state": "present",
+        "sha256": "8d26c37b8793490e79896df604299b906182d2e8ee7131467c3b29f326660574"
+      },
+      {
+        "path": "src/lib/design-brief.ts",
+        "state": "present",
+        "sha256": "e5cccabda76a323ca5d8ea3461a9c6a98d640d10362c7c674f3af6177201cd3a"
+      }
+    ],
+    "note": "read against the code at 6b63baccb after the queue's review: removals now free a place before the three-file limit, one edit changing material and skills carries both tells, the shared folder's read is one safe-read for pictures and written files; unit tier 19,150 pass, builds green."
+  },
+  "§chat.design-mode/prompt-history": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "9783a659e765684a214bd29ad3af62ab2550c37c79cccf8d8ee85053762c46b2",
+    "wordsSha256": "d143c34901e1f71daf0a050061542de932a100e05c9188d9c1e8ce87a252c98e",
+    "files": [
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "107c04d82e052835cd1308e68777589733fd71ab95b66caba6995fa0fbf16bbe"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "733d95db64c7fbd95336c38aac30d4649df373de4dc1a818aae10d2f7e53f3da"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "ced4a34cd532f9e11b2b399fd54c36f241676b20ef4cc4922de4f479ed7484d3"
+      },
+      {
+        "path": "server/design/history.test.ts",
+        "state": "present",
+        "sha256": "de70a8bb90d5c30b47e3bed5956f54369cbbc05435f0c84cab0744d9ef9885f5"
+      },
+      {
+        "path": "server/design/history.ts",
+        "state": "present",
+        "sha256": "c7eb9555bef5f297df0e949870af56d51fcae5d83281c6b889ecced50c53510e"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "744a0bd18e986720a7ed16821b0c2e6248ed87856bdbb33e4f080df2743f28a1"
+      },
+      {
+        "path": "shared/commands/design.ts",
+        "state": "present",
+        "sha256": "37db7156dc87c7bd8fef87df7b7ba59b12a0a7f20ea0d6be98a4e9503d74bac9"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+      },
+      {
+        "path": "src/components/DesignOpen.tsx",
+        "state": "present",
+        "sha256": "a75e9f25917681ab060c6d4ce42355bb66066952c28144d2beb243c0312d4d3f"
+      },
+      {
+        "path": "src/components/LookbookHistory.tsx",
+        "state": "present",
+        "sha256": "a08aa68598c817a4a95a859f9d7e16e50cd3411e604ef33c38f2b05228734713"
+      },
+      {
+        "path": "src/components/SubagentPane.tsx",
+        "state": "present",
+        "sha256": "5c188670e199c3fef4649887abae46d797f55d92b8a14b11482c2080e2380131"
+      },
+      {
+        "path": "src/lib/design-api.ts",
+        "state": "present",
+        "sha256": "d7283a8152eeb0b551cc9a0a14ea3cf41f24b30d063f6c59f4bf39c54057575d"
+      },
+      {
+        "path": "src/lib/lookbook-history.test.ts",
+        "state": "present",
+        "sha256": "a049938b3f4fe685a9169c335bec7e29be6450713156dd9eff9c6af965386b99"
+      },
+      {
+        "path": "src/lib/lookbook-history.ts",
+        "state": "present",
+        "sha256": "c33018a090d82ac33fdd1d44c421d70d65c04ebe72d02897f2f1cad7dd74ca89"
+      }
+    ],
+    "note": "read against the code and the team's tests at 6b42fa5b5; unit tier 19,146 pass on the fixed tree; the diff review's three findings fixed and closed."
+  },
+  "§chat.design-mode/setup-card": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "a465831fd5f1a9bd71245b47bc3c2e157dca9430e925ce8151e18d4a756fbdf8",
+    "wordsSha256": "6bccaa0dafd5ce5b93d666a97dab64b5c59d42abef8edc2274bb6863fba97553",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/vis/lookbook-setup.md",
+        "state": "present",
+        "sha256": "89f42af806c2f82565b322e8084391e9a36bf7721ab98e28df3ed11fd78fc241"
+      },
+      {
+        "path": "server/design/material.test.ts",
+        "state": "present",
+        "sha256": "613e24d6dcf58c99f970ddf43495a29b8e8b2ef49e815b79d37e8f402735e6c9"
+      },
+      {
+        "path": "server/design/own-images.ts",
+        "state": "present",
+        "sha256": "76977bc23c344ca3f25d06f2e7ca1960df5e688c969da8b950e4afa4129d1e1c"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "744a0bd18e986720a7ed16821b0c2e6248ed87856bdbb33e4f080df2743f28a1"
+      },
+      {
+        "path": "server/design/setup-change.test.ts",
+        "state": "present",
+        "sha256": "ca9e2d73e07141f8e2577febc4cb05b9286640917f16012a4e9f7ea168ae8002"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "23e14f99baf9194611416bcb755bf7557a8bd5fd95f66b9e6be638623bd8a35b"
+      },
+      {
+        "path": "server/design/setup.test.ts",
+        "state": "present",
+        "sha256": "35349b03ab1a7ea9911ea821a55f2af411c328801e7aaae0b7d8220cc774f7a8"
+      },
+      {
+        "path": "server/design/setup.ts",
+        "state": "present",
+        "sha256": "dc4b55a9301d2e02b2dd29672ebf697aab30c64aadf080788c54bf6ecf304af5"
+      },
+      {
+        "path": "server/design/store.ts",
+        "state": "present",
+        "sha256": "2cd79e329fa5550a07e67f022dfa789e0fd532a139798ee55016506c6bf0b730"
+      },
+      {
+        "path": "server/design/tools.ts",
+        "state": "present",
+        "sha256": "238775712cb216520b5f0f99a1895459efd5747e82cafa5bde4d712ddf2770dc"
+      },
+      {
+        "path": "server/harness/state-kinds.test.ts",
+        "state": "present",
+        "sha256": "de396139b0d3e4b70488a43e6f492bd6fb1be81aabb2fa798b3695f1ebd919f1"
+      },
+      {
+        "path": "server/harness/state-kinds.ts",
+        "state": "present",
+        "sha256": "109d223ff70be2831f2776c808ce22c1246a443670d08eb4faa9dae4aa78613e"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+      },
+      {
+        "path": "src/components/DesignBriefImages.tsx",
+        "state": "present",
+        "sha256": "99eec57dca74def06e4727e0e6e98a7c68204960f7964ce69d3fa6984b26780f"
+      },
+      {
+        "path": "src/components/DesignCard.css",
+        "state": "present",
+        "sha256": "3d11fde6b5db96efc42594f078d174f21713da934059816d53d270d585658981"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "41a246d21b34694a468c18230e94726dd095bf0da3ac6d3ac5cc71ad45741924"
+      },
+      {
+        "path": "src/components/DesignMaterial.tsx",
+        "state": "present",
+        "sha256": "8ea137ad73f213db52601bafca6f2f1f6f08a31e6f166fbda12f98112f5f0af9"
+      },
+      {
+        "path": "src/components/DesignSetupControls.tsx",
+        "state": "present",
+        "sha256": "96bcb9fcef1e22e504449e965d7bae71d2cb6eb963bee6057827a3ebe4e35df5"
+      },
+      {
+        "path": "src/components/DesignSkills.tsx",
+        "state": "present",
+        "sha256": "99a10a754f48850af4d788d1a1ef21d9bdd33f424426ebb6e9974a13385e0d18"
+      },
+      {
+        "path": "src/lib/design-api.ts",
+        "state": "present",
+        "sha256": "d7283a8152eeb0b551cc9a0a14ea3cf41f24b30d063f6c59f4bf39c54057575d"
+      },
+      {
+        "path": "src/lib/design-brief.ts",
+        "state": "present",
+        "sha256": "e5cccabda76a323ca5d8ea3461a9c6a98d640d10362c7c674f3af6177201cd3a"
+      },
+      {
+        "path": "src/lib/design-material.ts",
+        "state": "present",
+        "sha256": "eaa4a6ca120477cb1e70b13ab7ace0995b4107b70898f45d70ebf34335c56665"
+      },
+      {
+        "path": "src/lib/design-setup-view.browser.test.ts",
+        "state": "present",
+        "sha256": "c18adcf00fa2d2d23106ea2b1f1c832ed2ba0ba7e5f89aeaab6299b5b2bfb8f0"
+      },
+      {
+        "path": "src/lib/design-setup-view.ts",
+        "state": "present",
+        "sha256": "8b4fe540d0535e9ea64b8c55c4a230d4173dacf37a0718072105e259d4cf22b7"
+      },
+      {
+        "path": "src/lib/design-skills.ts",
+        "state": "present",
+        "sha256": "973d21bbd6d6931c82796446d5275aa0b4e1049ca5bad34a3bbef23cb30a4020"
+      },
+      {
+        "path": "src/lib/design-store.ts",
+        "state": "present",
+        "sha256": "0f05614acc80816a2e6e3aa7a7ce4c187d1c42dc7a209c82b9aa9fef716c256f"
+      }
+    ],
+    "note": "read against the code at 6b63baccb after the queue's review: removals now free a place before the three-file limit, one edit changing material and skills carries both tells, the shared folder's read is one safe-read for pictures and written files; unit tier 19,150 pass, builds green."
+  },
+  "§chat.design-mode/skills": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "bb82378f4a0a974718aa4414de66fa1ff7eeca5d07a88fe284eba21e0914289c",
+    "wordsSha256": "a2513b92f381ae83c86950490cb0050b54bc4295232ab69fa08527183f234b32",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/design/coordinator.md",
+        "state": "present",
+        "sha256": "f38a8c4828fe9d6897da1d461c4f3af53e08b2df6dc0342d89f723ca4a80178f"
+      },
+      {
+        "path": "pi-config/extensions/mode/design/session/brief.md",
+        "state": "present",
+        "sha256": "667095655a1a88e51ee3e3ddc83a7d87d835691ac930187d569aa2929b41556a"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/lookbook-setup.md",
+        "state": "present",
+        "sha256": "89f42af806c2f82565b322e8084391e9a36bf7721ab98e28df3ed11fd78fc241"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/lookbook.md",
+        "state": "present",
+        "sha256": "15fa968779c445131413d6433bd6b3a259180c04a25fc57caa32af6367b9995f"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "dbff92b19d54b44fdeeeec246e0492364164538d127af7d3a483411bff6b26dd"
+      },
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "107c04d82e052835cd1308e68777589733fd71ab95b66caba6995fa0fbf16bbe"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "733d95db64c7fbd95336c38aac30d4649df373de4dc1a818aae10d2f7e53f3da"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "ced4a34cd532f9e11b2b399fd54c36f241676b20ef4cc4922de4f479ed7484d3"
+      },
+      {
+        "path": "server/design/setup-change.test.ts",
+        "state": "present",
+        "sha256": "ca9e2d73e07141f8e2577febc4cb05b9286640917f16012a4e9f7ea168ae8002"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "23e14f99baf9194611416bcb755bf7557a8bd5fd95f66b9e6be638623bd8a35b"
+      },
+      {
+        "path": "server/design/setup.ts",
+        "state": "present",
+        "sha256": "dc4b55a9301d2e02b2dd29672ebf697aab30c64aadf080788c54bf6ecf304af5"
+      },
+      {
+        "path": "server/design/skills.test.ts",
+        "state": "present",
+        "sha256": "38657d993e9c38f06de92f8a797e16342f8e40a0382e7cfda587f94129ee24ce"
+      },
+      {
+        "path": "server/design/skills.ts",
+        "state": "present",
+        "sha256": "cf5d4a7e52be90a3c329d395e75155d1d367d78b4609a878479211057724feae"
+      },
+      {
+        "path": "server/design/tools.ts",
+        "state": "present",
+        "sha256": "238775712cb216520b5f0f99a1895459efd5747e82cafa5bde4d712ddf2770dc"
+      },
+      {
+        "path": "server/harness/pi/worker-tools.test.ts",
+        "state": "present",
+        "sha256": "a5dbaa5b46ec7142f00112e96e54b80bb6881da2c964f9d87b79e4f64a82b509"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+      },
+      {
+        "path": "src/components/DesignBrief.tsx",
+        "state": "present",
+        "sha256": "8c840fc9d2fe28311ae1a43d734a03ab7e590e26bda3dabf2483535ad0b7879e"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "41a246d21b34694a468c18230e94726dd095bf0da3ac6d3ac5cc71ad45741924"
+      },
+      {
+        "path": "src/components/DesignSkills.tsx",
+        "state": "present",
+        "sha256": "99a10a754f48850af4d788d1a1ef21d9bdd33f424426ebb6e9974a13385e0d18"
+      },
+      {
+        "path": "src/lib/design-skills.test.ts",
+        "state": "present",
+        "sha256": "53864c8f0880ecbf8be0b4b1501468c136a2895096ebed1e3f08918f91660e39"
+      },
+      {
+        "path": "src/lib/design-skills.ts",
+        "state": "present",
+        "sha256": "973d21bbd6d6931c82796446d5275aa0b4e1049ca5bad34a3bbef23cb30a4020"
+      }
+    ],
+    "note": "read against the code at 6b63baccb after the queue's review: removals now free a place before the three-file limit, one edit changing material and skills carries both tells, the shared folder's read is one safe-read for pictures and written files; unit tier 19,150 pass, builds green."
+  },
+  "§chat/design-mode": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "887204e6866b99d13c8295faacba98f37feed7636ef92092dce3cf017ecf6dd7",
+    "wordsSha256": "df2306df9a10dcc5302404b1cb185c19b9b5d3e537455e12c1d2af465b52d96a",
+    "files": [
+      {
+        "path": "agents/modes/design/overview.md",
+        "state": "present",
+        "sha256": "2aae44d2439d47f21239f0fac6db862df6a0a50504437c4ae16ba5180bf69ca2"
+      },
+      {
+        "path": "agents/modes/overview.md",
+        "state": "present",
+        "sha256": "9a3ef95357969e12ad09385805cca82c137e5a495b81138e5061c61b03523c36"
+      },
+      {
+        "path": "pi-config/extensions/mode/README.md",
+        "state": "present",
+        "sha256": "4e65de8a49c2035ce9c594806e3c197667910ade782d6b28b84ea8d19a242c11"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "d426c93d1b117e78913091765887d43aa9386e7b98008643b1547c663d7ce15f"
+      }
+    ],
+    "note": "read against the code and the team's tests at 6b42fa5b5; unit tier 19,146 pass on the fixed tree; the diff review's three findings fixed and closed."
+  }
+}

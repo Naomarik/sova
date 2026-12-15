@@ -124,7 +124,8 @@ test("where FILE: a split topic is one row, scored and ordered exactly as the wh
   const gate = cli(b, ["where", "src/gate.ts"]).j.lines.find((l) => l.id === "§app.gate/check");
   assert.deepEqual(gate.parts, { listing: 2, of: 2 });
   assert.deepEqual(cli(b, ["where", "src/socket.ts"]).j.lines.find((l) => l.id === "§app.gate/check").parts, { listing: 1, of: 2 });
-  assert.match(cli(b, ["where", "src/socket.ts"], { json: false }).r.stdout, /^  §app\.gate\/check — What the gate checks  behavior · unlabelled · score [\d.]+ · 1 of its 2 parts list it too$/m);
+  // The label spot carries the record's kept check and its freshness after the labels (a fixture with no history).
+  assert.match(cli(b, ["where", "src/socket.ts"], { json: false }).r.stdout, /^  §app\.gate\/check — What the gate checks  behavior · unlabelled · unchecked · unknown · score [\d.]+ · 1 of its 2 parts list it too$/m);
   const only = spec({ text: split(), records: { ...SPLIT_RECORDS, "§app.gate/check": { kind: "behavior", requires: PARTS, code: ["src/gate.ts"] } } });
   const row = cli(only, ["where", "src/socket.ts"]).j.lines.find((l) => l.id === "§app.gate/check");
   assert.deepEqual(row.parts, { listing: 1, of: 2, topic: false }, "listed only through a part: still the topic's row");
@@ -143,9 +144,11 @@ test("where NAME: a name a part holds lists its topic once, naming that part; ne
     assert.ok(ids(after).every((id) => !PARTS.includes(id)), `${name}: no part as a row`);
   }
   const health = cli(b, ["where", "/api/health"]).j.lines.find((l) => l.id === "§app.gate/check");
-  assert.deepEqual(health.part, { id: PARTS[1], title: "What is never asked for the token" });
+  assert.equal(health.part.id, PARTS[1], "the part's own id, named under the topic's row");
+  assert.equal(health.part.title, "What is never asked for the token");
+  assert.equal(health.part.marks.check, "unchecked", "the part's label spot carries its own marks");
   assert.equal(health.type, "defines", "a part's first sentence is the topic's: it defines the name there (the whole claim only mentioned it)");
-  assert.match(cli(b, ["where", "/api/health"], { json: false }).r.stdout, /^    in part: §app\.gate\/check-exceptions — What is never asked for the token$/m);
+  assert.match(cli(b, ["where", "/api/health"], { json: false }).r.stdout, /^    in part: §app\.gate\/check-exceptions — What is never asked for the token · unchecked · unknown$/m);
 });
 
 test("where WORDS: a split topic is scored on exactly the whole claim's words, so every row and score is the whole spec's; its best-matching part named under it", () => {
@@ -168,7 +171,7 @@ test("where WORDS: a split topic is scored on exactly the whole claim's words, s
   assert.equal(top(["health", "route", "peer"]).part.id, PARTS[1]);
   assert.equal(top(["cross", "site", "sockets"]).part.id, PARTS[0]);
   assert.equal(top(["checks"]).part, undefined, "words only the topic's own heading holds: no part named");
-  assert.match(cli(b, ["where", "health", "route", "peer"], { json: false }).r.stdout, /^    matched: .*\n    best part: §app\.gate\/check-exceptions — What is never asked for the token$/m);
+  assert.match(cli(b, ["where", "health", "route", "peer"], { json: false }).r.stdout, /^    matched: .*\n    best part: §app\.gate\/check-exceptions — What is never asked for the token · unchecked · unknown$/m);
 });
 
 // ---------------------------------------------------------------- census

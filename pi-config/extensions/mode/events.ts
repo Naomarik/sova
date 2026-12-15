@@ -28,6 +28,37 @@ export interface ModeWorkerEvent {
 	 * Absent when none. A namespace of their own: never in `minorModes`.
 	 */
 	projectModes?: ProjectModeSnapshot[];
+	/**
+	 * The plan the chat hands its workers (§chat.alignment/worker-handoff), while Settings → Experimental's switch is
+	 * on and the chat is implementing an alignment: the slice a worker reads, appended to `prompt` with a blank line.
+	 * Absent when the switch is off, when nothing is being implemented, and for a worker handed only its coordinator's
+	 * name (mode/align.ts workerCardHeldText). Never a mode, and never part of `prompt`: a consumer that doesn't know
+	 * it appends exactly today's text.
+	 */
+	card?: string;
+	/**
+	 * The plan the worker was handed with `card`, so its row can name what it started from: the alignment that leads
+	 * the slice. Absent whenever `card` is. Never a mode: `minorModes` and the modes a worker is given are untouched.
+	 */
+	plan?: WorkerPlan;
+}
+
+/** An alignment a worker started from: its id and its title, the two things a row names it by. */
+export interface WorkerPlan {
+	id: string;
+	title: string;
+}
+
+/** The cap on a plan's title on the wire (sessions schema WorkerEntry.plan), in characters. */
+export const WORKER_PLAN_TITLE_MAX = 120;
+
+/** A plan as a listener may trust it (§chat.alignment/worker-handoff): an alignment id and a title, else undefined. */
+export function parseWorkerPlan(value: unknown): WorkerPlan | undefined {
+	if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+	const { id, title } = value as Record<string, unknown>;
+	if (typeof id !== "string" || !/^al_[1-9][0-9]*$/.test(id)) return undefined;
+	if (typeof title !== "string" || title === "" || title.length > WORKER_PLAN_TITLE_MAX) return undefined;
+	return { id, title };
 }
 
 /** The event as a listener should trust it, or undefined for anything malformed or of another version. */
@@ -38,11 +69,16 @@ export function parseModeWorkerEvent(data: unknown): ModeWorkerEvent | undefined
 	if (e.prompt !== undefined && (typeof e.prompt !== "string" || e.prompt.trim() === "")) return undefined;
 	// Project modes are additive: a malformed list drops itself, never the event.
 	const projects = Array.isArray(e.projectModes) && e.projectModes.every((p) => isProjectModeSnapshot(p) && isProjectModeId(p.id)) ? (e.projectModes as ProjectModeSnapshot[]) : [];
+	// The plan is additive too, and a plan with no slice to name is never published.
+	const card = typeof e.card === "string" && e.card.trim() !== "" ? e.card : undefined;
+	const plan = card === undefined ? undefined : parseWorkerPlan(e.plan);
 	return {
 		version: 1,
 		minorModes: [...(e.minorModes as string[])],
 		...(e.prompt === undefined ? {} : { prompt: e.prompt as string }),
 		...(projects.length > 0 ? { projectModes: [...projects] } : {}),
+		...(card === undefined ? {} : { card }),
+		...(plan === undefined ? {} : { plan }),
 	};
 }
 

@@ -28,8 +28,8 @@ and every process on the device reads and writes them the same way.
   stream ends: done, error or abort. Tool execution between requests holds no slot, so a worker
   running a long test leaves the provider free for others.
 - Slots are counted across every process on this device that loads the gate: TUI sessions, the
-  sessions Sova hosts (the Overseer included), pi workers and team members (each is given the
-  extension beside its worker mark), and Sova's own pi one-shots (decisions and session titles).
+  sessions Sova hosts (the Overseer included), pi workers, team members and a Lookbook's design
+  sessions (each is given the extension beside its worker mark), and Sova's own pi one-shots (decisions and session titles).
   Compaction, branch summaries and cache warms are requests of the session that makes them.
 - For `claude-code`, a slot is one Claude Code model call of a chat session on the
   Claude Code provider (a Claude Code worker is one: a pi worker on that provider), or one Claude
@@ -60,12 +60,15 @@ and every process on the device reads and writes them the same way.
   the session's row in the list gives it as its replying mark's `title` and in the row's accessible
   name, instead of "pi is replying in this session"; the row's facts line still shows its time. A running worker waiting on its provider reads **Queued** in its
   row (§app.subagents-pane/worker-rows): a plain `.chip` with a dot, never pulsing, with the waiting
-  text as the chip's `title`. The TUI shows the same text in its status bar, and clears it when
+  text as the chip's `title`. A Lookbook design waiting on its provider shows the waiting
+  text on its tile, on the card and in the Gallery, and in its head when opened, at any point in its
+  turn, with the provider's display name: `Waiting for Ollama Cloud · 10 of 10 in use`. It reads **Queued** meanwhile, or, when it
+  is Ready and its session is at work again, stays **Working** (§chat.design-mode/design-sessions). The TUI shows the same text in its status bar, and clears it when
   the request is sent.
 - Sova reads the waiting from the queue files, by session id (`GET /api/provider-limits/waiting`):
   the contract is the files, not an event, so a TUI's or a worker's wait shows the same way as a
   hosted session's. The web asks every 2 seconds while a view that could show a wait is on screen
-  (a running chat, a busy row, a running worker) and not otherwise, so it can lag the queue by
+  (a running chat, a busy row, a running worker, a Lookbook design at work) and not otherwise, so it can lag the queue by
   about that much. Only this host's queue is read.
 
 ## §app.provider-limits/rate-limit — A 429 from a limited provider

@@ -309,8 +309,9 @@ describe("the watchdog", () => {
     assert.equal(r.of("memory").length, 1, "the rungs a jump passed aren't crossed again");
   });
 
-  test("a ladder comes back only once memory has fallen and stayed quiet", () => {
+  test("a ladder comes back only once memory has fallen and stayed quiet, and tells the main thread then, once", () => {
     const r = rig();
+    const rearms = () => r.sent.filter((m: any) => m.k === "rearmed").length;
     r.io.rss = 1000;
     r.step(true);
     r.io.rss = 100;
@@ -318,8 +319,12 @@ describe("the watchdog", () => {
     r.io.rss = 1000;
     r.step(true);
     assert.equal(r.of("memory").length, 1, "soon after: the same rung isn't written again");
+    assert.equal(rearms(), 0, "not re-armed: the main thread keeps its sampler stopped");
     r.io.rss = 100;
     r.step(true, 11 * 60_000);
+    assert.equal(rearms(), 1, "re-armed: the main thread may bring back the sampler the second rung stopped");
+    r.step(true, 11 * 60_000);
+    assert.equal(rearms(), 1, "a ladder already at its first rung is not re-armed again");
     r.io.rss = 1000;
     r.step(true);
     assert.equal(r.of("memory").length, 2);

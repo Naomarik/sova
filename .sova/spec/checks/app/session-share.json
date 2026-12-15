@@ -1,0 +1,187 @@
+{
+  "§app.session-share/share-page": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T17:16:34.531Z",
+    "commit": "484fccf7b4794a26b6c7b47fcc0b0e2ae5735a86",
+    "recordSha": "79237ab61cdab8f5a4ddacb20d146d651fa98cdd40b158684e0ec6d67015c431",
+    "wordsSha256": "381d718fd0db2fe069fd73604e86d0ed9e66d6b9f5924d3bb3e95a9043b7011e",
+    "files": [
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "6d4212f3b99844290bf616e6b8d9f03f3f9fc362c8b4cd326ff8205bb40ab94b"
+      },
+      {
+        "path": "src/components/ShareDesigns.tsx",
+        "state": "present",
+        "sha256": "06da6e55176859ccf586a34e376e0c932e69f0dc891e100fe0245bc588dfe34c"
+      },
+      {
+        "path": "src/components/SharePage.tsx",
+        "state": "present",
+        "sha256": "c98e259d0764bd6a3e61d6496e238d7c17dddc57b28dc097ea7d986bf818b81c"
+      },
+      {
+        "path": "src/lib/session-shares.ts",
+        "state": "present",
+        "sha256": "74e09f34bc574c36466343a42a73d132bc9a41d8f970104cd9f9d4bf1000468a"
+      },
+      {
+        "path": "src/lib/share-slice.test.ts",
+        "state": "present",
+        "sha256": "b91de107f919d70b2fb95360e03f89feda880dfc9ed3fae2e74a6bf6ed84b795"
+      },
+      {
+        "path": "src/lib/share-slice.ts",
+        "state": "present",
+        "sha256": "c878613a355dc9ea32455cdf6f7ce565f13412ae632a216f011fbf09a41d5fd7"
+      },
+      {
+        "path": "src/share-page.css",
+        "state": "present",
+        "sha256": "96937e72208d635a4f85d32faee3876174f7c4d257dc4acc065ba1d5422b7ed0"
+      }
+    ],
+    "note": "Verified against the final scanner and UI: typecheck and production build passed; 257 tests passed with 0 skipped across 13 selectors (server/spec-activity, session-spec, projects/spec, projects/spec-updates, your-click; shared/project-contract; src/lib/pane-tabs, session-shares, spec-tab, session-spec; server/project-spec-ui, session-spec-tab-browser, context-tab-sheet). Review closed via red then green on retry, resumed first edit, unreadable/truncated and mixed shell failure attribution. No product changes."
+  },
+  "§app.session-share/shares-page": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T17:16:34.531Z",
+    "commit": "484fccf7b4794a26b6c7b47fcc0b0e2ae5735a86",
+    "recordSha": "9b6bc32110942b0e4901663a76ba480c098489dda4be34f9842dec7bfaa018c0",
+    "wordsSha256": "4d622c45e656334cea8ce581e854f8ae1a6dceecf5f0e4a96415642f23419d59",
+    "files": [
+      {
+        "path": "server/shares-overview-tours.test.ts",
+        "state": "present",
+        "sha256": "93a5637c327755ad7a93ed76b68a00b5b62cef25e096326c3ac22d1e9dbab41b"
+      },
+      {
+        "path": "server/shares-overview.ts",
+        "state": "present",
+        "sha256": "7ed72ff56bc1e4e8acbbd21245252fd1cdd448b6cc17659b40f7b65f7ae9020b"
+      },
+      {
+        "path": "shared/session-share.ts",
+        "state": "present",
+        "sha256": "67fd3839cdb7743843dba8c668ce7ff37b62d05ce87c82619981d55150f7b08f"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "6d4212f3b99844290bf616e6b8d9f03f3f9fc362c8b4cd326ff8205bb40ab94b"
+      },
+      {
+        "path": "src/components/OpensAt.tsx",
+        "state": "present",
+        "sha256": "0d885af3c47b6044e3434dca5410de4dabde001c24c6a32050cc68bde3542aad"
+      },
+      {
+        "path": "src/components/SharesPage.tsx",
+        "state": "present",
+        "sha256": "166c049dcd28562c6af6aa4f6676358854ebff566130d370137fb7192f07a5ad"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "861251d0ca71e7b647c076de00ed9e30924561ff04db669a9866057e0247e230"
+      },
+      {
+        "path": "src/lib/session-shares.test.ts",
+        "state": "present",
+        "sha256": "cb69589c9daf49bcc934456e994518af193eb7cee0da6a97c190904c54a24fe5"
+      },
+      {
+        "path": "src/lib/session-shares.ts",
+        "state": "present",
+        "sha256": "74e09f34bc574c36466343a42a73d132bc9a41d8f970104cd9f9d4bf1000468a"
+      },
+      {
+        "path": "src/shares.css",
+        "state": "present",
+        "sha256": "e490c762b2bd9932dd85c08fb9aa56fef9a2acc07d57dc1244e0d5089d0a6804"
+      }
+    ],
+    "note": "Verified against the final scanner and UI: typecheck and production build passed; 257 tests passed with 0 skipped across 13 selectors (server/spec-activity, session-spec, projects/spec, projects/spec-updates, your-click; shared/project-contract; src/lib/pane-tabs, session-shares, spec-tab, session-spec; server/project-spec-ui, session-spec-tab-browser, context-tab-sheet). Review closed via red then green on retry, resumed first edit, unreadable/truncated and mixed shell failure attribution. No product changes."
+  },
+  "§app.session-share/sheet": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T17:16:34.531Z",
+    "commit": "484fccf7b4794a26b6c7b47fcc0b0e2ae5735a86",
+    "recordSha": "74ba29ad54ca0314e46c4e31e99d9c0f528e236f9e99c9d0db979b6eaa9fbf79",
+    "wordsSha256": "9a0a05488aa9d4ccffd1a449cbe330b5fcdd0ab0651edd2f5dc41a2e26454e80",
+    "files": [
+      {
+        "path": "docs/public-links.md",
+        "state": "present",
+        "sha256": "6cc79b7640464624ce1222b76a16cf17390f838d15b4500e9d8c5c249e6587aa"
+      },
+      {
+        "path": "server/session-shares-routes.ts",
+        "state": "present",
+        "sha256": "e69d17c1227ce17d43e63d951d61e30268d51b949b47d13fadc11b90ed3f7e43"
+      },
+      {
+        "path": "server/session-spec-tab-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "7818f31dc4f2fd978e20052ec2eb87d81eb3629d0f7dedb2abbc71a4a7783b7d"
+      },
+      {
+        "path": "shared/session-share.ts",
+        "state": "present",
+        "sha256": "67fd3839cdb7743843dba8c668ce7ff37b62d05ce87c82619981d55150f7b08f"
+      },
+      {
+        "path": "src/components/OpensAt.tsx",
+        "state": "present",
+        "sha256": "0d885af3c47b6044e3434dca5410de4dabde001c24c6a32050cc68bde3542aad"
+      },
+      {
+        "path": "src/components/SessionDetails.tsx",
+        "state": "present",
+        "sha256": "1961902211d948fa4f2b34432c7be007ff133023a00101718f024bfbc9d1007b"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "dcd97186b33fe27a5ad955828686d451d7c2dea503480c3ef1e861319a41b4c6"
+      },
+      {
+        "path": "src/components/ShareDesigns.tsx",
+        "state": "present",
+        "sha256": "06da6e55176859ccf586a34e376e0c932e69f0dc891e100fe0245bc588dfe34c"
+      },
+      {
+        "path": "src/components/SharePage.tsx",
+        "state": "present",
+        "sha256": "c98e259d0764bd6a3e61d6496e238d7c17dddc57b28dc097ea7d986bf818b81c"
+      },
+      {
+        "path": "src/components/ShareSheet.tsx",
+        "state": "present",
+        "sha256": "7eeee015bbbe4afd59f86569781ca5fcbe3008b9eaf6ed872cf9c8a3665154d3"
+      },
+      {
+        "path": "src/lib/pane-shares.ts",
+        "state": "present",
+        "sha256": "f83cbde8248c56344cc13c060a83a36d0a0900bffb39e5c28904ef7f796e7e17"
+      },
+      {
+        "path": "src/lib/session-shares.test.ts",
+        "state": "present",
+        "sha256": "cb69589c9daf49bcc934456e994518af193eb7cee0da6a97c190904c54a24fe5"
+      },
+      {
+        "path": "src/lib/session-shares.ts",
+        "state": "present",
+        "sha256": "74e09f34bc574c36466343a42a73d132bc9a41d8f970104cd9f9d4bf1000468a"
+      },
+      {
+        "path": "src/shares.css",
+        "state": "present",
+        "sha256": "e490c762b2bd9932dd85c08fb9aa56fef9a2acc07d57dc1244e0d5089d0a6804"
+      }
+    ],
+    "note": "Verified against the final scanner and UI: typecheck and production build passed; 257 tests passed with 0 skipped across 13 selectors (server/spec-activity, session-spec, projects/spec, projects/spec-updates, your-click; shared/project-contract; src/lib/pane-tabs, session-shares, spec-tab, session-spec; server/project-spec-ui, session-spec-tab-browser, context-tab-sheet). Review closed via red then green on retry, resumed first edit, unreadable/truncated and mixed shell failure attribution. No product changes."
+  }
+}

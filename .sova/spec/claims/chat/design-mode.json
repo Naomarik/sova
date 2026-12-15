@@ -58,7 +58,15 @@
       "server/design/setup-change.test.ts",
       "server/design/routes.ts",
       "src/lib/design-setup-view.ts",
-      "server/design/coordinator.test.ts"
+      "server/design/coordinator.test.ts",
+      "src/components/DesignMaterial.tsx",
+      "src/lib/design-skills.ts",
+      "src/lib/design-skills.test.ts",
+      "src/components/DesignHandover.tsx",
+      "src/lib/design-handover.ts",
+      "src/lib/design-handover.test.ts",
+      "src/lib/design-material.ts",
+      "server/design/material.test.ts"
     ],
     "requires": [
       "§chat.design-mode/brief-layers",
@@ -73,9 +81,19 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-25T21:43Z",
-      "source": "pi-session:0690221d-509c-4d34-b2b8-f0c80820ea6d#f888578f"
-    }
+      "at": "2026-12-15T09:45Z",
+      "source": "pi-session:01d25e33-d90f-4247-8ed8-f2b1e11d1f60#fae92d2b"
+    },
+    "decisions": [
+      {
+        "id": "dec_4652b8ec-f329-4217-8bf1-f0ba7d1ff329",
+        "ask": "Where should you be able to see what the Creative Director and the designers each got?",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-15T09:39:58.555Z",
+        "statement": "The brief carries a What Was Handed Over view drawn as a small file explorer: each item's name, size and which side received it, and pressing one opens it read-only as it was taken. Sova computes it from what it actually sent, so it cannot drift."
+      }
+    ]
   },
   "§chat.design-mode/brief-images": {
     "kind": "behavior",
@@ -116,15 +134,16 @@
       "src/lib/design-brief.test.ts",
       "src/components/DesignBrief.css",
       "server/design/setup-change.ts",
-      "server/design/setup-change.test.ts"
+      "server/design/setup-change.test.ts",
+      "shared/design.ts"
     ],
     "requires": [
       "§chat.design-mode/brief-start"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-25T21:44Z",
-      "source": "pi-session:0690221d-509c-4d34-b2b8-f0c80820ea6d#f888578f"
+      "at": "2026-12-15T09:45Z",
+      "source": "pi-session:01d25e33-d90f-4247-8ed8-f2b1e11d1f60#fae92d2b"
     }
   },
   "§chat.design-mode/brief-questions": {
@@ -167,7 +186,8 @@
       "pi-config/extensions/mode/design/session/brief.md",
       "pi-config/extensions/mode/design/session/task-pictures.md",
       "server/design/batch.test.ts",
-      "server/design/store.ts"
+      "server/design/store.ts",
+      "server/design/material.test.ts"
     ],
     "requires": [
       "§chat.design-mode/launch-limits",
@@ -175,8 +195,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:23Z",
-      "source": "pi-session:5862ccef-f32d-4e48-b74a-f05fe6bdcddc#23942f18"
+      "at": "2026-12-15T09:48Z",
+      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
     }
   },
   "§chat.design-mode/building-in-steps": {
@@ -266,7 +286,9 @@
       "server/design/tools.ts",
       "src/lib/design-setup-view.ts",
       "src/lib/design-setup-view.browser.test.ts",
-      "src/lib/pinned-bar.ts"
+      "src/lib/pinned-bar.ts",
+      "src/lib/design-waits.ts",
+      "src/lib/design-waits.browser.test.ts"
     ],
     "requires": [
       "§app.tours/one-card",
@@ -279,8 +301,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-17T18:21Z",
-      "source": "pi-session:01a1e98a-0191-73a5-b351-9401784d2b61#f2e1b5f9"
+      "at": "2026-12-15T09:48Z",
+      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
     }
   },
   "§chat.design-mode/chat-placement": {
@@ -379,7 +401,9 @@
       "server/design/page-paths.ts",
       "server/design/batch.ts",
       "server/design/setup.ts",
-      "server/design/pictures.ts"
+      "server/design/pictures.ts",
+      "shared/design.ts",
+      "server/design/material.test.ts"
     ],
     "requires": [
       "§app.chat-processes/workers",
@@ -393,8 +417,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:23Z",
-      "source": "pi-session:5862ccef-f32d-4e48-b74a-f05fe6bdcddc#23942f18"
+      "at": "2026-12-15T09:45Z",
+      "source": "pi-session:01d25e33-d90f-4247-8ed8-f2b1e11d1f60#fae92d2b"
     }
   },
   "§chat.design-mode/coordinator-card": {
@@ -467,7 +491,9 @@
       "src/components/DesignCoordinator.tsx",
       "src/components/DesignOpen.tsx",
       "server/design/pictures.ts",
-      "server/design/store.ts"
+      "server/design/store.ts",
+      "server/design/tools.ts",
+      "server/design/setup-change.ts"
     ],
     "requires": [
       "§app.worker-restore/resume",
@@ -476,8 +502,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:23Z",
-      "source": "pi-session:5862ccef-f32d-4e48-b74a-f05fe6bdcddc#23942f18"
+      "at": "2026-12-15T09:45Z",
+      "source": "pi-session:01d25e33-d90f-4247-8ed8-f2b1e11d1f60#fae92d2b"
     }
   },
   "§chat.design-mode/describers": {
@@ -535,8 +561,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-22T15:29Z",
-      "source": "pi-session:0690221d-509c-4d34-b2b8-f0c80820ea6d#f888578f"
+      "at": "2026-12-15T09:48Z",
+      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
     }
   },
   "§chat.design-mode/directions": {
@@ -585,8 +611,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-22T15:29Z",
-      "source": "pi-session:0690221d-509c-4d34-b2b8-f0c80820ea6d#f888578f"
+      "at": "2026-12-15T09:48Z",
+      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
     }
   },
   "§chat.design-mode/gallery": {
@@ -648,8 +674,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:24Z",
-      "source": "pi-session:5862ccef-f32d-4e48-b74a-f05fe6bdcddc#23942f18"
+      "at": "2026-12-15T09:45Z",
+      "source": "pi-session:01d25e33-d90f-4247-8ed8-f2b1e11d1f60#fae92d2b"
     }
   },
   "§chat.design-mode/labels": {
@@ -706,7 +732,9 @@
       "src/components/DesignBrief.tsx",
       "server/design/setup.test.ts",
       "server/design/setup-change.ts",
-      "server/design/setup-change.test.ts"
+      "server/design/setup-change.test.ts",
+      "server/design/skills.ts",
+      "server/design/material.test.ts"
     ],
     "requires": [
       "§chat.design-mode/card",
@@ -714,8 +742,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:24Z",
-      "source": "pi-session:5862ccef-f32d-4e48-b74a-f05fe6bdcddc#23942f18"
+      "at": "2026-12-15T09:48Z",
+      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
     }
   },
   "§chat.design-mode/layouts": {
@@ -804,7 +832,7 @@
   "§chat.design-mode/main-chat": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "server/design/tools.ts",
       "server/design/own-images.ts",
@@ -830,8 +858,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:24Z",
-      "source": "pi-session:5862ccef-f32d-4e48-b74a-f05fe6bdcddc#23942f18"
+      "at": "2026-12-15T09:45Z",
+      "source": "pi-session:01d25e33-d90f-4247-8ed8-f2b1e11d1f60#fae92d2b"
     }
   },
   "§chat.design-mode/model-picker": {
@@ -866,8 +894,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-17T18:21Z",
-      "source": "pi-session:01a1e98a-0191-73a5-b351-9401784d2b61#f2e1b5f9"
+      "at": "2026-12-13T10:50Z",
+      "source": "pi-session:e975831f-7b6d-4146-ad54-be68cd249a45#faa49af2"
     }
   },
   "§chat.design-mode/new-from-parents": {
@@ -897,20 +925,23 @@
     "kind": "behavior",
     "authority": "accepted",
     "code": [
-      "server/design/batch.ts"
+      "server/design/batch.ts",
+      "server/design/batch.test.ts",
+      "server/provider-limits.ts"
     ],
     "requires": [
       "§chat.design-mode/building-in-steps",
       "§chat.design-mode/stop-remove",
       "§chat.design-mode/failed-designs",
-      "§chat.design-mode/streaming"
+      "§chat.design-mode/streaming",
+      "§chat.design-mode/design-sessions"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-22T15:29Z",
-      "source": "pi-session:0690221d-509c-4d34-b2b8-f0c80820ea6d#f888578f"
+      "at": "2026-12-15T09:48Z",
+      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
     },
-    "evidence": "reviewed"
+    "evidence": "verified"
   },
   "§chat.design-mode/open-history": {
     "kind": "behavior",
@@ -958,7 +989,9 @@
       "server/design/page-paths.ts",
       "src/lib/design-brief.ts",
       "server/design/pictures.ts",
-      "pi-config/extensions/mode/design/coordinator.md"
+      "pi-config/extensions/mode/design/coordinator.md",
+      "server/design/material.test.ts",
+      "server/attachments.ts"
     ],
     "requires": [
       "§chat.design-mode/describers",
@@ -968,8 +1001,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:23Z",
-      "source": "pi-session:5862ccef-f32d-4e48-b74a-f05fe6bdcddc#23942f18"
+      "at": "2026-12-15T09:45Z",
+      "source": "pi-session:01d25e33-d90f-4247-8ed8-f2b1e11d1f60#fae92d2b"
     }
   },
   "§chat.design-mode/page-images": {
@@ -1061,8 +1094,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T14:23Z",
-      "source": "pi-session:5862ccef-f32d-4e48-b74a-f05fe6bdcddc#23942f18"
+      "at": "2026-12-15T09:45Z",
+      "source": "pi-session:01d25e33-d90f-4247-8ed8-f2b1e11d1f60#fae92d2b"
     }
   },
   "§chat.design-mode/prototype-frame": {
@@ -1217,7 +1250,12 @@
       "src/components/DesignBriefImages.tsx",
       "src/lib/design-brief.ts",
       "src/lib/design-setup-view.ts",
-      "src/lib/design-setup-view.browser.test.ts"
+      "src/lib/design-setup-view.browser.test.ts",
+      "server/design/own-images.ts",
+      "src/components/DesignMaterial.tsx",
+      "src/lib/design-skills.ts",
+      "server/design/material.test.ts",
+      "src/lib/design-material.ts"
     ],
     "requires": [
       "§chat.design-mode/model-picker",
@@ -1229,9 +1267,28 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-25T21:43Z",
-      "source": "pi-session:0690221d-509c-4d34-b2b8-f0c80820ea6d#f888578f"
-    }
+      "at": "2026-12-15T09:45Z",
+      "source": "pi-session:01d25e33-d90f-4247-8ed8-f2b1e11d1f60#fae92d2b"
+    },
+    "decisions": [
+      {
+        "id": "dec_d4477ed2-77b9-4895-a79c-94a4012b72e6",
+        "ask": "How much written material should one Lookbook be able to carry?",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-15T09:39:58.555Z",
+        "statement": "No character cap on the material a Lookbook carries: the chat decides what to hand over, and the run's price line counts it."
+      },
+      {
+        "id": "dec_e94e2034-f082-4a75-b314-1e15884b1259",
+        "ask": "What should happen to material written after Start?",
+        "chosenOption": "It stays out of the run; the chat passes a note in words",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-15T09:39:58.555Z",
+        "statement": "It stays out of the run; the chat passes a note in words"
+      }
+    ]
   },
   "§chat.design-mode/sites": {
     "kind": "behavior",
@@ -1292,8 +1349,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-22T15:29Z",
-      "source": "pi-session:0690221d-509c-4d34-b2b8-f0c80820ea6d#f888578f"
+      "at": "2026-12-15T09:45Z",
+      "source": "pi-session:01d25e33-d90f-4247-8ed8-f2b1e11d1f60#fae92d2b"
     }
   },
   "§chat.design-mode/steady-cards": {
@@ -1549,7 +1606,7 @@
   "§chat/design-mode": {
     "kind": "surface",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "shared/design.ts",
       "agents/modes/design/overview.md",

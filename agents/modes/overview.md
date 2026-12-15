@@ -73,7 +73,9 @@ the chat's own process, from the copy on the branch, re-checking approval (hooks
 `server/sync/docs.ts` and edited per profile in Settings → Profiles' Models part
 ([subagents](../extensions/subagents/overview.md)): `mode-delegate.json` ([delegate](delegate/overview.md)),
 `mode-spec.json` ([spec](spec/overview.md)), `mode-align.json` ([align](align/overview.md)). Each is re-read at every
-turn boundary, never snapshotted into a session (align's Visuals only at session start).
+turn boundary, never snapshotted into a session (align's Visuals only at session start). A fourth,
+`align-worker-card.json`, is Sova's alone ([align](align/overview.md): the Experimental switch that hands a chat's
+plan to its workers): read at every worker start and turn, written only by Settings → Experimental, never synced.
 
 **Slim tools** (`slim-tools.ts`; no setting: the Experimental toggle is retired). Sova passes the extension flag
 `slim-tools` = `fold` at each start and reload of every main chat it hosts (the merge thread, reviewers and the release

@@ -1,0 +1,382 @@
+{
+  "§app.access/your-click": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T17:16:34.531Z",
+    "commit": "484fccf7b4794a26b6c7b47fcc0b0e2ae5735a86",
+    "recordSha": "9a08db09a349c7ebfbcc830b3dd2b00e73c0aa7761ad1acd678f6050a1f8effc",
+    "wordsSha256": "ec8826ee7267ff1d682a9bc53e57588ac59015331d7fda42016cd2f6490272f3",
+    "files": [
+      {
+        "path": "AGENTS.md",
+        "state": "present",
+        "sha256": "d570136640167973a9b2ae6c9991e8cfcbd617c157ccbbda5331070ff5000c2c"
+      },
+      {
+        "path": "docs/commands.md",
+        "state": "present",
+        "sha256": "76a87507f03e0b0c02e7af34ea6eb87e76c7f87a5a9d4bc365a4a5216eed1882"
+      },
+      {
+        "path": "scripts/chat-runtime-trial/run.mjs",
+        "state": "present",
+        "sha256": "228c0b8e40a1883b71564a549a903be1a45952ab65746b39a732daa86a600367"
+      },
+      {
+        "path": "server/agent-cpu.test.ts",
+        "state": "present",
+        "sha256": "d3321b4a7f839e158ac9d0ec90eb58639458a1c9d8e500166c2fb45865843879"
+      },
+      {
+        "path": "server/agent-cpu.ts",
+        "state": "present",
+        "sha256": "61ecf52e8aed8a579b8e1e5d738ee46e87bf6660486bb6d74ee60b2a58094475"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "5cd36dd4fc5fb3bf35bfa9896f5058875cd83956b134373d3d39a35562ffd654"
+      },
+      {
+        "path": "server/auth.ts",
+        "state": "present",
+        "sha256": "48944fd46e10fbd69dc5a6ed4daa969365fc8c8c1bbd668e400e3366d1e7d802"
+      },
+      {
+        "path": "server/chat-actions.test.ts",
+        "state": "present",
+        "sha256": "91909f79d44ed9bb36607b6d10509f971409a5bfecd78c68b984cb0ab70c40ee"
+      },
+      {
+        "path": "server/chat-actions.ts",
+        "state": "present",
+        "sha256": "955a0e593089501fd8ed3b53c667a62fc7c61a449501d68ee3711888551696d1"
+      },
+      {
+        "path": "server/chat-handle-remote.ts",
+        "state": "present",
+        "sha256": "8a19e23a4838dba0a806deb03b6ec2eabfed81f60c528fd16523ba77380f7fcd"
+      },
+      {
+        "path": "server/chat-homes/move-folder.integration.test.ts",
+        "state": "present",
+        "sha256": "3c82a6a44192d2f23d82fb81f31e3d21a520613edc018ef0662a59b6fdd2cf47"
+      },
+      {
+        "path": "server/chat-homes/move-routes.ts",
+        "state": "present",
+        "sha256": "b4e3b3276054211c1fc9b721c0fbc77a5665ee05da92185ad2f16f4792a90f32"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "b3454d8eeaae80a91e5a65d22749dcf5d467985a595b664363fdb4a4e64c00ce"
+      },
+      {
+        "path": "server/chat-runtime/host.ts",
+        "state": "present",
+        "sha256": "4971abed2b12eb79d99cc24051137d75139c94383792e575839ca40ba818a0fa"
+      },
+      {
+        "path": "server/chat-runtime/methods.ts",
+        "state": "present",
+        "sha256": "3f6192063675d346d5aa4b908e23a9d5fc795942013d6c509025a6f4efe0a428"
+      },
+      {
+        "path": "server/chat-runtime/trial-your-click.integration.test.ts",
+        "state": "present",
+        "sha256": "5efd3f75538a1751c851f9aa48f34dbcf2e2e5da5e26375aac633f66673c3557"
+      },
+      {
+        "path": "server/commands-inventory/baseline.json",
+        "state": "present",
+        "sha256": "233e96d96f00b56e0c89bec3fd30f18d1a697277c2081dd828983b03ec733b62"
+      },
+      {
+        "path": "server/commands-inventory/scan.ts",
+        "state": "present",
+        "sha256": "56c8a4e6e23f66b29f78a5b4a65826c1fd1cda4aff70fcc1c2d15cc9fc7838da"
+      },
+      {
+        "path": "server/design/asset-routes.ts",
+        "state": "present",
+        "sha256": "48a08c072fccdec1110fa5c1fc5dd67be09ae2c22b14a25c12dbe30f257332bb"
+      },
+      {
+        "path": "server/design/coordinator-routes.ts",
+        "state": "present",
+        "sha256": "2048917c31187d229807b731ff7773ab325b43fe3b8387dab759044c19923f82"
+      },
+      {
+        "path": "server/design/describe-routes.ts",
+        "state": "present",
+        "sha256": "caf1ae08fd39ff196332f8579a2210e0c9d00a617849c153cfb7d0a3c4c50d45"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "5ba8ee5b28a81a0efad2fb0f33accc2c28bfe1302aa76ca166ae0ae2d944ecf4"
+      },
+      {
+        "path": "server/extension-doors.test.ts",
+        "state": "present",
+        "sha256": "406f5214b51cfb0985022ba9b8f9700614b8752b7b8f572f9821266c34621724"
+      },
+      {
+        "path": "server/extension-link-trust.test.ts",
+        "state": "present",
+        "sha256": "dafb9fba60ad67b3502d9da46f91c29ae8d63cd4d28f68cf08f8d170e35dba35"
+      },
+      {
+        "path": "server/extension-routes.ts",
+        "state": "present",
+        "sha256": "b337c6429a9b724fffd3752daf29228266f15c65eb7500f1978757155dea06c7"
+      },
+      {
+        "path": "server/merge-queue/routes-add-set.test.ts",
+        "state": "present",
+        "sha256": "c0d3b6c53f14f558004df640422126b58d1a8040bb3fce693ac3e41a74543a01"
+      },
+      {
+        "path": "server/merge-queue/routes.ts",
+        "state": "present",
+        "sha256": "7cf322d630cd83fd78ad4cc3bcc5b67cce22f219a5f1b591588918d43df7b03a"
+      },
+      {
+        "path": "server/merge-queue/verbs.test.ts",
+        "state": "present",
+        "sha256": "7ac1d4b987d190bdba9e7f78dc78daa7b14fbb26bfae29f71be92a15e64e03b0"
+      },
+      {
+        "path": "server/mesh/access.test.ts",
+        "state": "present",
+        "sha256": "48d1b21ef7287b7959b4de3f1224b8632dffb4b549589fc74a4a9ef8c0975749"
+      },
+      {
+        "path": "server/mesh/access.ts",
+        "state": "present",
+        "sha256": "cb760f1a962caf1f8c51de6a6bd233342e49d67b620bb7b68835702d5459c6ba"
+      },
+      {
+        "path": "server/mesh/click-proof.ts",
+        "state": "present",
+        "sha256": "528fdcd5cd43ba0c05918350b818a4621a1fdcae1d9bc14dd9cb1db36e110b59"
+      },
+      {
+        "path": "server/mesh/index.ts",
+        "state": "present",
+        "sha256": "597293bb8d7648aa034a321ace02b6f71bc2ab30ff0faf9fbd794c3a03a21ace"
+      },
+      {
+        "path": "server/mesh/proxy.ts",
+        "state": "present",
+        "sha256": "ede2fd8ced230f33265d5badeaef4a858a00a612613bf11d5d6fc05144002b32"
+      },
+      {
+        "path": "server/mode-commands-routes.test.ts",
+        "state": "present",
+        "sha256": "49900a7954f48e10f9e07d1f904e57887f80561cc546f06f0b616e28a400e1f4"
+      },
+      {
+        "path": "server/networks/routes.ts",
+        "state": "present",
+        "sha256": "57f5b68d4757b3f484d4e3758a255c109b021e7abf2e68652708ba568e35bd31"
+      },
+      {
+        "path": "server/overseer-runtime.test.ts",
+        "state": "present",
+        "sha256": "a041a93fe031e098b815efe379b5ba665bb9ce7c0d47d24d2dec5e1c7828dcd5"
+      },
+      {
+        "path": "server/overseer-tools.ts",
+        "state": "present",
+        "sha256": "2b4da6f946eccdc7eb251f091ebd553fdf8f64ef3c490086af2f8876325c298a"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "299cf8b59898aa0560918addce8bedd9117205a014ae328cb9c01101f568f568"
+      },
+      {
+        "path": "server/playbook-runs/routes.ts",
+        "state": "present",
+        "sha256": "2f5ec08575fa08b3835ad966819fc57e8acb92d413cb5fc65340af7ff674227a"
+      },
+      {
+        "path": "server/preview-links-routes.ts",
+        "state": "present",
+        "sha256": "e306a6531d5055f6cda3dec625cfa6368465de6dbc5bbab289b9e26eced26d99"
+      },
+      {
+        "path": "server/project-overseer-merge-gate.test.ts",
+        "state": "present",
+        "sha256": "d05acc78e0deca44f5f53452026082d98372f1974e1e7c0f4161c631d3d0eee1"
+      },
+      {
+        "path": "server/project-overseer-routes.ts",
+        "state": "present",
+        "sha256": "5da92943abf068f8c425c9b8c5022578d1315e44a79646463f3f5d05cf762572"
+      },
+      {
+        "path": "server/project-services/adopt.test.ts",
+        "state": "present",
+        "sha256": "45b777468310c89accada9384a03ff91dc5141c8e505cdb8f0408dc2f26f0238"
+      },
+      {
+        "path": "server/project-services/engine.ts",
+        "state": "present",
+        "sha256": "4934bdab5ac715c734ccdf5a26772163970b67666059247f58760369c7e82731"
+      },
+      {
+        "path": "server/project-services/routes.ts",
+        "state": "present",
+        "sha256": "0a934cd7910cff75ceb73aeb9579b3f265151bca5f92c4bcf1efcbefb0ba0f3b"
+      },
+      {
+        "path": "server/project-services/self-host.ts",
+        "state": "present",
+        "sha256": "1a97186adb48b944ce7162d06255dda982c0a6ff1a5a3940bf3d7b6072197a27"
+      },
+      {
+        "path": "server/project-services/view-routes.ts",
+        "state": "present",
+        "sha256": "6778d0ba4b1b4a387ee7ea788e463a94b822361c4dc2648c2185f5dc55cdea1e"
+      },
+      {
+        "path": "server/projects/playbook-review.integration.test.ts",
+        "state": "present",
+        "sha256": "e897597135018e86815d82005ad1fa9c7b24b83732396cc8cc677c83f64ff959"
+      },
+      {
+        "path": "server/projects/runtime-routes.ts",
+        "state": "present",
+        "sha256": "d9a9a35c8074438cd95dfbfe8b78b0071595b1048e98a86a8abc14dcfe30fb2d"
+      },
+      {
+        "path": "server/public-links-routes.ts",
+        "state": "present",
+        "sha256": "cbf9ea1be0f0d3c9e8491572c9789c1933d7d418c7dea33d9e441bf52b9374f4"
+      },
+      {
+        "path": "server/queue.ts",
+        "state": "present",
+        "sha256": "a80ae3d7d069e6167d819b78b85c0075c90cbdd6533f8748105b4c7d74d46213"
+      },
+      {
+        "path": "server/sandbox-state.ts",
+        "state": "present",
+        "sha256": "5ba7ec9f074eda5f4ed5d2fba46c29dc29f893238e0fc8dc119c9c93d9692906"
+      },
+      {
+        "path": "server/schedule-routes.ts",
+        "state": "present",
+        "sha256": "d17c09c6e7a9f480e8769c8b941f41adef4b002fca27c72feb1a3e65adc7deae"
+      },
+      {
+        "path": "server/session-offers-routes.ts",
+        "state": "present",
+        "sha256": "38af146a6c8b72cffe3e7594d1334b0add65fd6188fc60e5494d9d8490245568"
+      },
+      {
+        "path": "server/session-profile-routes.ts",
+        "state": "present",
+        "sha256": "425bbb83c8232ce0fd93a895e33d2f81842c62460f6a1b726d988fef94c36541"
+      },
+      {
+        "path": "server/session-shares-routes.ts",
+        "state": "present",
+        "sha256": "e69d17c1227ce17d43e63d951d61e30268d51b949b47d13fadc11b90ed3f7e43"
+      },
+      {
+        "path": "server/share/setup-chat.test.ts",
+        "state": "present",
+        "sha256": "5b7f991e0e4f108841a72a95923bd669a070a6f55954c46d9cd45156e7f59377"
+      },
+      {
+        "path": "server/share/setup-chat.ts",
+        "state": "present",
+        "sha256": "405d86b8a5b07d1a108e89d62291b7804ed30f1ca271bebe3b8469cc3b61d3e3"
+      },
+      {
+        "path": "server/share/tunnel/account-token.ts",
+        "state": "present",
+        "sha256": "d405deea58571a1d9a786786adf23b78df20e3081afee6eb52f22c0cd951a5ba"
+      },
+      {
+        "path": "server/share/tunnel/download.ts",
+        "state": "present",
+        "sha256": "bcf577877f3984884a84fe3adcfb19733de528768d938227f5583dfd8d475b11"
+      },
+      {
+        "path": "server/share/tunnel/routes.test.ts",
+        "state": "present",
+        "sha256": "dcaa0258a70ce2db39db5f9ba43ac3544bd40880a5011251c7e0c6f4bb8389f0"
+      },
+      {
+        "path": "server/share/tunnel/routes.ts",
+        "state": "present",
+        "sha256": "2f48bf8285b992dd4494289548ea263140265f1ae48d1c8508c21c9d21dd8bf6"
+      },
+      {
+        "path": "server/testing/page.ts",
+        "state": "present",
+        "sha256": "36612664506cca5e198e271c8792c1502c53478debe8792b0098e58bd4852e5c"
+      },
+      {
+        "path": "server/transcript-cards-routes.ts",
+        "state": "present",
+        "sha256": "b69b5176a3a7c244688c328ce2f2999d9cd29248cc57b52d373486028377dc26"
+      },
+      {
+        "path": "server/transcript-cards.ts",
+        "state": "present",
+        "sha256": "aa0c68ccefe967b3a3f41707d831706c2be012d1fc217a073dae93f637782926"
+      },
+      {
+        "path": "server/trusted-networks.integration.test.ts",
+        "state": "present",
+        "sha256": "6d6a018106aaede27c2604b449c8138d2681f1efce7d60151833e9679cc267cd"
+      },
+      {
+        "path": "server/updates/restart-route.test.ts",
+        "state": "present",
+        "sha256": "3532bc3f3c66af2c88bc5a7ad6058c2e7789ff4f8a6c72ff7374d281dd9cd9c4"
+      },
+      {
+        "path": "server/updates/routes.test.ts",
+        "state": "present",
+        "sha256": "b8da5d00d5963a75c8b56dcacd55804e62f075392ad4357293c1a04a65a789ed"
+      },
+      {
+        "path": "server/updates/routes.ts",
+        "state": "present",
+        "sha256": "7166e1e540073b9ad2b8216ebf036ed6439f652b97b8a3d21153ad727b4c3908"
+      },
+      {
+        "path": "server/ws.ts",
+        "state": "present",
+        "sha256": "d0a13fbc8eba524b5aa459a337adf60ae95980cdd514c135438ef6ca4d7155be"
+      },
+      {
+        "path": "server/your-click-sandbox.test.ts",
+        "state": "present",
+        "sha256": "4cde551d76db1557cf3b2a77ad0075a22f5449ee93f22c6aaa282a1290058b12"
+      },
+      {
+        "path": "server/your-click.test.ts",
+        "state": "present",
+        "sha256": "fee66c3820940da03052851775ffd3879f54bbccbb75b53ff4665ee5d6d3ca1d"
+      },
+      {
+        "path": "shared/chat-runtime.ts",
+        "state": "present",
+        "sha256": "814ccde3ca26ddb0e1b8bec70a6fe40e5a62736507ea6de1c43ed5fa74489bf2"
+      },
+      {
+        "path": "shared/powers.ts",
+        "state": "present",
+        "sha256": "8473327318fab66620ed1f2f5bbc4ab39dc81c5026f2c66c43a8f7aad6527681"
+      }
+    ],
+    "note": "Verified against the final scanner and UI: typecheck and production build passed; 257 tests passed with 0 skipped across 13 selectors (server/spec-activity, session-spec, projects/spec, projects/spec-updates, your-click; shared/project-contract; src/lib/pane-tabs, session-shares, spec-tab, session-spec; server/project-spec-ui, session-spec-tab-browser, context-tab-sheet). Review closed via red then green on retry, resumed first edit, unreadable/truncated and mixed shell failure attribution. No product changes."
+  }
+}

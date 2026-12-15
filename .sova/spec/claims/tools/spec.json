@@ -63,24 +63,36 @@
     }
   },
   "§tools.spec/align-agree": {
-    "kind": "behavior",
+    "agreed": {
+      "at": "2026-12-14T10:32Z",
+      "by": "naomarik",
+      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+    },
     "authority": "accepted",
+    "code": [
+      "pi-config/extensions/mode/align-tool.ts",
+      "pi-config/extensions/spec/docs/MODE.md",
+      "server/modes/engine-hooks.test.ts",
+      "pi-config/extensions/mode/align.ts",
+      "pi-config/extensions/mode/align-slim.ts",
+      "pi-config/extensions/mode/modes.test.ts",
+      "server/modes/slim-tools-align.test.ts",
+      "site/src/content/docs/modes/spec.md",
+      "server/modes/golden/cases/c13-create-align-spec.json",
+      "server/modes/golden/cases/c15-align-flow.json"
+    ],
+    "evidence": "verified",
+    "kind": "behavior",
     "requires": [
       "§tools.spec/agree-command",
       "§tools.spec/agreed-promotion",
       "§tools.spec/mode-reading"
     ],
-    "code": [
-      "pi-config/extensions/mode/align-tool.ts",
-      "pi-config/extensions/spec/docs/MODE.md",
-      "server/modes/engine-hooks.test.ts"
-    ],
-    "evidence": "verified",
-    "agreed": {
-      "by": "naomarik",
-      "at": "2026-10-28T16:31Z",
-      "source": "pi-session:e71bdc07-0b42-4cbc-89dd-c261c9e10dd3#c123538a"
-    }
+    "tests": [
+      "server/modes/slim-tools-align.test.ts > the compact schema: one flat op object that takes every call; applyAlignCall stays the gate",
+      "server/modes/slim-tools-align.test.ts > the engine registers the compact tool in every chat, whatever its flags; a worker's never changes form",
+      "server/modes/slim-tools-align.test.ts > when an alignment opens is said once, and the answers, the trade-off wording and the worked examples are kept"
+    ]
   },
   "§tools.spec/census-created": {
     "kind": "behavior",
@@ -182,7 +194,9 @@
     "evidence": "verified",
     "requires": [
       "§tools.spec/context-packets",
-      "§tools.spec/inspection-safety"
+      "§tools.spec/inspection-safety",
+      "§tools.spec/kept-check",
+      "§tools.spec/freshness"
     ],
     "code": [
       "pi-config/extensions/spec/core/toc.mjs",
@@ -190,8 +204,15 @@
       "pi-config/extensions/spec/tests/toc.test.mjs",
       "pi-config/extensions/spec/core/README.md",
       "pi-config/extensions/spec/README.md",
-      "pi-config/extensions/spec/tests/frame.test.mjs"
-    ]
+      "pi-config/extensions/spec/tests/frame.test.mjs",
+      "pi-config/extensions/spec/core/checks.mjs",
+      "pi-config/extensions/spec/core/freshness.mjs"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-11T19:43Z",
+      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
+    }
   },
   "§tools.spec/context-packets": {
     "kind": "behavior",
@@ -213,6 +234,39 @@
       "pi-config/extensions/spec/README.md",
       "pi-config/extensions/spec/core/README.md",
       "pi-config/extensions/spec/tests/usage.test.mjs"
+    ]
+  },
+  "§tools.spec/decision-entries": {
+    "agreed": {
+      "at": "2026-12-14T10:32Z",
+      "by": "naomarik",
+      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+    },
+    "authority": "accepted",
+    "code": [
+      "pi-config/extensions/spec/core/fields.mjs",
+      "pi-config/extensions/spec/core/read.mjs",
+      "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+      "pi-config/extensions/spec/core/layout.mjs",
+      "pi-config/extensions/spec/tests/decision-entries.test.mjs",
+      "pi-config/extensions/spec/core/fields.d.mts",
+      "pi-config/extensions/spec/DRAFTS.md",
+      "pi-config/extensions/spec/PROMOTE.md",
+      "pi-config/extensions/spec/README.md",
+      "pi-config/extensions/spec/core/README.md",
+      "site/src/content/docs/modes/spec.md"
+    ],
+    "kind": "behavior",
+    "requires": [
+      "§tools.spec/agree-command",
+      "§tools.spec/agreed-promotion",
+      "§tools.spec/align-agree",
+      "§tools.spec/record-layout"
+    ],
+    "tests": [
+      "pi-config/extensions/spec/tests/decision-entries.test.mjs > a missing basis reads unknown; no invented field, hidden identifier, non-text value or unsupported basis",
+      "pi-config/extensions/spec/tests/decision-entries.test.mjs > an old id cannot move or change historical facts at promotion",
+      "pi-config/extensions/spec/tests/decision-entries.test.mjs > only the exact proposed record receives an export; retries, replacements and direct writing use one list"
     ]
   },
   "§tools.spec/declaration-cap": {
@@ -347,6 +401,31 @@
       "pi-config/extensions/spec/core/README.md"
     ]
   },
+  "§tools.spec/freshness": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§tools.spec/inspection-safety"
+    ],
+    "code": [
+      "pi-config/extensions/spec/core/freshness.mjs",
+      "pi-config/extensions/spec/core/sova-spec.mjs",
+      "pi-config/extensions/spec/core/map.mjs",
+      "pi-config/extensions/spec/core/toc.mjs",
+      "pi-config/extensions/spec/core/read.mjs",
+      "pi-config/extensions/spec/core/where.mjs",
+      "pi-config/extensions/spec/tests/freshness.test.mjs",
+      "pi-config/extensions/spec/core/README.md",
+      "pi-config/extensions/spec/README.md",
+      "pi-config/extensions/spec/docs/CHANGELOG.md"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-11T19:43Z",
+      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
+    }
+  },
   "§tools.spec/git-merge": {
     "kind": "behavior",
     "authority": "accepted",
@@ -410,12 +489,54 @@
       "pi-config/extensions/spec/tests/inspection-reader.test.mjs"
     ]
   },
+  "§tools.spec/kept-check": {
+    "agreed": {
+      "at": "2026-12-14T10:32Z",
+      "by": "naomarik",
+      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+    },
+    "authority": "accepted",
+    "code": [
+      "pi-config/extensions/spec/DRAFTS.md",
+      "pi-config/extensions/spec/PROMOTE.md",
+      "pi-config/extensions/spec/README.md",
+      "pi-config/extensions/spec/WRITING.md",
+      "pi-config/extensions/spec/core/README.md",
+      "pi-config/extensions/spec/core/checks.d.mts",
+      "pi-config/extensions/spec/core/checks.mjs",
+      "pi-config/extensions/spec/core/graph.mjs",
+      "pi-config/extensions/spec/core/layout.mjs",
+      "pi-config/extensions/spec/core/map.mjs",
+      "pi-config/extensions/spec/core/named-tests.mjs",
+      "pi-config/extensions/spec/core/read.mjs",
+      "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+      "pi-config/extensions/spec/core/sova-spec.mjs",
+      "pi-config/extensions/spec/core/toc.mjs",
+      "pi-config/extensions/spec/core/where.mjs",
+      "pi-config/extensions/spec/docs/CHANGELOG.md",
+      "pi-config/extensions/spec/tests/check-fingerprint.test.mjs",
+      "pi-config/extensions/spec/tests/kept-check.test.mjs",
+      "pi-config/extensions/spec/tests/land.test.mjs",
+      "site/src/content/docs/modes/spec.md"
+    ],
+    "evidence": "unreviewed",
+    "kind": "behavior",
+    "requires": [
+      "§tools.spec/inspection-safety"
+    ],
+    "tests": [
+      "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a decision-only promotion writes no check and leaves the check file byte for byte",
+      "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a record with no decisions fingerprints byte for byte as the whole record, so no kept check moves",
+      "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: changing only a decision's reason after its note invalidates the evidence while the kept check still binds"
+    ]
+  },
   "§tools.spec/land": {
     "kind": "behavior",
     "authority": "accepted",
     "evidence": "verified",
     "requires": [
-      "§tools.spec/promotion-integrity"
+      "§tools.spec/promotion-integrity",
+      "§tools.spec/kept-check"
     ],
     "code": [
       "pi-config/extensions/spec/core/sova-spec-draft.mjs",
@@ -423,12 +544,14 @@
       "pi-config/extensions/spec/DRAFTS.md",
       "pi-config/extensions/spec/PROMOTE.md",
       "pi-config/extensions/spec/docs/CHANGELOG.md",
-      "pi-config/extensions/spec/core/official.mjs"
+      "pi-config/extensions/spec/core/official.mjs",
+      "pi-config/extensions/spec/core/checks.mjs",
+      "pi-config/extensions/spec/tests/kept-check.test.mjs"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-12-06T11:09Z",
-      "source": "pi-session:fd53052d-b6da-49f6-a2fa-a2ecdc5c4c43#6b7e9571"
+      "at": "2026-12-11T19:43Z",
+      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
     }
   },
   "§tools.spec/main-checkout-drafts": {
@@ -466,7 +589,9 @@
       "§tools.spec/context-packets",
       "§tools.spec/field-promotion",
       "§tools.spec/census-note",
-      "§tools.spec/agree-command"
+      "§tools.spec/agree-command",
+      "§tools.spec/kept-check",
+      "§tools.spec/rewrite-in-place"
     ],
     "authority": "accepted",
     "evidence": "verified",
@@ -493,13 +618,86 @@
       "scripts/test-env.mjs",
       "pi-config/extensions/spec/docs/MODE.md",
       "server/modes/golden/cases/c21-spec-census.json",
-      "server/modes/golden/cases/c23-spec-reads-one-source.json"
+      "server/modes/golden/cases/c23-spec-reads-one-source.json",
+      "pi-config/extensions/spec/tests/kept-check.test.mjs"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-12-06T11:09Z",
-      "source": "pi-session:fd53052d-b6da-49f6-a2fa-a2ecdc5c4c43#6b7e9571"
+      "at": "2026-12-15T19:31Z",
+      "source": "pi-session:373f0797-d4cd-410e-a794-a45848ff2852#9f252755"
     }
+  },
+  "§tools.spec/named-tests": {
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-14T22:35Z",
+      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#167ed2bb"
+    },
+    "authority": "accepted",
+    "code": [
+      "pi-config/extensions/spec/DRAFTS.md",
+      "pi-config/extensions/spec/PROMOTE.md",
+      "pi-config/extensions/spec/README.md",
+      "pi-config/extensions/spec/core/README.md",
+      "pi-config/extensions/spec/core/checks.d.mts",
+      "pi-config/extensions/spec/core/checks.mjs",
+      "pi-config/extensions/spec/core/fields.mjs",
+      "pi-config/extensions/spec/core/layout.mjs",
+      "pi-config/extensions/spec/core/named-tests.mjs",
+      "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+      "pi-config/extensions/spec/docs/CHANGELOG.md",
+      "pi-config/extensions/spec/tests/check-fingerprint.test.mjs",
+      "pi-config/extensions/spec/tests/named-tests.test.mjs",
+      "scripts/run-tests.mjs",
+      "scripts/suite-entries.test.ts",
+      "scripts/suite-evidence.test.ts",
+      "scripts/suite-entry-align.integration.test.ts",
+      "scripts/suite-entry-check-fingerprint.integration.test.ts",
+      "scripts/suite-entry-decision-entries.integration.test.ts",
+      "scripts/test-report.d.mts",
+      "scripts/test-report.mjs",
+      "scripts/test-report.test.ts",
+      "server/merge-queue/checks.test.ts",
+      "server/merge-queue/checks.ts",
+      "server/merge-queue/history.ts",
+      "server/merge-queue/run.ts",
+      "server/merge-queue/scenarios-test-results.integration.test.ts",
+      "server/merge-queue/test-reports.ts",
+      "server/merge-queue/testing/repo.ts",
+      "server/project-services/engine.test.ts",
+      "server/project-services/engine.ts",
+      "server/projects/spec.test.ts",
+      "server/projects/spec.ts",
+      "server/spec-observations.test.ts",
+      "server/spec-observations.ts",
+      "shared/spec-view.ts",
+      "site/src/content/docs/modes/spec.md"
+    ],
+    "decisions": [
+      {
+        "ask": "Should new results appear here immediately and travel with the next eligible landing, or wait for that landing everywhere?",
+        "at": "2026-12-13T22:37:47.333Z",
+        "basis": "accepted-recommendation",
+        "by": "naomarik",
+        "chosenOption": "Show locally now, share next landing",
+        "id": "dec_f19184cb-266b-4218-8382-fbd27e831ac7",
+        "recordedBy": "agent",
+        "statement": "Show locally now, share next landing, for trusted results."
+      }
+    ],
+    "kind": "behavior",
+    "requires": [
+      "§tools.spec/kept-check",
+      "§tools.spec/land",
+      "§tools.spec/record-layout"
+    ],
+    "tests": [
+      "pi-config/extensions/spec/tests/named-tests.test.mjs > named-tests: a result is an observation of a test at a revision on a day — a rerun at a later revision keeps the earlier one",
+      "pi-config/extensions/spec/tests/named-tests.test.mjs > named-tests: one test at one revision on one day is one result, and a failure there beats a pass in either order",
+      "server/spec-observations.test.ts > a failure past the fifty a report keeps still overturns an earlier pass of that test at that revision",
+      "server/spec-observations.test.ts > a run in a clean checkout keeps what it observed at once, at that checkout's full revision and the UTC day",
+      "src/lib/spec-tab.test.ts > a result belongs to the revision it ran at: one from another revision says which, and which revision the read is at"
+    ]
   },
   "§tools.spec/near-impact": {
     "kind": "behavior",
@@ -523,6 +721,10 @@
     "requires": [],
     "authority": "accepted",
     "code": [
+      "pi-config/extensions/spec/WRITING.md",
+      "server/spec-tools.ts",
+      "server/spec-history.ts",
+      "server/spec-draft-capture.integration.test.ts",
       "pi-config/extensions/mode/spec-guard.ts",
       "pi-config/extensions/mode/spec-worker.ts",
       "pi-config/extensions/mode/spec-mode.md",
@@ -542,8 +744,8 @@
     "evidence": "reviewed",
     "agreed": {
       "by": "naomarik",
-      "at": "2026-10-28T16:31Z",
-      "source": "pi-session:e71bdc07-0b42-4cbc-89dd-c261c9e10dd3#c123538a"
+      "at": "2026-12-15T19:31Z",
+      "source": "pi-session:373f0797-d4cd-410e-a794-a45848ff2852#9f252755"
     }
   },
   "§tools.spec/promotion-integrity": {
@@ -636,6 +838,25 @@
       "source": "pi-session:e71bdc07-0b42-4cbc-89dd-c261c9e10dd3#0b8989b3"
     }
   },
+  "§tools.spec/rewrite-in-place": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "unreviewed",
+    "requires": [
+      "§tools.spec/kept-check"
+    ],
+    "code": [
+      "pi-config/extensions/spec/WRITING.md",
+      "pi-config/extensions/mode/modes.test.ts",
+      "pi-config/extensions/mode/spec-mode.test.ts",
+      "pi-config/extensions/spec/docs/CHANGELOG.md"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-11T19:43Z",
+      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
+    }
+  },
   "§tools.spec/single-read": {
     "kind": "behavior",
     "authority": "accepted",
@@ -678,7 +899,9 @@
       "§tools.spec/contents-view",
       "§tools.spec/where-lookup",
       "§tools.spec/record-fields",
-      "§tools.spec/agreed-promotion"
+      "§tools.spec/agreed-promotion",
+      "§tools.spec/freshness",
+      "§tools.spec/kept-check"
     ],
     "code": [
       "pi-config/extensions/spec/core/map.mjs",
@@ -689,12 +912,14 @@
       "pi-config/extensions/spec/tests/map.test.mjs",
       "pi-config/extensions/spec/README.md",
       "pi-config/extensions/spec/tests/map-fields.test.mjs",
-      "pi-config/extensions/spec/tests/map-not-owned.test.mjs"
+      "pi-config/extensions/spec/tests/map-not-owned.test.mjs",
+      "pi-config/extensions/spec/core/freshness.mjs",
+      "pi-config/extensions/spec/core/checks.mjs"
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-10-19T15:13Z",
-      "source": "pi-session:7a1fa31b-5894-46dc-af05-4e67fa0fc16a#2ba326c2"
+      "at": "2026-12-11T19:43Z",
+      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
     }
   },
   "§tools.spec/split-topics": {

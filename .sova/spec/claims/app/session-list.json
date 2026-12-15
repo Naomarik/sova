@@ -109,8 +109,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-24T11:20Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#1a08fb1a"
+      "at": "2026-12-11T14:32Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
     },
     "code": [
       "src/components/ArchiveCleanup.tsx",
@@ -141,8 +141,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:12Z",
-      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
+      "at": "2026-12-11T14:32Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
     },
     "code": [
       "server/archive-compress/tar.ts",
@@ -171,8 +171,45 @@
       "src/components/ArchiveCleanup.tsx",
       "src/components/ChatStorageSetting.tsx",
       "src/lib/row-card.ts",
-      "src/components/ChatView.tsx"
+      "src/components/ChatView.tsx",
+      "src/lib/drag-archive.ts",
+      "src/lib/api.ts",
+      "src/lib/session-actions.ts",
+      "src/components/SessionDetails.tsx",
+      "src/components/GroupView.tsx",
+      "server/archive-compress/at-archive.test.ts",
+      "server/archive-compress/unpack.ts",
+      "server/write-guard.ts"
     ]
+  },
+  "§app.session-list/archive-index": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "code": [
+      "server/search-index/index.ts",
+      "server/search-index/format.ts",
+      "server/search-index/index.test.ts",
+      "server/sessions-index.ts",
+      "server/archive-compress/auto.ts",
+      "server/archive-compress/start.ts",
+      "server/archive-compress/at-archive.test.ts",
+      "server/search-index/source.ts",
+      "server/archive-compress/auto.test.ts",
+      "server/index.ts",
+      "server/archive-compress/compress.ts",
+      "server/archive-compress/store.ts"
+    ],
+    "requires": [
+      "§app.session-list/archive-compression",
+      "§app.overseer/session-search",
+      "§app.session-list/compressed-unarchive",
+      "§app.chat-homes/lifetime"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-11T14:32Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
+    }
   },
   "§app.session-list/archive-org-guard": {
     "kind": "behavior",
@@ -324,7 +361,9 @@
       "src/lib/session-context-menu.ts",
       "src/lib/session-context-menu.test.ts",
       "src/components/ChatView.tsx",
-      "scripts/e2e/archived-scroll.mjs"
+      "scripts/e2e/archived-scroll.mjs",
+      "server/sessions-index.ts",
+      "server/write-guard.ts"
     ],
     "requires": [
       "§app.session-list/archive-compression",
@@ -333,8 +372,8 @@
     "evidence": "verified",
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:44Z",
-      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
+      "at": "2026-12-11T14:32Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
     }
   },
   "§app.session-list/compressed-view-only": {
@@ -371,7 +410,12 @@
       "server/share/session-live.ts",
       "src/lib/session-context-menu.ts",
       "server/transport/routes.ts",
-      "server/transport/source.ts"
+      "server/transport/source.ts",
+      "server/search-index/source.ts",
+      "server/overseer-search-index.test.ts",
+      "server/archived-sessions.ts",
+      "server/drafts.ts",
+      "server/archive-compress/at-archive.test.ts"
     ],
     "requires": [
       "§app.session-list/archive-compression",
@@ -381,8 +425,8 @@
     "evidence": "verified",
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:44Z",
-      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#5a2dbc9c"
+      "at": "2026-12-11T16:37Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
     }
   },
   "§app.session-list/content-rules": {
@@ -479,12 +523,14 @@
       "src/lib/optimistic-archive.test.ts",
       "src/lib/archive-block.ts",
       "src/lib/archive-block.test.ts",
-      "src/components/RowHoverCard.tsx"
+      "src/components/RowHoverCard.tsx",
+      "src/lib/session-actions.ts",
+      "src/lib/scratch.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:59Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+      "at": "2026-12-11T17:35Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
     }
   },
   "§app.session-list/first-listing": {
@@ -582,7 +628,7 @@
   "§app.session-list/groups": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/design/base.css",
       "src/components/Groups.tsx",
@@ -609,12 +655,13 @@
       "src/App.tsx",
       "server/state-stores.test.ts",
       "server/session-fork-routes.test.ts",
-      "src/components/SessionRowMenu.tsx"
+      "src/components/SessionRowMenu.tsx",
+      "src/lib/drag-overlay.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T11:00Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+      "at": "2026-12-11T17:35Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
     }
   },
   "§app.session-list/guide-lines": {
@@ -685,14 +732,26 @@
       "server/sessions-list-route.test.ts"
     ],
     "requires": [
-      "§app.session-list/listing-reuse"
+      "§app.session-list/listing-reuse",
+      "§app.decisions/push-comparisons"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-06T16:31Z",
-      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
+      "at": "2026-12-15T16:58Z",
+      "source": "pi-session:2e86727e-f27d-4a7e-93e6-46ace10a294f#42311c57"
     },
-    "evidence": "verified"
+    "evidence": "verified",
+    "decisions": [
+      {
+        "id": "dec_bdf2e9d0-a465-47e7-aa7c-ca8258342715",
+        "ask": "On a very large, busy session list, is it fine that live sidebar marks arrive a bit less often while lists are being read back to back, in exchange for the list itself never piling up?",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "agent",
+        "at": "2026-12-15T16:43:36.728Z",
+        "statement": "Let the refresh go before waiting list reads. How to do it is to be settled by two fresh agents, DeepSeek Flash 4.1 (max) and Astra 6.3 (high)."
+      }
+    ]
   },
   "§app.session-list/list-reads": {
     "kind": "behavior",
@@ -1034,12 +1093,13 @@
       "server/archived-sessions.test.ts",
       "server/state-stores.test.ts",
       "server/session-scan.ts",
+      "server/archive-compress/at-archive.test.ts",
       "server/scratch-delete.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:59Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+      "at": "2026-12-11T14:32Z",
+      "source": "pi-session:01a2642c-138a-7681-9858-78cecb43dd3b#55aa3909"
     }
   },
   "§app.session-list/row-menu": {
@@ -1115,8 +1175,8 @@
     "evidence": "verified",
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:59Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+      "at": "2026-12-11T17:35Z",
+      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#f4cdd5f5"
     },
     "code": [
       "shared/scratch-sessions.ts",
@@ -1156,7 +1216,10 @@
       "src/components/ChatView.tsx",
       "src/lib/api.ts",
       "src/lib/home-sessions.ts",
-      "src/lib/home-sessions.test.ts"
+      "src/lib/home-sessions.test.ts",
+      "shared/scratch-sessions.test.ts",
+      "server/default-start.ts",
+      "src/lib/start-session-sova.ts"
     ]
   },
   "§app.session-list/search": {

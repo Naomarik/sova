@@ -13,7 +13,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 736 |
+| Routes registered | 740 |
 | Routes a catalogue entry points at | 260 |
 | Catalogue entries | 337 |
 | Class: Peer protocol | 54 |
@@ -28,14 +28,14 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: A card view's own calls | 4 |
 | Class: Middleware and fallbacks | 2 |
 | Class: Left as is, by choice | 294 |
-| Class: Page plumbing | 28 |
+| Class: Page plumbing | 32 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
 | Class: Approvals and grants | 21 |
 | Pending (not yet a command) | 22 |
 | Chat socket frame types | 14 |
 | Document/window keydown listeners | 16 |
-| Hand-written tool specs | 159 |
+| Hand-written tool specs | 160 |
 
 ## Catalogue entries
 
@@ -895,7 +895,7 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `POST /api/voice/transcribe` | admin |
 | `POST /api/voice/warm` | admin |
 
-### Page plumbing (28)
+### Page plumbing (32)
 
 Requests a view, the composer or a link card makes to draw itself (attachments and uploads, a tool row's contents, a link's thread and seen mark, the remote folder picker's listing, the explanations feed, the empty list's folder name, a project's icon picture, an outside link clicked in Sova's app window handed to your browser). Exactly these routes (`PAGE_PLUMBING`).
 
@@ -923,7 +923,11 @@ Requests a view, the composer or a link card makes to draw itself (attachments a
 | `GET /api/links/reach/wait` | sessions |
 | `GET /api/projects/:pid/icon` | sessions |
 | `GET /api/projects/:pid/mcp` | sessions |
+| `GET /api/projects/:pid/spec` | sessions |
+| `GET /api/projects/:pid/spec/promise` | sessions |
+| `GET /api/projects/:pid/spec/updates` | sessions |
 | `GET /api/sessions/dir` | sessions |
+| `GET /api/sessions/spec` | sessions |
 | `GET /api/targets/:name/folders` | sessions |
 | `POST /api/time-spent/report` | sessions |
 | `GET /api/transcript/tool` | sessions |
@@ -1311,6 +1315,7 @@ Per file, the tool names its object literals declare (`<computed: …>` where th
 | `server/session-powers.ts` | 4 | `session_list`, `session_detail`, `session_read`, `session_send` |
 | `server/spec-coding-tool.ts` | 1 | `<computed: SPEC_CODING_TOOL>` |
 | `server/spec-lookup.ts` | 2 | `spec_lookup`, `code_read` |
+| `server/spec-review.ts` | 1 | `spec_review` |
 | `server/topics.ts` | 2 | `queue_push`, `queue_open` |
 | `server/tours/tools.ts` | 3 | `<computed: RECORD_TOUR_TOOL>`, `<computed: SHOW_TOUR_TOOL>`, `<computed: SHOW_TOUR_TOOL>` |
 | `server/transcript-cards-tool.ts` | 1 | `<computed: CARD_TOOL>` |

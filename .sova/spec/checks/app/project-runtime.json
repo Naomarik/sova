@@ -1,0 +1,107 @@
+{
+  "§app.project-runtime/onboard": {
+    "by": "the user (Land)",
+    "at": "2026-12-13T16:21:30.972Z",
+    "commit": "ac0486bcac86f331b2e71624162a6e8f84bb7d8e",
+    "recordSha": "3b1593d1c1f211c0597a2c4564254f59f3d5e8e477e748948481229bacfb811b",
+    "wordsSha256": "72bd2ef62849fad053ee09fd73557968daf8bdcd5f46a532ce5496e8033db8e8",
+    "files": [
+      {
+        "path": "server/build-loadout.ts",
+        "state": "present",
+        "sha256": "b64ce64d36d5a932411b9612808a0369f3677bbb7b73c24fad5f16f598b75a48"
+      },
+      {
+        "path": "server/project-overseer.ts",
+        "state": "present",
+        "sha256": "ed204b177ed48a203ca20618ad925d0dbf231608b193989569938ad652e72147"
+      },
+      {
+        "path": "server/project-services/tools.ts",
+        "state": "present",
+        "sha256": "4b71c87eda8839e3fe6b231b3d5662a85319092127930b69af839d5603ccb2cd"
+      },
+      {
+        "path": "server/projects/onboard.test.ts",
+        "state": "present",
+        "sha256": "3aa98ce7493154093ea46fb545d9b37ab54ddc5d42057bfff3ce5c0ba500e596"
+      },
+      {
+        "path": "server/projects/onboard.ts",
+        "state": "present",
+        "sha256": "08125e49c1329c3c4fbd6abbba7709375f9839a50e896b06bbf9c5e360e75902"
+      },
+      {
+        "path": "server/projects/playbook-review.integration.test.ts",
+        "state": "present",
+        "sha256": "e897597135018e86815d82005ad1fa9c7b24b83732396cc8cc677c83f64ff959"
+      },
+      {
+        "path": "server/projects/runtime-feed.test.ts",
+        "state": "present",
+        "sha256": "d456fcbf50bb95bfe633344deeb34f1ecc6229f61130203b977cb517330d20e4"
+      },
+      {
+        "path": "server/projects/runtime-feed.ts",
+        "state": "present",
+        "sha256": "cd3ecdadb598fe8cc5377d426703a2d6c5a2f3a41f2993a5ea657bfc2fed1d92"
+      },
+      {
+        "path": "server/projects/runtime-routes.ts",
+        "state": "present",
+        "sha256": "d9a9a35c8074438cd95dfbfe8b78b0071595b1048e98a86a8abc14dcfe30fb2d"
+      },
+      {
+        "path": "server/projects/runtime.test.ts",
+        "state": "present",
+        "sha256": "a5bbd0adf8df3da1e1dd1f2febdac18b32654e523007d5ae7c91b10c56497b76"
+      },
+      {
+        "path": "server/projects/runtime.ts",
+        "state": "present",
+        "sha256": "630f9101b2cbe08e5b1d7623aec4bfa07c015344016e2106cfe86bce910f8a88"
+      },
+      {
+        "path": "src/components/ProjectServicesTab.tsx",
+        "state": "present",
+        "sha256": "711123241c53d0ab4222285663d2b87f6397d6f88e5d28a2cb7b7fbcf891d2eb"
+      },
+      {
+        "path": "src/components/ReleasesTab.tsx",
+        "state": "present",
+        "sha256": "c618718138388a3ee8d25d2e4b86f76a6e946f0041da0a29d7b881e297e77314"
+      },
+      {
+        "path": "statecharts/EVENTS.md",
+        "state": "present",
+        "sha256": "f6d0872ca0d090c2ad0bf795d654fa3f13f59ae23ed1ef9b8530a51138218f7b"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/build.cljc",
+        "state": "present",
+        "sha256": "e200e4775ca67b43975c8247d98073a08ce6fd3059df70d7cf2fd4847187d0c2"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/proj.cljc",
+        "state": "present",
+        "sha256": "37df5ed1be9726d6b8eb1c7db172c0605db152b8f87be0d8f39877021b5c2f77"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/rules/runtime.cljc",
+        "state": "present",
+        "sha256": "ae5344638eec21cae06583bcbda48a9d94162ede24a8ccdfb16f7ca619c87190"
+      },
+      {
+        "path": "statecharts/src/sova/statecharts/runtime.cljc",
+        "state": "present",
+        "sha256": "8c362cdd239de2720b248891210effdc599df2a342730d975e5b49b4ae6572bb"
+      },
+      {
+        "path": "statecharts/test/sova/statecharts/refit/runtime_test.cljs",
+        "state": "present",
+        "sha256": "bcf62b978ad94da09dda4e43234ac6e2a9282769cc217c139212c23592e4b169"
+      }
+    ],
+    "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
+  }
+}

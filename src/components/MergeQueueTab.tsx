@@ -1451,7 +1451,7 @@ function ReadyRow(props: { projectId: string; root: string; target?: string; how
         <Show when={discard.partial()}>{(m) => <p class="list-meta mq-error" role="alert">{m()}</p>}</Show>
       </div>
       {/* A confirm replaces the row's actions while it is open. */}
-      <LandConfirms confirm={confirm} branch={r().branch} ahead={r().ahead} target={props.target} how={props.how} drafts={r().draftsOnly} busy={!!act.busy()} onLand={doLand} discard={discard} firstLine={dry() && runsFirst(dry()) ? landFirstLine(r().commit, dry()!.why) : undefined} caution={lines()?.caution} />
+      <LandConfirms confirm={confirm} branch={r().branch} ahead={r().ahead} target={props.target} how={props.how} drafts={r().draftsOnly} busy={!!act.busy()} onLand={doLand} discard={discard} firstLine={dry() && runsFirst(dry()) ? landFirstLine(r().commit, dry()!.why) : undefined} caution={lines()?.caution} specLine={lines()?.spec} />
       <Show when={!confirm.ask()}>
         <div class="mq-row-act">
           <QueueReview projectId={props.projectId} branch={r().branch} scope={{ kind: "queue", project: props.projectId, branch: r().branch }} session={r().session} chatOf={props.chatOf} />

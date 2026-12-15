@@ -58,12 +58,14 @@
       "src/components/Thread.tsx",
       "server/transcript.ts",
       "src/components/SessionDetails.tsx",
-      "src/components/SessionView.tsx"
+      "src/components/SessionView.tsx",
+      "src/components/SessionProjectLink.tsx",
+      "src/app.css"
     ],
     "agreed": {
-      "by": "omar",
-      "at": "2026-11-26T12:33Z",
-      "source": "pi-session:bba371e6-c04d-4cbe-88ff-2e14aab0de49#794f40ca"
+      "by": "user",
+      "at": "2026-12-11T08:31Z",
+      "source": "pi-session:085e11a1-6fae-4dcd-8bae-8c8ab1432111#82ae710a"
     }
   },
   "§chat.transcript/compressed-transfer": {

@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { SessionFeedMessage, SessionSignals, SessionSummary } from "../shared/protocol";
 import { sessionsChanged } from "./list-generation";
-import { diffMarks, listChanged, marksOf, rowSignature, SessionFeed } from "./session-feed";
+import { diffMarks, listChanged, marksOf, rowSignature, SessionFeed, type SessionFeedOptions } from "./session-feed";
 
 const row = (id: string, over: Partial<SessionSummary> = {}): SessionSummary => ({
   id, path: `/s/${id}.jsonl`, cwd: "/w", title: id, createdAt: "", lastActiveAt: "", model: null, live: null, busy: false, origin: "web", archived: false, ...over,
@@ -203,6 +203,270 @@ describe("snapshot: reads waiting together are one read (GET /api/sessions behin
   });
 });
 
+/** A feed with one window open whose turns are written to `log` as they start: C a comparison's build (each moves the
+    version), a read by its name, with the arrival it was made for in `arrivals`. `during` runs inside each build and may hold it, fail it or change `opts`. */
+async function stage() {
+  const log: string[] = [];
+  let builds = 0;
+  const s = {
+    log,
+    arrivals: [] as number[],
+    during: (): unknown => undefined,
+    opts: {
+      list: async () => {
+        log.push("C");
+        const title = `build ${++builds}`;
+        await s.during();
+        return [row("a", { title })];
+      },
+      intervalMs: 60_000,
+      debounceMs: 0,
+      minGapMs: 0,
+    } as SessionFeedOptions,
+    read: (name: string, until?: Promise<unknown>, arrived?: number) =>
+      s.feed.snapshot(async (at) => (log.push(name), s.arrivals.push(at), await until, name), { arrived }).then((r) => r!), // never given up: always answered
+    feed: null as unknown as SessionFeed,
+    off: () => {},
+  };
+  s.feed = new SessionFeed(s.opts);
+  s.off = s.feed.add(() => {});
+  await s.feed.idle();
+  log.length = 0;
+  return s;
+}
+const until = async (ok: () => boolean) => {
+  for (const end = Date.now() + 10_000; !ok(); await new Promise((r) => setTimeout(r, 2))) assert.ok(Date.now() < end, "timed out");
+};
+
+// #39. Seen failing in a scratch copy: the first on the code before (R1, R2, C); the alternation with the owed mark
+// left out (two comparisons in a row), and the join that outlasts a gap too; the read asked during the comparison with the
+// batch, its basis or its version taken before it; the race with compare()'s token check left out (a second build at once).
+describe("a change-driven comparison that is due goes before the list reads still waiting", () => {
+  test("a read running, reads waiting, a comparison due: the read ends, the comparison runs, then the reads, at its version", async () => {
+    const s = await stage();
+    const gate = held();
+    const r1 = s.read("R1", gate.promise);
+    await until(() => s.log.length === 1);
+    const r2 = s.read("R2");
+    s.feed.nudge();
+    await settle(); // due, and its timer fired behind R2
+    assert.deepEqual(s.log, ["R1"], "never interrupts the read running");
+    gate.resolve();
+    const [one, two] = await Promise.all([r1, r2]);
+    await s.feed.idle();
+    assert.deepEqual(s.log, ["R1", "C", "R2"]);
+    assert.equal(two.version, one.version + 1, "the version the comparison set");
+    assert.equal(two.version, s.feed.listVersion.version);
+    s.off();
+  });
+
+  test("a read asked while the comparison ahead of the waiting reads runs joins them: one read, made for the latest arrival, at the comparison's version", async () => {
+    const s = await stage();
+    const gate = held();
+    const building = held();
+    const r1 = s.read("R1", gate.promise, 1_000);
+    await until(() => s.log.length === 1);
+    const r2 = s.read("R2", undefined, 2_000);
+    s.feed.nudge();
+    await settle();
+    s.during = () => building.promise;
+    gate.resolve();
+    await until(() => s.log.length === 2);
+    const r3 = s.read("R3", undefined, 3_000);
+    building.resolve();
+    const [one, two, three] = await Promise.all([r1, r2, r3]);
+    await s.feed.idle();
+    assert.deepEqual(s.log, ["R1", "C", "R3"]);
+    assert.deepEqual(s.arrivals, [1_000, 3_000]);
+    assert.deepEqual([two.body, three.body], ["R3", "R3"]);
+    assert.deepEqual([two.version, three.version], [one.version + 1, one.version + 1]);
+    s.off();
+  });
+
+  test("under constant changes with no gap, reads and comparisons alternate to the last one, wherever the next read is asked", async () => {
+    for (const asks of ["as a read starts", "as a read ends", "inside a comparison"]) {
+      const s = await stage();
+      let left = 8;
+      const ask = (): void => {
+        if (left-- <= 0) return;
+        void s.feed.snapshot(async () => {
+          s.log.push("R");
+          s.feed.nudge();
+          if (asks === "as a read starts") ask();
+          await new Promise((r) => setTimeout(r, 3)); // a due comparison's timer fires meanwhile
+          if (asks === "as a read ends") ask();
+        });
+      };
+      s.during = async () => {
+        if (left <= 0) return;
+        s.feed.nudge(); // heard while it ran: its follow-up is due at once
+        if (asks === "inside a comparison") ask();
+        await new Promise((r) => setTimeout(r, 3));
+      };
+      ask();
+      // The last read's change is compared too, then nothing: judged with the window still open.
+      await until(() => s.log.filter((x) => x === "R").length === 8 && s.feed.cleanRows() !== null);
+      await settle();
+      await s.feed.idle();
+      assert.equal(s.log.join(""), "RC".repeat(8), asks);
+      s.off();
+    }
+  });
+
+  // With a gap, a second comparison is due for the same reads only when something between them outlasts it: a window's
+  // join, whose build doesn't hold a change heard while it ran.
+  test("reads one comparison went ahead of go before the next, though it fell due while a window's join ran ahead of them", async () => {
+    const GAP = 20;
+    const s = await stage();
+    const gate = held();
+    const r1 = s.read("R1", gate.promise);
+    await until(() => s.log.length === 1);
+    s.feed.nudge();
+    await settle(); // its timer fired: it waits behind R1
+    s.opts.minGapMs = GAP;
+    const off2 = s.feed.add(() => {});
+    const r2 = s.read("R2");
+    s.during = () => {
+      s.feed.nudge(); // the follow-up, due a gap after this comparison ends
+      s.during = async () => {
+        s.during = () => undefined;
+        s.feed.nudge();
+        const due = Date.now() + GAP; // that comparison ended before now
+        await until(() => Date.now() > due);
+      };
+    };
+    gate.resolve();
+    await Promise.all([r1, r2]);
+    await until(() => s.feed.cleanRows() !== null);
+    await settle();
+    await s.feed.idle();
+    assert.deepEqual(s.log, ["R1", "C", "C", "R2", "C"], "the comparison, the join's build, the reads, then the follow-up");
+    s.off();
+    off2();
+  });
+
+  test("a read never waits for a comparison that isn't due: its gap or its debounce still runs", async () => {
+    for (const wait of ["gap", "debounce"]) {
+      const s = await stage();
+      if (wait === "gap") s.opts.minGapMs = 60_000;
+      s.feed.nudge(wait === "gap" ? 0 : 60_000);
+      assert.equal((await s.read("R")).body, "R");
+      assert.deepEqual(s.log, ["R"], wait);
+      assert.equal(s.feed.cleanRows(), null, "the comparison still waits");
+      s.off();
+    }
+  });
+
+  test("a comparison that fails ahead of waiting reads fails none of them, and a change heard while it ran gets its one follow-up", async () => {
+    const s = await stage();
+    const gate = held();
+    const r1 = s.read("R1", gate.promise);
+    await until(() => s.log.length === 1);
+    const r2 = s.read("R2");
+    s.feed.nudge();
+    s.during = () => {
+      s.during = () => undefined;
+      s.feed.nudge();
+      throw new Error("a build that failed (test)");
+    };
+    gate.resolve();
+    const [one, two] = await Promise.all([r1, r2]);
+    assert.deepEqual([two.body, two.version], ["R2", one.version]);
+    await until(() => s.feed.cleanRows() !== null);
+    await settle();
+    await s.feed.idle();
+    assert.deepEqual(s.log, ["R1", "C", "R2", "C"]);
+    s.off();
+  });
+
+  test("the last window closes with reads waiting: they are still answered, no comparison of the old run starts, and the next window compares", async () => {
+    for (const at of ["comparison due", "comparison running"]) {
+      const s = await stage();
+      const gate = held();
+      const building = held();
+      const r1 = s.read("R1", gate.promise);
+      await until(() => s.log.length === 1);
+      const r2 = s.read("R2");
+      s.feed.nudge();
+      await settle();
+      if (at === "comparison due") s.off();
+      s.during = () => building.promise;
+      gate.resolve();
+      if (at === "comparison running") {
+        await until(() => s.log.length === 2);
+        s.feed.nudge(); // a follow-up it would owe, were the window still open
+        s.off();
+      }
+      building.resolve();
+      assert.deepEqual([(await r1).body, (await r2).body], ["R1", "R2"]);
+      await settle();
+      await s.feed.idle();
+      assert.deepEqual(s.log, at === "comparison due" ? ["R1", "R2"] : ["R1", "C", "R2"], at);
+
+      s.log.length = 0;
+      const off = s.feed.add(() => {});
+      await s.feed.idle();
+      s.feed.nudge();
+      await until(() => s.log.length === 2 && s.feed.cleanRows() !== null);
+      assert.deepEqual(s.log, ["C", "C"], "the join's build, then the change's");
+      off();
+    }
+  });
+
+  test("a window's join ahead of the reads already compared the change: the due comparison builds only when the list generation moved since", async () => {
+    for (const moves of [false, true]) {
+      const s = await stage();
+      const gate = held();
+      const r1 = s.read("R1", gate.promise);
+      await until(() => s.log.length === 1);
+      s.feed.nudge();
+      const off2 = s.feed.add(() => {});
+      const r2 = s.read("R2");
+      s.during = () => {
+        s.during = () => undefined;
+        if (moves) sessionsChanged();
+      };
+      gate.resolve();
+      await Promise.all([r1, r2]);
+      await settle();
+      await s.feed.idle();
+      assert.deepEqual(s.log, moves ? ["R1", "C", "C", "R2"] : ["R1", "C", "R2"]);
+      s.off();
+      off2();
+    }
+  });
+
+  test("its timer and the waiting reads reach one comparison: it runs once, and the follow-up after it keeps its gap", async () => {
+    for (const timer of ["fired, its turn queued behind the reads", "due by the clock, not fired yet"]) {
+      const s = await stage();
+      const gate = held();
+      s.during = () => {
+        s.opts.minGapMs = 60_000;
+        s.feed.nudge(); // the follow-up waits a minute: a second build now is the first one's leftover turn
+      };
+      let reads: Promise<unknown>;
+      if (timer.startsWith("fired")) {
+        const r1 = s.read("R1", gate.promise);
+        await until(() => s.log.length === 1);
+        reads = Promise.all([r1, s.read("R2")]);
+        s.feed.nudge();
+        await settle();
+        gate.resolve();
+      } else {
+        s.feed.nudge(2);
+        for (const end = Date.now() + 5; Date.now() < end; ); // the thread is busy: no timer can fire
+        reads = s.read("R2");
+      }
+      await reads;
+      await settle();
+      await s.feed.idle();
+      assert.deepEqual(s.log.slice(-2), ["C", "R2"], timer);
+      assert.equal(s.log.filter((x) => x === "C").length, 1, timer);
+      s.off();
+    }
+  });
+});
+
 describe("D3: list_changed, for what the marks can't carry", () => {
   test("rowSignature/listChanged: a new or removed path, a live, running or activity change; not a marks-only change", () => {
     const base = [row("a"), row("b")];
@@ -333,6 +597,142 @@ describe("change-driven comparisons (§app.decisions/push)", () => {
     await sleep(300);
     await feed.idle();
     assert.equal(listed, 3);
+    off();
+  });
+
+  // #39: a build slower than the gap stacked one queued build per debounce behind it, each a full rebuild, a list read
+  // waited behind all of them, and they ran on long after the changes stopped. Seen failing on the code before the fix
+  // (gap counted from a build's start, no one-waiting rule, no skip): the read waited behind 27 builds, 1 allowed.
+  test("under a stream of changes slower builds never queue: one waits at most, a read waits behind one build, and the last change still arrives", async () => {
+    const BUILD = 50;
+    const GAP = 30;
+    let nudges = 0;
+    let builds = 0;
+    let building = false;
+    const feed = new SessionFeed({
+      list: async () => {
+        builds++;
+        const at = nudges;
+        building = true;
+        await sleep(BUILD);
+        building = false;
+        // Each build shows the change it started after: a mark that moves with every nudge.
+        return [row("a", { signals: signals(at) })];
+      },
+      intervalMs: 60_000,
+      debounceMs: 5,
+      minGapMs: GAP,
+    });
+    const got: SessionFeedMessage[] = [];
+    const off = feed.add((m) => got.push(m));
+    await feed.idle();
+    const before = builds;
+    const started = Date.now();
+    const stream = setInterval(() => (nudges++, feed.nudge()), 3);
+    await sleep(5 * (BUILD + GAP));
+    // A list read asked mid-stream: it waits behind the build running now, never behind a queue of them.
+    for (let i = 0; i < 2_000 && !building; i++) await sleep(1);
+    assert.ok(building, "a build runs mid-stream");
+    const asked = builds;
+    const read = await feed.snapshot(async () => "read");
+    assert.equal(read.body, "read");
+    assert.ok(builds - asked <= 1, `the read waited behind ${builds - asked} builds started after it was asked`);
+    await sleep(2 * (BUILD + GAP));
+    clearInterval(stream);
+    const stopped = builds;
+    const elapsed = Date.now() - started;
+    // Each build takes BUILD and the next starts GAP after it ended: no more fit, however the timers run.
+    assert.ok(builds - before <= elapsed / (BUILD + GAP) + 1, `${builds - before} builds in ${elapsed} ms`);
+    // The follow-up for what the running build missed, then nothing: no build once nothing new is heard.
+    // Clean: no comparison scheduled, and the last one started after every change heard.
+    for (let i = 0; i < 2_000 && !feed.cleanRows(); i++) await sleep(1);
+    assert.ok(feed.cleanRows(), "clean once the follow-up compared every change heard");
+    await feed.idle();
+    const settled = builds;
+    await sleep(3 * (BUILD + GAP)); // past a gap and a debounce after the follow-up ended: nothing more may start
+    assert.equal(builds, settled, "no build after the changes stopped and the last one was compared");
+    assert.ok(settled - stopped <= 1, `${settled - stopped} builds after the stream stopped`);
+    const lastMark = got.filter((m) => m.type === "marks").flatMap((m) => (m as { sessions: { signals?: { at: number } | null }[] }).sessions).at(-1);
+    assert.equal(lastMark?.signals?.at, nudges, "the last change reached the listener");
+    off();
+  });
+
+  test("a change-driven comparison is skipped only when nothing was heard and the list generation stayed put since the last one started", async () => {
+    // [the list generation moves while a join's build runs, comparisons wanted]: the join's build started before that
+    // move, so only a comparison of its own holds it. Seen failing with the generation left out of the skip.
+    for (const [moves, want] of [
+      [false, 2],
+      [true, 3],
+    ] as const) {
+      let listed = 0;
+      let joining = false;
+      const feed = new SessionFeed({
+        list: async () => {
+          listed++;
+          if (joining && moves) sessionsChanged();
+          return [row("a")];
+        },
+        intervalMs: 60_000,
+        debounceMs: 30,
+        minGapMs: 0,
+      });
+      const off = feed.add(() => {});
+      await feed.idle();
+      feed.nudge();
+      // A second window joins before the nudge's comparison runs: its own build already holds the nudge's change.
+      joining = true;
+      const off2 = feed.add(() => {});
+      await feed.idle();
+      joining = false;
+      assert.equal(listed, 2);
+      await sleep(60); // past the nudge's debounce
+      await feed.idle();
+      assert.equal(listed, want, moves ? "the generation moved during the join's build: compared" : "nothing new since the join's build: no build of its own");
+      off();
+      off2();
+    }
+  });
+
+  test("a feed stopped with a comparison waiting (its last window closed) compares again on the next window's first change", async () => {
+    let listed = 0;
+    const feed = new SessionFeed({ list: async () => (listed++, [row("a")]), intervalMs: 60_000, debounceMs: 20, minGapMs: 0 });
+    const off = feed.add(() => {});
+    await feed.idle();
+    feed.nudge();
+    off(); // before the nudge's debounce: its comparison never runs
+    await sleep(40);
+    const off2 = feed.add(() => {});
+    await feed.idle();
+    assert.equal(listed, 2, "the join's build");
+    feed.nudge();
+    await sleep(40); // past the debounce
+    await feed.idle();
+    assert.equal(listed, 3, "the change compares: the stopped run's waiting comparison holds no turn");
+    off2();
+  });
+
+  test("a comparison whose list build fails still schedules the follow-up for a change heard while it ran", async () => {
+    let listed = 0;
+    let fail = false;
+    const feed = new SessionFeed({
+      list: async () => {
+        listed++;
+        if (!fail) return [row("a")];
+        fail = false;
+        feed.nudge(); // heard while this build runs
+        throw new Error("a build that failed (test)");
+      },
+      intervalMs: 60_000,
+      debounceMs: 10,
+      minGapMs: 0,
+    });
+    const off = feed.add(() => {});
+    await feed.idle();
+    fail = true;
+    feed.nudge();
+    for (let i = 0; i < 500 && listed < 3; i++) await sleep(2);
+    await feed.idle();
+    assert.equal(listed, 3, "the failed build, then the follow-up");
     off();
   });
 

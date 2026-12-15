@@ -1,0 +1,71 @@
+{
+  "§app.team-briefing/mode": {
+    "kind": "behavior",
+    "requires": [
+      "§app/team-briefing",
+      "§app.team-briefing/switch"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "shared/protocol.ts",
+      "server/web-settings.ts",
+      "server/web-settings.test.ts",
+      "pi-config/extensions/subagents/briefing.ts",
+      "src/lib/experimental-draft.ts",
+      "src/components/SettingsDialog.tsx",
+      "server/app.ts",
+      "src/lib/api.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-11T17:50Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#74124aed"
+    }
+  },
+  "§app.team-briefing/switch": {
+    "kind": "behavior",
+    "requires": [
+      "§app/team-briefing",
+      "§app.subagents-pane/worker-rows",
+      "§app.subagents-pane/transcript-view",
+      "§app.worker-restore/restore"
+    ],
+    "authority": "accepted",
+    "evidence": "verified",
+    "code": [
+      "shared/protocol.ts",
+      "server/web-settings.ts",
+      "server/web-settings.test.ts",
+      "pi-config/extensions/subagents/briefing.ts",
+      "src/lib/experimental-draft.ts",
+      "src/components/SettingsDialog.tsx",
+      "server/insights.ts",
+      "server/insights-teams.test.ts",
+      "src/lib/insights.ts",
+      "src/lib/insights-teams.test.ts",
+      "src/components/SubagentPane.tsx",
+      "server/app.ts",
+      "src/lib/api.ts"
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-11T17:50Z",
+      "source": "pi-session:01a265dc-893b-715e-8649-256085211293#74124aed"
+    }
+  },
+  "§app/team-briefing": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "shared/protocol.ts",
+      "server/web-settings.ts",
+      "pi-config/extensions/subagents/briefing.ts",
+      "src/lib/experimental-draft.ts",
+      "src/components/SettingsDialog.tsx",
+      "server/app.ts",
+      "src/lib/api.ts"
+    ]
+  }
+}

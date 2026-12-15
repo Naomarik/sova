@@ -10,9 +10,9 @@
       "§app.project-overseer/coding-worktrees"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-08T23:30Z",
-      "source": "pi-session:bbad43dd-05cf-4fcb-8c91-718c5bba6526#3ac8652b"
+      "by": "user",
+      "at": "2026-12-13T10:50Z",
+      "source": "pi-session:e975831f-7b6d-4146-ad54-be68cd249a45#faa49af2"
     },
     "code": [
       "server/projects/setup-chat.ts",

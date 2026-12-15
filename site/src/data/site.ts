@@ -5,7 +5,7 @@
 // A release sets it in its release commit (and re-verifies every claim on the page against it):
 // .sova/playbook-config/release/PLAYBOOK.md.
 
-export const release = "v0.21.0";
+export const release = "v0.22.0";
 export const installRef = "stable";
 export const repo = "https://github.com/Naomarik/sova";
 export const installUrl = `https://raw.githubusercontent.com/Naomarik/sova/${installRef}/scripts/install.sh`;
@@ -24,7 +24,7 @@ export const piConfig = `${repo}/tree/master/pi-config`;
 export const pi = "https://pi.dev";
 
 // The revision and date the page's claims were checked against (derive-website playbook).
-export const verified = { ref: "v0.21.0", rev: "1429aa15", date: "2026-12-10" };
+export const verified = { ref: "v0.22.0", rev: "eae9382b", date: "2026-12-14" };
 
 // The revision and date the /docs pages were written from Sova's spec and checked against its source.
-export const docsVerified = { rev: "8268971e", date: "2026-12-10" };
+export const docsVerified = { rev: "3f931f1b", date: "2026-12-14" };

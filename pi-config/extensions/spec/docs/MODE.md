@@ -103,6 +103,10 @@ Paths are relative to `pi-config/extensions/` unless they start with `.sova/` or
      now holds records both ways, and if so gives the one command that finishes it (`layout-mixed`); the
      merge queue checks the same before each merge commit and finishes it with `merge-manifest --write`.
 
+## Finishing review in Sova
+
+`WRITING.md` directs the chat or its spec writer to compare each affected promise before landing. Where offered, `spec_review` records `intent` separately and opens a comparison with `begin` (root, draft when applicable, §id, any implementation files beyond the promise's own list). Report the version returned, the finding and `unchanged`, `updated`, `stale` or `disagreement`. A changed promise or implementation requires a fresh comparison. This is the caller's session history, not draft evidence, a promotion or a landing check. The read-only `spec` tool is unchanged.
+
 ## The merge driver, once per clone
 
 ```sh

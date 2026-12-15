@@ -593,7 +593,23 @@ export interface AlignQuestionInfo {
   context?: string;
   options?: { label: string; tradeoff: string }[];
   recommendation: { choice: string; why: string };
-  decision?: { text: string; by: "user" | "accepted-recommendation"; at: string };
+  spec?: string;
+  /** Before decision ids, by held the basis: user or accepted-recommendation. */
+  decision?: { id?: never; text: string; by: "user" | "accepted-recommendation"; at: string } | {
+    text: string;
+    by?: string;
+    at: string;
+    id: string;
+    ask: string;
+    chosenOption?: string;
+    basis: "stated" | "accepted-recommendation" | "automatic" | "unknown";
+    rule?: string;
+    recordedBy: string;
+    reason?: string;
+    supersedes?: string;
+    target?: string;
+  };
+  decisionHistory?: NonNullable<AlignQuestionInfo["decision"]>[];
   dropped?: { why: string; at: string };
   visual?: AlignVisualInfo;
   /** The findings (fN) the question rests on (§chat.alignment/document); absent: none linked. Each names one of the document's findings. */
@@ -874,9 +890,12 @@ export interface SessionsDirInfo {
 //                                  no slash commands — images belong to a pane composer.
 //                                  400 bad body, blank text, members not an array of strings, an id that is
 //                                  not a member, or the group is empty; 404 unknown group; 409 refused)
-// POST /api/sessions/archive { path, archived: boolean } -> SessionSummary   (sets/clears the archive mark; never
-//                                  writes the session file. 400 bad body/path, 404 missing, 409 archiving a live
-//                                  or non-web session, or a scratch one: SCRATCH_NO_ARCHIVE)
+// POST /api/sessions/archive { path, archived: boolean } -> SessionSummary & { deleted?: true; notCompressed?: true }
+//                                  (sets/clears the archive mark; never writes the session file. Archive indexes
+//                                  the chat for search and compresses it before answering; notCompressed: it
+//                                  couldn't yet, the background pass tries again. Unarchive drops its index.
+//                                  400 bad body/path, 404 missing, 409 archiving a live or non-web session,
+//                                  or a scratch one: SCRATCH_NO_ARCHIVE)
 // POST /api/sessions/cleanup { mode:"age", minAgeDays:7|30, dryRun? } | { mode:"husks", dryRun? }
 //     | { mode:"paths", paths: string[] (1–100, each validated like the archive route's path), dryRun? }
 //     + action?: "delete" | "compress" (absent: delete; anything else is a 400 "action must be delete or compress")
@@ -1180,33 +1199,72 @@ export interface PlaybookCatalog {
 // ---------------------------------------------------------------------------
 /** Sova's own settings, stored in <agentDir>/sova/settings.json (server/web-settings.ts).
     Nothing outside Sova reads this file, so it is not a cross-process contract the way the
-    subagent policy is. */
+    subagent policy is. One part of what GET/PUT /api/settings carries is not stored here:
+    `teamBriefing`, whose one file (`<agent dir>/team-briefing.json`) the subagents extension reads too. */
 export interface WebSettings {
   experimental: ExperimentalSettings;
   /** Settings → Alignment's part of this file (eagerness, style and visuals are mode-align.json's, AlignSettingsInfo). */
   alignment: AlignmentWebSettings;
   /** Settings → General's storage switches, each ON unless stored `false`. */
   storage: StorageWebSettings;
+  /** Settings → Experimental's Team briefing switch and mode, read from and saved to its own file. */
+  teamBriefing: TeamBriefingInfo;
 }
 
-/** Where new chats are kept, and whether old archived ones are compressed (§app.chat-homes/new-chats,
-    §app.session-list/archive-compression). */
+/** PUT /api/settings's body: the parts to write, each with only the keys it changes; every other key of
+    every part is kept as it is. `teamBriefing` is the parts a save may name (its `file` is the server's). */
+export interface WebSettingsPatch {
+  experimental?: Partial<ExperimentalSettings>;
+  alignment?: Partial<AlignmentWebSettings>;
+  storage?: Partial<StorageWebSettings>;
+  teamBriefing?: { on?: boolean; mode?: BriefingMode };
+}
+
+/** Where new chats are kept (§app.chat-homes/new-chats). Every archived chat is compressed at Archive, with no switch
+    (§app.session-list/archive-compression); an older server's `autoCompress` is ignored. */
 export interface StorageWebSettings {
   /** New chats get a chat home. Off: new chats are stored as before homes; chats that have a home stay listed. */
   chatHomes: boolean;
-  /** Archived chats older than 60 days are compressed automatically. */
-  autoCompress: boolean;
 }
 
 /** Settings → Experimental's switches, each a boolean, off unless stored `true`. Adversarial review moved to
     `alignment.review`, the Claude Code provider is always on, Sova always runs chat modes and every main chat it hosts
     gets the slim tools: an old file's `claudeCodeProvider`, `adversarialReview`, `sovaModes` and `slimTools` are
-    ignored here. A new switch is a key here and in server/web-settings.ts EXPERIMENTAL_KEYS. */
+    ignored here. A new switch is a key here and in server/web-settings.ts EXPERIMENTAL_FLAGS. Team briefing
+    (§app/team-briefing) is not one of these keys: its on/off and its mode live in one file of their own
+    (`<agent dir>/team-briefing.json`), read by the extension at use and by the server's settings screen, and reach this
+    wire as `TeamBriefingInfo` beside them — never stored in Sova's settings file. */
 export interface ExperimentalSettings {
   /** Antigravity (Google): chats, workers and team members may run on the models of Google's own `agy` program
       (provider `antigravity-cli`, shared/antigravity.ts). Off by default; off, no Antigravity model is listed and
       agy is never started. */
   antigravity: boolean;
+  /** Hand a chat's plan to its workers (§chat.alignment/worker-handoff): a chat building an alignment hands it to
+      each worker it starts, and a worker's row names the plan it started from. Off by default; off, every chat and
+      every worker is byte for byte what it is today. Its value lives in `<agent dir>/align-worker-card.json`
+      (pi-config/extensions/mode/align-worker-card.ts), which Sova's mode engine reads at every worker start, so
+      GET/PUT /api/settings carry it as this field and nothing else does. */
+  alignWorkerCard: boolean;
+}
+
+/** How a team's coordinator briefs its members (§app.team-briefing/mode): every member in its first turn, or one at a
+    time as the work needs it. The same two words are stored in `<agent dir>/team-briefing.json`, so nothing maps them. */
+export type BriefingMode =
+  /** Every member's brief in the coordinator's first turn: the team starts together (the default). */
+  | "all"
+  /** One member at a time, as the work needs it: a later member may wait a while. */
+  | "one";
+
+/** GET/PUT /api/settings's `teamBriefing`: Settings → Experimental's Team briefing switch and its mode, the state of
+    `<agent dir>/team-briefing.json` (pi-config/extensions/subagents/briefing.ts). Off unless the file says `on: true`;
+    a missing or malformed file reads as off and all at once. `error`: the file exists and can't be read (a save is
+    refused with it), `file`: its path for the screen's footnote. */
+export interface TeamBriefingInfo {
+  on: boolean;
+  mode: BriefingMode;
+  file: string;
+  /** The file exists but can't be read or parsed: it reads as off, and a save is refused until it is fixed. */
+  error?: string;
 }
 
 /** Settings → Alignment's switch stored in Sova's settings. */
@@ -3789,6 +3847,10 @@ export interface WorkerInfo {
       reaches workers; §chat.mode-menu/workers), a resumed worker's being the ones its resume gave.
       Absent when it was given none, and from records of an older pi-config — show nothing then. */
   modes?: string[];
+  /** The plan this worker started from, when its chat handed it one (§chat.alignment/worker-handoff):
+      the alignment's id and its title. Absent when it started with none, from records of an older
+      pi-config, and for a team member handed only its coordinator's name — show nothing then. */
+  plan?: { id: string; title: string };
   /** ms: its first spawn — kept across resumes and restarts (a restored worker: its transcript's
       start, else its first durable record's time). */
   startedAt?: number; lastActivity?: number; endedAt?: number;
@@ -3837,6 +3899,11 @@ export interface TeamMember {
   /** The newest `retire` event for this member. `reason`: the successor confirmed, or the handover
       timed out; absent when the event's detail says neither. */
   retired?: { at: string; reason?: "confirmed" | "timeout" };
+  /** No instruction has ever been delivered to this member: it was created with its role and nothing to
+      do (§app/team-briefing/switch). The coordinator's brief OR the chat's own message clears it; a
+      teammate's message never does. Absent from older servers and from every member created with a task,
+      so absent reads as instructed. */
+  awaitingBrief?: true;
   /** The member's team inbox (§app.subagents-pane/member-inbox), counted from the items file the
       main chat's subagents extension keeps for it. `open`: new or read, not returned, not an
       instruction copy; `urgent`: the open ones marked urgent; `total`: every item its file folds
@@ -4955,8 +5022,9 @@ export interface ExtensionCommandInfo {
 /** A place on Sova's screens that Sova's own features and extensions both add to: "reply", under a
     delivered message; "row", line 3 of a session row in the sessions pane (src/lib/row-place.ts);
     "card", the status line of an extension's home card (src/lib/card-place.ts). All ext-contract-v1.16. */
-/** `list` since v1.22: a declaration about the sessions pane's whole list (src/lib/list-place.ts). */
-export type ScreenPlace = "reply" | "row" | "card" | "list";
+/** `list` since v1.22: a declaration about the sessions pane's whole list (src/lib/list-place.ts).
+    `new-session` since v1.23: a tab of its own in New Session (src/lib/ns-ext-tab.ts). */
+export type ScreenPlace = "reply" | "row" | "card" | "list" | "new-session";
 
 // ---------------------------------------------------------------------------
 // Mesh: other Sova hosts on the tailnet (server/mesh/). The allowlist is `<state root>/peers.json`;
@@ -5585,6 +5653,11 @@ export interface WorktreeReadiness {
       run tests): a caution line under the row and in Land's confirm, never a state ("Chat's last test run failed at
       4f628f1: 1 failing file"). Additive. */
   caution?: string;
+  /** The promises this branch's changed files carry, as Land's confirm states them (§chat.composer/land-confirm):
+      `checkedBefore` of them were checked before this branch (`unchecked` have no kept check at all, §tools.spec/kept-check).
+      A caution only: it never holds, delays or reorders a Land, and it is absent where the branch maps no promise.
+      Additive. */
+  specFreshness?: { checkedBefore: number; unchecked: number };
   /** The chat's other work, for a muted note on the row: it never keeps the branch from Ready to land. Additive. */
   chat?: { openQuestions?: number; running?: true; workers?: number };
   /** This worktree changes automatic cleanup and no rehearsal passed at its head today: Land reads Rehearsal needed, disabled (§app.merge-queue/approve). */

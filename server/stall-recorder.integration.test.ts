@@ -140,6 +140,15 @@ describe("a memory rung", () => {
     assert.ok(detail.objectTypes.length > 0);
     assert.ok(detail.samples >= 0);
   });
+
+  test("the sampler the second rung stopped stays off until the ladder re-arms, then runs again", async () => {
+    const h = host("ladder");
+    assert.equal(await h.exited, 0);
+    const got = JSON.parse(readFileSync(join(h.at, "ladder.json"), "utf8"));
+    assert.ok(got.first.tries > 0, "the second rung stopped a running sampler");
+    assert.equal(got.held, null, "no re-arm: a later rung finds no sampler to stop");
+    assert.ok(got.back.tries > 0, "re-armed: the sampler ran again, and the next second rung stopped it");
+  });
 });
 
 describe("a recorder that fails", () => {

@@ -2,7 +2,9 @@
 // Node stdlib only; reads the parsed graph and, for a path, that one file through the core's refusal rules.
 import { posix } from "node:path";
 import { whatOf, titleOf, fingerprintOf, boundedRefusal, emit } from "./toc.mjs";
-import { lookArgs, openSpec, refuse, indexOf, labelsOf, labelText, occurs, nameRe, paged, pageFields } from "./graph.mjs";
+import { marksOf, marksText } from "./checks.mjs";
+import { decisionRefsOf } from "./fields.mjs";
+import { lookArgs, openSpec, refuse, indexOf, labelsOf, labelSpot, occurs, nameRe, paged, pageFields } from "./graph.mjs";
 import { topicIndex, topicRank } from "./topic.mjs";
 import { splitOf, topicOf, unitOf } from "./parts.mjs";
 
@@ -13,7 +15,7 @@ const ticks = (ts) => ts.slice(0, SHOW).map((t) => `\`${t}\``).join(", ") + (ts.
 
 const claimLine = (ix, id) => {
   const rec = ix.ctx.claims.get(id);
-  return { id, title: titleOf(ix.ctx.decls.get(id)), kind: rec.kind, ...labelsOf(rec) };
+  return { id, title: titleOf(ix.ctx.decls.get(id)), kind: rec.kind, ...labelsOf(rec), ...decisionRefsOf(rec) };
 };
 const partLine = (ix, id) => ({ id, title: titleOf(ix.ctx.decls.get(id)), ...labelsOf(ix.ctx.claims.get(id)) });
 // The lookups' view of the claims: a split topic and its parts are one claim, its interface tokens theirs together,
@@ -103,12 +105,12 @@ export function renderWhere(out) {
   let head = null;
   for (const e of out.lines) {
     if (e.type !== head) { head = e.type; L.push(HEADS[head]); }
-    const base = `  ${e.id} — ${e.title}  ${e.kind} · ${labelText(e.labels)}`;
+    const base = `  ${e.id} — ${e.title}  ${e.kind} · ${labelSpot(e.labels, e.marks)}`;
     if (e.type === "ranked" || e.type === "candidate") L.push(`${base} · score ${e.score}${partsText(e.parts)}`, `    shares: ${ticks(e.shared)}`);
     else if (e.type === "topic") L.push(`${base} · score ${e.score}`, `    matched: ${e.matched.join(", ")}`);
     else if (e.type === "unranked") L.push(`${base}${e.tokens ? "" : " · no interface token"}${partsText(e.parts)}`);
     else L.push(`${base}`, `    as: ${ticks(e.spans)}`);
-    if (e.part) L.push(`    ${e.type === "topic" ? "best part" : "in part"}: ${e.part.id} — ${e.part.title}`);
+    if (e.part) L.push(`    ${e.type === "topic" ? "best part" : "in part"}: ${e.part.id} — ${e.part.title}${marksText(e.part.marks)}`);
   }
   if (out.notShown) L.push(`${out.notShown} more not shown: ${out.hint}`);
   if (out.next) L.push(`more: where '${out.query}'${out.mode === "token" ? " --token" : ""}${out.all ? " --all" : ""} --cursor ${out.next}`);
@@ -146,6 +148,12 @@ export function whereMain(argv, core) {
     const names = o.all ? r.list.length : Math.min(r.list.length, TOP);
     full = [...r.list.slice(0, names), ...(o.all ? rows : rows.slice(0, TOP - names))];
     total = r.list.length + rows.length; cut = r.list.length - names;
+  }
+  // Every row's label spot: its kept check and its freshness, from one reading over the rows shown (§tools.spec/kept-check).
+  const reading = core.freshness(ix.ctx, full.flatMap((e) => [e.id, e.part?.id]).filter(Boolean));
+  for (const e of full) {
+    e.marks = marksOf(ix.ctx, e.id, reading);
+    if (e.part) Object.assign(e.part, decisionRefsOf(ix.ctx.claims.get(e.part.id)), { marks: marksOf(ix.ctx, e.part.id, reading) });
   }
   // A path-shaped argument that is no file under the root and no record's: say so in both forms, never a silent token search.
   const pathLike = mode === "token" && !o.token && /^[\w.-][^\s]*\/[^\s/]+\.[A-Za-z0-9]+$/.test(path);

@@ -1331,6 +1331,65 @@ Numbers: on a copy of 70 real worktrees with drafts, the same 70 answers; every 
   §chat.worktrees/tool.
 - Numbers: none; no ranking or reading change. The procedure grows by 37 words.
 
+### 2026-12-11
+
+**Freshness, the kept check, and rewriting a promise where it lives** (branch `feat/spec-freshness`, alignment
+spec-freshness; not on master yet).
+
+- Goal: a reader can tell how far a promise's words are from its code, and what a "verified" label rests on, without
+  trusting a claim file's date or a label alone (goal 1: the spec a reader can trust; goal 4: light, one pass).
+  Constraint 1 (any project) holds: both readings come from the project's own Git history and spec; a tree without
+  Git answers `unknown`, never `fresh`, and nothing here needs Sova.
+- Changed:
+  - `core/freshness.mjs` (new). Each promise from its own words against its own code, never its claim file: one
+    `git log --first-parent -p --unified=0` walk over the spec replays its hunks backwards onto the committed text, so
+    each commit says which of today's lines it wrote (and where the lines it didn't write stood before it), and one walk
+    serves every promise where a `git blame` per claim file would be a process per file. A change made on a branch is
+    dated at the commit that brought it into the first-parent history, the newest commit that changed those words all the
+    same. The commits that changed the files its record lists (every commit, on a branch as on the main line) and the
+    ones that re-pointed its `code` list (a commit that touched the record's own code lines, confirmed by value against
+    the version before it, its first parent's) date the code. `current`, `out of date` (`code moved`, `code list
+    re-pointed`, with how many commits) or `unknown` (no Git, no commit holding the words or a code file). `check`
+    prints the counts and the worst ten, `map`'s counts carry the same, and the label spot of a promise's line (`map`,
+    `where`, `toc`, `read`) says `out of date` or `unknown`. It never changes an exit, and it never refuses.
+  - `core/layout.mjs`: `recordsIn`, the records a parsed record file or a format 1 manifest holds, so a reader outside
+    the layout module never reaches into `claims` itself (`layout.d.mts` gains it).
+  - `core/checks.mjs` (new, with `checks.d.mts`). The kept check (§tools.spec/kept-check): a landing writes, beside
+    each promise it makes official, `{by, at, commit, recordSha, wordsSha256, files: [{path, state, sha256, oid}],
+    note}` into `checks/<area>.json` — outside the records, so the record layout never reads it and the record's
+    fingerprint never covers it, and a check can never certify itself. A promise shows `checked <date> by <who>` while
+    both fingerprints still bind the record and the words read now, else `unchecked`; `check` counts
+    `{checked, unchecked, unbacked}` and `map`'s gaps gain `unbackedChecks` (promises labelled `verified` with no
+    check behind them: the debt is counted, never paid by inventing one, and no existing record is rewritten). A draft
+    made from current carries none of current's checks.
+  - `core/sova-spec-draft.mjs`: `land --write` writes those checks (from the spec as it wrote it) and names their
+    files in `paths`; they are in the landing's journal, so a failure puts them back. A deleted promise and a
+    proposal get none.
+  - `core/toc.mjs`, `core/read.mjs`, `core/where.mjs`, `core/map.mjs`, `core/sova-spec.mjs`: the label spot's two
+    marks (`marks: {check, at?, by?, freshness?}`), `check`'s `freshness` and `checks`, `map`'s freshness count and
+    worst few.
+  - `WRITING.md`: one rule more (a decision that changes a promise rewrites it where it lives, never beside it as
+    another paragraph) and one sentence fewer (the chat no longer sets a record's `evidence` label by hand: the
+    landing's kept check says what was checked). `mode/modes.test.ts` pins both; the procedure's cap moves from 1060
+    to 1085 words (1084 now).
+  - Sova's landing card: `server/spec-freshness.ts` (new) counts the promises a branch's changed files carry whose
+    kept check no longer covers them, and those with no check at all; `WorktreeReadiness.specFreshness` carries the
+    two numbers (additive), and every Land confirm ends with one line more (`src/lib/worktrees.ts`): the Worktrees
+    window's, the session pane's and the Merge Queue tab's, each from its own row's reading. A caution only: it never
+    holds, delays or reorders a Land, adds no question, step or button.
+- §: `sova-spec.mjs foreign --base 0a4e5ed5d8 --spec .sova/spec/drafts/spec-freshness/spec` on the draft:
+  created §tools.spec/freshness, §tools.spec/kept-check, §tools.spec/rewrite-in-place (§tools/spec gains three
+  children); changed §tools.spec/land, §tools.spec/contents-view, §tools.spec/spec-map, §tools.spec/mode-reading,
+  §chat.composer/land-confirm, §design.copy-deck/merge-queue.
+- Numbers: none the readings move in the harnesses; the tool's own weight, measured on this repo's 1,830 promises
+  against the core at 0a4e5ed5 (git children, cold page cache): `check` 0.20 s → 1.41 s, `map` 0.24 s → 1.42 s,
+  `where` 0.19 s → 0.67 s, `read` 0.11 s → 0.48 s, `toc` → 0.65 s. One walk of the spec's first-parent history
+  (0.39 s), one name-only walk of the whole history for the code (0.24 s) and the hunks replayed onto the committed text
+  are what remains; a `git blame` per claim file (131 children, 1.8 s) or a per-file patch walk (which cannot be exact
+  through a merge) is what it replaces. The reading: 222 current / 1,608 out of date / 0 unknown, and 1,225 promises
+  labelled `verified` with no kept check — the debt the label already carried, now visible, unchanged in every record.
+  A first run in any project shows a large out-of-date count, because nothing was ever dated before (`UPGRADING` 22).
+
 ## Integration → master
 
 The integration merges after 96ab3014 and the master commits that re-applied them. The integration
@@ -1353,7 +1412,69 @@ hashes are not on master; they are listed only to map old references.
 | c8b27686 | 85f4e788 | R1 and the seam fix |
 | 30175581 | 3239c26a | harness update |
 
+### 2026-12-14
+
+- **Keep a decision on the promise it shaped** (Goal 1).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: `decision` records history directly or from the exact question target. `read` projects
+    the list; `where` and `toc` give only id, basis and date. A decision change still invalidates
+    draft evidence but never invalidates or replaces a kept check. `evidence --test` adds names,
+    not results. The writing procedure distinguishes projects without specs and describes the step.
+  - §: +`§tools.spec/decision-entries`, `§tools.spec/align-agree`, `§tools.spec/kept-check`,
+    +`§tools.spec/named-tests`.
+- **Named tests and what a runner observed, beside the check** (Goal 4).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: a check file may keep, under the reserved key `tests`, the tests each promise names and
+    every result a trusted runner handed in for them: `{test, state, revision, day}`, an observation
+    kept for good (a later run never replaces an earlier one; one test at one revision on one day is
+    one result, and a failure there beats a pass in any order). The check file holds what a landing
+    shared; the runner's local store (`keepLocalObservations`, `readLocalObservations`, a file the
+    host chooses) holds each observation at once, and `localResultsOf` reads a promise's unshared
+    ones as `local`, never as shared or current.
+    `core/named-tests.mjs` (no imports) holds the one derivation, `testStateAt(entry, revision)`:
+    passing, failed, stale (naming the revision it ran at), missing, partial or no tests linked; any
+    failure at the revision read wins, in any order, and a missing or stale result never reads
+    passing. `checks.mjs` reads and writes them (`readCheckData`, `nameTestsInCheckFile`,
+    `recordResultsInCheckFile`, `resultsBetween`); `mergeCheckFile` writes only promise ids, so a new
+    check never discards them. They are evidence, not a check: no fingerprint reads them.
+    `bindingOf` fingerprints a record's behavior (`canonBehavior`), which is the whole record's text
+    when it carries no `decisions`, so every check kept before this still binds.
+    A spec or `checks` folder reached through a symbolic link is not read and is reported
+    (`spec-not-a-directory`, `checks-not-a-directory`); a check file is never written through one.
+    Inside `checks`, a link, an unreadable folder or file and a `.json` file that is not a JSON object
+    are reported too (`checks-link-not-read`, `checks-unreadable`, `checks-not-json`) and the rest is read, so a tree that was not read never reads as "no checks".
+    Nothing in the tools runs a test or records a result by itself: no command writes one yet.
+  - §: +`§tools.spec/named-tests`, `§tools.spec/kept-check`.
+  - Numbers: none measured; `tests/named-tests.test.mjs` and `tests/check-fingerprint.test.mjs` hold the rules.
+
+- **Share earlier observations at the next eligible landing** (Goal 4).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: `land --share-results FILE --prior SHA` accepts the trusted runner's observations
+    at the carried target head, not the new tip. Exact names include those added in this landing. A results-only
+    landing returns just the affected check files, without changing a check, record or passage.
+  - §: `§tools.spec/named-tests`, `§tools.spec/land`.
+
+- **Keep each decision's supplied reason intact** (Goal 1).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: promotion and landing reject a changed, removed or backfilled reason under an
+    existing id. A superseding entry can record a new reason without replacing the kept check.
+  - §: `§tools.spec/decision-entries`.
+
+- **Keep named tests through a landing by an older tool** (Goal 4).
+  - Branch: `feat/alignment-spec-pilot` (not on master yet).
+  - Changed: a behavior or surface may carry `tests`. Readers and observation matching combine
+    those names with the check file's names. A landing writing a check adds the names to the file.
+    New checks exclude both `tests` and `decisions`; older whole-record checks require an exact
+    match. Editing only the lists writes no check. Draft notes still cover both lists.
+  - §: `§tools.spec/named-tests`, `§tools.spec/kept-check`.
+
+### 2026-12-15
+
+**feat/promise-pane (not on master yet).** Changed: the finishing procedure in `WRITING.md` and Sova's `spec_review` tool give the chat or its writer a per-promise comparison step (goal 4: code and spec agree after building). Record why separately. No new gate; no CLI change. § +§app.subagents-pane/spec-tab. Numbers: the same worker draft edit without an explicit review has zero review outcomes; with one it has one, kept after cleanup. Code-only and wording-only edits both invalidate a review (`server/spec-review*.test.ts`).
+
 ## UPGRADING another project
+
+- 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
 
 The tools are Node standard library only. Nothing is installed.
 
@@ -1580,3 +1701,23 @@ The tools are Node standard library only. Nothing is installed.
     script that lists the drafts folder skips dot entries already (`.lock`, `.txn`). A project that points at
     `WRITING.md` picks up one changed line (drafts may be committed on a branch; on the default branch they stay
     uncommitted).
+22. **Freshness and the kept check** (2026-12-11, branch `feat/spec-freshness`). Copy every `core/*.mjs` again, the new
+    `checks.mjs` and `freshness.mjs` included (and `checks.d.mts` if a TypeScript host imports the check reading), and
+    `layout.mjs`/`layout.d.mts` for its new `recordsIn`. A reader of `check`'s freshness sees a change made on a branch
+    dated at the merge that brought it in, not at the branch's own commit.
+    Nothing to change elsewhere: a spec with no `checks/` reads every promise `unchecked`, and a tree without Git
+    reads every promise `unknown`. `check --json` gains `freshness` and `checks`, `map --json`'s `counts` gain
+    `freshness` and `gaps.unbackedChecks`, and every claim line of `map`, `where`, `toc` and `read` gains `marks`;
+    no exit code changes. A landing now writes `checks/<area>.json` beside the records and lists those files in
+    `paths`: commit them with the spec. Your first `check` shows most promises out of date, because none was dated
+    before; nothing is refused for it. A project that points at `WRITING.md` picks up one rule (a decision rewrites
+    the promise it changes where it lives) and loses the hand-relabelling sentence about `evidence`.
+23. **Decisions and test names** (branch `feat/alignment-spec-pilot`). Copy all of `core/*.mjs`
+    together (including `named-tests.mjs`) and `WRITING.md`. No data migration: readers add
+    `decisions` only for records that have them. Whole-record checks still bind on an exact
+    match. Readers use `withRecordTests` to include names on records even before a new writer
+    has added them to check data. A check file may now hold a
+    `tests` key beside its promise ids (names and observed results); an older reader ignores it and an
+    older writer keeps it. A script of yours that calls `readCheckFile` or `writeCheckFile` must
+    expect a thrown error with code `checks-not-a-directory` where the path runs through a symbolic
+    link, and one that reads checks should read `readCheckData(...).problems` too.

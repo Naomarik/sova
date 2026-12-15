@@ -59,9 +59,12 @@ export interface UndoableArchive {
 export async function archiveWithUndo(d: UndoableArchive, start: ArchiveStart): Promise<boolean> {
   const mutation = start(d.path, true);
   let deleted: boolean;
+  let notCompressed: boolean;
   try {
     // A never-sent session is deleted rather than archived (lib/drag-archive); the answer says which.
-    deleted = !!(await setSessionArchived(d.path, true)).deleted;
+    const res = await setSessionArchived(d.path, true);
+    deleted = !!res.deleted;
+    notCompressed = !!res.notCompressed;
   } catch (err) {
     mutation.rollback();
     const failed = `Couldn't archive this session. ${(err as Error).message}`;
@@ -70,7 +73,7 @@ export async function archiveWithUndo(d: UndoableArchive, start: ArchiveStart): 
     return false;
   }
   mutation.commit(deleted);
-  const done = archivedDropToast(deleted, d.archivedProject);
+  const done = archivedDropToast(deleted, d.archivedProject, notCompressed);
   toast(done.text, done.undo ? { key: "archive-undo", action: { label: "Undo", run: () => void undoArchive(d.path, d.orgProject, start) } } : undefined);
   announce(done.text);
   return true;
@@ -101,7 +104,7 @@ export async function archiveSession(path: string, archived: boolean, project?: 
     const res = await setSessionArchived(path, archived);
     // `project`: an organization's session, which goes to its group's Done list in that project, not the Archive.
     // `deleted`: an empty husk was deleted instead, and the toast says so.
-    const done = archived ? archivedDropToast(!!res.deleted, project).text : unarchivedToast(project);
+    const done = archived ? archivedDropToast(!!res.deleted, project, !!res.notCompressed).text : unarchivedToast(project);
     toast(done);
     announce(done);
     return true;

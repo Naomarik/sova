@@ -175,13 +175,15 @@
   "§design.copy-deck/lookbook-setup": {
     "kind": "note",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "src/components/DesignSetupControls.tsx",
       "src/components/DesignCard.tsx",
       "src/lib/design-ui.ts",
       "src/components/DesignOpen.tsx",
-      "src/lib/design-chat-bar.ts"
+      "src/lib/design-chat-bar.ts",
+      "src/components/DesignMaterial.tsx",
+      "src/lib/design-material.ts"
     ],
     "about": [
       "§chat.design-mode/setup-card",
@@ -774,6 +776,21 @@
       "src/lib/background-jobs.ts",
       "src/lib/background-jobs.test.ts",
       "src/lib/background-jobs.browser.test.ts"
+    ]
+  },
+  "§design.copy-deck/subagents-view": {
+    "kind": "note",
+    "requires": [
+      "§design.copy-deck/subagents-pane"
+    ],
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/components/SubagentPane.tsx",
+      "src/components/TeamInbox.tsx",
+      "src/lib/team-inbox.ts",
+      "src/lib/insights.ts",
+      "src/lib/workers.ts"
     ]
   },
   "§design.copy-deck/time-spent": {

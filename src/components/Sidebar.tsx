@@ -44,7 +44,7 @@ import {
 import { groupRemotePlaceOf, remoteMarkOf, remoteMarkSuffix, remoteMarkTitle } from "../lib/remote-mark";
 import { summaryLineOf, summaryTitleOf } from "../lib/summary-row";
 import { archiveDragOf, archivedProjectOf, blockedDropSentence, unarchivedProjectOf } from "../lib/drag-archive";
-import { archiveWithUndo, undoArchive as undoArchiveWith } from "../lib/session-actions";
+import { archiveWithUndo, deleteScratch, undoArchive as undoArchiveWith } from "../lib/session-actions";
 import { cwdLabel, remotePlaceOf, type TargetInfo } from "../lib/remote-session";
 import { byRecentActivity, recentCount, recentSessions } from "../lib/recent";
 import { itemRow, rowLabels, sessionRow } from "../lib/needs-you-row";
@@ -85,7 +85,7 @@ import { needArchivedRows } from "../lib/archived-rows";
 import { reuseUnchanged } from "../lib/summary-diff";
 import { FOLDERS_KEY, readKey, removeKey, SCRATCH_KEY, writeKey } from "../lib/storage-keys";
 import { monogram, setSpine, spine } from "../lib/spine";
-import { ARCHIVE_TILE, createRowPress, type DragInfo, dropAction, dropTiles, type TileId } from "../lib/drag-overlay";
+import { ARCHIVE_TILE, createRowPress, DELETE_TILE, type DragInfo, dropAction, dropTiles, type TileId } from "../lib/drag-overlay";
 import { bindKey, keyAria, withKey } from "../commands/keys";
 import { stepSession } from "../lib/session-step";
 import { folderActive, folderOpen, folderOpenKey, readFolderOpenRaw, storedFolderOpen, writeFolderOpenRaw } from "../lib/folder-open";
@@ -94,6 +94,7 @@ import { createDismissals, createSectionReveal } from "../lib/section-reveal";
 import { ForKey } from "../lib/for-key";
 import { holdListScroll, rowOnScreen } from "../lib/list-scroll-hold";
 import { sessionWorking } from "../lib/workers";
+import { deleteFailedText, scratchDeleteBlock } from "../lib/scratch";
 import {
   columnAtX,
   tokenVelocityView,
@@ -363,6 +364,9 @@ export function SessionRow(props: {
       archive: archiveDragOf({ ...row, busy: localRunning()[row.path] ?? row.busy }),
       archived: !!row.archived,
       scratch: row.scratch === true,
+      id: row.id,
+      // A scratch row's Delete tile, refused while it works, in the Delete button's words.
+      deleteBlocked: row.scratch ? scratchDeleteBlock({ ...row, busy: localRunning()[row.path] ?? row.busy }) : null,
     };
   };
   const press = createRowPress({
@@ -1332,9 +1336,11 @@ export function Sidebar(props: {
     const act = dropAction(tile, dropTiles(d, sessionGroups(), groupCounts()));
     if (act.kind === "group") void applyDrop(d, act.groupId).then((changed) => changed && props.onRefresh());
     else if (act.kind === "archive") void archiveByDrag(d);
+    // A scratch row dropped on Delete: at once, exactly as its Delete button (§app.session-list/scratch).
+    else if (act.kind === "delete") void deleteScratch({ id: d.id ?? "", path: d.path, title: d.title });
     else if (act.kind === "new") openNewGroupFor(d);
     else if (act.kind === "refused") {
-      const said = tile === ARCHIVE_TILE ? (blockedDropSentence(d.archive) ?? act.reason) : act.reason;
+      const said = tile === ARCHIVE_TILE ? (blockedDropSentence(d.archive) ?? act.reason) : tile === DELETE_TILE ? deleteFailedText(d.title, act.reason) : act.reason;
       toast(said);
       announce(said);
     }

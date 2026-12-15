@@ -3,12 +3,12 @@
 // session's: `design_stream` (the page, whole, in parts or as edits), `design_page` (its draft read back) and
 // `design_hand_in` (it is done: the page is checked here).
 import type { HEntry, ToolCtx, ToolResult, ToolSpec } from "../../shared/harness";
-import { DESIGN_ASK_ABOVE, DESIGN_BATCH_MAX, DESIGN_TOOL, designDirectionLine, isDesignLabel, type DesignNote } from "../../shared/design";
-import { coordinatorCard, skillsChanged, tellCoordinator } from "./coordinator";
+import { DESIGN_ASK_ABOVE, DESIGN_MATERIAL, DESIGN_TOOL, designDirectionLine, isDesignLabel, type DesignNote, type DesignRecord } from "../../shared/design";
+import { coordinatorCard, materialChanged, skillsChanged, tellCoordinator } from "./coordinator";
 import { createRun } from "./setup";
 import { editSetup, leftOutWords, SetupRefused, setupSummary, type EditDeps, type SetupDelta } from "./setup-change";
 import { ownImages } from "./asset-routes";
-import { imagePlacesLine } from "./own-images";
+import { imagePlacesLine, materialPlacesLine, readMaterial, resolveMaterial } from "./own-images";
 import { chatHandle } from "../chat-handle";
 import { sharedFolderOf } from "../../pi-config/extensions/sandbox/shared-folder.ts";
 import { designSectionName } from "../../shared/design-models";
@@ -18,6 +18,7 @@ import { listSkillFiles, readSkillFile, runSkills, SKILL_LIMITS, SkillReadRefuse
 import { livePage, streamCallTurnedAway } from "./live";
 import { lookAtDesign } from "./look";
 import type { TourSize } from "../../shared/tour";
+import { designStatusWords } from "./status-words";
 import { changeDesigns, designOf, pendingPage, readPage, viewOf } from "./store";
 import { DESIGN_PAGE_END, DESIGN_PAGE_START } from "../../pi-config/extensions/mode/design-guide.ts";
 import { applyEdits, type Edit } from "./edits";
@@ -41,7 +42,7 @@ const list = (description: string) => ({ type: "array", items: { type: "string" 
 
 /** The Lookbook's declaration: a stub naming its ops; when to open one and what each op and field takes live in
     vis_guide (lookbook, lookbook-setup, lookbook-passing-on), and a refused call answers with that op's section. */
-export const LOOKBOOK_DESCRIPTION = 'The Lookbook: several models each design one page, side by side. op: start | edit | read | look | tell. Call vis_guide with kind "lookbook" first: when to open one and what each op takes.';
+export const LOOKBOOK_DESCRIPTION = 'The Lookbook: several models each design one page, side by side. op: start | edit | read | look | tell. Call vis_guide with kind "lookbook" first: when to open one and what each op takes. start and edit take material (written files by path: .md, .markdown or .txt) and removeMaterial (by name).';
 const LOOKBOOK_OP_RULES: Record<string, GuideRef[]> = {
   start: [{ file: "lookbook", heading: "Starting" }, { file: "lookbook-setup" }],
   edit: [{ file: "lookbook-setup", heading: "Changing the card" }],
@@ -82,6 +83,8 @@ export function mainDesignTools(parent: () => DesignParent, cwd: () => string): 
           removeSkills: plainList,
           images: plainList,
           removeImages: plainList,
+          material: plainList,
+          removeMaterial: plainList,
           label: plainStr,
           version: { type: "integer" },
           view: plainStr,
@@ -98,6 +101,8 @@ export function mainDesignTools(parent: () => DesignParent, cwd: () => string): 
     const p = parent();
     const shared = sharedFolderFor(p.sessionId);
     const places = imagePlacesLine(shared);
+    // Written files come from the same three places, and a refusal names them in its own words.
+    const filePlaces = materialPlacesLine(shared);
     // A /tmp path is read where this chat's own tools wrote it: its sandbox's tmp when it has one.
     const pictures = { shared, chatTmp: await chatTmpDir(p.sessionId) };
     if (params?.op === "start") {
@@ -116,6 +121,24 @@ export function mainDesignTools(parent: () => DesignParent, cwd: () => string): 
           failed = ` The card is up, but the attached images couldn't be added (${err instanceof Error ? err.message : String(err)}): ask the user to paste them into the Creative Director's box. Don't start another card.`;
         }
       }
+      // The written files it hands over with the card: copied here, so the card, every design's message and the brief's
+      // record show one text however the file on disk changes.
+      let materialLine = "";
+      const files = pathsOf(params.material);
+      if (files.length) {
+        try {
+          const got = await readMaterial(files, pictures);
+          // The same rule the chat's edit follows: one name holds one text, and a run takes at most three files.
+          const taken = resolveMaterial(undefined, got.material);
+          if (taken.material.length) changeDesigns(p.sessionId, (s) => void (s.runs.find((r) => r.id === run.id)!.material = taken.material));
+          const names = taken.material.map((m) => m.name);
+          materialLine = names.length ? ` Material: ${names.join(", ")} joined the run.` : "";
+          if (taken.over.length) materialLine += ` ${taken.over.map((n) => `${n}: a Lookbook takes at most ${DESIGN_MATERIAL.files} written files.`).join(" ")} ${filePlaces}`;
+          if (got.unreadable.length) materialLine += ` ${got.unreadable.map((u) => `${u.what}: ${u.reason}`).join(" ")} ${filePlaces}`;
+        } catch (err) {
+          materialLine = ` The card is up, but the written files couldn't be read (${err instanceof Error ? err.message : String(err)}): ask the user to hand them over again with op edit. Don't start another card.`;
+        }
+      }
       // Efforts the user named: through the same change every later edit makes.
       let effortNotes: string[] = [];
       const efforts = effortsOf(params.efforts);
@@ -132,7 +155,7 @@ export function mainDesignTools(parent: () => DesignParent, cwd: () => string): 
       const imagesLine = added ? (added.names.length ? ` Images: ${added.names.join(", ")} joined the run.` : "") + (added.refused.length ? ` ${added.refused.join(" ")} ${places}` : "") : "";
       const left = leftOutLine(run);
       const effortLine = effortNotes.length ? ` Effort not set: ${effortNotes.join(" ")}` : "";
-      return say(`The Setup card is on screen (run ${run.id}${picked ? `, ${picked} models ticked` : ""}).${skills}${missing}${imagesLine}${effortLine}${left}${failed} The user finishes it there and starts the run; above ${DESIGN_ASK_ABOVE} designs Sova asks them first. If they ask you for a change while it is up, make it with op edit; otherwise nothing more is needed from you.`, { designCard: { runId: run.id } });
+      return say(`The Setup card is on screen (run ${run.id}${picked ? `, ${picked} models ticked` : ""}).${skills}${missing}${imagesLine}${materialLine}${effortLine}${left}${failed} The user finishes it there and starts the run; above ${DESIGN_ASK_ABOVE} designs Sova asks them first. If they ask you for a change while it is up, make it with op edit; otherwise nothing more is needed from you.`, { designCard: { runId: run.id } });
     }
     if (params?.op === "edit") {
       const delta = deltaOf(params);
@@ -145,15 +168,21 @@ export function mainDesignTools(parent: () => DesignParent, cwd: () => string): 
         throw err;
       }
       const refusedImages = out.text.includes("wasn't added:") ? `\n\n${places}` : "";
+      // A written file that wasn't taken, or a name that wasn't there: the places files come from are named after it.
+      const refusedFiles = (delta.material?.length || delta.removeMaterial?.length) && out.text.includes("Not changed:") ? `\n\n${filePlaces}` : "";
       // Its result names the card, so the card moves down to this call, under the chat's change.
-      return say(`${out.text}${refusedImages}`, { designCard: { runId: out.run.id } });
+      return say(`${out.text}${refusedImages}${refusedFiles}`, { designCard: { runId: out.run.id } });
     }
     if (params?.op === "read") {
       if (params.label) return say(await readDesignPages(p.sessionId, params.label, ctx ? { sessionId: ctx.sessionId } : undefined, p));
       const newest = viewOf(p.sessionId).runs.at(-1);
       if (newest?.phase === "setup") return say(setupSummary(p.sessionId, newest));
       const card = coordinatorCard(p.sessionId);
-      const lines = viewOf(p.sessionId).designs.map((d) => `${d.label} · ${designDirectionLine(d)} · ${d.model} · ${d.status}${d.removed ? " (removed)" : ""} · ${versionCount(d)}`);
+      const said = (d: DesignRecord): string => {
+        const s = designStatusWords(d);
+        return s.waiting ? `${s.status} (${s.waiting})` : s.status;
+      };
+      const lines = viewOf(p.sessionId).designs.map((d) => `${d.label} · ${designDirectionLine(d)} · ${d.model} · ${said(d)}${d.removed ? " (removed)" : ""} · ${versionCount(d)}`);
       return say([card?.card || "The Creative Director has no card yet.", lines.length ? `Designs:\n${lines.join("\n")}` : ""].filter(Boolean).join("\n\n"));
     }
     if (params?.op === "look") return lookAtOne(p, params);
@@ -169,7 +198,7 @@ export function mainDesignTools(parent: () => DesignParent, cwd: () => string): 
   }
 }
 
-type LookbookParams = { op?: string; run?: unknown; brief?: string; models?: string[]; removeModels?: unknown; modelGroups?: string[]; removeModelGroups?: unknown; efforts?: unknown; directions?: string[]; removeDirections?: unknown; layouts?: string[]; removeLayouts?: unknown; combine?: unknown; coordinator?: string; skills?: unknown; removeSkills?: unknown; images?: unknown; removeImages?: unknown; label?: string; version?: unknown; view?: unknown; size?: unknown; text?: string };
+type LookbookParams = { op?: string; run?: unknown; brief?: string; models?: string[]; removeModels?: unknown; modelGroups?: string[]; removeModelGroups?: unknown; efforts?: unknown; directions?: string[]; removeDirections?: unknown; layouts?: string[]; removeLayouts?: unknown; combine?: unknown; coordinator?: string; skills?: unknown; removeSkills?: unknown; images?: unknown; removeImages?: unknown; material?: unknown; removeMaterial?: unknown; label?: string; version?: unknown; view?: unknown; size?: unknown; text?: string };
 
 const pathsOf = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string").slice(0, 20) : []);
 const namesOf = (v: unknown): string[] | undefined => {
@@ -186,7 +215,7 @@ const effortsOf = (v: unknown): Record<string, string> | undefined => {
 function deltaOf(params: LookbookParams): SetupDelta & { images?: string[]; skills?: string[] } {
   const d: SetupDelta & { images?: string[]; skills?: string[] } = {};
   if (typeof params.brief === "string") d.brief = params.brief;
-  const lists = { models: params.models, removeModels: params.removeModels, modelGroups: params.modelGroups, removeModelGroups: params.removeModelGroups, directions: params.directions, removeDirections: params.removeDirections, layouts: params.layouts, removeLayouts: params.removeLayouts, removeImages: params.removeImages, removeSkills: params.removeSkills } as const;
+  const lists = { models: params.models, removeModels: params.removeModels, modelGroups: params.modelGroups, removeModelGroups: params.removeModelGroups, directions: params.directions, removeDirections: params.removeDirections, layouts: params.layouts, removeLayouts: params.removeLayouts, removeImages: params.removeImages, removeSkills: params.removeSkills, removeMaterial: params.removeMaterial } as const;
   for (const [k, v] of Object.entries(lists)) {
     const names = namesOf(v);
     if (names) (d as Record<string, unknown>)[k] = names;
@@ -197,6 +226,8 @@ function deltaOf(params: LookbookParams): SetupDelta & { images?: string[]; skil
   if (params.combine === "pair" || params.combine === "every") d.combine = params.combine;
   const images = pathsOf(params.images);
   if (images.length) d.images = images;
+  const material = pathsOf(params.material);
+  if (material.length) d.material = material;
   const skills = skillNamesOf(params.skills);
   if (skills.length) d.skills = skills;
   return d;
@@ -215,9 +246,14 @@ function editDeps(p: DesignParent, pictures: { shared?: string | undefined; chat
   const chatModel = chatHandle(p.path)?.mirror.model?.ref;
   return {
     addImages: (paths) => ownImages(p, paths, pictures),
+    addMaterial: async (paths) => {
+      const got = await readMaterial(paths, pictures);
+      return { material: got.material, refused: got.unreadable.map((u) => `${u.what}: ${u.reason}`) };
+    },
     findSkills: (names) => runSkills(cwd, names),
     runs: () => viewOf(p.sessionId).runs,
     skillsChanged: (runId, change) => skillsChanged(p, runId, change),
+    materialChanged: (runId, change) => materialChanged(p, runId, change),
     ...(chatModel ? { chatModel } : {}),
   };
 }

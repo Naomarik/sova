@@ -4590,7 +4590,7 @@ export interface CommandParams {
     "from"?: "merge-queue" | "releases" | "deploy" | "settings";
     /** A note for the chat: what to set up or change */
     "why"?: string;
-    /** Its model (provider/model); absent: Opus through Claude Code, else gpt-6-astra */
+    /** Its model (provider/model); absent: Opus through Claude Code, else gpt-6.3-astra, else gpt-6-astra */
     "model"?: string;
     /** Its thinking level */
     "thinking"?: string;
@@ -4610,7 +4610,7 @@ export interface CommandParams {
     "pid": string;
     /** A note for a new chat: what to set up or change (an open chat is opened as it is) */
     "why"?: string;
-    /** Its model (provider/model); absent: Opus through Claude Code, else gpt-6-astra */
+    /** Its model (provider/model); absent: Opus through Claude Code, else gpt-6.3-astra, else gpt-6-astra */
     "model"?: string;
     /** Its thinking level */
     "thinking"?: string;

@@ -3,11 +3,12 @@
 // links its words name; a skills change in the brief's pick, and with the brief open its version, its estimate and
 // what Start waits on), and stamps the run. The main chat's skills change past Setup is told to the Creative Director
 // by editSetup, through its port.
-import { designEffortOf, designerSkills, designHasEfforts, designPlan, runOwnImage, type DesignModelChoice, type DesignRun, type DesignSetup, type DesignSkill, type DesignSkillMissing } from "../../shared/design";
+import { DESIGN_MATERIAL, designEffortOf, designHasEfforts, designPlan, runOwnImage, type DesignMaterial, type DesignModelChoice, type DesignRun, type DesignSetup, type DesignSkill, type DesignSkillMissing } from "../../shared/design";
 import { designInGroup, designSectionOf, designSectionOfWord } from "../../shared/design-models";
 import { readAssets } from "./assets";
-import { cleanSetup, effortProblem, estimateUsd } from "./setup";
-import { skillReadTokens, SKILL_LIMITS } from "./skills";
+import { cleanSetup, effortProblem, estimateForRun } from "./setup";
+import { SKILL_LIMITS } from "./skills";
+import { resolveMaterial } from "./own-images";
 import { changeDesigns } from "./store";
 import { rememberHidden } from "./standing";
 import { userTold } from "./brief";
@@ -44,13 +45,32 @@ export function skillsChange(before: Pick<DesignRun, "skills" | "skillsMissing">
   };
 }
 
+/** What a change did to a run's material: the files it gained, and the names it lost. */
+export interface MaterialChange {
+  /** The files it gained, and those attached again under a name it had with another text: each is news to tell. */
+  added: DesignMaterial[];
+  removed: string[];
+}
+
+/** The material `after` gained over `before`: a new name, or a name it had with another text (or another stamp, an
+    attach of the same text again), and the names it no longer has (al_1). */
+export function materialChange(before: Pick<DesignRun, "material">, after: Pick<DesignRun, "material">): MaterialChange {
+  const had = new Map((before.material ?? []).map((m) => [m.name, m]));
+  const has = new Set((after.material ?? []).map((m) => m.name));
+  const added = (after.material ?? []).filter((m) => {
+    const was = had.get(m.name);
+    return !was || was.text !== m.text || was.at !== m.at;
+  });
+  return { added, removed: [...had.keys()].filter((n) => !has.has(n)) };
+}
+
 /** The phases a Setup may still change in: setup (all of it), and until Start on the brief (the smaller set). */
 export const setupOpen = (run: Pick<DesignRun, "phase">): boolean => run.phase === "setup" || run.phase === "researching" || run.phase === "brief";
 
 /** What a change makes of the run: the whole card, as cleanSetup takes it, and the run's own fields it sets. */
 export interface SetupChange {
   setup: unknown;
-  run?: Partial<Pick<DesignRun, "images" | "imagesLeftOut" | "skills" | "skillsMissing" | "hiddenSections" | "hiddenAsked">>;
+  run?: Partial<Pick<DesignRun, "images" | "imagesLeftOut" | "skills" | "skillsMissing" | "material" | "hiddenSections" | "hiddenAsked">>;
 }
 
 /**
@@ -72,12 +92,14 @@ export function commitSetup(sessionId: string, runId: string, make: (run: Design
     // Hidden as the card stood before this change: a Hide itself unticks its rows and moves the seat.
     const next = cleanSetup(r.setup, change.setup, briefOpen, r.hiddenSections ?? []);
     if (typeof next === "string") throw new SetupRefused(next);
-    const was = { skills: r.skills, skillsMissing: r.skillsMissing };
+    const was = { skills: r.skills, skillsMissing: r.skillsMissing, material: r.material };
     r.setup = next;
     Object.assign(r, change.run ?? {});
-    for (const k of ["images", "imagesLeftOut", "skills", "skillsMissing", "hiddenSections", "hiddenAsked"] as const) if (Array.isArray(r[k]) && !r[k]!.length) delete r[k];
+    for (const k of ["images", "imagesLeftOut", "skills", "skillsMissing", "material", "hiddenSections", "hiddenAsked"] as const) if (Array.isArray(r[k]) && !r[k]!.length) delete r[k];
     const skills = skillsChange(was, r);
     const skillsMoved = skills.added.length + skills.removed.length > 0;
+    const files = materialChange(was, r);
+    const materialMoved = files.added.length + files.removed.length > 0;
     if (r.brief?.skills && skillsMoved) {
       // The Creative Director's pick follows: a skill added late goes to the designers until it leaves it out, and one
       // taken off leaves the pick. Absent means all of them, so with no pick there is nothing to follow.
@@ -91,9 +113,9 @@ export function commitSetup(sessionId: string, runId: string, make: (run: Design
     if (r.phase === "brief" && r.brief && r.brief.startedRev === undefined) {
       // On the card, so what Start starts from has moved; and so has what it should cost. A skills change is news for
       // the Creative Director as the user's words are: Start waits for its turn, or asks the user when the prompt is theirs.
-      if (skillsMoved) userTold(r.brief);
+      if (skillsMoved || materialMoved) userTold(r.brief);
       else r.brief.rev++;
-      const estimate = estimateUsd(next, Date.now(), skillReadTokens(designerSkills(r)), r.brief.pictures?.names.length ?? 0);
+      const estimate = estimateForRun(r);
       if (estimate === null) delete r.brief.estimateUsd;
       else r.brief.estimateUsd = estimate;
     }
@@ -149,7 +171,24 @@ export interface SetupDelta {
   combine?: "pair" | "every";
   /** Images to take off this run, by name (they stay in the chat's images). */
   removeImages?: string[];
+  /** Written files to add, by path (read before the change, as images are). */
+  material?: string[];
+  /** Written files to take off this run, by name. */
+  removeMaterial?: string[];
   removeSkills?: string[];
+}
+
+/** A change the Creative Director couldn't be told of: Start says it hasn't written the prompt rather than waiting for
+    ever (as a wake that fails does). */
+function stalledBrief(sessionId: string, runId: string): DesignRun {
+  return changeDesigns(sessionId, (s) => {
+    const r = s.runs.find((x) => x.id === runId)!;
+    if (r.brief?.writing && !r.brief.writing.stalled && r.brief.startedRev === undefined) {
+      r.brief.writing.stalled = true;
+      r.brief.rev++;
+    }
+    return structuredClone(r);
+  });
 }
 
 /** What a delta brings that had to be fetched first: images already added to the chat, skills already found. */
@@ -158,6 +197,8 @@ export interface DeltaFetched {
   /** The names of the run's own images now (runOwnImage over the chat's images). */
   ownImages?: readonly string[];
   skills?: { skills: DesignSkill[]; missing: DesignSkillMissing[] };
+  /** The written files read for this change, their text copied as it stood. */
+  material?: DesignMaterial[];
 }
 
 const lower = (s: string) => s.trim().toLowerCase();
@@ -264,6 +305,24 @@ export function applySetupDelta(run: DesignRun, delta: SetupDelta, briefOpen: bo
       runFields.images = (runFields.images ?? run.images ?? []).filter((n) => !out.has(n));
     }
   }
+  // Material: until Start on the brief, as skills (Sova tells the Creative Director of a change past Setup). One name
+  // holds one text: attaching a name the run already carries replaces its text. After Start the run keeps what it got.
+  if (fetched.material?.length || delta.removeMaterial?.length) {
+    if (run.brief?.startedRev !== undefined) notes.push(STARTED_MATERIAL);
+    else {
+      // Removals first, so a name taken off frees its place: a full run swaps a file in one edit. Then the one
+      // resolution both paths follow (the card's and the chat's edit's): one name holds one text, three files at most.
+      let material = [...(run.material ?? [])];
+      for (const n of delta.removeMaterial ?? []) {
+        const had = material.length;
+        material = material.filter((m) => lower(m.name) !== lower(n));
+        if (material.length === had) notes.push(`${n}: there's no written file by that name on this run.`);
+      }
+      const taken = resolveMaterial(material, fetched.material ?? []);
+      for (const n of taken.over) notes.push(`${n}: a Lookbook takes at most ${DESIGN_MATERIAL.files} written files.`);
+      runFields.material = taken.material;
+    }
+  }
   // Skills: until Start on the brief (Sova tells the Creative Director of a change past Setup). One not found is asked
   // about on the brief only when named before Start Creative Director; after it, the chat's result alone says so.
   if (fetched.skills || delta.removeSkills?.length) {
@@ -300,6 +359,7 @@ export function applySetupDelta(run: DesignRun, delta: SetupDelta, briefOpen: bo
 }
 
 const STARTED_SKILLS = "The designs have started, so this run's skills can't change any more.";
+const STARTED_MATERIAL = "The designs have started, so this run's written files can't change any more: pass the file's point on with op tell.";
 
 /** Why a provider was left off a card, in a few words. */
 export function leftOutWords(why: NonNullable<DesignRun["leftOut"]>[number]["why"]): string {
@@ -340,6 +400,7 @@ export function setupSummary(sessionId: string, run: DesignRun): string {
     `Layouts: ${layouts.length ? layouts.join(", ") : "Designer's Choice"}${layouts.length ? `, ${s.combine === "every" ? "Every Mix" : "Pair Up"}` : ""}.`,
     `Designs: ${n}.`,
     `Images (${images.length}): ${images.join(", ") || "none"}.`,
+    `Material (${(run.material ?? []).length}): ${(run.material ?? []).map((m) => `${m.name} (${m.chars} characters)`).join(", ") || "none"}.`,
     ...(run.skills?.length || run.skillsMissing?.length ? [`Skills: ${[...(run.skills ?? []).map((k) => k.name), ...(run.skillsMissing ?? []).map((m) => `${m.asked} (not found)`)].join(", ")}.`] : []),
     `Request: ${s.brief ? `${s.brief.length > 160 ? `${s.brief.slice(0, 159)}…` : s.brief}` : "(empty)"}`,
     ...(run.brief?.estimateUsd !== undefined && run.phase === "brief" ? [`Estimated cost: $${run.brief.estimateUsd.toFixed(2)}.`] : []),
@@ -350,10 +411,10 @@ export function setupSummary(sessionId: string, run: DesignRun): string {
 // ---- the main chat's edit, whole -----------------------------------------------------------------
 
 /** The run a chat's edit means: the one named, else the chat's newest run while its Setup is open. */
-export function editableRun(sessionId: string, runId: string | undefined, runs: readonly DesignRun[], skills = false): DesignRun {
+export function editableRun(sessionId: string, runId: string | undefined, runs: readonly DesignRun[], guarded: "skills" | "material" | null = null): DesignRun {
   const run = runId ? runs.find((r) => r.id === runId) : runs.at(-1);
   if (!run) throw new SetupRefused(runId ? `There's no Lookbook run ${runId} in this chat.` : "This chat has no Lookbook Setup card to change: put one up with op start.", 404);
-  if (!setupOpen(run)) throw new SetupRefused(`Run ${run.id} has started its designs, so its Setup can't change any more${skills ? ", its skills included" : ""}. Ask the Creative Director with op tell, or start a new Lookbook only if the user asks for one.`, 409);
+  if (!setupOpen(run)) throw new SetupRefused(`Run ${run.id} has started its designs, so its Setup can't change any more${guarded ? `, its ${guarded} included` : ""}. Ask the Creative Director with op tell, or start a new Lookbook only if the user asks for one.`, 409);
   return run;
 }
 
@@ -366,16 +427,21 @@ export interface EditOutcome {
 export interface EditDeps {
   /** Add images named by path to the chat's set: their names, and refusals in words. */
   addImages(paths: readonly string[]): Promise<{ names: string[]; refused: string[] }>;
+  /** Read written files named by path: each as it stands now (its text is copied here), and refusals in words. */
+  addMaterial?(paths: readonly string[]): Promise<{ material: DesignMaterial[]; refused: string[] }>;
   findSkills(names: readonly string[]): Promise<{ skills: DesignSkill[]; missing: DesignSkillMissing[] }>;
   runs(): readonly DesignRun[];
   /** Tell the Creative Director of a skills change past Setup: true once it was told. */
   skillsChanged?(runId: string, change: SkillsChange): Promise<boolean>;
+  /** Tell the Creative Director of a material change past Setup: true once it was told. */
+  materialChanged?(runId: string, change: MaterialChange): Promise<boolean>;
   chatModel?: string;
 }
 
 /** The main chat's edit of an open card, whole: images and skills fetched first, then one change through commitSetup. */
 export async function editSetup(sessionId: string, runId: string | undefined, delta: SetupDelta & { images?: string[]; skills?: string[] }, deps: EditDeps): Promise<EditOutcome> {
-  const before = editableRun(sessionId, runId, deps.runs(), !!(delta.skills?.length || delta.removeSkills?.length));
+  const guard = delta.skills?.length || delta.removeSkills?.length ? "skills" : delta.material?.length || delta.removeMaterial?.length ? "material" : null;
+  const before = editableRun(sessionId, runId, deps.runs(), guard);
   const briefOpen = before.phase !== "setup";
   const early: string[] = [];
   const fetched: DeltaFetched = { ownImages: runImageNames(sessionId, before) };
@@ -387,6 +453,13 @@ export async function editSetup(sessionId: string, runId: string | undefined, de
       early.push(...got.refused);
     }
   }
+  if (delta.material?.length) {
+    // The files are read before the change, as images are: their text is copied as it stands, and a file that can't be
+    // taken is named with why while the rest of the change goes on.
+    const got = deps.addMaterial ? await deps.addMaterial(delta.material) : { material: [], refused: delta.material.map((p) => `${p}: files can't be read here.`) };
+    fetched.material = got.material;
+    early.push(...got.refused);
+  }
   if (delta.skills?.length) fetched.skills = await deps.findSkills(delta.skills);
   // Past Setup, a skill not found is only named here: with nothing else asked, the run and its brief stay as they are.
   const found = fetched.skills?.skills.filter((k) => !(before.skills ?? []).some((x) => x.dir === k.dir || lower(x.name) === lower(k.name))) ?? [];
@@ -395,9 +468,9 @@ export async function editSetup(sessionId: string, runId: string | undefined, de
     return { run: before, text: [setupSummary(sessionId, before), all.length ? `Not changed:\n${all.map((n) => `- ${n}`).join("\n")}` : ""].filter(Boolean).join("\n\n") };
   }
   let notes: string[] = [];
-  let was: Pick<DesignRun, "skills" | "skillsMissing" | "phase"> = before;
+  let was: Pick<DesignRun, "skills" | "skillsMissing" | "material" | "phase"> = before;
   const run = commitSetup(sessionId, before.id, (r, open) => {
-    was = structuredClone({ skills: r.skills, skillsMissing: r.skillsMissing, phase: r.phase });
+    was = structuredClone({ skills: r.skills, skillsMissing: r.skillsMissing, material: r.material, phase: r.phase });
     // The images are read again here: one added since the fetch is the run's too.
     const out = applySetupDelta(r, delta, open, { ...fetched, ownImages: runImageNames(sessionId, r) }, deps.chatModel);
     notes = out.notes;
@@ -406,23 +479,26 @@ export async function editSetup(sessionId: string, runId: string | undefined, de
   const all = [...early, ...notes];
   // Past Setup, Sova itself tells the Creative Director, so the main chat passes no skills on in words.
   const change = skillsChange(was, run);
+  const files = materialChange(was, run);
   let told = "";
   let current = run;
+  // Material past Setup goes the same way as skills: Sova tells the Creative Director, never the chat in words.
+  if (was.phase !== "setup" && files.added.length + files.removed.length) {
+    const what = [files.added.length ? `handed over ${files.added.map((m) => m.name).join(", ")}` : "", files.removed.length ? `took off ${files.removed.join(", ")}` : ""].filter(Boolean).join(" and ");
+    if (deps.materialChanged && (await deps.materialChanged(run.id, files))) told = [told, `Sova told the Creative Director that the user ${what}; don't pass it on with tell.`].filter(Boolean).join("\n");
+    else {
+      current = stalledBrief(sessionId, run.id);
+      told = [told, `The Creative Director couldn't be told that the user ${what}: pass it on with op tell.`].filter(Boolean).join("\n");
+    }
+  }
   if (was.phase !== "setup" && change.added.length + change.removed.length) {
     const what = [change.added.length ? `added ${change.added.map((k) => k.name).join(", ")}` : "", change.removed.length ? `took off ${change.removed.join(", ")}` : ""].filter(Boolean).join(" and ");
-    if (deps.skillsChanged && (await deps.skillsChanged(run.id, change))) told = `Sova told the Creative Director that the user ${what}; don't pass it on with tell.`;
+    if (deps.skillsChanged && (await deps.skillsChanged(run.id, change))) told = [told, `Sova told the Creative Director that the user ${what}; don't pass it on with tell.`].filter(Boolean).join("\n");
     else {
       // No turn is coming to take the change in: Start says the Creative Director hasn't written the prompt rather than
       // waiting for ever (as a wake that fails does).
-      current = changeDesigns(sessionId, (s) => {
-        const r = s.runs.find((x) => x.id === run.id)!;
-        if (r.brief?.writing && !r.brief.writing.stalled && r.brief.startedRev === undefined) {
-          r.brief.writing.stalled = true;
-          r.brief.rev++;
-        }
-        return structuredClone(r);
-      });
-      told = `The Creative Director couldn't be told that the user ${what}: pass it on with op tell.`;
+      current = stalledBrief(sessionId, run.id);
+      told = [told, `The Creative Director couldn't be told that the user ${what}: pass it on with op tell.`].filter(Boolean).join("\n");
     }
   }
   return { run: current, text: [setupSummary(sessionId, current), told, all.length ? `Not changed:\n${all.map((n) => `- ${n}`).join("\n")}` : ""].filter(Boolean).join("\n\n") };

@@ -125,8 +125,9 @@ answered in chat; on both, nothing built before a confirmed card and a go-ahead 
 in chat opens a card first), that a reply recording an alignment is a sentence or two naming the
 card while every other reply opens with a short summary and then gives the full report, nothing
 folded (§chat.mode-menu/reply-shape), what an alignment holds, answering it, Settings → Alignment (eagerness, writing
-style, Visuals, review), the card, the composer's badge and session mark, Needs you and notifications, and the terminal
-viewer.
+style, Visuals, review), the card, the composer's badge and session mark, Needs you and notifications, the terminal
+viewer, and, under “Where align isn't available”, **Handing a plan to its workers**: Settings → Experimental's switch,
+which hands an implementing alignment to the workers a chat starts (§chat.alignment/worker-handoff).
 
 ## §site.docs/align-review — Adversarial review (`/docs/modes/align/review/`)
 
@@ -144,7 +145,11 @@ finishing, updating a claim the task didn't create without asking and listing it
 spec line ("Also updates …"), the Agree step when align is on too, drafts and promotion, the spec
 writer (a helper, set in the profile's Spec writer row, which the spec gear opens for the profile
 this chat's helpers run on; with none, the session writes the spec itself), what workers get (and
-the claims a finished worker's changes landed in), and project coding sessions.
+the claims a finished worker's changes landed in), and project coding sessions. It explains the
+finishing review before landing: ask first about pre-existing drift, flag a shortfall against agreed
+behaviour and keep the reason for a change separate from the finding. In Session detail → Spec,
+**No wording change needed** requires a review; changing the promise or implementation calls for a
+new one. The review neither promotes a draft nor blocks landing (§app.subagents-pane/spec-tab).
 
 ## §site.docs/design — Lookbook (`/docs/modes/vis/lookbook/`)
 
@@ -156,10 +161,17 @@ instead), never for workers; a run, from Lookbook · Setup (what to design, show
 changed in its editor with Save; models under one closed Models row, by provider with the Creative
 Director dropdown, only providers that can run now, Hide and Show for providers you keep off, and
 each designer's effort, Low unless changed and counted in the estimate; styles in their 5 families
-and the 12 layouts, Pair Up or Every Mix, the batch size and its limits; asking the main chat to
+and the 12 layouts, Pair Up or Every Mix, the batch size, asking first above 12 designs and with no maximum
+(§chat.design-mode/launch-limits); asking the main chat to
 change the open card, the latest change winning the whole card, and which pictures it may add from
 where, §chat.design-mode/setup-card, §chat.design-mode/model-picker, §chat.design-mode/own-images)
-through Start Creative Director and Lookbook · Brief to Start; how a link is used; how skills reach a run (only the skills you name, by
+through Start Creative Director and Lookbook · Brief to Start, with the brief's **What Was Handed Over**
+list of what the Creative Director and each designer were given, in two groups, each item by name and,
+where Sova measured one, its size, opening read-only as it was taken; written files handed over by path
+from the places pictures come from, shown on the card's Material line by name and size and copied as
+they stand when attached, each file whole in every designer's first message after the Full Prompt, the
+Creative Director told each one's name, size and path to read before it writes the prompt
+(§chat.design-mode/setup-card, §chat.design-mode/brief-start); how a link is used; how skills reach a run (only the skills you name, by
 name or by folder, with nothing loaded by itself; shown on Setup and, when you named some, on the
 brief's Design skills line; the Creative Director choosing which reach the designers and reading
 files you point it to, its brief saying which file covers which part of the page, and designers
@@ -177,7 +189,12 @@ Creative Director's note on how to use it, and only a rebuild with a screen to r
 guard sending the last ones in words only and the brief's line saying how many go each way;
 pictures added after Start going only to the designs named; every designer gets the words, and a
 screenshot is never put in the page, §chat.design-mode/own-images,
-§chat.design-mode/brief-start); and working with designs: statuses and cost, a page
+§chat.design-mode/brief-start); and working with designs: statuses and cost, every design
+starting at Start and only a provider's At once limit making one wait, its tile naming the provider
+and its use (§chat.design-mode/design-sessions), a provider with no number having no
+queue, so a rate limit may fail some designs, and a design that has waited more than 2 minutes ranking
+equal to your own chats on that provider, so a large Lookbook can hold up messages you send there
+(§app.provider-limits/queue), a page
 being written (in one go or in steps, as the designer chooses, adding to it, changing an earlier
 part or reading it back, the tile following what it has written and redrawing in place when an
 earlier part changes, keeping the old picture until the new one is painted, and Sova checking the
@@ -263,9 +280,24 @@ Chat homes switch, on by default; the Chats folder's default place, the row and 
 dialog (an empty or new folder or a new `sova-chats` inside, counts and free space, the live-sync
 warning), what refuses a move, everything stopping while it runs, each file checked before the one
 switch, Cancel Move and Resume Move, the old folder kept; a missing Chats folder said, never a short
-list; a folder the environment sets can't be changed; only your own click; old archived chats
-compressed after 60 days, kept in the Archive marked Compressed, never opened, the switch that turns
-the pass off and Clean Up's Compress; the change log keeping a long list cheap.
+list; a folder the environment sets can't be changed; only your own click; archived chats indexed
+for search and compressed when you archive them, kept in the Archive marked Compressed, still opened
+and read as any archived chat without unpacking, every change refused, Unarchive unpacking one
+checked or leaving it as it was, still found by the Overseer's search, with no switch to turn
+compressing off, and Clean Up's Compress; the change log keeping a long list cheap.
+
+## §site.docs/scratch-sessions — Scratch sessions (`/docs/scratch-sessions/`)
+
+A Features page: a scratch session as a throwaway chat in an empty folder of its own, a chat like any
+other while it runs; Create Scratch Session beside Create Session, ignoring the folder, only while
+the Host is this computer; `/new` in one, Run Again, a playbook in a new chat and a fork each giving
+another scratch session, a fork in its parent's folder; every new one starting in normal with align
+and spec off, the rest from the profile, and no save into the profile; the Scratch region under
+Folders, the only place it is listed, Needs you, Recent and search still showing it, the Scratch
+chip; its folder never offered back as a folder or project; never archived, Delete in Archive's
+place, no group and no Transport; Delete at once with no confirm, what it removes, said only once
+done, refused while the agent or a helper works or a terminal holds it; Delete All… with its confirm
+and what went and stayed; nothing deleting one on its own but your own Clean Up.
 
 ## §site.docs/web-search — Web search (`/docs/web-search/`)
 

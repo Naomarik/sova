@@ -427,7 +427,7 @@ the URL, and opens on its Projects (§app.organizations/org-page); each roster p
   and dots, the cost, the cards), then
   updates each part in place as its fresh read answers. Nothing of it is kept once the tab closes
   or reloads, and nothing is written anywhere.
-- **Tabs**: Sessions (the default) · Backlog · Requirements (only while placed) · Running Copies ·
+- **Tabs**: Sessions (the default) · Backlog · Spec · Requirements (only while placed) · Running Copies ·
   Merge Queue · Releases · Deploy · Cost · Settings, the org page's tab strip (`.tabs`, keyboard as
   §app.organizations/org-page). Backlog's label carries the open to-do count while above 0
   (§app.organizations/backlog-tab); Requirements carries the warn dot while a conflict is open or a
@@ -435,7 +435,8 @@ the URL, and opens on its Projects (§app.organizations/org-page); each roster p
   targets runs ("deploying now") and the warn dot while an overseer's request to deploy is open ("a
   deploy is asked for"), its words the tab's `title` and hidden text (§app.project-runtime/deploy-panel),
   kept current whichever tab shows. The tab is in the URL:
-  `#/projects/<pid>` is Sessions, `…/backlog`, `…/requirements`, `…/running-copies` (the old
+  `#/projects/<pid>` is Sessions, `…/backlog`, `…/spec` (one promise is `…/spec/<promise>`, its id
+  encoded whole), `…/requirements`, `…/running-copies` (the old
   `…/branches` opens it and is rewritten to it, so links written before keep working),
   `…/merge-queue` (the project's
   merge queue, or, while the queue doesn't serve the project, its "No merge queue settings are
@@ -454,6 +455,9 @@ the URL, and opens on its Projects (§app.organizations/org-page); each roster p
   stops at 1280px.
 - **Backlog**: To-do, and Ideas beside it for a standalone project, Activity under them, and, for a
   standalone project holding a file, Files at its end (§app.organizations/backlog-tab).
+- **Spec** (every project, standalone or placed): the project's own promises, decisions, tests and
+  local activity, read from its spec and local sessions; it is not the Requirements tab and reads
+  no organization (§app.organizations/project-spec).
 - **Activity** is a card: its newest 5 acts, then **Show All {n}** (and **Show Fewer**). A done
   act has no chip; `Partly`, `Refused` and `Failed` keep theirs. With none: "Nothing yet. Every act
   the overseer takes, refused or not, lists here."
@@ -497,6 +501,208 @@ the URL, and opens on its Projects (§app.organizations/org-page); each roster p
 - **Width.** At 390px nothing scrolls sideways: the head's buttons wrap under the name, the tab
   strip scrolls as the org page's does, the Sessions rows stack, and every control stays at least
   44px tall.
+
+## §app.organizations/project-spec — A project's Spec tab: promises, decisions, tests and local activity
+
+Every registered project has a **Spec** tab, standalone or placed in an organization, at
+`#/projects/<pid>/spec`; it needs no organization, no switch and no model, and it reads only that
+project's own spec, kept checks and local sessions. Another project's records or activity are never
+shown, and nothing on the page is shared or sent anywhere.
+
+It shows the project's current promises with their labels and checked marks, whether the code moved
+since each check, the decisions that shaped them with each one's basis, who decided, who recorded
+it, when, the reason when one was supplied and what it supersedes, the tests named for them with
+each observed result at the revision it ran at, and the changes and exceptions the records carry.
+A promise's conditions and exclusions are read only from its exact words; the page keeps no separate
+list and infers none, and says when its words weren't read.
+A result the trusted runner kept locally but no ordinary landing has shared yet is **local**; the
+page shows it as local at the revision it ran, apart from shared results, and never counts it as
+shared or as current. A local failure is never hidden by a shared pass.
+Counts are deterministic over those records, checks and dated events;
+each shows its definition and its denominator, and the page keeps **snapshot** counts (what the spec
+says now) apart from **period events** (decisions, test results and first mapped edits dated inside
+the selected UTC interval). The period is 7, 30 (the default) or 90 UTC days; it starts at the interval's start and ends before its end, the
+page says so, and an event on either boundary falls on the one side that rule gives. Nothing is
+added across unlike units, no number is written into the page, and no AI model scores, ranks, grades
+or infers anything.
+
+The tab opens with **Now** and **In the period** as they are, a row of counts each, and its four long
+sections closed to one line apiece — **Measures in the period**, **All promises**, **Unlinked
+decisions** and **Local activity by session** — each line naming its section, what it holds in a few
+words with its figures, and a chevron. A closed section draws none of its lists; opening it shows the
+section as it is today, its own heading still labelling it. Folding changes what the page draws, never
+what it reads: the whole read is taken before any of it is drawn.
+A count opens the rows it counted, opening the section those rows land in when it is closed and
+moving focus to the rows' heading, which scrolls into view; a row opens the promise with its
+decisions, replacement history, changes, exceptions, named tests, results and local activity
+(§app.organizations/project-spec-activity), and the promise's Back link returns to the row that opened
+it, or to the rows' heading when that row isn't drawn, with the section open.
+The overview draws every list's first 25 rows and, under it, **Show 25 More** beside the line saying
+how many of how many show, until every row is drawn — the rows a count opens and the promise list,
+with its **Find a promise** field, among them. A promise's own lists are not paged. Nothing is removed
+from the page: every row is still reachable through a Show More, and a closed section's line carries
+the figures the open section shows.
+The page's four metrics, each with its own definition and denominator and each read from
+this project only, are:
+- **Spec adoption** — every session of this project whose first user turn falls inside the period,
+  including a session that edited no file and one with spec off. Its adoption is the mode in force
+  at that first turn — spec on or off with the rest of the mode — never the project's current default;
+  a known first turn whose mode was not recorded is **unknown**, listed apart. The denominator is
+  every session whose first user turn is readable and in the period; a session whose first turn is
+  unknown, or whose session is unread, is disclosed outside that denominator, never added to it, and
+  an unknown mode is never counted as adopted or as not adopted.
+- **Rule use** — for each actor session and each promise that already existed and whose mapped code
+  the session first edited in the period, the delivery state at that first mapped edit: full before,
+  late, partial, title only, none with full capture, or unknown. The mapping is contemporaneous, and a
+  promise added later gets no retroactive credit. The parent's and each worker's rows are counted
+  separately. The denominator is the actor-session and pre-existing-promise pairs with a first mapped
+  edit in the period.
+- **Rule updates** — among the landed changes in the period that touched a promise's mapped code,
+  those whose landing also updated that promise's matching wording, against those that left it
+  unchanged (**neutral**). The breakdown is per promise and per landing: a landing that touched 2
+  promises is 2 rows, one for each promise, so the two can read updated and neutral. Beside that
+  table, the same read counts each landing once (**distinct landings**): updated when it changed at
+  least one touched promise's wording, neutral when it left every one unchanged, and unknown when
+  its history or one touched promise's wording wasn't read. The pair table's denominator is the
+  landing and promise pairs in the period with mapped code touched; the distinct count's is the
+  landings in the period that touched a promise's mapped code. A landing whose history wasn't read is
+  one unknown row with no promise, and counts once as an unknown landing. A landed change whose
+  history is missing is **unknown** in both; a draft's pending wording that has not landed is shown
+  separately and is never counted as a rule update. This measure stays outside the Local activity
+  filter.
+- **Worker handoffs** — for each worker session and each promise it mapped at its first mapped edit
+  in the period, whether the rule was actually attached to that session by the handoff or the worker
+  delivered it independently; a later mapping is never credited retroactively. Where the attachment
+  evidence is missing, it is **unknown**. The denominator includes every such worker-session and
+  mapped-promise row, unknown rows included;
+  unknown stays in the denominator and is shown in its own bucket, never dropped. Timely delivery
+  rates are computed for the parent and each worker separately, never merged.
+
+The **Local activity by session** line carries the selected period's **Spec use** population: the
+editing sessions it covers, the whole saved records' tool calls, command attempts and draft edits,
+then its mapping gaps, unread sessions and sessions with only unconfirmed edits. Opening it puts a
+**Workers** / **Chats** filter above the lists, opening on Workers and carrying each kind's
+editing-session count; the filter narrows only the lists, never the figures, and a period change
+returns it to Workers. Above the lists the section says how many editing sessions looked at the
+spec, how many had a first answer before their first recorded edit, the tool calls each (command
+attempts are never averaged), and how many received a rule before editing, naming the zero-call,
+resumed and timing-unknown counts when any is nonzero. When no session edited, the line says so
+instead of drawing a zero.
+
+Each session with a confirmed edit in the period is listed, the parent chat and each worker apart:
+in the Spec use table when its record mapped a promise, otherwise under **Sessions that mapped no
+promise** with the same figures. The period selects the session; its Spec use cell covers the whole
+saved record: its tool calls with answered, failed and unknown; its identifiable command attempts,
+each shell invocation counted once, with failed, unknown and unconfirmed; whether its first answered
+tool call came before its first recorded edit, even one before the period; the promises its record
+first mapped, and how many of those were pre-existing and had their full rule delivered before that
+first edit; its draft edits; and the mode at its first user turn, or that it wasn't recorded, marking
+a resumed session as started before this period. The row's **Promises it mapped, by reading** column
+is the period's Rule use and stays separate from these whole-session figures. One whose record wasn't
+read is listed under **Sessions that couldn't be read** as not read. The denominator is every session
+with a confirmed edit inside the project in the period, including one resumed from an earlier period
+and one that made no spec call on its branch; a session whose edits are all unconfirmed, or whose
+record is unread, is disclosed outside it, never counted as a zero. A zero call is no tool call and no
+command attempt anywhere on the saved branch. A command answer is never a confirmed look or delivery,
+a failed call is a call and not a look, and unknown keeps its own reason, never a zero. Outside the
+filter, the section shows the Rule updates read's **distinct landings**: once per landing, while the
+pair table keeps its 2 promise rows. The section gives no per-file figures and names no file, promise
+id or draft name. When the read didn't happen, the line says so and draws no zero; an older host that
+doesn't report Spec use names that part and keeps the sessions it can still read, never a zero; a
+malformed part reads not read with its reason.
+
+The local activity read supplies **Spec adoption**, **rule use** and **worker handoffs**;
+**rule updates** comes from landed history, and the **Spec use** figures come from the same read. The page never treats a delivery classification as a metric of its own
+(§app.organizations/project-spec-activity).
+
+A decision that names no promise, or whose named promise is not in the spec, is listed as **unlinked**
+beside the promises and is never attached to one by position or wording; the page shows the exact
+project-safe wording the spec keeps, never a private message, quote or transcript. Gaps are explicit,
+never hidden behind a zero: no decision, no linked test, no result, a stale or missing result, an
+unknown basis, a record outside the selected period, a project with no spec, and a spec with no
+records each say so. The checks read is **partial** when a link inside the
+checks folder is skipped (`checks-link-not-read`), a check file or folder can't be read
+(`checks-unreadable`), or a check file isn't a JSON object (`checks-not-json`); the readable checks
+and named tests still show, and each problem is named. A promise whose own check file, or a
+folder holding it, wasn't read reads **Not read** even when its record names tests: the names still
+show as links, each saying its results weren't read, and the promise reads neither **No result** nor
+**No test linked**, because an unread file is not evidence that no test ran or that none is named. Its
+check also reads **Not read**, never **Unchecked**; its code movement reads **unknown**, and its
+changes line says its check wasn't read, because an unread file says nothing about a kept check, just
+as it says nothing about a result. A
+promise whose check data was read keeps the state that data gives; a partial read marks only the
+promises whose own check file, or a folder holding it, wasn't read. A spec tree that isn't a readable folder
+(`spec-not-a-directory`) or a checks folder that isn't (`checks-not-a-directory`) is **not read**; a
+spec tree that can't be read at all is **unreadable** with its reason, distinct from a spec with no
+records, and no count is a zero for it. The page uses the app's existing tab
+strip, selects, buttons, chips, tables and empty states; it adds the filter bar only if the page
+needs one. It starts on Sova's own project with §chat/alignment; nothing in the page names Sova, a
+project id or a § id in source.
+
+## §app.organizations/project-spec-activity — A project's local spec activity: sessions, passages and edits
+
+From a promise, the Spec tab shows its **local activity** for the selected UTC interval: for each
+distinct actor session and the promise it mapped, the first edit in that interval of a file the
+promise maps, and the § the session's own spec tool delivered for that promise — with its version and
+whether it was returned whole or clipped — before or after the edit. The parent chat and each worker
+are actors of their own, with the worker relationship named; their rule-use rows and worker-handoff
+rates are kept per actor, never merged. Rule use counts a delivery only for a promise that already
+existed and whose mapped code the first edit touched — a promise added later gets no retroactive
+credit. Worker handoffs compares the parent's and each worker's timely rates separately. An actor
+whose session or result could not be read is **unknown**, never a zero. The evidence is the session's own tool result and the
+edit event that follows, in the order the session recorded them. It is never the tool call's name, a
+file-overlap match, a `specReads` invocation or the record's `agreed.source`; a file both a session
+and a promise name proves no relevance, so the row says the edit **mapped** the promise, never that
+it was about it.
+
+A row reads **before** when the full passage was returned before the first mapped edit, **after**
+(late) when the edit came first, **partial** when the returned passage was clipped, **title only**
+when only the promise's title was returned, **none with full capture** when the session's full read
+was captured and held no passage for the promise, **incomplete record** when the session's saved
+record is cut short, and **unknown** when the session is missing or no earlier read can be observed.
+Incomplete, unknown, partial and late are shown apart from one another and from a full delivery. The
+delivery states are not a metric of their own: rule use and worker handoffs read them, and an
+actor's rows are never merged with another's. A session that mapped no promise is a **mapping gap**, listed apart and charged to no promise. "None
+observed" is never written for "not read", and a failed or incomplete read never reads as before.
+The selected interval includes its start and excludes its end, and an edit exactly on a boundary
+falls on the one side that rule gives.
+
+One read also gives **Spec use**, independently of delivery. It counts each `spec` tool call on a
+session's branch and, apart, each identifiable shell invocation of one of the spec tool's reading
+commands (`where`, `map`, `toc`, `read`, `impact`); the two are never added, and a census or another
+spec-tool command is not a reading attempt. A call whose answer was read is an answer; a plain
+no-spec answer is an answer, not a failure; a refused or error result is a failure; and a cut-off,
+unreadable or missing result is unknown. A command attempt's answer is never read as delivery: it is
+unconfirmed; a failed command is a failure, and one with no result is unknown. When several reading
+invocations, or an unrelated command, share one shell result, each is unknown, never failed. An
+editing session is one with a confirmed edit result inside the project in the interval, including a
+resumed session whose first user turn is earlier and one that made no spec call on its branch; a
+session whose edits are all unconfirmed is not one. The read keeps each editing session's first
+confirmed edit in its saved record, even before the interval, its first answered tool call and the
+order of both (a confirmed answer wins over an earlier missing attempt), the tool answers before that
+edit, the promises its record first mapped and how many of those already existed with a full rule
+delivered before it, its confirmed edits or writes of files under the spec's drafts folder as draft
+edits, and the mode at its first user turn. A call with no recorded time still counts in its
+session's figures; the period selects the session. The parent and each worker are counted apart,
+never merged; an unresolved worker reference is unknown. A session whose record is unread is
+disclosed outside the editing-session denominator, never counted as zero.
+
+Landed wording is not part of this scan: the Rule updates measure and the session Spec tab read the
+merge queue's own history by the entry's exact session id, as §app.organizations/project-spec and
+§app.subagents-pane/spec-tab set out.
+
+Activity is read in place from the local session files through Sova's neutral history reader and
+the project-local session index, as long as those files exist; the Spec tab keeps no copy, and a deleted
+session or another host reads **unknown**, never invented. The same read covers every session of this
+project with a first user turn in the interval, including one that edited no file and one with spec
+off, and every session with a confirmed edit in the interval for **Spec use**, resumed included; it
+keeps the mode in force at that first turn, never the current default, and a session that
+mapped no promise is a mapping gap for rule use, not a Spec adoption gap. A session whose first turn
+is unknown, or whose record is unread, is disclosed outside the adoption denominator, never counted
+in it. Worker handoffs counts only a promise already mapped at the worker session's first mapped
+edit; a later mapping is never credited retroactively. The page shows the passage, the edit and
+the classification, never the conversation's words or another project's sessions; it never assumes
+that file overlap, a title, an `agreed` stamp or a tool call proves what the agent used.
 
 ## §app.organizations/backlog-tab — The project page's Backlog tab
 

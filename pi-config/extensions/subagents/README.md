@@ -313,6 +313,14 @@ the worker (the manifest's `modes`, newest start winning; `[]` for none; project
 the built-in ones) and published in the workers snapshot (`modes`, absent for none), which Sova
 shows on the worker's view head.
 
+**The plan a chat hands over** (`§chat.alignment/worker-handoff`; the slice is the mode folder's,
+`../mode/align.ts` `workerCardText`). While Settings → Experimental's plan hand-off is on, the
+announcement also carries `card` (the alignments the chat is implementing) and `plan` (`{id, title}`).
+A chat's own worker and a team's coordinator get `card` appended after the mode text; a coordinated
+team's member gets one line naming its coordinator instead (`workerCardHeldText`); the monitor and a
+`useWorktreeConfig` worker get nothing. The plan a worker was given is recorded with it (`plan` in the
+manifest and in the workers snapshot), so Sova's row can name it.
+
 A project mode's tools follow only to a local pi worker that has `bash` and isn't a
 `useWorktreeConfig` worker: the parent's copies are written to a file (`PROJECT_TOOLS_FILE_ENV`)
 and the worker loads `mode/project-tools-worker.ts` with `-e`, which registers them from that

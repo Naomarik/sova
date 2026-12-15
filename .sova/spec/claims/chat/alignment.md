@@ -13,7 +13,18 @@ recommendations (§chat.alignment/card).
 Those only compose an ordinary message for the agent to record, exactly as if it were typed. How readily an alignment opens (Eagerness), how the agent writes
 alignments (its writing style) and whether it draws on the card (Visuals) are set in Settings →
 Alignment (§chat.alignment/settings-file, §chat.alignment/eagerness, §chat.alignment/style,
-§chat.alignment/visuals).
+§chat.alignment/visuals). An alignment being implemented can also reach the workers its chat
+starts, with Settings → Experimental's **Hand a chat's plan to its workers** switch
+(§chat.alignment/worker-handoff).
+
+With the **spec** minor mode on too, an alignment's answered questions can become the project's
+own promises: a question may name the § its decision belongs to, and the agent writes the decision
+into a spec draft on that promise's record, beside `agreed` (§chat.alignment/decision,
+§tools.spec/align-agree). Align does not depend on spec. With spec off, or the project holding no
+spec, a decision stays in its alignment and session, and nothing is written to a spec. With align
+off, spec alone records a decision in its draft, with the question's ask and chosen option when it
+has them, and no alignment or card is made for it. With both on, the alignment's answer and its
+basis are used once: no question is asked twice and no decision is recorded twice.
 
 ## §chat.alignment/document — What an alignment holds
 
@@ -24,8 +35,9 @@ alternatives `xN`, questions `qN`. A question has a topic, the ask, optional con
 options (each a label and its trade-off: one plain line saying what happens if the user picks it —
 what they will see, what it costs and what it buys; the tool's field asks the agent for exactly that),
 a **recommendation** (the choice and why), and, once
-answered, a **decision**: its text, who made it (`user`, or `accepted-recommendation` when the user
-took the recommendation), and when. A question can also be dropped, with why, and reopened.
+answered, a **decision** (§chat.alignment/decision): its text and, recorded with it, the question's
+ask and chosen option, its basis, who decided and who recorded it, when, any reason supplied and
+what it supersedes. A question can also be dropped, with why, and reopened.
 
 An alignment can also hold **technical notes** (`tN`, never reused like the other ids): the files,
 code and technical detail a plan written for a reader who doesn't read code leaves out of its other
@@ -52,6 +64,31 @@ open or it has no questions yet, and `confirmed` once every question is decided 
 the transitions no data can show are explicit: implementing, done, dropped, and back to open.
 Done and dropped are terminal; everything else is **open** for the composer's badge and the session's count.
 
+## §chat.alignment/decision — A decision's statement, basis, who and history
+
+A decided question carries a **decision** with an id of its own, durable across revisions and
+exports and never shared with another decision of the project or its spec. Alongside its text the
+decision keeps the question's **ask** and the **chosen option** when it answered one, so a later
+reader sees what was decided and what it answered. Its **basis** is `stated` (the user said it),
+`accepted-recommendation` (the user took the question's recommendation), `automatic` (a recorded
+rule made it, and the rule's text is kept with it), or `unknown`. The basis is recorded by the
+call, never inferred from the words, from silence or from a missing field, and a decision whose
+basis was not recorded reads `unknown`. **Who decided** (`by`) and **who recorded it**
+(`recordedBy`) are kept apart: `recordedBy` is the tool's caller, and `by` is kept only when the
+call gives the person, never guessed from the session, the git author or the chat's user. The
+decision keeps its `at` time, a **reason** only when someone supplied one, and, when it replaces an
+earlier decision, that decision's id in `supersedes`. Its `target` is the § its question names
+(`spec`), or absent when the question names none. No decision holds a quote, a transcript, a
+session or entry id, or a rationale nobody supplied.
+
+A question is decided again only after `reopen`; the new decision names the earlier one in
+`supersedes` and the earlier one stays in the alignment's history, so nothing is silently
+replaced. An alignment from before these fields reads exactly as before: a decision's `user` or
+`accepted-recommendation` is its basis, it has no target, and nothing is backfilled. The spec takes
+only the decision, its ask and chosen option, basis, people, time, supplied reason and
+supersession (§tools.spec/decision-entries); it never takes the alignment's quote, transcript or
+local ids.
+
 ## §chat.alignment/tool — The `align` tool
 
 The tool is in the agent's loadout only while the align minor mode is on; turning align off removes
@@ -68,7 +105,7 @@ also `review` and `close_blocker`, and their refusals of implementing and done,
 
 - **create** `{title, summary, findings?, approach?, rejected?, technical?, questions?}` — a new
   document, `al_N`. Every question needs a topic, an ask and a recommendation, and may carry its
-  links `basedOn?` and `shapes?` (§chat.alignment/document). In a session started
+  links `basedOn?` and `shapes?`, and the promise it decides `spec?` (§chat.alignment/document). In a session started
   with Visuals on, create also takes the document's `visual?` and each question a `visual?`
   (`{kind, source}`, §chat.alignment/visuals); without it neither field is in the schema or
   accepted.
@@ -86,8 +123,9 @@ also `review` and `close_blocker`, and their refusals of implementing and done,
   create or import comes first in its call, once.
 - **add** `{findings?, approach?, rejected?, technical?, questions?}` (at least one); **edit**
   `{id, text}` replaces a finding's, step's or technical note's whole text; **edit_question** `{q,
-  topic?, ask?, context?, options?, recommendation?, basedOn?, shapes?}` (at least one; `context: ""`,
-  `options: []`, `basedOn: []` and `shapes: []` remove them, and a list given replaces the old one;
+  topic?, ask?, context?, options?, recommendation?, basedOn?, shapes?, spec?}` (at least one;
+  `context: ""`, `options: []`, `basedOn: []`, `shapes: []` and `spec: ""` remove them, and a list
+  given replaces the old one;
   with Visuals on also `visual`, `null` removing it); **edit_rejected** `{id, option?,
   why?}`; **edit_doc** `{title?, summary?}` (with Visuals on also `visual`, `null` removing it);
   **remove** `{ids}` (findings, steps, rejected alternatives and technical notes; a question is
@@ -99,12 +137,16 @@ also `review` and `close_blocker`, and their refusals of implementing and done,
   of the document, refuses the call with the question, the id and the ids it has. Removing a finding
   or a step drops it from every question's links, and the answer says which questions lost which
   ids.
-- **decide** `{q, decision}` records the user's own answer; **accept** `{qs: [ids]}` takes the
-  recommendation as the decision for exactly those questions, recorded as accepted, and
-  **accept_all** `{}` for every open one — never over a decided question (the user's answer is not
-  replaced; reopen it first) and never one id named twice; **reopen** `{q}` clears a decision or a
-  drop; **drop_question** `{q, reason}` drops a question; **drop_alignment** `{reason}` drops the
-  document.
+- **decide** `{q, decision, basis?, rule?, by?, reason?}` records the user's own answer; **accept**
+  `{qs: [ids]}` takes the recommendation as the decision for exactly those questions, recorded as
+  accepted, and **accept_all** `{}` for every open one — never over a decided question without
+  `reopen` (the user's answer is not replaced silently) and never one id named twice; **reopen**
+  `{q}` clears a decision or a drop, and a re-decision keeps the earlier decision as the one the
+  new one supersedes (§chat.alignment/decision); **drop_question** `{q, reason}` drops a question;
+  **drop_alignment** `{reason}` drops the document. `decide` takes `rule`, the recorded rule's text,
+  and refuses `basis: "automatic"` without it; `rule` is kept only with that basis. It implies no
+  attribution: `by` is recorded only when the call gives the person, and `recordedBy` is the tool's
+  caller, never the session, the alignment's author or the words.
 - **status** `{to: implementing | done | open}` — the lifecycle moves the data can't show.
   Implementing and done need every question decided or dropped first (an `accept` earlier in the
   same call does it). A document that is done or dropped takes nothing but `status open`.
@@ -493,7 +535,10 @@ card, which "Hide tool calls" folds like any other.
 - **Only open questions are expanded.** A decided or dropped question is folded by default to
   **one line** that never wraps: a twist, the id, the topic, then its outcome
   ("Decided: … · you" / "· accepted recommendation", or "Dropped: …"), with the chip at the
-  line's right end. The topic and the outcome
+  line's right end. The outcome's basis is the one the decision records: "you" for `stated`,
+  "accepted recommendation" for `accepted-recommendation`, "automatic" when a recorded rule made
+  it, and "unknown" when no basis was recorded; an alignment from before bases reads as it did.
+  The topic and the outcome
   truncate with an ellipsis (the outcome gives up more of the line) and carry their full text as a
   hover title. Folded rows take less vertical padding than open questions. The twist opens the
   question: the head wraps whole and drops its inline outcome, and below it come the ask,
@@ -881,3 +926,52 @@ tool, and its spec block (the only mode block a worker gets) keeps the worker wo
   found on the same matter goes into the planning worker's prompt. It also says the planning worker does the code
   reading: the chat starts it right after marking the run, with no searching of its own, and gives it the user's ask
   and what it already knows instead of file paths.
+
+## §chat.alignment/worker-handoff — A worker starts with the plan its chat agreed
+
+Settings → Experimental has a switch, **Hand a chat's plan to its workers**
+(§app.settings-dialog/save-bar, §design.copy-deck/settings-experimental), off by default. With it on,
+a chat that is building an alignment hands that plan to the workers it starts, in the prompt each
+worker already gets: there is no file for a worker to open and no tool for it to call. Off, nothing
+changes: a worker's prompt is exactly today's bytes, no card is added to it, no worker shows a plan
+mark, and the chat's own align text is exactly today's. The switch is read when a chat builds its
+prompt and when a worker starts, so a save reaches the chat's next turn and the next worker it
+starts; a worker's card is fixed when it starts.
+
+**The slice.** It opens with the chat's own opening: the plan was agreed with the user and is
+settled, build to it; where the worker's brief and the plan disagree the brief wins, and the worker
+says in its report which part of the plan it left out because the chat decides. Then the alignment's
+title and summary, each decided question's topic and decision, its approach steps, its technical
+notes and its findings. It never carries a question's options or trade-offs, its recommendation, a
+drawing or the document's visual, a rejected alternative or why, a question's links (`basedOn`,
+`shapes`), a review record, or a dropped question. An implementing alignment has no open question —
+the tool refuses implementing while one is open — so nothing in the slice is half-decided.
+
+**Which plan, and how many.** Only an alignment whose status is `implementing` on the chat's branch
+qualifies; an `aligning`, `confirmed`, `done` or `dropped` one does not. Among several, the one last
+touched comes first. At most 3 are carried in full; any others are named in one closing line by id
+and title, so no implementing alignment is silently dropped. A chat with none implementing hands
+over nothing.
+
+**Who gets it.** A single worker gets the whole slice. A team's coordinator gets the whole slice; the
+team's members get one line naming the coordinator as the holder, never the slice, and telling them
+to ask it for the part their work needs. A team's monitor gets nothing, and neither does a worker
+started on its worktree's own config in this cut. A worker itself hands nothing on: the card travels
+only from a chat to the workers it starts.
+
+**Not a mode.** The card is not a minor mode: `MINOR_WORKER.align` stays false, so the minor modes a
+worker was given, `minorModes` and the modes chip are untouched, and a chat with no worker-scope mode
+publishes a worker prompt that holds only the card with an empty mode list
+(§chat.mode-menu/workers).
+
+**The chat's own text.** Only while the switch is on, the chat's align text gains one short
+paragraph: the workers it starts are handed the plan it is implementing, so it should say what to do
+rather than copy the plan; the bridge's clause that told it to give implementation workers the
+decided questions is superseded by the same statement. With the switch off both texts are exactly
+today's bytes.
+
+**The mark.** A worker that started with a card carries a quiet mark on its row, before its status
+chip, and on its view head beside the modes it was given: `plan {id}`, naming in its `title` the
+plan that led the card (the first, when more than one was handed over). A worker that started with
+none, and one recorded before this feature, shows nothing (§app.subagents-pane/worker-rows,
+§app.subagents-pane/transcript-view).

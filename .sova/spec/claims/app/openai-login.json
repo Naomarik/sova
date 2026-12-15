@@ -17,6 +17,26 @@
       "server/openai-login.integration.test.ts"
     ]
   },
+  "§app.openai-login/gpt-astra": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.openai-login/gpt-sol",
+      "§app.openai-login/chats"
+    ],
+    "code": [
+      "pi-config/models.json",
+      "server/harness/pi/models-json.test.ts",
+      "shared/design-models.ts",
+      "server/projects/onboard.ts",
+      "server/transport/agent.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-13T10:50Z",
+      "source": "pi-session:e975831f-7b6d-4146-ad54-be68cd249a45#faa49af2"
+    }
+  },
   "§app.openai-login/gpt-sol": {
     "kind": "behavior",
     "authority": "accepted",
@@ -32,9 +52,9 @@
       "pi-config/extensions/subagents/subagent-profiles.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "by": "user",
+      "at": "2026-12-13T10:50Z",
+      "source": "pi-session:e975831f-7b6d-4146-ad54-be68cd249a45#faa49af2"
     }
   },
   "§app.openai-login/section": {

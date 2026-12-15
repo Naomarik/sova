@@ -368,7 +368,7 @@ startResourceMonitor({
 startBudgetRecount();
 // The automatic session namer's sweep (off until Settings turns it on), nudged by summary lines.
 autoTitleSweep.start();
-// Archived chats older than 60 days are compressed in the background (Settings → automatic compression, on by default).
+// Archived chats are indexed and compressed at Archive; this background pass retries what that couldn't do, and does the one-time catch-up.
 startArchiveCompression();
 onSummaryLineChanged(() => autoTitleSweep.nudge());
 

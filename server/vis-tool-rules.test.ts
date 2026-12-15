@@ -15,7 +15,7 @@ test("the three declarations: stubs naming the ops, every field kept, no field d
   const tools = [lookbook(), ...tourTools("s", "p")];
   assert.deepEqual(tools.map((t) => t.name), ["lookbook", "record_tour", "show_tour"]);
   const [book, rec, show] = tools;
-  assert.deepEqual(Object.keys(fieldsOf(book!.parameters)), ["op", "run", "brief", "models", "removeModels", "modelGroups", "removeModelGroups", "efforts", "directions", "removeDirections", "layouts", "removeLayouts", "combine", "coordinator", "skills", "removeSkills", "images", "removeImages", "label", "version", "view", "size", "text"]);
+  assert.deepEqual(Object.keys(fieldsOf(book!.parameters)), ["op", "run", "brief", "models", "removeModels", "modelGroups", "removeModelGroups", "efforts", "directions", "removeDirections", "layouts", "removeLayouts", "combine", "coordinator", "skills", "removeSkills", "images", "removeImages", "material", "removeMaterial", "label", "version", "view", "size", "text"]);
   assert.deepEqual(fieldsOf(book!.parameters).op!.enum, ["start", "edit", "read", "look", "tell"]);
   assert.deepEqual(Object.keys(fieldsOf(rec!.parameters)), ["op", "script", "tourId", "source", "sites", "signIn", "signInRoute", "pages", "credentials", "dryRunId", "jobId", "capture", "verification"]);
   assert.deepEqual(fieldsOf(rec!.parameters).op!.enum, ["look", "dry-run", "record", "status", "cancel", "inspect", "check"]);

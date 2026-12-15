@@ -51,7 +51,7 @@ We know it's working when:
 - every behaviour change has its promises agreed before its first code edit;
 - a requirements chat with no code ends with agreed promises in the main spec once its branch lands, each saying who decided;
 - the later build updates those same promises instead of writing new ones;
-- a settled decision is rarely asked about again.
+- a settled decision is rarely asked about again: the promise keeps its answer, recorded basis and replacement history without treating a decision as verification.
 
 ### 2. Builders get everything already true around new work
 

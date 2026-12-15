@@ -677,6 +677,44 @@ describe("WorkerRegistry", () => {
     assert.ok(got.some((f) => f.t === "gap"));
   });
 
+  test("a member waiting for its brief records no task, runs no process, reads idle, survives a restart and starts on its first brief (§app.teams/briefing)", async () => {
+    // A team member created with its role and no task, the way a new chat is: its record and session file
+    // exist and nothing runs. The extension hands this start `waitingForBrief` with no task.
+    const { procs, handles } = fakeProcs();
+    const r = reg(procs);
+    const req = { ...start("sid:ag_02:1", null), waitingForBrief: true as const };
+    const ref = await r.start(req);
+    assert.equal(handles.length, 0, "no process is started, so no model call and no memory");
+    assert.equal(ref.pid, null);
+    assert.ok(readFileSync(ref.sessionFile, "utf8").includes('"type":"session"'), "its session file exists, header only");
+    assert.equal(JSON.parse(readFileSync(join(dir, "workers", `${encodeURIComponent(ref.chatId)}.json`), "utf8")).task, undefined, "no task is recorded");
+    // It is a live worker its chat can reach: the live count a chat's worker limit reads includes it.
+    assert.deepEqual(r.list("sid").map((x) => x.chatId), [ref.chatId]);
+    const states: string[] = [];
+    r.watch(ref.chatId, null, (f) => void (f.t === "state" && states.push(f.state.status)));
+    assert.deepEqual(states, ["idle"], "its state is idle from the start, never starting or running");
+    // Across a restart it stays a listed, idle worker its coordinator can still reach.
+    const again = reg(procs);
+    again.settleBoot();
+    assert.equal(again.list("sid")[0]!.state, "idle");
+    // Its first instruction — the coordinator's brief — opens the process then, and is sent once under its key.
+    await again.send(ref.chatId, { text: "Your brief: build the parser.", delivery: "prompt", key: "sid:ag_02:1:brief" });
+    assert.equal(handles.length, 1, "the brief started the process");
+    // A plain send is a prompt: the process takes it as a new turn, exactly as a chat's first message does.
+    assert.deepEqual(handles[0]!.calls, [{ method: "send", args: { text: "Your brief: build the parser.", key: "sid:ag_02:1:brief", origin: "server", report: false } }]);
+    assert.equal(JSON.parse(readFileSync(join(dir, "workers", `${encodeURIComponent(ref.chatId)}.json`), "utf8")).task, undefined, "the brief never becomes a start task");
+  });
+
+  test("a member whose process cannot start says so when its first brief arrives, not at creation (§app.teams/briefing)", async () => {
+    // Creation no longer opens the process, so a broken start surfaces in the answer to the instruction that starts it.
+    const { procs, handles } = fakeProcs({ failStart: "Workers need Bun to run Sova's chat runtime" });
+    const r = reg(procs);
+    const ref = await r.start({ ...start("sid:ag_02:1", null), waitingForBrief: true as const });
+    assert.equal(handles.length, 0, "creation started nothing");
+    assert.equal(r.list("sid")[0]!.state, "open", "the team was created: the member holds its seat and a live slot");
+    await assert.rejects(r.send(ref.chatId, { text: "Your brief: build the parser.", delivery: "prompt", key: "k" }), /Workers need Bun/);
+  });
+
   test("the death text keeps the last 20 lines, at most 2 KB", () => {
     const lines = Array.from({ length: 30 }, (_, i) => `line ${i}`);
     const text = deathText({ exit: 3, signal: null, logTail: lines });

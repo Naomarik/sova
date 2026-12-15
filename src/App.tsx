@@ -108,7 +108,7 @@ import { GlobalRegions, Icon } from "./components/ui";
 import { ExtensionsContext } from "./lib/reply-place";
 import { setExtensionListRefresh } from "./lib/extensions-settings";
 import { lockedStart, sovaStart } from "./lib/start-session-sova";
-import { createListPlace, ListPlaceContext } from "./lib/list-place";
+import { createListPlace, ListPlaceContext, yoursOf } from "./lib/list-place";
 import { onLabelsAsk } from "./lib/labels-ask";
 
 /** The session the hash names. A peer's (`#/p/<host>/s/<path>`) records its host first, so every
@@ -1764,7 +1764,7 @@ export function App() {
                   />
                   {/* Ways to start something. */}
                   <OverviewActions onNewSession={() => setCreating(true)} />
-                  <HomeSessionsCard glance={sessionsGlance(list() ?? [], attention.data(), overseer.data()?.proactivity, glanceLeftOut())} now={now()} onOpenList={openSessionList} />
+                  <HomeSessionsCard glance={sessionsGlance(list() ?? [], attention.data(), overseer.data()?.proactivity, glanceLeftOut(), yoursOf(listPlace.declaration(), list() ?? []))} now={now()} onOpenList={openSessionList} />
                   <MeshCard />
                   <Show when={installed()}>{(list) => <ExtensionCards extensions={list()} />}</Show>
                   <ExplanationsCard explanations={explanations.data()} now={now()} />

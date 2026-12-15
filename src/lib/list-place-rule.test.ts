@@ -33,17 +33,20 @@ test("one lane for the whole page, made by App; nothing else asks the list place
   assert.doesNotMatch(src("lib/list-place.ts"), /\bsetTimeout\(|\bsetInterval\(/);
 });
 
-test("the owner mark is drawn once, on the row, and the person menu once, in the foot, both Sova's own", () => {
+test("the owner mark is drawn once, on the row, and the person menu in the foot, or under Mine / Team in Team, both Sova's own", () => {
   assert.deepEqual(using("OwnerMark"), ["components/ListPlace.tsx", "components/Sidebar.tsx"]);
   assert.equal(src("components/Sidebar.tsx").match(/<OwnerMark[\s>]/g)?.length, 1);
   assert.deepEqual(using("PersonMenu"), ["components/Sidebar.tsx"]);
-  assert.equal(src("components/Sidebar.tsx").match(/<PersonMenu[\s>]/g)?.length, 1);
+  // Two places, never both: the foot without `self`; under Mine / Team (design A) in Team with it.
+  assert.equal(src("components/Sidebar.tsx").match(/<PersonMenu[\s>]/g)?.length, 2);
+  assert.deepEqual(using("TeamScope"), ["components/Sidebar.tsx"]);
+  assert.match(src("components/Sidebar.tsx"), /<Show when=\{listPlace\.declaration\(\) && !selfOf\(\)\}>\s*<PersonMenu /);
+  assert.match(src("components/Sidebar.tsx"), /<Show when=\{teamView\(\) === "team"\}>\s*<PersonMenu /);
   // Both stand only while a declaration exists.
   // A row makes its slot only under the owner context, which the pane provides only while there is one.
   assert.match(src("components/Sidebar.tsx"), /const ownerSlot = owners \? <Show when=\{owners\(s\(\)\)\}>\{\(o\) => <OwnerMark /);
   assert.match(src("components/Sidebar.tsx"), /<Show when=\{hasDeclaration\(\)\} fallback=\{<ListBody \/>\}>\s*<OwnerContext\.Provider value=\{ownerOfRow\}>/);
   assert.equal(files.filter((x) => /<OwnerContext\.Provider[\s>]/.test(x.src)).map((x) => x.f).join(), "components/Sidebar.tsx");
-  assert.match(src("components/Sidebar.tsx"), /<Show when=\{listPlace\.declaration\(\)\}>\{\(d\) => <PersonMenu /);
   // The mark is no control and no markup: the row is the link.
   const place = src("components/ListPlace.tsx");
   const mark = place.slice(place.indexOf("export function OwnerMark"), place.indexOf("/** The gap the panel"));
@@ -63,13 +66,15 @@ test("a chat's labels are read only through the local declaration's key (the row
 
 test("the person filter narrows the host filter's pool, in the same memo, and leaves it whole without a choice", () => {
   const side = src("components/Sidebar.tsx");
-  const pool = side.slice(side.indexOf("const hostPool = createMemo("), side.indexOf("const hits = createMemo("));
+  const pool = side.slice(side.indexOf("const hostPool = createMemo("), side.indexOf("const teamCounts = createMemo("));
   assert.match(pool, /passesHostFilter\(h, s\.path\)/);
   assert.match(pool, /if \(p === null\) return pool;/);
   assert.match(pool, /passesPersonFilter\(d, p, s, up\)/);
   // The parent lookup is built only while a declaration exists: no map, no work without one.
   assert.match(src("components/Sidebar.tsx"), /const parentOf = createMemo\(\(\) => \(listPlace\.declaration\(\) \? parentLookup\(props\.sessions \?\? \[\]\) : undefined\)\);/);
   assert.equal(side.match(/passesPersonFilter\(/g)?.length, 1);
+  // Mine, its count and Needs you's "yours" (design A) read isYours, only while the declaration names `self`.
+  assert.equal(side.match(/isYours\(d, s, /g)?.length, 3);
 });
 
 test("labels ride on the row reads only through lib/labels-ask", () => {

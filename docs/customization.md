@@ -587,6 +587,13 @@ most 64 KB of JSON:
   your answer arriving changes nothing; once the page knows no declaration is there (your extension
   is gone, off, or answers 204), it forgets the pair. Without any extension naming `list`, Sova asks
   nothing, keeps no timer, and every row and every list read is exactly what it was.
+- With `self`, the top of the sessions pane holds a **Mine / Team** switch, each tab with its count, kept
+  per browser. Mine (the default) lists only your chats, with no marks; Team lists everyone's, with
+  marks, and the person menu moves under the switch. Needs you then lists only your chats. A chat is
+  yours when its owner label names `self`. A chat with no owner label is yours only when it is this
+  computer's own and `self`'s `callers` include `operator`; otherwise, and always for a linked
+  computer's chat with no owner label, it shows only in Team. So declare `operator` for `self` only
+  where this machine's own page is that person. Without `self` nothing changes.
 - A late, malformed or oversized answer is dropped, and your last good answer stays. After 3 bad
   answers in a row Sova stops asking until the page reloads. The user can turn the people off from
   your extension's page (`Hide People in Session List`).

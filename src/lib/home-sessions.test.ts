@@ -49,6 +49,15 @@ test("needs you: the region's rows, first two newest first; none while proactivi
   assert.equal(sessionsGlance(list, digest, undefined).needsYouFirst.length, 0);
 });
 
+test("needs you with a list declaration that names you: only the sessions `yours` passes, as the pane's Needs you", () => {
+  const digest = { items: [act("a", 1), act("b", 3), act("c", 2)] };
+  const g = sessionsGlance(list, digest, "badge", null, (s) => s.id !== "b");
+  assert.equal(g.needsYou, 2, "b is someone else's");
+  assert.deepEqual(g.needsYouFirst.map((s) => s.id), ["c", "a"]);
+  assert.equal(g.total, 4, "the other counts are the whole list's still");
+  assert.equal(sessionsGlance(list, digest, "badge", null, undefined).needsYou, 3, "no filter: every session");
+});
+
 test("an empty list", () => {
   assert.deepEqual(sessionsGlance([], undefined, "badge"), { total: 0, folders: 0, live: 0, working: 0, needsYou: 0, needsYouFirst: [], last: null });
 });

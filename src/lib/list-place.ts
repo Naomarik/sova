@@ -172,6 +172,44 @@ export const ownerOf = (decl: ListDeclaration | null | undefined, s: SessionSumm
 export const effectivePersonFilter = (stored: string | null, decl: ListDeclaration | null | undefined): string | null =>
   stored !== null && decl?.people.some((p) => p.id === stored) ? stored : null;
 
+/** Where Mine / Team is kept, per browser (design A, §app.extensions/list-place): "team", or absent for Mine. */
+export const TEAM_VIEW_KEY = "sova:team-view";
+export type TeamView = "mine" | "team";
+/**
+ * Whose sessions the pane shows: with a declaration that says which person is you, Mine is yours and
+ * Team is everyone's, narrowed by the person menu; without `self` there is no Mine / Team and the
+ * person menu alone decides, as before.
+ */
+export const shownPerson = (view: TeamView, stored: string | null, decl: ListDeclaration | null | undefined): string | null =>
+  decl?.self && view === "mine" ? decl.self : effectivePersonFilter(stored, decl);
+
+/**
+ * Whether `self` types as this machine's own page: its declared callers include `operator`. Only then is
+ * this computer's chat with no owner label `self`'s; Sova assumes nothing about whose such a chat is.
+ */
+export const selfIsOperator = (decl: ListDeclaration): boolean =>
+  decl.self !== undefined && !!decl.people.find((p) => p.id === decl.self)?.callers.includes("operator");
+
+/**
+ * Whether a row is yours for Mine and Needs you (design A): its owner label names `self`; or it has no owner
+ * label, is this computer's own chat, and the declaration says `self` types as this machine's page
+ * (`operator` among `self`'s callers). Any other unlabelled row, another host's always, is Team's only.
+ */
+export const isYours = (decl: ListDeclaration, s: SessionSummary, parentOf?: ParentOf): boolean => {
+  const owner = ownerIdOf(decl, s, parentOf);
+  return owner === undefined ? hostOf(s.path) === null && selfIsOperator(decl) : owner === decl.self;
+};
+
+/**
+ * The "yours" filter Needs you counts by, over the rows the page holds (helpers follow their parent): only
+ * while the declaration names `self`; undefined otherwise, and then nothing is filtered.
+ */
+export const yoursOf = (decl: ListDeclaration | null | undefined, rows: readonly SessionSummary[]): ((s: SessionSummary) => boolean) | undefined => {
+  if (!decl?.self) return undefined;
+  const up = parentLookup(rows);
+  return (s) => isYours(decl, s, up);
+};
+
 /** Whether a row passes the person menu's choice (null: Everyone, every row). */
 export const passesPersonFilter = (decl: ListDeclaration | null | undefined, person: string | null, s: SessionSummary, parentOf?: ParentOf): boolean =>
   person === null || !decl || ownerIdOf(decl, s, parentOf) === person;

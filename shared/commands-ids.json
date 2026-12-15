@@ -337,7 +337,13 @@
     "project.verb.merge.add-set",
     "session.scratch.create",
     "session.scratch.delete",
-    "session.scratch.delete-all"
+    "session.scratch.delete-all",
+    "login-reservations.get",
+    "login-reservations.set",
+    "login-reservations.group.set",
+    "login-reservations.group.delete",
+    "login-reservations.login.reserve",
+    "login-reservations.login.unreserve"
   ],
   "retired": [
     "settings.agents.get",

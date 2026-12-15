@@ -795,7 +795,13 @@
    "overseer.get": "overseers",
    "overseer.memory.get": "overseers",
    "session.job.list": "scripts",
-   "session.job.stop": "scripts"
+   "session.job.stop": "scripts",
+   "login-reservations.get": "computers",
+   "login-reservations.set": "computers",
+   "login-reservations.group.set": "computers",
+   "login-reservations.group.delete": "computers",
+   "login-reservations.login.reserve": "computers",
+   "login-reservations.login.unreserve": "computers"
   },
   "env": {
    "SOVA_PORT": "computers",

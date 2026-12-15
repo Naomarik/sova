@@ -5,47 +5,50 @@
 // Chrome or Chromium must be installed (as the tour tests: nothing is downloaded).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { EMPTY, PID, PROMISES, RECEIPT, TOTAL, controlsTall, specView, daysOf, hashOf, headGap, idle, noSideScroll, open, readsOf, seen, shot, until, useBrowser, words } from "./project-spec-ui.test.helper";
+import type { Locator, Page } from "playwright-core";
+import { EMPTY, PID, PROMISES, RECEIPT, TOTAL, controlsTall, specView, largeSpecView, daysOf, hashOf, headGap, idle, noSideScroll, open, readsOf, seen, shot, until, useBrowser, words } from "./project-spec-ui.test.helper";
 
 useBrowser();
 
 const TAB = `#/projects/${PID}/spec`;
 const promiseHash = (id: string) => `${TAB}/${encodeURIComponent(id)}`;
-/** The tab's panel once its first read has drawn: the promises' rows are there and no placeholder is. */
-async function drawn(page: import("playwright-core").Page) {
-  await page.locator(".spec-row-title").first().waitFor({ timeout: 20_000 });
+const folds = ["Measures in the period", "All promises", "Unlinked decisions", "Local activity by session"] as const;
+const fold = (page: Page, name: string) => page.locator("#project-tabpanel h3").getByRole("button", { name, exact: true });
+/** The first read is drawn when the disclosure becomes available, not when its list is drawn. */
+async function drawn(page: Page) {
+  await fold(page, "All promises").waitFor({ timeout: 20_000 });
   assert.equal(await page.locator('#project-tabpanel .placeholder[aria-label="Reading this project\'s spec"]').count(), 0, "the tab's placeholder is gone once the read has drawn");
 }
 
 for (const width of [1280, 390]) {
-  test(`${width}px: a first visit leaves its placeholder, lists the promises, and reads the spec once`, async () => {
+  test(`${width}px: a first visit shows the compact overview and reads the spec once`, async () => {
     const o = await open(width, TAB);
     const { page } = o;
     await drawn(page);
     assert.equal(await page.getByRole("tab", { name: "Spec", exact: true }).getAttribute("aria-selected"), "true");
-    // Every promise the read holds is a row, by its own title and id, in the read's order.
-    assert.deepEqual(await page.locator(".spec-row-title").allTextContents(), PROMISES.map((p) => p.title));
-    for (const p of PROMISES) assert.equal(await page.locator(`a.spec-row-title[href="${promiseHash(p.id)}"]`).count(), 1, `${p.id} links to its own page`);
+    assert.equal(await page.locator('#project-tabpanel h3 button[aria-expanded]').count(), folds.length);
+    for (const [i, name] of folds.entries()) {
+      const heading = fold(page, name);
+      assert.equal(await heading.getAttribute("aria-expanded"), "false", name);
+      assert.match(await seen(heading), [/4 measures/, /3 promises/, /1 decision/, /4 rows/][i]!, `${name} tells what it holds`);
+      assert.equal(await heading.evaluate((el) => !!document.getElementById(el.getAttribute("aria-controls") ?? "")), true, `${name} controls its own panel`);
+    }
+    // Count DOM nodes, not visible roles: hiding mounted lists with CSS doesn't keep the overview small.
+    assert.equal(await page.locator("#project-tabpanel :is(.spec-find, .spec-items, .spec-table, [data-measure])").count(), 0, "no folded lists or their controls are mounted");
     // Snapshot counts and period events are two sections; each count shows its figure, what it is out of and its definition.
     const now = page.locator('section[aria-labelledby="spec-now"]');
     const period = page.locator('section[aria-labelledby="spec-period"]');
     assert.match(await seen(now.locator(".spec-count").nth(1)), /^Checked 1 of 3 current promises Promises whose check still matches the record and its words\.$/);
     assert.match(await seen(period.locator(".spec-count").first()), /^Decisions 2 of 2 decisions on current promises /);
     assert.match(await seen(period), /an event exactly at the start counts, one exactly at the end doesn't/);
-    // The four measures, rule updates from its own read.
-    await until("rule updates drawn", async () => (await page.locator('[data-measure="rule-updates"] [data-bucket]').count()) === 3);
-    assert.deepEqual(await page.locator("[data-measure]").evaluateAll((els) => els.map((e) => e.getAttribute("data-measure"))), ["spec-adoption", "rule-use", "rule-updates", "worker-handoffs"]);
-    // A heading sits on what it heads: the section's own gap, never a block stretched tall (it once stood 16rem high).
-    for (const id of ["spec-now", "spec-measures", "spec-unlinked", "spec-sessions"]) {
-      const g = await headGap(page, id);
-      assert.ok(g.gap <= 24, `${id}: ${g.gap}px between the heading block and what follows`);
-      assert.ok(g.block <= g.text + 12, `${id}: the heading block (${g.block}px) is as tall as its lines (${g.text}px)`);
-    }
-    // One read of the view and one of rule updates, and none more while nothing is touched.
-    await idle(1500);
+    // A heading sits on what it heads, never a block stretched tall (it once stood 16rem high).
+    const g = await headGap(page, "spec-now");
+    assert.ok(g.gap <= 24 && g.block <= g.text + 12, `Now's heading fits its text and sits above its counts: ${JSON.stringify(g)}`);
+    await until("rule updates requested with Measures still closed", () => readsOf(o, "updates").length === 1);
     assert.equal(readsOf(o, "spec").length, 1, "the view is read once");
     assert.equal(readsOf(o, "updates").length, 1, "rule updates are read once");
     assert.equal(readsOf(o, "promise").length, 0);
+    assert.equal(await hashOf(page), TAB);
     assert.equal(daysOf(readsOf(o, "spec")[0]!.query), 30, "the default period is 30 UTC days");
     assert.deepEqual(o.errors, [], "no uncaught error");
     await noSideScroll(page);
@@ -63,7 +66,9 @@ for (const width of [1280, 390]) {
     await drawn(page);
     const banner = page.locator("#project-tabpanel").getByText(/^This host doesn't report /);
     assert.match(await words(banner.first()), /^This host doesn't report unlinked decisions and the period's measures\.$/);
-    assert.match(await seen(page.locator('section[aria-labelledby="spec-measures"]')), /This host doesn't report these measures\./);
+    await fold(page, "Measures in the period").click();
+    await fold(page, "Local activity by session").click();
+    assert.equal(await page.locator("#project-tabpanel").getByText("This host doesn't report these measures.", { exact: true }).isVisible(), true);
     assert.match(await seen(page.locator('section[aria-labelledby="spec-sessions"]')), /Local activity wasn't read\. Local sessions aren't read on this host\./);
     await idle(600);
     assert.equal(readsOf(o, "spec").length, 1);
@@ -89,6 +94,7 @@ for (const width of [1280, 390]) {
     assert.match(await seen(panel), /This host doesn't report how its checks were read\./);
     assert.match(await seen(panel), /Checks and named tests weren't read, so no promise shows a check or a test state\. This host doesn't report them\./);
     // Every promise's row: "Not read" where its check and its tests would be, and no mark of either.
+    await fold(page, "All promises").click();
     const rows = page.locator('section[aria-labelledby="spec-rows"]');
     assert.equal(await rows.locator("tbody tr").count(), PROMISES.length);
     assert.deepEqual(await rows.locator('td[data-label="Check"]').allInnerTexts(), PROMISES.map(() => "Not read"));
@@ -124,17 +130,21 @@ for (const width of [1280, 390]) {
     await select.waitFor({ timeout: 3_000 });
     assert.equal(await page.locator("#project-tabpanel").getByRole("combobox").count(), 1, "the one select on the tab");
     assert.equal(await select.evaluate((el) => (el as HTMLSelectElement).labels?.[0]?.textContent?.trim()), "Period");
+    for (const name of folds.filter((name) => name !== "All promises")) await fold(page, name).click();
     let n = 1;
     for (const days of [7, 30, 90]) {
+      await fold(page, "All promises").click();
+      assert.equal(await page.locator(".spec-row-title").count(), PROMISES.length);
       await select.selectOption({ label: `Last ${days} days` });
       n++;
       await until(`the read for ${days} days`, () => readsOf(o, "spec").length === n);
       assert.equal(daysOf(readsOf(o, "spec")[n - 1]!.query), days);
-      // The page keeps its rows through the read, and rule updates follow the period the view answered.
+      // Rule updates follow the period the view answered; a new period starts with all folds closed.
       await until(`rule updates for ${days} days`, () => readsOf(o, "updates").length === n);
       assert.equal(daysOf(readsOf(o, "updates")[n - 1]!.query), days);
       await until("the reading line gone", async () => (await page.locator('section[aria-labelledby="spec-period"][aria-busy="true"]').count()) === 0);
-      assert.equal(await page.locator(".spec-row-title").count(), PROMISES.length);
+      for (const name of folds) assert.equal(await fold(page, name).getAttribute("aria-expanded"), "false", name);
+      assert.equal(await page.locator(".spec-row-title").count(), 0);
       await idle(700);
       assert.equal(readsOf(o, "spec").length, n, `no read while idle after ${days} days`);
       assert.equal(readsOf(o, "updates").length, n);
@@ -156,7 +166,7 @@ for (const width of [1280, 390]) {
     await withTests.click();
     assert.equal(await withTests.getAttribute("aria-pressed"), "true");
     assert.deepEqual(await page.locator(".spec-row-title").allTextContents(), [TOTAL.title, RECEIPT.title]);
-    assert.match(await words(page.locator("#spec-rows")), /^With tests$/);
+    assert.equal(await fold(page, "With tests").getAttribute("aria-expanded"), "true");
     // The period's decisions are decisions, each with its promise; the unlinked one is never among them.
     const rows = page.locator('section[aria-labelledby="spec-rows"]');
     /** One of the period's counts, pressed: it alone is pressed, and the rows' heading is its label, figure and definition. */
@@ -165,8 +175,9 @@ for (const width of [1280, 390]) {
       await tile.click();
       assert.equal(await tile.getAttribute("aria-pressed"), "true", label);
       assert.equal(await page.locator('#project-tabpanel button.spec-count[aria-pressed="true"]').count(), 1, `${label}: the only count pressed`);
-      assert.equal(await words(page.locator("#spec-rows")), label);
-      assert.match(await seen(rows.locator(".spec-head-text")), new RegExp(`^${label} ${figure} `), `${label}: its figure over its rows`);
+      const disclosure = rows.getByRole("heading", { level: 3 }).getByRole("button", { name: label, exact: true });
+      assert.equal(await disclosure.getAttribute("aria-expanded"), "true");
+      assert.match(await seen(rows), new RegExp(figure), `${label}: its figure over its rows`);
       assert.equal(await rows.locator(".spec-row-title").count(), 0, `${label}: its own rows, not the promises`);
     };
     // Each of the period's four counts lists its own rows, from its own list, and nothing of another's.
@@ -196,7 +207,6 @@ for (const width of [1280, 390]) {
     assert.equal(await page.locator('#project-tabpanel button.spec-count[aria-pressed="true"]').count(), 0);
     assert.equal(await page.locator(".spec-row-title").count(), PROMISES.length);
     await page.locator('section[aria-labelledby="spec-period"] button.spec-count', { hasText: /^Decisions/ }).click();
-    assert.match(await seen(page.locator('section[aria-labelledby="spec-unlinked"]')), /Ship the beta on Friday\. It names no promise\./);
     await page.getByRole("button", { name: "Show All Promises" }).click();
     assert.equal(await page.locator(".spec-row-title").count(), PROMISES.length);
 
@@ -236,16 +246,123 @@ for (const width of [1280, 390]) {
     assert.match(await seen(page.locator('section[aria-labelledby="spec-promise-decisions"]')), /No decision is recorded for this promise\./);
     assert.match(await seen(page.locator('section[aria-labelledby="spec-promise-tests"]')), /No shared result is recorded for this test\./);
     assert.match(await seen(page.locator(".spec-facts").first()), /Check No check is kept for it\./);
+    // This promise was reached by address, not by one of the drawn links. Back takes us to the heading.
+    await page.getByRole("link", { name: "Spec", exact: true }).click();
+    await until("Back returns to the opened rows heading without an originating link", async () => {
+      const head = page.locator("#spec-rows");
+      return await head.count() === 1 && await focused(head) && await inView(head);
+    });
+    assert.equal(await fold(page, "All promises").getAttribute("aria-expanded"), "true");
     assert.deepEqual(o.errors, []);
     await o.ctx.close();
   });
 }
 
+const focused = (target: Locator) => target.evaluate((el) => el === document.activeElement);
+// Test actual visibility in the scroll pane, not just whether the heading is mounted. A clipped
+// heading can have a layout box but cannot be hit at its center.
+const inView = (target: Locator) => target.evaluate((el) => {
+  const b = el.getBoundingClientRect();
+  return el.contains(document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2));
+});
+
+/** Each Show More appends a page (the last can be short) and keeps the total unchanged. */
+async function pageList(scope: Locator, rows: Locator, total: number) {
+  const more = scope.getByRole("button", { name: "Show 25 More", exact: true });
+  for (let n = 25; n < total; n += 25) {
+    assert.equal(await rows.count(), n);
+    assert.equal(await scope.getByText(`${n} of ${total} shown`, { exact: true }).isVisible(), true);
+    await more.click();
+  }
+  assert.equal(await rows.count(), total);
+  assert.equal(await scope.getByText(`${total} of ${total} shown`, { exact: true }).isVisible(), true);
+  assert.equal(await more.count(), 0, "the list has no next page once every row is drawn");
+}
+
+test("390px: folded lists keep full totals, open at the focused heading, and page every row by 25", async () => {
+  const o = await open(390, TAB, { view: largeSpecView });
+  const { page } = o;
+  await drawn(page);
+  const section = (id: string) => page.locator(`section[aria-labelledby="${id}"]`);
+  const rows = section("spec-rows");
+  const count = section("spec-period").getByRole("button", { name: /^First mapped edits\b/ });
+  const rowsHead = rows.getByRole("heading", { level: 3 });
+  const ruleUse = page.locator('[data-measure="rule-use"]');
+  await fold(page, "Measures in the period").tap();
+  // With the measures open above it, Rows starts outside the visible scroll pane.
+  await count.scrollIntoViewIfNeeded();
+  assert.equal(await inView(rowsHead), false);
+  await count.tap();
+  await until("the heading of the counted rows focused and in view", async () => await focused(rowsHead) && await inView(rowsHead));
+  assert.equal(await fold(page, "First mapped edits").getAttribute("aria-expanded"), "true");
+  assert.match(await seen(count), /79 of 79 session and promise pairs/);
+  await fold(page, "First mapped edits").tap();
+  assert.equal(await rows.locator("tr[data-row]").count(), 0);
+  await count.tap();
+  assert.equal(await fold(page, "First mapped edits").getAttribute("aria-expanded"), "true", "the same count reopens its folded rows");
+  const edits = rows.locator("tr[data-row]");
+  // The last activity row and the first open the same promise, so Back must restore the link
+  // that was actually used, not just the first link with the same destination.
+  const openingLink = rows.locator('tr[data-row="large-edit-79"]').getByRole("link", { name: TOTAL.title, exact: true });
+  await pageList(rows, edits, 79);
+  await openingLink.tap();
+  await page.locator(".spec-text").waitFor();
+  await page.getByRole("link", { name: "Spec", exact: true }).tap();
+  await until("Back returns to the counted row that opened the promise", async () => await openingLink.count() === 1 && await focused(openingLink) && await inView(openingLink));
+  assert.equal(await edits.count(), 79, "Back leaves the counted list open at the pages already drawn");
+
+  await rows.getByRole("button", { name: "Show All Promises", exact: true }).tap();
+  const promises = rows.locator(".spec-row-title");
+  const find = rows.getByLabel("Find a promise", { exact: true });
+  const tail = "An order keeps its ledger marker";
+  assert.equal(await promises.count(), 25);
+  assert.equal(await rows.getByRole("link", { name: tail, exact: true }).count(), 0);
+  await find.fill("ledger marker");
+  assert.deepEqual(await promises.allTextContents(), [tail], "Find a promise searches beyond the pages drawn");
+  await find.fill("Cart promise");
+  const moreMatches = rows.getByRole("button", { name: "Show 25 More", exact: true });
+  await moreMatches.press("Enter");
+  assert.equal(await promises.count(), 49, "only the matching rows are drawn on the last search page");
+  assert.equal(await focused(rows.getByRole("status")), true, "the last page keeps keyboard focus when its Show More button leaves");
+  await find.fill("");
+  await pageList(rows, promises, 53);
+  assert.equal(await words(promises.last()), tail);
+  await fold(page, "All promises").tap();
+
+  const bucket = ruleUse.getByRole("button", { name: /^Full before\b/ });
+  await bucket.tap();
+  const bucketRows = ruleUse.locator("[data-shown]");
+  const bucketHead = bucketRows.getByRole("heading");
+  await until("the measure's counted rows heading focused and in view", async () => await bucketHead.count() === 1 && await focused(bucketHead) && await inView(bucketHead));
+  await pageList(bucketRows, bucketRows.locator("tr[data-row]"), 79);
+  const group = ruleUse.getByRole("button", { name: /^Show rows of Chat a1$/ });
+  await group.tap();
+  await pageList(bucketRows, bucketRows.locator("tr[data-row]"), 53);
+  await pageList(ruleUse, ruleUse.locator("tr[data-group]"), 27);
+  await fold(page, "Measures in the period").tap();
+
+  await fold(page, "Unlinked decisions").tap();
+  const unlinked = section("spec-unlinked");
+  await pageList(unlinked, unlinked.locator(".spec-statement"), 27);
+  assert.equal(await words(unlinked.locator(".spec-statement").last()), "Loose decision 27.");
+  await fold(page, "Local activity by session").tap();
+  const sessions = section("spec-sessions");
+  await pageList(sessions, sessions.locator("tbody tr"), 27);
+  await noSideScroll(page);
+  await controlsTall(page, "paged unlinked decisions and sessions");
+  assert.equal(await hashOf(page), TAB, "only the promise detail changes the route");
+  assert.equal(readsOf(o, "spec").length, 1, "folds, search, paging and Back use the complete read already on the page");
+  assert.equal(readsOf(o, "updates").length, 1);
+  assert.deepEqual(o.errors, []);
+  await o.ctx.close();
+});
+
 test("390px: rows stack, nothing scrolls sideways, and every control is a full tap target", async () => {
   const o = await open(390, TAB);
   const { page } = o;
   await drawn(page);
-  await until("rule updates drawn", async () => (await page.locator('[data-measure="rule-updates"] [data-bucket]').count()) === 3);
+  await controlsTall(page, "the folded overview");
+  await fold(page, "All promises").tap();
   // A table is a stack under the phone width: no header row, a block per row, each cell under the one before it.
   const table = page.locator('section[aria-labelledby="spec-rows"] table.spec-table');
   assert.equal(await table.locator("thead").evaluate((el) => getComputedStyle(el).display), "none");
@@ -257,7 +374,8 @@ test("390px: rows stack, nothing scrolls sideways, and every control is a full t
   await noSideScroll(page);
   await controlsTall(page, "the overview");
   // The same with a session's rows open under a measure, and on a promise's page.
-  await page.getByRole("button", { name: /^Show rows of Chat a1$/ }).first().click();
+  await fold(page, "Measures in the period").tap();
+  await page.locator('[data-measure="rule-use"]').getByRole("button", { name: /^Show rows of Chat a1$/ }).tap();
   await page.locator("[data-shown] tr[data-row]").first().waitFor();
   await noSideScroll(page);
   await controlsTall(page, "a measure's rows");
@@ -299,7 +417,12 @@ test("1280px, by keyboard: the tab strip is reached and shows focus, Enter opens
   await until("the Spec tab", async () => (await hashOf(page)) === TAB);
   await drawn(page);
 
-  // On through the page's controls to the first promise's row, which shows its ring around the whole row.
+  // The closed list has no tab stops; reach its disclosure, open it with Space, then reach the row.
+  const promiseDisclosure = fold(page, "All promises");
+  for (let i = 0; i < 120 && !(await focused(promiseDisclosure)); i++) await page.keyboard.press("Tab");
+  assert.equal(await focused(promiseDisclosure), true, "Tab reaches the closed All promises disclosure");
+  await page.keyboard.press("Space");
+  assert.equal(await fold(page, "All promises").getAttribute("aria-expanded"), "true");
   await tabTo("a promise's row", (a) => a.cls.includes("spec-row-title"));
   assert.equal((await active()).text, TOTAL.title);
   const rowRing = await page.evaluate(() => {

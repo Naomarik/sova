@@ -1,4 +1,4 @@
-import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
+import { batch, createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 import type { SpecActivityActor } from "../../shared/spec-activity";
 import type { SpecMetric } from "../../shared/spec-view";
 import {
@@ -27,81 +27,126 @@ import {
   timelyLine,
   utcDay,
 } from "../lib/spec-tab";
-import { ActivityTable, PromiseLink, Stamp } from "./ProjectSpecParts";
+import { ActivityTable, PromiseLink, SPEC_PAGE_SIZE, SpecFold, SpecPager, Stamp } from "./ProjectSpecParts";
 import { Icon, Placeholder } from "./ui";
 
-/**
- * The period's measures, apart from the snapshot counts and the period events: each with its definition and what it is
- * out of, its buckets (unknown a bucket of its own), and each session's figures apart from every other's. A figure is
- * the number of rows a bucket names; the page adds none up and works out no rate. A bucket opens the rows it counted.
- */
-export function ProjectSpecMetrics(props: { projectId: string; view: SpecPage; index: SpecIndex; /** Rule updates, read on their own: the measure once it lands, why its read failed, or that this host doesn't serve it. */ updates: { metric(): SpecMetric | undefined; error(): string | null; unserved(): boolean; retry(): void }; /** Rows on show when the section is first drawn, per measure: `b:<bucket id>` or `g:<session key>`. */ opened?: Partial<Record<SpecMetric["id"], string>> }) {
+type MetricId = SpecMetric["id"];
+type MetricList = "buckets" | "groups" | "excluded" | "pending" | "counted";
+
+/** Retain presentation state across the fold and a trip to a promise, not across periods. */
+export function createSpecMetricsState() {
+  const [opened, setOpened] = createSignal<Partial<Record<MetricId, string>>>({});
+  const [limits, setLimits] = createSignal<Partial<Record<`${MetricId}:${MetricList}`, number>>>({});
+  return {
+    opened: (id: MetricId) => opened()[id],
+    select(id: MetricId, key: string) {
+      batch(() => {
+        setOpened((old) => ({ ...old, [id]: key }));
+        setLimits((old) => ({ ...old, [`${id}:counted`]: SPEC_PAGE_SIZE }));
+      });
+    },
+    limit: (id: MetricId, list: MetricList) => limits()[`${id}:${list}`] ?? SPEC_PAGE_SIZE,
+    more(id: MetricId, list: MetricList) {
+      const key = `${id}:${list}` as const;
+      setLimits((old) => ({ ...old, [key]: (old[key] ?? SPEC_PAGE_SIZE) + SPEC_PAGE_SIZE }));
+    },
+    reset() {
+      batch(() => {
+        setOpened({});
+        setLimits({});
+      });
+    },
+  };
+}
+
+type MetricsState = ReturnType<typeof createSpecMetricsState>;
+
+function metricPager<T>(state: MetricsState, metric: () => MetricId, list: MetricList, rows: () => readonly T[]) {
+  const limit = createMemo(() => state.limit(metric(), list));
+  const shown = createMemo(() => rows().slice(0, limit()));
+  return { shown, total: () => rows().length, more: () => state.more(metric(), list) };
+}
+
+/** Each measure keeps its own definition, denominator, buckets and per-session figures. */
+export function ProjectSpecMetrics(props: {
+  projectId: string;
+  view: SpecPage;
+  index: SpecIndex;
+  updates: { metric(): SpecMetric | undefined; error(): string | null; unserved(): boolean; retry(): void };
+  state: MetricsState;
+  expanded: boolean;
+  onToggle(): void;
+  /** Rows on show when the section is first drawn: `b:<bucket id>` or `g:<session key>`. */
+  opened?: Partial<Record<MetricId, string>>;
+}) {
+  const slots = createMemo(() => metricsInOrder(props.view, props.updates.metric()));
   return (
-    <section class="card orgs-section" aria-labelledby="spec-measures">
-      <div class="spec-head-text">
-        <h3 class="orgs-h2" id="spec-measures">
-          Measures in the period
-        </h3>
-        <p class="spec-note">{periodDays(props.view.interval)}. Each figure is a count of rows, shown with what it's out of. Unknown is a bucket of its own.</p>
-      </div>
+    <SpecFold
+      id="spec-metrics"
+      title="Measures in the period"
+      summary={props.view.measured ? `${slots().length} ${slots().length === 1 ? "measure" : "measures"}` : "Measures not reported"}
+      expanded={props.expanded}
+      onToggle={props.onToggle}
+    >
+      <p class="spec-note">{periodDays(props.view.interval)}. Each figure is a count of rows, shown with what it's out of. Unknown is a bucket of its own.</p>
       <Show when={props.view.measured} fallback={<p class="spec-line">This host doesn't report these measures.</p>}>
-      <ul class="spec-items">
-        <For each={metricsInOrder(props.view, props.updates.metric())}>
-          {(slot) => (
-            <Show
-              when={slot.metric}
-              fallback={
-                <li class="spec-item" data-measure="rule-updates">
-                  <h4 class="orgs-h3">Rule updates</h4>
-                  <Show when={!props.updates.unserved()} fallback={<p class="spec-line">This host doesn't report rule updates.</p>}>
-                  <Show when={props.updates.error()} fallback={<Placeholder lines={2} label="Reading rule updates from landed history" />}>
-                    {(e) => (
-                      <div class="spec-more">
-                        <p class="field-error" role="alert">
-                          Couldn't read rule updates. {e()}
-                        </p>
-                        <button type="button" class="button" onClick={() => props.updates.retry()}>
-                          Read Again
-                        </button>
-                      </div>
-                    )}
-                  </Show>
-                  </Show>
-                </li>
-              }
-            >
-              {(m) => <Metric projectId={props.projectId} metric={m()} view={props.view} index={props.index} opened={props.opened?.[m().id]} />}
-            </Show>
-          )}
-        </For>
-      </ul>
+        <ul class="spec-items">
+          <For each={slots().map((slot) => slot.id)}>
+            {(id) => (
+              <Show
+                when={slots().find((slot) => slot.id === id)?.metric}
+                fallback={
+                  <li class="spec-item" data-measure="rule-updates">
+                    <h4 class="orgs-h3">Rule updates</h4>
+                    <Show when={!props.updates.unserved()} fallback={<p class="spec-line">This host doesn't report rule updates.</p>}>
+                      <Show when={props.updates.error()} fallback={<Placeholder lines={2} label="Reading rule updates from landed history" />}>
+                        {(e) => (
+                          <div class="spec-more">
+                            <p class="field-error" role="alert">
+                              Couldn't read rule updates. {e()}
+                            </p>
+                            <button type="button" class="button" onClick={() => props.updates.retry()}>
+                              Read Again
+                            </button>
+                          </div>
+                        )}
+                      </Show>
+                    </Show>
+                  </li>
+                }
+              >
+                {(m) => <Metric projectId={props.projectId} metric={m()} view={props.view} index={props.index} state={props.state} opened={props.opened?.[id]} />}
+              </Show>
+            )}
+          </For>
+        </ul>
       </Show>
-    </section>
+    </SpecFold>
   );
 }
 
-function Metric(props: { projectId: string; metric: SpecMetric; view: SpecPage; index: SpecIndex; opened?: string }) {
+function Metric(props: { projectId: string; metric: SpecMetric; view: SpecPage; index: SpecIndex; state: MetricsState; opened?: string }) {
   const m = () => props.metric;
   const read = (): SpecMetricRead | undefined => {
     const metric = m();
     return metric.read === "ok" ? metric : undefined;
   };
-  const pending = () => m().pending ?? [];
-  const excluded = () => m().excluded ?? [];
+  const pending = metricPager(props.state, () => m().id, "pending", () => m().pending ?? []);
+  const excluded = metricPager(props.state, () => m().id, "excluded", () => m().excluded ?? []);
   return (
     <li class="spec-item" data-measure={m().id}>
       <h4 class="orgs-h3">{m().label}</h4>
       <p class="spec-note">{m().definition}</p>
       <Show when={read()} fallback={<p class="spec-line">Not read. {(m() as Extract<SpecMetric, { read: "not-read" }>).why}</p>}>
-        {(r) => <MetricBody projectId={props.projectId} metric={r()} view={props.view} index={props.index} opened={props.opened} />}
+        {(r) => <MetricBody projectId={props.projectId} metric={r()} view={props.view} index={props.index} state={props.state} opened={props.opened} />}
       </Show>
       {/* Candidate sessions the read couldn't place in the period: said on the measure itself, whichever way it read,
           apart from every bucket and from what it is out of. */}
-      <Show when={excluded().length}>
-        <h5 class="orgs-h3">{excludedHead(excluded().length)}</h5>
+      <Show when={excluded.total()}>
+        <h5 class="orgs-h3">{excludedHead(excluded.total())}</h5>
         <p class="spec-note">{EXCLUDED_NOTE}</p>
         <ul class="spec-items" data-excluded>
-          <For each={excluded()}>
+          <For each={excluded.shown()}>
             {(x) => (
               <li class="spec-item" data-excluded-actor={x.actor.key}>
                 <span class="spec-cell">
@@ -112,16 +157,17 @@ function Metric(props: { projectId: string; metric: SpecMetric; view: SpecPage; 
             )}
           </For>
         </ul>
+        <SpecPager shown={excluded.shown().length} total={excluded.total()} onMore={excluded.more} label={`${m().label}: excluded sessions`} />
       </Show>
       {/* How many more it couldn't place is itself unknown: said here even when none is listed above. */}
       <Show when={m().excludedWhy}>{(w) => <p class="spec-line" data-excluded-unknown>{excludedUnknownLine(w())}</p>}</Show>
       {/* A draft's pending wording: apart from every bucket, and shown whether or not the landed history was read. */}
       <Show when={m().pendingWhy}>{(w) => <p class="spec-line">Pending draft wording wasn't read. {w()}</p>}</Show>
-      <Show when={pending().length}>
-        <h5 class="orgs-h3">Pending draft wording</h5>
+      <Show when={pending.total()}>
+        <h5 class="orgs-h3" tabindex={-1} data-measure-pending-head>Pending draft wording</h5>
         <p class="spec-note">Wording a draft proposes that hasn't landed. It's shown apart and counted in no bucket.</p>
         <ul class="spec-items" data-pending>
-          <For each={pending()}>
+          <For each={pending.shown()}>
             {(p) => (
               <li class="spec-item">
                 <PromiseLink projectId={props.projectId} id={p.promise} title={props.index.promise(p.promise)?.title ?? p.promiseTitle} />
@@ -129,15 +175,31 @@ function Metric(props: { projectId: string; metric: SpecMetric; view: SpecPage; 
             )}
           </For>
         </ul>
+        <SpecPager shown={pending.shown().length} total={pending.total()} onMore={pending.more} label="Pending draft wording" />
       </Show>
     </li>
   );
 }
 
-function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: SpecPage; index: SpecIndex; opened?: string }) {
+function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: SpecPage; index: SpecIndex; state: MetricsState; opened?: string }) {
   const m = () => props.metric;
-  // The rows on show: one bucket's, or one session's (every bucket of its group), by its key in this measure.
-  const [open, setOpen] = createSignal<string | null>(props.opened ?? null);
+  const open = () => props.state.opened(m().id) ?? props.opened;
+  let rowsHead: HTMLHeadingElement | undefined;
+  const toggle = (key: string) => {
+    if (open() === key) {
+      props.state.select(m().id, "");
+      return;
+    }
+    props.state.select(m().id, key);
+    // The heading mounts with its rows and stays in the natural reading order.
+    queueMicrotask(() => {
+      if (open() !== key || !rowsHead?.isConnected) return;
+      rowsHead.focus({ preventScroll: true });
+      rowsHead.scrollIntoView({ block: "nearest" });
+    });
+  };
+  const buckets = metricPager(props.state, () => m().id, "buckets", () => m().buckets);
+  const groups = metricPager(props.state, () => m().id, "groups", () => m().groups);
   const actors = createMemo(() => actorsOf(props.view));
   const parentOf = (actor: SpecActivityActor) => (actor.parent ? actors().get(actor.parent) : undefined);
   const shown = createMemo(() => {
@@ -151,18 +213,19 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
     const named = groupRowIds(group);
     return { label: named.timelyOnly ? `${actorName(group.actor)}, timely` : actorName(group.actor), rows: metricRows(m(), named.ids, props.index), note: named.timelyOnly ? TIMELY_ONLY_NOTE : undefined };
   });
+  const countedLimit = createMemo(() => props.state.limit(m().id, "counted"));
   const titleOf = (id: string) => props.index.promise(id)?.title;
   return (
     <>
       <p class="spec-line" data-out-of>{metricOf(m())}.</p>
-      <Show when={m().buckets.length}>
+      <Show when={buckets.total()}>
         <ul class="spec-counts">
-          <For each={m().buckets}>
+          <For each={buckets.shown()}>
             {(b) => {
               const pressed = () => open() === `b:${b.id}`;
               return (
                 <li>
-                  <button type="button" class="spec-count" data-bucket={b.id} data-unknown={b.unknown ? "" : undefined} data-rows={b.rows.join(" ")} aria-pressed={pressed() ? "true" : "false"} onClick={() => setOpen(pressed() ? null : `b:${b.id}`)}>
+                  <button type="button" class="spec-count" data-bucket={b.id} data-unknown={b.unknown ? "" : undefined} data-rows={b.rows.join(" ")} aria-pressed={pressed() ? "true" : "false"} onClick={() => toggle(`b:${b.id}`)}>
                     <span class="spec-count-label">
                       <Show when={pressed()}>
                         <Icon name="check" small />
@@ -183,8 +246,9 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
             }}
           </For>
         </ul>
+        <SpecPager shown={buckets.shown().length} total={buckets.total()} onMore={buckets.more} label={`${m().label}: buckets`} />
       </Show>
-      <Show when={m().groups.length}>
+      <Show when={groups.total()}>
         <div class="md md-table-wrap spec-table-wrap">
           <table class="spec-table">
             <caption class="visually-hidden">{m().label}, by session</caption>
@@ -197,7 +261,7 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
               </tr>
             </thead>
             <tbody>
-              <For each={m().groups}>
+              <For each={groups.shown()}>
                 {(g) => {
                   const pressed = () => open() === `g:${g.actor.key}`;
                   const named = () => groupRowIds(g);
@@ -214,7 +278,7 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
                       <td data-label="Timely">{timelyLine(g)}</td>
                       <td data-label="Rows">
                         <Show when={named().ids.length} fallback={<span class="spec-cell-note">None listed</span>}>
-                          <button type="button" class="button" aria-pressed={pressed() ? "true" : "false"} aria-label={`${pressed() ? "Hide" : "Show"} ${what().toLowerCase()} of ${actorName(g.actor)}`} onClick={() => setOpen(pressed() ? null : `g:${g.actor.key}`)}>
+                          <button type="button" class="button" aria-pressed={pressed() ? "true" : "false"} aria-label={`${pressed() ? "Hide" : "Show"} ${what().toLowerCase()} of ${actorName(g.actor)}`} onClick={() => toggle(`g:${g.actor.key}`)}>
                             {pressed() ? `Hide ${what()}` : `Show ${what()}`}
                           </button>
                         </Show>
@@ -226,20 +290,25 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
             </tbody>
           </table>
         </div>
+        <SpecPager shown={groups.shown().length} total={groups.total()} onMore={groups.more} label={`${m().label}: by session`} />
       </Show>
       <Show when={shown()}>
         {(s) => (
           <div role="region" data-shown aria-label={`${m().label}: ${s().label}`}>
-            <p class="spec-note" role="status">
-              {s().label}: {s().rows.rows.length.toLocaleString("en-US")} {s().rows.rows.length === 1 ? "row" : "rows"}.{s().note ? ` ${s().note}` : ""}
-            </p>
+            <h5 ref={rowsHead} class="orgs-h3" tabindex={-1} data-measure-rows-head="counted">
+              {s().label}: {s().rows.rows.length.toLocaleString("en-US")} {s().rows.rows.length === 1 ? "row" : "rows"}.
+            </h5>
+            <Show when={s().note}>{(note) => <p class="spec-note">{note()}</p>}</Show>
             <Switch>
               <Match when={s().rows.rows.length === 0}>
                 <p class="orgs-empty">It names no rows.</p>
               </Match>
               <Match when={s().rows.of === "sessions" && s().rows}>
                 {(r) => {
-                  const list = r();
+                  const rows = () => {
+                    const list = r();
+                    return list.of === "sessions" ? list.rows.slice(0, countedLimit()) : [];
+                  };
                   return (
                     <div class="md md-table-wrap spec-table-wrap">
                       <table class="spec-table">
@@ -252,7 +321,7 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
                           </tr>
                         </thead>
                         <tbody>
-                          <For each={list.of === "sessions" ? list.rows : []}>
+                          <For each={rows()}>
                             {(row) => (
                               <tr data-row={row.id}>
                                 <th scope="row">{actorName(row.actor)}</th>
@@ -271,7 +340,10 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
               </Match>
               <Match when={s().rows.of === "landings" && s().rows}>
                 {(r) => {
-                  const list = r();
+                  const rows = () => {
+                    const list = r();
+                    return list.of === "landings" ? list.rows.slice(0, countedLimit()) : [];
+                  };
                   return (
                     <div class="md md-table-wrap spec-table-wrap">
                       <table class="spec-table">
@@ -285,7 +357,7 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
                           </tr>
                         </thead>
                         <tbody>
-                          <For each={list.of === "landings" ? list.rows : []}>
+                          <For each={rows()}>
                             {(row) => (
                               <tr data-row={row.id}>
                                 <th scope="row">
@@ -324,11 +396,17 @@ function MetricBody(props: { projectId: string; metric: SpecMetricRead; view: Sp
               </Match>
               <Match when={s().rows.of === "activity" && s().rows}>
                 {(r) => {
-                  const list = r();
-                  return <ActivityTable rows={list.of === "activity" ? list.rows : []} actorOf={(key) => actors().get(key)} withPromise={{ projectId: props.projectId, titleOf }} caption={`${m().label}: ${s().label}`} />;
+                  const rows = () => {
+                    const list = r();
+                    return list.of === "activity" ? list.rows.slice(0, countedLimit()) : [];
+                  };
+                  return <ActivityTable rows={rows()} actorOf={(key) => actors().get(key)} withPromise={{ projectId: props.projectId, titleOf }} caption={`${m().label}: ${s().label}`} />;
                 }}
               </Match>
             </Switch>
+            <Show when={s().rows.rows.length}>
+              <SpecPager shown={Math.min(s().rows.rows.length, countedLimit())} total={s().rows.rows.length} onMore={() => props.state.more(m().id, "counted")} label={`${m().label}: ${s().label}`} />
+            </Show>
             <Show when={missingRowsLine(s().rows.missing)}>{(line) => <p class="spec-line">{line()}</p>}</Show>
           </div>
         )}

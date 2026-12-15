@@ -204,12 +204,13 @@ describe("snapshot: reads waiting together are one read (GET /api/sessions behin
 });
 
 /** A feed with one window open whose turns are written to `log` as they start: C a comparison's build (each moves the
-    version), a read by its name. `during` runs inside each build and may hold it, fail it or change `opts`. */
+    version), a read by its name, with the arrival it was made for in `arrivals`. `during` runs inside each build and may hold it, fail it or change `opts`. */
 async function stage() {
   const log: string[] = [];
   let builds = 0;
   const s = {
     log,
+    arrivals: [] as number[],
     during: (): unknown => undefined,
     opts: {
       list: async () => {
@@ -222,7 +223,8 @@ async function stage() {
       debounceMs: 0,
       minGapMs: 0,
     } as SessionFeedOptions,
-    read: (name: string, until?: Promise<unknown>) => s.feed.snapshot(async () => (log.push(name), await until, name)),
+    read: (name: string, until?: Promise<unknown>, arrived?: number) =>
+      s.feed.snapshot(async (at) => (log.push(name), s.arrivals.push(at), await until, name), { arrived }).then((r) => r!), // never given up: always answered
     feed: null as unknown as SessionFeed,
     off: () => {},
   };
@@ -237,7 +239,8 @@ const until = async (ok: () => boolean) => {
 };
 
 // #39. Seen failing in a scratch copy: the first on the code before (R1, R2, C); the alternation with the owed mark
-// left out (two comparisons in a row); the race with compare()'s token check left out (a second build at once).
+// left out (two comparisons in a row), and the join that outlasts a gap too; the read asked during the comparison with the
+// batch, its basis or its version taken before it; the race with compare()'s token check left out (a second build at once).
 describe("a change-driven comparison that is due goes before the list reads still waiting", () => {
   test("a read running, reads waiting, a comparison due: the read ends, the comparison runs, then the reads, at its version", async () => {
     const s = await stage();
@@ -257,36 +260,89 @@ describe("a change-driven comparison that is due goes before the list reads stil
     s.off();
   });
 
-  test("under constant changes no batch of reads is passed twice, wherever the next read is asked; with no gap reads and comparisons alternate", async () => {
-    for (const gap of [0, 3])
-      for (const asks of ["as a read starts", "as a read ends", "inside a comparison"]) {
-        const s = await stage();
-        s.opts.minGapMs = gap;
-        let left = 8;
-        const ask = (): void => {
-          if (left-- <= 0) return;
-          void s.feed.snapshot(async () => {
-            s.log.push("R");
-            s.feed.nudge();
-            if (asks === "as a read starts") ask();
-            await new Promise((r) => setTimeout(r, 3)); // a due comparison's timer fires meanwhile
-            if (asks === "as a read ends") ask();
-          });
-        };
-        s.during = async () => {
-          if (left <= 0) return;
-          s.feed.nudge(); // heard while it ran: its follow-up is due at once with no gap
-          if (asks === "inside a comparison") ask();
-          await new Promise((r) => setTimeout(r, 3));
-        };
-        ask();
-        await until(() => s.log.filter((x) => x === "R").length === 8);
-        const order = s.log.join("");
-        assert.ok(!order.includes("CC"), `gap ${gap}, asked ${asks}: ${order}`);
-        if (gap === 0) assert.ok(!order.includes("RR"), `gap ${gap}, asked ${asks}: ${order}`);
-        s.off();
-        await s.feed.idle();
-      }
+  test("a read asked while the comparison ahead of the waiting reads runs joins them: one read, made for the latest arrival, at the comparison's version", async () => {
+    const s = await stage();
+    const gate = held();
+    const building = held();
+    const r1 = s.read("R1", gate.promise, 1_000);
+    await until(() => s.log.length === 1);
+    const r2 = s.read("R2", undefined, 2_000);
+    s.feed.nudge();
+    await settle();
+    s.during = () => building.promise;
+    gate.resolve();
+    await until(() => s.log.length === 2);
+    const r3 = s.read("R3", undefined, 3_000);
+    building.resolve();
+    const [one, two, three] = await Promise.all([r1, r2, r3]);
+    await s.feed.idle();
+    assert.deepEqual(s.log, ["R1", "C", "R3"]);
+    assert.deepEqual(s.arrivals, [1_000, 3_000]);
+    assert.deepEqual([two.body, three.body], ["R3", "R3"]);
+    assert.deepEqual([two.version, three.version], [one.version + 1, one.version + 1]);
+    s.off();
+  });
+
+  test("under constant changes with no gap, reads and comparisons alternate to the last one, wherever the next read is asked", async () => {
+    for (const asks of ["as a read starts", "as a read ends", "inside a comparison"]) {
+      const s = await stage();
+      let left = 8;
+      const ask = (): void => {
+        if (left-- <= 0) return;
+        void s.feed.snapshot(async () => {
+          s.log.push("R");
+          s.feed.nudge();
+          if (asks === "as a read starts") ask();
+          await new Promise((r) => setTimeout(r, 3)); // a due comparison's timer fires meanwhile
+          if (asks === "as a read ends") ask();
+        });
+      };
+      s.during = async () => {
+        if (left <= 0) return;
+        s.feed.nudge(); // heard while it ran: its follow-up is due at once
+        if (asks === "inside a comparison") ask();
+        await new Promise((r) => setTimeout(r, 3));
+      };
+      ask();
+      // The last read's change is compared too, then nothing: judged with the window still open.
+      await until(() => s.log.filter((x) => x === "R").length === 8 && s.feed.cleanRows() !== null);
+      await settle();
+      await s.feed.idle();
+      assert.equal(s.log.join(""), "RC".repeat(8), asks);
+      s.off();
+    }
+  });
+
+  // With a gap, a second comparison is due for the same reads only when something between them outlasts it: a window's
+  // join, whose build doesn't hold a change heard while it ran.
+  test("reads one comparison went ahead of go before the next, though it fell due while a window's join ran ahead of them", async () => {
+    const GAP = 20;
+    const s = await stage();
+    const gate = held();
+    const r1 = s.read("R1", gate.promise);
+    await until(() => s.log.length === 1);
+    s.feed.nudge();
+    await settle(); // its timer fired: it waits behind R1
+    s.opts.minGapMs = GAP;
+    const off2 = s.feed.add(() => {});
+    const r2 = s.read("R2");
+    s.during = () => {
+      s.feed.nudge(); // the follow-up, due a gap after this comparison ends
+      s.during = async () => {
+        s.during = () => undefined;
+        s.feed.nudge();
+        const due = Date.now() + GAP; // that comparison ended before now
+        await until(() => Date.now() > due);
+      };
+    };
+    gate.resolve();
+    await Promise.all([r1, r2]);
+    await until(() => s.feed.cleanRows() !== null);
+    await settle();
+    await s.feed.idle();
+    assert.deepEqual(s.log, ["R1", "C", "C", "R2", "C"], "the comparison, the join's build, the reads, then the follow-up");
+    s.off();
+    off2();
   });
 
   test("a read never waits for a comparison that isn't due: its gap or its debounce still runs", async () => {

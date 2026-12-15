@@ -182,7 +182,7 @@ test("a launch gives each model and direction its own label and session, and eve
 
 test("a launch past Z starts every design once, each in its own labelled session, and a message reaches one by its label", async () => {
   const run = newRun(Array.from({ length: 15 }, (_, i) => `zai/m${i}`), ["Minimalist", "Heritage"]);
-  store.changeDesigns(parent.sessionId, (s) => void (s.runs.find((r) => r.id === run)!.confirmedSpend = true));
+  store.changeDesigns(parent.sessionId, (s) => void (s.runs.find((r) => r.id === run)!.confirmedDesigns = 30));
   const labels = launchDesigns(parent, run, {});
   assert.deepEqual([labels.length, ...labels.slice(24)], [30, "Y", "Z", "AA", "AB", "AC", "AD"]);
   for (let i = 0; i < 3; i++) pump(parent);
@@ -601,8 +601,8 @@ test("labels never repeat in a chat, even after one is deleted", async () => {
   assert.deepEqual(launchDesigns(parent, b, {}), ["B"]);
 });
 
-test("a launch asks above 12, whatever the caller checked, and confirmed starts at any size", () => {
-  for (const [count, confirmed, ok] of [[12, false, true], [13, false, false], [13, true, true], [25, false, false], [25, true, true], [500, true, true]] as const) {
+test("a launch asks above 12, whatever the caller checked, and starts at any size once that very number is confirmed", () => {
+  for (const [count, confirmed, ok] of [[12, undefined, true], [12, 13, true], [13, undefined, false], [13, 13, true], [60, 13, false], [13, 60, false], [500, 500, true]] as const) {
     if (ok) assertLaunchAllowed(count, confirmed);
     else assert.throws(() => assertLaunchAllowed(count, confirmed), DesignLimitError);
   }
@@ -634,7 +634,7 @@ test("a launch with layouts makes the plan's designs, each session told its own 
 test("Every Mix counts every design: 3 × 3 × 3 asks, and starts once confirmed", () => {
   const asks = newRun(["zai/a", "zai/b", "zai/c"], ["Minimalist", "Balanced", "Elegant"], ["Compact", "Bento", "Dashboard"], "every");
   assert.throws(() => launchDesigns(parent, asks, {}), (e: unknown) => e instanceof DesignLimitError && e.designs === 27);
-  store.changeDesigns(parent.sessionId, (s) => void (s.runs.find((r) => r.id === asks)!.confirmedSpend = true));
+  store.changeDesigns(parent.sessionId, (s) => void (s.runs.find((r) => r.id === asks)!.confirmedDesigns = 27));
   assert.equal(launchDesigns(parent, asks, {}).length, 27);
   // The same ticks paired up are 9: no question.
   const paired = newRun(["zai/a", "zai/b", "zai/c"], ["Minimalist", "Balanced", "Elegant"], ["Compact", "Bento", "Dashboard"]);

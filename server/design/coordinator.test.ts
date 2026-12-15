@@ -132,10 +132,10 @@ async function ready(run = runWith(2, 3), words = { summary: "S", prompt: "The w
   return t;
 }
 const startRefused = async (run: DesignRun, label: RegExp) => {
-  await assert.rejects(startBrief(parent, run.id, { rev: brief(run.id).rev, confirmSpend: false }), (e: unknown) => e instanceof BriefRefused && label.test(e.message) && !!e.detail.block);
+  await assert.rejects(startBrief(parent, run.id, { rev: brief(run.id).rev }), (e: unknown) => e instanceof BriefRefused && label.test(e.message) && !!e.detail.block);
   assert.equal(log.launches.length, 0);
 };
-const start = (run: DesignRun) => startBrief(parent, run.id, { rev: brief(run.id).rev, confirmSpend: false });
+const start = (run: DesignRun) => startBrief(parent, run.id, { rev: brief(run.id).rev });
 const ask = (over: Record<string, unknown> = {}) => ({ topic: "Which prices?", ask: "Lead with which?", options: [{ label: "Monthly", tradeoff: "as today" }, { label: "Yearly", tradeoff: "cheaper" }], recommendation: { choice: "Monthly", why: "matches" }, ...over });
 const turnEnds = () => {
   workerState = "running";
@@ -178,7 +178,7 @@ test("a card the coordinator writes in a turn that hasn't heard of Start never p
 test("Start names the version it was pressed on: a stale one launches nothing", async () => {
   const run = runWith(2, 3);
   await ready(run);
-  await assert.rejects(startBrief(parent, run.id, { rev: brief(run.id).rev - 1, confirmSpend: false }), (e: unknown) => e instanceof BriefRefused && e.detail.stale === true);
+  await assert.rejects(startBrief(parent, run.id, { rev: brief(run.id).rev - 1 }), (e: unknown) => e instanceof BriefRefused && e.detail.stale === true);
   assert.equal(log.launches.length, 0);
 });
 
@@ -335,7 +335,7 @@ test("the spending question moves to Start: Start Coordinator never asks", async
   const t = await ready(run);
   await assert.rejects(start(run), /needs your confirmation/);
   assert.equal(log.launches.length, 0);
-  await startBrief(parent, run.id, { rev: brief(run.id).rev, confirmSpend: true });
+  await startBrief(parent, run.id, { rev: brief(run.id).rev, confirmDesigns: 16 });
   assert.equal(log.launches.length, 1);
   refused(await t.design_brief({ baseRev: brief(run.id).textRev, summary: "x" }));
 });
@@ -515,7 +515,7 @@ test("an older brief left open by earlier code is stopped at its Start, with the
   changeDesigns(parent.sessionId, (s) => void s.runs.push(newer));
   await startCoordinator(parent, newer, "/cwd");
   changeDesigns(parent.sessionId, (s) => void Object.assign(s.runs.find((r) => r.id === older.id)!, { phase: "brief", error: undefined }));
-  await assert.rejects(startBrief(parent, older.id, { rev: brief(older.id).rev, confirmSpend: false }), /replaced this one/);
+  await assert.rejects(startBrief(parent, older.id, { rev: brief(older.id).rev }), /replaced this one/);
   assert.equal(runOf(parent.sessionId, older.id)!.phase, "stopped");
 });
 
@@ -528,7 +528,7 @@ test("a newer run's brief stops an older one that hadn't started, and says so on
   const was = runOf(parent.sessionId, older.id)!;
   assert.equal(was.phase, "stopped");
   assert.match(was.error!, /newer run's brief replaced this one/);
-  await assert.rejects(startBrief(parent, older.id, { rev: was.brief!.rev, confirmSpend: false }), /newer run's brief replaced this one/);
+  await assert.rejects(startBrief(parent, older.id, { rev: was.brief!.rev }), /newer run's brief replaced this one/);
   assert.equal(log.launches.length, 0);
 });
 

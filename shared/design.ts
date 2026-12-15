@@ -278,8 +278,8 @@ export interface DesignRun {
   error?: string;
   /** The chat's page images are still being captured or described: Start waits, since what goes is what's on the card. */
   imagesBusy?: "capturing" | "describing";
-  /** The person's approval of a run above the free limit (q2). */
-  confirmedSpend?: boolean;
+  /** The number of designs the person confirmed for a launch above 12: good for that number alone. */
+  confirmedDesigns?: number;
   /** The design skills this run's Creative Director and designers use: named when the run is made, changed by the main chat's
       edit until Start on the brief (the designers get them as they stand at Start). Absent: none (or a run made before skills). */
   skills?: DesignSkill[];

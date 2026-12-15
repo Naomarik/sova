@@ -116,10 +116,11 @@ export function mountDesignRoutes(app: Hono): void {
     const p = parentOf(c);
     if (!p) return c.json({ error: BAD_PATH }, 400);
     const b = await body(c);
-    if (typeof b.rev !== "number" || (b.confirmSpend !== undefined && typeof b.confirmSpend !== "boolean")) return c.json({ error: "Expected { rev, confirmSpend? }." }, 400);
+    // A page from an older Sova sends `confirmSpend: true`, which names no number: it confirms nothing, so it is asked again.
+    if (typeof b.rev !== "number" || (b.confirmDesigns !== undefined && !Number.isSafeInteger(b.confirmDesigns))) return c.json({ error: "Expected { rev, confirmDesigns? }." }, 400);
     const runId = c.req.param("run");
     try {
-      await startBrief(p, runId, { rev: b.rev, confirmSpend: b.confirmSpend === true });
+      await startBrief(p, runId, { rev: b.rev, ...(b.confirmDesigns === undefined ? {} : { confirmDesigns: b.confirmDesigns as number }) });
       // The run's mark on the chat's own file; best effort, the store is what the card reads.
       void recordRun(p, runId).catch((err) => console.warn(`[design] the run's record was not written: ${message(err)}`));
       return c.json(designView(p.sessionId));

@@ -925,8 +925,9 @@ function refreshNotes(st: CoordinatorState): void {
   });
 }
 
-/** Start, from the user's click: launches the version on the card, with no coordinator turn, and freezes it. */
-export async function startBrief(parent: BrowseParent, runId: string, a: { rev: number; confirmSpend: boolean }): Promise<string[]> {
+/** Start, from the user's click: launches the version on the card, with no coordinator turn, and freezes it.
+    `confirmDesigns`: the number of designs the user confirmed, when the card asked. */
+export async function startBrief(parent: BrowseParent, runId: string, a: { rev: number; confirmDesigns?: number }): Promise<string[]> {
   // The live answer, not only what the card last heard: images still coming would be left out.
   syncBriefImages(parent.sessionId);
   const { st, run } = openBrief(parent, runId);
@@ -936,8 +937,8 @@ export async function startBrief(parent: BrowseParent, runId: string, a: { rev: 
   const shots = screenshotsInUse(catalogue.assets.filter((x) => kept.includes(x.name)), run.brief);
   const block = designBriefBlock(run, shots);
   if (block) throw new BriefRefused(block.label, { block });
-  assertLaunchAllowed(designCount(run.setup), a.confirmSpend || !!run.confirmedSpend);
-  if (a.confirmSpend) changeBrief(st, (_b, r) => void (r.confirmedSpend = true));
+  assertLaunchAllowed(designCount(run.setup), a.confirmDesigns ?? run.confirmedDesigns);
+  if (a.confirmDesigns !== undefined) changeBrief(st, (_b, r) => void (r.confirmedDesigns = a.confirmDesigns));
   // Every design's text carries the images' words, vision or not; a page image list never names a screenshot. Every
   // designer that reads pictures gets the run's whole picture set, numbered in its message; only the size of one message
   // moves its tail to words, and the message says which.
@@ -1148,7 +1149,7 @@ export async function answerCoordinator(parent: BrowseParent, id: string, answer
       st.spendOk = yes;
       publish(st);
       // This turn's count and the yes the user just gave both stand: the answer continues the same launch.
-      return void (await wake(st, yes ? "The user allowed more designs this turn, up to the limit. Carry on." : "The user declined more designs. Stop here.", key, true));
+      return void (await wake(st, yes ? "The user allowed more designs this turn. Carry on." : "The user declined more designs. Stop here.", key, true));
     case "sign-in":
     case "test-account": {
       const a = typeof answer === "object" ? answer : null;
@@ -1625,7 +1626,9 @@ export function coordinatorTools(sessionId: string): ToolSpec[] {
       const run = runOf(parent.sessionId, st.runId);
       if (!run || !designRunLaunched(run)) return refuse("this run hasn't started: the user starts it on the Design Brief. Make new designs from others after that.");
       try {
-        assertLaunchAllowed(st.newThisTurn + 1, st.spendOk);
+        // The question here names no number, so its yes covers the turn.
+        const count = st.newThisTurn + 1;
+        assertLaunchAllowed(count, st.spendOk ? count : undefined);
       } catch (err) {
         if (err instanceof DesignLimitError) return raiseAsk(st, { kind: "spend", count: err.designs, text: `Make more than ${DESIGN_ASK_ABOVE} designs this turn?` });
         throw err;

@@ -82,9 +82,10 @@ export class DesignLimitError extends Error {
   }
 }
 
-/** One launch, however it is made up: above 12 designs it needs confirming once. No size is refused. */
-export function assertLaunchAllowed(designs: number, confirmedSpend: boolean): void {
-  if (designs > DESIGN_ASK_ABOVE && !confirmedSpend) throw new DesignLimitError(`${designs} designs is more than ${DESIGN_ASK_ABOVE}, so this launch needs your confirmation first.`, designs);
+/** One launch, however it is made up: above 12 designs it needs confirming, and a confirmation counts only for the
+    number of designs it named (`confirmed`). No size is refused. */
+export function assertLaunchAllowed(designs: number, confirmed: number | undefined): void {
+  if (designs > DESIGN_ASK_ABOVE && confirmed !== designs) throw new DesignLimitError(`${designs} designs is more than ${DESIGN_ASK_ABOVE}, so this launch needs your confirmation first.`, designs);
 }
 
 /** How many designs a setup's plan makes: what the question above 12 counts. */
@@ -212,7 +213,7 @@ export function launchDesigns(parent: DesignParent, runId: string, input: { brie
   if (designRunLaunched(run)) return run.labels;
   const plan = designPlan(run.setup).items;
   if (!plan.length) throw new Error("Pick at least one model and one style first.");
-  assertLaunchAllowed(plan.length, !!run.confirmedSpend);
+  assertLaunchAllowed(plan.length, run.confirmedDesigns);
   const models = new Map(run.setup.models.map((m) => [m.ref, m]));
   const brief = input.brief?.trim() || run.setup.brief;
   savePictures(parent.sessionId, runId, input.pictures ?? []);

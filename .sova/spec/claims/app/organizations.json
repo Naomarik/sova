@@ -541,8 +541,8 @@
   "§app.organizations/project-spec": {
     "agreed": {
       "by": "naomarik",
-      "at": "2026-12-15T00:28Z",
-      "source": "pi-session:f42583a2-d08a-429c-899d-45e4172d0af4#e22d4313"
+      "at": "2026-12-15T09:58Z",
+      "source": "pi-session:f42583a2-d08a-429c-899d-45e4172d0af4#388fb2af"
     },
     "authority": "accepted",
     "code": [
@@ -555,9 +555,12 @@
       "server/projects/routes.ts",
       "server/projects/spec-core.d.ts",
       "server/projects/spec-metrics.ts",
+      "server/projects/spec-updates.test.ts",
       "server/projects/spec-updates.ts",
       "server/projects/spec.test.ts",
       "server/projects/spec.ts",
+      "server/spec-activity.ts",
+      "shared/spec-activity.ts",
       "shared/spec-view.ts",
       "shared/wire-areas.json",
       "src/components/ProjectPage.tsx",
@@ -610,9 +613,9 @@
   },
   "§app.organizations/project-spec-activity": {
     "agreed": {
-      "at": "2026-12-14T10:32Z",
       "by": "naomarik",
-      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+      "at": "2026-12-15T09:58Z",
+      "source": "pi-session:f42583a2-d08a-429c-899d-45e4172d0af4#388fb2af"
     },
     "authority": "accepted",
     "code": [

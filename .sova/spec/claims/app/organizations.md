@@ -559,9 +559,17 @@ this project only, are:
   edit in the period.
 - **Rule updates** — among the landed changes in the period that touched a promise's mapped code,
   those whose landing also updated that promise's matching wording, against those that left it
-  unchanged (**neutral**). A landed change whose history is missing is **unknown**; a draft's
-  pending wording that has not landed is shown separately and is never counted as a rule update. The
-  denominator is the landed changes in the period that touched a promise's mapped code.
+  unchanged (**neutral**). The breakdown is per promise and per landing: a landing that touched 2
+  promises is 2 rows, one for each promise, so the two can read updated and neutral. Beside that
+  table, the same read counts each landing once (**distinct landings**): updated when it changed at
+  least one touched promise's wording, neutral when it left every one unchanged, and unknown when
+  its history or one touched promise's wording wasn't read. The pair table's denominator is the
+  landing and promise pairs in the period with mapped code touched; the distinct count's is the
+  landings in the period that touched a promise's mapped code. A landing whose history wasn't read is
+  one unknown row with no promise, and counts once as an unknown landing. A landed change whose
+  history is missing is **unknown** in both; a draft's pending wording that has not landed is shown
+  separately and is never counted as a rule update. This measure stays outside the Local activity
+  filter.
 - **Worker handoffs** — for each worker session and each promise it mapped at its first mapped edit
   in the period, whether the rule was actually attached to that session by the handoff or the worker
   delivered it independently; a later mapping is never credited retroactively. Where the attachment
@@ -570,8 +578,41 @@ this project only, are:
   unknown stays in the denominator and is shown in its own bucket, never dropped. Timely delivery
   rates are computed for the parent and each worker separately, never merged.
 
+The **Local activity by session** line carries the selected period's **Spec use** population: the
+editing sessions it covers, the whole saved records' tool calls, command attempts and draft edits,
+then its mapping gaps, unread sessions and sessions with only unconfirmed edits. Opening it puts a
+**Workers** / **Chats** filter above the lists, opening on Workers and carrying each kind's
+editing-session count; the filter narrows only the lists, never the figures, and a period change
+returns it to Workers. Above the lists the section says how many editing sessions looked at the
+spec, how many had a first answer before their first recorded edit, the tool calls each (command
+attempts are never averaged), and how many received a rule before editing, naming the zero-call,
+resumed and timing-unknown counts when any is nonzero. When no session edited, the line says so
+instead of drawing a zero.
+
+Each session with a confirmed edit in the period is listed, the parent chat and each worker apart:
+in the Spec use table when its record mapped a promise, otherwise under **Sessions that mapped no
+promise** with the same figures. The period selects the session; its Spec use cell covers the whole
+saved record: its tool calls with answered, failed and unknown; its identifiable command attempts,
+each shell invocation counted once, with failed, unknown and unconfirmed; whether its first answered
+tool call came before its first recorded edit, even one before the period; the promises its record
+first mapped, and how many of those were pre-existing and had their full rule delivered before that
+first edit; its draft edits; and the mode at its first user turn, or that it wasn't recorded, marking
+a resumed session as started before this period. The row's **Promises it mapped, by reading** column
+is the period's Rule use and stays separate from these whole-session figures. One whose record wasn't
+read is listed under **Sessions that couldn't be read** as not read. The denominator is every session
+with a confirmed edit inside the project in the period, including one resumed from an earlier period
+and one that made no spec call on its branch; a session whose edits are all unconfirmed, or whose
+record is unread, is disclosed outside it, never counted as a zero. A zero call is no tool call and no
+command attempt anywhere on the saved branch. A command answer is never a confirmed look or delivery,
+a failed call is a call and not a look, and unknown keeps its own reason, never a zero. Outside the
+filter, the section shows the Rule updates read's **distinct landings**: once per landing, while the
+pair table keeps its 2 promise rows. The section gives no per-file figures and names no file, promise
+id or draft name. When the read didn't happen, the line says so and draws no zero; an older host that
+doesn't report Spec use names that part and keeps the sessions it can still read, never a zero; a
+malformed part reads not read with its reason.
+
 The local activity read supplies **Spec adoption**, **rule use** and **worker handoffs**;
-**rule updates** comes from landed history. The page never treats a delivery classification as a metric of its own
+**rule updates** comes from landed history, and the **Spec use** figures come from the same read. The page never treats a delivery classification as a metric of its own
 (§app.organizations/project-spec-activity).
 
 A decision that names no promise, or whose named promise is not in the spec, is listed as **unlinked**
@@ -626,11 +667,36 @@ observed" is never written for "not read", and a failed or incomplete read never
 The selected interval includes its start and excludes its end, and an edit exactly on a boundary
 falls on the one side that rule gives.
 
+One read also gives **Spec use**, independently of delivery. It counts each `spec` tool call on a
+session's branch and, apart, each identifiable shell invocation of one of the spec tool's reading
+commands (`where`, `map`, `toc`, `read`, `impact`); the two are never added, and a census or another
+spec-tool command is not a reading attempt. A call whose answer was read is an answer; a plain
+no-spec answer is an answer, not a failure; a refused or error result is a failure; and a cut-off,
+unreadable or missing result is unknown. A command attempt's answer is never read as delivery: it is
+unconfirmed; a failed command is a failure, and one with no result is unknown. When several reading
+invocations, or an unrelated command, share one shell result, each is unknown, never failed. An
+editing session is one with a confirmed edit result inside the project in the interval, including a
+resumed session whose first user turn is earlier and one that made no spec call on its branch; a
+session whose edits are all unconfirmed is not one. The read keeps each editing session's first
+confirmed edit in its saved record, even before the interval, its first answered tool call and the
+order of both (a confirmed answer wins over an earlier missing attempt), the tool answers before that
+edit, the promises its record first mapped and how many of those already existed with a full rule
+delivered before it, its confirmed edits or writes of files under the spec's drafts folder as draft
+edits, and the mode at its first user turn. A call with no recorded time still counts in its
+session's figures; the period selects the session. The parent and each worker are counted apart,
+never merged; an unresolved worker reference is unknown. A session whose record is unread is
+disclosed outside the editing-session denominator, never counted as zero.
+
+Landed wording is not part of this scan: the Rule updates measure and the session Spec tab read the
+merge queue's own history by the entry's exact session id, as §app.organizations/project-spec and
+§app.subagents-pane/spec-tab set out.
+
 Activity is read in place from the local session files through Sova's neutral history reader and
 the project-local session index, as long as those files exist; the Spec tab keeps no copy, and a deleted
 session or another host reads **unknown**, never invented. The same read covers every session of this
 project with a first user turn in the interval, including one that edited no file and one with spec
-off; it keeps the mode in force at that first turn, never the current default, and a session that
+off, and every session with a confirmed edit in the interval for **Spec use**, resumed included; it
+keeps the mode in force at that first turn, never the current default, and a session that
 mapped no promise is a mapping gap for rule use, not a Spec adoption gap. A session whose first turn
 is unknown, or whose record is unread, is disclosed outside the adoption denominator, never counted
 in it. Worker handoffs counts only a promise already mapped at the worker session's first mapped

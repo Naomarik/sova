@@ -24,9 +24,20 @@ import {
 import { Chip, Icon } from "./ui";
 
 /** A named section with a persistent disclosure row, but no mounted lists while closed. */
-export function SpecFold(props: { id: string; title: string; summary: string; expanded: boolean; onToggle(): void; children: JSX.Element }) {
+export function SpecFold(props: {
+  id: string;
+  title: string;
+  summary: string;
+  expanded: boolean;
+  onToggle(): void;
+  /** Data carried by the closed line, so a page can keep a stable reading of its figures. */
+  summaryData?: Record<string, string | number | boolean | undefined>;
+  /** Data carried by the fold itself (a filter's current kind, a test hook). */
+  sectionData?: Record<string, string | number | boolean | undefined>;
+  children: JSX.Element;
+}) {
   return (
-    <section class="card orgs-section spec-fold" aria-labelledby={props.id}>
+    <section class="card orgs-section spec-fold" aria-labelledby={props.id} {...(props.sectionData as JSX.HTMLAttributes<HTMLElement>)}>
       <h3 class="orgs-h2" id={props.id} tabindex="-1">
         <button
           class="spec-fold-toggle"
@@ -39,7 +50,7 @@ export function SpecFold(props: { id: string; title: string; summary: string; ex
         >
           <span id={`${props.id}-title`}>{props.title}</span>
           <Show when={!props.expanded}>
-            <span class="spec-fold-summary" id={`${props.id}-summary`}>{props.summary}</span>
+            <span class="spec-fold-summary" id={`${props.id}-summary`} {...(props.summaryData as JSX.HTMLAttributes<HTMLSpanElement>)}>{props.summary}</span>
           </Show>
           <Icon name={props.expanded ? "chevron-down" : "chevron-right"} small />
         </button>

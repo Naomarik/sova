@@ -306,7 +306,7 @@ export function SharePage(props: { route: ShareRoute; titleRef?(el: HTMLHeadingE
             <div ref={top} class="share-page-col stack-2">
               <p class="usage-note">
                 <strong>{rangeLabel(span())}.</strong>{" "}
-                {m().links.length === 1 ? "Copy it again any time from Manage, in the session's Sharing tab." : "Copy them again any time from Manage, in the session's Sharing tab."}
+                {m().links.length === 1 ? "Copy it again any time from Manage, in the session's Sharing section." : "Copy them again any time from Manage, in the session's Sharing section."}
               </p>
               <MintedLinks links={m().links} warning={m().linkWarning} />
               <div class="share-page-done">

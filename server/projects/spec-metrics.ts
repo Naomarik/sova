@@ -19,7 +19,7 @@ const handoffs: Fields = {
 };
 export const updates: Fields = {
   id: "rule-updates", label: "Rule updates", of: "landings",
-  definition: "Landings that also changed the matching promise's wording. Unchanged wording is neutral; pending drafts don't count.",
+  definition: "Landings that also changed the matching promise's wording, one row per landing and touched promise. Unchanged wording is neutral; pending drafts don't count.",
   denominatorLabel: "landing and promise pairs with mapped code touched in this period",
 };
 

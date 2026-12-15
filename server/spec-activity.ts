@@ -11,7 +11,7 @@ import { readFile, stat } from "node:fs/promises";
 import { isAbsolute, posix, relative, resolve as resolvePath } from "node:path";
 import { ALIGN_TOOL, normalizeAlignDetails, type AlignDecision } from "../pi-config/extensions/mode/align.ts";
 import { normalizeActive, type ModeActive } from "../pi-config/extensions/mode/state.ts";
-import { SPEC_TOOL_NAME } from "../pi-config/extensions/mode/spec-guard.ts";
+import { simpleCommands, SPEC_TOOL_NAME } from "../pi-config/extensions/mode/spec-guard.ts";
 import type {
   SpecActivity,
   SpecActivityActor,
@@ -22,15 +22,23 @@ import type {
   SpecActivityQuery,
   SpecActivityRow,
   SpecActivityUnread,
+  SpecActivityUse,
   SpecAdoption,
+  SpecFirstTurn,
   SpecLocalDecisions,
+  SpecLookedFirst,
+  SpecLookedFirstWhy,
   SpecRecordedDecision,
+  SpecUseAnswer,
+  SpecUseExcluded,
+  SpecUseTotals,
 } from "../shared/spec-activity";
 import type { HBlock, HEntry, HHeader } from "../shared/harness";
 import type { SessionSummary } from "../shared/protocol";
 import { parsePiBranchYielding } from "./harness/pi/reader";
 import { mapLimit } from "./map-limit";
 import { canonicalPath } from "./paths";
+import { NO_SPEC_HERE } from "./spec-coding-tool";
 import { entryFacts } from "./worker-marks";
 
 /** The harness tools that edit a named file. A shell command's own file changes are not this evidence. */
@@ -52,6 +60,29 @@ export const ACTIVITY_CLASSES: readonly SpecActivityClass[] = [
 
 export type DeliveryKind = "whole" | "clipped" | "title-only";
 
+/** The spec tool's reading commands: a shell invocation of one is a command attempt, never an answer. */
+export const SPEC_READ_OPS = ["where", "map", "toc", "read", "impact"] as const;
+export type SpecReadOp = (typeof SPEC_READ_OPS)[number];
+const SPEC_READ_OP_SET = new Set<string>(SPEC_READ_OPS);
+
+/** One `spec` tool call or one identifiable shell invocation of a reading command. */
+export interface SpecCall {
+  /** Internal order: the result entry's index, or the call's when it holds no result. */
+  order: number;
+  /** When the event was recorded (result time when held, else call time), ISO 8601 UTC. */
+  at?: string;
+  source: "tool" | "command";
+  /** The reading command the call or invocation named, when it named one. */
+  op?: SpecReadOp;
+  /** `unconfirmed` is a pure single command that ran; a tool answer is never unconfirmed, a command is never answered. */
+  outcome: "answer" | "failure" | "unknown" | "unconfirmed";
+  /** A tool answer only: what that one result delivered. Never filled from a command. */
+  delivered?: readonly { id: string; kind: DeliveryKind }[];
+}
+
+/** A confirmed edit or write of a file under the spec's drafts folder: an attempt, never an update. */
+export const isDraftPath = (path: string): boolean => path.startsWith(".sova/spec/drafts/");
+
 /** One passage a spec tool result delivered for a promise. */
 export interface SpecDelivery {
   /** The tool result entry's index on the branch: the session's recorded order decides before/after. */
@@ -71,7 +102,9 @@ export interface SpecAnswerScan {
   versions: Map<string, string>;
   /** A successful, complete read: parsed whole, not paged or refused, with every delivered item complete. */
   fullCapture: boolean;
-  /** A failed read (refused, error, non-zero exit, cut answer or unreadable JSON): no evidence either way. */
+  /** The result held a finished spec answer; false for a refusal, error, cut or unreadable answer. */
+  answered: boolean;
+  /** A cut, paged-off, unreadable or malformed capture: unknown, never an explicit failure. */
   incomplete: boolean;
 }
 
@@ -207,18 +240,170 @@ function offer(map: Map<string, DeliveryKind>, versions: Map<string, string>, id
 
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
 
+/** The spec reading command named by a tool argument or shell word, or undefined. */
+const readOpOf = (v: unknown): SpecReadOp | undefined => typeof v === "string" && SPEC_READ_OP_SET.has(v) ? (v as SpecReadOp) : undefined;
+
+/** Node options that take the next word as their value. */
+const RUNNER_VALUE_OPTIONS = new Set(["--import", "--require", "-r", "--loader", "--experimental-loader", "--env-file", "--conditions", "-C"]);
+const SHELL_PREFIX = new Set(["exec", "command", "time", "env", "nohup", "sudo", "do", "then", "else", "elif", "if", "while", "until", "for", "in", "!"]);
+const PACKAGE_RUNNERS = new Set(["pnpm", "yarn", "npm", "npx", "bunx"]);
+const JS_RUNNERS = new Set(["node", "bun", "deno", "tsx", "ts-node"]);
+
+/**
+ * Where a simple command actually runs `sova-spec.mjs`, or -1. Assignments and shell prefixes are
+ * skipped; a script handed to echo, printf or cat is data, not a run.
+ */
+function specScriptAt(words: readonly string[]): number {
+  let i = 0;
+  for (;;) {
+    const w = words[i];
+    if (w === undefined) return -1;
+    if (/^[A-Za-z_]\w*=/.test(w) || SHELL_PREFIX.has(w)) {
+      i++;
+      continue;
+    }
+    if (PACKAGE_RUNNERS.has(w)) {
+      i++;
+      while (i < words.length && (["exec", "dlx", "run"].includes(words[i]!) || words[i]!.startsWith("-"))) i++;
+      continue;
+    }
+    break;
+  }
+  if (i >= words.length) return -1;
+  if (JS_RUNNERS.has(words[i]!)) {
+    i++;
+    while (i < words.length && words[i]!.startsWith("-")) i += RUNNER_VALUE_OPTIONS.has(words[i]!) ? 2 : 1;
+  }
+  return words[i] && /(?:^|\/)sova-spec\.mjs$/.test(words[i]!) ? i : -1;
+}
+
+interface CommandReads {
+  ops: SpecReadOp[];
+  /** The same bash call also ran something that is not a reading invocation; its result cannot be charged to the read. */
+  other: boolean;
+}
+
+/** The identifiable reading invocations in one shell call, and whether other simple commands shared it. */
+function commandReads(command: unknown): CommandReads {
+  const out: CommandReads = { ops: [], other: false };
+  if (typeof command !== "string" || !command) return out;
+  for (const words of simpleCommands(command)) {
+    if (!words.length) continue;
+    const at = specScriptAt(words);
+    if (at < 0) {
+      out.other = true;
+      continue;
+    }
+    const op = readOpOf(words[at + 1]);
+    if (op) out.ops.push(op);
+    else out.other = true;
+  }
+  return out;
+}
+
+/** Every identifiable reading invocation in one shell command, in the order the command spells them. */
+export function commandReadOps(command: unknown): SpecReadOp[] {
+  return commandReads(command).ops;
+}
+
+/**
+ * The shell result a command attempt left. One bash result is one output stream: a single invocation
+ * that is the only command can be failed (error/non-zero) or unconfirmed (returned); when several
+ * invocations or an unrelated command share the call, none can be charged the result, so each is
+ * unknown, never all failed. An invocation with no result is unknown. The output is never split or
+ * read as an answer.
+ */
+function commandOutcome(result: { h: HEntry; order: number } | undefined, invocations: number, other: boolean): "failure" | "unknown" | "unconfirmed" {
+  if (invocations !== 1 || other || !result) return "unknown";
+  const h = result.h;
+  if (h.kind !== "tool-result") return "unknown";
+  if (h.isError === true) return "failure";
+  const details = h.details as { exitCode?: unknown; code?: unknown } | null | undefined;
+  const code = typeof details?.exitCode === "number" ? details.exitCode : typeof details?.code === "number" ? details.code : undefined;
+  return code !== undefined && code !== 0 ? "failure" : "unconfirmed";
+}
+
+/** A tool result's frequency state: answer, explicit failure, or an unknown capture/missing result. */
+function toolCallOutcome(result: { h: HEntry; order: number } | undefined): { outcome: "answer" | "failure" | "unknown"; scan?: SpecAnswerScan } {
+  if (!result || result.h.kind !== "tool-result") return { outcome: "unknown" };
+  if (result.h.isError === true) return { outcome: "failure" };
+  const scan = scanSpecAnswer(answerText(result.h));
+  if (scan.answered) return { outcome: "answer", scan };
+  return { outcome: scan.incomplete ? "unknown" : "failure" };
+}
+
+/** The first-look reading over one session's calls; a confirmed answer wins over an earlier missing attempt. */
+export function lookedFirstOf(calls: readonly SpecCall[], firstEditOrder: number | undefined, torn: boolean): SpecLookedFirst {
+  if (torn) return "unknown";
+  if (firstEditOrder === undefined) return "no-edit";
+  const firstAnswer = calls
+    .filter((c) => c.source === "tool" && c.outcome === "answer")
+    .reduce<SpecCall | undefined>((best, c) => (!best || c.order < best.order ? c : best), undefined);
+  if (firstAnswer) return firstAnswer.order < firstEditOrder ? "before" : "after";
+  if (calls.some((c) => c.source === "tool" && c.outcome === "unknown")) return "unknown";
+  if (calls.some((c) => c.source === "command" && (c.outcome === "unconfirmed" || c.outcome === "unknown"))) return "unknown";
+  return "no";
+}
+
+/** A safe reason for an unknown first look; never conversation text or a guessed event. */
+export function lookedFirstWhyOf(calls: readonly SpecCall[], firstEditOrder: number | undefined, torn: boolean): SpecLookedFirstWhy | undefined {
+  if (lookedFirstOf(calls, firstEditOrder, torn) !== "unknown") return undefined;
+  if (torn) return "record-cut";
+  if (calls.some((c) => c.source === "tool" && c.outcome === "unknown")) return "answer-missing";
+  return "command-unconfirmed";
+}
+
+/** Where a first user turn falls, relative to the selected interval. */
+export function firstTurnOf(firstUserAt: string | undefined, sinceMs: number, untilMs: number): SpecFirstTurn {
+  if (!firstUserAt) return "unknown";
+  const at = Date.parse(firstUserAt);
+  if (!Number.isFinite(at)) return "unknown";
+  if (at < sinceMs) return "before";
+  return at < untilMs ? "in-period" : "unknown";
+}
+
+/** Totals over editing sessions: calls stay apart by kind, and no rate is invented from zero. */
+export function useTotalsOf(sessions: readonly SpecActivityUse[]): SpecUseTotals {
+  const sum = (of: (u: SpecActivityUse) => number): number => sessions.reduce((n, u) => n + of(u), 0);
+  const toolCalls = sum((u) => u.toolCalls);
+  return {
+    editingSessions: sessions.length,
+    resumedSessions: sessions.filter((u) => u.resumed).length,
+    zeroCallSessions: sessions.filter((u) => u.zeroCalls).length,
+    answeredSessions: sessions.filter((u) => u.looked === true).length,
+    lookedFirstSessions: sessions.filter((u) => u.lookedFirst === "before").length,
+    lookedFirstUnknown: sessions.filter((u) => u.lookedFirst === "unknown").length,
+    draftSessions: sessions.filter((u) => u.draftEdits > 0).length,
+    toolCalls,
+    toolAnswered: sum((u) => u.toolAnswered),
+    toolFailed: sum((u) => u.toolFailed),
+    toolUnknown: sum((u) => u.toolUnknown),
+    commandAttempts: sum((u) => u.commandAttempts),
+    commandFailed: sum((u) => u.commandFailed),
+    commandUnknown: sum((u) => u.commandUnknown),
+    commandUnconfirmed: sum((u) => u.commandUnconfirmed),
+    draftEdits: sum((u) => u.draftEdits),
+    answersBeforeFirstEdit: sum((u) => u.answersBeforeFirstEdit),
+    mappedPromises: sum((u) => u.mappedPromises),
+    rulesBeforeEditing: sum((u) => u.rulesBeforeEditing),
+    ruleSessions: sessions.filter((u) => u.rulesBeforeEditing > 0).length,
+    averageToolCalls: sessions.length ? toolCalls / sessions.length : null,
+  };
+}
+
 /**
  * One `spec` tool result's answer, read as deliveries: a read's passages (whole or clipped, with the
  * parts it names), a read's frame passages, and the ids and titles a contents or lookup result lists.
- * A read that was refused, errored, exited non-zero, was paged, was cut at the tool's limit, or whose
- * JSON does not parse is failed: it proves neither a delivery nor its absence. Only a successful,
- * complete read of a record can be that record's full capture.
+ * An explicit refusal or error is a failure; a cut, paged-off, unreadable or malformed answer is
+ * unknown, proving neither a delivery nor its absence. Only a successful, complete read of a record
+ * can be that record's full capture.
  */
 export function scanSpecAnswer(text: string): SpecAnswerScan {
   const deliveries = new Map<string, DeliveryKind>();
   const versions = new Map<string, string>();
-  const empty = (incomplete: boolean): SpecAnswerScan => ({ deliveries, versions, fullCapture: false, incomplete });
+  const empty = (incomplete: boolean, answered = false): SpecAnswerScan => ({ deliveries, versions, fullCapture: false, answered, incomplete });
   if (/\[cut at \d+ bytes:/.test(text)) return empty(true);
+  if (text.trim() === NO_SPEC_HERE) return empty(false, true); // a plain answer, not a failed read
   let json: unknown;
   try {
     json = JSON.parse(text);
@@ -228,6 +413,8 @@ export function scanSpecAnswer(text: string): SpecAnswerScan {
   if (!json || typeof json !== "object" || Array.isArray(json)) return empty(true);
   const o = json as Record<string, unknown>;
   const command = typeof o.command === "string" ? o.command : "";
+  // An explicit refusal or error is a failure, never an unknown capture, whatever its command.
+  if (typeof o.status === "string" && (o.status === "refused" || o.status === "error")) return empty(false);
   if (command === "read") {
     if (!successfulRead(o.status, o.exit, o.next)) return empty(true);
     if (!Array.isArray(o.items)) return empty(true);
@@ -249,14 +436,14 @@ export function scanSpecAnswer(text: string): SpecAnswerScan {
       if (item && typeof item === "object") offer(deliveries, versions, (item as Record<string, unknown>).id, "whole", agreedAt(item));
     }
     const requestedId = typeof o.id === "string" && o.id ? o.id : undefined;
-    return { ...empty(false), fullCapture: complete && !paged && requestedId !== undefined, requestedId };
+    return { ...empty(false, true), fullCapture: complete && !paged && requestedId !== undefined, requestedId };
   }
-  if (typeof o.status === "string" && (o.status === "refused" || o.status === "error")) return empty(false);
+  if (typeof o.exit === "number" && o.exit !== 0 && o.status !== "more") return empty(false);
   if (command === "toc") {
     const seed = o.seed as Record<string, unknown> | undefined;
     if (seed) offer(deliveries, versions, seed.id, "title-only", agreedAt(seed));
     for (const line of arr(o.lines)) if (line && typeof line === "object") offer(deliveries, versions, (line as Record<string, unknown>).id, "title-only", agreedAt(line));
-    return empty(false);
+    return empty(false, true);
   }
   if (command === "where") {
     for (const line of arr(o.lines)) {
@@ -265,19 +452,19 @@ export function scanSpecAnswer(text: string): SpecAnswerScan {
       offer(deliveries, versions, l.id, "title-only", agreedAt(l));
       if (l.part && typeof l.part === "object") offer(deliveries, versions, (l.part as Record<string, unknown>).id, "title-only");
     }
-    return empty(false);
+    return empty(false, true);
   }
   if (command === "impact") {
     const seed = o.seed as Record<string, unknown> | undefined;
     if (seed) offer(deliveries, versions, seed.id, "title-only", agreedAt(seed));
     for (const line of arr(o.lines)) if (line && typeof line === "object") offer(deliveries, versions, (line as Record<string, unknown>).id, "title-only", agreedAt(line));
-    return empty(false);
+    return empty(false, true);
   }
   if (command === "map") {
     const area = o.area as Record<string, unknown> | undefined;
     if (area) offer(deliveries, versions, area.id, "title-only", agreedAt(area));
     for (const line of arr(o.lines)) if (line && typeof line === "object") offer(deliveries, versions, (line as Record<string, unknown>).id, "title-only", agreedAt(line));
-    return empty(false);
+    return empty(false, true);
   }
   return empty(false);
 }
@@ -394,6 +581,8 @@ interface ScannedSession {
   unresolvedEdits: UnresolvedEdit[];
   unconfirmedEdits: UnconfirmedEdit[];
   unconfirmedSpec: number[];
+  /** Every spec tool call and identifiable reading command invocation, in recorded order. */
+  specCalls: SpecCall[];
   workerRefs: { ref: string; at: number | null }[];
   /** The first user turn and the mode recorded before it; absent when not recorded. */
   firstUserAt?: string;
@@ -426,6 +615,29 @@ export function scanSession(s: SessionSummary, record: SessionRecord, root: stri
   }
 
   const firstUserIndex = branch.findIndex((h) => h.kind === "user");
+  const specCalls: SpecCall[] = [];
+  for (const [callId, call] of calls) {
+    const result = results.get(callId);
+    const at = result ? isoOf(result.h) : call.at === null ? undefined : new Date(call.at).toISOString();
+    if (call.name === SPEC_TOOL_NAME) {
+      const { outcome, scan } = toolCallOutcome(result);
+      const op = readOpOf((call.args as { op?: unknown } | null)?.op);
+      specCalls.push({
+        order: result?.order ?? call.order,
+        ...(at ? { at } : {}),
+        source: "tool",
+        ...(op ? { op } : {}),
+        outcome,
+        ...(outcome === "answer" && scan ? { delivered: [...scan.deliveries].map(([id, kind]) => ({ id, kind })) } : {}),
+      });
+    } else if (call.name === "bash") {
+      const reads = commandReads((call.args as { command?: unknown } | null)?.command);
+      if (!reads.ops.length) continue;
+      const outcome = commandOutcome(result, reads.ops.length, reads.other);
+      for (const op of reads.ops) specCalls.push({ order: result?.order ?? call.order, ...(at ? { at } : {}), source: "command", op, outcome });
+    }
+  }
+  specCalls.sort((a, b) => a.order - b.order);
   const firstUser = firstUserIndex >= 0 ? branch[firstUserIndex]! : null;
   const firstUserAt = firstUser ? isoOf(firstUser) : undefined;
   const firstUserText =
@@ -488,7 +700,7 @@ export function scanSession(s: SessionSummary, record: SessionRecord, root: stri
     if (h.tool === SPEC_TOOL_NAME) {
       if (h.isError === true) continue; // a failed read never reads as before
       const scan = scanSpecAnswer(answerText(h));
-      if (scan.incomplete) continue; // refused, paged, cut or unreadable: no evidence either way
+      if (!scan.answered) continue; // a refused, failed, paged-off, cut or unreadable call delivers nothing
       const at = isoOf(h);
       for (const [id, kind] of scan.deliveries) {
         const version = scan.versions.get(id);
@@ -503,7 +715,23 @@ export function scanSession(s: SessionSummary, record: SessionRecord, root: stri
     }
   }
 
-  return { torn: record.torn, edits, unresolvedEdits, unconfirmedEdits, unconfirmedSpec, workerRefs, firstUserAt, modeAtFirstUser, briefNames, deliveries, fullCaptures, decisions };
+  return { torn: record.torn, edits, unresolvedEdits, unconfirmedEdits, unconfirmedSpec, specCalls, workerRefs, firstUserAt, modeAtFirstUser, briefNames, deliveries, fullCaptures, decisions };
+}
+
+/** The promises one session maps at its first lifetime edit of each, and those with a relevant rule before it. */
+function sessionMappedRules(scan: ScannedSession, promises: SpecActivityQuery["promises"]): { mapped: number; before: number } {
+  let mapped = 0;
+  let before = 0;
+  for (const promise of promises) {
+    const edit = scan.edits.find((e) => promise.code.includes(e.path));
+    if (!edit) continue;
+    mapped++;
+    const deliveries = scan.deliveries.get(promise.id) ?? [];
+    const recordCutHides = scan.torn || scan.unconfirmedSpec.some((o) => o < edit.order);
+    const classification = classifyActivity({ editOrder: edit.order, deliveries, fullCaptures: scan.fullCaptures, recordCutHides });
+    if (preExistingAt(promise.mappedSince, edit.path, edit.at) === true && classification === "before") before++;
+  }
+  return { mapped, before };
 }
 
 /** An internal decision projection: the durable id and the session stay here, never on the wire. */
@@ -617,7 +845,7 @@ export function decisionsFromDetails(details: unknown, sessionKey: string): Extr
 const countClasses = (): Record<SpecActivityClass, number> => Object.fromEntries(ACTIVITY_CLASSES.map((c) => [c, 0])) as Record<SpecActivityClass, number>;
 
 const notReadAnswer = (since: string, until: string, why: string): SpecActivityAnswer => ({
-  activity: { read: "not-read", why, interval: { since, until, bounds: "[)" }, adoption: [], rows: [], mappingGaps: [], actors: [], unread: [], unknownFirstTurn: [] },
+  activity: { read: "not-read", why, interval: { since, until, bounds: "[)" }, adoption: [], rows: [], mappingGaps: [], actors: [], unread: [], unknownFirstTurn: [], use: { read: "not-read", why } },
   decisions: { read: "not-read", why },
 });
 
@@ -790,7 +1018,7 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
   if (unreadOnlyWhy) {
     const unread: SpecActivityUnread[] = order.flatMap((s) => (s.why ? [{ actor: actorByKey.get(s.key)!, why: s.why }] : []));
     return {
-      activity: { read: "not-read", why: unreadOnlyWhy, interval: { since: query.since, until: query.until, bounds: "[)" }, adoption: [], rows: [], mappingGaps: [], actors: [], unread, unknownFirstTurn: [] },
+      activity: { read: "not-read", why: unreadOnlyWhy, interval: { since: query.since, until: query.until, bounds: "[)" }, adoption: [], rows: [], mappingGaps: [], actors: [], unread, unknownFirstTurn: [], use: { read: "not-read", why: unreadOnlyWhy } },
       decisions: { read: "not-read", why: unreadOnlyWhy },
     };
   }
@@ -879,6 +1107,69 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
   const adoption: SpecAdoption[] = pendingAdoption
     .sort((a, b) => (a.firstTurnAt < b.firstTurnAt ? -1 : a.firstTurnAt > b.firstTurnAt ? 1 : actorKeyIndex.get(a.actor.key)! - actorKeyIndex.get(b.actor.key)!))
     .map((a, i) => ({ id: `ad${i + 1}`, ...a }));
+
+  // Spec use is read once here, independently of delivery: the period selects which editing sessions
+  // are members, and each row is then the session's own lifetime view (its first edit, calls, command
+  // attempts, draft edits and first answer). The parent and each worker stay apart; no command output
+  // becomes a delivery.
+  const useSessions: SpecActivityUse[] = [];
+  const useExcluded: SpecUseExcluded[] = [];
+  for (const s of order) {
+    const actor = actorByKey.get(s.key)!;
+    if (s.why) {
+      useExcluded.push({ actor, why: s.why });
+      continue;
+    }
+    const scan = s.scan!;
+    const editedInPeriod = scan.edits.some((e) => e.at >= bounds.sinceMs && e.at < bounds.untilMs);
+    const unconfirmedIn = scan.unconfirmedEdits.some((e) => e.at === null || (e.at >= bounds.sinceMs && e.at < bounds.untilMs));
+    if (!editedInPeriod) {
+      // A session with no edit at all is simply not in this denominator; one whose edit calls were
+      // all unconfirmed is disclosed outside it, never counted as zero. A confirmed edit outside
+      // the project is not an editing session here; the rule-use mapping gap still names it.
+      if (unconfirmedIn) useExcluded.push({ actor, why: "edit-unconfirmed" });
+      continue;
+    }
+    const first = scan.edits[0]!;
+    const calls = scan.specCalls;
+    const tools = calls.filter((c) => c.source === "tool");
+    const commands = calls.filter((c) => c.source === "command");
+    const firstAnswer = calls
+      .filter((c) => c.source === "tool" && c.outcome === "answer")
+      .sort((a, b) => a.order - b.order)[0];
+    const mapped = sessionMappedRules(scan, promises);
+    const firstTurn = firstTurnOf(scan.firstUserAt, bounds.sinceMs, bounds.untilMs);
+    const lookedFirst = lookedFirstOf(calls, first.order, scan.torn);
+    const lookedFirstWhy = lookedFirstWhyOf(calls, first.order, scan.torn);
+    useSessions.push({
+      actor,
+      editing: true,
+      firstEditAt: first.iso,
+      firstTurn,
+      startedNew: s.adoption,
+      resumed: firstTurn === "before",
+      ...(scan.modeAtFirstUser ? { mode: scan.modeAtFirstUser } : {}),
+      looked: firstAnswer !== undefined,
+      zeroCalls: calls.length === 0,
+      toolCalls: tools.length,
+      toolAnswered: tools.filter((c) => c.outcome === "answer").length,
+      toolFailed: tools.filter((c) => c.outcome === "failure").length,
+      toolUnknown: tools.filter((c) => c.outcome === "unknown").length,
+      commandAttempts: commands.length,
+      commandFailed: commands.filter((c) => c.outcome === "failure").length,
+      commandUnknown: commands.filter((c) => c.outcome === "unknown").length,
+      commandUnconfirmed: commands.filter((c) => c.outcome === "unconfirmed").length,
+      draftEdits: scan.edits.filter((e) => isDraftPath(e.path)).length,
+      ...(firstAnswer?.at ? { firstAnswerAt: firstAnswer.at } : {}),
+      lookedFirst,
+      ...(lookedFirstWhy ? { lookedFirstWhy } : {}),
+      answersBeforeFirstEdit: calls.filter((c) => c.source === "tool" && c.outcome === "answer" && c.order < first.order).length,
+      mappedPromises: mapped.mapped,
+      rulesBeforeEditing: mapped.before,
+    });
+  }
+  const use: SpecUseAnswer = { read: "ok", sessions: useSessions, excluded: useExcluded, totals: useTotalsOf(useSessions) };
+
   // Groups are for actors that were read: a row's actor, and a readable parent named by a relation.
   // An unread actor stays in `unread` with its own why; it never gets an all-zero group that reads as
   // "nothing happened".
@@ -939,6 +1230,7 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
     actors: order.filter((s) => groups.has(s.key)).map((s) => groups.get(s.key)!),
     unread,
     unknownFirstTurn,
+    use,
   };
   const local: SpecLocalDecisions = { read: "ok", decisions };
   return { activity, decisions: local };

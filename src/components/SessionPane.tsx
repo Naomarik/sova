@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, untrack } from "solid-js";
+import { createEffect, createMemo, createSignal, For, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch, untrack } from "solid-js";
 import type { ExplanationInfo, LightTranscript, SessionInsight, SessionSummary, TranscriptItem, WorkerInfo } from "../../shared/protocol";
 import { fetchTranscriptLight } from "../lib/api";
 import { lightAsk, mergeLight, type LightHeld } from "../lib/light-rows";
@@ -11,7 +11,6 @@ import { latestOnly } from "../lib/latest-only";
 import type { RewindControl } from "../lib/inputs";
 import { paneShares } from "../lib/pane-shares";
 import { openingTab, TABS, type TabId } from "../lib/pane-tabs";
-import { sharingTabLabel } from "../lib/session-shares";
 import { RemotePaneStatus } from "./RemoteStatus";
 import { ContextTab } from "./ContextTab";
 import { SessionDetails, SharingSection } from "./SessionDetails";
@@ -24,6 +23,8 @@ import { Chip, Icon } from "./ui";
 import { DesignGallery } from "./DesignGallery";
 import { DesignPageAssets } from "./DesignBriefImages";
 import { trackSessionPane } from "../lib/time-spent";
+
+const SessionSpec = lazy(() => import("./SessionSpec").then((m) => ({ default: m.SessionSpec })));
 
 /** The open session's insight, loaded once in App.tsx for the head, the strip and this pane. */
 export interface PaneInsight {
@@ -41,12 +42,14 @@ export type { TabId };
 
 /**
  * The session detail pane: a head, a tab strip, and one tab's panel. Session is what the session
- * is (SessionDetails); Timeline is the session's one time axis; Agents is the subagents pane it grew
- * out of; Usage is what the session has spent (SessionUsage); Time Spent is where your time and the agent's went (TimeSpent); Context is what fills its window now (ContextTab); Sharing is its share links, with a
- * viewing-now badge on the tab; Skills says which skills loaded and when, here and in each worker; Gallery shows this chat's prototypes above its /explain pages. The tab is kept per
- * session path; with none kept, it opens on Agents while a worker is working, else on Session —
- * never on Usage, which its tab and the head's token chip open, or on Time Spent. Read-only throughout, except the
- * Timeline's rewind, which goes through the chat.
+ * is (SessionDetails), with its share links as its last section; Timeline is the session's one time
+ * axis; Agents is the subagents pane it grew out of; Usage is what the session has spent
+ * (SessionUsage); Time Spent is where your time and the agent's went (TimeSpent); Context is what
+ * fills its window now (ContextTab); Spec is how this session used the spec (SessionSpec); Gallery
+ * shows this chat's prototypes above its /explain pages. The tab is kept per session path; with
+ * none kept, it opens on Agents while a worker is working, else on Session — never on Usage, which
+ * its tab and the head's token chip open, nor on Time Spent, Context or Spec. Read-only throughout,
+ * except the Timeline's rewind, which goes through the chat.
  */
 export function SessionPane(props: {
   path: string;
@@ -198,16 +201,10 @@ export function SessionPane(props: {
               aria-controls={tab() === t.id ? "session-tabpanel" : undefined}
               tabindex={tab() === t.id ? 0 : -1}
               ref={(el) => (tabEls[i()] = el)}
-              aria-label={t.id === "sharing" ? sharingTabLabel(sharing.viewing()) : undefined}
               onClick={() => setActiveTab(props.path, t.id)}
               onKeyDown={(e) => onTabKey(e, i())}
             >
               {t.label}
-              <Show when={t.id === "sharing" && sharing.viewing() > 0}>
-                <span class="chip chip-count session-tab-badge" aria-hidden="true">
-                  {sharing.viewing()}
-                </span>
-              </Show>
             </button>
           )}
         </For>
@@ -224,6 +221,7 @@ export function SessionPane(props: {
               onArchiveChanged={props.onArchiveChanged}
               onGroupsChanged={props.onGroupsChanged}
               onClose={props.onClose}
+              sharing={sharing}
             />
           </Match>
           <Match when={tab() === "timeline"}>
@@ -268,12 +266,10 @@ export function SessionPane(props: {
           <Match when={tab() === "context"}>
             <ContextTab path={props.path} workers={workers()} teams={props.insight.data?.teams} changed={props.insight.changed} skills={props.insight.data?.skills} workerSkills={props.insight.data?.workerSkills} />
           </Match>
-          <Match when={tab() === "sharing"}>
-            <div class="session-panel-scroll" tabindex="0">
-              <Show when={props.summary}>
-                {(s) => <SharingSection session={s()} shares={sharing.shares()} error={sharing.error()} now={props.now} onChanged={sharing.reload} />}
-              </Show>
-            </div>
+          <Match when={tab() === "spec"}>
+            <Suspense fallback={null}>
+              <SessionSpec path={props.path} now={props.now} />
+            </Suspense>
           </Match>
           <Match when={tab() === "gallery"}>
             <GalleryTab path={props.path} insight={props.insight} now={props.now} />
@@ -300,6 +296,8 @@ function SessionTab(props: {
   onGroupsChanged(): void;
   /** Closes the pane: a memory line's jump from the drawer band would otherwise land behind it. */
   onClose?: () => void;
+  /** The pane's one shares read, drawn as this tab's last section. */
+  sharing: ReturnType<typeof paneShares>;
 }) {
   /** The poller keeps the last insight through a failure, so only a first-load failure shows;
       it retries on its own, so the banner offers no Retry. */
@@ -320,6 +318,18 @@ function SessionTab(props: {
         gitChanged={props.insight.changed}
       />
       <MemoryOutlineSection path={props.path} now={props.now} onClose={props.onClose} model={props.summary?.chat?.model ?? props.summary?.model ?? null} />
+      <Show when={props.summary}>
+        {(s) => (
+          <SharingSection
+            session={s()}
+            shares={props.sharing.shares()}
+            error={props.sharing.error()}
+            viewing={props.sharing.viewing()}
+            now={props.now}
+            onChanged={props.sharing.reload}
+          />
+        )}
+      </Show>
     </div>
   );
 }

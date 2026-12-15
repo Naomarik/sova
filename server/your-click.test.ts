@@ -416,7 +416,7 @@ describe("the relay header proves nothing on the main listener", () => {
 });
 
 describe("making or widening a public link", () => {
-  const SHARE = "Only the user shares a session by public link. Ask them to do it from the Sharing tab in that chat's Session detail. Nothing was shared.";
+  const SHARE = "Only the user shares a session by public link. Ask them to do it from the Sharing section in that chat's Session detail. Nothing was shared.";
   const PREVIEW = "Only the user makes or extends a preview link. Ask them to do it on the project page's Previews card. Nothing was changed.";
   const SHARE_PEER = "This computer couldn't confirm your click with the one the chat is on. Try again, or share it on that computer's page. Nothing was shared.";
   // A share's PATCH is one door whatever it changes: Follow live, a later end, a wider start or a title alone.

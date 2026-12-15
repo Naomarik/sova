@@ -2,7 +2,7 @@
 // sys/proc_info.h's and sysctl(KERN_PROCARGS2)'s layouts. The real calls are in agent-cpu-mac.integration.test.ts.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { BSDINFO_SIZE, parseBsdInfo, parseProcArgsEnv, PROC_FLAG_TRACED, SSTOP, SZOMB } from "./agent-cpu-mac/libproc";
+import { BSDINFO_SIZE, parseBsdInfo, parseProcArgs, parseProcArgsEnv, PROC_FLAG_TRACED, SSTOP, SZOMB } from "./agent-cpu-mac/libproc";
 
 function bsdinfo(o: { flags?: number; status?: number; pid: number; ppid: number; uid: number; pgid: number; sec: number; usec: number }): Uint8Array {
   const b = new Uint8Array(BSDINFO_SIZE);
@@ -54,4 +54,18 @@ test("KERN_PROCARGS2: only the asked variables, from the environment, never from
     for (const [k, v] of Object.entries(got)) assert.equal(v, k === "PI_SESSION_ID" ? "s-1" : "c=1", `cut at ${cut}`);
   }
   assert.deepEqual(parseProcArgsEnv(buf, 0, keys), {});
+});
+
+test("KERN_PROCARGS2: the arguments and the whole environment, each string read whole, nothing after the environment", () => {
+  const argv = ["/opt/bun/bin/bun", "server/chat-runtime/main.ts"];
+  const env = ["SOVA_CHAT_ID=c1", "SOVA_CHAT_UNIT=sova-chat-h1-c1"];
+  const { buf, len } = procargs(argv, env);
+  assert.deepEqual(parseProcArgs(buf, len), { argv, env });
+  // Cut short anywhere: a prefix of what is there, never a part of a string, never a throw.
+  for (let cut = 0; cut < len; cut++) {
+    const got = parseProcArgs(buf, cut);
+    assert.deepEqual(got.argv, argv.slice(0, got.argv.length), `cut at ${cut}`);
+    assert.deepEqual(got.env, env.slice(0, got.env.length), `cut at ${cut}`);
+    if (got.env.length) assert.equal(got.argv.length, argv.length, `cut at ${cut}`);
+  }
 });

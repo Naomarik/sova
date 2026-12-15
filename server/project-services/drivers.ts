@@ -12,6 +12,7 @@ import { processFacts } from "../../pi-config/extensions/process-facts/process-f
 import { hostProcTable, procfsTable, unitMembers, type ProcTable } from "./proctable";
 import { logsDir, procsDir } from "./store";
 import { noteRead } from "../idle-readout";
+import { RepeatLog } from "../repeat-log";
 
 /**
  * Who runs a service's processes (§app.project-services/supervisor). Exactly one driver owns each
@@ -683,6 +684,8 @@ export interface DetachedOptions {
       each starts at utility QoS (server/agent-cpu-mac/qos.ts) in place of its niceness, and the throttler holds its
       recorded units and waited-for runs (server/agent-cpu-mac/throttler.ts). */
   cpuLimit?: "agent";
+  /** Where its log lines go (default the server's log): a process look that failed, at most once a minute per reason. */
+  log?: (line: string) => void;
 }
 
 /**
@@ -721,11 +724,14 @@ export class DetachedDriver implements Driver {
   /** Ends told since the restart watch's current pass began: a pass that saw nothing left to watch stands down only
       when none came while it ran. */
   private ended = 0;
+  /** A failed process look, said once a minute per reason (it can come with every status read under load). */
+  private readonly lookFailed: RepeatLog;
   constructor(
     private readonly stopGraceMs = 15_000,
     private readonly opts: DetachedOptions = {},
   ) {
     this.table = opts.table ?? hostProcTable();
+    this.lookFailed = new RepeatLog({ write: opts.log ?? ((line) => console.log(line)) });
     this.restartMs = opts.restartMs ?? RESTART_SEC * 1000;
     this.stableMs = opts.stableMs ?? STABLE_RUN_SEC * 1000;
     this.now = opts.now ?? Date.now;
@@ -803,7 +809,12 @@ export class DetachedDriver implements Driver {
       the server, scoped to `pids` when given; /proc is read as it is. A look that could not be read is never taken
       as every process gone: the decision reads the table itself instead. */
   private async view(pids?: number[]): Promise<ProcTable> {
-    return this.table.look ? this.table.look(pids).catch(() => this.table) : this.table;
+    return this.table.look
+      ? this.table.look(pids).catch((err) => {
+          this.lookFailed.say(`[detached] the process list could not be read (${err instanceof Error ? err.message : String(err)}); reading it directly instead`);
+          return this.table;
+        })
+      : this.table;
   }
   /** The recorded process is alive, is the one recorded (not a reuse of its pid), and still leads its unit. */
   private live(r: ProcRecord | null, t: ProcTable = this.table): boolean {
@@ -1060,8 +1071,10 @@ export class DetachedDriver implements Driver {
   async status(unit: string): Promise<UnitStatus> {
     const r = this.rec(unit);
     if (!r) return { state: "missing", pid: null };
-    // A restart's run under way, until it has stayed up long enough to start a fresh count.
-    if (await this.liveNow(r)) return { state: "active", pid: r.pid, ...(r.failed && (r.t === undefined || this.now() - r.t < this.stableMs) ? { failuresInRow: r.failed } : {}) };
+    // A restart's run under way, until it has stayed up long enough to start a fresh count. Without a restart watch
+    // (chats), a run this process started whose exit it hasn't heard is up whatever one reading of the process list
+    // says (a look that failed); with one, the watch judges the run from the list, and its status agrees with it.
+    if ((await this.liveNow(r)) || (!this.opts.restart && this.own.get(unit) === r.pid)) return { state: "active", pid: r.pid, ...(r.failed && (r.t === undefined || this.now() - r.t < this.stableMs) ? { failuresInRow: r.failed } : {}) };
     const exit = this.exits.get(unit);
     if (r.gaveUp) {
       // A record from before the give-up's facts were kept: 5 in a row, as the watch then gave up only on that.

@@ -62,6 +62,8 @@ export interface ProcReader {
   cpuNs(pid: number): number | null;
   /** The named variables of its environment; null when unreadable. */
   env(pid: number, keys: readonly string[]): Record<string, string> | null;
+  /** Its arguments and whole environment (`KEY=value`); null when unreadable. Not every stand-in reads them. */
+  args?(pid: number): { argv: string[]; env: string[] } | null;
   kill(pid: number, sig: "SIGSTOP" | "SIGCONT"): void;
 }
 

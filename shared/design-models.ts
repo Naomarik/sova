@@ -98,6 +98,7 @@ export const DESIGN_MODEL_RANK: Readonly<Record<string, readonly string[]>> = {
     "mistral-large-4",
     "nemotron-3-ultra",
     "gpt-oss:120b",
+    "deepseek-v4.1-flash:1214",
     "deepseek-v4.1-flash:1017",
     "deepseek-v4.1-flash",
     "minimax-m3.1-flash",

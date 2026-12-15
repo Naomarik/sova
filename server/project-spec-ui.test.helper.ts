@@ -165,6 +165,40 @@ export function specView(since: string, until: string, x: Partial<SpecView> = {}
   } as SpecView;
 }
 
+/** Crosses two page boundaries for promises and activity, and one for sessions and unlinked decisions. */
+export function largeSpecView(since: string, until: string): SpecView {
+  const base = specView(since, until);
+  const promises = [...PROMISES, ...Array.from({ length: 50 }, (_, i): SpecPromise => ({
+    ...EMPTY, id: `cart/extra-${i + 4}`, title: i === 49 ? "An order keeps its ledger marker" : `Cart promise ${i + 4}`,
+  }))];
+  const unlinked = Array.from({ length: 27 }, (_, i) => ({
+    id: `large-decision-${i + 1}`, promise: null, unlinked: "no-target" as const,
+    statement: `Loose decision ${i + 1}.`, basis: "stated" as const, by: "user", recordedBy: "assistant", at: at(2), inPeriod: true as const,
+  }));
+  const entries = [{ actor: chat, promises }, ...Array.from({ length: 26 }, (_, i) => ({
+    actor: { key: `extra-${i + 1}`, kind: "parent" as const, label: "Chat" }, promises: [TOTAL],
+  }))];
+  const rows: SpecActivityRow[] = [];
+  const actors = entries.map((entry) => {
+    const own = entry.promises.map((p, i) => edit(`large-edit-${rows.length + i + 1}`, entry.actor, p, "before", {
+      passage: { id: p.id, version: null, delivery: "whole", at: at(4) },
+    }));
+    rows.push(...own);
+    return { actor: entry.actor, rows: own.map((r) => r.id), counts: { before: own.length, after: 0, partial: 0, "title-only": 0, "none-full-capture": 0, "incomplete-record": 0, unknown: 0 } };
+  });
+  const activity: SpecActivity = { ...activityOf(since, until), rows, actors, adoption: [] };
+  return {
+    ...base, promises, activity,
+    metrics: activityMetrics(activity),
+    snapshot: base.snapshot.map((c) => c.rows === null ? c : {
+      ...c, denominator: promises.length, rows: c.id === "promises" ? promises.map((p) => p.id) : c.rows,
+    }),
+    events: base.events.map((c) => c.id === "edits" ? { ...c, rows: rows.map((r) => r.id), denominator: rows.length }
+      : c.id === "unlinked" ? { ...c, rows: unlinked.map((d) => d.id), denominator: unlinked.length + base.decisions.length } : c),
+    unlinked: { read: "ok", decisions: unlinked, hasOutsidePeriod: false },
+  };
+}
+
 /** Rule updates as their own route answers them: one landing that updated the wording, one that left it. */
 export const UPDATES: SpecMetric = {
   ...ruleUpdates,

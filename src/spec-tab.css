@@ -13,6 +13,33 @@
 .spec-head-text:focus-visible, .spec-focus:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); border-radius: var(--r-xs); }
 .spec-period { flex: 0 1 12rem; min-width: 10rem; }
 
+/* The same 44px row opens and closes a section; only the body is mounted on demand. */
+.spec-folds { display: contents; }
+.card.orgs-section.spec-fold { gap: 0; padding: 0; }
+.spec-fold-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-3);
+  border: 0;
+  border-radius: var(--r-lg);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.spec-fold-toggle[aria-expanded="true"] { border-end-start-radius: 0; border-end-end-radius: 0; }
+.spec-fold-toggle:hover { background: var(--color-sunken); }
+.spec-fold-toggle:focus-visible, .spec-fold > h3:focus-visible { outline: var(--focus-ring); outline-offset: calc(-1 * var(--focus-offset)); border-radius: var(--r-lg); }
+.spec-fold-toggle > span { overflow-wrap: anywhere; }
+.spec-fold-toggle > .icon { flex: none; margin-inline-start: auto; color: var(--color-ink-muted); }
+.spec-fold-summary { color: var(--color-ink-muted); font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-regular); }
+.spec-fold-body:not([hidden]) { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3) var(--space-4) var(--space-4); border-top: var(--stroke-thin) solid var(--color-border); min-width: 0; }
+.spec-fold [tabindex="-1"], .spec-fold a { scroll-margin-block: var(--space-3); }
+
 /* ---- Counts: a tile per count. One that was read is a button that opens its rows; one that wasn't says so. ---- */
 .spec-counts { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); gap: var(--space-3); }
 .spec-counts > li { display: flex; min-width: 0; }
@@ -46,8 +73,7 @@ button.spec-count[aria-pressed="true"] { border-color: var(--color-accent); back
 .spec-count-open { font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); color: var(--color-ink); }
 
 /* ---- Rows ---- */
-.spec-find { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-2) var(--space-3); }
-.spec-find .field { flex: 1 1 14rem; max-width: 28rem; }
+.spec-find { max-width: 28rem; }
 .spec-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 
 /* The `.md` table look, with cells that wrap: the page never scrolls sideways. */

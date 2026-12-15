@@ -1,4 +1,4 @@
-import { For, type JSX, Show } from "solid-js";
+import { createSignal, For, type JSX, Show } from "solid-js";
 import type { SpecActivityActor, SpecActivityRow } from "../../shared/spec-activity";
 import { specPromiseHref } from "../lib/projects-route";
 import {
@@ -21,7 +21,69 @@ import {
   utcDay,
   utcStamp,
 } from "../lib/spec-tab";
-import { Chip } from "./ui";
+import { Chip, Icon } from "./ui";
+
+/** A named section with a persistent disclosure row, but no mounted lists while closed. */
+export function SpecFold(props: { id: string; title: string; summary: string; expanded: boolean; onToggle(): void; children: JSX.Element }) {
+  return (
+    <section class="card orgs-section spec-fold" aria-labelledby={props.id}>
+      <h3 class="orgs-h2" id={props.id} tabindex="-1">
+        <button
+          class="spec-fold-toggle"
+          type="button"
+          aria-labelledby={`${props.id}-title`}
+          aria-describedby={props.expanded ? undefined : `${props.id}-summary`}
+          aria-expanded={props.expanded}
+          aria-controls={`${props.id}-panel`}
+          onClick={() => props.onToggle()}
+        >
+          <span id={`${props.id}-title`}>{props.title}</span>
+          <Show when={!props.expanded}>
+            <span class="spec-fold-summary" id={`${props.id}-summary`}>{props.summary}</span>
+          </Show>
+          <Icon name={props.expanded ? "chevron-down" : "chevron-right"} small />
+        </button>
+      </h3>
+      <div id={`${props.id}-panel`} class="spec-fold-body" hidden={!props.expanded}>
+        <Show when={props.expanded}>{props.children}</Show>
+      </div>
+    </section>
+  );
+}
+
+export const SPEC_PAGE_SIZE = 25;
+
+/** The cap lives with the tab, not inside a fold or a list that can unmount. */
+export function createSpecPageLimit() {
+  const [limit, setLimit] = createSignal(SPEC_PAGE_SIZE);
+  return { limit, more: () => setLimit((n) => n + SPEC_PAGE_SIZE), reset: () => setLimit(SPEC_PAGE_SIZE) };
+}
+
+export function SpecPager(props: { shown: number; total: number; onMore(): void; label?: string; matching?: number }) {
+  let status!: HTMLParagraphElement;
+  const more: JSX.EventHandler<HTMLButtonElement, MouseEvent> = (e) => {
+    const button = e.currentTarget;
+    const hadFocus = document.activeElement === button;
+    props.onMore();
+    // On the last page the pressed button disappears. Move focus to the updated count instead of the document.
+    if (hadFocus) queueMicrotask(() => {
+      if (!button.isConnected && status.isConnected && document.activeElement === document.body) status.focus();
+    });
+  };
+  return (
+    <div class="spec-more">
+      <p class="spec-note spec-focus" role="status" tabindex="-1" ref={status}>
+        {props.shown.toLocaleString("en-US")} of {props.total.toLocaleString("en-US")} shown
+        <Show when={props.matching !== undefined}>{", "}{props.matching?.toLocaleString("en-US")} matching</Show>
+      </p>
+      <Show when={props.shown < (props.matching ?? props.total)}>
+        <button type="button" class="button" onClick={more} title={props.label}>
+          Show {SPEC_PAGE_SIZE} More
+        </button>
+      </Show>
+    </div>
+  );
+}
 
 /** A state as the app's chip: its dot and its word. */
 export const MarkChip = (props: { mark: Mark }) => <Chip tone={props.mark.tone}>{props.mark.word}</Chip>;
@@ -55,7 +117,7 @@ export function DecisionItem(props: {
   const d = () => props.d;
   const earlier = () => (d().supersedes ? props.lookup(d().supersedes!) : undefined);
   return (
-    <li class="spec-item">
+    <li class="spec-item" data-spec-row={props.where ? d().id : undefined}>
       <p class="spec-statement" classList={{ "spec-statement-gap": !hasStatement(d()) }}>
         {statementLine(d())}
       </p>
@@ -157,7 +219,7 @@ export function ResultsTable(props: { rows: readonly SpecResultRow[]; revisionRe
         <tbody>
           <For each={props.rows}>
             {(row) => (
-              <tr>
+              <tr data-spec-row={props.withTest ? row.result.id : undefined}>
                 <Show when={props.withTest}>
                   <th scope="row">
                     <span class="spec-mono">{row.test.name}</span>

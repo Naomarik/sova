@@ -13,7 +13,7 @@ import type { SpecAdoption, SpecMetric, SpecMetricBucket, SpecView } from "../..
 const { importSsr } = await import("./align-card-ssr.mjs");
 const solid = await import("solid-js");
 const { renderToString } = await import("solid-js/web");
-const { ProjectSpecMetrics } = await importSsr(new URL("../components/ProjectSpecMetrics.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
+const { ProjectSpecMetrics, createSpecMetricsState } = await importSsr(new URL("../components/ProjectSpecMetrics.tsx", import.meta.url), (s: string) => import.meta.resolve(s));
 const { indexView, completeMetric } = await import("./spec-tab");
 // The server's own builder of the measures: what the route answers with, from the activity its provider read.
 const { activityMetrics } = await import("../../server/projects/spec-metrics");
@@ -79,7 +79,7 @@ type Updates = { metric?: SpecMetric; error?: string; unserved?: boolean; view?:
 /** The section's markup, hydration markers left out, with `updates` as its own read stands and `opened` rows on show. */
 function draw(u: Updates, opened: Record<string, string> = {}): string {
   const html: string = renderToString(() =>
-    solid.createComponent(ProjectSpecMetrics, { projectId: "p", view: u.view ?? view, index: indexView(u.view ?? view), updates: { metric: () => u.metric, error: () => u.error ?? null, unserved: () => !!u.unserved, retry: () => {} }, opened }),
+    solid.createComponent(ProjectSpecMetrics, { projectId: "p", view: u.view ?? view, index: indexView(u.view ?? view), updates: { metric: () => u.metric, error: () => u.error ?? null, unserved: () => !!u.unserved, retry: () => {} }, state: createSpecMetricsState(), expanded: true, onToggle: () => {}, opened }),
   );
   return html.replace(/<!--[\s\S]*?-->/g, "").replace(/ data-hk="[^"]*"/g, "");
 }

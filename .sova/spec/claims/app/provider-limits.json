@@ -28,7 +28,12 @@
       "pi-config/extensions/subagents/index.ts",
       "pi-config/extensions/subagents/index.test.ts",
       "server/decide-llm.ts",
-      "server/decide-llm.test.ts"
+      "server/decide-llm.test.ts",
+      "server/design/batch.ts",
+      "server/design/provider-gate.integration.test.ts",
+      "server/design/provider-gate-cold.integration.test.ts",
+      "server/design/provider-gate-late.integration.test.ts",
+      "server/design/provider-gate.test.helper.ts"
     ],
     "requires": [
       "§app.provider-limits/file"
@@ -138,7 +143,14 @@
       "src/components/ChatView.tsx",
       "src/components/Sidebar.tsx",
       "src/components/SubagentPane.tsx",
-      "src/lib/session-row.test.ts"
+      "src/lib/session-row.test.ts",
+      "src/components/DesignCard.tsx",
+      "src/components/DesignOpen.tsx",
+      "src/lib/design-ui.ts",
+      "src/lib/design-ui.test.ts",
+      "src/lib/design-waits.ts",
+      "src/lib/design-waits.browser.test.ts",
+      "src/lib/cost-history.ts"
     ],
     "requires": [
       "§app.provider-limits/queue",
@@ -146,8 +158,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-09T19:36Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
+      "at": "2026-12-15T09:48Z",
+      "source": "pi-session:75708f32-1feb-40e6-bb67-aae606d2cc62#af5bbd1d"
     }
   },
   "§app/provider-limits": {

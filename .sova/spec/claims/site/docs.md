@@ -157,7 +157,8 @@ instead), never for workers; a run, from Lookbook · Setup (what to design, show
 changed in its editor with Save; models under one closed Models row, by provider with the Creative
 Director dropdown, only providers that can run now, Hide and Show for providers you keep off, and
 each designer's effort, Low unless changed and counted in the estimate; styles in their 5 families
-and the 12 layouts, Pair Up or Every Mix, the batch size and its limits; asking the main chat to
+and the 12 layouts, Pair Up or Every Mix, the batch size, asking first above 12 designs and with no maximum
+(§chat.design-mode/launch-limits); asking the main chat to
 change the open card, the latest change winning the whole card, and which pictures it may add from
 where, §chat.design-mode/setup-card, §chat.design-mode/model-picker, §chat.design-mode/own-images)
 through Start Creative Director and Lookbook · Brief to Start; how a link is used; how skills reach a run (only the skills you name, by
@@ -178,7 +179,12 @@ Creative Director's note on how to use it, and only a rebuild with a screen to r
 guard sending the last ones in words only and the brief's line saying how many go each way;
 pictures added after Start going only to the designs named; every designer gets the words, and a
 screenshot is never put in the page, §chat.design-mode/own-images,
-§chat.design-mode/brief-start); and working with designs: statuses and cost, a page
+§chat.design-mode/brief-start); and working with designs: statuses and cost, every design
+starting at Start and only a provider's At once limit making one wait, its tile naming the provider
+and its use (§chat.design-mode/design-sessions), a provider with no number having no
+queue, so a rate limit may fail some designs, and a design that has waited more than 2 minutes ranking
+equal to your own chats on that provider, so a large Lookbook can hold up messages you send there
+(§app.provider-limits/queue), a page
 being written (in one go or in steps, as the designer chooses, adding to it, changing an earlier
 part or reading it back, the tile following what it has written and redrawing in place when an
 earlier part changes, keeping the old picture until the new one is painted, and Sova checking the

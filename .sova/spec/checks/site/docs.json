@@ -18,5 +18,20 @@
       }
     ],
     "note": "chats-folder.md read against code: compressed and indexed at Archive, no switch, read without unpacking, changes refused, Unarchive checks then unpacks; clash with master rewritten as one text; at c205d1a8c (master merged): typecheck clean, pnpm test --changed 18,274 pass, align-worker-card integration pass, leak scan clean"
+  },
+  "§site.docs/design": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T16:49:42.072Z",
+    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
+    "recordSha": "3c3853d0ead3eabae0b78d19d2a76a796d3e282283357fe1181284f7e4af42e4",
+    "wordsSha256": "de06362f5b10dc7ccd78364f7571d81973be8b523862e120c7710b70478c093c",
+    "files": [
+      {
+        "path": "site/src/content/docs/modes/vis/lookbook.md",
+        "state": "present",
+        "sha256": "92d35ca97817c4779d78853d7114293479a44d290270e8cd15374436beb3c480"
+      }
+    ],
+    "note": "Read site/src/content/docs/modes/vis/lookbook.md at commit 7b00af161 against the changed sentences: the question above 12 with no maximum, every design starting at once, a wait naming the provider and its use, a provider with no number having no queue, and the ranking after more than 2 minutes are all on the page."
   }
 }

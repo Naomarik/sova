@@ -1,4 +1,609 @@
 {
+  "§chat.design-mode/brief-start": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T16:49:42.072Z",
+    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
+    "recordSha": "4c49728b07a75889721e626b272ad90b824df4ca5dd91b5a2702839f4841562f",
+    "wordsSha256": "3189f7652327108753aac760207a8e52fba084bfb490b9d5cdac5117c55a8bc4",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/design/session/brief.md",
+        "state": "present",
+        "sha256": "c4298808cefa74a27fe1ad7656aa36e5108f91b251175739c352d274d66526a8"
+      },
+      {
+        "path": "pi-config/extensions/mode/design/session/task-pictures.md",
+        "state": "present",
+        "sha256": "9bf3d83a82c4e5bb40da68548a254c6eb7dddc301f2ca9ef590a4a07cfbc804c"
+      },
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "9d2d217f7d2e5392ff037206190ebd3b81752642b36104cc57ff66dba436bdff"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/brief-start.test.ts",
+        "state": "present",
+        "sha256": "eeb3d5fbb3e93e3285a174d0e9b359f1104b62c36cbfd5281a9584268e689a09"
+      },
+      {
+        "path": "server/design/brief.test.ts",
+        "state": "present",
+        "sha256": "8c25f790d986413b7c5b114a8944dc720a6b5cac3dbc1cbd201c6b52cadd7593"
+      },
+      {
+        "path": "server/design/brief.ts",
+        "state": "present",
+        "sha256": "c43e13d4d9a22b5a65f6f6f7b11042e2a362ccb9c03533d58cf331bb37228223"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "832a4cb5f673ff3c7d3427a86174cc77b857620874d27f6473eeced3bf706678"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "bf71aa29f6cc5a1fd3d67bb7bfb11c8459e602862310ca09d706cd2ede215bfe"
+      },
+      {
+        "path": "server/design/describe.ts",
+        "state": "present",
+        "sha256": "d27324844def19af567219ea064ad8338a156122ba52f8ba99418e4b21d3254d"
+      },
+      {
+        "path": "server/design/pictures.ts",
+        "state": "present",
+        "sha256": "a873de42eda747ccb2a634f0066039b7d59bb706f04cd5809cf630f810ce2f24"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "5ba8ee5b28a81a0efad2fb0f33accc2c28bfe1302aa76ca166ae0ae2d944ecf4"
+      },
+      {
+        "path": "server/design/setup-change.test.ts",
+        "state": "present",
+        "sha256": "bc396afa530aafe67588fc694e9f01dd4522d28b040c41eaa69210ec4a8f1da0"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "3d4e49779cd59eeebe14d97c7480756cb010c3d5f1d6d6255c4e11bdd603ca23"
+      },
+      {
+        "path": "server/design/store.ts",
+        "state": "present",
+        "sha256": "2cd79e329fa5550a07e67f022dfa789e0fd532a139798ee55016506c6bf0b730"
+      },
+      {
+        "path": "shared/design-assets.ts",
+        "state": "present",
+        "sha256": "d0c4ad735f6e689188503a9bbeb8566e921d5dd4a3da7bbf449c08b9fe1999ee"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "86c7ea655b8c0f1d9e37fc90c978fbb6b95a8bdd4301f9cde24cf07d3c4a7536"
+      },
+      {
+        "path": "src/components/DesignBrief.tsx",
+        "state": "present",
+        "sha256": "eff05c495ee14e71f80df422eb5e3698a402e505ce92777778cd9748037bb95d"
+      },
+      {
+        "path": "src/lib/design-api.ts",
+        "state": "present",
+        "sha256": "d7283a8152eeb0b551cc9a0a14ea3cf41f24b30d063f6c59f4bf39c54057575d"
+      },
+      {
+        "path": "src/lib/design-brief.ts",
+        "state": "present",
+        "sha256": "b6a4a57b356c163632a3d43b7a13d9f3871f1655bd75eed97b296403d79d1448"
+      },
+      {
+        "path": "src/lib/design-spend-ask.browser.test.ts",
+        "state": "present",
+        "sha256": "3d401ad81800fea30f2c8f04061bfe03ad102b36a1c4abd13d5c7d76ed6f28e5"
+      },
+      {
+        "path": "src/lib/design-spend-ask.ts",
+        "state": "present",
+        "sha256": "6e4a2bafb84dedf65c32825eb89d353e19ce25e020b0f7ca5f2ca8decc76c1b3"
+      }
+    ],
+    "note": "The sentences on a run's size and on the spending question changed, nothing else. Read against routes.ts, coordinator.ts startBrief and batch.ts assertLaunchAllowed: no size is refused, and the question is for the number it names. Checker, live on commit 7b00af161, before the follow-up fix: Start on a brief of 27 designs asked one question, and every design started. Follow-up fix, read in the working tree on top of 7b00af161 (a confirmation counts only for the number of designs it named). The main chat ran typecheck, build, pnpm test and test:int --changed on it. It is covered by tests and reading only, not clicked through in a browser. Tests cover it: brief-start.test.ts presses the real Start route, and design-spend-ask.browser.test.ts drives the card's question."
+  },
+  "§chat.design-mode/card": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T16:49:42.072Z",
+    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
+    "recordSha": "d41c76f55fac31747b8109a80cf1ab5e442010a361abd43b230ad06b2acbfca1",
+    "wordsSha256": "1754d49e20fe4795fa9efc6a1c4bde7b92965c09ca098b01a9c894fb1e7938e8",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "63e66e1482f0dcd35add6957855877504b7982693b33934ee58ebcff9f5e9774"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/live.ts",
+        "state": "present",
+        "sha256": "f367b1991f52bb8f9b5011c745a732c1dfd700d3a3e0ec7da3130069d2d6a823"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "5ba8ee5b28a81a0efad2fb0f33accc2c28bfe1302aa76ca166ae0ae2d944ecf4"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "3d4e49779cd59eeebe14d97c7480756cb010c3d5f1d6d6255c4e11bdd603ca23"
+      },
+      {
+        "path": "server/design/setup.ts",
+        "state": "present",
+        "sha256": "b8a984872484c6384fdd880a2b649b96c1e5c60df9c98bfdfdd05b042c652ab8"
+      },
+      {
+        "path": "server/design/tools.ts",
+        "state": "present",
+        "sha256": "0c6821ae67cc456f9b1869eca0f9c3d4c5c38d14021680f9ad9eef01bbf473d2"
+      },
+      {
+        "path": "server/transcript.ts",
+        "state": "present",
+        "sha256": "2de7c93ff0ce34162776d1bc758c2dc0cd94a8b29727342189900b1c66af0dc1"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "86c7ea655b8c0f1d9e37fc90c978fbb6b95a8bdd4301f9cde24cf07d3c4a7536"
+      },
+      {
+        "path": "src/components/BuiltinKinds.tsx",
+        "state": "present",
+        "sha256": "a096b5e3c445015e901c70ea300cecf6af79bb607f3ec065f05218617ee4e240"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "b4dc0d78cbe608fed154b8eee2bcee75a0f775fef406ec6edb1aa5a23fd466b6"
+      },
+      {
+        "path": "src/components/DesignCard.css",
+        "state": "present",
+        "sha256": "91be342764517c51d19ccd7d79cb1eb244113cbf21b8b57c920d1d41c1839897"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "85fa33584e534854cf4df1dce21a748a4ce886b4ac72db4c4b8cafbbeab15973"
+      },
+      {
+        "path": "src/components/DesignCardFoot.tsx",
+        "state": "present",
+        "sha256": "441c585bf47b39acd89fd8d4d76586bd748891078ed0c860bcf38fcf7d819ac2"
+      },
+      {
+        "path": "src/components/DesignCoordinator.tsx",
+        "state": "present",
+        "sha256": "8d26c37b8793490e79896df604299b906182d2e8ee7131467c3b29f326660574"
+      },
+      {
+        "path": "src/components/DesignGallery.tsx",
+        "state": "present",
+        "sha256": "941a925678f9294552d882121f2a0a2f39605b44e16a17c0e9338abf9f2b2d68"
+      },
+      {
+        "path": "src/components/LiveKinds.tsx",
+        "state": "present",
+        "sha256": "344e4fd0709342d96b23b37d639a49f8469de3b0e9a632fc61b10d5757a666d9"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "f3b2d4460a80e74537bc7a976e2dbc7f8f35ab2c7ec2564c62ce8816e44b337a"
+      },
+      {
+        "path": "src/lib/design-api.ts",
+        "state": "present",
+        "sha256": "d7283a8152eeb0b551cc9a0a14ea3cf41f24b30d063f6c59f4bf39c54057575d"
+      },
+      {
+        "path": "src/lib/design-rows.ts",
+        "state": "present",
+        "sha256": "769954728d23d1a9dd95b674362398757ca69a22e5791828de361ab73ff5eb13"
+      },
+      {
+        "path": "src/lib/design-setup-view.browser.test.ts",
+        "state": "present",
+        "sha256": "c18adcf00fa2d2d23106ea2b1f1c832ed2ba0ba7e5f89aeaab6299b5b2bfb8f0"
+      },
+      {
+        "path": "src/lib/design-setup-view.ts",
+        "state": "present",
+        "sha256": "8b4fe540d0535e9ea64b8c55c4a230d4173dacf37a0718072105e259d4cf22b7"
+      },
+      {
+        "path": "src/lib/design-store-estimates.browser.test.ts",
+        "state": "present",
+        "sha256": "9d4aa171d30f56b6d5b25a6d2d71b93aab9f892346dbff55a1661c387b502588"
+      },
+      {
+        "path": "src/lib/design-store.ts",
+        "state": "present",
+        "sha256": "0f05614acc80816a2e6e3aa7a7ce4c187d1c42dc7a209c82b9aa9fef716c256f"
+      },
+      {
+        "path": "src/lib/design-ui.test.ts",
+        "state": "present",
+        "sha256": "d39eba5d2bcfd9c3ebd568a382f94e2b6a16b38adb37ee726284866a6c63b326"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "2e27db3074e56bfa52ac719bbefdec4c58c1ae24ed8b64c63bbc5a2c9cd0b95f"
+      },
+      {
+        "path": "src/lib/design-waits.browser.test.ts",
+        "state": "present",
+        "sha256": "545cf8ffedcfd466f2d4aa026976178f65aef662024a407f6e819ab15c131acd"
+      },
+      {
+        "path": "src/lib/design-waits.ts",
+        "state": "present",
+        "sha256": "a6cf26f70c942fe320d24958677c68724729e67c867e201c3964172e1ffb8100"
+      },
+      {
+        "path": "src/lib/pinned-bar.ts",
+        "state": "present",
+        "sha256": "3e49a4736e49083a83ede874affac64fcbdbd23187fac460b9605bf642d94ef7"
+      },
+      {
+        "path": "src/lib/transcript-kinds-rule.test.ts",
+        "state": "present",
+        "sha256": "ced755ba4caf43d2a990e0fe9c32939a66373fe2ddad92557a5247bfaf70fbc7"
+      },
+      {
+        "path": "src/lib/transcript-kinds.test.ts",
+        "state": "present",
+        "sha256": "3520899153d84082dd29e9d49d241198755f20937bf84b64a8ac92616800a742"
+      },
+      {
+        "path": "src/lib/transcript-kinds.ts",
+        "state": "present",
+        "sha256": "d1b0ff188ef021c2d81eeed21e46bf7ab61b597076fa40c7d9d46280c7ed7f92"
+      }
+    ],
+    "note": "Read against commit 7b00af161 (design-ui.ts statusCounts and designStatusWord, DesignCard.tsx). design-ui.test.ts passes: each design counted once, starting, queued and writing apart, a waiting design reading Queued, and a Ready design at work again reading Working and counted as ready while it waits. design-waits.browser.test.ts passes: the waiting feed is read only while a design is at work. The checker ran 9 waiting designs live with a browser on zai. Not verified live: a Ready design waiting while it is changed (tests only). Follow-up fix, read in the working tree on top of 7b00af161 (a confirmation counts only for the number of designs it named). The main chat ran typecheck, build, pnpm test and test:int --changed on it. It is covered by tests and reading only, not clicked through in a browser. It changes nothing this promise says."
+  },
+  "§chat.design-mode/design-sessions": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T16:49:42.072Z",
+    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
+    "recordSha": "bcba73d6e3715198ac92ae2a25fbe654f565246255ee2d41af812eba458fc926",
+    "wordsSha256": "ea44ae26881d2adb9b511d8be18bf7a16d1126dc8419a0a75439ce2180ea24ae",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/design/session/brief.md",
+        "state": "present",
+        "sha256": "c4298808cefa74a27fe1ad7656aa36e5108f91b251175739c352d274d66526a8"
+      },
+      {
+        "path": "pi-config/extensions/subagents/chat-worker.ts",
+        "state": "present",
+        "sha256": "8966d4c7625fd3a0c8e38f421be016494526cd3f9693b11d1e4d77b6448d7828"
+      },
+      {
+        "path": "pi-config/extensions/subagents/runner.ts",
+        "state": "present",
+        "sha256": "cdc92bd7f491121f17259ac422a453b89d35decc59729fa0eee6425cf3906a55"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-host.ts",
+        "state": "present",
+        "sha256": "c61b09ce301d278d505de1710e733d3b04d737788d1afc2ecf787bf21f107fda"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-load.ts",
+        "state": "present",
+        "sha256": "1b2c615a0e9addaba96ae2813ae40380836950817be32798db12b7d00920fc1a"
+      },
+      {
+        "path": "server/chat-handle.ts",
+        "state": "present",
+        "sha256": "813eeff0f76d61b738aec741b12e99a4423c30db46fccaf1e38f29ff99c30be4"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "355b3711b59c9a95fe4e2104d44c1b306e9d6a1c7bf1c0916a4842cd88ec4157"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "b3454d8eeaae80a91e5a65d22749dcf5d467985a595b664363fdb4a4e64c00ce"
+      },
+      {
+        "path": "server/chat-workers.ts",
+        "state": "present",
+        "sha256": "5d82e39d8f508377bace214dd9e9aa6c5a24ac7c498293d87560ebd11f31f995"
+      },
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "9d2d217f7d2e5392ff037206190ebd3b81752642b36104cc57ff66dba436bdff"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "832a4cb5f673ff3c7d3427a86174cc77b857620874d27f6473eeced3bf706678"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "bf71aa29f6cc5a1fd3d67bb7bfb11c8459e602862310ca09d706cd2ede215bfe"
+      },
+      {
+        "path": "server/design/edits.ts",
+        "state": "present",
+        "sha256": "0372e9ba163f62ecd285b6fcfc1160ed35a988f7bf852878911beb2a2efd034b"
+      },
+      {
+        "path": "server/design/provider-gate-cold.integration.test.ts",
+        "state": "present",
+        "sha256": "8f61e6d9345191fd275e28778ecb817824978162bdeed36dd22a827f9e42aa63"
+      },
+      {
+        "path": "server/design/provider-gate-late.integration.test.ts",
+        "state": "present",
+        "sha256": "20bc3ce24d0fd1727595408b995f600e4470f244e1e970570431e096559dad45"
+      },
+      {
+        "path": "server/design/provider-gate.integration.test.ts",
+        "state": "present",
+        "sha256": "11a78c47a47987bc96d0bb8ee49aa7e27c87000e7d06f110e7f83f40abe9a927"
+      },
+      {
+        "path": "server/design/provider-gate.test.helper.ts",
+        "state": "present",
+        "sha256": "7cfd892db49b66d6b7d9767ef514d21a3a0c8063279586125e96697c46fe710e"
+      },
+      {
+        "path": "server/design/status-words.ts",
+        "state": "present",
+        "sha256": "b568b45cf72005061e6e37b0253a109478c8d6755523631c1440b3e6e2538167"
+      },
+      {
+        "path": "server/design/tools.ts",
+        "state": "present",
+        "sha256": "0c6821ae67cc456f9b1869eca0f9c3d4c5c38d14021680f9ad9eef01bbf473d2"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "86c7ea655b8c0f1d9e37fc90c978fbb6b95a8bdd4301f9cde24cf07d3c4a7536"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "85fa33584e534854cf4df1dce21a748a4ce886b4ac72db4c4b8cafbbeab15973"
+      },
+      {
+        "path": "src/components/DesignOpen.tsx",
+        "state": "present",
+        "sha256": "a75e9f25917681ab060c6d4ce42355bb66066952c28144d2beb243c0312d4d3f"
+      },
+      {
+        "path": "src/lib/design-ui.test.ts",
+        "state": "present",
+        "sha256": "d39eba5d2bcfd9c3ebd568a382f94e2b6a16b38adb37ee726284866a6c63b326"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "2e27db3074e56bfa52ac719bbefdec4c58c1ae24ed8b64c63bbc5a2c9cd0b95f"
+      },
+      {
+        "path": "src/lib/design-waits.browser.test.ts",
+        "state": "present",
+        "sha256": "545cf8ffedcfd466f2d4aa026976178f65aef662024a407f6e819ab15c131acd"
+      },
+      {
+        "path": "src/lib/design-waits.ts",
+        "state": "present",
+        "sha256": "a6cf26f70c942fe320d24958677c68724729e67c867e201c3964172e1ffb8100"
+      }
+    ],
+    "note": "Read against commit 7b00af161 (batch.ts specFor, pump, startSession, reattachDesigns; design-ui.ts; DesignCard.tsx; DesignOpen.tsx; status-words.ts). Checker, live on a hermetic copy with zai/glm-5.3 and a browser: 9 designs with zai limited to 1 all came to Ready through 100 mid-turn waits; 24 designs at zai's default 5 had all sessions up in 2.0 s and all came to Ready; 27 designs kept the same 27 sessions over a server restart. Main chat: unit tests and changed integration tests pass, among them batch.test.ts (every design starts at once, none twice, Stop then Start Again during a start, a restart during a start), provider-gate*.integration.test.ts, design-ui.test.ts (Starting, Queued, the waiting line) and coordinator.test.ts (design_status). Not verified live: Claude Code and Codex designs (tests with stand-in providers only), a Ready design waiting while it is changed (tests only). The main chat's lookbook read was checked by reading the code. Follow-up fix, read in the working tree on top of 7b00af161 (a confirmation counts only for the number of designs it named). The main chat ran typecheck, build, pnpm test and test:int --changed on it. It is covered by tests and reading only, not clicked through in a browser. It changes nothing this promise says."
+  },
+  "§chat.design-mode/failed-designs": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T16:49:42.072Z",
+    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
+    "recordSha": "76a7a82a13fe0e4dadff552d10f1512f33a0874f75ba8a251bb20ddb4a7a3779",
+    "wordsSha256": "896596f31da469b9a511583f2981dc00441cac3ad03a4ea0c31595dda01a940f",
+    "files": [
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "9d2d217f7d2e5392ff037206190ebd3b81752642b36104cc57ff66dba436bdff"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/live.ts",
+        "state": "present",
+        "sha256": "f367b1991f52bb8f9b5011c745a732c1dfd700d3a3e0ec7da3130069d2d6a823"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "5ba8ee5b28a81a0efad2fb0f33accc2c28bfe1302aa76ca166ae0ae2d944ecf4"
+      },
+      {
+        "path": "server/design/tools.ts",
+        "state": "present",
+        "sha256": "0c6821ae67cc456f9b1869eca0f9c3d4c5c38d14021680f9ad9eef01bbf473d2"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "86c7ea655b8c0f1d9e37fc90c978fbb6b95a8bdd4301f9cde24cf07d3c4a7536"
+      },
+      {
+        "path": "src/components/DesignCard.tsx",
+        "state": "present",
+        "sha256": "85fa33584e534854cf4df1dce21a748a4ce886b4ac72db4c4b8cafbbeab15973"
+      },
+      {
+        "path": "src/components/DesignOpen.tsx",
+        "state": "present",
+        "sha256": "a75e9f25917681ab060c6d4ce42355bb66066952c28144d2beb243c0312d4d3f"
+      },
+      {
+        "path": "src/lib/design-ui.test.ts",
+        "state": "present",
+        "sha256": "d39eba5d2bcfd9c3ebd568a382f94e2b6a16b38adb37ee726284866a6c63b326"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "2e27db3074e56bfa52ac719bbefdec4c58c1ae24ed8b64c63bbc5a2c9cd0b95f"
+      }
+    ],
+    "note": "Only the words on a fix that waits for its provider changed. Read against design-ui.ts designReadsQueued and DesignCard.tsx, where the waiting line takes the place of the fix reason. design-ui.test.ts passes: a design with status fixing that waits reads Queued with the waiting line. Not verified live: a fix waiting for its provider (tests only). Follow-up fix, read in the working tree on top of 7b00af161 (a confirmation counts only for the number of designs it named). The main chat ran typecheck, build, pnpm test and test:int --changed on it. It is covered by tests and reading only, not clicked through in a browser. It changes nothing this promise says."
+  },
+  "§chat.design-mode/launch-limits": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T16:49:42.072Z",
+    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
+    "recordSha": "82f9ba4b636a4b9c3dc2bd168cb799c85b4c3ac949b626c802a0669c064dcd38",
+    "wordsSha256": "43d9b36a388afcaf0ee5690bfde230a30c47d3f965d65085051739d566ae5af9",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/design/coordinator.md",
+        "state": "present",
+        "sha256": "0d0e5d09b1ade6fce090d01f081b37bf788c310ca1330d62a60c5ca7b5bdc847"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/lookbook-directions.md",
+        "state": "present",
+        "sha256": "c3a48079a010fd6fd529d190e2c90b437d8ef8cdce15ead1e38676571edc258f"
+      },
+      {
+        "path": "pi-config/extensions/mode/vis/lookbook-setup.md",
+        "state": "present",
+        "sha256": "6734badff3348c31f12790052af05c0a7a92732151a77e227263d5f00dcbb5e4"
+      },
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "9d2d217f7d2e5392ff037206190ebd3b81752642b36104cc57ff66dba436bdff"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/design/brief-start.test.ts",
+        "state": "present",
+        "sha256": "eeb3d5fbb3e93e3285a174d0e9b359f1104b62c36cbfd5281a9584268e689a09"
+      },
+      {
+        "path": "server/design/coordinator.test.ts",
+        "state": "present",
+        "sha256": "832a4cb5f673ff3c7d3427a86174cc77b857620874d27f6473eeced3bf706678"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "bf71aa29f6cc5a1fd3d67bb7bfb11c8459e602862310ca09d706cd2ede215bfe"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "5ba8ee5b28a81a0efad2fb0f33accc2c28bfe1302aa76ca166ae0ae2d944ecf4"
+      },
+      {
+        "path": "server/design/setup-change.test.ts",
+        "state": "present",
+        "sha256": "bc396afa530aafe67588fc694e9f01dd4522d28b040c41eaa69210ec4a8f1da0"
+      },
+      {
+        "path": "server/design/setup-change.ts",
+        "state": "present",
+        "sha256": "3d4e49779cd59eeebe14d97c7480756cb010c3d5f1d6d6255c4e11bdd603ca23"
+      },
+      {
+        "path": "server/design/setup.test.ts",
+        "state": "present",
+        "sha256": "35349b03ab1a7ea9911ea821a55f2af411c328801e7aaae0b7d8220cc774f7a8"
+      },
+      {
+        "path": "server/design/setup.ts",
+        "state": "present",
+        "sha256": "b8a984872484c6384fdd880a2b649b96c1e5c60df9c98bfdfdd05b042c652ab8"
+      },
+      {
+        "path": "shared/design.ts",
+        "state": "present",
+        "sha256": "86c7ea655b8c0f1d9e37fc90c978fbb6b95a8bdd4301f9cde24cf07d3c4a7536"
+      },
+      {
+        "path": "src/components/DesignBrief.tsx",
+        "state": "present",
+        "sha256": "eff05c495ee14e71f80df422eb5e3698a402e505ce92777778cd9748037bb95d"
+      },
+      {
+        "path": "src/lib/design-api.ts",
+        "state": "present",
+        "sha256": "d7283a8152eeb0b551cc9a0a14ea3cf41f24b30d063f6c59f4bf39c54057575d"
+      },
+      {
+        "path": "src/lib/design-spend-ask.browser.test.ts",
+        "state": "present",
+        "sha256": "3d401ad81800fea30f2c8f04061bfe03ad102b36a1c4abd13d5c7d76ed6f28e5"
+      },
+      {
+        "path": "src/lib/design-spend-ask.ts",
+        "state": "present",
+        "sha256": "6e4a2bafb84dedf65c32825eb89d353e19ce25e020b0f7ca5f2ca8decc76c1b3"
+      },
+      {
+        "path": "src/lib/design-ui.test.ts",
+        "state": "present",
+        "sha256": "d39eba5d2bcfd9c3ebd568a382f94e2b6a16b38adb37ee726284866a6c63b326"
+      },
+      {
+        "path": "src/lib/design-ui.ts",
+        "state": "present",
+        "sha256": "2e27db3074e56bfa52ac719bbefdec4c58c1ae24ed8b64c63bbc5a2c9cd0b95f"
+      }
+    ],
+    "note": "Read against batch.ts assertLaunchAllowed, coordinator.ts startBrief and design_new, routes.ts, design-ui.ts setupBlocked and design-spend-ask.ts. Checker, live on commit 7b00af161, before the follow-up fix: 27 designs asked one question and then all started, with labels to AA. Follow-up fix, read in the working tree on top of 7b00af161 (a confirmation counts only for the number of designs it named). The main chat ran typecheck, build, pnpm test and test:int --changed on it. It is covered by tests and reading only, not clicked through in a browser. Tests cover it: brief-start.test.ts (confirmed for 13 and changed to 60 asks again with 60 and starts nothing, then 60 start; confirmed for 60 and changed to 26 asks again, to 12 doesn't), design-spend-ask.browser.test.ts (a changed number drops the question, and changing it back doesn't restore it), batch.test.ts (any size starts once that very number is confirmed) and coordinator.test.ts (design_new asks at the 13th in a turn, a yes lets the rest of the turn through, a new message starts over). That a change of cost alone isn't asked about again was read in the code. Not verified live: the Creative Director's own question above 12 (tests only)."
+  },
   "§chat.design-mode/model-picker": {
     "by": "the user (Land)",
     "at": "2026-12-13T16:21:30.972Z",
@@ -98,5 +703,30 @@
       }
     ],
     "note": "Read diff ad94cac08 against the claim; pnpm typecheck, pnpm test (18879 pass) and pnpm test:int --changed (1538 pass) green; models-json, onboard, agent and design-models tests cover the new entry, fallback order and picker rank. Not run live (no auth)."
+  },
+  "§chat.design-mode/no-step-limit": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T16:49:42.072Z",
+    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
+    "recordSha": "20441563df06134ff9fdf11f4f3ce311afa264b85c0e24126f89e9e8b67e3a40",
+    "wordsSha256": "06703033f982638ee56d40e2e0f6b3fed1fcf8529c08096ca7ec03fed9682dc1",
+    "files": [
+      {
+        "path": "server/design/batch.test.ts",
+        "state": "present",
+        "sha256": "9d2d217f7d2e5392ff037206190ebd3b81752642b36104cc57ff66dba436bdff"
+      },
+      {
+        "path": "server/design/batch.ts",
+        "state": "present",
+        "sha256": "73f055eb95495e447fad3734137a5d5ae28b470b7ac79b8d708ad96406f93552"
+      },
+      {
+        "path": "server/provider-limits.ts",
+        "state": "present",
+        "sha256": "ea4f358e3e23a0a5155dbe1bc60e6957bdaaa8bc29796f1ecf377c8227443db6"
+      }
+    ],
+    "note": "Read against batch.ts heard(): a silent session is looked up in its provider's queue every 5 s at most, and a wait found there restarts the whole quiet time. Checker, live with zai/glm-5.3, zai limited to 1 and the quiet rule shortened to 30 s: 9 designs, 100 mid-turn waits, 41 over 30 s, the longest 68.6 s, none failed. batch.test.ts passes: a full quiet time runs from the wait's end, before the first reply and with a half-written page, and only then fails; a design that never waits fails after one quiet time. Not verified live: real silence after a wait (tests only). Follow-up fix, read in the working tree on top of 7b00af161 (a confirmation counts only for the number of designs it named). The main chat ran typecheck, build, pnpm test and test:int --changed on it. It is covered by tests and reading only, not clicked through in a browser. It changes nothing this promise says."
   }
 }

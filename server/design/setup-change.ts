@@ -47,17 +47,26 @@ export function skillsChange(before: Pick<DesignRun, "skills" | "skillsMissing">
 
 /** What a change did to a run's material: the files it gained, and the names it lost. */
 export interface MaterialChange {
+  /** The files it gained, and those attached again under a name it had with another text: each is news to tell. */
   added: DesignMaterial[];
+  /** Those under a name it already carried: the new text stands where the old did. */
+  replaced: string[];
   removed: string[];
 }
 
-/** The material `after` gained over `before`, and the names it no longer has. */
+/** The material `after` gained over `before`: a new name, or a name it had with another text (or another stamp, an
+    attach of the same text again), and the names it no longer has (al_1). */
 export function materialChange(before: Pick<DesignRun, "material">, after: Pick<DesignRun, "material">): MaterialChange {
-  const had = new Set((before.material ?? []).map((m) => m.name));
+  const had = new Map((before.material ?? []).map((m) => [m.name, m]));
   const has = new Set((after.material ?? []).map((m) => m.name));
+  const added = (after.material ?? []).filter((m) => {
+    const was = had.get(m.name);
+    return !was || was.text !== m.text || was.at !== m.at;
+  });
   return {
-    added: (after.material ?? []).filter((m) => !had.has(m.name)),
-    removed: (before.material ?? []).filter((m) => !has.has(m.name)).map((m) => m.name),
+    added,
+    replaced: added.filter((m) => had.has(m.name)).map((m) => m.name),
+    removed: [...had.keys()].filter((n) => !has.has(n)),
   };
 }
 

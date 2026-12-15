@@ -15,6 +15,7 @@ import { createSetupDraft, DesignLinkRow, DesignSetupPickers, type SetupDraft } 
 import { createAssetCatalogue, DesignBriefImageDetail, DesignBriefImages } from "./DesignBriefImages";
 import { DesignSkillsLine } from "./DesignSkills";
 import { DesignHandover } from "./DesignHandover";
+import { handoverShotUrl } from "../lib/design-handover";
 import { TextArea, TextField } from "./form";
 import { Chip, Icon } from "./ui";
 import "./DesignBrief.css";
@@ -403,6 +404,11 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
     const assets = assetsOfRun(catalogue(), props.run);
     return { images: assets.map((a) => a.name), pictureBytes: Object.fromEntries(assets.map((a) => [a.name, a.bytes])) };
   });
+  // A picture row's own address: an image of the chat's, or a found screen's shot by its id (its name is s3).
+  const handoverPicture = (name: string): string => {
+    if (catalogue()?.assets.some((a) => a.name === name)) return props.store.api.assetUrl(name, "small");
+    return handoverShotUrl(name, props.run) ?? "";
+  };
   const shotOf = (name: string) => runAssets().find((a) => a.name === name);
   const [shotUses, setShotUses] = createSignal<Record<string, "rebuild" | "feel">>({});
   createEffect(() => {
@@ -721,7 +727,7 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
                   </Show>
                 </div>
               </Show>
-              <DesignHandover run={props.run} store={props.store} facts={handoverFacts()} />
+              <DesignHandover run={props.run} facts={handoverFacts()} pictureUrl={handoverPicture} />
             </div>
           </DesignBriefDialog>
         )}
@@ -743,6 +749,10 @@ export function DesignBriefRow(props: { run: DesignRunView; store: DesignStore; 
     const assets = runAssets();
     return { images: assets.map((a) => a.name), pictureBytes: Object.fromEntries(assets.map((a) => [a.name, a.bytes])) };
   });
+  const handoverPicture = (name: string): string => {
+    if (catalogue()?.assets.some((a) => a.name === name)) return props.store.api.assetUrl(name, "small");
+    return handoverShotUrl(name, props.run) ?? "";
+  };
   return (
     <Show when={brief()}>
       {(b) => (
@@ -809,7 +819,7 @@ export function DesignBriefRow(props: { run: DesignRunView; store: DesignStore; 
                 <Show when={runAssets().length > 0}>
                   <DesignBriefImages run={props.run} store={props.store} catalogue={catalogue()} onOpen={() => {}} readOnly />
                 </Show>
-                <DesignHandover run={props.run} store={props.store} facts={handoverFacts()} />
+                <DesignHandover run={props.run} facts={handoverFacts()} pictureUrl={handoverPicture} />
               </div>
             </DesignBriefDialog>
           </Show>

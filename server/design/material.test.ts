@@ -213,6 +213,42 @@ test("a card opened with material follows the same rule as an edit: one name hol
   assert.equal(run.material!.length, 3);
 });
 
+test("a file attached again under the same name is a change: its new text reaches the run, and the brief takes the news in", async () => {
+  const c = chat({ phase: "brief", brief: { rev: 2, textRev: 1, summary: "s", prompt: "p", promptBy: "coordinator", writing: null, conflict: null, questions: [], looks: {} } });
+  const file = write(tmpName("again.md"), "The first text.\n");
+  const name = nameOf(file);
+  await c.call({ op: "edit", material: [file] });
+  assert.equal(c.now().brief!.writing?.cause, "told", "the first attach is news");
+  const first = c.now().material![0]!;
+  assert.deepEqual([first.name, first.text], [name, "The first text.\n"]);
+  // The file is rewritten on disk and attached again: one name, one text, and a change the Creative Director must hear.
+  writeFileSync(file, "The second text, rewritten.\n");
+  const out = await c.call({ op: "edit", material: [file] });
+  const now = c.now();
+  assert.deepEqual(now.material!.map((m) => [m.name, m.text]), [[name, "The second text, rewritten.\n"]], "the new text stands where the old did");
+  assert.equal(now.material!.length, 1);
+  assert.equal(now.brief!.writing?.cause, "told", "not a silent revision: the summary and Full Prompt may lean on the old text");
+  assert.match(out, new RegExp(`Material \\(1\\): ${name.replace(/\./g, "\\.")} \\(28 characters\\)\\.`));
+  assert.deepEqual(materialChange({ material: [first] }, { material: now.material }), { added: now.material, replaced: [name], removed: [] });
+  // The same text attached again is a stamp change too: it is told, never quietly newer.
+  await c.call({ op: "edit", material: [file] });
+  assert.equal(c.now().brief!.writing?.cause, "told");
+});
+
+test("What Was Handed Over lists the pictures the size guard moved to words, each on its own row", async () => {
+  const run: DesignRun = {
+    id: "h2",
+    setup: { brief: "A page", models: [row("zai/glm-5.3", { design: true })], directions: [{ name: "Minimalist", on: true }] },
+    phase: "brief",
+    labels: [],
+    brief: { rev: 1, textRev: 1, summary: "s", prompt: "P", promptBy: "coordinator", writing: null, conflict: null, questions: [], looks: {}, pictures: { names: ["hero"], words: ["logo"] } },
+    createdAt: "2026-01-01T00:00:00.000Z",
+    updatedAt: "2026-01-01T00:00:00.000Z",
+  };
+  const [, designers] = handoverLines(run, { pictureBytes: { hero: 512_000, logo: 96_000 } });
+  assert.deepEqual(designers!.items.filter((i) => i.kind === "picture").map((i) => [i.name, i.size, i.note]), [["hero", 512_000, undefined], ["logo", 96_000, "in words"]], "the overflow picture still has its row, and says it came in words");
+});
+
 test("material changes until Start on the brief and never after it; the file's point is passed on in words", async () => {
   const c = chat({ phase: "brief", brief: { rev: 2, textRev: 1, summary: "s", prompt: "p", promptBy: "coordinator", writing: null, conflict: null, questions: [], looks: {} } });
   const audit = write(tmpName("audit.md"), "Findings.\n");
@@ -274,7 +310,7 @@ test("What Was Handed Over: two sides from the same data the messages are built 
     material,
     images: ["a1"],
     skills: [brand, playwright],
-    brief: { rev: 3, textRev: 2, summary: "s", prompt: "FULL PROMPT: build it.", promptBy: "coordinator", writing: null, conflict: null, questions: [], looks: {}, skills: ["brand"], pictures: { names: ["a1", "a2"], words: ["a2"] } },
+    brief: { rev: 3, textRev: 2, summary: "s", prompt: "FULL PROMPT: build it.", promptBy: "coordinator", writing: null, conflict: null, questions: [], looks: {}, skills: ["brand"], pictures: { names: ["a1"], words: ["a2"] } },
     createdAt: "2026-01-01T00:00:00.000Z",
     updatedAt: "2026-01-01T00:00:00.000Z",
   };
@@ -308,5 +344,5 @@ test("What Was Handed Over: two sides from the same data the messages are built 
   const [alone] = handoverLines(run);
   assert.deepEqual(alone!.items.filter((i) => i.kind === "image").map((i) => i.name), ["a1"]);
   // A change that only touches the run moves the list with it, never against it.
-  assert.deepEqual(materialChange({ material }, { material: undefined }), { added: [], removed: ["audit.md"] });
+  assert.deepEqual(materialChange({ material }, { material: undefined }), { added: [], replaced: [], removed: ["audit.md"] });
 });

@@ -1,7 +1,6 @@
 import { createSignal, For, Show } from "solid-js";
-import type { DesignHandoverFacts, DesignHandoverItem } from "../../shared/design";
-import type { DesignStore } from "../lib/design-store";
-import { HANDOVER_TITLE, handoverGroups, handoverMeta, handoverNote, handoverSub } from "../lib/design-handover";
+import type { DesignHandoverFacts, DesignHandoverItem, DesignHandoverSide } from "../../shared/design";
+import { HANDOVER_TITLE, handoverGroups, handoverKey, handoverMeta, handoverNote, handoverOpen, handoverSub } from "../lib/design-handover";
 import type { DesignRunView } from "../lib/design-ui";
 import { Icon } from "./ui";
 
@@ -14,17 +13,24 @@ import { Icon } from "./ui";
  * The opened item reads inside the explorer, not in a second dialog: the brief is already one, and a modal on a modal
  * loses the thread. It is the brief's own pattern for an image's details.
  */
-export function DesignHandover(props: { run: DesignRunView; store: DesignStore; facts?: DesignHandoverFacts }) {
-  const [open, setOpen] = createSignal<DesignHandoverItem | null>(null);
+export function DesignHandover(props: {
+  run: DesignRunView;
+  facts?: DesignHandoverFacts;
+  /** A picture row's own address: the catalogue's image by name, or a found screen's shot by its id. "" when the chat
+      holds no such picture, and the row then shows none rather than a broken one. */
+  pictureUrl?(name: string): string;
+}) {
+  // Keyed by side and item: a run's material is on both sides, and opening it under The Designers must not also open the
+  // Creative Director's row.
+  const [open, setOpen] = createSignal<string | null>(null);
   const groups = () => handoverGroups(props.run, props.facts ?? {});
-  const shown = () => open();
-  const isOpen = (item: DesignHandoverItem) => shown()?.kind === item.kind && shown()?.name === item.name;
-  // An item that left the run (the chat took a file off) stops being shown rather than a stale one staying.
-  const opened = () => groups().flatMap((g) => g.items).find((i) => isOpen(i));
-  // The group whose list holds the open item: its reader sits under that list, where it was pressed.
-  const openGroup = () => groups().find((g) => g.items.some((i) => isOpen(i)))?.side;
+  // An item the run no longer carries (the chat took a file off) stops being shown rather than a stale one staying.
+  const shown = () => handoverOpen(groups().map((g) => ({ side: g.side, items: g.items })), open());
+  const isOpen = (side: DesignHandoverSide["side"], item: DesignHandoverItem) => open() === handoverKey(side, item);
+  const openGroup = () => shown()?.side;
+  const openItem = () => shown()?.item;
   const picture = (item: DesignHandoverItem) => item.kind === "image" || item.kind === "picture";
-  const press = (item: DesignHandoverItem) => setOpen(isOpen(item) ? null : item);
+  const press = (side: DesignHandoverSide["side"], item: DesignHandoverItem) => setOpen(isOpen(side, item) ? null : handoverKey(side, item));
   return (
     <section class="design-handover" aria-label={HANDOVER_TITLE}>
       <h4 class="design-brief-title">{HANDOVER_TITLE}</h4>
@@ -44,11 +50,11 @@ export function DesignHandover(props: { run: DesignRunView; store: DesignStore; 
                       <button
                         type="button"
                         class="list-row list-row-interactive design-handover-row"
-                        classList={{ "list-row-selected": isOpen(item) }}
-                        aria-expanded={isOpen(item) ? "true" : "false"}
-                        aria-label={`${isOpen(item) ? "Close" : "Read"} ${item.name}: ${handoverMeta(item)}`}
+                        classList={{ "list-row-selected": isOpen(group.side, item) }}
+                        aria-expanded={isOpen(group.side, item) ? "true" : "false"}
+                        aria-label={`${isOpen(group.side, item) ? "Close" : "Read"} ${item.name}: ${handoverMeta(item)}`}
                         title={[item.name, handoverNote(item)].filter(Boolean).join(" · ")}
-                        onClick={() => press(item)}
+                        onClick={() => press(group.side, item)}
                       >
                         <span class="list-main">
                           <p class="list-title">{item.name}</p>
@@ -60,7 +66,7 @@ export function DesignHandover(props: { run: DesignRunView; store: DesignStore; 
                 </For>
               </ul>
             </Show>
-            <Show when={openGroup() === group.side && opened()}>
+            <Show when={openGroup() === group.side && openItem()}>
               {(item) => (
                 <div class="design-handover-read" role="group" aria-label={`${item().name}, as it was taken`}>
                   <div class="design-handover-read-head">
@@ -74,8 +80,8 @@ export function DesignHandover(props: { run: DesignRunView; store: DesignStore; 
                       <Icon name="close" small />
                     </button>
                   </div>
-                  <Show when={picture(item())}>
-                    <img class="design-handover-picture" src={props.store.api.assetUrl(item().name, "small")} alt={item().name} />
+                  <Show when={picture(item()) && (props.pictureUrl?.(item().name) ?? "")}>
+                    <img class="design-handover-picture" src={props.pictureUrl!(item().name)} alt={item().name} />
                   </Show>
                   <Show when={handoverNote(item())}>
                     <p class="design-handover-note">{handoverNote(item())}</p>

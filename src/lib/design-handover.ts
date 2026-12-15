@@ -99,3 +99,39 @@ export function handoverSub(item: DesignHandoverItem): string {
 
 /** An item's own line: its note (a skill's description, a link's use), shown whole in its viewer. */
 export const handoverNote = (item: DesignHandoverItem): string => item.note ?? "";
+
+/** What the explorer has open, keyed by the group's side as well as the item's kind and name: a run's material appears on
+    both sides, so pressing the designers' row must open under The Designers, never under The Creative Director. */
+export function handoverKey(side: DesignHandoverSide["side"], item: Pick<DesignHandoverItem, "kind" | "name">): string {
+  return `${side}\u0000${item.kind}\u0000${item.name}`;
+}
+
+/** The item the key names, with its side; null when nothing is open or the run no longer carries it. */
+export function handoverOpen(
+  groups: readonly DesignHandoverSide[],
+  key: string | null,
+): { side: DesignHandoverSide["side"]; item: DesignHandoverItem } | null {
+  if (!key) return null;
+  for (const group of groups) {
+    const item = group.items.find((i) => handoverKey(group.side, i) === key);
+    if (item) return { side: group.side, item };
+  }
+  return null;
+}
+
+/** A found screen's pictures are addressed by their file (`/api/design/shots/s3-desktop.png`), while the picture's name
+    is its id (`s3`): this reads the id back out of an address, or "" for anything else. */
+export function shotIdOf(url: string): string {
+  const m = /\/api\/design\/shots\/(s\d+)-(?:desktop|phone)\.png(?:[?#]|$)/.exec(url);
+  return m ? m[1]! : "";
+}
+
+/**
+ * Where a picture row's own picture is, when the chat has one: a found screen's shot by its id, through the screen's own
+ * addresses (the only place the page is told them). Null when it resolves to nothing — an image's address is the
+ * caller's (the catalogue's), and a row with no picture shows none rather than a broken one.
+ */
+export function handoverShotUrl(name: string, run: Pick<DesignRun, "brief">): string | null {
+  for (const url of run.brief?.screen?.screenshots ?? []) if (shotIdOf(url) === name) return url;
+  return null;
+}

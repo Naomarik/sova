@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import type { DesignBrief, DesignRun, DesignSetup } from "../../shared/design";
-import { handoverGroups, handoverMeta, handoverNote, handoverSize, handoverSub } from "./design-handover";
+import { handoverGroups, handoverKey, handoverMeta, handoverNote, handoverOpen, handoverShotUrl, handoverSize, handoverSub, shotIdOf } from "./design-handover";
 import { characterSize, materialTitle } from "./design-material";
 
 const brief = (over: Partial<DesignBrief> = {}): DesignBrief => ({
@@ -65,7 +65,7 @@ test("each side's tense is its own: the Creative Director's turns past at its St
 });
 
 test("the designers' list is what the Creative Director wrote, then the material, the skills and the pictures", () => {
-  const pictures = brief({ pictures: { names: ["hero", "logo"], words: ["logo"] }, skills: ["brand"] });
+  const pictures = brief({ pictures: { names: ["hero"], words: ["logo"] }, skills: ["brand"] });
   const groups = handoverGroups(
     run({
       brief: pictures,
@@ -100,7 +100,7 @@ test("a row's line carries its size and what became of it, and never a size Sova
   const [coordinator, designers] = handoverGroups(
     run({
       setup: setup({ brief: "Make it warm.", links: [{ url: "https://a.example/x", use: "feel" }] }),
-      brief: brief({ pictures: { names: ["logo"], words: ["logo"] } }),
+      brief: brief({ pictures: { names: [], words: ["logo"] } }),
       material: [file("audit.md", "12345")],
       images: ["pasted"],
       skills: [{ name: "brand", description: "Brand tokens.", dir: "/k/brand", from: "named" }],
@@ -162,4 +162,41 @@ test("a file's size is the characters taken, and the Material row counts its fil
   assert.equal(characterSize(1), "1 character");
   assert.equal(materialTitle(1), "Material · 1 file");
   assert.equal(materialTitle(3), "Material · 3 files");
+});
+
+test("the explorer's open item is keyed by its side too: a run's material opens under the group it was pressed in", () => {
+  const groups = handoverGroups(run({ material: [file("audit.md", "abc")] }));
+  const coordinatorRow = groups.find((g) => g.side === "coordinator")!.items.find((i) => i.kind === "material")!;
+  const designersRow = groups.find((g) => g.side === "designers")!.items.find((i) => i.kind === "material")!;
+  assert.equal(coordinatorRow.name, designersRow.name, "one file, listed on both sides");
+  assert.notEqual(handoverKey("coordinator", coordinatorRow), handoverKey("designers", designersRow));
+  const open = handoverOpen(groups, handoverKey("designers", designersRow));
+  assert.equal(open?.side, "designers", "the designers' row opens under The Designers");
+  assert.equal(open?.item.name, "audit.md");
+  assert.equal(handoverOpen(groups, handoverKey("coordinator", coordinatorRow))?.side, "coordinator");
+  // Nothing open, or something the run no longer carries: no reader.
+  assert.equal(handoverOpen(groups, null), null);
+  assert.equal(handoverOpen(groups, "coordinator\u0000material\u0000gone.md"), null);
+  // The key is the side, the kind and the name: one of them changing is another row.
+  assert.equal(handoverKey("designers", { kind: "prompt", name: "audit.md" }) === handoverKey("designers", designersRow), false);
+  assert.equal(handoverKey("designers", { kind: "material", name: "other.md" }) === handoverKey("designers", designersRow), false);
+});
+
+test("a found screen's picture is addressed by its file, and its row finds that address from the picture's id", () => {
+  const desktop = "/api/design/shots/s3-desktop.png?path=%2Fp%2Fchat.jsonl";
+  assert.equal(shotIdOf(desktop), "s3");
+  assert.equal(shotIdOf("https://a.example/s3.png"), "");
+  assert.equal(shotIdOf("/api/design/shots/s3-desktop.png"), "s3", "no query string");
+  const found = run({ brief: brief({ screen: { text: "The screen found.", screenshots: [desktop, "/api/design/shots/s3-phone.png?path=%2Fp"] } }) });
+  assert.equal(handoverShotUrl("s3", found), desktop, "the shot's own address, at the width the picture names first");
+  assert.equal(handoverShotUrl("s4", found), null, "no such shot: the row shows no picture");
+  // An image of the chat's is not a shot: the catalogue's own address is the caller's, and this says nothing for it.
+  assert.equal(handoverShotUrl("logo", found), null);
+  assert.equal(handoverShotUrl("s3", run()), null, "no screen found, no shot");
+  // A picture the size guard moved to words is its own row, noted "in words", and its name may be a shot id like the
+  // others: the row still finds its address, so pressing it shows the picture Sova held, not a broken one.
+  const worded = run({ brief: brief({ pictures: { names: [], words: ["s3"] }, screen: { text: "The screen found.", screenshots: [desktop] } }) });
+  const row = handoverGroups(worded).find((g) => g.side === "designers")!.items.find((i) => i.kind === "picture")!;
+  assert.equal(row.note, "in words");
+  assert.equal(handoverShotUrl(row.name, worded), desktop);
 });

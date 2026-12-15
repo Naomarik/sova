@@ -423,11 +423,14 @@ async function revive(st: CoordinatorState, text: string, key: string, images: {
 /** A fresh session is told the brief as it stands, so it edits that rather than starting another. */
 function briefForRevival(st: CoordinatorState): string[] {
   const run = runOf(st.sessionId, st.runId);
-  // The run's skills too: a fresh session knows them only from its messages.
+  // The run's skills and written files too: a fresh session knows them only from its messages, and without the files it
+  // could neither read what bears on the page nor keep them out of the Full Prompt it rewrites.
   const skills = run ? [coordinatorSkillsBlock(run.skills ?? [], run.skillsMissing ?? [])] : [];
+  const material = coordinatorMaterialBlock(run?.material);
+  const carried = material ? [...skills, material] : skills;
   const b = run?.brief;
-  if (!b) return skills;
-  return [...skills, `The Design Brief is at revision ${b.textRev}${b.startedRev !== undefined ? " and frozen, since the designs started" : ""}.\nSummary: ${b.summary}\nFull Prompt (${b.promptBy ?? "not written"}): ${b.prompt ?? "(none)"}`];
+  if (!b) return carried;
+  return [...carried, `The Design Brief is at revision ${b.textRev}${b.startedRev !== undefined ? " and frozen, since the designs started" : ""}.\nSummary: ${b.summary}\nFull Prompt (${b.promptBy ?? "not written"}): ${b.prompt ?? "(none)"}`];
 }
 
 /** Words a model wrote (a design's note, a failure's text), fenced as data. A fence inside them can't close this one. */

@@ -735,6 +735,19 @@ test("each run's skills reach the coordinator in that run's first message, with 
   assert.doesNotMatch(plain, /house/);
 });
 
+test("a Creative Director started again on a run with written files is told each one, its size and where it lies", async () => {
+  const material = [{ name: "audit.md", file: "/tmp/audit.md", chars: 35_120, text: "The audit.", at: "2026-01-01T00:00:00.000Z" }];
+  const run = runWith(2, 3, { material });
+  await started(run);
+  workerState = "ended";
+  await messageCoordinator(parent, "carry on", "k1");
+  assert.equal(log.starts.length, 2, "a fresh session");
+  // Without it, a session that ends mid-run could neither read what bears on the page nor keep the file out of a rewrite.
+  assert.match(lastTask, /- audit\.md \(35120 characters\): \/tmp\/audit\.md/);
+  assert.match(lastTask, /Read what bears on the page before you write the Full Prompt/);
+  assert.match(lastTask, /the user's words lead/);
+});
+
 test("a coordinator started again after its session ended is told its run's skills", async () => {
   const run = runWith(2, 3, { skills: [{ name: "brand", description: "d", dir: "/proj/.agents/skills/brand", from: "project" }], skillsMissing: [{ asked: "kit", reason: "No skill by that name was found." }] });
   await started(run);
@@ -1590,6 +1603,31 @@ test("its first message names each written file by name, size and where it lies,
   const before = log.sends.length;
   await startCoordinator(parent, plain, "/cwd");
   assert.doesNotMatch(log.sends.slice(before).map((x) => x.text).join("\n"), /Written files the user handed over/);
+});
+
+test("a file attached again under the same name with new text is told to the Creative Director, with the new size", async () => {
+  const run = runWith(2, 3);
+  await ready(run);
+  log.sends.length = 0;
+  const edit = await mainChat();
+  const file = `/tmp/sova-test-coord-${process.pid}-again.md`;
+  writeFileSync(file, "The first text.\n");
+  after(() => rmSync(file, { force: true }));
+  await edit({ op: "edit", material: [file] });
+  assert.equal(log.sends.length, 1);
+  assert.equal(brief(run.id).writing?.cause, "told");
+  turnEnds();
+  // The same name, rewritten on disk and attached again: the run carries the new text, so the summary and Full Prompt
+  // must hear of it rather than stay in line with the old one.
+  writeFileSync(file, "The second text, rewritten.\n");
+  const out = await edit({ op: "edit", material: [file] });
+  assert.match(out, /Sova told the Creative Director that the user handed over .*again\.md; don't pass it on with tell\./);
+  assert.equal(log.sends.length, 2, "told again, by Sova");
+  const told = log.sends.at(-1)!.text;
+  assert.match(told, new RegExp(`- .*again\\.md \\(28 characters\\): ${file.replace(/[/.]/g, "\\$&")}`), "the new size and the same path");
+  assert.match(told, /This run's files now: .*again\.md \(28 characters\)\./);
+  assert.equal(brief(run.id).writing?.cause, "told", "the brief takes the news in, not a silent revision");
+  assert.deepEqual(runOf(parent.sessionId, run.id)!.material!.map((m) => m.text), ["The second text, rewritten.\n"]);
 });
 
 test("a written file handed over after Start Creative Director is told to it by Sova, with its name, size and place", async () => {

@@ -620,10 +620,14 @@ export function handoverLines(run: DesignRun, facts: DesignHandoverFacts = {}): 
     ...leftOut,
   ];
   const pictures = run.brief?.pictures;
-  for (const name of pictures?.names ?? []) {
+  const row = (name: string, inWords: boolean): DesignHandoverItem => {
     const bytes = facts.pictureBytes?.[name];
-    designerSide.push({ kind: "picture", name, ...(bytes !== undefined ? { size: bytes } : {}), ...(pictures!.words.includes(name) ? { note: "in words" } : {}) });
-  }
+    return { kind: "picture", name, ...(bytes !== undefined ? { size: bytes } : {}), ...(inWords ? { note: "in words" } : {}) };
+  };
+  // `names` are the pictures attached and `words` those the message's size guard moved to descriptions: the two are
+  // never the same list, so each is listed on its own and an overflow picture still has its row.
+  for (const name of pictures?.names ?? []) designerSide.push(row(name, false));
+  for (const name of pictures?.words ?? []) designerSide.push(row(name, true));
   return [
     { side: "coordinator", items: [...request, ...material, ...images, ...skills, ...links, ...planItem] },
     { side: "designers", items: designerSide },

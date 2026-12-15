@@ -1,4 +1,33 @@
 {
+  "tests": {
+    "§app/projects": {
+      "named": [
+        "src/lib/projects-route.test.ts > a project on a peer: its Spec tab and a promise open on it carry its host, and parse back",
+        "src/lib/projects-route.test.ts > the Spec tab: after Backlog, every project's, and one promise open under it by its whole id",
+        "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings"
+      ],
+      "results": [
+        {
+          "test": "src/lib/projects-route.test.ts > a project on a peer: its Spec tab and a promise open on it carry its host, and parse back",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/projects-route.test.ts > the Spec tab: after Backlog, every project's, and one promise open under it by its whole id",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings",
+          "state": "passing",
+          "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        }
+      ]
+    }
+  },
   "§app.projects/head-button": {
     "by": "the user (Land)",
     "at": "2026-12-13T10:20:55.810Z",

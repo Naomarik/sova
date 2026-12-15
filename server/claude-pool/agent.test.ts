@@ -3,6 +3,7 @@
 // Devices are PoolAgents wired to each other in-process (pool-test-fixtures.ts); a crash is an agent
 // that throws at a named step and is replaced by a fresh one over the same directories (which replays
 // the journal). Processes on a login are faked pids here; with real ones: agent.integration.test.ts.
+import { reservationsPath, updateReservations } from "../../pi-config/extensions/claude-code/login-reservations.ts";
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
@@ -11,6 +12,7 @@ import { after, describe, test } from "node:test";
 import {
   ClaudeLogins,
   claudeRunsOn,
+  clearLeaving,
   markLeaving,
   parseEtime,
   readAccounts,
@@ -1357,5 +1359,146 @@ describe("a peer's forged pool document (§app.claude-logins/pool: stamps more t
     await d.agent.tick();
     assert.equal(copies(w, L1), 0, "a Remove made on e reaches its holder d through k, which deletes its copy");
     void k;
+  });
+});
+
+describe("moving a login to a linked Sova that reserves logins (§app.claude-logins/move-to-linked)", () => {
+  test("a login held here goes once the receiver stored it: dropped from the registry and the pool, its copy deleted; taken back, it is held here again", async () => {
+    const { w } = await pool(["k", "d"], [[L2, "acct-two"]]);
+    const d = w.dev("d");
+    seedLogin(d, L1, "acct-one");
+    d.agent.migrate();
+    let sent: { credentials: string } | undefined;
+    const done = await d.agent.handOver(L1, async (files, info) => {
+      sent = files;
+      assert.equal(info.identity?.email, "acct-one@example.com");
+      return { ok: true };
+    });
+    assert.deepEqual(done, { ok: true });
+    assert.equal(sent?.credentials, credentialsOf(L1), "its credentials went, byte for byte");
+    assert.equal(existsSync(credsPath(d, L1)), false, "its copy here is gone");
+    assert.equal(readAccounts(d.agentDir).value.logins.some((l) => l.id === L1), false);
+    assert.equal(d.agent.doc().logins[L1]?.removed.value, true, "and it left the pool");
+    assert.equal(readLeaving(d.agentDir, L1), undefined);
+
+    await d.agent.takenBack(L1, { credentials: sent!.credentials, claudeJson: {} }, { identity: { accountUuid: "acct-one", email: "acct-one@example.com" }, addedAt: 1 });
+    assert.equal(readFileSync(credsPath(d, L1), "utf8"), credentialsOf(L1));
+    assert.equal(readAccounts(d.agentDir).value.logins.find((l) => l.id === L1)?.device, "d");
+    assert.deepEqual([d.agent.doc().logins[L1]?.removed.value, holder(d, L1)?.device, holder(d, L1)?.free], [false, "d", false], "held here again, in the pool");
+    assert.deepEqual(usableOn(w, L1), ["d"]);
+  });
+
+  test("a refused hand-over, or a login this device doesn't hold, leaves everything as it was", async () => {
+    const { w } = await pool(["k", "d"], [[L2, "acct-two"]]);
+    const d = w.dev("d");
+    seedLogin(d, L1, "acct-one");
+    d.agent.migrate();
+    assert.deepEqual(await d.agent.handOver(L1, async () => ({ code: "reservations-off", error: "no" })), { code: "reservations-off", error: "no" });
+    assert.equal(readFileSync(credsPath(d, L1), "utf8"), credentialsOf(L1));
+    assert.equal(readLeaving(d.agentDir, L1), undefined, "used here again at once");
+    assert.deepEqual(usableOn(w, L1), ["d"]);
+    let called = false;
+    const kept = await d.agent.handOver(L2, async () => { called = true; return { ok: true }; });
+    assert.equal("code" in kept && kept.code, "not-held", "the keeper's free login isn't this device's to give");
+    assert.equal(called, false);
+  });
+});
+
+describe("a login reserved for a group is never lent (§app.claude-logins/reserved)", () => {
+  test("free at the keeper: no borrow takes it; held idle at the keeper: never given up for another device's borrow", async () => {
+    const { w, k, clock } = await pool();
+    updateReservations(k.agentDir, (r) => { r.on = true; r.groups = [{ id: "gx", label: "Computer X", callers: ["peer:lan:x"] }]; r.reserved = { claude: { [L1]: "gx" } }; });
+    const d = w.dev("d");
+    want(d);
+    await d.agent.tick();
+    assert.deepEqual(usableOn(w, L1), [], "L1, free and reserved, is lent to nobody");
+    assert.deepEqual(usableOn(w, L2), ["d"], "the borrow got the other one");
+    // Nothing free now; L1 held idle at the keeper for an hour: still never freed for a borrow.
+    // Held by the keeper itself, as a login moved in from a linked Sova arrives (its registry names this device).
+    const reg = readAccounts(k.agentDir).value;
+    reg.logins.find((l) => l.id === L1)!.device = "k";
+    writeAccounts(k.agentDir, reg);
+    await k.agent.tick();
+    assert.deepEqual(usableOn(w, L1), ["k"], "the keeper's own chats may hold it");
+    clock.now += 60 * MIN;
+    const e = w.dev("e");
+    want(e);
+    await e.agent.tick();
+    assert.deepEqual(usableOn(w, L1), ["k"], "never freed for e's borrow: still held, and usable, at the keeper");
+  });
+
+  test("a record that can't be read, with no good copy: the keeper lends nothing at all", async () => {
+    const { w, k } = await pool();
+    writeFileSync(reservationsPath(k.agentDir), "{ broken");
+    const d = w.dev("d");
+    want(d);
+    await d.agent.tick();
+    assert.deepEqual([usableOn(w, L1), usableOn(w, L2)], [[], []], "neither login is lent");
+  });
+
+  test("reserved on a device that holds it, not the keeper: it never leaves (idle, a limit, Return, a pin elsewhere, a new keeper, a move under way)", async () => {
+    const { w, k, clock } = await pool();
+    const d = w.dev("d");
+    want(d);
+    await d.agent.tick();
+    assert.deepEqual(usableOn(w, L1), ["d"]);
+    // d reserves the login it holds; the keeper doesn't know.
+    updateReservations(d.agentDir, (r) => { r.on = true; r.groups = [{ id: "gx", label: "Computer X", callers: ["peer:lan:x"] }]; r.reserved = { claude: { [L1]: "gx" } }; });
+    clock.now += 120 * MIN;
+    await d.agent.tick();
+    assert.deepEqual(usableOn(w, L1), ["d"], "two hours idle: still at d");
+    markLeaving(d.agentDir, L1, "limit", clock.now);
+    await d.agent.tick();
+    assert.deepEqual([usableOn(w, L1), readLeaving(d.agentDir, L1)], [["d"], undefined], "a limit's mark is called off: it stays");
+    // Being handed back to a linked Sova (claude-handover.ts giveBack marks it "user" until the release): left alone.
+    markLeaving(d.agentDir, L1, "user", clock.now);
+    await d.agent.tick();
+    await d.agent.tick();
+    assert.deepEqual([usableOn(w, L1), readLeaving(d.agentDir, L1)?.reason, readJournal(d.stateDir).ops[L1]], [[], "user", undefined], "a hand-back's mark stays, unused, and nothing moves it");
+    clearLeaving(d.agentDir, L1);
+    // Return and a pin elsewhere, asked at d: refused with why.
+    assert.equal(d.agent.moveRefusal(L1), "That Claude login is reserved for Computer X.");
+    assert.equal(d.agent.moveRefusal(L1, "e"), "That Claude login is reserved for Computer X.");
+    assert.equal(d.agent.moveRefusal(L1, "d"), null, "pinning it where it is changes nothing");
+    // Asked elsewhere (the keeper doesn't know): d still keeps it.
+    k.agent.askReturn(L1);
+    k.agent.setPin(L1, "e");
+    await w.syncAll();
+    await d.agent.tick();
+    await d.agent.tick();
+    assert.deepEqual([usableOn(w, L1), holder(k, L1)!.free], [["d"], false], "Return and a pin elsewhere: still at d");
+    k.agent.setPin(L1, null);
+    k.agent.setKeeper("e");
+    await w.syncAll();
+    await d.agent.tick();
+    assert.deepEqual(usableOn(w, L1), ["d"], "a new keeper: still at d");
+    // A move under way before the reservation is called off.
+    updateReservations(d.agentDir, (r) => { r.reserved = {}; });
+    d.agent.leave(L1, "return", "idle");
+    updateReservations(d.agentDir, (r) => { r.reserved = { claude: { [L1]: "gx" } }; });
+    await d.agent.tick();
+    assert.deepEqual([usableOn(w, L1), readJournal(d.stateDir).ops[L1]], [["d"], undefined], "the move is called off");
+  });
+
+  test("a record that can't be read, with no good copy, on a device that holds logins: none leaves it", async () => {
+    const { w, k, clock } = await pool();
+    const d = w.dev("d");
+    want(d);
+    await d.agent.tick();
+    assert.deepEqual(usableOn(w, L1), ["d"]);
+    writeFileSync(reservationsPath(d.agentDir), "{ broken");
+    clock.now += 120 * MIN;
+    await d.agent.tick();
+    assert.deepEqual(usableOn(w, L1), ["d"], "two hours idle: still at d");
+    assert.equal(d.agent.moveRefusal(L1), "Login reservations on this Sova can't be read right now.");
+    k.agent.askReturn(L1);
+    await w.syncAll();
+    await d.agent.tick();
+    assert.deepEqual([usableOn(w, L1), holder(k, L1)!.free], [["d"], false], "Return: still at d");
+    // Readable again (off): today's rules, and the live Return is carried out.
+    rmSync(reservationsPath(d.agentDir));
+    await d.agent.tick();
+    await d.agent.tick();
+    assert.equal(holder(k, L1)!.free, true, "back at the keeper");
   });
 });

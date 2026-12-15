@@ -61,6 +61,28 @@ describe("Settings → Accounts service", () => {
     assert.ok(!JSON.stringify(registry).includes("accessToken"));
   });
 
+  test("a login signed in reserved for a group (§app.claude-logins/reserved) is reserved from the moment it is registered, and leaves no pool", async () => {
+    const { ClaudeLogins } = await import("../pi-config/extensions/claude-code/accounts.ts");
+    const { readReservations, updateReservations } = await import("../pi-config/extensions/claude-code/login-reservations.ts");
+    const { svc, agentDir } = service();
+    updateReservations(agentDir, (r) => { r.on = true; r.groups = [{ id: "gx", label: "Computer X", callers: ["peer:lan:pinx"] }]; });
+    assert.equal((await svc.startFlow({ reservedFor: "nobody" })).status, 400, "only a listed group");
+    const pooled: string[] = [];
+    (svc as unknown as { pool: () => unknown }).pool = () => ({ addedHere: (id: string) => pooled.push(id), view: () => null, doc: () => ({ logins: {} }) });
+    await svc.startFlow({ reservedFor: "gx" });
+    const done = flow(await svc.submitCode({ code: "ok-x#s" }));
+    assert.equal(done.state, "done");
+    const id = (done as Extract<ClaudeLoginFlowState, { state: "done" }>).login.id;
+    const reserved = () => { const s = readReservations(agentDir); return s.kind === "ok" ? s.record.reserved.claude?.[id] : "unreadable"; };
+    assert.equal(reserved(), "gx");
+    assert.deepEqual((done as Extract<ClaudeLoginFlowState, { state: "done" }>).login.reservedFor, { group: "gx", label: "Computer X" }, "the row says who it is reserved for");
+    assert.deepEqual(pooled, [], "never offered to the pool");
+    const logins = new ClaudeLogins({ agentDir, env: { PI_CODING_AGENT_DIR: agentDir } });
+    assert.notEqual(logins.select().id, id, "no chat outside the group takes it");
+    assert.equal(flow(await svc.remove(id)).state === undefined, true);
+    assert.equal(reserved(), undefined, "removing it drops its reservation");
+  });
+
   test("a second login of the same account is kept and flagged as sharing it; one flow at a time", async () => {
     const { svc } = service();
     await svc.startFlow();

@@ -304,6 +304,7 @@ const ACCEPTS: Record<string, string> = {
 const TYPE_ACCEPTS: Record<string, string> = {
   "session.title.set | real:title=null": "title null is the reset, by design (session.title.reset sends it)",
   "org.project.version.rewrite | real:text=null": "text null is Use Automatic, by design (org.project.version.automatic sends it)",
+  "login-reservations.login.reserve | real:group=null": "group null is the unreserve, by design (login-reservations.login.unreserve sends it)",
   // Finding: POST /api/sessions ignores a profile or prompt that is not a string (startOf), and makes a plain session.
   ...Object.fromEntries(["profile", "prompt"].flatMap((p) => ["number", "float-huge", "boolean", "object", "array", "proto-object", "null"].map((b) => [`session.create | real:${p}=${b}`, "finding: a non-string profile or prompt is ignored, not refused"]))),
   // The same route and the same rule (startOf) for a scratch session.
@@ -477,6 +478,13 @@ function anchors(c: CommandEntry): Anchor[] {
   if (c.id.startsWith("chat.")) return [{ anchor: { session: sessionArg(c, missing) }, refuse: true, kind: "refused" }, { anchor: { session: sessionArg(c, liveSession()) }, refuse: true, kind: "live" }];
   // It takes no input, and every call asks each provider over the network, which the unit tier may not: no cases.
   if (c.id === "insights.usage.refresh") return [];
+  // A whole valid group, and a listed group with a login in the registry: each wrong-typed value meets the route's own checks.
+  if (c.id === "login-reservations.group.set") return [{ anchor: { group: "fuzz-anchor", label: "Anchor", callers: ["peer:lan:fuzz-anchor"] }, refuse: false, kind: "real" }];
+  if (c.id === "login-reservations.login.reserve") {
+    const a: Record<string, unknown> = { login: fuzzLogin(), group: "fuzz-anchor-reserve" };
+    pendingSetup.push(async () => void (await sendTo(app, "PUT", `/api/login-reservations/groups/${a.group}`, JSON.stringify({ label: "Anchor", callers: [] }))));
+    return [{ anchor: a, refuse: false, kind: "real" }];
+  }
   const out: Anchor[] = [];
   // Tags are kept by id, for any id: a missing session is no refusal there (a finding, reported).
   // The job id is checked before the session: a refused anchor (no such session) and a real one (no such job) both carry one.
@@ -518,6 +526,19 @@ function fuzzRun(more: (v: Record<string, unknown>) => Record<string, unknown>):
   return v;
 }
 const read = async (method: string, url: string) => (await sendTo(app, method, url)).body as Record<string, unknown>;
+/** A login in this state root's registry (no credential): what a reservation names. Added once. */
+const FUZZ_LOGIN = "l-0000f022";
+let fuzzLoginAdded = false;
+function fuzzLogin(): string {
+  if (!fuzzLoginAdded) {
+    fuzzLoginAdded = true;
+    pendingSetup.push(async () => {
+      const { updateAccounts } = await import("../pi-config/extensions/claude-code/accounts.ts");
+      updateAccounts(agentDir, (a) => { if (!a.logins.some((l) => l.id === FUZZ_LOGIN)) a.logins.push({ id: FUZZ_LOGIN, addedAt: 1, enabled: true, device: "elsewhere", identity: null }); });
+    });
+  }
+  return FUZZ_LOGIN;
+}
 const titleOf = async (id: string) => (await read("GET", `/api/sessions/summary?id=${id}`)).title;
 const pathToId = (p: unknown) => /_(fuzz-\d+)\.jsonl$/.exec(String(p))![1]!;
 /** An org with a project and one owner request, made in-process; the valid call closes it. */
@@ -991,6 +1012,49 @@ const FIXTURES: Record<string, Fixture> = {
     },
     status: 200,
     oracle: async (_b, v) => assert.equal((await read("GET", `/api/orgs/${v["org-id"]}/claude-login`)).setting, "default"),
+  },
+  // Logins reserved for groups of computers (§app.claude-logins/reserved): left off, so no other entry's chat is bound.
+  "login-reservations.get": { values: () => ({}), status: 200 },
+  "login-reservations.set": {
+    values: () => ({ on: false, texts: { noLogin: "No login here, fuzz." } }),
+    status: 200,
+    oracle: async () => assert.equal(((await read("GET", "/api/login-reservations")).texts as { noLogin?: string }).noLogin, "No login here, fuzz."),
+  },
+  "login-reservations.group.set": {
+    values: () => ({ group: `fuzz-${++n}`, label: "Fuzz group", callers: [`peer:lan:fuzz${n}`] }),
+    status: 200,
+    oracle: async (_b, v) => assert.ok(((await read("GET", "/api/login-reservations")).groups as { id: string }[]).some((g) => g.id === v.group)),
+  },
+  "login-reservations.group.delete": {
+    values: () => {
+      const v: Record<string, unknown> = { group: `fuzz-${++n}` };
+      pendingSetup.push(async () => { await sendTo(app, "PUT", `/api/login-reservations/groups/${v.group}`, JSON.stringify({ label: "Fuzz group", callers: [] })); });
+      return v;
+    },
+    status: 200,
+    oracle: async (_b, v) => assert.equal(((await read("GET", "/api/login-reservations")).groups as { id: string }[]).some((g) => g.id === v.group), false),
+  },
+  "login-reservations.login.reserve": {
+    values: () => {
+      const v: Record<string, unknown> = { login: fuzzLogin(), group: `fuzz-${++n}` };
+      pendingSetup.push(async () => { await sendTo(app, "PUT", `/api/login-reservations/groups/${v.group}`, JSON.stringify({ label: "Fuzz group", callers: [] })); });
+      return v;
+    },
+    status: 200,
+    oracle: async (_b, v) => assert.equal(((await read("GET", "/api/login-reservations")).reserved as { claude?: Record<string, string> }).claude?.[String(v.login)], v.group),
+  },
+  "login-reservations.login.unreserve": {
+    values: () => {
+      const v: Record<string, unknown> = { login: fuzzLogin() };
+      const group = `fuzz-${++n}`;
+      pendingSetup.push(async () => {
+        await sendTo(app, "PUT", `/api/login-reservations/groups/${group}`, JSON.stringify({ label: "Fuzz group", callers: [] }));
+        await sendTo(app, "PUT", `/api/claude/accounts/${v.login}/reservation`, JSON.stringify({ group }));
+      });
+      return v;
+    },
+    status: 200,
+    oracle: async (_b, v) => assert.equal(((await read("GET", "/api/login-reservations")).reserved as { claude?: Record<string, string> }).claude?.[String(v.login)], undefined),
   },
   "project.copies.running": {
     values: () => {

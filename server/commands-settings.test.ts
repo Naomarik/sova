@@ -67,9 +67,16 @@ describe("the area", () => {
     // Which login a project or an org's projects start on (§app.claude-logins/project-login): they name a login
     // id and never touch a credential or an account; each is named here, so no other path slips through.
     const ASSIGNS_A_LOGIN = new Set(["project.claude-login.get", "project.claude-login.set", "org.claude-login.get", "org.claude-login.set"]);
+    // Which group of computers a login is reserved for (§app.claude-logins/reserved): they name a login id and group ids
+    // and callers, never touch a credential or an account, and the read carries no email, plan or standing.
+    const RESERVES_A_LOGIN = new Set(["login-reservations.get", "login-reservations.set", "login-reservations.group.set", "login-reservations.group.delete", "login-reservations.login.reserve", "login-reservations.login.unreserve"]);
     for (const c of COMMANDS) {
       if (ASSIGNS_A_LOGIN.has(c.id)) {
         assert.match(c.route.path, /^\/api\/(projects\/:pid|orgs\/:id)\/claude-login$/, c.id);
+        continue;
+      }
+      if (RESERVES_A_LOGIN.has(c.id)) {
+        assert.match(c.route.path, /^\/api\/(login-reservations(\/groups\/:id)?|claude\/accounts\/:id\/reservation)$/, c.id);
         continue;
       }
       assert.doesNotMatch(c.route.path, forbidden, c.id);

@@ -122,6 +122,22 @@ test("mesh off: every login here by account, the own login last; each unusable o
   assert.equal(unknown[0]!.label, "Unknown account");
 });
 
+test("reserved logins: a login the chat can't move to says who it is reserved for, before any other reason (§app.claude-logins/reserved-chats)", () => {
+  const info: ClaudeAccountsInfo = {
+    device: { id: "local", label: "This device" },
+    logins: [here(L(1), id("a", "acct-1")), here(L(2), id("x", "acct-2"), { reservedFor: { group: "g-x", label: "Build machines" }, enabled: false }), OWN],
+    elsewhere: [],
+    flow: null,
+  };
+  const chat = { ...login({ id: L(1) }), reserved: { [L(2)]: "Reserved for Build machines" } };
+  assert.deepEqual(flat(loginMenu(info, chat, false, NOW)), [
+    ["a@example.com", ["Login 1||pick|checked"]],
+    ["x@example.com", ["Login 1|Reserved for Build machines|no|"]],
+    ["This device", ["Claude Code's own login|own@example.com|pick|"]],
+  ]);
+  assert.deepEqual(flat(loginMenu(info, login({ id: L(1) }), false, NOW))[1], ["x@example.com", ["Login 1|Off|no|"]], "with no word on it, as before");
+});
+
 test("mesh on: held logins, free ones at the keeper to borrow, and where every other one is", () => {
   const pooled = (loginId: string, identity: ReturnType<typeof id>, holder: Partial<ClaudePoolLogin["holder"]>, over: Partial<ClaudePoolLogin> = {}): ClaudePoolLogin => ({
     id: loginId, identity, addedAt: Number.parseInt(loginId.slice(2), 16), enabled: true, pin: null, standing: { state: "ready" },
@@ -194,6 +210,10 @@ test("another device's login: pickable unless the holder, a pin, the keeper, Off
   assert.equal(meta(held({ pin: "mac", enabled: false })).reason, "Pinned to MacBook", "a pin to another device, the holder's included, before the rest");
   assert.equal(meta(held({ enabled: false }), false).reason, "Keeper offline");
   assert.equal(meta(held({ enabled: false, standing: limited })).reason, "Off");
+  // In a group's chat, the reservation comes before any of these: a limited pool login says it is not the group's.
+  const groupChat = { ...login({ id: "default" }), reserved: { [L(3)]: "Only logins reserved for Build machines" } };
+  assert.equal(meta(held({ standing: limited }), true, groupChat).reason, "Only logins reserved for Build machines");
+  assert.equal(meta(held({ holder: { device: "desk", label: "Desk", free: true, stuck: false, since: 1 }, standing: limited }), true, groupChat).reason, "Only logins reserved for Build machines", "free at the keeper too");
   assert.equal(meta(held({ standing: limited })).reason, `Limited until ${stampTime(NOW + 60_000, NOW)}`);
   assert.equal(meta(held({ standing: { state: "auth" } })).reason, "Sign in again");
   // While it is pulled: a live row that says from where; the chat's own login stays checked.

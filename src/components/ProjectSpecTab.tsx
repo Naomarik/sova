@@ -702,7 +702,7 @@ function Sessions(props: {
   );
   return (
     <>
-      <p class="spec-note">Each editing session's Spec use and first edits, {periodDays(props.view.interval)}, of files a promise maps. The chat and each worker are kept apart; tool calls and command attempts are counted separately.</p>
+      <p class="spec-note">The period selects sessions and mapped edits. Lookup timing uses each session's first recorded edit, even if it was earlier. Chats and workers are separate, as are tool calls and command attempts.</p>
       <Show when={reported()}>
         <div class="spec-use-filter">
           <div class="spec-use-kinds" role="group" aria-label="Sessions counted">

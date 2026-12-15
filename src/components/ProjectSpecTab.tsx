@@ -1,5 +1,5 @@
 import { createEffect, createMemo, createSignal, ErrorBoundary, For, type JSX, Match, on, onCleanup, Show, Switch } from "solid-js";
-import type { SpecActivityActor } from "../../shared/spec-activity";
+import type { SpecActivityActor, SpecActivityUse } from "../../shared/spec-activity";
 import type { SpecCount, SpecMetric, SpecPromise, SpecView } from "../../shared/spec-view";
 import { ApiError, getProjectSpec, getProjectSpecUpdates } from "../lib/api";
 import { hostLabel, projectHostOf } from "../lib/mesh";
@@ -16,6 +16,8 @@ import {
   checksNote,
   checksRead,
   codeMovedWord,
+  commandAttemptsLine,
+  commandCallsOf,
   completeMetric,
   completeView,
   countFigure,
@@ -23,32 +25,49 @@ import {
   countRows,
   countWhy,
   decisionsWord,
+  distinctLandingsLine,
+  draftAttemptsLine,
   emptyState,
   groupLine,
   indexView,
   labelsLine,
+  lookedFirstLine,
+  lookedFirstWhy,
+  lookedFirstWhyLine,
   mappingGapLine,
   MISSING_NOTE,
   missingLine,
   missingRowsLine,
+  modeLine,
   periodDays,
   periodLabel,
   periodOf,
   periodRule,
   promiseMatches,
+  ruleBeforeLine,
   shortRevision,
   SPEC_PERIOD_DAYS,
   type SpecCountRows,
   type SpecIndex,
+  type SpecPage,
   type SpecPeriodDays,
   type UnlinkedPart,
   testMark,
+  toolCallsLine,
+  toolCallsOf,
   unlinkedEmptyLine,
   unlinkedLine,
   unlinkedOutsideLine,
   unlinkedPart,
   unreadableState,
   unreadLine,
+  USE_NOT_REPORTED,
+  useFilterCounts,
+  type UseKind,
+  useKindWord,
+  useSharesLine,
+  useSummaryData,
+  useSummaryLine,
 } from "../lib/spec-tab";
 import { announce } from "../lib/ui-state";
 import { createSpecMetricsState, ProjectSpecMetrics } from "./ProjectSpecMetrics";
@@ -61,11 +80,8 @@ import "../spec-tab.css";
 const figure = (n: number, unit: string, plural = `${unit}s`) => `${n.toLocaleString("en-US")} ${n === 1 ? unit : plural}`;
 const promiseLinks = (scope: HTMLElement, href: string) => Array.from(scope.querySelectorAll<HTMLAnchorElement>("a[href]")).filter((a) => a.getAttribute("href") === href);
 
-function sessionSummary(view: SpecView) {
-  const activity = view.activity;
-  if (activity.read !== "ok") return "Activity not read";
-  return [figure(activity.rows.length, "row"), activity.mappingGaps.length && figure(activity.mappingGaps.length, "mapping gap"), activity.unread.length && `${activity.unread.length.toLocaleString("en-US")} unread`].filter(Boolean).join(" · ");
-}
+/** The landed-wording read the tab already makes: the distinct figure is additive on its answer. */
+type UpdatesState = { metric(): SpecMetric | undefined; error(): string | null; unserved(): boolean; retry(): void };
 
 /**
  * A project's Spec tab: what its spec says now (snapshot counts), what was dated in the selected UTC period (period
@@ -145,6 +161,7 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
   const [rowsOpen, setRowsOpen] = createSignal(false);
   const [unlinkedOpen, setUnlinkedOpen] = createSignal(false);
   const [sessionsOpen, setSessionsOpen] = createSignal(false);
+  const [useKind, setUseKind] = createSignal<UseKind>("worker");
   const [open, setOpen] = createSignal<SpecCount["id"] | null>(null);
   const [typed, setTyped] = createSignal("");
   const rowsPage = createSpecPageLimit();
@@ -167,10 +184,16 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
     setRowsOpen(false);
     setUnlinkedOpen(false);
     setSessionsOpen(false);
+    setUseKind("worker");
     setOpen(null);
     [rowsPage, unlinkedPage, actorsPage, gapsPage, unreadPage].forEach((page) => page.reset());
     metricsState.reset();
     setDays(Number(value) as SpecPeriodDays);
+  };
+  const changeUseKind = (kind: UseKind) => {
+    if (kind === useKind()) return;
+    setUseKind(kind);
+    [actorsPage, gapsPage, unreadPage].forEach((page) => page.reset());
   };
   const openCount = createMemo(() => {
     const v = view();
@@ -379,8 +402,16 @@ export function ProjectSpecTab(props: { projectId: string; name: string; /** The
                 >
                   <Unlinked interval={v().interval} part={unlinked()!} index={index()!} page={unlinkedPage} />
                 </SpecFold>
-                <SpecFold id="spec-sessions" title="Local activity by session" summary={sessionSummary(v())} expanded={sessionsOpen()} onToggle={() => setSessionsOpen((open) => !open)}>
-                  <Sessions view={v()} actorsPage={actorsPage} gapsPage={gapsPage} unreadPage={unreadPage} />
+                <SpecFold
+                  id="spec-sessions"
+                  title="Local activity by session"
+                  summary={useSummaryLine(v())}
+                  summaryData={useSummaryData(v(), useKind(), updates())}
+                  sectionData={{ "data-spec-use": "true", "data-spec-kind": useKind() === "worker" ? "workers" : "chats" }}
+                  expanded={sessionsOpen()}
+                  onToggle={() => setSessionsOpen((open) => !open)}
+                >
+                  <Sessions view={v()} kind={useKind()} onKind={changeUseKind} actorsPage={actorsPage} gapsPage={gapsPage} unreadPage={unreadPage} updates={{ metric: updates, error: updatesError, unserved: updatesUnserved, retry: readUpdates }} />
                 </SpecFold>
               </div>
             </Show>
@@ -600,17 +631,69 @@ function Unlinked(props: { interval: SpecView["interval"]; part: UnlinkedPart; i
 }
 
 /**
- * Local activity by session: the chat and each worker apart, with the figures the read counted for each, then the
- * sessions that mapped no promise and the ones whose record couldn't be read. An unread part says why and shows nothing under it.
+ * Local activity by session: the period's project-wide Spec use figures, then the editing sessions of the selected
+ * kind (Workers by default) with their calls, timing, rule delivery and draft attempts. Mapping gaps and sessions
+ * that couldn't be read are listed apart. The workers/chats choice narrows only these lists: the figures and every
+ * metric stay project-wide. Tool calls and command attempts are counted apart, and a command answer is never
+ * confirmed.
  */
-function Sessions(props: { view: SpecView; actorsPage: Page; gapsPage: Page; unreadPage: Page }) {
+function Sessions(props: {
+  view: SpecPage;
+  kind: UseKind;
+  onKind(kind: UseKind): void;
+  actorsPage: Page;
+  gapsPage: Page;
+  unreadPage: Page;
+  updates: UpdatesState;
+}) {
   const a = () => props.view.activity;
-  const shownActors = createMemo(() => a().actors.slice(0, props.actorsPage.limit()));
-  const shownGaps = createMemo(() => a().mappingGaps.slice(0, props.gapsPage.limit()));
-  const shownUnread = createMemo(() => a().unread.slice(0, props.unreadPage.limit()));
-  const actors = createMemo(() => actorsOf(props.view));
+  const reported = () => props.view.useReported && a().use.read === "ok";
+  const useOk = () => {
+    const u = a().use;
+    return u.read === "ok" ? u : undefined;
+  };
+  const useNotRead = () => {
+    const u = a().use;
+    return u.read === "not-read" ? u : undefined;
+  };
+  const counts = createMemo(() => useFilterCounts(a().use));
+  const sessions = createMemo(() => useOk()?.sessions ?? []);
+  const useByKey = createMemo(() => new Map(sessions().map((s) => [s.actor.key, s] as const)));
+  const useOf = (key: string) => useByKey().get(key);
+  const useSessions = createMemo(() => sessions().filter((s) => s.actor.kind === props.kind));
+  const groups = createMemo(() => new Map(a().actors.map((g) => [g.actor.key, g] as const)));
+  // One row per editing session that mapped a promise; a session that mapped none is in the gap list below.
+  // A host without Spec use keeps its old actor groups, with no use column.
+  const rows = createMemo(() => {
+    if (!reported()) return a().actors.map((g) => ({ actor: g.actor, use: undefined as SpecActivityUse | undefined, group: g }));
+    return useSessions()
+      .filter((s) => s.mappedPromises > 0)
+      .map((s) => ({ actor: s.actor, use: s, group: groups().get(s.actor.key) }));
+  });
+  const shownRows = createMemo(() => rows().slice(0, props.actorsPage.limit()));
+  const gapsList = createMemo(() => a().mappingGaps.filter((g) => !reported() || g.actor.kind === props.kind));
+  const unreadList = createMemo(() => a().unread.filter((u) => !reported() || u.actor.kind === props.kind));
+  const shownGaps = createMemo(() => gapsList().slice(0, props.gapsPage.limit()));
+  const shownUnread = createMemo(() => unreadList().slice(0, props.unreadPage.limit()));
+  const actors = createMemo(() => {
+    const out = actorsOf(props.view);
+    for (const s of sessions()) out.set(s.actor.key, s.actor);
+    for (const g of a().actors) out.set(g.actor.key, g.actor);
+    return out;
+  });
   const parentOf = (actor: SpecActivityActor) => (actor.parent ? actors().get(actor.parent) : undefined);
-  const nothing = () => a().rows.length === 0 && a().mappingGaps.length === 0 && a().unread.length === 0;
+  const excludedByKey = createMemo(() => {
+    const u = a().use;
+    return new Map((u.read === "ok" ? u.excluded : []).map((e) => [e.actor.key, e] as const));
+  });
+  const excludedOf = (key: string) => excludedByKey().get(key);
+  const editingOfKind = createMemo(() => useSessions().length);
+  const nothing = () => rows().length === 0 && gapsList().length === 0 && unreadList().length === 0;
+  const emptyLine = () => reported()
+    ? editingOfKind() === 0
+      ? `No ${useKindWord(props.kind)} edited code in this period.`
+      : `No ${useKindWord(props.kind)} edited a file a promise maps ${periodDays(props.view.interval)}.`
+    : `No local session edited a file a promise maps ${periodDays(props.view.interval)}.`;
   const Actor = (p: { actor: SpecActivityActor }) => (
     <span class="spec-cell">
       <span>{actorName(p.actor)}</span>
@@ -619,67 +702,163 @@ function Sessions(props: { view: SpecView; actorsPage: Page; gapsPage: Page; unr
   );
   return (
     <>
-      <p class="spec-note">Each local session's first edits, {periodDays(props.view.interval)}, of files a promise maps. The chat and each worker are kept apart.</p>
+      <p class="spec-note">The period selects sessions and mapped edits. Lookup timing uses each session's first recorded edit, even if it was earlier. Chats and workers are separate, as are tool calls and command attempts.</p>
+      <Show when={reported()}>
+        <div class="spec-use-filter">
+          <div class="spec-use-kinds" role="group" aria-label="Sessions counted">
+            <button id="spec-sessions-workers" type="button" class="button" aria-pressed={props.kind === "worker" ? "true" : "false"} onClick={() => props.onKind("worker")}>
+              Workers <span class="chip chip-count">{counts().workers}</span>
+            </button>
+            <button id="spec-sessions-chats" type="button" class="button" aria-pressed={props.kind === "parent" ? "true" : "false"} onClick={() => props.onKind("parent")}>
+              Chats <span class="chip chip-count">{counts().chats}</span>
+            </button>
+          </div>
+        </div>
+        <Show when={useSharesLine(props.view)}>{(line) => <p class="spec-note spec-use-shares" id="spec-sessions-shares">{line()}</p>}</Show>
+      </Show>
+      <LandingsLine updates={props.updates} measured={props.view.measured} />
+      <Show when={!props.view.useReported && a().read === "ok"}>
+        <p class="spec-line" data-spec-use-unreported="true">{USE_NOT_REPORTED} The rows below are the ones this host can still read.</p>
+      </Show>
+      <Show when={props.view.useReported && a().read === "ok" ? useNotRead() : undefined}>
+        {(u) => <p class="spec-line">Spec use wasn't read. {u().why}</p>}
+      </Show>
       <Show when={a().read === "ok"} fallback={<p class="spec-line">{activityUnreadLine(props.view)}</p>}>
-        <Show when={!nothing()} fallback={<p class="orgs-empty">No local session edited a file a promise maps {periodDays(props.view.interval)}.</p>}>
-          <Show when={a().rows.length}>
-            <Show when={a().actors.length} fallback={<p class="spec-line">The read lists rows and no figures by session.</p>}>
-                <div class="md md-table-wrap spec-table-wrap">
-                  <table class="spec-table">
-                    <caption class="visually-hidden">Readings by session</caption>
-                    <thead>
-                      <tr>
-                        <th scope="col">Session</th>
-                        <th scope="col">Promises it mapped, by reading</th>
+        <Show when={!nothing()} fallback={<p class="orgs-empty">{emptyLine()}</p>}>
+          <Show when={rows().length}>
+            <div class="md md-table-wrap spec-table-wrap">
+              <table class="spec-table">
+                <caption class="visually-hidden">Readings by session</caption>
+                <thead>
+                  <tr>
+                    <th scope="col">Session</th>
+                    <Show when={reported()}><th scope="col">Spec use</th></Show>
+                    <th scope="col">Promises it mapped, by reading</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  <For each={shownRows()}>
+                    {(row) => (
+                      <tr data-actor={row.actor.key} data-session={row.actor.key} data-spec-kind={row.actor.kind === "worker" ? "worker" : "chat"}>
+                        <th scope="row">
+                          <Actor actor={row.actor} />
+                        </th>
+                        <Show when={reported()}><td data-label="Spec use"><UseCell use={row.use} /></td></Show>
+                        <td data-label="By reading">{row.group ? groupLine(row.group) || <span class="spec-cell-note">The read gave it no figures.</span> : <span class="spec-cell-note">The read gave it no figures.</span>}</td>
                       </tr>
-                    </thead>
-                    <tbody>
-                      <For each={shownActors()}>
-                        {(g) => (
-                          <tr>
-                            <th scope="row">
-                              <Actor actor={g.actor} />
-                            </th>
-                            <td data-label="By reading">{groupLine(g) || <span class="spec-cell-note">The read gave it no figures.</span>}</td>
-                          </tr>
-                        )}
-                      </For>
-                    </tbody>
-                  </table>
-                </div>
-                <SpecPager total={a().actors.length} shown={shownActors().length} onMore={props.actorsPage.more} label="Show more readings by session" />
-            </Show>
+                    )}
+                  </For>
+                </tbody>
+              </table>
+            </div>
+            <SpecPager total={rows().length} shown={shownRows().length} onMore={props.actorsPage.more} label="Show more readings by session" />
           </Show>
-          <Show when={a().mappingGaps.length}>
+          <Show when={gapsList().length}>
             <h4 class="orgs-h3">Sessions that mapped no promise</h4>
             <ul class="spec-items">
               <For each={shownGaps()}>
                 {(g) => (
-                  <li class="spec-item">
+                  <li class="spec-item" data-actor={g.actor.key} data-session={g.actor.key} data-spec-kind={g.actor.kind === "worker" ? "worker" : "chat"}>
                     <Actor actor={g.actor} />
+                    <Show when={reported()}>
+                      <Show when={useOf(g.actor.key)} fallback={<span class="spec-cell spec-use"><span class="spec-cell-note">{excludedOf(g.actor.key) ? "Spec use not counted." : "No confirmed edit in this period."}</span></span>}>
+                        {(s) => <UseCell use={s()} />}
+                      </Show>
+                    </Show>
                     <p class="spec-line">{mappingGapLine(g)}</p>
                   </li>
                 )}
               </For>
             </ul>
-            <SpecPager total={a().mappingGaps.length} shown={shownGaps().length} onMore={props.gapsPage.more} label="Show more sessions that mapped no promise" />
+            <SpecPager total={gapsList().length} shown={shownGaps().length} onMore={props.gapsPage.more} label="Show more sessions that mapped no promise" />
           </Show>
-          <Show when={a().unread.length}>
+          <Show when={unreadList().length}>
             <h4 class="orgs-h3">Sessions that couldn't be read</h4>
             <ul class="spec-items">
               <For each={shownUnread()}>
                 {(u) => (
-                  <li class="spec-item">
+                  <li class="spec-item" data-actor={u.actor.key} data-session={u.actor.key} data-spec-kind={u.actor.kind === "worker" ? "worker" : "chat"}>
                     <Actor actor={u.actor} />
+                    <Show when={reported()}><span class="spec-cell spec-use"><span class="spec-cell-note">Spec use not read.</span></span></Show>
                     <p class="spec-line">{unreadLine(u)}</p>
                   </li>
                 )}
               </For>
             </ul>
-            <SpecPager total={a().unread.length} shown={shownUnread().length} onMore={props.unreadPage.more} label="Show more sessions that couldn't be read" />
+            <SpecPager total={unreadList().length} shown={shownUnread().length} onMore={props.unreadPage.more} label="Show more sessions that couldn't be read" />
           </Show>
         </Show>
       </Show>
     </>
+  );
+}
+
+/** One editing session's use figures, with every source and outcome on its own line. No file path, promise id or draft name. */
+function UseCell(props: { use: SpecActivityUse | undefined }) {
+  const whyOf = (session: SpecActivityUse): string | undefined => lookedFirstWhyLine(session.lookedFirstWhy) ?? lookedFirstWhy(session);
+  return (
+    <Show when={props.use} fallback={<span class="spec-cell-note">Spec use not reported.</span>}>
+      {(s) => (
+        <span
+          class="spec-cell spec-use"
+          data-spec-tool-calls={s().toolCalls}
+          data-spec-tool-answers={s().toolAnswered}
+          data-spec-tool-failures={s().toolFailed}
+          data-spec-tool-unknowns={s().toolUnknown}
+          data-spec-command-attempts={s().commandAttempts}
+          data-spec-command-failures={s().commandFailed}
+          data-spec-command-unknown={s().commandUnknown}
+          data-spec-command-unconfirmed={s().commandUnconfirmed}
+          data-spec-looked-first={s().lookedFirst}
+          data-spec-rule-before={s().rulesBeforeEditing}
+          data-spec-mapped-promises={s().mappedPromises}
+          data-spec-draft-attempts={s().draftEdits}
+          data-spec-mode={s().mode ? (s().mode!.spec ? "on" : "off") : "unknown"}
+          {...((s().resumed ? { "data-spec-resumed": "true" } : {}) as JSX.HTMLAttributes<HTMLSpanElement>)}
+        >
+          <span>{toolCallsLine(toolCallsOf(s()))}</span>
+          <span title="A command's answer is never confirmed.">{commandAttemptsLine(commandCallsOf(s()))}</span>
+          <span>{lookedFirstLine(s().lookedFirst, whyOf(s()))}</span>
+          <span>{ruleBeforeLine(s().mappedPromises, s().rulesBeforeEditing)}</span>
+          <span>{draftAttemptsLine(s().draftEdits)}</span>
+          <span>{modeLine(s().mode)}</span>
+          <Show when={s().resumed}><span class="spec-row-meta">Started before this period.</span></Show>
+        </span>
+      )}
+    </Show>
+  );
+}
+
+/** The period's distinct landings, outside the workers/chats filter; its own read lands when it lands. */
+function LandingsLine(props: { updates: UpdatesState; measured: boolean }) {
+  const metric = () => props.updates.metric();
+  const distinct = () => {
+    const m = metric();
+    return m && m.read === "ok" ? m.distinctLandings : undefined;
+  };
+  const data = () => {
+    const d = distinct();
+    return d ? { "data-spec-landings-updated": d.updated, "data-spec-landings-total": d.total } : {};
+  };
+  const words = () => {
+    if (!props.measured) return "This host doesn't report the period's measures, so landed wording isn't read.";
+    const error = props.updates.error();
+    if (error) return `Couldn't read landed wording. ${error}`;
+    if (props.updates.unserved()) return "This host doesn't report landed wording.";
+    const m = metric();
+    if (!m) return "Reading landed wording…";
+    if (m.read !== "ok") return `Landed wording wasn't read. ${m.why}`;
+    const d = m.distinctLandings;
+    if (!d) return "This host doesn't report landings counted once.";
+    return distinctLandingsLine(d);
+  };
+  return (
+    <div class="spec-use-landings">
+      <p class="spec-line" id="spec-sessions-landings" role="status" {...(data() as JSX.HTMLAttributes<HTMLParagraphElement>)}>{words()}</p>
+      <Show when={distinct()?.definition}>{(definition) => <p class="spec-note">{definition()}</p>}</Show>
+      <Show when={props.updates.error()}>
+        <button type="button" class="button button-sm" onClick={() => props.updates.retry()}>Read Again</button>
+      </Show>
+    </div>
   );
 }

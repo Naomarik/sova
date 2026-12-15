@@ -10,13 +10,49 @@
         {
           "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
           "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
           "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
           "day": "2026-12-15"
         },
         {
           "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
           "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
+          "state": "passing",
           "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings",
+          "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
           "day": "2026-12-15"
         },
         {
@@ -46,7 +82,31 @@
         {
           "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
           "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
           "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
           "day": "2026-12-15"
         },
         {
@@ -58,7 +118,31 @@
         {
           "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
           "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
           "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
+          "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
           "day": "2026-12-15"
         },
         {
@@ -70,7 +154,31 @@
         {
           "test": "server/projects/spec.test.ts > a mapping added after the edit contributes neither delivery nor a handoff, even if the reader found a passage",
           "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/projects/spec.test.ts > a mapping added after the edit contributes neither delivery nor a handoff, even if the reader found a passage",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/projects/spec.test.ts > a mapping added after the edit contributes neither delivery nor a handoff, even if the reader found a passage",
+          "state": "passing",
           "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/projects/spec.test.ts > adoption includes sessions without edits; use requires an existing promise; handoffs keep unknowns and each worker separate",
+          "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/projects/spec.test.ts > adoption includes sessions without edits; use requires an existing promise; handoffs keep unknowns and each worker separate",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
           "day": "2026-12-15"
         },
         {
@@ -82,13 +190,85 @@
         {
           "test": "server/projects/spec.test.ts > landing pairs compare exact wording at both revisions, not the whole file or pending text",
           "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/projects/spec.test.ts > landing pairs compare exact wording at both revisions, not the whole file or pending text",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/projects/spec.test.ts > landing pairs compare exact wording at both revisions, not the whole file or pending text",
+          "state": "passing",
           "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
           "day": "2026-12-15"
         },
         {
           "test": "server/projects/spec.test.ts > the adoption measure discloses excluded candidates separately from sessions with an unknown mode",
           "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/projects/spec.test.ts > the adoption measure discloses excluded candidates separately from sessions with an unknown mode",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/projects/spec.test.ts > the adoption measure discloses excluded candidates separately from sessions with an unknown mode",
+          "state": "passing",
           "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-metrics-dom.test.ts > a draft's pending wording is listed apart and is in no bucket",
+          "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-metrics-dom.test.ts > a draft's pending wording is listed apart and is in no bucket",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-metrics-dom.test.ts > four measures in the page's order, each with its label, its definition and what it is out of",
+          "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-metrics-dom.test.ts > four measures in the page's order, each with its label, its definition and what it is out of",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-metrics-dom.test.ts > server to screen: sessions adoption couldn't place are said on adoption itself, with why, and are in no bucket and no figure",
+          "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-metrics-dom.test.ts > server to screen: sessions adoption couldn't place are said on adoption itself, with why, and are in no bucket and no figure",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-tab.test.ts > checks that weren't all read: the read's own words are shown, a partial read keeps its states, and an unread one shows none",
+          "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-tab.test.ts > checks that weren't all read: the read's own words are shown, a partial read keeps its states, and an unread one shows none",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
           "day": "2026-12-15"
         },
         {
@@ -112,7 +292,31 @@
         {
           "test": "server/spec-activity.test.ts > a late delivery is not absence: unrelated read, edit B, then read B is after",
           "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > a late delivery is not absence: unrelated read, edit B, then read B is after",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > a late delivery is not absence: unrelated read, edit B, then read B is after",
+          "state": "passing",
           "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > adoption: a first turn with spec off inside the period is an adoption row and a rule-use gap",
+          "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > adoption: a first turn with spec off inside the period is an adoption row and a rule-use gap",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
           "day": "2026-12-15"
         },
         {
@@ -124,7 +328,31 @@
         {
           "test": "server/spec-activity.test.ts > parent-only: the chat's own full read before its edit is one before row",
           "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > parent-only: the chat's own full read before its edit is one before row",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > parent-only: the chat's own full read before its edit is one before row",
+          "state": "passing",
           "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > unknownFirstTurn: a readable session with no observable first turn is listed apart, never in adoption",
+          "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > unknownFirstTurn: a readable session with no observable first turn is listed apart, never in adoption",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
           "day": "2026-12-15"
         },
         {
@@ -136,7 +364,31 @@
         {
           "test": "server/spec-activity.test.ts > worker-only: a worker is its own actor and its chat is a separate group",
           "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > worker-only: a worker is its own actor and its chat is a separate group",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > worker-only: a worker is its own actor and its chat is a separate group",
+          "state": "passing",
           "revision": "ce72649307bfe4d28ae5fd58c4566229680dc253",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-tab.test.ts > local activity: sessions stay apart, a worker names the chat that ran it, and a session's figures are the read's own",
+          "state": "passing",
+          "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-tab.test.ts > local activity: sessions stay apart, a worker names the chat that ran it, and a session's figures are the read's own",
+          "state": "passing",
+          "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
           "day": "2026-12-15"
         },
         {
@@ -295,15 +547,15 @@
   },
   "§app.organizations/project-spec": {
     "by": "the user (Land)",
-    "at": "2026-12-15T08:38:45.592Z",
-    "commit": "d5281ce674c2c5596170b8b0bf8a92907a1c2baa",
-    "recordSha": "0b66a44c30068ae6ee33df5a991b4e78403caf3e4b44e4a58fdee140d202cd47",
-    "wordsSha256": "f31d38ff1d45bb2fab00294fa0b45274c4d5634d69e8434435815c69a276ae8a",
+    "at": "2026-12-15T17:16:34.531Z",
+    "commit": "484fccf7b4794a26b6c7b47fcc0b0e2ae5735a86",
+    "recordSha": "ac3b7e4bdcfd44abd3100592aeaed485dbe1359ed144486397cafabdedb62fcf",
+    "wordsSha256": "96907e6c9a49b9ec7e93eba120a94097659d90090833a92739a8dafcf75f9f6e",
     "files": [
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "1acd7fcb1a6835ebd5533cccc4951954edf3a177230c242961265abf5cc47e27"
+        "sha256": "76a87507f03e0b0c02e7af34ea6eb87e76c7f87a5a9d4bc365a4a5216eed1882"
       },
       {
         "path": "pi-config/extensions/spec/core/checks.mjs",
@@ -318,17 +570,17 @@
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "4b54d9fd3a2495ce0fbcbf322cbba3fec00fdbbda31ad2a3a9f4e22e0db5ea18"
+        "sha256": "233e96d96f00b56e0c89bec3fd30f18d1a697277c2081dd828983b03ec733b62"
       },
       {
         "path": "server/project-spec-ui.integration.test.ts",
         "state": "present",
-        "sha256": "c148f63bc4b39b00ca7e93f07a113357a75d5b66506c6bc802624e1357f580e0"
+        "sha256": "ec575f379668eb1f375cba2166b9c6c6b5f4fb5268dac62ef391c8b268ea0ee3"
       },
       {
         "path": "server/project-spec-ui.test.helper.ts",
         "state": "present",
-        "sha256": "190e6a6dbe7cb3b8aa5f637ebf59f5b0da1f8d163f860cc9e1f2b51627736b9d"
+        "sha256": "b6da32288e54f42e3308c834750e4edada468cf26697cd079db9d2c4ccd0761e"
       },
       {
         "path": "server/projects/routes.ts",
@@ -343,12 +595,17 @@
       {
         "path": "server/projects/spec-metrics.ts",
         "state": "present",
-        "sha256": "202f8119d4b63d1f82d55eb2d36158552fffa9216d9d5466593ad7a564790699"
+        "sha256": "f47350409d28630d908a7ded6bcb7cfe34d57c7628f94eb3d46fe7ed678637e7"
+      },
+      {
+        "path": "server/projects/spec-updates.test.ts",
+        "state": "present",
+        "sha256": "46fda8b98aa20801db09661768346b967c206c4fdf5ad93281393ea521e8f83f"
       },
       {
         "path": "server/projects/spec-updates.ts",
         "state": "present",
-        "sha256": "bf23c00f600163544776e86cff09b4e92962bb19936cc68572eec2dc4dd9c7ef"
+        "sha256": "eba2dcc520ede5d3a0f44ef062c9adba26d7964cab0107328954e3033811ed78"
       },
       {
         "path": "server/projects/spec.test.ts",
@@ -358,12 +615,22 @@
       {
         "path": "server/projects/spec.ts",
         "state": "present",
-        "sha256": "2e0745b4086467435a4d71db14522604aba7167f4062acc7cb9c26cb3d39cd4b"
+        "sha256": "64bc3dc12051c3c7c6311d640305abcfb3f9d1f8939c1ae011de6ed245c8b96e"
+      },
+      {
+        "path": "server/spec-activity.ts",
+        "state": "present",
+        "sha256": "3c1611a9a86dc5cfd0687109428faaecf13d3458f62dbab46071929a9643601f"
+      },
+      {
+        "path": "shared/spec-activity.ts",
+        "state": "present",
+        "sha256": "ff594023d33ca9bb1bca6f927010886fbec31e32ff249526a092d50197f38f35"
       },
       {
         "path": "shared/spec-view.ts",
         "state": "present",
-        "sha256": "e74e9ea0014881a91cf21f2bda9a665a66a75819733f42b42affc6b15f7b422a"
+        "sha256": "7a36204bef50c0eae1a68864d34e0e2ed2a3c2dbaceb9427d40125b240a26141"
       },
       {
         "path": "shared/wire-areas.json",
@@ -383,7 +650,7 @@
       {
         "path": "src/components/ProjectSpecParts.tsx",
         "state": "present",
-        "sha256": "6acef82c49442e00295f7bc6717ed841e745a8582e5a39726644943dd38990b5"
+        "sha256": "b84c81f543c4a85a0b7dcfb847b0abe10f7528512b32f9984b53da42752b1f70"
       },
       {
         "path": "src/components/ProjectSpecPromise.tsx",
@@ -393,7 +660,7 @@
       {
         "path": "src/components/ProjectSpecTab.tsx",
         "state": "present",
-        "sha256": "24d8ada155c9c1b9203a410426a843c2cd32278f824346a1a64fd74eef6beec1"
+        "sha256": "ed7b1657acf0f6f5fbf121ccfb1a7a2c2be3a7a84622714d21d27cb95327d375"
       },
       {
         "path": "src/components/ProjectsView.tsx",
@@ -403,7 +670,7 @@
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "c643e173b64c4d0396e09fc569d186746289a499edfb6096bd2b546016a45f74"
+        "sha256": "dd83eb73b4f0da1a7c700ecafaa6c6d90261300ca9b7c1a430907ff30c60b7fb"
       },
       {
         "path": "src/lib/projects-route.ts",
@@ -418,12 +685,12 @@
       {
         "path": "src/lib/spec-tab.test.ts",
         "state": "present",
-        "sha256": "250e46f96e61876394180b8020b3db3a2f71b91089a408cf595bbd410648ddde"
+        "sha256": "9b134933fe8786e3f7c7883f7929060abb5d3e4e6c84ab13270282267bb581fb"
       },
       {
         "path": "src/lib/spec-tab.ts",
         "state": "present",
-        "sha256": "e0936725b60d55dc1e83b06fa17de68c1648511cda33f38b1e9fbd4410b59904"
+        "sha256": "e06e156b014ddb68d6cdacc2f21034625cb9e7caf0461a45b239c85dfb694fa3"
       },
       {
         "path": "src/lib/wire-samples/peer.v1.json",
@@ -438,57 +705,57 @@
       {
         "path": "src/spec-tab.css",
         "state": "present",
-        "sha256": "3108e9ef0182cf961f116dedbbad635a68a7640fa7bc5d238fbb4c39edd00573"
+        "sha256": "103c4c9a33f947abcb3afd6a9eec402ce26d5f1bb2e6564e1373ab24119c4822"
       }
     ],
-    "note": "Build and typecheck passed; 47/47 tests passed through project_verbs in this worktree instance: 13 project-spec-ui browser integration tests at 1280px and 390px, 11 spec-metrics-dom tests and 23 spec-tab tests."
+    "note": "Verified against the final scanner and UI: typecheck and production build passed; 257 tests passed with 0 skipped across 13 selectors (server/spec-activity, session-spec, projects/spec, projects/spec-updates, your-click; shared/project-contract; src/lib/pane-tabs, session-shares, spec-tab, session-spec; server/project-spec-ui, session-spec-tab-browser, context-tab-sheet). Review closed via red then green on retry, resumed first edit, unreadable/truncated and mixed shell failure attribution. No product changes."
   },
   "§app.organizations/project-spec-activity": {
     "by": "the user (Land)",
-    "at": "2026-12-14T23:10:44.838Z",
-    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
-    "recordSha": "e3230e552a74d209ce4a9fcb5602629aeded059226ccd84896aec4aed4923cd9",
-    "wordsSha256": "40eafd2c2d0aefc8c650710eab01f2596f3d00346be704864845432deef90625",
+    "at": "2026-12-15T17:16:34.531Z",
+    "commit": "484fccf7b4794a26b6c7b47fcc0b0e2ae5735a86",
+    "recordSha": "8d9b86cf754e837eec68931ecc99a43bb23394536c56ad8fd4fbade675f61bbe",
+    "wordsSha256": "040d7d779d58ad6d613f7e63222e4dd3027b64bfc8a8abb83ced9bb983ca1b18",
     "files": [
       {
         "path": "server/project-spec-ui.integration.test.ts",
         "state": "present",
-        "sha256": "187a3691d38c34332d4c1218255b01064d79e85becfc9a5092850293f60832fb"
+        "sha256": "ec575f379668eb1f375cba2166b9c6c6b5f4fb5268dac62ef391c8b268ea0ee3"
       },
       {
         "path": "server/project-spec-ui.test.helper.ts",
         "state": "present",
-        "sha256": "4df9d93dfb832e6d09d9694260135bfff5bb32c54fb19f43db5254bb41d0f527"
+        "sha256": "b6da32288e54f42e3308c834750e4edada468cf26697cd079db9d2c4ccd0761e"
       },
       {
         "path": "server/projects/spec.ts",
         "state": "present",
-        "sha256": "2e0745b4086467435a4d71db14522604aba7167f4062acc7cb9c26cb3d39cd4b"
+        "sha256": "64bc3dc12051c3c7c6311d640305abcfb3f9d1f8939c1ae011de6ed245c8b96e"
       },
       {
         "path": "server/spec-activity.test.ts",
         "state": "present",
-        "sha256": "a0624676d883390c82fec46871f4573450c64336192585c02fe803232b56653b"
+        "sha256": "270de0c65c05ca8c8f4d4384a520cc5e5bc0f688981d64693cdc9621be466b3d"
       },
       {
         "path": "server/spec-activity.ts",
         "state": "present",
-        "sha256": "d90cba60429da7f2b3451c8351702e68c63361c7162989c611c6240d621a1ef3"
+        "sha256": "3c1611a9a86dc5cfd0687109428faaecf13d3458f62dbab46071929a9643601f"
       },
       {
         "path": "shared/spec-activity.ts",
         "state": "present",
-        "sha256": "f841b6247e53b7f2b5c50441e193560a968070302c24989b682fd2e4f4b20461"
+        "sha256": "ff594023d33ca9bb1bca6f927010886fbec31e32ff249526a092d50197f38f35"
       },
       {
         "path": "shared/spec-view.ts",
         "state": "present",
-        "sha256": "e74e9ea0014881a91cf21f2bda9a665a66a75819733f42b42affc6b15f7b422a"
+        "sha256": "7a36204bef50c0eae1a68864d34e0e2ed2a3c2dbaceb9427d40125b240a26141"
       },
       {
         "path": "src/components/ProjectSpecParts.tsx",
         "state": "present",
-        "sha256": "3488c850d3e4368e9d79943abc730a9a6ea81a792bd298600577a019acb9e426"
+        "sha256": "b84c81f543c4a85a0b7dcfb847b0abe10f7528512b32f9984b53da42752b1f70"
       },
       {
         "path": "src/components/ProjectSpecPromise.tsx",
@@ -498,19 +765,19 @@
       {
         "path": "src/components/ProjectSpecTab.tsx",
         "state": "present",
-        "sha256": "02eeae5177cee66de23c2aaebb9e48cd32d5790ac9a4b18af21d4ec7ca76cb88"
+        "sha256": "ed7b1657acf0f6f5fbf121ccfb1a7a2c2be3a7a84622714d21d27cb95327d375"
       },
       {
         "path": "src/lib/spec-tab.test.ts",
         "state": "present",
-        "sha256": "250e46f96e61876394180b8020b3db3a2f71b91089a408cf595bbd410648ddde"
+        "sha256": "9b134933fe8786e3f7c7883f7929060abb5d3e4e6c84ab13270282267bb581fb"
       },
       {
         "path": "src/lib/spec-tab.ts",
         "state": "present",
-        "sha256": "e0936725b60d55dc1e83b06fa17de68c1648511cda33f38b1e9fbd4410b59904"
+        "sha256": "e06e156b014ddb68d6cdacc2f21034625cb9e7caf0461a45b239c85dfb694fa3"
       }
     ],
-    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+    "note": "Verified against the final scanner and UI: typecheck and production build passed; 257 tests passed with 0 skipped across 13 selectors (server/spec-activity, session-spec, projects/spec, projects/spec-updates, your-click; shared/project-contract; src/lib/pane-tabs, session-shares, spec-tab, session-spec; server/project-spec-ui, session-spec-tab-browser, context-tab-sheet). Review closed via red then green on retry, resumed first edit, unreadable/truncated and mixed shell failure attribution. No product changes."
   }
 }

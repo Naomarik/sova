@@ -259,8 +259,8 @@ gateway only routes by hash (§mesh/public). Wire shapes: `shared/session-share.
 
 ## §app.session-share/sheet — Sharing in Session detail, and the Share sheet
 
-- **Sharing section.** Session detail's Sharing tab holds the Sharing section
-  (§app.subagents-pane/tabs). It lists the session's shares, newest first: each share's public
+- **Sharing section.** Session detail's Session tab ends with the Sharing section
+  (§app.subagents-pane/tabs), after Memory. It lists the session's shares, newest first: each share's public
   title, its slice line for a sliced share ("Messages 12–18 of 40", "Message 3 of 9", "From
   message 12 · follows live", from its `span`) or else its mode line ("Snapshot up to {time}" or
   "Follows live"), and its recipients, each with
@@ -268,6 +268,13 @@ gateway only routes by hash (§mesh/public). Wire shapes: `shared/session-share.
   {time}" or "Not opened yet". A stopped share says "Stopped". Each share has **Manage**; the
   section has **Share Session** (a link to the share page, §app.session-share/share-page; hidden
   while sharing is off, §mesh.public/sharing-off) and a link to `#/shares`. None: "Not shared with anyone."
+- **The section's read and count.** The pane reads the session's shares once for it
+  (`GET /api/session-shares?session=<id>`): at open, when the session changes, after the Share sheet
+  changes something, and every 5 seconds while a share is live and the page is visible. A re-read
+  updates the list in place: the placeholder shows only until a session's first read lands. While a
+  recipient of a live share is viewing now (a background tab, "Open in a tab", never counts), the
+  section's heading carries a count chip, and its accessible name is "Sharing, {n} viewing now";
+  at zero there is no chip and the name is "Sharing".
 - **The Share sheet** is a dialog that becomes a sheet at folded width, and only manages a share:
   shares are created on the share page, whose create form holds:
   the public title (the session's title, editable, at most 120 characters, with a hint that the
@@ -361,8 +368,8 @@ gateway only routes by hash (§mesh/public). Wire shapes: `shared/session-share.
   own **Visits** disclosure, and so has a preview row.
 - It reads every host again every 5 seconds while the page is visible, and not while hidden. A
   host that doesn't answer is one line: "{host} can't be reached, so its links aren't listed.".
-  None anywhere: "No public links are open. Share a session from its Sharing tab: Session details,
-  then Sharing."
+  None anywhere: "No public links are open. Share a session from its Sharing section: Session details,
+  then Sharing, at the bottom of the Session tab."
 
 ## §app.session-share/visits — Who opened each link
 
@@ -505,9 +512,9 @@ gateway only routes by hash (§mesh/public). Wire shapes: `shared/session-share.
   again. With
   `&from=<entryId>` the start is preselected and the list scrolls to it, waiting for the end tap.
 - **Doors.** The session head's Share button, a message's **Share from here** action (with
-  `&from=`), the Sharing tab's **Share Session** (with or without shares), and a share's **Change
+  `&from=`), the Sharing section's **Share Session** (with or without shares), and a share's **Change
   Slice** (with `&share=`). #/shares' empty state points the way there ("Share a session from its
-  Sharing tab").
+  Sharing section").
 
 ## §app.session-share/lookbook — Lookbooks on a share: what goes out
 

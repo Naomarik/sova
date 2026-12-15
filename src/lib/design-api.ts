@@ -4,7 +4,7 @@ import { ApiError, uploadImage, withJsonType } from "./api";
 import { onAuthorized, onUnauthorized } from "./auth";
 import { hostUrl, routeUrl } from "./mesh";
 
-/** What a design route answers when a run needs a second press before it spends (q2). */
+/** What Start on the brief answers when a launch above 12 needs confirming: the number of designs the confirmation is for. */
 export interface DesignSpendAsk {
   needsConfirm: true;
   designs: number;
@@ -48,10 +48,11 @@ export function designApi(path: string, host: string | null) {
     hidden: (runId: string, section: string, hidden: boolean) => json<unknown>(url(`${run(runId)}/hidden`), post({ section, hidden })),
     /** Start Coordinator: asks for no money, that's Start on the brief. */
     start: (runId: string) => json<unknown>(url(`${run(runId)}/start`), post({})),
-    /** Start on the brief, on the version you read: a spend ask comes back as a value, any other refusal throws. */
-    briefStart: async (runId: string, rev: number, confirmSpend = false): Promise<DesignSpendAsk | null> => {
+    /** Start on the brief, on the version you read: a spend ask comes back as a value, any other refusal throws.
+        `confirmed`: the number of designs the ask named, once you confirmed it. */
+    briefStart: async (runId: string, rev: number, confirmed?: number): Promise<DesignSpendAsk | null> => {
       try {
-        await json<unknown>(url(`${run(runId)}/brief/start`), post({ rev, ...(confirmSpend ? { confirmSpend: true } : {}) }));
+        await json<unknown>(url(`${run(runId)}/brief/start`), post({ rev, ...(confirmed === undefined ? {} : { confirmDesigns: confirmed }) }));
         return null;
       } catch (e) {
         const body = e instanceof ApiError ? e.body : undefined;

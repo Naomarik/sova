@@ -47,7 +47,7 @@ import { ChangesDialog } from "./ChangesViewer";
 import { RecipientChip, ShareSheet } from "./ShareSheet";
 import type { SessionShare } from "../../shared/session-share";
 import { hostOf } from "../lib/mesh";
-import { openedLine, SHARES_HREF, shareLine } from "../lib/session-shares";
+import { openedLine, SHARES_HREF, shareLine, sharingSectionLabel } from "../lib/session-shares";
 import { shareHref } from "../lib/share-slice";
 
 /** Long machine facts wrap instead of widening the sheet. */
@@ -303,14 +303,17 @@ export function SessionDetails(props: {
 }
 
 /**
- * The Sharing tab's body (§app.session-share/sheet): each share's title, its slice or mode line and
- * its recipients with presence and opens, Manage for each, and Share Session, which opens the share
- * page. The pane owns the read (`shares`, `error`), so its tab's badge and this list agree.
+ * The Session tab's last section: each share's title, its slice or mode
+ * line and its recipients with presence and opens, Manage for each, and Share Session, which opens
+ * the share page. The pane owns the read (`shares`, `error`, `viewing`), so the section's heading
+ * count and its list agree.
  */
 export function SharingSection(props: {
   session: SessionSummary;
   shares: SessionShare[] | null;
   error: string | null;
+  /** Recipients viewing now, over the session's live shares: the heading's count chip. */
+  viewing: number;
   now: number;
   /** The sheet changed a share: read the list again. */
   onChanged(): void;
@@ -321,11 +324,18 @@ export function SharingSection(props: {
   const newShare = () => shareHref(props.session.id, { host: host() });
 
   return (
-    <section class="stack-2" aria-labelledby="sharing-label">
+    <section class="stack-2" id="sharing-section" aria-labelledby="sharing-label" data-sharing-viewing={props.viewing}>
       <div class="spread">
-        <h3 class="text-eyebrow" id="sharing-label">
-          Sharing
-        </h3>
+        <div class="cluster">
+          <h3 class="text-eyebrow" id="sharing-label" aria-label={props.viewing > 0 ? sharingSectionLabel(props.viewing) : undefined}>
+            Sharing
+          </h3>
+          <Show when={props.viewing > 0}>
+            <span class="chip chip-count" id="sharing-viewing" aria-hidden="true">
+              {props.viewing} viewing now
+            </span>
+          </Show>
+        </div>
         <a class="button button-sm button-ghost" href={SHARES_HREF}>
           All Shares
         </a>

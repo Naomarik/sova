@@ -3,8 +3,8 @@
 // else: a figure is the length of the rows a count names, a missing field is said in words, and an unread part is
 // never a zero. No DOM and no Solid: the page draws these, the tests read them.
 
-import type { SpecActivityActor, SpecActivityClass, SpecActivityGroup, SpecActivityMappingGap, SpecActivityRow, SpecActivityUnread } from "../../shared/spec-activity";
-import type { SpecAdoption, SpecAdoptionExclusion, SpecChecks, SpecCount, SpecDecision, SpecLanding, SpecMetric, SpecMetricBucket, SpecMetricGroup, SpecInterval, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
+import type { SpecActivityActor, SpecActivityClass, SpecActivityGroup, SpecActivityMappingGap, SpecActivityRow, SpecActivityUnread, SpecActivityUse, SpecFirstTurn, SpecLookedFirst, SpecUseAnswer, SpecUseExcluded, SpecUseTotals } from "../../shared/spec-activity";
+import type { SpecAdoption, SpecAdoptionExclusion, SpecChecks, SpecCount, SpecDecision, SpecDistinctLandings, SpecLanding, SpecMetric, SpecMetricBucket, SpecMetricGroup, SpecInterval, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecUnlinkedReason, SpecView } from "../../shared/spec-view";
 
 // ---- the period ---------------------------------------------------------------------------------
 
@@ -443,6 +443,192 @@ export function activityEmptyLine(view: SpecView, now = Date.now()): string {
 /** Local activity that wasn't read, with the read's reason; null when it was read. Nothing is counted or listed under it. */
 export const activityUnreadLine = (view: SpecView): string | null => (view.activity.read === "not-read" ? `Local activity wasn't read. ${view.activity.why}` : null);
 
+// ---- spec use: how often a project's editing sessions used the spec ------------------------------
+// The draft's Spec use block. The denominator is every editing session in the period (the chat and
+// each worker are rows, never merged); the figures are project-wide, and the Workers/Chats filter
+// only narrows the list below them. Tool calls and command attempts are always separate. No command
+// answer is ever confirmed, and a draft edit is an attempt, never a successful write.
+
+export type UseKind = SpecActivityActor["kind"];
+export const useKindWord = (kind: UseKind, cap = false): string => (kind === "worker" ? (cap ? "Workers" : "workers") : cap ? "Chats" : "chats");
+
+/** The project UI's reason for a Spec use part an older host didn't carry. */
+export const USE_NOT_REPORTED = "This host's answer doesn't report Spec use.";
+/** The name that part takes in the missing-parts banner. */
+export const SPEC_USE_MISSING = "local activity's Spec use";
+
+export interface UseToolCalls { attempted: number; answered: number; failed: number; unknown: number }
+export interface UseCommandCalls { attempted: number; failed: number; unknown: number; unconfirmed: number }
+
+const num = (n: number): string => n.toLocaleString("en-US");
+const countWord = (n: number, one: string, many = `${one}s`): string => `${num(n)} ${n === 1 ? one : many}`;
+
+/** The same sums the server sends, for one actor kind: the filter's chips and its list. */
+export function useGroup(use: Extract<SpecUseAnswer, { read: "ok" }>, kind: UseKind): { sessions: SpecActivityUse[]; excluded: SpecUseExcluded[]; totals: SpecUseTotals } {
+  const sessions = use.sessions.filter((s) => s.actor.kind === kind);
+  const excluded = use.excluded.filter((e) => e.actor.kind === kind);
+  const t: SpecUseTotals = {
+    editingSessions: sessions.length, resumedSessions: 0, zeroCallSessions: 0, answeredSessions: 0,
+    lookedFirstSessions: 0, lookedFirstUnknown: 0, draftSessions: 0,
+    toolCalls: 0, toolAnswered: 0, toolFailed: 0, toolUnknown: 0,
+    commandAttempts: 0, commandFailed: 0, commandUnknown: 0, commandUnconfirmed: 0,
+    draftEdits: 0, answersBeforeFirstEdit: 0, mappedPromises: 0, rulesBeforeEditing: 0,
+    ruleSessions: 0, averageToolCalls: null,
+  };
+  for (const s of sessions) {
+    if (s.resumed) t.resumedSessions++;
+    if (s.zeroCalls) t.zeroCallSessions++;
+    if (s.looked === true || (s.looked === undefined && s.toolAnswered > 0)) t.answeredSessions++;
+    if (s.lookedFirst === "before") t.lookedFirstSessions++;
+    if (s.lookedFirst === "unknown") t.lookedFirstUnknown++;
+    if (s.draftEdits > 0) t.draftSessions++;
+    t.toolCalls += s.toolCalls; t.toolAnswered += s.toolAnswered; t.toolFailed += s.toolFailed; t.toolUnknown += s.toolUnknown;
+    t.commandAttempts += s.commandAttempts; t.commandFailed += s.commandFailed; t.commandUnknown += s.commandUnknown; t.commandUnconfirmed += s.commandUnconfirmed;
+    t.draftEdits += s.draftEdits; t.answersBeforeFirstEdit += s.answersBeforeFirstEdit;
+    t.mappedPromises += s.mappedPromises; t.rulesBeforeEditing += s.rulesBeforeEditing;
+    if (s.rulesBeforeEditing > 0) t.ruleSessions++;
+  }
+  t.averageToolCalls = t.editingSessions ? t.toolCalls / t.editingSessions : null;
+  return { sessions, excluded, totals: t };
+}
+
+/** The filter's two counts: editing sessions of each kind. */
+export function useFilterCounts(use: SpecUseAnswer): { workers: number; chats: number } {
+  if (use.read !== "ok") return { workers: 0, chats: 0 };
+  return { workers: use.sessions.filter((s) => s.actor.kind === "worker").length, chats: use.sessions.filter((s) => s.actor.kind === "parent").length };
+}
+
+/** A host that read local activity but didn't report Spec use: the section keeps its old line. */
+export function activityFallbackSummary(view: SpecView): string {
+  const a = view.activity;
+  if (a.read !== "ok") return "Activity not read";
+  return [countWord(a.rows.length, "row"), a.mappingGaps.length && countWord(a.mappingGaps.length, "mapping gap"), a.unread.length && `${num(a.unread.length)} unread`].filter(Boolean).join(" · ");
+}
+
+/** The closed Local activity line: the period's Spec use figures, then the sessions outside them. */
+export function useSummaryLine(view: SpecPage): string {
+  const a = view.activity;
+  if (!view.useReported) return activityFallbackSummary(view);
+  if (a.read !== "ok") return "Activity not read";
+  const use = a.use;
+  if (use.read !== "ok") return "Spec use not read";
+  const t = use.totals;
+  // A session outside the editing denominator is disclosed here: its record unread, or its edits
+  // all unconfirmed. The mapping-gap list below names each with its own reason.
+  const notRead = use.excluded.filter((e) => e.why !== "edit-unconfirmed").length;
+  const unconfirmed = use.excluded.filter((e) => e.why === "edit-unconfirmed").length;
+  const tail = [a.mappingGaps.length && countWord(a.mappingGaps.length, "mapping gap"), notRead && `${num(notRead)} not read`, unconfirmed && `${num(unconfirmed)} with unconfirmed edits`].filter(Boolean);
+  if (!t.editingSessions) return ["No local session edited this project's code in this period", ...tail].join(" · ");
+  return [
+    `${num(t.editingSessions)} editing`,
+    countWord(t.toolCalls, "tool call"),
+    countWord(t.commandAttempts, "command attempt"),
+    countWord(t.draftEdits, "draft attempt"),
+    ...tail,
+  ].join(" · ");
+}
+
+/** The line's stable figures, project-wide; the kind names the list the filter is showing. */
+export function useSummaryData(view: SpecPage, kind: UseKind, updates?: SpecMetric): Record<string, string | number | undefined> {
+  const out: Record<string, string | number | undefined> = { "data-spec-kind": kind === "worker" ? "workers" : "chats" };
+  if (!view.useReported) { out["data-spec-unreported"] = "true"; return out; }
+  const a = view.activity;
+  if (a.read !== "ok" || a.use.read !== "ok") return out;
+  const t = a.use.totals;
+  Object.assign(out, {
+    "data-spec-editing": t.editingSessions,
+    "data-spec-looked": t.answeredSessions,
+    "data-spec-before": t.lookedFirstSessions,
+    ...(t.averageToolCalls !== null && { "data-spec-avg-tool-calls": t.averageToolCalls.toFixed(1) }),
+    "data-spec-tool-calls": t.toolCalls,
+    "data-spec-command-attempts": t.commandAttempts,
+    "data-spec-draft-attempts": t.draftEdits,
+    "data-spec-not-read": a.use.excluded.filter((e) => e.why !== "edit-unconfirmed").length,
+    "data-spec-unconfirmed-edits": a.use.excluded.filter((e) => e.why === "edit-unconfirmed").length,
+    "data-spec-gaps": a.mappingGaps.length,
+  });
+  const d = updates && updates.read === "ok" ? updates.distinctLandings : undefined;
+  if (d) { out["data-spec-landings-updated"] = d.updated; out["data-spec-landings-total"] = d.total; }
+  return out;
+}
+
+/** The open section's project-wide shares: looking, before editing, tool-only average, and rule delivery. */
+export function useSharesLine(view: SpecPage): string | null {
+  if (!view.useReported || view.activity.read !== "ok" || view.activity.use.read !== "ok") return null;
+  const t = view.activity.use.totals;
+  if (!t.editingSessions) return null;
+  const parts = [
+    `${num(t.answeredSessions)} of ${num(t.editingSessions)} looked at the spec`,
+    `${num(t.lookedFirstSessions)} of ${num(t.editingSessions)} had a first answer before editing`,
+    t.averageToolCalls === null ? "no tool calls each" : `${t.averageToolCalls.toFixed(1)} tool calls each`,
+    `${num(t.ruleSessions)} of ${num(t.editingSessions)} received a rule before editing`,
+  ];
+  if (t.zeroCallSessions) parts.push(`${num(t.zeroCallSessions)} made no spec call at all`);
+  if (t.resumedSessions) parts.push(`${num(t.resumedSessions)} resumed`);
+  if (t.lookedFirstUnknown) parts.push(`${num(t.lookedFirstUnknown)} timing unknown`);
+  return parts.join(" · ");
+}
+
+/** One session's tool calls, with every outcome kept apart. Zero is said, never a silent blank. */
+export function toolCallsLine(c: UseToolCalls): string {
+  if (!c.attempted) return "No spec tool calls.";
+  return `Spec tool: ${countWord(c.attempted, "call")} · ${num(c.answered)} answered · ${num(c.failed)} failed · ${num(c.unknown)} unknown.`;
+}
+
+/** One session's identifiable command attempts. There is no command answer and no confirmed state. */
+export function commandAttemptsLine(c: UseCommandCalls): string {
+  if (!c.attempted) return "No command attempts.";
+  return `Spec commands: ${countWord(c.attempted, "attempt")} · ${num(c.failed)} failed · ${num(c.unknown)} unknown · ${num(c.unconfirmed)} unconfirmed.`;
+}
+/** The same fields the project's activity carries, in the helper's own shape. */
+export const toolCallsOf = (s: SpecActivityUse): UseToolCalls => ({ attempted: s.toolCalls, answered: s.toolAnswered, failed: s.toolFailed, unknown: s.toolUnknown });
+export const commandCallsOf = (s: SpecActivityUse): UseCommandCalls => ({ attempted: s.commandAttempts, failed: s.commandFailed, unknown: s.commandUnknown, unconfirmed: s.commandUnconfirmed });
+
+/** Whether the first answered tool call came before the first edit; never inferred from a command. */
+export function lookedFirstLine(state: SpecLookedFirst, why?: string): string {
+  if (state === "before") return "Looked first: yes. Its first answer came before its first edit.";
+  if (state === "after") return "Looked first: no. Its first edit came first.";
+  if (state === "no") return "Looked first: no. No tool call was answered before its first edit.";
+  if (state === "no-edit") return "Looked first: no first edit in this period.";
+  return why ? `Looked first: unknown. ${why}` : "Looked first: unknown. The order of its first answer and first edit can't be told.";
+}
+
+/** A reason for an unknown first look that is safe and comes from counts, never from conversation text. */
+export function lookedFirstWhy(s: Pick<SpecActivityUse, "toolUnknown" | "commandUnknown" | "commandAttempts">): string | undefined {
+  if (s.toolUnknown > 0) return "A tool call's result isn't in the saved record.";
+  if (s.commandUnknown > 0) return "A command attempt's result isn't in the saved record.";
+  if (s.commandAttempts > 0) return "A command attempt's answer is never confirmed.";
+  return undefined;
+}
+
+const LOOKED_FIRST_WHY: Record<NonNullable<SpecActivityUse["lookedFirstWhy"]>, string> = {
+  "command-unconfirmed": "A command attempt's answer is never confirmed.",
+  "answer-missing": "A tool call's result isn't in the saved record.",
+  "record-cut": "Its saved record is cut short.",
+};
+/** The read's own safe reason for an unknown first look; absent when it gave none. */
+export const lookedFirstWhyLine = (why?: SpecActivityUse["lookedFirstWhy"]): string | undefined => (why ? LOOKED_FIRST_WHY[why] : undefined);
+
+/** A confirmed edit or write under the spec's drafts folder: an attempt, never an update. */
+export const draftAttemptsLine = (n: number): string => (n ? `Draft attempts: ${num(n)}.` : "No draft attempts.");
+
+/** The mode in force at the first user turn; absent is unknown, never the project's default. */
+export const modeLine = (mode?: { spec: boolean; rest: string }): string => (mode ? `Mode at first turn: Spec ${mode.spec ? "on" : "off"}${mode.rest ? ` · ${mode.rest}` : ""}.` : "Mode at first turn: not recorded.");
+
+/** Of the promises this session maps, those that existed and delivered the full rule before its first edit. */
+export function ruleBeforeLine(mapped: number, before: number): string {
+  if (!mapped) return "Mapped no promise in this period.";
+  return `Rule before edit: ${num(before)} of ${countWord(mapped, "mapped promise")}.`;
+}
+
+/** The period's distinct landings, counted once each even when a landing touched several promises. */
+export function distinctLandingsLine(d: SpecDistinctLandings): string {
+  if (!d.total) return "No landed change touched a promise's code in this period.";
+  const head = `Wording updated: ${num(d.updated)} of ${num(d.total)} landings changed wording. Every session, not split by Workers or Chats.`;
+  const detail = d.neutral || d.unknown ? `${num(d.neutral)} neutral · ${num(d.unknown)} unknown.` : "";
+  return [head, detail].filter(Boolean).join(" ");
+}
+
 // ---- measures: adoption, rule use, rule updates, worker handoffs ---------------------------------
 // Each is the read's own rows in the read's own buckets. The page adds nothing up and works out no rate:
 // a figure is the number of rows a bucket names, and what it is out of is the denominator the read sent.
@@ -548,10 +734,14 @@ const text = (v: unknown): string | null => (typeof v === "string" ? v : null);
 
 /** A view every part of which is there, with what the host's answer lacked. */
 export type SpecPage = SpecView & {
+  /** The activity, with Spec use made whole even for a host that didn't send it. */
+  activity: SpecView["activity"] & { use: SpecUseAnswer };
   /** Parts the answer didn't carry, each as the page names it. */
   missing: string[];
   /** Whether the answer reports the period's measures at all (an older host reports none). */
   measured: boolean;
+  /** Whether the answer reports Spec use (an older host reports local activity without it). */
+  useReported: boolean;
 };
 
 const NOT_REPORTED = "This host's answer doesn't report it.";
@@ -560,12 +750,126 @@ export const CHECKS_NOT_REPORTED = "This host doesn't report them.";
 export const PROMISE_CHECKS_NOT_REPORTED = "This host doesn't report them for every promise.";
 const checksNotReported = (why: string): SpecChecks => ({ read: "not-read", problems: [{ code: "not-reported", message: why }], why });
 
+const nonNegInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v >= 0;
+const nonNegNumber = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
+const USE_EXCLUDED_WHY = ["edit-unconfirmed", "session-missing", "session-unreadable", "session-ownership-unknown"] as const;
+const USE_LOOKED_WHY = ["command-unconfirmed", "answer-missing", "record-cut"] as const;
+const USE_LOOKED = ["before", "after", "no", "no-edit", "unknown"] as const;
+const USE_TURNS = ["in-period", "before", "unknown"] as const;
+
+function useActorOf(v: unknown): SpecActivityActor | null {
+  if (!isObj(v) || text(v.key) === null || text(v.label) === null || (v.kind !== "parent" && v.kind !== "worker")) return null;
+  const actor: SpecActivityActor = { key: v.key as string, kind: v.kind as "parent" | "worker", label: v.label as string };
+  if (text(v.parent) !== null) actor.parent = v.parent as string;
+  return actor;
+}
+
+function useSessionOf(v: unknown): SpecActivityUse | null {
+  if (!isObj(v)) return null;
+  const actor = useActorOf(v.actor);
+  if (!actor || v.editing !== true || text(v.firstEditAt) === null) return null;
+  if (!USE_TURNS.includes(v.firstTurn as SpecFirstTurn) || !USE_LOOKED.includes(v.lookedFirst as SpecLookedFirst)) return null;
+  if (typeof v.startedNew !== "boolean" || typeof v.resumed !== "boolean" || typeof v.zeroCalls !== "boolean") return null;
+  const numbers = ["toolCalls", "toolAnswered", "toolFailed", "toolUnknown", "commandAttempts", "commandFailed", "commandUnknown", "commandUnconfirmed", "draftEdits", "answersBeforeFirstEdit", "mappedPromises", "rulesBeforeEditing"] as const;
+  if (!numbers.every((key) => nonNegInt(v[key]))) return null;
+  const mode = isObj(v.mode) && typeof v.mode.spec === "boolean" && text(v.mode.rest) !== null
+    ? { spec: v.mode.spec as boolean, rest: v.mode.rest as string }
+    : undefined;
+  const session: SpecActivityUse = {
+    actor,
+    editing: true,
+    firstEditAt: v.firstEditAt as string,
+    firstTurn: v.firstTurn as SpecFirstTurn,
+    startedNew: v.startedNew as boolean,
+    resumed: v.resumed as boolean,
+    zeroCalls: v.zeroCalls as boolean,
+    toolCalls: v.toolCalls as number,
+    toolAnswered: v.toolAnswered as number,
+    toolFailed: v.toolFailed as number,
+    toolUnknown: v.toolUnknown as number,
+    commandAttempts: v.commandAttempts as number,
+    commandFailed: v.commandFailed as number,
+    commandUnknown: v.commandUnknown as number,
+    commandUnconfirmed: v.commandUnconfirmed as number,
+    draftEdits: v.draftEdits as number,
+    lookedFirst: v.lookedFirst as SpecLookedFirst,
+    answersBeforeFirstEdit: v.answersBeforeFirstEdit as number,
+    mappedPromises: v.mappedPromises as number,
+    rulesBeforeEditing: v.rulesBeforeEditing as number,
+  };
+  if (text(v.firstAnswerAt) !== null) session.firstAnswerAt = v.firstAnswerAt as string;
+  session.looked = typeof v.looked === "boolean" ? v.looked : (v.toolAnswered as number) > 0;
+  if (USE_LOOKED_WHY.includes(v.lookedFirstWhy as NonNullable<SpecActivityUse["lookedFirstWhy"]>)) session.lookedFirstWhy = v.lookedFirstWhy as NonNullable<SpecActivityUse["lookedFirstWhy"]>;
+  if (mode) session.mode = mode;
+  return session;
+}
+
+function useExcludedOf(v: unknown): SpecUseExcluded | null {
+  if (!isObj(v)) return null;
+  const actor = useActorOf(v.actor);
+  if (!actor || !USE_EXCLUDED_WHY.includes(v.why as SpecUseExcluded["why"])) return null;
+  return { actor, why: v.why as SpecUseExcluded["why"] };
+}
+
+function useTotalsOf(v: unknown): SpecUseTotals | null {
+  if (!isObj(v)) return null;
+  const numbers = ["editingSessions", "resumedSessions", "zeroCallSessions", "answeredSessions", "lookedFirstSessions", "lookedFirstUnknown", "draftSessions", "toolCalls", "toolAnswered", "toolFailed", "toolUnknown", "commandAttempts", "commandFailed", "commandUnknown", "commandUnconfirmed", "draftEdits", "answersBeforeFirstEdit", "mappedPromises", "rulesBeforeEditing", "ruleSessions"] as const;
+  if (!numbers.every((key) => nonNegInt(v[key]))) return null;
+  if (v.averageToolCalls !== null && !nonNegNumber(v.averageToolCalls)) return null;
+  return {
+    editingSessions: v.editingSessions as number,
+    resumedSessions: v.resumedSessions as number,
+    zeroCallSessions: v.zeroCallSessions as number,
+    answeredSessions: v.answeredSessions as number,
+    lookedFirstSessions: v.lookedFirstSessions as number,
+    lookedFirstUnknown: v.lookedFirstUnknown as number,
+    draftSessions: v.draftSessions as number,
+    toolCalls: v.toolCalls as number,
+    toolAnswered: v.toolAnswered as number,
+    toolFailed: v.toolFailed as number,
+    toolUnknown: v.toolUnknown as number,
+    commandAttempts: v.commandAttempts as number,
+    commandFailed: v.commandFailed as number,
+    commandUnknown: v.commandUnknown as number,
+    commandUnconfirmed: v.commandUnconfirmed as number,
+    draftEdits: v.draftEdits as number,
+    answersBeforeFirstEdit: v.answersBeforeFirstEdit as number,
+    mappedPromises: v.mappedPromises as number,
+    rulesBeforeEditing: v.rulesBeforeEditing as number,
+    ruleSessions: v.ruleSessions as number,
+    averageToolCalls: v.averageToolCalls as number | null,
+  };
+}
+
+/** Spec use made whole; a host that didn't carry it is a named not-read, never an empty zero. */
+export function completeSpecUse(raw: unknown): { use: SpecUseAnswer; reported: boolean } {
+  const missing = { use: { read: "not-read", why: USE_NOT_REPORTED } as SpecUseAnswer, reported: false };
+  if (!isObj(raw)) return missing;
+  if (raw.read === "not-read" && text(raw.why) !== null) return { use: { read: "not-read", why: raw.why as string }, reported: true };
+  if (raw.read !== "ok" || !Array.isArray(raw.sessions) || !Array.isArray(raw.excluded)) return missing;
+  const sessions = raw.sessions.map(useSessionOf);
+  const excluded = raw.excluded.map(useExcludedOf);
+  const totals = useTotalsOf(raw.totals);
+  if (sessions.some((s) => s === null) || excluded.some((e) => e === null) || !totals) return missing;
+  return { use: { read: "ok", sessions: sessions as SpecActivityUse[], excluded: excluded as SpecUseExcluded[], totals }, reported: true };
+}
+
+function distinctLandingsOf(raw: unknown): SpecDistinctLandings | undefined {
+  if (!isObj(raw)) return undefined;
+  const { total, updated, neutral, unknown } = raw;
+  if (!nonNegInt(total) || !nonNegInt(updated) || !nonNegInt(neutral) || !nonNegInt(unknown)) return undefined;
+  if (total !== updated + neutral + unknown) return undefined;
+  return { definition: text(raw.definition) ?? "", denominatorLabel: text(raw.denominatorLabel) ?? "", total, updated, neutral, unknown };
+}
+
+
 /** One measure made whole; null when it isn't one. A read measure with no figure to be out of reads as not read. */
 export function completeMetric(raw: unknown): SpecMetric | null {
   if (!isObj(raw) || !METRIC_ORDER.includes(raw.id as SpecMetric["id"])) return null;
   // Candidate sessions adoption couldn't place: kept whichever way the measure read, each with its session and reason.
   const excluded = (listOf<SpecAdoptionExclusion>(raw.excluded) ?? []).filter((x) => isObj(x) && isObj(x.actor) && text(x.why) !== null);
   const head = { id: raw.id as SpecMetric["id"], label: text(raw.label) ?? String(raw.id), definition: text(raw.definition) ?? "", denominatorLabel: text(raw.denominatorLabel) ?? "", of: (["sessions", "activity", "landings"].includes(raw.of as string) ? raw.of : "activity") as SpecMetric["of"], ...(text(raw.pendingWhy) !== null && { pendingWhy: raw.pendingWhy as string }), ...(excluded.length > 0 && { excluded }), ...(text(raw.excludedWhy) !== null && { excludedWhy: raw.excludedWhy as string }) };
+  const distinctLandings = distinctLandingsOf(raw.distinctLandings);
   const pending = listOf<SpecMetricRead["pending"][number]>(raw.pending);
   if (raw.read !== "ok" || typeof raw.denominator !== "number") return { ...head, read: "not-read", why: text(raw.why) ?? NOT_REPORTED, ...(pending && { pending }) };
   const buckets = (v: unknown): SpecMetricBucket[] => (listOf<SpecMetricBucket>(v) ?? []).filter(isObj).map((b) => ({ ...b, rows: listOf<string>(b.rows) ?? [] }));
@@ -578,6 +882,7 @@ export function completeMetric(raw: unknown): SpecMetric | null {
     sessions: listOf(raw.sessions) ?? [],
     landings: listOf(raw.landings) ?? [],
     pending: pending ?? [],
+    ...(distinctLandings && { distinctLandings }),
   };
 }
 
@@ -624,7 +929,9 @@ export function completeView(raw: unknown, asked: { since: string; until: string
   if (!activityOk) lacks("local activity");
   const part = isObj(a) ? a : {};
   const activityLists = { interval: (isObj(part.interval) ? part.interval : interval) as SpecView["activity"]["interval"], adoption: listOf(part.adoption) ?? [], rows: listOf<SpecActivityRow>(part.rows) ?? [], mappingGaps: listOf<SpecActivityMappingGap>(part.mappingGaps) ?? [], actors: listOf<SpecActivityGroup>(part.actors) ?? [], unread: listOf<SpecActivityUnread>(part.unread) ?? [] };
-  const activity = (activityOk && part.read === "ok" ? { ...part, ...activityLists, read: "ok" } : { ...part, ...activityLists, read: "not-read", why: text(part.why) ?? NOT_REPORTED }) as SpecView["activity"];
+  const specUse = completeSpecUse(part.use);
+  if (activityOk && part.read === "ok" && !specUse.reported) lacks(SPEC_USE_MISSING);
+  const activity = (activityOk && part.read === "ok" ? { ...part, ...activityLists, use: specUse.use, read: "ok" } : { ...part, ...activityLists, use: specUse.use, read: "not-read", why: text(part.why) ?? NOT_REPORTED }) as SpecView["activity"] & { use: SpecUseAnswer };
 
   const u = raw.unlinked;
   let unlinked: SpecView["unlinked"];
@@ -646,7 +953,7 @@ export function completeView(raw: unknown, asked: { since: string; until: string
 
   const known = raw.state === "ok" || raw.state === "no-spec" || raw.state === "no-records";
   if (!known && raw.state !== "unreadable") lacks("its state");
-  const rest = { revisionRead: text(raw.revisionRead), interval, snapshot: counts("snapshot", "snapshot counts"), events: counts("events", "period events"), metrics, promises, decisions: list<SpecDecision>("decisions", "decisions").filter(isObj), tests, checks, activity, unlinked, missing, measured: !!measures };
+  const rest = { revisionRead: text(raw.revisionRead), interval, snapshot: counts("snapshot", "snapshot counts"), events: counts("events", "period events"), metrics, promises, decisions: list<SpecDecision>("decisions", "decisions").filter(isObj), tests, checks, activity, unlinked, missing, measured: !!measures, useReported: specUse.reported };
   if (raw.state === "unreadable") return { ...rest, state: "unreadable", why: text(raw.why) ?? NOT_REPORTED };
   return { ...rest, state: known ? (raw.state as "ok" | "no-spec" | "no-records") : promises.length ? "ok" : "no-records" };
 }

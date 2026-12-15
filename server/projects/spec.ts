@@ -287,7 +287,7 @@ function events(decisions: SpecDecision[], tests: SpecTest[], activity: SpecView
 
 function unavailable(interval: SpecInterval, why: string): SpecActivityAnswer {
   return {
-    activity: { read: "not-read", why, interval, adoption: [], rows: [], unread: [], mappingGaps: [], actors: [] },
+    activity: { read: "not-read", why, interval, adoption: [], rows: [], unread: [], mappingGaps: [], actors: [], use: { read: "not-read", why } },
     decisions: { read: "not-read", why },
   };
 }

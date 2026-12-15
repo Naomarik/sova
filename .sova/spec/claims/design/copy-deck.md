@@ -521,7 +521,7 @@ the person clicks.
 | Turning on public links | Only the user turns on public links. Ask them to press Turn On in Settings → Public links. Nothing was turned on. |
 | Downloading cloudflared | Only the user downloads programs. Ask them to press Download in Settings → Public links. Nothing was downloaded. |
 | The Cloudflare Account token | Only the user saves or removes the Cloudflare token. Ask them to do it in Settings → Public links. Nothing was changed. |
-| Sharing a session by public link: create, add a recipient, relink, update, extend, edit | Only the user shares a session by public link. Ask them to do it from the Sharing tab in that chat's Session detail. Nothing was shared. |
+| Sharing a session by public link: create, add a recipient, relink, update, extend, edit | Only the user shares a session by public link. Ask them to do it from the Sharing section in that chat's Session detail. Nothing was shared. |
 | Sharing a session through a mesh peer, its proof failed or missing | This computer couldn't confirm your click with the one the chat is on. Try again, or share it on that computer's page. Nothing was shared. |
 | Making or extending a preview link | Only the user makes or extends a preview link. Ask them to do it on the project page's Previews card. Nothing was changed. |
 | Starting a setup chat for public links | Only the user starts a setup chat. Ask them to press Set Up With a Chat in Settings → Public links. Nothing was started. |
@@ -1782,7 +1782,7 @@ host, person or recipient.
 | Review | "{range}. People you send a link to can read these messages and the replies, with their drawings and images. Never tool steps, thinking, paths or costs." (with designs shared: "…with their drawings and images, and the designs below. Never…") · changing a share: "{range}. Open pages start over with the new slice." · Follow live off: "Off: they see these messages as they are now. You can update it to now later." · Save blocked: "The conversation couldn't be read, so nothing can be saved yet." · `Create Link` / `Create Links` (`Creating…`) · `Done` |
 | Stale and errors | **The session changed. Preview it again.** Nothing was shared. / Nothing changed. We read it again: check the slice, then go on. · **Couldn't create the links.** / **Couldn't save the slice.** Nothing was shared. / Nothing changed. {reason} |
 | Changed meanwhile (Save Slice, 409 `share-changed`) | **This share changed meanwhile.** Nothing was changed. We read it again: save again to apply this slice. |
-| Done | "{range}. Copy it again any time from Manage, in the session's Sharing tab." / "{range}. Copy them again any time from Manage, in the session's Sharing tab." · toast "Slice saved." |
+| Done | "{range}. Copy it again any time from Manage, in the session's Sharing section." / "{range}. Copy them again any time from Manage, in the session's Sharing section." · toast "Slice saved." |
 | Old host | **This host needs an update to share part of a session.** Nothing was shared. Once it runs the current Sova, open this page again. |
 | Head | Session head's icon link `aria-label` "Share session" |
 
@@ -1799,13 +1799,13 @@ host, person or recipient.
 
 | Where | Copy |
 |---|---|
-| Tab | "Sharing" · a count chip while someone is viewing; accessible name "Sharing, {n} viewing now" |
+| Section heading | "Sharing" · a count chip while someone is viewing; accessible name "Sharing, {n} viewing now" |
 | Section | eyebrow "Sharing" · `All Shares` · none: "Not shared with anyone." · `Share Session` · `Manage` · an older host: "This host can't share sessions yet. It needs an update." · failed: "Couldn't read this session's shares. {reason}" |
 | Overview card | eyebrow "Shares" · title "Shares" · chip `{n}` · "{n} session shares · {n} organization links · {n} preview links" (+ " · {n} tour links", "1 tour link", only when there are any; + " · {n} viewing now") · none: "No public links are open." · before the first read: "Reading shares…" |
 | Page | title "Shares" · meta "{n} session shares · {n} organization links" (+ " · {n} tour links", "1 tour link", only when there are any; + " · {n} viewing now") · `Refresh Shares` |
 | Cards | "Session shares" (row meta adds "session “{session title}”" when it differs) · "No session share has a live link." · disclosure "Ended · {n}" · "Organization links" (row "{hand-off title} · hand-off {n}" or "Owner page" · "{org} · {state} · Expires in {n} days") · "Tour links" (row: the tour's title, a link to its chat · "Edition checked {time} · Expires in {n} days" · the opened line; `Copy Link` titled "Copy the link to {title}"; `Delete Link` armed "Delete This Link?" with "The link stops working for good." under it; done "Link deleted.") |
 | Actions | `Manage` · `Stop Sharing` (armed `Stop Every Link?`) · `Delete Link` (armed "Delete {person}'s Link?", with "{person}'s link stops working for good." under it while armed) |
-| Empty and hosts | **No public links are open.** Share a session from its Sharing tab: Session details, then Sharing. · "{host} can't be reached, so its links aren't listed." · failed action: **That didn't go through.** Nothing was changed. {reason} |
+| Empty and hosts | **No public links are open.** Share a session from its Sharing section: Session details, then Sharing, at the bottom of the Session tab. · "{host} can't be reached, so its links aren't listed." · failed action: **That didn't go through.** Nothing was changed. {reason} |
 
 ## §design.copy-deck/session-share-lookbook — Lookbooks on a session share (§app.session-share/lookbook, §app.session-share/lookbook-view)
 

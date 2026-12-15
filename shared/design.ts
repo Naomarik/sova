@@ -2,8 +2,9 @@
 // the constants both sides need. Pure data and pure helpers: no DOM, no Solid, no node builtins, so
 // both the server and the web app import it.
 
-/** A design's life on its card. Queued: waiting for a seat or a provider slot; Writing: its session is
-    at work; Fixing: the server sent its session back to repair a page that didn't land (`fix` says why);
+/** A design's life, as kept. queued: its session is being started, or its model's first reply hasn't begun;
+    writing: its session is at work (a wait for its provider in the middle of a turn changes no status: the
+    provider's queue says who waits, and the card and the agents' texts read Queued from that); Fixing: the server sent its session back to repair a page that didn't land (`fix` says why);
     Ready: a finished page exists; Failed: the last attempt produced none; Stopped: someone stopped it before its
     first page, and it never starts again by itself (Start Again does). */
 export type DesignStatus = "queued" | "writing" | "fixing" | "ready" | "failed" | "stopped";
@@ -277,8 +278,8 @@ export interface DesignRun {
   error?: string;
   /** The chat's page images are still being captured or described: Start waits, since what goes is what's on the card. */
   imagesBusy?: "capturing" | "describing";
-  /** The person's approval of a run above the free limit (q2). */
-  confirmedSpend?: boolean;
+  /** The number of designs the person confirmed for a launch above 12: good for that number alone. */
+  confirmedDesigns?: number;
   /** The design skills this run's Creative Director and designers use: named when the run is made, changed by the main chat's
       edit until Start on the brief (the designers get them as they stand at Start). Absent: none (or a run made before skills). */
   skills?: DesignSkill[];
@@ -630,8 +631,6 @@ export function designLinksIn(text: string): string[] {
 export interface DesignCaps {
   batchDefault: number;
   askAbove: number;
-  batchMax: number;
-  concurrent: number;
 }
 
 /** The main chat's tool whose result anchors a Lookbook card. */
@@ -640,12 +639,9 @@ export const DESIGN_TOOL = "lookbook";
 /** What a `design` result's details say when it put a card in the chat. */
 export const isDesignCardDetails = (v: unknown): v is { designCard: { runId: string } } => typeof (v as { designCard?: { runId?: unknown } } | null | undefined)?.designCard?.runId === "string";
 
-/** A batch: 6 by default, ask above 12, stop at 24 (q2). */
+/** A batch: 6 by default; a launch above 12 asks once, and no size is refused. */
 export const DESIGN_BATCH_DEFAULT = 6;
 export const DESIGN_ASK_ABOVE = 12;
-export const DESIGN_BATCH_MAX = 24;
-/** Design sessions of one chat writing at once (t22): the rest read Queued. */
-export const DESIGN_CONCURRENT = 6;
 /** The safety stop on one reply of a design session, tool call or reply text alike: runaway output, not a page limit. */
 export const DESIGN_SAFETY_CHARS = 1_048_576;
 /** The times the server sends a page that didn't land back to its session before the card reads Failed. */

@@ -1,0 +1,170 @@
+/* The session Spec tab (components/SessionSpec.tsx): layout only. Its surfaces are the app's own:
+   sunken blocks, the caption/mono type steps, the `.button` control and the `.empty` state. The
+   pane's `subagents` container is the box every rule asks. */
+
+.session-spec {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.session-spec-head { align-items: center; }
+.session-spec-retry { align-self: flex-start; }
+
+/* The first-lookup sentence: one fact, then why it is unknown when it is. */
+.session-spec-status {
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--color-sunken);
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+.session-spec-status p { margin: 0; font-weight: var(--fw-medium); }
+.session-spec-status small { display: block; margin-top: 2px; color: var(--color-ink-2); }
+
+/* Three figures, apart; each keeps its own outcomes under it. */
+.session-spec-figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 8.5rem), 1fr));
+  gap: var(--space-2);
+  min-width: 0;
+}
+.session-spec-figure {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--color-sunken);
+}
+.session-spec-figure-label {
+  margin: 0;
+  color: var(--color-ink-2);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-weight: var(--fw-semibold);
+}
+.session-spec-figure-value {
+  margin: 0;
+  color: var(--color-ink);
+  font-size: var(--fs-heading-m);
+  line-height: var(--lh-heading-m);
+  font-weight: var(--fw-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.session-spec-outcomes,
+.session-spec-hint {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  overflow-wrap: anywhere;
+}
+.session-spec-hint { margin-top: auto; }
+
+/* Landed wording: the aggregate line, then the unit it counts. */
+.session-spec-landed {
+  margin: 0;
+  color: var(--color-ink);
+  font-weight: var(--fw-medium);
+  overflow-wrap: anywhere;
+}
+.session-spec-landed-sub {
+  margin: calc(-1 * var(--space-2)) 0 0;
+  color: var(--color-ink-muted);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+
+.session-spec-heading {
+  margin: 0;
+  color: var(--color-ink-2);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  font-weight: var(--fw-semibold);
+}
+
+/* The timeline: one row per recorded event, time first, a hairline rail, the words. The marker is
+   monochrome; the words say the state, never the dot alone. */
+.session-spec-events {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.session-spec-event {
+  display: grid;
+  grid-template-columns: max-content 12px minmax(0, 1fr);
+  gap: var(--space-2);
+  min-height: 46px;
+  min-width: 0;
+}
+.session-spec-time {
+  color: var(--color-ink-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-mono);
+  line-height: var(--lh-mono);
+  padding-top: 1px;
+  white-space: nowrap;
+}
+.session-spec-line {
+  position: relative;
+  margin-left: 4px;
+  border-left: var(--stroke-thin) solid var(--color-border);
+}
+.session-spec-event:last-child .session-spec-line { border-color: transparent; }
+.session-spec-line::before {
+  content: "";
+  display: block;
+  position: absolute;
+  top: 7px;
+  left: -4px;
+  width: 7px;
+  height: 7px;
+  border-radius: var(--r-full);
+  background: var(--color-ink-muted);
+}
+.session-spec-event-main { min-width: 0; padding-bottom: var(--space-2); }
+.session-spec-event-title {
+  margin: 0;
+  color: var(--color-ink);
+  overflow-wrap: anywhere;
+}
+.session-spec-event-meta {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  overflow-wrap: anywhere;
+}
+.session-spec-event-meta strong {
+  color: var(--color-ink-2);
+  font-weight: var(--fw-semibold);
+}
+
+.session-spec-more {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+.session-spec-more p {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+}
+.session-spec-more p:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  border-radius: var(--r-xs);
+}
+
+.session-spec-foot {
+  margin: 0;
+  color: var(--color-ink-muted);
+  font-size: var(--fs-caption);
+  line-height: var(--lh-caption);
+  overflow-wrap: anywhere;
+}

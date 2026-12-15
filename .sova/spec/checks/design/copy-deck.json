@@ -96,5 +96,127 @@
       }
     ],
     "note": "Wording synced to the new no-model message in ad94cac08."
+  },
+  "§design.copy-deck/session-share": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T17:16:34.531Z",
+    "commit": "484fccf7b4794a26b6c7b47fcc0b0e2ae5735a86",
+    "recordSha": "43966d00da4da5c96795195b7247347f542f50ba2134aa9dc5c8cb52da4f890a",
+    "wordsSha256": "187f9e089d36db30775bd7d647eeb40b2368391039765393d97b64d8f14d22d5",
+    "files": [
+      {
+        "path": "src/components/SessionDetails.tsx",
+        "state": "present",
+        "sha256": "1961902211d948fa4f2b34432c7be007ff133023a00101718f024bfbc9d1007b",
+        "oid": "b50b8b52ee48065cf6a4d61253689071f78d5fc3"
+      },
+      {
+        "path": "src/components/SharePage.tsx",
+        "state": "present",
+        "sha256": "c98e259d0764bd6a3e61d6496e238d7c17dddc57b28dc097ea7d986bf818b81c",
+        "oid": "f3e4aaf54ca12153a7abd098c54988530e63f62c"
+      },
+      {
+        "path": "src/components/ShareSheet.tsx",
+        "state": "present",
+        "sha256": "7eeee015bbbe4afd59f86569781ca5fcbe3008b9eaf6ed872cf9c8a3665154d3",
+        "oid": "8f6f3a392eac5312406dc66eb8afb587ee890b89"
+      },
+      {
+        "path": "src/components/SharesPage.tsx",
+        "state": "present",
+        "sha256": "166c049dcd28562c6af6aa4f6676358854ebff566130d370137fb7192f07a5ad",
+        "oid": "3a97b541e6c31896fa5e438497c061c06c0e7003"
+      },
+      {
+        "path": "src/lib/session-shares.ts",
+        "state": "present",
+        "sha256": "74e09f34bc574c36466343a42a73d132bc9a41d8f970104cd9f9d4bf1000468a",
+        "oid": "b8b7963fb6dfd1acc2f89348b35988e6261b4faf"
+      },
+      {
+        "path": "src/share/SessionShareApp.tsx",
+        "state": "present",
+        "sha256": "0b48809943613e8cd4d8642be4b823f03107c7a129ea2ac3082fab2ae7faeb79",
+        "oid": "85aef263c2f8e9233854adea08dd2754dcdb5359"
+      },
+      {
+        "path": "src/share/markdown.ts",
+        "state": "present",
+        "sha256": "a3172e56cd029e001ab6dfb7f832832ff1106f79b34faa0267426734810f5929",
+        "oid": "4a4cc701697a0b691e0cc717c753cf2b39313f56"
+      }
+    ],
+    "note": "Copy deck updated to the final Sharing section wording; checked against the implementation strings and the section placement. No product changes."
+  },
+  "§design.copy-deck/your-click": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T17:16:34.531Z",
+    "commit": "484fccf7b4794a26b6c7b47fcc0b0e2ae5735a86",
+    "recordSha": "98988a24b821ebdd373d1f294f720438d2ab89d1187f4c9426a1f4c5629d5bf3",
+    "wordsSha256": "9f634afe79a3a8ece94841f531ae56609787f5a9015e3335925e936af41b76bb",
+    "files": [
+      {
+        "path": "server/design/asset-routes.ts",
+        "state": "present",
+        "sha256": "48a08c072fccdec1110fa5c1fc5dd67be09ae2c22b14a25c12dbe30f257332bb",
+        "oid": "80e066f1f73e303b9b08c578513ab3a5ce5061cb"
+      },
+      {
+        "path": "server/design/coordinator-routes.ts",
+        "state": "present",
+        "sha256": "2048917c31187d229807b731ff7773ab325b43fe3b8387dab759044c19923f82",
+        "oid": "bedecb567ab34879513da8c2bdcbfee17ab8a2f9"
+      },
+      {
+        "path": "server/design/describe-routes.ts",
+        "state": "present",
+        "sha256": "caf1ae08fd39ff196332f8579a2210e0c9d00a617849c153cfb7d0a3c4c50d45",
+        "oid": "625b6c786dc42a16e612b9a7886f759265df85ba"
+      },
+      {
+        "path": "server/design/routes.ts",
+        "state": "present",
+        "sha256": "5ba8ee5b28a81a0efad2fb0f33accc2c28bfe1302aa76ca166ae0ae2d944ecf4",
+        "oid": "cbc966af560f9a4beade11b5df4268a532b23250"
+      },
+      {
+        "path": "server/link-open-routes.ts",
+        "state": "present",
+        "sha256": "cbcf034afcc3a55c9dbdce33ed99b7d1378a8e2724d5281d9f2809a666a17899",
+        "oid": "c704d71a75c736a7bcd1b798fa091af1c34b69f0"
+      },
+      {
+        "path": "server/page-only.ts",
+        "state": "present",
+        "sha256": "299cf8b59898aa0560918addce8bedd9117205a014ae328cb9c01101f568f568",
+        "oid": "7d1a317c00b7b160892b984b0a0702f2d6388a57"
+      },
+      {
+        "path": "server/preview-links-routes.ts",
+        "state": "present",
+        "sha256": "e306a6531d5055f6cda3dec625cfa6368465de6dbc5bbab289b9e26eced26d99",
+        "oid": "4a074b0ba1831d14655ad93df5fead7df49d3d8c"
+      },
+      {
+        "path": "server/project-services/self-host.ts",
+        "state": "present",
+        "sha256": "1a97186adb48b944ce7162d06255dda982c0a6ff1a5a3940bf3d7b6072197a27",
+        "oid": "167f931dbc8d9f105f276d686b345fa7ca0fd6a4"
+      },
+      {
+        "path": "server/session-shares-routes.ts",
+        "state": "present",
+        "sha256": "e69d17c1227ce17d43e63d951d61e30268d51b949b47d13fadc11b90ed3f7e43",
+        "oid": "aba0268deef45d686e8e744edb87fa188ac76197"
+      },
+      {
+        "path": "server/your-click.test.ts",
+        "state": "present",
+        "sha256": "fee66c3820940da03052851775ffd3879f54bbccbb75b53ff4665ee5d6d3ca1d",
+        "oid": "f8e0fc242144733f50188fa99ea6effe95dc69ea"
+      }
+    ],
+    "note": "Copy deck updated to the final Sharing section wording; checked against the implementation strings and the section placement. No product changes."
   }
 }

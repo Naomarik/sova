@@ -11,17 +11,11 @@ import {
   useContext,
 } from "solid-js";
 import type {
-  DesignCaps,
   DesignChatView,
   DesignRecord,
 } from "../../shared/design";
-import {
-  DESIGN_ASK_ABOVE,
-  DESIGN_BATCH_DEFAULT,
-  DESIGN_BATCH_MAX,
-  DESIGN_CONCURRENT,
-  designDirectionLine,
-} from "../../shared/design";
+import type { ProviderWait } from "../../shared/provider-limits";
+import { designDirectionLine } from "../../shared/design";
 import { briefStatus, setupLinks, withLinkUse } from "../lib/design-brief";
 import {
   designsOfRun,
@@ -44,16 +38,18 @@ import {
   designQueuedLine,
   designsRemoved,
   designsShown,
+  designReadsQueued,
   designStatusWord,
+  designWaitLine,
   parentsLine,
   setupBlocked,
   setupCount,
   setupSummary,
-  STATUS_WORD,
   statusCounts,
   type DesignRunView,
 } from "../lib/design-ui";
 import { designPageText } from "../lib/design-store";
+import { createDesignWaits } from "../lib/design-waits";
 import { rememberDesignCardHeight } from "../lib/design-card-size";
 import { DesignBriefRow, DesignBriefStep } from "./DesignBrief";
 import { coordinatorChip, DesignAskPanel, DesignDeliveryLine } from "./DesignCoordinator";
@@ -90,18 +86,13 @@ export const DesignSessionContext = createContext<DesignSessionHost | null>(
   null,
 );
 
-export const CAPS_FALLBACK: DesignCaps = {
-  batchDefault: DESIGN_BATCH_DEFAULT,
-  askAbove: DESIGN_ASK_ABOVE,
-  batchMax: DESIGN_BATCH_MAX,
-  concurrent: DESIGN_CONCURRENT,
-};
-
 export type { DesignOpenTarget } from "../lib/design-history";
 
 /** What a page with no text yet says instead. */
-export function designWaiting(d: DesignRecord): string | undefined {
-  return d.status === "fixing"
+export function designWaiting(d: DesignRecord, wait?: ProviderWait): string | undefined {
+  return wait
+    ? designWaitLine(wait)
+    : d.status === "fixing"
     ? "Fixing the page"
     : d.readingSkill
       ? "Reading the design skill"
@@ -112,10 +103,12 @@ export function designWaiting(d: DesignRecord): string | undefined {
 
 export function designStatusTone(
   d: DesignRecord,
+  wait?: ProviderWait,
 ): "success" | "accent" | "error" | "warn" | undefined {
+  if (designReadsQueued(d, wait)) return undefined;
   if (d.status === "fixing") return "warn";
   if (d.status === "ready" && d.workerState === "working") return "accent";
-  if (d.status === "queued" && d.sessionId && !d.sessionEnded) return "accent";
+  if (d.status === "queued") return "accent";
   return d.status === "ready"
     ? "success"
     : d.status === "writing"
@@ -230,10 +223,9 @@ function DesignSetupCard(props: { run: DesignRunView; store: DesignStore }) {
   const setup = createSetupDraft(() => props.run, props.store);
   const [busy, setBusy] = createSignal(false);
   const [error, setError] = createSignal("");
-  const caps = () => props.store.view()?.caps ?? CAPS_FALLBACK;
   const draft = setup.draft;
   const count = () => setupCount(draft());
-  const blocked = () => setupBlocked(draft(), caps());
+  const blocked = () => setupBlocked(draft());
   const start = async () => {
     setBusy(true);
     setError("");
@@ -326,8 +318,9 @@ function DesignRunBody(props: {
     designsOfRun(props.store.view(), props.run.id, props.run.labels),
   );
   const shown = createMemo(() => designsShown(designs()));
-  const counts = () => statusCounts(designs());
-  const anyLive = () => shown().some(designIsBusy);
+  const wait = createDesignWaits(shown);
+  const counts = () => statusCounts(designs(), wait);
+  const anyLive = () => shown().some((d) => designIsBusy(d, wait(d)));
   const coordinator = () => coordinatorOf(props.store.view());
   const waitingChip = () =>
     props.run.phase === "brief" && props.run.brief
@@ -347,7 +340,7 @@ function DesignRunBody(props: {
           <span class="text-muted"> · {briefTitle(props.run.setup.brief)}</span>
         </h3>
         <div class="design-run-sub">
-          <span class="text-caption text-muted design-run-batch">
+          <span class="text-caption text-muted design-run-batch" title={batchLine(designs(), props.run.setup.combine)}>
             {shown().length > 0 ? batchLine(designs(), props.run.setup.combine) : ""}
           </span>
           <Show
@@ -503,12 +496,14 @@ export function DesignTiles(props: {
   const shown = createMemo(() => designsShown(props.designs).map((d) => d.label), undefined, { equals: sameList });
   const removed = createMemo(() => designsRemoved(props.designs).map((d) => d.label), undefined, { equals: sameList });
   const [open, setOpen] = createSignal(false);
+  const wait = createDesignWaits(() => props.designs);
   const recordOf = (label: string) => props.designs.find((d) => d.label === label);
   const tile = (label: string) => (
     <Show when={recordOf(label)}>
       {(d) => (
         <DesignTile
           d={d()}
+          wait={wait(d())}
           store={props.store}
           cacheKey={props.cacheKey}
           onOpen={() => props.onOpen(label)}
@@ -574,6 +569,7 @@ function designStillText(store: DesignStore, cacheKey: string, label: string, n:
 /** One design's picture in a grid: the page as far as it has been written, then finished. */
 export function DesignThumb(props: {
   d: DesignRecord;
+  wait?: ProviderWait;
   store: DesignStore;
   cacheKey: string;
 }) {
@@ -645,7 +641,7 @@ export function DesignThumb(props: {
   const title = () => `Design ${props.d.label}, ${designDirectionLine(props.d)}`;
   return (
     <div class="design-tile-page" ref={box}>
-      <DesignScale label={`${title()}: ${STATUS_WORD[props.d.status]}`}>
+      <DesignScale label={`${title()}: ${designWaitLine(props.wait) || designStatusWord(props.d)}`}>
         <Show when={near()}>
           <For each={slots()}>
             {(slot) => (
@@ -678,7 +674,7 @@ export function DesignThumb(props: {
                 draw={live()?.draw}
                 text={live()?.text ?? ""}
                 title={title()}
-                waiting={designWaiting(props.d)}
+                waiting={designWaiting(props.d, props.wait)}
                 over={version() > 0}
                 still
               />
@@ -687,7 +683,7 @@ export function DesignThumb(props: {
         </Show>
       </DesignScale>
       {/* A new node for each wording: new words re-centred in the old node count as a layout shift. */}
-      <Show when={designQueuedLine(props.d)}>
+      <Show when={designQueuedLine(props.d, props.wait)}>
         {(line) => (
           <div class="design-tile-state">
             <Show when={line()} keyed>
@@ -797,6 +793,7 @@ export function DesignActionsMenu(props: {
 
 export function DesignTile(props: {
   d: DesignRecord;
+  wait?: ProviderWait;
   store: DesignStore;
   cacheKey: string;
   onOpen(): void;
@@ -820,7 +817,9 @@ export function DesignTile(props: {
   const meta = () =>
     designMeta(props.d, props.store.live(props.d.label)?.text.length);
   const removed = () => !!props.d.removed;
-  // One two-line place for why a design isn't simply fine: nothing around it ever moves for it.
+  // With nothing drawn yet the picture itself says what it waits for, in the same words.
+  const drawn = () => props.d.status !== "queued" && (props.d.versions.length > 0 || !!props.store.live(props.d.label)?.text);
+  // One place, over the picture's foot, for why a design isn't simply fine: nothing around it ever moves for it.
   const reason = () => {
     if (error()) return { text: error(), error: true, alert: true };
     if (props.d.status === "failed" && props.d.error)
@@ -837,6 +836,7 @@ export function DesignTile(props: {
         error: true,
         alert: false,
       };
+    if (props.wait) return { text: drawn() ? designWaitLine(props.wait) : "", error: false, alert: false };
     return { text: designNoteLine(props.d), error: false, alert: false };
   };
   // The first place is the design's next step: Open, or Start Again for one that ended with no page.
@@ -858,7 +858,7 @@ export function DesignTile(props: {
   );
   return (
     <article class="design-tile" aria-label={`Design ${props.d.label}`} data-removed={removed() ? "" : undefined}>
-      <DesignThumb d={props.d} store={props.store} cacheKey={props.cacheKey} />
+      <DesignThumb d={props.d} wait={props.wait} store={props.store} cacheKey={props.cacheKey} />
       <div class="design-tile-info">
         <div class="design-tile-title">
           <span class="design-tile-label">{props.d.label}</span>
@@ -868,15 +868,16 @@ export function DesignTile(props: {
           <span class="design-tile-chip">
             <Chip
               tone={
-                props.d.delivery?.state === "queued"
+                props.d.delivery?.state === "queued" && !props.wait
                   ? "accent"
-                  : designStatusTone(props.d)
+                  : designStatusTone(props.d, props.wait)
               }
               live={
-                designIsBusy(props.d) && props.d.delivery?.state !== "queued"
+                designIsBusy(props.d, props.wait) && props.d.delivery?.state !== "queued"
               }
+              title={designWaitLine(props.wait) || undefined}
             >
-              {designStatusWord(props.d)}
+              {designStatusWord(props.d, props.wait)}
             </Chip>
           </span>
         </div>
@@ -888,7 +889,7 @@ export function DesignTile(props: {
           </Show>
         </p>
         <p
-          class={`text-caption design-tile-note${reason().error ? " design-tile-error" : " text-muted"}`}
+          class={`text-caption design-tile-note${props.wait ? " design-tile-wait" : ""}${reason().error ? " design-tile-error" : " text-muted"}`}
           role={reason().alert ? "alert" : undefined}
           title={reason().text || undefined}
         >

@@ -415,22 +415,28 @@ disagree.
 
 ## §chat.design-mode/launch-limits — How big a run may be, and when it launches
 
-A run is as many designs as its plan makes (§chat.design-mode/pairing). As the user decided: "6 by
-default, ask above 12, stop at 24".
+A run is as many designs as its plan makes (§chat.design-mode/pairing): 6 by default. As the user
+decided, a launch above 12 asks you to confirm first, and there is no maximum: any size starts once
+you confirm.
 
 - **Up to 12 designs** the run goes at Start, with no further question.
-- **Above 12** the brief shows an estimate of what the run will spend and asks at Start, once, when the
-  plan is known.
-- **Above 24** the run can't start, and the card says why ("Choose fewer models, styles or
-  layouts.").
+- **Above 12** the brief shows an estimate of what the run will spend and asks at Start, when the
+  plan is known. Once you confirm, every design of the run starts, however many
+  (§chat.design-mode/design-sessions).
+- **A confirmation is for the number it named.** Confirming 13 designs covers 13, never 14 or 60.
+  Changing the setup to another number of designs takes the question off the brief, and changing it back
+  doesn't bring it back. When the plan Start would launch makes another number above 12 than the one you
+  confirmed, nothing starts and Sova asks again, with the new number and its estimate. It covers the
+  number, not the cost: a change that keeps the number, such as a higher effort, isn't asked about again.
 - **The Creative Director can't widen it.** Start launches the run (§chat.design-mode/brief-start), and the
-  server holds it to the models, styles, layouts and combine choice saved on the card and to these limits, whatever the
+  server holds it to the models, styles, layouts and combine choice saved on the card and to this question above 12, whatever the
   Creative Director asks for. A design the Creative Director adds after Start may run on any model you may use, ticked
-  on the card or not (§chat.design-mode/new-from-parents), and still counts toward these limits.
-- **Per launch.** The limits count each launch on its own: Start's batch, and the designs the
+  on the card or not (§chat.design-mode/new-from-parents), and still counts toward the 12.
+- **Per launch.** Each launch is counted on its own: Start's batch, and the designs the
   Creative Director makes from others in one turn with `design_new`, which count together. Above 12 in one
-  turn the Creative Director's card asks first ("Make more than 12 designs this turn?").
-- **It counts designs, not money.** The limit is on how many designs a run makes, whatever each one
+  turn the Creative Director's card asks first ("Make more than 12 designs this turn?"). That question
+  names no number, so a yes covers the rest of that turn, however many, and a later turn asks afresh.
+- **It counts designs, not money.** Whether Sova asks depends on how many designs a run makes, whatever each one
   costs, and each design's real spend shows on its tile (§chat.design-mode/card).
 - **The estimate counts effort.** As the user decided, the run's estimate prices each design by its
   model and its effort (§chat.design-mode/model-picker): a higher effort counts as costing more, by
@@ -442,7 +448,7 @@ default, ask above 12, stop at 24".
   picture line (§chat.design-mode/brief-images).
 - **Efforts hold too.** Start launches each design at the effort its model has on the card, and the
   main chat's changes before Start (§chat.design-mode/setup-card) are held to the same rows the
-  card offers and the same limits.
+  card offers and the same question above 12.
 
 ## §chat.design-mode/card — The Lookbook card
 
@@ -457,7 +463,10 @@ with its letter (A, B, A2; §chat.design-mode/labels).
 
 Once a run is going, the card shows, top to bottom: the run's title, its size, worded as Setup's
 count line ("6 designs · 3 pairs · 2 models", §chat.design-mode/setup-card), and a summary of its
-states ("2 ready · 1 writing · 3 queued · 1 stopped"); the **Design Brief** row
+states ("2 ready · 1 writing · 1 starting · 3 queued · 1 stopped"), each design counted once and
+"queued" counting only designs waiting for a provider, a Ready design at work again still counting as
+ready while it waits (§chat.design-mode/design-sessions); the
+**Design Brief** row
 (§chat.design-mode/brief); one tile per design; the folded **Removed · n** section
 (§chat.design-mode/stop-remove); the Creative Director's section (§chat.design-mode/coordinator-card);
 then the card's bottom bar.
@@ -476,9 +485,11 @@ then the card's bottom bar.
 Each tile holds the page as it is written (§chat.design-mode/streaming) and:
 
 - its label, style and layout on one line ("A  Bold & Vibrant · Bento", the style alone with no
-  layout; §chat.design-mode/labels) and its status: **Queued** (**Starting** once its session has
-  started and waits on its model), **Writing**, **Fixing** with its reason
-  (§chat.design-mode/failed-designs), **Ready**, **Stopped** (**Not started** for one set aside
+  layout; §chat.design-mode/labels) and its status: **Starting** (until its model's first
+  reply), **Queued** while it waits for its provider and isn't Ready, at any point in its turn
+  (§chat.design-mode/design-sessions), **Writing**, **Fixing** with its reason
+  (§chat.design-mode/failed-designs), **Ready** (**Working** while its session is at
+  work again, a wait for its provider included), **Stopped** (**Not started** for one set aside
   before it began; §chat.design-mode/stop-remove) or **Failed**;
 - its model and what it cost, in tokens and in dollars from Sova's own price table, at API prices on
   a subscription too, so an Ollama design shows a cost; while a page is being written the tile shows a
@@ -520,11 +531,33 @@ skill folders (§chat.design-mode/skills). It has no shell and none of pi's buil
 never opens as an ordinary chat, and
 the refusal for a worker's session (§app.chat-processes/workers) holds for it.
 
-- **Queued.** A chat writes at most 6 designs at once, each label in one session only: a design whose
-  session is still being started counts toward the 6 and is never started a second time. A provider's
-  limit applies on top (§app/provider-limits). A design waiting for either reads Queued, and its tile
-  says "Waiting for a free session". Once its session has started and waits only on its model's first
-  reply, it reads **Starting** and its tile says "Waiting for its model to answer".
+- **Every design starts at once.** As the user decided, a Lookbook has no limit of its own on how
+  many designs write at once: every design of a launch starts at Start, and so does each one the
+  Creative Director adds, each Start Again or Retry, and, after a Sova restart, each one the restart
+  caught while its session was starting, in the session that start had already opened when there is one
+  (never one set aside as Not started, §chat.design-mode/stop-remove). Each label runs in one session
+  only: a design whose session is still being started is never started a second time. Only a provider's **At once** limit (Settings → Models,
+  §app.provider-limits/setting) makes a design wait.
+- **Queued: waiting for its provider.** Each of a design's requests takes one of its provider's places
+  (§app.provider-limits/in-flight), so a design can wait before its first reply or between later
+  steps. As the user decided, its tile then names the provider and its use, at any point in its turn:
+  "Waiting for Ollama Cloud · 10 of 10 in use", with "(lowered after a rate limit)" added while that
+  holds (§app.provider-limits/waiting-shown). A design that isn't Ready reads **Queued** meanwhile,
+  what it has written stays on show, and when its turn comes it goes back to what it was doing, Writing
+  once it has begun. Opened full size, its head shows the same line and status
+  (§chat.design-mode/chat-with). The wait never fails it (§chat.design-mode/no-step-limit).
+- **A Ready design that waits stays Working.** A Ready design whose session is at work again (you sent
+  it a change it hasn't started writing yet, or it is writing its closing words) reads **Working**, and
+  keeps reading it while it waits for its provider: its tile shows the same waiting line, and the
+  card's summary still counts it as ready, never as queued. Once it starts writing the new version it
+  reads Writing, and a wait from then on reads Queued as above.
+- **Starting.** A design whose session is being started, or whose first request has gone to its model,
+  reads **Starting**, and its tile says "Waiting for its model to answer" until the first reply.
+- **The agents are told the same.** The Creative Director's `design_status`
+  (§chat.design-mode/coordinator) and the main chat's `lookbook {op:"read"}`
+  (§chat.design-mode/main-chat) give a design as starting or queued on the same terms, with the waiting
+  sentence beside it, and a Ready one that waits as ready with that sentence. They name the provider by
+  its id ("Waiting for ollama-cloud · 10 of 10 in use"), as chats and worker rows do.
 - **Handing in.** A session finishes with `design_hand_in`, which hands in its draft (or the page in
   its reply) to be checked and kept as a version. Its `note` is required and says, briefly,
   the page's layout, sections, type and colour; that note is what the Creative Director knows of the page.
@@ -654,7 +687,10 @@ bound it, and only these:
 - **Your Stop** (§chat.design-mode/stop-remove).
 - **Going quiet.** A session at work that sends nothing for 10 minutes is stopped: a change ends with
   no new version and says so, and a design with no version yet goes to Failed, both with "Its session
-  went quiet and stopped responding." (§chat.design-mode/failed-designs).
+  went quiet and stopped responding." (§chat.design-mode/failed-designs). Time spent waiting for its
+  provider (§chat.design-mode/design-sessions), before its first reply or between later steps, never
+  counts toward the 10 minutes: they start afresh, whole, when the wait ends, whatever quiet came
+  before it. So waiting never fails a design or ends a change, however long it is.
 - **The safety stop on size**, about 1,000,000 characters (§chat.design-mode/streaming).
 
 ## §chat.design-mode/prototype-frame — How a page is sealed
@@ -780,7 +816,8 @@ What happens depends on whether the model can do anything about it.
 
 - **A reason the model can act on** (no page received, a page cut off or broken, or a failed check,
   §chat.design-mode/landing-checks), however the model ended its turn, is sent back to the design's
-  own session by Sova itself, up to 2 times. The tile shows **Fixing** and the reason meanwhile; a
+  own session by Sova itself, up to 2 times. The tile shows **Fixing** and the reason meanwhile, or, while
+  the fix waits for its provider, Queued and the waiting line (§chat.design-mode/design-sessions); a
   page refused at hand-in stays on show while it is fixed, after a restart too
   (§chat.design-mode/streaming).
 - **Only a failed hand-in spends a try.** A page `design_hand_in` turns away counts as one of the 2,
@@ -1414,12 +1451,13 @@ told in the box.
   Director hasn't taken in yet included (§chat.design-mode/skills; one it couldn't be told of reads
   "The Creative Director Hasn't Written the Prompt"), and its label says why ("Answer 1
   Question First", "Writing the Full Prompt", "The Creative Director Hasn't Written the Prompt", "Reading the page's images", "Describing the
-  images"). A run past the limit can't start either (§chat.design-mode/launch-limits).
+  images"). The run's size never blocks it: above 12 designs Start asks first
+  (§chat.design-mode/launch-limits).
 - **A stopped Creative Director.** If the Creative Director has stopped, a Full Prompt you wrote or kept can still
   start.
 - **It launches with your click.** Start uses exactly the version on the card, with no extra
-  Creative Director turn. This is the only spending question, asked once when the plan is known
-  (§chat.design-mode/launch-limits).
+  Creative Director turn. This is the only spending question, asked when the plan is known, for the number of
+  designs it names (§chat.design-mode/launch-limits).
 - **What each design session gets.** As its first message, the Full Prompt word for word, then either
   the kept images' descriptions and short names, added by Sova, or the look in words. A screenshot is
   never among the images a page may show. When screenshots are in use, a **Reference screenshots**

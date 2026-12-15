@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, afterEach, beforeEach, test } from "node:test";
@@ -132,10 +132,10 @@ async function ready(run = runWith(2, 3), words = { summary: "S", prompt: "The w
   return t;
 }
 const startRefused = async (run: DesignRun, label: RegExp) => {
-  await assert.rejects(startBrief(parent, run.id, { rev: brief(run.id).rev, confirmSpend: false }), (e: unknown) => e instanceof BriefRefused && label.test(e.message) && !!e.detail.block);
+  await assert.rejects(startBrief(parent, run.id, { rev: brief(run.id).rev }), (e: unknown) => e instanceof BriefRefused && label.test(e.message) && !!e.detail.block);
   assert.equal(log.launches.length, 0);
 };
-const start = (run: DesignRun) => startBrief(parent, run.id, { rev: brief(run.id).rev, confirmSpend: false });
+const start = (run: DesignRun) => startBrief(parent, run.id, { rev: brief(run.id).rev });
 const ask = (over: Record<string, unknown> = {}) => ({ topic: "Which prices?", ask: "Lead with which?", options: [{ label: "Monthly", tradeoff: "as today" }, { label: "Yearly", tradeoff: "cheaper" }], recommendation: { choice: "Monthly", why: "matches" }, ...over });
 const turnEnds = () => {
   workerState = "running";
@@ -178,7 +178,7 @@ test("a card the coordinator writes in a turn that hasn't heard of Start never p
 test("Start names the version it was pressed on: a stale one launches nothing", async () => {
   const run = runWith(2, 3);
   await ready(run);
-  await assert.rejects(startBrief(parent, run.id, { rev: brief(run.id).rev - 1, confirmSpend: false }), (e: unknown) => e instanceof BriefRefused && e.detail.stale === true);
+  await assert.rejects(startBrief(parent, run.id, { rev: brief(run.id).rev - 1 }), (e: unknown) => e instanceof BriefRefused && e.detail.stale === true);
   assert.equal(log.launches.length, 0);
 });
 
@@ -335,7 +335,7 @@ test("the spending question moves to Start: Start Coordinator never asks", async
   const t = await ready(run);
   await assert.rejects(start(run), /needs your confirmation/);
   assert.equal(log.launches.length, 0);
-  await startBrief(parent, run.id, { rev: brief(run.id).rev, confirmSpend: true });
+  await startBrief(parent, run.id, { rev: brief(run.id).rev, confirmDesigns: 16 });
   assert.equal(log.launches.length, 1);
   refused(await t.design_brief({ baseRev: brief(run.id).textRev, summary: "x" }));
 });
@@ -515,7 +515,7 @@ test("an older brief left open by earlier code is stopped at its Start, with the
   changeDesigns(parent.sessionId, (s) => void s.runs.push(newer));
   await startCoordinator(parent, newer, "/cwd");
   changeDesigns(parent.sessionId, (s) => void Object.assign(s.runs.find((r) => r.id === older.id)!, { phase: "brief", error: undefined }));
-  await assert.rejects(startBrief(parent, older.id, { rev: brief(older.id).rev, confirmSpend: false }), /replaced this one/);
+  await assert.rejects(startBrief(parent, older.id, { rev: brief(older.id).rev }), /replaced this one/);
   assert.equal(runOf(parent.sessionId, older.id)!.phase, "stopped");
 });
 
@@ -528,7 +528,7 @@ test("a newer run's brief stops an older one that hadn't started, and says so on
   const was = runOf(parent.sessionId, older.id)!;
   assert.equal(was.phase, "stopped");
   assert.match(was.error!, /newer run's brief replaced this one/);
-  await assert.rejects(startBrief(parent, older.id, { rev: was.brief!.rev, confirmSpend: false }), /newer run's brief replaced this one/);
+  await assert.rejects(startBrief(parent, older.id, { rev: was.brief!.rev }), /newer run's brief replaced this one/);
   assert.equal(log.launches.length, 0);
 });
 
@@ -764,7 +764,7 @@ test("design_brief's skills picks which of the run's skills the designers use, a
 
 /** A skill folder on disk, as the main chat names one and a run holds it. */
 async function kit(name: string) {
-  const { mkdirSync, writeFileSync } = await import("node:fs");
+  const { mkdirSync } = await import("node:fs");
   const dir = join(agentDir, "kits", name);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "SKILL.md"), `---\nname: ${name}\ndescription: The ${name} rules.\n---\nUse --${name}.`);
@@ -1005,7 +1005,7 @@ test("design_new waits for the run's launch, so it can't take the launch's place
   assert.equal(log.news.length, 0);
 });
 
-test("design_new in one turn is one launch: the 13th asks, the 25th stops, a new message starts over", async () => {
+test("design_new in one turn is one launch: the 13th asks, a yes lets the rest of the turn through, a new message starts over", async () => {
   const t = await launched();
   const one = () => t.design_new({ parents: ["A"], instructions: "mix", model: "zai/m0" });
   for (let i = 0; i < 12; i++) assert.equal((await one()).details.label, "G");
@@ -1014,11 +1014,11 @@ test("design_new in one turn is one launch: the 13th asks, the 25th stops, a new
   const ask = (await import("./store")).viewOf(parent.sessionId).coordinator!.ask!;
   assert.equal(ask.kind, "spend");
   await answerCoordinator(parent, ask.id, "yes");
-  for (let i = 0; i < 12; i++) assert.equal((await one()).details.label, "G");
-  refused(await one());
-  assert.equal(log.news.length, 24);
+  for (let i = 0; i < 18; i++) assert.equal((await one()).details.label, "G");
+  assert.equal(log.news.length, 30);
   await messageCoordinator(parent, "another", "k9");
-  assert.equal((await one()).details.label, "G");
+  for (let i = 0; i < 12; i++) assert.equal((await one()).details.label, "G");
+  assert.match(textOf(await one()), /Asked the user/, "the yes was for that turn");
 });
 
 test("design_new calls side by side can't pass the same check", async () => {
@@ -1531,6 +1531,30 @@ test("the Creative Director looks at a design's latest version unless it names o
   // Each version shown with its size and its saved file's path.
   assert.deepEqual(status.designs.flatMap((d: { label: string; versions: { n: number; size: string; file: string }[] }) => d.versions.map((x) => [x.size, x.file])), [["0.0 KB", pageFile(parent.sessionId, "A", 2)], ["0.0 KB", pageFile(parent.sessionId, "B", 1)]]);
   refused(await t.design_status({ label: "A7" }));
+});
+
+test("design_status says what the card says: starting until the first reply, queued with its reason while its provider is full", async () => {
+  const { acquireSlot } = await import("../../pi-config/extensions/provider-limits/gate.ts");
+  const agentDir = process.env.PI_CODING_AGENT_DIR!;
+  writeFileSync(join(agentDir, "provider-limits.json"), JSON.stringify({ version: 1, limits: { zai: 1 } }));
+  const t = await launched();
+  const v1 = { n: 1, at: "2026-11-16T10:01:30.000Z", chars: 10, by: "first" };
+  const d = (label: string, over: object) => ({ ...DESIGN_A, versions: [], label, sessionId: `wait-${label}`, ...over }) as DesignRecord;
+  designList = [d("A", { status: "queued" }), d("B", { status: "queued" }), d("C", { status: "writing", live: { version: 1, chars: 9 } }), d("D", { status: "ready", workerState: "working", versions: [v1] }), d("E", { status: "ready", workerState: "idle", versions: [v1] })];
+  const said = async () => (JSON.parse(textOf(await t.design_status({}))).designs as { label: string; status: string; waiting?: string; writing?: string }[]).map((x) => [x.label, x.status, x.waiting ?? null, x.writing ?? null]);
+  const taken = (await acquireSlot("zai", { agentDir, kind: "background" }))!;
+  const stop = new AbortController();
+  // E is done: whatever the queue still says of its session, it waits for nothing.
+  const waits = ["B", "C", "D", "E"].map((l) => acquireSlot("zai", { agentDir, kind: "background", sessionId: `wait-${l}`, signal: stop.signal }).catch(() => null));
+  try {
+    const line = "Waiting for zai · 1 of 1 in use";
+    for (let i = 0; i < 100 && !(await said()).some((x) => x[2]); i++) await new Promise((r) => setTimeout(r, 20));
+    assert.deepEqual(await said(), [["A", "starting", null, null], ["B", "queued", line, null], ["C", "queued", line, "version 1 is partly written and goes on when the wait ends"], ["D", "ready", line, null], ["E", "ready", null, null]]);
+  } finally {
+    stop.abort();
+    await Promise.all(waits);
+    taken.release();
+  }
 });
 
 test("the Creative Director's look lists a version's views, pictures one by name, and walks on from it; a view it doesn't have is refused with the views it has", async () => {

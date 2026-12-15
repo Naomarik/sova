@@ -199,7 +199,7 @@ the Usage tab stays one tap away in the strip.
 
 The pane is Session detail: a head, the remote controls row (§app.shell/remote-session-chips), a
 tab strip, and one tab's panel, which scrolls on its own. The tabs, in this order: **Session ·
-Timeline · Agents · Usage · Time Spent · Context · Sharing · Gallery** (`.tabs.session-tabs`, `role="tablist"`, one
+Timeline · Agents · Usage · Time Spent · Context · Spec · Gallery** (`.tabs.session-tabs`, `role="tablist"`, one
 `role="tabpanel"`; roving `tabindex`, Left/Right wrapping, Home/End). Every tab is always in the
 strip, empty or not, so the strip never shifts under the reader.
 
@@ -209,13 +209,13 @@ strip, empty or not, so the strip never shifts under the reader.
   §chat.timeline/opening-it; the head's token chip: Usage). The pane keeps the chosen tab per
   session path, in memory only. With none kept, it opens on Agents when a worker is working at
   open, else on Session, settled once at open so the tab never moves when the last worker
-  finishes. Usage, Time Spent, Context and Sharing are never the default. A kept tab the strip
-  doesn't have opens as if none were kept; one kept on the tab's old name, Explain, opens on Gallery.
+  finishes. Usage, Time Spent, Context and Spec are never the default. A kept tab the strip
+  doesn't have opens as if none were kept; one kept on the tab's old name, Explain, opens on Gallery, and one kept on Sharing opens as if none were kept.
 - **The strip never wraps** (§app.subagents-pane/tab-strip).
 - **Session** is what the session is, in this order: Path (with Copy Session Path and Copy Resume
   Command), Repository, Worktrees (§chat.worktrees/pane), Background jobs while it has any
-  (§app.background-jobs/pane), Identity, Compactions, Changes, and Memory
-  (§app.subagents-pane/memory-outline).
+  (§app.background-jobs/pane), Identity, Compactions, Changes, Memory
+  (§app.subagents-pane/memory-outline), and Sharing (§app.session-share/sheet) last.
   The session's actions sit at the right end of the Path heading row, so they add no row of their
   own and the path wraps below them at full width: Move into group (a small square folder icon,
   named "Move into group", opening the group menu anchored to it) and, for web sessions only, to
@@ -251,13 +251,11 @@ strip, empty or not, so the strip never shifts under the reader.
   its legend one part per line. Before anything is spent the tab says
   "Nothing spent in this session yet." (the worker count still shows when there are workers);
   while the first load is out it shows a placeholder, never that line.
-- **Sharing** holds the Sharing section (§app.session-share/sheet). The pane reads the session's
-  shares once for it and for the tab's badge (`GET /api/session-shares?session=<id>`): at open, when
-  the session changes, after the Share sheet changes something, and every 5 seconds while a share
-  is live and the page is visible. A re-read updates the list in place: the placeholder shows only
-  until a session's first read lands. While a recipient of a live share is viewing now (a background
-  tab, "Open in a tab", never counts), the tab carries a count chip, and its accessible name is
-  "Sharing, {n} viewing now"; at zero there is no chip and the name is "Sharing".
+- **Spec** is how this session used and updated the spec, alone (§app.subagents-pane/spec-tab). It
+  is read from this session's own saved record, never a worker's or a parent's; a remote session,
+  or one this host can't read, says so rather than showing zero.
+- **Sharing** is the Session tab's last section, after Memory (§app.session-share/sheet); its read
+  and its live viewing count are that claim's.
 - **Context** is what fills this chat's context window (§app.subagents-pane/context-tab).
 - **Time Spent** is §app.message-labels/time-spent-tab, **Timeline** §chat/timeline, **Agents** the list and transcript below, and **Gallery** holds the chat's
   prototypes on top (§chat.design-mode/gallery) and the session's /explain pages below them. Which skills the chat has read is Context's Skills offered; which it and its workers opened, Context's Everyone.
@@ -272,6 +270,60 @@ start, and neither when all the tabs fit. The fade is every tab strip's own, wit
 pane's (§design/deviations): drawn from the strip's own scroll where the browser can, and in a
 browser that can't (Firefox) from one shared script that marks which edges have tabs past them, so
 it fades the same, and only then, everywhere.
+
+## §app.subagents-pane/spec-tab — The Spec tab: how this session used and updated the spec
+
+The Spec tab is one session's own use of the spec (§app.subagents-pane/tabs), read in place from
+its saved record with the same outcome definitions as the project's Spec use
+(§app.organizations/project-spec-activity).
+It covers the whole saved session and all of its branch, not the project tab's selected period. It
+never draws a worker's calls or edits in its parent's tab, nor a parent's in a worker's: each tab is
+its own session's. A remote session is never requested and says **Not read** with its reason; a
+missing or unreadable record says Not read with its own reason, never 0. The tab reads once when it
+opens, and again on **Refresh**, never on the pane's insight poll; the first read shows a skeleton,
+and a failed read shows its reason with Try Again. It shows counts and states, never message text,
+tool output, a path, a promise id, a draft name or a session id.
+
+- **Calls.** It counts the session's spec tool calls, and apart, each identifiable shell invocation
+  of one of the spec tool's reading commands (`where`, `map`, `toc`, `read`, `impact`); the two are
+  never added, and a census or another spec-tool command is not a reading attempt. The tool count
+  shows its attempts, then answered, failed and unknown apart; a plain no-spec answer is an answer,
+  not a failure, a refused or error result is a failure, and a cut-off, unreadable or missing result
+  is unknown. A command count shows its attempts, then failed, unknown and unconfirmed apart: a
+  command that returned is never an answer, a failed command is a failure, one with no result is
+  unknown, and when several invocations, or an unrelated command, share one shell result each is
+  unknown. A count of zero reads 0; unknown stays apart from it.
+- **First lookup.** It gives the time of the session's first answered spec tool call, or says its
+  time wasn't recorded, and whether it came before the session's first confirmed edit. A failed call
+  is a call, never a look; a command attempt never establishes a look. With no confirmed edit, the
+  before-or-after is unknown. A captured answer decides before or after even when earlier calls have
+  no result; without one, a missing tool result or an unconfirmed or missing command leaves the look
+  unknown, never "not looked". When every tool call failed and every command attempt failed, or there
+  was no call or command at all, it says it didn't look. A cut record, a missing result and an
+  unconfirmed command each carry their own reason.
+- **Draft edits.** A confirmed edit or write of a file under the spec's drafts folder is a draft
+  edit; it is an attempt, never an update, and the tab counts this session's. A draft edit the
+  saved record cannot confirm is named, never counted.
+- **Timeline.** The session's own events keep the order the session recorded: each spec tool call
+  and command attempt with its state, the first confirmed edit (unless it is a draft edit) with how
+  many current promises map its file or why it can't be mapped, every draft edit, and every
+  unconfirmed draft edit. Each landing the queue links to this exact session sits where its time
+  falls. The first answered call and the first edit (or the first draft edit when that is first) are
+  marked, so the look before the edit, or after it, reads as it happened. The timeline draws 25 rows
+  and **Show 25 More** until every row is drawn, its status line saying how many of how many show.
+- **Landed wording.** A landing counts for this session only when the merge queue records this
+  session's id on it, over the queue's whole history; a worker's landing is never its parent's, and
+  a parent's never its worker's.
+  Such a landing says whether it changed a touched promise's wording (**updated**), left every one
+  (**neutral**), or wasn't read (**unknown**), and how many touched promises changed. A landing with
+  no session id, or another session's, is **not known**, never "no wording change"; with no linked
+  landing the tab says **not known**, and when the only linked landings touched no mapped promise it
+  is a known 0 with its reason. A landed history this host couldn't read is **not read**, never not
+  known. Only landed wording is an update; a call, command attempt or draft edit is an attempt.
+
+The tab keeps unknowns apart from zeros: a record cut short, a call with no result, a draft edit it
+can't confirm, and a landing it can't link are each named, never counted as none. A session outside a
+project still shows its calls, and says its edits aren't mapped and no landing is linked.
 
 ## §app.subagents-pane/session-rows — The Session and Timeline tabs read only the new rows
 

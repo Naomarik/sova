@@ -72,6 +72,12 @@ button.spec-count[aria-pressed="true"] { border-color: var(--color-accent); back
 .spec-count-of { color: var(--color-ink-2); }
 .spec-count-open { font-size: var(--fs-caption); line-height: var(--lh-caption); font-weight: var(--fw-medium); color: var(--color-ink); }
 
+/* ---- Spec use: the project-wide line, then the filter that only narrows the rows ---- */
+.spec-use-filter { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.spec-use-kinds { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.spec-use-shares { max-width: 72ch; }
+.spec-use-landings { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); max-width: 72ch; }
+
 /* ---- Rows ---- */
 .spec-find { max-width: 28rem; }
 .spec-more { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }

@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Locator, Page } from "playwright-core";
-import { EMPTY, PID, PROMISES, RECEIPT, TOTAL, controlsTall, specView, largeSpecView, daysOf, hashOf, headGap, idle, noSideScroll, open, readsOf, seen, shot, until, useBrowser, words } from "./project-spec-ui.test.helper";
+import { EMPTY, PID, PROMISES, RECEIPT, TOTAL, controlsTall, specView, largeSpecView, emptyUseView, failureView, frequencyView, notReadUseView, daysOf, hashOf, headGap, idle, noSideScroll, open, readsOf, seen, shot, until, useBrowser, words } from "./project-spec-ui.test.helper";
 
 useBrowser();
 
@@ -30,7 +30,7 @@ for (const width of [1280, 390]) {
     for (const [i, name] of folds.entries()) {
       const heading = fold(page, name);
       assert.equal(await heading.getAttribute("aria-expanded"), "false", name);
-      assert.match(await seen(heading), [/4 measures/, /3 promises/, /1 decision/, /4 rows/][i]!, `${name} tells what it holds`);
+      assert.match(await seen(heading), [/4 measures/, /3 promises/, /1 decision/, /2 editing · 3 tool calls · 1 command attempt · 1 draft attempt/][i]!, `${name} tells what it holds`);
       assert.equal(await heading.evaluate((el) => !!document.getElementById(el.getAttribute("aria-controls") ?? "")), true, `${name} controls its own panel`);
     }
     // Count DOM nodes, not visible roles: hiding mounted lists with CSS doesn't keep the overview small.
@@ -347,7 +347,12 @@ test("390px: folded lists keep full totals, open at the focused heading, and pag
   assert.equal(await words(unlinked.locator(".spec-statement").last()), "Loose decision 27.");
   await fold(page, "Local activity by session").tap();
   const sessions = section("spec-sessions");
-  await pageList(sessions, sessions.locator("tbody tr"), 27);
+  // The fold opens on Workers; this fixture's sessions are the chat, so the table shows the same
+  // sessions only after Chats is chosen. The project-wide summary does not change with the filter.
+  await sessions.locator("#spec-sessions-chats").tap();
+  assert.equal(await sessions.locator("#spec-sessions-workers").getAttribute("aria-pressed"), "false");
+  assert.equal(await sessions.locator("#spec-sessions-chats").getAttribute("aria-pressed"), "true");
+  await pageList(sessions, sessions.locator("tbody tr[data-actor]"), 27);
   await noSideScroll(page);
   await controlsTall(page, "paged unlinked decisions and sessions");
   assert.equal(await hashOf(page), TAB, "only the promise detail changes the route");
@@ -447,6 +452,275 @@ test("1280px, by keyboard: the tab strip is reached and shows focus, Enter opens
   // Focus returns to the row that opened the promise.
   await until("focus on the row that opened it", async () => (await active()).text === EMPTY.title && (await active()).cls.includes("spec-row-title"));
   assert.equal(readsOf(o, "spec").length, 1, "coming back reads nothing again");
+  assert.deepEqual(o.errors, []);
+  await o.ctx.close();
+});
+
+// ---- Spec use: the frequencies in the Local activity fold ----
+
+const specUse = (page: Page) => page.locator('section[aria-labelledby="spec-sessions"]');
+const specSummary = (page: Page) => page.locator("#spec-sessions-summary");
+const sumAttr = async (page: Page, name: string) => (await specSummary(page).getAttribute(name)) ?? "";
+
+test("1280px: the Local activity fold carries project-wide Spec use, opens on Workers, and keeps tool and command apart", async () => {
+  const o = await open(1280, TAB);
+  const { page } = o;
+  await drawn(page);
+  const section = specUse(page);
+  await until("the distinct landings reading", async () => (await specSummary(page).getAttribute("data-spec-landings-total")) === "1");
+  assert.equal(await section.getAttribute("data-spec-kind"), "workers", "the fold opens on Workers");
+  // Project-wide figures: the parent looked after its first edit, the worker before it.
+  assert.equal(await sumAttr(page, "data-spec-editing"), "2");
+  assert.equal(await sumAttr(page, "data-spec-looked"), "2");
+  assert.equal(await sumAttr(page, "data-spec-before"), "1");
+  assert.equal(await sumAttr(page, "data-spec-avg-tool-calls"), "1.5");
+  assert.equal(await sumAttr(page, "data-spec-tool-calls"), "3");
+  assert.equal(await sumAttr(page, "data-spec-command-attempts"), "1");
+  assert.equal(await sumAttr(page, "data-spec-draft-attempts"), "1");
+  assert.equal(await sumAttr(page, "data-spec-gaps"), "0");
+  assert.equal(await sumAttr(page, "data-spec-not-read"), "0");
+  assert.equal(await sumAttr(page, "data-spec-landings-updated"), "1");
+  assert.equal(await sumAttr(page, "data-spec-landings-total"), "1");
+  const line = await seen(specSummary(page));
+  // The line carries the figures it can fit; the shares and average live in the open section.
+  assert.match(line, /2 editing/);
+  assert.match(line, /3 tool calls/);
+  assert.match(line, /1 command attempt/);
+  assert.match(line, /1 draft attempt/);
+
+  await fold(page, "Local activity by session").click();
+  assert.match(await seen(page.locator("#spec-sessions-shares")), /2 of 2 looked at the spec/);
+  assert.match(await seen(page.locator("#spec-sessions-shares")), /1 of 2 had a first answer before editing/);
+  assert.match(await seen(page.locator("#spec-sessions-shares")), /1\.5 tool calls each/);
+  const workers = page.locator("#spec-sessions-workers");
+  const chats = page.locator("#spec-sessions-chats");
+  assert.equal(await workers.getAttribute("aria-pressed"), "true");
+  assert.equal(await chats.getAttribute("aria-pressed"), "false");
+  assert.match(await seen(workers), /1/);
+  assert.match(await seen(chats), /1/);
+  const rows = page.locator("#spec-sessions-panel tbody tr[data-actor]");
+  assert.equal(await rows.count(), 1, "Workers shows the worker alone");
+  const worker = rows.first();
+  assert.equal(await worker.getAttribute("data-spec-kind"), "worker");
+  const workerUse = worker.locator(".spec-use");
+  assert.equal(await workerUse.getAttribute("data-spec-tool-calls"), "1");
+  assert.equal(await workerUse.getAttribute("data-spec-tool-answers"), "1");
+  assert.equal(await workerUse.getAttribute("data-spec-tool-failures"), "0");
+  assert.equal(await workerUse.getAttribute("data-spec-tool-unknowns"), "0");
+  assert.equal(await workerUse.getAttribute("data-spec-command-attempts"), "0");
+  assert.equal(await workerUse.getAttribute("data-spec-command-failures"), "0");
+  assert.equal(await workerUse.getAttribute("data-spec-command-unknown"), "0");
+  assert.equal(await workerUse.getAttribute("data-spec-command-unconfirmed"), "0");
+  assert.equal(await workerUse.getAttribute("data-spec-looked-first"), "before");
+  assert.equal(await workerUse.getAttribute("data-spec-rule-before"), "1");
+  assert.equal(await workerUse.getAttribute("data-spec-mapped-promises"), "2");
+  assert.equal(await workerUse.getAttribute("data-spec-draft-attempts"), "0");
+  assert.equal(await workerUse.getAttribute("data-spec-mode"), "unknown", "a worker's mode isn't recorded");
+  const workerWords = await seen(workerUse);
+  assert.match(workerWords, /1 of 2 mapped promises/);
+  assert.match(workerWords, /tool/i);
+  assert.doesNotMatch(workerWords, /command[^.]*answer/i, "a worker with no command doesn't say its command answered");
+
+  const landings = page.locator("#spec-sessions-landings");
+  assert.equal(await landings.getAttribute("data-spec-landings-updated"), "1");
+  assert.equal(await landings.getAttribute("data-spec-landings-total"), "1");
+  assert.match(await seen(landings), /1 of 1 landing/);
+  assert.match(await seen(landings), /Every session, not split by Workers or Chats|every session/i);
+
+  await chats.click();
+  assert.equal(await chats.getAttribute("aria-pressed"), "true");
+  assert.equal(await workers.getAttribute("aria-pressed"), "false");
+  const chat = page.locator("#spec-sessions-panel tbody tr[data-actor]").first();
+  assert.equal(await chat.getAttribute("data-spec-kind"), "chat");
+  const chatUse = chat.locator(".spec-use");
+  assert.equal(await chatUse.getAttribute("data-spec-tool-calls"), "2");
+  assert.equal(await chatUse.getAttribute("data-spec-tool-answers"), "1");
+  assert.equal(await chatUse.getAttribute("data-spec-tool-failures"), "1");
+  assert.equal(await chatUse.getAttribute("data-spec-command-attempts"), "1");
+  assert.equal(await chatUse.getAttribute("data-spec-command-unconfirmed"), "1");
+  assert.equal(await chatUse.getAttribute("data-spec-looked-first"), "after");
+  assert.equal(await chatUse.getAttribute("data-spec-rule-before"), "1");
+  assert.equal(await chatUse.getAttribute("data-spec-mapped-promises"), "2");
+  assert.equal(await chatUse.getAttribute("data-spec-draft-attempts"), "1");
+  assert.equal(await chatUse.getAttribute("data-spec-mode"), "on");
+  assert.match(await seen(chatUse), /2 tool calls|2 calls/i);
+  assert.match(await seen(chatUse), /1 failed/i);
+  assert.match(await seen(chatUse), /1 unconfirmed/i);
+  // The distinct landings line is outside the filter and did not change.
+  assert.equal(await landings.getAttribute("data-spec-landings-updated"), "1");
+  assert.equal(await landings.getAttribute("data-spec-landings-total"), "1");
+
+  // The summary is project-wide and is the same after the filter changed: re-open it closed.
+  await fold(page, "Local activity by session").click();
+  assert.equal(await sumAttr(page, "data-spec-editing"), "2");
+  assert.equal(await sumAttr(page, "data-spec-tool-calls"), "3");
+  assert.equal(await section.getAttribute("data-spec-kind"), "chats");
+  assert.equal(readsOf(o, "updates").length, 1, "toggling the filter reads nothing again");
+  // No al_2 surfaces: its condition, decision-source, named-test and Compare work stays out.
+  for (const name of ["Specification condition", "Decision sources", "Named tests", "Wording updates"]) {
+    assert.equal(await page.locator("#project-tabpanel").getByRole("heading", { name, exact: true }).count(), 0, name);
+  }
+  assert.equal(await page.getByRole("button", { name: "Compare", exact: true }).count(), 0);
+  assert.deepEqual(o.errors, []);
+  await noSideScroll(page);
+  await o.ctx.close();
+});
+
+test("1280px: resumed, zero-call, mapping-gap and unread sessions are kept apart, never merged or shown twice", async () => {
+  const o = await open(1280, TAB, { view: frequencyView });
+  const { page } = o;
+  await drawn(page);
+  await until("the distinct landings reading", async () => (await specSummary(page).getAttribute("data-spec-landings-total")) === "1");
+  assert.equal(await sumAttr(page, "data-spec-editing"), "4", "the resumed and zero-call editors are in the denominator");
+  assert.equal(await sumAttr(page, "data-spec-looked"), "2", "an answered call at any time is a look; the zero-call sessions are not");
+  assert.equal(await sumAttr(page, "data-spec-before"), "1");
+  assert.equal(await sumAttr(page, "data-spec-avg-tool-calls"), "0.8", "3 tool calls over 4 editing sessions, one decimal; commands are not averaged in");
+  assert.equal(await sumAttr(page, "data-spec-tool-calls"), "3");
+  assert.equal(await sumAttr(page, "data-spec-command-attempts"), "1");
+  assert.equal(await sumAttr(page, "data-spec-draft-attempts"), "1");
+  assert.equal(await sumAttr(page, "data-spec-gaps"), "1");
+  assert.equal(await sumAttr(page, "data-spec-not-read"), "1");
+  assert.equal(await sumAttr(page, "data-spec-landings-updated"), "1");
+  assert.equal(await sumAttr(page, "data-spec-landings-total"), "1");
+
+  await fold(page, "Local activity by session").click();
+  const workers = page.locator("#spec-sessions-workers");
+  const chats = page.locator("#spec-sessions-chats");
+  assert.equal(await workers.getAttribute("aria-pressed"), "true");
+  assert.match(await seen(workers), /3/, "Workers' own editing count is 3");
+  assert.match(await seen(chats), /1/, "Chats' own editing count is 1");
+  const table = page.locator("#spec-sessions-panel tbody tr[data-actor]");
+  assert.equal(await table.count(), 2, "the two workers with mapped promises; the gap is listed apart");
+  const resumed = page.locator("#spec-sessions-panel .spec-use[data-spec-resumed]");
+  assert.equal(await resumed.count(), 1, "the resumed editor is marked once");
+  assert.equal(await resumed.getAttribute("data-spec-looked-first"), "no");
+  assert.equal(await resumed.getAttribute("data-spec-tool-calls"), "0");
+  assert.equal(await resumed.getAttribute("data-spec-command-attempts"), "0");
+  assert.equal(await resumed.getAttribute("data-spec-draft-attempts"), "0");
+  assert.equal(await resumed.getAttribute("data-spec-mode"), "off", "a resumed session keeps the mode at its first turn");
+  assert.match(await seen(resumed), /No spec tool calls/);
+  assert.match(await seen(resumed), /No command attempts/);
+  assert.match(await seen(resumed), /No draft attempts/);
+
+  const gaps = page.locator("#spec-sessions-panel li.spec-item[data-spec-kind]");
+  assert.equal(await gaps.count(), 2, "one mapping gap and one unread session");
+  const gap = page.locator("#spec-sessions-panel li.spec-item", { hasText: "Mapped no promise" });
+  assert.equal(await gap.count(), 1);
+  assert.match(await seen(gap), /Mapped no promise/);
+  assert.equal(await gap.locator(".spec-use").getAttribute("data-spec-tool-calls"), "0", "the gap's own spec use is still counted");
+  const unread = page.locator("#spec-sessions-panel li.spec-item", { hasText: "Spec use not read" });
+  assert.equal(await unread.count(), 1);
+  assert.match(await seen(unread), /Spec use not read/);
+  assert.match(await seen(unread), /couldn't be read|unreadable/i);
+  // A session is either a table row or a gap/unread line, never both.
+  const tableKeys = await table.evaluateAll((rows) => rows.map((r) => r.getAttribute("data-session")));
+  const asideKeys = await gaps.evaluateAll((rows) => rows.map((r) => r.getAttribute("data-session")));
+  assert.equal(new Set([...tableKeys, ...asideKeys]).size, tableKeys.length + asideKeys.length, "no session appears twice");
+
+  await chats.click();
+  assert.equal(await table.count(), 1, "the parent chat alone");
+  assert.equal(await table.first().getAttribute("data-spec-kind"), "chat");
+  assert.equal(await table.first().locator(".spec-use").getAttribute("data-spec-looked-first"), "after");
+  assert.equal(await page.locator("#spec-sessions-panel li.spec-item[data-spec-kind]").count(), 0, "the unread worker is filtered with Workers");
+  await fold(page, "Local activity by session").click();
+  assert.equal(await sumAttr(page, "data-spec-editing"), "4", "the project-wide denominator is not narrowed by the filter");
+  assert.equal(await sumAttr(page, "data-spec-not-read"), "1");
+  assert.deepEqual(o.errors, []);
+  await noSideScroll(page);
+  await o.ctx.close();
+});
+
+test("1280px: a failed tool call is a call but not a look; every command outcome is said and never summed", async () => {
+  const o = await open(1280, TAB, { view: failureView });
+  const { page } = o;
+  await drawn(page);
+  assert.equal(await sumAttr(page, "data-spec-editing"), "2");
+  assert.equal(await sumAttr(page, "data-spec-looked"), "1", "the other session has no answered call");
+  assert.equal(await sumAttr(page, "data-spec-before"), "0");
+  assert.equal(await sumAttr(page, "data-spec-tool-calls"), "3");
+  assert.equal(await sumAttr(page, "data-spec-command-attempts"), "3");
+  await fold(page, "Local activity by session").click();
+  await page.locator("#spec-sessions-chats").click();
+  const use = page.locator('#spec-sessions-panel tr[data-spec-kind="chat"] .spec-use');
+  assert.equal(await use.getAttribute("data-spec-tool-calls"), "3");
+  assert.equal(await use.getAttribute("data-spec-tool-answers"), "1");
+  assert.equal(await use.getAttribute("data-spec-tool-failures"), "1");
+  assert.equal(await use.getAttribute("data-spec-tool-unknowns"), "1");
+  assert.equal(await use.getAttribute("data-spec-command-attempts"), "3");
+  assert.equal(await use.getAttribute("data-spec-command-failures"), "1");
+  assert.equal(await use.getAttribute("data-spec-command-unknown"), "1");
+  assert.equal(await use.getAttribute("data-spec-command-unconfirmed"), "1");
+  assert.equal(await use.getAttribute("data-spec-looked-first"), "after", "the failed call doesn't hide the answer after the edit");
+  const text = await seen(use);
+  assert.match(text, /3 calls/);
+  assert.match(text, /1 answered/);
+  assert.match(text, /1 failed/);
+  assert.match(text, /1 unknown/);
+  assert.match(text, /3 attempts/);
+  assert.match(text, /1 unconfirmed/);
+  const numbers = await use.evaluate((el) => ({
+    tool: Number(el.getAttribute("data-spec-tool-calls")),
+    answers: Number(el.getAttribute("data-spec-tool-answers")),
+    failures: Number(el.getAttribute("data-spec-tool-failures")),
+    unknowns: Number(el.getAttribute("data-spec-tool-unknowns")),
+    attempts: Number(el.getAttribute("data-spec-command-attempts")),
+    commandFailures: Number(el.getAttribute("data-spec-command-failures")),
+    commandUnknowns: Number(el.getAttribute("data-spec-command-unknown")),
+    commandUnconfirmed: Number(el.getAttribute("data-spec-command-unconfirmed")),
+  }));
+  assert.equal(numbers.tool, numbers.answers + numbers.failures + numbers.unknowns, "tool calls are answered + failed + unknown");
+  assert.equal(numbers.attempts, numbers.commandFailures + numbers.commandUnknowns + numbers.commandUnconfirmed, "commands are failed + unknown + unconfirmed");
+  assert.doesNotMatch(text, /6 calls|6 attempts|4 answered|2 answered/, "tool calls and commands are never summed");
+  await page.locator("#spec-sessions-workers").click();
+  const zero = page.locator('#spec-sessions-panel tr[data-spec-kind="worker"] .spec-use');
+  assert.equal(await zero.getAttribute("data-spec-looked-first"), "no");
+  assert.match(await seen(zero), /No spec tool calls/);
+  assert.match(await seen(zero), /No command attempts/);
+  assert.deepEqual(o.errors, []);
+  await o.ctx.close();
+});
+
+test("1280px: an empty period is a read zero; a read that didn't happen says so and draws no zero", async () => {
+  const empty = await open(1280, TAB, { view: emptyUseView });
+  await drawn(empty.page);
+  assert.equal(await sumAttr(empty.page, "data-spec-editing"), "0");
+  assert.equal(await sumAttr(empty.page, "data-spec-looked"), "0");
+  assert.equal(await sumAttr(empty.page, "data-spec-tool-calls"), "0");
+  assert.match(await seen(specSummary(empty.page)), /No local session edited this project's code in this period/);
+  await fold(empty.page, "Local activity by session").click();
+  assert.equal(await empty.page.locator("#spec-sessions-panel tbody tr[data-actor]").count(), 0);
+  assert.equal(await empty.page.locator("#spec-sessions-panel li.spec-item[data-spec-kind]").count(), 0);
+  assert.match(await seen(empty.page.locator("#spec-sessions-panel")), /No workers edited code in this period\./);
+  assert.deepEqual(empty.errors, []);
+  await empty.ctx.close();
+
+  const notRead = await open(1280, TAB, { view: notReadUseView });
+  await drawn(notRead.page);
+  assert.match(await seen(specSummary(notRead.page)), /not read/i);
+  assert.equal(await notRead.page.locator("#spec-sessions-panel [data-spec-tool-calls]").count(), 0, "no figures under a failed read");
+  assert.equal(await specSummary(notRead.page).getAttribute("data-spec-tool-calls"), null);
+  await fold(notRead.page, "Local activity by session").click();
+  const body = notRead.page.locator("#spec-sessions-panel");
+  assert.match(await seen(body), /Local activity wasn't read\./);
+  assert.match(await seen(body), /aren't read on this host/);
+  assert.equal(await notRead.page.locator("#spec-sessions-panel tbody tr").count(), 0);
+  assert.equal(await notRead.page.locator("#spec-sessions-panel .spec-use").count(), 0);
+  assert.deepEqual(notRead.errors, []);
+  await notRead.ctx.close();
+});
+
+test("390px: the Spec use line wraps, nothing scrolls sideways, and every control is a tap target", async () => {
+  const o = await open(390, TAB);
+  const { page } = o;
+  await drawn(page);
+  await noSideScroll(page);
+  await controlsTall(page, "the folded Spec use line");
+  await fold(page, "Local activity by session").tap();
+  assert.equal(await page.locator("#spec-sessions-workers").getAttribute("aria-pressed"), "true");
+  assert.equal(await page.locator("#spec-sessions-panel tbody tr[data-actor]").count(), 1);
+  await noSideScroll(page);
+  await controlsTall(page, "the Spec use fold");
+  await shot(page, "390-spec-use");
   assert.deepEqual(o.errors, []);
   await o.ctx.close();
 });

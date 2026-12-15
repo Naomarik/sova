@@ -374,8 +374,9 @@ the model wrote about a file is still text, though, so read the preview before y
 5. **Create Links** shows each person's link once. Copy it and send it however you like.
 
 Each person gets a link of their own, so you can see who opened it and turn off one without the
-others. Manage a share from its **Manage** button in the Sharing tab, or from **Shares** at the
-bottom of the sidebar, which lists every public link this host and its peers serve. From there you
+others. Manage a share from its **Manage** button in the Sharing section at the bottom of the Session
+tab, or from **Shares** at the bottom of the sidebar, which lists every public link this host and
+its peers serve. From there you
 can add people, extend, update a snapshot to now, change the slice, or **Stop Sharing**.
 
 If a new link comes with a warning, such as "This link may not open from outside yet", it will work

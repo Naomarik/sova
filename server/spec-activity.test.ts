@@ -8,7 +8,8 @@ import { join } from "node:path";
 import { after, test } from "node:test";
 import type { SessionSummary } from "../shared/protocol";
 import type { SpecActivityPromise } from "../shared/spec-activity";
-import { readSessionRecord, readSpecActivity, SESSION_READ_LIMIT } from "./spec-activity";
+import { commandReadOps, isDraftPath, lookedFirstOf, readSessionRecord, readSpecActivity, SESSION_READ_LIMIT } from "./spec-activity";
+import { NO_SPEC_HERE } from "./spec-coding-tool";
 
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "spec-activity-test-")));
 after(() => rmSync(tmp, { recursive: true, force: true }));
@@ -76,7 +77,7 @@ function call(at: string | undefined, id: string, name: string, args: unknown): 
   return { at, message: { role: "assistant", content: [{ type: "toolCall", id, name, arguments: args }] } };
 }
 
-function result(at: string | undefined, callId: string, toolName: string, content: unknown, isError = false): Entry {
+function result(at: string | undefined, callId: string, toolName: string, content: unknown, isError = false, details?: unknown): Entry {
   return {
     at,
     message: {
@@ -85,8 +86,14 @@ function result(at: string | undefined, callId: string, toolName: string, conten
       toolName,
       content: [{ type: "text", text: typeof content === "string" ? content : JSON.stringify(content) }],
       isError,
+      ...(details !== undefined ? { details } : {}),
     },
   };
+}
+
+/** One assistant entry with several calls, so result order can differ from call order. */
+function callMany(at: string | undefined, calls: { id: string; name: string; args: unknown }[]): Entry {
+  return { at, message: { role: "assistant", content: calls.map((c) => ({ type: "toolCall", ...c })) } };
 }
 
 let seq = 0;
@@ -943,4 +950,538 @@ test("unknownFirstTurn: a first user turn before the period is placeable, not an
   assert.equal(out.activity.read, "ok");
   assert.equal(out.activity.adoption.length, 0);
   assert.equal(out.activity.unknownFirstTurn?.length, 0);
+});
+
+test("Spec use: a resumed unmapped zero-call editor and a successful editor give 1/2 before and 0.5 tool calls", async () => {
+  const { root, dir } = workdir();
+  const resumedId = "parent-31-resumed";
+  const resumedPath = writeSession(dir, resumedId, root, [
+    modeEntry("2026-12-01T09:00:00.000Z", { minorModes: ["spec"] }),
+    userEntry("2026-12-01T10:00:00.000Z"),
+    ...editPair("2026-12-02T11:00:00.000Z", "2026-12-02T11:01:00.000Z", "server/y.ts"),
+  ]);
+  const successId = "parent-31-success";
+  const successPath = writeSession(dir, successId, root, [
+    modeEntry("2026-12-02T07:00:00.000Z"),
+    userEntry("2026-12-02T08:00:00.000Z"),
+    ...specPair("2026-12-02T09:00:00.000Z", "2026-12-02T09:01:00.000Z", "read", B.id, passage(B.id)),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([
+    summary({ id: resumedId, path: resumedPath, cwd: root, projectId: "p1" }),
+    summary({ id: successId, path: successPath, cwd: root, projectId: "p1" }),
+  ], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Spec use read should be readable");
+  assert.equal(use.sessions.length, 2);
+  assert.equal(use.totals.editingSessions, 2);
+  assert.equal(use.totals.resumedSessions, 1);
+  assert.equal(use.totals.zeroCallSessions, 1);
+  assert.equal(use.totals.answeredSessions, 1);
+  assert.equal(use.totals.lookedFirstSessions, 1);
+  assert.equal(use.totals.averageToolCalls, 0.5);
+  const resumed = use.sessions.find((u) => u.resumed)!;
+  assert.equal(resumed.firstTurn, "before");
+  assert.deepEqual(resumed.mode, { spec: true, rest: "normal" }, "the mode at the first turn is kept for a resumed session");
+  assert.equal(resumed.newSession, false);
+  assert.equal(resumed.zeroCalls, true);
+  assert.equal(resumed.lookedFirst, "no");
+  assert.equal(resumed.toolCalls, 0);
+  assert.equal(resumed.mappedPromises, 0);
+  const success = use.sessions.find((u) => u.newSession)!;
+  assert.equal(success.firstTurn, "in-period");
+  assert.deepEqual(success.mode, { spec: false, rest: "normal" });
+  assert.equal(success.resumed, false);
+  assert.equal(success.zeroCalls, false);
+  assert.equal(success.toolCalls, 1);
+  assert.equal(success.toolAnswered, 1);
+  assert.equal(success.lookedFirst, "before");
+  assert.equal(out.activity.adoption.length, 1, "a resumed session is not a new adoption row");
+  assert.ok(!JSON.stringify(use).includes(resumedId), "the use row never carries a session id");
+  assert.ok(!JSON.stringify(use).includes(root), "the use row never carries a host path");
+});
+
+test("Spec use: a missing attempt then a successful retry before the edit counts before, with two unknowns and incomplete delivery", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-32";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T07:00:00.000Z"),
+    call("2026-12-02T08:00:00.000Z", "unknown-early", "spec", { op: "read", id: B.id }),
+    ...specPair("2026-12-02T08:01:00.000Z", "2026-12-02T08:02:00.000Z", "read", B.id, passage(B.id), "answer-early"),
+    ...editPair("2026-12-02T09:00:00.000Z", "2026-12-02T09:01:00.000Z", "server/x.ts"),
+    call("2026-12-02T10:00:00.000Z", "failed", "spec", { op: "read", id: B.id }),
+    result("2026-12-02T10:01:00.000Z", "failed", "spec", "refused", true),
+    call("2026-12-02T11:00:00.000Z", "unknown-late", "spec", { op: "read", id: B.id }),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Spec use read should be readable");
+  const row = use.sessions[0]!;
+  assert.equal(row.toolCalls, 4);
+  assert.equal(row.toolAnswered, 1);
+  assert.equal(row.toolFailed, 1);
+  assert.equal(row.toolUnknown, 2);
+  assert.equal(row.firstAnswerAt, "2026-12-02T08:02:00.000Z");
+  assert.equal(row.lookedFirst, "before", "the successful retry answered before the edit, even though two earlier/later attempts are unknown");
+  assert.equal(row.lookedFirstWhy, undefined);
+  assert.equal(row.answersBeforeFirstEdit, 1);
+  assert.equal(out.activity.rows[0]!.classification, "incomplete-record", "the missing tool result before the edit keeps the existing incomplete delivery, even though the row holds the tool answer");
+});
+
+test("Spec use: every tool call failing without a command reads no look, never unknown", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-33";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    call("2026-12-02T09:00:00.000Z", "failed", "spec", { op: "read", id: B.id }),
+    result("2026-12-02T09:01:00.000Z", "failed", "spec", "refused", true),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Spec use read should be readable");
+  const row = use.sessions[0]!;
+  assert.equal(row.toolCalls, 1);
+  assert.equal(row.toolFailed, 1);
+  assert.equal(row.toolAnswered, 0);
+  assert.equal(row.lookedFirst, "no");
+  assert.equal(row.answersBeforeFirstEdit, 0);
+  assert.equal(row.firstAnswerAt, undefined);
+});
+
+test("Spec use: command attempts are counted per invocation, apart from tool calls, and never deliver", async () => {
+  assert.deepEqual(commandReadOps('node "$core/sova-spec.mjs" read \'§a/b\' --root . --json'), ["read"]);
+  assert.deepEqual(commandReadOps("echo 'node sova-spec.mjs read §a/b'"), [], "an echo is not a run");
+  assert.deepEqual(commandReadOps("node sova-spec.mjs read a; node sova-spec.mjs where b"), ["read", "where"]);
+  assert.deepEqual(commandReadOps("SOVA_SPEC_CORE=x node --import tsx ./sova-spec.mjs impact '§a/b'"), ["impact"]);
+  assert.deepEqual(commandReadOps('for id in a b; do node sova-spec.mjs read "$id"; done'), ["read"]);
+  assert.deepEqual(commandReadOps("node sova-spec.mjs census --changed"), [], "a census is not a reading command");
+
+  const { root, dir } = workdir();
+  const id = "parent-34";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    call("2026-12-02T09:00:00.000Z", "cmd-1", "bash", { command: 'node "$core/sova-spec.mjs" read \'§promise-b\' --root .' }),
+    result("2026-12-02T09:01:00.000Z", "cmd-1", "bash", JSON.stringify(passage(B.id))),
+    call("2026-12-02T09:02:00.000Z", "cmd-2", "bash", { command: 'node "$core/sova-spec.mjs" read a; node "$core/sova-spec.mjs" where b' }),
+    result("2026-12-02T09:03:00.000Z", "cmd-2", "bash", "not an answer", false, { exitCode: 1 }),
+    call("2026-12-02T09:04:00.000Z", "cmd-3", "bash", { command: 'node "$core/sova-spec.mjs" read \'§promise-b\'' }),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Spec use read should be readable");
+  const row = use.sessions[0]!;
+  assert.equal(row.toolCalls, 0);
+  assert.equal(row.commandAttempts, 4, "cmd-2 holds two reading invocations");
+  assert.equal(row.commandUnconfirmed, 1);
+  assert.equal(row.commandFailed, 0, "the compound call's failure is not charged to either invocation");
+  assert.equal(row.commandUnknown, 3);
+  assert.equal(row.lookedFirst, "unknown", "a command's answer is never a confirmed look");
+  assert.equal(row.lookedFirstWhy, "command-unconfirmed");
+  assert.equal(row.looked, false);
+  assert.equal(out.activity.rows[0]!.classification, "unknown", "a command's output is never a delivery");
+  assert.ok(!JSON.stringify(use).includes("sova-spec.mjs"), "command text never reaches the wire");
+  assert.ok(!JSON.stringify(use).includes("promise-b"), "a command's output text never reaches the wire");
+});
+
+test("Spec use: a command with no result is unknown, not failed or unconfirmed", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-35";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    call("2026-12-02T09:00:00.000Z", "cmd-missing", "bash", { command: 'node "$core/sova-spec.mjs" read \'§promise-b\'' }),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Spec use read should be readable");
+  const row = use.sessions[0]!;
+  assert.equal(row.commandAttempts, 1);
+  assert.equal(row.commandUnknown, 1);
+  assert.equal(row.commandFailed, 0);
+  assert.equal(row.commandUnconfirmed, 0);
+  assert.equal(row.lookedFirst, "unknown");
+});
+
+test("Spec use: a torn record leaves first look unknown, never before", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-36";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    ...specPair("2026-12-02T09:00:00.000Z", "2026-12-02T09:01:00.000Z", "read", B.id, passage(B.id)),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ], { torn: true });
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Spec use read should be readable");
+  assert.equal(use.sessions[0]!.lookedFirst, "unknown");
+  assert.equal(use.sessions[0]!.lookedFirstWhy, "record-cut");
+  assert.equal(use.totals.lookedFirstUnknown, 1);
+});
+
+test("Spec use: draft edits are confirmed attempts only, and each session counts its own", async () => {
+  assert.equal(isDraftPath(".sova/spec/drafts/w/spec/claims/app/organizations.md"), true);
+  assert.equal(isDraftPath(".sova/spec/claims/app/organizations.md"), false);
+  const { root, dir } = workdir();
+  const draft = ".sova/spec/drafts/spec-frequency/spec/claims/app/organizations.md";
+  const parentId = "parent-37";
+  const parentPath = writeSession(dir, parentId, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    ...editPair("2026-12-02T09:00:00.000Z", "2026-12-02T09:01:00.000Z", draft),
+    ...editPair("2026-12-02T09:02:00.000Z", "2026-12-02T09:03:00.000Z", "server/x.ts"),
+  ]);
+  const workerId = "worker-37";
+  const workerPath = writeSession(dir, workerId, root, [
+    userEntry("2026-12-02T10:00:00.000Z"),
+    ...editPair("2026-12-02T11:00:00.000Z", "2026-12-02T11:01:00.000Z", draft),
+  ]);
+  const out = await run([
+    summary({ id: parentId, path: parentPath, cwd: root, projectId: "p1" }),
+    summary({ id: workerId, path: workerPath, cwd: root, projectId: "p1", workerSession: true, workerOf: { id: parentId, path: parentPath, name: "ag_42" } }),
+  ], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Spec use read should be readable");
+  assert.equal(use.sessions.length, 2);
+  assert.equal(use.sessions.reduce((n, u) => n + u.draftEdits, 0), 2);
+  assert.equal(use.totals.draftEdits, 2);
+  assert.equal(use.totals.draftSessions, 2);
+  assert.ok(!JSON.stringify(use).includes("spec-frequency"), "the draft name never reaches the wire");
+  assert.ok(!JSON.stringify(use).includes("organizations.md"), "the draft path never reaches the wire");
+});
+
+test("Spec use: an all-unconfirmed draft edit is outside the denominator, never a zero", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-38";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    call("2026-12-02T09:00:00.000Z", "draft-unconfirmed", "edit", { path: ".sova/spec/drafts/w/spec/claims/app/organizations.md", edits: [] }),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Spec use read should be readable");
+  assert.equal(use.sessions.length, 0);
+  assert.equal(use.totals.editingSessions, 0);
+  assert.deepEqual(use.excluded.map((x) => x.why), ["edit-unconfirmed"]);
+});
+
+test("Spec use: rules before editing are per actor, pre-existing promises only, out of its mapped count", async () => {
+  const { root, dir } = workdir();
+  const parentId = "parent-39";
+  const parentPath = writeSession(dir, parentId, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    ...specPair("2026-12-02T09:00:00.000Z", "2026-12-02T09:01:00.000Z", "read", B.id, passage(B.id)),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const workerId = "worker-39";
+  const workerPath = writeSession(dir, workerId, root, [
+    userEntry("2026-12-02T10:00:00.000Z"),
+    ...editPair("2026-12-02T11:00:00.000Z", "2026-12-02T11:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([
+    summary({ id: parentId, path: parentPath, cwd: root, projectId: "p1" }),
+    summary({ id: workerId, path: workerPath, cwd: root, projectId: "p1", workerSession: true, workerOf: { id: parentId, path: parentPath, name: "ag_42" } }),
+  ], {
+    root,
+    promises: [{ ...B, mappedSince: [{ file: "server/x.ts", revision: "r1", at: "2026-12-01T00:00:00.000Z" }] }],
+  });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Spec use read should be readable");
+  const parent = use.sessions.find((u) => u.actor.kind === "parent")!;
+  const worker = use.sessions.find((u) => u.actor.kind === "worker")!;
+  assert.deepEqual([parent.mappedPromises, parent.rulesBeforeEditing], [1, 1]);
+  assert.deepEqual([worker.mappedPromises, worker.rulesBeforeEditing], [1, 0], "no read means no rule before the edit");
+  assert.equal(use.totals.mappedPromises, 2);
+  assert.equal(use.totals.rulesBeforeEditing, 1);
+  assert.equal(use.totals.ruleSessions, 1);
+  assert.equal(use.sessions.some((u) => u.resumed), false);
+});
+
+test("Spec use: unread sessions stay outside the editing denominator, never a zero", async () => {
+  const { root, dir } = workdir();
+  const readId = "parent-40";
+  const readPath = writeSession(dir, readId, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    ...editPair("2026-12-02T09:00:00.000Z", "2026-12-02T09:01:00.000Z", "server/x.ts"),
+  ]);
+  const missingId = "parent-40-missing";
+  const missingPath = join(dir, `${missingId}.jsonl`);
+  const out = await run([
+    summary({ id: readId, path: readPath, cwd: root, projectId: "p1" }),
+    summary({ id: missingId, path: missingPath, cwd: root, projectId: "p1" }),
+  ], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the readable session should keep the activity read");
+  assert.equal(use.sessions.length, 1);
+  assert.equal(use.sessions[0]!.actor.kind, "parent");
+  assert.equal(use.totals.editingSessions, 1);
+  assert.deepEqual(use.excluded.map((x) => x.why), ["session-missing"]);
+  assert.equal(out.activity.unread.length, 1);
+});
+
+test("Spec use: a readable project with no editing session reads ok zeros, and a not-read activity says why", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-41";
+  const path = writeSession(dir, id, root, [userEntry("2026-12-02T09:00:00.000Z")]);
+  const empty = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = empty.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("no editing session is still a readable use");
+  assert.deepEqual(use.sessions, []);
+  assert.equal(use.totals.editingSessions, 0);
+  assert.equal(use.totals.averageToolCalls, null);
+
+  const missingPath = join(dir, "gone.jsonl");
+  const notRead = await run([summary({ id: "gone", path: missingPath, cwd: root, projectId: "p1" })], { root });
+  assert.equal(notRead.activity.read, "not-read");
+  assert.deepEqual(notRead.activity.use, { read: "not-read", why: notRead.activity.why });
+});
+
+test("Spec use: a compound assistant entry is matched by call id, and result order decides the first answer", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-42";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    callMany("2026-12-02T09:00:00.000Z", [
+      { id: "call-a", name: "spec", args: { op: "read", id: B.id } },
+      { id: "call-b", name: "spec", args: { op: "read", id: B.id } },
+    ]),
+    result("2026-12-02T09:01:00.000Z", "call-b", "spec", passage(B.id)),
+    ...editPair("2026-12-02T09:02:00.000Z", "2026-12-02T09:03:00.000Z", "server/x.ts"),
+    result("2026-12-02T09:04:00.000Z", "call-a", "spec", passage(B.id)),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Spec use read should be readable");
+  const row = use.sessions[0]!;
+  assert.equal(row.toolCalls, 2);
+  assert.equal(row.toolAnswered, 2);
+  assert.equal(row.answersBeforeFirstEdit, 1, "only call-b's result preceded the edit");
+  assert.equal(row.lookedFirst, "before");
+});
+
+test("Spec use: compound commands count each invocation but charge the shared result to neither", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-45";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    call("2026-12-02T09:00:00.000Z", "cmd-order-1", "bash", { command: 'node "$core/sova-spec.mjs" read a; node "$core/sova-spec.mjs" where b' }),
+    result("2026-12-02T09:01:00.000Z", "cmd-order-1", "bash", "two outputs", false, { exitCode: 0 }),
+    call("2026-12-02T09:02:00.000Z", "cmd-order-2", "bash", { command: 'node "$core/sova-spec.mjs" where b && node "$core/sova-spec.mjs" read a' }),
+    result("2026-12-02T09:03:00.000Z", "cmd-order-2", "bash", "one output", false, { exitCode: 1 }),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Spec use read should be readable");
+  const row = use.sessions[0]!;
+  assert.equal(row.commandAttempts, 4);
+  assert.equal(row.commandUnknown, 4, "neither compound invocation can be charged the shared result");
+  assert.equal(row.commandFailed, 0, "a shared failure is not copied to each invocation");
+  assert.equal(row.commandUnconfirmed, 0);
+  assert.equal(row.lookedFirst, "unknown");
+  assert.equal(row.lookedFirstWhy, "command-unconfirmed");
+});
+
+test("Spec use: a single failed command is a failure and not a look", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-46";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    call("2026-12-02T09:00:00.000Z", "cmd-fail", "bash", { command: 'node "$core/sova-spec.mjs" read a' }),
+    result("2026-12-02T09:01:00.000Z", "cmd-fail", "bash", "failed", false, { exitCode: 1 }),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Spec use read should be readable");
+  const row = use.sessions[0]!;
+  assert.equal(row.commandAttempts, 1);
+  assert.equal(row.commandFailed, 1);
+  assert.equal(row.commandUnknown, 0);
+  assert.equal(row.commandUnconfirmed, 0);
+  assert.equal(row.lookedFirst, "no", "a failed command is an attempt, never a look");
+  assert.equal(row.lookedFirstWhy, undefined);
+});
+
+test("Spec use: a plain no-spec answer is an answer, not a failure", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-43";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    ...specPair("2026-12-02T09:00:00.000Z", "2026-12-02T09:01:00.000Z", "read", B.id, NO_SPEC_HERE),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Spec use read should be readable");
+  const row = use.sessions[0]!;
+  assert.equal(row.toolCalls, 1);
+  assert.equal(row.toolAnswered, 1);
+  assert.equal(row.toolFailed, 0);
+  assert.equal(row.looked, true);
+  assert.equal(row.lookedFirst, "before");
+  assert.equal(out.activity.rows[0]!.classification, "unknown", "a plain no-spec answer delivers no passage");
+});
+
+test("Spec use: an answer with no recorded time is looked and counted in the session view", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-44";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    ...specPair("2026-12-02T09:00:00.000Z", undefined, "read", B.id, passage(B.id)),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Spec use read should be readable");
+  const row = use.sessions[0]!;
+  assert.equal(row.looked, true, "a result with no time is still an answer");
+  assert.equal(row.zeroCalls, false);
+  assert.equal(row.toolCalls, 1, "the undated answer is counted in the session view");
+  assert.equal(row.toolAnswered, 1);
+  assert.equal(row.firstAnswerAt, undefined);
+  assert.equal(row.lookedFirst, "before", "its result order still decides the first look");
+  assert.equal(row.answersBeforeFirstEdit, 1);
+  assert.equal(use.totals.answeredSessions, 1);
+});
+
+test("Spec use: lookedFirstOf keeps no-edit, no, before, after and unknown apart", () => {
+  const call = (order: number, source: "tool" | "command", outcome: "answer" | "failure" | "unknown" | "unconfirmed"): Parameters<typeof lookedFirstOf>[0][number] => ({
+    order, source, outcome,
+  });
+  assert.equal(lookedFirstOf([], undefined, false), "no-edit");
+  assert.equal(lookedFirstOf([], 5, false), "no");
+  assert.equal(lookedFirstOf([call(2, "tool", "failure")], 5, false), "no");
+  assert.equal(lookedFirstOf([call(2, "tool", "answer")], 5, false), "before");
+  assert.equal(lookedFirstOf([call(6, "tool", "answer")], 5, false), "after");
+  assert.equal(lookedFirstOf([call(4, "command", "unconfirmed")], 5, false), "unknown");
+  assert.equal(lookedFirstOf([call(2, "tool", "unknown"), call(4, "tool", "answer")], 5, false), "before", "the confirmed retry wins despite the earlier missing attempt");
+  assert.equal(lookedFirstOf([call(2, "tool", "answer")], 5, true), "unknown");
+});
+
+test("Spec use: the period selects membership only; a Wednesday row keeps the session's Monday first edit and Tuesday answer", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-47-period";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-07T08:00:00.000Z"),
+    ...editPair("2026-12-07T09:00:00.000Z", "2026-12-07T09:01:00.000Z", "server/y.ts"),
+    ...specPair("2026-12-08T09:00:00.000Z", "2026-12-08T09:01:00.000Z", "read", B.id, passage(B.id)),
+    ...editPair("2026-12-09T10:00:00.000Z", "2026-12-09T10:01:00.000Z", "server/y.ts"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], {
+    root,
+    since: "2026-12-09",
+    until: "2026-12-10",
+  });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the Wednesday session should be in the Spec use read");
+  assert.equal(use.sessions.length, 1, "the Wednesday edit selects the session; the period does not rebase its first edit");
+  const row = use.sessions[0]!;
+  assert.equal(row.firstEditAt, "2026-12-07T09:01:00.000Z", "the row keeps the session's own first edit");
+  assert.equal(row.lookedFirst, "after", "Tuesday's answer came after Monday's first edit");
+  assert.equal(row.answersBeforeFirstEdit, 0, "no answer came before the session's first edit");
+  assert.equal(row.firstAnswerAt, "2026-12-08T09:01:00.000Z", "the Tuesday answer is a session-view fact");
+  assert.equal(row.toolCalls, 1, "the Tuesday call is counted in the session view");
+  assert.equal(row.toolAnswered, 1);
+  assert.equal(row.toolFailed, 0);
+  assert.equal(row.toolUnknown, 0);
+  assert.equal(row.firstTurn, "before");
+  assert.equal(row.newSession, false);
+  assert.equal(row.resumed, true);
+  assert.equal(row.mappedPromises, 0, "the edits to server/y.ts do not map the promise on server/x.ts");
+  assert.equal(out.activity.adoption.length, 0, "the first user turn is Monday, outside the Wednesday period");
+  assert.equal(out.activity.mappingGaps.length, 1);
+  assert.equal(use.totals.editingSessions, 1);
+});
+
+test("Spec use: a non-error cut marker is unknown, not a failure, with no first answer time", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-48-cut";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    call("2026-12-02T09:00:00.000Z", "cut", "spec", { op: "read", id: B.id }),
+    result("2026-12-02T09:01:00.000Z", "cut", "spec", "[cut at 18 bytes: A passage.]", false),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the cut result should keep the activity readable");
+  const row = use.sessions[0]!;
+  assert.equal(row.toolCalls, 1);
+  assert.equal(row.toolUnknown, 1, "a non-error cut capture is unknown, not failed");
+  assert.equal(row.toolFailed, 0);
+  assert.equal(row.toolAnswered, 0);
+  assert.equal(row.looked, false);
+  assert.equal(row.zeroCalls, false);
+  assert.equal(row.firstAnswerAt, undefined, "a cut answer has no first-answer time");
+  assert.equal(row.lookedFirst, "unknown");
+  assert.equal(row.lookedFirstWhy, "answer-missing");
+});
+
+test("Spec use: a non-error unreadable capture is unknown, not a failure, with no first answer time", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-49-unreadable";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    call("2026-12-02T09:00:00.000Z", "unreadable", "spec", { op: "read", id: B.id }),
+    result("2026-12-02T09:01:00.000Z", "unreadable", "spec", "{not json", false),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the unreadable result should keep the activity readable");
+  const row = use.sessions[0]!;
+  assert.equal(row.toolCalls, 1);
+  assert.equal(row.toolUnknown, 1, "an unreadable capture is unknown, not failed");
+  assert.equal(row.toolFailed, 0);
+  assert.equal(row.toolAnswered, 0);
+  assert.equal(row.looked, false);
+  assert.equal(row.zeroCalls, false);
+  assert.equal(row.firstAnswerAt, undefined);
+  assert.equal(row.lookedFirst, "unknown");
+  assert.equal(row.lookedFirstWhy, "answer-missing");
+});
+
+test("Spec use: an explicit non-error refusal remains a failure, never unknown", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-50-refusal";
+  const refused = { ...passage(B.id), status: "refused", exit: 2, items: [] };
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    ...specPair("2026-12-02T09:00:00.000Z", "2026-12-02T09:01:00.000Z", "read", B.id, refused),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the refusal should keep the activity readable");
+  const row = use.sessions[0]!;
+  assert.equal(row.toolCalls, 1);
+  assert.equal(row.toolFailed, 1, "an explicit refusal is a failure");
+  assert.equal(row.toolUnknown, 0);
+  assert.equal(row.toolAnswered, 0);
+  assert.equal(row.lookedFirst, "no", "a failed call is an attempt, never a look");
+  assert.equal(row.lookedFirstWhy, undefined);
+});
+
+test("Spec use: a spec read followed by an unrelated failing shell command is unknown, not a spec failure", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-51-mixed-command";
+  const path = writeSession(dir, id, root, [
+    userEntry("2026-12-02T08:00:00.000Z"),
+    call("2026-12-02T09:00:00.000Z", "mixed", "bash", { command: 'node "$core/sova-spec.mjs" read \'§promise-b\'; false' }),
+    result("2026-12-02T09:01:00.000Z", "mixed", "bash", "the read may have succeeded", true),
+    ...editPair("2026-12-02T10:00:00.000Z", "2026-12-02T10:01:00.000Z", "server/x.ts"),
+  ]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  const use = out.activity.use;
+  if (!use || use.read !== "ok") return assert.fail("the mixed command should keep the activity readable");
+  const row = use.sessions[0]!;
+  assert.equal(row.commandAttempts, 1, "the one identifiable spec invocation counts once");
+  assert.equal(row.commandUnknown, 1, "the unrelated false may be what failed; the spec read is unknown");
+  assert.equal(row.commandFailed, 0, "the shell failure is not charged to the spec read");
+  assert.equal(row.commandUnconfirmed, 0);
+  assert.equal(row.looked, false);
+  assert.equal(row.zeroCalls, false);
+  assert.equal(row.lookedFirst, "unknown");
+  assert.equal(row.lookedFirstWhy, "command-unconfirmed");
 });

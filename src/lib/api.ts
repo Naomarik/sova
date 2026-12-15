@@ -139,6 +139,7 @@ import { MAX_USAGE_SESSIONS, type PricesInfo, type UsageCosts, type UsageSession
 import type { ProjectRuntimeView, VerbsChatOpened, VerbsChatStatus } from "../../shared/project-runtime";
 import type { ArchiveCopies, ProjectIconInfo, ProjectList, ProjectRegistered, ProjectSummary } from "../../shared/projects";
 import type { SpecDetailAnswer, SpecMetric, SpecView } from "../../shared/spec-view";
+import type { SessionSpecView } from "../../shared/session-spec";
 import type { CodingStartInput, CodingStartResult, ItemCodeInput, ItemCodeResult, ItemSendInput, ItemSendResult, ProjectOverseerInfo, ProjectOverseerPatch, ProjectWorktrees } from "../../shared/project-overseer";
 import type { HostBrowserAccessChange, HostBrowserAccessResult, HostRename, HostRenameResult, MeshDetails } from "../../shared/mesh-details";
 import type { MeshResync, ResyncJob, ResyncStart } from "../../shared/mesh-resync";
@@ -1771,6 +1772,10 @@ export const getProjectSpecUpdates = (projectId: string, period: { since: string
 /** One promise of it, with its own text as the spec keeps it; or that it couldn't be read, and why. */
 export const getProjectSpecPromise = (projectId: string, id: string, period: { since: string; until: string }) =>
   request<SpecDetailAnswer>(`${projectPath(projectId)}/spec/promise?id=${encodeURIComponent(id)}&since=${encodeURIComponent(period.since)}&until=${encodeURIComponent(period.until)}`, { cache: "no-store" });
+/** One session's own Spec use, read in place on this host (its whole saved record, no period). A remote
+    session is never requested: the pane gates on hostOf(path) and says Not read itself. */
+export const getSessionSpec = (path: string) =>
+  request<SessionSpecView>(`/api/sessions/spec?path=${encodeURIComponent(path)}`, { cache: "no-store" });
 /** Files people sent the project (§app.organizations/files-card). */
 export const getProjectFiles = (projectId: string) => request<ProjectFilesAnswer>(`${projectPath(projectId)}/files`, { cache: "no-store" });
 export const projectFileHref = (projectId: string, id: string): string => `${projectPath(projectId)}/files/${encodeURIComponent(id)}`;

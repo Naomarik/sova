@@ -62,7 +62,7 @@ export const PAGE_PLUMBING: readonly RouteKey[] = [
   "GET /api/links/:id/thread", "POST /api/links/:id/seen", "GET /api/targets/:name/folders", "GET /api/explanations",
   // Settings → Extensions drawing itself: no action, and no catalogue entry.
   "GET /api/extensions/installed", "GET /api/extensions/:id/log",
-  "GET /api/sessions/dir", "GET /api/projects/:pid/mcp", "GET /api/projects/:pid/icon",
+  "GET /api/sessions/dir", "GET /api/sessions/spec", "GET /api/projects/:pid/mcp", "GET /api/projects/:pid/icon",
   "GET /api/projects/:pid/spec", "GET /api/projects/:pid/spec/promise", "GET /api/projects/:pid/spec/updates",
   // Time Spent's page report (§app.subagents-pane/time-spent-record): the page's own clock, never an action.
   "POST /api/time-spent/report",

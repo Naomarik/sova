@@ -38,6 +38,7 @@ import { registerTranscriptCardRoutes } from "./transcript-cards-routes";
 import { registerPairRoutes } from "./topic-pairs";
 import { setFileCopyGuards } from "./project-files-tool";
 import { registerProjectRoutes } from "./projects/routes";
+import { registerSessionSpecRoutes } from "./session-spec-routes";
 import { registerProjectServiceRoutes } from "./project-services/routes";
 import { readOnlyRequest } from "./read-only-requests";
 import { registerMergeCardRoutes } from "./merge-queue/routes";
@@ -696,6 +697,8 @@ export function buildApp(deps: AppDeps) {
   registerUsageRoutes(app);
   registerChatUsageRoutes(app);
   registerProjectRoutes(app);
+  // One session's own Spec use, read in place for its Spec tab.
+  registerSessionSpecRoutes(app);
   // Project services: the verbs over a project's .sova/project.json (server/project-services/; §app/project-services).
   registerProjectServiceRoutes(app);
   // A chat's merge queue cards (server/merge-queue/cards.ts).

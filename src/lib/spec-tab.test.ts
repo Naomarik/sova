@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { SpecActivityActor, SpecActivityClass, SpecActivityGroup, SpecActivityRow } from "../../shared/spec-activity";
-import type { SpecAdoption, SpecChecks, SpecCount, SpecDecision, SpecLanding, SpecMetric, SpecMetricGroup, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecView } from "../../shared/spec-view";
+import type { SpecActivityActor, SpecActivityClass, SpecActivityGroup, SpecActivityMappingGap, SpecActivityRow, SpecActivityUnread, SpecActivityUse, SpecUseAnswer, SpecUseTotals } from "../../shared/spec-activity";
+import type { SpecAdoption, SpecChecks, SpecCount, SpecDecision, SpecDistinctLandings, SpecLanding, SpecMetric, SpecMetricGroup, SpecPromise, SpecResult, SpecTest, SpecUnlinkedDecision, SpecView } from "../../shared/spec-view";
 import {
   activityEmptyLine,
+  activityFallbackSummary,
   activityLine,
   activityMark,
   adoptionLine,
@@ -23,12 +24,17 @@ import {
   checkMark,
   codeMovedLine,
   codeMovedWord,
+  commandAttemptsLine,
+  commandCallsOf,
   completeMetric,
+  completeSpecUse,
   completeView,
   countFigure,
   countOf,
   countRows,
   countWhy,
+  distinctLandingsLine,
+  draftAttemptsLine,
   emptyState,
   groupBucketsLine,
   handoffLine,
@@ -36,6 +42,10 @@ import {
   indexView,
   labelsLine,
   localLine,
+  lookedFirstLine,
+  lookedFirstWhy,
+  lookedFirstWhyLine,
+  modeLine,
   noResultsLine,
   landingLine,
   metricOf,
@@ -52,17 +62,27 @@ import {
   preExistingLine,
   promiseMatches,
   resultLine,
+  ruleBeforeLine,
   SPEC_PERIOD_DAYS,
+  SPEC_USE_MISSING,
   statementLine,
   testLine,
   testMark,
   timelyLine,
+  toolCallsLine,
+  toolCallsOf,
   unlinkedEmptyLine,
   unlinkedLine,
   unlinkedOutsideLine,
   unlinkedPart,
   unreadableState,
   unreadLine,
+  USE_NOT_REPORTED,
+  useFilterCounts,
+  useGroup,
+  useSharesLine,
+  useSummaryData,
+  useSummaryLine,
   utcDay,
   utcStamp,
   CHECKS_NOT_READ,
@@ -122,6 +142,30 @@ function view(over: Record<string, unknown> = {}): SpecView {
     unlinked: { read: "ok", decisions: [], hasOutsidePeriod: false },
   };
   return { ...base, ...over } as unknown as SpecView;
+}
+
+const zeroUseTotals = (over: Partial<SpecUseTotals> = {}): SpecUseTotals => ({
+  editingSessions: 0, resumedSessions: 0, zeroCallSessions: 0, answeredSessions: 0,
+  lookedFirstSessions: 0, lookedFirstUnknown: 0, draftSessions: 0,
+  toolCalls: 0, toolAnswered: 0, toolFailed: 0, toolUnknown: 0,
+  commandAttempts: 0, commandFailed: 0, commandUnknown: 0, commandUnconfirmed: 0,
+  draftEdits: 0, answersBeforeFirstEdit: 0, mappedPromises: 0, rulesBeforeEditing: 0,
+  ruleSessions: 0, averageToolCalls: null,
+  ...over,
+});
+const useSession = (over: Partial<SpecActivityUse> = {}): SpecActivityUse => ({
+  actor: chat, editing: true, firstEditAt: "2026-12-04T08:00:00Z", firstTurn: "in-period",
+  newSession: true, resumed: false, mode: { spec: true, rest: "normal" },
+  zeroCalls: false, toolCalls: 1, toolAnswered: 1, toolFailed: 0, toolUnknown: 0,
+  commandAttempts: 0, commandFailed: 0, commandUnknown: 0, commandUnconfirmed: 0,
+  draftEdits: 0, firstAnswerAt: "2026-12-04T07:00:00Z", lookedFirst: "before",
+  answersBeforeFirstEdit: 1, mappedPromises: 1, rulesBeforeEditing: 1,
+  ...over,
+});
+const emptyUse = (over: Partial<Extract<SpecUseAnswer, { read: "ok" }>> = {}): Extract<SpecUseAnswer, { read: "ok" }> => ({ read: "ok", sessions: [], excluded: [], totals: zeroUseTotals(), ...over });
+/** The page as the component sees it: completeView makes every part whole. */
+function usePage(activity: Partial<SpecView["activity"]> = {}, over: Record<string, unknown> = {}) {
+  return completeView(view({ activity: { read: "ok", interval, rows: [], mappingGaps: [], unread: [], actors: [], use: emptyUse(), ...activity }, ...over }), interval);
 }
 
 test("a period is whole UTC days ending with today: its end is tomorrow, and an instant on a day's boundary belongs to the day it starts", () => {
@@ -437,7 +481,7 @@ test("a measure is the read's rows in the read's buckets: figures are row counts
 
 test("an answer that omits its checks: they read as not read with why, and no row is given a check or a test state it wasn't sent", () => {
   const asked = { since: "2026-11-15", until: "2026-12-15" };
-  const whole = { state: "ok", revisionRead: "0123456789abcdef0123", interval, snapshot: [], events: [], metrics: [], promises: [promise("p/one"), promise("p/two", { testState: "passing" })], decisions: [], tests: [], activity: { read: "ok", interval, adoption: [], rows: [], mappingGaps: [], unread: [], actors: [] }, unlinked: { read: "ok", decisions: [], hasOutsidePeriod: false } };
+  const whole = { state: "ok", revisionRead: "0123456789abcdef0123", interval, snapshot: [], events: [], metrics: [], promises: [promise("p/one"), promise("p/two", { testState: "passing" })], decisions: [], tests: [], activity: { read: "ok", interval, adoption: [], rows: [], mappingGaps: [], unread: [], actors: [], use: emptyUse() }, unlinked: { read: "ok", decisions: [], hasOutsidePeriod: false } };
 
   // The missing-checks fixture: every part but `checks`.
   const silent = completeView(whole, asked);
@@ -480,7 +524,7 @@ test("an answer is made whole at the boundary: a host on older code lacks parts,
   const page = completeView(old, asked);
   assert.equal(page.measured, false);
   assert.deepEqual(page.metrics, []);
-  assert.deepEqual(page.missing.sort(), ["how its checks were read", "the period's measures", "unlinked decisions"]);
+  assert.deepEqual(page.missing.sort(), ["how its checks were read", "local activity's Spec use", "the period's measures", "unlinked decisions"]);
   assert.match(missingLine(page.missing) ?? "", /^This host doesn't report .*the period's measures.*\.$/);
   // One part, two parts, many: a plain list each time, no trailing clause.
   assert.equal(missingLine(["local activity"]), "This host doesn't report local activity.");
@@ -513,7 +557,7 @@ test("an answer is made whole at the boundary: a host on older code lacks parts,
   for (const none of [null, "x", 3, []]) assert.throws(() => completeView(none, asked));
 
   // A whole answer passes through with nothing named, and a measure keeps its rows.
-  const whole = completeView({ ...old, metrics: [{ id: "spec-adoption", label: "Spec adoption", definition: "d", denominatorLabel: "sessions", of: "sessions", read: "ok", denominator: 1, buckets: [{ id: "on", label: "Spec on", rows: ["s1"] }], groups: [], sessions: [], landings: [], pending: [] }], checks: { read: "ok", problems: [] }, unlinked: { read: "ok", decisions: [], hasOutsidePeriod: true }, activity: { read: "ok", interval, adoption: [], rows: [], mappingGaps: [], unread: [], actors: [] } }, asked);
+  const whole = completeView({ ...old, metrics: [{ id: "spec-adoption", label: "Spec adoption", definition: "d", denominatorLabel: "sessions", of: "sessions", read: "ok", denominator: 1, buckets: [{ id: "on", label: "Spec on", rows: ["s1"] }], groups: [], sessions: [], landings: [], pending: [] }], checks: { read: "ok", problems: [] }, unlinked: { read: "ok", decisions: [], hasOutsidePeriod: true }, activity: { read: "ok", interval, adoption: [], rows: [], mappingGaps: [], unread: [], actors: [], use: emptyUse() } }, asked);
   assert.deepEqual(whole.missing, []);
   assert.equal(missingLine(whole.missing), null);
   assert.ok(whole.measured);
@@ -571,4 +615,171 @@ test("a promise's tests are the read's rows, each once: a name its record and it
   assert.deepEqual(whole.tests.map((t) => [t.promise, t.name, t.state]), tests.map((t) => [t.promise, t.name, t.state]));
   assert.deepEqual(whole.promises.map((p) => p.testState), ["partial", "not-read"]);
   assert.ok(checksRead(whole.checks), "a partial read with one unread promise is still a read");
+});
+
+test("Spec use's closed line is the project's counts: editing sessions, tool calls, command attempts apart, draft attempts, then what is outside it", () => {
+  const sessions = [
+    useSession({ actor: chat, toolCalls: 3, toolAnswered: 2, toolFailed: 1, commandAttempts: 1, commandUnconfirmed: 1, draftEdits: 2, mappedPromises: 3, rulesBeforeEditing: 2 }),
+    useSession({ actor: worker, resumed: true, firstTurn: "before", newSession: false, zeroCalls: true, toolCalls: 0, toolAnswered: 0, lookedFirst: "no", answersBeforeFirstEdit: 0, mappedPromises: 0, rulesBeforeEditing: 0 }),
+  ];
+  const totals = zeroUseTotals({ editingSessions: 2, resumedSessions: 1, zeroCallSessions: 1, answeredSessions: 1, lookedFirstSessions: 1, draftSessions: 1, toolCalls: 3, toolAnswered: 2, toolFailed: 1, commandAttempts: 1, commandUnconfirmed: 1, draftEdits: 2, mappedPromises: 3, rulesBeforeEditing: 2, ruleSessions: 1, averageToolCalls: 1.5 });
+  const gaps: SpecActivityMappingGap[] = [{ id: "g1", actor: worker, at: "2026-12-04T08:00:00Z" }];
+  const unread: SpecActivityUnread[] = [{ actor: worker, why: "session-unreadable" }];
+  const page = usePage({ use: { read: "ok", sessions, excluded: [{ actor: worker, why: "edit-unconfirmed" }, { actor: worker, why: "session-unreadable" }], totals }, mappingGaps: gaps, unread });
+  assert.equal(useSummaryLine(page), "2 editing · 3 tool calls · 1 command attempt · 2 draft attempts · 1 mapping gap · 1 not read · 1 with unconfirmed edits");
+  const singular = usePage({ use: { read: "ok", sessions: [useSession({ toolCalls: 1, commandAttempts: 1, draftEdits: 1 })], excluded: [], totals: zeroUseTotals({ editingSessions: 1, answeredSessions: 1, lookedFirstSessions: 1, toolCalls: 1, toolAnswered: 1, commandAttempts: 1, commandUnconfirmed: 1, draftEdits: 1, averageToolCalls: 1 }) } });
+  assert.equal(useSummaryLine(singular), "1 editing · 1 tool call · 1 command attempt · 1 draft attempt");
+  const data = useSummaryData(page, "worker");
+  assert.deepEqual(data, {
+    "data-spec-kind": "workers", "data-spec-editing": 2, "data-spec-looked": 1, "data-spec-before": 1,
+    "data-spec-avg-tool-calls": "1.5", "data-spec-tool-calls": 3, "data-spec-command-attempts": 1,
+    "data-spec-draft-attempts": 2, "data-spec-not-read": 1, "data-spec-unconfirmed-edits": 1, "data-spec-gaps": 1,
+  });
+  // The shares and the tool-only average are words in the open section, not in the closed row.
+  assert.match(useSharesLine(page) ?? "", /1 of 2 looked at the spec · 1 of 2 had a first answer before editing · 1.5 tool calls each · 1 of 2 received a rule before editing/);
+  // The filter narrows only the lists: the line and its figures are the same for Chats, which names another list.
+  assert.deepEqual(useSummaryData(page, "parent"), { ...data, "data-spec-kind": "chats" });
+
+  // Zero editing sessions: the fact, then only what lies outside the empty denominator. No zero shares.
+  const none = usePage({ use: emptyUse({ excluded: [{ actor: worker, why: "session-missing" }] }) });
+  assert.equal(useSummaryLine(none), "No local session edited this project's code in this period · 1 not read");
+  assert.equal(useSummaryData(none, "parent")["data-spec-editing"], 0);
+  assert.equal(useSharesLine(none), null);
+
+  // A host that read activity but not Spec use keeps the old line, names the missing part, and never shows a zero.
+  const old = completeView(view({ activity: { read: "ok", interval, rows: [edit("r1", "p/one", chat)], mappingGaps: [], unread: [], actors: [] } }), interval);
+  assert.equal(old.useReported, false);
+  assert.equal(old.activity.use.read, "not-read");
+  assert.equal((old.activity.use as Extract<SpecUseAnswer, { read: "not-read" }>).why, USE_NOT_REPORTED);
+  assert.ok(old.missing.includes(SPEC_USE_MISSING));
+  assert.equal(useSummaryLine(old), "1 row");
+  assert.equal(activityFallbackSummary(old), "1 row");
+  assert.deepEqual(useSummaryData(old, "worker"), { "data-spec-kind": "workers", "data-spec-unreported": "true" });
+
+  // A host's own not-read keeps its words; the section says it, not zero.
+  const notRead = completeView(view({ activity: { read: "ok", interval, rows: [], mappingGaps: [], unread: [], actors: [], use: { read: "not-read", why: "Its session files aren't on this host." } } }), interval);
+  assert.equal(notRead.useReported, true);
+  assert.equal(useSummaryLine(notRead), "Spec use not read");
+});
+
+test("Spec use groups the read by actor kind, never merging a chat with its workers; the filter's counts are its editing sessions", () => {
+  const parent = useSession({ actor: chat, toolCalls: 2, toolAnswered: 1, commandAttempts: 1, commandUnconfirmed: 1, draftEdits: 1, mappedPromises: 2, rulesBeforeEditing: 1, lookedFirst: "after", zeroCalls: false });
+  const child = useSession({ actor: worker, toolCalls: 0, toolAnswered: 0, lookedFirst: "no", zeroCalls: true, mappedPromises: 0, rulesBeforeEditing: 0, resumed: true, firstTurn: "before", newSession: false });
+  const use = emptyUse({ sessions: [parent, child], excluded: [{ actor: worker, why: "edit-unconfirmed" }] });
+  const workers = useGroup(use, "worker");
+  assert.deepEqual(workers.sessions.map((s) => s.actor.key), ["a2"]);
+  assert.equal(workers.totals.editingSessions, 1);
+  assert.equal(workers.totals.zeroCallSessions, 1);
+  assert.equal(workers.totals.resumedSessions, 1);
+  assert.equal(workers.totals.lookedFirstSessions, 0);
+  assert.equal(workers.totals.averageToolCalls, 0);
+  assert.equal(workers.excluded.length, 1);
+  const chats = useGroup(use, "parent");
+  assert.deepEqual(chats.sessions.map((s) => s.actor.key), ["a1"]);
+  assert.equal(chats.totals.editingSessions, 1);
+  assert.equal(chats.totals.toolCalls, 2);
+  assert.equal(chats.totals.commandAttempts, 1);
+  assert.equal(chats.totals.draftEdits, 1);
+  assert.equal(chats.totals.mappedPromises, 2);
+  assert.equal(chats.totals.rulesBeforeEditing, 1);
+  assert.equal(chats.totals.ruleSessions, 1);
+  assert.equal(chats.totals.averageToolCalls, 2);
+  assert.equal(chats.excluded.length, 0);
+  assert.deepEqual(useFilterCounts(use), { workers: 1, chats: 1 });
+  // The read's own totals are the unfiltered sum; the grouped one is only for the filter's list.
+  assert.equal(useGroup(use, "parent").totals.editingSessions + useGroup(use, "worker").totals.editingSessions, 2);
+});
+
+test("Spec use's row words keep tool and command sources apart, say zero and unknown, and never call a command confirmed", () => {
+  assert.equal(toolCallsLine({ attempted: 3, answered: 2, failed: 1, unknown: 0 }), "Spec tool: 3 calls · 2 answered · 1 failed · 0 unknown.");
+  assert.equal(toolCallsLine({ attempted: 1, answered: 0, failed: 0, unknown: 1 }), "Spec tool: 1 call · 0 answered · 0 failed · 1 unknown.");
+  assert.equal(toolCallsLine({ attempted: 0, answered: 0, failed: 0, unknown: 0 }), "No spec tool calls.");
+  assert.equal(commandAttemptsLine({ attempted: 1, failed: 0, unknown: 0, unconfirmed: 1 }), "Spec commands: 1 attempt · 0 failed · 0 unknown · 1 unconfirmed.");
+  assert.equal(commandAttemptsLine({ attempted: 3, failed: 1, unknown: 1, unconfirmed: 1 }), "Spec commands: 3 attempts · 1 failed · 1 unknown · 1 unconfirmed.");
+  assert.equal(commandAttemptsLine({ attempted: 0, failed: 0, unknown: 0, unconfirmed: 0 }), "No command attempts.");
+  for (const words of [commandAttemptsLine({ attempted: 2, failed: 0, unknown: 1, unconfirmed: 1 }), commandAttemptsLine({ attempted: 0, failed: 0, unknown: 0, unconfirmed: 0 })]) {
+    assert.doesNotMatch(words, /\banswered\b|\bconfirmed\b/i, words);
+  }
+  assert.equal(draftAttemptsLine(2), "Draft attempts: 2.");
+  assert.equal(draftAttemptsLine(0), "No draft attempts.");
+  assert.doesNotMatch(draftAttemptsLine(2), /saved|wrote|success/i);
+  assert.equal(lookedFirstLine("before"), "Looked first: yes. Its first answer came before its first edit.");
+  assert.match(lookedFirstLine("after"), /^Looked first: no\./);
+  assert.match(lookedFirstLine("no"), /^Looked first: no\./);
+  assert.match(lookedFirstLine("no-edit"), /no first edit/i);
+  assert.match(lookedFirstLine("unknown"), /^Looked first: unknown\./);
+  assert.match(lookedFirstLine("unknown", "Its saved record is cut short."), /Its saved record is cut short\./);
+  // A safe count-derived reason for an unknown order; no conversation text, no invented cause.
+  assert.match(lookedFirstWhy(useSession({ toolUnknown: 1 })) ?? "", /tool call's result/);
+  assert.match(lookedFirstWhy(useSession({ toolUnknown: 0, commandUnknown: 1 })) ?? "", /command attempt's result/);
+  assert.match(lookedFirstWhy(useSession({ commandAttempts: 1, zeroCalls: false })) ?? "", /never confirmed/);
+  assert.equal(lookedFirstWhy(useSession({ toolUnknown: 0, commandAttempts: 0, zeroCalls: true })), undefined);
+  assert.equal(lookedFirstWhyLine("command-unconfirmed"), "A command attempt's answer is never confirmed.");
+  assert.equal(lookedFirstWhyLine("answer-missing"), "A tool call's result isn't in the saved record.");
+  assert.equal(lookedFirstWhyLine("record-cut"), "Its saved record is cut short.");
+  assert.equal(lookedFirstWhyLine(undefined), undefined);
+  assert.equal(modeLine({ spec: true, rest: "normal" }), "Mode at first turn: Spec on · normal.");
+  assert.equal(modeLine({ spec: false, rest: "" }), "Mode at first turn: Spec off.");
+  assert.equal(modeLine(undefined), "Mode at first turn: not recorded.");
+  assert.equal(ruleBeforeLine(5, 2), "Rule before edit: 2 of 5 mapped promises.");
+  assert.equal(ruleBeforeLine(1, 1), "Rule before edit: 1 of 1 mapped promise.");
+  assert.equal(ruleBeforeLine(0, 0), "Mapped no promise in this period.");
+  const s = useSession({ toolCalls: 4, toolAnswered: 2, toolFailed: 1, toolUnknown: 1, commandAttempts: 2, commandFailed: 0, commandUnknown: 1, commandUnconfirmed: 1 });
+  assert.deepEqual(toolCallsOf(s), { attempted: 4, answered: 2, failed: 1, unknown: 1 });
+  assert.deepEqual(commandCallsOf(s), { attempted: 2, failed: 0, unknown: 1, unconfirmed: 1 });
+});
+
+test("Spec use's shares are x of y over editing sessions, the average is tool calls only, and the t4 example reads 1 of 2 and 0.5", () => {
+  const resumed = useSession({ actor: worker, resumed: true, firstTurn: "before", newSession: false, zeroCalls: true, toolCalls: 0, toolAnswered: 0, lookedFirst: "no", answersBeforeFirstEdit: 0, mappedPromises: 0, rulesBeforeEditing: 0 });
+  const good = useSession({ actor: chat, toolCalls: 1, toolAnswered: 1, lookedFirst: "before", commandAttempts: 0, mappedPromises: 2, rulesBeforeEditing: 1 });
+  const totals = zeroUseTotals({ editingSessions: 2, resumedSessions: 1, zeroCallSessions: 1, answeredSessions: 1, lookedFirstSessions: 1, toolCalls: 1, toolAnswered: 1, mappedPromises: 2, rulesBeforeEditing: 1, ruleSessions: 1, averageToolCalls: 0.5 });
+  const page = usePage({ use: { read: "ok", sessions: [resumed, good], excluded: [], totals } });
+  assert.equal(useSharesLine(page), "1 of 2 looked at the spec · 1 of 2 had a first answer before editing · 0.5 tool calls each · 1 of 2 received a rule before editing · 1 made no spec call at all · 1 resumed");
+  // Unknown timing is its own count, and never read as a look.
+  const unknown = usePage({ use: { read: "ok", sessions: [useSession({ lookedFirst: "unknown" })], excluded: [], totals: zeroUseTotals({ editingSessions: 1, lookedFirstUnknown: 1, toolCalls: 2, averageToolCalls: 2 }) } });
+  assert.match(useSharesLine(unknown) ?? "", /1 timing unknown/);
+  assert.equal(useSharesLine(usePage()), null);
+});
+
+test("the distinct landings line counts one landing once, outside the actor filter, and completeMetric keeps it only when its parts add up", () => {
+  const distinct: SpecDistinctLandings = { definition: "Landed changes that changed wording, once per landing.", denominatorLabel: "landed changes in this period that touched a promise's mapped code", total: 5, updated: 2, neutral: 2, unknown: 1 };
+  assert.equal(distinctLandingsLine(distinct), "Wording updated: 2 of 5 landings changed wording. Every session, not split by Workers or Chats. 2 neutral · 1 unknown.");
+  assert.equal(distinctLandingsLine({ ...distinct, total: 0, updated: 0, neutral: 0, unknown: 0 }), "No landed change touched a promise's code in this period.");
+  const metricRaw = { id: "rule-updates", label: "Rule updates", definition: "Pair rows.", denominatorLabel: "landing and promise pairs", of: "landings", read: "ok", denominator: 3, buckets: [], groups: [], sessions: [], landings: [], pending: [], distinctLandings: distinct };
+  const metric = completeMetric(metricRaw) as (SpecMetric & { distinctLandings?: SpecDistinctLandings }) | null;
+  assert.deepEqual(metric?.distinctLandings, distinct);
+  // A count whose parts don't add up is not this page's to repair: it is left out, not shown as a wrong total.
+  assert.equal((completeMetric({ ...metricRaw, distinctLandings: { ...distinct, total: 4 } }) as (SpecMetric & { distinctLandings?: SpecDistinctLandings }) | null)?.distinctLandings, undefined);
+  assert.equal((completeMetric(metricRaw) as (SpecMetric & { distinctLandings?: SpecDistinctLandings }) | null)?.distinctLandings?.total, 5);
+  // The pair measure's own fields are untouched by the additive figure.
+  assert.equal(metric && metric.read === "ok" ? metric.denominator : undefined, 3);
+  assert.equal(metric && metric.read === "ok" ? metric.denominatorLabel : undefined, "landing and promise pairs");
+  // The line and its data read from the updates answer, not from the pair rows.
+  const page = usePage({ use: { read: "ok", sessions: [useSession()], excluded: [], totals: zeroUseTotals({ editingSessions: 1, toolCalls: 1, toolAnswered: 1, averageToolCalls: 1 }) } });
+  const data = useSummaryData(page, "worker", metric ?? undefined);
+  assert.equal(data["data-spec-landings-updated"], 2);
+  assert.equal(data["data-spec-landings-total"], 5);
+});
+
+test("Spec use made whole: a valid read keeps its sessions and totals, a malformed part is a named not-read, never zeros", () => {
+  const valid = useSession({ actor: worker, toolCalls: 2, toolAnswered: 1, commandAttempts: 1, commandUnknown: 1, draftEdits: 1 });
+  const answer = { read: "ok", sessions: [valid], excluded: [{ actor: chat, why: "session-unreadable" }], totals: zeroUseTotals({ editingSessions: 1, toolCalls: 2, toolAnswered: 1, commandAttempts: 1, commandUnknown: 1, draftEdits: 1, averageToolCalls: 2 }) };
+  const whole = completeSpecUse(answer);
+  assert.equal(whole.reported, true);
+  assert.equal(whole.use.read, "ok");
+  assert.deepEqual(whole.use.read === "ok" && whole.use.sessions.map((s) => [s.actor.key, s.toolCalls, s.commandUnknown]), [["a2", 2, 1]]);
+  assert.equal(whole.use.read === "ok" && whole.use.excluded[0]?.why, "session-unreadable");
+  // The host's own not-read is reported, with its words.
+  const own = completeSpecUse({ read: "not-read", why: "This host doesn't read local sessions." });
+  assert.deepEqual(own, { use: { read: "not-read", why: "This host doesn't read local sessions." }, reported: true });
+  // Missing, malformed, a bad total or a bad session: a named not-read, never an empty zero.
+  for (const raw of [undefined, {}, { read: "ok" }, { read: "ok", sessions: [{ ...valid, editing: false }], excluded: [], totals: answer.totals }, { read: "ok", sessions: [valid], excluded: [], totals: { ...answer.totals, toolCalls: -1 } }, { read: "ok", sessions: [valid], excluded: [], totals: { ...answer.totals, averageToolCalls: "x" } }]) {
+    const part = completeSpecUse(raw);
+    assert.equal(part.reported, false, JSON.stringify(raw));
+    assert.equal(part.use.read, "not-read");
+    assert.equal((part.use as Extract<SpecUseAnswer, { read: "not-read" }>).why, USE_NOT_REPORTED);
+  }
+  // A mode the host sent malformed is unknown at that turn, not the project's default.
+  const noMode = completeSpecUse({ ...answer, sessions: [{ ...valid, mode: undefined }] });
+  assert.equal(noMode.use.read === "ok" && noMode.use.sessions[0]?.mode, undefined);
 });

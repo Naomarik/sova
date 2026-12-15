@@ -156,6 +156,125 @@ export interface SpecActivityInterval {
   bounds: "[)";
 }
 
+/** Where a session's first user turn falls, relative to the selected interval. */
+export type SpecFirstTurn = "in-period" | "before" | "unknown";
+
+/**
+ * One timing reading for the session's first look: `before`/`after` the session's first confirmed
+ * edit; `no` when nothing could have been a look; `no-edit` when there is no confirmed edit to
+ * compare; `unknown` when no answer exists and a missing result or unconfirmed command could have
+ * been a look. A confirmed answer wins over an earlier missing attempt.
+ */
+export type SpecLookedFirst = "before" | "after" | "no" | "no-edit" | "unknown";
+
+/** Why a first look is unknown; a safe machine reason, never conversation text. */
+export type SpecLookedFirstWhy = "command-unconfirmed" | "answer-missing" | "record-cut";
+
+/**
+ * One editing session's spec use. The period selects the session by a confirmed edit in the
+ * interval; the row itself is the session's lifetime view. Counts are attempts, kept apart by kind;
+ * a failed call is an attempt, never an answer, and a command attempt's answer is never confirmed.
+ * The parent and each worker are separate entries, never merged.
+ */
+export interface SpecActivityUse {
+  actor: SpecActivityActor;
+  /** A confirmed edit or write result in the interval: it is in the Spec use denominator. */
+  editing: boolean;
+  /** The session's first confirmed edit result, ISO 8601 UTC; it may be before the interval. */
+  firstEditAt: string;
+  /** Where its first user turn falls; `before` is a session resumed from an earlier period. */
+  firstTurn: SpecFirstTurn;
+  /** Its first user turn is inside the interval: it is also in the adoption population. */
+  newSession: boolean;
+  /** It edited in the interval and its first user turn is before it. */
+  resumed: boolean;
+  /** The mode in force at the first user turn; absent when not recorded (unknown, never a default). */
+  mode?: { spec: boolean; rest: string };
+
+  /** It answered at least one spec tool call anywhere in the session: a look, even before the interval. */
+  looked?: boolean;
+  /** No tool call and no command attempt on the session's branch, distinct from failed/unknown calls. */
+  zeroCalls: boolean;
+  /** Every `spec` tool call on the session's branch, failed and unanswered calls included. */
+  toolCalls: number;
+  /** Tool calls whose own result was a finished answer. */
+  toolAnswered: number;
+  /** Tool calls whose result was an explicit refusal, error or other failure. */
+  toolFailed: number;
+  /** Tool calls whose result is missing, cut off, unreadable or otherwise unknown. */
+  toolUnknown: number;
+
+  /** Identifiable spec command invocations on the session's branch, apart and never added to tool calls. */
+  commandAttempts: number;
+  /** Command attempts whose own single, pure shell result was an error or a non-zero exit. */
+  commandFailed: number;
+  /** Command attempts with no saved result, a shared result, or an unrelated command in the same shell. */
+  commandUnknown: number;
+  /** Command attempts that returned; their answers are never confirmed. */
+  commandUnconfirmed: number;
+
+  /** Confirmed edits or writes of files under the spec's drafts folder: attempts, never updates. */
+  draftEdits: number;
+
+  /** The session's first answered tool call; absent when it had no time. */
+  firstAnswerAt?: string;
+  /** The one timing reading, shared by the project rows and the session tab. */
+  lookedFirst: SpecLookedFirst;
+  /** Why it is unknown, when it is; absent otherwise. */
+  lookedFirstWhy?: SpecLookedFirstWhy;
+  /** Tool answers before the session's first confirmed edit. */
+  answersBeforeFirstEdit: number;
+
+  /** Distinct promises this session maps at its first edit of each promise's code. */
+  mappedPromises: number;
+  /** Of those, pre-existing promises whose full rule was delivered before that first edit. */
+  rulesBeforeEditing: number;
+}
+
+/** A session outside the editing-session denominator, never counted as a zero. */
+export interface SpecUseExcluded {
+  actor: SpecActivityActor;
+  why: "edit-unconfirmed" | "session-missing" | "session-unreadable" | "session-ownership-unknown";
+}
+
+/** Lifetime totals over editing sessions; tool calls and command attempts are never added together. */
+export interface SpecUseTotals {
+  editingSessions: number;
+  /** Editing sessions whose first user turn is before the interval (resumed). */
+  resumedSessions: number;
+  /** Editing sessions with at least one answered tool call anywhere in the session (before the interval too). */
+  answeredSessions: number;
+  /** Editing sessions with no tool call and no command attempt on the session's branch. */
+  zeroCallSessions: number;
+  /** Editing sessions whose first look came before the session's first edit. */
+  lookedFirstSessions: number;
+  /** Editing sessions whose first-look timing is unknown. */
+  lookedFirstUnknown: number;
+  /** Editing sessions with at least one draft edit. */
+  draftSessions: number;
+  toolCalls: number;
+  toolAnswered: number;
+  toolFailed: number;
+  toolUnknown: number;
+  commandAttempts: number;
+  commandFailed: number;
+  commandUnknown: number;
+  commandUnconfirmed: number;
+  draftEdits: number;
+  answersBeforeFirstEdit: number;
+  mappedPromises: number;
+  rulesBeforeEditing: number;
+  /** Editing sessions with at least one relevant rule before their first mapped edit. */
+  ruleSessions: number;
+  /** Tool calls per editing session; null when there are none. Command attempts are not averaged. */
+  averageToolCalls: number | null;
+}
+
+/** Spec use for the period's editing sessions; each row is the session's lifetime view, never merged. */
+export type SpecUseAnswer =
+  | { read: "ok"; sessions: SpecActivityUse[]; excluded: SpecUseExcluded[]; totals: SpecUseTotals }
+  | { read: "not-read"; why: string };
+
 /** One session in the Spec adoption denominator: its first user turn and the mode then in force. */
 export interface SpecAdoption {
   /** Response-local: ad1, ad2, ... */
@@ -182,6 +301,13 @@ interface SpecActivityBase {
    * period, so they are listed apart and never enter the adoption denominator. Response-local keys.
    */
   unknownFirstTurn?: SpecActivityActor[];
+  /**
+   * Spec use: editing sessions with confirmed edits in the interval, with each session's own lifetime
+   * calls, first-look timing and draft edits, independent of delivery. A readable project with no
+   * editing session reads ok with none; an activity that could not be read says so here too. Absent
+   * only from an older host.
+   */
+  use?: SpecUseAnswer;
 }
 
 /** What the project Spec tab reads for one interval: a read part, or a not-read part that says why. */

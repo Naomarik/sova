@@ -29,10 +29,10 @@ export function reuseShares(next: SessionShare[], prev: SessionShare[] | null): 
 }
 
 /**
- * The session's shares, read once for the whole pane: the Sharing tab's list and its tab's
- * viewing-now badge render from this one read. Read on open (and when the session changes), after
- * the sheet changes something, and every SHARING_REFRESH_MS while a share is live and the page is
- * visible, from the host that holds the session.
+ * The session's shares, read once for the whole pane: the Session tab's last Sharing section renders
+ * its list and its heading's viewing-now count from this one read. Read on open (and when the session
+ * changes), after the sheet changes something, and every SHARING_REFRESH_MS while a share is live and
+ * the page is visible, from the host that holds the session.
  *
  * `summary` is App's row, a new object on every session-list refetch: only a new session id
  * resets the list to the placeholder, and a re-read keeps each unchanged share's object.

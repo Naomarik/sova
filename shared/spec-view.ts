@@ -125,6 +125,64 @@ export interface SpecPending {
   promiseTitle: string;
 }
 
+/**
+ * The Rule updates landings counted once each, however many promises a landing touched. Additive to the
+ * landing-and-promise table, which keeps its own pair denominator.
+ */
+export interface SpecDistinctLandings {
+  /** What the count is: one landed change per landing, by whether it changed a touched promise's wording. */
+  definition: string;
+  /** What its unit is out of: landed changes in the period that touched a promise's mapped code. */
+  denominatorLabel: string;
+  /** Landed changes in the period that touched a promise's mapped code, one per landing; unknown history included. */
+  total: number;
+  /** Landings that changed the wording of at least one promise whose mapped code they touched. */
+  updated: number;
+  /** Landings that left every touched promise's wording unchanged. */
+  neutral: number;
+  /** Landings with no observed wording change whose history or a touched promise's wording couldn't be read. */
+  unknown: number;
+}
+
+/** A promise a landed change touched, and what that landing did to its wording. */
+export interface SpecSessionLandingPromise {
+  /** The promise's id, as the spec writes it. */
+  id: string;
+  /** Its title: spec text, never a conversation's. */
+  title: string;
+  /** True when the landing changed this promise's wording; false when it was read and unchanged; null when unreadable. */
+  changed: boolean | null;
+  why?: string;
+}
+
+/** One landed change the merge queue links to this exact session, counted once however many promises it touched. */
+export interface SpecSessionLanding {
+  /** Response-local row key: s1, s2, ... */
+  id: string;
+  /** ISO 8601 UTC, the landing's time. */
+  at: string;
+  revision?: string;
+  /** True when at least one touched promise's wording changed; false when all were read and unchanged; null when unreadable. */
+  updated: boolean | null;
+  /** Every promise whose mapped code the landing touched, each with its own outcome. */
+  promises: SpecSessionLandingPromise[];
+  why?: string;
+}
+
+/** A session's landed wording, read from the queue entries whose own session is exactly this session. */
+export type SpecSessionLandings =
+  | {
+      state: "linked";
+      /** Distinct landings the session owns that touched a promise's mapped code; equals landings.length. */
+      denominator: number;
+      counts: { updated: number; neutral: number; unknown: number };
+      landings: SpecSessionLanding[];
+      /** A known-zero reason when no linked landing touched a promise's mapped code. */
+      why?: string;
+    }
+  | { state: "unknown"; why: string }
+  | { state: "not-read"; why: string };
+
 export interface SpecMetricBucket {
   id: string;
   label: string;
@@ -167,6 +225,8 @@ export type SpecMetric = {
       sessions: SpecAdoption[];
       landings: SpecLanding[];
       pending: SpecPending[];
+      /** Rule updates only: the same landings counted once each, beside the pair breakdown. */
+      distinctLandings?: SpecDistinctLandings;
     }
 );
 

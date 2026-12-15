@@ -10,7 +10,7 @@ import { join, normalize } from "node:path";
 import { after, before } from "node:test";
 import type { Browser, BrowserContext, Page } from "playwright-core";
 import type { ProjectSummary } from "../shared/projects";
-import type { SpecActivity, SpecActivityActor, SpecActivityRow } from "../shared/spec-activity";
+import type { SpecActivity, SpecActivityActor, SpecActivityRow, SpecActivityUse, SpecUseAnswer, SpecUseExcluded } from "../shared/spec-activity";
 import type { SpecDetailAnswer, SpecMetric, SpecPromise, SpecView } from "../shared/spec-view";
 import { builtApp } from "./built-app.test.helper";
 import { activityMetrics, updates as ruleUpdates } from "./projects/spec-metrics";
@@ -99,6 +99,76 @@ const ROWS = [
   edit("r4", worker, EMPTY, "unknown", { handoff: "unknown", why: "handoff-not-recorded" }),
 ];
 
+/** One editing session's use, with every count defaulted to a read zero. */
+const useSession = (actor: SpecActivityActor, x: Partial<SpecActivityUse> = {}): SpecActivityUse => ({
+  actor,
+  editing: true,
+  firstEditAt: at(3),
+  firstTurn: "in-period",
+  newSession: true,
+  resumed: false,
+  zeroCalls: false,
+  toolCalls: 0,
+  toolAnswered: 0,
+  toolFailed: 0,
+  toolUnknown: 0,
+  commandAttempts: 0,
+  commandFailed: 0,
+  commandUnknown: 0,
+  commandUnconfirmed: 0,
+  draftEdits: 0,
+  lookedFirst: "no",
+  answersBeforeFirstEdit: 0,
+  mappedPromises: 0,
+  rulesBeforeEditing: 0,
+  ...x,
+});
+
+/** The totals the server derives from the editing sessions: tool and command counted apart. */
+export function useOf(sessions: SpecActivityUse[], excluded: SpecUseExcluded[] = []): SpecUseAnswer {
+  const sum = (f: (s: SpecActivityUse) => number) => sessions.reduce((n, s) => n + f(s), 0);
+  const editingSessions = sessions.length;
+  return {
+    read: "ok",
+    sessions,
+    excluded,
+    totals: {
+      editingSessions,
+      resumedSessions: sessions.filter((s) => s.resumed).length,
+      zeroCallSessions: sessions.filter((s) => s.zeroCalls).length,
+      answeredSessions: sessions.filter((s) => s.toolAnswered > 0).length,
+      lookedFirstSessions: sessions.filter((s) => s.lookedFirst === "before").length,
+      lookedFirstUnknown: sessions.filter((s) => s.lookedFirst === "unknown").length,
+      draftSessions: sessions.filter((s) => s.draftEdits > 0).length,
+      toolCalls: sum((s) => s.toolCalls),
+      toolAnswered: sum((s) => s.toolAnswered),
+      toolFailed: sum((s) => s.toolFailed),
+      toolUnknown: sum((s) => s.toolUnknown),
+      commandAttempts: sum((s) => s.commandAttempts),
+      commandFailed: sum((s) => s.commandFailed),
+      commandUnknown: sum((s) => s.commandUnknown),
+      commandUnconfirmed: sum((s) => s.commandUnconfirmed),
+      draftEdits: sum((s) => s.draftEdits),
+      answersBeforeFirstEdit: sum((s) => s.answersBeforeFirstEdit),
+      mappedPromises: sum((s) => s.mappedPromises),
+      rulesBeforeEditing: sum((s) => s.rulesBeforeEditing),
+      ruleSessions: sessions.filter((s) => s.rulesBeforeEditing > 0).length,
+      averageToolCalls: editingSessions ? sum((s) => s.toolCalls) / editingSessions : null,
+    },
+  };
+}
+
+/** The parent chat looked after its first edit; the worker looked before it. */
+export const USE_CHAT = useSession(chat, {
+  toolCalls: 2, toolAnswered: 1, toolFailed: 1, commandAttempts: 1, commandUnconfirmed: 1, draftEdits: 1,
+  firstAnswerAt: at(4), firstEditAt: at(3), lookedFirst: "after", mappedPromises: 2, rulesBeforeEditing: 1,
+  mode: { spec: true, rest: "align on" },
+});
+export const USE_WORKER = useSession(worker, {
+  toolCalls: 1, toolAnswered: 1, commandAttempts: 0, draftEdits: 0,
+  firstAnswerAt: at(2), firstEditAt: at(3), lookedFirst: "before", answersBeforeFirstEdit: 1, mappedPromises: 2, rulesBeforeEditing: 1,
+});
+
 function activityOf(since: string, until: string): SpecActivity {
   return {
     read: "ok",
@@ -114,6 +184,7 @@ function activityOf(since: string, until: string): SpecActivity {
       { actor: worker, rows: ["r3", "r4"], counts: { before: 1, after: 0, partial: 0, "title-only": 0, "none-full-capture": 0, "incomplete-record": 0, unknown: 1 } },
     ],
     unread: [],
+    use: useOf([USE_CHAT, USE_WORKER]),
   };
 }
 
@@ -186,7 +257,11 @@ export function largeSpecView(since: string, until: string): SpecView {
     rows.push(...own);
     return { actor: entry.actor, rows: own.map((r) => r.id), counts: { before: own.length, after: 0, partial: 0, "title-only": 0, "none-full-capture": 0, "incomplete-record": 0, unknown: 0 } };
   });
-  const activity: SpecActivity = { ...activityOf(since, until), rows, actors, adoption: [] };
+  const useSessions = entries.map((entry) => useSession(entry.actor, {
+    toolCalls: 1, toolAnswered: 1, firstAnswerAt: at(4), firstEditAt: at(4), lookedFirst: "before",
+    answersBeforeFirstEdit: 1, mappedPromises: entry.promises.length, rulesBeforeEditing: entry.promises.length,
+  }));
+  const activity: SpecActivity = { ...activityOf(since, until), rows, actors, adoption: [], use: useOf(useSessions) };
   return {
     ...base, promises, activity,
     metrics: activityMetrics(activity),
@@ -216,7 +291,86 @@ export const UPDATES: SpecMetric = {
     { id: "l2", day: day(9), revision: OLD_REV, state: "neutral", promise: EMPTY.id, promiseTitle: EMPTY.title },
   ],
   pending: [],
+  // One landing touched both promises' mapped code and changed one wording: one landing, two pair rows.
+  distinctLandings: {
+    definition: "Landed changes in the period that touched a promise's mapped code, each landing once, by whether it changed a touched promise's wording.",
+    denominatorLabel: "landed changes in this period that touched a promise's mapped code",
+    total: 1,
+    updated: 1,
+    neutral: 0,
+    unknown: 0,
+  },
 };
+
+/**
+ * A project whose Spec use exercises the edges: a worker that looked before its edit, a resumed
+ * worker that made no call, a worker that mapped no promise, an unread worker, and an adoption-only
+ * chat that edited nothing. The delivery activity stays the base one; `use` carries the frequencies.
+ */
+export function frequencyActivity(since: string, until: string): SpecActivity {
+  const base = activityOf(since, until);
+  const resumed = { key: "a3", kind: "worker" as const, label: "Worker 2", parent: "a1" };
+  const gap = { key: "a4", kind: "worker" as const, label: "Worker 3", parent: "a1" };
+  const unread = { key: "a5", kind: "worker" as const, label: "Worker 4", parent: "a1" };
+  const resumedUse = useSession(resumed, {
+    firstEditAt: at(5), firstTurn: "before", newSession: false, resumed: true, zeroCalls: true,
+    lookedFirst: "no", mappedPromises: 1, mode: { spec: false, rest: "normal" },
+  });
+  const gapUse = useSession(gap, { firstEditAt: at(4), zeroCalls: true, lookedFirst: "no" });
+  const r5 = edit("r5", resumed, TOTAL, "unknown", { edit: { at: at(5), path: "src/cart/total.ts", tool: "edit" } });
+  return {
+    ...base,
+    rows: [...base.rows, r5],
+    actors: [...base.actors, { actor: resumed, rows: [r5.id], counts: { before: 0, after: 0, partial: 0, "title-only": 0, "none-full-capture": 0, "incomplete-record": 0, unknown: 1 } }],
+    mappingGaps: [{ id: "g1", actor: gap, at: at(4) }],
+    unread: [{ actor: unread, why: "session-unreadable" }],
+    use: useOf([USE_CHAT, USE_WORKER, resumedUse, gapUse], [{ actor: unread, why: "session-unreadable" }]),
+  };
+}
+
+/** The Spec use view with the edge sessions and the landings line. */
+export function frequencyView(since: string, until: string): SpecView {
+  const base = specView(since, until);
+  const activity = frequencyActivity(since, until);
+  return { ...base, activity, metrics: activityMetrics(activity) };
+}
+
+/** A tool call whose result is missing, and command attempts with each command outcome, apart. */
+export function failureView(since: string, until: string): SpecView {
+  const base = specView(since, until);
+  const chatFail = useSession(chat, {
+    toolCalls: 3, toolAnswered: 1, toolFailed: 1, toolUnknown: 1,
+    commandAttempts: 3, commandFailed: 1, commandUnknown: 1, commandUnconfirmed: 1,
+    firstAnswerAt: at(4), firstEditAt: at(3), lookedFirst: "after", mappedPromises: 2, rulesBeforeEditing: 1,
+    mode: { spec: true, rest: "align on" },
+  });
+  const workerZero = useSession(worker, {
+    zeroCalls: true, firstAnswerAt: undefined, firstEditAt: at(3), lookedFirst: "no", mappedPromises: 2, rulesBeforeEditing: 1,
+  });
+  const activity = { ...base.activity, use: useOf([chatFail, workerZero]) } as SpecActivity;
+  return { ...base, activity, metrics: activityMetrics(activity) };
+}
+
+/** A readable period in which no session edited this project's code: zeros, never a not-read. */
+export function emptyUseView(since: string, until: string): SpecView {
+  const base = specView(since, until);
+  const activity = { ...base.activity, rows: [], mappingGaps: [], actors: [], unread: [], use: useOf([]) } as SpecActivity;
+  return { ...base, activity, metrics: activityMetrics(activity) };
+}
+
+/** The local read failed: the Spec use part says so too, and no figure is a zero. */
+export function notReadUseView(since: string, until: string): SpecView {
+  const base = specView(since, until);
+  const why = "This project's local sessions aren't read on this host.";
+  const activity = {
+    read: "not-read" as const,
+    why,
+    interval: { since, until, bounds: "[)" as const },
+    adoption: [], rows: [], mappingGaps: [], actors: [], unread: [],
+    use: { read: "not-read" as const, why },
+  };
+  return { ...base, activity, metrics: activityMetrics(activity) };
+}
 
 const CONTENT: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".json": "application/json", ".webmanifest": "application/manifest+json" };
 

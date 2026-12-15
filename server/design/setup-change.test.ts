@@ -389,3 +389,26 @@ test("material past Setup goes to the Creative Director through Sova, never the 
     }
   }
 });
+
+test("one edit that changes material and skills tells the Creative Director of both: neither note replaces the other", async () => {
+  const { editSetup } = await import("./setup-change");
+  const { readMaterial } = await import("./own-images");
+  const brand = await kit("brand");
+  const { file, name } = await written("The audit's findings.");
+  const c = chat({ phase: "brief", brief: openBrief() });
+  const out = await editSetup(c.sessionId, c.run.id, { material: [file], skills: [brand.dir] }, {
+    addImages: async () => ({ names: [], refused: [] }),
+    addMaterial: async (paths: readonly string[]) => {
+      const got = await readMaterial(paths);
+      return { material: got.material, refused: got.unreadable.map((u) => `${u.what}: ${u.reason}`) };
+    },
+    findSkills: async () => ({ skills: [brand], missing: [] }),
+    runs: () => [c.now()],
+    materialChanged: async () => true,
+    skillsChanged: async () => true,
+  });
+  assert.deepEqual(c.now().material!.map((m) => m.name), [name], "both halves of the edit stand");
+  assert.deepEqual(c.now().skills!.map((k) => k.name), ["brand"]);
+  assert.match(out.text, new RegExp(`Sova told the Creative Director that the user handed over ${name.replace(/\./g, "\\.")}; don't pass it on with tell\\.`));
+  assert.match(out.text, /Sova told the Creative Director that the user added brand; don't pass it on with tell\./, "the skills note is added to the material one, not written over it");
+});

@@ -10,7 +10,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, describe, test } from "node:test";
-import { attachmentsRoot, checkTmpImage, inlineTmpImages, MAX_ATTACHMENTS_PER_ROW, readTmpImage } from "./attachments";
+import { attachmentsRoot, checkTmpImage, checkTmpText, inlineTmpImages, MAX_ATTACHMENTS_PER_ROW, readTmpImage } from "./attachments";
 import { findTmpImagePaths } from "../shared/tmp-paths";
 import { parseReport, previewLine } from "./reports";
 import { SessionManager } from "@earendil-works/pi-coding-agent";
@@ -752,6 +752,32 @@ describe("attachments root (composer-draft uploads)", () => {
   });
 
   test("readTmpImage reads it", async () => assert.equal((await readTmpImage(upload))?.toString(), "png-bytes"));
+
+  test("a written file's check is the image's: one code decides the shapes, the places and the limit, each with its own extensions and words", () => {
+    const notes = join(root, sid, "notes.md");
+    writeFileSync(notes, "# Notes\n");
+    const linkOut = join(root, sid, "link.md");
+    symlinkSync(lookalike, linkOut);
+    const status = (r: { ok: boolean } & { status?: number }) => (r.ok ? 0 : r.status);
+    assert.deepEqual(checkTmpText(notes, 1_000), { ok: true, realPath: notes, size: 8 });
+    assert.equal(status(checkTmpText(linkOut, 1_000)), 403, "a link out of the root");
+    assert.equal(status(checkTmpText(join(root, sid, "gone.md"), 1_000)), 404, "missing");
+    for (const p of [lookalike, `${root}/${sid}/sub/y.txt`, `${root}/x.md`, `${root}/${sid}/.hidden.md`, `${root}/${sid}/../${sid}/notes.md`, "notes.md", "", undefined]) {
+      assert.equal(status(checkTmpText(p, 1_000)), 400, String(p));
+    }
+    // Each takes its own kind by the real path's extension, after the shape has passed: a .md name resolving to a picture
+    // is no written file, and a .png name resolving to text is no image. The name itself must have the kind's shape.
+    assert.equal(status(checkTmpText(upload, 1_000)), 400, "a .png name is no written file");
+    assert.equal(status(checkTmpImage(notes)), 400, "a .md name is no image");
+    const mdToPng = join(root, sid, "wrong.md");
+    symlinkSync(upload, mdToPng);
+    const pngToMd = join(root, sid, "wrong.png");
+    symlinkSync(notes, pngToMd);
+    assert.equal(status(checkTmpText(mdToPng, 1_000)), 403, "a .md that resolves to a picture is no written file");
+    assert.equal(status(checkTmpImage(pngToMd)), 403, "a .png that resolves to text is no image");
+    // The size limit is the caller's: one byte over it is 403 with its size, and the check reads it before the kind.
+    assert.deepEqual(checkTmpText(notes, 7), { ok: false, status: 403, error: "File exceeds the size limit", size: 8 });
+  });
 
   test("findTmpImagePaths matches the tail, keeps boundaries, order and code masking", () => {
     const text = `a ${upload} b ${clip} \`${upload}\` ~/.pi/agent/sova/attachments/${sid}/z.png rel/sova/attachments/${sid}/z.png ${lookalike}.`;

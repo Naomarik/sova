@@ -285,9 +285,6 @@ export const DESIGN_MATERIAL = Object.freeze({
 /** The file types a run's material may be: Markdown or plain text, taken whole. */
 export const MATERIAL_TEXT_TYPES: ReadonlySet<string> = new Set([".md", ".markdown", ".txt"]);
 
-/** Whether a path names a file material may be: by its extension, whatever case it is written in. */
-export const isMaterialPath = (p: string): boolean => MATERIAL_TEXT_TYPES.has(p.slice(p.lastIndexOf(".")).toLowerCase());
-
 export type DesignRunPhase = "setup" | "researching" | "brief" | "generating" | "done" | "stopped";
 
 /** One thing the brief's What Was Handed Over lists: a name, its size, and how to open it as it was taken. */

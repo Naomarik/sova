@@ -2,7 +2,7 @@
 // starts a turn in the main chat or writes to its context.
 import { existsSync } from "node:fs";
 import type { Context, Hono } from "hono";
-import { DESIGN_ASK_ABOVE, designerSkills, isDesignLabel, type DesignRun, type DesignSetup } from "../../shared/design";
+import { DESIGN_ASK_ABOVE, isDesignLabel, type DesignRun } from "../../shared/design";
 import { DESIGN_RUN } from "../harness/state-kinds";
 import { chatHandle, acquireChatHandle } from "../chat-handle";
 import { notPage } from "../page-only";

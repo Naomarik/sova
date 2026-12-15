@@ -8,6 +8,7 @@ import { ATTACHMENT_TAIL, findTmpImagePaths, HOME_ATTACHMENT_TAIL, isPiClipboard
 import { homeDirOf } from "./chat-homes/records";
 import { homesRoot, rebaseHomePath } from "./chat-homes/root";
 import { currentView } from "./archive-compress/view";
+import { MATERIAL_TEXT_TYPES } from "../shared/design";
 
 // Image paths named in transcript text (pi's TUI pastes a clipboard image by writing it to /tmp
 // and inserting the path as text; replies, tool output and subagent reports then quote it). We
@@ -180,8 +181,33 @@ const TEXT_TAILS = {
   attachment: new RegExp(`^${SESSION_ID}/${TEXT_FILE_NAME}$`, "i"),
   home: new RegExp(`^${SESSION_ID}/chat/attachments/${TEXT_FILE_NAME}$`, "i"),
 };
-/** The extensions a written file may have, read off its real path. */
-const TEXT_EXTS = new Set([".md", ".markdown", ".txt"]);
+/** The shapes and limits one file check takes: a path's shapes, the extensions its real path may end in, and its size. */
+interface TmpCheckRules {
+  /** Exactly `/tmp/<name>`, and the tail a path under the attachments root or a chat home's has. */
+  shape: { tmp: RegExp; tails: { attachment: RegExp; home: RegExp } };
+  /** The extensions the resolved file may have, by its real path. */
+  exts: ReadonlySet<string>;
+  /** The most bytes it may have. */
+  maxBytes: number;
+  /** Why it isn't taken: a real path elsewhere or of another kind, and one over the size limit. */
+  refuse: { tmp: string; folder: string; tooBig: string };
+}
+
+/** A picture's shapes and limits: the image extensions, and 20MB (MAX_ATTACHMENT_BYTES). */
+const IMAGE_RULES: TmpCheckRules = {
+  shape: { tmp: TMP_IMAGE_PATH, tails: IMAGE_TAILS },
+  exts: new Set(Object.keys(MIME_BY_EXT)),
+  maxBytes: MAX_ATTACHMENT_BYTES,
+  refuse: { tmp: "Not an image in /tmp", folder: "Not an image in the attachments folder", tooBig: "Image exceeds the 20MB limit" },
+};
+
+/** A written file's shapes: the image name's, for text, and the types a run's material may be (MATERIAL_TEXT_TYPES), read
+    off its real path; its size limit is the caller's. */
+const TEXT_RULES: Omit<TmpCheckRules, "maxBytes"> = {
+  shape: { tmp: TMP_TEXT_PATH, tails: TEXT_TAILS },
+  exts: MATERIAL_TEXT_TYPES,
+  refuse: { tmp: "Not a written file in /tmp", folder: "Not a written file in the attachments folder", tooBig: "File exceeds the size limit" },
+};
 
 /** Whether `p` is shaped like a written file in one of the attachments folders (no filesystem check of the file): a
     `<name>.md|.markdown|.txt` two levels below the attachments root, or four below a chat homes root. A chat's own shared
@@ -192,19 +218,21 @@ export const isTextAttachmentPath = (p: string): boolean => placeOfIn(rebaseHome
 export type TmpFileCheck = { ok: true; realPath: string; size: number } | { ok: false; status: 400 | 403 | 404; error: string; size?: number };
 
 /**
- * Whether `p` names a written file material may take (al_1): a plain name ending .md, .markdown or .txt, directly in
- * /tmp or in a session's folder under the attachments root or a chat home's, and after resolving symlinks still a regular
- * text file in that same place, within `maxBytes`. The image check's own places, by the same code that decides them for a
- * picture (a Chats folder move's old path and an archived chat's home copy included), so material comes from exactly
- * where a picture may come from.
+ * Whether `p` names a file we may take, by the shapes and limits `rules` sets: shaped `/tmp/<name>.<ext>` or
+ * `<attachments root>/<session id>/<name>.<ext>` (no other subdirs, no "." or ".." segments: neither an id nor a name may
+ * contain a "/" or start with a "."), and after resolving symlinks still a regular file of those extensions directly in
+ * /tmp, or in a session folder directly under the resolved root, within the size limit. 400 = bad shape, 404 = missing,
+ * 403 = resolves elsewhere or too large. A picture and a written file take exactly this check, each with its own
+ * extensions, size limit and words.
  */
-export function checkTmpText(raw: unknown, maxBytes: number): TmpFileCheck {
+function checkTmpFile(raw: unknown, rules: TmpCheckRules): TmpFileCheck {
   if (typeof raw !== "string" || raw.length > 1024) return badShape();
+  // A file named in a conversation under the folder its chat was in before a Chats folder move: the same file now.
   const p = rebaseHomePath(raw);
-  const inTmp = p.length <= 255 && TMP_TEXT_PATH.test(p);
+  const inTmp = p.length <= 255 && rules.shape.tmp.test(p);
   let r: { real: string | null; depth: number } | null = null;
   if (!inTmp) {
-    r = placeOfIn(p, TEXT_TAILS);
+    r = placeOfIn(p, rules.shape.tails);
     if (r === null || basename(p).length > 255) return badShape();
   }
   let real: string;
@@ -214,8 +242,10 @@ export function checkTmpText(raw: unknown, maxBytes: number): TmpFileCheck {
   } catch {
     return { ok: false, status: 404, error: "File not found" };
   }
+  // The resolved file must sit exactly one session folder below the resolved root: a symlinked
+  // file or session folder pointing anywhere else is refused, whatever the literal path said.
   const inside = inTmp ? dirname(real) === tmpReal : r!.real !== null && up(real, r!.depth) === r!.real;
-  if (!inside || !TEXT_EXTS.has(extname(real).toLowerCase())) return { ok: false, status: 403, error: inTmp ? "Not a written file in /tmp" : "Not a written file in the attachments folder" };
+  if (!inside || !rules.exts.has(extname(real).toLowerCase())) return { ok: false, status: 403, error: inTmp ? rules.refuse.tmp : rules.refuse.folder };
   let st;
   try {
     st = statSync(real);
@@ -223,9 +253,18 @@ export function checkTmpText(raw: unknown, maxBytes: number): TmpFileCheck {
     return { ok: false, status: 404, error: "File not found" };
   }
   if (!st.isFile()) return { ok: false, status: 404, error: "File not found" };
-  if (st.size > maxBytes) return { ok: false, status: 403, error: "File exceeds the size limit", size: st.size };
+  if (st.size > rules.maxBytes) return { ok: false, status: 403, error: rules.refuse.tooBig, size: st.size };
   return { ok: true, realPath: real, size: st.size };
 }
+
+/**
+ * Whether `p` names a written file material may take (al_1): a plain name ending .md, .markdown or .txt, directly in
+ * /tmp or in a session's folder under the attachments root or a chat home's, and after resolving symlinks still a regular
+ * text file in that same place, within `maxBytes`. The image check's own places and its own code, with text's extensions
+ * and words (a Chats folder move's old path and an archived chat's home copy included), so material comes from exactly
+ * where a picture may come from.
+ */
+export const checkTmpText = (raw: unknown, maxBytes: number): TmpFileCheck => checkTmpFile(raw, { ...TEXT_RULES, maxBytes });
 
 /**
  * Whether `p` names an image file we may serve: shaped `/tmp/<name>.<image ext>` or
@@ -236,39 +275,11 @@ export function checkTmpText(raw: unknown, maxBytes: number): TmpFileCheck {
  * too large.
  */
 export function checkTmpImage(raw: unknown): TmpImageCheck {
-  if (typeof raw !== "string" || raw.length > 1024) return badShape();
-  // An image named in a conversation under the folder its chat was in before a Chats folder move: the same file now.
-  const p = rebaseHomePath(raw);
-  const inTmp = p.length <= 255 && TMP_IMAGE_PATH.test(p);
-  let r: { real: string | null; depth: number } | null = null;
-  if (!inTmp) {
-    r = placeOf(p);
-    if (r === null || basename(p).length > 255) return badShape();
-  }
-  let real: string;
-  try {
-    real = realpathSync(p);
-    if (inTmp) tmpReal ??= realpathSync(TMP_DIR);
-  } catch {
-    return { ok: false, status: 404, error: "File not found" };
-  }
-  const mimeType = MIME_BY_EXT[extname(real).toLowerCase()];
-  // The resolved file must sit exactly one session folder below the resolved root: a symlinked
-  // file or session folder pointing anywhere else is refused, whatever the literal path said.
-  const inside = inTmp ? dirname(real) === tmpReal : r!.real !== null && up(real, r!.depth) === r!.real;
-  if (!inside || !mimeType) return { ok: false, status: 403, error: inTmp ? "Not an image in /tmp" : "Not an image in the attachments folder" };
-  let st;
-  try {
-    st = statSync(real);
-  } catch {
-    return { ok: false, status: 404, error: "File not found" };
-  }
-  if (!st.isFile()) return { ok: false, status: 404, error: "File not found" };
-  if (st.size > MAX_ATTACHMENT_BYTES) return { ok: false, status: 403, error: "Image exceeds the 20MB limit", size: st.size };
-  return { ok: true, realPath: real, mimeType, size: st.size };
+  const got = checkTmpFile(raw, IMAGE_RULES);
+  return got.ok ? { ...got, mimeType: MIME_BY_EXT[extname(got.realPath).toLowerCase()]! } : got;
 }
 
-function badShape(): TmpImageCheck {
+function badShape(): TmpFileCheck {
   return { ok: false, status: 400, error: "path must be /tmp/<name> or <attachments>/<session id>/<name>, .png|jpg|jpeg|webp|gif" };
 }
 

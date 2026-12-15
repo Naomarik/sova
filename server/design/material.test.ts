@@ -135,6 +135,37 @@ test("what a run carries is the text as taken: one name holds one text, and the 
   assert.match(await c.call({ op: "edit", removeMaterial: ["not-there.md"] }), /not-there\.md: there's no written file by that name on this run\./);
 });
 
+test("a full run swaps a file in one edit: taking one off frees its place before the three-file limit is applied", async () => {
+  const c = chat();
+  const held = [write(tmpName("one.md"), "1"), write(tmpName("two.md"), "2"), write(tmpName("three.md"), "3")];
+  await c.call({ op: "edit", material: held });
+  assert.deepEqual(c.now().material!.map((m) => m.name), held.map(nameOf));
+  const swapped = write(tmpName("four.md"), "4");
+  const text = await c.call({ op: "edit", material: [swapped], removeMaterial: [nameOf(held[1]!)] });
+  assert.deepEqual(c.now().material!.map((m) => m.name), [nameOf(held[0]!), nameOf(held[2]!), nameOf(swapped)], "the new file took the freed place");
+  assert.doesNotMatch(text, /takes at most 3 written files/, "nothing is over the limit");
+  assert.match(text, new RegExp(`Material \\(3\\): .*${nameOf(swapped).replace(/\./g, "\\.")} \\(1 characters\\)\\.`));
+});
+
+test("the shared folder's safe read is the same for a written file: a link out, a folder in a file's place and an oversize file are each refused with why", async () => {
+  const sid = "01a1c2a9-c0c7-7016-a44a-66741a921f84";
+  const shared = join(agentDir, "shared", sid);
+  mkdirSync(shared, { recursive: true });
+  const away = join(agentDir, "away");
+  mkdirSync(away, { recursive: true });
+  write(join(away, "out.md"), "outside by its folder's link\n");
+  symlinkSync(away, join(shared, "docs"));
+  mkdirSync(join(shared, "folder.md"));
+  const huge = write(join(shared, "huge.md"), "x".repeat(1_000_001));
+  const got = await readMaterial([join(shared, "docs", "out.md"), join(shared, "folder.md"), huge], { shared });
+  assert.deepEqual(got.material, []);
+  assert.deepEqual(
+    got.unreadable.map((u) => u.reason),
+    [MATERIAL_REFUSALS.outside, MATERIAL_REFUSALS.missing, MATERIAL_REFUSALS.tooBig],
+    "the real path decides the place, the open handle decides the kind and the size",
+  );
+});
+
 test("a chat home under a homes root: its own shared folder is read as the third place, and its attachments folder still is", async () => {
   const { CHAT_HOMES_ROOT_ENV, resetHomesMemoForTests } = await import("../chat-homes/root");
   const sid = "01a1c2a9-c0c7-7016-a44a-66741a921f83";
@@ -229,7 +260,7 @@ test("a file attached again under the same name is a change: its new text reache
   assert.equal(now.material!.length, 1);
   assert.equal(now.brief!.writing?.cause, "told", "not a silent revision: the summary and Full Prompt may lean on the old text");
   assert.match(out, new RegExp(`Material \\(1\\): ${name.replace(/\./g, "\\.")} \\(28 characters\\)\\.`));
-  assert.deepEqual(materialChange({ material: [first] }, { material: now.material }), { added: now.material, replaced: [name], removed: [] });
+  assert.deepEqual(materialChange({ material: [first] }, { material: now.material }), { added: now.material, removed: [] });
   // The same text attached again is a stamp change too: it is told, never quietly newer.
   await c.call({ op: "edit", material: [file] });
   assert.equal(c.now().brief!.writing?.cause, "told");
@@ -344,5 +375,5 @@ test("What Was Handed Over: two sides from the same data the messages are built 
   const [alone] = handoverLines(run);
   assert.deepEqual(alone!.items.filter((i) => i.kind === "image").map((i) => i.name), ["a1"]);
   // A change that only touches the run moves the list with it, never against it.
-  assert.deepEqual(materialChange({ material }, { material: undefined }), { added: [], replaced: [], removed: ["audit.md"] });
+  assert.deepEqual(materialChange({ material }, { material: undefined }), { added: [], removed: ["audit.md"] });
 });

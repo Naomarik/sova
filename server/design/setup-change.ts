@@ -49,8 +49,6 @@ export function skillsChange(before: Pick<DesignRun, "skills" | "skillsMissing">
 export interface MaterialChange {
   /** The files it gained, and those attached again under a name it had with another text: each is news to tell. */
   added: DesignMaterial[];
-  /** Those under a name it already carried: the new text stands where the old did. */
-  replaced: string[];
   removed: string[];
 }
 
@@ -63,11 +61,7 @@ export function materialChange(before: Pick<DesignRun, "material">, after: Pick<
     const was = had.get(m.name);
     return !was || was.text !== m.text || was.at !== m.at;
   });
-  return {
-    added,
-    replaced: added.filter((m) => had.has(m.name)).map((m) => m.name),
-    removed: [...had.keys()].filter((n) => !has.has(n)),
-  };
+  return { added, removed: [...had.keys()].filter((n) => !has.has(n)) };
 }
 
 /** The phases a Setup may still change in: setup (all of it), and until Start on the brief (the smaller set). */
@@ -316,16 +310,17 @@ export function applySetupDelta(run: DesignRun, delta: SetupDelta, briefOpen: bo
   if (fetched.material?.length || delta.removeMaterial?.length) {
     if (run.brief?.startedRev !== undefined) notes.push(STARTED_MATERIAL);
     else {
-      // One resolution for both paths (the card's and the chat's edit's): one name holds one text, three files at most.
-      const taken = resolveMaterial(run.material, fetched.material ?? []);
-      for (const n of taken.over) notes.push(`${n}: a Lookbook takes at most ${DESIGN_MATERIAL.files} written files.`);
-      let material = taken.material;
+      // Removals first, so a name taken off frees its place: a full run swaps a file in one edit. Then the one
+      // resolution both paths follow (the card's and the chat's edit's): one name holds one text, three files at most.
+      let material = [...(run.material ?? [])];
       for (const n of delta.removeMaterial ?? []) {
         const had = material.length;
         material = material.filter((m) => lower(m.name) !== lower(n));
         if (material.length === had) notes.push(`${n}: there's no written file by that name on this run.`);
       }
-      runFields.material = material;
+      const taken = resolveMaterial(material, fetched.material ?? []);
+      for (const n of taken.over) notes.push(`${n}: a Lookbook takes at most ${DESIGN_MATERIAL.files} written files.`);
+      runFields.material = taken.material;
     }
   }
   // Skills: until Start on the brief (Sova tells the Creative Director of a change past Setup). One not found is asked
@@ -498,12 +493,12 @@ export async function editSetup(sessionId: string, runId: string | undefined, de
   }
   if (was.phase !== "setup" && change.added.length + change.removed.length) {
     const what = [change.added.length ? `added ${change.added.map((k) => k.name).join(", ")}` : "", change.removed.length ? `took off ${change.removed.join(", ")}` : ""].filter(Boolean).join(" and ");
-    if (deps.skillsChanged && (await deps.skillsChanged(run.id, change))) told = `Sova told the Creative Director that the user ${what}; don't pass it on with tell.`;
+    if (deps.skillsChanged && (await deps.skillsChanged(run.id, change))) told = [told, `Sova told the Creative Director that the user ${what}; don't pass it on with tell.`].filter(Boolean).join("\n");
     else {
       // No turn is coming to take the change in: Start says the Creative Director hasn't written the prompt rather than
       // waiting for ever (as a wake that fails does).
       current = stalledBrief(sessionId, run.id);
-      told = `The Creative Director couldn't be told that the user ${what}: pass it on with op tell.`;
+      told = [told, `The Creative Director couldn't be told that the user ${what}: pass it on with op tell.`].filter(Boolean).join("\n");
     }
   }
   return { run: current, text: [setupSummary(sessionId, current), told, all.length ? `Not changed:\n${all.map((n) => `- ${n}`).join("\n")}` : ""].filter(Boolean).join("\n\n") };

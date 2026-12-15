@@ -22,6 +22,20 @@ import "./DesignBrief.css";
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
+/** What the handover list cannot take from the run alone: the chat's images by the messages' own rule, and each
+    picture's bytes. Sova's list stays one function; the page only hands it these measurements. A picture row's own
+    address is an image of the chat's, or a found screen's shot by its id (its name is s3). */
+function handoverOf(catalogue: Accessor<DesignAssetCatalogue | null>, store: DesignStore, run: DesignRunView) {
+  const assets = createMemo(() => assetsOfRun(catalogue(), run), undefined, { equals: (a, b) => a.length === b.length && a.every((x, i) => x === b[i]) });
+  return {
+    facts: createMemo(() => {
+      const got = assets();
+      return { images: got.map((a) => a.name), pictureBytes: Object.fromEntries(got.map((a) => [a.name, a.bytes])) };
+    }),
+    picture: (name: string): string => (catalogue()?.assets.some((a) => a.name === name) ? store.api.assetUrl(name, "small") : handoverShotUrl(name, run) ?? ""),
+  };
+}
+
 /** A piece of text you can read and press Edit on. What you type is yours until you save or cancel: an update only changes what's shown when you aren't editing. */
 function BriefText(props: {
   title: string;
@@ -398,17 +412,9 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
   const toSend = () => stagedAnswers(staged(), brief().questions);
   const runAssets = createMemo(() => assetsOfRun(catalogue(), props.run));
   const shots = createMemo(() => runScreenshots(runAssets(), brief()), undefined, { equals: (a, b) => a.length === b.length && a.every((x, i) => x === b[i]) });
-  // What the handover list cannot take from the run alone: the chat's images by the messages' own rule, and each
-  // picture's bytes. Sova's list stays one function; the page only hands it these measurements.
-  const handoverFacts = createMemo(() => {
-    const assets = assetsOfRun(catalogue(), props.run);
-    return { images: assets.map((a) => a.name), pictureBytes: Object.fromEntries(assets.map((a) => [a.name, a.bytes])) };
-  });
-  // A picture row's own address: an image of the chat's, or a found screen's shot by its id (its name is s3).
-  const handoverPicture = (name: string): string => {
-    if (catalogue()?.assets.some((a) => a.name === name)) return props.store.api.assetUrl(name, "small");
-    return handoverShotUrl(name, props.run) ?? "";
-  };
+  // What the handover list needs from the page: the run's assets, their names and each picture's bytes, and a picture's
+  // own address.
+  const handover = handoverOf(catalogue, props.store, props.run);
   const shotOf = (name: string) => runAssets().find((a) => a.name === name);
   const [shotUses, setShotUses] = createSignal<Record<string, "rebuild" | "feel">>({});
   createEffect(() => {
@@ -727,7 +733,7 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
                   </Show>
                 </div>
               </Show>
-              <DesignHandover run={props.run} facts={handoverFacts()} pictureUrl={handoverPicture} />
+              <DesignHandover run={props.run} facts={handover.facts()} pictureUrl={handover.picture} />
             </div>
           </DesignBriefDialog>
         )}
@@ -745,14 +751,7 @@ export function DesignBriefRow(props: { run: DesignRunView; store: DesignStore; 
   const brief = () => props.run.brief;
   const runAssets = createMemo(() => assetsOfRun(catalogue(), props.run));
   const imagesUsed = () => usedCount(runAssets(), {}, brief());
-  const handoverFacts = createMemo(() => {
-    const assets = runAssets();
-    return { images: assets.map((a) => a.name), pictureBytes: Object.fromEntries(assets.map((a) => [a.name, a.bytes])) };
-  });
-  const handoverPicture = (name: string): string => {
-    if (catalogue()?.assets.some((a) => a.name === name)) return props.store.api.assetUrl(name, "small");
-    return handoverShotUrl(name, props.run) ?? "";
-  };
+  const handover = handoverOf(catalogue, props.store, props.run);
   return (
     <Show when={brief()}>
       {(b) => (
@@ -819,7 +818,7 @@ export function DesignBriefRow(props: { run: DesignRunView; store: DesignStore; 
                 <Show when={runAssets().length > 0}>
                   <DesignBriefImages run={props.run} store={props.store} catalogue={catalogue()} onOpen={() => {}} readOnly />
                 </Show>
-                <DesignHandover run={props.run} facts={handoverFacts()} pictureUrl={handoverPicture} />
+                <DesignHandover run={props.run} facts={handover.facts()} pictureUrl={handover.picture} />
               </div>
             </DesignBriefDialog>
           </Show>

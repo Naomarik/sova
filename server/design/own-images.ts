@@ -125,40 +125,86 @@ export function imagePlacesLine(shared?: string): string {
 
 const inside = (root: string, p: string): boolean => p.startsWith(`${root}/`);
 
-/** A file in the chat's shared folder: a regular file whose real path stays inside the folder's real path, within the limit. */
-async function readSharedImage(p: string, shared: string): Promise<{ bytes: Uint8Array } | { reason: string }> {
-  const { realpath, open } = await import("node:fs/promises");
+/** A safe read's words: why it didn't take a file, each in its caller's own words (a picture's, a written file's). */
+interface SafeReadWords {
+  missing: string;
+  outside: string;
+  unreadable: string;
+  tooBig: string;
+  /** A path that is there but isn't a regular file. */
+  notFile: string;
+  /** A file of the wrong kind: bytes that aren't a picture, a path of another extension. */
+  wrong: string;
+}
+
+/** What a safe read takes: the most bytes it may have, its words, and whether its real path is the kind it takes (a
+    written file's extension, for text: a picture's kind is read off its bytes). */
+interface SafeReadRules {
+  maxBytes: number;
+  words: SafeReadWords;
+  allow?: (real: string) => boolean;
+}
+
+/** A file's bytes by its already-resolved real path: opened without following a link and checked on the open handle, so a
+    swap after the check widens nothing; `want` says whether what it read is the kind wanted. */
+async function readSafe<T>(real: string, rules: SafeReadRules, want: (bytes: Buffer) => T | null): Promise<{ got: T } | { reason: string }> {
   const { constants } = await import("node:fs");
+  const { open } = await import("node:fs/promises");
+  let fh;
+  try {
+    fh = await open(real, constants.O_RDONLY | constants.O_NOFOLLOW);
+  } catch {
+    return { reason: rules.words.unreadable };
+  }
+  try {
+    const st = await fh.stat();
+    if (!st.isFile()) return { reason: rules.words.notFile };
+    if (st.size > rules.maxBytes) return { reason: rules.words.tooBig };
+    const got = want(await fh.readFile());
+    return got === null ? { reason: rules.words.wrong } : { got };
+  } catch {
+    return { reason: rules.words.unreadable };
+  } finally {
+    await fh.close();
+  }
+}
+
+/** A file in the chat's shared folder, read safely: its real path must stay inside the folder's real path, and be the kind
+    `rules` takes, and is then opened and read by readSafe. */
+async function readSharedFile<T>(p: string, shared: string, rules: SafeReadRules, want: (bytes: Buffer) => T | null): Promise<{ got: T } | { reason: string }> {
+  const { realpath } = await import("node:fs/promises");
   let root: string;
   let real: string;
   try {
     root = await realpath(shared);
   } catch {
-    return { reason: IMAGE_REFUSALS.missing };
+    return { reason: rules.words.missing };
   }
   try {
     real = await realpath(p);
   } catch {
-    return { reason: IMAGE_REFUSALS.missing };
+    return { reason: rules.words.missing };
   }
-  if (!inside(root, real)) return { reason: IMAGE_REFUSALS.outside };
-  let fh;
-  try {
-    // Opened without following a link, and checked on the open handle: a swap after the check widens nothing.
-    fh = await open(real, constants.O_RDONLY | constants.O_NOFOLLOW);
-  } catch {
-    return { reason: IMAGE_REFUSALS.unreadable };
-  }
-  try {
-    const st = await fh.stat();
-    if (!st.isFile()) return { reason: IMAGE_REFUSALS.notImage };
-    if (st.size > DESIGN_ASSET_LIMITS.eachBytes) return { reason: IMAGE_REFUSALS.tooBig };
-    const bytes = new Uint8Array(await fh.readFile());
-    return sniffImage(bytes) ? { bytes } : { reason: IMAGE_REFUSALS.notImage };
-  } finally {
-    await fh.close();
-  }
+  if (!inside(root, real)) return { reason: rules.words.outside };
+  if (rules.allow && !rules.allow(real)) return { reason: rules.words.wrong };
+  return readSafe(real, rules, want);
 }
+
+/** A picture's safe read: a regular image file, within the 8 MB limit. */
+const IMAGE_READ: SafeReadRules = {
+  maxBytes: DESIGN_ASSET_LIMITS.eachBytes,
+  words: { missing: IMAGE_REFUSALS.missing, outside: IMAGE_REFUSALS.outside, unreadable: IMAGE_REFUSALS.unreadable, tooBig: IMAGE_REFUSALS.tooBig, notFile: IMAGE_REFUSALS.notImage, wrong: IMAGE_REFUSALS.notImage },
+};
+const pictureBytes = (bytes: Buffer): Uint8Array | null => {
+  const out = new Uint8Array(bytes);
+  return sniffImage(out) ? out : null;
+};
+
+/** A picture in the chat's shared folder: a regular file whose real path stays inside the folder's real path, within the limit. */
+const readSharedImage = async (p: string, shared: string): Promise<{ bytes: Uint8Array } | { reason: string }> => {
+  const got = await readSharedFile(p, shared, IMAGE_READ, pictureBytes);
+  return "got" in got ? { bytes: got.got } : got;
+};
 
 /** Why checkTmpImage refused a path that is in /tmp or the attachments folder, in IMAGE_REFUSALS' words. */
 function tmpRefusal(check: Extract<ReturnType<typeof checkTmpImage>, { ok: false }>, hintShared: boolean, p: string): string {
@@ -268,47 +314,25 @@ export function materialPlacesLine(shared?: string): string {
   return `Files are taken from: a file directly in /tmp; Sova's attachments folder (${attachmentsRoot()}/<chat id>/)${shared ? `; and your shared folder (${shared}/, any folder below it)` : ""}. Markdown or plain text (.md, .markdown, .txt).`;
 }
 
+/** A written file's safe read: material's types by its real path, its size limit, and material's words. */
+const TEXT_READ: SafeReadRules = {
+  maxBytes: DESIGN_MATERIAL.bytes,
+  allow: (real) => MATERIAL_TEXT_TYPES.has(extname(real).toLowerCase()),
+  words: { missing: MATERIAL_REFUSALS.missing, outside: MATERIAL_REFUSALS.outside, unreadable: MATERIAL_REFUSALS.unreadable, tooBig: MATERIAL_REFUSALS.tooBig, notFile: MATERIAL_REFUSALS.missing, wrong: MATERIAL_REFUSALS.notText },
+};
+const textOf = (bytes: Buffer): string => bytes.toString("utf8");
+
 /** A text file within the size limit, by its real path, or why not. */
-async function readTextFile(real: string): Promise<{ text: string } | { reason: string }> {
-  const { constants } = await import("node:fs");
-  const { open } = await import("node:fs/promises");
-  let fh;
-  try {
-    fh = await open(real, constants.O_RDONLY | constants.O_NOFOLLOW);
-  } catch {
-    return { reason: MATERIAL_REFUSALS.unreadable };
-  }
-  try {
-    const st = await fh.stat();
-    if (!st.isFile()) return { reason: MATERIAL_REFUSALS.missing };
-    if (st.size > DESIGN_MATERIAL.bytes) return { reason: MATERIAL_REFUSALS.tooBig };
-    return { text: await fh.readFile("utf8") };
-  } catch {
-    return { reason: MATERIAL_REFUSALS.unreadable };
-  } finally {
-    await fh.close();
-  }
-}
+const readTextFile = async (real: string): Promise<{ text: string } | { reason: string }> => {
+  const got = await readSafe(real, TEXT_READ, textOf);
+  return "got" in got ? { text: got.got } : got;
+};
 
 /** A file in the chat's shared folder: a regular text file whose real path stays inside the folder's real path. */
-async function readSharedText(p: string, shared: string): Promise<{ text: string } | { reason: string }> {
-  const { realpath } = await import("node:fs/promises");
-  let root: string;
-  let real: string;
-  try {
-    root = await realpath(shared);
-  } catch {
-    return { reason: MATERIAL_REFUSALS.missing };
-  }
-  try {
-    real = await realpath(p);
-  } catch {
-    return { reason: MATERIAL_REFUSALS.missing };
-  }
-  if (!inside(root, real)) return { reason: MATERIAL_REFUSALS.outside };
-  if (!MATERIAL_TEXT_TYPES.has(extname(real).toLowerCase())) return { reason: MATERIAL_REFUSALS.notText };
-  return readTextFile(real);
-}
+const readSharedText = async (p: string, shared: string): Promise<{ text: string } | { reason: string }> => {
+  const got = await readSharedFile(p, shared, TEXT_READ, textOf);
+  return "got" in got ? { text: got.got } : got;
+};
 
 const textName = (p: string): string => {
   const base = p.slice(p.lastIndexOf("/") + 1);
@@ -319,7 +343,7 @@ const textName = (p: string): string => {
  * Read written files named by path (al_1): a file directly in /tmp, in Sova's attachments folder, or (`shared`, for the
  * main chat's own hand-off) inside the chat's shared folder by its real path: Markdown or plain text, each within the
  * size limit, taken whole and copied here, so what the run carries never changes with the file on disk. A file it can't
- * take is listed by the path as given, with why; one bad file never costs the others. `names`: each file's name.
+ * take is listed by the path as given, with why; one bad file never costs the others.
  */
 export async function readMaterial(
   paths: readonly string[],
@@ -388,15 +412,14 @@ export function resolveMaterial(
   had: readonly DesignMaterial[] | undefined,
   added: readonly DesignMaterial[],
   limit = DESIGN_MATERIAL.files,
-): { material: DesignMaterial[]; replaced: string[]; over: string[] } {
+): { material: DesignMaterial[]; over: string[] } {
   const material = [...(had ?? [])];
-  const replaced: string[] = [];
   const over: string[] = [];
   for (const m of added) {
     const at = material.findIndex((x) => x.name === m.name);
-    if (at >= 0) material[at] = m, replaced.push(m.name);
+    if (at >= 0) material[at] = m;
     else if (material.length >= limit) over.push(m.name);
     else material.push(m);
   }
-  return { material, replaced, over };
+  return { material, over };
 }

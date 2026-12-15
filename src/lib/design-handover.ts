@@ -57,9 +57,6 @@ const KIND: Record<DesignHandoverItem["kind"], string> = {
   picture: "Picture",
 };
 
-/** What an item is, for its row's second line and its read-only viewer ("Written file"). */
-export const handoverKind = (item: DesignHandoverItem): string => KIND[item.kind];
-
 /** A skill's note is its description unless it says what became of it; the row names the fate, the tooltip the rest. */
 const skillFate = (note: string | undefined): string => (note === "Left out" || note === "not found" ? note : "Design skill");
 

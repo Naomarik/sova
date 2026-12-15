@@ -168,15 +168,30 @@ in the page as an image.
 
 Press **Start**. Nothing is designed before you do, and the button names how many designs it starts.
 A batch is models times directions. Above 12 designs Sova shows the count and an estimate and asks
-before starting, and one start stops at 24. Models you've barred for workers in Settings don't
-appear, and neither do models that can't run, such as retired Ollama Cloud models.
+before starting. There is no maximum: any size starts once you confirm. Models you've barred for
+workers in Settings don't appear, and neither do models that can't run, such as retired Ollama Cloud
+models.
+
+Every design starts at once. Only a provider's **At once** number (**Settings → Models**) makes one
+wait: it is how many requests that provider takes at the same time. A waiting design takes its turn by
+itself, and waiting never fails it, however long it is. A provider with no **At once** number has no
+queue, so all its designs write at once, and a rate limit from the provider may fail some. Set a
+number for it before a large batch, or press **Retry** on the ones that failed.
+
+On a provider with an **At once** number, a design that has waited more than 2 minutes ranks equal to
+your own chats, so a large Lookbook can hold up messages you send there. Raising the number helps.
 
 ## Watching and working with designs
 
 The card shows a grid of designs, each with its label, direction, model, status and cost. A design
-waiting for a free session says so. A designer may write its page in one go or build it in steps,
-adding to it, changing an earlier part or reading it back; either way the tile follows what it has
-written. While a page is being written it fills in as it arrives, with its scripts off, so its buttons
+reads **Starting** until its model's first reply. When it waits for its provider, before that reply or
+between later steps, it reads **Queued** and its tile says which provider and how full it is:
+"Waiting for Ollama Cloud · 10 of 10 in use". What it has written stays on show, and it goes back to
+**Writing** when its turn comes. A finished design you've asked to change reads **Working**, and its
+tile shows the same line while it waits. The card's summary counts Starting and Queued designs apart.
+
+A designer may write its page in one go or build it in steps, adding to it, changing an earlier part
+or reading it back; either way the tile follows what it has written. While a page is being written it fills in as it arrives, with its scripts off, so its buttons
 and animations work once it's finished. When a designer changes an earlier part, the tile redraws in
 place, keeping the old picture until the new one is painted, so it never goes blank. Sova checks the
 page when the designer hands it in, and sends it back to be fixed if something is wrong. Up to four pages show live at

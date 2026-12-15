@@ -4,7 +4,7 @@
 // what was there. Writes are whole-file and atomic; the state of each chat is read once and kept.
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { designLabel, isDesignLabel, type DesignChatView, type DesignCoordinatorView, type DesignRecord, type DesignRun, type DesignRunPhase, DESIGN_ASK_ABOVE, DESIGN_BATCH_DEFAULT, DESIGN_BATCH_MAX, DESIGN_CONCURRENT } from "../../shared/design";
+import { designLabel, isDesignLabel, type DesignChatView, type DesignCoordinatorView, type DesignRecord, type DesignRun, type DesignRunPhase, DESIGN_ASK_ABOVE, DESIGN_BATCH_DEFAULT } from "../../shared/design";
 import { agentRoot } from "../state-root";
 import type { DesignPicture } from "./pictures";
 
@@ -148,7 +148,7 @@ export function viewOf(sessionId: string): DesignChatView {
     runs: s.runs,
     designs: s.designs,
     coordinator: s.coordinator,
-    caps: { batchDefault: DESIGN_BATCH_DEFAULT, askAbove: DESIGN_ASK_ABOVE, batchMax: DESIGN_BATCH_MAX, concurrent: DESIGN_CONCURRENT },
+    caps: { batchDefault: DESIGN_BATCH_DEFAULT, askAbove: DESIGN_ASK_ABOVE },
   };
 }
 

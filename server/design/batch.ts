@@ -1,13 +1,14 @@
 // The batch runner and the one way a message reaches a design session. Each label gets its own hidden
-// session on its model, started by the server through the worker registry; at most DESIGN_CONCURRENT
-// of a chat's sessions write at once, the rest read Queued. Nothing here reports to the main chat:
-// designs finishing send it nothing, one by one or as a batch.
+// session on its model, started by the server through the worker registry, all of them at once: the
+// only thing a design waits for is its provider's At once limit, which each session's own requests claim
+// (provider-limits, loaded by specFor), and that wait never counts as silence. Nothing here reports to
+// the main chat: designs finishing send it nothing, one by one or as a batch.
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import type { WorkerHost, WorkerSpec, WorkerStart, WorkerState } from "../../shared/chat-runtime";
 import type { HEntry } from "../../shared/harness";
-import { DESIGN_ASK_ABOVE, DESIGN_BATCH_MAX, DESIGN_CONCURRENT, DESIGN_FIX_TRIES, designerSkills, designPlan, type DesignActor, type DesignHistoryItem, type DesignNote, type DesignRecord, type DesignRun, type DesignSetup, type DesignStill, type DesignVersion } from "../../shared/design";
+import { DESIGN_ASK_ABOVE, DESIGN_FIX_TRIES, designerSkills, designPlan, type DesignActor, type DesignHistoryItem, type DesignNote, type DesignRecord, type DesignRun, type DesignSetup, type DesignStill, type DesignVersion } from "../../shared/design";
 import { DESIGN_PAGE_END, DESIGN_PAGE_START, designSessionPrompt } from "../../pi-config/extensions/mode/design-guide.ts";
 import { claudeCodeProviderLoad, sessionDirName } from "../../pi-config/extensions/subagents/worker-load.ts";
 import { SESSIONS_DIR } from "../paths";
@@ -23,6 +24,7 @@ import { versionViews } from "./views";
 import { launchEffortField, replyCost, resolveDesignModel } from "./setup";
 import { listModels } from "../models";
 import { readModelPolicy } from "../model-policy";
+import { providerWaiting } from "../provider-limits";
 import { retiredModelRefs } from "../harness/pi/model-sync";
 import { dropHistory, historyVersion, recordHistory } from "./history";
 import { pageInReply } from "./stream-decode";
@@ -66,25 +68,27 @@ export const workerIdOf = (label: string): string => `design-${label}`;
 const labelOf = (workerId: string): string | null => /^design-([A-Z]{1,4})$/.exec(workerId)?.[1] ?? null;
 
 const WORKER_MARK = fileURLToPath(new URL("../../pi-config/extensions/subagents/worker-mark.ts", import.meta.url));
+/** The provider request limits. In the session's own list: a limit set after its process started, and a provider
+    the session itself registers (Claude Code), are gated from its next turn. */
+const PROVIDER_LIMITS = fileURLToPath(new URL("../../pi-config/extensions/provider-limits/index.ts", import.meta.url));
 
-/** Words a person can act on, for a launch the limits refuse (q2). */
+/** A launch that needs the person's confirmation first, in words they can act on. */
 export class DesignLimitError extends Error {
   constructor(
     message: string,
-    readonly needsConfirm: boolean,
     readonly designs: number,
   ) {
     super(message);
   }
 }
 
-/** The limits of one launch, however it is made up (q2): ask above 12, stop at 24. */
-export function assertLaunchAllowed(designs: number, confirmedSpend: boolean): void {
-  if (designs > DESIGN_BATCH_MAX) throw new DesignLimitError(`${designs} designs is more than the ${DESIGN_BATCH_MAX} one launch may start. Choose fewer models, styles or layouts.`, false, designs);
-  if (designs > DESIGN_ASK_ABOVE && !confirmedSpend) throw new DesignLimitError(`${designs} designs is more than ${DESIGN_ASK_ABOVE}, so this launch needs your confirmation first.`, true, designs);
+/** One launch, however it is made up: above 12 designs it needs confirming, and a confirmation counts only for the
+    number of designs it named (`confirmed`). No size is refused. */
+export function assertLaunchAllowed(designs: number, confirmed: number | undefined): void {
+  if (designs > DESIGN_ASK_ABOVE && confirmed !== designs) throw new DesignLimitError(`${designs} designs is more than ${DESIGN_ASK_ABOVE}, so this launch needs your confirmation first.`, designs);
 }
 
-/** How many designs a setup's plan makes: what the limits count. */
+/** How many designs a setup's plan makes: what the question above 12 counts. */
 export const designCount = (setup: DesignSetup): number => designPlan(setup).items.length;
 
 // ---- starting -----------------------------------------------------------------------------------
@@ -95,7 +99,8 @@ export const designCount = (setup: DesignSetup): number => designPlan(setup).ite
 export type DesignReferenceKind = "none" | "screenshot" | "description" | "pictures";
 
 export function specFor(parent: DesignParent, d: Pick<DesignRecord, "label" | "direction" | "layout" | "model" | "route" | "vision" | "effort">, cwd: string, reference: DesignReferenceKind): WorkerSpec {
-  const loaded = claudeCodeProviderLoad(d.model, [WORKER_MARK], undefined);
+  // The mark first: the limits ask it whether this session is a worker's, whose requests are background work.
+  const loaded = claudeCodeProviderLoad(d.model, [WORKER_MARK, PROVIDER_LIMITS], undefined);
   return {
     kind: "design",
     parent: { sessionId: parent.sessionId, path: parent.path, workerId: workerIdOf(d.label) },
@@ -208,7 +213,7 @@ export function launchDesigns(parent: DesignParent, runId: string, input: { brie
   if (designRunLaunched(run)) return run.labels;
   const plan = designPlan(run.setup).items;
   if (!plan.length) throw new Error("Pick at least one model and one style first.");
-  assertLaunchAllowed(plan.length, !!run.confirmedSpend);
+  assertLaunchAllowed(plan.length, run.confirmedDesigns);
   const models = new Map(run.setup.models.map((m) => [m.ref, m]));
   const brief = input.brief?.trim() || run.setup.brief;
   savePictures(parent.sessionId, runId, input.pictures ?? []);
@@ -313,36 +318,32 @@ function setHistoryId(sid: string, label: string, id: string): void {
 
 /** A removed design is never at work: it was stopped before it was set aside, and nothing starts it while it is. */
 const atWork = (d: DesignRecord): boolean => !d.removed && (d.status === "writing" || d.status === "fixing" || d.status === "queued");
-/** Designs whose session is being started: no session id until the start answers, and a pump meanwhile must neither
-    start them again nor count them as free room. In memory: a restart ends every start in flight with it. */
+/** Designs whose session is being started: no session id until the start answers, and a pump meanwhile must not start
+    them again. In memory: after a restart, reattachDesigns takes up the starts it cut short. */
 const starting = new Set<string>();
 const startKey = (sid: string, label: string): string => `${sid}\0${label}`;
 
-const working = (sid: string, d: DesignRecord): boolean =>
-  !d.removed && (d.status === "writing" || d.status === "fixing" || (d.status === "queued" && ((!!d.sessionId && !d.sessionEnded) || starting.has(startKey(sid, d.label)))));
-
-/** Start queued designs while the chat has room. */
-export function pump(parent: DesignParent): void {
+/** Start every queued design that has no session yet. `restarted`: the server came back, so a start may already be
+    recorded for one of them. */
+export function pump(parent: DesignParent, restarted = false): void {
   const sid = parent.sessionId;
-  const view = viewOf(sid);
-  let room = DESIGN_CONCURRENT - view.designs.filter((d) => working(sid, d)).length;
-  for (const d of view.designs) {
-    if (room <= 0) return;
+  for (const d of viewOf(sid).designs) {
     // Only a queued design waiting for its first session: never a stopped or a removed one.
     if (d.status !== "queued" || d.removed || d.sessionId || starting.has(startKey(sid, d.label))) continue;
-    room--;
-    void startSession(parent, d.label);
+    void startSession(parent, d.label, undefined, restarted);
   }
 }
 
-async function startSession(parent: DesignParent, label: string, seed?: DesignFirstMessage): Promise<void> {
+/** Start a design's session. `resume`: under the last attempt's key, so the registry hands back the session a restart
+    cut off mid-start instead of opening a second one. */
+async function startSession(parent: DesignParent, label: string, seed?: DesignFirstMessage, resume = false): Promise<void> {
   const sid = parent.sessionId;
   const d = designOf(sid, label);
   const key = startKey(sid, label);
   if (!d || starting.has(key)) return;
   const st = changeDesigns(sid, (s) => {
     const i = (s.internal ??= {})[label] ?? { attempt: 0, brief: "", by: "first" as const, parentPath: parent.path };
-    i.attempt++;
+    if (!resume || !i.attempt) i.attempt++;
     s.internal[label] = i;
     return { attempt: i.attempt, brief: i.brief, instructions: i.instructions, fromBrief: !!i.fromBrief };
   });
@@ -363,7 +364,14 @@ async function startSession(parent: DesignParent, label: string, seed?: DesignFi
     starting.delete(key);
     // Deleted, stopped or removed while it started: its session goes too, and the card stays as the stop left it.
     if (!designOf(sid, label)) return void workers(parent).stop(ref.chatId, "design deleted").catch(() => {});
-    if (haltedWhileStarting.delete(key)) return void workers(parent).stop(ref.chatId, "design stopped").catch(() => {});
+    if (haltedWhileStarting.delete(key)) {
+      void workers(parent).stop(ref.chatId, "design stopped").catch(() => {});
+      // Started again meanwhile: no pump could start it while this start was under way.
+      pump(parent);
+      return;
+    }
+    // The attempt a restart cut off had already ended: a fresh one.
+    if (resume && ref.state === "ended") return void startSession(parent, label, seed);
     changeDesign(sid, label, (x) => {
       x.sessionId = ref.chatId;
       x.sessionFile = ref.sessionFile;
@@ -373,7 +381,7 @@ async function startSession(parent: DesignParent, label: string, seed?: DesignFi
     follow(parent, label, ref.chatId);
   } catch (err) {
     starting.delete(key);
-    if (haltedWhileStarting.delete(key)) return;
+    if (haltedWhileStarting.delete(key)) return pump(parent);
     if (designOf(sid, label)) fail(parent, label, err instanceof Error ? err.message : String(err));
   }
 }
@@ -400,7 +408,7 @@ function fail(parent: DesignParent, label: string, why: string): void {
   finishRun(parent, label);
 }
 
-/** The next design goes in when one is done, and a run whose designs are all done says so. */
+/** A run whose designs are all done says so; any design still without a session is started. */
 function finishRun(parent: DesignParent, label: string): void {
   pump(parent);
   const d = designOf(parent.sessionId, label);
@@ -415,25 +423,55 @@ function finishRun(parent: DesignParent, label: string): void {
 const following = new Map<string, () => void>();
 
 /** How long a session at work may say nothing before its card stops claiming it is writing. Long enough for a
-    slow provider's whole-page wait, thinking included. */
+    slow provider's whole-page wait, thinking included. Time it waits in its provider's queue doesn't count. */
 let quietMs = 10 * 60_000;
 export const setDesignQuietMsForTest = (ms: number): void => void (quietMs = ms);
-const watchdogs = new Map<string, NodeJS.Timeout>();
+/** How often a silent session is looked up in its provider's queue, at most. */
+const QUIET_CHECK_MS = 5_000;
+/** The quiet watch's clock: a test moves it by hand. */
+export interface DesignQuietClock {
+  now(): number;
+  /** Run `fn` in `ms`; returns the cancel. */
+  after(ms: number, fn: () => void): () => void;
+}
+const realQuietClock: DesignQuietClock = {
+  now: () => Date.now(),
+  after: (ms, fn) => {
+    const t = setTimeout(fn, ms);
+    t.unref?.();
+    return () => clearTimeout(t);
+  },
+};
+let quietClock = realQuietClock;
+export const setDesignQuietClockForTest = (clock: DesignQuietClock | null): void => void (quietClock = clock ?? realQuietClock);
+const watchdogs = new Map<string, () => void>();
 
 function stopWatching(sessionId: string, label: string): void {
   const key = `${sessionId}\0${label}`;
-  const t = watchdogs.get(key);
-  if (t) clearTimeout(t);
+  watchdogs.get(key)?.();
   watchdogs.delete(key);
 }
 
-/** The session did something: its watch restarts. */
+/**
+ * The session did something: its watch starts afresh. While it stays silent its provider's queue is looked at every few
+ * seconds, and a session waiting there starts the watch afresh too. So the quiet time always runs whole from the end of
+ * a wait, whatever the design was doing when it began to wait, and a queue misread once costs nothing. Counted in the
+ * watch's own steps, not by the wall clock: a machine asleep is no silence.
+ */
 function heard(parent: DesignParent, label: string): void {
   stopWatching(parent.sessionId, label);
-  const t = setTimeout(() => {
-    watchdogs.delete(`${parent.sessionId}\0${label}`);
+  const key = `${parent.sessionId}\0${label}`;
+  const step = Math.min(QUIET_CHECK_MS, quietMs / 10);
+  let left = quietMs;
+  const look = (): void => {
+    watchdogs.delete(key);
     const d = designOf(parent.sessionId, label);
     if (!d || !atWork(d) || !d.sessionId) return;
+    left -= step;
+    // The look that would end it reads the queue itself, never a moment-old copy. The wait may go on until just before
+    // the next look, so that step is added.
+    if (providerWaiting(undefined, quietClock.now(), left <= 0).sessions[d.sessionId]) left = quietMs + step;
+    if (left > 0) return void watchdogs.set(key, quietClock.after(step, look));
     void workers(parent).abort(d.sessionId).catch(() => {});
     if (d.versions.length) {
       clearLivePage(parent.sessionId, label);
@@ -445,9 +483,8 @@ function heard(parent: DesignParent, label: string): void {
       noteUnchanged(parent.sessionId, label, "Its session went quiet and stopped responding.");
       finishRun(parent, label);
     } else fail(parent, label, "Its session went quiet and stopped responding.");
-  }, quietMs);
-  t.unref?.();
-  watchdogs.set(`${parent.sessionId}\0${label}`, t);
+  };
+  watchdogs.set(key, quietClock.after(step, look));
 }
 
 /** Watch a design's session: its status, its queue, and how its turns end. */
@@ -1240,7 +1277,7 @@ function halt(parent: DesignParent, label: string, by: DesignActor, toolCallId?:
 }
 
 /** Set a design aside: one still at work is stopped first. It keeps its label, versions and session, never starts by
-    itself, and still counts against the limits, so Restore always works. */
+    itself, and Restore always works. */
 export function removeDesign(parent: DesignParent, label: string, by: DesignActor, toolCallId?: string): DesignRecord {
   const sid = parent.sessionId;
   const d = designOf(sid, label);
@@ -1290,7 +1327,8 @@ export function designsFor(sessionId: string): { label: string; direction: strin
   });
 }
 
-/** After a restart: the sessions still writing are followed again, and queued designs go in. */
+/** After a restart: the sessions still writing are followed again, and the designs it caught before their session
+    started are started, each in the session its start had already opened when there is one. */
 export function reattachDesigns(): void {
   for (const sid of designSessions()) {
     const view = viewOf(sid);
@@ -1298,7 +1336,7 @@ export function reattachDesigns(): void {
     if (!path) continue;
     const parent = { sessionId: sid, path };
     for (const d of view.designs) if (d.sessionId && atWork(d)) follow(parent, d.label, d.sessionId);
-    pump(parent);
+    pump(parent, true);
   }
 }
 

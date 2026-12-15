@@ -38,6 +38,7 @@ import { kb, pageSize, pickVersions, versionHeading, type PickedVersion } from "
 import { pagePathFor } from "./page-paths";
 import { designModelOptions, estimateUsd, type DesignModelOption } from "./setup";
 import { coordinatorSkillsBlock, skillReadTokens } from "./skills";
+import { designStatusWords } from "./status-words";
 import { changeDesigns, designRoot, designSessions, pageFile, readPage, runOf, setCoordinator, setRunPhase, viewOf } from "./store";
 
 export const COORDINATOR_LIMITS = Object.freeze({ cardChars: 20_000, briefChars: 20_000, revisions: 50, shots: 200, notes: 200, textChars: 20_000 });
@@ -1218,12 +1219,23 @@ function raiseAsk(st: CoordinatorState, ask: NewAsk, grant?: CoordinatorState["g
   return say(`Asked the user on your card: ${st.ask.text} End your turn; their answer comes as your next message.`, { asked: true });
 }
 
-const metadata = (d: DesignRecord) => ({
-  label: d.label, direction: d.direction, ...(d.layout ? { layout: d.layout } : {}), model: d.model, parents: d.parents, status: d.status, ...(d.removed ? { removed: true } : {}), ...(d.error ? { error: d.error } : {}),
-  versions: d.versions.map((v) => ({ n: v.n, at: v.at, ...(v.note ? { note: v.note } : {}) })), ...(d.versions.length ? { latest: d.versions.at(-1)!.n } : {}),
-  ...(d.live ? { writing: `version ${d.live.version} is being written now` } : d.status === "writing" || d.status === "fixing" ? { writing: "a newer version is being written now" } : {}),
-  ...(d.usage ? { cost: d.usage.cost } : {}), ...(d.delivery ? { delivery: d.delivery.state } : {}),
-});
+/** Whether a page is being written now; one whose request waits for its provider isn't, so it says what stands. */
+const writingWords = (d: DesignRecord, waits: boolean): { writing?: string } =>
+  d.live
+    ? { writing: waits ? `version ${d.live.version} is partly written and goes on when the wait ends` : `version ${d.live.version} is being written now` }
+    : !waits && (d.status === "writing" || d.status === "fixing")
+      ? { writing: "a newer version is being written now" }
+      : {};
+
+const metadata = (d: DesignRecord) => {
+  const said = designStatusWords(d);
+  return {
+    label: d.label, direction: d.direction, ...(d.layout ? { layout: d.layout } : {}), model: d.model, parents: d.parents, ...said, ...(d.removed ? { removed: true } : {}), ...(d.error ? { error: d.error } : {}),
+    versions: d.versions.map((v) => ({ n: v.n, at: v.at, ...(v.note ? { note: v.note } : {}) })), ...(d.versions.length ? { latest: d.versions.at(-1)!.n } : {}),
+    ...writingWords(d, !!said.waiting),
+    ...(d.usage ? { cost: d.usage.cost } : {}), ...(d.delivery ? { delivery: d.delivery.state } : {}),
+  };
+};
 
 /** A coordinator's tools, closed over the chat its record names; none takes a chat id from the model. */
 export function coordinatorTools(sessionId: string): ToolSpec[] {
@@ -1594,7 +1606,7 @@ export function coordinatorTools(sessionId: string): ToolSpec[] {
 
   const create: ToolSpec = {
     name: "design_new", label: "Add a design",
-    description: "Start a new design after Start: from others (parents are labels; Sova gives their pages to the new session, and you say in instructions what to take from each), or with parents [] from the brief the designs launched with, plus your instructions. model: any provider/id the user may use, ticked on the Setup card or not (design_models lists them). effort: only the thinking level the user named; leave it out otherwise. Its style reads Mixed unless you name one in style; layout is optional. Its pictures: from the brief, those the designs started with; from parents, the screen being rebuilt and the images their pages use; images adds this chat's images by name (a7). All your design_new calls in one turn count as one launch against the spending limits.",
+    description: "Start a new design after Start: from others (parents are labels; Sova gives their pages to the new session, and you say in instructions what to take from each), or with parents [] from the brief the designs launched with, plus your instructions. model: any provider/id the user may use, ticked on the Setup card or not (design_models lists them). effort: only the thinking level the user named; leave it out otherwise. Its style reads Mixed unless you name one in style; layout is optional. Its pictures: from the brief, those the designs started with; from parents, the screen being rebuilt and the images their pages use; images adds this chat's images by name (a7). All your design_new calls in one turn count as one launch: above 12 Sova asks the user first.",
     parameters: { type: "object", properties: { parents: { type: "array", items: { type: "string" }, description: "The labels it takes from; [] for a design from the brief." }, instructions: { type: "string" }, model: { type: "string", description: "provider/modelId, as design_models lists them." }, effort: { type: "string", description: "The thinking level the user named (low, medium, high ...); leave out unless they named one." }, style: { type: "string", description: "One of the 20 style names, exactly; leave out for Mixed." }, images: { type: "array", items: { type: "string" }, description: "Names of this chat's images it gets as well, such as a7." }, layout: { type: "string", description: "One of the 12 layout names, exactly; leave out to let it arrange its own page." } }, required: ["parents", "instructions", "model"], additionalProperties: false },
     async execute(toolCallId, params: { parents?: unknown; instructions?: string; model?: string; effort?: unknown; style?: unknown; layout?: unknown; images?: unknown }) {
       const st = state();
@@ -1615,8 +1627,8 @@ export function coordinatorTools(sessionId: string): ToolSpec[] {
       try {
         assertLaunchAllowed(st.newThisTurn + 1, st.spendOk);
       } catch (err) {
-        if (err instanceof DesignLimitError && err.needsConfirm) return raiseAsk(st, { kind: "spend", count: err.designs, text: `Make more than ${DESIGN_ASK_ABOVE} designs this turn?` });
-        return refuse(err instanceof Error ? err.message : "This turn has reached the limit of one launch.");
+        if (err instanceof DesignLimitError) return raiseAsk(st, { kind: "spend", count: err.designs, text: `Make more than ${DESIGN_ASK_ABOVE} designs this turn?` });
+        throw err;
       }
       // Counted before the wait, so calls made side by side can't all pass the same check.
       st.newThisTurn++;

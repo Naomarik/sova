@@ -14,7 +14,7 @@ import { mountDesignLiveRoutes } from "./live-route";
 import { mountDesignAssetRoutes } from "./asset-routes";
 import { showAssets } from "./assets";
 import { mountDescribeRoutes } from "./describe-routes";
-import { assertLaunchAllowed, deleteDesign, deliverDesign, DesignLimitError, DesignRefused, designCount, removeDesign, restoreDesign, retryDesign, stopDesign, type DesignParent } from "./batch";
+import { deleteDesign, deliverDesign, DesignLimitError, DesignRefused, designCount, removeDesign, restoreDesign, retryDesign, stopDesign, type DesignParent } from "./batch";
 import { readHistory } from "./history";
 import { designView, livePage } from "./live";
 import { estimateUsd, launchEffortField } from "./setup";
@@ -100,15 +100,8 @@ export function mountDesignRoutes(app: Hono): void {
     const runId = c.req.param("run");
     if (!run) return c.json({ error: "No such design run." }, 404);
     if (run.phase !== "setup") return c.json({ error: "This run has already started." }, 409);
-    const n = designCount(run.setup);
-    if (!n) return c.json({ error: "Pick at least one model and one style first." }, 400);
-    // The hard stop only: the spending question waits for Start on the brief, when the plan is known.
-    try {
-      assertLaunchAllowed(n, true);
-    } catch (err) {
-      if (err instanceof DesignLimitError) return c.json({ error: err.message }, 400);
-      throw err;
-    }
+    // The spending question waits for Start on the brief, when the plan is known.
+    if (!designCount(run.setup)) return c.json({ error: "Pick at least one model and one style first." }, 400);
     const started = runOf(p.sessionId, runId)!;
     try {
       await startCoordinator(p, started, cwdOf(p));
@@ -133,7 +126,7 @@ export function mountDesignRoutes(app: Hono): void {
     } catch (err) {
       if (err instanceof DesignLimitError) {
         const run = runOf(p.sessionId, runId);
-        return c.json({ error: err.message, ...(err.needsConfirm && run ? { needsConfirm: true, designs: err.designs, askAbove: DESIGN_ASK_ABOVE, ...priced(run.setup, designerSkills(run)) } : {}) }, err.needsConfirm ? 409 : 400);
+        return c.json({ error: err.message, ...(run ? { needsConfirm: true, designs: err.designs, askAbove: DESIGN_ASK_ABOVE, ...priced(run.setup, designerSkills(run)) } : {}) }, 409);
       }
       if (err instanceof BriefRefused) return c.json({ error: err.message, ...err.detail }, 409);
       return c.json({ error: message(err) }, 500);

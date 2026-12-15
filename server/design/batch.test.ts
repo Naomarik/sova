@@ -7,15 +7,17 @@ import { join } from "node:path";
 import { after, beforeEach, test } from "node:test";
 
 process.env.PI_CODING_AGENT_DIR = mkdtempSync(join(tmpdir(), "design-batch-"));
-const { DESIGN_CONCURRENT, DESIGN_FIX_TRIES } = await import("../../shared/design");
+const { DESIGN_FIX_TRIES } = await import("../../shared/design");
 const { setCoordinatorPorts } = await import("./coordinator");
-const { assertLaunchAllowed, deleteDesign, deliverDesign, DesignLimitError, installDesignHost, launchDesigns, newDesign, pageProblem, pump, reattachDesigns, removeDesign, restoreDesign, retryDesign, onDesignHandIn, onLiveFrame, setDesignModelSourceForTest, setDesignQuietMsForTest, specFor, stopDesign } = await import("./batch");
+const { assertLaunchAllowed, deleteDesign, deliverDesign, DesignLimitError, installDesignHost, launchDesigns, newDesign, pageProblem, pump, reattachDesigns, removeDesign, restoreDesign, retryDesign, onDesignHandIn, onLiveFrame, setDesignModelSourceForTest, setDesignQuietClockForTest, setDesignQuietMsForTest, specFor, stopDesign } = await import("./batch");
 const history = await import("./history");
 const store = await import("./store");
 const { sessionDesignTools } = await import("./tools");
 const { WorkerRegistry } = await import("../chat-workers");
 const { clearLivePage, livePage } = await import("./live");
 const { servedOnTakeBack } = await import("../chat-host");
+const { acquireSlot, queueSnapshot } = await import("../../pi-config/extensions/provider-limits/gate.ts");
+const { designStatusWords } = await import("./status-words");
 
 const PAGE = "<!doctype html><html><body>hi</body></html>";
 const NOTE = { layout: "l", sections: "s", type: "t", color: "c" };
@@ -162,20 +164,37 @@ const LISTED = [listed("zai/a"), listed("zai/b"), listed("openai/astra", ["low",
 let policy: { disabledProviders: string[]; disabledModels: string[]; subagentDisabledProviders: string[]; subagentDisabledModels: string[] };
 after(() => rmSync(process.env.PI_CODING_AGENT_DIR!, { recursive: true, force: true }));
 
-test("a launch gives each model and direction its own label and session, and only the cap writes at once", async () => {
+test("a launch gives each model and direction its own label and session, and every one starts at once", async () => {
   const run = newRun(["zai/a", "zai/b"], ["Minimalist", "Heritage", "Immersive", "Playful"]);
   const labels = launchDesigns(parent, run, { brief: "the brief" });
   assert.deepEqual(labels, ["A", "B", "C", "D", "E", "F", "G", "H"]);
   await ticks();
-  assert.equal(fakes.length, DESIGN_CONCURRENT);
-  assert.equal(store.viewOf(parent.sessionId).designs.filter((d) => !d.sessionId).length, 2);
+  assert.equal(fakes.length, 8);
+  assert.equal(new Set(store.viewOf(parent.sessionId).designs.map((d) => d.sessionId)).size, 8, "a session each");
   // A design session has no shell or file tools, and runs as its own kind.
   assert.deepEqual(fakes[0]!.rec.spec.builtins, []);
   assert.equal(fakes[0]!.rec.spec.kind, "design");
   assert.ok(fakes[0]!.sends[0]!.text.includes("the brief"));
   await finish(fakes[0]!, "A");
   await ticks();
-  assert.equal(fakes.length, DESIGN_CONCURRENT + 1, "one done lets one more start");
+  assert.equal(fakes.length, 8, "one done starts nothing more");
+});
+
+test("a launch past Z starts every design once, each in its own labelled session, and a message reaches one by its label", async () => {
+  const run = newRun(Array.from({ length: 15 }, (_, i) => `zai/m${i}`), ["Minimalist", "Heritage"]);
+  store.changeDesigns(parent.sessionId, (s) => void (s.runs.find((r) => r.id === run)!.confirmedSpend = true));
+  const labels = launchDesigns(parent, run, {});
+  assert.deepEqual([labels.length, ...labels.slice(24)], [30, "Y", "Z", "AA", "AB", "AC", "AD"]);
+  for (let i = 0; i < 3; i++) pump(parent);
+  await ticks();
+  assert.equal(startCalls, 30);
+  const ab = fakes.find((f) => f.rec.chatId === stat("AB").sessionId)!;
+  await finish(ab, "AB");
+  await waitFor(() => stat("AB").status === "ready");
+  assert.equal(store.readPage(parent.sessionId, "AB"), PAGE);
+  await deliverDesign(parent, "AB", { text: "darker", key: "k", by: "user" });
+  assert.equal(ab.sends.at(-1)!.text, "darker");
+  assert.equal(startCalls, 30);
 });
 
 test("each design starts at its Setup row's effort: low when none is picked, the model's own when it offers none", async () => {
@@ -501,7 +520,7 @@ test("a design made from others waits for the launch, and can't stand in for it"
   assert.deepEqual(launchDesigns(parent, run, {}), labels, "a second launch starts nothing");
 });
 
-test("a pump while sessions are starting starts none of them again, and they count against the cap", async () => {
+test("a pump while sessions are starting starts none of them again", async () => {
   const release = holdStarts();
   launchDesigns(parent, newRun(["zai/a", "zai/b"], ["Minimalist"]), {});
   await ticks();
@@ -518,21 +537,59 @@ test("a pump while sessions are starting starts none of them again, and they cou
   assert.equal(new Set(store.viewOf(parent.sessionId).designs.map((d) => d.sessionId)).size, 2);
 });
 
-test("a start that fails while others are pending starts none of those again, and its place goes to the next queued", async () => {
+test("a start that fails while others are pending starts none of those again", async () => {
   const release = holdStarts();
   failingStarts = new Set([1]);
   launchDesigns(parent, newRun(["zai/a", "zai/b", "zai/c", "zai/d", "zai/e", "zai/f", "zai/g"], ["Minimalist"]), {});
   await ticks();
-  assert.equal(startCalls, DESIGN_CONCURRENT, "the cap holds while none has a session yet");
+  assert.equal(startCalls, 7);
   pump(parent);
   await ticks();
-  assert.equal(startCalls, DESIGN_CONCURRENT);
+  assert.equal(startCalls, 7);
   release();
   await ticks();
-  // A's failure pumped while B to F were still starting: only G, the one queued, starts.
+  // A's failure pumps while B to G may still be starting.
   assert.equal(stat("A").status, "failed");
-  assert.equal(startCalls, DESIGN_CONCURRENT + 1);
-  assert.equal(store.viewOf(parent.sessionId).designs.filter((d) => d.sessionId).length, DESIGN_CONCURRENT);
+  assert.equal(startCalls, 7);
+  assert.equal(store.viewOf(parent.sessionId).designs.filter((d) => d.sessionId).length, 6);
+});
+
+test("a design stopped while its session starts and started again at once gets a session of its own, once", async () => {
+  const release = holdStarts();
+  launchDesigns(parent, newRun(["zai/a"], ["Minimalist"]), {});
+  await ticks();
+  stopDesign(parent, "A", "user");
+  retryDesign(parent, "A");
+  await ticks();
+  assert.equal(startCalls, 1, "the first start is still under way");
+  release();
+  await waitFor(() => !!stat("A").sessionId);
+  await ticks();
+  assert.equal(startCalls, 2);
+  assert.equal(stat("A").sessionId, fakes[1]!.rec.chatId, "the stopped start's session is not the one it runs in");
+});
+
+test("after a restart, a design caught before its session was noted goes on in the session that start opened", async () => {
+  launchDesigns(parent, newRun(["zai/a", "zai/b"], ["Minimalist"]), {});
+  await ticks();
+  const opened = stat("A").sessionId!;
+  // The server died before the start's answer was written down.
+  store.changeDesign(parent.sessionId, "A", (d) => {
+    delete d.sessionId;
+    delete d.sessionFile;
+  });
+  makeRegistry();
+  reattachDesigns();
+  pump(parent);
+  await ticks();
+  assert.equal(stat("A").sessionId, opened);
+  assert.equal(registry.chatsOf(parent.sessionId).length, 2, "no second session for either");
+  // One whose session has ended for good since gets a fresh one.
+  store.changeDesign(parent.sessionId, "A", (d) => void delete d.sessionId);
+  await registry.stop(opened, "test");
+  reattachDesigns();
+  await waitFor(() => !!stat("A").sessionId);
+  assert.notEqual(stat("A").sessionId, opened);
 });
 
 test("labels never repeat in a chat, even after one is deleted", async () => {
@@ -544,8 +601,8 @@ test("labels never repeat in a chat, even after one is deleted", async () => {
   assert.deepEqual(launchDesigns(parent, b, {}), ["B"]);
 });
 
-test("q2: ask above 12, stop at 24, whatever the caller checked", () => {
-  for (const [count, confirmed, ok] of [[12, false, true], [13, false, false], [13, true, true], [24, true, true], [25, true, false]] as const) {
+test("a launch asks above 12, whatever the caller checked, and confirmed starts at any size", () => {
+  for (const [count, confirmed, ok] of [[12, false, true], [13, false, false], [13, true, true], [25, false, false], [25, true, true], [500, true, true]] as const) {
     if (ok) assertLaunchAllowed(count, confirmed);
     else assert.throws(() => assertLaunchAllowed(count, confirmed), DesignLimitError);
   }
@@ -574,11 +631,11 @@ test("a launch with layouts makes the plan's designs, each session told its own 
   }
 });
 
-test("Every Mix counts against the same limits: 2 × 3 × 3 asks, 3 × 3 × 3 is refused", () => {
-  const asks = newRun(["zai/a", "zai/b"], ["Minimalist", "Balanced", "Elegant"], ["Compact", "Bento", "Dashboard"], "every");
-  assert.throws(() => launchDesigns(parent, asks, {}), (e: unknown) => e instanceof DesignLimitError && e.needsConfirm && e.designs === 18);
-  const refused = newRun(["zai/a", "zai/b", "zai/c"], ["Minimalist", "Balanced", "Elegant"], ["Compact", "Bento", "Dashboard"], "every");
-  assert.throws(() => launchDesigns(parent, refused, {}), (e: unknown) => e instanceof DesignLimitError && !e.needsConfirm && e.designs === 27 && /Choose fewer models, styles or layouts\./.test(e.message));
+test("Every Mix counts every design: 3 × 3 × 3 asks, and starts once confirmed", () => {
+  const asks = newRun(["zai/a", "zai/b", "zai/c"], ["Minimalist", "Balanced", "Elegant"], ["Compact", "Bento", "Dashboard"], "every");
+  assert.throws(() => launchDesigns(parent, asks, {}), (e: unknown) => e instanceof DesignLimitError && e.designs === 27);
+  store.changeDesigns(parent.sessionId, (s) => void (s.runs.find((r) => r.id === asks)!.confirmedSpend = true));
+  assert.equal(launchDesigns(parent, asks, {}).length, 27);
   // The same ticks paired up are 9: no question.
   const paired = newRun(["zai/a", "zai/b", "zai/c"], ["Minimalist", "Balanced", "Elegant"], ["Compact", "Bento", "Dashboard"]);
   assert.equal(launchDesigns(parent, paired, {}).length, 9);
@@ -1224,6 +1281,100 @@ test("a session that goes quiet stops claiming to write, and hears any sign of l
   }
 });
 
+/** The quiet watch's clock, moved by hand. */
+function handClock() {
+  let at = Date.now();
+  const due = new Set<{ at: number; fn: () => void }>();
+  setDesignQuietClockForTest({
+    now: () => at,
+    after: (ms, fn) => {
+      const t = { at: at + ms, fn };
+      due.add(t);
+      return () => void due.delete(t);
+    },
+  });
+  return {
+    advance(ms: number): void {
+      const end = at + ms;
+      for (;;) {
+        const next = [...due].sort((a, b) => a.at - b.at)[0];
+        if (!next || next.at > end) break;
+        due.delete(next);
+        at = next.at;
+        next.fn();
+      }
+      at = end;
+    },
+  };
+}
+const MIN = 60_000;
+
+/** `sessionId`'s request in zai's queue, its one slot taken; `end()` gives it the slot and lets its request go. */
+async function waitingFor(sessionId: string): Promise<{ end(): Promise<void> }> {
+  const agentDir = process.env.PI_CODING_AGENT_DIR!;
+  writeFileSync(join(agentDir, "provider-limits.json"), JSON.stringify({ version: 1, limits: { zai: 1 } }));
+  const taken = (await acquireSlot("zai", { agentDir, kind: "background" }))!;
+  const got = acquireSlot("zai", { agentDir, kind: "background", sessionId, pollMs: 5 });
+  const waits = () => queueSnapshot(agentDir).some((q) => q.waiting.some((w) => w.sessionId === sessionId));
+  await waitFor(waits);
+  return {
+    async end() {
+      taken.release();
+      (await got)!.release();
+      assert.equal(waits(), false);
+    },
+  };
+}
+
+for (const when of ["before its first reply", "while its page is half written"] as const)
+  test(`waiting for its provider never counts as silence, ${when}: a full quiet time runs from the wait's end, and only then does it fail`, async () => {
+    const clock = handClock();
+    let wait: Awaited<ReturnType<typeof waitingFor>> | undefined;
+    try {
+      launchDesigns(parent, newRun(["zai/a"], ["Minimalist"]), {});
+      await ticks();
+      const chatId = fakes[0]!.rec.chatId;
+      if (when !== "before its first reply") onLiveFrame(chatId, { gen: 1, at: 0, text: "<!doctype html><html><body>" });
+      const before = stat("A").status;
+      assert.equal(before, when === "before its first reply" ? "queued" : "writing");
+      wait = await waitingFor(chatId);
+      // The queue's reading is shared for a moment: what an agent is told follows it.
+      await waitFor(() => !!designStatusWords(stat("A")).waiting);
+      assert.deepEqual(designStatusWords(stat("A")), { status: "queued", waiting: "Waiting for zai · 1 of 1 in use" });
+      // Far past the quiet time, then most of one more.
+      clock.advance(60 * MIN);
+      assert.equal(stat("A").status, before);
+      // It ends between two looks at the queue.
+      clock.advance(9 * MIN + 1_000);
+      await wait.end();
+      // The silence after it is just shorter than the quiet time, though with the wait it is longer.
+      clock.advance(10 * MIN - 500);
+      assert.equal(stat("A").status, before);
+      clock.advance(10_000);
+      assert.equal(stat("A").status, "failed");
+      assert.match(stat("A").error ?? "", /quiet/);
+    } finally {
+      await wait?.end();
+      setDesignQuietClockForTest(null);
+    }
+  });
+
+test("a design that never waits fails one quiet time after its last sign of life", async () => {
+  const clock = handClock();
+  try {
+    launchDesigns(parent, newRun(["zai/a"], ["Minimalist"]), {});
+    await ticks();
+    clock.advance(9 * MIN);
+    onLiveFrame(fakes[0]!.rec.chatId, { gen: 1, at: 0, text: "<!doctype html>" });
+    clock.advance(9.9 * MIN);
+    assert.equal(stat("A").status, "writing");
+    clock.advance(0.2 * MIN);
+    assert.equal(stat("A").status, "failed");
+  } finally {
+    setDesignQuietClockForTest(null);
+  }
+});
+
 test("a page that is empty or cut off is no page", () => {
   assert.equal(pageProblem(PAGE), null);
   for (const bad of ["", "   ", "<div>half", "<!doctype html><html><body>cut"]) assert.ok(pageProblem(bad), bad);
@@ -1319,8 +1470,12 @@ test("a design removed while waiting is never started, by a pump or a restore; i
   const run = newRun(["zai/a"], DIRECTIONS.slice(0, 7));
   launchDesigns(parent, run, {});
   await ticks();
-  assert.equal(fakes.length, DESIGN_CONCURRENT);
-  assert.equal(stat("G").sessionId, undefined);
+  assert.equal(fakes.length, 7);
+  // As a restart finds one whose session never started, before anything starts it.
+  store.changeDesign(parent.sessionId, "G", (d) => {
+    delete d.sessionId;
+    delete d.sessionFile;
+  });
   removeDesign(parent, "G", "user");
   assert.equal(stat("G").status, "stopped");
   assert.equal(stat("G").stopped?.waiting, true, "it never started: once restored it reads as waiting");
@@ -1328,14 +1483,16 @@ test("a design removed while waiting is never started, by a pump or a restore; i
   await finish(fakes[0]!, "A");
   pump(parent);
   await ticks();
-  assert.equal(fakes.length, DESIGN_CONCURRENT, "the seat A freed went to no removed design");
+  reattachDesigns();
+  await ticks();
+  assert.equal(startCalls, 7);
   restoreDesign(parent, "G", "user");
   pump(parent);
   await ticks();
-  assert.equal(fakes.length, DESIGN_CONCURRENT);
+  assert.equal(startCalls, 7);
   retryDesign(parent, "G");
   await ticks();
-  assert.equal(fakes.length, DESIGN_CONCURRENT + 1);
+  assert.equal(startCalls, 8);
 });
 
 test("remove then restore puts a design back exactly as it was, whatever it was, and it stays among the designs meanwhile", async () => {

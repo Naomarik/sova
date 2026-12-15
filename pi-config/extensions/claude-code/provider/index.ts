@@ -227,7 +227,7 @@ export function registerProviderIfEnabled(pi: ExtensionAPI, bridge: ClaudeSessio
 			if (pi.getFlag(CLAUDE_PROVIDER_FLAG) !== true) throw new Error("Claude Code models are off: this pi runs without --claude-code-provider.");
 			let branch: readonly unknown[] = [];
 			try { branch = ctx.sessionManager.getBranch(); } catch { /* no branch yet */ }
-			await pickChatLogin(args, { id: ctx.sessionManager.getSessionId(), branch }, { bridge, logins: hostLogins() });
+			await pickChatLogin(args, { id: ctx.sessionManager.getSessionId(), branch }, { bridge, logins: hostLogins(), context: () => loginContextFromEnv() });
 		},
 	});
 	// The provider stays registered, but this session's CLI child must not.

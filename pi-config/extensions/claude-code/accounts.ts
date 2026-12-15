@@ -37,6 +37,7 @@ import { writeJsonStore } from "../state-file/state-file.ts";
 import { keychainItemMtime, type KeychainOptions } from "./keychain.ts";
 import { FIXED_CLAUDE_ENV } from "./fixed-settings.ts";
 import { claudeExecutable } from "./claude-executable.ts";
+import { bindingOf, claudeReserved, groupLabel, parseReservations, readReservations, reservationText, UNREADABLE_TEXT, type LoginReservations } from "./login-reservations.ts";
 
 export const ACCOUNTS_FILE_NAME = "claude-accounts.json";
 export const ACCOUNTS_STATE_FILE_NAME = "claude-accounts-state.json";
@@ -182,8 +183,33 @@ export interface ClaudeLoginPreference {
 export interface ClaudeLoginContext {
 	prefer?: ClaudeLoginPreference;
 	saved?: string[];
+	/**
+	 * Who started the chat at the top of this one's chain, while login reservations were on at its start
+	 * (login-reservations.ts): the caller its group is found by, at every selection.
+	 */
+	starter?: string;
+	/** The server's last good reservations record when this process started: used while the file can't be read. */
+	reservations?: LoginReservations;
 }
 export const LOGIN_CONTEXT_ENV = "SOVA_CLAUDE_LOGIN_CONTEXT";
+
+/** What a chat with no login reserved for it selects: no login at all, never `default` (ClaudeLogins.select throws). */
+export const NO_LOGIN_ID = "none";
+/** A chat the reservations leave no login (or whose record can't be read): its message is the refusal. */
+export class LoginReservationRefused extends Error {
+	constructor(message: string) { super(message); this.name = "LoginReservationRefused"; }
+}
+export const reservedText = (label: string): string => `That Claude login is reserved for ${label}.`;
+export const onlyReservedText = (label: string): string => `This session runs only on logins reserved for ${label}.`;
+
+/**
+ * The reservations as they apply to one selection: `off` (exactly as with no record), `closed` (the record
+ * can't be read and no good copy is known), or `on` with the chat's binding (login-reservations.ts bindingOf).
+ */
+export type ReservationRules =
+	| { kind: "off" }
+	| { kind: "closed" }
+	| { kind: "on"; record: LoginReservations; binding: { group?: string; label?: string } | undefined };
 
 // ---------------------------------------------------------------------------
 // Paths
@@ -1042,7 +1068,10 @@ export function parseLoginContext(input: unknown): ClaudeLoginContext | undefine
 		const saved = o.saved.filter((id): id is string => isLoginId(id) && id !== out.prefer?.login);
 		if (saved.length) out.saved = [...new Set(saved)];
 	}
-	return out.prefer || out.saved ? out : undefined;
+	if (typeof o.starter === "string" && /^(operator|peer:[^\s]{1,120}|ext:[A-Za-z0-9_.-]{1,64})$/.test(o.starter)) out.starter = o.starter;
+	const seed = o.reservations === undefined ? null : parseReservations(o.reservations);
+	if (seed) out.reservations = seed;
+	return out.prefer || out.saved || out.starter || out.reservations ? out : undefined;
 }
 
 /** The context this process was started with (LOGIN_CONTEXT_ENV), read per call; undefined outside a Sova chat. */
@@ -1088,6 +1117,11 @@ export interface ClaudeLoginsOptions {
  * The host's logins as spawns use them. Every call re-reads the registry and the state file (both
  * small), so a Settings change or another process's failure applies to the next spawn.
  */
+/** Bound: the chat runs only on logins reserved for it, or on none. */
+function boundBy(rules: ReservationRules, ctx?: ClaudeLoginContext): boolean {
+	return rules.kind === "on" ? rules.binding !== undefined : rules.kind === "closed" && !!ctx?.starter;
+}
+
 export class ClaudeLogins {
 	readonly agentDir: string;
 	private readonly env: NodeJS.ProcessEnv;
@@ -1175,7 +1209,10 @@ export class ClaudeLogins {
 	 */
 	select(current?: string, ctx?: ClaudeLoginContext): ClaudeLoginChoice {
 		const accounts = this.accounts();
-		return this.choice(this.selectId(current, accounts, ctx), accounts) ?? this.choice(DEFAULT_LOGIN_ID, accounts)!;
+		const id = this.selectId(current, accounts, ctx);
+		// A chat the reservations leave no login never falls back to `default` or any other login.
+		if (id === NO_LOGIN_ID) throw new LoginReservationRefused(this.reservationRefusal(ctx) ?? reservationText(undefined, "noLogin"));
+		return this.choice(id, accounts) ?? this.choice(DEFAULT_LOGIN_ID, accounts)!;
 	}
 	/**
 	 * The id `select` would run on, without touching the login's directory: what a display asks.
@@ -1184,11 +1221,81 @@ export class ClaudeLogins {
 	 */
 	selectId(current?: string, accounts = this.accounts(), ctx?: ClaudeLoginContext): string {
 		const state = readAccountsState(this.agentDir);
-		const order = orderWithContext(this.order(accounts), ctx);
+		const rules = this.rules(ctx);
+		const order = this.walk(accounts, ctx, rules);
 		if (current && order.includes(current) && this.usable(current, accounts, state)) return current;
 		const first = order.find((id) => this.usable(id, accounts, state));
 		if (first) return first;
-		return current && order.includes(current) ? current : order[0] ?? DEFAULT_LOGIN_ID;
+		return current && order.includes(current) ? current : order[0] ?? (boundBy(rules, ctx) ? NO_LOGIN_ID : DEFAULT_LOGIN_ID);
+	}
+	/** The reservations as they apply to a selection with `ctx`: the file's state, or the context's seed while it can't be read. */
+	rules(ctx?: ClaudeLoginContext): ReservationRules {
+		let state = readReservations(this.agentDir);
+		if (state.kind === "closed" && ctx?.reservations) state = { kind: "ok", record: ctx.reservations, stale: true };
+		if (state.kind === "absent" || (state.kind === "ok" && !state.record.on)) return { kind: "off" };
+		if (state.kind === "closed") return { kind: "closed" };
+		return { kind: "on", record: state.record, binding: bindingOf(state.record, ctx?.starter) };
+	}
+	/** Whether a chat with `ctx` runs only on logins reserved for it (or on none): it never borrows, never takes `default`. */
+	bound(ctx?: ClaudeLoginContext, rules = this.rules(ctx)): boolean { return boundBy(rules, ctx); }
+	/**
+	 * The order a spawn with `ctx` walks: orderWithContext, then the reservations: a group's chat keeps only its
+	 * group's logins (never `default`), a linked computer in no group none, every other spawn drops every reserved
+	 * one. While the record can't be read with no good copy, only `default` (never reservable); a started chat none.
+	 * Off: exactly orderWithContext.
+	 */
+	walk(accounts = this.accounts(), ctx?: ClaudeLoginContext, rules = this.rules(ctx)): string[] {
+		const order = orderWithContext(this.order(accounts), ctx);
+		if (rules.kind === "off") return order;
+		if (rules.kind === "closed") return ctx?.starter ? [] : order.filter((id) => id === DEFAULT_LOGIN_ID);
+		const reserved = claudeReserved(rules.record);
+		const b = rules.binding;
+		if (!b) return order.filter((id) => !reserved[id]);
+		return b.group ? order.filter((id) => reserved[id] === b.group) : [];
+	}
+	/**
+	 * Why a chat with `ctx` can't run now, or undefined: the record can't be read (any chat), or a bound chat has
+	 * none of its logins usable: none reserved for it here, all limited (until the first reset), all off, else
+	 * needing sign-in. Off, or a chat no group binds: undefined.
+	 */
+	reservationRefusal(ctx?: ClaudeLoginContext): string | undefined {
+		const rules = this.rules(ctx);
+		if (rules.kind === "off") return undefined;
+		if (rules.kind === "closed") return UNREADABLE_TEXT;
+		if (!rules.binding) return undefined;
+		const accounts = this.accounts();
+		const state = readAccountsState(this.agentDir);
+		const mine = this.walk(accounts, ctx, rules);
+		if (mine.some((id) => this.usable(id, accounts, state))) return undefined;
+		if (!mine.length) return reservationText(rules.record, "noLogin");
+		const on = mine.filter((id) => loginEnabled(accounts, this.device, id));
+		if (!on.length) return reservationText(rules.record, "off");
+		const ready = on.map((id) => this.readinessOf(id, state));
+		const until = ready.flatMap((r) => (r.state === "limited" ? [r.until] : []));
+		if (until.length) return reservationText(rules.record, "limited", { time: clock(Math.min(...until), this.now()) });
+		const auth = on.find((_, i) => ready[i]!.state === "auth") ?? on[0]!;
+		return reservationText(rules.record, "signIn", { name: this.noticeName(auth, accounts) ?? auth });
+	}
+	/**
+	 * Whether a chat with `ctx` may be moved to login `id` as far as reservations go: undefined when it may, else
+	 * the refusal (a login reserved for another group, or, in a bound chat, anything not reserved for it).
+	 */
+	reservationBlock(id: string, ctx?: ClaudeLoginContext, rules = this.rules(ctx)): string | undefined {
+		if (rules.kind === "off") return undefined;
+		if (rules.kind === "closed") return UNREADABLE_TEXT;
+		const group = claudeReserved(rules.record)[id];
+		const b = rules.binding;
+		if (b) {
+			if (b.group && group === b.group) return undefined;
+			if (group) return reservedText(groupLabel(rules.record, group));
+			return b.group ? onlyReservedText(b.label ?? b.group) : reservationText(rules.record, "noLogin");
+		}
+		return group ? reservedText(groupLabel(rules.record, group)) : undefined;
+	}
+	/** The Claude logins reserved here now (id → group); none while off; null while the record can't be read. */
+	reservedNow(): Record<string, string> | null {
+		const rules = this.rules();
+		return rules.kind === "off" ? {} : rules.kind === "closed" ? null : claudeReserved(rules.record);
 	}
 	/**
 	 * Record `failure` for `from` (for a limit, also for every login here of the same account),
@@ -1205,7 +1312,7 @@ export class ClaudeLogins {
 		const accounts = this.accounts();
 		const state = readAccountsState(this.agentDir);
 		const account = from.accountUuid;
-		return orderWithContext(this.order(accounts), ctx).find((id) => {
+		return this.walk(accounts, ctx).find((id) => {
 			if (id === from.id || !this.usable(id, accounts, state)) return false;
 			if (!withDefault && id === DEFAULT_LOGIN_ID) return false;
 			if (failure.kind === "limit" && account && this.identityOf(id, accounts)?.accountUuid === account) return false;
@@ -1216,7 +1323,9 @@ export class ClaudeLogins {
 	private firstHeld(excludeAccounts: readonly string[] = [], excludeLogins: readonly string[] = []): string | undefined {
 		const accounts = this.accounts();
 		const state = readAccountsState(this.agentDir);
-		return this.order(accounts).find((id) => id !== DEFAULT_LOGIN_ID && !excludeLogins.includes(id)
+		const reserved = this.reservedNow();
+		if (!reserved) return undefined;
+		return this.order(accounts).find((id) => id !== DEFAULT_LOGIN_ID && !excludeLogins.includes(id) && !reserved[id]
 			&& this.usable(id, accounts, state)
 			&& !(excludeAccounts.length && excludeAccounts.includes(this.identityOf(id, accounts)?.accountUuid ?? "\u0000")));
 	}
@@ -1226,6 +1335,8 @@ export class ClaudeLogins {
 	 * and the agent runs). What chat children and workers start on.
 	 */
 	async acquire(current?: string, ctx?: ClaudeLoginContext): Promise<ClaudeLoginChoice> {
+		// A bound chat never borrows: only its group's logins, held here.
+		if (this.bound(ctx)) return this.select(current, ctx);
 		let accounts = this.accounts();
 		if (current && current !== DEFAULT_LOGIN_ID && this.usable(current, accounts, readAccountsState(this.agentDir)) && this.order(accounts).includes(current)) return this.select(current, ctx);
 		// A project's login free at the keeper is borrowed by name first, as a composer pick is.
@@ -1247,7 +1358,7 @@ export class ClaudeLogins {
 	 * (not of the same account on a limit), else to `default`. With the pool off: `failover`.
 	 */
 	async failoverAsync(from: ClaudeLoginChoice, failure: ClaudeAccountFailure, ctx?: ClaudeLoginContext): Promise<ClaudeLoginChoice | undefined> {
-		if (!this.pool) return this.failover(from, failure, ctx);
+		if (!this.pool || this.bound(ctx)) return this.failover(from, failure, ctx);
 		this.recordFailure(from, failure);
 		if (from.id !== DEFAULT_LOGIN_ID && isLoginId(from.id)) {
 			try { markLeaving(this.agentDir, from.id, failure.kind, this.now()); } catch { /* the agent sees the standing */ }
@@ -1266,7 +1377,9 @@ export class ClaudeLogins {
 	 * Whether the user may move a chat to `id` now (§app.claude-logins/switch-login): held here (the
 	 * device's own login included), enabled, ready, signed in and not leaving. Else why not.
 	 */
-	pickable(id: string): { choice: ClaudeLoginChoice } | { refused: string } {
+	pickable(id: string, ctx?: ClaudeLoginContext): { choice: ClaudeLoginChoice } | { refused: string } {
+		const blocked = this.reservationBlock(id, ctx);
+		if (blocked) return { refused: blocked };
 		const accounts = this.accounts();
 		const pool = this.pool;
 		if (id !== DEFAULT_LOGIN_ID && !accounts.logins.some((l) => l.id === id && heldHere(l.device, this.device, pool)))
@@ -1335,6 +1448,9 @@ export class ClaudeLogins {
 	 */
 	async take(id: string): Promise<void> {
 		if (!isLoginId(id) || !this.pool || !poolAgentAlive(this.agentDir, this.now())) return;
+		// A reserved login is never borrowed; while the record can't be read, nothing is.
+		const reserved = this.reservedNow();
+		if (!reserved || reserved[id]) return;
 		const accounts = this.accounts();
 		if (accounts.logins.some((l) => l.id === id && heldHere(l.device, this.device, true))) return;
 		await this.borrow({ only: id });

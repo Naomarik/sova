@@ -3,14 +3,16 @@
 // (server/extensions.ts recordsAsked), never of a file on the hot path. Who typed each message is the
 // `sova-member-sent` marker in the chat's own file (server/harness/state-kinds.ts MEMBER_SENT, written by the chat:
 // server/chat-manager.ts). Who started it is a sidecar, `<state root>/session-started-by.jsonl`, a line per chat:
-// never a byte into a JSONL, and never created while nothing asks. Neither is ever the model's to read.
-import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
+// never a byte into a JSONL, and never created while nothing asks for it (an extension asking for senders, or login
+// reservations being on: server/login-reservations.ts reads it for the logins a chat runs on). Neither is ever the model's to read.
+import { appendFileSync, closeSync, mkdirSync, openSync, readSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Context } from "hono";
 import { MEMBER_SENT } from "./harness/state-kinds";
 import { stateView } from "./harness/state-view";
 import { readBranch } from "./harness/pi/reader";
-import { stateRoot } from "./state-root";
+import { agentRoot, stateRoot } from "./state-root";
+import { readReservations, reservationsActive } from "../pi-config/extensions/claude-code/login-reservations.ts";
 import { listenerPeer, requestExtension } from "./auth";
 import { recordsAsked } from "./extensions";
 import type { MemberCaller } from "./member-frame";
@@ -58,47 +60,97 @@ export function memberOfSend(c: Context): MemberCaller | undefined {
 
 // ---- who started it ----------------------------------------------------------------------------
 
-/** One line per chat started while senders were asked, appended (a create costs one short write whatever the file
-    holds; several servers on one root append side by side). Read only by the extensions' read, newest line wins. */
+/** One line per chat started while senders were asked or login reservations were on, appended (a create costs one
+    short write whatever the file holds; several servers on one root append side by side), mode 0600. Read by the
+    extensions' read and by a chat's login context (server/login-reservations.ts), newest line wins. */
 export const startedByFile = (): string => join(stateRoot(), "session-started-by.jsonl");
 
 type StartedBy = MemberCaller & { at: number };
 
-/** Record who started `sessionId`, only while senders are asked. */
+/** Login reservations on (or unreadable, which counts as on): one stat of their record, no file opened while absent. */
+export const reservationsOn = (): boolean => reservationsActive(readReservations(agentRoot()));
+
+/** Record who started `sessionId`, only while senders are asked or login reservations are on. */
 export function noteStartedBy(sessionId: string, c: Context): void {
-  if (!sendersAsked()) return;
+  if (!sendersAsked() && !reservationsOn()) return;
   const caller = callerOf(c);
   try {
     const file = startedByFile();
     mkdirSync(dirname(file), { recursive: true });
-    appendFileSync(file, `${JSON.stringify({ id: sessionId, ...caller, at: Date.now() })}\n`);
+    appendFileSync(file, `${JSON.stringify({ id: sessionId, ...caller, at: Date.now() })}\n`, { mode: 0o600 });
   } catch (err) {
     console.warn(`[senders] could not record who started ${sessionId}: ${err instanceof Error ? err.message : String(err)}`);
   }
 }
 
-/** Who started `sessionId`, if recorded: its newest good line. */
-export function startedByOf(sessionId: string): StartedBy | null {
-  let text: string;
+/**
+ * The who-started record, indexed: id → its newest good line, read once and then only the bytes appended since (by
+ * this server or another on the same state root), so a lookup costs one stat however many chats were started before.
+ * A file replaced (another inode) or cut shorter is read again from its start; a restart reads it once. A line not
+ * yet ended by its newline waits for it; one cut short by a crash costs only itself. Entries are never pruned: an
+ * archived chat can come back, and each entry is one short line.
+ */
+interface StartedByIndex {
+  file: string;
+  ino: number;
+  /** Bytes of the file read so far. */
+  size: number;
+  /** The bytes after the last newline read: a line still being written. */
+  tail: string;
+  byId: Map<string, StartedBy>;
+}
+let index: StartedByIndex | null = null;
+let bytesRead = 0;
+
+function startedByIndex(): StartedByIndex | null {
+  const file = startedByFile();
+  let st: { ino: number; size: number };
   try {
-    text = readFileSync(startedByFile(), "utf8");
+    st = statSync(file);
   } catch {
+    index = null;
     return null;
   }
-  let out: StartedBy | null = null;
-  for (const line of text.split("\n")) {
-    if (!line.includes(sessionId)) continue;
-    let r: { id?: unknown; by?: unknown; label?: unknown; at?: unknown } | null;
+  if (!index || index.file !== file || index.ino !== st.ino || st.size < index.size) index = { file, ino: st.ino, size: 0, tail: "", byId: new Map() };
+  if (st.size > index.size) {
+    const buf = Buffer.alloc(st.size - index.size);
+    let fd: number | undefined;
     try {
-      r = JSON.parse(line);
+      fd = openSync(file, "r");
+      const n = readSync(fd, buf, 0, buf.length, index.size);
+      bytesRead += n;
+      const lines = (index.tail + buf.subarray(0, n).toString("utf8")).split("\n");
+      index.tail = lines.pop() ?? "";
+      index.size += n;
+      for (const line of lines) {
+        let r: { id?: unknown; by?: unknown; label?: unknown; at?: unknown } | null;
+        try {
+          r = JSON.parse(line);
+        } catch {
+          continue; // a line cut short by a crash costs only itself
+        }
+        if (!r || typeof r.id !== "string" || typeof r.by !== "string" || !r.by || typeof r.at !== "number") continue;
+        index.byId.set(r.id, { by: r.by, ...(typeof r.label === "string" && r.label ? { label: r.label } : {}), at: r.at });
+      }
     } catch {
-      continue; // a line cut short by a crash costs only itself
+      // unreadable now: what is indexed stands, and the next lookup tries the rest again
+    } finally {
+      if (fd !== undefined) closeSync(fd);
     }
-    if (!r || r.id !== sessionId || typeof r.by !== "string" || !r.by || typeof r.at !== "number") continue;
-    out = { by: r.by, ...(typeof r.label === "string" && r.label ? { label: r.label } : {}), at: r.at };
   }
-  return out;
+  return index;
 }
+
+/** Who started `sessionId`, if recorded: its newest good line. */
+export function startedByOf(sessionId: string): StartedBy | null {
+  return startedByIndex()?.byId.get(sessionId) ?? null;
+}
+
+/** Tests: the bytes the index has read, and a restart (the index forgotten). */
+export const startedByBytesReadForTest = (): number => bytesRead;
+export const forgetStartedByIndexForTest = (): void => {
+  index = null;
+};
 
 /** Both, for the session file at `path` with id `sessionId`: the read extensions use. */
 export async function sessionSenders(path: string, sessionId: string): Promise<SessionSenders> {

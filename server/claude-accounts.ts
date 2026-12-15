@@ -38,6 +38,9 @@ import type { PoolAgent } from "./claude-pool/agent";
 import { clearLoginAssignments, loginUsedBy } from "./claude-login-store";
 import { LOGIN_NAME_RULE } from "../shared/account-limits";
 import { problemOf } from "../shared/form-rules";
+import { dropLoginReservation, listedGroup, registerLoginReservationRoutes, reservedForOf, reservationsUnreadable, setLoginReservation } from "./login-reservations";
+import { readReservations } from "../pi-config/extensions/claude-code/login-reservations.ts";
+import { readHandedOver } from "./claude-handover";
 
 // Settings → Accounts (§app.claude-logins): this host's Claude logins, their order, and adding
 // one by driving Claude Code's own `claude auth login` for a new directory, with no terminal.
@@ -79,6 +82,8 @@ interface Flow {
    * the keychain item it writes by that directory; the directory is never removed or moved.
    */
   inPlace?: boolean;
+  /** A new login reserved for a group (§app.claude-logins/reserved): reserved before it joins any order. */
+  reservedFor?: string;
   child: ChildProcess;
   state: ClaudeLoginFlowState;
   stdout: string;
@@ -149,9 +154,11 @@ export class ClaudeAccountsService {
       readiness.state === "limited" ? { state: "limited", until: readiness.until, ...(readiness.window ? { window: readiness.window } : {}) }
       : readiness.state === "auth" ? { state: "auth", ...(readiness.message ? { message: readiness.message } : {}) }
       : { state: "ready" };
+    const reservedFor = id === DEFAULT_LOGIN_ID ? undefined : reservedForOf(id, this.agentDir);
     return {
       id,
       ...(record?.label ? { label: record.label } : {}),
+      ...(reservedFor ? { reservedFor } : {}),
       identity: wireIdentity(this.logins.identityOf(id, accounts)),
       enabled: id === DEFAULT_LOGIN_ID ? (accounts.devices[this.logins.device] ?? accounts.devices[LOCAL_DEVICE_ID])?.defaultEnabled !== false : record?.enabled === true,
       standing,
@@ -188,6 +195,11 @@ export class ClaudeAccountsService {
   /** The login this host's next new chat runs on: the first usable one in its order (nothing is touched). */
   inUse(): string {
     return this.logins.selectId();
+  }
+
+  /** The agent dir whose logins this service keeps. */
+  get agentDirPath(): string {
+    return this.agentDir;
   }
 
   /** A login's directory (Claude Code's own for `default`). */
@@ -301,6 +313,8 @@ export class ClaudeAccountsService {
     if (result.status !== 200) return result;
     rmSync(dir, { recursive: true, force: true });
     try { clearStanding(this.agentDir, id); } catch { /* nothing recorded */ }
+    // Its reservation goes with it (§app.claude-logins/reserved).
+    try { dropLoginReservation(id, this.agentDir); } catch { /* the login is gone either way */ }
     // Projects and organizations that used it go back to No preference (§app.claude-logins/project-login).
     try { (this.options.clearAssignments ?? clearLoginAssignments)(id); } catch { /* the login is gone either way */ }
     return { status: 200, body: this.info() };
@@ -367,6 +381,12 @@ export class ClaudeAccountsService {
     if (readAccounts(this.agentDir).state === "malformed") return { status: 409, body: { error: "The Claude accounts file is malformed; fix it before adding a login" } };
     // Sign an existing login in again (§app.claude-logins/stuck): one of the pool, or one here.
     const target = (body as { login?: unknown } | null | undefined)?.login;
+    // Reserved for a group (§app.claude-logins/reserved): a listed group's id; the login is reserved from the moment it is added.
+    const groupId = (body as { reservedFor?: unknown } | null | undefined)?.reservedFor;
+    if (groupId !== undefined && readReservations(this.agentDir).kind === "closed") return { status: 409, body: { error: "Login reservations on this Sova can't be read right now." } };
+    const reservedFor = groupId === undefined ? undefined : listedGroup(groupId, this.agentDir)?.id ?? null;
+    if (reservedFor === null) return { status: 400, body: { error: "Expected { reservedFor } naming a listed group" } };
+    if (reservedFor && target !== undefined) return { status: 400, body: { error: "Sign In Again keeps the login's reservation: send { login } alone" } };
     if (target !== undefined) {
       const known = isLoginId(target) && (!!this.pool()?.doc().logins[target] || readAccounts(this.agentDir).value.logins.some((l) => l.id === target));
       if (!known) return { status: 404, body: { error: "No such login" } };
@@ -390,6 +410,7 @@ export class ClaudeAccountsService {
       id, dir, child, state: { state: "starting" }, stdout: "", stderr: "",
       ...(typeof target === "string" ? { target } : {}),
       ...(inPlace ? { inPlace } : {}),
+      ...(reservedFor ? { reservedFor } : {}),
       timer: setTimeout(() => this.endFlow(flow, { state: "failed", error: "The sign-in was left alone for 10 minutes and was cancelled" }), this.timeouts.flow),
       exited: new Promise((resolve) => { child.once("close", (code) => resolve(code)); child.once("error", () => resolve(null)); }),
       waiters: new Set(),
@@ -458,6 +479,15 @@ export class ClaudeAccountsService {
       existing.logins.some((l) => l.identity?.accountUuid === identity.accountUuid)
       || this.logins.identityOf(DEFAULT_LOGIN_ID, existing)?.accountUuid === identity.accountUuid
     );
+    // Reserved before it is registered: no chat outside its group can take it, even for a moment.
+    if (flow.reservedFor) {
+      try {
+        setLoginReservation(flow.id, flow.reservedFor, this.agentDir);
+      } catch (error) {
+        this.endFlow(flow, { state: "failed", error: `Could not reserve the login: ${(error as Error).message}` });
+        return;
+      }
+    }
     const result = this.change((accounts, device) => {
       accounts.logins.push({ id: flow.id, addedAt: Date.now(), enabled: true, device, identity });
       const order = accounts.devices[device]?.order ?? this.logins.order(accounts).filter((x) => x !== flow.id);
@@ -467,7 +497,8 @@ export class ClaudeAccountsService {
       this.endFlow(flow, { state: "failed", error: (result.body as { error: string }).error });
       return;
     }
-    this.pool()?.addedHere(flow.id, { identity, addedAt: Date.now() });
+    // A reserved login never joins the pool: it is never lent (§app.claude-logins/reserved).
+    if (!flow.reservedFor) this.pool()?.addedHere(flow.id, { identity, addedAt: Date.now() });
     const row = this.row(flow.id, readAccounts(this.agentDir).value);
     this.endFlow(flow, { state: "done", login: row, sharedAccount }, true);
   }
@@ -502,7 +533,7 @@ export class ClaudeAccountsService {
       return;
     }
     try { clearStanding(this.agentDir, target); } catch { /* nothing recorded */ }
-    this.pool()?.addedHere(target, { identity, addedAt: pooled?.addedAt ?? Date.now() });
+    if (!reservedForOf(target, this.agentDir)) this.pool()?.addedHere(target, { identity, addedAt: pooled?.addedAt ?? Date.now() });
     const row = this.row(target, readAccounts(this.agentDir).value);
     this.endFlow(flow, { state: "done", login: row, sharedAccount: false });
   }
@@ -543,7 +574,9 @@ export function registerClaudeAccountRoutes(app: Hono, service = new ClaudeAccou
   const send = (c: any, r: ServiceResult) => c.json(r.body, r.status, { "Cache-Control": "no-store" });
   // macOS only: Claude Code's own login in neither its file nor a readable keychain (§app.claude-logins/macos-keychain).
   app.get("/api/claude/accounts", async (c) => {
-    const info = service.info();
+    const handed = Object.values(readHandedOver());
+    // Logins moved to a linked Sova (§app.claude-logins/move-to-linked); a warning while the reservations can't be read.
+    const info = { ...service.info(), ...(handed.length ? { handedOver: handed } : {}), ...(reservationsUnreadable(service.agentDirPath) ? { reservationsUnreadable: true as const } : {}) };
     return c.json(await ownClaudeLoginUnreadable() ? { ...info, claudeOwnLoginUnreadable: true as const } : info, 200, { "Cache-Control": "no-store" });
   });
   app.post("/api/claude/accounts/flow", async (c) => send(c, await service.startFlow(await json(c))));
@@ -553,5 +586,6 @@ export function registerClaudeAccountRoutes(app: Hono, service = new ClaudeAccou
   app.patch("/api/claude/accounts/:id", async (c) => send(c, service.patch(c.req.param("id"), await json(c))));
   app.post("/api/claude/accounts/:id/clear", (c) => send(c, service.clear(c.req.param("id"))));
   app.delete("/api/claude/accounts/:id", async (c) => send(c, await service.remove(c.req.param("id"))));
+  registerLoginReservationRoutes(app, service, () => service.agentDirPath);
   return service;
 }

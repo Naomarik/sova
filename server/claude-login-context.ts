@@ -1,5 +1,6 @@
 import { LOGIN_CONTEXT_ENV } from "../pi-config/extensions/claude-code/accounts.ts";
 import { loginContextForCwd } from "./projects/claude-login";
+import { reservationContext } from "./login-reservations";
 
 /**
  * The variable a chat process starts with (§app.claude-logins/project-login): its project's Claude login
@@ -13,9 +14,15 @@ export function withoutLoginContext(env: Record<string, string> | undefined): Re
   return rest;
 }
 
-export function loginContextEnv(cwd: string): Record<string, string> {
+/**
+ * `chatId` (with `parentOf`, a worker's chat → its parent's) adds, while login reservations are on, who started the
+ * chat at the top of its chain and the server's last good reservations record (§app.claude-logins/reserved-chats).
+ */
+export function loginContextEnv(cwd: string, chatId?: string, parentOf?: (id: string) => string | undefined): Record<string, string> {
   try {
-    const ctx = loginContextForCwd(cwd);
+    const base = loginContextForCwd(cwd);
+    const reserved = chatId ? reservationContext(chatId, parentOf) : undefined;
+    const ctx = reserved ? { ...base, ...reserved } : base;
     return ctx ? { [LOGIN_CONTEXT_ENV]: JSON.stringify(ctx) } : {};
   } catch (err) {
     console.warn(`[claude-login] no project login for ${cwd}: ${err instanceof Error ? err.message : String(err)}`);

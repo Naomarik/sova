@@ -281,6 +281,10 @@ export interface ClaudeLoginSource {
 	absence?(id: string): { label: string; cause: string; code?: LoginGoneCause; until?: number; free: boolean } | undefined;
 	/** Borrow `id` by name from the keeper (the pool only); resolves once it is here or the wait ends. */
 	take?(id: string): Promise<void>;
+	/** Why this chat can't run now under the login reservations (accounts.ts reservationRefusal); undefined while it can. */
+	reservationRefusal?(ctx?: ClaudeLoginContext): string | undefined;
+	/** Whether a chat with `ctx` runs only on logins reserved for it (accounts.ts bound). */
+	bound?(ctx?: ClaudeLoginContext): boolean;
 	/** Mark (or drop) a session's hand-pick of a login (accounts.ts `.sova-picks/`). */
 	markPick?(id: string, session: string): void;
 	clearPick?(id: string, session: string): void;
@@ -1093,6 +1097,14 @@ class CliSession {
 		this.currentTools = request.tools;
 		if (signal?.aborted) return;
 
+		// A chat the login reservations leave no usable login (or whose record can't be read) runs on nothing
+		// else: the turn ends saying why. With no reservations this costs one failed stat.
+		const refused = this.reservationRefusal();
+		if (refused) {
+			yield { type: "result", outcome: "error", message: refused };
+			return;
+		}
+
 		const next = transcriptFingerprint(request.messages);
 		let plan = this.plan(request, next);
 
@@ -1111,7 +1123,15 @@ class CliSession {
 				plan = { restart: true, reason: "no live CLI process", why: plan.why, fallback: "resume-failed", results: [], users: [], first: !this.everStarted };
 			}
 		}
-		if (plan.restart && !plan.resume && !plan.started) await this.restart(request, plan.reason);
+		if (plan.restart && !plan.resume && !plan.started) {
+			try { await this.restart(request, plan.reason); }
+			catch (error) {
+				// A bound chat whose logins went away between the check above and the start: the turn says why.
+				if ((error as Error)?.name !== "LoginReservationRefused") throw error;
+				yield { type: "result", outcome: "error", message: (error as Error).message };
+				return;
+			}
+		}
 		if (plan.restart && signal?.aborted) {
 			// The fresh child never got the history (or, resumed, the new messages); reusing it would drop them.
 			this.markDesynced("the turn was aborted before the restarted child was sent the history");
@@ -1722,14 +1742,19 @@ class CliSession {
 		const current = this.login?.id ?? recorded;
 		let gone: { label: string; cause: string; code?: LoginGoneCause; until?: number; free: boolean } | undefined;
 		try { gone = current !== undefined ? logins.absence?.(current) : undefined; } catch { gone = undefined; }
-		if (gone?.free && logins.take) {
+		if (gone?.free && logins.take && !this.boundChat()) {
 			try { await logins.take(current!); } catch { /* selection below falls back */ }
 		}
 		// In the pool, a device with nothing but `default` borrows a login first (accounts.ts acquire).
 		const ctx = this.loginContext();
 		let to: ClaudeLoginChoice;
 		try { to = logins.acquire ? await logins.acquire(current, ctx) : logins.select(current, ctx); }
-		catch (error) { debugLog({ event: "login-select-failed", session: this.piSessionId, error: String(error) }); return; }
+		catch (error) {
+			debugLog({ event: "login-select-failed", session: this.piSessionId, error: String(error) });
+			// A chat the reservations leave no login never starts a child on the environment's login.
+			if ((error as Error)?.name === "LoginReservationRefused") throw error;
+			return;
+		}
 		this.login = to;
 		if (current === undefined || to.id === current || this.recordedLogin === undefined) {
 			// A new choice off the project's login is never silent, a first start included
@@ -1772,6 +1797,16 @@ class CliSession {
 		const was = this.loginHooks()?.recordedDevice;
 		const here = this.thisDevice();
 		return !!was && !!here && was !== here;
+	}
+
+	/** Why this chat can't run now under the login reservations; undefined while it can (and with none). */
+	private reservationRefusal(): string | undefined {
+		try { return this.options.logins?.reservationRefusal?.(this.loginContext()); } catch { return undefined; }
+	}
+
+	/** Whether this chat runs only on logins reserved for it. */
+	private boundChat(): boolean {
+		try { return this.options.logins?.bound?.(this.loginContext()) === true; } catch { return false; }
 	}
 
 	/** The login context this process was handed (SessionBridgeOptions.loginContext), read per choice. */
@@ -1875,7 +1910,7 @@ class CliSession {
 			// turn starts a fresh child, on whichever login is usable then.
 			this.markDesynced(`Claude login ${from.label} failed (${failure.kind})`);
 			if (this.turn === turn && !turn.queue.isEnded()) {
-				turn.queue.push({ type: "result", outcome: "error", message: failure.message ?? (failure.kind === "limit" ? "Claude usage limit reached" : "Claude sign-in failed") });
+				turn.queue.push({ type: "result", outcome: "error", message: this.reservationRefusal() ?? failure.message ?? (failure.kind === "limit" ? "Claude usage limit reached" : "Claude sign-in failed") });
 				turn.queue.end();
 			}
 		};

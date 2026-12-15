@@ -10,7 +10,8 @@ import { stateViewOf } from "./harness/pi/state";
 import { CLAUDE_LOGIN } from "./harness/state-kinds";
 import { setPoolLoginName } from "./claude-login-names";
 import { loginContextForCwd } from "./projects/claude-login";
-import { loginContextFromEnv, type ClaudeLoginContext } from "../pi-config/extensions/claude-code/accounts.ts";
+import { loginContextFromEnv, NO_LOGIN_ID, type ClaudeLoginContext } from "../pi-config/extensions/claude-code/accounts.ts";
+import { claudeReserved, groupLabel } from "../pi-config/extensions/claude-code/login-reservations.ts";
 
 // A chat's Claude login (§app.claude-logins/active-login): the login its newest `claude-login`
 // entry names, which the provider writes when the session's child first starts and at every
@@ -53,6 +54,14 @@ export interface ChatLoginExtra {
   cwd?: string;
   /** Tests: the login context instead of the one the folder resolves to. */
   context?: ClaudeLoginContext;
+  /** The pool's live logins (tests pass their own). */
+  poolLogins?: () => readonly string[];
+}
+
+/** The pool's live logins, by id; none with the mesh off. */
+function poolLoginIds(): string[] {
+  const doc = poolAgent()?.doc();
+  return doc ? Object.entries(doc.logins).filter(([, l]) => !l.removed.value).map(([id]) => id) : [];
 }
 
 /** The chat's login, or null when the registry can't name one. Reads the registry; never touches a login's directory. */
@@ -66,6 +75,7 @@ export function chatClaudeLogin(branch: readonly unknown[], logins: ClaudeLogins
       // own folder (the provider reads the same). The server's own process works it out from the folder.
       try { ctx = extra.context ?? (process.env.SOVA_CHAT_UNIT ? loginContextFromEnv() : extra.cwd ? loginContextForCwd(extra.cwd) : undefined); } catch { ctx = undefined; }
     }
+    const reserved = reservedLogins(logins, accounts, extra.context ?? ctx ?? chatContextFromEnv(), extra.poolLogins ?? poolLoginIds);
     const id = recorded?.login ?? logins.selectId(undefined, accounts, ctx);
     const source = !recorded && ctx?.prefer && ctx.prefer.login === id ? ctx.prefer.source : undefined;
     const identity = logins.identityOf(id, accounts);
@@ -74,7 +84,8 @@ export function chatClaudeLogin(branch: readonly unknown[], logins: ClaudeLogins
     const order = logins.order(accounts);
     return {
       id,
-      name: label ?? identity?.email ?? recorded?.label ?? id,
+      // A chat the login reservations leave no login (§app.claude-logins/reserved-chats) runs on none.
+      name: id === NO_LOGIN_ID ? "No login reserved for this session" : label ?? identity?.email ?? recorded?.label ?? id,
       ...(identity?.email ? { email: identity.email } : {}),
       ...(plan ? { planLabel: plan } : {}),
       recorded: !!recorded,
@@ -83,10 +94,49 @@ export function chatClaudeLogin(branch: readonly unknown[], logins: ClaudeLogins
       ...(extra.pending ? { pending: extra.pending } : {}),
       ...(extra.pulling ? { pulling: { id: extra.pulling.id, name: extra.pulling.name, from: extra.pulling.from } } : {}),
       ...(source ? { source } : {}),
+      ...(reserved ? { reserved } : {}),
     };
   } catch {
     return null;
   }
+}
+
+/** Why this chat can't be moved to login `id` under the login reservations (the pick's refusal), or undefined. */
+export function loginReservationRefusal(id: string, logins: ClaudeLogins = (hostLogins ??= new ClaudeLogins({ agentDir: agentRoot() })), ctx: ClaudeLoginContext | undefined = chatContextFromEnv()): string | undefined {
+  try {
+    return logins.reservationBlock(id, ctx);
+  } catch {
+    return undefined;
+  }
+}
+
+/** The context this chat's process was handed, when this runs in one (who started it, for the login reservations). */
+function chatContextFromEnv(): ClaudeLoginContext | undefined {
+  try {
+    return process.env.SOVA_CHAT_UNIT ? loginContextFromEnv() : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Which of this device's logins the chat can't be moved to under the login reservations, and the row's words; undefined when none. */
+function reservedLogins(logins: ClaudeLogins, accounts: ReturnType<ClaudeLogins["accounts"]>, ctx: ClaudeLoginContext | undefined, poolLogins: () => readonly string[]): Record<string, string> | undefined {
+  const rules = logins.rules(ctx);
+  if (rules.kind === "off") return undefined;
+  const out: Record<string, string> = {};
+  // The device's order and the pool's other logins (free at the keeper, or held elsewhere): the composer lists both.
+  for (const id of new Set([...logins.order(accounts), ...poolLogins()])) {
+    if (rules.kind === "closed") {
+      out[id] = "Login reservations can't be read";
+      continue;
+    }
+    const group = claudeReserved(rules.record)[id];
+    const b = rules.binding;
+    if (b?.group && group === b.group) continue;
+    if (group) out[id] = `Reserved for ${groupLabel(rules.record, group)}`;
+    else if (b) out[id] = b.group ? `Only logins reserved for ${b.label ?? b.group}` : "No login reserved for this session";
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 export const claudeLoginMessage = (branch: readonly unknown[], logins?: ClaudeLogins, extra?: ChatLoginExtra): Extract<ChatServerMessage, { type: "claude_login" }> => ({ type: "claude_login", login: chatClaudeLogin(branch, logins, extra) });

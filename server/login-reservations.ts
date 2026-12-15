@@ -1,0 +1,217 @@
+import type { Context, Hono } from "hono";
+import { isLoginId, type ClaudeLoginContext } from "../pi-config/extensions/claude-code/accounts.ts";
+import {
+  callerClash,
+  claudeReserved,
+  emptyReservations,
+  GROUPS_MAX,
+  groupLabel,
+  isGroupId,
+  parseGroup,
+  parseTexts,
+  readReservations,
+  ReservationsUnreadable,
+  updateReservations,
+  type LoginReservations,
+  type ReservationGroup,
+} from "../pi-config/extensions/claude-code/login-reservations.ts";
+import type { LoginReservationsView } from "../shared/protocol";
+import { agentRoot } from "./state-root";
+import { clearLoginAssignments } from "./claude-login-store";
+import { startedByOf } from "./session-senders";
+
+/**
+ * Logins reserved for groups of computers (§app.claude-logins/reserved, /reserved-chats): the server's side.
+ * The record and its readers are pi-config/extensions/claude-code/login-reservations.ts; who started each chat is
+ * Sova's one who-started record (server/session-senders.ts), written while reservations are on. Off (no record, or
+ * `on: false`), nothing here opens a file beyond the record's one stat.
+ */
+
+/** Where the reservation routes live: the record's read and switch, and `/groups/:id` under it. */
+export const RESERVATIONS_ROUTE = "/api/login-reservations";
+
+/** How far a worker's chain is followed up to the chat that started it. */
+const PARENT_HOPS_MAX = 8;
+
+/**
+ * The reservations part of chat `chatId`'s login context (§app.claude-logins/reserved-chats), or undefined while off:
+ * the starter of the chat at the top of its worker chain (`parentOf`), and the server's last good record, which the
+ * chat process uses while the file can't be read.
+ */
+export function reservationContext(chatId: string, parentOf?: (id: string) => string | undefined, agentDir = agentRoot()): Pick<ClaudeLoginContext, "starter" | "reservations"> | undefined {
+  const state = readReservations(agentDir);
+  if (state.kind === "absent" || (state.kind === "ok" && !state.record.on)) return undefined;
+  let root = chatId;
+  for (let i = 0; i < PARENT_HOPS_MAX; i++) {
+    const up = parentOf?.(root);
+    if (!up || up === root) break;
+    root = up;
+  }
+  const by = startedByOf(root)?.by;
+  return { ...(by ? { starter: by } : {}), ...(state.kind === "ok" ? { reservations: state.record } : {}) };
+}
+
+/** The record as the read answers it; null while it can't be read and no good copy is known. */
+export function reservationsView(agentDir = agentRoot()): LoginReservationsView | null {
+  const state = readReservations(agentDir);
+  if (state.kind === "closed") return null;
+  const r = state.kind === "ok" ? state.record : emptyReservations();
+  return { v: 1, on: r.on, texts: { ...r.texts }, groups: r.groups.map((g) => ({ id: g.id, label: g.label, callers: [...g.callers] })), reserved: structuredClone(r.reserved) };
+}
+
+/** Login `id`'s reservation, as its row shows it; undefined when none (or off, or unreadable). */
+export function reservedForOf(id: string, agentDir = agentRoot()): { group: string; label: string } | undefined {
+  const state = readReservations(agentDir);
+  if (state.kind !== "ok" || !state.record.on) return undefined;
+  const group = claudeReserved(state.record)[id];
+  return group ? { group, label: groupLabel(state.record, group) } : undefined;
+}
+
+/** Whether the record can't be read now with no good copy: Settings → Accounts warns. */
+export const reservationsUnreadable = (agentDir = agentRoot()): boolean => readReservations(agentDir).kind === "closed";
+
+/** Reserve login `id` for `group` (null: unreserve). Reserving sends its project and organization assignments back to No preference. */
+export function setLoginReservation(id: string, group: string | null, agentDir = agentRoot()): void {
+  updateReservations(agentDir, (r) => {
+    const claude = (r.reserved.claude ??= {});
+    if (group) claude[id] = group;
+    else delete claude[id];
+  });
+  if (group) clearLoginAssignments(id);
+}
+
+/** Drop login `id`'s reservation if it has one (the login was removed or moved away); never writes when off or absent. */
+export function dropLoginReservation(id: string, agentDir = agentRoot()): void {
+  const state = readReservations(agentDir);
+  if (state.kind !== "ok" || !claudeReserved(state.record)[id]) return;
+  updateReservations(agentDir, (r) => {
+    if (r.reserved.claude) delete r.reserved.claude[id];
+  });
+}
+
+/** The group a request names, when listed; null otherwise. */
+export function listedGroup(group: unknown, agentDir = agentRoot()): ReservationGroup | null {
+  if (!isGroupId(group)) return null;
+  const state = readReservations(agentDir);
+  return state.kind === "ok" ? state.record.groups.find((g) => g.id === group) ?? null : null;
+}
+
+/** Groups gone from the list take their reservations with them. */
+function dropOrphans(r: LoginReservations): void {
+  for (const [provider, map] of Object.entries(r.reserved))
+    for (const [login, group] of Object.entries(map)) if (!r.groups.some((g) => g.id === group)) delete r.reserved[provider]![login];
+}
+
+// ---- the routes -----------------------------------------------------------------------------------
+
+/** What the routes need of Settings → Accounts (ClaudeAccountsService). */
+export interface ReservationAccounts {
+  info(): { logins: Array<{ id: string }>; elsewhere: Array<{ id: string }> };
+}
+
+/** The refusal of a group write that would list `caller` in a second group. */
+const inOtherGroup = (caller: string, group: ReservationGroup): string =>
+  `${caller} is already in group "${group.label}" (${group.id}); a caller can be in one group only. Nothing was changed.`;
+
+async function body(c: Context): Promise<unknown> {
+  try {
+    return await c.req.json();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * GET/PUT RESERVATIONS_ROUTE, PUT/DELETE RESERVATIONS_ROUTE/groups/:id and
+ * PUT /api/claude/accounts/:id/reservation. Reachable from this host's page or an extension's key; a peer reads with
+ * the sessions grant and needs admin to write (server/mesh/access.ts).
+ */
+export function registerLoginReservationRoutes(app: Hono, accounts: ReservationAccounts, agentDir: () => string = agentRoot): void {
+  const NO_STORE = { "Cache-Control": "no-store" };
+  const view = (c: Context) => {
+    const v = reservationsView(agentDir());
+    return v ? c.json(v, 200, NO_STORE) : c.json({ error: new ReservationsUnreadable().message }, 409, NO_STORE);
+  };
+  /** Run a write; while the record can't be read (no good copy) it is refused, and nothing is written. */
+  const write = (c: Context, fn: () => void) => {
+    try {
+      fn();
+    } catch (err) {
+      if (err instanceof ReservationsUnreadable) return c.json({ error: err.message }, 409, NO_STORE);
+      throw err;
+    }
+    return view(c);
+  };
+
+  app.get(RESERVATIONS_ROUTE, (c) => view(c));
+  app.put(RESERVATIONS_ROUTE, async (c) => {
+    const b = (await body(c)) as { on?: unknown; texts?: unknown; groups?: unknown } | undefined;
+    if (typeof b?.on !== "boolean") return c.json({ error: "Expected { on: true | false, texts?, groups? }" }, 400);
+    const texts = b.texts === undefined ? undefined : parseTexts(b.texts);
+    if (texts === null) return c.json({ error: "Texts are noLogin, limited, signIn and off: plain text, at most 200 characters each" }, 400);
+    let groups: ReservationGroup[] | undefined;
+    if (b.groups !== undefined) {
+      if (!Array.isArray(b.groups) || b.groups.length > GROUPS_MAX) return c.json({ error: `Expected at most ${GROUPS_MAX} groups` }, 400);
+      groups = [];
+      for (const g of b.groups) {
+        const parsed = parseGroup(g);
+        if (!parsed || groups.some((x) => x.id === parsed.id)) return c.json({ error: "Each group is { id, label, callers } with a unique id, a label of at most 80 characters and at most 8 callers" }, 400);
+        groups.push(parsed);
+      }
+      const clash = callerClash(groups);
+      if (clash) return c.json({ error: inOtherGroup(clash.caller, clash.group) }, 400);
+    }
+    const on = b.on;
+    return write(c, () =>
+      updateReservations(agentDir(), (r) => {
+        r.on = on;
+        if (texts) r.texts = texts;
+        if (groups) {
+          r.groups = groups;
+          dropOrphans(r);
+        }
+      }),
+    );
+  });
+  app.put(`${RESERVATIONS_ROUTE}/groups/:id`, async (c) => {
+    const id = c.req.param("id");
+    if (!isGroupId(id)) return c.json({ error: "A group's id is 1 to 64 letters, digits, dots, dashes or underscores" }, 400);
+    const group = parseGroup(await body(c), id);
+    if (!group) return c.json({ error: "Expected { label, callers } with a label of at most 80 characters and at most 8 callers" }, 400);
+    const state = readReservations(agentDir());
+    if (state.kind === "ok" && !state.record.groups.some((g) => g.id === id) && state.record.groups.length >= GROUPS_MAX) return c.json({ error: `At most ${GROUPS_MAX} groups` }, 400);
+    if (state.kind === "ok") {
+      const other = state.record.groups.find((g) => g.id !== id && g.callers.some((x) => group.callers.includes(x)));
+      if (other) return c.json({ error: inOtherGroup(other.callers.find((x) => group.callers.includes(x))!, other) }, 400);
+    }
+    return write(c, () =>
+      updateReservations(agentDir(), (r) => {
+        const i = r.groups.findIndex((g) => g.id === id);
+        if (i >= 0) r.groups[i] = group;
+        else r.groups.push(group);
+      }),
+    );
+  });
+  app.delete(`${RESERVATIONS_ROUTE}/groups/:id`, (c) => {
+    const id = c.req.param("id");
+    const state = readReservations(agentDir());
+    if (state.kind === "closed") return view(c);
+    if (!isGroupId(id) || state.kind !== "ok" || !state.record.groups.some((g) => g.id === id)) return c.json({ error: "No such group" }, 404);
+    return write(c, () =>
+      updateReservations(agentDir(), (r) => {
+        r.groups = r.groups.filter((g) => g.id !== id);
+        dropOrphans(r);
+      }),
+    );
+  });
+  app.put("/api/claude/accounts/:id/reservation", async (c) => {
+    const id = c.req.param("id");
+    const info = accounts.info();
+    if (!isLoginId(id) || ![...info.logins, ...info.elsewhere].some((l) => l.id === id)) return c.json({ error: "No such login" }, 404);
+    const raw = ((await body(c)) as { group?: unknown } | undefined)?.group;
+    if (raw === null) return write(c, () => setLoginReservation(id, null, agentDir()));
+    if (readReservations(agentDir()).kind === "closed") return view(c);
+    if (!listedGroup(raw, agentDir())) return c.json({ error: "Expected { group } naming a listed group, or { group: null }" }, 400);
+    return write(c, () => setLoginReservation(id, raw as string, agentDir()));
+  });
+}

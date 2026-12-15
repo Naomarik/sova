@@ -41,7 +41,7 @@ import { claudeSpawnModels, WorkerContextReader, withWorkerContext } from "./wor
 import { resumeWorker, type ResumeOutcome } from "./worker-resume";
 import { applySandbox, onSandboxAppend, sandboxInfo, sandboxMessage, type SandboxHost } from "./sandbox-state";
 import type { SandboxState } from "../pi-config/extensions/sandbox/state.ts";
-import { chatClaudeLogin, chooseLogin, claudeLoginAfterHello, claudeLoginMessage, hostLoginPool, isClaudeLoginEntry, LoginPick, loginName, pullStep, type LoginPool } from "./claude-login-state";
+import { chatClaudeLogin, chooseLogin, claudeLoginAfterHello, claudeLoginMessage, hostLoginPool, isClaudeLoginEntry, LoginPick, loginName, loginReservationRefusal, pullStep, type LoginPool } from "./claude-login-state";
 
 import { rowsOfEntry } from "./transcript";
 import { encodedRows, rowsOfBranch } from "./transcript-rows";
@@ -3282,9 +3282,13 @@ class ChatSession {
   setClaudeLogin(login: string | null): void {
     assertNotLive(this.path);
     this.assertNoForeignWrites();
-    const current = chatClaudeLogin(this.harness.branch(), undefined, { cwd: this.harness.cwd || undefined })?.id;
+    const shown = chatClaudeLogin(this.harness.branch(), undefined, { cwd: this.harness.cwd || undefined });
+    const current = shown?.id;
     if (login !== null && login !== current) {
       if (!/^(default|l-[0-9a-f]{8})$/.test(login)) throw new Error("There's no such Claude login.");
+      // A login reserved for another group, or anything not reserved for this chat's (§app.claude-logins/reserved-chats).
+      const reserved = shown?.reserved?.[login] ? loginReservationRefusal(login) : undefined;
+      if (reserved) throw new Error(reserved);
       if (!(this.harness.model()?.ref ?? "").startsWith("claude-code-cli/")) throw new Error("This chat isn't on a Claude Code model.");
       if (!this.claudeLoginCommand()) throw new Error("This chat's runtime has no /claude-login command. Turn on Claude Code models, then reopen the chat.");
     }

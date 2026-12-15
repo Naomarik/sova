@@ -192,6 +192,7 @@ import { problemOf } from "../shared/form-rules";
 import { NOTES_RULE } from "../shared/overseer-limits";
 import { pathOfId, promptSession } from "./session-prompt";
 import { memberOfSend, noteStartedBy, sessionSenders } from "./session-senders";
+import { mountClaudeHandover } from "./claude-handover";
 import { parseLabelPairs, rowWithLabels, withLabels } from "./session-labels";
 import { registerLabelRoutes } from "./session-labels-routes";
 import { OVERSEER_SENDER_HEADER, overseerSender } from "./overseer-sender";
@@ -556,7 +557,8 @@ export function buildApp(deps: AppDeps) {
       }
     }
     addWebSession(made.id);
-    // Who started it, only while an active extension asks for senders (§app.extensions/senders).
+    // Who started it, while an active extension asks for senders (§app.extensions/senders) or login reservations are
+    // on (§app.claude-logins/reserved-chats): before the start answers and before a first message reaches it.
     noteStartedBy(made.id, c);
     // Seen at birth: whoever made it is looking at it, so its first reply can later read as unread.
     markSeen(made.id);
@@ -2354,6 +2356,7 @@ export function buildApp(deps: AppDeps) {
   const sync = mountSync(app, meshApi);
   // The pool of Claude logins (server/claude-pool/): /api/peer/claude-pool/*, /api/claude/pool/*; OFF, inert.
   mountClaudePool(app, meshApi);
+  mountClaudeHandover(app, meshApi);
   // Resync a peer that is behind to this build (server/mesh/resync.ts): /api/mesh/resync*; OFF, 404.
   const meshResync = mountResync(app, meshApi);
   // Per-host details and rename (server/mesh/details.ts): /api/mesh/details|label, /api/peer/*; OFF, 404.

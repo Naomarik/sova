@@ -12,7 +12,7 @@ import { readBatonSettings } from "./baton-settings";
 import { waitDismissed } from "./needs-you-dismissed";
 import { sessionSeesImages } from "./baton-images";
 import { BusyError } from "./chat-handle";
-import { knownLogin, loginOptions, UNKNOWN_LOGIN } from "./claude-login-known";
+import { knownLogin, loginOptions, reservedLoginRefusal, UNKNOWN_LOGIN } from "./claude-login-known";
 import { orgLoginView, setOrgLogin } from "./org-claude-login";
 import {
   addPerson,
@@ -403,6 +403,8 @@ export function registerOrgRoutes(app: Hono<any>): void {
     handle(async (c) => {
       const login = (await body(c)).login;
       if (login !== "none" && !knownLogin(login)) throw new OrgError(typeof login === "string" ? UNKNOWN_LOGIN : 'Expected { login: <login id> | "none" }');
+      const reserved = reservedLoginRefusal(login);
+      if (reserved) throw new OrgError(reserved);
       return c.json({ ...setOrgLogin(p(c, "id"), login as string), options: loginOptions() });
     }),
   );

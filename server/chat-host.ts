@@ -319,7 +319,9 @@ export class ChatHostRouter {
             ...(w?.spec.agentDir ? {} : { [SPEC_CORE_ENV]: specCoreOf(code) }),
             // The project's Claude login for a chat in its folder, and the logins saved for other work
             // (§app.claude-logins/project-login); none on a host with no assignment.
-            ...loginContextEnv(c.cwd),
+            // While login reservations are on, who started it (for a worker, the chat at the top of its chain) and
+            // the last good record (§app.claude-logins/reserved-chats).
+            ...loginContextEnv(c.cwd, c.chatId, (id) => this.workers?.record(id)?.parent.sessionId),
             // Its own server, whatever port that is; a server started from this chat's tools hands its chats its own.
             ...(serverUrl ? { SOVA_URL: serverUrl } : {}),
             // After the worker spec's env: a loadout never chooses its key.

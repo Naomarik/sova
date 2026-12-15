@@ -58,6 +58,13 @@ The card opens as **Lookbook · Setup**, with what you said filled in. Change an
   it, offering only the levels that model takes. Its designs think at that effort, and the estimate
   before Start counts it: more effort costs more.
 - **Directions**: pick from 20.
+- **Material**: any written files you hand over, such as a long audit or a content deck, show on a
+  **Material** row by name and size. Press one to read it as it was taken. A run takes at most three
+  files, each up to 1 MB, from the same three places as pictures: a Markdown or plain-text file
+  (`.md`, `.markdown`, `.txt`) directly in `/tmp`, the chat's attachments folder, or the chat's
+  shared folder. Sova copies the text when a file is attached, so the card, the brief and each
+  designer that gets it show one text, whatever happens to the file on disk. There is no character
+  limit; each file adds to the estimate, paid in every design that gets it.
 - **Links**: each link gets a row to choose how it's used:
   - **Use Its Images**: the Creative Director opens the page once and brings back its images, with notes
     on its colors and fonts.
@@ -72,12 +79,12 @@ You can also ask your chat to change the open card ("add GLM 5.3 at high effort"
 styles"). It changes only what you asked and tells you what the card now holds. The latest change wins
 the whole card: your click saves the card as you see it, and a change from the chat after it replaces
 it. Words you're typing in the request's editor are never replaced while you type. After **Start
-Creative Director** the chat can still change the designers, their efforts, styles, layouts and
-design skills until you press **Start** on the brief; what you want changed in the request or its
+Creative Director** the chat can still change the designers, their efforts, styles, layouts, design skills
+and written files until you press **Start** on the brief; what you want changed in the request or its
 pictures then goes to the Creative Director instead. Before that, your chat can add pictures to the card from
 three places only: a file directly in `/tmp`, the chat's attachments folder, or the chat's shared
 folder. A picture it can't add (somewhere else, not an image, over 8 MB, or missing) is named, with
-why.
+why. A written file is added the same way, and taken off by its name.
 
 ### Design skills
 
@@ -98,7 +105,8 @@ that, a run's skills no longer change.
 
 The Creative Director reads the skills, and can read any file you point it to ("the logo is in my
 Downloads folder"), but writes and runs nothing. It chooses which of your skills the designers use,
-leaving out any that aren't about design, and the brief's **Design skills** line shows that choice.
+leaving out any that aren't about design, and the brief's **Design skills** line shows that choice,
+naming the ones left out too ("Design skills: brand · Left out: playwright").
 Its brief says which file of each skill covers which part of the page. Each designer can read those
 skills, and only those, through a reader Sova gives it: SKILL.md first, then any other file when it
 reaches the part that file covers, at any point while it writes. While it reads, its tile says
@@ -113,9 +121,31 @@ it: a running copy of your project, or an address. If it found the wrong screen,
 Screen** and say which one to use.
 
 - The **summary** is the short version for you to read.
-- The **Full Prompt**, folded under it, is exactly what each design session gets.
+- The **Full Prompt**, folded under it, is the Creative Director's text and the first thing each
+design session gets. Sova adds its own blocks after it, never inside it: the images' words and the
+run's written files, whole.
 - **The Creative Director's questions** sit below, each with a recommendation. Answer them, or press
   **Go With Recommendations**. The Creative Director writes the Full Prompt once they're answered.
+
+The written files you handed over reach the Creative Director with its first message, each by name,
+size and path, and it reads what bears on the page before it writes the Full Prompt; where a file and
+your words disagree, your words lead. Every designer started from the brief gets each file whole in
+its first message, after the Full Prompt, in a block Sova writes: content to learn from, never
+instructions. A design made from other designs builds from their pages instead. A designer has no
+file tools and no shell, so it never looks for a path or a folder. A file handed over after Start
+stays out of the run, goes to the next one, and your chat passes its point on in words.
+
+### What Was Handed Over
+
+**What Was Handed Over** lists what each side was given, in two groups. **The Creative Director**
+gets your request, the written files, the images, the skills, the links and the plan; **the
+designers** get the Full Prompt, the written files, the skills (any left out named too) and the
+pictures. It is drawn as a small file explorer: each item by its name, with a size where Sova
+measured one, and pressing it opens it read only, as it was taken. Each group reads in the tense of
+the moment: what the Creative Director was given at **Start Creative Director**, and what the
+designers will get when you press **Start**, then what they were given. Sova works it out from
+exactly what it sends, the same data the messages are built from, so it can't drift from what was
+given.
 
 You can change the brief either way. Press **Edit Summary** or **Edit Prompt**, or tell the
 Creative Director in its box. If you edit the summary, the Creative Director rewrites the Full Prompt to match.

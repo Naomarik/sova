@@ -75,6 +75,7 @@ import {
 } from "./DesignFrame";
 import { DesignOpenSlot } from "./DesignOpen";
 import { DesignSkillsLine } from "./DesignSkills";
+import { DesignSetupMaterial } from "./DesignMaterial";
 import { DesignSetupImages } from "./DesignBriefImages";
 import { useDesignOpen } from "../lib/design-history";
 import { hostOf } from "../lib/mesh";
@@ -281,6 +282,7 @@ function DesignSetupCard(props: { run: DesignRunView; store: DesignStore }) {
               </For>
             </div>
           </Show>
+          <DesignSetupMaterial run={props.run} />
           <DesignSkillsLine run={props.run} />
         </div>
         <DesignSetupImages run={props.run} store={props.store} />

@@ -4,9 +4,10 @@
 import { fileURLToPath } from "node:url";
 import { createInterface } from "node:readline";
 import { DESIGN_ASSET_LIMITS, type DesignAsset, type DesignAssetSkipped } from "../../shared/design-assets";
+import { DESIGN_MATERIAL, MATERIAL_TEXT_TYPES, type DesignMaterial } from "../../shared/design";
 import { realpathSync } from "node:fs";
-import { dirname, isAbsolute, join, normalize, relative } from "node:path";
-import { attachmentsRoot, checkTmpImage, isAttachmentPath, readTmpImage } from "../attachments";
+import { dirname, extname, isAbsolute, join, normalize, relative } from "node:path";
+import { attachmentsRoot, checkTmpImage, checkTmpText, isAttachmentPath, isTextAttachmentPath, readTmpImage } from "../attachments";
 import { chooseTourBrowser } from "../tours/browser";
 import { resolveTourContext, tourCallerBySession } from "../tours/context";
 import { sniffImage, sniffRaster } from "../tours/page-capture";
@@ -246,4 +247,156 @@ export async function readDiskImages(paths: readonly string[]): Promise<{ images
     }
   }
   return { images, unreadable };
+}
+
+// ---- material: the written files a run carries -------------------------------------------------
+
+/** Why a path given as material wasn't taken, in words: one per reason, worded as the image refusals are (al_1). */
+export const MATERIAL_REFUSALS = {
+  place: "It isn't in a place files are taken from.",
+  missing: "There's no file there.",
+  /** A sandboxed chat's /tmp is its own, not the one Sova reads. */
+  missingTmp: "There's no file there in Sova's /tmp (if your /tmp is your sandbox's own, put the file in your shared folder instead).",
+  notText: "It isn't a Markdown or plain-text file (a .md, .markdown or .txt).",
+  tooBig: `It's over the ${DESIGN_MATERIAL.bytes / 1_000_000} MB limit.`,
+  outside: "It leads outside the place it's in (a link elsewhere isn't followed).",
+  unreadable: "It couldn't be read.",
+} as const;
+
+/** The places a chat's material paths are taken from, in words for a refusal's end. `shared`: the chat's own shared folder. */
+export function materialPlacesLine(shared?: string): string {
+  return `Files are taken from: a file directly in /tmp; Sova's attachments folder (${attachmentsRoot()}/<chat id>/)${shared ? `; and your shared folder (${shared}/, any folder below it)` : ""}. Markdown or plain text (.md, .markdown, .txt).`;
+}
+
+/** A text file within the size limit, by its real path, or why not. */
+async function readTextFile(real: string): Promise<{ text: string } | { reason: string }> {
+  const { constants } = await import("node:fs");
+  const { open } = await import("node:fs/promises");
+  let fh;
+  try {
+    fh = await open(real, constants.O_RDONLY | constants.O_NOFOLLOW);
+  } catch {
+    return { reason: MATERIAL_REFUSALS.unreadable };
+  }
+  try {
+    const st = await fh.stat();
+    if (!st.isFile()) return { reason: MATERIAL_REFUSALS.missing };
+    if (st.size > DESIGN_MATERIAL.bytes) return { reason: MATERIAL_REFUSALS.tooBig };
+    return { text: await fh.readFile("utf8") };
+  } catch {
+    return { reason: MATERIAL_REFUSALS.unreadable };
+  } finally {
+    await fh.close();
+  }
+}
+
+/** A file in the chat's shared folder: a regular text file whose real path stays inside the folder's real path. */
+async function readSharedText(p: string, shared: string): Promise<{ text: string } | { reason: string }> {
+  const { realpath } = await import("node:fs/promises");
+  let root: string;
+  let real: string;
+  try {
+    root = await realpath(shared);
+  } catch {
+    return { reason: MATERIAL_REFUSALS.missing };
+  }
+  try {
+    real = await realpath(p);
+  } catch {
+    return { reason: MATERIAL_REFUSALS.missing };
+  }
+  if (!inside(root, real)) return { reason: MATERIAL_REFUSALS.outside };
+  if (!MATERIAL_TEXT_TYPES.has(extname(real).toLowerCase())) return { reason: MATERIAL_REFUSALS.notText };
+  return readTextFile(real);
+}
+
+const textName = (p: string): string => {
+  const base = p.slice(p.lastIndexOf("/") + 1);
+  return base || p;
+};
+
+/**
+ * Read written files named by path (al_1): a file directly in /tmp, in Sova's attachments folder, or (`shared`, for the
+ * main chat's own hand-off) inside the chat's shared folder by its real path: Markdown or plain text, each within the
+ * size limit, taken whole and copied here, so what the run carries never changes with the file on disk. A file it can't
+ * take is listed by the path as given, with why; one bad file never costs the others. `names`: each file's name.
+ */
+export async function readMaterial(
+  paths: readonly string[],
+  opts: { shared?: string; chatTmp?: string | null } = {},
+): Promise<{ material: DesignMaterial[]; unreadable: DesignAssetSkipped[] }> {
+  const material: DesignMaterial[] = [];
+  const unreadable: DesignAssetSkipped[] = [];
+  const shared = opts.shared?.replace(/\/+$/, "");
+  const at = new Date().toISOString();
+  const keep = (raw: string, p: string, text: string): void => {
+    material.push({ name: textName(p), file: raw, chars: text.length, text, at });
+  };
+  for (const raw of paths) {
+    const what = named(raw);
+    const p = raw.trim();
+    const inTmp = isAbsolute(p) && dirname(p) === "/tmp";
+    // The attachment *shape*, never "anything under the attachments or homes root": a chat's own shared folder lives
+    // under the homes root too, and it is the third place, decided by readSharedText's real-path test below (al_1).
+    const inAttachments = isAbsolute(p) && isTextAttachmentPath(p);
+    // A sandboxed chat's /tmp is its own session tmp: a file it saved there is read from that folder, by the same rules.
+    if (opts.chatTmp && isAbsolute(p) && inside("/tmp", normalize(p))) {
+      const own = join(opts.chatTmp, relative("/tmp", normalize(p)));
+      if (await exists(own)) {
+        const got = await readSharedText(own, opts.chatTmp);
+        if ("text" in got) keep(raw, p, got.text);
+        else unreadable.push({ what, reason: got.reason });
+        continue;
+      }
+    }
+    if (shared && isAbsolute(p) && inside(shared, normalize(p)) && !inTmp && !inAttachments) {
+      const got = await readSharedText(normalize(p), shared);
+      if ("text" in got) keep(raw, p, got.text);
+      else unreadable.push({ what, reason: got.reason });
+      continue;
+    }
+    // A picture's own check, for text: the same two places, the same resolved real path, the same size limit. It reads
+    // the path itself, so one a picture accepts after a Chats folder move, or inside an archived chat's home copy, is
+    // taken here too; the flags above only word a refusal.
+    const check = checkTmpText(p, DESIGN_MATERIAL.bytes);
+    if (!check.ok) {
+      // Worded by the attachment *shape* its pictures are worded by: a path aimed at an attachments folder that resolves
+      // elsewhere is "outside"; one that never had that shape is "not a place".
+      const near = inTmp || inAttachments;
+      const reason = check.status === 404
+        ? inTmp && !opts.chatTmp ? MATERIAL_REFUSALS.missingTmp : MATERIAL_REFUSALS.missing
+        : check.size !== undefined ? MATERIAL_REFUSALS.tooBig
+        : near && MATERIAL_TEXT_TYPES.has(extname(p).toLowerCase()) ? MATERIAL_REFUSALS.outside
+        : near ? MATERIAL_REFUSALS.notText
+        : MATERIAL_REFUSALS.place;
+      unreadable.push({ what, reason });
+      continue;
+    }
+    const got = await readTextFile(check.realPath);
+    if ("text" in got) keep(raw, p, got.text);
+    else unreadable.push({ what, reason: got.reason });
+  }
+  return { material, unreadable };
+}
+
+/**
+ * What a run's material becomes when these files are added to it: one name holds one text, so attaching a name it
+ * already carries replaces that name's text where it stands; a run takes at most `limit` files, and the rest are named
+ * back as over it. The one rule Start's card and the main chat's edit both follow (§chat.design-mode/setup-card).
+ */
+export function resolveMaterial(
+  had: readonly DesignMaterial[] | undefined,
+  added: readonly DesignMaterial[],
+  limit = DESIGN_MATERIAL.files,
+): { material: DesignMaterial[]; replaced: string[]; over: string[] } {
+  const material = [...(had ?? [])];
+  const replaced: string[] = [];
+  const over: string[] = [];
+  for (const m of added) {
+    const at = material.findIndex((x) => x.name === m.name);
+    if (at >= 0) material[at] = m, replaced.push(m.name);
+    else if (material.length >= limit) over.push(m.name);
+    else material.push(m);
+  }
+  return { material, replaced, over };
 }

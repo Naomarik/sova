@@ -17,9 +17,8 @@ import { mountDescribeRoutes } from "./describe-routes";
 import { assertLaunchAllowed, deleteDesign, deliverDesign, DesignLimitError, DesignRefused, designCount, removeDesign, restoreDesign, retryDesign, stopDesign, type DesignParent } from "./batch";
 import { readHistory } from "./history";
 import { designView, livePage } from "./live";
-import { estimateUsd, launchEffortField } from "./setup";
+import { estimateForRun, launchEffortField } from "./setup";
 import { commitSetup, hideSection, SetupRefused } from "./setup-change";
-import { skillReadTokens } from "./skills";
 import { changeDesigns, designOf, readDesigns, readPage, readStill, runOf } from "./store";
 
 const BAD_PATH = "Invalid or missing ?path= (must be a .jsonl under the pi sessions dir)";
@@ -133,7 +132,7 @@ export function mountDesignRoutes(app: Hono): void {
     } catch (err) {
       if (err instanceof DesignLimitError) {
         const run = runOf(p.sessionId, runId);
-        return c.json({ error: err.message, ...(err.needsConfirm && run ? { needsConfirm: true, designs: err.designs, askAbove: DESIGN_ASK_ABOVE, ...priced(run.setup, designerSkills(run)) } : {}) }, err.needsConfirm ? 409 : 400);
+        return c.json({ error: err.message, ...(err.needsConfirm && run ? { needsConfirm: true, designs: err.designs, askAbove: DESIGN_ASK_ABOVE, ...priced(run) } : {}) }, err.needsConfirm ? 409 : 400);
       }
       if (err instanceof BriefRefused) return c.json({ error: err.message, ...err.detail }, 409);
       return c.json({ error: message(err) }, 500);
@@ -229,8 +228,9 @@ export function mountDesignRoutes(app: Hono): void {
   });
 }
 
-const priced = (setup: DesignSetup, skills?: DesignRun["skills"]) => {
-  const estimateUsd_ = estimateUsd(setup, Date.now(), skillReadTokens(skills));
+// One figure for a run, from the run: the same code the brief's opening and a Setup change use.
+const priced = (run: DesignRun) => {
+  const estimateUsd_ = estimateForRun(run);
   return estimateUsd_ === null ? {} : { estimateUsd: estimateUsd_ };
 };
 

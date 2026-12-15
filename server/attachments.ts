@@ -142,29 +142,90 @@ function roots(root = attachmentsRoot()): { root: string; real: string | null } 
 /** `p` minus a leading `<root>/`, or null. */
 const under = (p: string, root: string | null) => (root && p.startsWith(`${root}/`) ? p.slice(root.length + 1) : null);
 
-/** Where an attachment path may sit: the attachments root (`<root>/<id>/<name>`, the file two levels
-    below it) or a chat home's (`<homes>/<id>/chat/attachments/<name>`, four levels below the homes
-    root). null when `p` is neither shape. */
-function placeOf(p: string): { real: string | null; depth: number } | null {
+/** Where an attachment path may sit, by the shapes its two places accept: the attachments root
+    (`<root>/<id>/<name>`, the file two levels below it) or a chat home's (`<homes>/<id>/chat/attachments/<name>`,
+    four levels below the homes root). null when `p` is neither shape. */
+function placeOfIn(p: string, tails: { attachment: RegExp; home: RegExp }): { real: string | null; depth: number } | null {
   const r = roots();
   const tail = under(p, r.root) ?? under(p, r.real);
-  if (tail !== null) return ATTACHMENT_TAIL.test(tail) ? { real: r.real, depth: 2 } : null;
+  if (tail !== null) return tails.attachment.test(tail) ? { real: r.real, depth: 2 } : null;
   // A compressed chat's home copy, inside the read that reads it (server/archive-compress/view.ts): its folder's parent
   // stands for the homes root.
   const viewed = currentView()?.home?.copy;
   if (viewed) {
     const vtail = under(p, dirname(viewed));
-    if (vtail !== null) return HOME_ATTACHMENT_TAIL.test(vtail) ? { real: dirname(viewed), depth: 4 } : null;
+    if (vtail !== null) return tails.home.test(vtail) ? { real: dirname(viewed), depth: 4 } : null;
   }
   const h = roots(homesRoot());
   const htail = under(p, h.root) ?? under(p, h.real);
-  return htail !== null && HOME_ATTACHMENT_TAIL.test(htail) ? { real: h.real, depth: 4 } : null;
+  return htail !== null && tails.home.test(htail) ? { real: h.real, depth: 4 } : null;
 }
+
+const IMAGE_TAILS = { attachment: ATTACHMENT_TAIL, home: HOME_ATTACHMENT_TAIL };
+
+/** Where an image's attachment path may sit (the shapes above, with image names). */
+const placeOf = (p: string): { real: string | null; depth: number } | null => placeOfIn(p, IMAGE_TAILS);
 
 /** Whether `p` is shaped like an attachment in the attachments root or a chat home's (no fs check of the file). */
 export const isAttachmentPath = (p: string): boolean => placeOf(p) !== null;
 
 const up = (p: string, n: number): string => (n <= 0 ? p : up(dirname(p), n - 1));
+
+/** A written file's name as material may take it: a plain name (no separators, no leading dot) ending in .md, .markdown
+    or .txt (al_1). The image name's shape, for text. */
+const TEXT_FILE_NAME = String.raw`[A-Za-z0-9][A-Za-z0-9._-]*\.(?:md|markdown|txt)`;
+/** Exactly `/tmp/<name>` for a written file. */
+const TMP_TEXT_PATH = new RegExp(`^/tmp/${TEXT_FILE_NAME}$`, "i");
+const TEXT_TAILS = {
+  attachment: new RegExp(`^${SESSION_ID}/${TEXT_FILE_NAME}$`, "i"),
+  home: new RegExp(`^${SESSION_ID}/chat/attachments/${TEXT_FILE_NAME}$`, "i"),
+};
+/** The extensions a written file may have, read off its real path. */
+const TEXT_EXTS = new Set([".md", ".markdown", ".txt"]);
+
+/** Whether `p` is shaped like a written file in one of the attachments folders (no filesystem check of the file): a
+    `<name>.md|.markdown|.txt` two levels below the attachments root, or four below a chat homes root. A chat's own shared
+    folder is under the homes root and is *not* one of these shapes, which is how a caller tells the two apart. */
+export const isTextAttachmentPath = (p: string): boolean => placeOfIn(rebaseHomePath(p), TEXT_TAILS) !== null;
+
+/** What a written file's path check answers: its real path and size, or why it wasn't taken (the image check's shape). */
+export type TmpFileCheck = { ok: true; realPath: string; size: number } | { ok: false; status: 400 | 403 | 404; error: string; size?: number };
+
+/**
+ * Whether `p` names a written file material may take (al_1): a plain name ending .md, .markdown or .txt, directly in
+ * /tmp or in a session's folder under the attachments root or a chat home's, and after resolving symlinks still a regular
+ * text file in that same place, within `maxBytes`. The image check's own places, by the same code that decides them for a
+ * picture (a Chats folder move's old path and an archived chat's home copy included), so material comes from exactly
+ * where a picture may come from.
+ */
+export function checkTmpText(raw: unknown, maxBytes: number): TmpFileCheck {
+  if (typeof raw !== "string" || raw.length > 1024) return badShape();
+  const p = rebaseHomePath(raw);
+  const inTmp = p.length <= 255 && TMP_TEXT_PATH.test(p);
+  let r: { real: string | null; depth: number } | null = null;
+  if (!inTmp) {
+    r = placeOfIn(p, TEXT_TAILS);
+    if (r === null || basename(p).length > 255) return badShape();
+  }
+  let real: string;
+  try {
+    real = realpathSync(p);
+    if (inTmp) tmpReal ??= realpathSync(TMP_DIR);
+  } catch {
+    return { ok: false, status: 404, error: "File not found" };
+  }
+  const inside = inTmp ? dirname(real) === tmpReal : r!.real !== null && up(real, r!.depth) === r!.real;
+  if (!inside || !TEXT_EXTS.has(extname(real).toLowerCase())) return { ok: false, status: 403, error: inTmp ? "Not a written file in /tmp" : "Not a written file in the attachments folder" };
+  let st;
+  try {
+    st = statSync(real);
+  } catch {
+    return { ok: false, status: 404, error: "File not found" };
+  }
+  if (!st.isFile()) return { ok: false, status: 404, error: "File not found" };
+  if (st.size > maxBytes) return { ok: false, status: 403, error: "File exceeds the size limit", size: st.size };
+  return { ok: true, realPath: real, size: st.size };
+}
 
 /**
  * Whether `p` names an image file we may serve: shaped `/tmp/<name>.<image ext>` or

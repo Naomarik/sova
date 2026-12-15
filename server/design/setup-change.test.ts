@@ -328,3 +328,64 @@ test("a skills change the Creative Director can't be told of leaves Start saying
     assert.doesNotMatch(out.text, /Sova told the Creative Director/);
   }
 });
+
+// ---- material until Start on the brief ----------------------------------------------------------
+
+/** A written file on disk, in /tmp, as the main chat hands one over. */
+async function written(text: string) {
+  const { writeFileSync, rmSync } = await import("node:fs");
+  const file = `/tmp/sova-test-setupmat-${process.pid}-${++n}-audit.md`;
+  writeFileSync(file, text);
+  after(() => rmSync(file, { force: true }));
+  return { file, name: file.slice(file.lastIndexOf("/") + 1) };
+}
+
+test("material with the brief open: it joins the run, the brief takes the news in, and the estimate counts it in every design", async () => {
+  const c = chat({ phase: "brief", brief: openBrief() });
+  const { file, name } = await written("x".repeat(4_000));
+  const r = await c.call({ op: "edit", material: [file] });
+  const run = c.now();
+  assert.deepEqual(run.material!.map((m) => [m.name, m.chars, m.text.length]), [[name, 4_000, 4_000]]);
+  assert.match(r.text, new RegExp(`Material \\(1\\): ${name.replace(/\./g, "\\.")} \\(4000 characters\\)\\.`));
+  assert.equal(run.brief!.writing?.cause, "told", "the Creative Director has news the Full Prompt must take in");
+  const { estimateForRun } = await import("./setup");
+  assert.equal(run.brief!.estimateUsd, estimateForRun(run), "what each design starts with includes it, once per design");
+  assert.notEqual(run.brief!.estimateUsd, 123);
+  assert.ok(estimateForRun(run)! > estimateForRun({ ...run, material: undefined })!, "the material is in the figure");
+  // Off again before Start: the run and its estimate follow, as a skill's does.
+  await c.call({ op: "edit", removeMaterial: [name] });
+  assert.equal(c.now().material, undefined);
+  assert.equal(c.now().brief!.estimateUsd, estimateForRun(c.now()));
+});
+
+test("material past Setup goes to the Creative Director through Sova, never the chat in words; when it can't be told Start says so", async () => {
+  const { editSetup } = await import("./setup-change");
+  const { designBriefBlock } = await import("../../shared/design");
+  const { readMaterial } = await import("./own-images");
+  const { file, name } = await written("The audit's findings.");
+  const deps = (c: ReturnType<typeof chat>, port: Record<string, unknown>) => ({
+    addImages: async () => ({ names: [], refused: [] }),
+    addMaterial: async (paths: readonly string[]) => {
+      const got = await readMaterial(paths);
+      return { material: got.material, refused: got.unreadable.map((u) => `${u.what}: ${u.reason}`) };
+    },
+    findSkills: async () => ({ skills: [], missing: [] }),
+    runs: () => [c.now()],
+    ...port,
+  });
+  for (const [port, told] of [[{ materialChanged: async () => true }, true], [{ materialChanged: async () => false }, false], [{}, false]] as const) {
+    const c = chat({ phase: "brief", brief: openBrief() });
+    const out = await editSetup(c.sessionId, c.run.id, { material: [file] }, deps(c, port));
+    assert.deepEqual(c.now().material!.map((m) => m.name), [name], "the run carries it either way");
+    if (told) {
+      assert.match(out.text, /Sova told the Creative Director that the user handed over .*audit\.md; don't pass it on with tell\./);
+      assert.doesNotMatch(out.text, /couldn't be told/);
+      assert.equal(c.now().brief!.writing?.cause, "told", "Start waits for its turn, not for a stalled one");
+      assert.notEqual(c.now().brief!.writing?.stalled, true);
+    } else {
+      assert.match(out.text, /The Creative Director couldn't be told that the user handed over .*audit\.md: pass it on with op tell\./);
+      assert.equal(c.now().brief!.writing?.stalled, true, "Start says it hasn't written the prompt, never waiting for ever");
+      assert.equal(designBriefBlock(c.now())?.code, "stalled");
+    }
+  }
+});

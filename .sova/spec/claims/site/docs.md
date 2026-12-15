@@ -165,7 +165,13 @@ and the 12 layouts, Pair Up or Every Mix, the batch size, asking first above 12 
 (§chat.design-mode/launch-limits); asking the main chat to
 change the open card, the latest change winning the whole card, and which pictures it may add from
 where, §chat.design-mode/setup-card, §chat.design-mode/model-picker, §chat.design-mode/own-images)
-through Start Creative Director and Lookbook · Brief to Start; how a link is used; how skills reach a run (only the skills you name, by
+through Start Creative Director and Lookbook · Brief to Start, with the brief's **What Was Handed Over**
+list of what the Creative Director and each designer were given, in two groups, each item by name and,
+where Sova measured one, its size, opening read-only as it was taken; written files handed over by path
+from the places pictures come from, shown on the card's Material line by name and size and copied as
+they stand when attached, each file whole in every designer's first message after the Full Prompt, the
+Creative Director told each one's name, size and path to read before it writes the prompt
+(§chat.design-mode/setup-card, §chat.design-mode/brief-start); how a link is used; how skills reach a run (only the skills you name, by
 name or by folder, with nothing loaded by itself; shown on Setup and, when you named some, on the
 brief's Design skills line; the Creative Director choosing which reach the designers and reading
 files you point it to, its brief saying which file covers which part of the page, and designers

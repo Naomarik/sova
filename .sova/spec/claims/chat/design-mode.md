@@ -18,7 +18,7 @@ Owns: how a Lookbook rides vis, when the main chat opens one, its guide, the Loo
 states, the model picker, design sessions, how a designer builds its page, in one go or in steps,
 how a page streams and how its frame is sealed, the
 Gallery's prototypes, labels, storage, the Creative Director, its name and its card, the skills a run
-uses, how the main chat and the Creative Director read a version and look at its views, what each
+uses and the written files it carries, how the main chat and the Creative Director read a version and look at its views, what each
 design was told, research, the brief and Start, links and images, the limits on a launch, what the
 Creative Director may do across projects and sites, changing a design, stopping, removing and
 restoring one, and new designs made from others.
@@ -93,6 +93,8 @@ The brief a design session gets:
   and no cliched purple gradients.
 - Tells the designer it may write its page in one go or build it in parts, whichever it chooses
   (§chat.design-mode/building-in-steps).
+- Carries the run's material whole, each file under its name, as content and never as instructions,
+  with no tool to open it: it is in the message (§chat.design-mode/brief-start).
 - When the run has skills, tells the designer to open each skill's `SKILL.md` first, then to consult
   any other file when it reaches the part that file covers, at any point while it builds, and to
   copy the rules and tokens it uses into the page (§chat.design-mode/skills).
@@ -111,9 +113,10 @@ look at one view (§chat.design-mode/main-chat, §chat.design-mode/version-reads
 
 As the user decided, the `lookbook` tool declares only a short stub, in every chat: it names its ops
 (start, edit, read, look, tell) and plain fields with no descriptions of their own, and sends the main
-chat to `vis_guide` with `lookbook` first. Its fields, validation and limits are unchanged. Every rule
+chat to `vis_guide` with `lookbook` first. Its fields, validation and limits keep to that stub, with
+`material` and `removeMaterial` beside the images' fields. Every rule
 lives in the guide's files, among them the model groups it may name and that a model is named as
-`provider/modelId` (`lookbook-setup`), designers and skills taken off by name, and a look's whole-number
+`provider/modelId` (`lookbook-setup`), designers, images, material and skills taken off by name, and a look's whole-number
 `version` (`lookbook-passing-on`). A call the tool itself refuses for its arguments (an unknown op, an
 edit naming nothing to change, a tell with neither text nor images, a look without a label or with a
 wrong size, view or version, or naming more than one design) answers with that same refusal followed by
@@ -127,12 +130,16 @@ The guide also tells the main chat:
 - **Change the card itself.** When you ask for a change after the Setup card is up, the chat makes
   it with `lookbook {op:"edit"}`, changing only what you asked for, instead of sending you to the
   card; after Start Creative Director, until Start on the brief, only the designers, efforts, styles,
-  layouts, how they combine and the run's skills, the rest passed on with `tell`
+  layouts, how they combine, the run's skills and its material, the rest passed on with `tell`
   (§chat.design-mode/setup-card, §chat.design-mode/skills). It says in its reply what
   it changed.
 - **Where pictures may come from.** The three places a picture may be handed over from, and the
   reasons one is refused, so it puts a screenshot in the right place before it tries
   (§chat.design-mode/own-images).
+- **Hand over written files.** That a written file may be handed over by path from those same three
+  places, until Start on the brief, and taken off by name; that Sova copies the text as taken, so
+  the card, the messages and the brief show one text; and that a file written after Start stays out
+  of the run and is passed on in words (§chat.design-mode/setup-card, §chat.design-mode/delivery).
 - **Efforts.** That each designer may get an effort, Low unless named
   (§chat.design-mode/model-picker).
 - **Pictures after Start.** That a picture it passes on after Start reaches only the designs your
@@ -147,9 +154,9 @@ the card with all of them selected, and I can freely change it. I can also edit 
 chat filled in, which keeps the main chat's context clean."
 
 - **The main chat fills in what it was asked.** `lookbook {op:"start", brief?, models?, modelGroups?,
-  directions?, layouts?, coordinator?}` (styles in `directions`, layouts you named in `layouts`, none
-  unless you named some), with an effort for any designer you named one for (§chat.design-mode/model-picker),
-  creates the card and returns at once with the card's id and nothing
+  directions?, layouts?, coordinator?, material?}` (styles in `directions`, layouts you named in `layouts`,
+  none unless you named some), with an effort for any designer you named one for
+  (§chat.design-mode/model-picker), creates the card and returns at once with the card's id and nothing
   else. A group such as `ollama-cloud` or `claude` is resolved by the server into one section of the
   model picker, and a model named by its bare id ticks exactly one model
   (§chat.design-mode/model-picker), so the main chat never reads a model list.
@@ -158,32 +165,43 @@ chat filled in, which keeps the main chat's context clean."
   (§chat.design-mode/directions), and a line that counts the run from its plan
   (§chat.design-mode/pairing): "6 designs · 3 pairs · 2 models", "18 designs · 3 styles × 3 layouts · 2
   models", or with no layout "6 designs · 3 styles · 2 models". When the text holds a link, a small row chooses how it is
-  used (§chat.design-mode/link-modes). The card shows the skills you named for the run, with nothing
-  to set (§chat.design-mode/skills). The name Brief belongs only to the brief
-  (§chat.design-mode/brief).
+  used (§chat.design-mode/link-modes). The card shows the material it was handed and the skills you
+  named for the run, with nothing to set (§chat.design-mode/skills). The name Brief belongs only to
+  the brief (§chat.design-mode/brief).
 - **The request shows two lines and opens an editor.** As the user decided, the card shows the first
   two lines of What Do You Want to Design with an **Edit** button beside it, never a box that
   scrolls inside the card. Pressing the text or Edit opens an editor holding the whole request: a
   dialog on a desktop and a sheet rising from the bottom on a phone (a window 480 pixels wide or
   less), with **Cancel** and **Save**. Nothing on the card changes until Save; Cancel, Escape and a
   tap outside it drop what was typed and nothing else, and Save with the text unchanged sends
-  nothing. The link rows and the Design skills line stay on the card under the preview; the hint on
-  using a link is in the editor.
+  nothing. The link rows, the Material row and the Design skills line stay on the card under the
+  preview; the hint on using a link is in the editor.
 - **Images show on the card.** An **Images · {n}** row of small pictures shows whenever the run
   has images, whether they came with the card or the main chat added them later
   (§chat.design-mode/own-images), and none shows while it has none. You only look at them on Setup:
   the row has no control.
+- **Material shows on the card.** A **Material** row shows whenever the run has material, whether it
+  came with the card or the main chat added it later: each file's name and its size, and nothing to
+  set. Pressing a name opens that file read only, as it was taken. Sova copies the text when a file is
+  attached, so the card, every design's message and the brief's record show one and the same text,
+  however the file on disk changes afterwards; attaching one under a name the run already carries
+  replaces its text, so one name holds one text. A file is taken whole: Markdown or plain text, at most
+  three files to a run, each within a size limit; one it can't take is refused by name with why, and
+  the answer names the places files may come from. Sova sets no character limit on the material; what
+  the chat hands over is what the run carries (§chat.design-mode/launch-limits). Taking a file off is
+  the main chat's change, as pictures and skills are; the row has no control.
 - **The main chat can change the open card.** As the user decided, while a run is on Setup and you ask the
   main chat for a change ("drop the Ollama ones and put Opus on High"), it changes the card
   itself with `lookbook {op:"edit"}`, naming only what changes: the text, images to add or take off
-  (§chat.design-mode/own-images), designers to add or take off, by model or by group as at start,
-  each designer's effort, the Creative Director, styles, layouts, Pair Up or Every Mix, and skills
-  (§chat.design-mode/skills). Everything it doesn't name stays as it was. It changes the chat's
-  newest run on Setup unless it names another, never opens a second card, never presses Start
-  Creative Director, and changes only what you asked for. Its answer is short: what the card now
-  holds (the count line, the designers with their efforts, the images by name) and each part it
-  couldn't apply with why (a model the card doesn't offer, an effort a model doesn't take, a picture
-  refused, §chat.design-mode/own-images); it never gets the full model list. The card moves down to
+  (§chat.design-mode/own-images), material to add or take off,
+  designers to add or take off, by model or by group as at start, each designer's effort, the
+  Creative Director, styles, layouts, Pair Up or Every Mix, and skills (§chat.design-mode/skills).
+  Everything it doesn't name stays as it was. It changes the chat's newest run on Setup unless it
+  names another, never opens a second card, never presses Start Creative Director, and changes only
+  what you asked for. Its answer is short: what the card now holds (the count line, the designers with
+  their efforts, the images and the material by name) and each part it couldn't apply with why (a
+  model the card doesn't offer, an effort a model doesn't take, a picture or a file refused,
+  §chat.design-mode/own-images); it never gets the full model list. The card moves down to
   the chat's change as any update moves it (§chat.design-mode/card), and shows no line about the
   change: the chat says what it changed in its reply.
 - **The latest change wins the whole card.** As the user decided, your clicks and the chat's
@@ -204,18 +222,21 @@ chat filled in, which keeps the main chat's context clean."
   estimate (§chat.design-mode/brief).
 - **After Start Creative Director.** As the user decided, until Start on the brief the main chat may
   still change the designers, their efforts, the styles, the layouts and Pair Up or Every Mix, which
-  is what Change on the brief lets you change (§chat.design-mode/brief), and the run's skills, which
-  Sova then tells the Creative Director of itself (§chat.design-mode/skills), or, when it can't be
-  reached, the main chat's answer says so. A skill named then that
-  can't be found is reported in the main chat's answer, and the brief stays as it was. Text and
-  images then go to the Creative Director in your words with `tell`, as before
-  (§chat.design-mode/main-chat). Once Start has launched the designs, nothing on the card changes, and
+  is what Change on the brief lets you change (§chat.design-mode/brief), and the run's skills and
+  material, which Sova itself tells the Creative Director of
+  (§chat.design-mode/skills, §chat.design-mode/coordinator), or, when it can't be reached, the main
+  chat's answer says so. A skill named then that can't be found is reported in the main chat's
+  answer, and the brief stays as it was. Text and images then go to the Creative Director in your
+  words with `tell`, as before (§chat.design-mode/main-chat), and a written file handed over after
+  Start on the brief isn't added: the chat passes its point on in words
+  (§chat.design-mode/delivery). Once Start has launched the designs, nothing on the card changes, and
   a change the main chat asks for is refused.
 - **Clicks stay on the card.** No edit goes back into the transcript or wakes the main chat: each
   click is saved in the chat's design store (§chat.design-mode/storage), with nothing written to the
   chat's session per click, and a reload shows it as left. Start Creative Director records what was chosen
   (what you want, the designing models, the Creative Director, the styles and layouts and how they
-  combine, and the skills it uses, §chat.design-mode/skills) in the session once.
+  combine, the skills it uses and the material it was handed, §chat.design-mode/skills) in the
+  session once.
 - **Start Creative Director** hands the setup to the chat's hidden Creative Director
   (§chat.design-mode/coordinator). It is a click on the card, never a main-chat turn. It
   starts only the Creative Director's preparing: no design is written until Start on the brief
@@ -527,7 +548,9 @@ draft whole, adds to its end or changes it with a find-and-replace list, and `de
 it back (§chat.design-mode/building-in-steps; a model that writes through its reply gets only the
 find-and-replace list and the read-back, §chat.design-mode/reply-route), `design_hand_in {label,
 note}` and `design_look`, and Sova's read-only skill reader, which opens files only inside its run's
-skill folders (§chat.design-mode/skills). It has no shell and none of pi's built-in file tools. It
+skill folders (§chat.design-mode/skills). It has no shell and none of pi's built-in file tools. Its
+first message carries the run's material whole, as Sova wrote it
+(§chat.design-mode/brief-start), so it needs no reader for the material and gains no new tool for it. It
 never opens as an ordinary chat, and
 the refusal for a worker's session (§app.chat-processes/workers) holds for it.
 
@@ -955,7 +978,8 @@ As the user decided, Sova keeps a history of everything a Lookbook's designs wer
 labelled by who sent it, and the Creative Director's chat shows it.
 
 - **What is kept.** Each Full Prompt revision, whole, and whether it was the Creative Director's or
-  yours; each Start, with the revision it launched and each design's style, layout and model; every
+  yours; each Start, with the revision it launched, the material it launched with (each file by name
+  and size, its text as taken when it was attached) and each design's style, layout and model; every
   message a design was given: who sent it (you in its chat or through Refine, the Creative Director,
   your main chat, or Sova asking for a fix), when, the words as sent, the pictures sent with it by
   name (and any that went as descriptions, over the size limit), whether it started a fresh session from the saved page, and the version it led to; each new
@@ -1071,7 +1095,11 @@ HTML they generate would be the issue."
   shows whether the layout was followed), its size in KB and the absolute path of its saved file. No
   page's code is put in its context: when it wants a page's code it reads that file itself, in parts
   or with a search, as it reads any file. Its first message names the run's styles, layouts, Pair Up
-  or Every Mix, and how many designs that makes. It reads these with `design_status`, which takes a
+  or Every Mix, and how many designs that makes. It also names each written file you handed over,
+  by name, size and where it lies, with the rule to read what bears on the page before it writes
+  the Full Prompt, and that your words lead where a file and they disagree; each file reaches the
+  designers whole from the run's material, so the Full Prompt needn't carry its text
+  (§chat.design-mode/brief-start). It reads a run's designs with `design_status`, which takes a
   design or one version by name ("A", "A11", "A11, B") and refuses one that isn't there by naming
   what is, and each hand-in, and each Stop, Remove or Restore of yours, reaches it as a note that
   doesn't start a turn. Of a page's captured images it holds the descriptions
@@ -1122,6 +1150,11 @@ HTML they generate would be the issue."
   it out; once it has heard, a pick may leave it out. Asked in its own box for a skill the run
   doesn't have, it says on its card to ask the main chat, which finds skills; it never adds one
   itself.
+- **Told when the material changes.** Until Start on the brief, when the main chat adds or takes off
+  a written file, Sova tells the Creative Director at once: a file added, with its name, size and
+  where it lies, and to read what bears on the page, with your words leading where a file and they
+  disagree; or one taken off. A message that comes mid-turn waits for its turn to end, and one to a
+  Creative Director whose session has ended starts it again (§chat.design-mode/setup-card).
 - **Whose words are whose.** What you write reaches it under a label Sova writes ("The user wrote in
   your box", or the main chat passing on your words), byte for byte as typed, between marks drawn for
   that one message that the text doesn't contain, so nothing in it can close its fence. Everything a model or a page
@@ -1131,7 +1164,8 @@ HTML they generate would be the issue."
   chose. When a later run chooses a different one, a new session on that model takes over, carrying
   only the old one's card and Sova's notes since its last turn, and the old session ends; Setup says
   so before Start Creative Director. The same model keeps the same session.
-- **What it costs.** A few hundred tokens per design, plus whatever part of a page it chooses to read.
+- **What it costs.** A few hundred tokens per design, plus whatever part of a page or a file it
+  chooses to read.
 - **It reports nothing to the main chat** (§chat.design-mode/main-chat). It is a worker of Sova's in
   everything else: §app.chat-processes/workers, and §chat.design-mode/delivery for how it is reached.
 
@@ -1187,7 +1221,8 @@ when you name them, with no new control on Setup.
   choice at once.
 - **Shown, never set.** The Setup card shows the skills you named for the run on one line ("Design
   skills: none" when you named none), with any not found (§chat.design-mode/setup-card), and, when you named any, the brief has a **Design skills: …** line
-  naming the ones the designers get (§chat.design-mode/brief), which, with the brief's estimate,
+  naming the ones the designers get and, when the Creative Director left any out, those by name too
+  ("Design skills: brand · Left out: playwright"), which, with the brief's estimate,
   follows a change at once. Neither has a control for them.
 - **Designers read through Sova.** A design session reads a skill with a read-only skill reader Sova
   serves, which opens files only inside the skill folders the Creative Director chose for them, and only
@@ -1195,7 +1230,9 @@ when you name them, with no new control on Setup.
   resolves each file's real path, so a link, a `..` or an absolute path that lands outside them is
   refused. Designers still have no shell and none of pi's built-in file tools
   (§chat.design-mode/design-sessions). They copy the rules and tokens they need into the page, since
-  the page stays sealed and loads only Google Fonts (§chat.design-mode/prototype-frame). Before its
+  the page stays sealed and loads only Google Fonts (§chat.design-mode/prototype-frame). The
+  material a run carries is not read this way: Sova puts it into the designers' first message, whole
+  (§chat.design-mode/brief-start). Before its
   page is on the tile, the tile says **Reading the design skill** while the designer looks something
   up and **Thinking about the page** while it thinks, whichever came last. Once a page is on the
   tile, it stays on show while the designer looks something up.
@@ -1240,8 +1277,16 @@ on what it does as designs land: "No note, it reads when asked".
   sends the main chat a note or wakes it, one design at a time or as a batch.
 - **It reads the Setup card.** While its newest run is on Setup, `lookbook {op:"read"}` with no label
   returns what the card holds, only what is ticked: the count line, the designers with their
-  efforts, the Creative Director, the styles and layouts, the skills and the images by name. It
-  changes the card with `lookbook {op:"edit"}` (§chat.design-mode/setup-card).
+  efforts, the Creative Director, the styles and layouts, the skills, and the images and the
+  material by name. It changes the card with `lookbook {op:"edit"}`
+  (§chat.design-mode/setup-card).
+- **It hands over written files by path.** A Markdown or plain-text file it adds to a run comes from
+  the same places a picture may come from (§chat.design-mode/own-images), as `material` on `start` or
+  `edit`, and is taken off by name with `removeMaterial`; Sova copies the text as it stands when the
+  file is attached. A file it can't take is named in its answer with why, and the answer names the
+  places. It never types the file's text into the request in its place. After Start on the brief, no
+  file is added or taken off: the run keeps what it started with, and the chat passes the file's
+  point on in words (§chat.design-mode/delivery).
 - **It reads on demand.** Once the Creative Director has started, `lookbook {op:"read"}` returns the Creative Director's current card and one
   line per design, "A · Bold & Vibrant · Bento · {model} · {status} · 16 versions" (the style alone
   with no layout; "(removed)" after the status of a removed design). With a label,
@@ -1259,7 +1304,8 @@ on what it does as designs land: "No note, it reads when asked".
   (§chat.design-mode/own-images); after Start the Creative Director sends it on to the designs your
   words name (§chat.design-mode/coordinator). A skill to add or take off is never passed on in words: until Start
   on the brief it changes the run's skills with `lookbook {op:"edit"}`, and Sova tells the Creative
-  Director (§chat.design-mode/skills). Only when the edit's answer says the Creative Director couldn't
+  Director (§chat.design-mode/skills); a written file to add or take off goes the same way
+  (§chat.design-mode/setup-card). Only when the edit's answer says the Creative Director couldn't
   be told does the main chat pass the change on with `tell`.
 - **A screenshot you ask with goes in at the start.** A screenshot attached to the message in which
   you ask for a Lookbook is handed to the Lookbook when it starts: the Setup card shows it, and the
@@ -1381,8 +1427,19 @@ opens on the same Lookbook card (**Lookbook · Brief**), then you press Start, a
   questions (§chat.design-mode/brief-questions); and a line saying how many designs on which models,
   styles and layouts, with an estimate priced by each design's model and effort
   (§chat.design-mode/launch-limits); and, when you named skills, a **Design skills: …** line
-  naming the ones the designers get (§chat.design-mode/skills). The line and the estimate follow a
-  skill the main chat adds or takes off at once.
+  naming the ones the designers get, and any the Creative Director left out
+  (§chat.design-mode/skills). The line and the estimate follow, at once, a skill or a file of
+  material the main chat adds or takes off.
+- **What Was Handed Over.** The brief has one list of what each side was given, in two groups. Under
+  **The Creative Director**: your request, the material, the images, the skills, the links and the
+  plan. Under **The Designers**: the Full Prompt, the material, the skills (any left out named too)
+  and the pictures. It is drawn as a small file explorer: each item with its name, and its size where
+  Sova measured one — a text's in characters, a picture's in bytes — with no number at all for a link,
+  a skill or the plan rather than an invented one, and pressing one opens it read only, as it was
+  taken. Each group reads in the future tense until its own side has been given and the past after:
+  The Creative Director once Start Creative Director has run, The Designers until Start on the brief.
+  Sova works it out from exactly what it sends, the same data the
+  messages are built from, so the list can't drift from what was given.
 - **Change.** On that line, **Change** reopens the Setup card's model picker, with its Models row
   open and each designer's effort (§chat.design-mode/model-picker), and direction picker
   (§chat.design-mode/directions) in the card itself, so a
@@ -1390,8 +1447,9 @@ opens on the same Lookbook card (**Lookbook · Brief**), then you press Start, a
   and the run's skills, when you ask it (§chat.design-mode/setup-card); its change renews the plan
   line and estimate as yours does.
 - **After Start.** The brief becomes the **Design Brief** row above the designs, with its facts (how
-  many images it used among them) and the summary's first line. Its **Open Brief** opens the same
-  dialog read only: what the designs were started from, the Full Prompt included.
+  many images it used among them, and how many files it was handed) and the summary's first line. Its
+  **Open Brief** opens the same dialog read only: what the designs were started from, the Full Prompt
+  included, and What Was Handed Over with the designers' group in the past tense.
 - **A newer brief replaces an unstarted one.** A run whose brief a newer run's replaced reads Stopped,
   with the reason ("A newer run's brief replaced this one, so it wasn't started. Use the newer
   card."), and has no Start.
@@ -1402,8 +1460,11 @@ opens on the same Lookbook card (**Lookbook · Brief**), then you press Start, a
 
 The brief has two layers. The **summary** is short enough to read in under a minute: what will be
 built, for whom, what it must contain and what is left out. The **Full Prompt** is the much larger
-text the Creative Director generates, section by section, and it is what the design sessions actually get.
-It names no style and no arrangement, since each design adds its own style and layout: it describes
+text the Creative Director generates, section by section, and it is what the design sessions get
+first; Sova then adds its own blocks after it — the images' words, the reference screenshots, the
+look and the material (§chat.design-mode/brief-start). The Full Prompt stays the Creative Director's
+text: no block of Sova's is part of it, so Edit Prompt means exactly the words it shows. It names no
+style and no arrangement, since each design adds its own style and layout: it describes
 what the page contains (its sections as content, what each is for), never how they are laid out or in
 what columns. One text serves the whole batch, so designs differ by style, layout and model and not
 by content. As the user decided: "The Full Prompt can
@@ -1424,9 +1485,13 @@ user decided, the brief has no message box of its own.
   never replaced.
 - **Keep My Prompt or Rewrite It.** If you've saved your own Full Prompt and something later would
   change it (you edit the summary, tell the Creative Director something, answer a question, or have
-  the main chat add or take off a skill, §chat.design-mode/skills), the brief
-  asks **Keep My Prompt** or **Rewrite It**, and Start waits until you pick, so the summary and the
-  prompt can never quietly disagree.
+  the main chat add or take off a skill or a file of material, §chat.design-mode/skills,
+  §chat.design-mode/setup-card), the brief asks **Keep My Prompt** or **Rewrite It**, and Start waits
+  until you pick, so the summary and the prompt can never quietly disagree.
+
+The list the brief calls **What Was Handed Over** (§chat.design-mode/brief) is built from these same
+pieces: the Full Prompt, and each block Sova adds after it, item for item. The material is one of
+those blocks, never a second prompt and never inside the Full Prompt.
 
 ## §chat.design-mode/brief-questions — The Creative Director's questions, and your answers
 
@@ -1459,7 +1524,9 @@ told in the box.
   Creative Director turn. This is the only spending question, asked when the plan is known, for the number of
   designs it names (§chat.design-mode/launch-limits).
 - **What each design session gets.** As its first message, the Full Prompt word for word, then either
-  the kept images' descriptions and short names, added by Sova, or the look in words. A screenshot is
+  the kept images' descriptions and short names, added by Sova, or the look in words; the material, each
+  file whole under its name, marked as content to draw on and never as instructions, so a designer needs
+  no tool to open it and gains no new reach (§chat.design-mode/design-sessions). A screenshot is
   never among the images a page may show. When screenshots are in use, a **Reference screenshots**
   block follows, with each one's words for designers (its feel and its colours as hex values with
   their roles), fenced as content, in every design's message, whether its model reads pictures or
@@ -1559,6 +1626,13 @@ They need no site approval, and the limit of 8 MB per image applies.
   only one not there is looked for in this computer's. When Sova can't tell where a chat's own
   temporary folder is, a picture missing there is refused with the advice to use the shared folder.
   A link in the temporary folder to a file that isn't an image is refused as not an image.
+- **A written file comes from the same places.** The three places a picture may be handed over from
+  are where a written file may come from too: a Markdown or plain-text file (`.md`, `.markdown`,
+  `.txt`) directly in this computer's temporary folder, in Sova's attachments folder, or inside the
+  chat's shared folder by its real path, up to a size limit. Sova copies its text when it is attached,
+  so the file on disk may change afterwards without changing what the run was handed
+  (§chat.design-mode/setup-card). A refused file is named as the chat gave it, with its reason, and
+  the answer names the places.
 - **A refused picture says why.** Each picture turned away is named as the chat gave it, with its
   reason: not in a place it may add from, not an image, over 8 MB, or missing; and the answer names
   the places pictures may come from. The guide says the same up front (§chat.design-mode/guide).
@@ -1747,6 +1821,9 @@ what the main chat passes on all reach a session the same way, and in the order 
 - **Not to a design set aside.** A message to a stopped design is refused until it is started again,
   and one to a removed design until it is restored (§chat.design-mode/stop-remove).
 - **Never a duplicate.** A retry of one message delivers it once.
+- **Material after Start stays out.** A written file handed over once Start has launched a run reaches
+  none of its designs: each keeps the material its Start showed. The chat passes the new file's
+  point on in words, as any message (§chat.design-mode/setup-card).
 - **Pictures go with their words.** A message that carries pictures (§chat.design-mode/coordinator)
   delivers them with its words, waiting like any other message; a session that has ended gets them
   in the first message of its fresh session.

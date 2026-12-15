@@ -280,7 +280,7 @@
   "§site.docs/design": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "site/src/content/docs/modes/vis/lookbook.md"
     ],

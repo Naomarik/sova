@@ -16,8 +16,11 @@ import { opTrack } from "./stall-recorder";
  * rules included (a signal is left out once seen, while viewed, while running). A re-diff runs only
  * on a nudge: a store wrote, a pane attached, the list generation moved (server/list-generation.ts),
  * or a watch saw a session file or a live record change (server/session-feed-watch.ts, so a turn
- * starting in a TUI still reaches it); a burst is one re-diff, at most one a second. A safety-net
- * re-diff runs once a minute while anyone listens. Nothing runs, and nothing is listed, while no
+ * starting in a TUI still reaches it); a burst is one re-diff. At most one change-driven re-diff waits or runs at
+ * a time: signals heard meanwhile are counted, and one follow-up runs a second after it ENDED (never after its start,
+ * so a build slower than the gap can't stack builds behind it), and none when nothing was heard since. One that is due
+ * goes ahead of list reads still waiting (`snapshot`), once per batch of reads; a read never waits for one that isn't
+ * due yet. A safety-net re-diff runs once a minute while anyone listens. Nothing runs, and nothing is listed, while no
  * client is connected, nor while nothing changes.
  *
  * Each re-diff also builds the attention digest and the Overseer's state from its own list (`after`)
@@ -61,6 +64,7 @@ export function diffRows(prev: ReadonlyMap<string, SessionSummary>, list: readon
   return { upsert, remove, next };
 }
 
+const warn = (err: unknown): void => console.warn("[session-feed]", err instanceof Error ? err.message : String(err));
 const newEpoch = () => randomBytes(6).toString("base64url");
 const FIELDS = ["signals", "workerSignals", "tags", "turnError"] as const;
 
@@ -189,6 +193,11 @@ interface PendingRead {
   fail(err: unknown): void;
 }
 
+/** The one change-driven re-diff that may wait, with the time it may start from. */
+interface Turn {
+  due: number;
+}
+
 /** A rows socket's label filter (server/session-labels.ts LabelPairs): equal filters, equal `key`. */
 export interface FeedLabelFilter {
   key: string;
@@ -214,7 +223,7 @@ export interface SessionFeedOptions {
   intervalMs?: number;
   /** Debounce of nudges. */
   debounceMs?: number;
-  /** The least time between the starts of two re-diffs (a burst of changes is one). */
+  /** The least time between the end of one change-driven re-diff and the start of the next (a burst of changes is one). */
   minGapMs?: number;
   /** What tells the feed that something a row reads may have changed (file watches, the live-record
       check): started with the first listener, stopped with the last. Returns its stop. */
@@ -267,8 +276,12 @@ export class SessionFeed {
   private timer: ReturnType<typeof setInterval> | null = null;
   private pending: ReturnType<typeof setTimeout> | null = null;
   private unwatch: (() => void) | null = null;
-  /** When the last re-diff started (the min gap counts from it). */
-  private lastStart = 0;
+  /** When the last re-diff ended (the min gap counts from it). */
+  private lastEnd = 0;
+  /** The change-driven re-diff scheduled, waiting on the chain or running (null: none). While it stands a nudge only
+      counts what it heard; its end schedules the one follow-up. A token: its timer's turn and waiting reads may both
+      reach it, the first runs it and the other finds it gone; one from before a stop() leaves the next run's alone. */
+  private turn: Turn | null = null;
   /** The watch stays armed with no listener (watchAlways): it starts with the server, not with a first window. */
   private always = false;
   /** Set while the feed itself announces a change, so its own announcement is no new change. */
@@ -283,6 +296,8 @@ export class SessionFeed {
   /** Reads waiting for the chain's next turn, and whether one is scheduled (snapshot). */
   private reads: PendingRead[] = [];
   private readsScheduled = false;
+  /** The reads waiting had a change-driven re-diff run ahead of them already: they go next, whatever is due. */
+  private readsOwed = false;
   /** The base is the saved copy's list, not yet checked: joins and saved reads answer from it, and no comparison
       runs but the one shared check (`checking`). */
   private seeded: SessionSummary[] | null = null;
@@ -368,13 +383,41 @@ export class SessionFeed {
     if (this.clients.size === 0 || this.announcing) return;
     this.heard++;
     this.signal = this.opts.stamps?.now() ?? 0;
-    if (this.pending) return;
-    const gap = this.lastStart + (this.opts.minGapMs ?? 1000) - Date.now();
+    // One change-driven re-diff at a time: one scheduled, queued or running hears this when it ends.
+    if (this.turn) return;
+    this.schedule(delayMs);
+  }
+
+  /** Schedules the one change-driven re-diff, a min gap after the last one ended. When it ends, a signal heard since
+      it started schedules the next; nothing heard, nothing scheduled (no build after the changes stop). */
+  private schedule(delayMs: number): void {
+    const now = Date.now();
+    const turn: Turn = (this.turn = { due: Math.max(now + delayMs, this.lastEnd + (this.opts.minGapMs ?? 1000)) });
     this.pending = setTimeout(() => {
+      if (this.turn !== turn) return;
       this.pending = null;
-      this.run(() => opTrack("feed diff", () => this.diff()));
-    }, Math.max(delayMs, gap, 0));
+      this.run(() => this.compare(turn));
+    }, turn.due - now);
     this.pending.unref?.();
+  }
+
+  /** Runs the change-driven re-diff `turn` stands for, in the chain: from its timer's own turn, or ahead of waiting
+      reads (snapshot). Once: whichever comes second finds the token gone and does nothing. */
+  private async compare(turn: Turn): Promise<void> {
+    if (this.turn !== turn) return;
+    if (this.pending) clearTimeout(this.pending);
+    this.pending = null;
+    const heard = this.heard;
+    try {
+      await opTrack("feed diff", () => this.diff());
+    } finally {
+      // Reads that waited while it ran, from before it or during it, wait for no other.
+      if (this.readsScheduled) this.readsOwed = true;
+      if (this.turn === turn) {
+        this.turn = null;
+        if (this.heard !== heard && this.clients.size > 0) this.schedule(0);
+      }
+    }
   }
 
   /** The last re-diff's list while nothing has signalled a change since it started (nor bumped the list generation,
@@ -419,6 +462,10 @@ export class SessionFeed {
    * waiting for it asked (the latest PUSHED is not that: a saved read waits a turn of its own before it
    * asks). An ask that arrives while that read runs is the next turn's.
    *
+   * A change-driven re-diff that is due by the clock when the turn starts runs first, inside it, so a change reaches
+   * the windows behind at most the read already running, and these reads see it. It goes ahead of a batch of reads once:
+   * a read starts after at most the read already running and one re-diff. Its failure fails no read.
+   *
    * A request the page has given up on (`signal` aborted) is dropped at its turn, never read for:
    * the page sent again instead (§app.session-list/list-reads, LIST_STALL_MS). Its promise resolves
    * null; every other ask of its turn still gets the turn's answer.
@@ -441,6 +488,8 @@ export class SessionFeed {
       if (this.readsScheduled) return;
       this.readsScheduled = true;
       this.run(async () => {
+        const turn = this.turn;
+        if (turn && !this.readsOwed && Date.now() >= turn.due) await this.compare(turn).catch(warn);
         await opTrack("feed reads", () => this.readsTurn(), (n) => n);
       });
     });
@@ -453,6 +502,7 @@ export class SessionFeed {
     const reads = this.reads;
     this.reads = [];
     this.readsScheduled = false;
+    this.readsOwed = false;
     const version = this.listVersion;
     const groups = new Map<string, PendingRead[]>();
     for (const r of reads) {
@@ -537,7 +587,6 @@ export class SessionFeed {
     const heard = this.heard;
     const signal = this.signal;
     const at = Date.now();
-    this.lastStart = at;
     const generation = listGeneration();
     this.checking = (async () => {
       let list: SessionSummary[] | null = null;
@@ -556,6 +605,7 @@ export class SessionFeed {
               await this.apply(list, heard, signal, at, generation);
             } else await this.diff(true);
           } finally {
+            this.lastEnd = Date.now();
             done();
           }
         }),
@@ -600,6 +650,9 @@ export class SessionFeed {
     if (this.timer) clearInterval(this.timer);
     if (this.pending) clearTimeout(this.pending);
     this.timer = this.pending = null;
+    this.turn = null;
+    // Reads still waiting keep their turn on the chain: a request outlives the last window's socket.
+    this.readsOwed = false;
     const unwatch = this.always ? null : this.unwatch;
     if (!this.always) this.unwatch = null;
     try {
@@ -696,23 +749,28 @@ export class SessionFeed {
   }
 
   private run(fn: () => Promise<void>): void {
-    this.chain = this.chain.then(fn).catch((err) => console.warn("[session-feed]", err instanceof Error ? err.message : String(err)));
+    this.chain = this.chain.then(fn).catch(warn);
   }
 
   private async diff(force = false): Promise<void> {
     if (this.clients.size === 0 && !force) return;
     // A seeded base compares only in its one check, which a signal heard meanwhile follows.
     if (this.seeded) return;
-    const at = Date.now();
-    this.lastStart = at;
-    this.diffs++;
     const heard = this.heard;
-    const signal = this.signal;
     const generation = listGeneration();
-    // A listener's snapshot is read fresh: no re-diff would follow it (nudge needs a client). With
-    // no stamps to tell an early list by, nor is any other.
-    const list = await this.opts.list({ join: !force && !!this.opts.stamps });
-    await this.apply(list, heard, signal, at, generation);
+    // Nothing heard since the last comparison started (a join's or the check's ran meanwhile): it already holds it.
+    if (!force && this.last && this.last.heard === heard && this.last.generation === generation) return;
+    const at = Date.now();
+    this.diffs++;
+    const signal = this.signal;
+    try {
+      // A listener's snapshot is read fresh: no re-diff would follow it (nudge needs a client). With
+      // no stamps to tell an early list by, nor is any other.
+      const list = await this.opts.list({ join: !force && !!this.opts.stamps });
+      await this.apply(list, heard, signal, at, generation);
+    } finally {
+      this.lastEnd = Date.now();
+    }
   }
 
   /** One comparison of `list` with the base: marks, list_changed, rows frames and `after` frames. */

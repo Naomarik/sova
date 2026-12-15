@@ -130,6 +130,48 @@ test("the detached driver on ps alone (no /proc, no session ids): tree and group
   assert.ok(reads.every((r) => r.startsWith("ps ")), "only ps was read");
 });
 
+test("the detached driver: a run it started reads up while a look at the process list fails, until its own exit is heard; a run it did not start reads from the list; a failed look is logged once a minute", async () => {
+  const base = hostProcTable();
+  let fail = false;
+  // The host's table, made to fail on demand as a `ps` under load does: its look throws, its direct reads find nothing.
+  const table: ProcTable = {
+    kind: base.kind,
+    get sessions() {
+      return base.sessions;
+    },
+    list: () => (fail ? [] : base.list()),
+    get: (pid) => (fail ? null : base.get(pid)),
+    startOf: (pid) => (fail ? null : base.startOf(pid)),
+    look: async (pids) => {
+      if (fail) throw new Error("ps timed out");
+      return base.look ? base.look(pids) : base;
+    },
+  };
+  const root = mkdtempSync(join(tmpdir(), "sova-dd-look-"));
+  const dirs = { procsDir: () => join(root, "procs"), logsDir: () => join(root, "logs") };
+  const lines: string[] = [];
+  const d = new DetachedDriver(2_000, { table, ...dirs, log: (l) => void lines.push(l) });
+  // Another server's driver over the same records: it did not start the run (an adopted chat).
+  const other = new DetachedDriver(2_000, { table, ...dirs, log: () => {} });
+  const unit = `sova-chat-test-${process.pid}-look`;
+  await d.start({ unit, argv: ["sleep", "30"], cwd: tmpdir(), env: { PATH: process.env.PATH ?? "" } });
+  const up = await d.status(unit);
+  assert.equal(up.state, "active");
+  fail = true;
+  assert.deepEqual(await d.status(unit), { state: "active", pid: up.pid }, "its own run, its exit not heard: up");
+  assert.deepEqual(await d.status(unit), { state: "active", pid: up.pid });
+  assert.equal((await other.status(unit)).state, "failed", "a run it did not start is read from the list alone");
+  assert.equal(lines.filter((l) => /the process list could not be read \(ps timed out\)/.test(l)).length, 1, `said once: ${lines.join(" | ")}`);
+  // Its real end, heard as its exit: no longer up, whatever the list says.
+  process.kill(up.pid!, "SIGKILL");
+  let st = await d.status(unit);
+  for (let i = 0; i < 100 && st.state === "active"; i++) st = (await sleep(50), await d.status(unit));
+  assert.equal(st.state, "failed");
+  fail = false;
+  await d.stop(unit);
+  rmSync(root, { recursive: true, force: true });
+});
+
 test("the detached driver's restart watch: a crash is started again; a clean exit and a stop are not; a crash loop gives up", async () => {
   const d = new DetachedDriver(1_000, { restart: true, restartMs: 150 });
   const env = { PATH: process.env.PATH ?? "" };

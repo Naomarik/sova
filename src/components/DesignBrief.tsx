@@ -2,9 +2,10 @@ import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Sh
 import type { DesignBriefQuestion, DesignLinkUse, DesignLook } from "../../shared/design";
 import type { DesignAsset, DesignAssetCatalogue } from "../../shared/design-assets";
 import { assetKind, shotWords } from "../../shared/design-assets";
-import { designBriefBlock, designerSkills } from "../../shared/design";
+import { designBriefBlock } from "../../shared/design";
+import type { DesignSpendAsk } from "../lib/design-api";
 import { createSpendAsk } from "../lib/design-spend-ask";
-import { answerLine, assetsOfRun, pickIsRecommended, recommendedPick, runScreenshots, screenUseBy, screenUseOf, shotWordsText, shotWordsToSave, stagedAnswers, startLabel, usedCount, type StagedPick } from "../lib/design-brief";
+import { answerLine, assetsOfRun, briefFacts, pickIsRecommended, recommendedPick, runScreenshots, screenUseBy, screenUseOf, shotWordsText, shotWordsToSave, stagedAnswers, startLabel, usedCount, type StagedPick } from "../lib/design-brief";
 import type { DesignStore } from "../lib/design-store";
 import type { DesignOpener } from "../lib/design-history";
 import { coordinatorOf, setupCount, setupSummary, type DesignRunView } from "../lib/design-ui";
@@ -14,11 +15,27 @@ import { DesignCardFoot } from "./DesignCardFoot";
 import { createSetupDraft, DesignLinkRow, DesignSetupPickers, type SetupDraft } from "./DesignSetupControls";
 import { createAssetCatalogue, DesignBriefImageDetail, DesignBriefImages } from "./DesignBriefImages";
 import { DesignSkillsLine } from "./DesignSkills";
+import { DesignHandover } from "./DesignHandover";
+import { handoverShotUrl } from "../lib/design-handover";
 import { TextArea, TextField } from "./form";
 import { Chip, Icon } from "./ui";
 import "./DesignBrief.css";
 
 const message = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+
+/** What the handover list cannot take from the run alone: the chat's images by the messages' own rule, and each
+    picture's bytes. Sova's list stays one function; the page only hands it these measurements. A picture row's own
+    address is an image of the chat's, or a found screen's shot by its id (its name is s3). */
+function handoverOf(catalogue: Accessor<DesignAssetCatalogue | null>, store: DesignStore, run: DesignRunView) {
+  const assets = createMemo(() => assetsOfRun(catalogue(), run), undefined, { equals: (a, b) => a.length === b.length && a.every((x, i) => x === b[i]) });
+  return {
+    facts: createMemo(() => {
+      const got = assets();
+      return { images: got.map((a) => a.name), pictureBytes: Object.fromEntries(got.map((a) => [a.name, a.bytes])) };
+    }),
+    picture: (name: string): string => (catalogue()?.assets.some((a) => a.name === name) ? store.api.assetUrl(name, "small") : handoverShotUrl(name, run) ?? ""),
+  };
+}
 
 /** A piece of text you can read and press Edit on. What you type is yours until you save or cancel: an update only changes what's shown when you aren't editing. */
 function BriefText(props: {
@@ -358,17 +375,6 @@ const briefShown = (nav: DesignOpener, runId: string): boolean => {
   return t?.kind === "brief" && t.runId === runId;
 };
 
-/** "Revision 3 · 2 answers · 3 images used": the brief's line under its name. */
-function briefFacts(run: DesignRunView, imagesUsed: number): string {
-  const b = run.brief;
-  if (!b) return "";
-  const answered = b.questions.filter((q) => q.answer).length;
-  const parts = [`Revision ${b.rev}`];
-  if (answered) parts.push(`${answered} answer${answered === 1 ? "" : "s"}`);
-  if (imagesUsed) parts.push(`${imagesUsed} image${imagesUsed === 1 ? "" : "s"} used`);
-  return parts.join(" · ");
-}
-
 /** The brief while it is open: a short preview, the Creative Director's questions and Start. The rest opens full size. */
 export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore; nav: DesignOpener; onOpenCoordinator(): void }) {
   const setup: SetupDraft = createSetupDraft(() => props.run, props.store);
@@ -406,6 +412,9 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
   const toSend = () => stagedAnswers(staged(), brief().questions);
   const runAssets = createMemo(() => assetsOfRun(catalogue(), props.run));
   const shots = createMemo(() => runScreenshots(runAssets(), brief()), undefined, { equals: (a, b) => a.length === b.length && a.every((x, i) => x === b[i]) });
+  // What the handover list needs from the page: the run's assets, their names and each picture's bytes, and a picture's
+  // own address.
+  const handover = handoverOf(catalogue, props.store, props.run);
   const shotOf = (name: string) => runAssets().find((a) => a.name === name);
   const [shotUses, setShotUses] = createSignal<Record<string, "rebuild" | "feel">>({});
   createEffect(() => {
@@ -690,7 +699,7 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
                 save={(text) => props.store.api.briefEdit(props.run.id, { field: "prompt", text })}
               />
               <Show when={(props.run.skills?.length ?? 0) > 0}>
-                <DesignSkillsLine run={{ skills: designerSkills(props.run) }} />
+                <DesignSkillsLine run={props.run} place="designers" />
               </Show>
               <Show when={anyLinks()}>
                 <div class="design-brief-links">
@@ -728,6 +737,7 @@ export function DesignBriefStep(props: { run: DesignRunView; store: DesignStore;
                   </Show>
                 </div>
               </Show>
+              <DesignHandover run={props.run} facts={handover.facts()} pictureUrl={handover.picture} />
             </div>
           </DesignBriefDialog>
         )}
@@ -745,6 +755,7 @@ export function DesignBriefRow(props: { run: DesignRunView; store: DesignStore; 
   const brief = () => props.run.brief;
   const runAssets = createMemo(() => assetsOfRun(catalogue(), props.run));
   const imagesUsed = () => usedCount(runAssets(), {}, brief());
+  const handover = handoverOf(catalogue, props.store, props.run);
   return (
     <Show when={brief()}>
       {(b) => (
@@ -779,7 +790,7 @@ export function DesignBriefRow(props: { run: DesignRunView; store: DesignStore; 
                   )}
                 </Show>
                 <Show when={(props.run.skills?.length ?? 0) > 0}>
-                  <DesignSkillsLine run={{ skills: designerSkills(props.run) }} />
+                  <DesignSkillsLine run={props.run} place="designers" />
                 </Show>
                 <For each={props.run.setup.links ?? []}>
                   {(l) => (
@@ -811,6 +822,7 @@ export function DesignBriefRow(props: { run: DesignRunView; store: DesignStore; 
                 <Show when={runAssets().length > 0}>
                   <DesignBriefImages run={props.run} store={props.store} catalogue={catalogue()} onOpen={() => {}} readOnly />
                 </Show>
+                <DesignHandover run={props.run} facts={handover.facts()} pictureUrl={handover.picture} />
               </div>
             </DesignBriefDialog>
           </Show>

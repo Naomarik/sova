@@ -126,7 +126,7 @@ import { MEMORY_TOOLS } from "../shared/memory";
 import { projectEngine } from "./project-services/routes";
 import { projectVerbsExtension, projectVerbsOffered, sessionInstanceNote, sessionVerbsSlim, slimSessionVerbs } from "./project-services/tools";
 import { offeredToolExtension, servedToolsExtension, servedVisToolsExtension } from "./served-tools";
-import { specCodingTool } from "./spec-coding-tool";
+import { specToolExtension } from "./spec-tools";
 import { BACKGROUND_JOB_TOOL } from "./background-jobs-request";
 import { WEB_TOOL_NAMES, webTools } from "./web/tools";
 import { lookalikesHidden, LOOKALIKE_WEB_TOOLS, webOffered } from "./web/offered";
@@ -933,9 +933,6 @@ export function workerLoadout(w: Pick<WorkerSpec, "offSkills" | "loadout">): Loa
   return w.offSkills?.length ? { v: 1, offContext: [], offSkills: [...new Set(w.offSkills)] } : null;
 }
 
-/** The coding agent's `spec` tool, run in the chat's own process: it reads only. */
-const specToolExtension = () => servedToolsExtension("sova-spec", [specCodingTool()]);
-
 /** project_verbs and its instance note, in a chat that is offered it (§app.project-services/tool-offered): served when the server declared it, else in this process.
     Beside them, in every chat and worker, the sandbox note a confined agent gets (server/sandbox-note.ts), from a worker's own launch flags. */
 /* `slim`: an ordinary main chat's form, which lists only the verbs it may call (slimSessionVerbs); the server's
@@ -970,7 +967,7 @@ const isLookbookKind = (kind: WorkerSpec["kind"]): boolean => kind === "design" 
  * instance note, as an ordinary chat does (§app.project-services/callers), served when the server declared it, else
  * in this process; and the spec look-up, a team's monitor excepted (§app.spec-lookup/spec-tool): it does no project work.
  */
-export function workerExtensionFactories(w: Pick<WorkerSpec, "kind"> & { builtins?: string[] | null } & Partial<Pick<WorkerSpec, "mcp" | "parent" | "env" | "flags">>, path: string, inProject = false) {
+export function workerExtensionFactories(w: Pick<WorkerSpec, "kind"> & { builtins?: string[] | null } & Partial<Pick<WorkerSpec, "mcp" | "parent" | "env" | "flags" | "extensions">>, path: string, inProject = false) {
   // Subfolder instruction files load for every kind whose loadout has a file tool (server/deeper-context.ts).
   // A subfolder's skills too, for one that can also read a skill's file (§chat.subfolder-skills/offering).
   const files = !w.builtins || w.builtins.some((t) => LOADING_TOOLS.has(t)) ? [deeperContextExtension({ skills: !w.builtins || w.builtins.includes("read") || w.builtins.includes("bash"), inProject })] : [];
@@ -993,9 +990,9 @@ export function workerExtensionFactories(w: Pick<WorkerSpec, "kind"> & { builtin
     ...(servedDecls && (!w.builtins || w.builtins.includes("bash")) ? [servedToolsExtension("sova-background-job", servedSpecs(path, (n) => n === BACKGROUND_JOB_TOOL))] : []),
     // Search and Read, when the server served them (a worker of a chat that has them, server/web/offered.ts).
     ...servedWebLoad(path),
-    // spec: the read-only spec look-up, last of all so nothing else moves. By its duty, never by its built-ins:
+    // Spec lookup and session review, last of all. By its duty, never by its built-ins:
     // any other worker with no file tools keeps it.
-    ...(decodeMemberContext(w.env?.[MEMBER_ENV])?.duty === "monitor" ? [] : [specToolExtension()]),
+    ...(decodeMemberContext(w.env?.[MEMBER_ENV])?.duty === "monitor" ? [] : [specToolExtension(w.flags ?? null, w.extensions?.some(path => path.endsWith("/mode/spec-worker.ts")))]),
   ];
 }
 
@@ -5370,7 +5367,7 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
               // Search and Read (server/web/tools.ts); a profile without Web removes them by name.
               ...(webSpecs.length ? [servedToolsExtension("sova-web", webSpecs)] : []),
               ...powers,
-              // spec: the read-only spec look-up, in every ordinary chat whatever its modes, last so nothing else moves.
+              // Spec lookup and session review: stable declarations whatever the chat's modes.
               specToolExtension(),
             ],
             ...overrides,

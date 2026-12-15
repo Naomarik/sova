@@ -1952,6 +1952,7 @@ Sova's merge thread's own note.
 | Where | Copy |
 |---|---|
 | The request | heading What Do You Want to Design · its first two lines (empty: Say what to design.) · button `Edit` · the editor: title What Do You Want to Design, hint Paste a link to use a page's images or its feel., buttons `Cancel` · `Save` |
+| The Material line | heading Material · each file by name and its size, each a button that opens the text as it was taken, read only · no files: no row |
 | The Models row | heading Models · designers "{model} {effort}" joined with " · " (a model with no efforts: its name alone; none: None designing) · second line "Creative Director: {model}" · count "{n} models" ("1 model"; dropped on a phone) |
 | A provider's closed row | designers with an effort other than Low as "{model} · {effort}" · None designing · `All` |
 | A model's row | its name · " · text only" where it applies · effort menu (while it designs): the levels the model takes, as Off · Minimal · Low · Medium · High · Extra High · Max; Its Own (a model that takes efforts but has no Low, none set); `aria-label` "Effort for {model}" |

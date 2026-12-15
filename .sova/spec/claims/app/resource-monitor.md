@@ -354,9 +354,10 @@ those modules load is recorded too, and can have no stacks: the sampler starts a
   object types. A process started with `--cpu-prof`, `--heap-prof`, `--inspect` or `BUN_INSPECT`
   gets the same: there is one sampler per process, and the profiler keeps it. One attached later
   isn't noticed.
-- **The sampler stands down.** It stops for good, until the next start, when the main thread answers
-  a `memory` line naming 6 GiB or more, so memory jumping past 6 GiB from under 3 GiB stops it at once.
-  A stall still delays that answer. Once it has stopped, a stall has no stacks.
+- **The sampler stands down.** It stops when the main thread answers a `memory` line naming 6 GiB
+  or more, so memory jumping past 6 GiB from under 3 GiB stops it at once. A stall still delays that
+  answer. Once it has stopped, a stall has no stacks until the ladder starts over: then it starts
+  again, unless `SOVA_STALL_STACKS=off` or a profiler keeps it off.
 - **When it fails, the server goes on.** A watchdog that can't start, errors or exits stops the
   recorder: `failed`. A write that throws, as on a full disk, says `failed` for the rest of the run;
   the watchdog goes on trying, unless it was the first line, and the beat and sampler go on. A

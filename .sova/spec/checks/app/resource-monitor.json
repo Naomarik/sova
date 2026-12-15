@@ -1,0 +1,107 @@
+{
+  "§app.resource-monitor/stall-recorder": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T20:57:39.521Z",
+    "commit": "0287bcfe985f4c1eee8706e30c9a534e4dad03c1",
+    "recordSha": "c390499aad4ff833ddd2447b4280fab3fbfc3e45bd2bbc4e646dfeb535920cfc",
+    "wordsSha256": "2038cdba86297712d4e60ee3981b005f81191a5c5ff34cd094a528961553a843",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "5cd36dd4fc5fb3bf35bfa9896f5058875cd83956b134373d3d39a35562ffd654"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "server/insights.ts",
+        "state": "present",
+        "sha256": "f4e93188b9230e0b30042fba90b11d23211335e88944f2832982d240db636085"
+      },
+      {
+        "path": "server/merge-readiness.ts",
+        "state": "present",
+        "sha256": "04b95d9a60fa760cf8234d2c6de18cda7c7a714eca4c8eb350952cf2e48e0ff4"
+      },
+      {
+        "path": "server/phys-footprint.test.ts",
+        "state": "present",
+        "sha256": "6d4c0cf3d890adf0821dadfbab89dc5d81924dd5a34330dc4134178e68cc67b3"
+      },
+      {
+        "path": "server/phys-footprint.ts",
+        "state": "present",
+        "sha256": "4267c1d56b1b94421ef32627af5cdb9fe2965c07741bbd015cfc2d82bd62edb1"
+      },
+      {
+        "path": "server/resource-monitor.ts",
+        "state": "present",
+        "sha256": "dd6565837f9db5d1354fffd7702263ae93a7ff678191645632c425e0e7ccff87"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      },
+      {
+        "path": "server/stall-recorder-boot.ts",
+        "state": "present",
+        "sha256": "6d5500fe9b2d57fa8df795311f79f76f0acfc234573872d5f9ce27792aee2041"
+      },
+      {
+        "path": "server/stall-recorder-core.ts",
+        "state": "present",
+        "sha256": "fce38d33aef6dd50868f4667ec252e93faa3c5fa2741207d054e1c85f1e704f7"
+      },
+      {
+        "path": "server/stall-recorder-fault.integration.fixture.ts",
+        "state": "present",
+        "sha256": "4c8607539fe45a01b895cd2a5c9e0feb6831e4a255651bac03233000e606b951"
+      },
+      {
+        "path": "server/stall-recorder-route.ts",
+        "state": "present",
+        "sha256": "602d65916db8b789dd7080411752e42f71f6646aba68b9d1ecf180d0a3e8b33e"
+      },
+      {
+        "path": "server/stall-recorder-worker.ts",
+        "state": "present",
+        "sha256": "417e821de90c11e16d62b65f8783fcec0469b0ed4957b901537bb0952a42d0d9"
+      },
+      {
+        "path": "server/stall-recorder.integration.fixture.ts",
+        "state": "present",
+        "sha256": "f9680f3f95e95564d2ad1ff0f859d637ac6b5c6dd1bfb6c7278b670adaf9f83b"
+      },
+      {
+        "path": "server/stall-recorder.integration.test.ts",
+        "state": "present",
+        "sha256": "35c9b9f9f4de44ee6cf07a7822e7c1edd20f92c5d8a763a1c87d4160cd685d93"
+      },
+      {
+        "path": "server/stall-recorder.test.ts",
+        "state": "present",
+        "sha256": "0b8ac4dfc61a9468cbca956a880c93d3ba2ef2a9f08b70fc70d7b6d3ff7f009b"
+      },
+      {
+        "path": "server/stall-recorder.ts",
+        "state": "present",
+        "sha256": "ab9cba6369675a73f4237170f3a3125ee2f90cb282b9943024d8e3d8a5097d85"
+      },
+      {
+        "path": "server/ws.ts",
+        "state": "present",
+        "sha256": "d0a13fbc8eba524b5aa459a337adf60ae95980cdd514c135438ef6ca4d7155be"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "ad84e3316f07492941e732d458b929a43c3f8b7dd3cfdb11429ab0641cf480af"
+      }
+    ],
+    "note": "stall-recorder.ts/stall-recorder-core.ts rearm read; unit and ladder integration tests assert stop, stay off, restart after reset. Not exercised by a real memory climb. Full suite at e0e47b041: unit 19,227 pass, integration (all groups, SOVA_TEST_SYSTEMD=1) 2,761 pass, 0 fail."
+  }
+}

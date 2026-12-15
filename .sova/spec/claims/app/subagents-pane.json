@@ -341,37 +341,51 @@
     "requires": [
       "§app.subagents-pane/tabs",
       "§app.spec-lookup/spec-tool",
-      "§app.organizations/project-spec-activity"
+      "§app.organizations/project-spec-activity",
+      "§app.harness/state",
+      "§app.merge-queue/run"
     ],
     "code": [
       "docs/commands.md",
       "server/app.ts",
       "server/commands-inventory/baseline.json",
       "server/commands-inventory/scan.ts",
-      "server/projects/spec-updates.test.ts",
-      "server/projects/spec-updates.ts",
+      "server/harness/state-kinds.test.ts",
+      "server/harness/state-kinds.ts",
+      "server/insights.ts",
+      "server/merge-queue/scenarios-landed-drafts.integration.test.ts",
+      "server/projects/spec.ts",
+      "server/session-spec-reads.ts",
       "server/session-spec-routes.ts",
       "server/session-spec-tab-browser.integration.test.ts",
       "server/session-spec-tab-browser.test.helper.ts",
       "server/session-spec.test.ts",
       "server/session-spec.ts",
       "server/spec-activity.ts",
+      "server/spec-comparison.test.ts",
+      "server/spec-comparison.ts",
+      "server/spec-draft-capture.integration.test.ts",
+      "server/spec-draft-capture.ts",
+      "server/spec-history.ts",
+      "server/spec-landing.ts",
+      "server/spec-review.integration.test.ts",
+      "server/spec-review.test.ts",
+      "server/spec-review.ts",
+      "server/spec-tools.ts",
       "shared/session-spec.ts",
-      "shared/spec-view.ts",
       "src/components/SessionPane.tsx",
       "src/components/SessionSpec.tsx",
       "src/lib/api.ts",
       "src/lib/pane-tabs.ts",
       "src/lib/session-spec.test.ts",
       "src/lib/session-spec.ts",
-      "src/lib/spec-tab.ts",
       "src/session-spec.css"
     ],
     "authority": "accepted",
     "agreed": {
       "by": "naomarik",
-      "at": "2026-12-15T09:58Z",
-      "source": "pi-session:f42583a2-d08a-429c-899d-45e4172d0af4#388fb2af"
+      "at": "2026-12-15T19:30Z",
+      "source": "pi-session:373f0797-d4cd-410e-a794-a45848ff2852#9f252755"
     }
   },
   "§app.subagents-pane/tab-strip": {
@@ -440,8 +454,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-12-15T09:58Z",
-      "source": "pi-session:f42583a2-d08a-429c-899d-45e4172d0af4#388fb2af"
+      "at": "2026-12-15T19:30Z",
+      "source": "pi-session:373f0797-d4cd-410e-a794-a45848ff2852#9f252755"
     },
     "decisions": [
       {

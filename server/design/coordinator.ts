@@ -12,7 +12,7 @@ import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "no
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { ToolSpec } from "../../shared/harness";
-import { DESIGN_ASK_ABOVE, designBriefBlock, designerSkills, runOwnImage, designDirectionLine, designPlan, isDesignLinkUse, type DesignAsk, type DesignBrief, type DesignBriefBlock, type DesignCoordinatorView, type DesignLinkUse, type DesignLook, type DesignRecord, type DesignRun, type DesignSignInAnswer, type DesignSkill } from "../../shared/design";
+import { DESIGN_ASK_ABOVE, designBriefBlock, designerSkills, runOwnImage, designDirectionLine, designPlan, isDesignLinkUse, type DesignAsk, type DesignBrief, type DesignBriefBlock, type DesignCoordinatorView, type DesignLinkUse, type DesignLook, type DesignMaterial, type DesignRecord, type DesignRun, type DesignSignInAnswer, type DesignSkill } from "../../shared/design";
 import { isTourOrigin, type TourSize } from "../../shared/tour";
 import { serverToolCall } from "../chat-handle";
 import { modelDenial, readModelPolicy } from "../model-policy";
@@ -30,14 +30,15 @@ import { assertLaunchAllowed, deliverDesign, designCount, designRunLaunched, Des
 import { listModels } from "../models";
 import { retiredModelRefs } from "../harness/pi/model-sync";
 import { recordHistory } from "./history";
+import type { MaterialChange } from "./setup-change";
 import { answerQuestions, BRIEF_LIMITS, coordinatorWrote, fillNotes, sameAddress, isHttpUrl, keepPrompt, keptImages, launchText, lookNote, mergeLinks, newBrief, openQuestions, parseBriefQuestions, rewritePrompt, turnEnded, userEditedPrompt, userEditedSummary, userTold, type BriefPick } from "./brief";
 import { DESIGN_BROWSE_TOUR_ID, designBrowse, walkProblem, type BrowseParent, type DesignBrowseStores } from "./browse";
 import { lookAtDesignPage, recheckViews, viewsLineFor } from "./views";
 import type { TourWalkAction } from "../tours/runner-protocol";
 import { kb, pageSize, pickVersions, versionHeading, type PickedVersion } from "./versions";
 import { pagePathFor } from "./page-paths";
-import { designModelOptions, estimateUsd, type DesignModelOption } from "./setup";
-import { coordinatorSkillsBlock, skillReadTokens } from "./skills";
+import { designModelOptions, estimateForRun, type DesignModelOption } from "./setup";
+import { coordinatorSkillsBlock } from "./skills";
 import { designStatusWords } from "./status-words";
 import { changeDesigns, designRoot, designSessions, pageFile, readPage, runOf, setCoordinator, setRunPhase, viewOf } from "./store";
 
@@ -423,11 +424,14 @@ async function revive(st: CoordinatorState, text: string, key: string, images: {
 /** A fresh session is told the brief as it stands, so it edits that rather than starting another. */
 function briefForRevival(st: CoordinatorState): string[] {
   const run = runOf(st.sessionId, st.runId);
-  // The run's skills too: a fresh session knows them only from its messages.
+  // The run's skills and written files too: a fresh session knows them only from its messages, and without the files it
+  // could neither read what bears on the page nor keep them out of the Full Prompt it rewrites.
   const skills = run ? [coordinatorSkillsBlock(run.skills ?? [], run.skillsMissing ?? [])] : [];
+  const material = coordinatorMaterialBlock(run?.material);
+  const carried = material ? [...skills, material] : skills;
   const b = run?.brief;
-  if (!b) return skills;
-  return [...skills, `The Design Brief is at revision ${b.textRev}${b.startedRev !== undefined ? " and frozen, since the designs started" : ""}.\nSummary: ${b.summary}\nFull Prompt (${b.promptBy ?? "not written"}): ${b.prompt ?? "(none)"}`];
+  if (!b) return carried;
+  return [...carried, `The Design Brief is at revision ${b.textRev}${b.startedRev !== undefined ? " and frozen, since the designs started" : ""}.\nSummary: ${b.summary}\nFull Prompt (${b.promptBy ?? "not written"}): ${b.prompt ?? "(none)"}`];
 }
 
 /** Words a model wrote (a design's note, a failure's text), fenced as data. A fence inside them can't close this one. */
@@ -470,11 +474,24 @@ function runImages(sessionId: string, run: Pick<DesignRun, "createdAt" | "images
   return readAssets(sessionId).assets.filter((a) => runOwnImage(a, run)).map((a) => a.name);
 }
 
+/** What the Creative Director is told of the run's written files (al_1): each one's name, size and where it lies, and
+    the rule to read what bears on the page before writing the Full Prompt. Their text reaches the designers whole from
+    the run's material, so the Full Prompt needn't carry it. */
+export function coordinatorMaterialBlock(material: readonly DesignMaterial[] | undefined): string {
+  if (!material?.length) return "";
+  const rows = material.map((m) => `- ${m.name} (${m.chars} characters): ${m.file}`);
+  return [
+    `Written files the user handed over with this Lookbook. Read what bears on the page before you write the Full Prompt; where a file and the user's words disagree, the user's words lead. Each one reaches the designers whole with the run's material, so the Full Prompt needn't carry its text.`,
+    ...rows,
+  ].join("\n");
+}
+
 function firstMessage(run: DesignRun, images: readonly string[] = []): string {
   const designers = run.setup.models.filter((m) => m.design).map((m) => m.name);
   const plan = designPlan(run.setup);
   const links = (run.setup.links ?? []).map((l) => `${l.url}: ${l.use === "images" ? "Use Its Images" : l.use === "feel" ? "Just Its Feel" : l.use === "content" ? "Not a Reference: an address in the page's content, never to be opened" : "not chosen: set it in design_brief's sources from their words (content when it's only an address the page links to, such as a contact or booking link), or ask"}`);
-  return [`What the user wants to design.\n${userWords("setup", run.setup.brief)}`, ...(links.length ? [`Links, and how each is used:\n${links.join("\n")}`] : []), ...(images.length ? [`The user's own images for this run: ${images.join(", ")}. ${"Their descriptions reach you when they're ready; if your model reads pictures, they come with this message."}`] : []), `Models that will design: ${designers.join(", ") || "none"}.`, directionsLine(run), `That is ${plan.items.length} designs${plan.layouts ? `: ${plan.items.map((i) => designDirectionLine({ direction: i.style, layout: i.layout })).join("; ")}` : ""}.`, coordinatorSkillsBlock(run.skills ?? [], run.skillsMissing ?? []), `Your run's id is ${run.id}. Prepare the Design Brief; the designs start only when the user presses Start on it.`].join("\n\n");
+  const material = coordinatorMaterialBlock(run.material);
+  return [`What the user wants to design.\n${userWords("setup", run.setup.brief)}`, ...(links.length ? [`Links, and how each is used:\n${links.join("\n")}`] : []), ...(images.length ? [`The user's own images for this run: ${images.join(", ")}. ${"Their descriptions reach you when they're ready; if your model reads pictures, they come with this message."}`] : []), ...(material ? [material] : []), `Models that will design: ${designers.join(", ") || "none"}.`, directionsLine(run), `That is ${plan.items.length} designs${plan.layouts ? `: ${plan.items.map((i) => designDirectionLine({ direction: i.style, layout: i.layout })).join("; ")}` : ""}.`, coordinatorSkillsBlock(run.skills ?? [], run.skillsMissing ?? []), `Your run's id is ${run.id}. Prepare the Design Brief; the designs start only when the user presses Start on it.`].join("\n\n");
 }
 
 /** A new session on the model this run's Setup names, started from what is known (its card, the designs' metadata, the
@@ -703,6 +720,32 @@ export async function skillsChanged(parent: BrowseParent, runId: string, change:
     now.unheard = now.unheard.filter((n) => !added.includes(n));
     save(st);
   }
+  return out !== null;
+}
+
+/** The main chat handed over or took off this run's written files past Setup (until Start on the brief): Sova tells the
+    Creative Director itself, at once, with each file's name, size and place and the rule to read what bears on the page,
+    your words leading where they disagree. True once it was told. */
+export async function materialChanged(parent: BrowseParent, runId: string, change: MaterialChange): Promise<boolean> {
+  const st = load(parent.sessionId);
+  const run = runOf(parent.sessionId, runId);
+  if (!st || st.parentPath !== parent.path || st.runId !== runId || !run || (run.phase !== "researching" && run.phase !== "brief") || run.brief?.startedRev !== undefined) return false;
+  if (!change.added.length && !change.removed.length) return false;
+  st.briefNudged = false;
+  save(st);
+  const lines = ["Sova: the user changed this run's written files, through the main chat."];
+  if (change.added.length) lines.push(`${coordinatorMaterialBlock(change.added)}\nA file added now goes to the designers, whole, with the run's material; nobody else has to pass it on.`);
+  if (change.removed.length) lines.push(`Taken off: ${change.removed.join(", ")}. The designers no longer get ${change.removed.length === 1 ? "it" : "them"}, and nothing of ${change.removed.length === 1 ? "it" : "them"} reaches them from the run: if the Full Prompt leans on its text, bring the brief in line.`);
+  lines.push(`This run's files now: ${(run.material ?? []).map((m) => `${m.name} (${m.chars} characters)`).join(", ") || "none"}.`);
+  const b = run.brief;
+  lines.push(
+    !b
+      ? "Take this into the brief you are preparing."
+      : b.promptBy === "user"
+        ? `The Full Prompt is the user's own, so don't change it: if this changes what gets built, update only the summary with design_brief (baseRev ${b.textRev}). The brief asks them whether to keep their prompt or have it rewritten.`
+        : `Bring the brief in line with design_brief (baseRev ${b.textRev}) if the change affects what the page must contain. If it changes nothing, say so and end your turn.`,
+  );
+  const out = await wakeForBrief(st, lines.join("\n\n"), `${runId}:material:${run.setupAt ?? run.updatedAt}`);
   return out !== null;
 }
 
@@ -962,6 +1005,8 @@ export async function startBrief(parent: BrowseParent, runId: string, a: { rev: 
     designs: made.map((d) => ({ label: d.label, direction: d.direction, ...(d.layout ? { layout: d.layout } : {}), model: d.model, ...(pictures.length && !d.vision ? { noPictures: true as const } : {}) })),
     ...(seen && fit.sent.length ? { pictures: fit.sent } : {}),
     ...(seen && fit.words.length ? { picturesInWords: fit.words } : {}),
+    // The written files it launched with, each by name and size, its text as taken: what the designs were told of them.
+    ...(run.material?.length ? { material: run.material.map((m) => ({ name: m.name, chars: m.chars, text: m.text })) } : {}),
   });
   // Its card was about the brief, which is over: Sova says what happened instead of spending a turn on it.
   const card = `The designs started from the brief: ${labels.join(", ")}. Each one's note reaches me as it finishes.`;
@@ -1028,7 +1073,7 @@ function keepPicturesCurrent(st: CoordinatorState, run: DesignRun): void {
   const had = b.pictures ? b.pictures.names.length : -1;
   if (JSON.stringify(next) !== JSON.stringify(b.pictures)) b.pictures = next;
   if (next.names.length === had) return;
-  const estimate = estimateUsd(run.setup, Date.now(), skillReadTokens(designerSkills(run)), next.names.length);
+  const estimate = estimateForRun(run);
   if (estimate === null) delete b.estimateUsd;
   else b.estimateUsd = estimate;
 }
@@ -1419,7 +1464,7 @@ export function coordinatorTools(sessionId: string): ToolSpec[] {
         }
         r.phase = "brief";
         keepPicturesCurrent(st, r);
-        const estimate = estimateUsd(r.setup, Date.now(), skillReadTokens(designerSkills(r)), b.pictures?.names.length ?? 0);
+        const estimate = estimateForRun(r);
         if (estimate !== null) b.estimateUsd = estimate;
         r.updatedAt = new Date().toISOString();
         return { rev: b.textRev, open: openQuestions(b).length, unwritten: b.prompt === null, theirs: b.promptBy === "user", prompt: b.prompt };

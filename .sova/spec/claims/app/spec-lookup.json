@@ -53,16 +53,26 @@
       "§tools.spec/unread-landed",
       "§tools.spec/census-note",
       "§tools.spec/mode-reading",
-      "§chat.mode-menu/minor-toggle-keeps-prompt"
+      "§chat.mode-menu/minor-toggle-keeps-prompt",
+      "§app.harness/state"
     ],
     "authority": "accepted",
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-05T03:06Z",
-      "source": "pi-session:144e6ae4-8742-4902-b7f2-31eecad9142b#5844cea0"
+      "at": "2026-12-15T19:30Z",
+      "source": "pi-session:373f0797-d4cd-410e-a794-a45848ff2852#9f252755"
     },
     "code": [
       "server/spec-coding-tool.ts",
+      "server/spec-tools.ts",
+      "server/spec-review.ts",
+      "server/spec-review.test.ts",
+      "server/spec-review.integration.test.ts",
+      "server/spec-history.ts",
+      "server/spec-comparison.ts",
+      "server/modes/tests/cases.fixture.ts",
+      "server/harness/state-kinds.ts",
+      "server/harness/state-kinds.test.ts",
       "server/spec-runner.ts",
       "server/spec-lookup.ts",
       "server/chat-manager.ts",

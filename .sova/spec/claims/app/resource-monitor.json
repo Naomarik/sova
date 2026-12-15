@@ -199,7 +199,12 @@
       "shared/protocol.ts",
       "server/phys-footprint.ts",
       "server/phys-footprint.test.ts"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-13T10:20Z",
+      "source": "pi-session:2e86727e-f27d-4a7e-93e6-46ace10a294f#f84ac6f2"
+    }
   },
   "§app/resource-monitor": {
     "kind": "surface",

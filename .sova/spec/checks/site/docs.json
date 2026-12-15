@@ -21,17 +21,32 @@
   },
   "§site.docs/design": {
     "by": "the user (Land)",
-    "at": "2026-12-15T16:49:42.072Z",
-    "commit": "d7bb8c6bca4dd824218c30bd67a6bc9d91004670",
-    "recordSha": "3c3853d0ead3eabae0b78d19d2a76a796d3e282283357fe1181284f7e4af42e4",
-    "wordsSha256": "de06362f5b10dc7ccd78364f7571d81973be8b523862e120c7710b70478c093c",
+    "at": "2026-12-15T21:10:02.143Z",
+    "commit": "a257bf32d2df8db87b594e2d1999952565731dfe",
+    "recordSha": "48473c5bb28bc173e3e2bf8753d49e7d497a1f1f4f1426ca3dd9c26ea93fafc6",
+    "wordsSha256": "d06a93d00b4f300e553390973267fc777d6b852f39995ba371ee8fd125e8211d",
     "files": [
       {
         "path": "site/src/content/docs/modes/vis/lookbook.md",
         "state": "present",
-        "sha256": "92d35ca97817c4779d78853d7114293479a44d290270e8cd15374436beb3c480"
+        "sha256": "69e90efdd82385c14124f99b6568776d3b480b7aedfa9dffaa500e38d69d21ea"
       }
     ],
-    "note": "Read site/src/content/docs/modes/vis/lookbook.md at commit 7b00af161 against the changed sentences: the question above 12 with no maximum, every design starting at once, a wait naming the provider and its use, a provider with no number having no queue, and the ranking after more than 2 minutes are all on the page."
+    "note": "master's newer text with this branch's material folded back in; read against the merged code at 3d6d739c9; typecheck, both builds and the changed unit set (17,444 pass) green on the merge."
+  },
+  "§site.docs/spec-mode": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T20:14:14.619Z",
+    "commit": "98a72c19ee4fefa3f81fe6b22ef6ef8e92dbb7db",
+    "recordSha": "df267acdb3f2bfdb7f44d4bde6a7ee25e83c4fd8a822da64440506c818320d70",
+    "wordsSha256": "7d78f4b580c08995beb617b72e688cf20e708c916334bf2208aaf25750baa992",
+    "files": [
+      {
+        "path": "site/src/content/docs/modes/spec.md",
+        "state": "present",
+        "sha256": "f372585bacadf4a93980862f0b259da3aecb97a781e3e8400223578e428365cb"
+      }
+    ],
+    "note": "Checked finishing instructions against spec_review integration for worker attribution, version invalidation and retained history, and tool loadout verification"
   }
 }

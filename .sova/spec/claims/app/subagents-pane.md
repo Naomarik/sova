@@ -251,9 +251,9 @@ strip, empty or not, so the strip never shifts under the reader.
   its legend one part per line. Before anything is spent the tab says
   "Nothing spent in this session yet." (the worker count still shows when there are workers);
   while the first load is out it shows a placeholder, never that line.
-- **Spec** is how this session used and updated the spec, alone (§app.subagents-pane/spec-tab). It
-  is read from this session's own saved record, never a worker's or a parent's; a remote session,
-  or one this host can't read, says so rather than showing zero.
+- **Spec** follows the promises this session and its workers read, changed and checked, naming who
+  did what (§app.subagents-pane/spec-tab). A worker's tab never takes in its parent's work. A remote
+  session or one this host can't read says so rather than showing zero.
 - **Sharing** is the Session tab's last section, after Memory (§app.session-share/sheet); its read
   and its live viewing count are that claim's.
 - **Context** is what fills this chat's context window (§app.subagents-pane/context-tab).
@@ -273,57 +273,76 @@ it fades the same, and only then, everywhere.
 
 ## §app.subagents-pane/spec-tab — The Spec tab: how this session used and updated the spec
 
-The Spec tab is one session's own use of the spec (§app.subagents-pane/tabs), read in place from
-its saved record with the same outcome definitions as the project's Spec use
-(§app.organizations/project-spec-activity).
-It covers the whole saved session and all of its branch, not the project tab's selected period. It
-never draws a worker's calls or edits in its parent's tab, nor a parent's in a worker's: each tab is
-its own session's. A remote session is never requested and says **Not read** with its reason; a
-missing or unreadable record says Not read with its own reason, never 0. The tab reads once when it
-opens, and again on **Refresh**, never on the pane's insight poll; the first read shows a skeleton,
-and a failed read shows its reason with Try Again. It shows counts and states, never message text,
-tool output, a path, a promise id, a draft name or a session id.
+Session detail's **Spec** tab (§app.subagents-pane/tabs) follows promises, not counts of calls.
+In Lookbook design B each row shows a copyable full § id, title (or **Title unavailable**) and
+status. Count rows. Draft and review cards come first, then reads and unsuccessful lookups.
+Search matches start collapsed unless they're all there is. Expand for the history and what still
+needs checking. A later read never hides a change.
 
-- **Calls.** It counts the session's spec tool calls, and apart, each identifiable shell invocation
-  of one of the spec tool's reading commands (`where`, `map`, `toc`, `read`, `impact`); the two are
-  never added, and a census or another spec-tool command is not a reading attempt. The tool count
-  shows its attempts, then answered, failed and unknown apart; a plain no-spec answer is an answer,
-  not a failure, a refused or error result is a failure, and a cut-off, unreadable or missing result
-  is unknown. A command count shows its attempts, then failed, unknown and unconfirmed apart: a
-  command that returned is never an answer, a failed command is a failure, one with no result is
-  unknown, and when several invocations, or an unrelated command, share one shell result each is
-  unknown. A count of zero reads 0; unknown stays apart from it.
-- **First lookup.** It gives the time of the session's first answered spec tool call, or says its
-  time wasn't recorded, and whether it came before the session's first confirmed edit. A failed call
-  is a call, never a look; a command attempt never establishes a look. With no confirmed edit, the
-  before-or-after is unknown. A captured answer decides before or after even when earlier calls have
-  no result; without one, a missing tool result or an unconfirmed or missing command leaves the look
-  unknown, never "not looked". When every tool call failed and every command attempt failed, or there
-  was no call or command at all, it says it didn't look. A cut record, a missing result and an
-  unconfirmed command each carry their own reason.
-- **Draft edits.** A confirmed edit or write of a file under the spec's drafts folder is a draft
-  edit; it is an attempt, never an update, and the tab counts this session's. A draft edit the
-  saved record cannot confirm is named, never counted.
-- **Timeline.** The session's own events keep the order the session recorded: each spec tool call
-  and command attempt with its state, the first confirmed edit (unless it is a draft edit) with how
-  many current promises map its file or why it can't be mapped, every draft edit, and every
-  unconfirmed draft edit. Each landing the queue links to this exact session sits where its time
-  falls. The first answered call and the first edit (or the first draft edit when that is first) are
-  marked, so the look before the edit, or after it, reads as it happened. The timeline draws 25 rows
-  and **Show 25 More** until every row is drawn, its status line saying how many of how many show.
-- **Landed wording.** A landing counts for this session only when the merge queue records this
-  session's id on it, over the queue's whole history; a worker's landing is never its parent's, and
-  a parent's never its worker's.
-  Such a landing says whether it changed a touched promise's wording (**updated**), left every one
-  (**neutral**), or wasn't read (**unknown**), and how many touched promises changed. A landing with
-  no session id, or another session's, is **not known**, never "no wording change"; with no linked
-  landing the tab says **not known**, and when the only linked landings touched no mapped promise it
-  is a known 0 with its reason. A landed history this host couldn't read is **not read**, never not
-  known. Only landed wording is an update; a call, command attempt or draft edit is an attempt.
+- **Whose work.** Cover the chat's whole saved active branch and the workers linked there, not a
+  period or just the first edit. Name each actor on their own events in recorded order. A missing
+  worker leaves a gap. A worker's tab omits its parent, siblings and inherited conversation.
+  In a shared checkout count only the declarations or records an actor demonstrably changed, not
+  failed, cancelled or competing writes. The writer can attest to an exact change, even by shell,
+  when recording the reason.
+- **Where.** Group by project and worktree when there's more than one. Resolve each activity in its
+  own allowed root (§app.spec-lookup/spec-tool), by canonical § id, never by title or filename.
+  The same id in two worktrees has two independent histories, even in one project. In one worktree
+  repeated reads share a row; different drafts of that promise keep separate changes, comparisons
+  and reviews within it. Where the source can't be resolved, keep the known id and say what's
+  missing rather than borrowing another project's promise. Link to the current promise only when
+  it exists in that project on the right host. **Also in** opens and focuses the same § in another
+  worktree of that project, never an identically named promise in a different project.
+- **Reads.** The coding spec tool's saved answers distinguish an explicitly requested passage from
+  one supplied in the frame. A title alone is a match, never a read. A clipped passage stays
+  **Partial** unless that actor received the contiguous continuation of that version in that root
+  and draft. Distinguish failed calls, missing or unreadable results and plain no-spec answers
+  (§app.organizations/project-spec-activity). A lookup reference or shell command alone proves
+  neither success nor delivery.
+- **What changed.** Compare each promise with its own draft baseline. Show the old and proposed
+  wording together with deletions and additions marked in **Changes**, or either alone in **Before**
+  and **After**. Distinguish a new promise, a rewrite, a removal, a revert and a change to details
+  alone. **Updating** marks work in progress and clears on failure, cancellation or revert.
+  **Wording updated** requires changed text, even in a draft, never just a record change or an
+  attempted edit. Show when it changed; don't infer time or order from today's files.
+- **Why.** Show the author or spec writer's stated reason for this version separately from the
+  change itself. An addition can document existing behaviour; a rewrite can correct stale wording.
+  Without a reason for that promise, show the change without assigning a motive. Neither a draft's
+  overall purpose nor overlap with changed code settles why a particular promise changed.
 
-The tab keeps unknowns apart from zeros: a record cut short, a call with no result, a draft edit it
-can't confirm, and a landing it can't link are each named, never counted as none. A session outside a
-project still shows its calls, and says its edits aren't mapped and no landing is linked.
+**Finishing review.** With Spec on, the chat or its writer compares affected promises with what
+was built before landing. Update approved changes only. Flag pre-existing stale wording and ask
+before rewriting. Bring any shortfall against agreed behaviour to the user for a decision, never
+weaken the promise. A changed file alone doesn't prove stale wording.
+
+Save each completed review's finding against the promise's words, record and relevant implementation
+content. **Checked** requires a current **Reviewed update** or **No wording change needed** finding;
+unchanged words alone never say that. Stale wording and an implementation shortfall both need a
+decision. If the promise or its implementation differs, even in code alone, or the comparison can't
+be repeated, show **Needs checking** and keep the earlier finding in history. An agreement or a
+landing verification note isn't that review.
+
+**Draft**, **Checked** and **Landed** are separate facts. Distinguish pending, conflicting and
+already-current work. **Landed** takes a successful queue landing for the session whose tab is
+open and the same worktree, with that run's proof for the draft, § and exact baseline and proposal
+(§app.merge-queue/run). This can cover a worker's change without attributing the landing to the
+worker. A code landing, a missing draft or matching current text alone doesn't suffice. An unlinked
+landing is unknown; an unreadable history says it wasn't read. This review adds
+no landing gate and promotes nothing by itself.
+
+**Reopening.** Keep changes, reasons and reviews in active-branch session state (§app.harness/state)
+for the session's lifetime, even after draft cleanup. Show known ids and report missing drafts,
+wording or history. Backfill only from surviving evidence, never today's wording. Empty sessions,
+failed or cut reads and skipped specs never look complete. Outside a project show activity unlinked.
+
+**Reading the tab.** Read local details on opening, on **Refresh** and on relevant changes while
+visible (including a rewind or worker finishing), not on every insight poll. Fetch wording only for
+expanded rows, never in light transcript rows. Refresh keeps those rows open and rereads them.
+Opening the tab writes nothing. A remote session isn't requested; a missing or unreadable session
+or one on another host says **Not read** with its reason, never 0. The first load shows a skeleton;
+a failed request gives its reason and **Try Again**. The tab doesn't expose conversation text, raw
+tool output, local session ids or absolute checkout paths. Relative references in the wording stay.
+The tab and its saved draft evidence are never served on a public share.
 
 ## §app.subagents-pane/session-rows — The Session and Timeline tabs read only the new rows
 

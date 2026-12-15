@@ -7,7 +7,8 @@
 // - The shared board: in-flight and recent named operations, the last heap figures, gauges.
 // - The JS sampler (JSC's, at 10 Hz, on the runtime's own thread): it can't be read from outside
 //   the main thread, so the stacks of a stall reach the log when that stall ends, and a process
-//   that dies inside one leaves the board and the watchdog's readings instead.
+//   that dies inside one leaves the board and the watchdog's readings instead. The second memory
+//   rung stops it; it starts again once the watchdog's ladder re-arms (memory back down and quiet).
 //
 // Everything here is best effort. No export throws, and a recorder that fails turns itself off.
 
@@ -71,6 +72,12 @@ interface Recorder {
   /** The stacks of the last drain, kept for a memory rung that crosses just after it. */
   lastStacks: { samples: number; stacks: FoldedStack[] };
   gauges: { name: string; read: () => number }[];
+  drainMs: number;
+  /** A sampler start is under way (it is asynchronous). */
+  samplerStarting: boolean;
+  /** The second memory rung stopped the sampler: it stays off until the ladder re-arms. Never set where the sampler
+      never ran (SOVA_STALL_STACKS=off, a profiler that claimed it), so a re-arm starts nothing there. */
+  samplerHeld: boolean;
 }
 
 let rec: Recorder | null = null;
@@ -157,6 +164,34 @@ function stallEnded(r: Recorder, gapMs: number): void {
   r.worker.postMessage({ k: "stall-end", end });
 }
 
+/** Starts the sampler for `r`: at the start, and again when the ladder re-arms after the second rung stopped it. */
+function armSampler(r: Recorder): void {
+  r.samplerStarting = true;
+  void startSampler().then(
+    (got) => {
+      r.samplerStarting = false;
+      if (!got) return;
+      // The recorder went, a rung stopped it meanwhile, or one already runs: this one goes.
+      if (rec !== r || r.samplerHeld || r.sampler) return got.sampler.stop();
+      r.sampler = got.sampler;
+      r.jsc = got.jsc;
+      if (r.drainTimer) clearInterval(r.drainTimer);
+      r.drainTimer = setInterval(() => quietly(() => rec === r && drain(r)), r.drainMs);
+      r.drainTimer.unref?.();
+    },
+    () => {
+      r.samplerStarting = false; // no sampler here: the record goes without stacks
+    },
+  );
+}
+
+/** The ladder re-armed: memory came back down and stayed quiet. A sampler the second rung stopped starts again. */
+function ladderRearmed(r: Recorder): void {
+  if (!r.samplerHeld) return;
+  r.samplerHeld = false;
+  armSampler(r);
+}
+
 function drain(r: Recorder): void {
   const traces = r.sampler?.drain();
   if (traces?.length) r.lastStacks = foldTraces(traces);
@@ -185,12 +220,15 @@ function memoryDetail(r: Recorder, rungBytes: number): void {
   });
   // Past the second rung the sampler goes: whatever is climbing, nothing of ours may be part of it.
   // Each sample is small and the buffer is emptied, measured flat, but this is the sampler that took
-  // an undrained `--cpu-prof` run to 60 GB. The board and the watchdog go on.
-  if (rungBytes >= r.memoryFirstBytes * 2 && r.sampler) {
-    r.sampler.stop();
+  // an undrained `--cpu-prof` run to 60 GB. The board and the watchdog go on. It comes back once the
+  // ladder re-arms (ladderRearmed): memory below three quarters of the first rung for ten minutes.
+  if (rungBytes >= r.memoryFirstBytes * 2 && (r.sampler || r.samplerStarting)) {
+    if (r.sampler) detail.samplerStopped = true;
+    r.sampler?.stop();
     r.sampler = null;
+    r.samplerHeld = true;
     if (r.drainTimer) clearInterval(r.drainTimer);
-    detail.samplerStopped = true;
+    r.drainTimer = undefined;
   }
   r.worker.postMessage({ k: "memory-detail", detail });
 }
@@ -221,6 +259,7 @@ export function startStallRecorder(opts: StallRecorderOptions): void {
     worker.unref();
     const r: Recorder = {
       board, worker, beatMs, stallMs, memoryFirstBytes, sampler: null, jsc: null, lastBeat: performance.now(), lastStacks: { samples: 0, stacks: [] }, gauges,
+      drainMs: opts.drainMs ?? DRAIN_MS, samplerStarting: false, samplerHeld: false,
       beatTimer: setInterval(() => quietly(() => rec === r && onBeat(r)), beatMs),
     };
     r.beatTimer.unref?.();
@@ -233,22 +272,11 @@ export function startStallRecorder(opts: StallRecorderOptions): void {
         if (msg.k === "summaries" && msg.list) summaries = msg.list;
         else if (msg.k === "failing") state = "failed";
         else if (msg.k === "memory" && rec === r) memoryDetail(r, msg.rungBytes ?? 0);
+        else if (msg.k === "rearmed" && rec === r) ladderRearmed(r);
       });
     });
     process.on("exit", (code) => noteExit(opts.dir, code));
-    if (process.env.SOVA_STALL_STACKS !== "off" && !profilerClaimed(flags)) {
-      void startSampler().then(
-        (got) => {
-          if (!got) return;
-          if (rec !== r) return got.sampler.stop();
-          r.sampler = got.sampler;
-          r.jsc = got.jsc;
-          r.drainTimer = setInterval(() => quietly(() => rec === r && drain(r)), opts.drainMs ?? DRAIN_MS);
-          r.drainTimer.unref?.();
-        },
-        () => {}, // no sampler here: the record goes without stacks
-      );
-    }
+    if (process.env.SOVA_STALL_STACKS !== "off" && !profilerClaimed(flags)) armSampler(r);
   } catch {
     shut("failed");
   }

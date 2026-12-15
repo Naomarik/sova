@@ -1,348 +1,357 @@
-// One session's own Spec use, read in place from its saved record: the spec tool's calls and, apart,
-// the shell runs of the tool's reading commands; the first answered call and the first confirmed edit;
-// draft edits as attempts; and the landed wording the queue links to this exact session.
-//
-// It reads that one session file and nothing else. A parent's answer never carries a worker's figures,
-// and a worker's never its parent's: each opens its own tab. No message text, tool output, command
-// text, draft name/prose, path, session/entry/call id or hash leaves this module.
-import { lstatSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
-import { DEFAULT_SPEC, readRecords } from "../pi-config/extensions/spec/core/layout.mjs";
-import type { HEntry } from "../shared/harness";
-import type { SessionSummary } from "../shared/protocol";
-import type {
-  SessionSpecActor,
-  SessionSpecDelivered,
-  SessionSpecEvent,
-  SessionSpecLanded,
-  SessionSpecWhy,
-  SessionSpecView,
-} from "../shared/session-spec";
-import {
-  actorKind,
-  EDIT_TOOLS,
-  editPath,
-  isDraftPath,
-  lookedFirstOf,
-  readSessionRecord,
-  scanSession,
-  specPath,
-  type SessionRecord,
-  type SpecCall,
-} from "./spec-activity";
-import { readProject } from "./projects/spaces";
-import { readSessionLandings } from "./projects/spec-updates";
+// A projection of local, active-branch evidence. Neither a project-wide scan nor a draft
+// listing can establish that a session touched a promise.
+import { createHash } from 'node:crypto';
+import { basename, isAbsolute, resolve } from 'node:path';
+import { canonical } from '../pi-config/extensions/worktrees/state.ts';
+import type { HEntry } from '../shared/harness';
+import type { SessionSummary } from '../shared/protocol';
+import type { SessionSpecView, SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecDraft, SpecRead } from '../shared/session-spec';
+import { branchWorkers } from './insights';
+import { stateView } from './harness/state-view';
+import { SPEC_HISTORY, WORKER_SESSION } from './harness/state-kinds';
+import { resolveSessionPath } from './paths';
+import { folderMatcher } from './project-folder';
+import { listProjects } from './projects/spaces';
+import { currentPromiseTitles } from './projects/spec';
+import { actorKind, EDIT_TOOLS, liveSources, scanSession, type SessionRecord } from './spec-activity';
+import { draftDir, specRootFor, SPEC_CODING_TOOL } from './spec-coding-tool';
+import { comparePromise } from './spec-comparison';
+import { readSpecHistory, type SpecHistoryEvent } from './spec-history';
+import { createLandingReader } from './spec-landing';
+import { isReviewCurrent } from './spec-review';
+import { object, passageReader } from './session-spec-reads';
+import { pendingDraftIds } from './spec-draft-capture';
 
-/** Current promise mapping: how many promises there are, and how many map each project-relative file. */
-export interface SpecMapping {
-  promises: number;
-  byFile: ReadonlyMap<string, number>;
+
+type Project = { id: string; name: string; root: string };
+export const liveSessionSpec = {
+  ...liveSources,
+  projects: (): Project[] => listProjects({ icons: false }),
+  titles: currentPromiseTitles,
+  compare: comparePromise,
+  review: isReviewCurrent,
+  landings: createLandingReader,
+};
+type Deps = typeof liveSessionSpec;
+type Fact = { event: SpecHistoryEvent; allowed: boolean };
+interface Row {
+  wire: SessionSpecRow;
+  events: SpecActivity[];
+  facts: Map<SpecActivity, Fact>;
 }
-
-/** Landed-updates' per-session read, reduced here to the counts the tab draws. */
-type LandedRead =
-  | { state: "linked"; denominator: number; counts: { updated: number; neutral: number; unknown: number }; landings: readonly { at: string; updated: boolean | null; promises?: readonly { changed: boolean | null }[] }[]; why?: string }
-  | { state: "unknown"; why: string }
-  | { state: "not-read"; why: string };
-
-type SessionSpecLandingEvent = Extract<SessionSpecEvent, { kind: "landing" }>;
-
-/** One confirmed edit result, in the session's recorded order; `at` is absent when the entry had no time. */
-interface ConfirmedEdit {
-  order: number;
-  at?: string;
-  path?: string;
-  /** A confirmed edit whose file can't be named: no written path, or one outside this session's folder. */
-  why?: "no-path" | "outside-project";
+interface Group {
+  root: string;
+  project?: Project;
+  wire: SessionSpecGroup;
+  rows: Map<string, Row>;
 }
-
-export interface SessionSpecDeps {
-  listSessions(): Promise<readonly SessionSummary[]>;
-  readSession(path: string): Promise<SessionRecord>;
-  /** The project's root on this host, or null when its engine can't say. */
-  projectRoot(projectId: string): string | null;
-  /** The project's current records, or null when they weren't read. */
-  promisesOf(root: string): SpecMapping | null;
-  landingsOf(root: string, session: string, local: boolean): Promise<LandedRead>;
-}
-
-/** The live sources; loaded only when called, so a unit test pays for none of them. */
-export const liveSessionSpec: SessionSpecDeps = {
-  listSessions: async () => (await import("./sessions-index")).listSessions(),
-  readSession: readSessionRecord,
-  projectRoot: (projectId) => {
-    try {
-      return readProject(projectId, { icons: false }).root;
-    } catch {
-      return null;
-    }
-  },
-  promisesOf: (root) => mappingOf(root),
-  landingsOf: (root, session, local) => readSessionLandings(root, session, local),
+const key = (...parts: string[]) => createHash('sha256').update(JSON.stringify(parts)).digest('hex').slice(0, 24);
+const iso = (ms: number) => Number.isFinite(ms) && Math.abs(ms) <= 8.64e15 ? new Date(ms).toISOString() : undefined;
+const time = (h: HEntry) => iso(Date.parse(h.at ?? '')) ?? ('sentAt' in h ? iso(h.sentAt ?? NaN) : undefined);
+const strength: SpecRead[] = ['missing', 'unreadable', 'no-spec', 'failed', 'match', 'partial', 'read'];
+const draftName = (name: unknown) => {
+  if (typeof name !== 'string') return;
+  try { draftDir(name); return name; } catch { return; }
 };
 
-/** The `.sova/spec` components must not be links: a project's spec is never read through another's. */
-function specRootSafe(root: string): boolean {
-  let path = root;
-  for (const part of DEFAULT_SPEC.split("/")) {
-    path = join(path, part);
-    if (lstatSync(path, { throwIfNoEntry: false })?.isSymbolicLink()) return false;
-  }
-  return true;
-}
-
-function mappingOf(root: string): SpecMapping | null {
-  try {
-    if (!specRootSafe(root)) return null;
-    const read = readRecords(root);
-    if (!read) return { promises: 0, byFile: new Map() };
-    const byFile = new Map<string, number>();
-    let promises = 0;
-    for (const record of Object.values(read.records)) {
-      if (record?.kind !== "behavior" && record?.kind !== "surface") continue;
-      promises++;
-      const code = Array.isArray(record.code) ? record.code : [];
-      for (const file of code) {
-        if (typeof file !== "string" || !file) continue;
-        const path = specPath(file);
-        byFile.set(path, (byFile.get(path) ?? 0) + 1);
-      }
-    }
-    return { promises, byFile };
-  } catch {
-    return null;
-  }
-}
-
-const isoOf = (h: HEntry): string | undefined => {
-  const at = typeof h.at === "string" ? Date.parse(h.at) : NaN;
-  if (Number.isFinite(at)) return new Date(at).toISOString();
-  const sent = (h as { sentAt?: unknown }).sentAt;
-  return typeof sent === "number" && Number.isFinite(sent) ? new Date(sent).toISOString() : undefined;
-};
-
-const writtenPath = (args: unknown): string | null => {
-  if (!args || typeof args !== "object") return null;
-  const path = (args as { path?: unknown }).path;
-  return typeof path === "string" && path.trim() ? path : null;
-};
-
-/** The session's confirmed edit results in recorded order, including one whose entry has no time. */
-function confirmedEdits(record: SessionRecord, cwd: string, root: string, worktree: boolean): ConfirmedEdit[] {
-  const calls = new Map<string, unknown>();
-  for (const h of record.branch) {
-    if (h.kind !== "assistant") continue;
-    for (const block of h.blocks) if (block.type === "toolCall" && typeof block.id === "string" && !calls.has(block.id)) calls.set(block.id, block.arguments);
-  }
-  const edits: ConfirmedEdit[] = [];
-  for (let i = 0; i < record.branch.length; i++) {
-    const h = record.branch[i]!;
-    if (h.kind !== "tool-result" || !EDIT_TOOLS.has(h.tool ?? "") || h.isError === true) continue;
-    const at = isoOf(h);
-    const written = writtenPath(h.callId ? calls.get(h.callId) : undefined);
-    if (!written) {
-      edits.push({ order: i, ...(at ? { at } : {}), why: "no-path" });
-      continue;
-    }
-    const path = editPath(written, cwd, root, worktree);
-    if (!path) {
-      edits.push({ order: i, ...(at ? { at } : {}), why: "outside-project" });
-      continue;
-    }
-    edits.push({ order: i, ...(at ? { at } : {}), path });
-  }
-  return edits;
-}
-
-const emptyDelivered = (): SessionSpecDelivered => ({ whole: 0, clipped: 0, titleOnly: 0 });
-
-function deliveredOf(list: readonly { kind: "whole" | "clipped" | "title-only" }[] | undefined): SessionSpecDelivered {
-  const out = emptyDelivered();
-  for (const item of list ?? []) {
-    if (item.kind === "whole") out.whole++;
-    else if (item.kind === "clipped") out.clipped++;
-    else out.titleOnly++;
-  }
-  return out;
-}
-
-function countsOf(calls: readonly SpecCall[]): SessionSpecActor["calls"] {
-  const tool = { attempted: 0, answered: 0, failed: 0, unknown: 0 };
-  const command = { attempted: 0, failed: 0, unknown: 0, unconfirmed: 0 };
-  for (const call of calls) {
-    if (call.source === "tool") {
-      tool.attempted++;
-      if (call.outcome === "answer") tool.answered++;
-      else if (call.outcome === "failure") tool.failed++;
-      else tool.unknown++;
-    } else {
-      command.attempted++;
-      if (call.outcome === "failure") command.failed++;
-      else if (call.outcome === "unknown") command.unknown++;
-      else command.unconfirmed++;
-    }
-  }
-  return { tool, command };
-}
-
-/** The reason beside an unknown or no-edit look, in a fixed code the page turns into words. */
-function whyOf(calls: readonly SpecCall[], lookedFirst: SessionSpecActor["lookedFirst"], torn: boolean, cwd: string | undefined): SessionSpecWhy | undefined {
-  if (!cwd) return "edit-not-read";
-  if (torn) return "record-cut";
-  if (lookedFirst === "no-edit") return "no-confirmed-edit";
-  if (lookedFirst !== "unknown") return undefined;
-  if (calls.some((c) => c.source === "tool" && c.outcome === "unknown")) return "answer-missing";
-  if (calls.some((c) => c.source === "command" && (c.outcome === "unknown" || c.outcome === "unconfirmed"))) return "command-unconfirmed";
-  return "answer-missing";
-}
-
-const notRead = (why: string): SessionSpecView => ({ read: "not-read", why });
-
-/**
- * One local session's own Spec use. `path` is already a resolved local session path (the route checks
- * it); a missing or unreadable file answers `not-read` with its reason, never zeros.
- */
-export async function readSessionSpec(path: string, deps: SessionSpecDeps = liveSessionSpec): Promise<SessionSpecView> {
-  let record: SessionRecord;
-  try {
-    record = await deps.readSession(path);
-  } catch (err) {
-    const code = (err as NodeJS.ErrnoException)?.code;
-    return notRead(code === "ENOENT"
-      ? "This session's file is gone, so its spec use wasn't read."
-      : "This session's saved record couldn't be read.");
-  }
-
-  let summaries: readonly SessionSummary[] = [];
-  try {
-    summaries = await deps.listSessions();
-  } catch {
-    // The index didn't answer: the file itself still gives the calls; an unindexed session is not a blank.
-  }
-  const listed = summaries.find((s) => s.path === path);
-  const cwd = record.header?.cwd ?? listed?.cwd;
-  const id = listed?.id ?? record.header?.id ?? basename(path, ".jsonl").split("_").pop() ?? "";
-  const summary = listed ?? ({
-    id,
-    path,
-    cwd: cwd ?? dirname(path),
-    title: "",
-    createdAt: record.header?.at ?? new Date(0).toISOString(),
-    lastActiveAt: new Date(0).toISOString(),
-    model: null,
-    origin: "external",
-    archived: false,
-    busy: false,
-  } as SessionSummary);
-
-  const projectId = listed?.project?.projectId;
-  const projectRoot = projectId ? deps.projectRoot(projectId) : null;
-  const worktree = listed?.project?.kind === "coding" || listed?.project?.kind === "folder";
-  const root = projectRoot ?? cwd ?? dirname(path);
-  const scan = scanSession(summary, record, root);
-  const calls = scan.specCalls;
-  const edits = cwd ? confirmedEdits(record, cwd, root, worktree) : [];
-  const firstEdit = edits[0];
-  const lookedFirst = cwd ? lookedFirstOf(calls, firstEdit?.order, record.torn) : "unknown";
-  const why = whyOf(calls, lookedFirst, record.torn, cwd);
-  const firstAnswer = calls.find((c) => c.source === "tool" && c.outcome === "answer");
-
-  const mapping = projectRoot ? deps.promisesOf(projectRoot) : null;
-  const rows: { order: number; event: SessionSpecEvent }[] = [];
-  for (const call of calls) {
-    if (call.source === "tool") {
-      rows.push({
-        order: call.order,
-        event: {
-          kind: "read", source: "tool", ...(call.at ? { at: call.at } : {}),
-          outcome: call.outcome === "answer" ? "answer" : call.outcome === "failure" ? "failure" : "unknown",
-          delivered: call.outcome === "answer" ? deliveredOf(call.delivered) : emptyDelivered(),
-        },
-      });
-    } else {
-      rows.push({
-        order: call.order,
-        event: {
-          kind: "read", source: "command", ...(call.at ? { at: call.at } : {}),
-          outcome: call.outcome === "failure" ? "failure" : call.outcome === "unknown" ? "unknown" : "unconfirmed",
-        },
-      });
-    }
-  }
-  const firstIsDraft = firstEdit?.path ? isDraftPath(firstEdit.path) : false;
-  if (firstEdit && !firstIsDraft) {
-    const editWhy = firstEdit.why ?? (mapping ? undefined : "mapping-not-read");
-    rows.push({
-      order: firstEdit.order,
-      event: {
-        kind: "edit", ...(firstEdit.at ? { at: firstEdit.at } : {}), first: true,
-        ...(firstEdit.path && mapping ? { mapped: mapping.byFile.get(specPath(firstEdit.path)) ?? 0, promises: mapping.promises } : {}),
-        ...(editWhy ? { why: editWhy } : {}),
-      },
-    });
-  }
-  for (const edit of edits) {
-    if (!edit.path || !isDraftPath(edit.path)) continue;
-    rows.push({ order: edit.order, event: { kind: "draft", ...(edit.at ? { at: edit.at } : {}), ...(edit === firstEdit ? { first: true } : {}) } });
-  }
-  for (const edit of scan.unconfirmedEdits) {
-    if (!edit.path || !isDraftPath(edit.path)) continue;
-    rows.push({
-      order: edit.order,
-      event: {
-        kind: "edit-unconfirmed", ...(edit.at !== null ? { at: new Date(edit.at).toISOString() } : {}),
-        draft: true, why: edit.at === null ? "no-time" : "no-result",
-      },
-    });
-  }
-  rows.sort((a, b) => a.order - b.order);
-  let events = rows.map((r) => r.event);
-
-  let landed: SessionSpecLanded;
-  if (!projectRoot) {
-    landed = listed?.project
-      ? { read: "not-read", why: "This session's project isn't on this host, so its landed history wasn't read." }
-      : { read: "unknown", why: "This session isn't in a project, so no landing is linked to it." };
-  } else {
-    try {
-      const answer = await deps.landingsOf(projectRoot, id, true);
-      if (answer.state === "linked") {
-        landed = { read: "ok", landings: answer.denominator, counts: answer.counts, ...(answer.why ? { why: answer.why } : {}) };
-        const landings: SessionSpecLandingEvent[] = answer.landings.map((row): SessionSpecLandingEvent => ({
-          kind: "landing",
-          at: row.at,
-          wording: row.updated === true ? "updated" : row.updated === false ? "neutral" : "unknown",
-          updated: (row.promises ?? []).filter((p) => p.changed === true).length,
-        })).sort((a, b) => a.at.localeCompare(b.at));
-        // The session's own events keep their recorded order; a landing sits where its time falls.
-        for (const landing of landings) {
-          const at = landing.at;
-          const index = events.findIndex((event) => {
-            const other = (event as { at?: string }).at;
-            return typeof other === "string" && other > at;
-          });
-          const slot = index < 0 ? events.length : index;
-          events = [...events.slice(0, slot), landing, ...events.slice(slot)];
-        }
-      } else {
-        landed = { read: answer.state, why: answer.why };
-      }
-    } catch {
-      landed = { read: "not-read", why: "This project's landed history couldn't be read." };
-    }
-  }
-
-  const session: SessionSpecActor = {
-    actor: actorKind(summary),
-    record: record.torn ? "incomplete" : "ok",
-    calls: countsOf(calls),
-    ...(firstAnswer?.at ? { firstAnswerAt: firstAnswer.at } : {}),
-    ...(firstEdit?.at ? { firstEditAt: firstEdit.at } : {}),
-    lookedFirst,
-    ...(why ? { why } : {}),
-    draftEdits: edits.filter((edit) => edit.path !== undefined && isDraftPath(edit.path)).length,
-    events,
-    landed,
+/** Keep history even when a checkout is gone. Today's files can invalidate a review, not
+ * manufacture a past edit. Select a recorded version matching the checkout where possible. */
+async function draftOf(group: Group, id: string, draft: string | undefined, facts: Fact[], deps: Deps, session: string, landing: ReturnType<Deps['landings']>): Promise<SpecDraft> {
+  const current = facts.some(f => f.allowed) ? await deps.compare(group.root, draft, id).catch(() => undefined) : undefined;
+  const last = facts.at(-1);
+  const relevant = current ? facts.filter(f => f.event.revision === current.revision) : [];
+  const version = relevant.at(-1) ?? last;
+  const same = facts.filter(f => f.event.revision === version?.event.revision).reverse();
+  const change = same.find(f => f.event.kind === 'change');
+  const edit = change?.event.kind === 'change' ? change.event : undefined;
+  // A record-only edit never claims a co-author's prose. Keep this session's own earlier
+  // wording change only when both sides of that comparison still match byte-for-byte.
+  const wording = edit?.change === 'details' && edit.before !== edit.after
+    ? facts.map(f => f.event).find(e => e.kind === 'change' && ['added', 'rewritten', 'removed'].includes(e.change)
+      && e.before === edit.before && e.after === edit.after)
+    : undefined;
+  const reason = same.find(f => f.event.kind === 'intent')?.event;
+  const reviewed = relevant.reverse().find(f => f.event.kind === 'review' && f.allowed)?.event;
+  const review = reviewed?.kind === 'review' && current && current.status !== 'unavailable'
+    && await deps.review(reviewed, current.revision).catch(() => false) ? reviewed : undefined;
+  const proof = group.project && change && session ? await landing(group.project.root, session, change.event).catch(() => 'unreadable' as const) : 'unknown';
+  return {
+    draft, change: wording?.kind === 'change' ? wording.change : edit?.change,
+    status: relevant.length ? current!.status : 'unavailable',
+    landing: proof,
+    checked: !!review && (review.outcome === 'unchanged' || review.outcome === 'updated'), outcome: review?.outcome,
+    before: edit?.before, after: edit?.after,
+    reason: reason?.kind === 'intent' ? reason.reason : undefined,
   };
-  return { read: "ok", session, project: listed?.project ? { spec: mapping ? "read" : "not-read" } : null };
+}
+
+function recordFact(row: Row, actor: string, fact: Fact) {
+  const { event } = fact;
+
+  const activity: SpecActivity = { kind: event.kind, actor, draft: event.draft, at: iso(event.at) };
+  if (event.kind === 'change') activity.change = event.change;
+  else activity.reason = event.reason;
+  if (event.kind === 'review') activity.outcome = event.outcome;
+  row.events.push(activity);
+  row.facts.set(activity, fact);
+}
+
+/** Merge one head per actor rather than sorting by clock: even a backwards clock cannot
+ * reorder that actor's branch. Ties use traversal order; no missing timestamp is invented. */
+function mergeActors(events: SpecActivity[]): SpecActivity[] {
+  const streams = new Map<string, SpecActivity[]>();
+  for (const event of events) {
+    const stream = streams.get(event.actor);
+    if (stream) stream.push(event);
+    else streams.set(event.actor, [event]);
+  }
+  if (streams.size < 2) return events;
+  for (const stream of streams.values()) stream.reverse();
+  const merged: SpecActivity[] = [];
+  while (streams.size) {
+    let next: SpecActivity | undefined;
+    for (const stream of streams.values()) {
+      const head = stream.at(-1)!;
+      if (!next || (head.at ?? '') < (next.at ?? '')) next = head;
+    }
+    const stream = streams.get(next!.actor)!;
+    merged.push(stream.pop()!);
+    if (!stream.length) streams.delete(next!.actor);
+  }
+  return merged;
+}
+
+function scanActor(record: SessionRecord, summary: SessionSummary, actor: string, groups: Map<string, Group>, gaps: Set<string>, projectAt: (root: string) => Project | undefined) {
+  const cwd = record.header?.cwd ?? summary.cwd;
+  const state = stateView(record.branch);
+  const warn = (message: string) => gaps.add(`${actor}: ${message}`);
+  if (record.torn) warn('Part of the saved history could not be read.');
+  const roots = new Map<unknown, { group: Group; allowed: boolean }>();
+  function place(requested: unknown) {
+    const known = roots.get(requested);
+    if (known) return known;
+    let root = typeof requested === 'string' && cwd ? resolve(cwd, requested) : cwd;
+    let allowed = false;
+    try {
+      if (cwd && isAbsolute(cwd) && (requested === undefined || typeof requested === 'string')) {
+        root = canonical(specRootFor({ cwd, state: () => state }, requested));
+        allowed = true;
+      }
+    } catch { /* The original folder may be gone or no longer allowed. */ }
+    if (!allowed) warn('A spec source is unavailable.');
+    const groupKey = key(allowed ? 'root' : `unavailable:${summary.path}`, root || '');
+    let group = groups.get(groupKey);
+    if (!group) {
+      const project = allowed ? projectAt(root) : undefined;
+      const wire = {
+        key: groupKey, projectKey: project ? key(project.id) : groupKey, project: project?.name || 'Outside a project',
+        worktree: allowed ? basename(root) : 'Source unavailable', rows: [],
+      };
+      group = { root, project, wire, rows: new Map() };
+      groups.set(groupKey, group);
+    }
+    const value = { group, allowed };
+    roots.set(requested, value);
+    return value;
+  }
+  function rowFor(group: Group, id: string, title?: string) {
+    let row = group.rows.get(id);
+    if (!row) {
+      row = { wire: { key: key(group.wire.key, id), id, drafts: [] }, events: [], facts: new Map() };
+      group.rows.set(id, row);
+    }
+    if (title) row.wire.title = title;
+    return row;
+  }
+  const scan = scanSession(summary, record, cwd ?? '');
+  for (const call of scan.specCalls) {
+    if (call.source === 'command') warn(`Spec command: ${call.outcome === 'failure' ? 'failed' : call.outcome === 'unknown' ? 'outcome unknown' : 'delivery unconfirmed'}.`);
+  }
+  const read = passageReader();
+  const results = new Map<string, HEntry>();
+  const calls = new Map<string, { name: string; args: Record<string, unknown>; entry: HEntry }>();
+  for (const h of record.branch) {
+    if (h.kind === 'tool-result' && h.callId) results.set(h.callId, h);
+    if (h.kind === 'assistant') for (const b of h.blocks) {
+      if (b.type === 'toolCall') calls.set(b.id, { name: b.name, args: object(b.arguments), entry: h });
+    }
+  }
+  const history = readSpecHistory(state);
+  const recorded = new Set(history.map(e => e.callId));
+  let latest = -1;
+  for (let i = record.branch.length - 1; i >= 0; i--) {
+    const h = record.branch[i]!;
+    if (h.kind === 'assistant' || h.kind === 'user') { latest = i; break; }
+  }
+  function consume(callId: string, h: HEntry, result?: HEntry) {
+    const call = calls.get(callId);
+    if (!call || (result?.kind === 'tool-result' && result.tool !== call.name)) return;
+    const { args, name } = call;
+    if (name === SPEC_CODING_TOOL) {
+      const { group } = place(args.root);
+      const passages = read(group.root, args, result);
+      if (!passages.length) warn('Spec answered without matching a promise.');
+      for (const { id, title, kind, frame, wording } of passages) {
+        if (!id) { warn(`Spec lookup: ${kind}.`); continue; }
+        const row = rowFor(group, id, title);
+        if (!row.wire.read || strength.indexOf(kind) > strength.indexOf(row.wire.read)) row.wire.read = kind;
+        row.events.push({ actor, at: time(h), draft: draftName(args.draft), kind, frame, wording });
+      }
+    } else if (EDIT_TOOLS.has(name) && typeof args.path === 'string' && !recorded.has(callId)) {
+      if (!cwd) return;
+      const file = resolve(cwd, args.path);
+      const path = /^(.*)\/\.sova\/spec\/drafts\/([^/]+)\/spec\/claims\//.exec(file);
+      const draft = draftName(path?.[2]);
+      if (!path || !draft) return;
+      const pending = !result && summary.busy && record.branch[latest] === h && h.kind === 'assistant' && !h.error && h.stop !== 'aborted';
+      if (!pending) { warn(result?.kind === 'tool-result' && result.isError ? 'Draft edit failed.' : 'Draft change not confirmed.'); return; }
+      const { group, allowed } = place(path[1]);
+      if (!allowed) return;
+      for (const id of pendingDraftIds(group.root, draft, file, name, args)) {
+        const row = rowFor(group, id);
+        row.events.push({ actor, draft, kind: 'updating', at: time(h) });
+      }
+    }
+  }
+  for (const h of record.branch) {
+    if (h.kind === 'tool-result' && h.callId) consume(h.callId, h, h);
+    if (h.kind === 'assistant') for (const b of h.blocks) {
+      if (b.type === 'toolCall' && !results.has(b.id)) consume(b.id, h);
+    }
+    if (h.kind === 'state' && h.key === SPEC_HISTORY.type) {
+      const event = readSpecHistory(stateView([h]))[0];
+      if (!event || !calls.has(event.callId)) { warn('Part of the saved history could not be read.'); continue; }
+      const { group, allowed } = place(event.root);
+      recordFact(rowFor(group, event.id, event.title), actor, { event, allowed });
+    }
+  }
+  const refs = new Set(scan.workerRefs.map(w => w.ref));
+  for (const worker of branchWorkers(record.branch)) {
+    const ref = worker.sessionFile ?? worker.sessionId;
+    if (ref) refs.add(ref); else warn('A worker record is unavailable.');
+  }
+  return refs;
+}
+
+export async function readSessionSpec(path: string, deps?: Deps): Promise<SessionSpecView>;
+export async function readSessionSpec(path: string, deps: Deps | undefined, detail: string): Promise<SessionSpecDetail>;
+export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec, detail?: string): Promise<SessionSpecView | SessionSpecDetail> {
+  const gaps = new Set<string>();
+  const groups = new Map<string, Group>();
+  const summaries = await deps.listSessions().catch(() => []);
+  let projects: Project[] = [];
+  try { projects = deps.projects(); } catch { gaps.add('The project list could not be read.'); }
+  const match = folderMatcher(projects);
+  const projectAt = (root: string) => {
+    const id = match(root);
+    return projects.find(p => p.id === id);
+  };
+  const privateValues = new Set<string>();
+  const queue = [path];
+  let session = '';
+  for (const [index, file] of queue.entries()) {
+    const record = await deps.readSession(file).catch(() => null);
+    if (!record?.header) {
+      if (!index) return { read: 'not-read', why: 'This session’s saved record could not be read.' };
+      gaps.add(`Worker ${index}: saved record unavailable.`);
+      continue;
+    }
+    const listed = summaries.find(s => s.path === file);
+    const summary = listed ?? { path: file, cwd: record.header.cwd, id: record.header.id } as SessionSummary;
+    if (summary.id) privateValues.add(summary.id);
+    if (record.header.id) privateValues.add(record.header.id);
+    if (record.header.cwd) privateValues.add(record.header.cwd);
+    const marked = stateView(record.branch).has(WORKER_SESSION);
+    if (index && !marked && !listed?.workerOf) {
+      gaps.add(`Worker ${index}: ownership could not be confirmed.`);
+      continue;
+    }
+    if (!index) session = record.header.id ?? summary.id ?? '';
+    const actor = index ? `Worker ${index}` : marked || actorKind(summary) === 'worker' ? 'Worker' : 'Chat';
+    // A forked worker can start with a byte-for-byte copy of its parent's conversation,
+    // including its calls, state and sibling refs. Only its own suffix counts.
+    let branch = record.branch;
+    if (marked) {
+      const marker = branch.findIndex(h => h.kind === 'state' && h.key === WORKER_SESSION.type);
+      branch = branch.slice(marker + 1);
+    } else if ((index || actorKind(summary) === 'worker') && record.header.parentSession) {
+      const forked = Date.parse(record.header.at ?? '');
+      const first = branch.findIndex(h => Date.parse(h.at ?? '') >= forked);
+      if (first < 0) gaps.add(`${actor}: the fork boundary is unavailable.`);
+      branch = first < 0 ? [] : branch.slice(first);
+    }
+    const refs = scanActor({ ...record, branch }, summary, actor, groups, gaps, projectAt);
+    for (const ref of refs) {
+      const worker = ref.includes('/') ? resolveSessionPath(ref) : resolveSessionPath(summaries.find(s => s.id === ref)?.path);
+      const owner = summaries.find(s => s.path === worker)?.workerOf;
+      if (!worker || (owner && owner.path !== file)) gaps.add(`${actor}: a worker record is unavailable.`);
+      else if (!queue.includes(worker)) queue.push(worker);
+    }
+  }
+  // Redact known local identifiers even when repeated in wording or a review reason. Don't
+  // strip authored relative source references or turn unstructured tool output into prose.
+  for (const file of queue) privateValues.add(file);
+  for (const { root, project } of groups.values()) {
+    if (root) privateValues.add(root);
+    if (project) privateValues.add(project.root);
+  }
+  const tokens = [...privateValues].filter(v => v.length > 1).sort((a, b) => b.length - a.length);
+  const clean = (value: string) => tokens.reduce((text, token) => text.replaceAll(token, '[private]'), value);
+  const titles = new Map<string, Map<string, string>>();
+  const landing = deps.landings();
+  const output: SessionSpecGroup[] = [];
+  for (const group of groups.values()) {
+    if (!group.rows.size) continue;
+    const { project, wire } = group;
+    wire.project = clean(wire.project);
+    wire.worktree = clean(wire.worktree);
+    if (detail === undefined && project && !titles.has(project.id)) {
+      titles.set(project.id, await deps.titles(project.root).catch(() => { gaps.add('Current promises could not be read.'); return new Map(); }));
+    }
+    for (const { wire: row, events: recorded, facts } of group.rows.values()) {
+      if (detail !== undefined && row.key !== detail) continue;
+      const events = mergeActors(recorded);
+      const histories = new Map<string | undefined, Fact[]>();
+      for (const event of events) {
+        const fact = facts.get(event);
+        if (!fact && event.kind !== 'updating') continue;
+        const history = histories.get(event.draft) ?? [];
+        if (fact) history.push(fact);
+        histories.set(event.draft, history);
+      }
+      const drafts: SpecDraft[] = [];
+      for (const [draft, history] of histories) {
+        const d = await draftOf(group, row.id, draft, history, deps, session, landing);
+        if (events.some(e => e.draft === draft && e.kind === 'updating')) d.updating = true;
+        drafts.push(d);
+        const { before, after, reason, ...status } = d;
+        row.drafts.push(status);
+      }
+      if (detail !== undefined) {
+        for (const event of events) {
+          if (event.wording) event.wording = clean(event.wording);
+          if (event.reason) event.reason = clean(event.reason);
+        }
+        for (const d of drafts) {
+          if (d.before) d.before = clean(d.before);
+          if (d.after) d.after = clean(d.after);
+          if (d.reason) d.reason = clean(d.reason);
+        }
+        return { read: 'ok', events, drafts };
+      }
+      if (project && titles.get(project.id)?.has(row.id)) {
+        row.title ||= titles.get(project.id)?.get(row.id);
+        row.projectId = project.id;
+      }
+      if (row.title) row.title = clean(row.title);
+      wire.rows.push(row);
+    }
+    const rank = (row: SessionSpecRow) => row.drafts.length ? 0 : row.read === 'match' ? 2 : 1;
+    wire.rows.sort((a, b) => rank(a) - rank(b));
+    const duplicates = output.filter(g => g.worktree === wire.worktree || g.worktree.startsWith(`${wire.worktree} · `));
+    if (duplicates.length) wire.worktree += ` · ${duplicates.length + 1}`;
+    output.push(wire);
+  }
+  if (detail !== undefined) return { read: 'not-read', why: 'This promise is not in the saved history.' };
+  return { read: 'ok', groups: output, gaps: [...gaps] };
 }

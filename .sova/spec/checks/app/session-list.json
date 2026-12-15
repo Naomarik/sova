@@ -569,6 +569,46 @@
     ],
     "note": "At 3378a5639: a compressed chat's draft save passes the guard and writes only the draft store (at-archive.test.ts new cases, text and image back after Unarchive); image upload and every other action still refused (view.test.ts); typecheck clean; 69 targeted tests pass; walkthrough archived-scroll 13/13 per worker"
   },
+  "§app.session-list/list-builds": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T20:57:39.521Z",
+    "commit": "0287bcfe985f4c1eee8706e30c9a534e4dad03c1",
+    "recordSha": "d99506107c1c45b5a256b7b5f562ae93101eed36820cbcba6ae9c5f29489acd5",
+    "wordsSha256": "dca7bf4774dc80dca09c326379297ca23770282ea852aedabe90892a0eadd024",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "5cd36dd4fc5fb3bf35bfa9896f5058875cd83956b134373d3d39a35562ffd654"
+      },
+      {
+        "path": "server/session-feed.test.ts",
+        "state": "present",
+        "sha256": "1e636c71a2417947799f364e4745b7ed3f0c59680fed40ae443bd1f7f104a380"
+      },
+      {
+        "path": "server/session-feed.ts",
+        "state": "present",
+        "sha256": "9709a106d3d22bd77d08d361ea07246b596077e6a437437f392e492911b4c071"
+      },
+      {
+        "path": "server/session-summaries-saved.test.ts",
+        "state": "present",
+        "sha256": "184d9075cb13b0dd1d5efd731b8790174c235c7d7a41b92be5df1b6b2576d77b"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      },
+      {
+        "path": "server/sessions-list-route.test.ts",
+        "state": "present",
+        "sha256": "e71f0e91a60ea0acbdf2cfa59ed921883f16b7a2973fc6c6aa0b9c875bd4b363"
+      }
+    ],
+    "note": "Read snapshot/compare/readsTurn in session-feed.ts against the ordering rule: due comparison first, once per batch, failure caught, never waits for one not due. session-feed.test.ts covers each, shown red by mutation. Real servers, 3 readers: worst mark lag 11.0-12.0 s to 5.5-6.1 s at 60k, 16.7-17.2 s to 11.8-13.5 s at 120k; no read failed. Full suite at e0e47b041: unit 19,227 pass, integration (all groups, SOVA_TEST_SYSTEMD=1) 2,761 pass, 0 fail."
+  },
   "§app.session-list/regions-top-and-archive": {
     "by": "the user (Land)",
     "at": "2026-12-14T23:53:28.206Z",

@@ -205,6 +205,16 @@ function promiseAt(source: Source, id: string, interval: SpecInterval, observati
   return { promise, text, decisions, tests };
 }
 
+/** Link targets for the session tab, using exactly the same source and promise filter as project detail. */
+export async function currentPromiseTitles(root: string): Promise<Map<string, string>> {
+  const data = await source(root, execGit);
+  const titles = new Map<string, string>();
+  for (const [id, declaration] of data.declarations) {
+    if (isPromise(data.records?.[id])) titles.set(id, declaration.title);
+  }
+  return titles;
+}
+
 function readFailure(error: unknown) {
   return { state: "unreadable" as const, why: error instanceof OrgError ? error.message : unreadable().message };
 }

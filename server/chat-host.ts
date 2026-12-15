@@ -48,7 +48,7 @@ import {
 import { type ChatSpecialKind, isNoAnswer, type ServerToolDecl, type SpecialSpec, type WorkerSpec } from "../shared/chat-runtime";
 import { answerOpenAsks, type HeldRequests, holdRequests, RemoteChatHandle, type RemoteHooks } from "./chat-handle-remote";
 import { workerWeb, type WebOwner } from "./web/offered";
-import { awaitFrame, connectLink, LinkRefused, type Link } from "./chat-runtime/link";
+import { awaitFrame, connectLink, LinkRefused, type Link, type LinkEnd } from "./chat-runtime/link";
 import { crashSkip } from "./chat-runtime/crash";
 import { dropResume, type InflightMarker, markResume, pendingResumes, readInflight, takeInflight } from "./chat-runtime/inflight";
 import { codeRoot, currentGeneration, type Generation, generationDir, generationHealth, isGenerationComplete, lastGood, noteGood, startGenerationGc } from "./chat-runtime/generations";
@@ -117,6 +117,9 @@ const BOOT_WAIT_MS = START_BUDGET_MS;
 const OPEN_WAIT_MS = START_BUDGET_MS;
 /** A start this slow or slower, launch to open, gets a line in the server's log (§app.chat-processes/boot-log). */
 const SLOW_START_MS = 5_000;
+/** How long a chat may keep refusing this server's reconnect for holding its previous link (busy-controller):
+    past the chat's own drop of a dead link (3 unanswered 10 s pings, shared/chat-runtime-wire.ts). */
+const BUSY_REFUSED_MS = 90_000;
 
 const secs = (ms: number) => `${(Math.max(0, ms) / 1000).toFixed(1)} s`;
 
@@ -201,6 +204,10 @@ export interface RouterDeps {
   bootWaitMs?: number;
   openWaitMs?: number;
   slowStartMs?: number;
+  /** Tests only: how long a chat may keep refusing a reconnect for holding this server's previous link (90 s). */
+  busyRefusedMs?: number;
+  /** Tests only: how long a dropped link is dialed again while its chat's process is up, before the chat stopped answering (30 s). */
+  relinkForMs?: number;
   /** Each chat process's key (§app.command-audit/keys); default the server's own. */
   callerKeys?: CallerKeys;
   /** The agents' CPU (a starting unit's head start); default the server's agentCpu(). */
@@ -217,6 +224,10 @@ export class ChatHostRouter {
   private readonly remotes = new Map<string, RemoteChatHandle>();
   /** When each handle's link was last dialed again: one that ends within a second waits a second. */
   private readonly relinkedAt = new WeakMap<RemoteChatHandle, number>();
+  /** When each handle's current run of busy-controller refusals (its own previous link still held) began. A refusal
+      only ever answers a dial, so a link the chat took ends some other way, which ends the run: however slow each
+      look at the unit between two dials, the run's clock keeps its start. */
+  private readonly busyRefused = new WeakMap<RemoteChatHandle, number>();
   /** Worker chats' session files: their handles are the registry's, never a browser's chat. */
   private readonly workerPaths = new Set<string>();
   /** Every worker, team member and hidden chat (§app.chat-processes/workers). */
@@ -249,6 +260,8 @@ export class ChatHostRouter {
   private readonly bootWaitMs: number;
   private readonly openWaitMs: number;
   private readonly slowStartMs: number;
+  private readonly busyRefusedMs: number;
+  private readonly relinkForMs: number;
   private readonly callerKeys: CallerKeys;
   /** Unused code generations collected (after the take-back, hourly, after a run of reloads). */
   private gc: { collect: () => Promise<void>; stop: () => void } | null = null;
@@ -266,6 +279,8 @@ export class ChatHostRouter {
     this.bootWaitMs = deps.bootWaitMs ?? BOOT_WAIT_MS;
     this.openWaitMs = deps.openWaitMs ?? OPEN_WAIT_MS;
     this.slowStartMs = deps.slowStartMs ?? SLOW_START_MS;
+    this.busyRefusedMs = deps.busyRefusedMs ?? BUSY_REFUSED_MS;
+    this.relinkForMs = deps.relinkForMs ?? 30_000;
     this.resumeCrashed = deps.resumeCrashed ?? resumeCrashedChat;
     this.callerKeys = deps.callerKeys ?? serverCallerKeys;
     this.cpu = deps.cpu ?? agentCpu();
@@ -530,21 +545,39 @@ export class ChatHostRouter {
 
   /** A link ended without the chat saying it exits: reconnect while its unit is up, else it is the
       supervisor's to report (one death reporter, onDeath). */
-  private async linkEnded(h: RemoteChatHandle, end: { reason: string }): Promise<void> {
+  private async linkEnded(h: RemoteChatHandle, end: LinkEnd): Promise<void> {
     // A reload's old process: its replacement takes the handle over (the rollout's open).
     if (h.closed || h.reloading || this.remotes.get(h.path) !== h) return;
-    if (end.reason === "refused") {
+    const id = h.mirror.sessionId;
+    const sup = this.sup;
+    // A busy controller is this server's own epoch: the chat still holds this server's old link, which it drops
+    // after its pings go unanswered. Dialed again (about once a second) until it lets go; a run of such refusals
+    // past busyRefusedMs (90 s) is a chat that stopped answering. A stale epoch is another server's: it controls the chat.
+    if (end.reason === "refused" && end.refusal.reason === "busy-controller") {
+      const now = Date.now();
+      const since = this.busyRefused.get(h) ?? now;
+      this.busyRefused.set(h, since);
+      if (since === now) log(`${h.path}: the chat still holds this server's previous link; dialing it again until it lets go`);
+      if (now - since >= this.busyRefusedMs) {
+        this.busyRefused.delete(h);
+        await sup.lost(id, "it kept refusing this server's reconnect").catch(() => {});
+        return;
+      }
+    } else if (end.reason === "refused") {
       log(`${h.path}: another server controls this chat now`);
       this.forget(h.path);
       return;
-    }
-    const id = h.mirror.sessionId;
-    const sup = this.sup;
+    } else this.busyRefused.delete(h);
     // A link that keeps ending at once never spins connect → repoint → end.
     if (Date.now() - (this.relinkedAt.get(h) ?? 0) < 1_000) await new Promise((r) => setTimeout(r, 1_000));
-    const until = Date.now() + 30_000;
+    const until = Date.now() + this.relinkForMs;
     while (Date.now() < until && this.remotes.get(h.path) === h) {
-      const state = await sup.check(id).catch(() => "unknown" as const);
+      // A check that can't be read (the driver failing) says nothing either way: dialed again, as for a chat still up.
+      const state = await sup.check(id).catch(() => null);
+      if (state === null) {
+        await new Promise((r) => setTimeout(r, 1_000));
+        continue;
+      }
       if (state !== "up") return;
       const rec = sup.record(id);
       if (!rec) return;

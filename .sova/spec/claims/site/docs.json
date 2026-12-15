@@ -280,7 +280,7 @@
   "§site.docs/design": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "reviewed",
+    "evidence": "verified",
     "code": [
       "site/src/content/docs/modes/vis/lookbook.md"
     ],
@@ -912,7 +912,8 @@
       "§design.copy-deck/settings-modes-delegate",
       "§tools.spec/unread-landed",
       "§tools.spec/worker-landed",
-      "§tools.spec/agreed-promotion"
+      "§tools.spec/agreed-promotion",
+      "§app.subagents-pane/spec-tab"
     ],
     "authority": "accepted",
     "evidence": "reviewed",
@@ -921,8 +922,8 @@
     ],
     "agreed": {
       "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "at": "2026-12-15T19:31Z",
+      "source": "pi-session:373f0797-d4cd-410e-a794-a45848ff2852#9f252755"
     }
   },
   "§site.docs/subagent-profiles": {

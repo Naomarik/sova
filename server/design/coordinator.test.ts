@@ -735,6 +735,19 @@ test("each run's skills reach the coordinator in that run's first message, with 
   assert.doesNotMatch(plain, /house/);
 });
 
+test("a Creative Director started again on a run with written files is told each one, its size and where it lies", async () => {
+  const material = [{ name: "audit.md", file: "/tmp/audit.md", chars: 35_120, text: "The audit.", at: "2026-01-01T00:00:00.000Z" }];
+  const run = runWith(2, 3, { material });
+  await started(run);
+  workerState = "ended";
+  await messageCoordinator(parent, "carry on", "k1");
+  assert.equal(log.starts.length, 2, "a fresh session");
+  // Without it, a session that ends mid-run could neither read what bears on the page nor keep the file out of a rewrite.
+  assert.match(lastTask, /- audit\.md \(35120 characters\): \/tmp\/audit\.md/);
+  assert.match(lastTask, /Read what bears on the page before you write the Full Prompt/);
+  assert.match(lastTask, /the user's words lead/);
+});
+
 test("a coordinator started again after its session ended is told its run's skills", async () => {
   const run = runWith(2, 3, { skills: [{ name: "brand", description: "d", dir: "/proj/.agents/skills/brand", from: "project" }], skillsMissing: [{ asked: "kit", reason: "No skill by that name was found." }] });
   await started(run);
@@ -1506,6 +1519,26 @@ test("each Full Prompt revision and the Start are kept in the history, whole, wi
   const started = items.find((i) => i.kind === "start")!;
   assert.equal(started.rev, brief(run.id).textRev);
   assert.ok(started.text!.startsWith("The user's own prompt."), "what the designs got");
+  assert.equal(started.material, undefined, "no written files, no record of any");
+});
+
+test("a Start records the written files it launched with, and the brief's What Was Handed Over is exactly what it sent", async () => {
+  const material = [{ name: "audit.md", file: "/tmp/audit.md", chars: 20, text: "The audit's findings.", at: "2026-01-01T00:00:00.000Z" }];
+  const run = runWith(2, 3, { material });
+  await ready(run);
+  await start(run);
+  const started = readHistory(parent.sessionId).items.find((i) => i.kind === "start")!;
+  assert.deepEqual(started.material, [{ name: "audit.md", chars: 20, text: "The audit's findings." }]);
+  assert.ok(started.text!.includes("The audit's findings."), "the same text the designs were sent");
+  // The receipt, from the run alone, item for item against what Start put in every design's message.
+  const { handoverLines } = await import("../../shared/design");
+  const sent = log.launches[0]!.brief;
+  const [, designers] = handoverLines(runOf(parent.sessionId, run.id)!);
+  assert.equal(sent, started.text, "the history kept what Start sent");
+  const prompt = designers!.items.find((i) => i.kind === "prompt")!;
+  assert.equal(prompt.text, brief(run.id).prompt, "the Full Prompt as the Creative Director left it");
+  assert.ok(sent.startsWith(prompt.text!), "and it is the first thing sent");
+  for (const file of designers!.items.filter((i) => i.kind === "material")) assert.ok(sent.slice(prompt.text!.length).includes(file.text!), `${file.name} is in the message, whole`);
 });
 
 test("the Creative Director looks at a design's latest version unless it names one, several at once, each labelled with its version and time", async () => {
@@ -1571,4 +1604,92 @@ test("the Creative Director's look lists a version's views, pictures one by name
   lookedAt = [];
   refused(await t.design_browse({ label: "A", actions: [{ op: "type", target: { kind: "text", text: "x" } }] }));
   assert.deepEqual(lookedAt, []);
+});
+
+// ---- material: the written files a run carries (al_1) --------------------------------------------
+
+test("its first message names each written file by name, size and where it lies, and the rule to read it before the Full Prompt", async () => {
+  const material = [
+    { name: "audit.md", file: "/tmp/audit.md", chars: 35_120, text: "The audit.", at: "2026-01-01T00:00:00.000Z" },
+    { name: "notes.txt", file: "/tmp/notes.txt", chars: 40, text: "Notes.", at: "2026-01-01T00:00:00.000Z" },
+  ];
+  const run = runWith(2, 3, { material });
+  await started(run);
+  assert.match(lastTask, /- audit\.md \(35120 characters\): \/tmp\/audit\.md/);
+  assert.match(lastTask, /- notes\.txt \(40 characters\): \/tmp\/notes\.txt/);
+  assert.match(lastTask, /Read what bears on the page before you write the Full Prompt/);
+  assert.match(lastTask, /where a file and the user's words disagree, the user's words lead/);
+  assert.match(lastTask, /the Full Prompt needn't carry its text/, "the designers get the material whole from the run");
+  assert.doesNotMatch(lastTask, /The audit\./, "the text itself is not in its first message: it reads the file");
+  // A run without material says nothing about it.
+  const plain = runWith(2, 3);
+  changeDesigns(parent.sessionId, (s) => void s.runs.push(plain));
+  const before = log.sends.length;
+  await startCoordinator(parent, plain, "/cwd");
+  assert.doesNotMatch(log.sends.slice(before).map((x) => x.text).join("\n"), /Written files the user handed over/);
+});
+
+test("a file attached again under the same name with new text is told to the Creative Director, with the new size", async () => {
+  const run = runWith(2, 3);
+  await ready(run);
+  log.sends.length = 0;
+  const edit = await mainChat();
+  const file = `/tmp/sova-test-coord-${process.pid}-again.md`;
+  writeFileSync(file, "The first text.\n");
+  after(() => rmSync(file, { force: true }));
+  await edit({ op: "edit", material: [file] });
+  assert.equal(log.sends.length, 1);
+  assert.equal(brief(run.id).writing?.cause, "told");
+  turnEnds();
+  // The same name, rewritten on disk and attached again: the run carries the new text, so the summary and Full Prompt
+  // must hear of it rather than stay in line with the old one.
+  writeFileSync(file, "The second text, rewritten.\n");
+  const out = await edit({ op: "edit", material: [file] });
+  assert.match(out, /Sova told the Creative Director that the user handed over .*again\.md; don't pass it on with tell\./);
+  assert.equal(log.sends.length, 2, "told again, by Sova");
+  const told = log.sends.at(-1)!.text;
+  assert.match(told, new RegExp(`- .*again\\.md \\(28 characters\\): ${file.replace(/[/.]/g, "\\$&")}`), "the new size and the same path");
+  assert.match(told, /This run's files now: .*again\.md \(28 characters\)\./);
+  assert.equal(brief(run.id).writing?.cause, "told", "the brief takes the news in, not a silent revision");
+  assert.deepEqual(runOf(parent.sessionId, run.id)!.material!.map((m) => m.text), ["The second text, rewritten.\n"]);
+});
+
+test("a written file handed over after Start Creative Director is told to it by Sova, with its name, size and place", async () => {
+  const run = runWith(2, 3);
+  const t = await ready(run);
+  log.sends.length = 0;
+  const edit = await mainChat();
+  const file = `/tmp/sova-test-coord-${process.pid}-audit.md`;
+  writeFileSync(file, "The audit's findings.");
+  after(() => rmSync(file, { force: true }));
+  const out = await edit({ op: "edit", material: [file] });
+  assert.match(out, /Sova told the Creative Director that the user handed over .*audit\.md; don't pass it on with tell\./);
+  assert.equal(log.sends.length, 1, "told at once, by Sova");
+  const told = log.sends[0]!.text;
+  assert.match(told, new RegExp(`- .*audit\\.md \\(21 characters\\): ${file.replace(/[/.]/g, "\\$&")}`));
+  assert.match(told, /Read what bears on the page before you write the Full Prompt/);
+  assert.match(told, /the user's words lead/);
+  assert.match(told, new RegExp(`design_brief \\(baseRev ${brief(run.id).textRev}\\)`));
+  assert.match(told, /This run's files now: .*audit\.md \(21 characters\)\./);
+  // One figure for the run, whatever recomputes it: the Creative Director's brief write and the chat's Setup change
+  // both read the same inputs (server/design/setup.ts estimateForRun), the material and its size included.
+  const { estimateForRun } = await import("./setup");
+  // (A stand-in model has no price, so both sides read null; where prices are known, setup-change.test.ts holds the figure.)
+  assert.equal(brief(run.id).estimateUsd ?? null, estimateForRun(runOf(parent.sessionId, run.id)!) ?? null, "a Setup change priced it");
+  await t.design_brief({ baseRev: brief(run.id).textRev, summary: "S2" });
+  assert.equal(brief(run.id).estimateUsd ?? null, estimateForRun(runOf(parent.sessionId, run.id)!) ?? null, "the brief's opening priced it the same");
+  // Start waits for its turn: the brief has news the Full Prompt must take in.
+  await startRefused(run, /Writing the Full Prompt/);
+  // Taken off, it is told again, and the run no longer carries it.
+  const name = file.split("/").pop()!;
+  await edit({ op: "edit", removeMaterial: [name] });
+  assert.match(log.sends.at(-1)!.text, new RegExp(`Taken off: ${name.replace(/\./g, "\\.")}\\. The designers no longer get it`));
+  assert.deepEqual(runOf(parent.sessionId, run.id)!.material, undefined);
+  // Handed over again, it is told once more, and Start then launches with it in every design's message.
+  await edit({ op: "edit", material: [file] });
+  turnEnds();
+  await start(run);
+  assert.equal(log.launches.length, 1);
+  assert.ok(log.launches[0]!.brief.includes("The audit's findings."), "the material rides in what Start sends");
+  assert.deepEqual(runOf(parent.sessionId, run.id)!.material!.map((m) => [m.name, m.text]), [[name, "The audit's findings."]]);
 });

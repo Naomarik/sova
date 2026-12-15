@@ -769,7 +769,7 @@ function useSessionOf(v: unknown): SpecActivityUse | null {
   const actor = useActorOf(v.actor);
   if (!actor || v.editing !== true || text(v.firstEditAt) === null) return null;
   if (!USE_TURNS.includes(v.firstTurn as SpecFirstTurn) || !USE_LOOKED.includes(v.lookedFirst as SpecLookedFirst)) return null;
-  if (typeof v.newSession !== "boolean" || typeof v.resumed !== "boolean" || typeof v.zeroCalls !== "boolean") return null;
+  if (typeof v.startedNew !== "boolean" || typeof v.resumed !== "boolean" || typeof v.zeroCalls !== "boolean") return null;
   const numbers = ["toolCalls", "toolAnswered", "toolFailed", "toolUnknown", "commandAttempts", "commandFailed", "commandUnknown", "commandUnconfirmed", "draftEdits", "answersBeforeFirstEdit", "mappedPromises", "rulesBeforeEditing"] as const;
   if (!numbers.every((key) => nonNegInt(v[key]))) return null;
   const mode = isObj(v.mode) && typeof v.mode.spec === "boolean" && text(v.mode.rest) !== null
@@ -780,7 +780,7 @@ function useSessionOf(v: unknown): SpecActivityUse | null {
     editing: true,
     firstEditAt: v.firstEditAt as string,
     firstTurn: v.firstTurn as SpecFirstTurn,
-    newSession: v.newSession as boolean,
+    startedNew: v.startedNew as boolean,
     resumed: v.resumed as boolean,
     zeroCalls: v.zeroCalls as boolean,
     toolCalls: v.toolCalls as number,

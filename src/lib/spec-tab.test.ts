@@ -155,7 +155,7 @@ const zeroUseTotals = (over: Partial<SpecUseTotals> = {}): SpecUseTotals => ({
 });
 const useSession = (over: Partial<SpecActivityUse> = {}): SpecActivityUse => ({
   actor: chat, editing: true, firstEditAt: "2026-12-04T08:00:00Z", firstTurn: "in-period",
-  newSession: true, resumed: false, mode: { spec: true, rest: "normal" },
+  startedNew: true, resumed: false, mode: { spec: true, rest: "normal" },
   zeroCalls: false, toolCalls: 1, toolAnswered: 1, toolFailed: 0, toolUnknown: 0,
   commandAttempts: 0, commandFailed: 0, commandUnknown: 0, commandUnconfirmed: 0,
   draftEdits: 0, firstAnswerAt: "2026-12-04T07:00:00Z", lookedFirst: "before",
@@ -620,7 +620,7 @@ test("a promise's tests are the read's rows, each once: a name its record and it
 test("Spec use's closed line is the project's counts: editing sessions, tool calls, command attempts apart, draft attempts, then what is outside it", () => {
   const sessions = [
     useSession({ actor: chat, toolCalls: 3, toolAnswered: 2, toolFailed: 1, commandAttempts: 1, commandUnconfirmed: 1, draftEdits: 2, mappedPromises: 3, rulesBeforeEditing: 2 }),
-    useSession({ actor: worker, resumed: true, firstTurn: "before", newSession: false, zeroCalls: true, toolCalls: 0, toolAnswered: 0, lookedFirst: "no", answersBeforeFirstEdit: 0, mappedPromises: 0, rulesBeforeEditing: 0 }),
+    useSession({ actor: worker, resumed: true, firstTurn: "before", startedNew: false, zeroCalls: true, toolCalls: 0, toolAnswered: 0, lookedFirst: "no", answersBeforeFirstEdit: 0, mappedPromises: 0, rulesBeforeEditing: 0 }),
   ];
   const totals = zeroUseTotals({ editingSessions: 2, resumedSessions: 1, zeroCallSessions: 1, answeredSessions: 1, lookedFirstSessions: 1, draftSessions: 1, toolCalls: 3, toolAnswered: 2, toolFailed: 1, commandAttempts: 1, commandUnconfirmed: 1, draftEdits: 2, mappedPromises: 3, rulesBeforeEditing: 2, ruleSessions: 1, averageToolCalls: 1.5 });
   const gaps: SpecActivityMappingGap[] = [{ id: "g1", actor: worker, at: "2026-12-04T08:00:00Z" }];
@@ -664,7 +664,7 @@ test("Spec use's closed line is the project's counts: editing sessions, tool cal
 
 test("Spec use groups the read by actor kind, never merging a chat with its workers; the filter's counts are its editing sessions", () => {
   const parent = useSession({ actor: chat, toolCalls: 2, toolAnswered: 1, commandAttempts: 1, commandUnconfirmed: 1, draftEdits: 1, mappedPromises: 2, rulesBeforeEditing: 1, lookedFirst: "after", zeroCalls: false });
-  const child = useSession({ actor: worker, toolCalls: 0, toolAnswered: 0, lookedFirst: "no", zeroCalls: true, mappedPromises: 0, rulesBeforeEditing: 0, resumed: true, firstTurn: "before", newSession: false });
+  const child = useSession({ actor: worker, toolCalls: 0, toolAnswered: 0, lookedFirst: "no", zeroCalls: true, mappedPromises: 0, rulesBeforeEditing: 0, resumed: true, firstTurn: "before", startedNew: false });
   const use = emptyUse({ sessions: [parent, child], excluded: [{ actor: worker, why: "edit-unconfirmed" }] });
   const workers = useGroup(use, "worker");
   assert.deepEqual(workers.sessions.map((s) => s.actor.key), ["a2"]);
@@ -730,7 +730,7 @@ test("Spec use's row words keep tool and command sources apart, say zero and unk
 });
 
 test("Spec use's shares are x of y over editing sessions, the average is tool calls only, and the t4 example reads 1 of 2 and 0.5", () => {
-  const resumed = useSession({ actor: worker, resumed: true, firstTurn: "before", newSession: false, zeroCalls: true, toolCalls: 0, toolAnswered: 0, lookedFirst: "no", answersBeforeFirstEdit: 0, mappedPromises: 0, rulesBeforeEditing: 0 });
+  const resumed = useSession({ actor: worker, resumed: true, firstTurn: "before", startedNew: false, zeroCalls: true, toolCalls: 0, toolAnswered: 0, lookedFirst: "no", answersBeforeFirstEdit: 0, mappedPromises: 0, rulesBeforeEditing: 0 });
   const good = useSession({ actor: chat, toolCalls: 1, toolAnswered: 1, lookedFirst: "before", commandAttempts: 0, mappedPromises: 2, rulesBeforeEditing: 1 });
   const totals = zeroUseTotals({ editingSessions: 2, resumedSessions: 1, zeroCallSessions: 1, answeredSessions: 1, lookedFirstSessions: 1, toolCalls: 1, toolAnswered: 1, mappedPromises: 2, rulesBeforeEditing: 1, ruleSessions: 1, averageToolCalls: 0.5 });
   const page = usePage({ use: { read: "ok", sessions: [resumed, good], excluded: [], totals } });

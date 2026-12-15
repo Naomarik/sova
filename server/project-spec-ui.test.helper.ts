@@ -105,7 +105,7 @@ const useSession = (actor: SpecActivityActor, x: Partial<SpecActivityUse> = {}):
   editing: true,
   firstEditAt: at(3),
   firstTurn: "in-period",
-  newSession: true,
+  startedNew: true,
   resumed: false,
   zeroCalls: false,
   toolCalls: 0,
@@ -313,7 +313,7 @@ export function frequencyActivity(since: string, until: string): SpecActivity {
   const gap = { key: "a4", kind: "worker" as const, label: "Worker 3", parent: "a1" };
   const unread = { key: "a5", kind: "worker" as const, label: "Worker 4", parent: "a1" };
   const resumedUse = useSession(resumed, {
-    firstEditAt: at(5), firstTurn: "before", newSession: false, resumed: true, zeroCalls: true,
+    firstEditAt: at(5), firstTurn: "before", startedNew: false, resumed: true, zeroCalls: true,
     lookedFirst: "no", mappedPromises: 1, mode: { spec: false, rest: "normal" },
   });
   const gapUse = useSession(gap, { firstEditAt: at(4), zeroCalls: true, lookedFirst: "no" });

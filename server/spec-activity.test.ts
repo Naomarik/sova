@@ -983,12 +983,12 @@ test("Spec use: a resumed unmapped zero-call editor and a successful editor give
   const resumed = use.sessions.find((u) => u.resumed)!;
   assert.equal(resumed.firstTurn, "before");
   assert.deepEqual(resumed.mode, { spec: true, rest: "normal" }, "the mode at the first turn is kept for a resumed session");
-  assert.equal(resumed.newSession, false);
+  assert.equal(resumed.startedNew, false);
   assert.equal(resumed.zeroCalls, true);
   assert.equal(resumed.lookedFirst, "no");
   assert.equal(resumed.toolCalls, 0);
   assert.equal(resumed.mappedPromises, 0);
-  const success = use.sessions.find((u) => u.newSession)!;
+  const success = use.sessions.find((u) => u.startedNew)!;
   assert.equal(success.firstTurn, "in-period");
   assert.deepEqual(success.mode, { spec: false, rest: "normal" });
   assert.equal(success.resumed, false);
@@ -1386,7 +1386,7 @@ test("Spec use: the period selects membership only; a Wednesday row keeps the se
   assert.equal(row.toolFailed, 0);
   assert.equal(row.toolUnknown, 0);
   assert.equal(row.firstTurn, "before");
-  assert.equal(row.newSession, false);
+  assert.equal(row.startedNew, false);
   assert.equal(row.resumed, true);
   assert.equal(row.mappedPromises, 0, "the edits to server/y.ts do not map the promise on server/x.ts");
   assert.equal(out.activity.adoption.length, 0, "the first user turn is Monday, outside the Wednesday period");

@@ -1146,7 +1146,7 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
       editing: true,
       firstEditAt: first.iso,
       firstTurn,
-      newSession: s.adoption,
+      startedNew: s.adoption,
       resumed: firstTurn === "before",
       ...(scan.modeAtFirstUser ? { mode: scan.modeAtFirstUser } : {}),
       looked: firstAnswer !== undefined,

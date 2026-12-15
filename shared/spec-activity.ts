@@ -185,7 +185,7 @@ export interface SpecActivityUse {
   /** Where its first user turn falls; `before` is a session resumed from an earlier period. */
   firstTurn: SpecFirstTurn;
   /** Its first user turn is inside the interval: it is also in the adoption population. */
-  newSession: boolean;
+  startedNew: boolean;
   /** It edited in the interval and its first user turn is before it. */
   resumed: boolean;
   /** The mode in force at the first user turn; absent when not recorded (unknown, never a default). */

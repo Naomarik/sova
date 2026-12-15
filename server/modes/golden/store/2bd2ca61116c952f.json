@@ -265,6 +265,58 @@
   }
  },
  {
+  "name": "spec_review",
+  "description": "@ebd7aeba6ac6f8f3",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "root": {
+     "type": "string"
+    },
+    "draft": {
+     "type": "string"
+    },
+    "outcome": {
+     "type": "string",
+     "enum": [
+      "begin",
+      "intent",
+      "unchanged",
+      "updated",
+      "stale",
+      "disagreement"
+     ],
+     "description": "unchanged = no wording change needed"
+    },
+    "files": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
+    },
+    "version": {
+     "type": "string",
+     "description": "From begin (not needed for intent)"
+    },
+    "authored": {
+     "type": "boolean",
+     "description": "intent: true only to attest you made this exact draft change, including via shell"
+    },
+    "reason": {
+     "type": "string",
+     "maxLength": 600,
+     "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
+    }
+   },
+   "required": [
+    "id",
+    "outcome"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
   "name": "agent_ops",
   "description": "@d87924c9ba17b18f",
   "parameters": {

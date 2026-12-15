@@ -1468,7 +1468,13 @@ hashes are not on master; they are listed only to map old references.
     match. Editing only the lists writes no check. Draft notes still cover both lists.
   - §: `§tools.spec/named-tests`, `§tools.spec/kept-check`.
 
+### 2026-12-15
+
+**feat/promise-pane (not on master yet).** Changed: the finishing procedure in `WRITING.md` and Sova's `spec_review` tool give the chat or its writer a per-promise comparison step (goal 4: code and spec agree after building). Record why separately. No new gate; no CLI change. § +§app.subagents-pane/spec-tab. Numbers: the same worker draft edit without an explicit review has zero review outcomes; with one it has one, kept after cleanup. Code-only and wording-only edits both invalidate a review (`server/spec-review*.test.ts`).
+
 ## UPGRADING another project
+
+- 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
 
 The tools are Node standard library only. Nothing is installed.
 

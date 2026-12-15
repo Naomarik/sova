@@ -1,345 +1,338 @@
-import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, Switch, Match } from "solid-js";
-import type { SessionSpecActor, SessionSpecEvent, SessionSpecView } from "../../shared/session-spec";
-import { getSessionSpec } from "../lib/api";
+import { createEffect, createMemo, createSignal, createUniqueId, For, Match, on, onCleanup, Show, Switch, type JSX } from "solid-js";
+import type { WorkerInfo } from "../../shared/protocol";
+import type { SessionSpecDetail, SessionSpecView, SpecActivity, SpecDraft, SpecDraftStatus } from "../../shared/session-spec";
+import { ApiError, getSessionSpec, getSessionSpecDetail } from "../lib/api";
 import { stampTime } from "../lib/format";
+import { latestOnly } from "../lib/latest-only";
 import { hostOf } from "../lib/mesh";
-import {
-  commandAttemptsLine,
-  draftAttemptsLine,
-  eventWords,
-  firstAnswerIndex,
-  landedWords,
-  lookedFirstLine,
-  shownLine,
-  SPEC_COMMAND_HINT,
-  SPEC_EMPTY_EVENTS,
-  SPEC_FOOT,
-  SPEC_NO_PROJECT,
-  SPEC_RECORD_CUT,
-  toolCallsLine,
-} from "../lib/session-spec";
-import { Banner, Icon } from "./ui";
+import { specPromiseHref } from "../lib/projects-route";
+import { activityLabel, draftStage, markedWording, outcomeLabel, rowLabel, specLayout } from "../lib/session-spec";
+import { announce, copyText } from "../lib/ui-state";
+import { Banner, CopyButton, Icon } from "./ui";
 import "../session-spec.css";
 
-const PAGE = 25;
-const REMOTE_WHY = "This session's files are on another device.";
-
-/**
- * The Spec tab: one session's own use and upkeep of the spec, read
- * from its saved record. It is this session only — never a worker's figures in a parent's tab, nor
- * a parent's in a worker's. The read runs when the tab opens and on Refresh, never on the pane's
- * 3-second insight poll. A remote session is not requested; the tab says Not read with its reason.
- */
-export function SessionSpec(props: { path: string; now: number }) {
-  const [view, setView] = createSignal<SessionSpecView | null>(null);
-  const [error, setError] = createSignal<string | null>(null);
-  const [pending, setPending] = createSignal(true);
-  const [reading, setReading] = createSignal(false);
-  let run = 0;
-  const okView = createMemo(() => {
-    const v = view();
-    return v && v.read === "ok" ? v : null;
+function readSpec<T extends SessionSpecView | SessionSpecDetail>(fetch: (signal: AbortSignal) => Promise<T>) {
+  const [value, setValue] = createSignal<T>();
+  const [error, setError] = createSignal("");
+  const [busy, setBusy] = createSignal(false);
+  const loader = latestOnly<T>({
+    load(signal) {
+      setBusy(true);
+      return fetch(signal);
+    },
+    apply(answer) {
+      setValue(() => answer);
+      setError("");
+      setBusy(false);
+    },
+    fail(error) {
+      // A server error or a failed fetch can quote a path. Never display the raw response.
+      setError(error instanceof ApiError ? `The server refused the read (HTTP ${error.status}).` : "The server didn't answer.");
+      setBusy(false);
+    },
   });
-  const notReadView = createMemo(() => {
-    const v = view();
-    return v && v.read === "not-read" ? v : null;
-  });
+  onCleanup(loader.abort);
+  const failure = () => (
+    <Show when={error()}>
+      <Banner tone="error" title="Couldn't read the saved record." body={`${error()}${value() ? " Showing the last read." : ""}`}
+        action={<button type="button" class="button" disabled={busy()} onClick={loader.trigger}>Try Again</button>} />
+    </Show>
+  );
+  return { value, busy, error, failure, refresh: loader.trigger };
+}
 
-  const load = async () => {
-    const mine = ++run;
-    setReading(true);
-    if (hostOf(props.path) !== null) {
-      setView({ read: "not-read", why: REMOTE_WHY });
-      setError(null);
-      setPending(false);
-      setReading(false);
-      return;
-    }
-    try {
-      const next = await getSessionSpec(props.path);
-      if (mine !== run) return;
-      setView(next);
-      setError(null);
-    } catch (err) {
-      if (mine !== run) return;
-      setError(err instanceof Error ? err.message : String(err));
-    } finally {
-      if (mine === run) {
-        setPending(false);
-        setReading(false);
-      }
-    }
+type SpecProps = { path: string; now: number; changed: number; rewound?: number; workers: WorkerInfo[] };
+
+export function SessionSpec(props: SpecProps) {
+  return <Show when={props.path} keyed>{path => <SpecSession {...props} path={path} />}</Show>;
+}
+
+function SpecSession(props: SpecProps) {
+  const remote = hostOf(props.path) !== null;
+  const query = readSpec<SessionSpecView>(signal => remote
+    ? Promise.resolve({ read: "not-read", why: "This session's files are on another device." })
+    : getSessionSpec(props.path, signal));
+  // A poll can replace every worker object without changing the saved work. Only react to
+  // movement, including a worker finishing independently of its parent, and explicit rewinds.
+  const movement = createMemo(() => JSON.stringify([props.changed, props.rewound,
+    props.workers.map(w => [w.id, w.status, w.lastActivity, w.endedAt])]));
+  createEffect(on(movement, query.refresh));
+  const answer = createMemo(() => {
+    const view = query.value();
+    return view?.read === "ok" ? view : undefined;
+  });
+  const why = () => {
+    const view = query.value();
+    return view?.read === "not-read" ? view.why : undefined;
   };
-  // One read on opening the tab. The pane's insight poll is deliberately not a dependency: this
-  // read covers a whole saved record, so Refresh is the reader's own gesture, not a 3-second cost.
-  createEffect(on(() => props.path, () => {
-    run++;
-    setView(null);
-    setError(null);
-    setPending(true);
-    void load();
-  }, { defer: true }));
-  void load();
-  onCleanup(() => {
-    run++;
-  });
-
   return (
-    <div class="session-panel-scroll" tabindex="0">
-      <Show when={error()}>
-        {(message) => (
-          <Banner
-            tone="error"
-            title="Couldn't read this session's spec use."
-            body={`Nothing was changed. ${message()}`}
-            action={
-              <button type="button" class="button" onClick={() => void load()}>
-                Try Again
-              </button>
-            }
-          />
-        )}
-      </Show>
-      <Switch>
-        <Match when={pending() && !view()}>
-          <section id="session-spec" class="stack-2" aria-labelledby="sp-spec-label" aria-busy="true" data-spec-session-state="pending">
-            <h3 class="text-eyebrow" id="sp-spec-label">
-              Spec, this session
-            </h3>
-            <div class="stack-2" aria-hidden="true">
-              <span class="skeleton skeleton-title" />
+    <div class="session-panel-scroll spec-scroll" tabindex="0">
+      <section id="session-spec" class="session-spec" aria-labelledby="sp-spec-label" aria-busy={query.busy()}
+        data-spec-session-read={query.value()?.read} data-spec-session-state={query.error() ? "error" : query.value()?.read ?? "pending"}>
+        <div class="spread">
+          <h3 id="sp-spec-label">Spec, this session</h3>
+          <Show when={!remote}>
+            <button type="button" class="button button-ghost spec-refresh" aria-label="Refresh Spec Use" aria-disabled={query.busy()}
+              onClick={() => !query.busy() && query.refresh()}>
+              <Icon name="refresh" small /> {query.busy() ? "Reading…" : "Refresh"}
+            </button>
+          </Show>
+        </div>
+        {query.failure()}
+        <Switch>
+          <Match when={why()}>{reason => <Empty why={reason()} />}</Match>
+          <Match when={answer()}>{view => <RecordView view={view()} path={props.path} now={props.now} />}</Match>
+          <Match when={query.busy()}>
+            <div class="spec-stack" aria-hidden="true">
               <span class="skeleton skeleton-line" />
-              <span class="skeleton skeleton-line" />
-              <span class="skeleton skeleton-line" />
+              <For each={[90, 74, 85, 66]}>{width => (
+                <div class="card card-body spec-stack">
+                  <span class="skeleton skeleton-title" />
+                  <span class="skeleton skeleton-line" style={{ width: `${width}%` }} />
+                  <span class="skeleton skeleton-line" style={{ width: "50%" }} />
+                </div>
+              )}</For>
             </div>
-          </section>
-        </Match>
-        <Match when={notReadView()}>
-          {(v) => (
-            <section id="session-spec" class="stack-2" aria-labelledby="sp-spec-label" data-spec-session-read="not-read" data-spec-session-state="not-read">
-              <h3 class="text-eyebrow" id="sp-spec-label">
-                Spec, this session
-              </h3>
-              <div class="empty subagents-empty">
-                <p class="empty-title">Not read.</p>
-                <p class="empty-body">{v().why}</p>
-              </div>
-              <button type="button" class="button button-ghost session-spec-retry" aria-disabled={reading() ? "true" : undefined} onClick={() => void load()}>
-                <Icon name="refresh" small /> {reading() ? "Reading…" : "Read Again"}
-              </button>
-            </section>
-          )}
-        </Match>
-        <Match when={okView()}>
-          {(v) => <SpecBody actor={v().session} project={v().project} now={props.now} reading={reading()} onRefresh={() => void load()} />}
-        </Match>
-      </Switch>
-      <Show when={!pending() && !view() && !error()}>
-        <section id="session-spec" class="stack-2" aria-labelledby="sp-spec-label" data-spec-session-read="not-read" data-spec-session-state="not-read">
-          <h3 class="text-eyebrow" id="sp-spec-label">
-            Spec, this session
-          </h3>
-          <div class="empty subagents-empty">
-            <p class="empty-title">Not read.</p>
-            <p class="empty-body">The read didn't answer.</p>
-          </div>
-        </section>
-      </Show>
+          </Match>
+        </Switch>
+      </section>
     </div>
   );
 }
 
-function SpecBody(props: {
-  actor: SessionSpecActor;
-  project: { spec: "read" | "not-read" } | null;
-  now: number;
-  reading: boolean;
-  onRefresh(): void;
-}) {
-  const actor = () => props.actor;
-  const calls = () => actor().calls;
-  const state = () => {
-    if (actor().record === "incomplete") return "unknown";
-    if (props.project === null) return "no-project";
-    if (actor().lookedFirst === "no-edit") return "no-edit";
-    return "ok";
-  };
-  const landed = () => landedWords(actor().landed);
-  const events = () => actor().events;
-  const firstAnswer = () => firstAnswerIndex(events());
-  const [shown, setShown] = createSignal(PAGE);
-  let status!: HTMLParagraphElement;
-  const more = () => {
-    const button = document.activeElement;
-    setShown((n) => n + PAGE);
-    // The last page removes the button; put focus on the updated count instead of the document.
-    queueMicrotask(() => {
-      if (button instanceof HTMLElement && !button.isConnected && status.isConnected && document.activeElement === document.body) status.focus();
-    });
-  };
-
-  return (
-    <section
-      id="session-spec"
-      class="session-spec"
-      aria-labelledby="sp-spec-label"
-      data-spec-session-read="ok"
-      data-spec-session-state={state()}
-      data-spec-session-tool-calls={calls().tool.attempted}
-      data-spec-session-tool-answered={calls().tool.answered}
-      data-spec-session-tool-failed={calls().tool.failed}
-      data-spec-session-tool-unknown={calls().tool.unknown}
-      data-spec-session-command-attempts={calls().command.attempted}
-      data-spec-session-command-failed={calls().command.failed}
-      data-spec-session-command-unknown={calls().command.unknown}
-      data-spec-session-command-unconfirmed={calls().command.unconfirmed}
-      data-spec-session-draft-attempts={actor().draftEdits}
-      data-spec-session-zero-call={calls().tool.attempted + calls().command.attempted === 0 ? "true" : "false"}
-      data-spec-session-looked-first={actor().lookedFirst}
-      data-spec-session-landed={landed().state}
-    >
-      <div class="spread session-spec-head">
-        <h3 class="text-eyebrow" id="sp-spec-label">
-          Spec, this session
-        </h3>
-        <button
-          type="button"
-          class="button button-ghost"
-          aria-label="Refresh Spec Use"
-          title="Read this session's saved record again. Nothing is changed."
-          aria-disabled={props.reading ? "true" : undefined}
-          aria-busy={props.reading ? "true" : undefined}
-          onClick={() => !props.reading && props.onRefresh()}
-        >
-          <Icon name="refresh" small /> {props.reading ? "Reading…" : "Refresh"}
-        </button>
-      </div>
-
-      <Show when={actor().record === "incomplete"}>
-        <p class="usage-note">{SPEC_RECORD_CUT}</p>
-      </Show>
-      <Show when={props.project === null}>
-        <p class="usage-note">{SPEC_NO_PROJECT}</p>
-      </Show>
-
-      <div class="session-spec-status" id="session-spec-status" data-state={state()}>
-        <p>{lookedFirstLine(actor(), props.now)}</p>
-      </div>
-
-      <div class="session-spec-figures" id="session-spec-figures">
-        <div class="session-spec-figure">
-          <p class="session-spec-figure-label">Spec tool calls</p>
-          <p class="session-spec-figure-value" data-figure="tool-calls" data-value={calls().tool.attempted} aria-label={toolCallsLine(calls().tool)}>
-            {calls().tool.attempted.toLocaleString("en-US")}
-          </p>
-          <p class="session-spec-outcomes">
-            <span data-figure="tool-answered" data-value={calls().tool.answered}>
-              {calls().tool.answered} answered
-            </span>
-            <span aria-hidden="true"> · </span>
-            <span data-figure="tool-failed" data-value={calls().tool.failed}>
-              {calls().tool.failed} failed
-            </span>
-            <span aria-hidden="true"> · </span>
-            <span data-figure="tool-unknown" data-value={calls().tool.unknown}>
-              {calls().tool.unknown} unknown
-            </span>
-          </p>
-        </div>
-        <div class="session-spec-figure">
-          <p class="session-spec-figure-label">Command attempts</p>
-          <p class="session-spec-figure-value" data-figure="command-attempts" data-value={calls().command.attempted} aria-label={commandAttemptsLine(calls().command)}>
-            {calls().command.attempted.toLocaleString("en-US")}
-          </p>
-          <p class="session-spec-outcomes">
-            <span data-figure="command-failed" data-value={calls().command.failed}>
-              {calls().command.failed} failed
-            </span>
-            <span aria-hidden="true"> · </span>
-            <span data-figure="command-unknown" data-value={calls().command.unknown}>
-              {calls().command.unknown} unknown
-            </span>
-            <span aria-hidden="true"> · </span>
-            <span data-figure="command-unconfirmed" data-value={calls().command.unconfirmed}>
-              {calls().command.unconfirmed} unconfirmed
-            </span>
-          </p>
-          <p class="session-spec-hint">{SPEC_COMMAND_HINT}</p>
-        </div>
-        <div class="session-spec-figure">
-          <p class="session-spec-figure-label">Draft attempts</p>
-          <p class="session-spec-figure-value" data-figure="draft-attempts" data-value={actor().draftEdits} aria-label={draftAttemptsLine(actor().draftEdits)}>
-            {actor().draftEdits.toLocaleString("en-US")}
-          </p>
-          <p class="session-spec-outcomes">Attempts, not updates.</p>
-        </div>
-      </div>
-
-      <p class="session-spec-landed" id="session-spec-landed" data-spec-session-landed={landed().state}>
-        {landed().line}
-      </p>
-      <Show when={landed().sub}>{(sub) => <p class="session-spec-landed-sub">{sub()}</p>}</Show>
-
-      <h4 class="session-spec-heading">What happened</h4>
-      <Show
-        when={events().length > 0}
-        fallback={
-          <p class="usage-note" id="session-spec-events-empty">
-            {SPEC_EMPTY_EVENTS}
-          </p>
-        }
-      >
-        <ol class="session-spec-events" id="session-spec-events" data-spec-events>
-          <For each={events().slice(0, shown())}>
-            {(event, i) => <EventRow event={event} actorKind={actor().actor} firstAnswer={i() === firstAnswer()} now={props.now} />}
-          </For>
-        </ol>
-        <div class="session-spec-more">
-          <p id="session-spec-shown" role="status" tabindex="-1" ref={status}>
-            {shownLine(Math.min(shown(), events().length), events().length)}
-          </p>
-          <Show when={shown() < events().length}>
-            <button type="button" class="button" onClick={more}>
-              Show {PAGE} More
-            </button>
-          </Show>
-        </div>
-      </Show>
-
-      <p class="session-spec-foot">{SPEC_FOOT}</p>
-    </section>
-  );
+function Empty(props: { why?: string }) {
+  return <div class="empty">
+    <Icon name={props.why ? "info" : "file"} class="empty-mark" />
+    <h4 class="empty-title">{props.why ? "Not read." : "No promises used yet."}</h4>
+    <p class="empty-body">{props.why ?? "Promises this session or its workers read or change will show here."}</p>
+  </div>;
 }
 
-function EventRow(props: { event: SessionSpecEvent; actorKind: "parent" | "worker"; firstAnswer: boolean; now: number }) {
-  const words = () => eventWords(props.event, { firstAnswer: props.firstAnswer, actor: props.actorKind });
-  const at = () => props.event.at;
-  return (
-    <li
-      class="session-spec-event"
-      data-spec-event={props.event.kind}
-      data-spec-source={props.event.kind === "read" ? props.event.source : undefined}
-      data-spec-outcome={props.event.kind === "read" ? props.event.outcome : undefined}
-      data-spec-landing-updated={props.event.kind === "landing" ? props.event.wording : undefined}
-      data-spec-first={words().first}
-    >
-      <time class="session-spec-time" datetime={at()} title={at() ? stampTime(at()!, props.now) : "Time not recorded"}>
-        {at() ? stampTime(at()!, props.now) : "No time"}
-      </time>
-      <span class="session-spec-line" aria-hidden="true" />
-      <div class="session-spec-event-main">
-        <p class="session-spec-event-title">{words().title}</p>
-        <p class="session-spec-event-meta">
-          <Show when={words().first === "edit"}>
-            <strong>First edit</strong> ·{" "}
+function RecordView(props: { view: Extract<SessionSpecView, { read: "ok" }>; path: string; now: number }) {
+  const layout = createMemo(() => specLayout(props.view.groups));
+  // Key disclosures by opaque identities, never by index, title, branch label or bare promise id.
+  const [expanded, setExpanded] = createSignal(new Map<string, boolean>());
+  const open = (key: string, initial = false) => expanded().get(key) ?? initial;
+  const setOpen = (key: string, value: boolean) => setExpanded(current => new Map(current).set(key, value));
+  const toggles = new Map<string, HTMLButtonElement>();
+  function jump(tree: string, key: string) {
+    const group = layout().trees.get(tree)!.group;
+    setOpen(`project:${group.projectKey}`, true);
+    setOpen(`tree:${tree}`, true);
+    if (layout().trees.get(tree)!.matches.includes(key)) setOpen(`search:${tree}`, true);
+    setOpen(key, true);
+    queueMicrotask(() => {
+      const toggle = toggles.get(key);
+      toggle?.focus({ preventScroll: true });
+      toggle?.scrollIntoView({ block: "start" });
+    });
+  }
+  function Group(p: { id: string; icon: "branch" | "folder" | "search"; label: string; caption?: string; children: JSX.Element }) {
+    const id = createUniqueId();
+    const shown = () => open(p.id, p.icon !== "search" || layout().onlyMatches);
+    return <>
+      <button class="spec-group" type="button" aria-expanded={shown()} aria-controls={id} onClick={() => setOpen(p.id, !shown())}>
+        <Icon name={p.icon} />
+        <span class="spec-group-label">
+          <span class="spec-group-name">{p.label}</span>
+          <Show when={p.caption}><span class="text-caption text-muted">{p.caption}</span></Show>
+        </span>
+        <Icon name="chevron-right" class="spec-chevron" />
+      </button>
+      <div class="spec-stack" id={id} hidden={!shown()}><Show when={shown()}>{p.children}</Show></div>
+    </>;
+  }
+  function Entry(p: { tree: string; rowKey: string }) {
+    const key = p.rowKey;
+    const row = () => layout().rows.get(key)!;
+    const group = () => layout().trees.get(p.tree)!.group;
+    const id = createUniqueId();
+    const main = () => row().drafts.length > 0;
+    let toggle!: HTMLButtonElement;
+    onCleanup(() => { if (toggles.get(key) === toggle) toggles.delete(key); });
+    return (
+      <article class={main() ? "card spec-entry" : "spec-entry spec-read"} data-promise={row().id}>
+        <div class="spec-top">
+          <div class="spec-main">
+            <button type="button" ref={el => { toggle = el; toggles.set(key, el); }} class="spec-toggle" aria-expanded={open(key)} aria-controls={id}
+              aria-label={[row().title, row().id, rowLabel(row())].filter(Boolean).join(", ")}
+              onClick={() => {
+                setOpen(key, !open(key));
+                if (open(key)) {
+                  const pane = toggle.closest(".spec-scroll")!;
+                  if (toggle.getBoundingClientRect().top > pane.getBoundingClientRect().bottom - 260) toggle.scrollIntoView({ block: "start" });
+                }
+              }}>
+              <For each={row().drafts}>{d => <Stage draft={d} named={row().drafts.length > 1} />}</For>
+              <span class="spec-name">{row().title || "Title unavailable"}</span>
+            </button>
+            <div class="spec-id">
+              <Show when={!main()}><span class="chip"><i class="chip-dot" />{rowLabel(row())}</span></Show>
+              <code>{row().id}</code>
+              <CopyButton label={`Copy ${row().id}`} text={() => row().id} iconOnly onCopy={async text => {
+                const ok = await copyText(text, "Copied ID");
+                announce(ok ? "Copied ID" : "Couldn't copy ID");
+                return ok;
+              }} />
+            </div>
+          </div>
+          <Icon name="chevron-right" class="spec-chevron" />
+        </div>
+        <For each={layout().others(group(), row().id)}>{other => {
+          const tree = () => layout().trees.get(other.tree)!.group;
+          return <button type="button" class="spec-other" aria-label={`Open ${row().id} in ${tree().worktree}`} onClick={() => jump(other.tree, other.row.key)}>
+            <Icon name="branch" small /><span>Also in <code>{tree().worktree}</code> · {rowLabel(other.row)}</span><Icon name="arrow-right" small />
+          </button>;
+        }}</For>
+        <div id={id} class="spec-detail" hidden={!open(key)}>
+          <Show when={open(key)}>
+            <Evidence path={props.path} rowKey={key} version={props.view} now={props.now} />
+            <Show when={row().projectId}>{project => (
+              <a class="button button-ghost" href={specPromiseHref(project(), row().id)}>Current Promise<Icon name="arrow-right" small /></a>
+            )}</Show>
           </Show>
-          {words().meta}
-          <Show when={words().first === "answer"}>
-            {" · "}
-            <strong>First answer</strong>
-          </Show>
-        </p>
+        </div>
+      </article>
+    );
+  }
+  function Tree(p: { tree: string }) {
+    const data = () => layout().trees.get(p.tree)!;
+    const list = (keys: string[]) => <div class="card"><For each={keys}>{key => <Entry tree={p.tree} rowKey={key} />}</For></div>;
+    return <div class="spec-stack">
+      <For each={data().work}>{key => <Entry tree={p.tree} rowKey={key} />}</For>
+      <Show when={data().reads.length}>{list(data().reads)}</Show>
+      <Show when={data().matches.length}>
+        <section><Group id={`search:${p.tree}`} icon="search" label={`Search matches ${data().matches.length}`}>{list(data().matches)}</Group></section>
+      </Show>
+    </div>;
+  }
+  return <div class="stack">
+    <Show when={props.view.gaps.length}>
+      <Banner tone="warn" title="Some activity is missing." body={<For each={props.view.gaps}>{gap => <p>{gap}</p>}</For>} />
+    </Show>
+    <Show when={layout().rows.size} fallback={!props.view.gaps.length && <Empty />}>
+      <p class="spec-summary" role="status">{layout().summary}</p>
+      <Show when={layout().trees.size > 1} fallback={<Tree tree={Array.from(layout().trees.keys())[0]!} />}>
+        <For each={Array.from(layout().projects.keys())}>{project => {
+          const data = () => layout().projects.get(project)!;
+          return <section data-project={data().name}>
+            <Group icon="folder" label={data().name} id={`project:${project}`} caption={`${data().trees.length} worktree${data().trees.length === 1 ? "" : "s"} · ${data().count} ${data().count === 1 ? "entry" : "entries"}`}>
+              <For each={data().trees}>{key => {
+                const tree = () => layout().trees.get(key)!;
+                return <section data-worktree={tree().group.worktree}>
+                  <Group icon="branch" label={tree().group.worktree} id={`tree:${key}`} caption={`${tree().group.rows.length} promise${tree().group.rows.length === 1 ? "" : "s"}`}>
+                    <Tree tree={key} />
+                  </Group>
+                </section>;
+              }}</For>
+            </Group>
+          </section>;
+        }}</For>
+      </Show>
+    </Show>
+    <footer class="spec-foot text-caption text-muted"><Icon name="info" small />This session and its linked workers.</footer>
+  </div>;
+}
+
+function Stage(props: { draft: SpecDraftStatus; named: boolean }) {
+  const stage = createMemo(() => draftStage(props.draft));
+  return <span class="spec-stage">
+    <span class={`chip chip-solid chip-${stage().tone}`}><i class="chip-dot" />{stage().label}</span>
+    <Show when={props.named}><code>{props.draft.draft ?? "Current promise"}</code></Show>
+    <span class="spec-progress">
+      <span class="spec-steps" aria-hidden="true" classList={{ landed: props.draft.landing === "landed" }}>
+        <i classList={{ reached: !!props.draft.draft && props.draft.change !== "reverted" }} />
+        <i classList={{ reached: props.draft.checked }} />
+        <i classList={{ reached: props.draft.landing === "landed" }} />
+      </span>
+      {stage().short}
+    </span>
+  </span>;
+}
+
+function Evidence(props: { path: string; rowKey: string; version: SessionSpecView; now: number }) {
+  const query = readSpec(signal => getSessionSpecDetail(props.path, props.rowKey, signal));
+  createEffect(on(() => props.version, query.refresh));
+  return <div aria-busy={query.busy()}>
+    {query.failure()}
+    <Show when={query.busy() && !query.value()}><p role="status">Reading history…</p></Show>
+    <Show when={query.value()}>{detail => {
+      const data = () => {
+        const result = detail();
+        return result.read === "ok" ? result : null;
+      };
+      const why = () => {
+        const result = detail();
+        return result.read === "not-read" ? result.why : "";
+      };
+      return <Show when={data()} fallback={<p>Not read. {why()}</p>}>
+        <h4>Stages</h4>
+        <ol class="spec-history">
+          <For each={data()?.events} fallback={<li>History unavailable.</li>}>{event => <EventLine event={event} now={props.now} />}</For>
+        </ol>
+        <For each={data()?.drafts}>{draft => <Draft draft={draft} />}</For>
+      </Show>;
+    }}</Show>
+  </div>;
+}
+
+function EventLine(props: { event: SpecActivity; now: number }) {
+  const event = props.event;
+  const confirmed = ["read", "change", "review", "intent"].includes(event.kind);
+  return <li data-event={event.kind}>
+    <span class="spec-marker" classList={{ confirmed }} aria-hidden="true">{confirmed && <Icon name="check" small />}</span>
+    <div>
+      <div class="spec-event-title">{activityLabel(event)}
+        <Show when={event.at} fallback={<span class="text-caption text-muted">Time not recorded</span>}>
+          {at => <time datetime={at()} title={at()}>{stampTime(at(), props.now)}</time>}
+        </Show>
       </div>
-    </li>
-  );
+      <p class="text-caption">{event.actor}{event.draft && <> · <code>{event.draft}</code></>}</p>
+      <Show when={event.reason}><p class="spec-prose">{event.reason}</p></Show>
+      <Show when={event.wording} fallback={(event.kind === "read" || event.kind === "partial") && <p>Wording unavailable.</p>}>
+        <p class="spec-prose">{event.wording}</p>
+      </Show>
+    </div>
+  </li>;
+}
+
+function Draft(props: { draft: SpecDraft }) {
+  const draft = props.draft;
+  const stage = draftStage(draft);
+  const [mode, setMode] = createSignal("Changes");
+  const words = markedWording(draft.before, draft.after);
+  return <section class="spec-draft stack-2" data-draft={draft.draft ?? ""}>
+    <h4>{draft.draft ? <>Draft · <code>{draft.draft}</code></> : "Current promise"}</h4>
+    <p>{stage.label} · {draft.draft && <>{stage.state} · </>}{stage.review} · {stage.landing}</p>
+    <Show when={draft.outcome}>{outcome => <p>{outcomeLabel[outcome()]}</p>}</Show>
+    <Show when={draft.reason}><p class="spec-prose"><strong>Why</strong> · {draft.reason}</p></Show>
+    <Show when={draft.draft && draft.change !== "reverted"}>
+      <div class="spread spec-word-head">
+        <h4>Wording</h4>
+        <div class="spec-views" role="group" aria-label="Wording view">
+          <For each={["Changes", "Before", "After"]}>{view => (
+            <button type="button" class="button button-ghost" aria-pressed={mode() === view} onClick={() => setMode(view)}>{view}</button>
+          )}</For>
+        </div>
+      </div>
+      <div class="spec-diff">
+        <For each={(["Before", "After"] as const)}>{side => {
+          const old = side === "Before";
+          const absent = old ? draft.change === "added" : draft.change === "removed";
+          const changed = () => mode() === "Changes" && words[side].some(part => part.mark);
+          return <Show when={mode() === "Changes" || mode() === side}>
+            <div data-side={side}>
+              <h5>{side} · {old ? "when this draft began" : "this version"}</h5>
+              <div class="spec-words">
+                <Show when={changed()}><span aria-hidden="true">{old ? "−" : "+"}</span></Show>
+                <p class="spec-prose"><For each={words[side]} fallback={absent ? (old ? "New promise. No earlier wording." : "Promise removed.") : "Wording unavailable."}>
+                  {part => <Show when={changed() && part.mark} fallback={part.text}>{old ? <del>{part.text}</del> : <ins>{part.text}</ins>}</Show>}
+                </For></p>
+              </div>
+            </div>
+          </Show>;
+        }}</For>
+      </div>
+    </Show>
+  </section>;
 }

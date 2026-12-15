@@ -22,6 +22,7 @@ import { slotLayoutOf } from "../../shared/project-slots";
 import { NO_BACKGROUND_CLEANUP } from "../git-no-background";
 import { SPEC_CORE } from "../spec-runner";
 import { draftSpecHash } from "../spec-drafts-state";
+import { compareVersion, specFile } from "../spec-comparison";
 import { readRunLogText } from "./run-logs";
 import { LANDED_DRAFTS_FILE, type LandedDraftsRecord } from "./landed-drafts";
 import { nothingToLandWords } from "./notices";
@@ -1669,6 +1670,14 @@ async function landDrafts(o: { input: RunInput; copy: string; ident: Record<stri
   const verification = dry
     ? `Made official in the merge copy for a dry run of ${o.input.trialOf ?? o.input.entry.branch} at ${short(o.input.commit)}: never landed, published or kept (run ${o.input.runId})`
     : `Made official by the merge queue: ${o.input.entry.branch} at ${short(o.input.commit)}, approved ${a.at.slice(0, 16).replace("T", " ")}; committed before the run's checks (run ${o.input.runId})`;
+  // Only a promotion appended by this run earns a session's per-promise receipt.
+  const previous = new Map<string, number>();
+  if (!dry) for (const name of names) {
+    try {
+      const d = JSON.parse(specFile(o.copy, `drafts/${name}/draft.json`) ?? "null");
+      if (Array.isArray(d?.promotions)) previous.set(name, d.promotions.length);
+    } catch { /* Optional evidence, never a landing condition. */ }
+  }
   const base = [process.execPath, tool, "land", "--commit", "HEAD", "--by", by, "--verification", verification, "--write", "--root", o.copy, "--json"];
   // The rows to share go in a file of the run's own folder, outside the copy: written here from the local store, never
   // from a path or a report the project supplies.
@@ -1733,14 +1742,14 @@ async function landDrafts(o: { input: RunInput; copy: string; ident: Record<stri
   if (c.code !== 0) return (st.end("failed", { detail: c.locked?.why ?? tail(c.out) }), { kind: "machine", why: c.locked?.why ?? `committing the docs failed: ${tail(c.out)}` });
   const sha = await gitOut(o.copy, ["rev-parse", "HEAD"]);
   // A dry run lands nothing: no record for the branch folder's drafts.
-  if (!dry && names.length) keepLandedDrafts(o.input.runDir, o.copy, sha, names, st.log);
+  if (!dry && names.length) keepLandedDrafts(o.input.runDir, o.copy, sha, names, previous, st.log);
   st.end("passed", { detail: `${short(sha)}: ${subject}` });
   return { kind: "made", sha };
 }
 
 /** What the docs step made official, kept in the run folder (its merge copy's drafts are put back right after); the
  *  queue writes it onto the branch folder's drafts only once the target is at the tested tip (landed-drafts.ts). */
-function keepLandedDrafts(runDir: string, copy: string, commit: string, names: readonly string[], log: (s: string) => void): void {
+function keepLandedDrafts(runDir: string, copy: string, commit: string, names: readonly string[], previous: Map<string, number>, log: (s: string) => void): void {
   const dir = join(copy, ".sova", "spec", "drafts");
   const drafts: LandedDraftsRecord["drafts"] = {};
   for (const n of names) {
@@ -1753,7 +1762,18 @@ function keepLandedDrafts(runDir: string, copy: string, commit: string, names: r
     } catch {
       /* no receipt to copy: the landing marker alone */
     }
-    drafts[n] = { hash, promotions };
+    const pins: Record<string, string> = {};
+    const start = previous.get(n);
+    for (const item of promotions.slice(start ?? promotions.length)) {
+      const p = item as { ids?: unknown; landing?: unknown };
+      if (!p?.landing || !Array.isArray(p.ids)) continue;
+      for (const id of p.ids) {
+        if (typeof id !== "string") continue;
+        const v = compareVersion(copy, n, id);
+        if (v?.pin && v.change !== "reverted") pins[id] = v.pin;
+      }
+    }
+    drafts[n] = { hash, promotions, pins };
   }
   try {
     writeFileSync(join(runDir, LANDED_DRAFTS_FILE), JSON.stringify({ commit, drafts } satisfies LandedDraftsRecord, null, 2) + "\n");

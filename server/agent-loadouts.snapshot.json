@@ -7630,7 +7630,7 @@
       ]
     },
     "spec": {
-      "bytes": 1403,
+      "bytes": 2767,
       "tools": [
         {
           "name": "spec",
@@ -7695,6 +7695,62 @@
             },
             "required": [
               "op"
+            ],
+            "additionalProperties": false
+          }
+        },
+        {
+          "name": "spec_review",
+          "label": "Spec review",
+          "description": "With Spec on, you or your spec writer must finish each affected promise before landing. Begin per §id (include draft if any), compare its words with the implementation, then send version + outcome. Update approved changes and restart after any edit. Record intent separately for each changed version. If already stale, ask before rewriting; if short of agreed behavior, surface disagreement for decision, never weaken it. Still record landing notes separately.",
+          "parameters": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "root": {
+                "type": "string"
+              },
+              "draft": {
+                "type": "string"
+              },
+              "outcome": {
+                "type": "string",
+                "enum": [
+                  "begin",
+                  "intent",
+                  "unchanged",
+                  "updated",
+                  "stale",
+                  "disagreement"
+                ],
+                "description": "unchanged = no wording change needed"
+              },
+              "files": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
+              },
+              "version": {
+                "type": "string",
+                "description": "From begin (not needed for intent)"
+              },
+              "authored": {
+                "type": "boolean",
+                "description": "intent: true only to attest you made this exact draft change, including via shell"
+              },
+              "reason": {
+                "type": "string",
+                "maxLength": 600,
+                "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
+              }
+            },
+            "required": [
+              "id",
+              "outcome"
             ],
             "additionalProperties": false
           }

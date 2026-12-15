@@ -925,6 +925,15 @@ interface FactSources {
   activeRecords: HEntry[];
 }
 
+const branchWorkerRecords = (activeRecords: HEntry[]) => extensionEntries(activeRecords);
+
+/** Local readers that already have the saved active branch need neither a second file read nor
+ * the workers on rewound branches. Use the same registry and manifest fold as the pane. */
+export function branchWorkers(branch: HEntry[]): WorkerInfo[] {
+  const active = branchWorkerRecords(branch);
+  return workersFromRecords(active, active, new Set());
+}
+
 function foldFacts({ header, branch, skills, records, activeRecords }: FactSources): SessionFacts {
   const teams = new Map<string, RosterTeam>();
   const reports: SessionFacts["reports"] = new Map();
@@ -966,7 +975,7 @@ function foldFacts({ header, branch, skills, records, activeRecords }: FactSourc
   // is the member's instruction, and from then on its row reads as any idle member's (§app/team-briefing/switch).
   if (briefed.size > 0) for (const t of teams.values()) for (const m of t.members) if (m.awaitingBrief && briefed.has(m.workerId)) delete m.awaitingBrief;
   // The subagents extension folds its worker records in pi's own entry shape.
-  const active = extensionEntries(activeRecords);
+  const active = branchWorkerRecords(activeRecords);
   return {
     teams: [...teams.values()],
     reports,

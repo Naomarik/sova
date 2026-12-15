@@ -526,8 +526,22 @@ page says so, and an event on either boundary falls on the one side that rule gi
 added across unlike units, no number is written into the page, and no AI model scores, ranks, grades
 or infers anything.
 
-A count opens the rows it counted; a row opens the promise with its decisions, replacement history,
-changes, exceptions, named tests, results and local activity (§app.organizations/project-spec-activity).
+The tab opens with **Now** and **In the period** as they are, a row of counts each, and its four long
+sections closed to one line apiece — **Measures in the period**, **All promises**, **Unlinked
+decisions** and **Local activity by session** — each line naming its section, what it holds in a few
+words with its figures, and a chevron. A closed section draws none of its lists; opening it shows the
+section as it is today, its own heading still labelling it. Folding changes what the page draws, never
+what it reads: the whole read is taken before any of it is drawn.
+A count opens the rows it counted, opening the section those rows land in when it is closed and
+moving focus to the rows' heading, which scrolls into view; a row opens the promise with its
+decisions, replacement history, changes, exceptions, named tests, results and local activity
+(§app.organizations/project-spec-activity), and the promise's Back link returns to the row that opened
+it, or to the rows' heading when that row isn't drawn, with the section open.
+The overview draws every list's first 25 rows and, under it, **Show 25 More** beside the line saying
+how many of how many show, until every row is drawn — the rows a count opens and the promise list,
+with its **Find a promise** field, among them. A promise's own lists are not paged. Nothing is removed
+from the page: every row is still reachable through a Show More, and a closed section's line carries
+the figures the open section shows.
 The page's four metrics, each with its own definition and denominator and each read from
 this project only, are:
 - **Spec adoption** — every session of this project whose first user turn falls inside the period,

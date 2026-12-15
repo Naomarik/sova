@@ -540,9 +540,9 @@
   },
   "§app.organizations/project-spec": {
     "agreed": {
-      "at": "2026-12-14T10:32Z",
       "by": "naomarik",
-      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+      "at": "2026-12-15T00:28Z",
+      "source": "pi-session:f42583a2-d08a-429c-899d-45e4172d0af4#e22d4313"
     },
     "authority": "accepted",
     "code": [
@@ -598,6 +598,10 @@
       "server/projects/spec.test.ts > adoption includes sessions without edits; use requires an existing promise; handoffs keep unknowns and each worker separate",
       "server/projects/spec.test.ts > landing pairs compare exact wording at both revisions, not the whole file or pending text",
       "server/projects/spec.test.ts > the adoption measure discloses excluded candidates separately from sessions with an unknown mode",
+      "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
+      "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
+      "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
+      "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
       "src/lib/spec-metrics-dom.test.ts > a draft's pending wording is listed apart and is in no bucket",
       "src/lib/spec-metrics-dom.test.ts > four measures in the page's order, each with its label, its definition and what it is out of",
       "src/lib/spec-metrics-dom.test.ts > server to screen: sessions adoption couldn't place are said on adoption itself, with why, and are in no bucket and no figure",

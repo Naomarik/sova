@@ -732,14 +732,26 @@
       "server/sessions-list-route.test.ts"
     ],
     "requires": [
-      "§app.session-list/listing-reuse"
+      "§app.session-list/listing-reuse",
+      "§app.decisions/push-comparisons"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-06T16:31Z",
-      "source": "pi-session:01a24af8-c3bd-72ab-84b0-b278df71e813#28206eba"
+      "at": "2026-12-15T16:58Z",
+      "source": "pi-session:2e86727e-f27d-4a7e-93e6-46ace10a294f#42311c57"
     },
-    "evidence": "verified"
+    "evidence": "verified",
+    "decisions": [
+      {
+        "id": "dec_bdf2e9d0-a465-47e7-aa7c-ca8258342715",
+        "ask": "On a very large, busy session list, is it fine that live sidebar marks arrive a bit less often while lists are being read back to back, in exchange for the list itself never piling up?",
+        "basis": "stated",
+        "by": "user",
+        "recordedBy": "agent",
+        "at": "2026-12-15T16:43:36.728Z",
+        "statement": "Let the refresh go before waiting list reads. How to do it is to be settled by two fresh agents, DeepSeek Flash 4.1 (max) and Astra 6.3 (high)."
+      }
+    ]
   },
   "§app.session-list/list-reads": {
     "kind": "behavior",

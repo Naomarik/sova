@@ -3359,7 +3359,15 @@ a slow start never piles builds on itself: five reads of the list while one buil
 most two builds in all.
 
 **Reads waiting together are one read.** A window's read of `GET /api/sessions` takes its turn in
-the session feed's line, beside the feed's comparisons. Every read already waiting when a turn
+the session feed's line, beside the feed's comparisons, of which at most one waits
+(§app.decisions/push-comparisons). When that comparison is due and reads are waiting, it goes first,
+then those reads. It never interrupts a read that is running, a read never waits for a comparison
+that isn't due yet, and the same waiting reads are passed at most once: they go next even when
+another comparison has come due. So a waiting read starts after at most the turn already running
+plus one comparison, never behind a backlog of them, and constant changes never hold the list back.
+(A window joining the feed is the exception: its own first comparison takes a turn of its own in
+the line, in the order it came.) A comparison that fails never fails the reads behind it: they are
+read and answered as usual. Every read already waiting when a turn
 starts is answered by one read of its kind in that turn, made for the newest of them, so it starts
 after each of them asked. A first read and a repeat read (`again=1`) are two kinds and never share
 an answer, so a repeat read is never answered by a rebuild of every row. Reads of one kind waiting

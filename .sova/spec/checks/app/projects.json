@@ -16,6 +16,12 @@
         {
           "test": "src/lib/projects-route.test.ts > a project on a peer: its Spec tab and a promise open on it carry its host, and parse back",
           "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/projects-route.test.ts > a project on a peer: its Spec tab and a promise open on it carry its host, and parse back",
+          "state": "passing",
           "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
           "day": "2026-12-15"
         },
@@ -35,6 +41,12 @@
           "test": "src/lib/projects-route.test.ts > the Spec tab: after Backlog, every project's, and one promise open under it by its whole id",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/projects-route.test.ts > the Spec tab: after Backlog, every project's, and one promise open under it by its whole id",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -59,6 +71,12 @@
           "test": "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {

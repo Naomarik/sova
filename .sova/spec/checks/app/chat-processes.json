@@ -1,0 +1,353 @@
+{
+  "§app.chat-processes/deaths": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T20:57:39.521Z",
+    "commit": "0287bcfe985f4c1eee8706e30c9a534e4dad03c1",
+    "recordSha": "743d101f04bf72061e7453bbd3050634c4157dbef9abf870ac71b1bfa9dcaf7a",
+    "wordsSha256": "6915bb2c4d72cfa0332e190ecfab8522afa199cf09a066bfe1c7445ec9cf476e",
+    "files": [
+      {
+        "path": "server/chat-host.test.ts",
+        "state": "present",
+        "sha256": "ccee2277260364fbce35b9f22da9c980e4ae05e7e3890cd60b8106a980a44e65"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "54e3a37b58ef6b223b0c74addf393936512956c55f38ffc34fae003eff896c7c"
+      },
+      {
+        "path": "server/chat-runtime/fake-driver.ts",
+        "state": "present",
+        "sha256": "10fe50d6bf2b573ab1c8844e72016f8e333ed52b4764e0de5ab39c3eedc5fa35"
+      },
+      {
+        "path": "server/chat-runtime/start-budget.test.ts",
+        "state": "present",
+        "sha256": "833c525df9f53bf7e35351496d39d9bae8fb7e4fdf5fc0d13ff0d0f3a330d7e6"
+      },
+      {
+        "path": "server/chat-runtime/start-budget.ts",
+        "state": "present",
+        "sha256": "425c0be582fa4676083e4bd1e1bb7c954862b44a6e2f41a539c5d48f8324401a"
+      },
+      {
+        "path": "server/chat-runtime/start-real.integration.test.ts",
+        "state": "present",
+        "sha256": "1ec822a2b8d61332f6e16f9fd53d8d39398a0598fe2ad488895e187087c70da3"
+      },
+      {
+        "path": "server/chat-runtime/supervisor.integration.test.ts",
+        "state": "present",
+        "sha256": "ee0e347705217ceea12bc1a017eb4395b96a8b25e0c4c02866cf734a6f777e3c"
+      },
+      {
+        "path": "server/chat-runtime/supervisor.test.ts",
+        "state": "present",
+        "sha256": "3030ac85f0a98a89f1c5a5a389902669fb4254ca5bf1934c9e6d773ac0cec0ae"
+      },
+      {
+        "path": "server/chat-runtime/supervisor.ts",
+        "state": "present",
+        "sha256": "6a030f5e054776b2536123b982cfef030f6b38203b142456cb39543a8c66a58f"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "server/project-services/drivers.integration.test.ts",
+        "state": "present",
+        "sha256": "21c74a6d389c47d7f64979d70ecafc08aa8bcc9ba9e3a695168bb8cdc011e9db"
+      },
+      {
+        "path": "server/project-services/drivers.ts",
+        "state": "present",
+        "sha256": "1fe3ddf4f4ed4bebeba18aa3fbe1a479175c92a70bcbcb41cd967a510e3af6ee"
+      }
+    ],
+    "note": "supervisor.ts check/adopt/start/goneWhy/idle close and chatProcessAlive, with supervisor.test.ts (own/other/no process, linux+darwin; closing chat; idle stop). Earlier real-server run (detached driver) reproduced the false death on master and showed the branch taking the chat back on the same pid. Not run on a real Mac. Full suite at e0e47b041: unit 19,227 pass, integration (all groups, SOVA_TEST_SYSTEMD=1) 2,761 pass, 0 fail."
+  },
+  "§app.chat-processes/environment": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T20:57:39.521Z",
+    "commit": "0287bcfe985f4c1eee8706e30c9a534e4dad03c1",
+    "recordSha": "d38de3230f0267f74985553951a9590d0fd3c90e93931d8bcfc82257eaa9d610",
+    "wordsSha256": "a9fd9be74c46f378942898f43038e4ef2925609e1c64ff24fd77d3b8d41d8603",
+    "files": [
+      {
+        "path": "scripts/test-env.mjs",
+        "state": "present",
+        "sha256": "a262a48d503c14cab08819f55de2ca6cf32e1b6ffb93b3da5646a0a0273ba897"
+      },
+      {
+        "path": "server/caller-keys.ts",
+        "state": "present",
+        "sha256": "b6a83a79623d03f3b37810559b0533a0f3f23c1288644b627eb5a5325b26945e"
+      },
+      {
+        "path": "server/chat-host-caller-key.test.ts",
+        "state": "present",
+        "sha256": "ac3d5686093b087624a08304c57be88c53a5d15c2c304de07db73709b4bee0f4"
+      },
+      {
+        "path": "server/chat-runtime/main.ts",
+        "state": "present",
+        "sha256": "c41786db8fac984222ec9bb0ccf19aa580ba9481d99162d253b24e6a7e288dd4"
+      },
+      {
+        "path": "server/chat-runtime/supervisor.test.ts",
+        "state": "present",
+        "sha256": "3030ac85f0a98a89f1c5a5a389902669fb4254ca5bf1934c9e6d773ac0cec0ae"
+      },
+      {
+        "path": "server/chat-runtime/supervisor.ts",
+        "state": "present",
+        "sha256": "6a030f5e054776b2536123b982cfef030f6b38203b142456cb39543a8c66a58f"
+      },
+      {
+        "path": "server/chat-server-url.integration.test.ts",
+        "state": "present",
+        "sha256": "d97b30d9d042e9c72063cd86b555c6baaf765d3fcea6a61cf2f6c6ee6342562d"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      }
+    ],
+    "note": "Moved unchanged from supervision's Environment bullet; no code change touches it. Full suite at e0e47b041: unit 19,227 pass, integration (all groups, SOVA_TEST_SYSTEMD=1) 2,761 pass, 0 fail."
+  },
+  "§app.chat-processes/supervision": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T20:57:39.521Z",
+    "commit": "0287bcfe985f4c1eee8706e30c9a534e4dad03c1",
+    "recordSha": "59477326ef36a404d03b8b2e53f9142b9afc84b0bdbb3dc14cd4943815c89b5f",
+    "wordsSha256": "7cf5ad1192200bd816452927f0e812db839f2f5ed68d8bb0952e4ab845c6055f",
+    "files": [
+      {
+        "path": "pi-config/extensions/claude-code/provider/children.ts",
+        "state": "present",
+        "sha256": "ce4e93d3d4b9cb8a937e7949d8e45525b79d6b008859a3e341010d6a32c34605"
+      },
+      {
+        "path": "scripts/test-env.mjs",
+        "state": "present",
+        "sha256": "a262a48d503c14cab08819f55de2ca6cf32e1b6ffb93b3da5646a0a0273ba897"
+      },
+      {
+        "path": "server/agent-cpu-start-boost.test.ts",
+        "state": "present",
+        "sha256": "35ae5d7dc2301c2b84c1e101101ef82e8a6d014d7d72bd020c61b44cc1a1fc8e"
+      },
+      {
+        "path": "server/agent-cpu.ts",
+        "state": "present",
+        "sha256": "61ecf52e8aed8a579b8e1e5d738ee46e87bf6660486bb6d74ee60b2a58094475"
+      },
+      {
+        "path": "server/auth.ts",
+        "state": "present",
+        "sha256": "48944fd46e10fbd69dc5a6ed4daa969365fc8c8c1bbd668e400e3366d1e7d802"
+      },
+      {
+        "path": "server/background-jobs-capture.ts",
+        "state": "present",
+        "sha256": "b84fd257ef83c0bd9bd3280f52cbb73460d765ea431469e99e7073fbd81ee80b"
+      },
+      {
+        "path": "server/caller-keys.ts",
+        "state": "present",
+        "sha256": "b6a83a79623d03f3b37810559b0533a0f3f23c1288644b627eb5a5325b26945e"
+      },
+      {
+        "path": "server/chat-host-caller-key.test.ts",
+        "state": "present",
+        "sha256": "ac3d5686093b087624a08304c57be88c53a5d15c2c304de07db73709b4bee0f4"
+      },
+      {
+        "path": "server/chat-host.test.ts",
+        "state": "present",
+        "sha256": "ccee2277260364fbce35b9f22da9c980e4ae05e7e3890cd60b8106a980a44e65"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "54e3a37b58ef6b223b0c74addf393936512956c55f38ffc34fae003eff896c7c"
+      },
+      {
+        "path": "server/chat-runtime/fake-driver.ts",
+        "state": "present",
+        "sha256": "10fe50d6bf2b573ab1c8844e72016f8e333ed52b4764e0de5ab39c3eedc5fa35"
+      },
+      {
+        "path": "server/chat-runtime/gc-timer.test.ts",
+        "state": "present",
+        "sha256": "1d00092dd06c5da7a310bcb73f466ed7e1aec60321afab051effdbf8a514c252"
+      },
+      {
+        "path": "server/chat-runtime/gc-timer.ts",
+        "state": "present",
+        "sha256": "d76e3985162a0949cabc95d1e080ef92a5f82fc6df43ede41259d15f08aedb15"
+      },
+      {
+        "path": "server/chat-runtime/generations.ts",
+        "state": "present",
+        "sha256": "72915cac03c6f9794c929707e8292ddbd6550c379849e43f75cf622c9dc87e55"
+      },
+      {
+        "path": "server/chat-runtime/link.integration.test.ts",
+        "state": "present",
+        "sha256": "933d23a94aadd521ed76c3eeaaf6cf091808cde5027d884de268c3e865270574"
+      },
+      {
+        "path": "server/chat-runtime/link.ts",
+        "state": "present",
+        "sha256": "82a80a48c7855f30136aeda00a6b8afcbb88a08bc805a699f42f3e954563b0d8"
+      },
+      {
+        "path": "server/chat-runtime/main.ts",
+        "state": "present",
+        "sha256": "c41786db8fac984222ec9bb0ccf19aa580ba9481d99162d253b24e6a7e288dd4"
+      },
+      {
+        "path": "server/chat-runtime/start-budget.test.ts",
+        "state": "present",
+        "sha256": "833c525df9f53bf7e35351496d39d9bae8fb7e4fdf5fc0d13ff0d0f3a330d7e6"
+      },
+      {
+        "path": "server/chat-runtime/start-budget.ts",
+        "state": "present",
+        "sha256": "425c0be582fa4676083e4bd1e1bb7c954862b44a6e2f41a539c5d48f8324401a"
+      },
+      {
+        "path": "server/chat-runtime/start-real.integration.test.ts",
+        "state": "present",
+        "sha256": "1ec822a2b8d61332f6e16f9fd53d8d39398a0598fe2ad488895e187087c70da3"
+      },
+      {
+        "path": "server/chat-runtime/supervisor-standin.ts",
+        "state": "present",
+        "sha256": "e49ed9e9ca0ca450d792a551de20d9609fe5983a767a0b478ce060b9851019a7"
+      },
+      {
+        "path": "server/chat-runtime/supervisor.integration.test.ts",
+        "state": "present",
+        "sha256": "ee0e347705217ceea12bc1a017eb4395b96a8b25e0c4c02866cf734a6f777e3c"
+      },
+      {
+        "path": "server/chat-runtime/supervisor.test.ts",
+        "state": "present",
+        "sha256": "3030ac85f0a98a89f1c5a5a389902669fb4254ca5bf1934c9e6d773ac0cec0ae"
+      },
+      {
+        "path": "server/chat-runtime/supervisor.ts",
+        "state": "present",
+        "sha256": "6a030f5e054776b2536123b982cfef030f6b38203b142456cb39543a8c66a58f"
+      },
+      {
+        "path": "server/chat-runtime/worker-feed.test.ts",
+        "state": "present",
+        "sha256": "39967d47076443696abd64d5851186d85e4d232e9ebcf908c0d69a229480323d"
+      },
+      {
+        "path": "server/chat-server-url.integration.test.ts",
+        "state": "present",
+        "sha256": "d97b30d9d042e9c72063cd86b555c6baaf765d3fcea6a61cf2f6c6ee6342562d"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "server/project-services/drivers.integration.test.ts",
+        "state": "present",
+        "sha256": "21c74a6d389c47d7f64979d70ecafc08aa8bcc9ba9e3a695168bb8cdc011e9db"
+      },
+      {
+        "path": "server/project-services/drivers.ts",
+        "state": "present",
+        "sha256": "1fe3ddf4f4ed4bebeba18aa3fbe1a479175c92a70bcbcb41cd967a510e3af6ee"
+      }
+    ],
+    "note": "Trimmed claim checked against supervisor.ts/drivers.ts; moved text unchanged. Full suite at e0e47b041: unit 19,227 pass, integration (all groups, SOVA_TEST_SYSTEMD=1) 2,761 pass, 0 fail."
+  },
+  "§app.chat-processes/wire": {
+    "by": "the user (Land)",
+    "at": "2026-12-15T20:57:39.521Z",
+    "commit": "0287bcfe985f4c1eee8706e30c9a534e4dad03c1",
+    "recordSha": "c2b4dc6a59febdb41748bab3f7bb4faf9723a8e63a22a20ef429fc44b1d7a4ca",
+    "wordsSha256": "77660f102df1e36eea748ae3f860f13f6d295c8aadbef6f89003027c131f3322",
+    "files": [
+      {
+        "path": "server/chat-host.test.ts",
+        "state": "present",
+        "sha256": "ccee2277260364fbce35b9f22da9c980e4ae05e7e3890cd60b8106a980a44e65",
+        "oid": "bcbe45140e499e517dd1326d3e4567103ed50980"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "54e3a37b58ef6b223b0c74addf393936512956c55f38ffc34fae003eff896c7c",
+        "oid": "158b1c7aa25943e99949497d4d381549adfff659"
+      },
+      {
+        "path": "server/chat-runtime/host.test.ts",
+        "state": "present",
+        "sha256": "c65a784d1145d45372e18133ff12046c3e9424e593097edcb28f6411c0970034",
+        "oid": "e14b01986542c14ae7d3a0b90f6e9bfcc7a2c0a3"
+      },
+      {
+        "path": "server/chat-runtime/host.ts",
+        "state": "present",
+        "sha256": "4971abed2b12eb79d99cc24051137d75139c94383792e575839ca40ba818a0fa",
+        "oid": "2e15c9b946333fd3b7eac84e765c24eacb4b8daa"
+      },
+      {
+        "path": "server/chat-runtime/link.ts",
+        "state": "present",
+        "sha256": "82a80a48c7855f30136aeda00a6b8afcbb88a08bc805a699f42f3e954563b0d8",
+        "oid": "2ce72cd2597a7f7ac82a910274c661de6b758d4a"
+      },
+      {
+        "path": "server/chat-runtime/main.integration.test.ts",
+        "state": "present",
+        "sha256": "2a949c475a829abb0278a847f5284d81fd510a45df62ab325b20ebababde9e8f",
+        "oid": "9f137829d8881f7df5ccc22405a66cb5f098226d"
+      },
+      {
+        "path": "server/chat-runtime/main.ts",
+        "state": "present",
+        "sha256": "c41786db8fac984222ec9bb0ccf19aa580ba9481d99162d253b24e6a7e288dd4",
+        "oid": "fe61a0d3c5a969dfc045e31ce276ea19bd4b308c"
+      },
+      {
+        "path": "server/chat-runtime/supervisor.test.ts",
+        "state": "present",
+        "sha256": "3030ac85f0a98a89f1c5a5a389902669fb4254ca5bf1934c9e6d773ac0cec0ae",
+        "oid": "ead59ee027899766f54d9de69d45aff1ff398d32"
+      },
+      {
+        "path": "server/chat-runtime/supervisor.ts",
+        "state": "present",
+        "sha256": "6a030f5e054776b2536123b982cfef030f6b38203b142456cb39543a8c66a58f",
+        "oid": "f5ad73fa7f592bad31d67ce5fc68ae7ba6ee75be"
+      },
+      {
+        "path": "shared/chat-runtime-wire.test.ts",
+        "state": "present",
+        "sha256": "aa6a2086a37e9313e656b1d2a775f03d21480736a9df62f7809f0cea59bfd38d",
+        "oid": "5f204bf931cc2ee78f0c65c23ee9b7ef82280097"
+      },
+      {
+        "path": "shared/chat-runtime-wire.ts",
+        "state": "present",
+        "sha256": "23fdcc0853126c71e5717ca15a58ed6ea40791aa56483e5df8d0cd8c3931fec4",
+        "oid": "31447ae754847dc75c7e90849e7c82c2a24f27a6"
+      }
+    ],
+    "note": "chat-host.ts linkEnded: busy-controller redialled, counted from the first refusal, up to 90 s, then lost(); stale-epoch lets go. Covered by chat-host.test.ts with fakes; the real 90 s cap was not run. Full suite at e0e47b041: unit 19,227 pass, integration (all groups, SOVA_TEST_SYSTEMD=1) 2,761 pass, 0 fail."
+  }
+}

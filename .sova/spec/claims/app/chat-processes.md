@@ -143,9 +143,18 @@ any server can drain any chat; every other frame is additive, and a frame of an 
 ignored. Lifecycle events are numbered by the chat process and replayed from the last number the
 server saw, or reported as a gap. A link that ends without the chat saying it exits is dialed again
 while the chat's process runs; one that ends within a second of being dialed again waits a second
-before the next dial, so a link that keeps ending at once never spins. Browser frames pass through as the chat serialised them. A recorded chat process is taken
-back only while its pid still runs `server/chat-runtime/main.ts` (read from `/proc` on Linux, from
-`ps` on macOS), never a pid another program reused.
+before the next dial, so a link that keeps ending at once never spins. While the chat's unit reads
+gone but its own process still runs (§app.chat-processes/deaths, "A second look"), the chat
+counts as running and is dialed again too. A chat that refuses the dial because its earlier link
+from this same server is still open (the server's own epoch, `busy-controller`) is refusing the
+server's own stale link, not another server: the server dials again every second, for up to about
+90 s (the chat drops a dead link after 3 unanswered pings, 10 s apart), counted from the first
+refusal however long each look at the chat's unit between two dials takes (a link the chat takes
+ends that count), and a chat still refusing then is handled as one that stopped answering. Only a refusal for an older epoch means another
+server controls the chat, and the server lets it go. Browser frames pass through as the chat serialised them. A recorded chat process is taken
+back only while its pid still runs `server/chat-runtime/main.ts` (read from `/proc` on Linux; on
+macOS from the process's own arguments through libproc, with no program run, and from `ps` only
+where libproc can't be read), never a pid another program reused.
 
 ## §app.chat-processes/one-writer — One writer per session file
 
@@ -178,33 +187,65 @@ reached. A background job has left the unit and isn't touched (§app.background-
 command left that wasn't kept ends with it. There is no `Restart=`: nothing but the server ever
 starts a chat again.
 
-- **Environment.** The chat's process gets the server's environment, minus the service manager's
-  per-unit variables (`INVOCATION_ID`, `NOTIFY_SOCKET`, `LISTEN_*`, `WATCHDOG_*` and the like), `PWD`
-  and `OLDPWD`, and the server's own `PORT` and `HOST`. On `PATH` come Sova's Bun first, then the
-  directory of the Claude program the server resolved, then the server's `PATH`. It also gets
-  `HOME`, `PI_CODING_AGENT_DIR` and the chat's own `SOVA_CHAT_*` (among them the checkout's and the
-  copies' places, `SOVA_CHAT_LIVE_ROOT` and `SOVA_CHAT_COPIES_ROOT`), and its own key,
-  `SOVA_CALLER_KEY` (§app.command-audit/keys), `SOVA_SPEC_CORE`, the spec tools in the code copy it runs
-  (§tools.spec/mode-reading; not for a worker on its worktree's own agent dir), `SOVA_URL`, its own server's address on the port it is
-  really bound to, left out when the server is bound to one address loopback can't reach, and `GIT_CONFIG_SYSTEM` naming Sova's git system
-  config, so nothing it runs starts git's background cleanup (§app.git-cleanup/no-background). A chat process's own
-  variables (`SOVA_CHAT_SOCK`, `_PATH`, `_ID`, `_UNIT`, `_BUILD`, `_STATE_ROOT`, `_LIVE_ROOT`,
-  `_COPIES_ROOT`, `SOVA_CALLER_KEY`, `SOVA_SPEC_CORE`, and `SOVA_URL`) are never passed on from the server's environment, and a server deletes them from
-  its own at start, so a server started from a chat's tools never acts as that chat or its server. All of it is passed in a file only
-  the user can read, never on a command line, removed once the chat has ended for good
-  (§app.command-audit/keys). A variable that file can't carry (a name that is no
-  variable name, or a value on more than one line) is left out, and the server logs its name once.
+- **Environment.** What the chat's process gets in its environment: §app.chat-processes/environment.
 - **No periodic collection.** A chat's process runs without Bun's periodic garbage collection timer
   (`BUN_GC_TIMER_DISABLE=1` in its environment), so an idle chat spends less CPU; its memory still
   comes back down after a big reply, through the collections its own allocations start. The
   process deletes that variable from its own environment as it starts, so the programs its tools
   run (a test runner, a hermetic server) keep their timer.
+- **One process per chat.** Starting a chat whose previous process is still exiting waits for that
+  process and the session's writer lock to go, within the start's 60 s.
+- **A head start.** On Linux, while the agents' CPU limit is on (§app.load-priority/ceiling) and
+  this server may set it (§app.load-priority/cpu-share), a chat, worker or reload replacement that
+  is starting gets a larger CPU weight than the running chats (1000 against their 100) on its own
+  unit, from just after the unit starts until its open is answered or its start fails (a reload's
+  replacement: until its `hello` says it is ready or its boot fails), then
+  the default again, set for the running system only (`systemctl --user set-property --runtime`),
+  so a start stays quick while busy chats or the merge queue's hold (§app.load-priority/checks)
+  keep the cores full. With the limit off, nothing is set. At a server start, every chat it takes
+  charge of that systemd shows at that weight is set back to the default, so none keeps a head
+  start an earlier server left. A failure to set it is logged and never stops a start.
+- **Claude programs.** Across all chat processes at most 4 idle Claude CLI children are kept
+  (`SOVA_CHAT_CLAUDE_IDLE_MAX`). Beyond that, the one idle longest is let go, and a busy one never
+  is; that chat's next turn resumes from its resume record (§app.claude-code-provider/continuity).
+- **Tests.** `SOVA_CHAT_SLICE` names another slice (and `SOVA_AGENTS_SLICE` another agents' slice,
+  whose chats slice it then is), and `SOVA_CHAT_DRIVER=detached` runs chats as detached sessions
+  even where units could run.
+
+- §app.chat-processes/deaths — Records, deaths and failed starts
+- §app.chat-processes/environment — A chat process's environment
+
+## §app.chat-processes/deaths — Records, deaths and failed starts
+
+What the server keeps of the chats it started (§app.chat-processes/supervision), and when a chat's
+process counts as ended: a death, a failed start, or neither.
+
+- **The detached driver's own chats.** A chat this server started in a detached session counts as
+  running until the server sees its process exit: a read of the process list that misses it never
+  outweighs that. A read of the process list that fails is never taken as every process gone, and
+  is logged, not on every failure.
 - **Records and adoption.** Each chat is recorded under `<state root>/chats/registry/`. At a server
   start, before chat sockets are served, the server takes charge of the recorded chats whose unit is
-  running. A recorded chat whose unit is gone is a death, and a unit with this server's prefix that
+  running, and of each recorded chat whose unit reads gone while its own recorded process still
+  runs (a second look, below), so that process is never stopped as nobody's. A recorded chat whose
+  unit is gone and whose process doesn't run is a death, and a unit with this server's prefix that
   no record names is stopped. Units of another state root are never touched.
+- **A second look.** A check (the regular one, the one after a lost link, a start's watch for its
+  process's end, the one at a server start, or a chat that stopped answering) that says a chat's unit or process is gone is no death while the
+  process the chat recorded still runs `server/chat-runtime/main.ts` as this very chat (its
+  environment names the chat and its unit: `/proc` on Linux; on macOS libproc, with no program run,
+  and `ps` only where libproc can't be read), never another chat's process that took the same pid.
+  That chat stays: it counts as running (it is reconnected to and taken back as any running chat,
+  but never idle-stopped on such a reading: its idle stop waits for a check that reads its unit up),
+  its pid stays its own, nothing is reported or shown, and the server log says once per chat that a
+  check read gone while the process ran, with what the check answered. A chat that said it exits
+  is closing until its own process has ended, whatever its unit reads: a start of it meanwhile waits
+  for that process as for any closing one and, still there after the wait, is refused as still
+  closing, never a second process beside it; and an idle close whose wait reads the unit gone while
+  that process runs stops it after the wait as usual, the chat staying recorded until it has ended. A chat with no pid recorded gets no second look, and
+  one whose process is truly gone is reported as before, exactly once.
 - **Deaths, once.** A chat's process that ends without first saying it exits (an exit other than 0,
-  a signal, or a unit that is gone) is reported exactly once: how it ended and its last 20 log lines
+  a signal, or a unit that is gone with its process, a second look above) is reported exactly once: how it ended and its last 20 log lines
   go to `<state root>/chats/deaths.jsonl` and to the chat (§app.chat-processes/crash). A death the
   server recorded but could not deliver before it stopped is delivered at its next start. Exit 0
   without a stated cause reads as an operator stop, not a death. A process that ends, or doesn't answer in time,
@@ -228,24 +269,25 @@ starts a chat again.
   the server's `control`, exactly once: the server never waits out the limit for a chat that is
   ready, whether it is starting the chat or waiting for a reload's replacement
   (§app.chat-processes/code-pickup).
-- **One process per chat.** Starting a chat whose previous process is still exiting waits for that
-  process and the session's writer lock to go, within the start's 60 s.
-- **A head start.** On Linux, while the agents' CPU limit is on (§app.load-priority/ceiling) and
-  this server may set it (§app.load-priority/cpu-share), a chat, worker or reload replacement that
-  is starting gets a larger CPU weight than the running chats (1000 against their 100) on its own
-  unit, from just after the unit starts until its open is answered or its start fails (a reload's
-  replacement: until its `hello` says it is ready or its boot fails), then
-  the default again, set for the running system only (`systemctl --user set-property --runtime`),
-  so a start stays quick while busy chats or the merge queue's hold (§app.load-priority/checks)
-  keep the cores full. With the limit off, nothing is set. At a server start, every chat it takes
-  charge of that systemd shows at that weight is set back to the default, so none keeps a head
-  start an earlier server left. A failure to set it is logged and never stops a start.
-- **Claude programs.** Across all chat processes at most 4 idle Claude CLI children are kept
-  (`SOVA_CHAT_CLAUDE_IDLE_MAX`). Beyond that, the one idle longest is let go, and a busy one never
-  is; that chat's next turn resumes from its resume record (§app.claude-code-provider/continuity).
-- **Tests.** `SOVA_CHAT_SLICE` names another slice (and `SOVA_AGENTS_SLICE` another agents' slice,
-  whose chats slice it then is), and `SOVA_CHAT_DRIVER=detached` runs chats as detached sessions
-  even where units could run.
+
+## §app.chat-processes/environment — A chat process's environment
+
+The chat's process gets the server's environment, minus the service manager's
+per-unit variables (`INVOCATION_ID`, `NOTIFY_SOCKET`, `LISTEN_*`, `WATCHDOG_*` and the like), `PWD`
+and `OLDPWD`, and the server's own `PORT` and `HOST`. On `PATH` come Sova's Bun first, then the
+directory of the Claude program the server resolved, then the server's `PATH`. It also gets
+`HOME`, `PI_CODING_AGENT_DIR` and the chat's own `SOVA_CHAT_*` (among them the checkout's and the
+copies' places, `SOVA_CHAT_LIVE_ROOT` and `SOVA_CHAT_COPIES_ROOT`), and its own key,
+`SOVA_CALLER_KEY` (§app.command-audit/keys), `SOVA_SPEC_CORE`, the spec tools in the code copy it runs
+(§tools.spec/mode-reading; not for a worker on its worktree's own agent dir), `SOVA_URL`, its own server's address on the port it is
+really bound to, left out when the server is bound to one address loopback can't reach, and `GIT_CONFIG_SYSTEM` naming Sova's git system
+config, so nothing it runs starts git's background cleanup (§app.git-cleanup/no-background). A chat process's own
+variables (`SOVA_CHAT_SOCK`, `_PATH`, `_ID`, `_UNIT`, `_BUILD`, `_STATE_ROOT`, `_LIVE_ROOT`,
+`_COPIES_ROOT`, `SOVA_CALLER_KEY`, `SOVA_SPEC_CORE`, and `SOVA_URL`) are never passed on from the server's environment, and a server deletes them from
+its own at start, so a server started from a chat's tools never acts as that chat or its server. All of it is passed in a file only
+the user can read, never on a command line, removed once the chat has ended for good
+(§app.command-audit/keys). A variable that file can't carry (a name that is no
+variable name, or a value on more than one line) is left out, and the server logs its name once.
 
 ## §app.chat-processes/idle-stop — An idle chat process stops
 

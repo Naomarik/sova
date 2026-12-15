@@ -16,6 +16,12 @@
         {
           "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
           "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
           "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
           "day": "2026-12-15"
         },
@@ -35,6 +41,12 @@
           "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -59,6 +71,12 @@
           "test": "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -106,6 +124,12 @@
         {
           "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
           "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
           "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
           "day": "2026-12-15"
         },
@@ -125,6 +149,12 @@
           "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -149,6 +179,12 @@
           "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -173,6 +209,12 @@
           "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -197,6 +239,12 @@
           "test": "server/projects/spec.test.ts > a mapping added after the edit contributes neither delivery nor a handoff, even if the reader found a passage",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/projects/spec.test.ts > a mapping added after the edit contributes neither delivery nor a handoff, even if the reader found a passage",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -221,6 +269,12 @@
           "test": "server/projects/spec.test.ts > adoption includes sessions without edits; use requires an existing promise; handoffs keep unknowns and each worker separate",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/projects/spec.test.ts > adoption includes sessions without edits; use requires an existing promise; handoffs keep unknowns and each worker separate",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -245,6 +299,12 @@
           "test": "server/projects/spec.test.ts > landing pairs compare exact wording at both revisions, not the whole file or pending text",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/projects/spec.test.ts > landing pairs compare exact wording at both revisions, not the whole file or pending text",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -269,6 +329,12 @@
           "test": "server/projects/spec.test.ts > the adoption measure discloses excluded candidates separately from sessions with an unknown mode",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/projects/spec.test.ts > the adoption measure discloses excluded candidates separately from sessions with an unknown mode",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -293,6 +359,12 @@
           "test": "src/lib/spec-metrics-dom.test.ts > a draft's pending wording is listed apart and is in no bucket",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-metrics-dom.test.ts > a draft's pending wording is listed apart and is in no bucket",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -311,6 +383,12 @@
           "test": "src/lib/spec-metrics-dom.test.ts > four measures in the page's order, each with its label, its definition and what it is out of",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-metrics-dom.test.ts > four measures in the page's order, each with its label, its definition and what it is out of",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -329,6 +407,12 @@
           "test": "src/lib/spec-metrics-dom.test.ts > server to screen: sessions adoption couldn't place are said on adoption itself, with why, and are in no bucket and no figure",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-metrics-dom.test.ts > server to screen: sessions adoption couldn't place are said on adoption itself, with why, and are in no bucket and no figure",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -347,6 +431,12 @@
           "test": "src/lib/spec-tab.test.ts > checks that weren't all read: the read's own words are shown, a partial read keeps its states, and an unread one shows none",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-tab.test.ts > checks that weren't all read: the read's own words are shown, a partial read keeps its states, and an unread one shows none",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -388,6 +478,12 @@
         {
           "test": "server/spec-activity.test.ts > a late delivery is not absence: unrelated read, edit B, then read B is after",
           "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > a late delivery is not absence: unrelated read, edit B, then read B is after",
+          "state": "passing",
           "revision": "45791b7cce1d294efbb4e6ed77ffcce447869e1f",
           "day": "2026-12-15"
         },
@@ -407,6 +503,12 @@
           "test": "server/spec-activity.test.ts > adoption: a first turn with spec off inside the period is an adoption row and a rule-use gap",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > adoption: a first turn with spec off inside the period is an adoption row and a rule-use gap",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -431,6 +533,12 @@
           "test": "server/spec-activity.test.ts > parent-only: the chat's own full read before its edit is one before row",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > parent-only: the chat's own full read before its edit is one before row",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -455,6 +563,12 @@
           "test": "server/spec-activity.test.ts > unknownFirstTurn: a readable session with no observable first turn is listed apart, never in adoption",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > unknownFirstTurn: a readable session with no observable first turn is listed apart, never in adoption",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -479,6 +593,12 @@
           "test": "server/spec-activity.test.ts > worker-only: a worker is its own actor and its chat is a separate group",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-activity.test.ts > worker-only: a worker is its own actor and its chat is a separate group",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {
@@ -503,6 +623,12 @@
           "test": "src/lib/spec-tab.test.ts > local activity: sessions stay apart, a worker names the chat that ran it, and a session's figures are the read's own",
           "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-tab.test.ts > local activity: sessions stay apart, a worker names the chat that ran it, and a session's figures are the read's own",
+          "state": "passing",
+          "revision": "320450e9699a8bab73a445bc51817aed4b6ee166",
           "day": "2026-12-15"
         },
         {

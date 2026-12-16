@@ -9,7 +9,9 @@ import { agentRoot } from "./state-root";
 import { MINOR_DESCRIPTIONS, MINOR_MODES } from "../pi-config/extensions/mode/minor.ts";
 import {
   activeOf,
+  clearSavedFields,
   defaultModeOf,
+  loadSavedState,
   loadState,
   MODE_ENTRY_TYPE,
   MODE_DESCRIPTIONS,
@@ -18,8 +20,10 @@ import {
   normalizeState,
   parseMode,
   restoreActive,
+  saveModeFields,
   saveState,
   withMinor,
+  type ModeField,
   type ModeState,
 } from "../pi-config/extensions/mode/state.ts";
 import type { StateView } from "../shared/harness";
@@ -177,14 +181,27 @@ export function mergeMode(loaded: ModeState, patch: ModePatch): ModeState {
   return patch.mode === "create" && loaded.mode !== "create" ? withMinor(merged, "align", true) : merged;
 }
 
+/** The modes new sessions start in: what mode.json saved, a new user's starting modes (mode-first.json) for the
+    fields it doesn't, else normal with nothing on. */
 export const readMode = (file = modeFile()): ModeState => loadState(file);
 
-/** loadState → normalizeState({...loaded, patch}) → saveState (atomic). Returns what was written. */
+/** The modes mode.json saved, else normal with nothing on: readMode without a new user's starting modes. What a
+    session nobody sits at starts in (an automation that names no modes). */
+export const readSavedMode = (file = modeFile()): ModeState => loadSavedState(file);
+
+/** Save the patch's fields over the fresh file (atomic), keeping what it holds and adding nothing nobody chose.
+    Returns the modes new sessions then start in. */
 export function writeMode(patch: ModePatch, file = modeFile()): ModeState {
   if (patch.mode === "create") throw new Error(CREATE_NO_DEFAULT); // Callers refuse first; the file can never hold it.
-  const next = mergeMode(loadState(file), patch);
-  saveState(file, next);
-  return next;
+  saveModeFields(file, { mode: patch.mode, strict: patch.strict, minorModes: patch.minorModes });
+  return loadState(file);
+}
+
+/** Un-choose the named fields, so new sessions start again in what they would without them: a new user's starting
+    modes, else normal with nothing on. Writes nothing when mode.json holds none of them. */
+export function clearModeFields(fields: readonly ModeField[], file = modeFile()): ModeState {
+  clearSavedFields(file, fields);
+  return loadState(file);
 }
 
 /** Write an already merged default again (atomic). No caller since the fan-out went; kept because

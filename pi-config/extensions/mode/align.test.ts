@@ -37,6 +37,7 @@ import {
 	ALIGN_FILE_SCHEMA,
 	alignFileSchema,
 	unfencedVisSource,
+	ALIGN_OPTIONS_RULE,
 	ALIGN_VISUALS_MAX,
 	ALIGN_VISUAL_FIELDS,
 	ALIGN_CARD_MAX,
@@ -65,7 +66,7 @@ const CREATE = {
 	approach: ["Add a route.", "Stream the JSONL."],
 	rejected: [{ option: "Client-side export", why: "too slow for big sessions" }],
 	questions: [
-		{ ...Q("Tool output"), context: "Tool output is most of the bytes.", options: [{ label: "Collapsed", tradeoff: "smaller" }, { label: "Full", tradeoff: "complete" }] },
+		{ ...Q("Tool output", "Collapsed"), context: "Tool output is most of the bytes.", options: [{ label: "Collapsed", tradeoff: "smaller" }, { label: "Full", tradeoff: "complete" }] },
 		Q("Format", "plain JSONL"),
 		Q("Zip", "no"),
 	],
@@ -345,7 +346,7 @@ test("edit, drop and reopen keep the original decision frozen; replacements and 
 		assert.equal(q.spec, undefined);
 		const a = q.decisionHistory![0]!;
 		assert.ok(a.id);
-		assert.deepEqual(a, { id: a.id, text: "Full", ask: "Tool output?", chosenOption: "Full", target: "original target", recommendation: "yes", rationale: "because Tool output", basis: "stated", by: "Sam", recordedBy: "agent", reason: "Keep all data", at: NOW });
+		assert.deepEqual(a, { id: a.id, text: "Full", ask: "Tool output?", chosenOption: "Full", target: "original target", recommendation: "Collapsed", rationale: "because Tool output", basis: "stated", by: "Sam", recordedBy: "agent", reason: "Keep all data", at: NOW });
 		assert.deepEqual(q.decision, { id: q.decision!.id, supersedes: a.id, text: "Weekly", ask: "Which?", chosenOption: "Weekly", target: "another target", recommendation: "Weekly", rationale: "Not a decision reason", basis: "accepted-recommendation", recordedBy: "agent", at: NOW });
 		const { docs } = run([{ ops: [{ op: "reopen", q: "q1" }, { op: "decide", q: "q1", decision: "Daily" }] }], [doc]);
 		const changed = docs[0]!.questions[0]!;
@@ -675,7 +676,7 @@ test("changeLine: one short word per change, consecutive decisions merged", () =
 test("toMarkdown: every section and every question's parts", () => {
 	const { docs } = run([{ ops: [CREATE] }, { ops: [{ op: "decide", q: "q1", decision: "full" }] }]);
 	const md = toMarkdown(docs[0]!);
-	for (const needle of ["## al_1: Session export", "_Let the user download a session as a file._", "### Questions", "**q1 · Tool output** (decided)", "a. **Collapsed** — smaller", "b. **Full** — complete", "Recommended: **yes** — because Tool output", "Decided: full (unknown)", "### Findings", "- f1: The exporter", "### Approach", "1. a1: Add a route.", "### Rejected", "- x1: Client-side export — too slow"]) {
+	for (const needle of ["## al_1: Session export", "_Let the user download a session as a file._", "### Questions", "**q1 · Tool output** (decided)", "a. **Collapsed** — smaller", "b. **Full** — complete", "Recommended: a — **Collapsed** — because Tool output", "Decided: full (unknown)", "### Findings", "- f1: The exporter", "### Approach", "1. a1: Add a route.", "### Rejected", "- x1: Client-side export — too slow"]) {
 		assert.ok(md.includes(needle), needle);
 	}
 });
@@ -694,9 +695,10 @@ test("options are lettered; a recommendation naming one reads by letter and labe
 	assert.equal(recommendedOption(q("Avro")), undefined);
 	assert.equal(recommendedOption({ recommendation: { choice: "CSV", why: "w" } }), undefined, "no options, no letter");
 
-	const { docs } = run([{ ops: [{ ...CREATE, questions: [{ topic: "Format", ask: "Which?", options: opts, recommendation: { choice: "csv + GZIP", why: "the warehouse reads it" } }, Q("Zip", "no")] }] }]);
+	const { docs } = run([{ ops: [{ ...CREATE, questions: [{ topic: "Format", ask: "Which?", options: opts, recommendation: { choice: "CSV + gzip", why: "the warehouse reads it" } }, Q("Zip", "no")] }] }]);
 	const [format, zip] = docs[0]!.questions;
-	assert.equal(recommendedText(format!), "b — CSV + gzip", "the option's own label, not the choice's spelling");
+	assert.equal(recommendedText(format!), "b — CSV + gzip");
+	assert.equal(recommendedText({ ...format!, recommendation: { choice: "csv + GZIP", why: "w" } }), "b — CSV + gzip", "an older one: the option's own label, not the choice's spelling");
 	assert.equal(recommendedText(zip!), "no");
 	const md = toMarkdown(docs[0]!);
 	assert.ok(md.includes("a. **CSV** — readable\n\nb. **CSV + gzip** — smaller\n\nc. "), md);
@@ -790,6 +792,110 @@ test("legacy align-doc entries: read-only, strictly shaped, newest on the branch
 });
 
 // ── Technical notes, visuals and the writing style (§chat.alignment/document, §chat.alignment/visuals) ──
+
+// The rule for options and recommendations (§chat.alignment/document), over every way a question is written.
+const OPTS = (...labels: string[]) => labels.map((label) => ({ label, tradeoff: "t" }));
+const REC = (choice: string) => ({ choice, why: "w" });
+const QO = (topic: string, choice: string, ...labels: string[]) => ({ topic, ask: `${topic}?`, options: OPTS(...labels), recommendation: REC(choice) });
+/** The message a call is refused with. */
+const refusal = (call: unknown, docs: AlignDocument[] = []): string => {
+	try {
+		applyAlignCall(docs, call, env);
+	} catch (error) {
+		assert.ok(error instanceof AlignError);
+		return error.message;
+	}
+	return assert.fail("the call was taken");
+};
+
+test("options rule: create, import, add and edit_question take a question exactly when its recommendation is one label, its labels differ and they are at most 4", () => {
+	const cases: [why: string, options: string[], choice: string, fits: boolean][] = [
+		["the label", ["CSV", "Parquet"], "Parquet", true],
+		["trimmed", ["CSV", " Parquet "], "Parquet ", true],
+		["one option", ["CSV"], "CSV", true],
+		["4 options", ["A", "B", "C", "D"], "D", true],
+		["no options: own words", [], "Whatever fits", true],
+		["another case", ["CSV", "Parquet"], "parquet", false],
+		["a shortened label", ["CSV", "A closed section on the tab"], "A closed section", false],
+		["a bare letter", ["CSV", "Parquet"], "b", false],
+		["the letter and the label", ["CSV", "Parquet"], "b — Parquet", false],
+		["extra words", ["CSV", "Parquet"], "Parquet, since it is smaller", false],
+		["something else", ["CSV", "Parquet"], "Avro", false],
+		["the same label twice", ["CSV", "Parquet", "csv"], "CSV", false],
+		["the same label but for bold", ["CSV", "**CSV**"], "**CSV**", false],
+		["5 options", ["A", "B", "C", "D", "E"], "A", false],
+	];
+	const base = run([{ ops: [{ op: "create", title: "T", summary: "S.", questions: [QO("First", "X", "X", "Y")] }] }]).docs;
+	for (const [why, labels, choice, fits] of cases) {
+		const question = QO("Format", choice, ...labels);
+		files["/p/rule.json"] = JSON.stringify({ title: "T", summary: "S.", questions: [question] });
+		const ways: [way: string, docs: AlignDocument[], op: Record<string, unknown>][] = [
+			["create", [], { op: "create", title: "T", summary: "S.", questions: [question] }],
+			["import", [], { op: "import", path: "/p/rule.json" }],
+			["add", base, { op: "add", questions: [question] }],
+			["edit_question", base, { op: "edit_question", q: "q1", options: question.options, recommendation: question.recommendation }],
+		];
+		for (const [way, docs, op] of ways) {
+			const before = structuredClone(docs);
+			if (fits) {
+				const q = applyAlignCall(docs, { ops: [op] }, env).details.doc!.questions.at(-1)!;
+				assert.ok(!q.options || q.options.filter((o) => o.label === q.recommendation.choice).length === 1, `${way}: ${why}`);
+			} else {
+				assert.match(refusal({ ops: [op] }, docs), /q\d+ "Format"|q1 "First"/, `${way}: ${why}`);
+				assert.deepEqual(docs, before, `${way}: ${why}: nothing changed`);
+			}
+		}
+	}
+});
+
+test("options rule: judged once the call's ops have run, so options and recommendation may change together, in one op or two", () => {
+	const { docs } = run([{ ops: [{ op: "create", title: "T", summary: "S.", questions: [QO("Format", "CSV", "CSV", "Parquet")] }] }]);
+	const edit = (fields: Record<string, unknown>) => ({ op: "edit_question", q: "q1", ...fields });
+	const relabel = { options: OPTS("Plain CSV", "Parquet") };
+	refusal({ ops: [edit(relabel)] }, docs);
+	refusal({ ops: [edit({ recommendation: REC("Plain CSV") })] }, docs);
+	for (const ops of [[edit({ ...relabel, recommendation: REC("Plain CSV") })], [edit(relabel), edit({ recommendation: REC("Plain CSV") })], [edit({ recommendation: REC("Plain CSV") }), edit(relabel)]])
+		assert.equal(recommendedText(applyAlignCall(docs, { ops }, env).details.doc!.questions[0]!), "a — Plain CSV");
+	assert.equal(applyAlignCall(docs, { ops: [edit({ recommendation: REC("Parquet") })] }, env).details.doc!.questions[0]!.recommendation.choice, "Parquet");
+	const free = applyAlignCall(docs, { ops: [edit({ options: [], recommendation: REC("Whatever fits") })] }, env).details.doc!.questions[0]!;
+	assert.deepEqual([free.options, free.recommendation.choice], [undefined, "Whatever fits"]);
+});
+
+test("options rule: one refusal names every question at fault, with what it recommended, its lettered options and the ways out", () => {
+	const long = "x".repeat(300);
+	const questions = [QO("Place", "A closed section", "A closed Spec section", "A tab"), QO("Fine", "Yes", "Yes", "No"), QO("Both", "Both, apart", "Apart", long), QO("Many", "A", "A", "B", "C", "D", "a")];
+	files["/p/faults.json"] = JSON.stringify({ title: "T", summary: "S.", questions });
+	const said = refusal({ ops: [{ op: "import", path: "/p/faults.json" }] });
+	for (const part of ["import /p/faults.json: 3 questions", ALIGN_OPTIONS_RULE, 'q1 "Place"', '"A closed section"', 'a "A closed Spec section", b "A tab"', 'q3 "Both"', '"Both, apart"', 'q4 "Many"', "options a and e have the same label", "has 5 options", "add that as an option", "reword", "merge or drop", "import it again"])
+		assert.ok(said.includes(part), part);
+	assert.ok(!said.includes("Fine"), "a question that fits is not named");
+	assert.ok(!said.includes("x".repeat(120)), "long texts are cut");
+	// Outside an import there is no file to correct, and only the ways out that apply are named.
+	const made = refusal({ ops: [{ op: "create", title: "T", summary: "S.", questions: [questions[0]] }] });
+	assert.doesNotMatch(made, /import|merge or drop|reword/);
+});
+
+test("options rule: an alignment recorded before it folds and takes everything but a misfit of its options or recommendation", () => {
+	const { last } = run([{ ops: [{ op: "create", title: "T", summary: "S.", questions: [QO("Place", "A", "A", "B"), QO("Many", "A", "A", "B"), QO("Open", "A", "A", "B")] }] }]);
+	const stored = structuredClone(last.details);
+	stored.doc!.questions[0]!.recommendation.choice = "Something else";
+	stored.doc!.questions[1]!.options = OPTS("A", "B", "C", "D", "E");
+	const { docs } = foldAlignments([{ type: "message", message: { role: "toolResult", toolName: ALIGN_TOOL, isError: false, details: JSON.parse(JSON.stringify(stored)) } }]);
+	assert.deepEqual(docs[0], stored.doc, "folded as recorded");
+	const done = applyAlignCall(docs, { ops: [
+		{ op: "edit_question", q: "q1", ask: "Where now?" },
+		{ op: "add", questions: [QO("New", "A", "A", "B")] },
+		{ op: "accept", qs: ["q1"] },
+		{ op: "decide", q: "q2", decision: "E" },
+		{ op: "accept_all" },
+		{ op: "status", to: "implementing" },
+	] }, env).details.doc!;
+	assert.deepEqual(done.questions.map((q) => [q.decision!.text, (q.decision as { chosenOption?: string }).chosenOption]), [["Something else", undefined], ["E", "E"], ["A", "A"], ["A", "A"]]);
+	assert.deepEqual(done.questions[0]!.recommendation, stored.doc!.questions[0]!.recommendation, "nothing rewritten");
+	assert.doesNotMatch(refusal({ ops: [{ op: "edit_question", q: "q1", options: OPTS("C", "D") }] }, docs), /q2/, "the untouched question beside it is not judged");
+	refusal({ ops: [{ op: "edit_question", q: "q2", recommendation: REC("B") }] }, docs);
+	assert.ok(applyAlignCall(docs, { ops: [{ op: "edit_question", q: "q1", recommendation: REC("B") }] }, env).details.doc);
+});
 
 test("technical notes: tN ids from create, add, edit and remove like findings; absent until the first one", () => {
 	const plain = run([{ ops: [CREATE] }]).docs[0]!;
@@ -1210,7 +1316,7 @@ test("workerCardText: the title, summary, each decided question with its decisio
 });
 
 test("workerCardText: only an implementing alignment qualifies; the switch's slice is undefined below it, so the off state (and a chat with no plan) hands over exactly today's text", () => {
-	const create = run([{ ops: [{ op: "create", title: "Import", summary: "Import a file.", questions: [{ ...Q("Format"), options: [{ label: "CSV", tradeoff: "plain" }] }] }] }]).docs;
+	const create = run([{ ops: [{ op: "create", title: "Import", summary: "Import a file.", questions: [{ ...Q("Format", "CSV"), options: [{ label: "CSV", tradeoff: "plain" }] }] }] }]).docs;
 	assert.equal(alignStatus(create[0]!), "aligning");
 	assert.equal(workerCardText(create), undefined, "aligning: nothing");
 	const confirmed = run([{ ops: [{ op: "decide", q: "q1", decision: "CSV" }] }], create).docs;

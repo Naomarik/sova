@@ -115,6 +115,11 @@ export interface AlignVisual {
 /** At most this many visuals per alignment, its questions' and its own together. */
 export const ALIGN_VISUALS_MAX = 3;
 
+/** At most this many options per question. */
+export const ALIGN_OPTIONS_MAX = 4;
+/** The rule checkOptions enforces, in the one wording every writer is given before a call. */
+export const ALIGN_OPTIONS_RULE = `when there are options, choice is one option's label, copied exactly; a question has at most ${ALIGN_OPTIONS_MAX} options, no two labels the same`;
+
 /**
  * The writing style a document records (align-settings.ts AlignStyle): "default" is Technical. A document
  * written before Technical was recorded has no field and names no style.
@@ -269,6 +274,13 @@ export function recommendedOption(q: Pick<AlignQuestion, "options" | "recommenda
 	});
 	return best >= 0 ? best : undefined;
 }
+
+/**
+ * The rule for a recommendation being written: one option's label, word for word, or free text when there
+ * are no options. recommendedOption above is how any recommendation, an older one included, is read.
+ */
+export const recommendsAnOption = (q: Pick<AlignQuestion, "options" | "recommendation">): boolean =>
+	!q.options?.length || q.options.some((o) => o.label === q.recommendation.choice);
 
 /** The recommendation's short form: "b — Parquet" when it names option b, else its choice. */
 export function recommendedText(q: AlignQuestion): string {
@@ -524,7 +536,7 @@ export function parseDocInput(value: unknown, where: string, visuals = false): A
  */
 export function alignFileSchema(visuals = false): string {
 	const visual = visuals ? `, "visual"?: {"kind": string, "source": string}` : "";
-	return `{"title": string, "summary": string (one line), "findings"?: [string], "approach"?: [string; say which steps can run at the same time], "rejected"?: [{"option": string, "why": string}], "technical"?: [string (a technical note)], "questions"?: [{"topic": string, "ask": string, "context"?: string, "options"?: [{"label": string, "tradeoff": string}], "recommendation": {"choice": string, "why": string}, "basedOn"?: [string (the findings it rests on: "f1" is the first finding above)], "shapes"?: [string (the approach steps its answer shapes: "a1" is the first step)], "spec"?: string (the promise's §id)${visual}}]${visual}}`;
+	return `{"title": string, "summary": string (one line), "findings"?: [string], "approach"?: [string; say which steps can run at the same time], "rejected"?: [{"option": string, "why": string}], "technical"?: [string (a technical note)], "questions"?: [{"topic": string, "ask": string, "context"?: string, "options"?: [{"label": string, "tradeoff": string}], "recommendation": {"choice": string (${ALIGN_OPTIONS_RULE}), "why": string}, "basedOn"?: [string (the findings it rests on: "f1" is the first finding above)], "shapes"?: [string (the approach steps its answer shapes: "a1" is the first step)], "spec"?: string (the promise's §id)${visual}}]${visual}}`;
 }
 export const ALIGN_FILE_SCHEMA = alignFileSchema();
 
@@ -858,6 +870,9 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 
 	let doc: AlignDocument | undefined;
 	const changes: AlignChange[] = [];
+	/** The questions this call wrote, or whose options or recommendation it set: the only ones checkOptions judges. */
+	const written = new Set<string>();
+	let importPath: string | undefined;
 	if (creates) {
 		const o = ops[lead]!;
 		let parsed: AlignDocInput;
@@ -879,11 +894,13 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 				const at = /position (\d+)/.exec(error instanceof Error ? error.message : "")?.[1];
 				throw new AlignError(`import ${path}: not valid JSON${at ? ` (near position ${at})` : ""}`);
 			}
+			importPath = path;
 			parsed = parseDocInput(json, `import ${path}`, visuals);
 		} else {
 			parsed = parseDocInput(Object.fromEntries([...DOC_INPUT_KEYS, ...(visuals ? ["visual"] : [])].map((k) => [k, o[k]])), `ops[${lead}] (create)`, visuals);
 		}
 		doc = freshDoc(nextDocId(docs), parsed, env.now, o.op === "import" ? undefined : model);
+		for (const q of doc.questions) written.add(q.id);
 		changes.push(o.op === "import" ? { kind: "created", fromFile: true } : { kind: "created" });
 	} else {
 		const open = openDocsOf(docs);
@@ -921,6 +938,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 					questions: o.questions === undefined ? [] : list(o.questions, `${where}: questions`, (q, at) => questionInput(q, at, visuals)),
 				}, model);
 				need(ids.length > 0, `${where}: nothing to add (every list is empty)`);
+				for (const id of ids) written.add(id);
 				changes.push({ kind: "added", ids });
 				break;
 			}
@@ -936,6 +954,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 			}
 			case "edit_question":
 				changes.push({ kind: "edited", ids: [editQuestion(d, o, where, visuals, model)] });
+				if (o.options !== undefined || o.recommendation !== undefined) written.add(o.q as string);
 				break;
 			case "edit_rejected": {
 				const id = text(o.id, `${where}: id`);
@@ -1086,6 +1105,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 	const changed = changes.length > 0;
 	if (doc && changed) {
 		checkLinks(doc);
+		checkOptions(doc, written, importPath);
 		const n = visualCount(doc);
 		need(n <= ALIGN_VISUALS_MAX, `${doc.id} would carry ${n} visuals: at most ${ALIGN_VISUALS_MAX} per alignment (its questions' and its own); remove one with edit_question or edit_doc {visual: null}`);
 		// The style in effect at the document's latest change (§chat.alignment/document); "default" is Technical.
@@ -1256,6 +1276,43 @@ function checkLinks(doc: AlignDocument): void {
 		for (const id of q.shapes ?? [])
 			need(steps.has(id), `${q.id}.shapes names ${id}, which ${doc.id} has no approach step for (its steps: ${[...steps].join(", ") || "none"})`);
 	}
+}
+
+/** A label or choice as a refusal quotes it: as a JSON string, cut when long. */
+const quoted = (s: string): string => JSON.stringify(s.length > 100 ? `${s.slice(0, 100)}…` : s);
+
+/**
+ * Every question the call wrote keeps ALIGN_OPTIONS_RULE, checked once the call's ops have run, so one call may
+ * relabel an option and change the recommendation with it. Every question at fault is named in the one refusal,
+ * with what it takes to fix it. A question the call didn't write is never judged: an older one may break the rule.
+ */
+function checkOptions(doc: AlignDocument, written: ReadonlySet<string>, importPath?: string): void {
+	const faults: string[] = [];
+	const fixes = new Set<string>();
+	for (const q of doc.questions) {
+		if (!written.has(q.id) || !q.options) continue;
+		const wrong: string[] = [];
+		if (!recommendsAnOption(q)) {
+			wrong.push(`recommends ${quoted(q.recommendation.choice)}, which is not one of them`);
+			fixes.add("copy one option's label into recommendation.choice exactly (any extra words go in its why), or, to recommend something else, add that as an option first");
+		}
+		const labels = q.options.map((o) => bareLabel(o.label));
+		const repeat = labels.findIndex((l, i) => labels.indexOf(l) !== i);
+		if (repeat >= 0) {
+			wrong.push(`options ${optionLetter(labels.indexOf(labels[repeat]!))} and ${optionLetter(repeat)} have the same label`);
+			fixes.add("reword a repeated label");
+		}
+		if (labels.length > ALIGN_OPTIONS_MAX) {
+			wrong.push(`has ${labels.length} options`);
+			fixes.add(`merge or drop options until there are at most ${ALIGN_OPTIONS_MAX}`);
+		}
+		if (wrong.length > 0) faults.push(`${q.id} ${quoted(q.topic)} (options ${q.options.map((o, i) => `${optionLetter(i)} ${quoted(o.label)}`).join(", ")}) ${wrong.join("; ")}`);
+	}
+	if (faults.length === 0) return;
+	const again = importPath !== undefined ? ". Have the worker that wrote the file correct only those lines (q1 is the file's first question), then import it again" : "";
+	throw new AlignError(
+		`${importPath !== undefined ? `import ${importPath}: ` : ""}${faults.length} question${faults.length === 1 ? " breaks" : "s break"} the options rule: ${ALIGN_OPTIONS_RULE}.\n${faults.map((f) => `- ${f}`).join("\n")}\nTo fix: ${[...fixes].join("; ")}${again}`,
+	);
 }
 
 /**

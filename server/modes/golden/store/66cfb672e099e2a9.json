@@ -346,7 +346,7 @@
  },
  {
   "name": "align",
-  "description": "@44cc519a28c122a8",
+  "description": "@507421353a700205",
   "parameters": {
    "type": "object",
    "required": [
@@ -363,12 +363,77 @@
       "required": [
        "op"
       ],
-      "properties": "@56e76ba23244c994",
+      "properties": "@3b62190b04d5f57c",
       "additionalProperties": false
      },
      "minItems": 1
     }
    },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "vis_guide",
+  "description": "Look up one vis entry before using it: a drawing kind's syntax, or the tour or lookbook workflow, or a part their guide names.",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "kind"
+   ],
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "flow",
+      "sequence",
+      "state",
+      "layers",
+      "tree",
+      "chart",
+      "timeline",
+      "steps",
+      "wireframe",
+      "matrix",
+      "code",
+      "html",
+      "svg",
+      "tour",
+      "lookbook",
+      "tour-signin",
+      "tour-sites",
+      "tour-sova",
+      "tour-sharing",
+      "lookbook-setup",
+      "lookbook-directions",
+      "lookbook-passing-on"
+     ]
+    }
+   },
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "vis_check",
+  "description": "Check a draft vis html, svg or wireframe fence body (title:/caption: lines included) before you post it: whether it draws, its size (aim under 8192 chars; over 16384 won't draw), cramped wireframe text.",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "kind": {
+     "type": "string",
+     "enum": [
+      "html",
+      "svg",
+      "wireframe"
+     ]
+    },
+    "source": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "kind",
+    "source"
+   ],
    "additionalProperties": false
   }
  }

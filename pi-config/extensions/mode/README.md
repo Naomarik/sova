@@ -312,7 +312,15 @@ touches no document, takes an optional `note`, alone or before the call's other
 ops; answered "Marked as a change request."; only the settle nudge reads it, under Careful) and
 `get`. A question's links are checked once the call's ops have run (so a create may
 link to its own findings and steps: `f1` is the first listed): an id that names no
-finding or step of the document refuses the call. A stored snapshot reads a stray
+finding or step of the document refuses the call. Options and recommendations are
+checked then too (`checkOptions`), on the questions the call wrote or whose `options` or
+`recommendation` it set: with options, the recommendation's `choice` is one option's label, copied
+exactly; at most 4 options, no two labels the same (case and bold aside). So relabelling an option and
+changing the recommendation with it go in one call. The refusal names every question at fault with
+its choice, its lettered options and the ways out; an import's also says to correct those lines in the
+file and import it again. The rule is one text, `ALIGN_OPTIONS_RULE`, in the tool, the planning
+worker's file description and a feature request chat's `align`. An alignment recorded before the rule stays
+as it is, and a question the call doesn't touch is never judged. A stored snapshot reads a stray
 link as none rather than refusing the document. A field or op borrowed from
 elsewhere gets a did-you-mean (`newText` → `text`, `why` → `reason`, op
 `delete` → `remove`, `create` with `fromFile` → `import`, a bare op without
@@ -334,7 +342,7 @@ the explicit go-ahead offers the decisions to the agent to record in a draft. A 
 more answers while implementing offers only the new decisions, not a new go-ahead. Without a spec
 they stay in the session; align itself neither validates a promise nor writes to a spec. Options are lettered a, b, c… wherever
 they are listed, and a recommendation that names an option by its label reads
-"b — <label>".
+"b — <label>" (an older one that names none reads as written).
 
 - **State** — each changing call returns the document's full snapshot in the
   tool result's `details`; the newest snapshot per id on the branch wins

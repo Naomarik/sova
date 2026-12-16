@@ -74,7 +74,7 @@
   },
   "description": "Technical notes: the files, code and technical detail the other fields leave out (the writing style says when); each becomes tN."
  },
- "questions": "@2520cc1532e8bb5c",
+ "questions": "@49122a23a707d0c7",
  "path": {
   "type": "string",
   "description": "import: the planning worker's JSON file, by absolute path."
@@ -211,29 +211,6 @@
  "note": {
   "type": "string",
   "description": "change_request: what was asked, in a few words."
- },
- "visual": {
-  "anyOf": [
-   {
-    "type": "object",
-    "required": [
-     "kind",
-     "source"
-    ],
-    "properties": {
-     "kind": {
-      "type": "string"
-     },
-     "source": {
-      "type": "string"
-     }
-    }
-   },
-   {
-    "type": "null"
-   }
-  ],
-  "description": "A drawing (the align block's Visuals paragraph); null removes it."
  },
  "about": {
   "type": "string",

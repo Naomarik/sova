@@ -1127,7 +1127,8 @@ You can't turn these off, set them or word them yourself.
   filters nothing, and its page says so. Their filters work together: a session must pass both.
 - The person can hide yours with **Hide at Top of Session List** on your page.
 - `"people"` brings no people. It moves Sova's person menu from the list's foot to your line, and works only when your own
-  `list` answer (**The session list's people** above) is the one in use.
+  `list` answer (**The session list's people** above) is the one in use and your two lines have room for it. Otherwise the
+  menu stays in the foot.
 
 #### An area you draw
 

@@ -169,7 +169,8 @@ export function writeOlderDefaults(row: JoinedProfile, extraMode: Pick<ModePatch
 }
 
 /**
- * The chosen default no longer sets the modes `was` did (a save took them off, or it was reset): each of the two
+ * The chosen default no longer sets the modes `was` did (a save took them off, it was reset, or another profile is the
+ * default now): each of the two
  * fields mode.json saved that still holds what `was` wrote there is given up, so new sessions start again in what they
  * would without it. A field that says something else was changed since: the user's own, it stays.
  */
@@ -207,13 +208,16 @@ export function resetDefaultTo(id: string, was: JoinedProfile, shipped: Profile,
 }
 
 /**
- * Make `row` this computer's default: the older files first (writeOlderDefaults), then default-profile.json.
+ * Make `row` this computer's default: the modes the chosen default before it had saved, where `row` sets none, are given
+ * up (giveUpModes); then the older files (writeOlderDefaults), then default-profile.json. A default nobody chose saved none.
  * `extraMode`: what else to save into mode.json (a chat's strict flag).
  */
 export function chooseDefaultProfile(row: JoinedProfile, rows: readonly JoinedProfile[], extraMode: Pick<ModePatch, "strict"> = {}, dir = agentRoot()): DefaultProfileInfo {
   if (row.kind === "project" && rows.some((r) => r.group === "yours" && r.kind !== "library" && r.id === row.id))
     throw new DefaultRefusal(`One of your profiles has the id "${row.id}" too, so this project's profile can't be the default.`);
   if (row.approval === "needed") throw new DefaultRefusal(`${row.name} needs your approval first (Settings → Profiles).`);
+  const before = defaultAmong(rows, readDefaultProfileFile(), null, null);
+  if (before.info.chosen && before.row.key !== row.key) giveUpModes(before.row.session, row.session);
   writeOlderDefaults(row, extraMode, dir);
   writeDefaultProfileFile(row.id);
   return { key: row.key, id: row.id, name: row.name, chosen: true };

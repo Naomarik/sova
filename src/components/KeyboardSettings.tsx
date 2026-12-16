@@ -1,4 +1,4 @@
-import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createSignal, For, onCleanup, onMount, Show } from "solid-js";
 import { defaultChordOf, type KeyId, type KeyRow } from "../commands/keys";
 import { SET_NAME_MAX } from "../../shared/keyboard-sets";
 import { chordFromEvent, formatChord, SEQUENCE_MS } from "../lib/key-bindings";
@@ -7,6 +7,7 @@ import {
   canResetAll,
   changedIn,
   clashSentence,
+  createAboutSet,
   deleteQuestion,
   deleteRefusal,
   deleteSet,
@@ -19,6 +20,7 @@ import {
   movedNote,
   movedRows,
   NOT_MOVED_LINE,
+  onSetChange,
   type PendingInput,
   pendingKey,
   type Recording,
@@ -35,7 +37,6 @@ import {
 } from "../lib/keyboard-edits";
 import {
   activeSet,
-  activeSetId,
   chordIn,
   clearKeyboardNotice,
   clearKeyChangeRequest,
@@ -82,14 +83,14 @@ export function KeyboardSettingsSection() {
   const [saveError, setSaveError] = createSignal<string | null>(null);
   const [query, setQuery] = createSignal("");
   /** The name box for New Set or Rename Set, while it is open. */
-  const [naming, setNaming] = createSignal<{ mode: "new" | "rename"; text: string; error: string | null } | null>(null);
-  const [confirming, setConfirming] = createSignal<"delete" | "reset-all" | null>(null);
+  const [naming, setNaming] = createAboutSet<{ mode: "new" | "rename"; text: string; error: string | null }>();
+  const [confirming, setConfirming] = createAboutSet<"delete" | "reset-all">();
   /** The row listening for a key; `first`: a first key, waiting for a second to make a sequence. */
   const [recording, setRecording] = createSignal<{ id: KeyId; first: string | null } | null>(null);
   /** A recorded key that needs the person's word (taken) or was refused, under its row. */
-  const [judged, setJudged] = createSignal<{ id: KeyId; r: Recording; /** Asked for by Reset, which saves both systems' defaults. */ reset?: boolean } | null>(null);
+  const [judged, setJudged] = createAboutSet<{ id: KeyId; r: Recording; /** Asked for by Reset, which saves both systems' defaults. */ reset?: boolean }>();
   /** The rows Show Them narrowed the list to, until Show All Keys: one that is reset meanwhile stays in view. */
-  const [only, setOnly] = createSignal<ReadonlySet<KeyId> | null>(null);
+  const [only, setOnly] = createAboutSet<ReadonlySet<KeyId>>();
   /** Reset All Keys is being saved: its question keeps the counts it was asked with. */
   const [resetting, setResetting] = createSignal(false);
   const keyButtons = new Map<KeyId, HTMLButtonElement>();
@@ -359,10 +360,8 @@ export function KeyboardSettingsSection() {
     announce("Hidden in this browser until Sova's defaults change again.");
     focusId("kb-set");
   };
-  // Another set in force, picked here or elsewhere, or keys that can't be changed: the whole list again, and no question
-  // left open that was asked about the set before.
-  const inForce = createMemo(() => `${activeSetId()} ${keysReadOnly()}`);
-  createEffect(on(inForce, () => (setOnly(null), setConfirming(null), setJudged(null)), { defer: true }));
+  // Another set in force: a key being recorded was for the one before.
+  onSetChange(stopRecording);
 
   const groups = createMemo(() => {
     const s = set();

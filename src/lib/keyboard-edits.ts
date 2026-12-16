@@ -4,14 +4,32 @@
 // system as parameters, so a test can stand in a later Sova and either system; only what this browser dismissed is
 // kept (localStorage). Loaded with the tab, never on the first load: an app-wide module imports lib/keyboard-sets.
 
-import { createSignal } from "solid-js";
+import { createComputed, createMemo, createSignal, on, type Signal } from "solid-js";
 import type { DefaultChord } from "../../shared/key-defaults";
 import { cleanSetName, MAX_SETS, type KeyboardSet, type KeyboardSets } from "../../shared/keyboard-sets";
 import { cleanDefault, type KeyGroup, type KeyId, type KeyRow } from "../commands/keys";
 import { browserUses, chordForSystem, chordsClash, findConflicts, firesInTextEntry, formatChord, movesCaret, normalizeChord, optionTypesInField, parseChord, unavailableReason, type KeySystem } from "./key-bindings";
-import { activeSet, chordIn, has, isFrozen, isRecord, keyboardSets, RELEASE, releaseDefault, rowOf, saveWithUndo, type Release } from "./keyboard-sets";
+import { activeSet, activeSetId, chordIn, has, isFrozen, isRecord, keyboardSets, keysReadOnly, RELEASE, releaseDefault, rowOf, saveWithUndo, type Release } from "./keyboard-sets";
 import { readKey, writeKey } from "./storage-keys";
 import { keyPlatform } from "./type-anywhere";
+
+// ---- what is open about the set in force ----
+
+/** Run `fn` each time another set comes into force here, or the keys become read-only (or can be changed again). Not
+    when the same set is read again or saved: the memo compares which set it is. */
+export function onSetChange(fn: () => void): void {
+  const which = createMemo(() => `${activeSetId()} ${keysReadOnly()}`);
+  createComputed(on(which, fn, { defer: true }));
+}
+
+/** A signal for something open about the set in force (a name being typed, a question, a key being judged): empty again
+    as soon as another set comes into force, picked here, in another tab or because this one was deleted, or the keys
+    become read-only. So nothing asked about one set is ever answered for another. */
+export function createAboutSet<T>(): Signal<T | null> {
+  const signal = createSignal<T | null>(null);
+  onSetChange(() => signal[1](null));
+  return signal;
+}
 
 // ---- reading a set ----
 

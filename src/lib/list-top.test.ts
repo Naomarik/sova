@@ -25,6 +25,14 @@ describe("an answer", () => {
     for (const raw of [undefined, "x", 3, [], {}, { controls: {} }, { controls: [{ kind: "tabs" }] }, { controls: ["tabs"] }]) assert.equal(validateListTopAnswer(raw, ext).malformed, true, JSON.stringify(raw));
   });
 
+  test("only kinds this version doesn't know: nothing to show, no strike, and the author is told; one broken control beside them is still malformed", () => {
+    const newer = [{ kind: "chart", id: "x" }, { kind: "toString", when: { control: "x", option: "y" } }];
+    assert.deepEqual(check(...newer), { answer: { controls: [] }, malformed: false, problems: [`control 1: Sova doesn't know the kind "chart"`, `control 2: Sova doesn't know the kind "toString"`] });
+    for (const broken of [{ kind: "tabs" }, { kind: 3 }, { id: "x" }, "chart", null]) assert.equal(check(...newer, broken).malformed, true, JSON.stringify(broken));
+    const beside = check(...newer, { kind: "status", text: "Fine" });
+    assert.deepEqual([beside.malformed, beside.answer.controls.length, beside.problems.length], [false, 1, 2]);
+  });
+
   test("a good one: each kind as it was meant, the label under its own extension, refresh kept to its ends", () => {
     const v = validateListTopAnswer(
       {

@@ -162,7 +162,11 @@ export interface CheckedAnswer {
   problems: string[];
 }
 
-/** One extension's answer into what may be drawn. `null` (a 204) and no controls mean "nothing now". */
+/** Every kind of control this version knows. A newer extension may send others. */
+const KINDS: readonly string[] = ["tabs", "menu", "people", "button", "status", "view"] satisfies AnswerControl["kind"][];
+
+/** One extension's answer into what may be drawn. `null` (a 204), no controls, and none but kinds this version doesn't know
+    mean "nothing now". */
 export function validateListTopAnswer(raw: unknown, ext: TopExtension): CheckedAnswer {
   const problems: string[] = [];
   const none = (malformed: boolean): CheckedAnswer => ({ answer: { controls: [] }, malformed, problems });
@@ -179,9 +183,15 @@ export function validateListTopAnswer(raw: unknown, ext: TopExtension): CheckedA
   const choices = new Map<string, AnswerChoice>();
   let people = false;
   let view = false;
-  raw.controls.slice(0, TOP_CONTROLS_MAX).forEach((c: unknown, i) => {
+  let unknown = 0;
+  const read: unknown[] = raw.controls.slice(0, TOP_CONTROLS_MAX);
+  read.forEach((c, i) => {
     const bad = (why: string) => void problems.push(`control ${i + 1}: ${why}`);
     if (!isObj(c)) return bad("not an object");
+    if (typeof c.kind === "string" && !KINDS.includes(c.kind)) {
+      unknown++;
+      return bad(`Sova doesn't know the kind ${JSON.stringify(c.kind.slice(0, 32))}`);
+    }
     let when: TopWhen | undefined;
     if (c.when !== undefined) {
       const w = c.when;
@@ -273,10 +283,10 @@ export function validateListTopAnswer(raw: unknown, ext: TopExtension): CheckedA
         return keep(v);
       }
       default:
-        return bad(typeof c.kind === "string" ? `Sova doesn't know the kind ${JSON.stringify(c.kind.slice(0, 32))}` : "it has no kind");
+        return bad("it has no kind");
     }
   });
-  return answer.controls.length ? { answer, malformed: false, problems } : none(true);
+  return answer.controls.length ? { answer, malformed: false, problems } : none(unknown < read.length);
 }
 
 // ---- what counts and what is drawn -----------------------------------------------------------------

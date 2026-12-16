@@ -5,9 +5,13 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { validateListTopAnswer } from "./list-top";
-import { listTopAnswer, readClients } from "../../examples/extensions/client-tabs/server.mjs";
 
 const ROOT = join(import.meta.dirname, "..", "..");
+/** The sample's program: plain JavaScript that authors copy, so its types are said here. */
+const { listTopAnswer, readClients } = (await import(join(ROOT, "examples", "extensions", "client-tabs", "server.mjs"))) as {
+  readClients(file: string): { id: string; name: string }[];
+  listTopAnswer(clients: { id: string; name: string }[], rows: { client: string | null; at: number }[]): unknown;
+};
 const EXT = { id: "client-tabs", title: "Client Tabs", commands: ["build"], page: true };
 const check = (raw: unknown) => {
   const r = validateListTopAnswer(raw, EXT);

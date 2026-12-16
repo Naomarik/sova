@@ -1,6 +1,6 @@
 // Run: pnpm test server/default-profile-modes.test.ts. A throwaway agent dir and Claude Code directory, signed in.
 //
-// Making another profile the default (§chat.profiles/default): what the old default saved stops applying, by the rule
+// Making another profile the default: what the old default saved stops applying, by the rule
 // a reset has. Each of mode.json's two fields that the new default doesn't set and that still holds what the old one
 // wrote is given up; one changed since stays. The saved model and effort go the same way; the default helpers move only
 // where the new one has some.

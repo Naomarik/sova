@@ -2,7 +2,7 @@
 // this tree's claude-code extension and a throwaway Claude Code directory, signed in; no request leaves this process.
 //
 // A session an automation or a schedule starts is never in the default profile's modes, whether the default's model can
-// be used here or not: nobody sits at it, so align would wait for an answer (§chat.schedules/automation-file). The
+// be used here or not: nobody sits at it, so align would wait for an answer. The
 // table was taken by running these cases on the code before a refused default kept its modes.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";

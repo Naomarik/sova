@@ -1,7 +1,7 @@
 // Run: pnpm test server/profile-reset-modes.test.ts. A throwaway agent dir and Claude Code directory, signed in.
 //
-// Reset to Defaults returns new sessions, in and out of a project, to what Sova ships
-// (§chat.subagent-profiles/edited-builtin): the modes and model the override saved never outlive it, and the user's
+// Reset to Defaults returns new sessions, in and out of a project, to what Sova ships:
+// the modes and model the override saved never outlive it, and the user's
 // own starting modes do. An override itself stays as saved, whatever Sova ships later.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";

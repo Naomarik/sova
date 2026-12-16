@@ -1,7 +1,7 @@
 // Run: pnpm test server/coding-mode-default.test.ts. A throwaway agent dir and Claude Code directory, signed in.
 //
-// A project's coding session starts in the modes a new chat starts in (§app.project-overseer/coding-mode,
-// §chat.profiles/default), whoever chose the default and whichever screen saved its modes.
+// A project's coding session starts in the modes a new chat starts in, the default profile's,
+// whoever chose the default and whichever screen saved its modes.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

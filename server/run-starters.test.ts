@@ -1,6 +1,6 @@
 // Run: pnpm test server/run-starters.test.ts. Real chats in this process on a throwaway agent dir; no model is called.
 //
-// Who a session Sova starts by itself belongs to (§app.claude-logins/reserved-chats), once login reservations are set up:
+// Who a session Sova starts by itself belongs to, once login reservations are set up:
 // an automation's, a schedule's and a playbook run's, each made first and then given its profile, its modes and its first
 // message; and a new chat's on the default profile, which is opened again while it is applied. And who typed that first
 // message, recorded only while an extension asks for senders.

@@ -1,7 +1,7 @@
 // Run: pnpm test server/custom-board.test.ts. A throwaway agent dir holding this tree's claude-code extension and a
 // throwaway Claude Code directory, signed in; ~/.pi and ~/.claude are never read or written.
 //
-// The Custom… board on the empty chat screen (§chat.profiles/applying): switching a tool off or on moves that tool only,
+// The Custom… board on the empty chat screen: switching a tool off or on moves that tool only,
 // and switching it back returns the chat to the profile it was on, whatever the page sends with the edit.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";

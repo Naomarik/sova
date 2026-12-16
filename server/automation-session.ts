@@ -135,8 +135,8 @@ export async function createAutomationSession(request: AppRequest, root: string,
 }
 
 /**
- * A new session for a schedule whose playbook names a profile (§chat.profiles/applying): made in the project's root
- * with it, titled, then sent its first message. A profile that isn't approved, or is One at a time and running,
+ * A new session for a schedule whose playbook names a profile: made in the project's root with it, as a start from the
+ * list would be, titled, then sent its first message. A profile that isn't approved, or is One at a time and running,
  * refuses before anything is made.
  */
 export async function createScheduledSession(request: AppRequest, root: string, profile: ProfilePick, text: string, title: string): Promise<{ ok: true; id: string; path: string } | { ok: false; error: string }> {

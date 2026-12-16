@@ -1,8 +1,8 @@
 // Run: pnpm test server/default-start-modes-kept.test.ts. A throwaway agent dir holding this tree's claude-code
 // extension and a throwaway Claude Code directory signed in; ~/.pi and ~/.claude are never read or written.
 //
-// The modes Update Claude saved hold in a new chat whatever else the chat couldn't take
-// (§chat.profiles/default, /applying): its model refused, a Custom board edit and its undo, a pick of no profile.
+// The modes Update Claude saved hold in a new chat whatever else the chat couldn't take:
+// its model refused, a Custom board edit and its undo, a pick of no profile.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";

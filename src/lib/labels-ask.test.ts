@@ -50,7 +50,7 @@ test("one set for both places, 16 at most: the owner's first, a shared pair once
   ask.setTopLabelsAsk([]);
   assert.deepEqual([ask.labelsAsk(), kept.size], [null, 0]);
   // One bad pair would make the server answer everyone's labels with none.
-  ask.setTopLabelsAsk([`${"x".repeat(65)}:client`, "..:client", "desk:client"]);
+  ask.setTopLabelsAsk([`${"x".repeat(65)}:client`, "..:client", "ab", "desk:client"]);
   assert.equal(ask.labelsAsk(), "desk:client");
   ask.setTopLabelsAsk([]);
   off();

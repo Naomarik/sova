@@ -24,7 +24,7 @@ export const LABELS_READ_TOP_KEY = "sova:labels-read-top";
     labels, everyone's included: an extension id longer than a label may be kept under is never asked. */
 const validPair = (p: string): boolean => {
   const i = p.indexOf(":");
-  return validExtId(p.slice(0, i)) && LABEL_KEY_RE.test(p.slice(i + 1));
+  return i > 0 && validExtId(p.slice(0, i)) && LABEL_KEY_RE.test(p.slice(i + 1));
 };
 
 const store = (): Storage | null => {

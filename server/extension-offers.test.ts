@@ -62,7 +62,7 @@ describe("offersOf", () => {
   });
 
   test("the places and the path a place asks", () => {
-    assert.deepEqual([...SCREEN_PLACES], ["reply", "row", "card", "list", "new-session"]);
+    assert.deepEqual([...SCREEN_PLACES], ["reply", "row", "card", "list", "list-top", "new-session"]);
     assert.equal(screenPath("reply"), "/api/screens/reply");
     assert.equal(screenPath("new-session"), "/api/screens/new-session");
     // v1.23's place is kept; a name a newer extension knows and this Sova doesn't is still dropped.

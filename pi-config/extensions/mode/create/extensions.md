@@ -72,6 +72,15 @@ createServer((req, res) => {
 
 Limits: 3 chips per extension and 6 under a reply; 1 chip per extension and 2 on a row; 8 extension rows in the menu; a home card line of 60 plain characters; 32 people in the list. A backend answers within 2 seconds.
 
+## Controls at the top of the session list
+
+- Change: tabs, menus, buttons and a status line between the search field and the list. An option can show only the chats that carry a label the extension set; Sova says how many are hidden and offers Show All. The person menu can move up there, and the extension can add a small area it draws itself.
+- Lives: `"screens": ["list-top"]` in its description file, with `needsContract` `"1.25"`; its backend answers `/api/screens/list-top` with `{"controls": [...]}`. The kinds, the limits and full examples are in Sova's docs/customization.md.
+- Approves: the person, in the review, which says "Adds controls at the top of the session list". They hide it with Hide at Top of Session List on the extension's page.
+- By: OK.
+- Live: now. A slow backend keeps its last controls; three answers in a row that aren't one take them away until a good one comes.
+- Check: see the controls above the list, choose an option, and Show All brings every chat back.
+
 ## A tab of its own in New Session
 
 - Change: a tab after Project, This Computer and Remote that shows the extension's own page, runs its own steps (pick something, wake a machine, show progress), sets the dialog's main button, and then asks Sova to create the session and open it, on this computer or a linked one, in a folder or on a target.

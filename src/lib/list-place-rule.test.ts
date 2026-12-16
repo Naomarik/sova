@@ -37,10 +37,10 @@ test("the owner mark is drawn once, on the row, and the person menu in the foot,
   assert.deepEqual(using("OwnerMark"), ["components/ListPlace.tsx", "components/Sidebar.tsx"]);
   assert.equal(src("components/Sidebar.tsx").match(/<OwnerMark[\s>]/g)?.length, 1);
   assert.deepEqual(using("PersonMenu"), ["components/Sidebar.tsx"]);
-  // Two places, never both: the foot without `self`; under Mine / Team (design A) in Team with it.
+  // Two places, never both: the foot without the switch; under Mine / Team (design A) in Team with it.
   assert.equal(src("components/Sidebar.tsx").match(/<PersonMenu[\s>]/g)?.length, 2);
   assert.deepEqual(using("TeamScope"), ["components/Sidebar.tsx"]);
-  assert.match(src("components/Sidebar.tsx"), /<Show when=\{listPlace\.declaration\(\) && !selfOf\(\)\}>\s*<PersonMenu /);
+  assert.match(src("components/Sidebar.tsx"), /<Show when=\{listPlace\.declaration\(\) && !mineSelf\(\)\}>\s*<PersonMenu /);
   assert.match(src("components/Sidebar.tsx"), /<Show when=\{teamView\(\) === "team"\}>\s*<PersonMenu /);
   // Both stand only while a declaration exists.
   // A row makes its slot only under the owner context, which the pane provides only while there is one.
@@ -73,8 +73,15 @@ test("the person filter narrows the host filter's pool, in the same memo, and le
   // The parent lookup is built only while a declaration exists: no map, no work without one.
   assert.match(src("components/Sidebar.tsx"), /const parentOf = createMemo\(\(\) => \(listPlace\.declaration\(\) \? parentLookup\(props\.sessions \?\? \[\]\) : undefined\)\);/);
   assert.equal(side.match(/passesPersonFilter\(/g)?.length, 1);
-  // Mine, its count and Needs you's "yours" (design A) read isYours, only while the declaration names `self`.
+  // Mine, its count and Needs you's "yours" (design A) read isYours, only while the declaration asks for the switch.
   assert.equal(side.match(/isYours\(d, s, /g)?.length, 3);
+  // One answer to "does this declaration want Mine / Team" (lib/list-place mineTeamSelf): nothing outside it reads the
+  // flag, and the pane and App never decide by `self`, which alone only highlights.
+  const flag = files.filter((x) => /\.mineTeam\b/.test(x.src)).map((x) => x.f);
+  assert.deepEqual(flag, ["lib/list-place.ts"]);
+  assert.match(side, /const mineSelf = \(\) => mineTeamSelf\(listPlace\.declaration\(\)\);/);
+  assert.match(side, /<Show when=\{mineSelf\(\) && props\.sessions\}>\s*<div class="sidebar-team">/);
+  assert.deepEqual(side.match(/\b(?:d|declaration\(\))(?:\?|!)?\.self\b/g), ["d!.self"], "only the owner mark's highlight");
 });
 
 test("labels ride on the row reads only through lib/labels-ask", () => {

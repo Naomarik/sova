@@ -73,7 +73,7 @@ import { rowBranchMarks, type RowBranchMarks } from "../lib/branch-status";
 import { ROW_BUILT_INS, RowPlaceContext, useRowAdditions } from "../lib/row-place";
 import { RowPlaceView } from "./RowPlace";
 import { OwnerMark, PersonMenu, TeamScope } from "./ListPlace";
-import { effectivePersonFilter, isYours, ListPlaceContext, OwnerContext, ownerOf, parentLookup, passesPersonFilter, PERSON_FILTER_KEY, shownPerson, TEAM_VIEW_KEY, type OwnerOfRow, type TeamView } from "../lib/list-place";
+import { effectivePersonFilter, isYours, ListPlaceContext, mineTeamSelf, OwnerContext, ownerOf, parentLookup, passesPersonFilter, PERSON_FILTER_KEY, shownPerson, TEAM_VIEW_KEY, type OwnerOfRow, type TeamView } from "../lib/list-place";
 import { orgHref } from "../lib/orgs-route";
 import { inLocalProjectsRegion, projectBlocks, projectOpenCount, PROJECTS_KEY } from "../lib/project-region";
 import { projectHref, projectSessionHref, PROJECTS_HREF } from "../lib/projects-route";
@@ -1306,16 +1306,16 @@ export function Sidebar(props: {
       reads Everyone (null) while the declaration doesn't name that person. */
   const listPlace = useContext(ListPlaceContext);
   const [storedPerson, setStoredPerson] = createSignal<string | null | undefined>(undefined);
-  /** Mine / Team (design A): only while the declaration says which person is you; Mine unless this browser chose Team. */
+  /** Mine / Team (design A): only while the declaration asks for it (you, then; else undefined); Mine unless this browser chose Team. */
   const [storedView, setStoredView] = createSignal<TeamView | undefined>(undefined);
-  const selfOf = () => listPlace.declaration()?.self;
+  const mineSelf = () => mineTeamSelf(listPlace.declaration());
   const teamView = (): TeamView => (storedView() ?? (readKey(localStorage, TEAM_VIEW_KEY) === "team" ? "team" : "mine"));
   const chooseView = (view: TeamView) => {
     setStoredView(view);
     if (view === "team") writeKey(localStorage, TEAM_VIEW_KEY, "team");
     else removeKey(localStorage, TEAM_VIEW_KEY);
   };
-  /** The person menu's own choice (Team, or with no `self`), as remembered. */
+  /** The person menu's own choice (Team, or with no switch), as remembered. */
   const menuPerson = createMemo(() => {
     const d = listPlace.declaration();
     if (!d) return null;
@@ -1526,7 +1526,7 @@ export function Sidebar(props: {
     const d = listPlace.declaration();
     const up = parentOf();
     // Mine (design A): your own rows; a local chat with no owner label only while self types as `operator` (lib/list-place isYours).
-    if (d?.self && p === d.self && teamView() === "mine") return pool.filter((s) => isYours(d, s, up));
+    if (d && mineSelf() && teamView() === "mine") return pool.filter((s) => isYours(d, s, up));
     return pool.filter((s) => passesPersonFilter(d, p, s, up));
   });
   /** Mine / Team's counts, over the host filter's sessions: yours, and everyone's. */
@@ -1534,7 +1534,7 @@ export function Sidebar(props: {
     const d = listPlace.declaration();
     const h = hostFilter();
     const pool = h === null ? all() : all().filter((s) => passesHostFilter(h, s.path));
-    if (!d?.self) return { mine: 0, team: pool.length };
+    if (!d || !mineSelf()) return { mine: 0, team: pool.length };
     const up = parentOf();
     return { mine: pool.filter((s) => isYours(d, s, up)).length, team: pool.length };
   });
@@ -1612,10 +1612,10 @@ export function Sidebar(props: {
       { defer: true },
     ),
   );
-  /** With a declaration that says which person is you, Needs you lists only your sessions, in Mine and Team alike (design A). */
+  /** With a declaration that asks for Mine / Team, Needs you lists only your sessions, in Mine and Team alike (design A). */
   const yours = (s: SessionSummary): boolean => {
     const d = listPlace.declaration();
-    return !d?.self || isYours(d, s, parentOf());
+    return !d || !mineSelf() || isYours(d, s, parentOf());
   };
   const needsYou = createMemo(() => needsYouRows(attention(), ordinaryHits().filter(yours), hits().filter((s) => !isOrdinarySession(s) && here(s) && yours(s))));
   /** Its items of no session: a project's failed deploy or an overseer's request to deploy (§app.project-services/deploy-status). */
@@ -2205,7 +2205,7 @@ export function Sidebar(props: {
         <MeshHostMenu value={hostFilter()} onChange={chooseHostFilter} />
       </Show>
       {/* Only while an extension declares people (lib/list-place): one person's chats, or Everyone. */}
-      <Show when={listPlace.declaration() && !selfOf()}>
+      <Show when={listPlace.declaration() && !mineSelf()}>
         <PersonMenu declaration={listPlace.declaration()!} value={personFilter()} onChange={choosePerson} />
       </Show>
       {/* The monitor button takes the gear's exact markup, so the two stack in one column. */}
@@ -3232,7 +3232,7 @@ export function Sidebar(props: {
   const ownerOfRow: OwnerOfRow = (s) => {
     const d = listPlace.declaration();
     // Mine shows no owner marks: every row there is yours (design A).
-    if (d?.self && teamView() === "mine") return undefined;
+    if (mineSelf() && teamView() === "mine") return undefined;
     const person = ownerOf(d, s, parentOf());
     return person ? { person, self: person.id === d!.self } : undefined;
   };
@@ -3289,8 +3289,8 @@ export function Sidebar(props: {
           </div>
         </div>
 
-        {/* Mine / Team (design A), only while an extension's declaration says which person is you. */}
-        <Show when={listPlace.declaration()?.self && props.sessions}>
+        {/* Mine / Team (design A), only while an extension's declaration asks for it (its `mineTeam`). */}
+        <Show when={mineSelf() && props.sessions}>
           <div class="sidebar-team">
             <TeamScope view={teamView()} mine={teamCounts().mine} team={teamCounts().team} onChange={chooseView} />
             <Show when={teamView() === "team"}>

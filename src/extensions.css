@@ -194,7 +194,7 @@
 }
 
 /* Mine / Team (design A, src/components/ListPlace.tsx TeamScope): at the top of the session pane, only while
-   an extension's declaration says which person is you; the person menu sits under it in Team. */
+   an extension's declaration asks for it; the person menu sits under it in Team. */
 .sidebar-team { display: flex; flex-direction: column; gap: var(--space-1); padding: 0 var(--space-2) var(--space-2); }
 .team-scope { display: grid; grid-template-columns: 1fr 1fr; gap: 2px; padding: 3px; background: var(--color-sunken); border: 1px solid var(--color-border); border-radius: var(--r-md); }
 .team-scope-tab { height: 32px; border: 0; background: none; border-radius: calc(var(--r-md) - 2px); display: flex; align-items: center; justify-content: center; gap: var(--space-2); font: inherit; font-weight: var(--fw-medium); color: var(--color-ink-muted); cursor: pointer; transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard); }

@@ -25,7 +25,7 @@ export interface SessionsGlance {
 
 /** `leftOut`: the main threads and the extra folders a list of the open scope leaves out (lib/summary-diff
     `archivedGlance`), added to its total and folders; null with every row held. `yours`: while a list
-    declaration says which person is you (lib/list-place `yoursOf`), Needs you counts only the sessions it
+    declaration asks for Mine / Team (lib/list-place `yoursOf`), Needs you counts only the sessions it
     passes, as the pane's Needs you does; undefined: every session. */
 export function sessionsGlance(
   list: readonly SessionSummary[],

@@ -131,8 +131,8 @@ export function PersonMenu(props: { declaration: ListDeclaration; value: string 
 }
 
 /**
- * Mine / Team (design A): at the top of the session pane, only while the declaration says which person
- * is you. Mine lists your sessions, with no owner marks; Team lists everyone's, each row with its
+ * Mine / Team (design A): at the top of the session pane, only while the declaration asks for it
+ * (lib/list-place `mineTeamSelf`). Mine lists your sessions, with no owner marks; Team lists everyone's, each row with its
  * owner's mark, and the person menu under it narrows that. Each tab counts its sessions.
  */
 export function TeamScope(props: { view: "mine" | "team"; mine: number; team: number; onChange(view: "mine" | "team"): void }) {

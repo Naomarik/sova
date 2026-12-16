@@ -141,7 +141,9 @@ Default**.
 On a built-in profile you changed, the foot also has **Reset to Defaults**. It asks first, then
 deletes your version, so new chats on it start with what
 [Sova ships now](/docs/subagent-profiles/#changing-a-built-in-profile), and the foot says what that is:
-"Claude reset. New chats start in normal." This chat keeps its own modes.
+"Claude reset. New chats start in normal.", or "… in delegate · align · vis." if you were
+[new to Sova](#if-youre-new-to-sova) on this computer. Modes you saved another way since stay. This chat
+keeps its own modes.
 
 A saved default reaches new sessions from their next start. It also
 reaches any session that has never switched, the next time it starts or reopens. Chats that have

@@ -102,16 +102,17 @@ test("a mode.json the override never wrote is left byte for byte, though it says
   assert.deepEqual(await starts(), both("delegate", "align", "spec"));
 });
 
-test("the new-session model the override wrote goes back to the shipped one; one changed since stays", async () => {
-  for (const since of [undefined, "openai-codex/gpt-5.5"]) {
+test("the new-session model and effort the override wrote go back to the shipped ones; each changed since stays, on its own", async () => {
+  for (const since of [{}, { model: "openai-codex/gpt-5.5" }, { thinking: "low" }, { model: "openai-codex/gpt-5.5", thinking: "low" }] as { model?: string; thinking?: string }[]) {
     fresh();
     await choose("sova:claude");
     const shipped = loadDefaults();
+    assert.ok(shipped.model && shipped.thinking);
     ok(await updateFromChat("sova:claude", { ...SAVED, model: "claude-code-cli/claude-sonnet-5", thinking: "high" }, deps));
-    assert.deepEqual([loadDefaults().model, loadDefaults().thinking], ["claude-code-cli/claude-sonnet-5", "high"]);
-    if (since) saveDefaults({ model: since });
+    assert.deepEqual(loadDefaults(), { model: "claude-code-cli/claude-sonnet-5", thinking: "high" });
+    if (Object.keys(since).length) saveDefaults(since);
     ok(await resetToBuiltin("user:claude", deps));
-    assert.deepEqual([loadDefaults().model, loadDefaults().thinking], [since ?? shipped.model, shipped.thinking]);
+    assert.deepEqual(loadDefaults(), { ...shipped, ...since }, `changed since: ${Object.keys(since).join(" and ") || "nothing"}`);
   }
 });
 

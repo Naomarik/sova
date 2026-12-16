@@ -72,7 +72,8 @@ the saved starting modes in `mode.json`.
 
 If the default's model can't be used here (turned off, or not signed in), the chat's empty screen says
 so, and the chat still starts in the default's modes. Turning tools off or powers on under **Custom…**
-on the empty screen changes only those: the chat keeps its modes.
+on the empty screen changes only those: the chat keeps its model, effort, modes and helpers. Once the
+board is back as it was, the chat is on the profile you had picked again.
 
 - **Choose it** with **Make Default** in Settings → Profiles. Nothing else moves it: picks, switches, model changes and Overseer calls change
   only that chat.

@@ -352,6 +352,9 @@ export interface ProfileEntryData {
   by?: "overseer" | "start";
   /** With a profile: what the session had before its first profile pick, which picking My settings puts back. */
   mine?: ProfileMine;
+  /** With a `custom` profile: the one the chat was on before its first board edit, whole as its entry held it (null: none
+   *  of its own), which the board returns to once it changes nothing any more. Absent on an older build's entry. */
+  base?: SnapshotProfile | null;
 }
 
 /** What a session had by hand before its first profile pick (§chat.profiles/applying): its mode and

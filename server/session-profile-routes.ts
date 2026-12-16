@@ -1,7 +1,7 @@
 import { yourClickRefusal } from "./page-only";
 import type { Hono } from "hono";
 import { QUEUE_CHAT_MODE_REFUSAL } from "../shared/merge-queue";
-import { DEFAULT_PROFILE, keyOf, OFF_ID, OFF_KEY, THINKING_LEVELS, type JoinedProfile, type ListedProfile, type ProfilesListing } from "../shared/profiles";
+import { DEFAULT_PROFILE, keyOf, normalizeCaps, OFF_ID, OFF_KEY, THINKING_LEVELS, type JoinedProfile, type ListedProfile, type ProfilesListing } from "../shared/profiles";
 import type { SessionSummary } from "../shared/protocol";
 import { acquireChatHandle, chatHandle, type ChatHandle, closeChat, setOpeningChoice, setSingletonCheck } from "./chat-handle";
 import { modelDenial, readModelPolicy } from "./model-policy";
@@ -20,7 +20,7 @@ import { findProfile, profileRefusedWhy, profileSources, readHidden, setHidden }
 import { approve } from "./profile-trust";
 import { projectRootOf } from "./project-root";
 import { type PowersHost, type PowersSend, type PowersSendResult, sendInviting, setPowersHost } from "./session-powers";
-import { resolveChoice, singletonHolder, SingletonRefusal, snapshotKey, type ProfileChoice } from "./session-profile";
+import { customOf, resolveChoice, singletonHolder, SingletonRefusal, snapshotKey, type ProfileChoice } from "./session-profile";
 import { getSessionSummary, listedSession, listSessions } from "./sessions-index";
 import { allRows } from "./transcript-rows";
 import { readablePath } from "./archive-compress/read";
@@ -54,7 +54,7 @@ export function applyProfile(path: string, choice: ProfileChoice, by?: "overseer
   // A pick that took is what the chat is on now: a new chat's note that it missed the default is spent.
   const run = applying.then(() => applyNow(path, choice, by)).then((r) => {
     // Every open pane hears it, also after a pick that doesn't reopen the chat (helpers alone).
-    if (r.ok && noteDefaultNotApplied(path, null)) chatHandle(path)?.resendProfile();
+    if (r.ok && noteDefaultNotApplied(path, null, isBoard(choice) ? refusedDefaultModesOf(path) : undefined)) chatHandle(path)?.resendProfile();
     return r;
   });
   applying = run.catch(() => undefined);
@@ -65,6 +65,10 @@ export function applyProfile(path: string, choice: ProfileChoice, by?: "overseer
 const namesDefault = (choice: ProfileChoice): boolean =>
   choice === null || choice === OFF_ID || choice === OFF_KEY || choice === DEFAULT_PROFILE.id ||
   (!!choice && typeof choice === "object" && (choice as { source?: unknown }).source === "sova" && (choice as { id?: unknown }).id === DEFAULT_PROFILE.id);
+
+/** A board edit on the empty screen: the tools off and the powers on, whole, and the card the page made it from. */
+type Board = { remove: string[]; grant: string[]; from?: Exclude<ProfileChoice, null> };
+const isBoard = (choice: ProfileChoice): boolean => !!choice && typeof choice === "object" && Array.isArray((choice as { remove?: unknown }).remove);
 
 /** The choice the default row is picked by: its session half, else its helpers alone. */
 const choiceOfRow = (row: JoinedProfile): ProfileChoice =>
@@ -100,10 +104,16 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   // lift their mode lock and put them back in every list. The server's own start applies to a session not yet marked.
   if (s.queueChat) return { ok: false, status: 409, error: QUEUE_CHAT_MODE_REFUSAL };
   if (s.live) return { ok: false, status: 409, error: `It is open in a terminal (pid ${s.live.pid}), so this server must not write to it.` };
-  // The user's pick of no profile (an older page's Off card, a board that changes nothing) is this computer's
-  // default. A server start that names none (a run's new chat) keeps no profile of its own, as always.
+  if (!by && isBoard(choice)) {
+    const edited = await applyBoard(path, s.cwd, choice as unknown as Board);
+    if (edited !== "older") return edited;
+    // An older build's edit, switched back: the card the page says it was made from, else this computer's default.
+    choice = (choice as unknown as Board).from ?? null;
+  }
   // What a mode field a pick leaves unset goes back to, after a profile that set it (default: mode.json's).
   let backTo: Pick<ModeState, "mode" | "minorModes"> | undefined;
+  // The user's pick of no profile (an older page's Off card) is this computer's default. A server start that names
+  // none (a run's new chat) keeps no profile of its own, as always.
   if (!by && namesDefault(choice)) {
     const d = await resolveDefaultProfile(s.cwd);
     // No default at all (nothing chosen, no account connected): a pick of no profile, which sets nothing.
@@ -119,24 +129,12 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   }
   // A library profile no session profile links (§chat.profiles/joined) is picked by its helpers alone.
   let libraryPick = libraryPickOf(choice);
-  const board = !!choice && typeof choice === "object" && Array.isArray((choice as { remove?: unknown }).remove);
-  // A board made from no card is named after the profile the chat is on.
-  const inEffect = board && !(choice as { from?: unknown }).from ? await acquireChatHandle(path).then(async (c) => (await c.chatProfileState()).current.name, () => undefined) : undefined;
-  let r = await resolveChoice(libraryPick ? null : choice, s.cwd, inEffect);
+  let r = await resolveChoice(libraryPick ? null : choice, s.cwd);
   if (!r.ok && typeof choice === "string" && !r.approval) {
     const row = (await joinedProfiles(s.cwd)).find((x) => x.kind === "library" && x.id === choice);
     if (row) (libraryPick = { id: row.id, name: row.name }), (r = { ok: true, profile: null });
   }
   if (!r.ok) return { ok: false, status: r.approval ? 409 : 400, error: r.error, ...(r.approval ? { approval: true as const } : {}) };
-  const none = !by && !libraryPick && !r.profile ? await resolveDefaultProfile(s.cwd) : null;
-  if (none && !isNoDefault(none.row)) {
-    // A board that sets nothing: the default, as above (with no default at all, nothing).
-    const def = await choiceOfDefault(path, none);
-    libraryPick = libraryPickOf(def);
-    if (libraryPick) libraryPick.name = none.row.name;
-    else r = await resolveChoice(def, s.cwd);
-    if (!r.ok) return { ok: false, status: 400, error: r.error };
-  }
   if (libraryPick) {
     const why = subagentsUnusable(libraryPick.id);
     if (why) return { ok: false, status: 400, error: `${libraryPick.name} can't be picked here: ${why}` };
@@ -153,14 +151,16 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   }
   const prevData = chat.mirror.profile;
   const prev = prevData?.profile ?? null;
-  // What set its modes before this pick: its profile, or a default that was refused whole but still gave them.
-  const modesFrom: { mode?: string; minorModes?: readonly string[] } | undefined = prev ?? refusedDefaultModesOf(path);
+  // What set its model, effort and helpers before this pick: its profile, or the one a board edit was made from.
+  const setBy = prev?.custom ? (prevData?.base ?? null) : prev;
+  // Its modes: that, or a default that was refused whole but still gave them.
+  const modesFrom: { mode?: string; minorModes?: readonly string[] } | undefined = setBy ?? refusedDefaultModesOf(path);
   // Helpers alone, on a chat that started on no profile: only the helpers move, as a mid-chat switch moves them,
   // with no reopen; the chat's line names the profile. Picking it again changes nothing.
   if (libraryPick && !prev) {
     const switched = await switchChatProfile(path, `library:${libraryPick.id}`);
     if (!switched.ok) return { ok: false, status: switched.status, error: `${libraryPick.name} can't be picked here: ${switched.error}` };
-    const back = modesFrom && !board ? (backTo ?? readMode()) : undefined;
+    const back = modesFrom ? (backTo ?? readMode()) : undefined;
     if (back)
       try {
         await chat.switchMode({ ...(modesFrom?.mode ? { mode: back.mode } : {}), ...(modesFrom?.minorModes ? { minorModes: [...back.minorModes] } : {}) });
@@ -170,9 +170,7 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
       }
     return { ok: true };
   }
-  // A board edit moves tools and powers only: the chat keeps its modes, and its entry keeps what they came from, so a
-  // later pick of a card that sets none puts them back.
-  const next = board && r.profile?.custom && modesFrom ? { ...r.profile, ...(modesFrom.mode ? { mode: modesFrom.mode } : {}), ...(modesFrom.minorModes ? { minorModes: [...modesFrom.minorModes] } : {}) } as typeof r.profile : r.profile;
+  const next = r.profile;
   // Everything the pick sets is checked here first, so a pick that can't apply writes nothing.
   if (next?.model) {
     const why = modelDenial(readModelPolicy(), next.model) ?? (await chat.findModel(next.model).then((f) => (f.ok ? null : f.error)));
@@ -185,7 +183,7 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   // a pick gets none (it follows the default).
   let subagents = next?.subagents === OFF_ID ? undefined : next?.subagents;
   if (libraryPick) subagents = libraryPick.id;
-  else if (!subagents && prev?.subagents && chat.mirror.subagentPick !== undefined) subagents = (await resolveDefaultProfile(s.cwd)).row.library?.id;
+  else if (!subagents && setBy?.subagents && chat.mirror.subagentPick !== undefined) subagents = (await resolveDefaultProfile(s.cwd)).row.library?.id;
   if (subagents && subagents === chat.mirror.subagentPick) subagents = undefined;
   if (subagents) {
     const why = (next?.subagents ? subagentsUnusable(next.subagents) : null) ?? (await chat.subagentSwitchRefusal());
@@ -195,17 +193,15 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   // (the new-session default when usable, else pi's own; read, never written), by a fresh reopen below.
   const model = next?.model;
   const thinking = next?.thinking;
-  const fresh = { model: !next?.model && !!prev?.model, thinking: !next?.thinking && !!prev?.thinking };
+  const fresh = { model: !next?.model && !!setBy?.model, thinking: !next?.thinking && !!setBy?.thinking };
   // Its mode and minor modes, pinned together; a field it doesn't set, after a profile that set it,
-  // goes back to mode.json's default (read, never written) and is pinned with the other. A board edit moves neither.
+  // goes back to mode.json's default (read, never written) and is pinned with the other.
   const modePatch: ModePatch = {};
-  if (!board) {
-    const back = backTo ?? readMode();
-    if (next?.mode) modePatch.mode = next.mode as ModePatch["mode"];
-    else if (modesFrom?.mode) modePatch.mode = back.mode;
-    if (next?.minorModes) modePatch.minorModes = [...next.minorModes];
-    else if (modesFrom?.minorModes) modePatch.minorModes = [...back.minorModes];
-  }
+  const back = backTo ?? readMode();
+  if (next?.mode) modePatch.mode = next.mode as ModePatch["mode"];
+  else if (modesFrom?.mode) modePatch.mode = back.mode;
+  if (next?.minorModes) modePatch.minorModes = [...next.minorModes];
+  else if (modesFrom?.minorModes) modePatch.minorModes = [...back.minorModes];
   const now = chat.mirror.mode;
   const modeSame = (modePatch.mode === undefined || modePatch.mode === now.mode) &&
     (modePatch.minorModes === undefined || (modePatch.minorModes.length === now.minorModes.length && modePatch.minorModes.every((m) => now.minorModes.includes(m))));
@@ -243,6 +239,49 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   if (failed.length) return { ok: false, status: 409, error: `${next?.label ?? libraryPick?.name ?? "The profile"} was picked, but ${failed.join(", and ")}.` };
   return { ok: true };
 }
+
+/**
+ * A board edit: the chat's tools and powers as the board has them, and nothing else, so its model, effort, modes and
+ * helpers stay. The entry keeps what the chat was on before the first edit (`base`), whole, so a board back as that
+ * one had it puts that back, after a reload or a restart and for a page that says no `from`. The chat's own entry is
+ * the truth of what it was on; `from` only names an edit of a chat with no profile entry. "older": switched back from an
+ * edit an older build wrote, which kept no `base`.
+ */
+async function applyBoard(path: string, cwd: string, board: Board): Promise<ApplyResult | "older"> {
+  let chat;
+  try {
+    chat = await acquireChatHandle(path);
+  } catch (err) {
+    return { ok: false, status: 409, error: err instanceof Error ? err.message : String(err) };
+  }
+  // An edit made from no card is named after the profile the chat is on.
+  const inEffect = board.from ? undefined : await chat.chatProfileState().then((c) => c.current.name, () => undefined);
+  const r = await resolveChoice(board as ProfileChoice, cwd, inEffect);
+  if (!r.ok) return { ok: false, status: 400, error: r.error };
+  const caps = normalizeCaps(board.remove, board.grant);
+  const data = chat.mirror.profile;
+  const prev = data?.profile ?? null;
+  if (prev?.custom && data?.base === undefined && !caps.remove.length && !caps.grant.length) return "older";
+  const base = prev?.custom ? data?.base : prev;
+  const asBase = base !== undefined && sameCaps(caps, normalizeCaps(base?.remove ?? [], base?.grant ?? []));
+  if (asBase && !prev?.custom) return { ok: true }; // as the chat has it: nothing to write, nothing to reopen
+  if (asBase && base?.singleton) {
+    const holder = singletonHolder(snapshotKey(base), await listSessions(), path);
+    if (holder) return { ok: false, status: 409, error: new SingletonRefusal(base.label, holderOf(holder)).message, running: holderOf(holder) };
+  }
+  const next = asBase ? base : prev?.custom ? { ...prev, ...caps } : base ? customOf(base.label, caps, base.limits) : r.profile;
+  try {
+    await chat.writeProfile({ v: 1, profile: next, ...(next?.custom && base !== undefined ? { base } : {}) });
+    await chat.pinMode(); // the modes it has, also when it only followed the saved ones
+  } catch (err) {
+    return { ok: false, status: 409, error: err instanceof Error ? err.message : String(err) };
+  }
+  await closeChat(path, "Applying the profile.");
+  return { ok: true };
+}
+
+const sameCaps = (a: { remove: readonly string[]; grant: readonly string[] }, b: { remove: readonly string[]; grant: readonly string[] }): boolean =>
+  (["remove", "grant"] as const).every((k) => a[k].length === b[k].length && a[k].every((c) => b[k].includes(c)));
 
 /** A library-only pick: `{source: "library", id}` or the joined key "library:<id>". */
 function libraryPickOf(choice: ProfileChoice): { id: string; name: string } | undefined {

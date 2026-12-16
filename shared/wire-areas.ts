@@ -118,6 +118,8 @@ export interface NewSessionBody {
   thinking?: string;
   /** A scratch session (SessionSummary.scratch): `cwd` is ignored, it runs in a new empty folder of Sova's own; never with `target`. */
   scratch?: boolean;
+  /** The starter gives the session a profile of its own next (an automation's run): a default that can't be applied leaves nothing on it, its modes included. */
+  ownProfile?: boolean;
 }
 
 /** POST /api/sessions/prompt: one message to one session. */

@@ -25,7 +25,7 @@ import { getSessionSummary, listedSession, listSessions } from "./sessions-index
 import { allRows } from "./transcript-rows";
 import { readablePath } from "./archive-compress/read";
 import { compressedRowOfId } from "./archive-compress/store";
-import { noteDefaultNotApplied } from "./default-start-notes";
+import { noteDefaultNotApplied, refusedDefaultModesOf } from "./default-start-notes";
 
 /**
  * Profiles over HTTP (§chat.profiles/applying, /projects, /trust, §app.settings-dialog/profiles),
@@ -153,15 +153,26 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   }
   const prevData = chat.mirror.profile;
   const prev = prevData?.profile ?? null;
+  // What set its modes before this pick: its profile, or a default that was refused whole but still gave them.
+  const modesFrom: { mode?: string; minorModes?: readonly string[] } | undefined = prev ?? refusedDefaultModesOf(path);
   // Helpers alone, on a chat that started on no profile: only the helpers move, as a mid-chat switch moves them,
   // with no reopen; the chat's line names the profile. Picking it again changes nothing.
   if (libraryPick && !prev) {
     const switched = await switchChatProfile(path, `library:${libraryPick.id}`);
-    return switched.ok ? { ok: true } : { ok: false, status: switched.status, error: `${libraryPick.name} can't be picked here: ${switched.error}` };
+    if (!switched.ok) return { ok: false, status: switched.status, error: `${libraryPick.name} can't be picked here: ${switched.error}` };
+    const back = modesFrom && !board ? (backTo ?? readMode()) : undefined;
+    if (back)
+      try {
+        await chat.switchMode({ ...(modesFrom?.mode ? { mode: back.mode } : {}), ...(modesFrom?.minorModes ? { minorModes: [...back.minorModes] } : {}) });
+        await chat.pinMode();
+      } catch (err) {
+        return { ok: false, status: 409, error: `${libraryPick.name} was picked, but its mode wasn't (${err instanceof Error ? err.message : String(err)}).` };
+      }
+    return { ok: true };
   }
   // A board edit moves tools and powers only: the chat keeps its modes, and its entry keeps what they came from, so a
   // later pick of a card that sets none puts them back.
-  const next = board && r.profile?.custom && prev ? { ...r.profile, ...(prev.mode ? { mode: prev.mode } : {}), ...(prev.minorModes ? { minorModes: [...prev.minorModes] } : {}) } : r.profile;
+  const next = board && r.profile?.custom && modesFrom ? { ...r.profile, ...(modesFrom.mode ? { mode: modesFrom.mode } : {}), ...(modesFrom.minorModes ? { minorModes: [...modesFrom.minorModes] } : {}) } as typeof r.profile : r.profile;
   // Everything the pick sets is checked here first, so a pick that can't apply writes nothing.
   if (next?.model) {
     const why = modelDenial(readModelPolicy(), next.model) ?? (await chat.findModel(next.model).then((f) => (f.ok ? null : f.error)));
@@ -191,9 +202,9 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   if (!board) {
     const back = backTo ?? readMode();
     if (next?.mode) modePatch.mode = next.mode as ModePatch["mode"];
-    else if (prev?.mode) modePatch.mode = back.mode;
+    else if (modesFrom?.mode) modePatch.mode = back.mode;
     if (next?.minorModes) modePatch.minorModes = [...next.minorModes];
-    else if (prev?.minorModes) modePatch.minorModes = [...back.minorModes];
+    else if (modesFrom?.minorModes) modePatch.minorModes = [...back.minorModes];
   }
   const now = chat.mirror.mode;
   const modeSame = (modePatch.mode === undefined || modePatch.mode === now.mode) &&

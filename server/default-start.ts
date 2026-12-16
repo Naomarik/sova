@@ -21,11 +21,14 @@ import { applyProfile } from "./session-profile-routes";
  *
  * `helpers`: the subagent pick the start named, already on file: it stays the chat's pick whatever
  * the default's helpers are.
+ *
+ * `ownProfile`: the starter gives the session a profile of its own next (an automation's run, a playbook's with
+ * permissions). Nobody may sit at it, so a default refused whole leaves it untouched, its modes included.
  */
-export async function startOnDefault(path: string, cwd: string, byOverseer: boolean, helpers?: string): Promise<{ ok: true; applied: "none" | "whole" | "models" } | { ok: false; error: string }> {
-  const r = await startOn(path, cwd, byOverseer, helpers);
+export async function startOnDefault(path: string, cwd: string, byOverseer: boolean, helpers?: string, ownProfile = false): Promise<{ ok: true; applied: "none" | "whole" | "models" } | { ok: false; error: string }> {
+  const r = await startOn(path, cwd, byOverseer, helpers, ownProfile);
   // Kept for the new chat's empty screen (server/default-start-notes.ts): the chat socket's `profile` message says it.
-  noteDefaultNotApplied(path, r.ok ? null : { profile: r.profile, reason: r.reason });
+  noteDefaultNotApplied(path, r.ok ? null : { profile: r.profile, reason: r.reason }, r.ok ? undefined : r.modes);
   return r.ok ? r : { ok: false, error: r.error };
 }
 
@@ -39,9 +42,10 @@ export const ownReason = (error: string, profile: string): string => {
 const modesOf = (half: Pick<Profile, "mode" | "minorModes">): ModePatch | null =>
   half.mode || half.minorModes ? { ...(half.mode ? { mode: half.mode as ModePatch["mode"] } : {}), ...(half.minorModes ? { minorModes: [...half.minorModes] } : {}) } : null;
 
-type Started = { ok: true; applied: "none" | "whole" | "models" } | { ok: false; error: string; profile: string; reason: string };
+/** `modes`: what a default refused whole still set, so a later pick puts them back as it would a profile's. */
+type Started = { ok: true; applied: "none" | "whole" | "models" } | { ok: false; error: string; profile: string; reason: string; modes?: ModePatch };
 
-async function startOn(path: string, cwd: string, byOverseer: boolean, helpers?: string): Promise<Started> {
+async function startOn(path: string, cwd: string, byOverseer: boolean, helpers: string | undefined, ownProfile: boolean): Promise<Started> {
   const d = await resolveDefaultProfile(cwd).catch(() => null);
   const half = d?.row.session;
   // Helpers alone (a library profile, or a seeded starter shown as Claude, which keeps its own models): nothing to
@@ -61,9 +65,9 @@ async function startOn(path: string, cwd: string, byOverseer: boolean, helpers?:
       const repin = helpers === undefined ? null : await acquireChatHandle(path).then((chat) => chat.switchSubagentProfile(helpers)).then(() => null, (e) => String(e));
       if (!r.ok) {
         // Refused whole (its model is off or has no credentials here, say): its modes need no model, so they still hold.
-        const modes = modesOf(half);
+        const modes = ownProfile ? null : modesOf(half);
         if (modes) await acquireChatHandle(path).then((chat) => chat.switchMode(modes).then(() => chat.pinMode())).catch((e) => console.warn(`[profiles] ${path}: the default's modes weren't set either: ${String(e)}`));
-        return { ok: false, error: `the default profile wasn't applied: ${r.error}`, profile, reason: ownReason(r.error, profile) };
+        return { ok: false, error: `the default profile wasn't applied: ${r.error}`, profile, reason: ownReason(r.error, profile), ...(modes ? { modes } : {}) };
       }
       return repin ? { ok: false, error: `the named helpers weren't kept: ${repin}`, profile, reason: `the helpers it was started with weren't kept (${repin})` } : { ok: true, applied: "whole" };
     }

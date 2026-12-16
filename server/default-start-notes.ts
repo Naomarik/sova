@@ -1,4 +1,5 @@
 import type { DefaultNotApplied } from "../shared/protocol";
+import type { ModePatch } from "./mode-state";
 
 /**
  * Why a new chat isn't on this computer's default profile, by session path (server/default-start.ts
@@ -9,17 +10,22 @@ import type { DefaultNotApplied } from "../shared/protocol";
  * the reason).
  */
 const notes = new Map<string, DefaultNotApplied>();
+/** The modes the refused default still gave the chat: a pick puts back what it leaves unset, as after a profile. */
+const modesGiven = new Map<string, Pick<ModePatch, "mode" | "minorModes">>();
 
 /** Note it, or (null) spend it; true when a note was there and is gone now. */
-export function noteDefaultNotApplied(path: string, note: DefaultNotApplied | null): boolean {
+export function noteDefaultNotApplied(path: string, note: DefaultNotApplied | null, modes?: Pick<ModePatch, "mode" | "minorModes">): boolean {
+  modesGiven.delete(path);
   if (note) {
     notes.set(path, note);
+    if (modes) modesGiven.set(path, modes);
     return false;
   }
   return notes.delete(path);
 }
 
 export const defaultNotAppliedOf = (path: string): DefaultNotApplied | undefined => notes.get(path);
+export const refusedDefaultModesOf = (path: string): Pick<ModePatch, "mode" | "minorModes"> | undefined => modesGiven.get(path);
 
 const PROFILE_FRAME = '{"type":"profile"';
 
@@ -34,7 +40,7 @@ export function withDefaultNote(path: string, json: string): string {
     return json;
   }
   if (msg.locked !== false) {
-    notes.delete(path);
+    noteDefaultNotApplied(path, null);
     return json;
   }
   return JSON.stringify({ ...msg, defaultNotApplied: notes.get(path) });

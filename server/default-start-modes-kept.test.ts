@@ -136,3 +136,29 @@ test("a default whose model can't be used still gives a new chat its modes", asy
     assert.deepEqual(await modesOf(path), SAVED, `tools off: ${remove.join() || "none"}`);
   }
 });
+
+test("a pick after a default refused whole puts back the modes the default gave, as after a profile", async () => {
+  // Still refused, from the test above. "plain" sets no modes; a helper profile picked alone sets none either.
+  const lib = join(agentDir, "subagent-profiles.json");
+  const was = JSON.parse(readFileSync(lib, "utf8")) as { version: 1; profiles: { id: string; name: string }[] };
+  writeFileSync(lib, JSON.stringify({ ...was, profiles: [...was.profiles, { ...was.profiles.find((p) => p.id === "claude")!, id: "solo", name: "Solo" }] }));
+  for (const pick of [{ source: "user" as const, id: "plain" }, "library:solo"]) {
+    const path = await chatOnSaved();
+    assert.equal((await startOnDefault(path, cwd, false)).ok, false);
+    assert.deepEqual(await modesOf(path), SAVED);
+    const r = await applyProfile(path, pick);
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.deepEqual(await modesOf(path), ["normal"], JSON.stringify(pick));
+  }
+  const path = await chatOnSaved();
+  assert.equal((await startOnDefault(path, cwd, false)).ok, false);
+  for (const pick of [board(["web"]), { source: "user" as const, id: "plain" }]) assert.ok((await applyProfile(path, pick)).ok);
+  assert.deepEqual(await modesOf(path), ["normal"], "with a board edit in between too");
+});
+
+test("a start whose profile comes next leaves nothing of a refused default on the session", async () => {
+  const path = await chatOnSaved();
+  assert.equal((await startOnDefault(path, cwd, false, undefined, true)).ok, false);
+  assert.deepEqual(await modesOf(path), ["normal"]);
+  assert.doesNotMatch(readFileSync(path, "utf8"), /"customType":"mode"/, "not pinned either");
+});

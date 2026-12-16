@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
 import { Hono } from "hono";
 import type { SessionSummary } from "../shared/protocol";
+import { LABEL_VALUE_MAX } from "../shared/session-labels";
 
 const agentDir = mkdtempSync(join(tmpdir(), "sova-session-labels-"));
 process.env.PI_CODING_AGENT_DIR = agentDir; // before the modules below compute their paths
@@ -91,7 +92,7 @@ describe("the store", () => {
   });
   test("keys and values are checked; a hand-edited file loses only what is bad", () => {
     assert.equal(typeof L.cleanLabelChanges({ Owner: "x" }), "string");
-    assert.equal(typeof L.cleanLabelChanges({ owner: "x".repeat(L.LABEL_VALUE_MAX + 1) }), "string");
+    assert.equal(typeof L.cleanLabelChanges({ owner: "x".repeat(LABEL_VALUE_MAX + 1) }), "string");
     assert.equal(typeof L.cleanLabelChanges({ owner: "a\nb" }), "string");
     assert.equal(typeof L.cleanLabelChanges({ owner: 3 }), "string");
     assert.equal(typeof L.cleanLabelChanges(["x"]), "string");

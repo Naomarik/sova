@@ -20,7 +20,7 @@ import { isExtensionKey, sovaToken } from "./auth";
 
 export const contractWords = (): string => `1.${EXTENSION_CONTRACT}`;
 
-// The generic extension host (ext-contract-v1.24: logins reserved for groups of computers and the list's `mineTeam`, v1.24; a tab in New Session and the messages that start a session from it or the page, v1.23; chat labels, the list place's people and who typed each message, v1.22; an extension that reads chats, its `chat` events and a chat's usage, v1.21; the folder, the list Sova writes and the program it runs,
+// The generic extension host (ext-contract-v1.25: controls at the top of the session list and `slow` on a health check that timed out, v1.25; logins reserved for groups of computers, v1.24; a tab in New Session and the messages that start a session from it or the page, v1.23; chat labels, the list place's people and who typed each message, v1.22; an extension that reads chats, its `chat` events and a chat's usage, v1.21; the folder, the list Sova writes and the program it runs,
 // server/extension-loader.ts, v1.20; v1.15 plus each backend's own key, server/extension-keys.ts, and a command's optional `menu` key, src/lib/menu-place.ts, v1.16; card types and drawing kinds in chat transcripts, server/extension-views.ts, v1.17; a command's `overseer`, `description` and `job` keys, §app.overseer/extension-commands, v1.18). An extension is a static UI (`dist`) plus a
 // loopback HTTP backend (`api`), each optional, named in a manifest Settings → Extensions writes (a hand
 // edit waits for approval). Everything that acts reads the active entries; only that screen reads every entry.
@@ -358,14 +358,17 @@ export const findExtension = (id: string): ExtensionEntry | undefined => readExt
 
 const HEALTH_TIMEOUT_MS = 1500;
 const HEALTH_TTL_MS = 10_000;
-type Health = Pick<ExtensionInfo, "status" | "error">;
+type Health = Pick<ExtensionInfo, "status" | "error" | "slow">;
 /** Keyed by id AND api, so an edited manifest never shows the old backend's answer. */
 const healthCache = new Map<string, { at: number; health: Promise<Health> }>();
+
+/** It didn't answer in time: it may be slow, not gone. */
+const timedOut = (err: unknown): boolean => ["TimeoutError", "AbortError"].includes((err as { name?: string }).name ?? "");
 
 /** A fetch failure in the words the card shows. */
 function whyDown(err: unknown): string {
   const e = err as { name?: string; code?: string; cause?: { code?: string; message?: string }; message?: string };
-  if (e.name === "TimeoutError" || e.name === "AbortError") return `no answer in ${HEALTH_TIMEOUT_MS / 1000} s`;
+  if (timedOut(err)) return `no answer in ${HEALTH_TIMEOUT_MS / 1000} s`;
   if (connectionRefused(err)) return "connection refused";
   return errorCode(err) ?? e.cause?.message ?? e.message ?? String(err);
 }
@@ -378,7 +381,7 @@ async function probe(entry: ExtensionEntry): Promise<Health> {
     await res.body?.cancel();
     return res.ok ? { status: "ok" } : { status: "down", error: `health check answered HTTP ${res.status}` };
   } catch (err) {
-    return { status: "down", error: whyDown(err) };
+    return { status: "down", error: whyDown(err), ...(timedOut(err) ? { slow: true } : {}) };
   }
 }
 

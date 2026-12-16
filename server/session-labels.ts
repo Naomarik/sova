@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { SessionLabels, SessionSummary } from "../shared/protocol";
-import { LABEL_KEY_RE, validExtId } from "../shared/session-labels";
+import { cleanLabelValue, LABEL_KEY_RE, LABEL_VALUE_MAX, validExtId } from "../shared/session-labels";
 import { stateRoot } from "./state-root";
 
 /**
@@ -17,13 +17,8 @@ import { stateRoot } from "./state-root";
 
 /** Keys one extension may keep on one chat. */
 export const LABEL_KEYS_MAX = 8;
-/** A value's length, after trimming. */
-export const LABEL_VALUE_MAX = 64;
 /** Pairs one request may name. */
 export const LABEL_PAIRS_MAX = 16;
-// Plain text: no control characters, no line breaks.
-// eslint-disable-next-line no-control-regex
-const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 
 // --- the store -------------------------------------------------------------------------------
 
@@ -42,14 +37,6 @@ interface Loaded {
 const labelsFile = () => join(stateRoot(), "session-labels.json");
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-
-/** A value as stored, or null when it is not one (trimmed). */
-export function cleanLabelValue(v: unknown): string | null {
-  if (typeof v !== "string") return null;
-  const t = v.trim();
-  if (!t || t.length > LABEL_VALUE_MAX || CONTROL_RE.test(t)) return null;
-  return t;
-}
 
 function cleanSession(v: unknown): SessionLabels | null {
   if (!isObj(v)) return null;

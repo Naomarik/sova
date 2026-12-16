@@ -23,6 +23,7 @@ import { createSlotPolicy, readCappedJson, type SlotPolicy, type SlotStorage } f
 import { createPlaceAnswers, sameRowExtensions, type RowClock, type RowExtension, type RowSource } from "./row-place";
 import { labelsAsk, setLabelsAsk } from "./labels-ask";
 import { hostOf } from "./mesh";
+import { readKey, removeKey, writeKey } from "./storage-keys";
 
 /** People read from one answer; the rest make it bad. */
 export const LIST_PEOPLE_MAX = 32;
@@ -235,10 +236,16 @@ export interface ListPlace {
       otherwise yet: the pane gives its rows their owner slot from the first draw, so the declaration
       arriving draws the marks without drawing the list again. */
   expected(): boolean;
+  /** The person menu's choice, as far as the declaration still names that person (null: Everyone). */
+  person(): string | null;
+  /** The choice as remembered, whoever the declaration names: read only while there is one. */
+  chosenPerson(): string | null;
+  /** Choose a person, or Everyone (null); remembered in this browser. */
+  choosePerson(id: string | null): void;
 }
 
 /** No declaration, ever: outside the provider, and the whole page while no extension names `list`. */
-export const NO_LIST_PLACE: ListPlace = { declaration: () => null, personOfCaller: () => undefined, expected: () => false };
+export const NO_LIST_PLACE: ListPlace = { declaration: () => null, personOfCaller: () => undefined, expected: () => false, person: () => null, chosenPerson: () => null, choosePerson: () => {} };
 
 /** The page's list place, handed down from App to the pane and the transcript. */
 export const ListPlaceContext = createContext<ListPlace>(NO_LIST_PLACE);
@@ -306,5 +313,23 @@ export function createListPlace(opts: {
     lane = null;
   });
 
-  return { declaration, personOfCaller: (caller) => personOfCaller(declaration(), caller), expected };
+  // The person menu's choice: read from storage only once something asks, which nothing does without a declaration.
+  const [stored, setStored] = createSignal<string | null | undefined>(undefined);
+  const chosenPerson = (): string | null => {
+    const s = stored();
+    if (s !== undefined) return s;
+    return typeof localStorage === "undefined" ? null : readKey(localStorage, PERSON_FILTER_KEY);
+  };
+  const person = createMemo(() => {
+    const d = declaration();
+    return d ? effectivePersonFilter(chosenPerson(), d) : null;
+  });
+  const choosePerson = (id: string | null) => {
+    setStored(id);
+    if (typeof localStorage === "undefined") return;
+    if (id === null) removeKey(localStorage, PERSON_FILTER_KEY);
+    else writeKey(localStorage, PERSON_FILTER_KEY, id);
+  };
+
+  return { declaration, personOfCaller: (caller) => personOfCaller(declaration(), caller), expected, person, chosenPerson, choosePerson };
 }

@@ -4,6 +4,21 @@
 /** A label key: the manual tags' rule. */
 export const LABEL_KEY_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
+/** A value's length, after trimming. */
+export const LABEL_VALUE_MAX = 64;
+// Plain text: no control characters, no line breaks.
+// eslint-disable-next-line no-control-regex
+const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
+
+/** A value as stored, or null when it is not one (trimmed). */
+export function cleanLabelValue(v: unknown): string | null {
+  if (typeof v !== "string") return null;
+  const t = v.trim();
+  return t && t.length <= LABEL_VALUE_MAX && !CONTROL_RE.test(t) ? t : null;
+}
+/** Whether `v` is a label's value exactly as one is stored. */
+export const isLabelValue = (v: unknown): v is string => typeof v === "string" && cleanLabelValue(v) === v;
+
 /** An extension id as the loader takes it (server/extensions.ts EXTENSION_ID_RE), bounded. */
 const EXT_ID_RE = /^[A-Za-z0-9._-]{1,64}$/;
 

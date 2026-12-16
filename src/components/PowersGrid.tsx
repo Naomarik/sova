@@ -169,7 +169,7 @@ export function PowersGrid(props: {
           return (
             <div class="powers-group" classList={{ "powers-group-open": isOpen() }}>
               <div class="powers-row">
-                <button type="button" class="powers-name" aria-expanded={isOpen()} aria-controls={listId} aria-label={expandName(g, isOpen())} onClick={() => toggle(g.id)}>
+                <button type="button" class="powers-name" aria-expanded={isOpen()} aria-controls={listId} title={expandName(g, isOpen())} aria-label={expandName(g, isOpen())} onClick={() => toggle(g.id)}>
                   <Icon name={isOpen() ? "chevron-down" : "chevron-right"} small />
                   <span class="powers-label">{g.label}</span>
                   <span class="powers-count">{actCount(g.acts.length)}</span>

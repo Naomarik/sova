@@ -126,17 +126,17 @@ export function MessagePhotos(props: { srcs: string[]; from: string; own?: boole
               {at() + 1} / {n()}
             </span>
           </Show>
-          <button class="button button-icon button-ghost" type="button" aria-label="Close Photo" autofocus onClick={() => dialog.close()}>
+          <button class="button button-icon button-ghost" type="button" title="Close Photo" aria-label="Close Photo" autofocus onClick={() => dialog.close()}>
             <span class="icon share-icon-close" aria-hidden="true" />
           </button>
         </div>
         <div class="share-lightbox-stage">
           <img class="share-lightbox-img" src={props.srcs[at()]} alt={alt(at())} />
           <Show when={n() > 1}>
-            <button class="button button-icon share-lightbox-prev" type="button" aria-label="Previous Photo" onClick={() => step(-1)}>
+            <button class="button button-icon share-lightbox-prev" type="button" title="Previous Photo" aria-label="Previous Photo" onClick={() => step(-1)}>
               <span class="icon share-icon-prev" aria-hidden="true" />
             </button>
-            <button class="button button-icon share-lightbox-next" type="button" aria-label="Next Photo" onClick={() => step(1)}>
+            <button class="button button-icon share-lightbox-next" type="button" title="Next Photo" aria-label="Next Photo" onClick={() => step(1)}>
               <span class="icon share-icon-next" aria-hidden="true" />
             </button>
           </Show>

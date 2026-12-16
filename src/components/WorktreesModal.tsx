@@ -679,7 +679,7 @@ export function WorktreesModal(props: { title: string; rows: QueueWorktree[]; on
               </Show>
             </p>
           </div>
-          <button type="button" class="button button-ghost button-icon" aria-label="Close" onClick={() => props.onClose()}>
+          <button type="button" class="button button-ghost button-icon" title="Close" aria-label="Close" onClick={() => props.onClose()}>
             <Icon name="close" />
           </button>
         </div>

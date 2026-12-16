@@ -294,7 +294,7 @@ export function ShareComposer(props: {
                       Retry
                     </button>
                   </Show>
-                  <button type="button" class="button button-icon button-ghost" aria-label={`Remove ${a.name}`} onClick={() => remove(a.cid)}>
+                  <button type="button" class="button button-icon button-ghost" title={`Remove ${a.name}`} aria-label={`Remove ${a.name}`} onClick={() => remove(a.cid)}>
                     <span class="icon share-icon-close" aria-hidden="true" />
                   </button>
                 </li>

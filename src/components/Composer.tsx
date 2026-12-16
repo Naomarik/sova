@@ -69,6 +69,7 @@ import { ComposerMenu, type ComposerMenuApi, type LoginControl, type SandboxCont
 import { sandboxBadge } from "../lib/sandbox";
 import type { ModelControl } from "./ModelMenu";
 import { ModeMenu, type ModeControl } from "./ModeMenu";
+import { withKey } from "../commands/keys";
 import { Icon, type IconName } from "./ui";
 import type { RunDetail, RunStep } from "../lib/live";
 import { hostOf } from "../lib/mesh";
@@ -228,7 +229,7 @@ export function Composer(props: {
   thinking?: ThinkingControl | null;
   /** Chat sessions only: this chat's mode switch, at the right end of the foot. */
   mode?: ModeControl | null;
-  /** Chat sessions only: opens the Playbooks dialog (the Commands dialog's Playbooks row). */
+  /** Chat sessions only: opens the Playbooks dialog (the command palette's Playbooks action). */
   onPlaybooks?: () => void;
   /** Chat sessions only: a sent "/<name> [words]" whose row is a playbook with a description opens its
       card instead. False: it didn't open, and the draft stays. */
@@ -720,7 +721,7 @@ export function Composer(props: {
           : null
         : null;
 
-  // This chat's composer for the Commands dialog's rows (the file picker, Playbooks) and for
+  // This chat's composer for the command palette's chat actions (the file picker, Playbooks, the model picker) and for
   // typing from outside a text field (commands/composers).
   createEffect(() => {
     const off = registerComposer(props.path, {
@@ -744,6 +745,11 @@ export function Composer(props: {
       canPlaybooks: () => !!props.onPlaybooks,
       playbooks: () => {
         if (!disabled()) props.onPlaybooks?.();
+      },
+      // The flyout straight on the picker, as Ctrl/⌘+P opens it (ComposerMenu).
+      canPickModel: () => !!props.model && !!menu(),
+      pickModel: () => {
+        if (props.model) menu()?.show("picker");
       },
     });
     onCleanup(off);
@@ -1114,7 +1120,7 @@ export function Composer(props: {
                       <button
                         type="button"
                         class={`run-status-link run-status-inputs${leadClass(part)}`}
-                        aria-label={row().label}
+                        title={row().label} aria-label={row().label}
                         aria-expanded={props.inputsOpen ? "true" : "false"}
                         aria-controls={PANE_ID}
                         onClick={() => props.onShowTimeline?.(true)}
@@ -1245,7 +1251,7 @@ export function Composer(props: {
                     </span>
                     <span class="attachment-meta">{size(img.size)}</span>
                   </span>
-                  <button type="button" class="button button-icon" aria-label={`Remove ${img.name}`} onClick={() => remove(img, i())}>
+                  <button type="button" class="button button-icon" title={`Remove ${img.name}`} aria-label={`Remove ${img.name}`} onClick={() => remove(img, i())}>
                     <Icon name="close" small />
                   </button>
                 </li>
@@ -1263,7 +1269,7 @@ export function Composer(props: {
                     </span>
                     <span class="attachment-meta">{r.reason}</span>
                   </span>
-                  <button type="button" class="button button-icon" aria-label={`Dismiss ${r.name}`} onClick={() => dismiss(r, i())}>
+                  <button type="button" class="button button-icon" title={`Dismiss ${r.name}`} aria-label={`Dismiss ${r.name}`} onClick={() => dismiss(r, i())}>
                     <Icon name="close" small />
                   </button>
                 </li>
@@ -1308,8 +1314,8 @@ export function Composer(props: {
           <Show when={!props.readOnly}>
             <VoiceButton voice={voice} />
           </Show>
-          {/* The plus opens the Commands dialog on this chat (§app.command-palette/opening); the
-              flyout it sits with holds the model, login and sandbox panels. */}
+          {/* The plus opens the command palette on this chat, at Actions (§app.command-palette/opening);
+              the flyout it sits with holds the model, login and sandbox panels. */}
           <ComposerMenu
             disabled={disabled()}
             onPlus={(trigger) => openPaletteFrom(props.path, trigger)}
@@ -1529,7 +1535,7 @@ export function Composer(props: {
               aria-expanded={indicatorOpen() ? "true" : "false"}
               aria-disabled={disabled() ? "true" : undefined}
               aria-label={`${modelRef() ?? "No model yet"}${levelShown() ? `, thinking ${levelShown()}` : ""} — Change Model & Thinking`}
-              title={`${modelRef() ?? "Choose model"}${levelShown() ? ` · thinking ${levelShown()}` : ""} · Change model & thinking`}
+              title={withKey(`${modelRef() ?? "Choose model"}${levelShown() ? ` · thinking ${levelShown()}` : ""} · Change model & thinking`, "model.picker")}
               onPointerDown={() => (openAtPress = indicatorOpen())}
               onClick={(e) => toggleIndicator(e.detail > 0)}
             >

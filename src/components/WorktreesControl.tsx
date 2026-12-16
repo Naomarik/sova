@@ -1,5 +1,7 @@
-import { createMemo, createSignal, Show } from "solid-js";
+import { createMemo, createSignal, onCleanup, Show } from "solid-js";
+import { keyChatPath } from "../commands/app-keys";
 import { controlWords, queueRow, rowsSummary } from "../lib/merge-queue";
+import { bindKey, withKey } from "../commands/keys";
 import { openWorktreesWindow } from "../lib/worktree-looks";
 import { Icon } from "./ui";
 import { WorktreesModal, type QueueWorktree } from "./WorktreesModal";
@@ -17,6 +19,14 @@ export function WorktreesControl(props: { rows: QueueWorktree[]; title: string; 
   const rows = createMemo(() => shown().map((w) => queueRow(w)));
   const words = createMemo(() => controlWords(rows()));
   const summary = () => rowsSummary(rows());
+  // Alt+W: the modal of the chat the keys act on (commands/app-keys), when this control is that chat's.
+  onCleanup(
+    bindKey("chat.worktrees", () => {
+      if (!props.sessionPath || props.sessionPath !== keyChatPath() || !words()) return false;
+      openWorktreesWindow(setOpen, props.onChanged);
+      return true;
+    }),
+  );
   /** Its name: its words, then the breakdown when it says more ("11 landed (8 landed · 3 merged)"). */
   const said = (text: string) => (summary() === text ? text : `${text} (${summary()})`);
   return (
@@ -29,7 +39,7 @@ export function WorktreesControl(props: { rows: QueueWorktree[]; title: string; 
             aria-haspopup="dialog"
             aria-expanded={open() ? "true" : "false"}
             aria-label={`Worktrees: ${c().landed ? said(c().text) : summary()}`}
-            title={`This chat's worktrees: ${c().landed ? said(c().text) : summary()}`}
+            title={withKey(`This chat's worktrees: ${c().landed ? said(c().text) : summary()}`, "chat.worktrees")}
             onClick={() => openWorktreesWindow(setOpen, props.onChanged)}
           >
             <Show when={c().landed} fallback={<Icon name="branch" small />}>

@@ -17,7 +17,7 @@ test("a row names the login and its Sova; Take Back is offered unless that Sova 
   assert.deepEqual(movedLoginRow({ ...base, label: "Work" }, at), { name: "Work", facts: "a@example.com · Max 20x · moved Mar 4", sova: "Copy B", state: "On Copy B", offer: true });
   assert.deepEqual(said({ releasePending: true }), ["Already back on this computer. Copy B hasn't confirmed deleting its copy yet. Take Back asks it again.", true]);
   assert.deepEqual(said({ unlinked: true }), ["On Copy B. This computer is no longer linked to it. Link this same computer to it again, then take the login back.", false]);
-  assert.deepEqual(said({ unlinked: true, releasePending: true }), ["Already back on this computer. Copy B hasn't confirmed deleting its copy, and this computer is no longer linked to it. Link this same computer to it again to finish.", false]);
+  assert.deepEqual(said({ unlinked: true, releasePending: true }), ["Already back on this computer. The copy on Copy B stays unused, but this computer is no longer linked to it. Link this same computer to it again to finish removing that copy.", false]);
   const { email: _e, plan: _p, peerLabel: _l, ...bare } = base;
   assert.deepEqual([movedLoginRow(bare, at).name, movedLoginRow(bare, at).state], ["l-0000000a", "On b"], "with nothing else known");
 });

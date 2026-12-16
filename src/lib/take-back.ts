@@ -13,7 +13,7 @@ export function movedLoginRow(l: HandedOverLogin, now = Date.now()): { name: str
   const facts = [l.label && l.email, l.plan, `moved ${shortDate(l.at, now)}`].filter(Boolean).join(" · ");
   const state = l.releasePending
     ? l.unlinked
-      ? `Already back on this computer. ${sova} hasn't confirmed deleting its copy, and this computer is no longer linked to it. Link this same computer to it again to finish.`
+      ? `Already back on this computer. The copy on ${sova} stays unused, but this computer is no longer linked to it. Link this same computer to it again to finish removing that copy.`
       : `Already back on this computer. ${sova} hasn't confirmed deleting its copy yet. Take Back asks it again.`
     : l.unlinked
       ? `On ${sova}. This computer is no longer linked to it. Link this same computer to it again, then take the login back.`

@@ -2,7 +2,8 @@
 //
 // Who a session Sova starts by itself belongs to (§app.claude-logins/reserved-chats), once login reservations are set up:
 // an automation's, a schedule's and a playbook run's, each made first and then given its profile, its modes and its first
-// message; and a new chat's on the default profile, which is opened again while it is applied.
+// message; and a new chat's on the default profile, which is opened again while it is applied. And who typed that first
+// message, recorded only while an extension asks for senders.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -26,16 +27,17 @@ globalThis.fetch = (async () => Response.json({ error: { message: "no model here
 const cwd = join(tmp, "cwd");
 mkdirSync(cwd);
 
-await import("./testing/in-process-chats");
+const { LocalChatHandle } = await import("./testing/in-process-chats");
 const { acquireChat, disposeAllChats } = await import("./chat-manager");
 const { buildApp } = await import("./app");
+const { readExtensions } = await import("./extensions");
 const { app } = buildApp({ extensionEntriesOf: async () => [] });
 const { statingOwnNumber } = await import("./wire-gate");
 const { createAutomationSession } = await import("./automation-session");
 const { startScheduleKeeper } = await import("./schedule-routes");
 const { realHost } = await import("./playbook-runs/start");
 const { defaultProfileFile } = await import("./default-profile");
-const { forgetStartedByIndexForTest, startedByFile } = await import("./session-senders");
+const { forgetStartedByIndexForTest, sessionSenders, startedByFile } = await import("./session-senders");
 const { reservationContext } = await import("./login-reservations");
 const { loginContextEnv } = await import("./claude-login-context");
 const { LOGIN_CONTEXT_ENV } = await import("../pi-config/extensions/claude-code/accounts.ts");
@@ -115,4 +117,51 @@ test("a new chat on the default profile belongs to whoever started it, in the de
   } finally {
     rmSync(defaultProfileFile(), { force: true });
   }
+});
+
+/** The user messages in a run's chat and who each is recorded as typed by, once its first one is there. */
+async function typed(r: Made): Promise<{ sent: number; by: string[] }> {
+  const sent = () => readFileSync(r.path!, "utf8").split("\n").filter((l) => l.includes('"role":"user"') && l.includes("Go.")).length;
+  for (let i = 0; i < 200 && !sent(); i++) await new Promise((ok) => setTimeout(ok, 25));
+  await new Promise((ok) => setTimeout(ok, 100)); // a second send would have landed by now
+  return { sent: sent(), by: (await sessionSenders(r.path!, r.id!)).messages.map((m) => m.by) };
+}
+/** One installed extension, asking for senders or not. */
+function installed(asks: boolean): void {
+  writeFileSync(process.env.SOVA_EXTENSIONS_FILE!, JSON.stringify({ version: 1, extensions: [{ id: "team-bar", title: "Team bar", ...(asks ? { records: ["senders"] } : {}) }] }));
+  readExtensions();
+}
+
+test("a schedule's first message is recorded as this Sova's page's while an extension asks for senders; an automation's and a playbook run's are nobody's", async () => {
+  for (const asks of [true, false]) {
+    installed(asks);
+    for (const [what, run] of Object.entries(RUNS)) {
+      const r = await run();
+      assert.ok(r.ok, `${what}: ${JSON.stringify(r)}`);
+      assert.deepEqual(await typed(r), { sent: 1, by: asks && what === "a schedule" ? ["operator"] : [] }, `${what}, asked: ${asks}`);
+    }
+  }
+});
+
+test("a schedule's run refused because it would be in a new user's modes sends nothing and records no message", async () => {
+  installed(true);
+  const first = join(agentDir, "mode-first.json");
+  writeFileSync(first, JSON.stringify({ version: 1, newUser: true, mode: "delegate", minorModes: ["align", "vis"] }));
+  const switchMode = LocalChatHandle.prototype.switchMode;
+  const before = await sessions();
+  try {
+    LocalChatHandle.prototype.switchMode = async () => { throw new Error("no switch"); };
+    const r = await RUNS["a schedule"]!();
+    assert.equal(r.ok, false);
+    assert.match(r.error!, /^Created the session, but sent it nothing: /);
+  } finally {
+    LocalChatHandle.prototype.switchMode = switchMode;
+    rmSync(first);
+    installed(false);
+  }
+  const rows = (await (await request("/api/sessions")).json()) as { id: string; path: string }[];
+  const made = rows.filter((s) => !before.includes(s.id));
+  assert.equal(made.length, 1, "the empty session stays");
+  assert.doesNotMatch(readFileSync(made[0]!.path, "utf8"), /Go\./);
+  assert.deepEqual((await sessionSenders(made[0]!.path, made[0]!.id)).messages, []);
 });

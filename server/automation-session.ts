@@ -2,6 +2,7 @@ import { basename } from "node:path";
 import type { Automation } from "../shared/automations";
 import { PROFILE_MINOR_MODES, type ProfileMinorMode, type SnapshotProfile } from "../shared/profiles";
 import type { ChatModePatch } from "../shared/chat-runtime";
+import { OPERATOR_CALLER } from "../shared/senders";
 import { acquireChatHandle } from "./chat-handle";
 import type { ProfilePick } from "./profile-sources";
 import { inlineChoice } from "./session-profile";
@@ -9,6 +10,7 @@ import { stateViewOf } from "./harness/pi/state";
 import { chatModeOf, hasNewUserModes, readSavedMode } from "./mode-state";
 import { applyProfile } from "./session-profile-routes";
 import { promptSession } from "./session-prompt";
+import { sendersAsked } from "./session-senders";
 import { titleNewChat } from "./session-titles";
 
 /**
@@ -144,7 +146,8 @@ export async function createScheduledSession(request: AppRequest, root: string, 
   const modes = await withoutNewUserModes(made.path);
   if (!modes.ok) return { ok: false, error: `Created the session, but sent it nothing: ${modes.error}.` };
   titleNewChat(made.id, title);
-  const sent = await promptSession(made.path, text);
+  // Recorded as a first message sent with the create is (app.ts): this Sova's page's, while an extension asks for senders.
+  const sent = await promptSession(made.path, text, sendersAsked() ? { member: { by: OPERATOR_CALLER } } : {});
   if (!sent.ok) return { ok: false, error: `Created the session with its profile, but its first message was refused: ${sent.error}` };
   return { ok: true, id: made.id, path: made.path };
 }

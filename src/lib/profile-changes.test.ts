@@ -126,3 +126,34 @@ test("the Custom board's switches: Workers & teams follow the one rule, over a r
   assert.deepEqual(flippedBoard({ remove: [], grant: [] }, "sessions.message", true, null).grant, ["sessions.read", "sessions.message"]);
   assert.deepEqual(flippedBoard({ remove: ["web", "workers"], grant: ["sessions.read", "sessions.all"] }, "sessions.read", false, null), { remove: ["workers", "web"], grant: [] });
 });
+
+test("undoing a Custom edit gives the picked profile's own board, whichever tools were off and in whatever order", () => {
+  const FIVE = ["shell", "edit", "web", "worktrees", "timers"] as const;
+  type Cap = Parameters<typeof flippedBoard>[1];
+  type Board = Parameters<typeof flippedBoard>[0];
+  const orders: Cap[][] = [...FIVE.map((t) => [t]), ...FIVE.flatMap((a) => FIVE.filter((b) => b !== a).map((b) => [a, b])), [...FIVE]];
+  /** Flip on the page, or on one just reloaded: it knows only what the server's message says, the board, the profile and the hand switch. */
+  const flip = (b: Board, cap: Cap, on: boolean, profile: { remove: string[] } | null) => flippedBoard(JSON.parse(JSON.stringify(b)) as Board, cap, on, profile && (JSON.parse(JSON.stringify(profile)) as typeof profile));
+  for (const own of [[], ["workers"]])
+    for (const mcp of [[], ["mcp"]])
+      for (const profile of [{ remove: normalizeCaps([...own, ...mcp], []).remove }, ...(own.length || mcp.length ? [] : [null])])
+        for (const hand of [undefined, "on", "off"] as const)
+          for (const off of orders)
+            for (const back of [off, [...off].reverse()]) {
+              const when = `${profile ? `profile without ${profile.remove.join() || "nothing"}` : "no profile"}; by hand ${hand ?? "never"}; off ${off.join()}; on ${back.join()}`;
+              let b: Board = { remove: profile?.remove ?? [], grant: [] };
+              const has = () => !b.remove.includes("workers");
+              if (hand && has() !== (hand === "on")) b = flip(b, "workers", hand === "on", profile);
+              else if (hand) for (const on of [!has(), has()]) b = flip(b, "workers", on, profile); // there and back: still their choice
+              for (const t of off) {
+                b = flip(b, t, false, profile);
+                assert.ok(!has(), `${when}: off while ${t} is`);
+              }
+              for (const t of back) {
+                assert.ok(!has(), `${when}: off until the last is back`);
+                b = flip(b, t, true, profile);
+              }
+              const want = hand ? hand === "on" : !own.length;
+              assert.deepEqual(b.remove, normalizeCaps([...(want ? [] : ["workers"]), ...mcp], []).remove, when);
+            }
+});

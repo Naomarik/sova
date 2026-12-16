@@ -6,7 +6,7 @@ import { after, test } from "node:test";
 import { readBranch } from "./harness/pi/reader";
 import { stateView } from "./harness/state-view";
 import { readSpecHistory } from "./spec-history";
-import type { Accounting } from "../pi-config/extensions/spec/core/accounting.mjs";
+import { writerKey, type Accounting } from "../pi-config/extensions/spec/core/accounting.mjs";
 import { lookupWriters, recordWriter } from "./spec-writer-provenance";
 
 const { beginCase, cm, workspace } = await import("./modes/tests/harness.fixture");
@@ -36,10 +36,12 @@ test("a real worker's edit and attested shell change survive cleanup, scoped to 
     assert.ok(event.kind === "change" && event.after);
     const record = { kind: "behavior", code: ["app.ts"] };
     const before = { text: event.before!, record };
+    const after = { text: event.after, record };
     const scope: Accounting = {
-      ids: [{ id, key: event.revision, changed: true, before, target: before, after: { text: event.after, record },
-        reasons: ["promise changed"], dependencies: [], files: ["app.ts"] }],
-      paths: [], blockers: [], drafts: [{ name: draft, pin: event.pin!, ids: [id], reason: "pending", selected: true }],
+      ids: [{ id, key: event.revision, comparisonKey: event.revision, changed: true, before, target: before, after,
+        reasons: ["promise changed"], files: ["app.ts"] }],
+      blockers: [], drafts: [{ name: draft, pin: event.pin!, ids: [id], reason: "pending", selected: true,
+        keys: { [id]: writerKey(id, after) }, blockers: {} }],
     };
     const history = await readBranch(r.path);
     recordWriter(w.cwd, "worker", history, "not a call");

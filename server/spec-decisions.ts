@@ -143,7 +143,7 @@ export async function specDecisions(work: SpecWork, epoch: string, add: Issue[] 
     const live = owner && row.owner === owner && view ? view : null;
     if (live && !row.link && !row.round && !row.asked && !row.answer) {
       row.link = activeLink(row, live.branch);
-      if (row.link) row.after = live.branch.at(-1)?.id;
+      if (row.link) row.after = live.branch.at(-1)?.id ?? undefined;
     }
     const valid = live && owner ? [...(exported?.get(row) ?? []), ...resolveSpecQuestion(row, owner, live.branch)] : [];
     const conflict = new Set(valid.map(m => m.statement)).size > 1;
@@ -161,7 +161,7 @@ export async function specDecisions(work: SpecWork, epoch: string, add: Issue[] 
       row.asked = false;
       delete row.answer;
       delete row.link;
-      row.after = live.branch.at(-1)?.id;
+      row.after = live.branch.at(-1)?.id ?? undefined;
     }
     const line = `Spec ${row.token} (${id}): ${topic}`;
     open.push(line);

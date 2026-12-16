@@ -204,7 +204,8 @@ test('delivery reconciles the selected set independently of a late observer, inc
   const model = reviewer();
   ready(await ensureSpec(work, model.run), []);
   for (const withoutSpecs of [true, false]) {
-    const approval = { by: 'land-button' as const, at: new Date().toISOString(), commit: head, withoutSpecs, withoutReview: true,
+    const approval = { by: 'land-button' as const, at: new Date().toISOString(), commit: head,
+      ...(withoutSpecs ? { withoutSpecs: true as const } : {}), withoutReview: true as const,
       drafts: { names: ['edit'], hash: 'fixture' } };
     const request = { branch: 'topic', session: work.sessionId, commit: head, worktree: root, approval };
     const gate = deliveryWork(root, 'main', request, base);

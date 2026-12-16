@@ -79,7 +79,7 @@ export const setParentChats = (fn: (chatId: string) => string | undefined): void
   parentChatOf = fn;
 };
 
-/** Who started the chat at the top of `chatId`'s worker chain, if recorded. */
+/** Who started the chat at the top of `chatId`'s worker chain, if recorded; throws as startedByOf does. */
 export function topStarterOf(chatId: string, parentOf: (id: string) => string | undefined = parentChatOf): StartedBy | null {
   let root = chatId;
   for (let i = 0; i < PARENT_HOPS_MAX; i++) {
@@ -128,7 +128,13 @@ export async function starterFor(c: Context, chatsKnown: () => Promise<boolean>)
     from = callerKeys.callerOf(key);
     if (!from.startsWith("chat:")) return { caller: null, must: true };
   }
-  const top = topStarterOf(from.slice("chat:".length));
+  let top: StartedBy | null;
+  try {
+    top = topStarterOf(from.slice("chat:".length));
+  } catch (err) {
+    console.warn(`[senders] a session was not made: ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  }
   return { caller: top && { by: top.by, ...(top.label ? { label: top.label } : {}) }, must: true };
 }
 
@@ -156,7 +162,8 @@ export function noteStartedBy(sessionId: string, { caller, must }: Starter): boo
  * this server or another on the same state root), so a lookup costs one stat however many chats were started before.
  * A file replaced (another inode) or cut shorter is read again from its start; a restart reads it once. A line not
  * yet ended by its newline waits for it; one cut short by a crash costs only itself. Entries are never pruned: an
- * archived chat can come back, and each entry is one short line.
+ * archived chat can come back, and each entry is one short line. No file: nobody recorded. One that can't be read now
+ * leaves the copy as it is, and the next lookup tries again.
  */
 interface StartedByIndex {
   file: string;
@@ -170,26 +177,23 @@ interface StartedByIndex {
 let index: StartedByIndex | null = null;
 let bytesRead = 0;
 
-function startedByIndex(): StartedByIndex | null {
+/** The index brought up to date, or why it couldn't be (`index` is then the copy from before, if any). */
+function refreshStartedBy(): unknown {
   const file = startedByFile();
-  let st: { ino: number; size: number };
+  if (index && index.file !== file) index = null;
+  let fd: number | undefined;
   try {
-    st = statSync(file);
-  } catch {
-    index = null;
-    return null;
-  }
-  if (!index || index.file !== file || index.ino !== st.ino || st.size < index.size) index = { file, ino: st.ino, size: 0, tail: "", byId: new Map() };
-  if (st.size > index.size) {
-    const buf = Buffer.alloc(st.size - index.size);
-    let fd: number | undefined;
-    try {
+    const st = statSync(file);
+    if (!st.isFile()) throw new Error("it isn't a file");
+    const at: StartedByIndex = !index || index.ino !== st.ino || st.size < index.size ? { file, ino: st.ino, size: 0, tail: "", byId: new Map() } : index;
+    if (st.size > at.size) {
+      const buf = Buffer.alloc(st.size - at.size);
       fd = openSync(file, "r");
-      const n = readSync(fd, buf, 0, buf.length, index.size);
+      const n = readSync(fd, buf, 0, buf.length, at.size);
       bytesRead += n;
-      const lines = (index.tail + buf.subarray(0, n).toString("utf8")).split("\n");
-      index.tail = lines.pop() ?? "";
-      index.size += n;
+      const lines = (at.tail + buf.subarray(0, n).toString("utf8")).split("\n");
+      at.tail = lines.pop() ?? "";
+      at.size += n;
       for (const line of lines) {
         let r: { id?: unknown; by?: unknown; label?: unknown; at?: unknown } | null;
         try {
@@ -198,20 +202,27 @@ function startedByIndex(): StartedByIndex | null {
           continue; // a line cut short by a crash costs only itself
         }
         if (!r || typeof r.id !== "string" || typeof r.by !== "string" || !r.by || typeof r.at !== "number") continue;
-        index.byId.set(r.id, { by: r.by, ...(typeof r.label === "string" && r.label ? { label: r.label } : {}), at: r.at });
+        at.byId.set(r.id, { by: r.by, ...(typeof r.label === "string" && r.label ? { label: r.label } : {}), at: r.at });
       }
-    } catch {
-      // unreadable now: what is indexed stands, and the next lookup tries the rest again
-    } finally {
-      if (fd !== undefined) closeSync(fd);
     }
+    index = at;
+    return at.size < st.size ? new Error("it was read only in part") : null;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") return err;
+    index = null;
+    return null;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
   }
-  return index;
 }
 
-/** Who started `sessionId`, if recorded: its newest good line. */
+/** Who started `sessionId`, if recorded: its newest good line. Throws when that can't be told: the record can't be read
+    now and the copy of it doesn't name this session. */
 export function startedByOf(sessionId: string): StartedBy | null {
-  return startedByIndex()?.byId.get(sessionId) ?? null;
+  const failed = refreshStartedBy();
+  const who = index?.byId.get(sessionId) ?? null;
+  if (!who && failed) throw new Error(`who started ${sessionId} can't be read: ${failed instanceof Error ? failed.message : String(failed)}`);
+  return who;
 }
 
 /** Tests: the bytes the index has read, and a restart (the index forgotten). */
@@ -226,5 +237,11 @@ export async function sessionSenders(path: string, sessionId: string): Promise<S
   const messages = stateView(branch)
     .list(MEMBER_SENT)
     .map((r) => ({ entryId: r.data.targetId, by: r.data.by, ...(r.data.label ? { label: r.data.label } : {}) }));
-  return { startedBy: startedByOf(sessionId), messages };
+  let startedBy: StartedBy | null = null;
+  try {
+    startedBy = startedByOf(sessionId);
+  } catch {
+    // can't be read now: not said
+  }
+  return { startedBy, messages };
 }

@@ -43,7 +43,7 @@ export const RESERVATIONS_ROUTE = "/api/login-reservations";
  * The reservations part of chat `chatId`'s login context (§app.claude-logins/reserved-chats), or undefined with no
  * record: the starter of the chat at the top of its worker chain (`parentOf`), and the server's last good record, which
  * the chat process uses while the file can't be read. Handed over while switched off too: the chat is then bound at its
- * next model call after the switch.
+ * next model call after the switch. Throws when who started it can't be read: never taken for nobody.
  */
 export function reservationContext(chatId: string, parentOf?: (id: string) => string | undefined, agentDir = agentRoot()): Pick<ClaudeLoginContext, "starter" | "reservations"> | undefined {
   const state = readReservations(agentDir);

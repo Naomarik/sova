@@ -234,6 +234,18 @@ test("login reservations on: a chat's launch, after a restart too, and its worke
     await t.router.workers.start({ key: "key:px", spec: spec as never, session: { new: { dir: join(agentDir, "sessions", "--px--") } }, task: null });
     const workerCtx = loginContextFromEnv(t.driver.started.at(-1)!.env);
     assert.deepEqual([workerCtx?.starter, workerCtx?.serverDir], ["peer:lan:pinx", undefined], "its worker follows it");
+    // Its project's login failing to resolve costs only that: who started it is handed over all the same.
+    const { loginContextForCwd } = await import("./projects/claude-login");
+    const { loginContextEnv } = await import("./claude-login-context");
+    const bad = 42 as never; // no folder: resolving it throws
+    assert.throws(() => loginContextForCwd(bad));
+    const warn = console.warn;
+    console.warn = () => {};
+    try {
+      assert.deepEqual(JSON.parse(loginContextEnv(bad, parent.id)[LOGIN_CONTEXT_ENV]!), { starter: "peer:lan:pinx", reservations: record });
+    } finally {
+      console.warn = warn;
+    }
     // The worker's process stopped and started again (a Move's park, then a reopen): its new launch still follows the chat.
     const workerId = t.driver.started.at(-1)!.env.SOVA_CHAT_ID!;
     const launches = () => t.driver.started.filter((x) => x.env.SOVA_CHAT_ID === workerId);

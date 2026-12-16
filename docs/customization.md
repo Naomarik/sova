@@ -940,7 +940,9 @@ reserved for this session are turned off here.". A write of `texts` replaces the
 
 **A record that can't be read** never turns reservations off. Every reader keeps the last good copy it
 read, and a chat process starts with the server's. With no good copy at all every chat's turn is refused
-("Login reservations on this Sova can't be read right now."), whoever started it, a `useWorktreeConfig` helper's too; the pool lends nothing and
+("Login reservations on this Sova can't be read right now."), whoever started it, a `useWorktreeConfig` helper's too. A chat
+whose own starter can't be read when it starts (Sova's who-started record is there and can't be opened) is refused the
+same way, until it starts again and it can. With no good copy of the reservations, the pool lends nothing and
 no login leaves this computer; no project or organization is given a login but `default`; background work
 runs only on `default`; writes answer 409; Settings → Accounts shows a warning.
 

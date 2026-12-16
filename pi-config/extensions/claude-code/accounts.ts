@@ -188,6 +188,8 @@ export interface ClaudeLoginContext {
 	 * (login-reservations.ts): the caller its group is found by, at every selection.
 	 */
 	starter?: string;
+	/** Who started it is recorded or not, but that can't be read: no Claude turn runs until a start that can read it. */
+	starterUnreadable?: true;
 	/** The server's last good reservations record when this process started: used while the file can't be read. */
 	reservations?: LoginReservations;
 	/**
@@ -212,7 +214,7 @@ export const onlyReservedText = (label: string): string => `This session runs on
 
 /**
  * The reservations as they apply to one selection: `off` (no record), `closed` (the record can't be read and no good
- * copy is known), or `on`: a record, with the chat's binding (login-reservations.ts bindingOf; none while switched off,
+ * copy is known, or who started the chat can't be), or `on`: a record, with the chat's binding (login-reservations.ts bindingOf; none while switched off,
  * when every reserved login is still left out). `worktree`: a bound helper on its worktree's own settings, which has no
  * login there.
  */
@@ -1101,8 +1103,9 @@ export function parseLoginContext(input: unknown): ClaudeLoginContext | undefine
 	if (typeof o.starter === "string" && /^(operator|peer:[^\s]{1,120}|ext:[A-Za-z0-9_.-]{1,64})$/.test(o.starter)) out.starter = o.starter;
 	const seed = o.reservations === undefined ? null : parseReservations(o.reservations);
 	if (seed) out.reservations = seed;
+	if (o.starterUnreadable === true) out.starterUnreadable = true;
 	if (typeof o.serverDir === "string" && path.isAbsolute(o.serverDir)) out.serverDir = o.serverDir;
-	return out.prefer || out.saved || out.starter || out.reservations || out.serverDir ? out : undefined;
+	return out.prefer || out.saved || out.starter || out.starterUnreadable || out.reservations || out.serverDir ? out : undefined;
 }
 
 /** The context this process was started with (LOGIN_CONTEXT_ENV), read per call; undefined outside a Sova chat. */
@@ -1150,7 +1153,7 @@ export interface ClaudeLoginsOptions {
  */
 /** Bound: the chat runs only on logins reserved for it, or on none. */
 function boundBy(rules: ReservationRules, ctx?: ClaudeLoginContext): boolean {
-	return rules.kind === "on" ? rules.binding !== undefined : rules.kind === "closed" && !!ctx?.starter;
+	return rules.kind === "on" ? rules.binding !== undefined : rules.kind === "closed" && !!(ctx?.starter || ctx?.starterUnreadable);
 }
 
 export class ClaudeLogins {
@@ -1263,17 +1266,17 @@ export class ClaudeLogins {
 	}
 	/** The reservations as they apply to a selection with `ctx`: the file's state, or the context's seed while it can't be read. */
 	rules(ctx?: ClaudeLoginContext): ReservationRules {
-		if (!ctx?.serverDir) return this.rulesOf(this.agentDir, ctx?.starter, ctx?.reservations);
-		const server = this.rulesOf(ctx.serverDir, ctx.starter, ctx.reservations);
+		if (!ctx?.serverDir) return this.rulesOf(this.agentDir, ctx);
+		const server = this.rulesOf(ctx.serverDir, ctx);
 		if (server.kind === "on" && server.binding) return { ...server, worktree: true };
 		if (server.kind === "closed") return server; // as every chat of that server's
-		return this.rulesOf(this.agentDir, ctx.starter);
+		return this.rulesOf(this.agentDir, { starter: ctx.starter });
 	}
-	private rulesOf(agentDir: string, starter?: string, seed?: LoginReservations): ReservationRules {
+	private rulesOf(agentDir: string, { starter, starterUnreadable, reservations: seed }: ClaudeLoginContext = {}): ReservationRules {
 		let state = readReservations(agentDir);
 		if (state.kind === "closed" && seed) state = { kind: "ok", record: seed, stale: true };
 		if (state.kind === "absent") return { kind: "off" };
-		if (state.kind === "closed") return { kind: "closed" };
+		if (state.kind === "closed" || starterUnreadable) return { kind: "closed" };
 		return { kind: "on", record: state.record, binding: state.record.on ? bindingOf(state.record, starter) : undefined };
 	}
 	/** Whether a chat with `ctx` runs only on logins reserved for it (or on none): it never borrows, never takes `default`. */
@@ -1287,7 +1290,7 @@ export class ClaudeLogins {
 	walk(accounts = this.accounts(), ctx?: ClaudeLoginContext, rules = this.rules(ctx)): string[] {
 		const order = orderWithContext(this.order(accounts), ctx);
 		if (rules.kind === "off") return order;
-		if (rules.kind === "closed") return ctx?.starter ? [] : order.filter((id) => id === DEFAULT_LOGIN_ID);
+		if (rules.kind === "closed") return boundBy(rules, ctx) ? [] : order.filter((id) => id === DEFAULT_LOGIN_ID);
 		const reserved = claudeReserved(rules.record);
 		const b = rules.binding;
 		if (!b) return order.filter((id) => !reserved[id]);

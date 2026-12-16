@@ -4,7 +4,7 @@
 // the record that can't be read (mid-run and cold start), and moving a login in. The provider's side (a child's
 // first login, failover, the turn's refusal) is in pi-config/extensions/claude-code/provider/login-failover.test.ts.
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -526,6 +526,48 @@ test("just after a restart, before the chats that ran on are found again: one's 
     callerKeys.setLiveness(() => false);
     setParentChats(() => undefined);
     installInProcessChats();
+  }
+});
+
+test("who started a chat can't be read: the copy in memory answers; with none, or for a chat it doesn't name, no Claude turn runs until a start that can read it; no file at all is nobody", async () => {
+  const [x, later] = [await start({ peer: "pinx" }), "0197a000-0000-7000-8000-0000000000cc"];
+  assert.equal(startedByOf(x)?.by, "peer:lan:pinx");
+  const kept = `${startedByFile()}.kept`;
+  const warn = console.warn;
+  console.warn = () => {};
+  const refused = async (id: string, parentOf?: (id: string) => string | undefined) => {
+    const ctx = handed(id, parentOf);
+    assert.equal(logins.reservationRefusal(ctx), UNREADABLE_TEXT);
+    assert.deepEqual(logins.walk(undefined, ctx), [], "not even this computer's own login");
+    await assert.rejects(logins.acquire(undefined, ctx), { message: UNREADABLE_TEXT });
+    return ctx;
+  };
+  renameSync(startedByFile(), kept);
+  try {
+    // Its stat fails (a link to itself), then its read (a folder in its place).
+    for (const broken of [() => symlinkSync(startedByFile(), startedByFile()), () => mkdirSync(startedByFile())]) {
+      broken();
+      assert.equal((await logins.acquire(undefined, handed(x))).id, A, "named by the copy");
+      await refused(later);
+      forgetStartedByIndexForTest(); // a restart
+      const started = await refused(x);
+      rmSync(startedByFile(), { recursive: true });
+      renameSync(kept, startedByFile());
+      assert.equal(logins.reservationRefusal(started), UNREADABLE_TEXT, "until it starts again");
+      assert.equal((await logins.acquire(undefined, handed(x))).id, A);
+      assert.equal(handed(later)?.starter, undefined, "readable, and it names nobody: not refused");
+      assert.equal(logins.reservationRefusal(handed(later)), undefined);
+      renameSync(startedByFile(), kept);
+    }
+    assert.equal(logins.reservationRefusal(handed(x)), undefined, "no file: nobody recorded");
+  } finally {
+    rmSync(startedByFile(), { recursive: true, force: true });
+    renameSync(kept, startedByFile());
+  }
+  try {
+    await refused(x, () => { throw new Error("its parents can't be read"); });
+  } finally {
+    console.warn = warn;
   }
 });
 

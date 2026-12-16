@@ -1159,11 +1159,17 @@ mount(() => (
 - `listTop.data()`, `listTop.choices()` (`{<control id>: <option id>}`, the options that count now in the controls that
   are drawn) and `listTop.theme()` are Solid signals: a new answer or choice redraws, with no reload. It is never told
   sessions, names, numbers, the search or the picked person.
-- It can do three things: `listTop.choose(control, option)`, `listTop.run(command)` and `listTop.open(route)`. Each
-  returns a promise that rejects with the reason.
-- **Each needs a real press in the drawing**, so a drawing can't change the list or start anything by itself.
-- **The first `run` asks the person**: "Let Build Runner run its own actions from its drawing?" The yes holds in that
-  browser, and your extension's page takes it back. If a button in the same answer runs the same command with a
+- It can do three things: `listTop.choose(control, option)` on a control that is drawn now, `listTop.run(command)` and
+  `listTop.open(route)`.
+- **One press buys one action.** Each of the three uses up a real press in the drawing, by mouse, touch or key, made after
+  the person's last press elsewhere in Sova. So a drawing can't change the list or start anything by itself. Act in the
+  `click` handler, not on `pointerdown`.
+- Each returns a promise. A refused one rejects with an `Error` whose `reason` is `press` (no press to use), `unknown` (no
+  such control, option, command or page, or not drawn now), `labels` (past the 16 labels), `busy` (a command is still
+  running), `declined` (the person said no), `failed` (your command didn't answer well), `malformed` or `too-many` (over 30
+  calls at once, then 10 a second).
+- **The first `run` asks the person**: "Let Build Runner run its own actions from its drawing?" The yes holds on that
+  Sova, and your extension's page takes it back. If a button in the same answer runs the same command with a
   `confirm`, that question comes every time. Choosing and opening ask nothing.
 - Keep nothing only in the drawing. Sova takes it away while the list is folded or the page is in the background, and
   starts it again after.
@@ -1294,5 +1300,7 @@ listen();
   started a chat** above). On the shared Sova, Kim is `peer:<node id of Kim's computer>`.
 - The list opens on Mine. `unlabelled: "here"` keeps in it what Kim started in a terminal, or before the extension was
   there. It is only right because `operator` is Kim: on a Sova whose page several people use, leave it out.
-- The person menu stands beside the tabs in Team only. In Mine it isn't drawn, so a person picked there hides nothing.
+- The person menu stands under the tabs, in Team only. In Mine it isn't drawn, so a person picked there hides nothing.
 - A helper's session follows its parent's owner, so it is never labelled.
+- Sova records who started a session only while the extension is on. On the shared Sova, older sessions have no owner and
+  show in Team only. Give them one by hand, with the `curl` line at the top of this section and this extension's key.

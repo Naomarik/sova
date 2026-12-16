@@ -268,7 +268,17 @@ question has a topic, the ask, optional context and options (a label and its
 `tradeoff`: one plain line on what happens if the user picks it), a recommendation (choice and why) and, once answered, a decision
 (a project-safe statement, never a quote). Its id, time, basis, ask, chosen option and target
 (the question's optional `spec` at the time) stay with the answer. `recordedBy` is the agent;
-`by` and `reason` are kept only when supplied. Reopening or dropping keeps the earlier decision
+`decide`, `accept` and `accept_all` take optional `by` (the person who chose), `reason` (the
+explicit why for the choice) and `reasonBy` (the source of that reason, only if known). Supply
+these only when true for every answer in that op. The decision keeps the original `recommendation`
+and its project-safe `rationale` even on an override. Neither supplies a reason for the choice.
+When known, `recommendedBy` is the model that wrote that recommendation (not the importer),
+`recordedByModel` the model that recorded the decision, and `decidedByModel` the model that
+chose when explicitly delegated. Only a `responseModel` on the reply making the call counts.
+Claude Code supplies one when the CLI names a model; other providers may report only a mismatch
+or nothing at all. The selected model is not a substitute. Never copy private details or quotes.
+If the tool omits unsafe details, it names the fields, not the values. Nothing is backfilled.
+Reopening or dropping keeps the earlier decision
 in `decisionHistory`. Its replacement names it in `supersedes` unless the earlier decision predates
 ids. Those old decisions keep `user` or `accepted-recommendation` as their basis marker.
 A question may also
@@ -314,12 +324,14 @@ from the call's arguments.
 Status is derived from the data: `aligning` while a question is open (or
 there are none yet), `confirmed` once every question is decided or dropped,
 and `implementing`, `done` or `dropped` when the agent moved it there. The
-agent answers nothing itself: the user answers in chat ("q2: yes", "your
+user answers in chat ("q2: yes", "your
 recs", or "3a": q3's option a, recorded as that option's label), and the
 agent records it with `decide` (`basis: "stated"` for the user's own answer;
-missing means `unknown`, `automatic` requires the `rule`) or `accept` / `accept_all`
+missing means `unknown`, `automatic` requires the `rule`, `delegated` only when the user explicitly
+left the choice to the agent, without `by`) or `accept` / `accept_all`
 (`accepted-recommendation`). It must reopen first to replace any answer. With spec on,
-the explicit go-ahead offers the decisions to the agent to record in a draft. Without a spec
+the explicit go-ahead offers the decisions to the agent to record in a draft. A call recording
+more answers while implementing offers only the new decisions, not a new go-ahead. Without a spec
 they stay in the session; align itself neither validates a promise nor writes to a spec. Options are lettered a, b, c… wherever
 they are listed, and a recommendation that names an option by its label reads
 "b — <label>".
@@ -722,7 +734,10 @@ independent of Delegate:
   byte-identical): spawn that one worker with `agent_spawn` on exactly that
   backend, model and effort to write draft claims and record evidence; give it
   the relevant spec passages quoted literally, the files the task changed and
-  the verification done; it writes only under `.sova/spec/drafts/`, never
+  the verification done. Pass new decisions from ordinary discussion, align or
+  delegation with their project-safe reasons and known sources. The writer
+  records the recommendation and its rationale separately from what was chosen
+  and why; it writes only under `.sova/spec/drafts/`, never
   `claims/` or `manifest.json`; the session checks its draft, runs the checks
   and the census, and records a note per promise; the landing makes it official. An
   unavailable model means one retry on the listed fallback, disclosed, else

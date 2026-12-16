@@ -1,10 +1,10 @@
 {
   "§app.subagents-pane/spec-tab": {
     "by": "the user (Land)",
-    "at": "2026-12-15T20:14:14.619Z",
-    "commit": "98a72c19ee4fefa3f81fe6b22ef6ef8e92dbb7db",
-    "recordSha": "35d00f1fed674a5ea2b1759da51150b6f4891e9496522467649381cf87a48f0f",
-    "wordsSha256": "4f2cf8a891ec422abcdf9c0477c4e7fb12eb01284d2bb07f91c55fd3e7cbeef2",
+    "at": "2026-12-16T08:34:39.495Z",
+    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
+    "recordSha": "cb738001e6d9692020c05fe4219059bdade07cf9978370b72d42e4dd5feed771",
+    "wordsSha256": "4fc24256f6ece2826a19c703318f610b2369e9d2895d8253fdc9598b39baf70b",
     "files": [
       {
         "path": "docs/commands.md",
@@ -49,12 +49,12 @@
       {
         "path": "server/projects/spec.ts",
         "state": "present",
-        "sha256": "14db8183c54dee5c73673fdfb8d7c9dcca3eae948b7145120a609202bc1a442d"
+        "sha256": "eb8a1f19ca16055b90afe49748dc6598c2ad34d9341d42bfa391524977b34c12"
       },
       {
         "path": "server/session-spec-reads.ts",
         "state": "present",
-        "sha256": "8b90e8e3dd50fd1cd511dcbec3351abff98365e25f0f9529147ba88bf403cc61"
+        "sha256": "62a293fe1838617a68acca868fb4c407251feb53f9de379e02d01fa50667e4dd"
       },
       {
         "path": "server/session-spec-routes.ts",
@@ -64,7 +64,7 @@
       {
         "path": "server/session-spec-tab-browser.integration.test.ts",
         "state": "present",
-        "sha256": "a1d08e0890a28fbb493297ec5984099102faddd19c69cdf863a2e2e589fca990"
+        "sha256": "b07a4c261fbc2c3938bbe8a6cb0730e0e75194bd6f66a1477ab59ff17c0f48d1"
       },
       {
         "path": "server/session-spec-tab-browser.test.helper.ts",
@@ -74,17 +74,17 @@
       {
         "path": "server/session-spec.test.ts",
         "state": "present",
-        "sha256": "66e1e3c6a386b915d610176d59d969f292aa0b4b4474abd13efb104a39064a8e"
+        "sha256": "5e214d6c35165c564cfc6b1b297830b04a4d3f07f1a5a3297e64465b526ca591"
       },
       {
         "path": "server/session-spec.ts",
         "state": "present",
-        "sha256": "241666ea14bc5e9dbf66dd115398d591f3e51b5aae08c5cacaf45a97c5b4d193"
+        "sha256": "fef928e95fa0386420371e37ed6209d7b27e3a4cd6f9074d5599e2d9a15bb5c4"
       },
       {
         "path": "server/spec-activity.ts",
         "state": "present",
-        "sha256": "3c1611a9a86dc5cfd0687109428faaecf13d3458f62dbab46071929a9643601f"
+        "sha256": "00415d9cf7f9a7ce21ed559d2e8f95ec241b0d505fa70d9fabfbbb86d5e60b1c"
       },
       {
         "path": "server/spec-comparison.test.ts",
@@ -139,7 +139,7 @@
       {
         "path": "shared/session-spec.ts",
         "state": "present",
-        "sha256": "9b6de98ea493aa794c5cf41e7352bd20c3d5db628d613c082ff2d1811711a9fd"
+        "sha256": "715a9a488c11f098d996c6531ddeabc734a6c74312d67ca06764e68f9c3a899a"
       },
       {
         "path": "src/components/SessionPane.tsx",
@@ -149,7 +149,7 @@
       {
         "path": "src/components/SessionSpec.tsx",
         "state": "present",
-        "sha256": "938d083575686a7f7b058c90d4e6f2509033b417118b89d7613d02985db8ab28"
+        "sha256": "ca54fb7e46581d58b96be6063f991ab49e0a0c2dae824448368d3b4b9436a554"
       },
       {
         "path": "src/lib/api.ts",
@@ -177,7 +177,7 @@
         "sha256": "4c641d1ef9a3b5d438627d945bad380643c5a7a58bae1e6f902eb470030d0c89"
       }
     ],
-    "note": "Desktop and phone browser tests, grouping in registered preview with three worktrees, worker history and missing baseline regression checks passed"
+    "note": "Compared session result pairing and actor summaries with session and browser coverage. Zero matches and no-spec are valid; damaged pages and missing results remain gaps despite later success. Unverified commands and failed attempts stay separate even without rows. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
   },
   "§app.subagents-pane/tabs": {
     "by": "the user (Land)",

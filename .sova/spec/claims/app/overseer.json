@@ -440,7 +440,7 @@
   "§app.overseer/entry-button": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/components/Sidebar.tsx",
       "src/App.tsx",
@@ -451,7 +451,8 @@
       "src/lib/overseer.test.ts",
       "src/lib/overseer-menu.ts",
       "src/lib/overseer-menu.test.ts",
-      "src/components/ActionMenu.tsx"
+      "src/components/ActionMenu.tsx",
+      "src/commands/keys.ts"
     ],
     "requires": [
       "§app.session-list/search",

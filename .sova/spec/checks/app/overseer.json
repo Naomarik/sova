@@ -1,4 +1,69 @@
 {
+  "§app.overseer/entry-button": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "6796ba078620be0dadb292fed4c98ece1d957e2752ae5274e566c3a299554600",
+    "wordsSha256": "86335360aa915abe97805b859d10e240969e261fab0da4017c722a91edb8d05a",
+    "files": [
+      {
+        "path": "public/icons/eye.svg",
+        "state": "present",
+        "sha256": "84f246a791929e2aa68e62b8d18ed2eae865ac2cd2353868909650e0418a9b4e"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/components/ActionMenu.tsx",
+        "state": "present",
+        "sha256": "e6502fd7af1fa7265a181cf07af537455a3f4b258cb3be07632779c2ccd11bb0"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "ba2c263afdb269c9862da52ab3fd696ff61b334a610233a4c706d0a0c3fb6fd2"
+      },
+      {
+        "path": "src/components/ui.tsx",
+        "state": "present",
+        "sha256": "d4cd52f204b051bf5aa6ea268990323c3817777a8f880d35fa4c1c916df6e669"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+      },
+      {
+        "path": "src/lib/overseer-menu.test.ts",
+        "state": "present",
+        "sha256": "4cbd548dfc851ee0a380d080c5d7916935640c33c79c19f361bc2f0e63f4e065"
+      },
+      {
+        "path": "src/lib/overseer-menu.ts",
+        "state": "present",
+        "sha256": "355b5138b7ae65c095bc410ce48638016f46e33c3bce3d05e744a885270dcb15"
+      },
+      {
+        "path": "src/lib/overseer.test.ts",
+        "state": "present",
+        "sha256": "cc741f46bc9a09671851067cec262a3ae3ebe9d29358441a950ce554c0687fb3"
+      },
+      {
+        "path": "src/lib/overseer.ts",
+        "state": "present",
+        "sha256": "30567283e59048b34e1a98d2ce2cb192e0237091e8f423b332c31505be511017"
+      }
+    ],
+    "note": "Read at 240ca4a52: the title comes from withKey(text, id) in src/commands/keys.ts, which appends ' (key)' from the set in force, or nothing for an unbound row; Sidebar.tsx:1996/2020 use it for overseer.open (Alt+O by default)."
+  },
   "§app.overseer/session-search": {
     "by": "the user (Land)",
     "at": "2026-12-14T23:53:28.206Z",

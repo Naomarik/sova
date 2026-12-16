@@ -1,0 +1,367 @@
+{
+  "§chat.composer/anatomy": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "51678d6cbbebcab715d546a66a765bbb154b21002c0e0d956bd6a0b04c5fa250",
+    "wordsSha256": "a361d7d43cb7dc2df7c7658eaaefb919482720dadeb97bcd340169b62edbeecb",
+    "files": [
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+      },
+      {
+        "path": "src/components/ComposerMenu.tsx",
+        "state": "present",
+        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+      },
+      {
+        "path": "src/components/EffortRing.tsx",
+        "state": "present",
+        "sha256": "5666f05953f6e47617d95423ecfbb66b4ec08da091a530895b6231cd7c38cfa6"
+      },
+      {
+        "path": "src/components/VoiceInput.tsx",
+        "state": "present",
+        "sha256": "cadee2a79370eb703101b90c90495ae67e7d873992e11c3dc5e09fcd2223d9ac"
+      },
+      {
+        "path": "src/components/WaitingBadge.tsx",
+        "state": "present",
+        "sha256": "434f9a32eba4a9ec7cf404b5bead4c109d4401c56986adca28de26f6b08b1b74"
+      },
+      {
+        "path": "src/components/WorktreesControl.tsx",
+        "state": "present",
+        "sha256": "de8697468d5576a3e3bce78c8f642cc896c678117e0cd2c7845683a8c3952e63"
+      },
+      {
+        "path": "src/design/align-viewer.css",
+        "state": "present",
+        "sha256": "7fbbd326d067d70da457f02bedc4e258429490bfaa1c77f58de656bb27139d54"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+      },
+      {
+        "path": "src/design/voice.css",
+        "state": "present",
+        "sha256": "81deb83a5005f35a5f322f4c904b78b89c73f2b71b57eaf3ad0ad4a9447df2ee"
+      },
+      {
+        "path": "src/lib/run-status.ts",
+        "state": "present",
+        "sha256": "163a20524b4fd4dde032350cc247aaeb93fc9cde80b687638c5caef47de1efb1"
+      },
+      {
+        "path": "src/shell-mode.css",
+        "state": "present",
+        "sha256": "44ff7c90f9ad692ac95a7f9c525e61d2890f09c7459027d6a2ec1170890fdc9f"
+      }
+    ],
+    "note": "Read at 240ca4a52: the title comes from withKey(text, id) in src/commands/keys.ts, which appends ' (key)' from the set in force, or nothing for an unbound row; ComposerMenu.tsx:398 titles the plus 'More Actions' + palette.open's key; Composer.tsx:1555 adds the model key to the indicator's title."
+  },
+  "§chat.composer/composer-flyout": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "9828d0ff313d4d7275572d3afb4f9350eaf504c6764c646a57a21764f3e39d31",
+    "wordsSha256": "3022e49c28492e30b311fb3b03868a6c8b2830a2f41e5f6a45e810911568fb3c",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "f9ecb28d638c771b0724b6c8e61674eeef74a32b3eb8853159f170bb5f294e04"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "dbff92b19d54b44fdeeeec246e0492364164538d127af7d3a483411bff6b26dd"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "server/sandbox-state.ts",
+        "state": "present",
+        "sha256": "5ba7ec9f074eda5f4ed5d2fba46c29dc29f893238e0fc8dc119c9c93d9692906"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "58f30114285fd4e34f1c3cd31841205bb6916294f8cb4e8cf422348bb2a93bd1"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/commands/palette-open.ts",
+        "state": "present",
+        "sha256": "156def2f2183d4e0e5dad426610aa62b857dc0d537bfddefa09d9d1293ca5179"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+      },
+      {
+        "path": "src/components/ComposerMenu.tsx",
+        "state": "present",
+        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+      },
+      {
+        "path": "src/components/EffortRing.tsx",
+        "state": "present",
+        "sha256": "5666f05953f6e47617d95423ecfbb66b4ec08da091a530895b6231cd7c38cfa6"
+      },
+      {
+        "path": "src/components/ModelPickButton.tsx",
+        "state": "present",
+        "sha256": "2c8392d57281f6022ddada89124f2a05e7d3b43caf3adf09a5c9fcabffc1049b"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "2e625fd87c11e33ab5fdf0de3b22c4f381f106f54673e6755b43613a3e9cf568"
+      },
+      {
+        "path": "src/lib/effort.test.ts",
+        "state": "present",
+        "sha256": "4cbf3cc5bb88fc195aacc850c3c0007a0ea7dbb8352119ec3e11f63ec0c3ffce"
+      },
+      {
+        "path": "src/lib/effort.ts",
+        "state": "present",
+        "sha256": "c83939b5f55d3024e819f9a9e05a20ced1a3876e2f0fbcbda8187a72eb806547"
+      },
+      {
+        "path": "src/lib/model-panel.test.ts",
+        "state": "present",
+        "sha256": "57087784e5a63c90567d47d51c974c6c8d76602fa80bc4259bfc3e1dcfda29bb"
+      },
+      {
+        "path": "src/lib/model-panel.ts",
+        "state": "present",
+        "sha256": "d21f071a1576bfaab3a41d2404a4f1c497ca5f551a19c6bb4fb7654292ddb1d3"
+      },
+      {
+        "path": "src/lib/sandbox.test.ts",
+        "state": "present",
+        "sha256": "bb6deda8877a341693a09f10d86f22a024985e2967e87f62847de93a2b07e875"
+      },
+      {
+        "path": "src/lib/sandbox.ts",
+        "state": "present",
+        "sha256": "b923755066df9b46901510d21da220f3125663d83bac60e1bc6ee79b8c919ec5"
+      }
+    ],
+    "note": "Read at 240ca4a52: the title comes from withKey(text, id) in src/commands/keys.ts, which appends ' (key)' from the set in force, or nothing for an unbound row; ComposerMenu.tsx:398 'More Actions (Ctrl+K)', aria-label stays 'More Actions'; src/commands/palette-open.ts opens the palette on the Actions tab for that chat."
+  },
+  "§chat.composer/sandbox-shield": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "3140e7e8b0d7776162501a777698a394c9b2b7f41add298cee01c7a8720bf70b",
+    "wordsSha256": "8b085d747ccee2286d6cd55ae458b668901ed5ce9dff02a9486470196e48a0dc",
+    "files": [
+      {
+        "path": "public/icons/shield-off.svg",
+        "state": "present",
+        "sha256": "2975944ee7189a18c7100b6dbea91b526b603386940a9f8482aea871effbd6b3"
+      },
+      {
+        "path": "public/icons/shield-on.svg",
+        "state": "present",
+        "sha256": "1282d65795bf50f918546637920f611b7387edd35de9409d8bbe9c6c44a9ea2a"
+      },
+      {
+        "path": "public/icons/shield-partial.svg",
+        "state": "present",
+        "sha256": "1ded0939d23b67b3f087d27040f35e30dcdd616133d9fc9b4fc485d024a6f030"
+      },
+      {
+        "path": "public/icons/shield.svg",
+        "state": "present",
+        "sha256": "187d1b76eff9f4b4e82dc8fceeefbb876425abf30033891b11825ee91396ad6e"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "dbff92b19d54b44fdeeeec246e0492364164538d127af7d3a483411bff6b26dd"
+      },
+      {
+        "path": "server/sandbox-state.ts",
+        "state": "present",
+        "sha256": "5ba7ec9f074eda5f4ed5d2fba46c29dc29f893238e0fc8dc119c9c93d9692906"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "58f30114285fd4e34f1c3cd31841205bb6916294f8cb4e8cf422348bb2a93bd1"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+      },
+      {
+        "path": "src/components/ComposerMenu.tsx",
+        "state": "present",
+        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+      },
+      {
+        "path": "src/components/ui.tsx",
+        "state": "present",
+        "sha256": "d4cd52f204b051bf5aa6ea268990323c3817777a8f880d35fa4c1c916df6e669"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+      },
+      {
+        "path": "src/lib/sandbox.test.ts",
+        "state": "present",
+        "sha256": "bb6deda8877a341693a09f10d86f22a024985e2967e87f62847de93a2b07e875"
+      },
+      {
+        "path": "src/lib/sandbox.ts",
+        "state": "present",
+        "sha256": "b923755066df9b46901510d21da220f3125663d83bac60e1bc6ee79b8c919ec5"
+      }
+    ],
+    "note": "Read at e4780a75c: the palette (src/lib/palette.ts) has no Sandbox rows; wording change from 'Commands palette' to 'command palette'."
+  },
+  "§chat.composer/type-anywhere": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "8dad7335b8d940284c21fce13bd6565fcc055eed3ef9c9a0b9fd909528c0c9a2",
+    "wordsSha256": "eb4c19c8fd23de10162c36d55e632788ceb3ab3c9eef0ebccd57abc19066cbd1",
+    "files": [
+      {
+        "path": "package.json",
+        "state": "present",
+        "sha256": "222039b28391c7a01ac72bfbfc08335c9f9597abeccde0d1261aa26993337f0c"
+      },
+      {
+        "path": "scripts/e2e/type-anywhere.mjs",
+        "state": "present",
+        "sha256": "8617541ef4c2b4e43887d73b02cb663298146d3491dbd8438c4d7aeac367a032"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/commands/composers.ts",
+        "state": "present",
+        "sha256": "aa399bb9a19400daadfc5f0400f253848198fe116c93824cb320669ec827c629"
+      },
+      {
+        "path": "src/commands/keys.test.ts",
+        "state": "present",
+        "sha256": "2e653b4ffafbcec0a65e9fe7927faa831ff2cb45c38f833af286e884b98f7d1f"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+      },
+      {
+        "path": "src/lib/key-bindings.ts",
+        "state": "present",
+        "sha256": "42f0e0f9e9a822cea725b96c16d05569bfebe81a6d4d47fdf1a64cedd35ff38c"
+      },
+      {
+        "path": "src/lib/shell-box.browser.test.ts",
+        "state": "present",
+        "sha256": "d9cf5f69aeeebbc28a5f2bb9830e2aa2377339106ac0819ccbd6046e8bdc3c61"
+      },
+      {
+        "path": "src/lib/shell-box.ts",
+        "state": "present",
+        "sha256": "5a22b491d1545eb84432498015dd9b22440572340df7051dee5b55e1926eae88"
+      },
+      {
+        "path": "src/lib/shell-mode.ts",
+        "state": "present",
+        "sha256": "1668b21147897e71846e6a701ae9548cb4d5b7e3045b055809a359e9c2cc8df2"
+      },
+      {
+        "path": "src/lib/type-anywhere.test.ts",
+        "state": "present",
+        "sha256": "7c876e1d1ba8f8e844b5243713c4c524bce491c0c38b8e6e9c8902ca20139367"
+      },
+      {
+        "path": "src/lib/type-anywhere.ts",
+        "state": "present",
+        "sha256": "95ef60eb39971decf9dab6d36b233821ad38021b03523975ceab79e941ac3777"
+      }
+    ],
+    "note": "Read at e4780a75c: compose.type is the one row that can't be changed (keys.ts:250); plain keys bound by the person fire outside text fields and never type; j, k and g are unbound by default (session.next-quick etc. unbound); Option characters outside a field run their Alt chord (optionTypes in src/lib/key-bindings.ts)."
+  },
+  "§chat/composer": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "bb0e09310e8185234bf2e0d64e9e922cfe27c4438c4fcff29205e68668f9d672",
+    "wordsSha256": "8a9dcdce595591b610d02eb34a7603e122fc295d38023a8069fd05b7f4221c03",
+    "files": [
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+      },
+      {
+        "path": "src/components/ComposerMenu.tsx",
+        "state": "present",
+        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+      }
+    ],
+    "note": "Read at e4780a75c: the plus opens the command palette (palette-open.ts); wording change only."
+  }
+}

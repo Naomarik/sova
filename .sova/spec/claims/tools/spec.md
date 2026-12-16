@@ -224,7 +224,11 @@ machine inspection, not as a reading step. Every command either part spells is o
 parse, with the flags it pairs with it. The short part says in one sentence that a `spec` tool, if
 offered (§app.spec-lookup/spec-tool), runs these same reads without a shell, and keeps its one shell
 line, which the write tools still need; a code-writing worker's spec brief says the same after its
-trusted-tools line.
+trusted-tools line. Before changing a rule the agent checks its current choices; `read` with
+`--history` shows replacements. The writing procedure and the handoff to a spec writer cover new
+tradeoffs from discussion, Align and explicit delegation (§tools.spec/decision-entries). Pass the
+project-safe facts once: the choice and its reason apart from the recommendation and its rationale,
+each with its known source. No extra question, approval or search through old chats.
 
 That shell line sets `$core` to
 `$SOVA_SPEC_CORE` when it is set and not empty, else to the agent dir's
@@ -271,7 +275,7 @@ to commit only when its brief says to, and then only on its brief's branch, neve
 default branch. A worker's spec brief lists `where`, `map`, `toc`,
 `read` and `impact --near` among its read-only commands. The short part rides every turn, so a test
 caps its word count a few words above its length (320), and growing it is a deliberate change; the
-writing procedure has a cap of its own (1188).
+writing procedure has a cap of its own (1290).
 
 ## §tools.spec/no-turn-end-check — A turn ends when the model stops
 
@@ -513,17 +517,25 @@ result text (never its `details`) ends with a paragraph telling the agent that t
 Agree step: before building, it writes each decided question that changes behavior as a promise in a
 spec draft — a new claim, or the claim the question's `spec` names — records the decision on that
 promise's record in the draft's `decisions` list (§tools.spec/decision-entries), with the ask,
-chosen option, basis, who decided and who recorded it, when, any supplied reason and what it
-supersedes, and runs `agree` with `--by` the person who gave the go-ahead and the alignment's id in
-`--verification`, which stamps who decided before any code exists; the records become official when
-the branch lands (§tools.spec/land). A changed claim that already maps code keeps its new `agreed`
+chosen option, basis, who decided and who recorded it, when, the recommendation and its reasoning
+apart from the reason for the choice, their respective sources when known and what it supersedes.
+For a decision the user made, it runs `agree` with `--by` the person who gave the go-ahead and the
+alignment's id in `--verification`, which stamps who decided before any code exists. Delegating a
+choice to the model is not agreement to its answer. The records become official when the branch
+lands (§tools.spec/land). A changed claim that already maps code keeps its new `agreed`
 and decisions in the draft and lands with the build, and the build updates those same records. A
 question that names no promise, or a target that is absent or ambiguous in the proposed spec — a
 new claim the same draft adds included — leaves its decision unlinked and reported, never attached
 by guess.
 
+A new or replacement answer recorded while the alignment is already implementing gets the same
+export instructions on that call for the same draft, with only the new answers, oldest first,
+including one replaced in the same batch. It needs no extra question, confirmation or repeat of
+the status change. This is not a new go-ahead and does not repeat the Agree step. Export takes the original facts from Align once, not another account
+reconstructed by the writer.
+
 With spec off, or align off, nothing is added, and neither mode's prompt block carries this step:
-it rides only that one result. With align off, spec alone records a decision directly in its draft,
+it rides the relevant tool result. With align off, spec alone records a decision directly in its draft,
 with the question's ask and chosen option when it has them; it creates no alignment and no card.
 With spec off, align records its decisions in the session as it always has and needs no spec. With
 both on, the alignment's answer and its basis are used once: the draft takes the decision from the
@@ -537,20 +549,43 @@ A behavior or surface record may carry `decisions`, a list of the product decisi
 beside `agreed`; a record without it reads exactly as before, and the field is absent until a
 decision is recorded. Each entry has a durable id, unique in the spec and never reused; the
 decision's project-safe **statement**; the **ask** and **chosen option** when it answered a
-question; its **basis** — `stated`, `accepted-recommendation`, `automatic` (with the rule that made
-it) or `unknown`; **who decided** (`by`, only when recorded) apart from **who recorded it**
-(`recordedBy`); its `at`; the **reason** only when one was supplied; and the id of the entry it
-replaces in `supersedes`, if any. The replaced entry stays in the list, so the replacement history
-reads in order. A decision's facts are fixed under its id: adding or changing a reason, statement,
-ask, choice, basis, person or time is a new entry that names the old one in `supersedes`, never an
-amendment in place. No entry carries a quote, a transcript, a session or entry id, a local identifier,
+question; its **basis** — `stated`, `accepted-recommendation`, `delegated`, `automatic` (with the
+rule that made it) or `unknown`; who recorded it (`recordedBy`); its `at`; and the id of the earlier
+unreplaced entry on this same promise it replaces in `supersedes`, if any.
+
+- **Who chose**: `by` only for a person explicitly recorded. With `delegated` the user explicitly
+  left the choice to the agent; there is no `by` and delegation does not stamp `agreed`. The model
+  that chose (`decidedByModel`, only for a delegated or automatic decision without `by`) and the
+  model that wrote it down (`recordedByModel`) are optional, each kept when reliably known.
+- **Why that choice**: `reason` only when supplied, including for a delegated choice. Optional
+  `reasonBy` requires `reason` and names its source; it is never inferred from `by` or the recorder.
+- **What was suggested**: an optional `recommendation`, with `recommendedBy` when known and
+  `rationale` only for why it was recommended. Both require `recommendation`. Neither acceptance
+  nor rejection transfers the rationale to `reason` or credits it to the chooser.
+
+The replaced entry stays in order. A decision's facts are fixed under its id: adding or changing
+a reason, statement, ask, choice, recommendation, attribution, basis, person or time is a new entry
+that names the old one in `supersedes`, never an amendment in place. No entry carries a quote, a transcript, a session or entry id, a local identifier,
 or a rationale, approval, identity or basis nobody recorded; a missing basis reads `unknown`.
+
+The writing procedure has the agent capture new tradeoffs as it records decisions from ordinary
+discussion, alignment answers or choices delegated to it, without another question, form or approval.
+Model attribution comes only from reliable runtime information for the action, never from routing
+preferences. A writer records its own role, not itself as the author of advice passed to it. No
+missing role or reason is filled in from settings, a commit, a private reference, matching words
+or silence. A local home path in a new decision is private even inside quotes, markup or a label;
+a project-relative path or a web address containing similar words is not a home path. Older
+entries stay as recorded, with no backfill.
 
 The reading tools project the list as structured data, never parsed out of prose; a draft author
 writes it, and promotion, evidence and the round trip preserve it. An alignment decision enters a
 draft only for the exact § its question names: the proposed spec, including a new claim the same
 draft adds, must hold that record, and a missing, wrong or ambiguous target refuses the export and
-leaves the decision unlinked rather than guessing. A decision a spec writer records with align off
+leaves the decision unlinked rather than guessing. The import folds wrapped answers to one line.
+When importing an otherwise safe answer from Align, the writer gets a warning naming any unsafe
+optional recommendation, rationale, attribution or model field left out, not the private value.
+A rationale and recommendation source cannot travel without the recommendation. Missing fields
+are never reconstructed. A decision a spec writer records with align off
 uses the same field, with the ask and chosen option when it has them; with both modes on the
 alignment's answer and basis are used once, so no question and no decision is recorded twice. The
 list is history, not verification: recording, replacing or re-reasoning a decision neither verifies
@@ -1197,9 +1232,25 @@ way: lower case, a path-shaped name kept whole, other words split at hyphens (`r
 and `only`), short words and common English words dropped, and a plain suffix stripped from the
 rest, so `trees` finds `tree`. Each claim and area is scored by field-weighted BM25 over its
 heading, its first sentence, its backticked names, its prose and, for a claim inside an area, that
-area's heading: a query word counts more the fewer passages use
-it, more the more often a field holds it (with diminishing returns), more in a short field than a
-long one, and most in the heading. A split topic (§tools.spec/split-topics) is one passage under
+area's heading. A query word counts more the fewer passages use it, more the more often a field
+holds it (with diminishing returns), more in a short field than a long one, and most in the heading.
+
+It also scores the words of a promise's decisions (§tools.spec/decision-entries) and named tests
+(§tools.spec/named-tests), including its parts'. Names from the record and check data count once
+each, even when a name appears only in the check data. A statement, ask, chosen option, rule, reason,
+recommendation or rationale can find the promise even when absent from its prose. These matches
+count more in current choices than in test names and least in replaced choices, without a penalty
+for field length. The search does not use attribution as a topic, run tests or treat a hit as a name
+or code mapping. When a record supplies a matched word missing from the text, a short explanation
+(JSON `because`) identifies a matching choice or test. A decision match gives its basis and who
+chose when known. The text says when a choice reason wasn't recorded, never substituting the
+recommendation's rationale. A replaced choice is marked as replaced, never passed off as today's
+rule. When a current choice or test matches but only an earlier choice accounts for other matched
+terms, the explanation also names a replaced choice with those terms (`because.replaced`). If only
+an obsolete choice matched, its replacement chain's standing choice comes first, with the old match
+identified separately. The current choice is not credited with words only the old one contained.
+
+A split topic (§tools.spec/split-topics) is one passage under
 the topic's §, scored on one text rebuilt as the claim read before the cut: the topic's own text without its summary
 lines (and without the blank lines that leaves at its end), then each part's text without its heading
 line, in the summary's order; a part that opens with a table's header row and rule line drops those
@@ -1210,7 +1261,7 @@ no word and no name. A part is never a passage of its own: how many passages use
 average lengths, are counted over topics, so cutting a claim into parts adds no passage to those
 counts, and a spec with nothing split ranks exactly as it would without split topics. A row scoring below a fixed fraction of the best one is dropped,
 unless its heading holds every query word; equal scores go by id. The ranking is computed from the
-claim files on each call, in the core alone: no index is stored, nothing is fetched or run, and the
+claim files and their records on each call, in the core alone: no index is stored, nothing is fetched or run, and the
 same spec and query give the same rows.
 
 Topic matches are rows of their own kind, `topic`, under their own heading, which calls them ranked
@@ -1326,7 +1377,10 @@ failing that, exactly "not mentioned in this claim's text". The JSON says which 
 carries `agreed` shows who made the decision and when, never that they read its current words, and
 whether it is built (it maps `code` and its
 `evidence` is `reviewed` or `verified`), as "agreed (decision) <at> by <by>, not built" or ", built", the wording `map` uses, so an
-agreed promise not yet built never reads like a built one.
+agreed promise not yet built never reads like a built one. The decision references in JSON, here
+and in `where`, identify current choices only, newest first, by id, basis and time. They count
+replaced entries separately from current entries left out for space; the references carry no
+answer or identity (§tools.spec/single-read).
 
 Mentions are found in prose only: text inside fenced code, HTML comments and double-backtick spans
 is masked; single backticks are not, and `§a.b` reads as `§a/b`. A claim never counts as mentioning
@@ -1366,6 +1420,19 @@ first fragment, a "doesn't own" line: each owner's heading title and § id, in r
 (§tools.spec/split-topics) also names its parts (`parts`: each one's `id`, heading `title` and, when it
 has any, `labels`, in its summary's order); the text form is unchanged. A passage larger than the budget arrives as exact UTF-8 fragments,
 as packet prose does, whose concatenation recovers it.
+
+With the rule, `read` gives current decisions by default, newest first: those no later entry on the
+same promise supersedes. Each choice's reason and source stay separate from the recommendation
+and its rationale (§tools.spec/decision-entries), even on acceptance. The default counts replaced
+entries separately (`decisionsReplaced`) and points to `read '§id' --history` for the chain. That
+read derives `replacedBy` from `supersedes`, never writing it back. History is distinct from
+`--whole`: it applies only to the requested promise, not its children or embedded promises.
+
+A short history comes with the passage in record order. A long one follows the passages, newest
+pages first, entries on each page in record order. The cursor continues to earlier pages. A single
+decision too large for a page is identified with its size in bytes (`tooLong`) and the read goes
+on. Both views disclose omissions (`decisionsOmitted`); neither silently clips an entry or makes
+a passage that would otherwise fit break into fragments just to carry more decisions.
 
 After the passage, a footer names the § it declares through `requires` and the § its prose names
 (masked as in the contents view) that this read does not deliver on any of its pages, so a link

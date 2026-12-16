@@ -68,6 +68,7 @@ describe("transcript: an align tool result is its own row", () => {
       [{ ...original, basis: undefined }, "unknown"],
       [{ ...original, by: "user", basis: undefined }, "unknown"],
       [{ ...original, basis: "automatic", rule: "Keep the format" }, "automatic"],
+      [{ ...original, basis: "delegated", by: undefined }, "delegated to the agent"],
     ] as const) {
       const doc = structuredClone(answered.doc!);
       const details = { ...answered, doc: { ...doc, questions: [{ ...doc.questions[0], decision }] } };

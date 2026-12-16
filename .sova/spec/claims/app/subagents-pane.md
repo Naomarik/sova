@@ -296,9 +296,21 @@ needs checking. A later read never hides a change.
 - **Reads.** The coding spec tool's saved answers distinguish an explicitly requested passage from
   one supplied in the frame. A title alone is a match, never a read. A clipped passage stays
   **Partial** unless that actor received the contiguous continuation of that version in that root
-  and draft. Distinguish failed calls, missing or unreadable results and plain no-spec answers
-  (§app.organizations/project-spec-activity). A lookup reference or shell command alone proves
+  and draft. Valid empty answers, including a completed `where` with zero matches and exit 1, and
+  plain no-spec answers are not missing history, failures or proof of a read. A damaged page or
+  malformed match is unreadable, not an empty answer (§app.organizations/project-spec-activity).
+  A reference or command alone proves
   neither success nor delivery.
+- **Missing activity** warns of missing or unreadable evidence, including a lookup without a
+  matching saved result, even in a batch. A later success never erases a real gap.
+- **Unverified lookups** with a saved result that cannot establish delivery, including commands
+  sharing a result, are not missing and do not count as reads. One expandable line counts distinct
+  workers, distinguishing the chat. Open it for the actors and why the lookups don't count.
+- **Failed attempts** stay visible separately in short notes by actor and kind, including failed
+  lookups and draft edits. Count attempts, not distinct messages. Later success neither hides a
+  failure nor proves it was a retry. Show the notes even without a confirmed promise. Reopening
+  applies the same distinctions to saved evidence without rewriting it, exposing raw commands,
+  paths or results, or changing Project Spec counts.
 - **What changed.** Compare each promise with its own draft baseline. Show the old and proposed
   wording together with deletions and additions marked in **Changes**, or either alone in **Before**
   and **After**. Distinguish a new promise, a rewrite, a removal, a revert and a change to details

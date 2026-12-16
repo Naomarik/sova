@@ -51,6 +51,8 @@ function summary(o: {
   cwd: string;
   projectId?: string;
   kind?: "coding" | "folder";
+  org?: SessionSummary["org"];
+  baton?: SessionSummary["baton"];
   workerSession?: true;
   workerOf?: { id: string; path: string; name?: string };
   lastActiveAt?: string;
@@ -68,6 +70,8 @@ function summary(o: {
     archived: false,
     busy: false,
     ...(o.projectId ? { project: { projectId: o.projectId, projectName: "P", kind: o.kind ?? "coding" } } : {}),
+    ...(o.org ? { org: o.org } : {}),
+    ...(o.baton ? { baton: o.baton } : {}),
     ...(o.workerSession ? { workerSession: true as const } : {}),
     ...(o.workerOf ? { workerOf: o.workerOf } : {}),
   } as SessionSummary;
@@ -531,6 +535,13 @@ function alignDetails(decision: {
   recordedBy?: string;
   at: string;
   reason?: string;
+  reasonBy?: string;
+  recommendation?: string;
+  rationale?: string;
+  recommendedBy?: string;
+  decidedByModel?: string;
+  recordedByModel?: string;
+  basis?: string;
   target?: string;
   chosenOption?: string;
 }): Record<string, unknown> {
@@ -538,11 +549,17 @@ function alignDetails(decision: {
     ...(decision.id ? { id: decision.id } : {}),
     text: decision.text ?? "Use A.",
     ask: "Which way?",
-    basis: "stated",
+    basis: decision.basis ?? "stated",
     ...(decision.by ? { by: decision.by } : {}),
+    ...(decision.reason ? { reason: decision.reason } : {}),
+    ...(decision.reasonBy ? { reasonBy: decision.reasonBy } : {}),
+    ...(decision.recommendation ? { recommendation: decision.recommendation } : {}),
+    ...(decision.rationale ? { rationale: decision.rationale } : {}),
+    ...(decision.recommendedBy ? { recommendedBy: decision.recommendedBy } : {}),
+    ...(decision.decidedByModel ? { decidedByModel: decision.decidedByModel } : {}),
+    ...(decision.recordedByModel ? { recordedByModel: decision.recordedByModel } : {}),
     recordedBy: decision.recordedBy ?? "agent",
     at: decision.at,
-    ...(decision.reason ? { reason: decision.reason } : {}),
     ...(decision.target ? { target: decision.target } : {}),
     ...(decision.chosenOption ? { chosenOption: decision.chosenOption } : {}),
   };
@@ -637,6 +654,100 @@ test("an unsafe stored decision value is withheld, never copied to the page", as
   assert.equal(d.recordedBy, undefined);
   assert.equal(d.reason, undefined);
   assert.equal(d.promise, null);
+});
+
+test("the new tradeoff fields pass the decision boundary with their own attribution, never inferred from the session", async () => {
+  const { root, dir } = workdir();
+  const id = "parent-21";
+  const details = alignDetails({
+    id: "dec_00000000-0000-4000-8000-000000000003",
+    text: "Use B.",
+    basis: "delegated",
+    at: "2026-12-03T09:00:00.000Z",
+    reason: "B fits the budget",
+    reasonBy: "zai/glm-5.3",
+    recommendation: "A",
+    rationale: "A is cheaper",
+    recommendedBy: "zai/glm-5.3",
+    decidedByModel: "zai/glm-5.3",
+    recordedByModel: "openai/gpt-5.2",
+  });
+  const path = writeSession(dir, id, root, [alignEntry("2026-12-03T09:00:01.000Z", details)]);
+  const out = await run([summary({ id, path, cwd: root, projectId: "p1" })], { root });
+  if (out.decisions.read !== "ok") return assert.fail("the decision part should be readable");
+  const d = out.decisions.decisions[0]!;
+  assert.deepEqual(
+    [d.statement, d.basis, d.by, d.reason, d.reasonBy, d.recommendation, d.rationale, d.recommendedBy, d.decidedByModel, d.recordedByModel],
+    ["Use B.", "delegated", undefined, "B fits the budget", "zai/glm-5.3", "A", "A is cheaper", "zai/glm-5.3", "zai/glm-5.3", "openai/gpt-5.2"],
+  );
+  // No attribution is invented from the session or the chat's model.
+  assert.equal(d.recordedBy, "agent");
+});
+
+test("unsafe recommendation, rationale and reason values are withheld at the boundary; safe companions stay", async () => {
+  const { root, dir } = workdir();
+  const first = "parent-22", second = "parent-23";
+  const unsafe = alignDetails({
+    id: "dec_00000000-0000-4000-8000-000000000004",
+    text: "Use B.",
+    basis: "delegated",
+    at: "2026-12-04T09:00:00.000Z",
+    reason: "see /home/u/notes",
+    reasonBy: "ag_42",
+    recommendation: "Use ag_1",
+    rationale: "Because /home/u/notes",
+    recommendedBy: "zai/glm-5.3",
+    decidedByModel: "zai/glm-5.3",
+    recordedByModel: "zai/glm-5.3",
+  });
+  const partial = alignDetails({
+    id: "dec_00000000-0000-4000-8000-000000000005",
+    text: "Use C.",
+    basis: "delegated",
+    at: "2026-12-04T09:05:00.000Z",
+    recommendation: "A",
+    rationale: "see /home/u/notes",
+    recommendedBy: "zai/glm-5.3",
+  });
+  const one = writeSession(dir, first, root, [alignEntry("2026-12-04T09:00:01.000Z", unsafe)]);
+  const two = writeSession(dir, second, root, [alignEntry("2026-12-04T09:05:01.000Z", partial)]);
+  const out = await run([summary({ id: first, path: one, cwd: root, projectId: "p1" }), summary({ id: second, path: two, cwd: root, projectId: "p1" })], { root });
+  const text = JSON.stringify(out);
+  for (const secret of ["/home/", "ag_1", "ag_42"]) assert.ok(!text.includes(secret), `the answer must not carry ${secret}`);
+  if (out.decisions.read !== "ok") return assert.fail("the decision part should be readable");
+  const b = out.decisions.decisions.find((d) => d.statement === "Use B.")!;
+  assert.deepEqual([b.reason, b.reasonBy, b.recommendation, b.rationale, b.recommendedBy], [undefined, undefined, undefined, undefined, undefined]);
+  assert.deepEqual([b.basis, b.decidedByModel, b.recordedByModel], ["delegated", "zai/glm-5.3", "zai/glm-5.3"]);
+  const c = out.decisions.decisions.find((d) => d.statement === "Use C.")!;
+  assert.deepEqual([c.recommendation, c.recommendedBy, c.rationale], ["A", "zai/glm-5.3", undefined]);
+});
+
+test("decisions from baton sessions, including feature request chats, never reach the project read", async () => {
+  const { root, dir } = workdir();
+  const plain = "parent-24", baton = "parent-25", offer = "parent-26";
+  const plan = (id: string, at: string, recommendation = "PRIVATE RECO beta") => alignDetails({
+    id,
+    text: "OWNER PRIVATE PHRASE alpha",
+    basis: "delegated",
+    at,
+    reason: "PRIVATE REASON delta",
+    recommendation,
+    rationale: "PRIVATE WHY gamma",
+    recommendedBy: "zai/glm-5.3",
+  });
+  const own = writeSession(dir, plain, root, [alignEntry("2026-12-05T09:00:01.000Z", alignDetails({ id: "dec_00000000-0000-4000-8000-000000000010", text: "Public decision", at: "2026-12-05T09:00:00.000Z", recommendation: "Public reco" }))]);
+  const chat = writeSession(dir, baton, root, [alignEntry("2026-12-05T09:01:01.000Z", plan("dec_00000000-0000-4000-8000-000000000011", "2026-12-05T09:01:00.000Z"))]);
+  const gather = writeSession(dir, offer, root, [alignEntry("2026-12-05T09:02:01.000Z", plan("dec_00000000-0000-4000-8000-000000000012", "2026-12-05T09:02:00.000Z", "OFFER PRIVATE epsilon"))]);
+  const org = { orgId: "o1", orgName: "Org", projectId: "p1", projectName: "P" };
+  const out = await run([
+    summary({ id: plain, path: own, cwd: root, projectId: "p1" }),
+    summary({ id: baton, path: chat, cwd: root, projectId: "p1", org: { ...org, kind: "gathering" }, baton: { holder: "Owner", state: "open" } }),
+    summary({ id: offer, path: gather, cwd: root, projectId: "p1", org: { ...org, kind: "offer" } }),
+  ], { root });
+  if (out.decisions.read !== "ok") return assert.fail("the decision part should be readable");
+  assert.deepEqual(out.decisions.decisions.map((d) => d.statement), ["Public decision"]);
+  const json = JSON.stringify(out);
+  for (const secret of ["OWNER PRIVATE PHRASE", "PRIVATE RECO", "PRIVATE WHY", "PRIVATE REASON", "OFFER PRIVATE"]) assert.ok(!json.includes(secret), secret);
 });
 
 test("no session branch outlives the callback: the peak outstanding is the read limit, never all sessions", async () => {
@@ -1484,4 +1595,51 @@ test("Spec use: a spec read followed by an unrelated failing shell command is un
   assert.equal(row.zeroCalls, false);
   assert.equal(row.lookedFirst, "unknown");
   assert.equal(row.lookedFirstWhy, "command-unconfirmed");
+});
+
+test("wrapped home paths are withheld from every decision field while relative project paths stay", async () => {
+  const { root, dir } = workdir();
+  const hidden = "parent-28", kept = "parent-29";
+  const unsafe = alignDetails({
+    id: "dec_00000000-0000-4000-8000-000000000020",
+    text: "See `file:///home/u/secret`",
+    basis: "delegated",
+    at: "2026-12-06T09:00:00.000Z",
+    chosenOption: "see /private/u/x",
+    reason: "needed for [~/notes]",
+    reasonBy: "(/tmp/u/me)",
+    recommendation: "(C:\\Users\\u\\reco)",
+    rationale: 'see "/Users/u/why"',
+    recommendedBy: "zai/glm-5.3",
+    decidedByModel: "zai/glm-5.3",
+    recordedByModel: "zai/glm-5.3",
+    recordedBy: "(/home/u/me)",
+    target: "(/home/u/target)",
+  });
+  const safe = alignDetails({
+    id: "dec_00000000-0000-4000-8000-000000000021",
+    text: "See docs/Users/guide, [slug]/home/page.tsx, `/var/log`, `/tmp/build` and the /users/{id} route",
+    basis: "delegated",
+    at: "2026-12-06T09:05:00.000Z",
+    reason: "Checked ./Users/guide and src/home/x",
+    recommendation: "Keep docs/Users/guide",
+    rationale: "docs/Users/guide is documented; see the /users/{id} route",
+  });
+  const one = writeSession(dir, hidden, root, [alignEntry("2026-12-06T09:00:01.000Z", unsafe)]);
+  const two = writeSession(dir, kept, root, [alignEntry("2026-12-06T09:05:01.000Z", safe)]);
+  const out = await run([summary({ id: hidden, path: one, cwd: root, projectId: "p1" }), summary({ id: kept, path: two, cwd: root, projectId: "p1" })], { root });
+  if (out.decisions.read !== "ok") return assert.fail("the decision part should be readable");
+  const [first, second] = out.decisions.decisions;
+  assert.ok(first && second);
+  assert.deepEqual([first.statement, first.ask, first.chosenOption, first.reason, first.reasonBy, first.recommendation, first.rationale, first.recommendedBy, first.recordedBy, first.promise],
+    [undefined, "Which way?", undefined, undefined, undefined, undefined, undefined, undefined, undefined, null]);
+  assert.deepEqual([first.basis, first.decidedByModel, first.recordedByModel], ["delegated", "zai/glm-5.3", "zai/glm-5.3"]);
+  assert.deepEqual([second.statement, second.reason, second.recommendation, second.rationale], [
+    "See docs/Users/guide, [slug]/home/page.tsx, `/var/log`, `/tmp/build` and the /users/{id} route",
+    "Checked ./Users/guide and src/home/x",
+    "Keep docs/Users/guide",
+    "docs/Users/guide is documented; see the /users/{id} route",
+  ]);
+  const json = JSON.stringify(out);
+  for (const secret of ["u/secret", "u/x", "u/notes", "u/me", "u/reco", "u/why", "u/target"]) assert.ok(!json.includes(secret), secret);
 });

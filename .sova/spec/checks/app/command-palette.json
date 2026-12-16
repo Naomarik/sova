@@ -1,0 +1,387 @@
+{
+  "§app.command-palette/disabled": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "21d1d3d9c93ecdb2dfb5297010b4a73f021f5e80bb278e04fd6352266d40a796",
+    "wordsSha256": "add1ce98a8cdca80c93ac86ce72f62781da2ac690a8f9d5f62ab821d4cb679bb",
+    "files": [
+      {
+        "path": "src/commands/app-keys.test.ts",
+        "state": "present",
+        "sha256": "74a8452d229aefe1ee761a3566c7563a8d8806094ee59439049a7e6e7a6aacc4"
+      },
+      {
+        "path": "src/commands/app-keys.ts",
+        "state": "present",
+        "sha256": "121a607027a331876468f2f159e997299f43de1b0c731f96335ba4fc31784c04"
+      },
+      {
+        "path": "src/commands/chat-acts.ts",
+        "state": "present",
+        "sha256": "5f33183e52d02f4419e52317805c24cd0153c4f74f0e70ecd881923167836301"
+      },
+      {
+        "path": "src/commands/composers.ts",
+        "state": "present",
+        "sha256": "aa399bb9a19400daadfc5f0400f253848198fe116c93824cb320669ec827c629"
+      },
+      {
+        "path": "src/components/CommandPalette.tsx",
+        "state": "present",
+        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+      },
+      {
+        "path": "src/lib/palette.test.ts",
+        "state": "present",
+        "sha256": "ea35fb52007a7119b1aeea76baed6e10e688c0cc80a5f6dc2ee2f88007d1f048"
+      },
+      {
+        "path": "src/lib/palette.ts",
+        "state": "present",
+        "sha256": "2bbb7470a6116b4aa5ab67db6d4b204d5f5c4151a97ec53bd753761c4ac5e90e"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: palette.ts actionBlocked, CommandPalette.tsx, chat-acts.ts and app-keys.ts archiveReasonOf with its tests; the new row is the scratch session's Archive reason. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: a scratch session's archive key, palette action and row menu say why, and the session is still there. The other rows' reasons rest on reading and unit tests."
+  },
+  "§app.command-palette/opening": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "215b029a2ac741384e1f1d116d709a2da18a284ffe21b37f7ce736a68df99290",
+    "wordsSha256": "1badd18e42943e6e914dd0d8ecfea5150d72564a1bb5b6e98fda9f48b42a516e",
+    "files": [
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/command-palette.css",
+        "state": "present",
+        "sha256": "2343ef952437596bc2fd546cb89a6c53fd23f42cf126d69e743c0b7dd686747e"
+      },
+      {
+        "path": "src/commands/app-keys.ts",
+        "state": "present",
+        "sha256": "121a607027a331876468f2f159e997299f43de1b0c731f96335ba4fc31784c04"
+      },
+      {
+        "path": "src/commands/keys.test.ts",
+        "state": "present",
+        "sha256": "2e653b4ffafbcec0a65e9fe7927faa831ff2cb45c38f833af286e884b98f7d1f"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/commands/palette-lazy.test.ts",
+        "state": "present",
+        "sha256": "d04cad191715bbb6415469f88e30a354484a603fc74e39cc6aeda9933e2e3454"
+      },
+      {
+        "path": "src/commands/palette-open.test.ts",
+        "state": "present",
+        "sha256": "fb0dba207d043d6b51a6bb8984eab1a030c9926e5368a929fa238839a82507a5"
+      },
+      {
+        "path": "src/commands/palette-open.ts",
+        "state": "present",
+        "sha256": "156def2f2183d4e0e5dad426610aa62b857dc0d537bfddefa09d9d1293ca5179"
+      },
+      {
+        "path": "src/components/CommandPalette.tsx",
+        "state": "present",
+        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+      },
+      {
+        "path": "src/components/ComposerMenu.tsx",
+        "state": "present",
+        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+      },
+      {
+        "path": "src/lib/palette.test.ts",
+        "state": "present",
+        "sha256": "ea35fb52007a7119b1aeea76baed6e10e688c0cc80a5f6dc2ee2f88007d1f048"
+      },
+      {
+        "path": "src/lib/palette.ts",
+        "state": "present",
+        "sha256": "2bbb7470a6116b4aa5ab67db6d4b204d5f5c4151a97ec53bd753761c4ac5e90e"
+      }
+    ],
+    "note": "checker drove a hermetic copy at e4780a75c (Linux, emulated Mac and Windows), team_02/checker/report.md: Ctrl/⌘+K closing returns focus as Esc does; footer 'New session with this text Ctrl+Enter' (⌘Enter on the Mac); palette-lazy.test covers the new lazy files."
+  },
+  "§app.command-palette/picking": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "fde434564fabe414c1c0e1c3834cfc6ff83250f1226c5e5023a6537a361eb628",
+    "wordsSha256": "dc2b7efc98e35cb18022f71e14dce8f644ae9716d7deac81d270411253a964de",
+    "files": [
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/commands/app-keys.ts",
+        "state": "present",
+        "sha256": "121a607027a331876468f2f159e997299f43de1b0c731f96335ba4fc31784c04"
+      },
+      {
+        "path": "src/commands/chat-acts.test.ts",
+        "state": "present",
+        "sha256": "d4129183272c7a98f2dbd66d375d4ef9395480c64de523d70a44031d34222e6c"
+      },
+      {
+        "path": "src/commands/chat-acts.ts",
+        "state": "present",
+        "sha256": "5f33183e52d02f4419e52317805c24cd0153c4f74f0e70ecd881923167836301"
+      },
+      {
+        "path": "src/commands/composers.ts",
+        "state": "present",
+        "sha256": "aa399bb9a19400daadfc5f0400f253848198fe116c93824cb320669ec827c629"
+      },
+      {
+        "path": "src/components/CommandPalette.tsx",
+        "state": "present",
+        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+      },
+      {
+        "path": "src/components/NewSessionDialog.tsx",
+        "state": "present",
+        "sha256": "d4a78b75431c34a43e58033f30fc83f58c64f281a4d7f385800c6e6fee54fb07"
+      },
+      {
+        "path": "src/lib/keyboard-sets.ts",
+        "state": "present",
+        "sha256": "68c23464cd3cb18c220f98f630356159b3ad2c4d4ab09d89e448669f063be575"
+      },
+      {
+        "path": "src/lib/palette-active.browser.test.ts",
+        "state": "present",
+        "sha256": "af96f93cd6261a8c975792cc42e6fbe56b6fb91cc0691df599f718bfaf48abd6"
+      },
+      {
+        "path": "src/lib/palette-active.ts",
+        "state": "present",
+        "sha256": "32455453e85f2eaf29ccb786d7123537b059d34a9b03fde1c76edbfdbf79baa0"
+      },
+      {
+        "path": "src/lib/palette.test.ts",
+        "state": "present",
+        "sha256": "ea35fb52007a7119b1aeea76baed6e10e688c0cc80a5f6dc2ee2f88007d1f048"
+      },
+      {
+        "path": "src/lib/palette.ts",
+        "state": "present",
+        "sha256": "2bbb7470a6116b4aa5ab67db6d4b204d5f5c4151a97ec53bd753761c4ac5e90e"
+      },
+      {
+        "path": "src/lib/session-actions.ts",
+        "state": "present",
+        "sha256": "fcb6a2b30df197e242eef038679817a905e5a7f5d64d7db84da17a43eeacbd8f"
+      }
+    ],
+    "note": "checker drove a hermetic copy at e4780a75c (Linux, emulated Mac and Windows), team_02/checker/report.md: Ctrl/⌘+Enter with and without typed text closes the palette and opens New Session, no POST; Tab starts nothing; Switch keyboard set… sends no PUT and changes only this browser."
+  },
+  "§app.command-palette/row-menu": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "d645a10179f37519af8d715bbb4a5db75172603aef62653e3953a7e206389493",
+    "wordsSha256": "0fda34ced26b8abb1b3895378e7c7e441d817a07fde823d43092f152a850cea9",
+    "files": [
+      {
+        "path": "src/command-palette.css",
+        "state": "present",
+        "sha256": "2343ef952437596bc2fd546cb89a6c53fd23f42cf126d69e743c0b7dd686747e"
+      },
+      {
+        "path": "src/components/CommandPalette.tsx",
+        "state": "present",
+        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e"
+      },
+      {
+        "path": "src/lib/keyboard-sets.ts",
+        "state": "present",
+        "sha256": "68c23464cd3cb18c220f98f630356159b3ad2c4d4ab09d89e448669f063be575"
+      },
+      {
+        "path": "src/lib/palette.test.ts",
+        "state": "present",
+        "sha256": "ea35fb52007a7119b1aeea76baed6e10e688c0cc80a5f6dc2ee2f88007d1f048"
+      },
+      {
+        "path": "src/lib/palette.ts",
+        "state": "present",
+        "sha256": "2bbb7470a6116b4aa5ab67db6d4b204d5f5c4151a97ec53bd753761c4ac5e90e"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: palette.ts sessionActs, projectActs, commandActs and besideOf with its tests, and CommandPalette.tsx runAct. New: the reason a scratch session can't open beside a chat in a group. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: a scratch session's row menu says why. The other items rest on reading and unit tests."
+  },
+  "§app.command-palette/rows": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "f406efefb3942aaa819b592d7b199f514d3fbcafb0c7468471e347cf92ed83b9",
+    "wordsSha256": "6742beb55ebeab9fba971c8897b819731453f96ee261c39788ad6058cdd58c70",
+    "files": [
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/command-palette.css",
+        "state": "present",
+        "sha256": "2343ef952437596bc2fd546cb89a6c53fd23f42cf126d69e743c0b7dd686747e"
+      },
+      {
+        "path": "src/commands/composers.ts",
+        "state": "present",
+        "sha256": "aa399bb9a19400daadfc5f0400f253848198fe116c93824cb320669ec827c629"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/components/CommandPalette.tsx",
+        "state": "present",
+        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+      },
+      {
+        "path": "src/lib/key-bindings.ts",
+        "state": "present",
+        "sha256": "42f0e0f9e9a822cea725b96c16d05569bfebe81a6d4d47fdf1a64cedd35ff38c"
+      },
+      {
+        "path": "src/lib/palette.test.ts",
+        "state": "present",
+        "sha256": "ea35fb52007a7119b1aeea76baed6e10e688c0cc80a5f6dc2ee2f88007d1f048"
+      },
+      {
+        "path": "src/lib/palette.ts",
+        "state": "present",
+        "sha256": "2bbb7470a6116b4aa5ab67db6d4b204d5f5c4151a97ec53bd753761c4ac5e90e"
+      }
+    ],
+    "note": "checker drove a hermetic copy at e4780a75c (Linux, emulated Mac and Windows), team_02/checker/report.md: rows' aria-keyshortcuts Alt+N, Alt+Shift+D (Alt+D on Mac), Control+P / Meta+P; 'Nothing matches “…”. Ctrl+Enter starts a new session with it.' seen; the sessions-empty line read in code (same submitKey); sequences get none (keys.test)."
+  },
+  "§app.command-palette/shortcut-sheet": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "a85dc110fd8774f0c5587cae496773852d03729f2e89bb9f34bc8be674b2417d",
+    "wordsSha256": "779dc0d396eccc02f359eb3d69cf5b8397d8574d9dfecc72c7d8eb4fc3351752",
+    "files": [
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/command-palette.css",
+        "state": "present",
+        "sha256": "2343ef952437596bc2fd546cb89a6c53fd23f42cf126d69e743c0b7dd686747e"
+      },
+      {
+        "path": "src/commands/keys.test.ts",
+        "state": "present",
+        "sha256": "2e653b4ffafbcec0a65e9fe7927faa831ff2cb45c38f833af286e884b98f7d1f"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/components/ShortcutSheet.tsx",
+        "state": "present",
+        "sha256": "91991e5bc9053f01ec0dd45ad8f45e34ae958ee9bb563e0ade6771d3ae18fa31"
+      },
+      {
+        "path": "src/lib/keyboard-sets.ts",
+        "state": "present",
+        "sha256": "68c23464cd3cb18c220f98f630356159b3ad2c4d4ab09d89e448669f063be575"
+      },
+      {
+        "path": "src/lib/shell-mode.test.ts",
+        "state": "present",
+        "sha256": "8f76167d56d1a8081290dcc06962fb24afa991c017987f917527b7407e19f1fe"
+      },
+      {
+        "path": "src/lib/shell-mode.ts",
+        "state": "present",
+        "sha256": "1668b21147897e71846e6a701ae9548cb4d5b7e3045b055809a359e9c2cc8df2"
+      }
+    ],
+    "note": "Read at c887c4c5c: ShortcutSheet.tsx lists rows with a key in the set in force (keys.ts), Edit Keys opens Settings → Keyboard; the palette's own keys, now Ctrl/⌘+Enter, aren't listed."
+  },
+  "§app/command-palette": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "10145cb2d030ecf9d7d7fd5652de193cdd5b869f759fd55ea5be4580826973d3",
+    "wordsSha256": "4a89fb1da883b71d0edeed90a78abfaaf5479a08edcbc181453f8a788d42c1fc",
+    "files": [
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/command-palette.css",
+        "state": "present",
+        "sha256": "2343ef952437596bc2fd546cb89a6c53fd23f42cf126d69e743c0b7dd686747e"
+      },
+      {
+        "path": "src/commands/palette-open.ts",
+        "state": "present",
+        "sha256": "156def2f2183d4e0e5dad426610aa62b857dc0d537bfddefa09d9d1293ca5179"
+      },
+      {
+        "path": "src/components/CommandPalette.tsx",
+        "state": "present",
+        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e"
+      },
+      {
+        "path": "src/components/ShortcutSheet.tsx",
+        "state": "present",
+        "sha256": "91991e5bc9053f01ec0dd45ad8f45e34ae958ee9bb563e0ade6771d3ae18fa31"
+      },
+      {
+        "path": "src/lib/palette.ts",
+        "state": "present",
+        "sha256": "2bbb7470a6116b4aa5ab67db6d4b204d5f5c4151a97ec53bd753761c4ac5e90e"
+      }
+    ],
+    "note": "checker drove a hermetic copy at e4780a75c (Linux, emulated Mac and Windows), team_02/checker/report.md: Ctrl/⌘+K opens it everywhere, a text field included (q1 kept); the takeover table holds; Tab is no longer the palette's (q2)."
+  }
+}

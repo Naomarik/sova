@@ -540,9 +540,9 @@
   },
   "§app.organizations/project-spec": {
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-15T09:58Z",
-      "source": "pi-session:f42583a2-d08a-429c-899d-45e4172d0af4#388fb2af"
+      "by": "user",
+      "at": "2026-12-15T23:18Z",
+      "source": "pi-session:a671efad-31b6-4494-9098-d941d9cfdbdc#5af6bf06"
     },
     "authority": "accepted",
     "code": [
@@ -560,6 +560,7 @@
       "server/projects/spec.test.ts",
       "server/projects/spec.ts",
       "server/spec-activity.ts",
+      "server/spec-activity.test.ts",
       "shared/spec-activity.ts",
       "shared/spec-view.ts",
       "shared/wire-areas.json",

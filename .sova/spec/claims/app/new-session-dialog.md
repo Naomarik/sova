@@ -148,6 +148,14 @@ sidebar or by the Overseer (§workspace.groups/making-a-comparison).
   hidden while the picker is open, since Recent is there.
 - **Submitting.** Create Session posts `{cwd}`. While pending, the button shows "Creating…" and
   is `aria-disabled`. Enter inside the picker never submits.
+- **Ctrl+Enter (⌘Enter on a Mac) presses the main button from anywhere in the dialog**: a field, a
+  list row, the open folder picker (on a row, the row's own pick runs first), on every tab, an
+  extension's included (§app.new-session-dialog/extension-tab), though not while focus is inside that
+  tab's own page. It does exactly what the main button does, and nothing while that is
+  `aria-disabled`; the form never submits a second time for it. The button's hover text names it,
+  "Create Session (Ctrl+Enter)" ("(⌘Enter)" on a Mac; an extension's own words in their place), with
+  `aria-keyshortcuts`. It is the dialog's own key: not in the app's key table and not rebindable
+  (§app.keyboard/table).
 - **Create Scratch Session.** A second, neutral (never primary) button beside Create Session
   starts a scratch session (§app.session-list/scratch): `POST /api/sessions` with `{scratch:
   true}`. It ignores the Folder field and the project hint: the session runs in a fresh, empty
@@ -175,7 +183,9 @@ sidebar or by the Overseer (§workspace.groups/making-a-comparison).
   and a failed read starts plain sessions.
 - **On success.** Close the dialog, navigate to the new session, and focus the composer, except
   on a touch-only device (`(hover: none) and (pointer: coarse)`), where that would raise the
-  keyboard over the empty session. There the user taps the composer.
+  keyboard over the empty session. There the user taps the composer. When the command palette's
+  `Ctrl/⌘+Enter` opened the dialog (§app.command-palette/picking), the new chat's message box starts with the
+  text typed there, unsent; cancelling the dialog drops it.
 - **On a server 4xx.** Show `.field-error` with the server's message, or "That folder doesn't
   exist. Pick one that does." Set `aria-invalid="true"` on the field, close the picker, and move
   focus to the field. The dialog stays open with the choice intact.

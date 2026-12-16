@@ -74,8 +74,14 @@ in the draft. If the target is missing or ambiguous, it reports the decision as 
 With align off, the agent can record a decision directly in a draft without making a card.
 
 A promise's **decisions** keep the answer, its basis, who recorded it, when, and any recorded
-decider and reason. Replacing an answer keeps the earlier one. The reading tool shows the history;
-`where` and `toc` list only each decision's id, basis and date in JSON. Promoting a change to that
+decider and reason. What was recommended, why and by which model is kept beside it, even when you
+chose something else. Accepting a recommendation never makes its reasoning yours, and a choice you
+left to the agent is recorded as the agent's. Anything nobody recorded stays unknown.
+
+Replacing an answer keeps the earlier one. `read` shows the choices that stand now, and
+`read --history` adds the ones they replaced. `where` finds a promise by the words of its decisions and
+named tests too, and says which one matched. Only new decisions carry these details: older ones stay
+as they were recorded. Promoting a change to that
 history or its test names alone leaves the existing check and test results in place. New checks
 cover the behavior and words, not those lists. An older check of the whole record reads `unchecked`
 if the lists it covered change.

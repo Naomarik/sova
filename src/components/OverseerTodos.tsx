@@ -130,7 +130,7 @@ export function OverseerTodos(props: {
           </h2>
           <p class="todos-meta">{todosMeta(poll.data())}</p>
         </div>
-        <button type="button" class="button button-icon button-ghost" aria-label="Close Todos" onClick={() => props.onClose()}>
+        <button type="button" class="button button-icon button-ghost" title="Close Todos" aria-label="Close Todos" onClick={() => props.onClose()}>
           <Icon name="close" />
         </button>
       </header>

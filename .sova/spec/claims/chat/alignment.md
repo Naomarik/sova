@@ -36,8 +36,9 @@ options (each a label and its trade-off: one plain line saying what happens if t
 what they will see, what it costs and what it buys; the tool's field asks the agent for exactly that),
 a **recommendation** (the choice and why), and, once
 answered, a **decision** (§chat.alignment/decision): its text and, recorded with it, the question's
-ask and chosen option, its basis, who decided and who recorded it, when, any reason supplied and
-what it supersedes. A question can also be dropped, with why, and reopened.
+ask and chosen option, its basis, who decided and who recorded it (including the model when known),
+when, the recommendation and its author and rationale apart from any reason for the choice and its
+source, and what it supersedes. A question can also be dropped, with why, and reopened.
 
 An alignment can also hold **technical notes** (`tN`, never reused like the other ids): the files,
 code and technical detail a plan written for a reader who doesn't read code leaves out of its other
@@ -70,24 +71,39 @@ A decided question carries a **decision** with an id of its own, durable across 
 exports and never shared with another decision of the project or its spec. Alongside its text the
 decision keeps the question's **ask** and the **chosen option** when it answered one, so a later
 reader sees what was decided and what it answered. Its **basis** is `stated` (the user said it),
-`accepted-recommendation` (the user took the question's recommendation), `automatic` (a recorded
-rule made it, and the rule's text is kept with it), or `unknown`. The basis is recorded by the
+`accepted-recommendation` (the user took the question's recommendation), `delegated` (the user
+explicitly left the choice to the agent), `automatic` (a recorded rule made it, and the rule's text
+is kept with it), or `unknown`. The basis is recorded by the
 call, never inferred from the words, from silence or from a missing field, and a decision whose
 basis was not recorded reads `unknown`. **Who decided** (`by`) and **who recorded it**
 (`recordedBy`) are kept apart: `recordedBy` is the tool's caller, and `by` is kept only when the
 call gives the person, never guessed from the session, the git author or the chat's user. The
-decision keeps its `at` time, a **reason** only when someone supplied one, and, when it replaces an
-earlier decision, that decision's id in `supersedes`. Its `target` is the § its question names
+decision keeps its `at` time and, when it replaces an earlier decision, that decision's id in
+`supersedes`. Its `target` is the § its question names
 (`spec`), or absent when the question names none. No decision holds a quote, a transcript, a
 session or entry id, or a rationale nobody supplied.
+
+The answer keeps the project-safe `recommendation` as it stood when answered, with `rationale`
+only for why it was recommended and `recommendedBy` for its author when known. Those stay with
+that recommendation, even when declined, accepted or later edited. A `reason` is only why the
+actual choice was made, including a delegated choice. Its optional `reasonBy` says who supplied
+that reason, never inferred from `by`. Accepting does not turn a recommendation's rationale into
+a reason for the choice, nor does matching it prove acceptance.
+
+The model is known only from the response that made that live call, not a requested model,
+settings or an earlier response. When known, the model that made or revised the recommendation
+is kept with it, the
+model recording the answer as `recordedByModel`, and the model choosing on delegation as
+`decidedByModel`, without `by`. One need not be the other. A model recording an answer is not
+credited for a recommendation merely because it recorded or imported it. Missing facts stay absent.
 
 A question is decided again only after `reopen`; the new decision names the earlier one in
 `supersedes` and the earlier one stays in the alignment's history, so nothing is silently
 replaced. An alignment from before these fields reads exactly as before: a decision's `user` or
 `accepted-recommendation` is its basis, it has no target, and nothing is backfilled. The spec takes
-only the decision, its ask and chosen option, basis, people, time, supplied reason and
-supersession (§tools.spec/decision-entries); it never takes the alignment's quote, transcript or
-local ids.
+only the project-safe decision, its ask and chosen option, basis, people and roles, time,
+recommendation and its rationale, supplied choice reason and supersession (§tools.spec/decision-entries);
+it never takes the alignment's quote, transcript or local ids.
 
 ## §chat.alignment/tool — The `align` tool
 
@@ -137,16 +153,24 @@ also `review` and `close_blocker`, and their refusals of implementing and done,
   of the document, refuses the call with the question, the id and the ids it has. Removing a finding
   or a step drops it from every question's links, and the answer says which questions lost which
   ids.
-- **decide** `{q, decision, basis?, rule?, by?, reason?}` records the user's own answer; **accept**
-  `{qs: [ids]}` takes the recommendation as the decision for exactly those questions, recorded as
-  accepted, and **accept_all** `{}` for every open one — never over a decided question without
+- **decide** `{q, decision, basis?, rule?, by?, reason?, reasonBy?}` records an answer, including
+  the agent's choice on explicit delegation (`basis: "delegated"`, never with `by`); **accept**
+  `{qs: [ids], by?, reason?, reasonBy?}` takes the recommendation for exactly those questions,
+  recorded as accepted, and **accept_all** `{by?, reason?, reasonBy?}` for every open one —
+  never over a decided question without
   `reopen` (the user's answer is not replaced silently) and never one id named twice; **reopen**
   `{q}` clears a decision or a drop, and a re-decision keeps the earlier decision as the one the
   new one supersedes (§chat.alignment/decision); **drop_question** `{q, reason}` drops a question;
   **drop_alignment** `{reason}` drops the document. `decide` takes `rule`, the recorded rule's text,
   and refuses `basis: "automatic"` without it; `rule` is kept only with that basis. It implies no
   attribution: `by` is recorded only when the call gives the person, and `recordedBy` is the tool's
-  caller, never the session, the alignment's author or the words.
+  caller, never the session, the alignment's author or the words. Recording an answer keeps the
+  recommendation and its reasoning with their own attribution, without a second question or an
+  extra confirmation. All three operations take a supplied reason for the choice and its source;
+  `reasonBy` without `reason` is refused. On a batch they apply to each answer it records.
+  When a private reference, including a home path wrapped in quotes or markup, rules out keeping
+  an optional explanation or source, the answer stands and the tool names the omission without
+  repeating the private detail.
 - **status** `{to: implementing | done | open}` — the lifecycle moves the data can't show.
   Implementing and done need every question decided or dropped first (an `accept` earlier in the
   same call does it). A document that is done or dropped takes nothing but `status open`.
@@ -208,7 +232,8 @@ Nor does a question that shapes no step add anything, or one with a shaped step 
 edited. A call that sets a
 document implementing while the spec minor mode is on also ends with the spec's Agree step
 (§tools.spec/align-agree), followed by the spec's writing procedure when the session hasn't been told
-it yet (§tools.spec/writing-on-demand).
+it yet (§tools.spec/writing-on-demand). An answer recorded while implementation is already under
+way also reaches the spec writer without another status change or a second go-ahead.
 
 ## §chat.alignment/state — The state lives in the tool results
 
@@ -529,15 +554,16 @@ card, which "Hide tool calls" folds like any other.
   text), each its label in bold on one line and its trade-off on the next, set in slightly (no
   separator), then the recommendation after the options (no fill, no rule) in the same two lines:
   first, bold, a small-caps accent "Recommended" then "b — {label}" when it names an option
-  (§chat.alignment/document), else "{choice}"; below it, set in the same, its why — and the decision (with "you"
-  or "accepted recommendation") once there is one. Each
+  (§chat.alignment/document), else "{choice}"; below it, set in the same, its why — and the decision
+  with its recorded basis once there is one. Each
   question's head carries its state as a chip: Open, Decided, or Dropped with its why.
 - **Only open questions are expanded.** A decided or dropped question is folded by default to
   **one line** that never wraps: a twist, the id, the topic, then its outcome
   ("Decided: … · you" / "· accepted recommendation", or "Dropped: …"), with the chip at the
   line's right end. The outcome's basis is the one the decision records: "you" for `stated`,
-  "accepted recommendation" for `accepted-recommendation`, "automatic" when a recorded rule made
-  it, and "unknown" when no basis was recorded; an alignment from before bases reads as it did.
+  "accepted recommendation" for `accepted-recommendation`, "delegated to agent" for `delegated`,
+  "automatic" when a recorded rule made it, and "unknown" when no basis was
+  recorded; an alignment from before bases reads as it did.
   The topic and the outcome
   truncate with an ellipsis (the outcome gives up more of the line) and carry their full text as a
   hover title. Folded rows take less vertical padding than open questions. The twist opens the

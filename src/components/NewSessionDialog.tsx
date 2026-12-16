@@ -26,6 +26,8 @@ import { localOnly, remoteLabel, type RemotePlace, remoteRecents, splitRemoteCwd
 import { home, toast } from "../lib/ui-state";
 import { meshOn, meshPeers, meshState, noteHost, peerReading, peerUnavailable, selfLabel } from "../lib/mesh";
 import { hostTone } from "../lib/mesh-details";
+import { formatChord, SUBMIT_CHORD, submitsDialog } from "../lib/key-bindings";
+import { keyPlatform } from "../lib/type-anywhere";
 import { FolderPicker } from "./FolderPicker";
 import { Banner, Chip, Icon, type IconName, trapFocus } from "./ui";
 import {
@@ -581,6 +583,8 @@ export function NewSessionDialog(props: {
   };
 
   const cancel = () => !busyHere() && props.onCancel();
+  /** The main button's hover text: Ctrl/⌘+Enter presses it on every tab, an extension's included. */
+  const withSubmitKey = (label: string) => `${label} (${formatChord(SUBMIT_CHORD, keyPlatform.mac)})`;
   /** What the foot says while a start runs that the shown tab doesn't show itself. */
   const startNote = () => {
     const s = startingTab();
@@ -614,6 +618,12 @@ export function NewSessionDialog(props: {
         onKeyDown={(e) => {
           touched = true;
           if (e.key === "Escape") cancel();
+          // Ctrl/⌘+Enter creates it from anywhere in the dialog: a field, a row, the folder picker (whose Enter
+          // picks first). Prevented, so the form's own Enter never submits a second time.
+          else if (submitsDialog(e)) {
+            e.preventDefault();
+            void submit();
+          }
         }}
       >
         <div class="modal-head">
@@ -1057,7 +1067,14 @@ export function NewSessionDialog(props: {
           <Show
             when={extPrimary()}
             fallback={
-              <button type="submit" form="ns-form" class="button button-primary" aria-disabled={anyBusy() || !ready() ? "true" : undefined}>
+              <button
+                type="submit"
+                form="ns-form"
+                class="button button-primary"
+                title={withSubmitKey("Create Session")}
+                aria-keyshortcuts={keyPlatform.mac ? "Meta+Enter" : "Control+Enter"}
+                aria-disabled={anyBusy() || !ready() ? "true" : undefined}
+              >
                 {pending() ? "Creating…" : "Create Session"}
               </button>
             }
@@ -1073,6 +1090,8 @@ export function NewSessionDialog(props: {
                   type="submit"
                   form="ns-form"
                   class="button button-primary"
+                  title={withSubmitKey(p().label ?? "Create Session")}
+                  aria-keyshortcuts={keyPlatform.mac ? "Meta+Enter" : "Control+Enter"}
                   aria-disabled={anyBusy() || !p().enabled || p().busy ? "true" : undefined}
                   aria-busy={mine() || p().busy ? "true" : undefined}
                 >

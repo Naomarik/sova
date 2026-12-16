@@ -18,7 +18,6 @@ import {
   detailsOf,
   isBriefText,
   isOverseerHash,
-  isOverseerShortcut,
   navigateDetails,
   nextProactivity,
   PROACTIVITY_LABEL,
@@ -103,14 +102,11 @@ test("briefs are recognised by their prefix", () => {
   assert.equal(briefBody("[overseer-brief] 2 sessions need you"), "2 sessions need you");
 });
 
-test("routes, shortcut, labels and the proactivity cycle", () => {
+test("routes, labels and the proactivity cycle", () => {
   assert.equal(isOverseerHash("#/overseer"), true);
   assert.equal(isOverseerHash("#/overseerx"), false);
   assert.equal(overseerHistoryId(overseerHistoryHref("019a-b")), "019a-b");
   assert.equal(overseerHistoryId("#/overseer"), null);
-  const key = { altKey: true, ctrlKey: false, metaKey: false, shiftKey: false, code: "KeyO" };
-  assert.equal(isOverseerShortcut(key), true);
-  assert.equal(isOverseerShortcut({ ...key, ctrlKey: true }), false);
   assert.equal(overseerButtonLabel(1), "Overseer · 1 new message");
   assert.equal(overseerButtonLabel(3), "Overseer · 3 new messages");
   assert.equal(overseerButtonLabel(0), "Overseer", "no unread: the bare name, never a count of 0");

@@ -124,7 +124,9 @@ work; Careful, only when the user wants the product changed or the agent can't t
 answered in chat; on both, nothing built before a confirmed card and a go-ahead to a plan sketched
 in chat opens a card first), that a reply recording an alignment is a sentence or two naming the
 card while every other reply opens with a short summary and then gives the full report, nothing
-folded (§chat.mode-menu/reply-shape), what an alignment holds, answering it, Settings → Alignment (eagerness, writing
+folded (§chat.mode-menu/reply-shape), what an alignment holds, answering it, how an answer
+can be delegated or recorded during implementation, and why accepting advice does not make its
+reasoning the user's (§chat.alignment/decision). It covers Settings → Alignment (eagerness, writing
 style, Visuals, review), the card, the composer's badge and session mark, Needs you and notifications, the terminal
 viewer, and, under “Where align isn't available”, **Handing a plan to its workers**: Settings → Experimental's switch,
 which hands an implementing alignment to the workers a chat starts (§chat.alignment/worker-handoff).
@@ -145,8 +147,10 @@ finishing, updating a claim the task didn't create without asking and listing it
 spec line ("Also updates …"), the Agree step when align is on too, drafts and promotion, the spec
 writer (a helper, set in the profile's Spec writer row, which the spec gear opens for the profile
 this chat's helpers run on; with none, the session writes the spec itself), what workers get (and
-the claims a finished worker's changes landed in), and project coding sessions. It explains the
-finishing review before landing: ask first about pre-existing drift, flag a shortfall against agreed
+the claims a finished worker's changes landed in), and project coding sessions. It explains how to
+find a promise by its decisions or named tests, read current choices and their replacement history,
+and distinguish a recommendation's rationale from a supplied choice reason, including when the
+agent chose. It explains the finishing review before landing: ask first about pre-existing drift, flag a shortfall against agreed
 behaviour and keep the reason for a change separate from the finding. In Session detail → Spec,
 **No wording change needed** requires a review; changing the promise or implementation calls for a
 new one. The review neither promotes a draft nor blocks landing (§app.subagents-pane/spec-tab).

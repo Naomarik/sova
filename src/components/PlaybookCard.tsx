@@ -1222,7 +1222,7 @@ function ModelsControl(props: { id: string; label: string; value: PlaybookModelP
             <button
               type="button"
               class="pb-model-remove"
-              aria-label={`Remove ${pickLine(p())} from ${props.label}`}
+              title={`Remove ${pickLine(p())} from ${props.label}`} aria-label={`Remove ${pickLine(p())} from ${props.label}`}
               onClick={() => props.onChange(props.value.filter((_, j) => j !== i))}
             >
               <Icon name="close" small />
@@ -1251,7 +1251,7 @@ function runNote(note: () => string) {
   return { id, open, reveal };
 }
 const NoteAdd = (props: { label: string; spoken: string; onClick(): void }) => (
-  <button type="button" class="button button-sm button-ghost pb-run-note-add" aria-label={props.spoken} onClick={() => props.onClick()}>
+  <button type="button" class="button button-sm button-ghost pb-run-note-add" title={props.spoken} aria-label={props.spoken} onClick={() => props.onClick()}>
     <Icon name="plus" small />
     {props.label}
   </button>

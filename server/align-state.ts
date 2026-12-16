@@ -100,7 +100,7 @@ function alignmentBlock(doc: AlignDocument, now: number): string[] {
     out.push(`    Recommendation: ${flat(recommendedText(q))} — ${flat(q.recommendation.why)}`);
     if (q.decision) {
       const at = Date.parse(q.decision.at);
-      const who = { stated: "the user", "accepted-recommendation": "the recommendation accepted", automatic: "automatic", unknown: "unknown" }[basisOfDecision(q.decision)];
+      const who = { stated: "the user", "accepted-recommendation": "the recommendation accepted", automatic: "automatic", delegated: "delegated to the agent", unknown: "unknown" }[basisOfDecision(q.decision)];
       out.push(`    Decision (${who}${Number.isFinite(at) ? `, ${ago(at, now)}` : ""}): ${flat(q.decision.text)}`);
     }
   }

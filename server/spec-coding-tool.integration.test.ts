@@ -11,11 +11,16 @@ import { NO_SPEC_HERE, specCodingTool } from "./spec-coding-tool";
 const root = mkdtempSync(join(tmpdir(), "spec-tool-int-"));
 after(() => rmSync(root, { recursive: true, force: true }));
 
+const OLD = "dec_00000000-0000-4000-8000-000000000001", NEW = "dec_00000000-0000-4000-8000-000000000002";
+const DECISIONS = [
+  { id: OLD, statement: "Send at once", recordedBy: "agent", at: "2026-12-01" },
+  { id: NEW, statement: "Wait a minute", recordedBy: "agent", at: "2026-12-02", reason: "Typos get fixed.", supersedes: OLD },
+];
 function writeSpec(dir: string, word: string): void {
   mkdirSync(join(dir, "claims/g"), { recursive: true });
   writeFileSync(join(dir, "claims/g/doc.md"), `# §g/doc — Doc\n\nThe doc ${word}.\n\n## §g.doc/part — Part\n\nThe part ${word} the password reset email.\n`);
   const rec = { kind: "behavior", requires: [], code: ["src/a.ts"], authority: "accepted", evidence: "verified" };
-  writeFileSync(join(dir, "manifest.json"), JSON.stringify({ formatVersion: 1, claims: { "§g/doc": { ...rec, kind: "surface" }, "§g.doc/part": rec } }));
+  writeFileSync(join(dir, "manifest.json"), JSON.stringify({ formatVersion: 1, claims: { "§g/doc": { ...rec, kind: "surface" }, "§g.doc/part": { ...rec, decisions: DECISIONS } } }));
 }
 const project = join(root, "project");
 mkdirSync(join(project, "src"), { recursive: true });
@@ -38,6 +43,12 @@ test("where, map, toc, read and impact answer the spec tools' JSON for the chat'
   const read = await run(project, { op: "read", id: "§g.doc/part", noFrame: true });
   assert.match(read, /sends the password reset email/);
   assert.equal(JSON.parse(await run(project, { op: "impact", id: "§g.doc/part", near: true })).command, "impact");
+});
+
+test("read gives the decision that stands; history adds the one it replaced", async () => {
+  const ids = async (history?: boolean) => JSON.parse(await run(project, { op: "read", id: "§g.doc/part", noFrame: true, history })).items[0].decisions.map((d: { id: string }) => d.id);
+  assert.deepEqual(await ids(), [NEW]);
+  assert.deepEqual(await ids(true), [OLD, NEW]);
 });
 
 test("a draft is read by its name", async () => {

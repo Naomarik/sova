@@ -1,0 +1,62 @@
+{
+  "§chat.images/composer-attachments": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "cba109ef6ca266afff43d146a063ecf33e328d9edd63d6a7bf356316574f5123",
+    "wordsSha256": "9c9d7216a59b28634b75faffbff2779670c5595fe2e89aa7ce58b9ef4d0d84c9",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "f9ecb28d638c771b0724b6c8e61674eeef74a32b3eb8853159f170bb5f294e04"
+      },
+      {
+        "path": "server/attachments.ts",
+        "state": "present",
+        "sha256": "d253f7b496b06fce6c15ac4712c31ea801961527e863c0e9dd47b94e33154017"
+      },
+      {
+        "path": "server/drafts.ts",
+        "state": "present",
+        "sha256": "edc961a3a2d6b0f9324c37091767e4694245a64b1be8e70965cd5890c5b884f1"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "src/commands/app-keys.ts",
+        "state": "present",
+        "sha256": "121a607027a331876468f2f159e997299f43de1b0c731f96335ba4fc31784c04"
+      },
+      {
+        "path": "src/commands/composers.ts",
+        "state": "present",
+        "sha256": "aa399bb9a19400daadfc5f0400f253848198fe116c93824cb320669ec827c629"
+      },
+      {
+        "path": "src/components/CommandPalette.tsx",
+        "state": "present",
+        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+      },
+      {
+        "path": "src/lib/images.ts",
+        "state": "present",
+        "sha256": "698739d75efbece6b69f548c419091a2ba93159f85aa0d198163163804c671f6"
+      }
+    ],
+    "note": "Read at e4780a75c: Attach images is the palette action and the unbound row chat.attach (src/commands/keys.ts:237); both run the composer's file picker act in src/commands/composers.ts within the same key press or click."
+  }
+}

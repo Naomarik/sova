@@ -7,7 +7,7 @@ library. There is no install step and no config import, and it never writes a fi
 node sova-spec.mjs check                [--root DIR] [--spec DIR] [--json]
 node sova-spec.mjs packet §ns/name      [--part prose|inventory|frontier|code|findings|frame] [--cursor TOKEN] [--budget BYTES] [--root DIR] [--spec DIR] [--read-policy review]
 node sova-spec.mjs toc    §ns/name --dir out|in|down|up|mentions [--json] [--budget BYTES] [--cursor TOKEN] [--root DIR] [--spec DIR]
-node sova-spec.mjs read   §ns/name      [--whole] [--no-frame] | read --frame [--json] [--budget BYTES] [--cursor TOKEN] [--root DIR] [--spec DIR]
+node sova-spec.mjs read   §ns/name      [--whole] [--history] [--no-frame] | read --frame [--json] [--budget BYTES] [--cursor TOKEN] [--root DIR] [--spec DIR]
 node sova-spec.mjs scope  §ns/name      [--root DIR] [--spec DIR] [--json] [--budget BYTES]
 node sova-spec.mjs impact §ns/name      [--root DIR] [--spec DIR] [--json]
 node sova-spec.mjs impact §ns/name --near [--json] [--budget BYTES] [--cursor TOKEN] [--root DIR] [--spec DIR]
@@ -199,10 +199,23 @@ JSON within the budget. Nothing is stored.
 
 ## Decision history
 
-A behavior or surface may carry `decisions`. `read --json` returns the full ordered list on the
-passage. `where --json` and `toc --json` return references only on each matching line and the
-`toc` seed: `decisions: [{id, basis, at}]`, never the statement. `at` is the recorded ISO date or
-timestamp. Missing basis reads `unknown`; records without decisions add nothing to the output.
+A behavior or surface may carry `decisions`. `read` gives the **current** ones on the passage, newest
+first: those no later entry on the record names in `supersedes`. `decisionsReplaced` counts the
+others, and `decisionsNext` names the read that gives them: `read '§id' --history`, which gives every
+entry, each replaced one marked `replacedBy` (worked out for the reader, never stored), and brings no
+other passage. With `--whole` too, only the § asked for shows its history. A history that fits the page
+with its passage comes there, in record order. A longer one follows the last passage as items of its
+own (`history: true`, `total`), the newest entries on the first page and each page in record order;
+`next` continues until every entry was given, and holds for the same budget and form. An entry longer
+than a page is named with its id and `tooLong`, its size in bytes. The text form prints each choice
+with who decided, its reason with whose it is, and the recommendation with its author and why, or `not
+recorded`. Current decisions take at most 4,096 bytes of a read, but the newest is shown however long
+it is when the page holds it. They never split a passage that would otherwise fit: whole entries are
+left out, the oldest first, and `decisionsOmitted` says how many.
+`where --json` and `toc --json` return references to the current ones only, on each matching line and
+the `toc` seed: `decisions: [{id, basis, at}]` and `decisionsReplaced`, never the statement. `at` is the
+recorded ISO date or timestamp. Missing basis reads `unknown`; records without decisions add nothing
+to the output.
 These are record fields, not text extracted from the passage. See [DRAFTS.md](../DRAFTS.md) for
 authoring, the full entry shape and the distinction between recording a decision and agreement.
 
@@ -279,9 +292,19 @@ an unreadable file keeps its claims unranked, exit 1. A path-shaped argument tha
 the claim's heading or first sentence) then `mentions` lines, each with the matching backticked
 `spans`, then ranked `topic` lines (`score`, `matched`: the query words it matched) for claims not
 already listed: field-weighted BM25 (K1 1.2, B 0.75) over heading ×4, first sentence ×1, backticked
-names ×1, prose ×2 and an H2's area heading ×1, words lower-cased, split at hyphens, stopwords
+names ×1, prose ×2, an H2's area heading ×1, and from the record its current decisions ×1, its named
+tests ×0.5 (the record's and the check data's as one list, each name once) and its replaced decisions ×0.25 (these three without length normalization, since few
+records hold any; a decision's searched words are its statement, ask, choice, reason, recommendation,
+rationale and rule, never a person or model), words lower-cased, split at hyphens, stopwords
 and words under 3 characters dropped, a light suffix stemmer (path-shaped names kept whole and
 unstemmed); rows under 0.35 × the best score drop unless the heading holds every query word.
+A row that matched a query word only its record holds adds `because`: `matched` (those words), `of` (the
+part, when a part's record holds it) and either `test` or `decision` with its `statement`, `basis`,
+`by`, `decidedByModel`, `reason`, `reasonBy`, `recommendation`, `rationale`, `recommendedBy` as
+recorded (texts cut at 160 characters). That choice always stands now. When only a replaced one holds
+some of the matched words, `replaced` gives it beside (its own `matched`, and `replacedBy`, the entry
+that replaced it). When nothing current holds any, the choice shown is the one at the end of that
+chain, with an empty `matched`.
 `counts.topic`, `topicTerms` (the query words searched) and `topicNotice` are added; `notice` speaks
 for name matches. Top 10: name rows first, unchanged, and topic rows fill only the places they leave
 free; exit 0 when either kind found a claim, 1 when neither did or a name row was cut (cut topic

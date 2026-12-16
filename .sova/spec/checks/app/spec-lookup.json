@@ -1,10 +1,10 @@
 {
   "§app.spec-lookup/spec-tool": {
     "by": "the user (Land)",
-    "at": "2026-12-15T20:14:14.619Z",
-    "commit": "98a72c19ee4fefa3f81fe6b22ef6ef8e92dbb7db",
-    "recordSha": "7f1536af87577d230ff012949d925c310a6b73b5e28b445208115a87dfb4177a",
-    "wordsSha256": "f59aed20d12261710ba6a6127f7d043d047bc63e746acc3fb9c68c3a36e1169d",
+    "at": "2026-12-16T08:34:39.495Z",
+    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
+    "recordSha": "f8e9826fe8b25e11058252c55da333dc96084666f513d14e7df92c0564ba4d6f",
+    "wordsSha256": "e54113879f6d2929c8b9fdc84856bfff64fc3abc3e99ceb2470ab40433a3b61b",
     "files": [
       {
         "path": "docs/commands.md",
@@ -29,17 +29,17 @@
       {
         "path": "pi-config/extensions/mode/spec-mode.test.ts",
         "state": "present",
-        "sha256": "06d5f01c79db508cc200a49218cc97c41962887255988a67dadab3b5ff052d45"
+        "sha256": "709fd5028bb66902cadf7e4d48eba0e3ff0888bcd586d3ad9337033a166ee92e"
       },
       {
         "path": "pi-config/extensions/spec/docs/CHANGELOG.md",
         "state": "present",
-        "sha256": "85609fb904564a5d2d5aacdad4f3f7479518f359130ad54f3ace20c62a2742fb"
+        "sha256": "2f87e3ab701ed0e382eec62678d0457f1769cbfd6bfba7be48e7b20602e8011d"
       },
       {
         "path": "pi-config/extensions/spec/docs/MODE.md",
         "state": "present",
-        "sha256": "066f915dbdb20857f824b2e8e9193d1db10fc0981d073d06f2366b85b50bfe72"
+        "sha256": "76703700814f4bd0b5255008348dd54b330ddec104db707e99eb0bff4c059816"
       },
       {
         "path": "pi-config/extensions/subagents/spec-brief.test.ts",
@@ -54,7 +54,7 @@
       {
         "path": "server/agent-loadouts.snapshot.json",
         "state": "present",
-        "sha256": "1db28efe94b3afe874f6ee2062f5a04989d8edf5332fb82ea4e934ef505f64e2"
+        "sha256": "50399a6ac9c193068c920bb055b756bac8297f52e4c2f1577134a44282718b28"
       },
       {
         "path": "server/agent-loadouts.test.ts",
@@ -94,7 +94,7 @@
       {
         "path": "server/modes/tests/fixtures/align-flag-off-master.json",
         "state": "present",
-        "sha256": "ca51c5c9036357fbe3724753da95c4490ce8a853a19ace6ac2dabcc39f75933a"
+        "sha256": "c6d8112c7c2e1c78e386faa7da1bc3f3d17696238d491faa0ef0334cdad7b176"
       },
       {
         "path": "server/project-services/worker-verbs.test.ts",
@@ -104,17 +104,17 @@
       {
         "path": "server/spec-coding-tool.integration.test.ts",
         "state": "present",
-        "sha256": "a6929b03e57b676cc02e1fa181cb19ea6fd293820ef7a7fa4d5332f544aaa8ae"
+        "sha256": "66d0c7e4c0752cc29aa11f7fa1d244bf121238f45e8cfa6a43a92614ac36b9f4"
       },
       {
         "path": "server/spec-coding-tool.test.ts",
         "state": "present",
-        "sha256": "1218ae91646ef70d968adda6dcfadf4ecc24ca886075d3e6c603812029bf8b26"
+        "sha256": "57dd15aaf5dfaf49919aa55c00460d016f397cabe0e7ad72fcddf7255332d22d"
       },
       {
         "path": "server/spec-coding-tool.ts",
         "state": "present",
-        "sha256": "81d461f890ca1f5d90ecb22f2c2150e7112d2092c5eb37f32db7ddec2b7c3d6c"
+        "sha256": "9fc88130262c1e5d585156055933c2745f7adb9c6d81b8b9cfeb97e38b364e93"
       },
       {
         "path": "server/spec-comparison.ts",
@@ -164,9 +164,9 @@
       {
         "path": "site/src/content/docs/modes/spec.md",
         "state": "present",
-        "sha256": "f372585bacadf4a93980862f0b259da3aecb97a781e3e8400223578e428365cb"
+        "sha256": "0e425fe16f68f62fd45dfbc09a33797d3884dd54c8e1292ecfc365167b812fe3"
       }
     ],
-    "note": "Checked finishing instructions against spec_review integration for worker attribution, version invalidation and retained history, and tool loadout verification"
+    "note": "Read the coding tool schema, argument handling and integration assertions. The optional history switch reaches the reader independently of whole-area and frame controls. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
   }
 }

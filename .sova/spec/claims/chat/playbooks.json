@@ -270,14 +270,15 @@
   "§chat.playbooks/entry-point": {
     "kind": "behavior",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/components/ComposerMenu.tsx",
       "src/components/ChatView.tsx",
       "src/components/Composer.tsx",
       "src/commands/composers.ts",
       "src/lib/palette.ts",
-      "src/components/CommandPalette.tsx"
+      "src/components/CommandPalette.tsx",
+      "src/commands/app-keys.ts"
     ],
     "agreed": {
       "by": "naomarik",

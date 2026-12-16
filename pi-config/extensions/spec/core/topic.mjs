@@ -4,12 +4,18 @@
 import { titleOf, whatOf, mask } from "./toc.mjs";
 import { splitOf, summaryLines } from "./parts.mjs";
 import { spansOf } from "./graph.mjs";
+import { decisionWords, historyOf, standingFor } from "./fields.mjs";
 
 export const TOPIC = {
   k1: 1.2, b: 0.75,
   // Where a hit counts: the heading, the first sentence, the backticked names, the prose, and an H2's area title.
   // Unlike long duplicate-hunting queries, a short topic query needs the prose: its words are often only there.
-  weights: { title: 4, what: 1, names: 1, body: 2, areaTitle: 1 },
+  // What is kept beside the claim: its current decisions, its named tests, and the decisions since replaced.
+  weights: { title: 4, what: 1, names: 1, body: 2, areaTitle: 1, decisions: 1, tests: 0.5, replaced: 0.25 },
+  // Few records hold these, so an average length over every claim would score a hit at almost nothing: they take no
+  // length normalization. So one hit on a current decision (its weight) also always outscores any number of the same
+  // word in a replaced one (at most k1 + 1 times a quarter of it).
+  flat: new Set(["decisions", "tests", "replaced"]),
   // A row below this fraction of the best score is dropped, unless its heading holds every query word.
   floor: 0.35,
 };
@@ -65,6 +71,7 @@ export function topicIndex(ix, cfg = TOPIC) {
       names: ix.tokens.get(id).map((s) => s.token).join("\n"),
       body: mask(decl.text, { doubleTicks: false, heading: true }),
       areaTitle: area !== id && ix.ctx.decls.has(area) ? titleOf(ix.ctx.decls.get(area)) : "",
+      ...recordTexts(ix, [id]),
     }, fields);
   };
   const parts = new Map();
@@ -75,6 +82,40 @@ export function topicIndex(ix, cfg = TOPIC) {
   const avg = {};
   for (const f of fields) avg[f] = units.reduce((a, u) => a + u.per[f].len, 0) / (units.length || 1);
   return { units, df, avg, n: units.length, cfg, fields, split, parts };
+}
+
+// Its record's and its check data's test names, each once; a result kept for a test no longer named names nothing.
+const testNamesOf = (ix, id) => ix.ctx.tests?.get(id)?.named ?? [];
+function recordTexts(ix, ids) {
+  const recs = ids.map((id) => ix.ctx.claims.get(id)), all = recs.flatMap(historyOf);
+  return { decisions: all.filter((d) => !d.replacedBy).map(decisionWords).join("\n"), replaced: all.filter((d) => d.replacedBy).map(decisionWords).join("\n"),
+    tests: ids.flatMap((id) => testNamesOf(ix, id)).join("\n") };
+}
+// What in the record found a topic row: the decision or named test holding most of the query's words that the claim's
+// own text lacks, a current decision before a replaced one, the newest first. Words only a replaced decision holds are
+// told beside a current match, never passed off as it; when nothing current matched, beside the choice that now stands
+// in its place, which then matched no word. null when the claim's text holds every word it matched.
+export function becauseOf(tix, ix, id, query) {
+  const u = tix.units.find((x) => x.id === id), prose = tix.fields.filter((f) => !tix.cfg.flat.has(f));
+  const extra = new Map(wordsOf(query).filter(({ term }) => u?.any.has(term) && !prose.some((f) => u.per[f].tf.has(term))).map(({ term, word }) => [term, word]));
+  if (!extra.size) return null;
+  let best = null;
+  const held = new Set(), old = [];
+  const offer = (text, rank, hit) => {
+    const has = new Set(termsOf(text)), words = [...extra].filter(([t]) => has.has(t)).map(([, w]) => w);
+    if (rank === 2) old.push({ ...hit, words }); else for (const w of words) held.add(w);
+    if (words.length && (!best || rank < best.rank || (rank === best.rank && words.length > best.words.length))) best = { ...hit, words, rank };
+  };
+  for (const of of [id, ...(tix.split.down.get(id) ?? [])]) {
+    const rec = ix.ctx.claims.get(of);
+    for (const decision of historyOf(rec).reverse()) offer(decisionWords(decision), decision.replacedBy ? 2 : 0, { of, decision });
+    for (const test of testNamesOf(ix, of)) offer(test, 1, { of, test });
+  }
+  // Only the words no current decision or test here holds, from the replaced decision with the most of them.
+  const only = old.map((x) => ({ ...x, words: x.words.filter((w) => !held.has(w)) })).sort((a, b) => b.words.length - a.words.length)[0];
+  if (best?.rank === 2) return { of: best.of, decision: standingFor(historyOf(ix.ctx.claims.get(best.of)), best.decision), words: [], replaced: best };
+  if (best && only?.words.length) best.replaced = only;
+  return best;
 }
 
 function unitOf(id, texts, fields) {
@@ -121,6 +162,7 @@ function topicUnit(ix, split, id, parts, fields) {
     names: spansOf(decl).map((s) => s.token).join("\n"),
     body: mask(pc.own, { doubleTicks: false, heading: true }),
     areaTitle: area !== id && ix.ctx.decls.has(area) ? titleOf(ix.ctx.decls.get(area)) : "",
+    ...recordTexts(ix, [id, ...split.down.get(id)]),
   }, fields);
   const b = u.per.body;
   if (b) for (const { id: p, dropped } of pc.parts) {
@@ -142,7 +184,7 @@ function scoreOf(tix, u, q) {
     const k = df.get(t) ?? 0, idf = Math.log(1 + (n - k + 0.5) / (k + 0.5));
     for (const f of fields) {
       const tf = u.per[f].tf.get(t) ?? 0;
-      if (tf) s += cfg.weights[f] * idf * (tf * (cfg.k1 + 1)) / (tf + cfg.k1 * (1 - cfg.b + cfg.b * (u.per[f].len / (avg[f] || 1))));
+      if (tf) s += cfg.weights[f] * idf * (tf * (cfg.k1 + 1)) / (tf + cfg.k1 * (cfg.flat?.has(f) ? 1 : 1 - cfg.b + cfg.b * (u.per[f].len / (avg[f] || 1))));
     }
     matched.push(word);
   }

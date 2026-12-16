@@ -35,6 +35,7 @@ test("argv: each op spells the CLI's own command, flags in their command's form"
   assert.deepEqual(specArgs({ op: "toc", id: "§app/x" }), ["toc", "§app/x", "--dir", "out"]);
   assert.deepEqual(specArgs({ op: "toc", id: "§app/x", dir: "down" }), ["toc", "§app/x", "--dir", "down"]);
   assert.deepEqual(specArgs({ op: "read", id: "§app/x", whole: true, noFrame: true }), ["read", "§app/x", "--whole", "--no-frame"]);
+  assert.deepEqual(specArgs({ op: "read", id: "§app/x", history: true }), ["read", "§app/x", "--history"]);
   assert.deepEqual(specArgs({ op: "impact", id: "§app/x", near: true, cursor: "c1" }), ["impact", "§app/x", "--near", "--cursor", "c1"]);
   assert.deepEqual(specArgs({ op: "read", id: "§app/x", draft: "my-draft" }), ["read", "§app/x", "--spec", ".sova/spec/drafts/my-draft/spec"]);
   assert.throws(() => specArgs({ op: "read", id: "§app/x", draft: "../other/spec" }), /names one of the root's drafts/, "a draft is a name, never a path");

@@ -53,7 +53,7 @@
       "§app.merge-queue/view"
     ],
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/components/WorktreeMergeCard.tsx",
       "src/components/SessionDetails.tsx",
@@ -71,7 +71,10 @@
       "server/git-diff.ts",
       "server/git-diff.test.ts",
       "server/merge-queue/wire.ts",
-      "shared/protocol.ts"
+      "shared/protocol.ts",
+      "src/components/ChangesKeyDialog.tsx",
+      "src/commands/app-keys.ts",
+      "src/commands/keys.ts"
     ],
     "agreed": {
       "by": "user",

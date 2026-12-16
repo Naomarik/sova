@@ -70,6 +70,9 @@ export const CARD_NONCE_SLOT = "__SOVA_CARD_NONCE__";
 /** Longer than the browser keeps a press's activation (5 s in Chromium). */
 export const PRESS_LASTS_MS = 6000;
 
+/** How long after the focus the press that moved it may reach the view (15 ms as a rule on a busy computer, 40 at most seen). */
+export const PRESS_FOLLOWS_MS = 50;
+
 /** The message tag every box message carries. */
 export const CARD_BOX_MESSAGE = "sova-card-box";
 
@@ -191,8 +194,15 @@ export function cardShellDoc(viewDoc: string): string {
   let view = null;
   let pending = null;
   let key = "";
-  // When the user's pointer last went down in the view.
+  // When the user's pointer last went down in the view, and the page's question that waits for it.
   let touchedAt = 0;
+  let asked = null;
+  const answer = () => {
+    if (!asked) return;
+    clearTimeout(asked.timer);
+    up({ [T]: 1, op: "focus", user: touchedAt > asked.since });
+    asked = null;
+  };
   // Set by the page when it gives the box a height of its own: what the view measures then goes nowhere.
   let fixed = false;
   const random = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -220,8 +230,14 @@ export function cardShellDoc(viewDoc: string): string {
     if (!m || typeof m !== "object" || m[T] !== 1) return;
     if (e.source === parent) {
       // Focus moved into the box: whether the user's own pointer brought it there, after their last
-      // press anywhere else in the page (\`since\`).
-      if (m.op === "focus?") { up({ [T]: 1, op: "focus", user: touchedAt > (Number(m.since) || 0) }); return; }
+      // press anywhere else in the page (\`since\`). The browser moves the focus before it hands the
+      // press to the view, so a no is said only once that press has had the time to come.
+      if (m.op === "focus?") {
+        answer();
+        asked = { since: Number(m.since) || 0, timer: setTimeout(answer, ${PRESS_FOLLOWS_MS}) };
+        if (touchedAt > asked.since) answer();
+        return;
+      }
       if (m.op === "load") { fixed = m.fixed === true; pending = Object.assign({}, m, { op: "run" }); make(); return; }
       if (view && view.contentWindow) view.contentWindow.postMessage(m, "*");
       return;
@@ -237,7 +253,7 @@ export function cardShellDoc(viewDoc: string): string {
       return;
     }
     // Only the boot script knows the key: a press the view makes up is dropped.
-    if (m.op === "touch") { if (key && m.key === key) touchedAt = Date.now(); return; }
+    if (m.op === "touch") { if (key && m.key === key) { touchedAt = Date.now(); answer(); } return; }
     if (m.op === "press") { if (key && m.key === key) up({ [T]: 1, op: "press", by: m.by }); return; }
     if (m.op === "height") { if (!fixed) up(m); }
     else if (m.op === "error") up(m);
@@ -279,7 +295,7 @@ export function fromCardBox(e: { source: unknown; data: unknown }, shell: unknow
 /**
  * The page's half of "it never takes the keyboard focus on its own". Focus in the box is the user's
  * only when their pointer went down in it (`ask` asks the shell, whose answer comes back to
- * `onBoxFocus`) or the page's own Tab led there, and only until they press anywhere else in the
+ * `onBoxFocus`) or on it, or the page's own Tab led there, and only until they press anywhere else in the
  * page. Any other focus there goes back where it was (`taken`), and keys typed meanwhile aren't
  * the user's to the view (`holds`). Self-contained (no imports, no outer names), so a test page can
  * carry it as source; it reads the DOM only when called.
@@ -291,41 +307,46 @@ export function boxFocusGuard(
   taken?: () => void,
 ): { onBoxFocus(user: boolean): void; holds(): boolean; give(): void; dispose(): void } {
   let last: HTMLElement | null = doc.activeElement instanceof HTMLElement && doc.activeElement !== shell ? doc.activeElement : null;
-  let tabAt = -Infinity;
+  let ledAt = -Infinity;
   let since = 0;
   let users = false;
-  const tabbed = () => performance.now() - tabAt < 1000;
+  const led = () => performance.now() - ledAt < 1000;
   const onIn = (e: FocusEvent) => {
     if (!(e.target instanceof HTMLElement) || e.target === shell || e.target.tagName === "IFRAME") return;
     last = e.target;
     // That Tab has led somewhere else.
-    tabAt = -Infinity;
+    ledAt = -Infinity;
     users = false;
   };
   const onPress = () => {
     since = Date.now();
     users = false;
   };
+  const onDown = (e: PointerEvent) => {
+    onPress();
+    // A frame just drawn: the browser still hands a press on it to the page. The focus follows it in by the user's doing.
+    if (e.target === shell) ledAt = performance.now();
+  };
   const onKey = (e: KeyboardEvent) => {
     onPress();
-    if (e.key === "Tab") tabAt = performance.now();
+    if (e.key === "Tab") ledAt = performance.now();
   };
   // Focus leaving the page for a frame blurs its window; if the frame is this box, ask the shell.
   const onBlur = () =>
     setTimeout(() => {
       if (doc.activeElement !== shell) return;
-      if (tabbed()) users = true;
+      if (led()) users = true;
       else ask(since);
     }, 0);
   const win = doc.defaultView;
   doc.addEventListener("focusin", onIn, true);
   doc.addEventListener("keydown", onKey, true);
-  doc.addEventListener("pointerdown", onPress, true);
+  doc.addEventListener("pointerdown", onDown, true);
   win?.addEventListener("blur", onBlur);
   return {
     onBoxFocus(user) {
       if (doc.activeElement !== shell) return;
-      if (user || tabbed()) {
+      if (user || led()) {
         users = true;
         return;
       }
@@ -337,13 +358,13 @@ export function boxFocusGuard(
     holds: () => users,
     /** The page puts focus in the box itself, after a question of its own about it. */
     give() {
-      tabAt = performance.now();
+      ledAt = performance.now();
       shell.focus({ preventScroll: true });
     },
     dispose() {
       doc.removeEventListener("focusin", onIn, true);
       doc.removeEventListener("keydown", onKey, true);
-      doc.removeEventListener("pointerdown", onPress, true);
+      doc.removeEventListener("pointerdown", onDown, true);
       win?.removeEventListener("blur", onBlur);
     },
   };

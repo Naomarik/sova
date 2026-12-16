@@ -199,6 +199,14 @@ const closeAll = async () => {
 };
 const area = (p: Page) => p.locator(".list-top-view iframe");
 const drawing = (p: Page) => p.frameLocator(".list-top-view iframe").frameLocator("iframe");
+/** The drawing has the mouse: for the first 0.1 s of a new frame the browser still gives what is pressed on it to the page around it. */
+const under = async (p: Page) => {
+  await until("the drawing sees the mouse", async () => {
+    await p.mouse.move(5, 5);
+    await area(p).hover();
+    return drawing(p).locator("html").evaluate((el) => el.matches(":hover"));
+  });
+};
 const chosen = (p: Page) => p.locator('.list-top-tab[aria-selected="true"]').allInnerTexts().then((t) => t.map((x) => x.replace(/[\s\d]+$/, "")));
 const rows = (p: Page) => p.evaluate(() => [...new Set([...document.querySelectorAll(".session-row .list-title")].map((a) => a.textContent!.trim()))].sort());
 const is = (what: string, read: () => Promise<unknown>, want: unknown) =>
@@ -211,6 +219,7 @@ describe("the drawn area in a browser", { timeout: 240_000, skip }, () => {
     try {
       const page = await opened("honest.jsx");
       await is("the drawing's data and choices", () => sees(page), { data: { clients: 2 }, choices: { client: "all" } });
+      await under(page);
       await drawing(page).locator("#acorn").click();
       await is("its press picks the tab", () => chosen(page), ["Acorn work", "other"]);
       await is("the list follows", () => rows(page), [ACORN]);
@@ -238,6 +247,7 @@ describe("the drawn area in a browser", { timeout: 240_000, skip }, () => {
   test("every real press counts at once: mouse, touch and keyboard, one after the other, also right after Sova's own tab", async () => {
     try {
       const page = await opened("honest.jsx", undefined, true);
+      await under(page);
       const ways: [string, (id: string) => Promise<void>][] = [
         ["mouse", (id) => drawing(page).locator(id).click()],
         ["touch", (id) => drawing(page).locator(id).tap()],
@@ -266,6 +276,7 @@ describe("the drawn area in a browser", { timeout: 240_000, skip }, () => {
       const page = await opened("honest.jsx");
       const ask = page.getByRole("group", { name: "Let Draw Demo run its own actions from its drawing?" });
       const press = () => drawing(page).locator("#run").click();
+      await under(page);
       await press();
       await ask.waitFor();
       assert.deepEqual(ran, [], "nothing runs while it asks");
@@ -320,6 +331,7 @@ describe("the drawn area in a browser", { timeout: 240_000, skip }, () => {
 
       // A press it keeps for later counts, unless the person pressed something else in Sova meanwhile.
       await page.reload();
+      await under(page);
       await drawing(page).locator("#keep").click();
       await is("kept, then used", () => chosen(page), ["Acorn work", "other"]);
       await page.getByRole("button", { name: "Show All" }).click();
@@ -341,6 +353,7 @@ describe("the drawn area in a browser", { timeout: 240_000, skip }, () => {
       const page = await opened("grabs.js");
       await page.request.post(`${s.base}/api/session-cards/trust`, { data: { owner: `list-top:${DRAW}`, on: true } });
       const search = page.getByPlaceholder("Title, folder, or tag");
+      await under(page);
       await search.click();
       await drawing(page).locator("#go").click();
       await is("the press itself counts", async () => ran.length, 1);

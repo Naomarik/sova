@@ -277,6 +277,17 @@ test("a view in the sealed box reaches no server, and only its shell's messages 
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(await tab.evaluate(() => document.activeElement?.id), "box", "Tab moves into the box");
 
+    // A press on a field of the view's keeps the focus there, also right after one elsewhere in the page: the
+    // browser moves the focus before the view hears of the press, so five in a row, each from the page into the view.
+    await run(`const i = document.createElement("input"); i.id = "field"; document.body.append(i);`);
+    for (let i = 1; i <= 5; i++) {
+      await tab.locator("#composer").click();
+      await view.locator("#field").click();
+      await new Promise((r) => setTimeout(r, 200));
+      await tab.keyboard.type("a");
+      assert.deepEqual([await view.locator("#field").inputValue(), await tab.evaluate(() => document.activeElement?.id)], ["a".repeat(i), "box"], `press ${i}`);
+    }
+
     // Right after the user's press in it, a view that keeps grabbing the focus doesn't get what they type elsewhere.
     await run(`const b = document.createElement("button"); b.id = "go"; b.textContent = "Go"; const i = document.createElement("input"); document.body.append(b, i); b.onclick = () => setTimeout(() => i.focus(), 400);`);
     await view.locator("#go").click();

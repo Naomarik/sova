@@ -12,6 +12,7 @@ import {
   LOCAL_DEVICE_ID,
   assignedHere,
   claudeBaseEnv,
+  claudeConfigDirEnv,
   claudeJsonPath,
   clearStanding,
   credentialsMtime,
@@ -24,6 +25,7 @@ import {
   readAccountsState,
   readIdentityFile,
   readIdentityFromStatus,
+  readLeaving,
   updateAccounts,
   type ClaudeAccountsFile,
   type ClaudeLoginIdentity,
@@ -31,10 +33,11 @@ import {
 import type { ClaudeLoginIdentity as WireIdentity } from "../shared/protocol";
 import type { ClaudeAccountsInfo, ClaudeLoginFlowState, ClaudeLoginRow } from "../shared/protocol";
 import { ownClaudeLoginUnreadable } from "./auth-status";
-import type { KeychainOptions } from "../pi-config/extensions/claude-code/keychain.ts";
+import { deleteKeychainItem, type KeychainOptions } from "../pi-config/extensions/claude-code/keychain.ts";
 import { readPeers } from "./mesh/peers";
 import { poolAgent } from "./claude-pool";
 import type { PoolAgent } from "./claude-pool/agent";
+import { deleteLoginFiles } from "./claude-pool/creds";
 import { clearLoginAssignments, loginUsedBy } from "./claude-login-store";
 import { LOGIN_NAME_RULE } from "../shared/account-limits";
 import { problemOf } from "../shared/form-rules";
@@ -291,15 +294,23 @@ export class ClaudeAccountsService {
     return { status: 200, body: this.info() };
   }
 
-  /** `claude auth logout` in its directory (bounded; its failure does not stop the removal), then the directory and the record. */
+  /**
+   * `claude auth logout` in its directory (bounded; its failure does not stop the removal), then the directory and the
+   * record. A login whose owner has taken it back (its files were sent, the release still owed;
+   * server/claude-handover.ts) is never signed out, which would end the owner's copy: this one is only deleted, and the
+   * pool told so with the mark the owner knows of, as its release does.
+   */
   async remove(id: string): Promise<ServiceResult> {
     if (id === DEFAULT_LOGIN_ID) return { status: 400, body: { error: "The default login cannot be removed" } };
     const pool = this.pool();
     const here = isLoginId(id) && readAccounts(this.agentDir).value.logins.some((l) => l.id === id);
+    const given = here ? readLeaving(this.agentDir, id)?.giveBack : undefined;
+    const takenBack = given?.sent ? given : undefined;
     // In the pool: removed everywhere. The device that has it deletes its copy (after stopping
     // every process on it), as plain files; a copy here is signed out and deleted right now.
     if (pool && isLoginId(id) && pool.doc().logins[id]) {
-      pool.remove(id);
+      if (takenBack) pool.movedOut(id, takenBack.goneAt);
+      else pool.remove(id);
       if (!here) {
         try { (this.options.clearAssignments ?? clearLoginAssignments)(id); } catch { /* removed from the pool either way */ }
         return { status: 200, body: this.info() };
@@ -308,13 +319,14 @@ export class ClaudeAccountsService {
     if (!here) return { status: 404, body: { error: "No such login" } };
     const dir = loginDir(this.agentDir, id);
     // Signed in: its file, or on macOS its keychain item, which Claude Code's logout deletes.
-    if (credentialsMtime(dir, { ...this.keychain, fresh: true }) !== undefined) await this.run(["auth", "logout"], dir, this.timeouts.logout);
+    if (takenBack) await deleteKeychainItem(claudeConfigDirEnv(dir, this.env), this.keychain);
+    else if (credentialsMtime(dir, { ...this.keychain, fresh: true }) !== undefined) await this.run(["auth", "logout"], dir, this.timeouts.logout);
     const result = this.change((accounts) => {
       accounts.logins = accounts.logins.filter((l) => l.id !== id);
       for (const entry of Object.values(accounts.devices)) entry.order = entry.order.filter((x) => x !== id);
     });
     if (result.status !== 200) return result;
-    rmSync(dir, { recursive: true, force: true });
+    deleteLoginFiles(this.agentDir, id);
     try { clearStanding(this.agentDir, id); } catch { /* nothing recorded */ }
     // Its reservation goes with it (§app.claude-logins/reserved).
     try { dropLoginReservation(id, this.agentDir); } catch { /* the login is gone either way */ }

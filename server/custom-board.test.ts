@@ -47,6 +47,8 @@ writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ 
   { ...half, ...own, id: "night", label: "Night" },
   // Has tools off and a power of its own.
   { ...half, ...own, id: "reader", label: "Reader", remove: ["shell"], grant: ["sessions.read"] },
+  // Workers & teams off on its own, with no other tool.
+  { ...half, ...own, id: "alone", label: "Alone", remove: ["workers"] },
   { ...half, id: "bare", label: "Bare" },
 ] }));
 const computer = (c: { chosen?: string; refused?: boolean } = {}) => {
@@ -160,6 +162,36 @@ test("a picked profile with tools off and powers of its own: switching back mean
   await disposeHeldChat(path, "test: reopen");
   await flip(path, [...board[1]].reverse(), board[2]);
   assert.deepEqual([await entry(), await rest(path)], [board, was]);
+});
+
+test("undoing an edit of a profile with Workers & teams off never leaves them on, whatever page sends it", async () => {
+  const entry = async (path: string) => { const p = (await acquireChatHandle(path)).mirror.profile?.profile; return [p?.label, ...(p?.remove ?? [])].join(" "); };
+  const start = async () => { const p = await ON["a picked profile, not the default"]!.make(); await pick(p, { source: "user", id: "alone" }); assert.equal(await entry(p), "Alone workers"); return p; };
+  // Each board in turn as a page sends it, and what the chat is on then. An older page brings Workers back with the last
+  // tool that took them away; today's leaves them off where the profile has.
+  const turns: Record<string, [string[], string][]> = {
+    "today's page": [[["web", "workers"], "Alone, edited workers web"], [["workers"], "Alone workers"]],
+    "an older page": [[["web"], "Alone, edited workers web"], [[], "Alone workers"]],
+    "an older page, two tools": [[["web", "shell"], "Alone, edited shell workers web"], [["shell"], "Alone, edited shell workers"], [[], "Alone workers"]],
+    "MCP Servers off too": [[["web", "mcp"], "Alone, edited workers web mcp"], [["mcp"], "Alone, edited workers mcp"], [["workers"], "Alone workers"]],
+    "turned on by hand, the one way the board allows": [[[], "Alone, edited"], [["web"], "Alone, edited workers web"], [[], "Alone workers"]],
+  };
+  for (const [page, boards] of Object.entries(turns))
+    for (const reopen of [false, true]) {
+      const path = await start();
+      const was = await rest(path);
+      for (const [remove, want] of boards) {
+        await flip(path, remove);
+        if (reopen) await disposeHeldChat(path, "test: reopen");
+        assert.equal(await entry(path), want, `${page}: ${remove.join() || "nothing"} off${reopen ? ", reopened" : ""}`);
+      }
+      assert.deepEqual(await rest(path), was, page);
+    }
+  // A profile with another tool off: its Workers went with that tool, so they come back with it.
+  const reader = await ON["a picked profile, not the default"]!.make();
+  await pick(reader, { source: "user", id: "reader" });
+  await flip(reader, [], ["sessions.read"]);
+  assert.equal(await entry(reader), "Reader, edited");
 });
 
 test("the page is told which profile an edit was made from, whole, and nothing once it is undone", async () => {

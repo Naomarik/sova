@@ -258,11 +258,15 @@ async function applyBoard(path: string, cwd: string, board: Board): Promise<Appl
   const inEffect = board.from ? undefined : await chat.chatProfileState().then((c) => c.current.name, () => undefined);
   const r = await resolveChoice(board as ProfileChoice, cwd, inEffect);
   if (!r.ok) return { ok: false, status: 400, error: r.error };
-  const caps = normalizeCaps(board.remove, board.grant);
+  let caps = normalizeCaps(board.remove, board.grant);
   const data = chat.mirror.profile;
   const prev = data?.profile ?? null;
   if (prev?.custom && data?.base === undefined && !caps.remove.length && !caps.grant.length) return "older";
   const base = prev?.custom ? data?.base : prev;
+  // Any tool switched off takes Workers & teams with it, and a page brings them back with the last one. A profile that
+  // has them off on its own keeps them off then: the board locks their switch while such a tool is off, so this
+  // request can't also be someone switching them on.
+  if (prev && base && workersOffAlone(base.remove) && prev.remove.some(takesWorkersAlong) && !caps.remove.some(takesWorkersAlong)) caps = normalizeCaps([...caps.remove, "workers"], caps.grant);
   const asBase = base !== undefined && sameCaps(caps, normalizeCaps(base?.remove ?? [], base?.grant ?? []));
   if (asBase && !prev?.custom) return { ok: true }; // as the chat has it: nothing to write, nothing to reopen
   if (asBase && base?.singleton) {
@@ -279,6 +283,10 @@ async function applyBoard(path: string, cwd: string, board: Board): Promise<Appl
   await closeChat(path, "Applying the profile.");
   return { ok: true };
 }
+
+/** A tool whose removal takes Workers & teams too: every one but MCP Servers (normalizeCaps). */
+const takesWorkersAlong = (cap: string): boolean => cap !== "workers" && cap !== "mcp";
+const workersOffAlone = (remove: readonly string[]): boolean => remove.includes("workers") && !remove.some(takesWorkersAlong);
 
 const sameCaps = (a: { remove: readonly string[]; grant: readonly string[] }, b: { remove: readonly string[]; grant: readonly string[] }): boolean =>
   (["remove", "grant"] as const).every((k) => a[k].length === b[k].length && a[k].every((c) => b[k].includes(c)));

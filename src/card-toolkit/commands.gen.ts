@@ -5649,12 +5649,14 @@ export interface CommandParams {
     /** The design's label (A, B, … AA) */
     "label": string;
   };
-  /** Whether logins can be reserved for groups of computers, the texts chats show, the groups (each a label and the callers in it) and which login is reserved for which group. (only looks; needs the card's owner trusted) */
+  /** Whether logins can be reserved for groups of computers, what a linked computer in no group gets, the texts chats show, the groups (each a label and the callers in it) and which login is reserved for which group. (only looks; needs the card's owner trusted) */
   "login-reservations.get": Record<string, never>;
-  /** Turn login reservations on or off, and optionally replace the texts chats show and the whole list of groups. A group dropped from the list leaves its logins reserved and unused until it is listed again or they are unreserved; a caller may be in one group only. (changes something; needs the card's owner trusted) */
+  /** Turn login reservations on or off, and optionally set what a linked computer in no group gets and replace the texts chats show and the whole list of groups. Off, nobody uses a reserved login until they are on again or it is unreserved. A group dropped from the list leaves its logins reserved and unused until it is listed again or they are unreserved; a caller may be in one group only. (changes something; needs the card's owner trusted) */
   "login-reservations.set": {
     /** Reservations on (true) or off (false) */
     "on": boolean;
+    /** What a linked computer in no group gets while on: no Claude login (refuse), or the logins nobody reserved (unreserved). Left out, it stays as it is */
+    "unlisted-peers"?: "refuse" | "unreserved";
     /** Optional texts {noLogin, limited, signIn, off}, plain text of at most 200 characters each */
     "texts"?: unknown;
     /** Optional list of groups [{id, label, callers}], replacing the current list */
@@ -5666,7 +5668,7 @@ export interface CommandParams {
     "group": string;
     /** The group's name, at most 80 characters */
     "label": string;
-    /** The callers in the group, at most 8 */
+    /** The callers in the group; at most 512 in all groups together */
     "callers": string[];
   };
   /** Remove a group. The logins reserved for it stay reserved and nobody uses them, until a group with the same id is added again, the computer that moved one here takes it back, or they are unreserved. (changes something; needs the card's owner trusted) */

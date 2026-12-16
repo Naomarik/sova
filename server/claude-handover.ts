@@ -17,7 +17,7 @@ import {
   writeGiveBack,
   type ClaudeLoginIdentity,
 } from "../pi-config/extensions/claude-code/accounts.ts";
-import { claudeReserved, isGroupId, mayTakeBack, readReservations, UNREADABLE_TEXT, type LoginReservations, type ReservationGroup } from "../pi-config/extensions/claude-code/login-reservations.ts";
+import { isGroupId, mayTakeBack, readReservations, UNREADABLE_TEXT, usesReserved, type LoginReservations, type ReservationGroup } from "../pi-config/extensions/claude-code/login-reservations.ts";
 import { PEER_CALLER_PREFIX } from "../shared/senders";
 import type { HandedOverLogin } from "../shared/protocol";
 import { KILL_GRACE_MS } from "./claude-pool/agent";
@@ -73,7 +73,7 @@ const CALL_OFF_EVERY_MS = 15_000;
 const CALL_OFF_TRIES = 40;
 const FILES_LIMIT = 256 * 1024;
 
-export type HandOverCode = "not-held" | "busy" | "peer-offline" | "needs-update" | "reservations-off" | "not-in-group" | "refused" | "not-handed" | "shares-logins";
+export type HandOverCode = "not-held" | "busy" | "peer-offline" | "needs-update" | "reservations-off" | "not-in-group" | "refused" | "not-handed" | "not-mover" | "shares-logins";
 type Refusal = { code: HandOverCode; error: string };
 interface GivenBack { files: LoginFiles; identity: ClaudeLoginIdentity | null; label?: string; addedAt: number; pool?: MovedFrom }
 
@@ -156,13 +156,12 @@ export async function arrive(caller: string, body: unknown, granted = false): Pr
   const logins = new ClaudeLogins({ agentDir });
   const accounts = logins.accounts();
   const known = accounts.logins.some((l) => l.id === id);
-  const rules = reservationsHere();
-  const bringer = known ? rules?.broughtBy?.[id] : undefined;
-  // Here already (its answer was lost, say): only from the computer that brought it, or for the group it is reserved for.
-  if (known && bringer !== caller && (!rules || claudeReserved(rules)[id] !== group.id)) return { code: "refused", error: "A Claude login with that id is already here." };
+  const bringer = reservationsHere()?.broughtBy?.[id];
+  // Here already (its answer was lost, say): only from the computer that brought it, or another could replace its sign-in.
+  if (known && bringer !== caller) return { code: "refused", error: "A Claude login with that id is already here." };
   // Reserved before it is registered: no chat outside its group can take it, even for a moment. Who brought it is kept
-  // in the same write; another computer of its group moving it again doesn't replace the first.
-  setLoginReservation(id, group.id, agentDir, bringer ?? caller);
+  // in the same write.
+  setLoginReservation(id, group.id, agentDir, caller);
   await storeLoginFiles(agentDir, id, logins.defaultDir, b.files as LoginFiles);
   const identity = cleanIdentity(b.login?.identity);
   const label = str(b.login?.label, 80);
@@ -193,13 +192,14 @@ export async function arrive(caller: string, body: unknown, granted = false): Pr
  *   login works here again. At the drain's end its processes are stopped, as a hand-over stops them;
  * - nothing runs on it: the mark is made to stand, and its files are answered. That computer may hold them from here
  *   on, so only its own release or call-off (callOff) ends the mark: two live copies of one sign-in break each other.
- * It goes by the record, on or off: off, everyone here uses the login, and this Sova's pool may lend it; the mark keeps
- * the pool off it too, and one the pool already moved to another device is refused with nothing changed.
+ * It goes by the record, on or off. The mark keeps this Sova's pool off it too, and one the pool moved to another device
+ * before it was reserved is refused with nothing changed.
  */
 export async function giveBack(caller: string, body: unknown, drainMs = returnDrainMs()): Promise<GivenBack | { waiting: true } | Refusal> {
   const { id, attempt: given } = (body ?? {}) as { id?: unknown; attempt?: unknown };
   const attempt = str(given, 64);
   const rules = reservationsHere();
+  if (isLoginId(id) && rules && !mayTakeBack(rules, id, caller) && usesReserved(rules, id, caller)) return { code: "not-mover", error: "Only the computer that moved this login here can take it back." };
   if (!isLoginId(id) || !attempt || !rules || !mayTakeBack(rules, id, caller)) return { code: "not-handed", error: "That Claude login isn't reserved for this computer's group here." };
   // Called off already: an ask that comes in late never sets the login aside again.
   if (calledOff.get(id) === attempt) return { code: "refused", error: "That take-back was called off." };

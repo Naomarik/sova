@@ -215,7 +215,7 @@ test("a worker's process (workers, team members, hidden chats) gets the login of
 
 test("login reservations on: a chat's launch, after a restart too, and its worker's carry who started the chat and the last good record (§app.claude-logins/reserved-chats)", async () => {
   const { updateReservations, reservationsPath } = await import("../pi-config/extensions/claude-code/login-reservations.ts");
-  const { startedByFile } = await import("./session-senders");
+  const { startedByFile, topStarterOf } = await import("./session-senders");
   const { appendFileSync, mkdirSync: mk, rmSync: rm } = await import("node:fs");
   const { dirname } = await import("node:path");
   const record = updateReservations(agentDir, (r) => {
@@ -232,7 +232,8 @@ test("login reservations on: a chat's launch, after a restart too, and its worke
     assert.deepEqual(handed(t.driver, parent.id).ctx, { saved: [B], starter: "peer:lan:pinx", reservations: record });
     const spec = { kind: "pi", parent: { sessionId: parent.id, path: parent.path, workerId: "ag_px" }, cwd: elsewhere, model: null, thinking: null, builtins: null, extensions: [], flags: {}, appendSystemPrompt: null, env: {}, agentDir: null, lowered: true as const };
     await t.router.workers.start({ key: "key:px", spec: spec as never, session: { new: { dir: join(agentDir, "sessions", "--px--") } }, task: null });
-    assert.equal(loginContextFromEnv(t.driver.started.at(-1)!.env)?.starter, "peer:lan:pinx", "its worker follows it");
+    const workerCtx = loginContextFromEnv(t.driver.started.at(-1)!.env);
+    assert.deepEqual([workerCtx?.starter, workerCtx?.serverDir], ["peer:lan:pinx", undefined], "its worker follows it");
     // The worker's process stopped and started again (a Move's park, then a reopen): its new launch still follows the chat.
     const workerId = t.driver.started.at(-1)!.env.SOVA_CHAT_ID!;
     const launches = () => t.driver.started.filter((x) => x.env.SOVA_CHAT_ID === workerId);
@@ -240,6 +241,15 @@ test("login reservations on: a chat's launch, after a restart too, and its worke
     await t.router.workers.reopen(workerId);
     assert.equal(launches().length, 2, "a second launch of the same worker");
     assert.equal(loginContextFromEnv(launches().at(-1)!.env)?.starter, "peer:lan:pinx", "a worker started again still follows its chat");
+    // One on its worktree's own settings is told where the server's record is, which that tree's .agent doesn't have.
+    const tree = join(tmp, "tree", ".agent");
+    mk(tree, { recursive: true });
+    await t.router.workers.start({ key: "key:pt", spec: { ...spec, parent: { ...spec.parent, workerId: "ag_pt" }, agentDir: tree } as never, session: { new: { dir: join(agentDir, "sessions", "--pt--") } }, task: null });
+    const treeEnv = t.driver.started.at(-1)!.env;
+    const treeCtx = loginContextFromEnv(treeEnv);
+    assert.deepEqual([treeEnv.PI_CODING_AGENT_DIR, treeCtx?.starter, treeCtx?.serverDir], [tree, "peer:lan:pinx", agentDir]);
+    // A session a worker's script makes is the top chat's starter's, by the router's own records.
+    assert.equal(topStarterOf(treeEnv.SOVA_CHAT_ID!)?.by, "peer:lan:pinx");
     const first = t.driver.started.filter((x) => x.env.SOVA_CHAT_ID === parent.id).length;
     assert.equal(await t.router.close(parent.path, "archived"), true);
     assert.ok(

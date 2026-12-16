@@ -12,7 +12,7 @@ export const LOGIN_RESERVATION_ENTRIES: CommandEntry[] = [
   {
     id: "login-reservations.get",
     label: "Show Login Reservations",
-    summary: "Whether logins can be reserved for groups of computers, the texts chats show, the groups (each a label and the callers in it) and which login is reserved for which group.",
+    summary: "Whether logins can be reserved for groups of computers, what a linked computer in no group gets, the texts chats show, the groups (each a label and the callers in it) and which login is reserved for which group.",
     effect: "looks",
     params: {},
     route: { method: "GET", path: "/api/login-reservations" },
@@ -23,10 +23,11 @@ export const LOGIN_RESERVATION_ENTRIES: CommandEntry[] = [
   {
     id: "login-reservations.set",
     label: "Set Login Reservations",
-    summary: "Turn login reservations on or off, and optionally replace the texts chats show and the whole list of groups. A group dropped from the list leaves its logins reserved and unused until it is listed again or they are unreserved; a caller may be in one group only.",
+    summary: "Turn login reservations on or off, and optionally set what a linked computer in no group gets and replace the texts chats show and the whole list of groups. Off, nobody uses a reserved login until they are on again or it is unreserved. A group dropped from the list leaves its logins reserved and unused until it is listed again or they are unreserved; a caller may be in one group only.",
     effect: "changes",
     params: {
       on: { type: "boolean", description: "Reservations on (true) or off (false)", in: "body", required: true },
+      "unlisted-peers": { type: "string", enum: ["refuse", "unreserved"], description: "What a linked computer in no group gets while on: no Claude login (refuse), or the logins nobody reserved (unreserved). Left out, it stays as it is", in: "body", key: "unlistedPeers" },
       texts: { type: "json", description: "Optional texts {noLogin, limited, signIn, off}, plain text of at most 200 characters each", in: "body" },
       groups: { type: "json", description: "Optional list of groups [{id, label, callers}], replacing the current list", in: "body" },
     },
@@ -43,7 +44,7 @@ export const LOGIN_RESERVATION_ENTRIES: CommandEntry[] = [
     params: {
       group: groupId,
       label: { type: "string", description: "The group's name, at most 80 characters", in: "body", required: true },
-      callers: { type: "list", description: "The callers in the group, at most 8", in: "body", required: true },
+      callers: { type: "list", description: "The callers in the group; at most 512 in all groups together", in: "body", required: true },
     },
     route: { method: "PUT", path: "/api/login-reservations/groups/:id" },
     sessionKey: null,

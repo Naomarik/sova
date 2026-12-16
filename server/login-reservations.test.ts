@@ -30,7 +30,9 @@ const { buildApp } = await import("./app");
 const { app } = buildApp({ extensionEntriesOf: async () => [] });
 const { setExtensionKeyCheck } = await import("./auth");
 const { listedExtensions, recordsAsked } = await import("./extensions");
-const { forgetStartedByIndexForTest, startedByBytesReadForTest, startedByFile, startedByOf } = await import("./session-senders");
+const { forgetStartedByIndexForTest, setParentChats, startedByBytesReadForTest, startedByFile, startedByOf } = await import("./session-senders");
+const { CALLER_HEADER, callerKeys } = await import("./caller-keys");
+const { homesRoot } = await import("./chat-homes/root");
 const { loginContextEnv } = await import("./claude-login-context");
 const { ClaudeLogins, loginContextFromEnv, loginDir, readLeaving, updateAccounts, writeAccounts } = await import("../pi-config/extensions/claude-code/accounts.ts");
 const { forgetReservationsForTest, parseReservations, readReservations, reservationsPath, UNREADABLE_TEXT, DEFAULT_TEXTS } = await import("../pi-config/extensions/claude-code/login-reservations.ts");
@@ -68,16 +70,17 @@ for (const id of [A, B, C]) {
 const logins = new ClaudeLogins({ agentDir, env: { PI_CODING_AGENT_DIR: agentDir, CLAUDE_CONFIG_DIR: join(agentDir, "no-default") } });
 const record = reservationsPath(agentDir);
 
-const call = async (method: string, url: string, body?: unknown, opts: { peer?: string; key?: string } = {}) => {
+type By = { peer?: string; key?: string; chatKey?: string };
+const call = async (method: string, url: string, body?: unknown, opts: By = {}) => {
   const res = await app.request(
     url,
-    { method, headers: { "content-type": "application/json", ...(opts.key ? { "x-sova-token": opts.key } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) },
+    { method, headers: { "content-type": "application/json", ...(opts.key ? { "x-sova-token": opts.key } : {}), ...(opts.chatKey ? { [CALLER_HEADER]: opts.chatKey } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) },
     opts.peer ? { meshPeer: { id: opts.peer, label: opts.peer, nodeId: `lan:${opts.peer}`, dnsName: `${opts.peer}.example` } } : undefined,
   );
   return { status: res.status, body: (await res.json()) as any };
 };
 /** A chat started through POST /api/sessions: by a linked computer (its pin), an extension's key, or this host's own page. */
-async function start(by: { peer?: string; key?: string } = {}): Promise<string> {
+async function start(by: By = {}): Promise<string> {
   const r = await call("POST", "/api/sessions", { cwd }, by);
   assert.equal(r.status, 201, JSON.stringify(r.body));
   return r.body.id as string;
@@ -90,9 +93,9 @@ test("off: no record, nothing opened or written; a chat started then keeps today
   assert.equal(existsSync(record), false);
   const view = await call("GET", R);
   assert.equal(view.status, 200);
-  assert.deepEqual(view.body, { v: 1, on: false, texts: {}, groups: [], reserved: {} });
+  assert.deepEqual(view.body, { v: 1, on: false, unlistedPeers: "refuse", texts: {}, groups: [], reserved: {} });
   const before = await start({ peer: "pinx" });
-  assert.equal(existsSync(startedByFile()), false, "no who-started line while off and nothing asks for senders");
+  assert.equal(existsSync(startedByFile()), false, "no who-started line with no record and nothing asking for senders");
   assert.equal(handed(before), undefined, "no context: this computer's order, as today");
   assert.equal(existsSync(record), false, "a read writes nothing");
   const accounts = await call("GET", "/api/claude/accounts");
@@ -106,7 +109,7 @@ test("login reserved for computer X, no extension installed: X's chat runs on it
   assert.equal((await call("PUT", `${R}/groups/gy`, { label: "Computer Y", callers: ["peer:lan:piny"] })).status, 200);
   const reserved = await call("PUT", `/api/claude/accounts/${A}/reservation`, { group: "gx" });
   assert.equal(reserved.status, 200, JSON.stringify(reserved.body));
-  assert.deepEqual(reserved.body, { v: 1, on: true, texts: {}, groups: [{ id: "gx", label: "Computer X", callers: ["peer:lan:pinx"] }, { id: "gy", label: "Computer Y", callers: ["peer:lan:piny"] }], reserved: { claude: { [A]: "gx" } } });
+  assert.deepEqual(reserved.body, { v: 1, on: true, unlistedPeers: "refuse", texts: {}, groups: [{ id: "gx", label: "Computer X", callers: ["peer:lan:pinx"] }, { id: "gy", label: "Computer Y", callers: ["peer:lan:piny"] }], reserved: { claude: { [A]: "gx" } } });
   assert.equal(statSync(record).mode & 0o777, 0o600);
   const rows = (await call("GET", "/api/claude/accounts")).body.logins;
   assert.deepEqual(rows.find((l: any) => l.id === A).reservedFor, { group: "gx", label: "Computer X" });
@@ -232,12 +235,11 @@ test("texts: supplied with the switch, kept in the record, used with no extensio
   assert.equal((await call("PUT", R, { on: true, texts: { other: "x" } })).status, 400);
 });
 
-test("guards: a reserved login is no project's or organization's; routes check what they take; off drops every binding and keeps the record", async () => {
+test("guards: a reserved login is no project's or organization's; routes check what they take; off binds and refuses nobody, and nobody uses a reserved login", async () => {
   assert.equal(reservedLoginRefusal(A), "That Claude login is reserved for Computer X.");
   assert.equal(reservedLoginRefusal(C), undefined);
   assert.deepEqual(loginOptions().map((o) => o.id), ["default", C]);
   assert.equal((await call("PUT", `${R}/groups/bad id`, { label: "B", callers: [] })).status, 400);
-  assert.equal((await call("PUT", `${R}/groups/z`, { label: "Z", callers: Array.from({ length: 9 }, (_, i) => `peer:lan:p${i}`) })).status, 400);
   assert.equal((await call("PUT", `${R}/groups/z`, { label: "Z", callers: ["someone"] })).status, 400, "only the senders forms");
   // A caller is in one group at most: a write that would list it in a second is refused, and nothing is written.
   const before = readFileSync(join(agentDir, "login-reservations.json"), "utf8");
@@ -245,9 +247,15 @@ test("guards: a reserved login is no project's or organization's; routes check w
   assert.deepEqual([twice.status, twice.body.error], [400, 'peer:lan:piny is already in group "Computer Y" (gy); a caller can be in one group only. Nothing was changed.']);
   const whole = await call("PUT", R, { on: true, groups: [{ id: "g1", label: "One", callers: ["operator"] }, { id: "g2", label: "Two", callers: ["ext:builder", "operator"] }] });
   assert.deepEqual([whole.status, whole.body.error], [400, 'operator is already in group "One" (g1); a caller can be in one group only. Nothing was changed.']);
+  // 512 callers in all groups together, however they are spread.
+  const many = (n: number, tag = "p") => Array.from({ length: n }, (_, i) => `peer:lan:${tag}${i}`);
+  const tooMany = [await call("PUT", `${R}/groups/z`, { label: "Z", callers: many(512) }), await call("PUT", R, { on: true, groups: [{ id: "g1", label: "One", callers: many(256) }, { id: "g2", label: "Two", callers: many(257, "q") }] })];
+  for (const t of tooMany) assert.deepEqual([t.status, t.body.error], [400, "At most 512 callers in all groups together. Nothing was changed."]);
   assert.equal(readFileSync(join(agentDir, "login-reservations.json"), "utf8"), before, "nothing written");
+  assert.equal((await call("PUT", `${R}/groups/z`, { label: "Z", callers: many(500) })).status, 200);
+  assert.equal((await call("DELETE", `${R}/groups/z`)).status, 200);
   assert.equal((await call("PUT", `${R}/groups/gy`, { label: "Computer Y", callers: ["peer:lan:piny", "peer:lan:piny2"] })).status, 200, "a group may relist its own callers");
-  assert.equal(parseReservations({ version: 1, on: true, groups: [{ id: "a", label: "A", callers: ["operator"] }, { id: "b", label: "B", callers: ["operator"] }] }), null, "a record listing a caller twice is not a good record");
+  assert.equal(parseReservations({ version: 1, on: true, groups: [{ id: "a", label: "A", callers: ["operator"] }, { id: "b", label: "B", callers: ["operator"] }], reserved: {} }), null, "a record listing a caller twice is not a good record");
   assert.equal((await call("PUT", `/api/claude/accounts/${A}/reservation`, { group: "nobody" })).status, 400);
   assert.equal((await call("PUT", "/api/claude/accounts/default/reservation", { group: "gx" })).status, 404, "this host's own login is never reserved");
   assert.equal((await call("DELETE", `${R}/groups/nobody`)).status, 404);
@@ -261,11 +269,179 @@ test("guards: a reserved login is no project's or organization's; routes check w
   assert.equal((await logins.acquire(undefined, handed(x2))).id, A, "a group's second computer");
   const off = await call("PUT", R, { on: false });
   assert.deepEqual([off.body.on, off.body.reserved.claude[A], off.body.groups.length > 0], [false, "gx", true], "kept for switching back on");
-  assert.equal(handed(x2), undefined, "off: no chat is bound");
+  for (const ctx of [undefined, handed(x2), handed(await start()), handed(await start({ peer: "pinz" }))]) {
+    assert.equal(logins.reservationRefusal(ctx), undefined, "off: nobody is refused");
+    assert.deepEqual(logins.walk(undefined, ctx), [C, "default"], "and everybody runs on the logins nobody reserved");
+    assert.equal((logins.pickable(A, ctx) as { refused?: string }).refused, "That Claude login is reserved for Computer X.");
+  }
+  assert.equal(reservedLoginRefusal(A), "That Claude login is reserved for Computer X.", "nor is it a project's");
+  assert.deepEqual(loginOptions().map((o) => o.id), ["default", C]);
+  const row = async (id: string) => (await call("GET", "/api/claude/accounts")).body.logins.find((l: any) => l.id === id);
+  assert.deepEqual((await row(A)).reservedFor, { group: "gx", label: "Computer X" });
+  // Reserving, for a listed group, and unreserving work while off.
+  assert.equal((await call("PUT", `/api/claude/accounts/${C}/reservation`, { group: "nobody" })).status, 400);
+  assert.equal((await call("PUT", `/api/claude/accounts/${C}/reservation`, { group: "gy" })).status, 200);
+  assert.deepEqual(logins.walk(), ["default"]);
+  assert.equal((await call("PUT", `/api/claude/accounts/${C}/reservation`, { group: null })).status, 200);
   assert.equal(logins.select().id, C);
-  assert.equal(logins.walk().includes(A), true, "and nothing is left out: today's order");
-  assert.equal(reservedLoginRefusal(A), undefined);
+  // Started while off: bound at its next model call once on again, with the same context it started with.
+  const whileOff = handed(await start({ peer: "pinx" }));
+  assert.equal((await logins.acquire(undefined, whileOff)).id, C);
   assert.equal((await call("PUT", R, { on: true })).body.on, true);
+  assert.equal((await logins.acquire(undefined, whileOff)).id, A);
+});
+
+test("linked computers in no group: refused, or let use the logins nobody reserved; listed ones and reserved logins are the same either way", async () => {
+  const z = handed(await start({ peer: "pinz" }));
+  const y = handed(await start({ peer: "piny" }));
+  assert.equal(logins.reservationRefusal(z), DEFAULT_TEXTS.noLogin);
+  for (const bad of ["anyone", null, true, ""]) assert.equal((await call("PUT", R, { on: true, unlistedPeers: bad })).status, 400, JSON.stringify(bad));
+  assert.equal((await call("PUT", R, { on: true, unlistedPeers: "unreserved" })).body.unlistedPeers, "unreserved");
+  assert.equal(logins.reservationRefusal(z), undefined, "at its next model call");
+  assert.deepEqual(logins.walk(undefined, z), [C, "default"]);
+  assert.equal("refused" in logins.pickable(A, z), true);
+  assert.equal(logins.reservationRefusal(y), DEFAULT_TEXTS.noLogin, "a listed one with no login of its own stays refused");
+  assert.equal((await call("PUT", R, { on: true })).body.unlistedPeers, "unreserved", "left out: as it was");
+  // A chat process started now, the file then unreadable: from the copy it was handed.
+  const seeded = handed(await start({ peer: "pinz" }));
+  const good = readFileSync(record, "utf8");
+  writeFileSync(record, "{ not json");
+  forgetReservationsForTest();
+  assert.deepEqual(logins.walk(undefined, seeded), [C, "default"]);
+  // A value of a later version's: refused, and kept when this one rewrites the record.
+  writeFileSync(record, JSON.stringify({ ...JSON.parse(good), unlistedPeers: "ask" }));
+  assert.equal(logins.reservationRefusal(z), DEFAULT_TEXTS.noLogin);
+  assert.equal((await call("PUT", R, { on: true })).body.unlistedPeers, "refuse");
+  assert.equal(JSON.parse(readFileSync(record, "utf8")).unlistedPeers, "ask");
+  assert.equal((await call("PUT", R, { on: true, unlistedPeers: "refuse" })).body.unlistedPeers, "refuse");
+  assert.equal(JSON.parse(readFileSync(record, "utf8")).unlistedPeers, "refuse");
+});
+
+test("a later version's record: what this one doesn't know is read past and kept; anything missing or broken makes it unreadable, never a login unreserved", async () => {
+  const good = readFileSync(record, "utf8");
+  const gx = { id: "gx", label: "Computer X", callers: ["peer:lan:pinx"] };
+  const base = { version: 1, on: true, texts: {}, groups: [gx], reserved: { claude: { [A]: "gx" } } };
+  const later = {
+    ...base,
+    future: { a: [1] },
+    texts: { noLogin: "Ask.", waiting: { any: "shape" } },
+    groups: [{ ...gx, callers: [...gx.callers, "badge:7f", ...Array.from({ length: 600 }, (_, i) => `peer:lan:m${i}`)] }, ...Array.from({ length: 70 }, (_, i) => ({ id: `more${i}`, label: "More", callers: [] }))],
+    broughtBy: { [A]: "badge:7f" },
+  };
+  try {
+    writeFileSync(record, JSON.stringify(later));
+    forgetReservationsForTest();
+    const ctx = handed(await start({ peer: "pinx" }));
+    assert.equal((await logins.acquire(undefined, ctx)).id, A);
+    assert.ok(JSON.stringify(ctx).length < 20_000 && !JSON.stringify(ctx).includes("peer:lan:m1"), "a chat's environment holds no other computer");
+    assert.deepEqual((await call("GET", R)).body.texts, { noLogin: "Ask." });
+    assert.equal((await call("PUT", R, { on: true, texts: { off: "Off." } })).status, 200);
+    assert.deepEqual(JSON.parse(readFileSync(record, "utf8")), { ...later, texts: { waiting: { any: "shape" }, off: "Off." } }, "rewritten with all of it");
+    const { groups: _g, ...noGroups } = base;
+    const { reserved: _r, ...noReserved } = base;
+    const { on: _o, ...noOn } = base;
+    for (const [what, bad] of Object.entries({
+      noGroups, noReserved, noOn,
+      version: { ...base, version: 2 },
+      "a login's id": { ...base, reserved: { claude: { "l-0000000": "gx" } } },
+      "a reservation's group": { ...base, reserved: { claude: { [A]: null } } },
+      "a known kind of caller": { ...base, groups: [{ ...gx, callers: ["peer:"] }] },
+      "a known kind alone": { ...base, groups: [{ ...gx, callers: ["peer"] }] },
+      "a caller in two groups": { ...base, groups: [{ ...gx, callers: ["badge:7f"] }, { id: "g2", label: "Two", callers: ["badge:7f"] }] },
+      "a known text": { ...base, texts: { noLogin: 4 } },
+    })) {
+      writeFileSync(record, JSON.stringify(bad));
+      forgetReservationsForTest();
+      assert.equal(readReservations(agentDir).kind, "closed", what);
+      assert.equal(logins.walk().includes(A), false, what);
+    }
+  } finally {
+    writeFileSync(record, good);
+    forgetReservationsForTest();
+  }
+});
+
+test("a session made by a session is whoever's started the first one; only a chat running here is believed, and only for itself", async () => {
+  const x = await start({ peer: "pinx" });
+  const unknown = "0197a000-0000-7000-8000-0000000000aa"; // started before anything was recorded
+  const running = new Set([x, "w2", unknown]);
+  const parents: Record<string, string> = { w1: x, w2: "w1" };
+  callerKeys.setLiveness((id) => running.has(id));
+  setParentChats((id) => parents[id]);
+  const keyOf = (id: string) => callerKeys.issue(id, `unit-${id}`);
+  const by = (id: string) => startedByOf(id)?.by ?? null;
+  try {
+    const own = keyOf(x);
+    const child = await start({ chatKey: own });
+    assert.equal(by(child), "peer:lan:pinx");
+    assert.equal((await logins.acquire(undefined, handed(child))).id, A);
+    assert.equal(by(await start({ chatKey: keyOf("w2") })), "peer:lan:pinx", "a helper's helper");
+    assert.equal(by(await start({ chatKey: own, peer: "piny" })), "peer:lan:piny", "a linked computer with that key is itself");
+    assert.equal(by(await start({ chatKey: own, key: EXT_KEY })), "ext:builder");
+    assert.equal(by(await start({ chatKey: "not-a-key-0123456789" })), "operator");
+    // Nobody recorded for the first: none for the second either, never this Sova's page, which may have logins of its own.
+    const orphan = await start({ chatKey: keyOf(unknown) });
+    assert.equal(by(orphan), null);
+    assert.equal(handed(orphan)?.starter, undefined);
+    running.delete(x);
+    assert.equal(by(await start({ chatKey: own })), "operator", "its process ended: the key names nobody");
+  } finally {
+    callerKeys.setLiveness(() => false);
+    setParentChats(() => undefined);
+  }
+});
+
+/** Every session file here. */
+const sessionFiles = () => [join(agentDir, "sessions"), homesRoot()].flatMap((d) => (existsSync(d) ? readdirSync(d, { recursive: true }).map(String).filter((f) => f.endsWith(".jsonl")) : [])).sort();
+const homes = () => (existsSync(homesRoot()) ? readdirSync(homesRoot()).filter((n) => /^[0-9a-f]{8}-/.test(n)).sort() : []);
+/** A finished chat of X's, its newest login record X's own. */
+function finishedChat(id: string): string {
+  const path = join(agentDir, "sessions", "--copy--", `2026-01-01T00-00-00-000Z_${id}.jsonl`);
+  mkdirSync(join(agentDir, "sessions", "--copy--"), { recursive: true });
+  const at = (n: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, n)).toISOString();
+  writeFileSync(path, [
+    { type: "session", version: 3, id, timestamp: at(0), cwd },
+    { type: "custom", id: "l1", parentId: null, timestamp: at(1), customType: "claude-login", data: { login: A, label: "a" } },
+    { type: "message", id: "u1", parentId: "l1", timestamp: at(2), message: { role: "user", content: [{ type: "text", text: "question" }], timestamp: 0 } },
+    { type: "message", id: "a1", parentId: "u1", timestamp: at(3), message: { role: "assistant", content: [{ type: "text", text: "answer" }], stopReason: "stop", timestamp: 0 } },
+  ].map((l) => `${JSON.stringify(l)}\n`).join(""));
+  utimesSync(path, Date.now() / 1000 - 600, Date.now() / 1000 - 600);
+  return path;
+}
+
+test("a starter that can't be recorded: no session and no copy is made, on or off, and nothing of one stays", async () => {
+  const path = finishedChat("0197a000-0000-7000-8000-00000000f0f1");
+  const ways = [
+    ["a start", () => call("POST", "/api/sessions", { cwd }, { peer: "pinx" }), "Couldn't record who started this session, so it wasn't made. Try again."],
+    ["a scratch start", () => call("POST", "/api/sessions", { scratch: true }, { peer: "pinx" }), "Couldn't record who started this session, so it wasn't made. Try again."],
+    ["a copy", () => call("POST", "/api/sessions/fork", { path, entryId: "a1" }, { peer: "pinx" }), "Couldn't record who made this copy, so it wasn't made. Try again."],
+  ] as const;
+  const kept = `${startedByFile()}.kept`;
+  const warn = console.warn;
+  console.warn = () => {};
+  renameSync(startedByFile(), kept);
+  mkdirSync(startedByFile()); // nothing can be appended to it
+  try {
+    for (const on of [true, false]) {
+      await call("PUT", R, { on });
+      const before = [sessionFiles(), homes()];
+      for (const [what, make, error] of ways) {
+        const r = await make();
+        assert.deepEqual([r.status, r.body], [500, { error }], `${what}, on: ${on}`);
+        assert.deepEqual([sessionFiles(), homes()], before, what);
+      }
+    }
+    rmSync(startedByFile(), { recursive: true });
+    // A line cut short by a full disk would swallow the next one: noticed, then past it.
+    writeFileSync(startedByFile(), '{"id":"cut');
+    assert.equal((await call("POST", "/api/sessions", { cwd }, { peer: "pinx" })).status, 500);
+    assert.equal(startedByOf(await start({ peer: "pinx" }))?.by, "peer:lan:pinx");
+  } finally {
+    console.warn = warn;
+    rmSync(startedByFile(), { recursive: true, force: true });
+    renameSync(kept, startedByFile());
+    await call("PUT", R, { on: true });
+  }
 });
 
 test("can't be read, mid-run: the last good copy stands in the server and in a chat process started after", async () => {
@@ -362,7 +538,7 @@ test("moving a login in: only while on, only for a listed group's linked compute
     answers.push(notYours);
     assert.equal((notYours as { code: string }).code, "not-handed");
     const back = await takeBack("peer:lan:pinx", L);
-    assert.equal((back as { files: { credentials: string } }).files.credentials, files.credentials, "only its group's computer gets it back");
+    assert.equal((back as { files: { credentials: string } }).files.credentials, files.credentials, "the computer that moved it gets it back");
     answers.push(release("peer:lan:piny", { id: L }));
     const gone = release("peer:lan:pinx", { id: L });
     answers.push(gone);
@@ -470,9 +646,22 @@ test("the computer that moved a login here takes it back whatever became of its 
   assert.equal(code(await moveIn(Y1, D, "svc")), "refused", "a group of its own doesn't let another computer claim it");
   assert.deepEqual(await moveIn(X1, D, "gy"), { ok: true });
   assert.equal((readReservations(agentDir) as any).record.reserved.claude[D], "gy");
-  // Another computer of the listed group moving the same login again doesn't become the one that brought it.
+  // Another computer of the listed group uses it, and neither replaces its sign-in nor takes it, on or off.
   await call("PUT", `${R}/groups/gy`, { ...gy, callers: [X1, "peer:lan:pinz"] });
-  assert.deepEqual(await moveIn("peer:lan:pinz", D, "gy"), { ok: true });
+  const sent = () => readFileSync(join(loginDir(agentDir, D), ".credentials.json"), "utf8");
+  const theirs = { credentials: JSON.stringify({ claudeAiOauth: { accessToken: "fake-other" } }), claudeJson: {} };
+  assert.equal(code(await arrive("peer:lan:pinz", { login: { id: D }, group: "gy", files: theirs })), "refused");
+  assert.equal(sent(), FILES.credentials);
+  // One signed in here for a group has no mover: nobody's to take.
+  await call("PUT", `/api/claude/accounts/${A}/reservation`, { group: "gy" });
+  for (const on of [true, false]) {
+    await call("PUT", R, { on });
+    for (const [who, id] of [["peer:lan:pinz", D], [X1, A]] as const)
+      assert.deepEqual(await giveBack(who, { id, attempt: "z" }), { code: "not-mover", error: "Only the computer that moved this login here can take it back." });
+    assert.equal(code(await giveBack(Y1, { id: D, attempt: "z" })), "not-handed", "a computer outside its group learns nothing");
+  }
+  await call("PUT", R, { on: true });
+  await call("PUT", `/api/claude/accounts/${A}/reservation`, { group: "gx" });
   await call("DELETE", `${R}/groups/gy`);
   assert.equal(code(await giveBack("peer:lan:pinz", { id: D, attempt: "z" })), "not-handed");
   assert.ok((await takeBack(X1, D)).files);
@@ -505,7 +694,7 @@ test("a take-back given up or abandoned before its files went out leaves the log
     assert.equal(usable(), true);
     for (let i = 0; i < 3; i++) assert.deepEqual(await ask("one"), { waiting: true });
     assert.equal(usable(), false);
-    assert.equal((await ask("other", "peer:lan:pinx2") as any).code, "busy", "two computers of a group at once: the first goes on");
+    assert.equal((await ask("other", "peer:lan:pinx2") as any).code, "not-mover", "another computer of its group: the first goes on");
     assert.equal((callOff("peer:lan:pinx2", { id: D, attempt: "one" }) as any).code, "not-handed");
     assert.deepEqual(callOff(X1, { id: D, attempt: "one" }), { ok: true });
     assert.equal(usable(), true);
@@ -542,17 +731,7 @@ test("a copy of a session is its copier's: recorded at the copy, it runs on thei
   const E = "l-0000000e"; // Y's
   assert.deepEqual(await moveIn("peer:lan:piny", E, "gy"), { ok: true });
   const id = "0197a000-0000-7000-8000-00000000f0f0";
-  const path = join(agentDir, "sessions", "--copy--", `2026-01-01T00-00-00-000Z_${id}.jsonl`);
-  mkdirSync(join(agentDir, "sessions", "--copy--"), { recursive: true });
-  const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
-  // X's chat, its newest login record X's own.
-  writeFileSync(path, [
-    { type: "session", version: 3, id, timestamp: at(0), cwd },
-    { type: "custom", id: "l1", parentId: null, timestamp: at(1), customType: "claude-login", data: { login: A, label: "a" } },
-    { type: "message", id: "u1", parentId: "l1", timestamp: at(2), message: { role: "user", content: [{ type: "text", text: "question" }], timestamp: 0 } },
-    { type: "message", id: "a1", parentId: "u1", timestamp: at(3), message: { role: "assistant", content: [{ type: "text", text: "answer" }], stopReason: "stop", timestamp: 0 } },
-  ].map((l) => `${JSON.stringify(l)}\n`).join(""));
-  utimesSync(path, Date.now() / 1000 - 600, Date.now() / 1000 - 600);
+  const path = finishedChat(id);
   appendFileSync(startedByFile(), `${JSON.stringify({ id, by: "peer:lan:pinx", at: 1 })}\n`);
   for (const [who, opts, login] of [["Y", { peer: "piny" }, E], ["this Sova's page", {}, C]] as const) {
     const copy = await call("POST", "/api/sessions/fork", { path, entryId: "a1" }, opts);

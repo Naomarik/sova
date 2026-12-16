@@ -2,53 +2,53 @@ import type { Context, Hono } from "hono";
 import { isLoginId, type ClaudeLoginContext } from "../pi-config/extensions/claude-code/accounts.ts";
 import {
   callerClash,
+  callerCount,
+  CALLERS_MAX,
   claudeReserved,
   emptyReservations,
   GROUPS_MAX,
   groupLabel,
   isGroupId,
+  knownTexts,
   parseGroup,
   parseTexts,
   readReservations,
+  replaceTexts,
+  reservationsFor,
   ReservationsUnreadable,
+  UNLISTED_PEERS,
+  unlistedPeersOf,
   updateReservations,
   type LoginReservations,
   type ReservationGroup,
+  type UnlistedPeers,
 } from "../pi-config/extensions/claude-code/login-reservations.ts";
 import type { LoginReservationsView } from "../shared/protocol";
 import { agentRoot } from "./state-root";
 import { clearLoginAssignments } from "./claude-login-store";
-import { startedByOf } from "./session-senders";
+import { topStarterOf } from "./session-senders";
 
 /**
  * Logins reserved for groups of computers (§app.claude-logins/reserved, /reserved-chats): the server's side.
  * The record and its readers are pi-config/extensions/claude-code/login-reservations.ts; who started each chat is
- * Sova's one who-started record (server/session-senders.ts), written while reservations are on. Off (no record, or
- * `on: false`), nothing here opens a file beyond the record's one stat.
+ * Sova's one who-started record (server/session-senders.ts), written once the record exists, switched on or off. With
+ * no record, nothing here opens a file beyond its one stat.
  */
 
 /** Where the reservation routes live: the record's read and switch, and `/groups/:id` under it. */
 export const RESERVATIONS_ROUTE = "/api/login-reservations";
 
-/** How far a worker's chain is followed up to the chat that started it. */
-const PARENT_HOPS_MAX = 8;
-
 /**
- * The reservations part of chat `chatId`'s login context (§app.claude-logins/reserved-chats), or undefined while off:
- * the starter of the chat at the top of its worker chain (`parentOf`), and the server's last good record, which the
- * chat process uses while the file can't be read.
+ * The reservations part of chat `chatId`'s login context (§app.claude-logins/reserved-chats), or undefined with no
+ * record: the starter of the chat at the top of its worker chain (`parentOf`), and the server's last good record, which
+ * the chat process uses while the file can't be read. Handed over while switched off too: the chat is then bound at its
+ * next model call after the switch.
  */
 export function reservationContext(chatId: string, parentOf?: (id: string) => string | undefined, agentDir = agentRoot()): Pick<ClaudeLoginContext, "starter" | "reservations"> | undefined {
   const state = readReservations(agentDir);
-  if (state.kind === "absent" || (state.kind === "ok" && !state.record.on)) return undefined;
-  let root = chatId;
-  for (let i = 0; i < PARENT_HOPS_MAX; i++) {
-    const up = parentOf?.(root);
-    if (!up || up === root) break;
-    root = up;
-  }
-  const by = startedByOf(root)?.by;
-  return { ...(by ? { starter: by } : {}), ...(state.kind === "ok" ? { reservations: state.record } : {}) };
+  if (state.kind === "absent") return undefined;
+  const by = topStarterOf(chatId, parentOf)?.by;
+  return { ...(by ? { starter: by } : {}), ...(state.kind === "ok" ? { reservations: reservationsFor(state.record, by) } : {}) };
 }
 
 /** The record as the read answers it; null while it can't be read and no good copy is known. */
@@ -56,13 +56,13 @@ export function reservationsView(agentDir = agentRoot()): LoginReservationsView 
   const state = readReservations(agentDir);
   if (state.kind === "closed") return null;
   const r = state.kind === "ok" ? state.record : emptyReservations();
-  return { v: 1, on: r.on, texts: { ...r.texts }, groups: r.groups.map((g) => ({ id: g.id, label: g.label, callers: [...g.callers] })), reserved: structuredClone(r.reserved) };
+  return { v: 1, on: r.on, unlistedPeers: unlistedPeersOf(r), texts: knownTexts(r), groups: r.groups.map((g) => ({ id: g.id, label: g.label, callers: [...g.callers] })), reserved: structuredClone(r.reserved) };
 }
 
-/** Login `id`'s reservation, as its row shows it; undefined when none (or off, or unreadable). */
+/** Login `id`'s reservation, as its row shows it, switched on or off; undefined when none (or unreadable). */
 export function reservedForOf(id: string, agentDir = agentRoot()): { group: string; label: string } | undefined {
   const state = readReservations(agentDir);
-  if (state.kind !== "ok" || !state.record.on) return undefined;
+  if (state.kind !== "ok") return undefined;
   const group = claudeReserved(state.record)[id];
   return group ? { group, label: groupLabel(state.record, group) } : undefined;
 }
@@ -84,7 +84,7 @@ export function setLoginReservation(id: string, group: string | null, agentDir =
   if (group) clearLoginAssignments(id);
 }
 
-/** Drop login `id`'s reservation if it has one (the login was removed or moved away); never writes when off or absent. */
+/** Drop login `id`'s reservation if it has one (the login was removed or moved away); never writes when there is none. */
 export function dropLoginReservation(id: string, agentDir = agentRoot()): void {
   const state = readReservations(agentDir);
   if (state.kind !== "ok" || !claudeReserved(state.record)[id]) return;
@@ -112,6 +112,8 @@ export interface ReservationAccounts {
 /** The refusal of a group write that would list `caller` in a second group. */
 const inOtherGroup = (caller: string, group: ReservationGroup): string =>
   `${caller} is already in group "${group.label}" (${group.id}); a caller can be in one group only. Nothing was changed.`;
+
+const TOO_MANY_CALLERS = `At most ${CALLERS_MAX} callers in all groups together. Nothing was changed.`;
 
 async function body(c: Context): Promise<unknown> {
   try {
@@ -145,8 +147,10 @@ export function registerLoginReservationRoutes(app: Hono, accounts: ReservationA
 
   app.get(RESERVATIONS_ROUTE, (c) => view(c));
   app.put(RESERVATIONS_ROUTE, async (c) => {
-    const b = (await body(c)) as { on?: unknown; texts?: unknown; groups?: unknown } | undefined;
-    if (typeof b?.on !== "boolean") return c.json({ error: "Expected { on: true | false, texts?, groups? }" }, 400);
+    const b = (await body(c)) as { on?: unknown; unlistedPeers?: unknown; texts?: unknown; groups?: unknown } | undefined;
+    if (typeof b?.on !== "boolean") return c.json({ error: "Expected { on: true | false, unlistedPeers?, texts?, groups? }" }, 400);
+    const unlisted = b.unlistedPeers as UnlistedPeers | undefined;
+    if (unlisted !== undefined && !UNLISTED_PEERS.includes(unlisted)) return c.json({ error: 'unlistedPeers is "refuse" or "unreserved"' }, 400);
     const texts = b.texts === undefined ? undefined : parseTexts(b.texts);
     if (texts === null) return c.json({ error: "Texts are noLogin, limited, signIn and off: plain text, at most 200 characters each" }, 400);
     let groups: ReservationGroup[] | undefined;
@@ -155,17 +159,19 @@ export function registerLoginReservationRoutes(app: Hono, accounts: ReservationA
       groups = [];
       for (const g of b.groups) {
         const parsed = parseGroup(g);
-        if (!parsed || groups.some((x) => x.id === parsed.id)) return c.json({ error: "Each group is { id, label, callers } with a unique id, a label of at most 80 characters and at most 8 callers" }, 400);
+        if (!parsed || groups.some((x) => x.id === parsed.id)) return c.json({ error: "Each group is { id, label, callers } with a unique id, a label of at most 80 characters and callers as peer:<node id>, operator or ext:<id>" }, 400);
         groups.push(parsed);
       }
       const clash = callerClash(groups);
       if (clash) return c.json({ error: inOtherGroup(clash.caller, clash.group) }, 400);
+      if (callerCount(groups) > CALLERS_MAX) return c.json({ error: TOO_MANY_CALLERS }, 400);
     }
     const on = b.on;
     return write(c, () =>
       updateReservations(agentDir(), (r) => {
         r.on = on;
-        if (texts) r.texts = texts;
+        if (unlisted) r.unlistedPeers = unlisted;
+        if (texts) r.texts = replaceTexts(r, texts);
         // A group gone from the list leaves its logins reserved: nobody uses them until it is listed again.
         if (groups) r.groups = groups;
       }),
@@ -175,9 +181,10 @@ export function registerLoginReservationRoutes(app: Hono, accounts: ReservationA
     const id = c.req.param("id");
     if (!isGroupId(id)) return c.json({ error: "A group's id is 1 to 64 letters, digits, dots, dashes or underscores" }, 400);
     const group = parseGroup(await body(c), id);
-    if (!group) return c.json({ error: "Expected { label, callers } with a label of at most 80 characters and at most 8 callers" }, 400);
+    if (!group) return c.json({ error: "Expected { label, callers } with a label of at most 80 characters and callers as peer:<node id>, operator or ext:<id>" }, 400);
     const state = readReservations(agentDir());
     if (state.kind === "ok" && !state.record.groups.some((g) => g.id === id) && state.record.groups.length >= GROUPS_MAX) return c.json({ error: `At most ${GROUPS_MAX} groups` }, 400);
+    if (group.callers.length + (state.kind === "ok" ? callerCount(state.record.groups.filter((g) => g.id !== id)) : 0) > CALLERS_MAX) return c.json({ error: TOO_MANY_CALLERS }, 400);
     if (state.kind === "ok") {
       const other = state.record.groups.find((g) => g.id !== id && g.callers.some((x) => group.callers.includes(x)));
       if (other) return c.json({ error: inOtherGroup(other.callers.find((x) => group.callers.includes(x))!, other) }, 400);

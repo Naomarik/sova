@@ -184,12 +184,17 @@ export interface ClaudeLoginContext {
 	prefer?: ClaudeLoginPreference;
 	saved?: string[];
 	/**
-	 * Who started the chat at the top of this one's chain, while login reservations were on at its start
+	 * Who started the chat at the top of this one's chain, once login reservations were set up here, on or off
 	 * (login-reservations.ts): the caller its group is found by, at every selection.
 	 */
 	starter?: string;
 	/** The server's last good reservations record when this process started: used while the file can't be read. */
 	reservations?: LoginReservations;
+	/**
+	 * The server's agent dir, when this process runs on another one (a helper on its worktree's own settings): whose
+	 * reservations say whether it may run at all. Never which of its own logins it uses: those are no one's there.
+	 */
+	serverDir?: string;
 }
 export const LOGIN_CONTEXT_ENV = "SOVA_CLAUDE_LOGIN_CONTEXT";
 
@@ -200,16 +205,21 @@ export class LoginReservationRefused extends Error {
 	constructor(message: string) { super(message); this.name = "LoginReservationRefused"; }
 }
 export const reservedText = (label: string): string => `That Claude login is reserved for ${label}.`;
+/** A helper on its worktree's own settings whose chat runs only on reserved logins: `label` its group's, none for a computer in no group. */
+export const worktreeHelperText = (record: LoginReservations, label?: string): string =>
+	`${label ? `This helper runs on its worktree's own settings, which have no login reserved for ${label}.` : reservationText(record, "noLogin")} Start it without useWorktreeConfig.`;
 export const onlyReservedText = (label: string): string => `This session runs only on logins reserved for ${label}.`;
 
 /**
- * The reservations as they apply to one selection: `off` (exactly as with no record), `closed` (the record
- * can't be read and no good copy is known), or `on` with the chat's binding (login-reservations.ts bindingOf).
+ * The reservations as they apply to one selection: `off` (no record), `closed` (the record can't be read and no good
+ * copy is known), or `on`: a record, with the chat's binding (login-reservations.ts bindingOf; none while switched off,
+ * when every reserved login is still left out). `worktree`: a bound helper on its worktree's own settings, which has no
+ * login there.
  */
 export type ReservationRules =
 	| { kind: "off" }
 	| { kind: "closed" }
-	| { kind: "on"; record: LoginReservations; binding: { group?: string; label?: string } | undefined };
+	| { kind: "on"; record: LoginReservations; binding: { group?: string; label?: string } | undefined; worktree?: true };
 
 // ---------------------------------------------------------------------------
 // Paths
@@ -1091,7 +1101,8 @@ export function parseLoginContext(input: unknown): ClaudeLoginContext | undefine
 	if (typeof o.starter === "string" && /^(operator|peer:[^\s]{1,120}|ext:[A-Za-z0-9_.-]{1,64})$/.test(o.starter)) out.starter = o.starter;
 	const seed = o.reservations === undefined ? null : parseReservations(o.reservations);
 	if (seed) out.reservations = seed;
-	return out.prefer || out.saved || out.starter || out.reservations ? out : undefined;
+	if (typeof o.serverDir === "string" && path.isAbsolute(o.serverDir)) out.serverDir = o.serverDir;
+	return out.prefer || out.saved || out.starter || out.reservations || out.serverDir ? out : undefined;
 }
 
 /** The context this process was started with (LOGIN_CONTEXT_ENV), read per call; undefined outside a Sova chat. */
@@ -1252,19 +1263,26 @@ export class ClaudeLogins {
 	}
 	/** The reservations as they apply to a selection with `ctx`: the file's state, or the context's seed while it can't be read. */
 	rules(ctx?: ClaudeLoginContext): ReservationRules {
-		let state = readReservations(this.agentDir);
-		if (state.kind === "closed" && ctx?.reservations) state = { kind: "ok", record: ctx.reservations, stale: true };
-		if (state.kind === "absent" || (state.kind === "ok" && !state.record.on)) return { kind: "off" };
+		if (!ctx?.serverDir) return this.rulesOf(this.agentDir, ctx?.starter, ctx?.reservations);
+		const server = this.rulesOf(ctx.serverDir, ctx.starter, ctx.reservations);
+		if (server.kind === "on" && server.binding) return { ...server, worktree: true };
+		if (server.kind === "closed" && ctx.starter) return server; // it may be bound: not known
+		return this.rulesOf(this.agentDir, ctx.starter);
+	}
+	private rulesOf(agentDir: string, starter?: string, seed?: LoginReservations): ReservationRules {
+		let state = readReservations(agentDir);
+		if (state.kind === "closed" && seed) state = { kind: "ok", record: seed, stale: true };
+		if (state.kind === "absent") return { kind: "off" };
 		if (state.kind === "closed") return { kind: "closed" };
-		return { kind: "on", record: state.record, binding: bindingOf(state.record, ctx?.starter) };
+		return { kind: "on", record: state.record, binding: state.record.on ? bindingOf(state.record, starter) : undefined };
 	}
 	/** Whether a chat with `ctx` runs only on logins reserved for it (or on none): it never borrows, never takes `default`. */
 	bound(ctx?: ClaudeLoginContext, rules = this.rules(ctx)): boolean { return boundBy(rules, ctx); }
 	/**
 	 * The order a spawn with `ctx` walks: orderWithContext, then the reservations: a group's chat keeps only its
-	 * group's logins (never `default`), a linked computer in no group none, every other spawn drops every reserved
-	 * one. While the record can't be read with no good copy, only `default` (never reservable); a started chat none.
-	 * Off: exactly orderWithContext.
+	 * group's logins (never `default`), a linked computer in no group none, every other spawn (and, switched off, every
+	 * spawn) drops every reserved one. While the record can't be read with no good copy, only `default` (never
+	 * reservable); a started chat none. No record: exactly orderWithContext.
 	 */
 	walk(accounts = this.accounts(), ctx?: ClaudeLoginContext, rules = this.rules(ctx)): string[] {
 		const order = orderWithContext(this.order(accounts), ctx);
@@ -1273,18 +1291,20 @@ export class ClaudeLogins {
 		const reserved = claudeReserved(rules.record);
 		const b = rules.binding;
 		if (!b) return order.filter((id) => !reserved[id]);
+		if (rules.worktree) return [];
 		return b.group ? order.filter((id) => reserved[id] === b.group) : [];
 	}
 	/**
 	 * Why a chat with `ctx` can't run now, or undefined: the record can't be read (any chat), or a bound chat has
 	 * none of its logins usable: none reserved for it here, all limited (until the first reset), all off, else
-	 * needing sign-in. Off, or a chat no group binds: undefined.
+	 * needing sign-in. Off, or a chat no group binds: undefined. A bound helper on its worktree's own settings: that.
 	 */
 	reservationRefusal(ctx?: ClaudeLoginContext): string | undefined {
 		const rules = this.rules(ctx);
 		if (rules.kind === "off") return undefined;
 		if (rules.kind === "closed") return UNREADABLE_TEXT;
 		if (!rules.binding) return undefined;
+		if (rules.worktree) return worktreeHelperText(rules.record, rules.binding.label);
 		const accounts = this.accounts();
 		const state = readAccountsState(this.agentDir);
 		const mine = this.walk(accounts, ctx, rules);
@@ -1305,6 +1325,7 @@ export class ClaudeLogins {
 	reservationBlock(id: string, ctx?: ClaudeLoginContext, rules = this.rules(ctx)): string | undefined {
 		if (rules.kind === "off") return undefined;
 		if (rules.kind === "closed") return UNREADABLE_TEXT;
+		if (rules.worktree) return worktreeHelperText(rules.record, rules.binding?.label);
 		const group = claudeReserved(rules.record)[id];
 		const b = rules.binding;
 		if (b) {
@@ -1314,7 +1335,7 @@ export class ClaudeLogins {
 		}
 		return group ? reservedText(groupLabel(rules.record, group)) : undefined;
 	}
-	/** The Claude logins reserved here now (id → group); none while off; null while the record can't be read. */
+	/** The Claude logins reserved here (id → group), switched on or off; null while the record can't be read. */
 	reservedNow(): Record<string, string> | null {
 		const rules = this.rules();
 		return rules.kind === "off" ? {} : rules.kind === "closed" ? null : claudeReserved(rules.record);

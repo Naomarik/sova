@@ -29,15 +29,15 @@ export function reservedLoginRefusal(id: unknown): string | undefined {
   if (typeof id !== "string") return undefined;
   const state = readReservations(agentRoot());
   if (state.kind === "closed") return id === DEFAULT_LOGIN_ID || id === "none" || id === "org" ? undefined : UNREADABLE_TEXT;
-  if (state.kind !== "ok" || !state.record.on) return undefined;
+  if (state.kind !== "ok") return undefined;
   const group = claudeReserved(state.record)[id];
   return group ? reservedText(groupLabel(state.record, group)) : undefined;
 }
 
-/** The Claude logins reserved now (id → group); none while off. */
+/** The Claude logins reserved here (id → group), switched on or off. */
 function reservedNow(): Record<string, string> {
   const state = readReservations(agentRoot());
-  return state.kind === "ok" && state.record.on ? claudeReserved(state.record) : {};
+  return state.kind === "ok" ? claudeReserved(state.record) : {};
 }
 
 /** The refusal for a login no project may be given. */

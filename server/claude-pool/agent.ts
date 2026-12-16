@@ -256,11 +256,11 @@ function wireStanding(s: PoolStanding | null, now: number): ClaudeLoginStanding 
 
 /**
  * The Claude logins reserved for groups of computers here (login id → group; §app.claude-logins/reserved), which the
- * pool never lends or frees: none while reservations are off, null while their record can't be read (nothing is lent).
+ * pool never lends or frees, switched on or off; null while their record can't be read (nothing is lent).
  */
 function reservedLogins(agentDir: string): Record<string, string> | null {
   const state = readReservations(agentDir);
-  if (state.kind === "absent" || (state.kind === "ok" && !state.record.on)) return {};
+  if (state.kind === "absent") return {};
   return state.kind === "closed" ? null : claudeReserved(state.record);
 }
 
@@ -268,7 +268,7 @@ function reservedLogins(agentDir: string): Record<string, string> | null {
 function reservedHereRefusal(agentDir: string, id: string): string | null {
   const state = readReservations(agentDir);
   if (state.kind === "closed") return UNREADABLE_TEXT;
-  if (state.kind !== "ok" || !state.record.on) return null;
+  if (state.kind !== "ok") return null;
   const group = claudeReserved(state.record)[id];
   return group ? reservedText(groupLabel(state.record, group)) : null;
 }

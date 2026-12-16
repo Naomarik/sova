@@ -1330,7 +1330,10 @@ export interface ClaudeLoginRow {
 /** GET /api/login-reservations (§app.claude-logins/reserved): the record, and nothing else. */
 export interface LoginReservationsView {
   v: 1;
+  /** Off: nobody is bound or refused, and nobody uses a reserved login. */
   on: boolean;
+  /** What a linked computer in no group gets while on: no Claude login, or the logins nobody reserved. */
+  unlistedPeers: "refuse" | "unreserved";
   /** The words a refused chat says, where they differ from Sova's: plain text, `{time}` and `{name}` filled. */
   texts: { noLogin?: string; limited?: string; signIn?: string; off?: string };
   groups: Array<{ id: string; label: string; callers: string[] }>;

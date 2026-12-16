@@ -1,6 +1,7 @@
-// Login reservations off costs nothing (§app.claude-logins/reserved): with no record (and with one saying `on: false`),
-// a chat's start, its login context, every selection and a pick touch login-reservations.json only by stat (one per
-// selection or refusal check, never opened while absent), never the who-started record, and write nothing of theirs.
+// Login reservations nobody set up cost nothing (§app.claude-logins/reserved): with no record, a chat's start, its login
+// context, every selection and a pick touch login-reservations.json only by a failed stat (one per selection or refusal
+// check), never the who-started record, and write nothing of theirs. With a record saying `on: false`, the record is
+// still only stat'ed once read, and the start records who made it.
 // The fs functions are spied on before any product module loads; a control with reservations on proves the spy sees.
 import assert from "node:assert/strict";
 import * as nodeModule from "node:module";
@@ -150,39 +151,39 @@ test("the spy sees: with reservations on, the record is read and the who-started
 });
 
 for (const variant of ["absent", "on: false"] as const) {
-  test(`off (${variant}): a chat's start, its context and 10 selections touch the record only by stat, and the who-started record never`, { skip: blind }, async () => {
-    if (variant === "on: false") {
+  const absent = variant === "absent";
+  test(`${variant}: a chat's start, its context and 10 selections touch the record only by stat; the who-started record ${absent ? "never" : "gets the starter"}`, { skip: blind }, async () => {
+    if (!absent) {
       writeFileSync(record, JSON.stringify({ version: 1, on: false, texts: { noLogin: "kept" }, groups: [{ id: "gx", label: "X", callers: ["peer:lan:pinx"] }], reserved: { claude: { [A]: "gx" } } }), { mode: 0o600 });
       forgetReservationsForTest();
       logins.select(); // the first read parses it; from here on, a stat per selection
     }
     rmSync(starters, { force: true });
-    let id = "";
-    let ctx: ReturnType<typeof loginContextFromEnv>;
     const cs = await observe(async () => {
-      id = await start("pinx");
+      const id = await start("pinx");
       const env = loginContextEnv(cwd, id, () => undefined);
-      assert.deepEqual(env, loginContextEnv(cwd), "the chat's launch env is exactly what it is with no reservations");
-      ctx = loginContextFromEnv(env);
-      assert.equal(ctx?.starter, undefined);
-      assert.equal(ctx?.reservations, undefined);
+      if (absent) assert.deepEqual(env, loginContextEnv(cwd), "the chat's launch env is exactly what it is with no reservations");
+      const ctx = loginContextFromEnv(env);
+      assert.equal(ctx?.starter, absent ? undefined : "peer:lan:pinx", "off: kept for when they are on again");
+      assert.equal(!ctx?.reservations, absent);
       await selections(ctx, 10);
       assert.equal(logins.select(undefined, ctx).id, C, "today's device order");
-      assert.equal("refused" in logins.pickable(A, ctx), false, "any login can be picked");
+      assert.equal("refused" in logins.pickable(A, ctx), !absent, "any login can be picked with no record; off, a reserved one can't");
       assert.equal(logins.reservationRefusal(ctx), undefined);
     });
     const touched = on(cs, record);
-    console.log(`off (${variant}): ${cs.length} fs calls in all; on the record: ${touched.length} (${[...new Set(touched.map((c) => c.fn))].join(", ") || "none"}); on the who-started record: ${on(cs, starters).length}`);
+    console.log(`${variant}: ${cs.length} fs calls in all; on the record: ${touched.length} (${[...new Set(touched.map((c) => c.fn))].join(", ") || "none"}); on the who-started record: ${on(cs, starters).length}`);
     assert.deepEqual([...new Set(touched.map((c) => c.kind))], touched.length ? ["stat"] : [], `record only stat'ed: ${JSON.stringify(touched)}`);
     // start (1 noteStartedBy) + context (1) + 10 selections + 1 select + pickable + refusal check: a bounded few per call.
     assert.ok(touched.length <= 20, `at most a stat per call, got ${touched.length}`);
-    assert.deepEqual(on(cs, starters), [], "the who-started record is neither read nor written");
-    const reservationWrites = cs.filter((c) => c.kind === "write" && /login-reservations|session-started-by/.test(c.path));
-    assert.deepEqual(reservationWrites, []);
-    if (variant === "absent") {
-      assert.equal(cs.some((c) => c.path === record && c.fn !== "statSync"), false, "absent: never opened, only a failed stat");
+    if (absent) {
+      assert.deepEqual(on(cs, starters), [], "the who-started record is neither read nor written");
+      assert.deepEqual(cs.filter((c) => c.kind === "write" && /login-reservations|session-started-by/.test(c.path)), []);
+      assert.equal(cs.some((c) => c.path === record && c.fn !== "statSync"), false, "never opened, only a failed stat");
+    } else {
+      assert.equal(on(cs, starters).filter((c) => c.fn === "appendFileSync").length, 1, "one line, appended");
+      rmSync(record);
     }
-    if (variant === "on: false") rmSync(record);
     forgetReservationsForTest();
   });
 }

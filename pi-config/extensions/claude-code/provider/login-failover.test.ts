@@ -14,7 +14,7 @@ import { SessionBridge } from "./session-bridge.ts";
 import { pickChatLogin } from "./login-command.ts";
 import type { ClaudeFrame, ClaudeTurnRequest } from "./types.ts";
 import { parseUsageLine } from "../../llm-inflight/usage-record.ts";
-import { DEFAULT_TEXTS, reservationsPath, UNREADABLE_TEXT, updateReservations, type LoginReservations } from "../login-reservations.ts";
+import { DEFAULT_TEXTS, forgetReservationsForTest, reservationsPath, UNREADABLE_TEXT, updateReservations, type LoginReservations } from "../login-reservations.ts";
 import { ACCOUNTS_DEV_ENV, ClaudeLogins, loginDir, loginUsers, markLeaving, readLeaving, readLoginPicks, updateAccounts, writeAccounts, type ClaudeLoginContext, type ClaudeLoginEntry } from "../accounts.ts";
 
 /** A CLI child that answers initialize, and answers each user message with `reply(frame)`'s events. */
@@ -605,7 +605,44 @@ test("reserved logins, can't be read: with no good copy every chat's turn is ref
 	assert.deepEqual(s.children.map((c) => s.loginOf(c)), [B], "the last good copy the chat was started with decides");
 });
 
-test("reserved logins: with none on, every walk, selection, failover and pick is exactly today's", { timeout: 8000 }, async (t) => {
+test("reserved logins, a helper on its worktree's own settings: refused when its chat runs only on reserved logins, before any login there is read; any other helper uses that tree's logins, whatever the server reserved", { timeout: 8000 }, async (t) => {
+	const server = fs.mkdtempSync(path.join(os.tmpdir(), "claude-login-server-"));
+	t.after(() => fs.rmSync(server, { recursive: true, force: true }));
+	const helper = (ctx: ClaudeLoginContext) => setup(t, (login) => ANSWER(`on ${login}`), {}, false, () => ({ ...ctx, serverDir: server }));
+	const turn = async (s: ReturnType<typeof helper>) => (await collect(s.bridge.runTurn(request([user("hi")])))).at(-1) as any;
+	reserve(server, { [A]: "gx" }); // the tree has a login of the same id
+	const Z = { starter: "peer:lan:z" };
+	for (const [ctx, message] of [
+		[X, "This helper runs on its worktree's own settings, which have no login reserved for Computer X. Start it without useWorktreeConfig."],
+		[Z, `${DEFAULT_TEXTS.noLogin} Start it without useWorktreeConfig.`],
+	] as const) {
+		const s = helper(ctx);
+		fs.writeFileSync(path.join(s.agentDir, "claude-accounts.json"), "{ not read");
+		const end = await turn(s);
+		assert.deepEqual([end.outcome, end.message, s.children.length, s.entries], ["error", message, 0, []]);
+		for (const id of [A, B, "default"]) assert.deepEqual(s.logins.pickable(id, { ...ctx, serverDir: server }), { refused: message });
+		await assert.rejects(s.logins.acquire(undefined, { ...ctx, serverDir: server }), { message });
+	}
+	const free = async (ctx: ClaudeLoginContext, why: string) => {
+		const s = helper(ctx);
+		assert.equal((await turn(s)).outcome, "success", why);
+		assert.equal(s.loginOf(s.children[0]!), A, why);
+	};
+	await free({ starter: "operator" }, "this Sova's page, in no group");
+	updateReservations(server, (r) => { r.unlistedPeers = "unreserved"; });
+	await free(Z, "a computer in no group, let use the rest");
+	updateReservations(server, (r) => { r.on = false; });
+	await free(X, "switched off");
+	// The server's record can't be read: its copy from the start decides, else a started chat's helper waits with it.
+	const copy: LoginReservations = { version: 1, on: true, texts: {}, groups: GROUPS, reserved: { claude: { [A]: "gx" } } };
+	fs.writeFileSync(reservationsPath(server), "{ broken");
+	forgetReservationsForTest();
+	assert.match((await turn(helper({ ...X, reservations: copy }))).message, /reserved for Computer X/);
+	await free({ starter: "operator", reservations: copy }, "the page's, by that copy");
+	assert.equal((await turn(helper({ starter: "operator" }))).message, UNREADABLE_TEXT);
+});
+
+test("reserved logins: with no record, every walk, selection, failover and pick is exactly today's; switched off, the same without the reserved ones", { timeout: 8000 }, async (t) => {
 	const s = setup(t, () => ANSWER("ok"));
 	signIn(s.agentDir);
 	// Today's answers, written out: A, B, default in this device's order; a project's login first; saved ones last.
@@ -615,19 +652,21 @@ test("reserved logins: with none on, every walk, selection, failover and pick is
 		[{ saved: [A] }, [B, A, "default"], B],
 		[{ prefer: { login: "default", source: "org", name: "O" }, saved: [B] }, ["default", A, B], "default"],
 	];
-	const check = async (why: string) => {
-		for (const [ctx, walk, first] of cases) {
-			assert.deepEqual(s.logins.walk(undefined, ctx), walk, `${why}: walk ${JSON.stringify(ctx)}`);
-			assert.equal(s.logins.selectId(undefined, undefined, ctx), first, `${why}: first`);
-			assert.equal(s.logins.selectId(B, undefined, ctx), B, `${why}: a usable current login is kept`);
-			assert.equal((await s.logins.acquire(undefined, ctx)).id, first, `${why}: acquire`);
-		}
-		for (const id of [A, B, "default"]) assert.ok("choice" in s.logins.pickable(id), `${why}: ${id} pickable`);
-	};
-	await check("no record");
+	for (const [ctx, walk, first] of cases) {
+		assert.deepEqual(s.logins.walk(undefined, ctx), walk, `walk ${JSON.stringify(ctx)}`);
+		assert.equal(s.logins.selectId(undefined, undefined, ctx), first);
+		assert.equal(s.logins.selectId(B, undefined, ctx), B, "a usable current login is kept");
+		assert.equal((await s.logins.acquire(undefined, ctx)).id, first);
+	}
+	for (const id of [A, B, "default"]) assert.ok("choice" in s.logins.pickable(id), `${id} pickable`);
 	updateReservations(s.agentDir, (r) => { r.on = false; r.groups = GROUPS; r.reserved = { claude: { [A]: "gx" } }; });
-	await check("a record switched off");
-	assert.equal(s.logins.reservationRefusal(X), undefined);
-	const next = s.logins.failover({ id: A, label: "a", env: {}, accountUuid: "acct-a" }, { kind: "auth" });
-	assert.equal(next?.id, B, "failover moves on in today's order");
+	for (const ctx of [...cases.map(([c]) => c), X, { starter: "peer:lan:z" }, { prefer: { login: A, source: "project", name: "P" } }] as Array<ClaudeLoginContext | undefined>) {
+		const today = (cases.find(([c]) => c === ctx)?.[1] ?? [B, "default"]).filter((id) => id !== A);
+		assert.deepEqual(s.logins.walk(undefined, ctx), today, `off: walk ${JSON.stringify(ctx)}`);
+		assert.equal((await s.logins.acquire(A, ctx)).id, today[0], "off: a chat that ran on it leaves it");
+		assert.equal(s.logins.reservationRefusal(ctx), undefined, "off: nobody is refused");
+		assert.deepEqual(s.logins.pickable(A, ctx), { refused: "That Claude login is reserved for Computer X." });
+		assert.equal(s.logins.failover({ id: B, label: "b", env: {}, accountUuid: "acct-b" }, { kind: "auth" }, ctx)?.id, "default", "off: no failover to it either");
+		fs.rmSync(path.join(s.agentDir, "claude-accounts-state.json"), { force: true });
+	}
 });

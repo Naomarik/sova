@@ -130,6 +130,10 @@ function reservedLogins(logins: ClaudeLogins, accounts: ReturnType<ClaudeLogins[
       out[id] = "Login reservations can't be read";
       continue;
     }
+    if (rules.worktree) {
+      out[id] = "No login reserved for this session";
+      continue;
+    }
     const group = claudeReserved(rules.record)[id];
     const b = rules.binding;
     if (b?.group && group === b.group) continue;

@@ -1,6 +1,6 @@
 // A login moved to this Sova from a linked one, taken back while reservations are off here and this Sova has a pool of
-// its own with another device (§app.claude-logins/move-to-linked, /pool). The pool may have the login by then: what it
-// does meanwhile, and what it keeps of it after. This Sova is the running agent (mountClaudePool on a stand-in mesh),
+// its own with another device (§app.claude-logins/move-to-linked, /pool): the pool never lends it, on or off, what it
+// does with one it had already lent, and what it keeps of it after. This Sova is the running agent (mountClaudePool on a stand-in mesh),
 // the keeper of a pool with device "desk"; desk's calls are made on the agent as its routes make them. Integration: the
 // agent reads this host's real process list.
 import assert from "node:assert/strict";
@@ -57,8 +57,16 @@ async function movedIn(id: string): Promise<void> {
   await agent.tick();
   assert.deepEqual([agent.doc().logins[id]?.holder.device, agent.doc().logins[id]?.removed.value], ["shared", false], "in the pool");
 }
-/** Let go by a Return, as the pool does: kept free here, for any device to borrow. */
+/** Reserved for X's group as it was when it moved here, or no longer (what a pool does with one before it is reserved). */
+const reservedAgain = (id: string, on: boolean) => updateReservations(agentDir, (r) => {
+  if (on) {
+    (r.reserved.claude ??= {})[id] = "gx";
+    (r.broughtBy ??= {})[id] = X;
+  } else delete r.reserved.claude![id];
+});
+/** Let go by a Return while it wasn't reserved, as the pool does: kept free here, for any device to borrow. */
 async function freed(id: string): Promise<void> {
+  reservedAgain(id, false);
   assert.equal(agent.askReturn(id), true);
   await agent.tick();
   assert.deepEqual([agent.doc().logins[id]!.holder.free, registered(id)?.device], [true, null], "free at the keeper");
@@ -77,15 +85,20 @@ async function gone(id: string): Promise<void> {
   assert.deepEqual([r.record.reserved.claude?.[id], r.record.broughtBy?.[id]], [undefined, undefined]);
 }
 
-test("off, held here and used by everyone: set aside from every chat, the pool leaves it alone, and after the release nothing of it stays", async () => {
+test("off, held here: nobody uses it, the pool never lends it; taken back, it is set aside from every chat, the pool leaves it alone, and after the release nothing of it stays", async () => {
   const id = "l-000000b1";
   await movedIn(id);
-  assert.ok(logins.walk(undefined, { starter: "operator" }).includes(id), "everyone here uses it");
+  for (const starter of ["operator", X]) assert.equal(logins.walk(undefined, { starter }).includes(id), false, "reserved, and off: unused by everyone");
+  assert.equal(agent.moveRefusal(id, "desk"), "That Claude login is reserved for Computer X.");
+  agent.askReturn(id);
+  await agent.tick();
+  assert.equal(registered(id)?.device, "shared", "a Return asked elsewhere never frees it");
+  assert.ok("none" in (await lend(id)));
   const leases = join(loginDir(agentDir, id), ".sova-leases");
   mkdirSync(leases, { recursive: true });
   const lease = join(leases, `${process.pid}.json`);
   writeFileSync(lease, JSON.stringify({ v: 1, owner: process.pid, users: 1, busy: 1, children: [], lastActiveAt: Date.now(), at: Date.now() }));
-  for (let i = 0; i < 3; i++) assert.deepEqual(await giveBack(X, { id, attempt: "one" }), { waiting: true }, "a page's chat replies on it: waited for");
+  for (let i = 0; i < 3; i++) assert.deepEqual(await giveBack(X, { id, attempt: "one" }), { waiting: true }, "a chat's reply still runs on it: waited for");
   agent.askReturn(id);
   agent.setPin(id, "desk");
   await agent.tick();
@@ -112,12 +125,13 @@ test("off, held here and used by everyone: set aside from every chat, the pool l
   assert.deepEqual([agent.doc().logins[id]!.pin.value, agent.doc().logins[id]!.enabled.value], [null, true]);
 });
 
-test("off, the pool lends it: busy while the loan is under way, refused naming the device that has it, and taken back once it is here again", async () => {
+test("off, one the pool lent before it was reserved: busy while the loan is under way, refused naming the device that has it, and taken back once it is here again", async () => {
   const id = "l-000000b2";
   await movedIn(id);
   await freed(id);
   const offer = await lend(id, "loan");
   assert.ok("offer" in offer, JSON.stringify(offer));
+  reservedAgain(id, true);
   assert.equal(code(await giveBack(X, { id, attempt: "one" })), "busy");
   const done: CommitReply = await agent.commit("desk", { requestId: "loan", id, seq: offer.offer.seq });
   assert.ok("ok" in done, "the refusal changed nothing: the loan goes through");
@@ -183,13 +197,17 @@ test("the receiving side refuses a login from a computer it shares logins with, 
   assert.deepEqual([check(X, { group: "gx", shares: false }, true), check(X, { group: "gx", shares: true }, false)], [{ ok: true }, { ok: true }]);
 });
 
-test("off: called off, it is the pool's again; unreserved, or the record unreadable, it is nobody's to take", async () => {
+test("off: called off, it is as it was: reserved, and lent to no one; unreserved, or the record unreadable, it is nobody's to take", async () => {
   const id = "l-000000b3";
   await movedIn(id);
   await freed(id);
+  reservedAgain(id, true);
   assert.deepEqual(await giveBack(X, { id, attempt: "one" }), { waiting: true });
   assert.deepEqual(callOff(X, { id, attempt: "one" }), { ok: true });
-  assert.ok("offer" in (await lend(id)), "lent again");
+  assert.equal(readLeaving(agentDir, id), undefined);
+  assert.ok("none" in (await lend(id)));
+  reservedAgain(id, false);
+  assert.ok("offer" in (await lend(id)), "unreserved: the pool's again");
   assert.equal(code(await giveBack("peer:lan:stranger", { id, attempt: "x" })), "not-handed");
   const other = "l-000000b4";
   await movedIn(other);

@@ -25,7 +25,10 @@ applicable model, thinking level, mode, sandbox and tracked worktree state. Work
 shared filesystem locations, not duplicated checkouts. It is not registered as the source's
 worker, organization agent or Overseer. The source's worker/team registries and pending wake
 schedules do not become executable state in the fork; historical messages describing that work
-remain readable.
+remain readable. Where Sova records who started a chat (§app.claude-logins/reserved-chats), the fork
+is recorded as started by whoever forked it, not by whoever started the source. Once reservations are
+set up there, one that another session makes is recorded as started by whoever started that session,
+and a fork whose starter can't be recorded isn't made.
 
 The action keeps a visible reason while unavailable, including an in-flight fork, a running
 source turn or compaction, or an unsupported source. The server refuses a fork of a chat on an
@@ -80,5 +83,5 @@ picks up from that CLI session for its first turn (resumed and forked, so the so
 is never extended), instead of replaying the conversation to a fresh CLI as one message, so
 its first request reads the source's warm prompt cache. It does so only while the source's CLI
 session is still exactly at the forked reply: forking an earlier reply, a source that has moved
-on, been stopped or restarted since, or a fork opened in another folder replays the history as
-before. The fork's own conversation and session id stay independent of the source.
+on, been stopped or restarted since, or a fork that opens in another folder or runs on another login
+(§app.claude-logins/reserved-chats) replays the history as before. The fork's own conversation and session id stay independent of the source.

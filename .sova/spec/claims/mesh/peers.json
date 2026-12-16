@@ -82,7 +82,8 @@
       "server/overseer-link-tools.test.ts",
       "server/sync/docs-grants.test.ts",
       "src/lib/claude-pool.ts",
-      "src/lib/claude-pool.test.ts"
+      "src/lib/claude-pool.test.ts",
+      "server/claude-handover.ts"
     ],
     "agreed": {
       "by": "user",

@@ -125,7 +125,8 @@
     "evidence": "verified",
     "agreed": {
       "by": "user",
-      "at": "2026-10-10T10:06Z"
+      "at": "2026-12-16T00:53Z",
+      "source": "pi-session:01a27ac0-915c-71aa-b6fb-dd30cf24a4cf#34dd50e9"
     }
   },
   "§app.claude-code-provider/death-reason": {

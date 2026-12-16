@@ -1,5 +1,6 @@
 import { isRequestClosed, OWNER_REQUEST_KIND_WORD, OWNER_REQUEST_NOTE, OWNER_REQUEST_STATUS_WORD, type OwnerRequest, type OwnerRequestCard } from "../shared/project-assistant";
 import { isArchived } from "./archived-sessions";
+import type { AskedBy } from "./asked-by";
 import { acquireChatHandle, onAgentSettled, onAgentStarted } from "./chat-handle";
 import { readBranch } from "./harness/pi/reader";
 import { isExtensionSender } from "../shared/senders";
@@ -56,11 +57,11 @@ export async function withChats(requests: readonly OwnerRequest[]): Promise<Owne
 }
 
 /** What starts the chat: the project's New Coding Session with `worktree: "later"` (tests stand one in). */
-export type StartChatSession = (projectId: string, body: { worktree: "later"; title: string }) => Promise<{ path: string; sessionId: string }>;
+export type StartChatSession = (projectId: string, body: { worktree: "later"; title: string }, asked?: AskedBy) => Promise<{ path: string; sessionId: string }>;
 /** What writes the note: the chat's own appendNote (tests stand one in). False: not written. */
 export type WriteNote = (path: string, noteType: string, text: string, details: OwnerRequestCard) => Promise<boolean>;
 
-const defaultStart: StartChatSession = async (projectId, body) => (await import("./project-overseer")).startCoding(projectId, body);
+const defaultStart: StartChatSession = async (projectId, body, asked) => (await import("./project-overseer")).startCoding(projectId, body, asked);
 const defaultNote: WriteNote = async (path, noteType, text, details) => (await acquireChatHandle(path)).appendNote(noteType, text, details);
 /** What puts away a chat whose note wasn't written (tests stand one in). */
 export type ArchiveChat = (path: string) => Promise<void>;
@@ -79,7 +80,7 @@ export class HasChatError extends OrgError {
 const starting = new Set<string>();
 
 /** Start Chat: refuses an unknown request (404), a closed one (409 closed) and one with a live chat (409 has-chat). */
-export async function startRequestChat(orgId: string, rid: string, deps: { start?: StartChatSession; note?: WriteNote; archive?: ArchiveChat } = {}): Promise<{ sessionId: string; path: string }> {
+export async function startRequestChat(orgId: string, rid: string, deps: { start?: StartChatSession; note?: WriteNote; archive?: ArchiveChat; asked?: AskedBy } = {}): Promise<{ sessionId: string; path: string }> {
   const r = findRequest(orgId, rid);
   if (!r) throw new OrgError("Unknown request", 404);
   if (isRequestClosed(r.status)) throw new OrgError(`This request is ${r.status === "done" ? "done" : r.status === "declined" ? "declined" : "closed by the owner"}: it takes no new chat.`, 409, "closed");
@@ -90,7 +91,7 @@ export async function startRequestChat(orgId: string, rid: string, deps: { start
   starting.add(key);
   try {
     const project = readProjects(orgId).find((p) => p.id === r.projectId);
-    const made = await (deps.start ?? defaultStart)(r.projectId, { worktree: "later", title: r.title });
+    const made = await (deps.start ?? defaultStart)(r.projectId, { worktree: "later", title: r.title }, deps.asked);
     const ownerName = ownerPageInfo(orgId).person?.name ?? "the owner";
     const projectName = project?.name ?? "the project";
     const card: OwnerRequestCard = { orgId, requestId: rid, kind: r.kind, projectId: r.projectId, project: projectName, title: r.title, text: r.text, filedAt: r.createdAt, ownerName };

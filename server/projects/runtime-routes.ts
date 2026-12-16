@@ -2,6 +2,7 @@ import type { Context, Hono } from "hono";
 import { BusyError } from "../chat-handle";
 import { OrgError } from "../org-error";
 import { OVERSEER_CARD_HEADER, OVERSEER_SENDER_HEADER, overseerCard, overseerSender } from "../overseer-sender";
+import { askedBy, askedThrough } from "../asked-by";
 import { expectVerbsTurn, mergeRun, openOnboardRun, readRuntime, RuntimeRefusal, startOnboard, startRuntimeTick } from "./runtime";
 import { freshVerbsChat, openVerbsChat, overseerVerbsStart, readVerbsChat, type OverseerVerbsStart, type VerbsDeps } from "./verbs-chat";
 import { operatorEnvelopeOf, type OperatorBy } from "./spaces";
@@ -60,8 +61,8 @@ function operatorBy(c: Context): OperatorBy {
 
 const opt = (v: unknown): string | undefined => (typeof v === "string" && v.trim() ? v.trim() : undefined);
 
-/** The live server's ways to start and archive the Setup chat (server/projects/setup-chat.ts). */
-function liveSetupDeps(app: Hono<any>): SetupDeps {
+/** The live server's ways to start and archive the Setup chat (server/projects/setup-chat.ts), for `c`'s caller. */
+function liveSetupDeps(app: Hono<any>, c: Context): SetupDeps {
   return {
     // A plain coding build on its own worktree, never a verb playbook run: the registry's playbook region stays the
     // Project verbs playbook's, so the two never block each other.
@@ -69,14 +70,14 @@ function liveSetupDeps(app: Hono<any>): SetupDeps {
     startRun: async (pid, input, envelope?: Envelope) => {
       const undo = (await import("../build-loadout")).worktreeNoteElsewhere(pid, input.title);
       try {
-        return await (await import("../project-overseer")).startSetupSession(pid, { ...input, prompt: "", mode: { mode: SETUP_MODE.mode, minorModes: [...SETUP_MODE.minorModes] }, ...(envelope ? { envelope } : {}) });
+        return await (await import("../project-overseer")).startSetupSession(pid, { ...input, prompt: "", mode: { mode: SETUP_MODE.mode, minorModes: [...SETUP_MODE.minorModes] }, ...(envelope ? { envelope } : {}), asked: askedBy(c) });
       } catch (err) {
         undo();
         throw err;
       }
     },
     // A plain chat in the folder, made without a first message, set to the Setup chat's mode and model; nothing sent.
-    startChat: async (cwd, title, model) => plainChat(app, cwd, "", title, { mode: SETUP_MODE.mode, minorModes: [...SETUP_MODE.minorModes] }, model, "The Setup chat"),
+    startChat: async (cwd, title, model) => plainChat(app, c, cwd, "", title, { mode: SETUP_MODE.mode, minorModes: [...SETUP_MODE.minorModes] }, model, "The Setup chat"),
     // Out of view: drawn as one line that opens it (§app.project-setup/chat).
     note: async (path, text) => (await (await import("../chat-handle")).acquireChatHandle(path)).appendNote(SETUP_NOTE, text),
     send: async (path, text) => void (await (await (await import("../chat-handle")).acquireChatHandle(path)).deliverToAgent(text)),
@@ -102,10 +103,11 @@ async function removeEmptyRun(pid: string, sessionId: string, branch: string): P
 }
 
 /** A plain chat in `cwd`, titled and set to `mode` and the model, then sent `text` (none when empty): the Setup chat's and
-    a carry-on Project verbs chat's way to start in an earlier run's folder. `who` names it in the refusal when it can't be made. */
-async function plainChat(app: Hono<any>, cwd: string, text: string, title: string, mode: import("../../shared/project-overseer").ProjectCodingMode, model?: { model: string; thinking?: string }, who = "The chat"): Promise<{ id: string; path: string }> {
-  const res = await app.request("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd }) });
+    a carry-on Project verbs chat's way to start in an earlier run's folder. `who` names it in the refusal when it can't be made; `c`: who asked for it. */
+async function plainChat(app: Hono<any>, c: Context | undefined, cwd: string, text: string, title: string, mode: import("../../shared/project-overseer").ProjectCodingMode, model?: { model: string; thinking?: string }, who = "The chat"): Promise<{ id: string; path: string }> {
+  const res = await app.request("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd }) }, askedThrough(c));
   const json = (await res.json().catch(() => null)) as { id?: string; path?: string; error?: string } | null;
+  if (res.status === 500 && json?.error) throw new OrgError(json.error, 500);
   if (res.status !== 201 || !json?.id || !json.path) throw new RuntimeRefusal(`${who} didn't start: ${json?.error ?? `HTTP ${res.status}`}`, 409);
   (await import("../session-titles")).titleNewChat(json.id, title);
   const chat = await (await import("../chat-handle")).acquireChatHandle(json.path);
@@ -120,8 +122,8 @@ async function plainChat(app: Hono<any>, cwd: string, text: string, title: strin
 
 const objOf = (v: unknown): Record<string, unknown> => (v && typeof v === "object" && !Array.isArray(v) ? (v as Record<string, unknown>) : {});
 
-/** The live server's ways for the standing Project verbs chat (server/projects/verbs-chat.ts). */
-function liveVerbsDeps(app: Hono<any>): VerbsDeps {
+/** The live server's ways for the standing Project verbs chat (server/projects/verbs-chat.ts); `c`: who asked, when someone did. */
+function liveVerbsDeps(app: Hono<any>, c?: Context): VerbsDeps {
   const buildData = async (pid: string, run: string) => {
     const engine = engineOf(pid);
     if (!engine || !isOrgHostOpen(engine)) return null;
@@ -132,7 +134,7 @@ function liveVerbsDeps(app: Hono<any>): VerbsDeps {
   return {
     prompt: async (pid, input) => (await import("./onboard")).onboardStart(pid, input),
     startRun: async (pid, input, envelope) => {
-      const made = await startOnboard(pid, input, envelope);
+      const made = await startOnboard(pid, input, envelope, c && askedBy(c));
       const { readBuild } = await import("../build-loadout");
       const target = made.sessionId ? readBuild(pid, made.sessionId)?.worktree?.target : undefined;
       return { sessionId: made.sessionId, path: made.path, ...(made.worktree ? { worktree: made.worktree } : {}), ...(target ? { target } : {}), ...(made.notPrompted ? { notPrompted: made.notPrompted } : {}), ...(made.held ? { held: made.held } : {}) };
@@ -143,7 +145,7 @@ function liveVerbsDeps(app: Hono<any>): VerbsDeps {
       const m = objOf(b?.data?.mode);
       const { hostDefaultMode, playbookRunMode } = await import("../project-coding-mode");
       const mode = (m.mode === "normal" || m.mode === "delegate") && Array.isArray(m.minorModes) ? { mode: m.mode as "normal" | "delegate", minorModes: m.minorModes as string[] } : playbookRunMode(hostDefaultMode());
-      return plainChat(app, cwd, text, title, mode, model);
+      return plainChat(app, c, cwd, text, title, mode, model);
     },
     archive: archiveChat,
     live: async (path) => {
@@ -276,7 +278,7 @@ export function registerRuntimeRoutes(app: Hono<any>): void {
       const b = await body(c);
       if (b.from !== undefined && !(SETUP_FROM as readonly unknown[]).includes(b.from)) return c.json({ error: `from is one of ${SETUP_FROM.join(", ")}.` }, 400);
       const input = { ...(b.fresh === true ? { fresh: true } : {}), ...(b.from ? { from: b.from as SetupFrom } : {}), ...(opt(b.why) ? { why: opt(b.why) } : {}), ...(opt(b.model) ? { model: opt(b.model) } : {}), ...(opt(b.thinking) ? { thinking: opt(b.thinking) } : {}) };
-      const made = await openSetup(pid, input, liveSetupDeps(app), operatorEnvelopeOf(pid, operatorBy(c)));
+      const made = await openSetup(pid, input, liveSetupDeps(app, c), operatorEnvelopeOf(pid, operatorBy(c)));
       return c.json(made, made.reopened ? 200 : 201, NO_STORE);
     }),
   );
@@ -337,16 +339,16 @@ export function registerRuntimeRoutes(app: Hono<any>): void {
       // The setup playbooks folded into the Setup chat (and its own) open the Setup chat: never a second one.
       const pbId = opt(b.playbook);
       if (pbId && (pbId === SETUP_PLAYBOOK_ID || FOLDED_PLAYBOOKS.includes(pbId))) {
-        const opened = await openSetup(pid, { ...(input.why ? { why: input.why } : {}), ...(input.model ? { model: input.model } : {}), ...(input.thinking ? { thinking: input.thinking } : {}) }, liveSetupDeps(app), operatorEnvelopeOf(pid, operatorBy(c)));
+        const opened = await openSetup(pid, { ...(input.why ? { why: input.why } : {}), ...(input.model ? { model: input.model } : {}), ...(input.thinking ? { thinking: input.thinking } : {}) }, liveSetupDeps(app, c), operatorEnvelopeOf(pid, operatorBy(c)));
         return c.json({ sessionId: opened.sessionId, path: opened.path, ...(opened.worktree ? { worktree: opened.worktree } : {}), reopened: opened.reopened }, opened.reopened ? 200 : 201);
       }
       // Another verb playbook a project lists runs as before; the Project verbs playbook is the project's standing chat:
       // a press opens it when it is open (sending nothing), else starts one (§app.project-runtime/onboard).
       if (pbId && pbId !== ONBOARD_PLAYBOOK_ID) {
-        const made = await startOnboard(pid, input, operatorEnvelopeOf(pid, operatorBy(c)));
+        const made = await startOnboard(pid, input, operatorEnvelopeOf(pid, operatorBy(c)), askedBy(c));
         return c.json({ sessionId: made.sessionId, path: made.path, ...(made.worktree ? { worktree: made.worktree } : {}), ...(made.notPrompted ? { notPrompted: made.notPrompted } : {}) }, 201);
       }
-      const opened = await openVerbsChat(pid, input, verbsDeps(), operatorEnvelopeOf(pid, operatorBy(c)));
+      const opened = await openVerbsChat(pid, input, liveVerbsDeps(app, c), operatorEnvelopeOf(pid, operatorBy(c)));
       return c.json(opened, opened.reopened ? 200 : 201, NO_STORE);
     }),
   );
@@ -361,7 +363,7 @@ export function registerRuntimeRoutes(app: Hono<any>): void {
       if (refused) return c.json({ error: refused }, 403);
       const pid = c.req.param("pid") ?? "";
       const b = await body(c);
-      const made = await freshVerbsChat(pid, { ...(opt(b.model) ? { model: opt(b.model) } : {}), ...(opt(b.thinking) ? { thinking: opt(b.thinking) } : {}) }, verbsDeps(), operatorEnvelopeOf(pid, operatorBy(c)));
+      const made = await freshVerbsChat(pid, { ...(opt(b.model) ? { model: opt(b.model) } : {}), ...(opt(b.thinking) ? { thinking: opt(b.thinking) } : {}) }, liveVerbsDeps(app, c), operatorEnvelopeOf(pid, operatorBy(c)));
       return c.json(made, 201, NO_STORE);
     }),
   );

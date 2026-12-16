@@ -67,7 +67,7 @@ import { deliverFrames, framesDraft, postedFrames, POSTED_FRAMES_MAX } from "./w
 import { COMPOSER_HEADER, type NewSessionBody, type SessionPromptBody } from "../shared/wire-areas";
 import { mountWritingGate, refusedAnswer, writingRefused } from "./wire-gate";
 import { mountChatActions } from "./chat-actions";
-import { acquireChatHandle, type ChatHandle, chatHandle, chatHandleById, chatHandles, chatStartRefusal, getModelRuntime, ModeRefusedError, setOpeningChoice } from "./chat-handle";
+import { acquireChatHandle, type ChatHandle, chatHandle, chatHandleById, chatHandles, chatsKnown, chatStartRefusal, getModelRuntime, ModeRefusedError, setOpeningChoice } from "./chat-handle";
 import { restorePick } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { canonicalPath, resolveSessionPath, SESSIONS_DIR } from "./paths";
 import { readJsonObject } from "./json-body";
@@ -94,7 +94,7 @@ import { fixedNameRefusal } from "../shared/fixed-names";
 import { rowsOf } from "./transcript";
 import { parsePiBranchYielding, readBranch, unknownEntries } from "./harness/pi/reader";
 import { contextOfBranch } from "./harness/pi/usage";
-import { appendToClosedFile, type NewSessionFile } from "./harness/pi/state";
+import { appendToClosedFile, mintSessionId, type NewSessionFile } from "./harness/pi/state";
 import { modelCheck, modelCheckStatus } from "./harness/pi/model-sync";
 import { claudeCatalogInfo } from "./claude-models-sync";
 import { reapplyModelLevels } from "./harness/pi/open";
@@ -191,7 +191,8 @@ import { readNotes, writeNotes } from "./overseer-store";
 import { problemOf } from "../shared/form-rules";
 import { NOTES_RULE } from "../shared/overseer-limits";
 import { pathOfId, promptSession } from "./session-prompt";
-import { memberOfSend, noteStartedBy, sessionSenders } from "./session-senders";
+import { memberOfSend, noteStartedBy, sessionSenders, starterFor } from "./session-senders";
+import { mountClaudeHandover } from "./claude-handover";
 import { parseLabelPairs, rowWithLabels, withLabels } from "./session-labels";
 import { registerLabelRoutes } from "./session-labels-routes";
 import { OVERSEER_SENDER_HEADER, overseerSender } from "./overseer-sender";
@@ -532,10 +533,16 @@ export function buildApp(deps: AppDeps) {
   async function createWebSessionFile(c: Context, cwd: string, seed?: NewSessionFile["seed"], scratch = false) {
     // pi defers writing until the first user or assistant message; the header is written now so the session
     // exists on disk (listable, watchable, openable by path).
+    const dir = resolve(cwd);
+    const id = mintSessionId(dir);
+    // Who started it, while an active extension asks for senders (§app.extensions/senders) or once login reservations
+    // are set up (§app.claude-logins/reserved-chats): before its file, so one that can't be recorded is never made.
+    const starter = await starterFor(c, chatsKnown);
+    if (!starter || !noteStartedBy(id, starter)) return c.json({ error: "Couldn't record who started this session, so it wasn't made. Try again." }, 500);
     let made: { path: string; id: string };
     try {
       // A new chat's conversation goes into its own home while the Chat homes switch is on (§app.chat-homes/new-chats).
-      made = createNewChatFile({ cwd: resolve(cwd), ...(seed ? { seed } : {}) });
+      made = createNewChatFile({ cwd: dir, id, ...(seed ? { seed } : {}) });
     } catch (err) {
       const noFile = "SessionManager did not produce a session file";
       if (err instanceof Error && err.message === noFile) return c.json({ error: noFile }, 500);
@@ -557,8 +564,6 @@ export function buildApp(deps: AppDeps) {
       }
     }
     addWebSession(made.id);
-    // Who started it, only while an active extension asks for senders (§app.extensions/senders).
-    noteStartedBy(made.id, c);
     // Seen at birth: whoever made it is looking at it, so its first reply can later read as unread.
     markSeen(made.id);
     const summary = await getSessionSummary(path);
@@ -2358,6 +2363,7 @@ export function buildApp(deps: AppDeps) {
   const sync = mountSync(app, meshApi);
   // The pool of Claude logins (server/claude-pool/): /api/peer/claude-pool/*, /api/claude/pool/*; OFF, inert.
   mountClaudePool(app, meshApi);
+  mountClaudeHandover(app, meshApi);
   // Resync a peer that is behind to this build (server/mesh/resync.ts): /api/mesh/resync*; OFF, 404.
   const meshResync = mountResync(app, meshApi);
   // Per-host details and rename (server/mesh/details.ts): /api/mesh/details|label, /api/peer/*; OFF, 404.

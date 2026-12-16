@@ -13,10 +13,10 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 740 |
-| Routes a catalogue entry points at | 260 |
-| Catalogue entries | 337 |
-| Class: Peer protocol | 54 |
+| Routes registered | 752 |
+| Routes a catalogue entry points at | 265 |
+| Catalogue entries | 343 |
+| Class: Peer protocol | 59 |
 | Class: Auth | 8 |
 | Class: Share pages | 0 |
 | Class: Extension proxy | 5 |
@@ -27,7 +27,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: Trust grants | 26 |
 | Class: A card view's own calls | 4 |
 | Class: Middleware and fallbacks | 2 |
-| Class: Left as is, by choice | 294 |
+| Class: Left as is, by choice | 296 |
 | Class: Page plumbing | 32 |
 | Class: Steps of starting a chat | 2 |
 | Class: Live capability links | 1 |
@@ -360,6 +360,12 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | `design.restore` | Restore a Design | changes | `POST /api/design/:label/restore` | full |
 | `design.history` | Read Lookbook History | looks | `GET /api/design/history` | full |
 | `design.delete` | Delete a Design | changes | `DELETE /api/design/:label` | full |
+| `login-reservations.get` | Show Login Reservations | looks | `GET /api/login-reservations` | sessions |
+| `login-reservations.set` | Set Login Reservations | changes | `PUT /api/login-reservations` | admin |
+| `login-reservations.group.set` | Set Reservation Group | changes | `PUT /api/login-reservations/groups/:id` | admin |
+| `login-reservations.group.delete` | Delete Reservation Group | changes | `DELETE /api/login-reservations/groups/:id` | admin |
+| `login-reservations.login.reserve` | Reserve Login for Group | changes | `PUT /api/claude/accounts/:id/reservation` | admin |
+| `login-reservations.login.unreserve` | Unreserve Login | changes | `PUT /api/claude/accounts/:id/reservation` | admin |
 | `transport.preview` | Preview Transport | looks | `GET /api/transport/preview` | full |
 | `transport.list` | List Transports | looks | `GET /api/transport` | full |
 | `transport.get` | Show Transport | looks | `GET /api/transport/:tid` | full |
@@ -411,7 +417,7 @@ class, leaves it, and a new route never joins it.
 
 ## Not-a-command classes
 
-### Peer protocol (54)
+### Peer protocol (59)
 
 Sova-to-Sova calls on the mesh and the relay to a peer's own routes; the peer listener's door, never the operator's actions.
 
@@ -419,6 +425,11 @@ Sova-to-Sova calls on the mesh and the relay to a peer's own routes; the peer li
 | --- | --- |
 | `ALL /api/peer/*` | full |
 | `POST /api/peer/browser-access` | presence |
+| `POST /api/peer/claude-handover/arrive` | sessions |
+| `POST /api/peer/claude-handover/cancel` | sessions |
+| `POST /api/peer/claude-handover/check` | sessions |
+| `POST /api/peer/claude-handover/release` | sessions |
+| `POST /api/peer/claude-handover/return` | sessions |
 | `POST /api/peer/claude-pool/commit` | sync.logins |
 | `GET /api/peer/claude-pool/doc` | sync.logins |
 | `POST /api/peer/claude-pool/doc` | sync.logins |
@@ -594,7 +605,7 @@ What a transcript card's or a drawing's sealed view asks through its box, for it
 | `ALL /*` | full |
 | `ALL /api/*` | full |
 
-### Left as is, by choice (294)
+### Left as is, by choice (296)
 
 Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inventory/scan.ts`). A route there that a catalogue entry points at stays a command; the rest are not pending, and a new route there needs no entry.
 
@@ -622,6 +633,8 @@ Areas the user chose not to make scriptable (`OPTED_OUT` in `server/commands-inv
 | `DELETE /api/claude/accounts/:id` | admin |
 | `PATCH /api/claude/accounts/:id` | admin |
 | `POST /api/claude/accounts/:id/clear` | admin |
+| `POST /api/claude/accounts/:id/hand-over` | admin |
+| `POST /api/claude/accounts/:id/take-back` | admin |
 | `DELETE /api/claude/accounts/flow` | admin |
 | `POST /api/claude/accounts/flow` | admin |
 | `POST /api/claude/accounts/flow/code` | admin |
@@ -992,6 +1005,7 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `POST /api/chats-folder/move/cancel` | full | `chats-folder.cancel` |
 | `GET /api/chats-folder/preview` | full | `chats-folder.preview` |
 | `GET /api/chats/:id/usage` | sessions | `chat.usage` |
+| `PUT /api/claude/accounts/:id/reservation` | admin | `login-reservations.login.reserve`, `login-reservations.login.unreserve` |
 | `GET /api/cwds` | sessions | `cwds.list` |
 | `GET /api/design` | full | `design.list` |
 | `DELETE /api/design/:label` | full | `design.delete` |
@@ -1025,6 +1039,10 @@ Approving a schedule or a draft spec, the Overseer's permits and their revoke: a
 | `GET /api/insights/usage/history` | sessions | `insights.usage.history` |
 | `POST /api/insights/usage/refresh` | sessions | `insights.usage.refresh` |
 | `GET /api/insights/worktrees` | sessions | `insights.worktrees` |
+| `GET /api/login-reservations` | sessions | `login-reservations.get` |
+| `PUT /api/login-reservations` | admin | `login-reservations.set` |
+| `DELETE /api/login-reservations/groups/:id` | admin | `login-reservations.group.delete` |
+| `PUT /api/login-reservations/groups/:id` | admin | `login-reservations.group.set` |
 | `GET /api/mcp/rows/:id` | full | `mcp.server.status` |
 | `GET /api/mcp/servers` | full | `mcp.servers.list` |
 | `GET /api/merge-queue/cards` | sessions | `session.merge-cards` |

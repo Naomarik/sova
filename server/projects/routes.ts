@@ -9,7 +9,7 @@ import { OVERSEER_CARD_HEADER, OVERSEER_SENDER_HEADER, overseerCard, overseerSen
 import { cancelHeld } from "../project-holds";
 import { archiveBlockers, archiveCopies } from "../project-overseer";
 import { nudgeMarks } from "../session-feed";
-import { knownLogin, loginOptions, UNKNOWN_LOGIN } from "../claude-login-known";
+import { knownLogin, loginOptions, reservedLoginRefusal, UNKNOWN_LOGIN } from "../claude-login-known";
 import { projectLoginView, setProjectLogin } from "./claude-login";
 import { registerApprovalRoutes } from "../approvals-routes";
 import { cloneRepo, overseerRepoProblem } from "./clone";
@@ -142,6 +142,8 @@ export function registerProjectRoutes(app: Hono<any>): void {
       const login = (await body(c)).login;
       if (login === "org" && p.space.kind === "standalone") throw new OrgError("Only a project an organization places can follow it.");
       if (login !== "org" && login !== "none" && !knownLogin(login)) throw new OrgError(typeof login === "string" ? UNKNOWN_LOGIN : "Expected { login: <login id> | \"org\" | \"none\" }");
+      const reserved = reservedLoginRefusal(login);
+      if (reserved) throw new OrgError(reserved);
       return c.json({ ...setProjectLogin(pid, login as string), options: loginOptions() }, 200, NO_STORE);
     }),
   );

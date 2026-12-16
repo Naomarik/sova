@@ -505,7 +505,9 @@
       "src/components/ProjectOverseerPanel.tsx",
       "server/project-coding-runtime.test.ts",
       "server/build-loadout.ts",
-      "server/project-coding-later.test.ts"
+      "server/project-coding-later.test.ts",
+      "server/asked-by.ts",
+      "server/asked-by.test.ts"
     ],
     "requires": [
       "§app.project-overseer/coding-worktrees",

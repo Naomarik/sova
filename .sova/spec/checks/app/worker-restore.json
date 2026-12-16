@@ -1,0 +1,32 @@
+{
+  "§app.worker-restore/claude-bridge-restart": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "56be87d869ea98b28770ae605c14d631dcefceb8a6f3512a806f73a085db4292",
+    "wordsSha256": "c53d93ee582d81c7cf60068d32ce30eaa88f3a537810de5bdc8522f5188ee273",
+    "files": [
+      {
+        "path": "pi-config/extensions/claude-code/provider/fork-point.ts",
+        "state": "present",
+        "sha256": "d264011691d3e96c2b6e31f59b33a60479eb4d7cc76e8b6b135548268ecebfd9"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/resume-record.ts",
+        "state": "present",
+        "sha256": "0d0960ea42a6c7351ae3c0eb162c13f4d3a9ddf5a4ad8abb789e6947d63ac8da"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/session-bridge.ts",
+        "state": "present",
+        "sha256": "c5b123fd08abcd8affa9f146025da5999a4a604fc08707b3ec509e6ee2614acf"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/session-records.ts",
+        "state": "present",
+        "sha256": "f6e41a07ed207cf0f8430def7bdbfba7f5211c9a78564884a84e643651645a2d"
+      }
+    ],
+    "note": "Changed sentences only: the fork point names its login, and a fork folds when the login differs. fork-point.ts and session-bridge.ts are as at 6cda7e43c. Tests: login-failover.test.ts 'a copy made by someone on another login…'; bridge.test.ts fork tests. An older sentence, not changed here, disagrees with the code: a page's fork doesn't run in its source's process, so that seed finds no source and the history is sent whole. Reported before, not reworded. Tests ran on Linux at 38970a42a and passed."
+  }
+}

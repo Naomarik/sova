@@ -125,6 +125,16 @@ test("while an extension asks: who started it and who typed each message, never 
   const s = await session();
   assert.equal((await senders(s.path)).startedBy?.by, "operator", "started here, by the operator");
   assert.equal(readFileSync(startedByFile(), "utf8").split("\n").filter((l) => l.includes(s.id)).length, 1, "one line beside it");
+  // Asked by an extension alone, with no login reservations: one that can't be recorded still starts.
+  const kept = readFileSync(startedByFile(), "utf8");
+  rmSync(startedByFile());
+  mkdirSync(startedByFile());
+  try {
+    assert.ok((await session()).id);
+  } finally {
+    rmSync(startedByFile(), { recursive: true });
+    writeFileSync(startedByFile(), kept);
+  }
   const { model, send, settled } = await open(s.path);
   send({ type: "prompt", text: "from a linked computer", clientId: "a" }, "local", PEER);
   await settled("from a linked computer", 1);

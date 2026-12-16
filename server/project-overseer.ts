@@ -34,6 +34,7 @@ import {
 } from "../shared/project-overseer";
 import type { CodingWorktreeHold, OverseerState } from "../shared/protocol";
 import { noteBuildMerged } from "./build-merged";
+import { type AskedBy, noteAsked } from "./asked-by";
 import { adoptWorktree, buildSessionPath, buildSetupEnded, buildSid, buildOfSession, buildStartedBy, newBuildSessionId, noteBuildSettled, noteBuildStarted, probeBuild, readBuild, readBuilds, syncBuildTurn, syncProjectBuilds, withWorktreePath, type BuildRow } from "./build-loadout";
 import { acquireChatHandle, BusyError, chatHandle, closeChat, isSessionBusy, onAgentSettled, onAgentStarted, declOfTool, registerSpecialHost, serverToolCall, serveTools, type SessionMarks, specialComposersChanged } from "./chat-handle";
 import type { ChatStreamTrip } from "../shared/chat-runtime";
@@ -1129,6 +1130,8 @@ async function startCodingSession(
     /** An Overseer's start (§app.project-overseer/confirm-brief): unless the operator already agreed what to build, its
         first prompt asks them to confirm the brief first (with align on in its mode). Absent: the brief as given. */
     overseerBrief?: { alreadyAgreed: boolean };
+    /** Whoever asked for it: its starter. Absent: nobody did just now (an overseer, the assistant), and none is recorded. */
+    asked?: AskedBy;
   },
 ): Promise<StartedCoding> {
   const brief = input.prompt?.trim() ?? "";
@@ -1146,6 +1149,7 @@ async function startCodingSession(
   const mode = asked.mode;
   const prompt = asked.prompt;
   const sessionId = newBuildSessionId();
+  await noteAsked(sessionId, input.asked);
   const title = input.title?.trim() ? cleanSessionTitle(input.title) : null;
   // The profile it starts on: the one an Overseer named (its models), else this computer's default's, after the
   // project's own coding model (§app.project-overseer/coding-mode).
@@ -1224,7 +1228,7 @@ async function startCodingSession(
  */
 export function startOnboardSession(
   projectId: string,
-  input: { prompt: string; title: string; model: string; thinking: string; envelope?: Envelope; extra: Record<string, unknown>; mode?: ProjectCodingMode },
+  input: { prompt: string; title: string; model: string; thinking: string; envelope?: Envelope; extra: Record<string, unknown>; mode?: ProjectCodingMode; asked?: AskedBy },
 ): Promise<StartedCoding> {
   return startCodingSession(projectId, { ...input, kind: "onboard", act: "verbs/onboard" });
 }
@@ -1234,7 +1238,7 @@ export function startOnboardSession(
  * first prompt and mode given, through `build/start` like any other: never a verb playbook run, so the registry's
  * playbook region stays the Project verbs playbook's.
  */
-export function startSetupSession(projectId: string, input: { prompt: string; title: string; model: string; thinking: string; mode: ProjectCodingMode; envelope?: Envelope }): Promise<StartedCoding> {
+export function startSetupSession(projectId: string, input: { prompt: string; title: string; model: string; thinking: string; mode: ProjectCodingMode; envelope?: Envelope; asked?: AskedBy }): Promise<StartedCoding> {
   return startCodingSession(projectId, { ...input, kind: "operator-coding" });
 }
 
@@ -1627,7 +1631,7 @@ function overseerEnvelope(projectId: string, paths: ProjectOverseerPaths, attend
  * operator writes the first message in its composer). Recorded as the operator's (`operator-coding`),
  * linked to nothing, and no reason to look: the overseer sees it when it next looks.
  */
-export async function startCoding(projectId: string, body: CodingStartInput): Promise<CodingStartResult> {
+export async function startCoding(projectId: string, body: CodingStartInput, asked?: AskedBy): Promise<CodingStartResult> {
   const project = projectOf(projectId);
   if (body && typeof body === "object" && "prompt" in body) throw new OrgError("This starts a session with no first prompt. To send one, start it from a to-do or idea (items/code).", 400);
   const worktree = body && typeof body === "object" && "worktree" in body ? body.worktree : "now";
@@ -1647,6 +1651,7 @@ export async function startCoding(projectId: string, body: CodingStartInput): Pr
     ...(thinking ? { thinking } : {}),
     ...(worktree === "later" ? { worktree } : {}),
     kind: "operator-coding",
+    ...(asked ? { asked } : {}),
   });
   return {
     path: made.path,
@@ -1664,8 +1669,8 @@ export const MODE_NOT_SET = "Started, but its mode could not be set. Set it from
  * message, the operator's (`operator-coding`), with the project's own mode and model. `cwd`: on this branch, in its
  * worktree; absent: on a new branch cut from the target's newest commit (the main checkout's head).
  */
-export async function startFixChat(projectId: string, o: { prompt: string; title: string; cwd?: string }): Promise<{ path: string; sessionId: string; worktree?: unknown }> {
-  const made = await startCodingSession(projectId, { prompt: o.prompt, title: o.title.slice(0, 80), kind: "operator-coding", ...(o.cwd ? { cwd: canonicalPath(o.cwd), worktree: "later" as const } : {}) });
+export async function startFixChat(projectId: string, o: { prompt: string; title: string; cwd?: string; asked?: AskedBy }): Promise<{ path: string; sessionId: string; worktree?: unknown }> {
+  const made = await startCodingSession(projectId, { prompt: o.prompt, title: o.title.slice(0, 80), kind: "operator-coding", ...(o.asked ? { asked: o.asked } : {}), ...(o.cwd ? { cwd: canonicalPath(o.cwd), worktree: "later" as const } : {}) });
   return { path: made.path, sessionId: made.sessionId, ...(made.worktree ? { worktree: made.worktree } : {}) };
 }
 
@@ -1674,7 +1679,7 @@ export async function startFixChat(projectId: string, o: { prompt: string; title
  * linked to it. `via: "overseer"`: the global Overseer started it for the operator
  * (§app.overseer/org-project-overseers), which alone may give no item, with `prompt` and `title`.
  */
-export async function codeItem(projectId: string, body: ItemCodeInput, via?: "overseer", fromPage = false): Promise<ItemCodeResult> {
+export async function codeItem(projectId: string, body: ItemCodeInput, via?: "overseer", fromPage = false, asked?: AskedBy): Promise<ItemCodeResult> {
   const p = projectOverseerPaths(projectId);
   const hasItem = (typeof body.todoId === "string" && !!body.todoId) || (typeof body.ideaId === "string" && !!body.ideaId);
   const item = hasItem || !via ? itemOf(p, body) : null;
@@ -1699,6 +1704,7 @@ export async function codeItem(projectId: string, body: ItemCodeInput, via?: "ov
     ...(body.thinking ? { thinking: body.thinking } : {}),
     ...(mode ? { mode } : {}),
     kind: "operator-coding",
+    ...(asked ? { asked } : {}),
     ...(via ? { via, overseerBrief: { alreadyAgreed: alreadyAgreedOf(body.already_agreed) } } : {}),
     // a plain session on a gap's idea names the gap's item in its act, so its record names the gap it was started from
     ...(onGap ? { item: onGap } : gapTarget ? { extra: { gapItem: gapTarget } } : {}),
@@ -1720,7 +1726,7 @@ export async function codeItem(projectId: string, body: ItemCodeInput, via?: "ov
  */
 export async function startDraftBuild(
   projectId: string,
-  input: { title: string; prompt: string; model?: string; thinking?: string; extra?: { conversationDraft: string } },
+  input: { title: string; prompt: string; model?: string; thinking?: string; extra?: { conversationDraft: string }; asked?: AskedBy },
 ): Promise<{ sessionId: string; path: string; worktree?: { path: string; branch: string }; note?: string; notPrompted?: string; carriedTo?: string }> {
   const prompt = input.prompt.trim();
   const title = input.title.trim().slice(0, 80);
@@ -1731,6 +1737,7 @@ export async function startDraftBuild(
     ...(input.model ? { model: input.model } : {}),
     ...(input.thinking ? { thinking: input.thinking } : {}),
     kind: "operator-coding",
+    ...(input.asked ? { asked: input.asked } : {}),
     ...(input.extra ? { extra: input.extra } : {}),
   });
   return {

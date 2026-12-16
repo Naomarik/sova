@@ -1,3 +1,4 @@
+import { askedBy, type AskedBy } from "./asked-by";
 import type { Context, Hono } from "hono";
 import type { ConversationDraftRecord, DraftApproveResult, DraftBuildResult, DraftItem, DraftSpecSummary } from "../shared/conversation-drafts";
 import type { ToolSpec } from "../shared/harness";
@@ -316,7 +317,7 @@ export function buildPrompt(rec: ConversationDraftRecord, items: readonly DraftI
   return `${lines.join("\n").trimEnd()}\n`;
 }
 
-type StartDraftBuild = (projectId: string, input: { title: string; prompt: string; extra?: { conversationDraft: string } }) => Promise<{ sessionId: string; path?: string; carriedTo?: string }>;
+type StartDraftBuild = (projectId: string, input: { title: string; prompt: string; extra?: { conversationDraft: string }; asked?: AskedBy }) => Promise<{ sessionId: string; path?: string; carriedTo?: string }>;
 let startForTest: StartDraftBuild | null = null;
 /** Tests: what starts the coding session (null: the project overseer's startDraftBuild). */
 export function setDraftBuildStarterForTest(f: StartDraftBuild | null): void {
@@ -331,7 +332,7 @@ async function starter(): Promise<StartDraftBuild> {
 }
 
 /** Build: a coding session of the project, the operator's, that builds the chosen items: every item not built or dropped (new and change alike, agreed, approved or promoted) unless `items` narrows it. */
-export async function buildDraft(projectId: string, sessionId: string, items?: unknown, now = new Date()): Promise<DraftBuildResult> {
+export async function buildDraft(projectId: string, sessionId: string, items?: unknown, now = new Date(), asked?: AskedBy): Promise<DraftBuildResult> {
   const { rec: had, place } = recordOrThrow(projectId, sessionId);
   const base = await draftBaseOf(projectId, place.root);
   const rec = await catchUpRecord(place, had, now, base);
@@ -343,7 +344,7 @@ export async function buildDraft(projectId: string, sessionId: string, items?: u
   });
   if (!chosen.length) throw new OrgError("Nothing in this draft is waiting to be built.", 409);
   const title = `Build: ${rec.title ?? "conversation draft"}`.slice(0, 80);
-  const made = await (await starter())(projectId, { title, prompt: buildPrompt(rec, chosen, place.root, current, base), extra: { conversationDraft: rec.draft } });
+  const made = await (await starter())(projectId, { title, prompt: buildPrompt(rec, chosen, place.root, current, base), extra: { conversationDraft: rec.draft }, ...(asked ? { asked } : {}) });
   const at = now.toISOString();
   const ids = new Set(chosen.map((i) => i.id));
   writeRecord(place.workspace, {
@@ -465,6 +466,6 @@ export function registerConversationDraftRoutes(app: Hono<any>): void {
   );
   app.post(
     "/api/projects/:pid/draft-specs/:sid/build",
-    handle(async (c) => c.json(await buildDraft(c.req.param("pid") ?? "", c.req.param("sid") ?? "", (await body(c)).items), 202)),
+    handle(async (c) => c.json(await buildDraft(c.req.param("pid") ?? "", c.req.param("sid") ?? "", (await body(c)).items, undefined, askedBy(c)), 202)),
   );
 }

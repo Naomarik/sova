@@ -8,6 +8,7 @@ import { gapsOf } from "./projects/contributions";
 import { OVERSEER_SENDER_HEADER, overseerSender } from "./overseer-sender";
 import { addIdea, IdeaConflictError, IdeaError, ideaDetail, ideasInfo, parseIdeaId, updateIdea } from "./overseer-ideas";
 import { addTodo, clearDone, removeTodo, reorderTodos, TodoConflictError, TodoError, TodoNotFoundError, todosInfo, updateTodo } from "./overseer-todos";
+import { askedBy } from "./asked-by";
 import { clearProjectOverseer, codeItem, ensureProjectOverseer, codingWorktreeHold, lookNow, mergeCodingWorktree, messageProjectOverseer, patchProjectOverseer, projectOverseerChat, projectOverseerInfo, projectWorktrees, removeCodingWorktree, removeCodingWorktreeAnyway, startCoding } from "./project-overseer";
 import { projectOf, projectOverseerPaths, type ProjectOverseerPaths, readPoSettings, writePoSettings } from "./project-overseer-store";
 import { overseerMemoryInfo, putOverseerMemorySwitch } from "./memory/routes";
@@ -234,7 +235,7 @@ export function registerProjectOverseerRoutes(app: Hono<any>): void {
   app.post(`${base}/items/code`, handle(async (c) => {
     const p = pathsOf(c);
     // The global Overseer's call starts it for the operator, marked so (and may give no item).
-    return c.json(await codeItem(p.projectId, (await body(c)) as unknown as ItemCodeInput, overseerOf(c) ? "overseer" : undefined, personWatching(c)), 201);
+    return c.json(await codeItem(p.projectId, (await body(c)) as unknown as ItemCodeInput, overseerOf(c) ? "overseer" : undefined, personWatching(c), askedBy(c)), 201);
   }));
   // The global Overseer's one route into the overseer's conversation (§app.overseer/org-project-overseers):
   // nothing else writes there but the operator's own composer.
@@ -247,7 +248,7 @@ export function registerProjectOverseerRoutes(app: Hono<any>): void {
   // New Coding Session: tied to no item, nothing sent.
   app.post(`${base}/coding`, handle(async (c) => {
     const p = pathsOf(c);
-    return c.json(await startCoding(p.projectId, (await body(c)) as CodingStartInput), 201);
+    return c.json(await startCoding(p.projectId, (await body(c)) as CodingStartInput, askedBy(c)), 201);
   }));
   // The coding sessions with git's facts: the page's second read (GET …/overseer runs no git).
   app.get(`${base}/worktrees`, handle(async (c) => {

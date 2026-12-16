@@ -608,9 +608,16 @@ GET /api/sessions/senders?path=<session file>
 
 - `label` is the linked computer's name when it was sent, if it had one.
 - What was typed before your extension asked carries no caller, and nothing is recorded while it is off.
-  Only chats made through `POST /api/sessions` (the page's New Session, a script, a key, a linked computer) have
-  a `startedBy`; a chat Sova starts by itself (a helper, a worker, a fork) reads `null`, never `operator`.
-  Without any extension naming `senders`, Sova writes nothing new, to a chat's file or beside it.
+  Only chats made through `POST /api/sessions` (the page's New Session, a script, a key, a linked computer) and
+  copies made through `POST /api/sessions/fork` have a `startedBy`: a copy's is whoever made the copy, not who
+  started the original. Once login reservations (below) are set up, a chat or copy that a chat's own script makes has
+  the `startedBy` of the chat that script runs in, and a chat Sova makes because someone asked has that person's caller
+  too: a project's coding session, its Setup or Project verbs chat, a baton session, an owner request's chat, a fix in a
+  new chat, one a card's button starts. A chat Sova starts by itself (a helper, a worker, a background fork) reads `null`, never
+  `operator`.
+  Without any extension naming `senders`, and with login reservations (below) never set up, Sova writes nothing new, to
+  a chat's file or beside it. Once they are set up, switched on or off, Sova records who started each chat in this same
+  record (mode 0600) whether or not anything asks for senders: it is what binds a chat to its group.
 - In an open chat, a message another computer typed reads **From {name}**: the person of the list's
   declaration (above) whose `callers` hold that caller, else the computer's name. Your own (`self`) and
   this machine's page read as they always did.
@@ -802,7 +809,7 @@ origin and from that tab's frame):
 
 | Sova posts to your tab | When |
 | --- | --- |
-| `{type: "sova:new-session-context", contract: 23, extension, host, hostLabel}` | Your frame loaded, or the Host changed (`host` is `null` for this computer). A tab that names a host is always told that host: it is where your start goes. |
+| `{type: "sova:new-session-context", contract, extension, host, hostLabel}` | Your frame loaded, or the Host changed (`host` is `null` for this computer; `contract` is the extension contract this Sova speaks, as `server.extensionContract`). A tab that names a host is always told that host: it is where your start goes. |
 | `{type: "sova:primary-pressed"}` | The main button was pressed while enabled and not busy. Start your steps. |
 | `{type: "sova:start-session-result", ok: true, path, host}` or `{ok: false, error}` (with your `id`) | The start you asked for. On ok, answer with `sova:start-session-ack`. On an error the dialog stays open and shows it under your tab; `"busy"` means another start was still running. |
 
@@ -814,3 +821,154 @@ page meanwhile, nothing opens. A Sova that knows all this answers
 `GET /api/commands` with `server.extensionContract` of 23 or more; an older one ignores these messages and
 never asks for a tab, so keep your old way for it. `examples/extensions/new-session-tab` is a small
 working sample.
+
+### Logins reserved for groups of computers (extension contract v1.24)
+
+A Sova that several computers use (an office machine everyone starts chats on, a build box, a shared
+server) can keep Claude logins reserved for a named group of computers: that group's chats run only on
+its logins, and nobody else's chats ever use them. Your extension (or a script, or the operator with
+their token) drives it through the routes below; Sova enforces it with your extension stopped or removed.
+Check for it with `GET /api/commands`: `server.extensionContract` is `24` or higher.
+
+**The record.** `<agent dir>/login-reservations.json` (mode 0600, written atomically):
+`{version: 1, on, texts?, groups, reserved, broughtBy?, unlistedPeers?}`. With no record, every chat behaves as on a
+Sova where nothing was ever set up. Don't delete the record to switch off: that opens every reserved login to
+everyone. `reserved` is keyed by provider, `{claude: {<login id>: <group id>}}`;
+only Claude logins are enforced today. `broughtBy` (`{<login id>: <caller>}`, not in the routes' answers) is which
+linked computer moved a login here. A field, of the record or of a group, a text key or a kind of caller that this
+version doesn't know is ignored, and kept when Sova writes the record, also when you replace the texts or that group. A
+write of yours can't name a kind of caller it doesn't know (400). A known one that is missing (`version`, `on`, `groups`, `reserved`)
+or broken makes the whole record unreadable (below).
+
+**Switched off** (`on: false`), no chat is bound to a group and none is refused, but nobody uses a reserved login: no
+chat (its own group's included), no background work, no pool, project or organization, and no pick. Its row still says
+"Reserved for {label}". It stays so until reservations are on again, the login is unreserved or removed, or the
+computer that moved it here takes it back. You can still reserve a login, sign a new reserved one in, and unreserve;
+no login can be moved in. A chat started meanwhile is bound at its next model call once they are on again.
+
+**Before you reserve or move the first login**, check that no session or helper on this Sova still runs code from
+before contract 24: that code doesn't know reservations and could use the login. Sessions reload by themselves once
+quiet; reload any that still says "On older code".
+
+**Groups.** `{id, label, callers}`: an id of 1 to 64 letters, digits, dots, dashes or underscores, a label
+of at most 80 characters, and its callers (at most 512 in all groups together), each in the form Sova records who started a chat (see
+**Who started a chat** above): `peer:<node id>` (a linked computer), `operator` (this Sova's own page or
+token), `ext:<id>` (an extension's key). A caller is in one group at most: a write that would list it in
+a second group is refused (400, naming the group it is in) and nothing is written, so move a caller by
+rewriting its old group first, or send the whole list at once. Keep the callers in step yourself; Sova
+only reads them.
+
+**Removing a group keeps its logins reserved**, whether you delete it or leave it out of a replaced list.
+Nobody uses such a login: no chat, no background work, no pool, project or organization, and no pick. It shows
+as "Reserved for a group that was removed". These end that:
+- List a group with the same id again: the logins work for its callers again.
+- The computer that moved the login here takes it back (below).
+- Someone frees it on purpose: unreserve it (`{group: null}`), and everyone on this Sova can use it, or remove
+  the login. Switching reservations off doesn't free it. Unreserving also ends the right of the computer that moved
+  it here to take it back.
+
+**Routes**, each also a catalogue command any script can run (`sova run <id>`, below): this computer's page or
+your key; a linked computer reads with the sessions grant and needs admin to change anything.
+
+```
+GET    /api/login-reservations                 → {v: 1, on, unlistedPeers, texts, groups, reserved}  login-reservations.get
+PUT    /api/login-reservations                 {on, unlistedPeers?, texts?, groups?} → the view      login-reservations.set
+                                               (groups replaces the list; what you leave out stays)
+PUT    /api/login-reservations/groups/:id      {label, callers}        → the view                    login-reservations.group.set
+DELETE /api/login-reservations/groups/:id      (its logins stay reserved, unused; 404 if unknown)    login-reservations.group.delete
+PUT    /api/claude/accounts/:id/reservation     {group} | {group: null} → the view                    login-reservations.login.reserve / .unreserve
+POST   /api/claude/accounts/flow                {reservedFor: <group id>} signs a new login in, reserved before it is registered
+GET    /api/claude/accounts                     each reserved row carries reservedFor: {group, label}
+```
+
+The whole flow from a plain script, with no extension installed (`SOVA_TOKEN` is the operator's token or an
+extension's key; a linked computer's `peer:<node id>` is the `startedBy.by` of a chat it started, **Who started
+a chat** above):
+
+```sh
+sova() { SOVA_TOKEN=$TOKEN node scripts/sova.mjs run "$@"; }
+sova login-reservations.set --on true --texts '{"noLogin":"Ask the admin for a login."}'
+sova login-reservations.group.set --group build-room --label "Build room" --callers peer:<node id>,peer:<node id>
+sova login-reservations.login.reserve --login l-0123abcd --group build-room
+sova login-reservations.get
+sova login-reservations.login.unreserve --login l-0123abcd
+sova login-reservations.set --on true --unlisted-peers unreserved   # linked computers in no group: the logins nobody reserved
+sova login-reservations.set --on false        # off: no chat is bound, and nobody uses a reserved login
+```
+
+Reserving a login sends its project and organization assignments back to No preference; this computer's
+own login (`default`) can't be reserved. Sign In Again (`POST /api/claude/accounts/flow {login}`) keeps a
+login's reservation.
+
+**Who runs on what, while on.** Who started a chat is recorded when it is made (`POST /api/sessions`); a
+worker, helper or team member follows the chat at the top of its chain. A copy of a chat
+(`POST /api/sessions/fork`) is bound to whoever made the copy, and never runs on the original's login unless
+that is theirs too. A chat Sova makes because someone asked (a project's coding
+session, its Setup chat, a baton session, one a card's button starts) belongs to whoever asked, by the same rules, also
+when it is made later. A chat or copy made by a chat's own script (`sova run` in it) belongs to whoever started that chat:
+the script says which chat it runs in with that chat's key (`$SOVA_CALLER_KEY`, which `sova run` sends). A request with
+the operator's token and no such key counts as this Sova's page.
+Known limit: a script that outlives its chat's process (the chat stopped or reloaded) has a key that names no one, so
+what it makes has no recorded starter, not its chat's.
+Once there is a record, on or off, Sova makes no chat or copy whose starter it can't record: the call answers 500.
+Just after Sova restarts, a call with a chat's key may wait up to 20 seconds for Sova to find the chats that ran on; if
+it doesn't find them in time, the answer is the same 500.
+- A starter listed in a group, of any kind, runs only on that group's logins, several in turn, never
+  `default` and never anything else. An `ext:<id>` in a group binds every chat that extension starts.
+- A linked computer in no group is refused, unless you set `unlistedPeers` to `"unreserved"`: then it runs on the
+  logins nobody reserved, as this Sova's page does. `"refuse"` is the default. Any other value is refused with 400,
+  and leaving it out of a write keeps what is set. The read always says which applies.
+- Anyone else (this Sova's page, its scheduled runs, the merge queue's chats, a Transport's agent, an extension no group lists) keeps the device's order with
+  every reserved login left out. Background work (titles, summaries) does the same.
+- A chat with no recorded starter is bound to nobody and counts as anyone else: one made before there was a record
+  (unless an extension had asked for `senders`), a chat that such a chat makes or that a key of no running chat makes (never this Sova's page's), or one Sova starts by itself (an overseer's own coding session, the overseers' and the Project
+  Assistant's own chats). A chat
+  already running when the first record is written is bound only after its process restarts, if its starter was recorded.
+- A helper started with `useWorktreeConfig` runs on its worktree's own settings and logins. When its chat may use only
+  reserved logins (or none), its Claude turns are refused, saying to start it without that option.
+- A reserved login is never lent through the pool, never picked by another group's chat, and can't be a
+  project's or organization's login. Held on a computer that isn't the pool's keeper, it never leaves it
+  (idleness, a limit, Return, a pin elsewhere, a new keeper); Return and a pin elsewhere are refused with
+  "That Claude login is reserved for {label}.". Settings → Accounts and the composer say "Reserved for {label}".
+
+**Texts.** A refused chat ends its turn with a sentence. Send your own with the switch, `texts: {noLogin?,
+limited?, signIn?, off?}` (plain text, at most 200 characters each; `{time}` is the first reset, `{name}`
+the login); they are kept in the record, so they apply while your extension is stopped. Sova's own:
+"This session has no login reserved for it on this Sova.", "The logins reserved for this session are
+limited until {time}. Send again after {time}.", "Login {name} needs signing in again." and "The logins
+reserved for this session are turned off here.". A write of `texts` replaces them all.
+
+**A record that can't be read** never turns reservations off. Every reader keeps the last good copy it
+read, and a chat process starts with the server's. With no good copy at all every chat's turn is refused
+("Login reservations on this Sova can't be read right now."), whoever started it, a `useWorktreeConfig` helper's too. A chat
+whose own starter can't be read when it starts (Sova's who-started record is there and can't be opened) is refused the
+same way, until it starts again and it can. With no good copy of the reservations, the pool lends nothing and
+no login leaves this computer; no project or organization is given a login but `default`; background work
+runs only on `default`; writes answer 409; Settings → Accounts shows a warning.
+
+**Moving a login to a linked Sova that reserves logins.** On the computer that holds it:
+`POST /api/claude/accounts/:id/hand-over {peer, group}` lets its Claude processes finish, sends it over the
+peer listener only, and deletes its own copy once the other side stored it; `GET /api/claude/accounts` then
+lists it under `handedOver` (`{id, email?, plan?, label?, peer, peerLabel?, at, group, releasePending?}`).
+`POST /api/claude/accounts/:id/take-back` asks it back. Only the computer that moved a login there can take it back or
+move it there again, also when its group was removed or no longer lists it, and while reservations are off. Another
+computer of the login's group uses it and can't take it (`not-mover`); a login signed in there has no mover, so nobody
+takes it. Taking back is refused once someone there unreserved the login, while the record can't be read, and while
+that Sova's own pool has the login on another device: then it is refused with that device's name and nothing changes,
+until the login is back on that Sova. A computer is known by its mesh identity: linking the same one again keeps it,
+but a new tailnet node, a new LAN key, or changing between LAN and tailnet makes it another computer. If the one that
+moved a login is gone or has a new identity, its group's other computers (and itself, once listed again) still use the
+login; to replace it, sign in afresh on the new computer, move that login, and remove the old one in the linked Sova's
+Settings → Accounts. The answer waits: the other Sova lets a reply running on the login finish for up to 2 minutes, then stops it, so allow the
+call 3 minutes. If it fails before the login is stored here, the login works on the other Sova again; once it
+may be stored here, the other copy stays unused until it is dropped (`releasePending` while that is owed;
+take-back asks again). The receiving Sova takes a login only while its
+reservations are on, for a group it lists, from a linked computer that is one of that group's callers;
+anything else is refused and nothing is stored or logged. It is asked before anything stops on this computer, so a
+refusal leaves the login working here. Never between two Sovas that share logins: with **Sync logins** on for each
+other on both sides (what `full` gives, and what a tailnet link nobody changed has) they already use one pool of
+Claude logins. That move is refused with `shares-logins`; turn off Sync logins for the other Sova on the Mesh page,
+then move it. If the two start sharing logins after a move, or a third Sova shares with both, the login stays where
+it is. A refusal answers 409 `{code, error}` with
+`code` one of `not-held`, `busy`, `peer-offline`, `needs-update`, `reservations-off`, `not-in-group`,
+`shares-logins`, `refused`, `not-handed` or `not-mover`; the messages name the other Sova by its label. Both Sovas need contract 24.

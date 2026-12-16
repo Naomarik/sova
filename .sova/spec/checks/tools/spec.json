@@ -229,6 +229,12 @@
         {
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > a missing basis reads unknown; no invented field, hidden identifier, non-text value or unsupported basis",
           "state": "passing",
+          "revision": "4178b1c2d02eb93902db4678a099fe00334a1614",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > a missing basis reads unknown; no invented field, hidden identifier, non-text value or unsupported basis",
+          "state": "passing",
           "revision": "6ec7ace54676e16707974b893b02a8b97cbd1725",
           "day": "2026-12-16"
         },
@@ -283,6 +289,12 @@
         {
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > an old id cannot move or change historical facts at promotion",
           "state": "passing",
+          "revision": "4178b1c2d02eb93902db4678a099fe00334a1614",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > an old id cannot move or change historical facts at promotion",
+          "state": "passing",
           "revision": "6ec7ace54676e16707974b893b02a8b97cbd1725",
           "day": "2026-12-16"
         },
@@ -332,6 +344,12 @@
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > only the exact proposed record receives an export; retries, replacements and direct writing use one list",
           "state": "passing",
           "revision": "40736cab33e8585caa65e159ee271d5f9f69dfa2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > only the exact proposed record receives an export; retries, replacements and direct writing use one list",
+          "state": "passing",
+          "revision": "4178b1c2d02eb93902db4678a099fe00334a1614",
           "day": "2026-12-16"
         },
         {

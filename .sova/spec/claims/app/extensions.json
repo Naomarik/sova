@@ -204,6 +204,31 @@
       "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#537ac0e8"
     }
   },
+  "§app.extensions/login-reservations": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.claude-logins/reserved",
+      "§app.claude-logins/reserved-chats",
+      "§app.claude-logins/move-to-linked",
+      "§app.served-commands/route"
+    ],
+    "code": [
+      "shared/extension-contract.ts",
+      "server/session-senders.ts",
+      "server/login-reservations.ts",
+      "docs/customization.md",
+      "server/commands-routes.test.ts",
+      "server/extension-openings.integration.test.ts",
+      "server/extensions.ts",
+      "server/session-senders.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-15T23:37Z",
+      "source": "pi-session:01a27ac0-915c-71aa-b6fb-dd30cf24a4cf#34dd50e9"
+    }
+  },
   "§app.extensions/manifest": {
     "kind": "behavior",
     "requires": [],

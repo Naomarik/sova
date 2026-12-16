@@ -1,3 +1,4 @@
+import { askedBy } from "./asked-by";
 import type { Context, Hono } from "hono";
 import type { AssistantInfo, PricedPick, VersionSummaryRow } from "../shared/project-assistant";
 import { WORK_KINDS } from "../shared/powers";
@@ -165,7 +166,7 @@ export function registerAssistantRoutes(app: Hono<any>): void {
   // Start Chat (§app.project-assistant/request-chat): a project chat with the request as a note; 409 with the chat it has.
   app.post("/api/orgs/:id/owner/requests/:rid/chat", async (c) => {
     try {
-      const out = await startRequestChat(p(c, "id"), p(c, "rid"));
+      const out = await startRequestChat(p(c, "id"), p(c, "rid"), { asked: askedBy(c) });
       attentionChanged();
       return c.json(out);
     } catch (err) {

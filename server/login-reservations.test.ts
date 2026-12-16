@@ -76,7 +76,7 @@ type By = { peer?: string; key?: string; chatKey?: string };
 const call = async (method: string, url: string, body?: unknown, opts: By = {}) => {
   const res = await app.request(
     url,
-    { method, headers: { "content-type": "application/json", ...(opts.key ? { "x-sova-token": opts.key } : {}), ...(opts.chatKey ? { [CALLER_HEADER]: opts.chatKey } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) },
+    { method, headers: { "content-type": "application/json", ...(opts.key ? { "x-sova-token": opts.key } : {}), ...(opts.chatKey !== undefined ? { [CALLER_HEADER]: opts.chatKey } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) },
     opts.peer ? { meshPeer: { id: opts.peer, label: opts.peer, nodeId: `lan:${opts.peer}`, dnsName: `${opts.peer}.example` } } : undefined,
   );
   return { status: res.status, body: (await res.json()) as any };
@@ -388,13 +388,17 @@ test("a session made by a session is whoever's started the first one; only a cha
     assert.equal(by(await start({ chatKey: keyOf("w2") })), "peer:lan:pinx", "a helper's helper");
     assert.equal(by(await start({ chatKey: own, peer: "piny" })), "peer:lan:piny", "a linked computer with that key is itself");
     assert.equal(by(await start({ chatKey: own, key: EXT_KEY })), "ext:builder");
-    assert.equal(by(await start({ chatKey: "not-a-key-0123456789" })), "operator");
+    assert.equal(by(await start()), "operator", "no key: this Sova's page");
     // Nobody recorded for the first: none for the second either, never this Sova's page, which may have logins of its own.
     const orphan = await start({ chatKey: keyOf(unknown) });
     assert.equal(by(orphan), null);
     assert.equal(handed(orphan)?.starter, undefined);
+    // Nor for a key that names no running chat: one whose process ended or was replaced, one that isn't ours, an empty one.
     running.delete(x);
-    assert.equal(by(await start({ chatKey: own })), "operator", "its process ended: the key names nobody");
+    for (const chatKey of [own, "not-a-key-0123456789", ""]) {
+      const made = await start({ chatKey });
+      assert.deepEqual([by(made), handed(made)?.starter], [null, undefined], JSON.stringify(chatKey.slice(0, 5)));
+    }
   } finally {
     callerKeys.setLiveness(() => false);
     setParentChats(() => undefined);
@@ -492,7 +496,7 @@ test("just after a restart, before the chats that ran on are found again: one's 
         Object.assign(parents, { w9: "w8", w8: x }); // the workers' records, then the chats
         running.add(x).add("w9");
         back();
-        assert.deepEqual(await Promise.all(asked), ["peer:lan:pinx", "peer:lan:pinx", "operator"], `${what}: X's, its helper's helper's, and one whose process really ended`);
+        assert.deepEqual(await Promise.all(asked), ["peer:lan:pinx", "peer:lan:pinx", null], `${what}: X's, its helper's helper's, and nobody's for one whose process really ended`);
         // Never found in time; or the looking failed.
         for (const how of ["late", ...(says ? ["failed"] : [])]) {
           running.clear();

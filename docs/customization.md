@@ -904,6 +904,8 @@ worker, helper or team member follows the chat at the top of its chain. A copy o
 that is theirs too. A chat or copy made by a chat's own script (`sova run` in it) belongs to whoever started that chat:
 the script says which chat it runs in with that chat's key (`$SOVA_CALLER_KEY`, which `sova run` sends). A request with
 the operator's token and no such key counts as this Sova's page.
+Known limit: a script that outlives its chat's process (the chat stopped or reloaded) has a key that names no one, so
+what it makes has no recorded starter, not its chat's.
 Once there is a record, on or off, Sova makes no chat or copy whose starter it can't record: the call answers 500.
 Just after Sova restarts, a call with a chat's key may wait up to 20 seconds for Sova to find the chats that ran on; if
 it doesn't find them in time, the answer is the same 500.
@@ -915,7 +917,7 @@ it doesn't find them in time, the answer is the same 500.
 - Anyone else (this Sova's page, its scheduled runs, an extension no group lists) keeps the device's order with
   every reserved login left out. Background work (titles, summaries) does the same.
 - A chat with no recorded starter is bound to nobody and counts as anyone else: one made before there was a record
-  (unless an extension had asked for `senders`), a chat that such a chat makes (never this Sova's page's), or one Sova starts by itself. A chat
+  (unless an extension had asked for `senders`), a chat that such a chat makes or that a key of no running chat makes (never this Sova's page's), or one Sova starts by itself. A chat
   already running when the first record is written is bound only after its process restarts, if its starter was recorded.
 - A helper started with `useWorktreeConfig` runs on its worktree's own settings and logins. When its chat may use only
   reserved logins (or none), its Claude turns are refused, saying to start it without that option.

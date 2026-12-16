@@ -101,8 +101,9 @@ export interface Starter {
 /**
  * Who a session or copy made by this request belongs to: its caller, or, once login reservations are set up and a chat
  * running here makes it (its own key, good only while its process runs), whoever started that chat. `caller` null when
- * that isn't recorded: the new one then has no starter either, rather than this Sova's page for one, whose logins it
- * could gain. Never in `callerOf`: what else a chat does stays its own.
+ * that isn't recorded, or when the key names no running chat (its process ended or was reloaded, or the key isn't ours):
+ * the new one then has no starter either, rather than this Sova's page for one, whose logins it could gain. Only a
+ * request with no key is the page's. Never in `callerOf`: what else a chat does stays its own.
  *
  * Null: not known, so no session is made. After a restart a chat that ran on has a key this server can't place until it
  * has found the chats again (`chatsKnown`, chat-handle.ts; its workers' parents are read before that): waited for, and
@@ -120,7 +121,7 @@ export async function starterFor(c: Context, chatsKnown: () => Promise<boolean>)
       return null;
     }
     from = callerKeys.callerOf(key);
-    if (!from.startsWith("chat:")) return { caller, must: true }; // its process ended, or no key of ours
+    if (!from.startsWith("chat:")) return { caller: null, must: true };
   }
   const top = topStarterOf(from.slice("chat:".length));
   return { caller: top && { by: top.by, ...(top.label ? { label: top.label } : {}) }, must: true };

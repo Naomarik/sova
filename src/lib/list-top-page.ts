@@ -369,15 +369,15 @@ export function createListTop(opts: ListTopPage & {
   const answered = () => shared().drawn;
 
   // The people of the person menu up here: the declaration in use, last time's until the list place has heard, and the last
-  // one while its extension is only too slow, for that place or for its health check.
+  // one while its extension is only too slow, for that place or for its health check, or is back and that place hasn't heard it again yet.
   let lastPeople: ListDeclaration | null = null;
   const declaration = createMemo((): ListDeclaration | null => {
     const has = (id: string) => answered().some((a) => a.ext.id === id && a.answer.controls.some((c) => c.kind === "people"));
     const d = opts.listPlace.declaration();
     if (d) return (lastPeople = d);
     if (opts.listPlace.expected()) return (lastPeople = kept.find((k) => k.people && has(k.ext.id))?.people ?? null);
-    const slow = (id: string) => listMuted(id) || !!opts.extensions()?.find((e) => e.id === id)?.slow;
-    return lastPeople && slow(lastPeople.extension) && has(lastPeople.extension) ? lastPeople : null;
+    const unheard = (id: string) => listMuted(id) || opts.listPlace.waitsFor(id) || !!opts.extensions()?.find((e) => e.id === id)?.slow;
+    return lastPeople && unheard(lastPeople.extension) && has(lastPeople.extension) ? lastPeople : null;
   });
   const person = () => {
     const d = declaration();

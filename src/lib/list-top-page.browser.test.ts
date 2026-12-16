@@ -65,7 +65,7 @@ function page(opts: { extensions?: ExtensionInfo[]; sessions?: SessionSummary[];
       policy,
       store,
       listMuted: () => muted,
-      listPlace: { declaration, personOfCaller: () => undefined, expected, person, chosenPerson: person, choosePerson: setPerson },
+      listPlace: { declaration, personOfCaller: () => undefined, expected, waitsFor: () => false, person, chosenPerson: person, choosePerson: setPerson },
       clock: {
         now: () => now,
         setTimeout: (fn, ms) => {
@@ -388,28 +388,44 @@ describe("the person menu up here", () => {
     await tick();
     assert.equal(p.person(), "lee");
   });
-  test("a health check that only timed out keeps menu and person, with the released list place beside it", async () => {
+  test("with the released list place beside it: menu and person stay through a slow health check and until its people are heard again", async () => {
     const { createListPlace, LIST_OFF_KEY, PERSON_FILTER_KEY } = await import("./list-place");
     const store = memory({ [PERSON_FILTER_KEY]: "lee" });
     (globalThis as { localStorage?: unknown }).localStorage = store;
     cleanups.push(() => delete (globalThis as { localStorage?: unknown }).localStorage);
     const both = ext("desk", { offers: { screens: ["list", "list-top"] } });
     const [extensions, setExtensions] = solid.createSignal<ExtensionInfo[] | undefined>([both]);
-    const fetch = async (url: string) => new Response(JSON.stringify(url.endsWith("/list") ? { people: people.people, ownerKey: "owner" } : { controls: [{ kind: "people" }] }));
+    /** The `list` answers held back, oldest first. */
+    let hold = false;
+    const held: ((r: Response) => void)[] = [];
+    const named = () => new Response(JSON.stringify({ people: people.people, ownerKey: "owner" }));
+    const fetch = async (url: string) => {
+      if (!url.endsWith("/list")) return new Response(JSON.stringify({ controls: [{ kind: "people" }] }));
+      return hold ? new Promise<Response>((ok) => held.push(ok)) : named();
+    };
     const made = solid.createRoot((dispose) => {
       cleanups.push(dispose);
       const page = { sessions: () => ROWS, extensions, fetch };
       const listPlace = createListPlace({ ...page, policy: createSlotPolicy(store, LIST_OFF_KEY) });
       return { listPlace, top: createListTop({ ...page, listPlace, store, visible: () => true, policy: createSlotPolicy(store, LIST_TOP_OFF_KEY) }) };
     });
-    await tick();
-    assert.deepEqual([made.top.peopleAtTop(), made.top.active(), made.listPlace.chosenPerson()], [true, true, "lee"]);
-    setExtensions([{ ...both, status: "down", slow: true }]);
-    await tick();
-    assert.deepEqual([made.top.peopleAtTop(), made.top.active(), made.listPlace.chosenPerson()], [true, true, "lee"]);
-    setExtensions([{ ...both, status: "down" }]);
-    await tick();
-    assert.deepEqual([made.top.peopleAtTop(), made.listPlace.chosenPerson()], [false, null]);
+    const now = async () => (await tick(), [made.top.peopleAtTop(), made.top.active(), made.listPlace.chosenPerson()]);
+    const lee = [true, true, "lee"];
+    assert.deepEqual(await now(), lee);
+    const slowAndBack = async () => {
+      hold = true;
+      setExtensions([{ ...both, status: "down", slow: true }]);
+      assert.deepEqual(await now(), lee, "slow");
+      setExtensions([both]);
+      assert.deepEqual([await now(), made.listPlace.declaration()], [lee, null], "back, its people not heard yet");
+    };
+    await slowAndBack();
+    held.pop()!(named());
+    assert.deepEqual(await now(), lee);
+    assert.ok(made.listPlace.declaration());
+    await slowAndBack();
+    held.pop()!(new Response(null, { status: 204 }));
+    assert.deepEqual(await now(), [false, false, null], "it names no people any more");
   });
   test("slow for the list place, it stays; Show All clears the person up here, never one in the foot", async () => {
     const p = page({ declaration: people, person: "lee", answers: { desk: { controls: [{ kind: "people" }] } } });

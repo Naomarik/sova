@@ -15,7 +15,7 @@
  * answer is the one declaration. With no extension naming `list` it costs nothing: no request, no
  * state, no timer, and every reader answers null.
  */
-import { createContext, createEffect, createMemo, createSignal, on, onCleanup, type Accessor } from "solid-js";
+import { batch, createContext, createEffect, createMemo, createSignal, on, onCleanup, type Accessor } from "solid-js";
 import type { ExtensionInfo, SessionSummary } from "../../shared/protocol";
 import { offersPlace, screenPath } from "../../shared/extension-offers";
 import { LABEL_KEY_RE, validExtId } from "../../shared/session-labels";
@@ -240,6 +240,9 @@ export interface ListPlace {
       otherwise yet: the pane gives its rows their owner slot from the first draw, so the declaration
       arriving draws the marks without drawing the list again. */
   expected(): boolean;
+  /** This extension declares people and hasn't answered yet since it was last added (a page load, its program back): what it
+      said before still stands for who remembers it. Its answer, "nothing" included, the switch and the mute end it. */
+  waitsFor(extension: string): boolean;
   /** The person menu's choice, as far as the declaration still names that person (null: Everyone). */
   person(): string | null;
   /** The choice as remembered, whoever the declaration names: read only while there is one. */
@@ -249,7 +252,7 @@ export interface ListPlace {
 }
 
 /** No declaration, ever: outside the provider, and the whole page while no extension names `list`. */
-export const NO_LIST_PLACE: ListPlace = { declaration: () => null, personOfCaller: () => undefined, expected: () => false, person: () => null, chosenPerson: () => null, choosePerson: () => {} };
+export const NO_LIST_PLACE: ListPlace = { declaration: () => null, personOfCaller: () => undefined, expected: () => false, waitsFor: () => false, person: () => null, chosenPerson: () => null, choosePerson: () => {} };
 
 /** The page's list place, handed down from App to the pane and the transcript. */
 export const ListPlaceContext = createContext<ListPlace>(NO_LIST_PLACE);
@@ -282,6 +285,9 @@ export function createListPlace(opts: {
   // once it is known: an answer landed, or there is no extension to ask. Until then the pairs kept
   // from last time stand, so a page load that ends where the last one did changes nothing.
   const readLabels = opts.readLabels ?? setLabelsAsk;
+  /** Whose answers the lane holds: empty again whenever it closes. */
+  const [heard, setHeard] = createSignal<ReadonlySet<string>>(new Set());
+  const waitsFor = (id: string) => sources().some((e) => e.id === id) && !heard().has(id) && !policy.isOff(id) && !policy.isMuted(id);
   const settle = (d: ListDeclaration | null) => {
     setDeclaration(d);
     readLabels(labelPairs(d));
@@ -292,6 +298,7 @@ export function createListPlace(opts: {
   const close = () => {
     lane?.stop();
     lane = null;
+    if (heard().size) setHeard(new Set<string>());
     // No extension names `list` in a loaded extension list: known. No list yet: nothing is known.
     if (opts.extensions() !== undefined && !sources().length) settle(null);
     else setDeclaration(null);
@@ -299,7 +306,11 @@ export function createListPlace(opts: {
   const ask = (soon: boolean) => {
     const list = sources();
     if (!list.length || !opts.sessions()) return close();
-    lane ??= createPlaceAnswers(policy, validateListAnswer, (answers) => settle(answers.find(([, d]) => d)?.[1] ?? null), { clock: opts.clock });
+    lane ??= createPlaceAnswers(policy, validateListAnswer, (answers) =>
+      batch(() => {
+        setHeard(new Set(answers.map(([e]) => e.id)));
+        settle(answers.find(([, d]) => d)?.[1] ?? null);
+      }), { clock: opts.clock });
     lane.ask(list.map((ext): RowSource => ({ ext, ask: (signal) => askList(fetch, ext.id, signal) })), soon);
   };
 
@@ -335,5 +346,5 @@ export function createListPlace(opts: {
     else writeKey(localStorage, PERSON_FILTER_KEY, id);
   };
 
-  return { declaration, personOfCaller: (caller) => personOfCaller(declaration(), caller), expected, person, chosenPerson, choosePerson };
+  return { declaration, personOfCaller: (caller) => personOfCaller(declaration(), caller), expected, waitsFor, person, chosenPerson, choosePerson };
 }

@@ -40,7 +40,7 @@ and DeepSeek helper profiles (never stored), which accounts are connected here (
 sign-in, an Ollama Cloud key; read from their files, stat-cached, never the keychain), and which profile of the user's takes a
 built-in one's place (same id, then same name, then the seeded `my-setup` for Claude, shown as "Claude").
 One route follows the plan: the built-in Claude's Planning is Fable 5.2 with an Opus 5.5 fallback only when every
-Claude login a chat here may run on is known to include Fable (`ConnectedAccounts.claudeFable`, from
+Claude login that is on and signed in here (with linked computers, also one it may borrow) is known to include Fable (`ConnectedAccounts.claudeFable`, from
 `accounts.ts` `includesFable`: Max and Ultra, a premium Team seat), else Opus 5.5 with no fallback. Anything that
 can't be told counts as not included. It is worked out at each resolution, so a login added, removed or switched
 off, or a changed plan, reaches a chat at its next turn; a profile of the user's in Claude's place never moves.
@@ -52,7 +52,7 @@ The module holds the shapes, the strict parses, the atomic writers and the pick 
 give (Claude, then OpenAI, then DeepSeek), or no helper profile with none connected and for Sova's own chats (the
 `no-helper-profile` launch flag, which the engine and this extension both register and read; a playbook card's
 run; `SOVA_NO_HELPER_PROFILE=1`). With no helper profile, Delegate's prompt has the agent start workers on the
-chat's own model (what a spawn naming no backend, model or effort gets). Whatever the profile, `agent_models` lists no
+chat's own model (what a spawn naming no backend or model gets) and choose only their effort. Whatever the profile, `agent_models` lists no
 Claude model while no Claude login is connected, unless the chat itself runs on one. A dangling or `"off"` pick falls to
 the default; a missing, `"off"`, malformed or dangling default reads as the fallback; only a malformed library
 falls to the legacy files.

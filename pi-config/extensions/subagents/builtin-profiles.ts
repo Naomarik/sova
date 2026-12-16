@@ -209,8 +209,9 @@ export function readAccountsAt(p: AccountPaths, platform: NodeJS.Platform = proc
 	return { claude, openai, ollamaCloud, ...(claude && claudeFableKnown(p, platform) ? { claudeFable: true } : {}) };
 }
 
-/** An added login's own `.claude.json`. */
+/** An added login's own `.claude.json` and credentials file. */
 const loginJson = (p: AccountPaths, id: string): string => path.join(p.claudeLoginsDir, id, ".claude.json");
+const loginCreds = (p: AccountPaths, id: string): string => path.join(p.claudeLoginsDir, id, ".credentials.json");
 
 const identities = new Map<string, { stamp: string; value: ClaudeLoginIdentity | null }>();
 /** readIdentityFile, parsed again only when the file changed (Claude Code rewrites it often, and it can be large). */
@@ -224,9 +225,10 @@ function identityAt(file: string): ClaudeLoginIdentity | null {
 }
 
 /**
- * Whether every Claude login a chat here may run on is known to include Fable: Claude Code's own, signed in
- * and not off here, and every added login that is on (with linked computers, those another one holds too:
- * this one may borrow them). Helpers are chosen per profile, never per login, so one login that bills Fable
+ * Whether every Claude login a chat here may run on is known to include Fable: Claude Code's own and every
+ * added one that is on and signed in here (with linked computers, also those that are on and held elsewhere:
+ * this one may borrow them). On macOS an added login with no credentials file counts too: its token may be in
+ * the keychain, which this reader never opens. Helpers are chosen per profile, never per login, so one login that bills Fable
  * as usage credits, or whose plan can't be told, makes the answer no; so do no login at all and a registry
  * that can't be read. A login's own file says its plan now; the registry's copy, taken at sign-in, stands in.
  */
@@ -235,7 +237,12 @@ function claudeFableKnown(p: AccountPaths, platform: NodeJS.Platform): boolean {
 	if (registry.state === "malformed") return false;
 	const device = thisDeviceId(p.agentDir, { SOVA_DEVICE_ID: p.device });
 	const pool = poolActive(p.agentDir);
-	const plans = registry.value.logins.filter((l) => l.enabled && (pool || heldHere(l.device, device, pool))).map((l) => {
+	const mayRun = (l: { id: string; device: string | null }) => {
+		if (!heldHere(l.device, device, pool)) return pool;
+		const creds = loginCreds(p, l.id);
+		return claudeSignedIn(creds, loginJson(p, l.id), platform) || (platform === "darwin" && !fs.existsSync(creds));
+	};
+	const plans = registry.value.logins.filter((l) => l.enabled && mayRun(l)).map((l) => {
 		const own = identityAt(loginJson(p, l.id));
 		return own?.plan ? own : l.identity;
 	});
@@ -257,15 +264,14 @@ const stampsOf = (files: readonly string[]): string => files.map(stamp).join("|"
 /**
  * The accounts connected for `agentDir` now, re-read only when one of the files changed (a stat each per
  * call, never a keychain read): the sign-ins, the registry, the linked computers (which logins may run here)
- * and each added login's `.claude.json` (its plan). An added login's credentials are read again only when one
- * of those changes.
+ * and each added login's credentials file and `.claude.json` (its plan).
  */
 export function readConnectedAccounts(agentDir: string, env: NodeJS.ProcessEnv = process.env, home = os.homedir()): ConnectedAccounts {
 	const p = accountPaths(agentDir, env, home);
 	const key = JSON.stringify(p);
 	const hit = memo.get(key);
 	if (hit && hit.stamps === stampsOf(hit.files)) return hit.value;
-	const files = [p.piAuth, p.claudeCreds, p.claudeJson, p.claudeAccounts, path.join(agentDir, "sova", "peers.json"), ...readAccounts(agentDir).value.logins.map((l) => loginJson(p, l.id))];
+	const files = [p.piAuth, p.claudeCreds, p.claudeJson, p.claudeAccounts, path.join(agentDir, "sova", "peers.json"), ...readAccounts(agentDir).value.logins.flatMap((l) => [loginCreds(p, l.id), loginJson(p, l.id)])];
 	// Stamped before the read, so a file that changes meanwhile is read again at the next call.
 	const stamps = stampsOf(files);
 	const value = readAccountsAt(p);

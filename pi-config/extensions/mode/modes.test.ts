@@ -790,7 +790,7 @@ test("delegate prompt: every team member is named with a kind under a routing pr
 	assert.match(off, /A team member's kind \(kind: planning, investigation, routine or complex\) is optional here: no profile routes it/);
 	assert.doesNotMatch(off, /Name a kind for every team member/, "Off never says a kind is required");
 	// With no helper profile, helpers run on the chat's own model unless there is a reason to name another.
-	assert.match(off, /no subagent profile routes them, so start each worker on this chat's own model and effort: leave backend, model and effort out\. Name another only when the user asks for one or the work needs what this one lacks, such as reading images \(agent_models lists what you may use\):/);
+	assert.match(off, /no subagent profile routes them, so start each worker on this chat's own backend and model: leave both out, and choose only its effort, fitted to the work\. Name another model only when the user asks for one or the work needs what this one lacks, such as reading images \(agent_models lists what you may use\):/);
 	assert.match(off, /no profile routes it, and a member with no model runs on yours\. /);
 	assert.doesNotMatch(off, /choose each worker's|choosing a fitting worker|the model you chose/, "never told to pick one for every worker");
 });

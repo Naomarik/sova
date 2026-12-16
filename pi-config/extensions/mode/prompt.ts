@@ -80,10 +80,10 @@ Split first: break builds and multi-part investigations or test runs into parts 
 
 /**
  * Off (no subagent profile routes anything): the same orchestration, the four work kinds named
- * without a worker each, and every worker on the chat's own model (what a spawn naming no backend, model or
- * effort gets) unless there is a reason to name another.
+ * without a worker each, and every worker on the chat's own model (what a spawn naming no backend or model
+ * gets), its effort the agent's choice, unless there is a reason to name another model.
  */
-const DELEGATE_OFF_KINDS = `Work kinds — no subagent profile routes them, so start each worker on this chat's own model and effort: leave backend, model and effort out. Name another only when the user asks for one or the work needs what this one lacks, such as reading images (agent_models lists what you may use):
+const DELEGATE_OFF_KINDS = `Work kinds — no subagent profile routes them, so start each worker on this chat's own backend and model: leave both out, and choose only its effort, fitted to the work. Name another model only when the user asks for one or the work needs what this one lacks, such as reading images (agent_models lists what you may use):
 ${DELEGATE_PROFILES.map((profile) => `- ${DELEGATE_PROFILE_INFO[profile].label} (${DELEGATE_PROFILE_INFO[profile].description.charAt(0).toLowerCase()}${DELEGATE_PROFILE_INFO[profile].description.slice(1)})`).join("\n")}`;
 
 /**

@@ -381,6 +381,9 @@ function claudeComputer() {
 			for (const l of logins) if (l.account !== undefined) signIn(path.join(agentDir, "claude-accounts", l.id), l.account);
 			write(registry, { version: 1, devices, logins: logins.map((l, i) => ({ id: l.id, addedAt: i + 1, enabled: l.enabled !== false, device: l.device === undefined ? "local" : l.device, identity: l.identity ?? null })) });
 		},
+		/** Signed out: the credentials file stays, its token empty. */
+		signOut: (id: string) => write(path.join(agentDir, "claude-accounts", id, ".credentials.json"), { claudeAiOauth: { accessToken: "", refreshToken: "" } }),
+		signInAgain: (id: string) => write(path.join(agentDir, "claude-accounts", id, ".credentials.json"), { claudeAiOauth: { accessToken: "t" } }),
 		write: (name: string, value: unknown) => write(path.join(agentDir, name), value),
 		planning: () => {
 			const held = process.env.CLAUDE_CONFIG_DIR;
@@ -424,6 +427,7 @@ test("the Claude profile plans on Fable only when every enabled Claude login is 
 		["every login off", (c) => { c.own(MAX_5X); c.added([{ id: A, account: MAX_5X, enabled: false }], { local: { order: [A], defaultEnabled: false } }); }, OPUS],
 		["the registry names the plan, the login's files don't", (c) => c.added([{ id: A, account: null, identity: { plan: "max" } }]), FABLE],
 		["the login's own file is newer than the registry (moved to Pro)", (c) => c.added([{ id: A, account: PRO, identity: { plan: "max", rateLimitTier: "default_claude_max_5x" } }]), OPUS],
+		["Max with a Pro that is on but signed out", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.signOut(A); }, FABLE],
 		["an unreadable registry", (c) => { c.own(MAX_5X); c.write("claude-accounts.json", "{ nope"); }, OPUS],
 		["another device's Pro, no linked computers", (c) => { c.own(MAX_5X); c.added([{ id: A, device: "desk", identity: { plan: "pro" } }]); }, FABLE],
 		["another device's Pro a linked computer may lend here", (c) => { c.own(MAX_5X); c.write("sova/peers.json", { self: { id: "laptop" }, peers: [{ id: "desk" }] }); c.added([{ id: A, device: "desk", identity: { plan: "pro" } }]); }, OPUS],
@@ -445,6 +449,10 @@ test("the planning route follows a login added, removed, switched off or on, or 
 	assert.deepEqual(c.planning(), FABLE, "switched off");
 	c.added([{ id: A, account: PRO }, { id: B, account: MAX_5X }]);
 	assert.deepEqual(c.planning(), OPUS, "switched on again");
+	c.signOut(A);
+	assert.deepEqual(c.planning(), FABLE, "signed out: only its credentials file changed");
+	c.signInAgain(A);
+	assert.deepEqual(c.planning(), OPUS, "signed in again");
 	c.added([{ id: A, account: ULTRA }, { id: B, account: MAX_5X }]);
 	assert.deepEqual(c.planning(), FABLE, "its account upgraded: only the login's own file changed");
 	c.own(PRO);
@@ -478,6 +486,14 @@ test("a plan moves only the Claude profile's planning route, and never a profile
 	// Reset (the copy gone): what Sova ships for this login.
 	writeSubagentProfiles(c.agentDir, file([]));
 	assert.deepEqual(c.planning(), FABLE);
+});
+
+test("on macOS a login with no credentials file counts, since its token may be in the keychain; elsewhere it is signed out", () => {
+	const c = claudeComputer();
+	c.own(MAX_5X);
+	c.added([{ id: A, identity: { plan: "pro" } }]);
+	const paths = accountPaths(c.agentDir, { CLAUDE_CONFIG_DIR: path.join(path.dirname(c.agentDir), "claude") });
+	assert.deepEqual([readAccountsAt(paths, "linux").claudeFable, readAccountsAt(paths, "darwin").claudeFable], [true, undefined]);
 });
 
 test("the accounts are read again only when a file of theirs changed", () => {

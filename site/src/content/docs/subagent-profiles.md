@@ -53,7 +53,7 @@ Each names fixed models: a newer model doesn't move them.
 ### Planning on Fable
 
 The Claude profile plans on Fable 5.2, with Opus 5.5 as its fallback, only when Sova is sure that
-every Claude login turned on here includes Fable in its plan: Max, Ultra, or a premium seat on a
+every Claude login that is on and signed in here includes Fable in its plan: Max, Ultra, or a premium seat on a
 Team plan. With any other plan, or one Sova can't tell, it plans on Opus 5.5, because Fable would
 [bill usage credits](https://support.claude.com/en/articles/15424964) there. A premium Enterprise
 seat counts as one it can't tell. Add, remove or turn off a login and the next message follows. A
@@ -72,7 +72,7 @@ takes its place the same way.
 
 Every chat you work in runs on a profile where one of these accounts is connected. With none, such
 as a key for another provider, there is no built-in profile, and Delegate's workers run on the
-chat's own model unless you name another. To work with no helpers, turn Delegate off in the mode
+chat's own model unless you name another, with the effort fitted to the work. To work with no helpers, turn Delegate off in the mode
 menu.
 
 ## One default

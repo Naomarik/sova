@@ -178,6 +178,29 @@ test("the page is told which profile an edit was made from, whole, and nothing o
   assert.deepEqual(await told(alone), [true, null]);
 });
 
+test("the page is told the helpers the chat really runs on, whatever it is on, and again when they are switched by hand", async () => {
+  const told = async (path: string) => (await acquireChat(path, true)).chatProfileState().current;
+  for (const [on, want] of [["a picked profile, not the default", "night"], ["a default nobody chose", "claude"], ["a profile that sets nothing", "claude"], ["helpers picked alone", "solo"], ["a default whose model is refused", "claude"]] as const) {
+    const path = await ON[on]!.make();
+    const before = await told(path);
+    assert.equal(before.helpers, want, on);
+    await flip(path, ["web"]);
+    assert.equal((await told(path)).helpers, want, `${on}: after an edit`);
+    await disposeHeldChat(path, "test: reopen");
+    const chat = await acquireChat(path, true);
+    const heard: { type: string; state?: { current: { helpers?: string } } }[] = [];
+    chat.attach({ send: (m: never) => void heard.push(m) } as never);
+    const last = () => heard.filter((m) => m.type === "chat_profile").at(-1)?.state?.current.helpers;
+    assert.equal(last(), want, `${on}: a page that opens it`);
+    const sent = heard.length;
+    await (await acquireChatHandle(path)).switchSubagentProfile("solo");
+    assert.equal(last(), "solo", `${on}: switched by hand`);
+    if (want !== "solo") assert.ok(heard.length > sent, "sent at once, with no reopen");
+    await flip(path, []);
+    assert.deepEqual([(await told(path)).helpers, (await told(path)).libraryId === undefined], ["solo", !!before.libraryId === false], `${on}: undone; libraryId still only on helpers alone`);
+  }
+});
+
 test("a card picked after an edit applies as after the profile the edit was made from", async () => {
   for (const edited of [false, true]) {
     const path = await ON["a picked profile, not the default"]!.make();

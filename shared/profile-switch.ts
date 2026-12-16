@@ -38,8 +38,9 @@ export interface ChatProfileState {
   /** The profile the chat is on: the full profile it started on or switched to, else the helpers in effect (its
       pick, else this computer's default); never Off. `edited`: its model was changed by hand and differs from the
       profile's (§chat.profiles/edited). `model`: what the chat runs now. `libraryId`: the helper half in effect,
-      when the chat is on helpers alone (a card whose `libraryId` it is reads as checked when no key matches). */
-  current: { id: string; key?: string; name: string; edited: boolean; model?: string; profileModel?: string; libraryId?: string };
+      when the chat is on helpers alone (a card whose `libraryId` it is reads as checked when no key matches).
+      `helpers`: the id of the helpers it runs now, whatever it is on; absent with none, or from an older server. */
+  current: { id: string; key?: string; name: string; edited: boolean; model?: string; profileModel?: string; libraryId?: string; helpers?: string };
   /** A switch held until the running reply ends (Cancel Switch drops it). */
   pending?: { id: string; key?: string; name: string; helpers: number; setsModel: boolean };
   /** The newest switch that applied, until the chat's next turn starts: "This chat and its helpers are on {name}." */

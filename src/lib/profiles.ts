@@ -429,6 +429,20 @@ export const isDefaultProfile = (l: DefaultListing | undefined, ownKey: string, 
   return row ? row.key === d.key : ownKey === d.key;
 };
 
+/**
+ * Whether a new chat is on this computer's default, picked and not edited: matched as the ticked card is (inEffectCard),
+ * over every row, so a default hidden from the picker still counts. Not known yet: no.
+ */
+export function onDefaultProfile(l: DefaultListing | undefined, picked: Parameters<typeof inEffectCard>[1], chat: Parameters<typeof inEffectCard>[2]): boolean {
+  if (picked?.custom) return false;
+  const key = picked ? keyOf(picked) : chat?.key;
+  if (!key) return false;
+  const rows = l?.joined ?? [];
+  const lib = picked ? undefined : chat?.libraryId;
+  const row = rows.find((r) => r.key === key || r.session?.key === key) ?? rows.find((r) => r.replaces === key) ?? (lib ? rows.find((r) => r.libraryId === lib) : undefined);
+  return isDefaultProfile(l, key, row);
+}
+
 /** Whether a card is this computer's default (§chat.profiles/default): its Default chip. */
 export const isDefaultCard = (l: DefaultListing | undefined, p: Pick<ListedProfile, "key">): boolean => isDefaultProfile(l, p.key, (p as JoinedCard).joined);
 

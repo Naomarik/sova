@@ -106,14 +106,16 @@ export const rowDisabledReason = (r: SwitchRow): string | null => (r.approval ==
 export const pickDoesSomething = (r: Pick<SwitchRow, "key">, current: { key: string | null; edited: boolean }): boolean => r.key !== current.key || current.edited;
 
 /** "New chat in {project}. The default is already picked." */
-export const newChatLine = (project: string | null | undefined): string => (project ? `New chat in ${project}. The default is already picked.` : "New chat. The default is already picked.");
+export const newChatLine = (project: string | null | undefined): string => `${newChatIn(project)}. The default is already picked.`;
+const newChatIn = (project: string | null | undefined): string => (project ? `New chat in ${project}` : "New chat");
 
 /**
  * The picker's new chat line, or null: none when there is no default profile, nor when the default couldn't be
- * applied (the empty screen's warn line says so, and "already picked" would contradict it).
+ * applied (the empty screen's warn line says so, and "already picked" would contradict it). With another card picked, or
+ * the default edited, it says only where the chat is.
  */
-export const pickerNewChatLine = (o: { hasDefault: boolean; project: string | null | undefined; defaultNotApplied?: unknown }): string | null =>
-  o.hasDefault && !o.defaultNotApplied ? newChatLine(o.project) : null;
+export const pickerNewChatLine = (o: { hasDefault: boolean; onDefault: boolean; project: string | null | undefined; defaultNotApplied?: unknown }): string | null =>
+  !o.hasDefault || o.defaultNotApplied ? null : o.onDefault ? newChatLine(o.project) : `${newChatIn(o.project)}.`;
 
 /** What Update {name} compares: what a new chat on this chat's profile starts with against the chat now. */
 export interface UpdateSides {

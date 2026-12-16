@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { JoinedProfile, ListedProfile, ProfilesListing } from "../../shared/profiles";
-import { boardOrigin, editedLabel, hasDefaultProfile, inEffectCard, isDefaultCard, isLibraryCard, joinedPickerProfiles, pickerCards, pickerSections, type JoinedCard } from "./profiles";
+import { boardOrigin, onDefaultProfile, editedLabel, hasDefaultProfile, inEffectCard, isDefaultCard, isLibraryCard, joinedPickerProfiles, pickerCards, pickerSections, type JoinedCard } from "./profiles";
 
 const listed = (id: string, extra: Partial<ListedProfile> = {}): ListedProfile => ({
   id,
@@ -77,6 +77,22 @@ test("the Default chip follows the listing's default, a built-in one included", 
   const derived = { ...l, defaultProfile: { key: "sova:openai", id: "openai", name: "OpenAI", chosen: false } };
   assert.equal(isDefaultCard(derived, g.builtins[0]!), true, "a default worked out from the accounts carries the chip too");
   assert.equal(isDefaultCard(listing([CLAUDE]), g.yours[0]!), false, "no default read: no chip");
+});
+
+test("a chat is on the default while it is picked and not edited, also where the default has no card or was replaced", () => {
+  const on = (joined: JoinedProfile[], def: string, picked: Parameters<typeof onDefaultProfile>[1], chat: Parameters<typeof onDefaultProfile>[2]) =>
+    onDefaultProfile(listing(joined, { defaultProfile: { key: def, id: def.split(":")[1]!, name: "X", chosen: true } }), picked, chat);
+  const claude = { id: "claude", source: "user" as const };
+  assert.equal(on([CLAUDE, OPENAI], "user:claude", claude, null), true);
+  assert.equal(on([CLAUDE, OPENAI], "user:claude", { id: "openai", source: "sova" }, { id: "openai", key: "sova:openai" }), false, "another card");
+  assert.equal(on([CLAUDE, OPENAI], "user:claude", { id: "custom", custom: true }, { id: "custom", key: "user:custom" }), false, "edited");
+  assert.equal(on([{ ...CLAUDE, hidden: true }, OPENAI], "user:claude", claude, null), true, "hidden from the picker, still what it is on");
+  assert.equal(on([{ ...CLAUDE, replaces: "sova:claude" }], "user:claude", { id: "claude", source: "sova" }, null), true, "picked before you changed it");
+  // Following the default with no pick, or on its helpers alone: what its chat_profile names.
+  assert.equal(on([CLAUDE, FAST], "library:fast", null, { id: "fast", key: "library:fast" }), true);
+  assert.equal(on([CLAUDE, FAST], "user:claude", null, { id: "fast", key: "library:fast", libraryId: "fast" }), false);
+  assert.equal(on([CLAUDE], "user:claude", null, null), false, "not known yet: not claimed");
+  assert.equal(onDefaultProfile(listing([CLAUDE]), claude, null), false);
 });
 
 test("a Custom edit's card is the one the server says it was made from, never one that only shares its name", () => {

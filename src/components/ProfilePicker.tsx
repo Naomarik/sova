@@ -15,7 +15,7 @@ import {
 } from "../../shared/profiles";
 import type { ChatProfileInfo, ChatProfileState } from "../../shared/protocol";
 import { approveProfile, fetchProfiles, pickProfile, saveCurrentProfile, type ProfilePickRef } from "../lib/api";
-import { boardOrigin, cardUnusable, changeRows, chatDetailsLine, hasDefaultProfile, defaultTools, editedLabel, flippedRemove, guardrailNote, inEffectCard, isDefaultCard, isLibraryCard, joinedPickerProfiles, pickRef, type JoinedCard, type MySettingsState } from "../lib/profiles";
+import { boardOrigin, cardUnusable, changeRows, chatDetailsLine, hasDefaultProfile, defaultTools, editedLabel, flippedRemove, guardrailNote, inEffectCard, isDefaultCard, isLibraryCard, joinedPickerProfiles, onDefaultProfile, pickRef, type JoinedCard, type MySettingsState } from "../lib/profiles";
 import { pickerNewChatLine } from "../lib/profile-switch";
 import { openProfiles } from "../lib/settings-nav";
 import { toast } from "../lib/ui-state";
@@ -187,7 +187,7 @@ export function ProfilePicker(props: {
 
   return (
     <section class="profile-picker" aria-label="Profile">
-      <Show when={pickerNewChatLine({ hasDefault: hasDefaultProfile(listing()), project: listing()?.project.state === "ok" ? listing()?.project.name : null, defaultNotApplied: props.info.defaultNotApplied })}>
+      <Show when={pickerNewChatLine({ hasDefault: hasDefaultProfile(listing()), onDefault: onDefaultProfile(listing(), current(), props.chatProfile?.current ?? null), project: listing()?.project.state === "ok" ? listing()?.project.name : null, defaultNotApplied: props.info.defaultNotApplied })}>
         {(line) => <p class="profile-muted">{line()}</p>}
       </Show>
       <ProfileGrid

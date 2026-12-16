@@ -67,10 +67,13 @@ test("the new chat line", () => {
 });
 
 test("the picker's new chat line is hidden when there is no default or it couldn't be applied", () => {
-  assert.equal(pickerNewChatLine({ hasDefault: true, project: "sova" }), "New chat in sova. The default is already picked.");
-  assert.equal(pickerNewChatLine({ hasDefault: true, project: null, defaultNotApplied: undefined }), "New chat. The default is already picked.");
-  assert.equal(pickerNewChatLine({ hasDefault: false, project: "sova" }), null);
-  assert.equal(pickerNewChatLine({ hasDefault: true, project: "sova", defaultNotApplied: { profile: "Reviewer", reason: "it is not approved" } }), null);
+  assert.equal(pickerNewChatLine({ hasDefault: true, onDefault: true, project: "sova" }), "New chat in sova. The default is already picked.");
+  assert.equal(pickerNewChatLine({ hasDefault: true, onDefault: true, project: null, defaultNotApplied: undefined }), "New chat. The default is already picked.");
+  assert.equal(pickerNewChatLine({ hasDefault: false, onDefault: false, project: "sova" }), null);
+  assert.equal(pickerNewChatLine({ hasDefault: true, onDefault: false, project: "sova", defaultNotApplied: { profile: "Reviewer", reason: "it is not approved" } }), null);
+  // Another card picked, or the default edited: the rest of the line stays.
+  assert.equal(pickerNewChatLine({ hasDefault: true, onDefault: false, project: "sova" }), "New chat in sova.");
+  assert.equal(pickerNewChatLine({ hasDefault: true, onDefault: false, project: null }), "New chat.");
 });
 
 // Update {name} is offered exactly when pressing it would change what a new chat on the chat's profile starts with

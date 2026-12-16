@@ -81,9 +81,24 @@ on the empty screen changes only those: the chat keeps its modes.
 - Choosing a default also writes the older default files (the default mode in `mode.json`, the
   new-session model in `defaults.json`, and `subagent-profiles-default.json`), so the terminal and an
   older Sova keep reading the default they always did.
+- A profile saved while it is the default, in Settings or with Update {name} in a chat, writes them
+  again. Modes the profile no longer sets leave `mode.json`, unless you changed them there since.
 - Until you choose one, the default is the profile linking your saved default subagent profile, else
   Off.
 - You can't delete the default: make another one the default first.
+
+## Changing a built-in profile, and back
+
+Claude, OpenAI and DeepSeek are built in, each listed while its account is connected. Saving a change
+to one (in Settings → Profiles, or with Update {name} in a chat) makes a whole copy of it, yours, in
+its place. The copy stays exactly as you saved it: later Sova updates to the built-in profile never
+reach it.
+
+**Reset to Defaults** deletes the copy, so the profile is again what this version of Sova ships, its
+models included. New chats, and coding sessions in a project, then start in the modes they would have
+without it: normal with no add-ons, or the starting modes Sova gives new users. If the copy was your
+chosen default, the modes and model it had written to the older default files go too. A starting mode
+you changed elsewhere since stays, and so does a `mode.json` the copy never wrote.
 
 ## Switching a chat's profile
 

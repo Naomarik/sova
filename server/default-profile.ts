@@ -1,11 +1,11 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { OFF_ID, OFF_KEY, profileMinors, startsFrom, type ChatStarts, type DefaultProfileInfo, type JoinedProfile } from "../shared/profiles";
+import { OFF_ID, OFF_KEY, profileMinors, startsFrom, type ChatStarts, type DefaultProfileInfo, type JoinedProfile, type Profile } from "../shared/profiles";
 import {
   builtinFallback, loadSubagentProfiles, profilesDefaultOf, readProfilesDefault, writeProfilesDefault,
 } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { joinedProfiles, pickJoined } from "./joined-profiles";
-import { readMode, writeMode, type ModePatch } from "./mode-state";
+import { clearModeFields, readMode, readSavedMode, writeMode, type ModePatch } from "./mode-state";
 import { agentRoot, stateRoot } from "./state-root";
 import { loadDefaults, saveDefaults } from "./web-defaults";
 
@@ -154,18 +154,42 @@ export function writeOlderDefaults(row: JoinedProfile, extraMode: Pick<ModePatch
   const older = olderDefaultsOf(row);
   const mode: ModePatch = { ...(older.mode ?? {}), ...extraMode };
   if (mode.mode || mode.minorModes || mode.strict !== undefined) {
-    const now = readMode();
-    const same =
+    const same = (now: ReturnType<typeof readMode>) =>
       (mode.mode === undefined || mode.mode === now.mode) &&
       (mode.strict === undefined || mode.strict === now.strict) &&
       (mode.minorModes === undefined || (mode.minorModes.length === now.minorModes.length && mode.minorModes.every((m) => now.minorModes.includes(m))));
-    if (!same) writeMode(mode);
+    // Both: a choice that only equals a new user's starting modes is still a choice, so it is saved.
+    if (!same(readMode()) || !same(readSavedMode())) writeMode(mode);
   }
   const was = loadDefaults();
   const patch = { ...(older.model && older.model !== was.model ? { model: older.model } : {}), ...(older.thinking && older.thinking !== was.thinking ? { thinking: older.thinking } : {}) };
   if (Object.keys(patch).length) saveDefaults(patch);
   const lib = readProfilesDefault(dir);
   if (older.subagents && !(lib.state === "ok" && lib.value.default === older.subagents)) writeProfilesDefault(dir, { version: 1, default: older.subagents });
+}
+
+/**
+ * The chosen default no longer sets the modes `was` did (a save took them off, or it was reset): each of the two
+ * fields mode.json saved that still holds what `was` wrote there is given up, so new sessions start again in what they
+ * would without it. A field that says something else was changed since: the user's own, it stays.
+ */
+export function giveUpModes(was: Pick<Profile, "mode" | "minorModes"> | undefined, now: Pick<Profile, "mode" | "minorModes"> = {}): void {
+  const saved = readSavedMode();
+  const sameMinors = !!was?.minorModes && was.minorModes.length === saved.minorModes.length && was.minorModes.every((m) => saved.minorModes.includes(m));
+  clearModeFields([
+    ...(was?.mode && !now.mode && was.mode === saved.mode ? (["mode"] as const) : []),
+    ...(sameMinors && !now.minorModes ? (["minorModes"] as const) : []),
+  ]);
+}
+
+/** The same for the new-session model and effort, which a reset puts back to the `shipped` profile's. */
+export function giveUpModel(was: Pick<Profile, "model" | "thinking"> | undefined, shipped: Pick<Profile, "model" | "thinking">): void {
+  const saved = loadDefaults();
+  const patch = {
+    ...(was?.model && was.model === saved.model && shipped.model && shipped.model !== saved.model ? { model: shipped.model } : {}),
+    ...(was?.thinking && was.thinking === saved.thinking && shipped.thinking && shipped.thinking !== saved.thinking ? { thinking: shipped.thinking } : {}),
+  };
+  if (Object.keys(patch).length) saveDefaults(patch);
 }
 
 /**

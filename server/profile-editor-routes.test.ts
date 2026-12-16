@@ -50,7 +50,7 @@ describe("the profile routes", () => {
     assert.deepEqual(body.newChats, { key: "user:claude", name: "Claude", mode: "normal", minorModes: [], model: "claude-code-cli/claude-opus-5-5" });
   });
 
-  test("POST /api/profiles/mine/delete with reset: Reset to Built-in, refused for a profile taking no built-in's place", async () => {
+  test("POST /api/profiles/mine/delete with reset: Reset to Defaults, refused for a profile taking no built-in's place", async () => {
     const r = await call("POST", "/api/profiles/mine/delete", { key: "library:solo", reset: true });
     assert.deepEqual([r.status, r.body.error], [409, "Solo takes no built-in profile's place."]);
   });

@@ -7,10 +7,11 @@ import { problemOf } from "../shared/form-rules";
 import type { SubagentProfile, SubagentProfilesFile } from "../shared/subagent-profiles";
 import { helperProfileOf, idFor, loadSubagentProfiles, writeSubagentProfiles } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { subagentProfilesInfo } from "./subagent-profiles";
-import { chooseDefaultProfile, readDefaultProfileFile, resolveDefaultProfile, writeOlderDefaults } from "./default-profile";
+import { chooseDefaultProfile, giveUpModel, giveUpModes, readDefaultProfileFile, resolveDefaultProfile, writeOlderDefaults } from "./default-profile";
 import { isBuiltinProfileId } from "../pi-config/extensions/subagents/builtin-profiles.ts";
 import type { DelegateSources } from "./delegate";
 import { joinedProfiles, pickJoined } from "./joined-profiles";
+import { builtinSessionProfile } from "./profile-sources";
 import { changeProfiles } from "./profiles-store";
 import { agentRoot } from "./state-root";
 import { checkSubagentProfiles, writeCheckedProfiles } from "./subagent-profiles";
@@ -155,8 +156,29 @@ function modelProblem(req: Pick<ProfileSaveRequest, "model" | "thinking">): stri
   return null;
 }
 
-/** POST /api/profiles/mine: save one of yours, both halves; a new one when `key` is absent. */
+/**
+ * POST /api/profiles/mine: save one of yours, both halves; a new one when `key` is absent. Saved into the chosen
+ * default (a built-in one's first save takes its place there), the older default files follow, as choosing it wrote
+ * them: what it sets is written, and modes it no longer sets are given up.
+ */
 export async function saveMine(req: ProfileSaveRequest, deps: EditorDeps): Promise<EditorAnswer> {
+  const dir = deps.dir ?? agentRoot();
+  const before = await resolveDefaultProfile(deps.cwd, undefined, dir);
+  const r = await saveHalves(req, deps);
+  if (!r.ok || !before.info.chosen) return r;
+  try {
+    const after = await resolveDefaultProfile(deps.cwd, undefined, dir);
+    if (after.info.chosen && after.row.key === r.savedKey) {
+      giveUpModes(before.row.session, after.row.session);
+      writeOlderDefaults(after.row, {}, dir);
+    }
+  } catch (err) {
+    return { ...r, warnings: [...(r.warnings ?? []), `New chats' older default files weren't updated: ${message(err)}`] };
+  }
+  return r;
+}
+
+async function saveHalves(req: ProfileSaveRequest, deps: EditorDeps): Promise<EditorAnswer> {
   const dir = deps.dir ?? agentRoot();
   if (!req || typeof req.name !== "string") return fail(400, "Expected {name, key?, starts?, model?, thinking?, helpers?}");
   const rows = await joinedProfiles(deps.cwd, {}, dir);
@@ -281,9 +303,10 @@ export async function deleteMine(key: unknown, deps: EditorDeps): Promise<Editor
 }
 
 /**
- * Reset to Built-in (§chat.subagent-profiles/edited-builtin): a profile of yours that takes a built-in one's place is
- * deleted, both halves of its own, so the built-in one as Sova ships it is back in its place. Unlike Delete it is
- * never refused for being the default, which then names the built-in one.
+ * Reset to Defaults (§chat.subagent-profiles/edited-builtin): a profile of yours that takes a built-in one's place is
+ * deleted, both halves of its own, so the built-in one as Sova ships it now is back in its place. Unlike Delete it is
+ * never refused for being the default, which then names the built-in one; the modes and model it had saved for new
+ * sessions as the chosen default go with it (giveUpModes, giveUpModel).
  */
 export async function resetToBuiltin(key: unknown, deps: EditorDeps): Promise<EditorAnswer> {
   const dir = deps.dir ?? agentRoot();
@@ -297,19 +320,29 @@ export async function resetToBuiltin(key: unknown, deps: EditorDeps): Promise<Ed
   const wasChosen = def.info.chosen && def.row.key === row.key;
   const r = await deleteHalves(row, rows, dir);
   if (!r.ok) return r;
+  const warnings: string[] = [];
+  if (wasChosen) {
+    try {
+      giveUpModes(row.session);
+      giveUpModel(row.session, builtinSessionProfile(builtin));
+    } catch (err) {
+      warnings.push(`New chats may still start in what it had saved: ${message(err)}`);
+    }
+  }
+  const done = (savedKey: string): EditorAnswer => ({ ok: true, savedKey, ...(warnings.length ? { warnings } : {}) });
   // The default keeps naming the same id, which now finds the built-in one (or will, once its account is connected
   // here). Only a default named some other way (the seeded starter's id, say) is moved onto the built-in one.
   const file = readDefaultProfileFile();
-  if (!wasChosen || (file.state === "ok" && file.profile === builtin)) return { ok: true, savedKey: `sova:${builtin}` };
+  if (!wasChosen || (file.state === "ok" && file.profile === builtin)) return done(`sova:${builtin}`);
   const after = await joinedProfiles(deps.cwd, {}, dir);
   const shipped = pickJoined(after, `sova:${builtin}`);
-  if (!shipped) return { ok: true, savedKey: `sova:${builtin}` };
+  if (!shipped) return done(`sova:${builtin}`);
   try {
     chooseDefaultProfile(shipped, after, {}, dir);
   } catch (err) {
     return fail(409, `${row.name} was reset, but the default wasn't moved to the built-in one: ${message(err)}`);
   }
-  return { ok: true, savedKey: shipped.key };
+  return done(shipped.key);
 }
 
 /** Delete `row`'s own halves: its session half first, then its library half when no other profile links it. */
@@ -410,7 +443,7 @@ export async function saveBuiltinAsYours(row: JoinedProfile, req: Omit<ProfileSa
  * Update {name} (§chat.subagent-profiles/menu): this chat's model and effort, and its mode and
  * add-on modes, into its profile's session half (made, linked, for a library-only profile). Never a
  * helper; never a project's. A built-in profile's first update makes it yours (saveBuiltinAsYours).
- * Saved into the chosen default, the older default files follow (§chat.profiles/default).
+ * Saved into the chosen default, the older default files follow (§chat.profiles/default, saveMine).
  */
 export async function updateFromChat(key: string | undefined, now: ChatNow, deps: EditorDeps): Promise<EditorAnswer> {
   const dir = deps.dir ?? agentRoot();
@@ -418,21 +451,7 @@ export async function updateFromChat(key: string | undefined, now: ChatNow, deps
   const row = key ? pickJoined(rows, key) : null;
   if (!row || row.kind === "off") return fail(409, "This chat's profile isn't here anymore.");
   if (row.group === "project") return fail(409, `${row.name} is a file in the project, so it can't be updated here.`);
-  const def = await resolveDefaultProfile(deps.cwd, rows, dir);
-  const wasDefault = def.info.chosen && def.row.key === row.key;
-  const r = await updateInto(row, now, deps);
-  if (r.ok && wasDefault) {
-    // The chosen default keeps the older default files written for what it sets, as choosing it did.
-    const saved = pickJoined(await joinedProfiles(deps.cwd, {}, dir), r.savedKey ?? row.key);
-    if (saved) {
-      try {
-        writeOlderDefaults(saved, {}, dir);
-      } catch (err) {
-        return { ...r, warnings: [...(r.warnings ?? []), `New chats' older default files weren't updated: ${message(err)}`] };
-      }
-    }
-  }
-  return r;
+  return updateInto(row, now, deps);
 }
 
 async function updateInto(row: JoinedProfile, now: ChatNow, deps: EditorDeps): Promise<EditorAnswer> {

@@ -2,7 +2,8 @@
 // Update {name} and Reset to Defaults in a chat's mode menu, in a real Chrome against a throwaway server signed in to a
 // stand-in Claude, on the built-in Claude profile: a press says what new chats start in, the next new chat does start
 // so, the profile reads as yours, and Reset puts both back. Once with no default chosen, once with Claude made the
-// default first (where the saved modes also reach mode.json). The menu's other lines run here too.
+// default first (where the saved modes also reach mode.json). The menu's other lines run here too. And the empty screen
+// itself: it stays drawn through every pick, hand change and Custom edit, each of which reopens the chat or comes before one.
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { join } from "node:path";
@@ -158,5 +159,50 @@ describe("Update {name} and Reset to Defaults in the mode menu", { skip }, () =>
     await page.keyboard.press("Enter");
     await footSays("Claude reset. New chats start in normal.");
     assert.ok(await profileRow().evaluate((el) => el === document.activeElement), "focus is on the Profile row");
+  });
+});
+
+describe("the empty screen stays through what reopens the chat", { skip }, () => {
+  const tile = (name: string) => page.locator(".profile-tile", { hasText: name }).first();
+  const ticked = (name: string) => until(`${name} is ticked`, async () => ((await page.locator('.profile-tile[aria-checked="true"]').textContent({ timeout: 1000 })) ?? "").includes(name), 20_000, async () => (await page.locator("main").innerText()).slice(0, 300));
+  const flipWeb = async () => {
+    if (!(await page.locator(".profile-board").count())) await tile("Custom").click();
+    await page.locator(".profile-board .profile-toggle", { hasText: "Web" }).click();
+  };
+  const byHand = async (...rows: string[]) => {
+    await trigger().click();
+    for (const r of rows) await turnOn(r);
+    await page.keyboard.press("Escape");
+  };
+  /** A reopened chat's screen is redrawn after its hello: what is drawn once it has settled is what counts. */
+  const settled = () => page.waitForTimeout(2500);
+
+  test("a mode by hand, a card that sets only a mode, and edits before and after them", { timeout: 180_000 }, async () => {
+    const starts = { remove: [], grant: [], singleton: false, limits: { hops: 3, perMessage: 10, perDay: 40, targetsPerRun: 5, perPair: 6 }, overseerMayStart: false, mode: "delegate" };
+    await api("POST", "/api/profiles/mine", { name: "Modeonly", starts });
+    const cases: [string, () => Promise<void>][] = [
+      ["nothing", async () => {}],
+      ["a main mode by hand", () => byHand("delegate")],
+      ["an add-on by hand", () => byHand("vis")],
+      ["both by hand", () => byHand("delegate", "align")],
+      ["a card that sets only a main mode", async () => { await tile("Modeonly").click(); await ticked("Modeonly"); await settled(); await ticked("Modeonly"); }],
+    ];
+    for (const [what, act] of cases) {
+      await newChat();
+      await ticked("Claude");
+      await act();
+      const card = what.startsWith("a card") ? "Modeonly" : "Claude";
+      // Off, a mode during the edit, off and on again: each flip reopens the chat.
+      await flipWeb();
+      await ticked("Custom");
+      await settled();
+      await ticked("Custom");
+      await byHand("spec");
+      await flipWeb();
+      await ticked(card);
+      await settled();
+      await ticked(card);
+      assert.ok(await page.getByText("Fixed once you send your first message.").isVisible(), `after ${what}`);
+    }
   });
 });

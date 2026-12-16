@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { APPROVAL_FOOT, approvalLead, CHOOSE_DEFAULT_NOTE, type FootFacts, barePrograms, bareProgramsNote, commandLine, createLimits, filterProfiles, FOOT_NOTE, footNote, nextProjectModes, projectGroupLabel, SCRATCH_FOOT_NOTE, projectRowState, isDefaultMode, modeSummary, noProfileMatch, perChatLine, savableMode } from "./mode-menu";
+import { APPROVAL_FOOT, approvalLead, CHOOSE_DEFAULT_NOTE, type FootFacts, barePrograms, bareProgramsNote, commandLine, createLimits, filterProfiles, FOOT_NOTE, footNote, nextProjectModes, projectGroupLabel, SCRATCH_FOOT_NOTE, projectRowState, isDefaultMode, modeSummary, noProfileMatch, perChatLine, savableMode, SWITCH_NOTE } from "./mode-menu";
 
 const def = (mode: string, minorModes: string[], strict = false) => ({ mode, minorModes, strict });
 
@@ -136,8 +136,6 @@ test("Create is never a default: a save writes the chat's last other mode, and t
   assert.equal(isDefaultMode({ mode: "create", minorModes: ["align"], strict: true }, savableMode(inCreate("delegate"))), false);
   assert.equal(footNote(inCreate("delegate"), "Claude"), "Create is chosen in each chat, so no profile starts in it. Update Claude saves delegate · align.");
   assert.equal(footNote(inCreate("delegate")), "Create is chosen in each chat, so no profile starts in it.");
-  assert.equal(footNote({ mode: "normal", minorModes: [], strict: false }), FOOT_NOTE);
-  assert.equal(footNote(null), FOOT_NOTE);
   assert.ok(!footNote(inCreate("delegate"), "Claude").includes("Update Claude saves create"), "Update never saves Create");
 });
 
@@ -156,12 +154,11 @@ test("the foot says what new chats really start with: after a press, off the def
   const plain = { ...n, mode: "normal", minorModes: [] };
   assert.equal(footNote({ ...chat, mode: "normal" }, null, facts({ newChats: plain, differs: true })), "New chats start in normal.");
   assert.equal(footNote(chat, null, facts({ differs: true, modelLine: "Opus 5.5 · medium" })), "New chats start in delegate · align · spec, on Opus 5.5 · medium.");
-  // Otherwise the general sentence, naming the default; "the default profile" while it isn't known or there is none.
+  // Otherwise the general sentence, naming the default.
   assert.equal(footNote(chat, null, facts()), "A switch here is this chat's own. New chats start from Claude.");
-  assert.equal(footNote(chat, null, facts({ newChats: { ...n, name: "" }, onDefault: null })), "A switch here is this chat's own. New chats start from the default profile.");
   assert.equal(footNote(chat, null, facts({ onDefault: null })), "A switch here is this chat's own. New chats start from Claude.", "unknown either side is not 'off the default'");
   // An older server sends no newChats: the general sentence, never a confirmation it can't word.
-  assert.equal(footNote(chat, null, facts({ newChats: null, saved: "Claude" })), FOOT_NOTE);
+  assert.equal(footNote(chat, null, facts({ newChats: null, saved: "Claude", onDefault: true })), FOOT_NOTE);
   // In Create a press's confirmation still wins; before one, Create's own sentence.
   assert.equal(footNote({ ...chat, mode: "create", saveMode: "delegate" }, "Claude", facts({ differs: true })), "Create is chosen in each chat, so no profile starts in it. Update Claude saves delegate · align · spec.");
   assert.equal(footNote({ ...chat, mode: "create", saveMode: "delegate" }, null, facts({ saved: "Claude" })), "Saved. New chats start in delegate · align · spec.");
@@ -178,7 +175,7 @@ test("after a reset the foot says what new chats start in now, even though this 
   assert.equal(footNote(chat, "Claude", facts({ modelLine: "Opus 5.5 · medium" })), "Claude reset. New chats start in normal, on Opus 5.5 · medium.");
   assert.equal(footNote({ ...chat, mode: "create", saveMode: "delegate" }, "Claude", facts()), "Claude reset. New chats start in normal.", "before Create's own sentence");
   // Nothing claimed that isn't known, and never that a scratch session follows it.
-  assert.equal(footNote(chat, "Claude", facts({ newChats: null })), "Claude reset. New chats start from the default profile.");
+  assert.equal(footNote(chat, "Claude", facts({ newChats: null, onDefault: true })), "Claude reset. New chats start from the default profile.");
   assert.equal(footNote(chat, null, facts({ scratch: true })), `Claude reset. ${SCRATCH_FOOT_NOTE}`);
 });
 
@@ -200,6 +197,42 @@ test("only what a profile can't hold is on: the foot says why there is no Update
   assert.equal(footNote(chat, null, facts({ saved: "Claude" })), "Saved. New chats start in normal.");
   assert.equal(footNote({ ...chat, mode: "create" }, null, facts()), "Create is chosen in each chat, so no profile starts in it.");
   assert.equal(footNote(chat, null, facts({ scratch: true })), SCRATCH_FOOT_NOTE);
+});
+
+test("with no default profile no line names one: each says the modes new chats start in, an existing user's and a new one's", () => {
+  const people: [string, string, string[]][] = [["normal", "normal", []], ["delegate · spec", "delegate", ["spec"]], ["delegate · align · vis", "delegate", ["align", "vis"]]];
+  for (const [starts, mode, minorModes] of people) {
+    const chat = { mode: "normal", minorModes: ["memory"], strict: false };
+    const facts = (over: Partial<FootFacts> = {}): FootFacts => ({ newChats: { name: "", mode, minorModes }, onDefault: null, differs: false, saved: null, ...over });
+    const on = (over: Partial<NonNullable<FootFacts["perChat"]>>) => facts({ perChat: { memory: false, project: false, yours: false, ...over } });
+    assert.equal(footNote(chat, null, facts()), `A switch here is this chat's own. New chats start in ${starts}.`);
+    assert.equal(footNote(chat, null, on({ memory: true })), `Memory is chosen in each chat. New chats start in ${starts}.`);
+    assert.equal(footNote(chat, null, on({ project: true })), `Project modes are chosen in each chat. New chats start in ${starts}.`);
+    assert.equal(footNote(chat, null, on({ yours: true })), `Your modes are chosen in each chat. New chats start in ${starts}.`);
+    assert.equal(footNote(chat, null, on({ memory: true, project: true, yours: true })), `Memory, project modes, and your modes are chosen in each chat. New chats start in ${starts}.`);
+    assert.equal(footNote(chat, "Work", facts({ differs: true })), `New chats start in ${starts}.`);
+    // After a press, also should this chat's profile be called off a default that isn't there.
+    for (const onDefault of [null, false]) {
+      assert.equal(footNote(chat, null, facts({ saved: "Work", onDefault })), `Saved. New chats start in ${starts}.`);
+      assert.equal(footNote(chat, null, facts({ reset: "Claude", onDefault })), `Claude reset. New chats start in ${starts}.`);
+      assert.equal(footNote(chat, null, facts({ onDefault })), `A switch here is this chat's own. New chats start in ${starts}.`);
+    }
+    assert.equal(footNote({ ...chat, mode: "create" }, null, facts()), "Create is chosen in each chat, so no profile starts in it.");
+    assert.equal(footNote(chat, null, facts({ scratch: true })), SCRATCH_FOOT_NOTE);
+  }
+});
+
+test("what new chats start in not known (an older server, or not read yet): no claim, but for a default known to be there", () => {
+  const chat = { mode: "normal", minorModes: [], strict: false };
+  const facts = (over: Partial<FootFacts> = {}): FootFacts => ({ newChats: null, onDefault: null, differs: false, saved: null, ...over });
+  assert.equal(SWITCH_NOTE, "A switch here is this chat's own.");
+  for (const f of [undefined, facts(), facts({ saved: "Claude" })]) assert.equal(footNote(chat, null, f), SWITCH_NOTE);
+  assert.equal(footNote(null), SWITCH_NOTE);
+  assert.equal(footNote(chat, null, facts({ reset: "Claude" })), "Claude reset.");
+  for (const onDefault of [true, false]) {
+    assert.equal(footNote(chat, null, facts({ onDefault })), FOOT_NOTE);
+    assert.equal(footNote(chat, null, facts({ onDefault, reset: "Claude" })), "Claude reset. New chats start from the default profile.");
+  }
 });
 
 test("a scratch session's foot says what scratch sessions start without, in place of what new chats start with", () => {

@@ -86,7 +86,8 @@ start with, it says what new chats start with now ("New chats start in normal.")
 {name}**, which saves them into this chat's profile. When only memory or project modes are on, there is nothing
 a profile can save, so it says "Memory is chosen in each chat." (or "Project modes are chosen in each
 chat.") in the button's place. Otherwise it reads "A switch here is this chat's
-own. New chats start from {default}." In a scratch session it always reads "Scratch sessions start
+own. New chats start from {default}." With no default profile, as with only
+another provider's key, these lines name the modes instead: "New chats start in normal." In a scratch session it always reads "Scratch sessions start
 without Delegate, align and spec." and offers no Update button: a scratch session starts in normal
 with align and spec off, whatever its profile sets.
 

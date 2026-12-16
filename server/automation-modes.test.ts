@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { after, beforeEach, test } from "node:test";
 
 const root = realpathSync(mkdtempSync(join(tmpdir(), "sova-automation-modes-")));
@@ -123,29 +123,61 @@ test("an existing user's automation runs in the saved modes as before, and follo
   assert.deepEqual(await reopened(path), ["normal", "spec"]);
 });
 
-test("a session that can't be kept out of a new user's modes is refused before its first message, for an automation and a schedule alike", async () => {
-  newUser();
+/** Run `go` with some of a chat's calls replaced by failing ones. */
+async function withBroken<T>(broken: Record<string, unknown>, go: () => Promise<T>): Promise<T> {
   const { LocalChatHandle } = await import("./testing/in-process-chats");
-  const real = { pinMode: LocalChatHandle.prototype.pinMode, switchMode: LocalChatHandle.prototype.switchMode };
-  const before = new Set((await (await request("/api/sessions")).json() as { path: string }[]).map((s) => s.path));
+  const proto = LocalChatHandle.prototype as unknown as Record<string, unknown>;
+  const real = Object.fromEntries(Object.keys(broken).map((k) => [k, proto[k]]));
+  Object.assign(proto, broken);
   try {
-    for (const [what, broken] of [["pin", { pinMode: async () => false }], ["switch", { switchMode: async () => { throw new Error("no switch"); } }]] as const) {
-      Object.assign(LocalChatHandle.prototype, real, broken);
-      const runs = [
-        await createAutomationSession(request, cwd, automation({}), "Refused run.", "Nightly (automation)"),
-        await createScheduledSession(request, cwd, { source: "user", id: "plain" }, "Refused run.", "Nightly (scheduled)"),
-      ];
-      for (const r of runs) {
-        assert.equal(r.ok, false, what);
-        assert.match((r as { error: string }).error, /^Created the session, but its modes were not set: /, what);
-      }
-    }
+    return await go();
   } finally {
-    Object.assign(LocalChatHandle.prototype, real);
+    Object.assign(proto, real);
   }
-  const made = (await (await request("/api/sessions")).json() as { path: string }[]).map((s) => s.path).filter((p) => !before.has(p));
-  assert.equal(made.length, 4);
-  for (const p of made) assert.doesNotMatch(readFileSync(p, "utf8"), /Refused run/, "nothing was sent");
+}
+const noSwitch = { switchMode: async () => { throw new Error("no switch"); } };
+const sent = (path: string) => /"Go\."/.test(readFileSync(path, "utf8"));
+const sessionPaths = async () => ((await (await request("/api/sessions")).json()) as { path: string }[]).map((s) => s.path);
+
+test("a run that would go on in a new user's modes is refused before its first message, an automation's and a schedule's alike", async () => {
+  newUser();
+  const before = new Set(await sessionPaths());
+  const runs = await withBroken(noSwitch, async () => [
+    await createAutomationSession(request, cwd, automation({}), "Go.", "Nightly (automation)"),
+    await createScheduledSession(request, cwd, { source: "user", id: "plain" }, "Go.", "Nightly (scheduled)"),
+  ]);
+  for (const r of runs) assert.deepEqual(r, { ok: false, error: "Created the session, but sent it nothing: it would have run in a new user's modes, where align can wait for an answer nobody gives (no switch)." });
+  const made = (await sessionPaths()).filter((p) => !before.has(p));
+  assert.equal(made.length, 2);
+  for (const p of made) assert.equal(sent(p), false, "nothing was sent");
+});
+
+test("a new user's run whose modes are safe goes on, whatever else failed", async () => {
+  newUser();
+  const noPin = { pinMode: async () => false };
+  // The switch is recorded in the session, so a reopen keeps it: only the pin after it failed.
+  const pinned = await withBroken(noPin, () => ran());
+  assert.deepEqual(await reopened(pinned), ["normal"]);
+  // Modes the user saved, with nothing left for the new user's to fill.
+  writeMode({ mode: "normal", minorModes: ["spec"] });
+  const saved = await withBroken({ ...noPin, ...noSwitch }, () => ran());
+  assert.deepEqual(await reopened(saved), ["normal", "spec"]);
+  // Another of its settings.
+  rmSync(modeFile());
+  const { LocalChatHandle } = await import("./testing/in-process-chats");
+  const real = LocalChatHandle.prototype.switchMode;
+  let refused = 0;
+  const noMemory = { switchMode(this: InstanceType<typeof LocalChatHandle>, patch: Parameters<typeof real>[0]) { return patch.memory ? (refused++, Promise.reject(new Error("no memory"))) : real.call(this, patch); } };
+  assert.deepEqual(await reopened(await withBroken(noMemory, () => ran({ memory: { type: "zoomable", size: 128 } }))), ["normal"]);
+  assert.equal(refused, 1, "its memory was the setting that failed");
+});
+
+test("an existing user's automation whose modes can't be set still runs, as before", async () => {
+  writeFileSync(modeFile(), JSON.stringify({ version: 1, mode: "delegate", strict: false, minorModes: ["align"] }));
+  const path = await withBroken({ ...noSwitch, pinMode: async () => false }, () => ran());
+  assert.deepEqual(await modesOf(path), ["delegate", "align"]);
+  for (let i = 0; i < 200 && !sent(path); i++) await new Promise((ok) => setTimeout(ok, 25));
+  assert.ok(sent(path));
 });
 
 test("a schedule's session: its profile's modes, never a new user's", async () => {
@@ -157,4 +189,45 @@ test("a schedule's session: its profile's modes, never a new user's", async () =
   rmSync(FIRST);
   writeFileSync(modeFile(), JSON.stringify({ version: 1, mode: "delegate", strict: false, minorModes: ["spec"] }));
   assert.deepEqual(await modesOf(await scheduled("plain")), ["delegate", "spec"], "saved modes still reach it");
+});
+
+test("a refused run is written to the schedules' run log with its reason, an automation's and a schedule's; no run is counted", async () => {
+  newUser();
+  const { ScheduleKeeper } = await import("./schedules");
+  const { listProjectPlaybooks, readProjectPlaybook } = await import("./playbooks");
+  const { findProfile } = await import("./profile-sources");
+  const { readAutomations } = await import("./automation-files");
+  const project = join(root, "project");
+  const put = (file: string, text: string) => { mkdirSync(dirname(join(project, file)), { recursive: true }); writeFileSync(join(project, file), text); };
+  mkdirSync(join(project, ".git"), { recursive: true });
+  put(".sova/playbooks/headed/PLAYBOOK.md", "---\ntitle: Headed\nprofile: plain\nwhen: every 30m\ntz: UTC\n---\n\nGo.\n");
+  put(".sova/playbooks/nightly/PLAYBOOK.md", "---\ntitle: Nightly\n---\n\nGo.\n");
+  put(".sova/automations/nightly.json", JSON.stringify({ id: "nightly", label: "Nightly", when: "every 30m", tz: "UTC", playbook: "nightly", session: "long-running" }));
+  const logFile = join(root, "runs.jsonl");
+  const clock = { t: Date.parse("2026-12-16T08:50:00Z") };
+  const keeper = new ScheduleKeeper({
+    file: join(root, "schedules.json"), logFile, now: () => clock.t, realNow: () => clock.t, lateAfterMs: 60_000,
+    readPlaybook: readProjectPlaybook, findProfile, automations: readAutomations,
+    sessions: async () => [], busy: () => false, freeSlots: () => 5, started: () => {}, seenAt: () => 0, logins: () => [], lastTurn: async () => null,
+    wake: async () => ({ ok: false, error: "nothing to wake" }),
+    create: (r, profile, text, title) => createScheduledSession(request, r, profile, text, title),
+    createForAutomation: (r, a, text, title) => createAutomationSession(request, r, a, text, title),
+  });
+  await keeper.discover([project], listProjectPlaybooks);
+  for (const what of [{ automation: "nightly" }, { playbook: "headed" }]) {
+    const view = (await keeper.list()).find((s) => ("automation" in what ? s.automation === what.automation : s.playbook === what.playbook));
+    const ok = await keeper.approve(project, what, view!.pin!);
+    assert.ok(ok.ok, JSON.stringify(ok));
+  }
+  clock.t = Date.parse("2026-12-16T09:00:00Z");
+  await withBroken(noSwitch, () => keeper.tick());
+  const log = () => readFileSync(logFile, "utf8").trim().split("\n").map((l) => JSON.parse(l) as { outcome: string; why?: string; automation?: string });
+  const refusals = log().filter((l) => l.outcome === "refused");
+  assert.deepEqual(refusals.map((l) => l.automation).sort(), ["nightly", undefined]);
+  for (const l of refusals) assert.match(l.why ?? "", /^Created the session, but sent it nothing: it would have run in a new user's modes/);
+  assert.deepEqual((await keeper.list()).map((s) => s.fires.length), [0, 0], "neither counts as a run");
+  // The next fire tries again, and runs.
+  clock.t = Date.parse("2026-12-16T09:30:00Z");
+  await keeper.tick();
+  assert.equal(log().filter((l) => l.outcome === "fired").length, 2);
 });

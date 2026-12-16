@@ -228,12 +228,13 @@ test("the page and the server agree after every switch, from every board, an old
       seen.add(JSON.stringify(was));
       for (const cap of caps) {
         if (lockedReason(cap, was.remove)) continue;
-        const left = was.remove.filter((r) => r !== cap);
+        const left: Removable[] = was.remove.filter((r) => r !== cap);
         const asked = was.remove.includes(cap) ? left : [...was.remove, cap];
-        const shown = nextBoard(was, { remove: asked, grant: [] }, profile);
+        const shown: ReturnType<typeof nextBoard> = nextBoard(was, { remove: asked, grant: [] }, profile);
         // The server gets what the page shows; an older page asks for Workers back with the last of the five.
-        const older = was.remove.includes(cap) && FIVE.has(cap) && !left.some((r) => FIVE.has(r)) ? left.filter((r) => r !== "workers") : asked;
-        for (const sent of [shown.remove, older]) assert.deepEqual(nextBoard(was, { remove: sent, grant: [] }, profile), shown, `${JSON.stringify(profile)}: ${JSON.stringify(was)}, ${cap}`);
+        const older: Removable[] = was.remove.includes(cap) && FIVE.has(cap) && !left.some((r) => FIVE.has(r)) ? left.filter((r) => r !== "workers") : asked;
+        const sends: Removable[][] = [shown.remove, older];
+        for (const sent of sends) assert.deepEqual(nextBoard(was, { remove: sent, grant: [] }, profile), shown, `${JSON.stringify(profile)}: ${JSON.stringify(was)}, ${cap}`);
         checked++;
         todo.push({ remove: shown.remove, ...(shown.workers ? { workers: shown.workers } : {}) });
       }

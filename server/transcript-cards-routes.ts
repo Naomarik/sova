@@ -7,7 +7,7 @@ import { OrgError } from "./org-error";
 import { yourClickRefusal } from "./page-only";
 import { resolveSessionPath } from "./paths";
 import { readProject } from "./projects/spaces";
-import { answerCard, CardRefusal, extensionCardsTrust, ownerName, projectCards, sessionDrawingKind, raiseCard, runCardCommand, sessionCardsAt, sessionCardType, setCardState, setCardsTrusted } from "./transcript-cards";
+import { answerCard, CardRefusal, cardsTrusted, drawingOwner, extensionCardsTrust, ownerName, projectCards, sessionDrawingKind, raiseCard, runCardCommand, sessionCardsAt, sessionCardType, setCardState, setCardsTrusted } from "./transcript-cards";
 import { forgetView, viewCodeAt, type Source } from "./card-views";
 import { codeStillApproved } from "./extension-loader";
 import { EXTENSION_ID_RE, findExtension, isKeyFile, listedExtension } from "./extensions";
@@ -205,7 +205,8 @@ export function registerTranscriptCardRoutes(app: Hono<any>): void {
     handle(async (c) => {
       const id = c.req.query("ext") ?? "";
       if (!EXTENSION_ID_RE.test(id)) throw new CardRefusal("ext names an installed extension's id.", 400);
-      return c.json(extensionCardsTrust(id), 200, NO_STORE);
+      // `drawing`: its drawing at the top of the session list may run its own commands, a yes of its own.
+      return c.json({ ...extensionCardsTrust(id), drawing: cardsTrusted(drawingOwner(id)) }, 200, NO_STORE);
     }),
   );
   // The state Sova keeps for a view's card (§chat.transcript-cards/view-api, "Keep state").

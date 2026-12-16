@@ -469,10 +469,10 @@ export const drawingOwner = (id: string): string => `list-top:${id}`;
 const listedTitle = (id: string): string | undefined => (listedExtensions() ?? []).find((l) => l.valid?.entry.id === id)?.valid?.entry.title;
 export const ownerName = (owner: string): string => (/^(?:ext|list-top):/.test(owner) ? (listedTitle(owner.slice(owner.indexOf(":") + 1)) ?? owner.slice(owner.indexOf(":") + 1)) : basename(owner.replace(/^project:/, "")) || owner);
 
-/** An extension's cards' trust, as its page shows it with Stop Trusting Cards; `drawing`: its drawing at the top of the session list may run its commands. */
-export const extensionCardsTrust = (id: string): { owner: string; name: string; trusted: boolean; drawing: boolean } => {
+/** An extension's cards' trust, as its page shows it with Stop Trusting Cards. */
+export const extensionCardsTrust = (id: string): { owner: string; name: string; trusted: boolean } => {
   const owner = extensionOwner(id);
-  return { owner, name: ownerName(owner), trusted: cardsTrusted(owner), drawing: cardsTrusted(drawingOwner(id)) };
+  return { owner, name: ownerName(owner), trusted: cardsTrusted(owner) };
 };
 
 /**

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { JoinedProfile, ListedProfile, ProfilesListing } from "../../shared/profiles";
-import { editedLabel, hasDefaultProfile, inEffectCard, isDefaultCard, isLibraryCard, joinedPickerProfiles, pickerCards, pickerSections, type JoinedCard } from "./profiles";
+import { boardOrigin, editedLabel, hasDefaultProfile, inEffectCard, isDefaultCard, isLibraryCard, joinedPickerProfiles, pickerCards, pickerSections, type JoinedCard } from "./profiles";
 
 const listed = (id: string, extra: Partial<ListedProfile> = {}): ListedProfile => ({
   id,
@@ -77,6 +77,22 @@ test("the Default chip follows the listing's default, a built-in one included", 
   const derived = { ...l, defaultProfile: { key: "sova:openai", id: "openai", name: "OpenAI", chosen: false } };
   assert.equal(isDefaultCard(derived, g.builtins[0]!), true, "a default worked out from the accounts carries the chip too");
   assert.equal(isDefaultCard(listing([CLAUDE]), g.yours[0]!), false, "no default read: no chip");
+});
+
+test("a Custom edit's card is the one the server says it was made from, never one that only shares its name", () => {
+  const twin = { ...REL, name: CLAUDE.name };
+  const g = joinedPickerProfiles(listing([CLAUDE, twin, FAST, OPENAI]));
+  const custom = { id: "custom", custom: true, label: editedLabel(CLAUDE.name) };
+  const relKey = pickerCards(g).find((c) => c.joined?.key === twin.key)!;
+  const relRef = { id: "rel", source: "project" as const, project: "/w" };
+  assert.equal(boardOrigin(g, custom, relRef, null)?.key, relKey.key, "the project's, not yours of the same name");
+  assert.equal(boardOrigin(g, custom, { id: "claude", source: "user" }, null)?.key, "user:claude");
+  assert.equal(boardOrigin(g, custom, { id: "gone", source: "user" }, null), null, "deleted or hidden: no card, whatever shares its name");
+  // None of its own: the card the chat's helpers name. An edit from an older server says nothing: by its name.
+  assert.equal(boardOrigin(g, custom, null, { id: "custom", libraryId: "fast" })?.key, "library:fast");
+  assert.equal(boardOrigin(g, { ...custom, label: editedLabel("OpenAI") }, undefined, null)?.key, "sova:openai");
+  // No edit yet: the card in effect.
+  assert.equal(boardOrigin(g, { id: "openai", source: "sova" }, undefined, null)?.key, "sova:openai");
 });
 
 test("the checked card is the profile in effect: the pick, else what the chat follows", () => {

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ListedProfile, ProfilesListing } from "../../shared/profiles";
 import type { SessionSummary } from "../../shared/protocol";
-import { CARD_FILTER_AFTER, cardCount, cardMatches, cardUnusable, mySettingsCaption, mySettingsCaptionParts, pickerProfiles, pickerSections, profileCaption, profileCaptionParts, profileSettingsLine, profileSummary } from "./profiles";
+import { CARD_FILTER_AFTER, cardCount, cardMatches, cardUnusable, chatDetailsLine, mySettingsCaption, mySettingsCaptionParts, pickerProfiles, pickerSections, profileCaption, profileCaptionParts, profileSettingsLine, profileSummary } from "./profiles";
 import { modeGlyphs } from "./mode-glyphs";
 import { recentEligible } from "./recent";
 import { setSetupContextOpen, setupContextOpen } from "./setup-fold";
@@ -175,6 +175,26 @@ test("the picked profile's settings line spells out what the card's glyphs draw"
   );
   assert.equal(profileSettingsLine({ thinking: "low", minorModes: [] }), "Effort: low · Add-on modes: none", "what it leaves unset is left out");
   assert.equal(profileSettingsLine({}), null);
+});
+
+test("a Custom edit keeps the details line: the model, effort and helpers the chat is really on, and no modes", () => {
+  const night = { model: "zai/glm-5.3", thinking: "high" as const, subagents: "claude-subs", mode: "delegate" as const, minorModes: ["align" as const] };
+  const edited = { custom: true };
+  const NAMED = [{ id: "claude-subs", name: "Claude subs", footprint: "Opus 5.5" }, { id: "solo", name: "Solo", footprint: "glm-5.3" }];
+  const on = { model: "zai/glm-5.3", thinking: "high", helpers: "claude-subs" };
+  const hand = { model: "claude-code-cli/claude-opus-5-5", thinking: "low", helpers: "solo" };
+  const line = (p: Parameters<typeof chatDetailsLine>[0], base: Parameters<typeof chatDetailsLine>[1], live: Parameters<typeof chatDetailsLine>[2]) => chatDetailsLine(p, base, live, NAMED);
+  // No edit: the profile's own settings, as ever, whatever the chat runs on.
+  for (const live of [on, hand, {}]) assert.equal(line(night, undefined, live), profileSettingsLine(night, NAMED));
+  assert.equal(line(edited, night, on), "Model: glm-5.3 · Effort: high · Helpers: Claude subs (Opus 5.5)");
+  // Changed by hand, before or after the edit: the chat's own, never the profile's.
+  assert.equal(line(edited, night, hand), "Model: Opus 5.5 · Effort: low · Helpers: Solo (glm-5.3)");
+  assert.equal(line(edited, { subagents: "claude-subs" }, hand), "Helpers: Solo (glm-5.3)", "what the profile leaves unset stays out");
+  // An edit of a chat with no profile of its own (a refused default, helpers alone), or one an older server made.
+  for (const base of [null, undefined]) assert.equal(line(edited, base, hand), "Model: Opus 5.5 · Effort: low · Helpers: Solo (glm-5.3)");
+  // Not known: left out, never filled from the profile.
+  assert.equal(line(edited, night, { thinking: "high" }), "Effort: high");
+  assert.equal(line(edited, night, {}), null);
 });
 
 test("My settings' caption: the mode, minor modes, model and effort it stands for", () => {

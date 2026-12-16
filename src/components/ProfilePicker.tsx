@@ -15,7 +15,7 @@ import {
 } from "../../shared/profiles";
 import type { ChatProfileInfo, ChatProfileState } from "../../shared/protocol";
 import { approveProfile, fetchProfiles, pickProfile, saveCurrentProfile, type ProfilePickRef } from "../lib/api";
-import { cardUnusable, changeRows, hasDefaultProfile, defaultTools, editedLabel, flippedRemove, guardrailNote, inEffectCard, isDefaultCard, isLibraryCard, joinedPickerProfiles, pickRef, pickerCards, profileSettingsLine, type JoinedCard, type MySettingsState } from "../lib/profiles";
+import { boardOrigin, cardUnusable, changeRows, chatDetailsLine, hasDefaultProfile, defaultTools, editedLabel, flippedRemove, guardrailNote, inEffectCard, isDefaultCard, isLibraryCard, joinedPickerProfiles, pickRef, type JoinedCard, type MySettingsState } from "../lib/profiles";
 import { pickerNewChatLine } from "../lib/profile-switch";
 import { openProfiles } from "../lib/settings-nav";
 import { toast } from "../lib/ui-state";
@@ -38,7 +38,7 @@ export function ProfilePicker(props: {
   /** The session's folder: its project's profiles are listed (§chat.profiles/projects). */
   cwd: string | null;
   info: ChatProfileInfo;
-  /** The session's mode, minor modes, model and effort now (unused since the cards have no Off). */
+  /** The session's mode, minor modes, model and effort now: an edited profile's details line names the last two. */
   live?: MySettingsState | null;
   /** Which joined profile the chat is on (its `chat_profile` message): checks a library-only card. */
   chatProfile?: ChatProfileState | null;
@@ -162,19 +162,15 @@ export function ProfilePicker(props: {
   // The board: kept capabilities and grants, starting from the current pick.
   const [edited, setEdited] = createSignal<{ remove: Removable[]; grant: Grantable[] } | null>(null);
   const caps = () => edited() ?? { remove: current()?.remove ?? [], grant: current()?.grant ?? [] };
-  /** The card the board started from: the one an edit names, else the profile in effect. */
-  const origin = createMemo((): JoinedCard | undefined => {
-    const c = current();
-    const all = pickerCards(lists());
-    if (c?.custom) return all.find((p) => c.label === editedLabel(p.label)) ?? undefined;
-    return inEffect() ?? undefined;
-  });
-  /** The board's head: the profile it started from. */
-  const originLabel = () => origin()?.label ?? (current()?.custom ? current()!.label.replace(/, edited$/, "") : "");
+  /** The card the board started from (boardOrigin). */
+  const origin = createMemo(() => boardOrigin(lists(), current(), props.info.base, props.chatProfile?.current ?? null));
+  /** The board's head: the profile it started from, also when it has no card here any more. */
+  const originLabel = () => (current()?.custom ? (props.info.base?.label ?? origin()?.label ?? current()!.label.replace(/, edited$/, "")) : (origin()?.label ?? ""));
+  /** The board differs from what it started as: that profile as the chat took it, not as its card is now. */
   const changed = () => {
-    const o = origin();
+    const was = current()?.custom ? (props.info.base === undefined ? origin() : props.info.base) : current();
     const c = caps();
-    return !!o && (o.remove.join() !== c.remove.join() || o.grant.join() !== c.grant.join());
+    return (was?.remove ?? []).join() !== c.remove.join() || (was?.grant ?? []).join() !== c.grant.join();
   };
   const flip = (cap: Removable | Grantable, on: boolean) => {
     const c = caps();
@@ -307,7 +303,7 @@ export function ProfilePicker(props: {
         {(p) => (
           <>
             {/* What the card's glyphs draw, in full words (§chat.profiles/picker). */}
-            <Show when={profileSettingsLine(p(), listing()?.subagents ?? [])}>
+            <Show when={chatDetailsLine(p(), props.info.base, { model: props.live?.model, thinking: props.live?.thinking, helpers: props.chatProfile?.current.helpers }, listing()?.subagents)}>
               {(line) => <p class="profile-settings-line">{line()}</p>}
             </Show>
             <Show when={p().description}>

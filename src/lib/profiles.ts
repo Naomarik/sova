@@ -264,6 +264,38 @@ export function profileSettingsLine(
   return parts.length ? parts.join(" · ") : null;
 }
 
+/** What the chat runs on now, as its own messages say. */
+export interface ChatDetailsLive {
+  model?: string | null;
+  thinking?: string | null;
+  /** The id of the helpers in effect; absent from an older server. */
+  helpers?: string | null;
+}
+
+/**
+ * The details line of a chat's profile. A picked one's is its settings. A Custom edit moves tools only, so the line
+ * stays: the model, effort and helpers, those the profile it was made from sets (`base`; with none of its own, all
+ * three), each as the chat is really on, changed by hand or not. What isn't known is left out, never filled from the
+ * profile.
+ */
+export function chatDetailsLine(
+  p: Pick<Profile, "model" | "thinking" | "subagents" | "mode" | "minorModes"> & { custom?: boolean },
+  base: Pick<Profile, "model" | "thinking" | "subagents"> | null | undefined,
+  live: ChatDetailsLive,
+  subagents: readonly { id: string; name: string; footprint: string }[] = [],
+): string | null {
+  if (!p.custom) return profileSettingsLine(p, subagents);
+  const sets = base ?? { model: true, thinking: true, subagents: true };
+  return profileSettingsLine(
+    {
+      ...(sets.model && live.model ? { model: live.model } : {}),
+      ...(sets.thinking && live.thinking ? { thinking: live.thinking as Profile["thinking"] } : {}),
+      ...(sets.subagents && live.helpers ? { subagents: live.helpers } : {}),
+    },
+    subagents,
+  );
+}
+
 /** Why a card can't be picked on this host now (the listing's sentence), or null. */
 export const cardUnusable = (l: ProfilesListing | undefined, p: Pick<ListedProfile, "key">): string | null => l?.unusable?.[p.key] ?? null;
 
@@ -345,6 +377,22 @@ export function inEffectCard(
   const lib = chat.libraryId;
   const byLib = lib ? (all.find((p) => p.joined?.kind === "library" && p.joined.libraryId === lib) ?? all.find((p) => p.joined?.libraryId === lib)) : undefined;
   return byLib ?? all.find((p) => p.joined?.id === chat.id) ?? null;
+}
+
+/**
+ * The card the Custom… board started from: before an edit the card in effect; after one, the card of the profile the
+ * server says it was made from (`base`; null: the one the chat's helpers name), else null where it has no card here
+ * any more. Only an edit an older server made (`base` undefined) is found by its name.
+ */
+export function boardOrigin(
+  g: ReturnType<typeof pickerProfiles>,
+  current: ({ label: string } & NonNullable<Parameters<typeof inEffectCard>[1]>) | null | undefined,
+  base: Parameters<typeof inEffectCard>[1] | null,
+  chat: Parameters<typeof inEffectCard>[2],
+): JoinedCard | null {
+  if (!current?.custom) return inEffectCard(g, current, chat);
+  if (base === undefined) return pickerCards(g).find((p) => current.label === editedLabel(p.label)) ?? null;
+  return inEffectCard(g, base, chat);
 }
 
 /** Whether this computer has a default profile: none with no profile at all (no account connected and

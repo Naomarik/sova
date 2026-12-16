@@ -179,15 +179,14 @@ const settles = (p: Page, what: string, shown: string[], line: string) => {
 };
 const needsYou = (p: Page) => squeezed(p, "#r-needs-you, .sidebar-needs-you + .list-top-outside");
 
-async function opened(width: number, storage: Record<string, string> = {}): Promise<Page> {
+async function opened(width: number): Promise<Page> {
   const phone = width < 768;
   const ctx = await browser!.newContext({ viewport: { width, height: 900 }, hasTouch: phone, isMobile: phone, reducedMotion: "reduce", serviceWorkers: "block" });
   const { authCookieName } = await import("./auth");
   await ctx.addCookies([{ name: authCookieName(s.agentDir), value: s.token, url: s.base }]);
-  await ctx.addInitScript((kept) => {
+  await ctx.addInitScript(() => {
     // This tab has been opened before: a phone's first launch would land on Home, over the list.
     sessionStorage.setItem("sova:launched", "1");
-    for (const [k, v] of Object.entries(kept)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
     // Every title a frame ever held, from the first one on.
     const seen = ((window as unknown as { seen: string[] }).seen = []) as string[];
     new MutationObserver(() => {
@@ -196,7 +195,7 @@ async function opened(width: number, storage: Record<string, string> = {}): Prom
         if (title && !seen.includes(title)) seen.push(title);
       }
     }).observe(document, { childList: true, subtree: true });
-  }, storage);
+  });
   const page = await ctx.newPage();
   await page.goto(`${s.base}/#/`);
   await list(page).waitFor({ timeout: 30_000 });
@@ -243,6 +242,11 @@ describe("the top of the session list in a browser", { timeout: 240_000, skip },
         await page.locator(".list-top .person-menu-trigger").click();
         await page.locator(".list-top .person-menu-panel").getByText("Lee Varga").click();
         await until("only Lee's", async () => (await squeezed(page, ".list-top-hidden")).startsWith("3 hidden"), 10_000, () => pane(page));
+        // The place's code comes late: the list waits for it instead of showing everyone first.
+        await page.route(/\/assets\/(list-top-page|ListTop)-[^/]*\.js/, async (r) => {
+          await new Promise((ok) => setTimeout(ok, 1000));
+          await r.continue();
+        });
         await page.reload();
         await list(page).waitFor();
         // The Archive stays open over a reload, so its rows are read and Lee's is listed there.

@@ -4,7 +4,7 @@ import { chatsFolderInfo, folderMissing } from "../lib/chats-folder";
 import type { ArchiveMutation } from "../lib/optimistic-archive";
 import { builtOnceOpen } from "../lib/built-once";
 import { projectSummaryKey, remember } from "../lib/page-cache";
-import { createEffect, createMemo, createResource, createSignal, For, type JSX, Match, on, onCleanup, onMount, Show, Switch, useContext } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, type JSX, lazy, Match, on, onCleanup, onMount, Show, Suspense, Switch, useContext } from "solid-js";
 import { Portal } from "solid-js/web";
 import type { AgentsInsight, AttentionDigest, AttentionItem, OverseerInfo, SessionGroup, SessionSummary, UsageInsight } from "../../shared/protocol";
 import { OVERSEER_HASH, overseerButtonLabel } from "../lib/overseer";
@@ -74,9 +74,8 @@ import { ROW_BUILT_INS, RowPlaceContext, useRowAdditions } from "../lib/row-plac
 import { RowPlaceView } from "./RowPlace";
 import { OwnerMark, PersonMenu } from "./ListPlace";
 import { ListPlaceContext, OwnerContext, ownerOf, parentLookup, passesPersonFilter, type OwnerOfRow } from "../lib/list-place";
-import { ListTopContext } from "../lib/list-top-page";
+import { ListTopContext } from "../lib/list-top-door";
 import { ARCHIVE_FILTERED_NOTE, emptyWords, FILTER_ON, FOLDERS_FILTERED_NOTE, groupOutsideNote, hiddenLine, offersAll, outsideLine, spokenCount, type TopFacts } from "../lib/list-top-words";
-import { ListTop } from "./ListTop";
 import { orgHref } from "../lib/orgs-route";
 import { inLocalProjectsRegion, projectBlocks, projectOpenCount, PROJECTS_KEY } from "../lib/project-region";
 import { projectHref, projectSessionHref, PROJECTS_HREF } from "../lib/projects-route";
@@ -1260,6 +1259,8 @@ function needsYouFocusAfter(button: HTMLElement): () => void {
 }
 
 const NO_ROWS: readonly SessionSummary[] = [];
+/** Loaded with the place's own code, before anything is drawn there (App's door, lib/list-top-door). */
+const ListTop = lazy(() => import("./ListTop").then((m) => ({ default: m.ListTop })));
 
 export function Sidebar(props: {
   sessions: SessionSummary[] | undefined;
@@ -3338,14 +3339,16 @@ export function Sidebar(props: {
 
         {/* What extensions put between the search and the list (lib/list-top): no node at all without one. */}
         <Show when={listTop.places().length > 0}>
-          <ListTop
-            top={listTop}
-            counts={topCounts() ?? (() => null)}
-            onPerson={listPlace.choosePerson}
-            line={topLine()}
-            onShowAll={listTop.showAll}
-            listId="session-list"
-          />
+          <Suspense>
+            <ListTop
+              top={listTop}
+              counts={topCounts() ?? (() => null)}
+              onPerson={listPlace.choosePerson}
+              line={topLine()}
+              onShowAll={listTop.showAll}
+              listId="session-list"
+            />
+          </Suspense>
         </Show>
 
         {/* Only the user scrolls this list (lib/list-scroll-hold): the first row on screen holds still through every

@@ -6,13 +6,14 @@ import { afterEach, beforeEach, describe, test } from "node:test";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
 
 const solid = await import("solid-js");
-const { createListTop, LIST_TOP_CHOICE_KEY, LIST_TOP_KEY, LIST_TOP_OFF_KEY, TOP_ASK_MIN_MS, TOP_BACKOFF_MAX_MS } = await import("./list-top-page");
+const { createListTop, LIST_TOP_CHOICE_KEY, LIST_TOP_OFF_KEY, TOP_ASK_MIN_MS, TOP_BACKOFF_MAX_MS } = await import("./list-top-page");
+const { LIST_TOP_KEY } = await import("./list-top-door");
 const { createSlotPolicy, SLOT_TIMEOUT_MS } = await import("./reply-slot");
 const ask = await import("./labels-ask");
 type ExtensionInfo = import("../../shared/protocol").ExtensionInfo;
 type SessionSummary = import("../../shared/protocol").SessionSummary;
 type ListDeclaration = import("./list-place").ListDeclaration;
-type ListTop = import("./list-top-page").ListTop;
+type ListTop = import("./list-top-door").ListTop;
 
 const tick = async () => {
   for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0));

@@ -87,8 +87,11 @@ test("labels ride on the row reads only through lib/labels-ask", () => {
 
 test("the top of the list has one lane for the whole page, made by App; nothing else asks it, and no row does", () => {
   const makers = files.filter((x) => /\bcreateListTop\(/.test(x.src)).map((x) => x.f);
-  assert.deepEqual(makers.sort(), ["App.tsx", "lib/list-top-page.ts"]);
-  assert.equal(src("App.tsx").match(/\bcreateListTop\(/g)?.length, 1);
+  assert.deepEqual(makers, ["lib/list-top-page.ts"], "made only by the door, which App makes once");
+  assert.equal(src("App.tsx").match(/\bcreateListTopDoor\(/g)?.length, 1);
+  // Its code stays off the first load: whatever is on it knows the door alone.
+  const statics = files.filter((x) => /^import (?!type)[^;]*from "[^"]*(?:list-top-page|\/ListTop)";/m.test(x.src)).map((x) => x.f);
+  assert.deepEqual(statics, ["components/ExtensionView.tsx"], "a screen of its own");
   const askers = files.filter((x) => /screenPath\("list-top"\)|screens\/list-top/.test(x.src)).map((x) => x.f);
   assert.deepEqual(askers, ["lib/list-top-page.ts"]);
 });

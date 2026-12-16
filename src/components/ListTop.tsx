@@ -5,7 +5,7 @@
  * something there. The numbers and sentences are the pane's (src/lib/list-top-words.ts): an extension can't word them.
  */
 import { createEffect, createSignal, createUniqueId, ErrorBoundary, Index, lazy, on, onCleanup, Show, Suspense } from "solid-js";
-import type { ListTop as ListTopPage } from "../lib/list-top-page";
+import type { ListTop as ListTopObject } from "../lib/list-top-door";
 import type { TopCounts } from "../lib/list-top-filter";
 import type { TopControl, TopPlace } from "../lib/list-top";
 import { listTopViewSupported, viewHeightCss } from "../lib/list-top-view";
@@ -25,7 +25,7 @@ type Action = Extract<TopControl, { kind: "button" }>;
 type Line = Extract<TopControl, { kind: "status" }>;
 
 export interface ListTopProps {
-  top: ListTopPage;
+  top: ListTopObject;
   counts: TopCounts;
   onPerson(id: string | null): void;
   /** Sova's line about what the filter hides, or null; `offer`: Show All would bring something back. */

@@ -73,7 +73,7 @@ export interface CardDeps {
   /** The last entry of the session's branch that draws a row, by id (an outside card's place). */
   lastEntry(path: string): Promise<string | null>;
   /** An in-process request to the app, as the browser makes it. */
-  request(path: string, init?: RequestInit): Promise<Response>;
+  request(path: string, init?: RequestInit, env?: object): Promise<Response>;
   now(): Date;
 }
 
@@ -102,17 +102,17 @@ const defaults: CardDeps = {
     }
     return null;
   },
-  async request(path, init) {
+  async request(path, init, env) {
     if (!dispatch) throw new Error("The server's routes are not wired yet.");
-    return dispatch(path, init);
+    return dispatch(path, init, env);
   },
   now: () => new Date(),
 };
 
-let dispatch: ((path: string, init?: RequestInit) => Promise<Response>) | null = null;
+let dispatch: ((path: string, init?: RequestInit, env?: object) => Promise<Response>) | null = null;
 /** index.ts hands over Hono's in-process dispatch, so a button's request is the browser's own (every guard applies). */
-export function setCardsDispatch(fn: (path: string, init?: RequestInit) => Response | Promise<Response>): void {
-  dispatch = async (path, init) => fn(path, init);
+export function setCardsDispatch(fn: (path: string, init?: RequestInit, env?: object) => Response | Promise<Response>): void {
+  dispatch = async (path, init, env) => fn(path, init, env);
 }
 
 let deps: CardDeps = defaults;
@@ -635,6 +635,8 @@ export interface AnswerInput {
   via: "at-once" | "send";
   /** The extension whose key calls (never the page's): it answers only its own cards, and never a button that acts. */
   extensionKey?: string;
+  /** Whose press it is (asked-by.ts askedThrough): a session its command makes is theirs. */
+  env?: object;
 }
 
 /** Record an answer on an open card; a button that sends or runs does it, once its owner is trusted. */
@@ -671,7 +673,7 @@ export async function answerCard(input: AnswerInput): Promise<CardInfo> {
   if (does && does.kind !== "answer") {
     const ownerExt = ownerExtensionOf(rec, card.type);
     const sender = senderForPress(ownerExt, card, s);
-    const outcome = does.kind === "send" ? await sendAs(input.path, does.text, sender) : await runCommand(does.command, does.params ?? {}, input.path, ownerExt, sender);
+    const outcome = does.kind === "send" ? await sendAs(input.path, does.text, sender) : await runCommand(does.command, does.params ?? {}, input.path, ownerExt, sender, input.env);
     answer.outcome = outcome;
     saveRecord(rec);
   }
@@ -700,7 +702,7 @@ async function sendAs(path: string, text: string, sender?: PressSender): Promise
 }
 
 /** A button's command, as the web app would run it: the catalogue entry's own request, answered in the route's words. */
-async function runCommand(id: string, params: Record<string, unknown>, path: string, ownerExt?: string, sender?: PressSender): Promise<{ state: "done" | "failed"; text: string }> {
+async function runCommand(id: string, params: Record<string, unknown>, path: string, ownerExt?: string, sender?: PressSender, env?: object): Promise<{ state: "done" | "failed"; text: string }> {
   const entry = findCommand(id);
   if (!entry) return { state: "failed", text: `${id} is no Sova command.` };
   // A session param the button left out is this card's session.
@@ -714,7 +716,7 @@ async function runCommand(id: string, params: Record<string, unknown>, path: str
   }
   // A click on an extension's card never opens a door its key can't (§app.extensions/not-you).
   if (ownerExt && closedDoor(req.method, new URL(req.url, "http://sova").pathname)) return { state: "failed", text: `An extension's card can't run ${entry.label}. Nothing ran.` };
-  const res = await deps.request(req.url, { method: req.method, headers: { "content-type": "application/json", "x-sova-command": id, ...cardRunHeaders(), ...(sender ? cardSenderHeaders(sender) : {}) }, ...(req.body ? { body: JSON.stringify(req.body) } : {}) });
+  const res = await deps.request(req.url, { method: req.method, headers: { "content-type": "application/json", "x-sova-command": id, ...cardRunHeaders(), ...(sender ? cardSenderHeaders(sender) : {}) }, ...(req.body ? { body: JSON.stringify(req.body) } : {}) }, env);
   const j = (await res.json().catch(() => null)) as { error?: unknown } | null;
   if (res.ok) return { state: "done", text: `${entry.label} done.` };
   return { state: "failed", text: typeof j?.error === "string" ? j.error : `${entry.label} failed (${res.status}).` };
@@ -805,7 +807,7 @@ export interface CardRun {
  * Trusted, the entry's own request is made in-process as the web app makes it, answered in the
  * route's words, and recorded with the card's type as the caller.
  */
-export async function runCardCommand(path: string, id: unknown, command: unknown, params: unknown, audit?: (row: { command: string; method: string; route: string; status: number }) => void): Promise<CardRun> {
+export async function runCardCommand(path: string, id: unknown, command: unknown, params: unknown, audit?: (row: { command: string; method: string; route: string; status: number }) => void, env?: object): Promise<CardRun> {
   const s = await summaryOf(path);
   const rec = readRecord(s.id);
   const card = viewCardOf(rec, id);
@@ -826,7 +828,7 @@ export async function runCardCommand(path: string, id: unknown, command: unknown
   }
   const ownerExt = ownerExtensionOf(rec!, card.type);
   if (ownerExt && closedDoor(req.method, new URL(req.url, "http://sova").pathname)) throw new CardRefusal(`An extension's card can't run ${entry.label}. Nothing ran.`, 403);
-  const res = await deps.request(req.url, { method: req.method, headers: { "content-type": "application/json", "x-sova-command": entry.id, ...cardRunHeaders(), ...(ownerExt ? cardSenderHeaders({ ext: ownerExt }) : (s.align?.openQuestions ?? 0) > 0 ? cardSenderHeaders({ sessionId: `${CARD_SENDER_PREFIX}${card.type}`, title: dataTitle(card) ?? card.title }) : {}) }, ...(req.body ? { body: JSON.stringify(req.body) } : {}) });
+  const res = await deps.request(req.url, { method: req.method, headers: { "content-type": "application/json", "x-sova-command": entry.id, ...cardRunHeaders(), ...(ownerExt ? cardSenderHeaders({ ext: ownerExt }) : (s.align?.openQuestions ?? 0) > 0 ? cardSenderHeaders({ sessionId: `${CARD_SENDER_PREFIX}${card.type}`, title: dataTitle(card) ?? card.title }) : {}) }, ...(req.body ? { body: JSON.stringify(req.body) } : {}) }, env);
   const text = await res.text();
   let body: unknown = text;
   try {

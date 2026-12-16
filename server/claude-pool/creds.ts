@@ -163,6 +163,33 @@ export async function storeLoginFiles(agentDir: string, id: string, defaultDir: 
   });
 }
 
+/**
+ * What the pool of the Sova a login was moved from says of it once it has left there: the removed mark it writes
+ * (`at`, `by`) and its last holder counter. Kept in the login's directory where it was moved to (MOVED_IN_FILE), since
+ * that pool's document can reach this one later (a link that starts sharing logins, a Sova between them): a word about
+ * the copy that left, never about this one.
+ */
+export interface MovedFrom { at: number; by: string; seq: number }
+const MOVED_IN_FILE = ".sova-moved-in";
+export function parseMovedFrom(v: unknown): MovedFrom | undefined {
+  const m = v as Partial<MovedFrom> | null | undefined;
+  return m && typeof m === "object" && Number.isSafeInteger(m.at) && m.at! >= 0 && typeof m.by === "string" && m.by.length <= 64 && Number.isSafeInteger(m.seq) && m.seq! >= 0
+    ? { at: m.at!, by: m.by, seq: m.seq! }
+    : undefined;
+}
+export function readMovedFrom(agentDir: string, id: string): MovedFrom | undefined {
+  try {
+    return parseMovedFrom(JSON.parse(readFileSync(join(loginDir(agentDir, id), MOVED_IN_FILE), "utf8")));
+  } catch {
+    return undefined;
+  }
+}
+export function writeMovedFrom(agentDir: string, id: string, from: MovedFrom | undefined): void {
+  const file = join(loginDir(agentDir, id), MOVED_IN_FILE);
+  if (from) writeFileAtomic(file, JSON.stringify(from));
+  else rmSync(file, { force: true });
+}
+
 /** Delete a login's directory here as plain files: never `claude auth logout` (it would revoke the copy that moved). */
 export function deleteLoginFiles(agentDir: string, id: string): void {
   const dir = loginDir(agentDir, id);

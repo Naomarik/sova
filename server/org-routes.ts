@@ -7,12 +7,13 @@ import { join } from "node:path";
 import type { CommitNowOutcome, OrgDetail, OrgNeedsYou, OrgsInfo, PersonInput } from "../shared/orgs";
 import { attentionChanged } from "./attention-memo";
 import { unroutedConflicts } from "./decisions";
+import { askedBy } from "./asked-by";
 import { allBatons, batonById, batonOfPath, batonSummaryField, closeBaton, createBaton, extendBudget, handoffTo, keepLink, keptLinks, linkTimes, liveLinkCount, nameOf, namesOf, offerTo, revokeCurrent, rotateLink, sessionPathOf, setAbilities, setHiddenFromOwner, takeBack, withdrawOffer } from "./baton";
 import { readBatonSettings } from "./baton-settings";
 import { waitDismissed } from "./needs-you-dismissed";
 import { sessionSeesImages } from "./baton-images";
 import { BusyError } from "./chat-handle";
-import { knownLogin, loginOptions, UNKNOWN_LOGIN } from "./claude-login-known";
+import { knownLogin, loginOptions, reservedLoginRefusal, UNKNOWN_LOGIN } from "./claude-login-known";
 import { orgLoginView, setOrgLogin } from "./org-claude-login";
 import {
   addPerson,
@@ -403,6 +404,8 @@ export function registerOrgRoutes(app: Hono<any>): void {
     handle(async (c) => {
       const login = (await body(c)).login;
       if (login !== "none" && !knownLogin(login)) throw new OrgError(typeof login === "string" ? UNKNOWN_LOGIN : 'Expected { login: <login id> | "none" }');
+      const reserved = reservedLoginRefusal(login);
+      if (reserved) throw new OrgError(reserved);
       return c.json({ ...setOrgLogin(p(c, "id"), login as string), options: loginOptions() });
     }),
   );
@@ -612,7 +615,7 @@ export function registerOrgRoutes(app: Hono<any>): void {
       const to = b.to;
       if (!(typeof to === "string" && to) && !(Array.isArray(to) && to.length && to.every((x) => typeof x === "string"))) return c.json({ error: "to must be a person id or a list of them" }, 400);
       // A minted link carries its warning when it may not open from outside (§app.baton/links).
-      const { result, outcome } = await awaitShareLinks(() => sendItem(p(c, "id"), p(c, "pid"), b, linkUrl));
+      const { result, outcome } = await awaitShareLinks(() => sendItem(p(c, "id"), p(c, "pid"), b, linkUrl, askedBy(c)));
       return c.json({ ...result, ...(result.links.length ? linkWarning(outcome) : {}) }, 201);
     }),
   );
@@ -734,7 +737,7 @@ export function registerOrgRoutes(app: Hono<any>): void {
       const b = await body(c);
       // `owner` is for in-process callers (the project overseer, the reconciler), never a request.
       const { owner: _owner, mintLink: _mint, startedVia: _via, ...input } = b;
-      const { result: created, outcome } = await awaitShareLinks(() => createBaton(input as unknown as BatonStartInput, { by: operatorBy(c) }));
+      const { result: created, outcome } = await awaitShareLinks(() => createBaton(input as unknown as BatonStartInput, { by: operatorBy(c), asked: askedBy(c) }));
       const orgId = String(b.orgId);
       return c.json(
         {

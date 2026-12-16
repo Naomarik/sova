@@ -1,5 +1,6 @@
 import type { Context, Hono } from "hono";
 import { type LandHow, type MergeEntry, type MergeQueueView, type MergeRun, type MergeTrial, type MergeTrialWaiting } from "../../shared/merge-queue";
+import { askedBy, type AskedBy } from "../asked-by";
 import { pageOnlyRefusal } from "../page-only";
 import { isLandHow } from "./strategy";
 import type { DiscardDeps } from "../worktree-remove-discard";
@@ -51,7 +52,7 @@ export interface LandingRouteDeps {
    *  own page-only words (its dry run is the page's alone too: it lists a chat's files). */
   discard?: { rootOf(projectId: string): Promise<string | null>; deps(): Promise<DiscardDeps>; notPage(c: Context): string | null };
   /** Fix (and Fix in New Chat): the failure of `run` sent to the branch's chat, or a fresh chat started with it. */
-  fix?: (projectId: string, req: { branch: string; commit: string; run: string; newChat: boolean; check?: string }) => Promise<FixAnswer>;
+  fix?: (projectId: string, req: { branch: string; commit: string; run: string; newChat: boolean; check?: string }, asked?: AskedBy) => Promise<FixAnswer>;
 }
 
 /** A text field of the wrong type, refused for itself before what's missing: its words, or null. */
@@ -227,7 +228,7 @@ export function registerMergeLandingRoutes(app: Hono<any>, deps: LandingRouteDep
     if (b.newChat !== undefined && typeof b.newChat !== "boolean") return c.json({ error: { code: "invalid-request", message: '"newChat" must be true or false' } }, 400);
     if (b.check !== undefined && (typeof b.check !== "string" || !b.check || b.check.length > 120)) return c.json({ error: { code: "invalid-request", message: '"check" is a check id' } }, 400);
     try {
-      return c.json(await deps.fix(c.req.param("project"), { branch: brokenCheck ? "" : (b.branch as string), commit: brokenCheck ? "" : (b.commit as string), run: b.run, newChat: b.newChat === true, ...(typeof b.check === "string" ? { check: b.check } : {}) }));
+      return c.json(await deps.fix(c.req.param("project"), { branch: brokenCheck ? "" : (b.branch as string), commit: brokenCheck ? "" : (b.commit as string), run: b.run, newChat: b.newChat === true, ...(typeof b.check === "string" ? { check: b.check } : {}) }, askedBy(c)));
     } catch (err) {
       const f = fail(err);
       return c.json(f.body, f.status);
@@ -308,6 +309,6 @@ export function registerLiveMergeLandingRoutes(app: Hono<any>): void {
       deps: async () => (await import("../worktree-remove-discard")).realDiscardDeps(),
       notPage: discardNotPage,
     },
-    fix: async (id, req) => (await import("./fix-live")).liveFix(id, req),
+    fix: async (id, req, asked) => (await import("./fix-live")).liveFix(id, req, asked),
   });
 }

@@ -23,7 +23,7 @@ import { listProjects } from "./projects/spaces";
 import { parseChoice } from "./merge-queue/models";
 import { parseChange, SCAN_NOT_HERE, SettingsEditError } from "./merge-queue/settings-edit";
 import { credentialProblem, credentialRefusal } from "./card-refusals";
-import { knownLogin, loginOptions, UNKNOWN_LOGIN } from "./claude-login-known";
+import { knownLogin, loginOptions, reservedLoginRefusal, UNKNOWN_LOGIN } from "./claude-login-known";
 import { projectLoginView, setProjectLogin } from "./projects/claude-login";
 import { checkoutRootOf, discoverProjectModes, readProjectMode } from "../pi-config/extensions/mode/project-discovery.ts";
 import { OrgError } from "./org-error";
@@ -236,6 +236,8 @@ function loginChange(projectId: string, to: unknown): KeptChange | null {
   const p = projectOf(projectId);
   if (to === "org" && p.space.kind === "standalone") refuse("Only a project an organization places can follow it.");
   if (to !== "org" && to !== "none" && !knownLogin(to)) refuse(`${UNKNOWN_LOGIN} Choose one of: ${loginOptions().map((o) => `${o.id} (${o.name})`).join(", ")}, org or none. Adding one or signing in stays on Settings → Accounts.`);
+  const reserved = reservedLoginRefusal(to);
+  if (reserved) refuse(reserved);
   const from = projectLoginView(projectId).setting;
   return from === to ? null : { field: LOGIN_FIELD, label: LABEL[LOGIN_FIELD]!, from, to, fromText: loginWords(from), toText: loginWords(to) };
 }

@@ -22,10 +22,13 @@ try {
   process.exit(127);
 }
 
+// The whole project no longer fits Node's default heap (about 4.3 GB). First, so a size already in NODE_OPTIONS wins.
+const env = { ...process.env, NODE_OPTIONS: `--max-old-space-size=8192 ${process.env.NODE_OPTIONS ?? ""}`.trim() };
+
 const runs = PROJECTS.map(
   (project) =>
     new Promise((resolve) => {
-      const child = spawn(process.execPath, [tsc, "--noEmit", "-p", path.join(ROOT, project)], { cwd: ROOT, stdio: ["ignore", "pipe", "pipe"] });
+      const child = spawn(process.execPath, [tsc, "--noEmit", "-p", path.join(ROOT, project)], { cwd: ROOT, env, stdio: ["ignore", "pipe", "pipe"] });
       const out = [];
       child.stdout.on("data", (b) => out.push(b));
       child.stderr.on("data", (b) => out.push(b));

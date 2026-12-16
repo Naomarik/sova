@@ -8,7 +8,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { after, describe, test } from "node:test";
+import { writeGiveBack } from "../pi-config/extensions/claude-code/accounts.ts";
+import { readReservations, updateReservations } from "../pi-config/extensions/claude-code/login-reservations.ts";
 import { ClaudeAccountsService } from "./claude-accounts";
+import { PoolAgent } from "./claude-pool/agent";
 import { normalizeEntry } from "./transcript";
 import { rowFor } from "./wire-rows";
 import type { ClaudeAccountsInfo, ClaudeLoginFlowState } from "../shared/protocol";
@@ -61,6 +64,28 @@ describe("Settings → Accounts service", () => {
     assert.ok(!JSON.stringify(registry).includes("accessToken"));
   });
 
+  test("a login signed in reserved for a group (§app.claude-logins/reserved) is reserved from the moment it is registered, and leaves no pool", async () => {
+    const { ClaudeLogins } = await import("../pi-config/extensions/claude-code/accounts.ts");
+    const { readReservations, updateReservations } = await import("../pi-config/extensions/claude-code/login-reservations.ts");
+    const { svc, agentDir } = service();
+    updateReservations(agentDir, (r) => { r.on = true; r.groups = [{ id: "gx", label: "Computer X", callers: ["peer:lan:pinx"] }]; });
+    assert.equal((await svc.startFlow({ reservedFor: "nobody" })).status, 400, "only a listed group");
+    const pooled: string[] = [];
+    (svc as unknown as { pool: () => unknown }).pool = () => ({ addedHere: (id: string) => pooled.push(id), view: () => null, doc: () => ({ logins: {} }) });
+    await svc.startFlow({ reservedFor: "gx" });
+    const done = flow(await svc.submitCode({ code: "ok-x#s" }));
+    assert.equal(done.state, "done");
+    const id = (done as Extract<ClaudeLoginFlowState, { state: "done" }>).login.id;
+    const reserved = () => { const s = readReservations(agentDir); return s.kind === "ok" ? s.record.reserved.claude?.[id] : "unreadable"; };
+    assert.equal(reserved(), "gx");
+    assert.deepEqual((done as Extract<ClaudeLoginFlowState, { state: "done" }>).login.reservedFor, { group: "gx", label: "Computer X" }, "the row says who it is reserved for");
+    assert.deepEqual(pooled, [], "never offered to the pool");
+    const logins = new ClaudeLogins({ agentDir, env: { PI_CODING_AGENT_DIR: agentDir } });
+    assert.notEqual(logins.select().id, id, "no chat outside the group takes it");
+    assert.equal(flow(await svc.remove(id)).state === undefined, true);
+    assert.equal(reserved(), undefined, "removing it drops its reservation");
+  });
+
   test("a second login of the same account is kept and flagged as sharing it; one flow at a time", async () => {
     const { svc } = service();
     await svc.startFlow();
@@ -107,6 +132,55 @@ describe("Settings → Accounts service", () => {
     assert.ok(!existsSync(join(agentDir, "claude-accounts", b)), "its directory is deleted");
     assert.equal((await svc.remove("default")).status, 400);
     assert.equal((await svc.remove("l-deadbeef")).status, 404);
+  });
+});
+
+describe("removing a login its owner has taken back, the release still owed (§app.claude-logins/move-to-linked)", () => {
+  test("its files and keychain item are deleted with no sign-out, which would end the owner's copy; one only asked for is signed out as before", async () => {
+    const base = service();
+    const { agentDir } = base;
+    // Every run of `claude`, by its arguments.
+    const ran = join(root, `ran-${n}`);
+    const recorder = join(root, `claude-recorder-${n}`);
+    writeFileSync(recorder, `#!/bin/sh\necho "$@" >> ${JSON.stringify(ran)}\nexec ${JSON.stringify(shim)} "$@"\n`);
+    chmodSync(recorder, 0o755);
+    const deleted: string[][] = [];
+    const keychain = { platform: "darwin" as const, home: "/fixture/home", userHome: "/fixture/home", execSync: () => "", exec: async (_file: string, args: string[]) => (deleted.push(args), "") };
+    const agent = new PoolAgent({ agentDir, stateDir: join(agentDir, "sova"), self: () => "local", peers: () => [], defaultClaudeDir: base.claudeDir, log: () => {} });
+    const env = { PATH: process.env.PATH, HOME: join(root, `case-${n}`), PI_CODING_AGENT_DIR: agentDir, CLAUDE_CONFIG_DIR: base.claudeDir } as NodeJS.ProcessEnv;
+    const svc = new ClaudeAccountsService({ agentDir, env, executable: recorder, timeouts: { url: 5000, finish: 5000, logout: 5000 }, keychain, pool: () => agent });
+    const add = async (name: string): Promise<string> => {
+      await svc.startFlow();
+      return (flow(await svc.submitCode({ code: `ok-${name}#s` })) as { login: { id: string } }).login.id;
+    };
+    const [taken, asked] = [await add("taken"), await add("asked")];
+    const owner = "peer:lan:laptop";
+    updateReservations(agentDir, (r) => {
+      r.on = true;
+      r.groups = [{ id: "g", label: "G", callers: [owner] }];
+      r.reserved = { claude: { [taken]: "g", [asked]: "g" } };
+      r.broughtBy = { [taken]: owner, [asked]: owner };
+    });
+    const goneAt = Date.now() + 60_000; // the stamp the owner was told
+    writeGiveBack(agentDir, taken, { at: Date.now(), giveBack: { by: owner, attempt: "one", sent: true, goneAt } });
+    writeGiveBack(agentDir, asked, { at: Date.now(), until: Date.now() + 30_000, giveBack: { by: owner, attempt: "two" } });
+    const signOuts = () => readFileSync(ran, "utf8").split("\n").filter((l) => l === "auth logout").length;
+
+    const removed = await svc.remove(taken);
+    assert.equal(removed.status, 200);
+    assert.equal(signOuts(), 0, "never signed out");
+    assert.deepEqual(info(removed).logins.map((l) => l.id), [asked, "default"]);
+    assert.equal(existsSync(join(agentDir, "claude-accounts", taken)), false, "its copy here is gone");
+    const item = createHash("sha256").update(join(agentDir, "claude-accounts", taken)).digest("hex").slice(0, 8);
+    assert.deepEqual(deleted.map((a) => [a[0], a[2]]), [["delete-generic-password", `Claude Code-credentials-${item}`]]);
+    const state = readReservations(agentDir);
+    assert.ok(state.kind === "ok");
+    assert.deepEqual([state.record.reserved.claude, state.record.broughtBy], [{ [asked]: "g" }, { [asked]: owner }]);
+    assert.deepEqual(agent.doc().logins[taken]!.removed, { value: true, at: goneAt, by: "local" }, "the pool says it is gone with the mark the owner was told");
+
+    assert.equal((await svc.remove(asked)).status, 200);
+    assert.equal(signOuts(), 1, "its owner holds nothing yet: signed out, as any login removed");
+    assert.equal(deleted.length, 1);
   });
 });
 

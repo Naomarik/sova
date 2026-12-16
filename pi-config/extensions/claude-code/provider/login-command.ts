@@ -3,7 +3,7 @@
  * (§app.claude-logins/switch-login). Sova calls the handler directly, the way the web mode switch
  * calls `/mode`; a terminal has no picker. A refusal throws, with the reason as its message.
  */
-import { CLAUDE_LOGIN_ENTRY, type ClaudeLoginChoice, type ClaudeLogins } from "../accounts.ts";
+import { CLAUDE_LOGIN_ENTRY, type ClaudeLoginChoice, type ClaudeLoginContext, type ClaudeLogins } from "../accounts.ts";
 import type { ClaudeSessionBridge } from "./types.ts";
 
 export const CLAUDE_LOGIN_COMMAND = "claude-login";
@@ -28,7 +28,7 @@ function newestEntry(branch: readonly unknown[]): { login: string; label?: strin
 export async function pickChatLogin(
 	args: string,
 	session: { id: string | undefined; branch: readonly unknown[] },
-	deps: { bridge: ClaudeSessionBridge; logins: LoginPickSource },
+	deps: { bridge: ClaudeSessionBridge; logins: LoginPickSource; context?: () => ClaudeLoginContext | undefined },
 ): Promise<"switched" | "same"> {
 	const id = args.trim();
 	if (!id || /\s/.test(id)) throw new Error("Name one Claude login: /claude-login <login id>.");
@@ -36,14 +36,17 @@ export async function pickChatLogin(
 	const switchTo = deps.bridge.switchSessionLogin?.bind(deps.bridge);
 	if (!switchTo) throw new Error("This runtime's Claude Code bridge predates switching logins. Restart Sova to switch.");
 	// Where the chat is (or would start) before any borrow: a login borrowed for the pick is never its `from`.
+	// The chat's own context: the login reservations may refuse the pick.
+	let ctx: ClaudeLoginContext | undefined;
+	try { ctx = deps.context?.(); } catch { ctx = undefined; }
 	const recorded = newestEntry(session.branch);
-	const fromId = recorded?.login ?? deps.logins.selectId();
+	const fromId = recorded?.login ?? (ctx ? deps.logins.selectId(undefined, undefined, ctx) : deps.logins.selectId());
 	const fromBefore = deps.logins.choice(fromId);
-	let pick = deps.logins.pickable(id);
+	let pick = deps.logins.pickable(id, ctx);
 	if ("refused" in pick) {
 		// Not here: with the mesh on it may be free at the keeper. take() returns at once otherwise.
 		await deps.logins.take(id);
-		pick = deps.logins.pickable(id);
+		pick = deps.logins.pickable(id, ctx);
 		if ("refused" in pick) throw new Error(pick.refused);
 	}
 	const from: ClaudeLoginChoice = fromBefore ?? deps.logins.choice(fromId) ?? { id: fromId, label: recorded?.label ?? fromId, env: {} };

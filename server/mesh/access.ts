@@ -222,6 +222,9 @@ const PEER_RULES: Array<[RegExp, Need]> = [
   [/^\/api\/peer\/credentials\/[^/]+$/, "sync.logins"],
   // The Claude login pool goes with the logins grant (§mesh.peers/grants).
   [/^\/api\/peer\/claude-pool\/[^/]+$/, "sync.logins"],
+  // A linked computer moving one of its logins to this Sova, or taking it back (§app.claude-logins/move-to-linked): it
+  // shares no logins, so the sessions grant; the routes admit only a caller listed in the login's group.
+  [/^\/api\/peer\/claude-handover\/[^/]+$/, "sessions"],
   // A session's transcript, read by id: it belongs to sessions, not links (§mesh.peers/grants).
   [/^\/api\/peer\/links\/read$/, "sessions"],
   [/^\/api\/peer\/links(?:\/.*)?$/, "links"],
@@ -268,6 +271,8 @@ const READ_PREFIXES = [
   "themes",
   "extensions",
   "claude",
+  // Logins reserved for groups of computers (§app.claude-logins/reserved): a look with sessions, a change with admin, as under /api/claude.
+  "login-reservations",
   "orgs",
   "projects",
   "project-services",

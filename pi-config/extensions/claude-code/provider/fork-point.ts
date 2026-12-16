@@ -32,6 +32,8 @@ export interface ClaudeForkPoint {
 	prefix: string;
 	/** The CLI child's working directory: its record lives under this project. */
 	cwd: string;
+	/** The login that session ran on, when its host chooses logins: a fork on another login folds instead. */
+	login?: string;
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -56,7 +58,8 @@ export function decodeForkPoint(raw: string | undefined): ClaudeForkPoint | unde
 	if (typeof p.messages !== "number" || !Number.isInteger(p.messages) || p.messages < 1) return undefined;
 	if (typeof p.prefix !== "string" || !p.prefix) return undefined;
 	if (typeof p.cwd !== "string" || !p.cwd) return undefined;
-	return { v: 1, claudeSessionId: p.claudeSessionId, messages: p.messages, prefix: p.prefix, cwd: p.cwd };
+	if (p.login !== undefined && typeof p.login !== "string") return undefined;
+	return { v: 1, claudeSessionId: p.claudeSessionId, messages: p.messages, prefix: p.prefix, cwd: p.cwd, ...(p.login !== undefined ? { login: p.login } : {}) };
 }
 
 interface ForkPointSource {

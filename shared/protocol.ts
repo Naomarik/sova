@@ -1331,6 +1331,21 @@ export interface ClaudeLoginRow {
   /** Its directory holds `.credentials.json`. */
   signedIn: boolean;
   addedAt?: number;
+  /** The group of computers it is reserved for (§app.claude-logins/reserved): only that group's chats use it. Absent: anyone's. */
+  reservedFor?: { group: string; label: string };
+}
+/** GET /api/login-reservations (§app.claude-logins/reserved): the record, and nothing else. */
+export interface LoginReservationsView {
+  v: 1;
+  /** Off: nobody is bound or refused, and nobody uses a reserved login. */
+  on: boolean;
+  /** What a linked computer in no group gets while on: no Claude login, or the logins nobody reserved. */
+  unlistedPeers: "refuse" | "unreserved";
+  /** The words a refused chat says, where they differ from Sova's: plain text, `{time}` and `{name}` filled. */
+  texts: { noLogin?: string; limited?: string; signIn?: string; off?: string };
+  groups: Array<{ id: string; label: string; callers: string[] }>;
+  /** provider → login id → group id; only `claude` is enforced. */
+  reserved: Record<string, Record<string, string>>;
 }
 /** The add-login flow (`claude auth login` for a new directory); one at a time per host. */
 export type ClaudeLoginFlowState =
@@ -1346,8 +1361,8 @@ export interface ClaudeAccountsInfo {
   device: { id: string; label: string };
   /** This device's logins, in its order, `default` included. */
   logins: ClaudeLoginRow[];
-  /** Logins assigned to another device (listed, never used here). */
-  elsewhere: { id: string; device: string | null; label?: string; identity: ClaudeLoginIdentity | null }[];
+  /** Logins assigned to another device (listed, never used here), and with the pool on those kept free here. */
+  elsewhere: { id: string; device: string | null; label?: string; identity: ClaudeLoginIdentity | null; reservedFor?: ClaudeLoginRow["reservedFor"] }[];
   /** The registry could not be read: only `default` is used, and nothing is written. */
   error?: string;
   flow: ClaudeLoginFlowState | null;
@@ -1358,6 +1373,25 @@ export interface ClaudeAccountsInfo {
   /** Login id → the projects and organizations here that use it ("Project Acme", "Organization Fold")
       (§app.claude-logins/project-login). Absent when none does. */
   usedBy?: Record<string, string[]>;
+  /** Logins this computer moved to a linked Sova that reserves logins (§app.claude-logins/move-to-linked). Absent when none. */
+  handedOver?: HandedOverLogin[];
+  /** The login reservations record can't be read and no good copy is known: chats are refused (§app.claude-logins/reserved). */
+  reservationsUnreadable?: true;
+}
+/** A login this computer moved: where it went, the group it is reserved for there, and when. */
+export interface HandedOverLogin {
+  id: string;
+  email?: string;
+  plan?: string;
+  label?: string;
+  /** The linked Sova it went to, by this computer's peer id for it. */
+  peer: string;
+  peerLabel?: string;
+  at: number;
+  /** The group it is reserved for there. */
+  group: string;
+  /** Taken back and used here again; the linked Sova hasn't confirmed dropping its copy yet (Take Back asks again). */
+  releasePending?: true;
 }
 /** A device of the mesh, as the pool shows it. */
 export interface ClaudePoolDevice {
@@ -1561,6 +1595,9 @@ export interface ChatClaudeLogin {
   /** Not recorded yet, and the login shown is the chat's project's (`project`) or its organization's
       for its projects (`org`) (§app.claude-logins/project-login). Absent otherwise. */
   source?: "project" | "org";
+  /** Logins this chat can't be moved to under the login reservations (§app.claude-logins/reserved-chats): login id →
+      the words its row shows ("Reserved for {label}", or in a group's chat "Only logins reserved for {label}"). Absent: none. */
+  reserved?: Record<string, string>;
 }
 /** How every refusal of `set_claude_login` begins, so the chat shows it as that switch's banner. */
 export const LOGIN_UNCHANGED = "Claude login unchanged:";

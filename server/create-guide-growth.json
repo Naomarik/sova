@@ -97,6 +97,7 @@
   "SOVA_LINK_OFFER_TTL_MS",
   "SOVA_LIST_SCAN_WORKERS",
   "SOVA_LOCK_POLL_MS",
+  "SOVA_LOGIN_RETURN_DRAIN_MS",
   "SOVA_MAIN",
   "SOVA_MERGE_BASE",
   "SOVA_MERGE_CHANGED",
@@ -796,7 +797,13 @@
    "overseer.get": "overseers",
    "overseer.memory.get": "overseers",
    "session.job.list": "scripts",
-   "session.job.stop": "scripts"
+   "session.job.stop": "scripts",
+   "login-reservations.get": "computers",
+   "login-reservations.set": "computers",
+   "login-reservations.group.set": "computers",
+   "login-reservations.group.delete": "computers",
+   "login-reservations.login.reserve": "computers",
+   "login-reservations.login.unreserve": "computers"
   },
   "env": {
    "SOVA_PORT": "computers",

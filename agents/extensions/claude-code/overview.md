@@ -84,7 +84,12 @@ claude-code imports nothing outside its own directory. For worker niceness it ca
 **The pool** (`server/claude-pool/`), on when the mesh is (`<agent dir>/sova/peers.json` lists a peer): logins
 form one pool. A registry login's `device` is the device that holds it; `null` means kept here, free for lending,
 never run while the mesh is on. `accounts.ts` owns the marks every spawn honours:
-- `<login dir>/.sova-leaving` `{v: 1, at, reason}`: never chosen.
+- `<login dir>/.sova-leaving` `{v: 1, at, reason, until?, giveBack?}`: never chosen. A mark with `until` ends by
+  itself then: read it with `readLeaving`, never by the file's presence. `giveBack` is a linked computer taking a
+  reserved login back (`server/claude-handover.ts`); once it says `sent`, that computer may hold the sign-in, so only
+  its release or call-off ends the mark, and the pool never moves the login.
+- `<login dir>/.sova-moved-in` `{at, by, seq}` (`server/claude-pool/creds.ts`): a login moved here from a linked Sova,
+  and what that Sova's pool says of it as gone; the pool agent never counts that word against the copy here.
 - Leases `<login dir>/.sova-leases/<pid>.json` `{v: 1, owner, users, busy, children, lastActiveAt, at}`, kept
   by `LoginUsers` (a `globalThis` singleton that also releases idle users of a leaving login).
 - Hand-picks `<login dir>/.sova-picks/<pi session id>.json` `{v: 1, session, at}`: written by the provider on a

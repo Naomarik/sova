@@ -11,6 +11,7 @@ import { branchFacts, observeRuntime, type BranchFacts, type ProofFact, type Run
 import { onMergeNotes, startOnMergeTick, withOnMerge } from "../project-services/on-merge";
 import { deployNotes } from "../project-services/deploy";
 import { projectEngine } from "../project-services/routes";
+import type { AskedBy } from "../asked-by";
 import { landThroughQueue, mergeCodingWorktree, startOnboardSession, type StartedCoding } from "../project-overseer";
 import { projectRootOf } from "../project-root";
 import { realGit } from "../project-services/engine";
@@ -651,11 +652,11 @@ export interface OnboardInput {
  * of kind onboard in its own worktree, whose first prompt is the playbook's turn. `envelope`: the overseer's act
  * (its level and limits); else the operator's.
  */
-export async function startOnboard(projectId: string, input: OnboardInput, envelope?: Envelope): Promise<StartedCoding> {
+export async function startOnboard(projectId: string, input: OnboardInput, envelope?: Envelope, asked?: AskedBy): Promise<StartedCoding> {
   const { start, extra } = await onboardStamp(projectId, input);
   // The Setup chat runs normal + align only, never the host's other minor modes (spec would set it to spec the project).
   const mode = onboardRunMode(start.playbookId);
-  return startOnboardSession(projectId, { prompt: start.prompt, title: start.title, model: start.model, thinking: start.thinking, envelope: envelope ?? operatorEnvelopeOf(projectId), extra, ...(mode ? { mode } : {}) });
+  return startOnboardSession(projectId, { prompt: start.prompt, title: start.title, model: start.model, thinking: start.thinking, envelope: envelope ?? operatorEnvelopeOf(projectId), extra, ...(mode ? { mode } : {}), ...(asked ? { asked } : {}) });
 }
 
 /** The registered project whose root holds `path` (the global Overseer names a project by a path in it), or a 404. */

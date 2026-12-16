@@ -14,6 +14,7 @@ import { SessionBridge } from "./session-bridge.ts";
 import { pickChatLogin } from "./login-command.ts";
 import type { ClaudeFrame, ClaudeTurnRequest } from "./types.ts";
 import { parseUsageLine } from "../../llm-inflight/usage-record.ts";
+import { DEFAULT_TEXTS, forgetReservationsForTest, reservationsPath, UNREADABLE_TEXT, updateReservations, type LoginReservations } from "../login-reservations.ts";
 import { ACCOUNTS_DEV_ENV, ClaudeLogins, loginDir, loginUsers, markLeaving, readLeaving, readLoginPicks, updateAccounts, writeAccounts, type ClaudeLoginContext, type ClaudeLoginEntry } from "../accounts.ts";
 
 /** A CLI child that answers initialize, and answers each user message with `reply(frame)`'s events. */
@@ -22,6 +23,7 @@ class FakeCli extends EventEmitter {
 	readonly stderr = new PassThrough();
 	readonly stdin: Writable;
 	readonly env: Record<string, string>;
+	argv: string[] = [];
 	readonly users: Record<string, any>[] = [];
 	exited = false;
 	private buffer = "";
@@ -104,10 +106,11 @@ function setup(t: { after: (fn: () => void) => void }, replyFor: (login: string,
 	const loginOf = (child: FakeCli) => child.env.CLAUDE_CONFIG_DIR === loginDir(agentDir, A) ? A : child.env.CLAUDE_CONFIG_DIR === loginDir(agentDir, B) ? B : "default";
 	const bridge = new SessionBridge({
 		cwd: root, projectsRoot: path.join(claudeDir, "projects"), logins, executable: "claude", ...(loginContext ? { loginContext } : {}),
-		spawnImpl: ((_c: string, _argv: string[], options: any) => {
+		spawnImpl: ((_c: string, argv: string[], options: any) => {
 			const n = children.length;
 			let child!: FakeCli;
 			child = new FakeCli(options, 7000 + n, () => replyFor(loginOf(child), n));
+			child.argv = argv;
 			children.push(child);
 			return child as any;
 		}) as any,
@@ -120,7 +123,7 @@ function setup(t: { after: (fn: () => void) => void }, replyFor: (login: string,
 	// An announced session: without it a tool-less request is a one-shot, torn down after its turn.
 	bridge.setSessionCwd("pi-session-1", root);
 	t.after(() => bridge.disposeAll());
-	return { bridge, children, entries, agentDir, loginOf, logins };
+	return { bridge, children, entries, agentDir, root, loginOf, logins };
 }
 
 async function collect(frames: AsyncIterable<ClaudeFrame>): Promise<ClaudeFrame[]> {
@@ -464,4 +467,206 @@ test("project login: no context (a terminal session) keeps this device's order",
 	const s = setup(t, () => ANSWER("ok"), {}, false, () => undefined);
 	await collect(s.bridge.runTurn(request([user("hi")])));
 	assert.equal(s.loginOf(s.children[0]!), A);
+});
+
+
+// ---- logins reserved for groups of computers (§app.claude-logins/reserved, /reserved-chats) -------------------
+
+const X: ClaudeLoginContext = { starter: "peer:lan:x" };
+const Y: ClaudeLoginContext = { starter: "peer:lan:y" };
+const GROUPS = [{ id: "gx", label: "Computer X", callers: ["peer:lan:x"] }, { id: "gy", label: "Computer Y", callers: ["peer:lan:y"] }];
+/** Reservations on, the two groups listed, `reserved` (login id → group) reserved. */
+const reserve = (agentDir: string, reserved: Record<string, string>, texts: LoginReservations["texts"] = {}) =>
+	updateReservations(agentDir, (r) => { r.on = true; r.texts = texts; r.groups = GROUPS; r.reserved = { claude: reserved }; });
+
+test("reserved logins: a chat started by X runs on X's login from its very first answer, though another comes first in the order", { timeout: 8000 }, async (t) => {
+	const s = setup(t, (login) => ANSWER(`on ${login}`), {}, false, () => X);
+	reserve(s.agentDir, { [B]: "gx" });
+	const frames = await collect(s.bridge.runTurn(request([user("hi")])));
+	assert.equal(s.children.length, 1);
+	assert.equal(s.loginOf(s.children[0]!), B, "the first child runs on X's login");
+	assert.ok(texts(frames).includes(`on ${B}`));
+	assert.deepEqual(s.entries.map((e) => e.login), [B], "and records it");
+});
+
+test("reserved logins: a chat by Y, or by a linked computer in no group, never runs on X's login, another one or default, though all are ready", { timeout: 8000 }, async (t) => {
+	for (const ctx of [Y, { starter: "peer:lan:z" }] as ClaudeLoginContext[]) {
+		const s = setup(t, () => ANSWER("should not answer"), {}, false, () => ctx);
+		reserve(s.agentDir, { [A]: "gx" });
+		const frames = await collect(s.bridge.runTurn(request([user("hi")])));
+		assert.equal(s.children.length, 0, "no child on any login");
+		const result = frames.at(-1) as any;
+		assert.deepEqual([result.type, result.outcome, result.message], ["result", "error", DEFAULT_TEXTS.noLogin]);
+		assert.deepEqual(s.entries, []);
+		assert.throws(() => s.logins.select(undefined, ctx), /no login reserved/, "select names no login for it: not X's, not default");
+	}
+});
+
+test("reserved logins: the texts the record carries are what a refused chat says", { timeout: 8000 }, async (t) => {
+	const s = setup(t, () => ANSWER("should not answer"), {}, false, () => Y);
+	reserve(s.agentDir, { [A]: "gx" }, { noLogin: "No login for you here yet." });
+	const frames = await collect(s.bridge.runTurn(request([user("hi")])));
+	assert.equal((frames.at(-1) as any).message, "No login for you here yet.");
+});
+
+test("reserved logins: a chat no group lists (this Sova's page) walks the order without X's login, even when everything else fails", { timeout: 8000 }, async (t) => {
+	const s = setup(t, () => AUTH, {}, false, () => ({ starter: "operator" }));
+	reserve(s.agentDir, { [A]: "gx" });
+	const frames = await collect(s.bridge.runTurn(request([user("hi")])));
+	assert.equal((frames.at(-1) as any).outcome, "error");
+	assert.deepEqual(s.children.map((c) => s.loginOf(c)), [B, "default"], "B, then default; X's A never");
+	assert.equal(s.logins.select().id, B, "a background spawn (no context) never takes it either");
+});
+
+test("reserved logins: X's limit moves X to its group's next login; with none left the turn ends saying when it resets, on no other login", { timeout: 8000 }, async (t) => {
+	const resetsAt = Math.floor(Date.now() / 1000) + 3600;
+	const two = setup(t, (login) => login === A ? LIMIT(resetsAt) : ANSWER("from B"), {}, false, () => X);
+	reserve(two.agentDir, { [A]: "gx", [B]: "gx" });
+	const ok = await collect(two.bridge.runTurn(request([user("hi")])));
+	assert.equal((ok.at(-1) as any).outcome, "success");
+	assert.deepEqual(two.children.map((c) => two.loginOf(c)), [A, B]);
+
+	const one = setup(t, (login) => login === A ? LIMIT(resetsAt) : ANSWER("other answer"), {}, false, () => X);
+	reserve(one.agentDir, { [A]: "gx" });
+	const frames = await collect(one.bridge.runTurn(request([user("hi")])));
+	const result = frames.at(-1) as any;
+	assert.equal(result.outcome, "error");
+	assert.match(result.message, /^The logins reserved for this session are limited until \S+.*Send again after /);
+	assert.deepEqual(one.children.map((c) => one.loginOf(c)), [A], "never B nor default");
+	const again = await collect(one.bridge.runTurn(request([user("hi"), user("again")])));
+	assert.match((again.at(-1) as any).message, /^The logins reserved for this session are limited until /);
+	assert.equal(one.children.length, 1, "while it waits, no child starts at all");
+});
+
+test("reserved logins: the composer refuses another group's login, and moving a group's chat off its own", { timeout: 8000 }, async (t) => {
+	const y = setup(t, () => ANSWER("ok"), {}, false, () => Y);
+	signIn(y.agentDir);
+	reserve(y.agentDir, { [A]: "gx", [B]: "gy" });
+	await assert.rejects(pickChatLogin(A, { id: "pi-session-1", branch: [] }, { bridge: y.bridge, logins: y.logins, context: () => Y }), /That Claude login is reserved for Computer X\./);
+	const x = setup(t, () => ANSWER("ok"), {}, false, () => X);
+	signIn(x.agentDir);
+	reserve(x.agentDir, { [A]: "gx" });
+	await assert.rejects(pickChatLogin(B, { id: "pi-session-1", branch: [] }, { bridge: x.bridge, logins: x.logins, context: () => X }), /This session runs only on logins reserved for Computer X\./);
+	await assert.rejects(pickChatLogin(A, { id: "pi-session-1", branch: [] }, { bridge: x.bridge, logins: x.logins }), /reserved for Computer X/, "a terminal's /claude-login (no context) can't take it either");
+	assert.equal(await pickChatLogin(A, { id: "pi-session-1", branch: [] }, { bridge: x.bridge, logins: x.logins, context: () => X }), "same", "X may pick its own");
+});
+
+test("reserved logins: a chat whose own group is removed leaves that group's login at its next turn, though its Claude process still runs", { timeout: 8000 }, async (t) => {
+	// This Sova's page, listed in a group: with the group gone it is a chat like any other, and the login nobody's.
+	const s = setup(t, (login) => ANSWER(`on ${login}`), {}, false, () => ({ starter: "operator" }));
+	updateReservations(s.agentDir, (r) => { r.on = true; r.groups = [{ id: "ops", label: "Operators", callers: ["operator"] }]; r.reserved = { claude: { [A]: "ops" } }; });
+	await collect(s.bridge.runTurn(request([user("hi")])));
+	assert.deepEqual(s.children.map((c) => s.loginOf(c)), [A]);
+	updateReservations(s.agentDir, (r) => { r.groups = []; });
+	const next = await collect(s.bridge.runTurn(request([user("hi"), said(`on ${A}`), user("again")])));
+	assert.ok(texts(next).includes(`on ${B}`));
+	assert.deepEqual(s.children.map((c) => s.loginOf(c)), [A, B], "a new process, on the next login no one reserved");
+	await collect(s.bridge.runTurn(request([user("hi"), said(`on ${A}`), user("again"), said(`on ${B}`), user("more")])));
+	assert.equal(s.children.length, 2, "and it stays there");
+});
+
+test("reserved logins: a copy made by someone on another login doesn't resume the original's Claude session: the whole history goes to their own", { timeout: 8000 }, async (t) => {
+	let who: ClaudeLoginContext = X;
+	const s = setup(t, (login) => ANSWER(`on ${login}`), {}, false, () => who);
+	reserve(s.agentDir, { [A]: "gx", [B]: "gy" });
+	await collect(s.bridge.runTurn(request([user("the question")])));
+	const point = s.bridge.forkPoint("pi-session-1")!;
+	assert.equal(point.login, A);
+	const copy = [user("the question"), said(`on ${A}`), user("go on")];
+	for (const [id, ctx, login, whole] of [["pi-copy-y", Y, B, true], ["pi-copy-x", X, A, false]] as const) {
+		who = ctx;
+		s.bridge.setSessionCwd(id, s.root);
+		// The copy's file carries the original's newest login record.
+		s.bridge.setSessionLogin(id, A, () => {});
+		s.bridge.seedFork(id, point, "pi-session-1");
+		const frames = await collect(s.bridge.runTurn({ ...request(copy), sessionId: id }));
+		assert.equal((frames.at(-1) as any).outcome, "success");
+		const child = s.children.at(-1)!;
+		assert.equal(s.loginOf(child), login);
+		const sent = JSON.stringify(child.users[0]!.message.content);
+		assert.deepEqual([sent.includes("the question"), sent.includes("go on"), child.argv.includes("--resume")], [whole, true, !whole]);
+	}
+	assert.equal(s.children.length, 3);
+});
+
+test("reserved logins, can't be read: with no good copy every chat's turn is refused whoever started it; with the server's copy X still runs", { timeout: 8000 }, async (t) => {
+	for (const ctx of [X, { starter: "operator" }, { starter: "ext:builder" }, undefined] as Array<ClaudeLoginContext | undefined>) {
+		const s = setup(t, () => ANSWER("should not answer"), {}, false, () => ctx);
+		fs.writeFileSync(reservationsPath(s.agentDir), "{ broken");
+		const frames = await collect(s.bridge.runTurn(request([user("hi")])));
+		assert.equal(s.children.length, 0, `${JSON.stringify(ctx)}: no child`);
+		assert.equal((frames.at(-1) as any).message, UNREADABLE_TEXT);
+		assert.equal(s.logins.select().id, "default", "background work: only this host's own login");
+	}
+	const seed: LoginReservations = { version: 1, on: true, texts: {}, groups: GROUPS, reserved: { claude: { [B]: "gx" } } };
+	const s = setup(t, (login) => ANSWER(`on ${login}`), {}, false, () => ({ ...X, reservations: seed }));
+	fs.writeFileSync(reservationsPath(s.agentDir), "{ broken");
+	await collect(s.bridge.runTurn(request([user("hi")])));
+	assert.deepEqual(s.children.map((c) => s.loginOf(c)), [B], "the last good copy the chat was started with decides");
+});
+
+test("reserved logins, a helper on its worktree's own settings: refused when its chat runs only on reserved logins, before any login there is read; any other helper uses that tree's logins, whatever the server reserved", { timeout: 8000 }, async (t) => {
+	const server = fs.mkdtempSync(path.join(os.tmpdir(), "claude-login-server-"));
+	t.after(() => fs.rmSync(server, { recursive: true, force: true }));
+	const helper = (ctx: ClaudeLoginContext) => setup(t, (login) => ANSWER(`on ${login}`), {}, false, () => ({ ...ctx, serverDir: server }));
+	const turn = async (s: ReturnType<typeof helper>) => (await collect(s.bridge.runTurn(request([user("hi")])))).at(-1) as any;
+	reserve(server, { [A]: "gx" }); // the tree has a login of the same id
+	const Z = { starter: "peer:lan:z" };
+	for (const [ctx, message] of [
+		[X, "This helper runs on its worktree's own settings, which have no login reserved for Computer X. Start it without useWorktreeConfig."],
+		[Z, `${DEFAULT_TEXTS.noLogin} Start it without useWorktreeConfig.`],
+	] as const) {
+		const s = helper(ctx);
+		fs.writeFileSync(path.join(s.agentDir, "claude-accounts.json"), "{ not read");
+		const end = await turn(s);
+		assert.deepEqual([end.outcome, end.message, s.children.length, s.entries], ["error", message, 0, []]);
+		for (const id of [A, B, "default"]) assert.deepEqual(s.logins.pickable(id, { ...ctx, serverDir: server }), { refused: message });
+		await assert.rejects(s.logins.acquire(undefined, { ...ctx, serverDir: server }), { message });
+	}
+	const free = async (ctx: ClaudeLoginContext, why: string) => {
+		const s = helper(ctx);
+		assert.equal((await turn(s)).outcome, "success", why);
+		assert.equal(s.loginOf(s.children[0]!), A, why);
+	};
+	await free({ starter: "operator" }, "this Sova's page, in no group");
+	updateReservations(server, (r) => { r.unlistedPeers = "unreserved"; });
+	await free(Z, "a computer in no group, let use the rest");
+	updateReservations(server, (r) => { r.on = false; });
+	await free(X, "switched off");
+	// The server's record can't be read: its copy from the start decides, else no helper runs.
+	const copy: LoginReservations = { version: 1, on: true, texts: {}, groups: GROUPS, reserved: { claude: { [A]: "gx" } } };
+	fs.writeFileSync(reservationsPath(server), "{ broken");
+	forgetReservationsForTest();
+	assert.match((await turn(helper({ ...X, reservations: copy }))).message, /reserved for Computer X/);
+	await free({ starter: "operator", reservations: copy }, "the page's, by that copy");
+	for (const ctx of [{ starter: "operator" }, {}]) assert.equal((await turn(helper(ctx))).message, UNREADABLE_TEXT, "as every chat of that server's");
+});
+
+test("reserved logins: with no record, every walk, selection, failover and pick is exactly today's; switched off, the same without the reserved ones", { timeout: 8000 }, async (t) => {
+	const s = setup(t, () => ANSWER("ok"));
+	signIn(s.agentDir);
+	// Today's answers, written out: A, B, default in this device's order; a project's login first; saved ones last.
+	const cases: Array<[ClaudeLoginContext | undefined, string[], string]> = [
+		[undefined, [A, B, "default"], A],
+		[{ prefer: { login: B, source: "project", name: "P" } }, [B, A, "default"], B],
+		[{ saved: [A] }, [B, A, "default"], B],
+		[{ prefer: { login: "default", source: "org", name: "O" }, saved: [B] }, ["default", A, B], "default"],
+	];
+	for (const [ctx, walk, first] of cases) {
+		assert.deepEqual(s.logins.walk(undefined, ctx), walk, `walk ${JSON.stringify(ctx)}`);
+		assert.equal(s.logins.selectId(undefined, undefined, ctx), first);
+		assert.equal(s.logins.selectId(B, undefined, ctx), B, "a usable current login is kept");
+		assert.equal((await s.logins.acquire(undefined, ctx)).id, first);
+	}
+	for (const id of [A, B, "default"]) assert.ok("choice" in s.logins.pickable(id), `${id} pickable`);
+	updateReservations(s.agentDir, (r) => { r.on = false; r.groups = GROUPS; r.reserved = { claude: { [A]: "gx" } }; });
+	for (const ctx of [...cases.map(([c]) => c), X, { starter: "peer:lan:z" }, { prefer: { login: A, source: "project", name: "P" } }] as Array<ClaudeLoginContext | undefined>) {
+		const today = (cases.find(([c]) => c === ctx)?.[1] ?? [B, "default"]).filter((id) => id !== A);
+		assert.deepEqual(s.logins.walk(undefined, ctx), today, `off: walk ${JSON.stringify(ctx)}`);
+		assert.equal((await s.logins.acquire(A, ctx)).id, today[0], "off: a chat that ran on it leaves it");
+		assert.equal(s.logins.reservationRefusal(ctx), undefined, "off: nobody is refused");
+		assert.deepEqual(s.logins.pickable(A, ctx), { refused: "That Claude login is reserved for Computer X." });
+		assert.equal(s.logins.failover({ id: B, label: "b", env: {}, accountUuid: "acct-b" }, { kind: "auth" }, ctx)?.id, "default", "off: no failover to it either");
+		fs.rmSync(path.join(s.agentDir, "claude-accounts-state.json"), { force: true });
+	}
 });

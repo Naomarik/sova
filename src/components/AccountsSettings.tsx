@@ -150,6 +150,8 @@ function LoginRow(props: {
   onRemove: () => void;
   /** The projects and organizations that use it (§app.claude-logins/project-login). */
   usedBy?: string[];
+  /** The group it is reserved for (§app.claude-logins/reserved). */
+  reservedFor?: ReservedFor;
 }) {
   const [naming, setNaming] = createSignal(false);
   const [draft, setDraft] = createSignal("");
@@ -218,6 +220,9 @@ function LoginRow(props: {
         {props.facts}
         <Show when={props.usedBy?.length}>
           <span class="accounts-login-fact">Used by: {props.usedBy!.join(", ")}</span>
+        </Show>
+        <Show when={props.reservedFor}>
+          <span class="accounts-login-fact">Reserved for {props.reservedFor!.label}</span>
         </Show>
       </div>
       <span class="accounts-login-chips">{props.chips}</span>
@@ -291,6 +296,7 @@ interface LoginActions {
   /** Login id → who uses it (GET /api/claude/accounts `usedBy`). */
   usedBy?: Record<string, string[]>;
 }
+type ReservedFor = ClaudeLoginRow["reservedFor"];
 
 /**
  * The pool (§app.claude-logins/pool, mesh on): every login of every device, one block per
@@ -301,6 +307,8 @@ function PoolLogins(props: LoginActions & {
   pool: ClaudePoolInfo;
   act: (what: string, fn: () => Promise<unknown>) => void;
   onSignIn: (id: string) => void;
+  /** The group a login here is reserved for: the pool itself doesn't know (§app.claude-logins/reserved). */
+  reservedFor: (id: string) => ReservedFor;
 }) {
   const deviceLabel = (id: string) => props.pool.devices.find((d) => d.id === id)?.label ?? id;
   // A minute clock: a usage figure goes when its window resets, a return request when it expires, with the page left open.
@@ -373,6 +381,7 @@ function PoolLogins(props: LoginActions & {
                       <LoginRow
                         id={l.id}
                         usedBy={props.usedBy?.[l.id]}
+                        reservedFor={props.reservedFor(l.id)}
                         name={name()}
                         {...(l.identity?.email ? { account: l.identity.email } : {})}
                         {...(l.label ? { label: l.label } : {})}
@@ -480,6 +489,7 @@ function LocalLogins(props: LoginActions & { logins: ClaudeLoginRow[]; onOrder: 
                     <LoginRow
                       id={l.id}
                       usedBy={props.usedBy?.[l.id]}
+                      {...(l.reservedFor ? { reservedFor: l.reservedFor } : {})}
                       name={name()}
                       {...(l.identity?.email ? { account: l.identity.email } : {})}
                       {...(l.label ? { label: l.label } : {})}
@@ -550,7 +560,12 @@ export function AccountsSettingsSection() {
   /** Claude Code's own login here. */
   const own = () => loaded()?.logins.find((l) => l.id === "default");
   /** The mesh-off list: every added login here, in its order (with the pool, the pool's blocks list them). */
-  const added = () => (loaded()?.pool ? [] : (loaded()?.logins ?? []).filter((l) => l.id !== "default"));
+  // With the mesh on the pool lists the logins, but reserved logins never join it (§app.claude-logins/reserved): listed here.
+  const added = () => {
+    const i = loaded();
+    const rows = (i?.logins ?? []).filter((l) => l.id !== "default");
+    return i?.pool ? rows.filter((l) => l.reservedFor && !i.pool!.logins.some((p) => p.id === l.id)) : rows;
+  };
   /** The block `default` shares its account with, by email: they share one quota. */
   const ownShares = () => {
     const uuid = own()?.identity?.accountUuid;
@@ -668,6 +683,7 @@ export function AccountsSettingsSection() {
                   busy={!!busy()}
                   act={(what, fn) => void act(what, fn)}
                   onSignIn={(id) => void startFlow(id)}
+                  reservedFor={(id) => [...i().logins, ...i().elsewhere].find((l) => l.id === id)?.reservedFor}
                   onToggle={actions.onToggle}
                   onClear={actions.onClear}
                   onRemove={actions.onRemove}
@@ -717,6 +733,10 @@ export function AccountsSettingsSection() {
                   </Show>
                 </>
               )}
+            </Show>
+            {/* The login reservations record can't be read and no good copy is known: chats here are refused (§app.claude-logins/reserved). */}
+            <Show when={i().reservationsUnreadable}>
+              <p class="field-error" role="alert">Login reservations on this Sova can't be read right now, so chats here don't run. Fix or remove login-reservations.json.</p>
             </Show>
             <Show when={!i().pool && i().elsewhere.length > 0}>
               <p class="field-hint">

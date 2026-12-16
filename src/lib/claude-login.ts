@@ -179,7 +179,9 @@ export function loginMenu(info: ClaudeAccountsInfo, chat: ChatClaudeLogin | null
         : l.id !== "default" && !l.signedIn
           ? "Not signed in"
           : standingReason(l.standing, now);
-    const c: Candidate = { id: l.id, label: l.label, addedAt: l.addedAt, account: l.identity?.accountUuid, identity: l.identity, reason, borrow: false, holder: null };
+    // The reservation comes first (§app.claude-logins/reserved-chats): "Reserved for {label}", or in a group's chat "Only logins reserved for {label}".
+    const reserved = chat?.reserved?.[l.id] ?? null;
+    const c: Candidate = { id: l.id, label: l.label, addedAt: l.addedAt, account: l.identity?.accountUuid, identity: l.identity, reason: reserved ?? reason, borrow: false, holder: null };
     if (l.id === "default") own = c;
     else candidates.push(c);
   }
@@ -189,7 +191,8 @@ export function loginMenu(info: ClaudeAccountsInfo, chat: ChatClaudeLogin | null
       const h = p.holder;
       // A login this device holds shows up in `logins` once its registry catches up.
       if (!h.free && h.device === pool.self) continue;
-      const reason = !h.free
+      // The reservation comes first here too: a login the chat can't be moved to under the reservations says why.
+      const reason = chat?.reserved?.[p.id] ?? (!h.free
         ? pullBlock(pool, p, now)
         : keptBlock(p, pool) ?? (p.pin && p.pin !== pool.self
           ? `Pinned to ${deviceLabel(p.pin)}`
@@ -197,7 +200,7 @@ export function loginMenu(info: ClaudeAccountsInfo, chat: ChatClaudeLogin | null
             ? "Keeper offline"
             : !p.enabled
               ? "Off"
-              : standingReason(p.standing, now));
+              : standingReason(p.standing, now)));
       candidates.push({ id: p.id, label: p.label, addedAt: p.addedAt, account: p.identity?.accountUuid, identity: p.identity, reason, borrow: h.free && reason === null, holder: h.free ? null : h.label });
     }
   } else {

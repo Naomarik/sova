@@ -322,6 +322,12 @@ export type CommandId =
   | "design.restore"
   | "design.history"
   | "design.delete"
+  | "login-reservations.get"
+  | "login-reservations.set"
+  | "login-reservations.group.set"
+  | "login-reservations.group.delete"
+  | "login-reservations.login.reserve"
+  | "login-reservations.login.unreserve"
   | "transport.preview"
   | "transport.list"
   | "transport.get"
@@ -5643,6 +5649,45 @@ export interface CommandParams {
     /** The design's label (A, B, … AA) */
     "label": string;
   };
+  /** Whether logins can be reserved for groups of computers, what a linked computer in no group gets, the texts chats show, the groups (each a label and the callers in it) and which login is reserved for which group. (only looks; needs the card's owner trusted) */
+  "login-reservations.get": Record<string, never>;
+  /** Turn login reservations on or off, and optionally set what a linked computer in no group gets and replace the texts chats show and the whole list of groups. Off, nobody uses a reserved login until they are on again or it is unreserved. A group dropped from the list leaves its logins reserved and unused until it is listed again or they are unreserved; a caller may be in one group only. (changes something; needs the card's owner trusted) */
+  "login-reservations.set": {
+    /** Reservations on (true) or off (false) */
+    "on": boolean;
+    /** What a linked computer in no group gets while on: no Claude login (refuse), or the logins nobody reserved (unreserved). Left out, it stays as it is */
+    "unlisted-peers"?: "refuse" | "unreserved";
+    /** Optional texts {noLogin, limited, signIn, off}, plain text of at most 200 characters each */
+    "texts"?: unknown;
+    /** Optional list of groups [{id, label, callers}], replacing the current list */
+    "groups"?: unknown;
+  };
+  /** Add a group of computers, or replace one: its label and the callers in it (peer:<node id>, operator or ext:<id>). A caller may be in one group only. (changes something; needs the card's owner trusted) */
+  "login-reservations.group.set": {
+    /** The group's id: 1 to 64 letters, digits, dots, dashes or underscores */
+    "group": string;
+    /** The group's name, at most 80 characters */
+    "label": string;
+    /** The callers in the group; at most 512 in all groups together */
+    "callers": string[];
+  };
+  /** Remove a group. The logins reserved for it stay reserved and nobody uses them, until a group with the same id is added again, the computer that moved one here takes it back, or they are unreserved. (changes something; needs the card's owner trusted) */
+  "login-reservations.group.delete": {
+    /** The group's id: 1 to 64 letters, digits, dots, dashes or underscores */
+    "group": string;
+  };
+  /** Reserve a Claude login on this computer for a listed group: only chats its computers start use it. Its project and organization choices go back to No preference. (changes something; needs the card's owner trusted) */
+  "login-reservations.login.reserve": {
+    /** The login's id (l-…) */
+    "login": string;
+    /** A listed group's id */
+    "group": string;
+  };
+  /** Make a reserved Claude login on this computer an ordinary one again, usable by everyone here; also one whose group was removed. (changes something; needs the card's owner trusted) */
+  "login-reservations.login.unreserve": {
+    /** The login's id (l-…) */
+    "login": string;
+  };
   /** What a transport of a chat would carry and leave, and why it can't start now; with `peer`, that device's answer. (only looks; needs the card's owner trusted) */
   "transport.preview": {
     /** The chat, by its path */
@@ -6068,6 +6113,12 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "design.restore": "changes",
   "design.history": "looks",
   "design.delete": "changes",
+  "login-reservations.get": "looks",
+  "login-reservations.set": "changes",
+  "login-reservations.group.set": "changes",
+  "login-reservations.group.delete": "changes",
+  "login-reservations.login.reserve": "changes",
+  "login-reservations.login.unreserve": "changes",
   "transport.preview": "looks",
   "transport.list": "looks",
   "transport.get": "looks",

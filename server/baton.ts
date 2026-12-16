@@ -1,3 +1,4 @@
+import { type AskedBy, noteAsked } from "./asked-by";
 import { randomUUID } from "node:crypto";
 import { existsSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
@@ -558,6 +559,8 @@ export interface CreateOptions {
   item?: string;
   /** With `item`: file it as the gap's planned gathering (gather/plan), started by the statechart itself at L1 (r3). */
   plan?: boolean;
+  /** Whoever asked for it just now: the session's starter. Absent: an overseer or the assistant, and none is recorded. */
+  asked?: AskedBy;
 }
 
 /**
@@ -638,6 +641,7 @@ export async function createBaton(input: BatonStartInput, opts: CreateOptions = 
   // An offer's invitees as the statechart reads them (r7: an offer waits until the earliest invitee's window).
   const targetPeople = targets ? targets.map((id) => roster.find((p) => p.id === id)).filter((p): p is Person => !!p).map(targetOfPerson) : undefined;
   const envelope = { ...(opts.envelope ?? operatorEnvelope(orgId, project.id, opts.by)), ...(invalid ? { invalid } : {}), ...(person ? { target: targetOfPerson(person) } : {}), ...(targetPeople ? { targetPeople } : {}) };
+  await noteAsked(sessionId, opts.asked);
   const [sid, event] = opts.item ? [opts.item, opts.plan ? "gather/plan" : "gather/start"] : [placementSid(orgId, project.id), "baton/start"];
   const out = await hostOf(orgId).act(sid, event, payload, envelope, { settle: true });
   if (!out.taken) throw refusalError(out.refusal ?? { sentence: "That can't be done now." });

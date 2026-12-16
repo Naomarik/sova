@@ -1,3 +1,4 @@
+import { askedBy, type AskedBy } from "../asked-by";
 import type { Context, Hono } from "hono";
 import type { MergeQueueView } from "../../shared/merge-queue";
 import type { MergeFlakyTest, MergeHistoryPage, MergeQueueHealth } from "../../shared/merge-queue-health";
@@ -41,7 +42,7 @@ export interface KnownRouteDeps {
   /** Why this caller may not act here (only the operator's own page may), or null (server/page-only.ts). */
   notPage?: (c: Context) => string | null;
   /** Fix in New Chat on a flaky test: a fresh coding chat on a new branch from the target, told the test and its runs. */
-  fixFlaky?: (projectId: string, key: string) => Promise<FlakyFixAnswer>;
+  fixFlaky?: (projectId: string, key: string, asked?: AskedBy) => Promise<FlakyFixAnswer>;
   now?: () => number;
 }
 
@@ -96,7 +97,7 @@ export function registerMergeKnownRoutes(app: Hono<any>, deps: KnownRouteDeps): 
     if (q instanceof Response) return q;
     if (!q.flaky.get(b.key)) return c.json({ error: { code: "not-found", message: "no such flaky test: look again" } }, 404);
     try {
-      return c.json(await deps.fixFlaky(c.req.param("project")!, b.key));
+      return c.json(await deps.fixFlaky(c.req.param("project")!, b.key, askedBy(c)));
     } catch (err) {
       return fail(c, err);
     }
@@ -162,6 +163,6 @@ export function registerLiveMergeKnownRoutes(app: Hono<any>): void {
       return root ? qs.get(root) : null;
     },
     notPage: (c) => pageOnlyRefusal(c, WORDS),
-    fixFlaky: async (id, key) => (await import("./fix-live")).liveFixFlaky(id, key),
+    fixFlaky: async (id, key, asked) => (await import("./fix-live")).liveFixFlaky(id, key, asked),
   });
 }

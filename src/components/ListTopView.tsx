@@ -5,7 +5,6 @@ import type { TopPlace } from "../lib/list-top";
 import { REFUSED, type ViewRefusal } from "../lib/list-top-refusal";
 import { createCallLimit, createPressGate, listTopViewSupported, readViewCall, VIEW_FOCUS_MS, VIEW_FOCUS_STOP, VIEW_RUN_AGAIN_MS, viewHeightCss, type ViewAct } from "../lib/list-top-view";
 import { toast } from "../lib/ui-state";
-import { Icon } from "./ui";
 // The box's own rule (`.card-view-box`), then this area's.
 import "../data-cards.css";
 import "../list-top-view.css";

@@ -963,8 +963,9 @@ login; to replace it, sign in afresh on the new computer, move that login, and r
 Settings → Accounts. The answer waits: the other Sova lets a reply running on the login finish for up to 2 minutes, then stops it, so allow the
 call 3 minutes. If it fails before the login is stored here, the login works on the other Sova again; once it
 may be stored here, the other copy stays unused until it is dropped (`releasePending` while that is owed, in the note and
-in the answer, `{ok: true, releasePending: true}`; take-back asks again). `unlinked: true`: that Sova isn't linked to this computer any more, and a take-back is
-refused (`peer-offline`) with a sentence that names it; link this same computer to it again, under any peer id, and take-back works. The receiving Sova takes a login only while its
+in the answer, `{ok: true, releasePending: true}`; take-back asks again). `unlinked: true`: that Sova isn't linked to this computer any more. A take-back is then
+refused (`peer-offline`) with a sentence that names it, or, when the login is already back here, answers `{ok: true, releasePending: true}` with
+the release still owed; link this same computer to it again, under any peer id, and take-back works. The receiving Sova takes a login only while its
 reservations are on, for a group it lists, from a linked computer that is one of that group's callers;
 anything else is refused and nothing is stored or logged. It is asked before anything stops on this computer, so a
 refusal leaves the login working here. Never between two Sovas that share logins: with **Sync logins** on for each

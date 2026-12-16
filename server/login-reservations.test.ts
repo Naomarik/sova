@@ -41,7 +41,7 @@ const { forgetReservationsForTest, parseReservations, readReservations, reservat
 const { loginOptions, reservedLoginRefusal } = await import("./claude-login-known");
 const { classifyRequest } = await import("./mesh/access");
 const { chatClaudeLogin } = await import("./claude-login-state");
-const { arrive, callOff, giveBack, release } = await import("./claude-handover");
+const { arrive, callOff, giveBack, mountClaudeHandover, readHandedOver, release } = await import("./claude-handover");
 const { dropLoginReservation, RESERVATIONS_ROUTE: R } = await import("./login-reservations");
 
 // One extension, `builder`, by its key (it is installed nowhere: only its key is known, as a key sync would).
@@ -905,6 +905,32 @@ test("a take-back given up or abandoned before its files went out leaves the log
     assert.deepEqual(release(X1, { id: D }), { ok: true });
   } finally {
     Date.now = realNow;
+  }
+});
+
+test("back here with its release owed: a \"not-handed\" from the Sova it went to clears the note; from another computer under its old peer id, it stays owed", async () => {
+  const { Hono } = await import("hono");
+  const file = join(agentDir, "sova", "claude-handed-over.json");
+  // The one linked computer, `desk`, is node n-desk and holds nothing given back to this one.
+  const asks = new Hono();
+  mountClaudeHandover(asks, {
+    peers: () => [{ id: "desk", label: "Desk", nodeId: "n-desk", dnsName: "desk.example" }],
+    peerFetch: async () => Response.json({ code: "not-handed", error: "That Claude login wasn't given back to this computer." }, { status: 409 }),
+    mayShareWith: () => false,
+    requestPeer: () => null,
+  });
+  const note = { id: C, peer: "desk", peerLabel: "Studio", at: 1, group: "g" };
+  const ask = async (peerNode?: string) => {
+    writeFileSync(file, JSON.stringify({ version: 1, logins: { [C]: { ...note, ...(peerNode ? { peerNode } : {}) } } }));
+    const r = await asks.request(`/api/claude/accounts/${C}/take-back`, { method: "POST" });
+    return [await r.json(), readHandedOver()[C]];
+  };
+  try {
+    assert.deepEqual(await ask("n-studio"), [{ ok: true, releasePending: true }, { ...note, peerNode: "n-studio", releasePending: true }]);
+    assert.deepEqual(await ask("n-desk"), [{ ok: true }, undefined]);
+    assert.deepEqual(await ask(), [{ ok: true }, undefined], "a note that doesn't say which computer");
+  } finally {
+    rmSync(file, { force: true });
   }
 });
 

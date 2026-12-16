@@ -520,9 +520,14 @@ export function mountClaudeHandover(app: Hono, mesh: Pick<MeshApi, "peerFetch" |
 
   /** Tell the linked Sova to drop its copy; the note stays (releasePending) until it has, and a take-back asks again. */
   async function finishRelease(id: string, note: HandedOverNote): Promise<TakenBack> {
+    // Another computer may be linked under the peer id this note has (linkedNow): its word that it holds no copy isn't that Sova's.
+    const itself = !note.peerNode || mesh.peers().some((p) => p.id === note.peer && p.nodeId === note.peerNode);
     const released = await peerCall<{ ok: true }>(mesh, note.peer, nameOf(note), "/api/peer/claude-handover/release", { id }, RELEASE_TIMEOUT_MS);
     // `not-handed`: it holds no copy given back to this computer any more (an earlier release whose answer was lost).
-    if ("code" in released && released.code !== "not-handed") {
+    if ("code" in released && !(released.code === "not-handed" && itself)) {
+      writeHandedOver((l) => {
+        if (l[id]?.at === note.at) l[id].releasePending = true;
+      });
       console.warn(`[claude-handover] ${id} is back here; the linked Sova's copy stays unused until it is released (${released.code})`);
       return { ok: true, releasePending: true };
     }

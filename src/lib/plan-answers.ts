@@ -3,22 +3,17 @@
 // card's own words (src/lib/align-picks.ts), and the chat records it with its `align` tool. Pure.
 
 import type { BatonPlan } from "../../shared/baton";
+import { recommendedOption } from "./align";
 import { picksMessage, type Picks, type QPick } from "./align-picks";
 
 /** One plan's picks: question id → the option index picked, or "rec" for the recommendation. */
 export type PlanPicks = Readonly<Record<string, number | "rec">>;
 
-/** The index of the option the recommendation names, if one does. */
-const recommendedIndex = (q: BatonPlan["questions"][number]): number | undefined => {
-  const i = q.options.findIndex((o) => o.label.trim().toLowerCase() === q.recommendation.choice.trim().toLowerCase());
-  return i >= 0 ? i : undefined;
-};
-
 /** The questions still open on the card. */
 export const openQuestions = (p: BatonPlan) => p.questions.filter((q) => q.decision === undefined);
 
 /** Whether option `i` of `q` is the one recommended. */
-export const isRecommended = (q: BatonPlan["questions"][number], i: number): boolean => recommendedIndex(q) === i;
+export const isRecommended = (q: BatonPlan["questions"][number], i: number): boolean => recommendedOption(q) === i;
 
 /** "Send My Answers": the picks of open questions, in the card's order, as the alignment card words them. Empty: none. */
 export function planAnswerMessage(p: BatonPlan, picks: PlanPicks): string {
@@ -26,7 +21,7 @@ export function planAnswerMessage(p: BatonPlan, picks: PlanPicks): string {
   for (const q of openQuestions(p)) {
     const v = picks[q.id];
     if (v === undefined) continue;
-    if (v === "rec" || recommendedIndex(q) === v) ps.push({ q: q.id });
+    if (v === "rec" || recommendedOption(q) === v) ps.push({ q: q.id });
     else if (q.options[v]) ps.push({ q: q.id, option: { index: v, label: q.options[v]!.label } });
   }
   if (!ps.length) return "";

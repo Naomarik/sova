@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { designBriefBlock, designLinksIn, type DesignBrief, type DesignSetup } from "../../shared/design";
-import { coordinatorWrote, linksFromText, mergeLinks, newBrief, turnEnded, userEditedPrompt, userEditedSummary, userTold } from "./brief";
+import { coordinatorWrote, linksFromText, mergeLinks, newBrief, parseBriefQuestions, turnEnded, userEditedPrompt, userEditedSummary, userTold } from "./brief";
 import { cleanSetup } from "./setup";
 
 const setup = (over: Partial<DesignSetup> = {}): DesignSetup => ({ brief: "x", models: [{ ref: "a/b", name: "b", design: true, coordinator: true, vision: true, route: "tool" }], directions: [{ name: "D", on: true }], ...over });
@@ -77,6 +77,17 @@ test("questions keep their ids: replacing open ones never reuses one, and answer
   b.questions[0]!.answer = { text: "x", by: "you", at: "t" };
   coordinatorWrote(b, { questions: [q] });
   assert.deepEqual(b.questions.map((x) => x.id), ["q1", "q3"]);
+});
+
+test("a question with options recommends one of them, its label copied exactly; without options, its own words", () => {
+  const ask = (choice: string, labels: string[] = ["Monthly", "Yearly"]) => [{ topic: "Prices", ask: "Lead with which?", options: labels.map((label) => ({ label, tradeoff: "t" })), recommendation: { choice, why: "w" } }];
+  assert.equal(parseBriefQuestions(ask("Yearly"))[0]!.recommendation.choice, "Yearly");
+  assert.equal(parseBriefQuestions(ask("Whatever fits", []))[0]!.options, undefined);
+  for (const choice of ["yearly", "b", "Yearly, it is cheaper", "Weekly"]) assert.throws(() => parseBriefQuestions(ask(choice)), /questions\[0\].*not one of them/, choice);
+  // Labels that read the same, or as nothing, would have the recommendation taken as another option or none.
+  assert.throws(() => parseBriefQuestions(ask("Mb", ["MB", "Mb"])), /same label/);
+  assert.throws(() => parseBriefQuestions(ask("**", ["**", "None"])), /no words/);
+  assert.equal(parseBriefQuestions(ask("E", ["A", "B", "C", "D", "E"]))[0]!.options!.length, 5, "a brief question has no limit on its options");
 });
 
 test("a told turn settles when it ends; a required rewrite is reminded, then stalls; a question or an ask leaves it be", () => {

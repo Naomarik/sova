@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { HEntry, ToolCtx } from "../shared/harness";
+import { ALIGN_OPTIONS_RULE } from "../pi-config/extensions/mode/align.ts";
 import { carriesTechnical, FEATURE_ALIGN_OPS, FEATURE_ALIGN_PARAMETERS, featureAlignTool, plansOf } from "./feature-chat-align";
 
 const run = async (branch: HEntry[], params: unknown) => {
@@ -31,6 +32,12 @@ test("a technical note is refused wherever it is, and nothing is changed", async
   assert.equal(carriesTechnical(create()), false);
   // Not in the schema either.
   assert.ok(!JSON.stringify(FEATURE_ALIGN_PARAMETERS).includes('"technical"'));
+});
+
+test("a recommendation that is none of its question's options is refused, and the schema says the rule", async () => {
+  const questions = [{ topic: "Who", ask: "Who can book?", options: [{ label: "Anyone", tradeoff: "More." }, { label: "Members only", tradeoff: "Fewer." }], recommendation: { choice: "Members", why: "Simple." } }];
+  await assert.rejects(run([], create({ questions })), /q1 "Who".*"Members".*Nothing was changed/s);
+  assert.ok(JSON.stringify(FEATURE_ALIGN_PARAMETERS).includes(ALIGN_OPTIONS_RULE));
 });
 
 test("no import (no files here), no status (nothing is built here), no exemption, no review", async () => {

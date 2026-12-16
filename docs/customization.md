@@ -543,12 +543,13 @@ GET /api/sessions/labels                   → { "sessions": { "<session id>": {
   and a chat with none of them has no field. A request that names none, or names them wrongly, gets
   exactly the list it always got, and so does a linked computer that names none: a Sova with no
   extension sees no change from a server whose extension labels its chats. Sova's own page names a pair
-  only while a list declaration (below) names its owner label.
+  only while an extension on it reads that label: a list declaration's owner (below), or a tab or menu at the top of
+  the session list (**The top of the session list**).
 
 **The session list's people** (extension contract v1.22). With `"screens": ["list"]`, your backend
 says who the people in the list are, and which of your labels on a chat (`POST /api/sessions/labels`)
 names its owner. From that, Sova draws two things of its own: a person menu in the sessions pane's
-foot, beside the host menu, with Everyone first, which narrows the list to one person's chats the way
+foot, beside the host menu (or at the top of the list, where your extension asks for it there), with Everyone first, which narrows the list to one person's chats the way
 the host menu narrows it to one host's, and remembers the choice in this browser; and a round mark
 with the owner's 2 letters at the start of each row's meta line, on this host's rows and a linked
 computer's alike, yours highlighted. The mark does nothing when pressed. Row status is unchanged. Sova
@@ -580,7 +581,7 @@ most 64 KB of JSON:
 - Answer `204` (or `null`) when you have no people to declare: that is no fault, and the menu and
   the marks go until you declare again.
 - Only the first extension (in the list's order) with a good answer is used: there is one person menu.
-- Labels are on the rows only while a declaration names them: the page then asks for exactly that
+- The owner label is on the rows only while a declaration names it: the page then asks for that
   `<ownerExt>:<ownerKey>` pair, and a linked computer's rows carry it too. A label from another
   computer is drawn only because your declaration names its key; no other label of a chat is drawn.
   The browser remembers that pair, so the next page load asks for it from its first list read on and
@@ -961,3 +962,337 @@ then move it. If the two start sharing logins after a move, or a third Sova shar
 it is. A refusal answers 409 `{code, error}` with
 `code` one of `not-held`, `busy`, `peer-offline`, `needs-update`, `reservations-off`, `not-in-group`,
 `shares-logins`, `refused`, `not-handed` or `not-mover`; the messages name the other Sova by its label. Both Sovas need contract 24.
+
+### The top of the session list (extension contract v1.25)
+
+With `"screens": ["list-top"]`, your extension can put its own controls between the search field and the session list:
+tabs, a menu, a button, a line of status, and an area it draws itself. You say what is there; Sova draws it. Tabs and
+menus filter the list by labels you wrote on the sessions. Settings → Extensions' review says "Adds controls at the top
+of the session list".
+
+A complete extension: a tab that shows the sessions with your label `state` set to `waiting`. `sova-extension.json`:
+
+```json
+{ "version": 1, "id": "waiting", "title": "Waiting", "needsContract": "1.25",
+  "backend": { "run": ["node", "server.mjs"] }, "screens": ["list-top"] }
+```
+
+`server.mjs`:
+
+```js
+import { createServer } from "node:http";
+
+const listTop = {
+  controls: [
+    { kind: "tabs", id: "state", label: "State", options: [
+      { id: "all", label: "All" },
+      { id: "waiting", label: "Waiting", show: { label: { key: "state" }, is: ["waiting"] } },
+    ] },
+  ],
+};
+
+createServer((req, res) => {
+  const body = req.url === "/api/screens/list-top" ? listTop : req.url === "/api/health" ? { ok: true } : null;
+  res.writeHead(body ? 200 : 404, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+}).listen(process.env.PORT, "127.0.0.1");
+```
+
+The label is written with your key, as **Labels on a chat** above says. From a shell, to try it:
+
+```sh
+curl -X POST "$SOVA_URL/api/sessions/labels" -H "x-sova-token: $key" -H "content-type: application/json" \
+  -d '{"id": "<session id>", "labels": {"state": "waiting"}}'
+```
+
+`examples/extensions/client-tabs` is a larger sample: a tab per client, its own page to sort sessions, and a drawing.
+
+#### The answer
+
+Sova asks `GET /ext/<id>/api/screens/list-top` through the proxy, with no query. Answer within 2 seconds, with at most
+64 KB of JSON: `{ "controls": [ … ], "refresh": 60 }`. Have nothing to show? Answer `204` or `{"controls": []}`.
+
+| Control | Its fields |
+| --- | --- |
+| `"tabs"` | `id`, `label`, `options` (2 to 5), `default`? |
+| `"menu"` | `id`, `label`, `options` (2 to 32), `default`? |
+| `"button"` | `label`, `icon`?, `confirm`?, and one of `run` or `open` |
+| `"status"` | `text`, `tone`?, `open`? |
+| `"people"` | none: Sova's person menu, moved up here |
+| `"view"` | `label`, `view`, `height`, `data`?: an area you draw (below) |
+
+Every control may also carry `when`.
+
+- `id`, of a control or an option: 1 to 32 of `a-z 0-9 -`, starting with a letter or digit. A control's `label`, at most
+  40 characters, is its name for a screen reader. An option is `{id, label, show?}`, its label at most 24 characters.
+- **Every tabs or menu control needs an option without `show`.** It shows every session, and it is what Sova's
+  **Show All** picks. Put it first: past 5 tabs or 32 menu options the rest is cut, and without it the control is
+  dropped. With more than 5, send a menu.
+- The person's own choice counts first, and Sova remembers it in that browser. Before they choose, `default` counts;
+  without one, the first option without `show`. If the chosen option is gone from your answer, the list shows everything.
+- Button: a label of at most 20 characters, a `confirm` question of at most 120, an `icon` a reply chip may name
+  (`alert-circle`, `archive`, `arrow-right`, `bell`, `bulb`, `check`, `clock`, `code`, `external`, `eye`, `file`,
+  `folder`, `gauge`, `info`, `network`, `search`, `settings`, `shield`, `sliders`, `star`, `terminal`, `wrench`,
+  `activity`). `run` names one of your `commands`: Sova sends `POST /ext/<id>/api/commands/<name>` with `{}`, tells the
+  person how it went, and asks for your answer again. Answer at once and work after: at 10 seconds the person reads that
+  you haven't answered yet.
+- Status: at most 60 characters, and a `tone` (`ok`, `warn`, `error`, `info` or `muted`).
+- `open`, on a button or a status, is a route of your own page without `#/`: `sort`, or `""` for its home. At most 200 of
+  `A-Z a-z 0-9 . _ ~ : % / -`.
+- `when: {"control": "view", "option": "team"}` draws a control only while that option of an earlier tabs or menu control
+  is chosen. A control that isn't drawn filters nothing.
+- Each extension has two lines. Tabs take a whole line; the others share one, two on a line. What doesn't fit isn't drawn
+  and filters nothing. At most 8 controls are read.
+
+A build runner, with a status, a button and a menu:
+
+```json
+{ "controls": [
+    { "kind": "status", "text": "Last build failed", "tone": "error", "open": "builds/latest" },
+    { "kind": "button", "label": "Run Build", "icon": "terminal", "confirm": "Run the build now?", "run": "build" },
+    { "kind": "menu", "id": "result", "label": "Build result", "options": [
+        { "id": "any", "label": "Any result" },
+        { "id": "failed", "label": "Build failed", "show": { "label": { "key": "build" }, "is": ["failed"] } } ] } ],
+  "refresh": 15 }
+```
+
+#### Which sessions an option shows
+
+`show` is one condition on one label: `{"label": {"key": "client"}, "is": ["acorn"]}`. `label.ext` names another
+extension's label; left out, it is yours. `is` lists up to 32 values.
+
+- **A session with another value is hidden.** One with no value at all is hidden too, unless you say
+  `"unlabelled": "all"` (it shows) or `"unlabelled": "here"` (it shows only when it is on the computer whose Sova serves
+  the page, whoever started it).
+- `"is": []` with `"unlabelled": "all"` shows exactly the sessions without a value:
+
+```json
+{ "controls": [
+    { "kind": "tabs", "id": "client", "label": "Client", "options": [
+        { "id": "all", "label": "All" },
+        { "id": "acorn", "label": "Acorn", "show": { "label": { "key": "client" }, "is": ["acorn"] } },
+        { "id": "none", "label": "No client", "show": { "label": { "key": "client" }, "is": [], "unlabelled": "all" } } ] } ] }
+```
+
+- **A helper follows its parent.** A session a chat started for itself has its parent's value, unless it has its own.
+  Don't label helpers.
+- A label key holds one value per session. For tags, use one key per tag, at most 8 keys on a session:
+
+```json
+{ "controls": [
+    { "kind": "menu", "id": "tag", "label": "Tag", "options": [
+        { "id": "any", "label": "Any tag" },
+        { "id": "urgent", "label": "Urgent", "show": { "label": { "key": "tag-urgent" }, "is": ["yes"] } },
+        { "id": "design", "label": "Design", "show": { "label": { "key": "tag-design" }, "is": ["yes"] } } ] } ] }
+```
+
+- Linked computers' sessions are filtered too, by the labels your extension wrote there. One whose Sova doesn't send
+  labels has sessions without a value.
+- A new session has no label yet. It stays listed while it is open, then leaves a tab that doesn't show it. Label it
+  when `session.created` comes on `/ws/events`.
+- **The whole page reads at most 16 labels**, counted as extension and key, for every extension together. An option past
+  them is drawn but can't be chosen. So use one key with many values where you can.
+- Only labels filter: not words in a chat, its model or its date.
+
+#### What Sova always says
+
+You can't turn these off, set them or word them yourself.
+
+- Each tab and option has its number: the open sessions that option alone shows. Archived ones aren't counted.
+- While a filter hides something, a line says how many ("36 hidden by this filter") with **Show All**, which sets every
+  tabs and menu control back to everything. Folded away, the list shows a dot.
+- Search says how many matches are outside the filter. So does Needs you for the sessions waiting there. The open session
+  is always listed. The Overview and the Agents board ignore the filter.
+- `Show All` can't be the label of your button, nor of an option with `show`. A status can't say "hidden by" or "outside this
+  filter".
+
+#### Asking again, slow and broken answers
+
+- Sova asks when the list is there, after it changed (at most every 10 seconds; a label you write is a change), after
+  your button ran, and when the person comes back to the page. `refresh`, 10 to 3600 seconds, adds a steady ask while the
+  page is looked at. Leave it out unless what you show changes by itself, like a build.
+- **Late or failing:** your last controls and their filter stay. Sova asks again after 10 seconds, then less and less
+  often, up to 5 minutes apart. After 3 misses the person reads that what you show may be old.
+- **Stopped, turned off or removed, or hidden by the person:** your controls and your filter go at once, and every
+  session shows.
+- **One bad thing** (an option, a control, an icon) is left out alone. The browser's console says what and why. A button
+  with a bad `confirm` is left out whole, and so is an option whose `show` has a key Sova doesn't know.
+- **A broken answer** (not JSON, too large, no `controls` list, not one good control, `{}`) is dropped and your last good
+  one stays. After 3 in a row your controls and filter go, until a good answer comes.
+- Sova remembers your last good answer in the browser, so the next page load opens with your controls in place.
+
+#### With other extensions
+
+- **Two extensions at most have the place**: the first two in the list that have something to show. A third draws and
+  filters nothing, and its page says so. Their filters work together: a session must pass both.
+- The person can hide yours with **Hide at Top of Session List** on your page.
+- `"people"` brings no people. It moves Sova's person menu from the list's foot to your line, and works only when your own
+  `list` answer (**The session list's people** above) is the one in use.
+
+#### An area you draw
+
+`"view"` names a file in your page's folder, and Sova runs it in the sealed box it uses for cards: no network, no storage,
+and only what you give it. One per answer, drawn under your controls:
+
+```json
+{ "controls": [
+    { "kind": "tabs", "id": "client", "label": "Client", "options": [
+        { "id": "all", "label": "All" },
+        { "id": "acorn", "label": "Acorn", "show": { "label": { "key": "client" }, "is": ["acorn"] } } ] },
+    { "kind": "view", "label": "Hours this week", "view": "views/hours.tsx", "height": 48, "data": { "acorn": 12 } } ] }
+```
+
+`views/hours.tsx`. Sova builds it, so you need no build of your own:
+
+```tsx
+import { listTop, mount } from "sova:list-top";
+
+mount(() => (
+  <button type="button" onClick={() => listTop.choose("client", "acorn").catch((err) => console.warn(err.message))}>
+    Acorn: {listTop.data<{ acorn: number }>().acorn} h {listTop.choices().client === "acorn" ? "(shown)" : ""}
+  </button>
+));
+```
+
+- `label`, at most 40 characters, names the area for a screen reader. `height` is 32 to 240 px, and all areas together
+  never take more than a quarter of the window; what is taller scrolls. `data` is any JSON, at most 16 KB.
+- `listTop.data()`, `listTop.choices()` (`{<control id>: <option id>}`, the options that count now in the controls that
+  are drawn) and `listTop.theme()` are Solid signals: a new answer or choice redraws, with no reload. It is never told
+  sessions, names, numbers, the search or the picked person.
+- It can do three things: `listTop.choose(control, option)`, `listTop.run(command)` and `listTop.open(route)`. Each
+  returns a promise that rejects with the reason.
+- **Each needs a real press in the drawing**, so a drawing can't change the list or start anything by itself.
+- **The first `run` asks the person**: "Let Build Runner run its own actions from its drawing?" The yes holds in that
+  browser, and your extension's page takes it back. If a button in the same answer runs the same command with a
+  `confirm`, that question comes every time. Choosing and opening ask nothing.
+- Keep nothing only in the drawing. Sova takes it away while the list is folded or the page is in the background, and
+  starts it again after.
+- **It runs in Chrome and other Chromium browsers only.** Safari, every browser on an iPhone, and Firefox show your other
+  controls and no gap. So offer the same choices as tabs or a menu.
+
+#### Older Sovas
+
+`GET /api/commands` answers `server.extensionContract` of 25 or more when the place is there. With
+`"needsContract": "1.25"` an older Sova refuses your extension and says it needs a newer Sova. If your extension is useful
+without the place, ask for a lower number: an older Sova then leaves `list-top` out and runs the rest.
+
+#### A recipe: Mine and Team
+
+Several people share a Sova, or link theirs to one. Each wants their own sessions first and everyone's one tab away.
+That takes three things: an `owner` label on each session, the people, and the tabs. This is a whole extension; the
+names are made up. `sova-extension.json`:
+
+```json
+{
+  "version": 1,
+  "id": "mine-team",
+  "title": "Mine and Team",
+  "description": "Your own sessions first, the team's one tab away",
+  "icon": "filter",
+  "needsContract": "1.25",
+  "backend": { "run": ["node", "server.mjs"] },
+  "screens": ["list", "list-top"],
+  "records": ["senders"]
+}
+```
+
+`server.mjs`, the program:
+
+```js
+import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
+
+const { PORT, SOVA_URL, SOVA_EXTENSION_ID, SOVA_EXTENSION_KEY_FILE, SOVA_EXTENSION_DATA_DIR } = process.env;
+const team = () => JSON.parse(readFileSync(`${SOVA_EXTENSION_DATA_DIR}/people.json`, "utf8"));
+const key = () => readFileSync(SOVA_EXTENSION_KEY_FILE, "utf8").trim();
+
+async function sova(path, body) {
+  const res = await fetch(SOVA_URL + path, {
+    method: body ? "POST" : "GET",
+    headers: { "x-sova-token": key(), "content-type": "application/json" },
+    body: body && JSON.stringify(body),
+  });
+  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
+  return res.json();
+}
+
+// 1. The label: whoever started a session on this computer owns it.
+async function label({ id, path }) {
+  const { startedBy } = await sova(`/api/sessions/senders?path=${encodeURIComponent(path)}`);
+  const owner = team().people.find((p) => p.callers.includes(startedBy?.by));
+  if (owner) await sova("/api/sessions/labels", { id, labels: { owner: owner.id } });
+}
+const failed = (err) => console.error(err.message);
+
+async function labelAll() {
+  const rows = await sova(`/api/sessions?scope=open&labels=${SOVA_EXTENSION_ID}:owner`);
+  // A helper's session needs no label: Sova gives it its parent's.
+  for (const s of rows) if (!s.workerSession && !s.labels) await label(s).catch(failed);
+}
+
+function listen() {
+  const ws = new WebSocket(`${SOVA_URL.replace(/^http/, "ws")}/ws/events`, { headers: { "x-sova-token": key() } });
+  ws.onopen = () => labelAll().catch(failed); // what happened while nobody listened
+  ws.onmessage = (m) => {
+    const e = JSON.parse(m.data);
+    if (e.name === "session.created") label(e).catch(failed);
+  };
+  ws.onclose = () => setTimeout(listen, 5000);
+}
+
+// 2. The people, for the owner marks and the person menu.
+const list = () => ({ people: team().people, ownerKey: "owner", self: team().self });
+
+// 3. The tabs.
+function listTop() {
+  const { self, people } = team();
+  const me = people.find((p) => p.id === self);
+  if (!me) return { controls: [] };
+  const mine = { label: { key: "owner" }, is: [self] };
+  // Sessions nobody labelled (made in a terminal, say) are mine on the computer I use myself.
+  if (me.callers.includes("operator")) mine.unlabelled = "here";
+  return {
+    controls: [
+      { kind: "tabs", id: "view", label: "Whose sessions", default: "mine", options: [{ id: "mine", label: "Mine", show: mine }, { id: "team", label: "Team" }] },
+      { kind: "people", when: { control: "view", option: "team" } },
+    ],
+  };
+}
+
+const answers = { "/api/health": () => ({ ok: true }), "/api/screens/list": list, "/api/screens/list-top": listTop };
+createServer((req, res) => {
+  const answer = answers[req.url];
+  let status = answer ? 200 : 404;
+  let body = { error: "Not found" };
+  try {
+    if (answer) body = answer();
+  } catch (err) {
+    [status, body] = [500, { error: err.message }]; // no people.json yet, say
+  }
+  res.writeHead(status, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+}).listen(PORT, "127.0.0.1");
+listen();
+```
+
+`people.json`, in its data folder (`<state root>/extension-data/mine-team/`), read on each ask:
+
+```json
+{
+  "self": "kim",
+  "people": [
+    { "id": "kim", "name": "Kim Ortega", "initials": "KO", "callers": ["operator"] },
+    { "id": "lee", "name": "Lee Varga", "initials": "LV", "callers": ["peer:<node id of Lee's computer>"] }
+  ]
+}
+```
+
+- Install the folder on the shared Sova, which labels the sessions it holds, and on each person's own, which shows
+  the tabs there too. Both must use the same id, `mine-team`: a label belongs to the extension that wrote it.
+- **`people.json` differs per computer.** `self` is the person who uses that Sova's own page. `callers` are what that
+  Sova records for each person: `operator` for its own page, `peer:<node id>` for a computer linked to it (see **Who
+  started a chat** above). On the shared Sova, Kim is `peer:<node id of Kim's computer>`.
+- The list opens on Mine. `unlabelled: "here"` keeps in it what Kim started in a terminal, or before the extension was
+  there. It is only right because `operator` is Kim: on a Sova whose page several people use, leave it out.
+- The person menu stands beside the tabs in Team only. In Mine it isn't drawn, so a person picked there hides nothing.
+- A helper's session follows its parent's owner, so it is never labelled.

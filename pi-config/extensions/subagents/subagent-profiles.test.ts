@@ -4,6 +4,7 @@ import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
 import { fileURLToPath } from "node:url";
+import { isDeepStrictEqual } from "node:util";
 import { delegateDefaults } from "../mode/delegate.ts";
 import { ALIGN_STYLES } from "../mode/align-settings.ts";
 import { defaultTeamDefaults, writeTeamDefaults } from "./team-defaults.ts";
@@ -385,6 +386,22 @@ function claudeComputer() {
 		signOut: (id: string) => write(path.join(agentDir, "claude-accounts", id, ".credentials.json"), { claudeAiOauth: { accessToken: "", refreshToken: "" } }),
 		signInAgain: (id: string) => write(path.join(agentDir, "claude-accounts", id, ".credentials.json"), { claudeAiOauth: { accessToken: "t" } }),
 		write: (name: string, value: unknown) => write(path.join(agentDir, name), value),
+		/** Linked computers on: `logins` as the pool's own file lists them (absent: no file), the pool agent's heartbeat `beatAge` old. */
+		linked: (logins?: Record<string, { plan?: string; enabled?: boolean; removed?: boolean }> | string, beatAge = 0) => {
+			const reg = <T>(value: T) => ({ value, at: 1, by: "desk" });
+			write(path.join(agentDir, "sova", "peers.json"), { self: { id: "laptop" }, peers: [{ id: "desk" }] });
+			write(path.join(agentDir, "claude-pool", "agent.json"), { v: 1, pid: process.pid, at: Date.now() - beatAge, device: "laptop" });
+			if (logins === undefined) return;
+			write(path.join(agentDir, "sova", "claude-pool.json"), typeof logins === "string" ? logins : {
+				version: 1, keeper: reg("desk"), order: reg(Object.keys(logins)),
+				logins: Object.fromEntries(Object.entries(logins).map(([id, l]) => [id, {
+					addedAt: 1, identity: l.plan ? { plan: l.plan } : null, enabled: reg(l.enabled !== false), removed: reg(l.removed === true), holder: { device: "desk", free: true, seq: 1, at: 1 },
+				}])),
+			});
+		},
+		/** Reserves logins for groups: `reserved` (login id → group), the groups listed with their callers. */
+		reserve: (reserved: Record<string, string>, groups: Record<string, string[]> = { g: ["peer:x"] }, on = true) =>
+			write(path.join(agentDir, "login-reservations.json"), { version: 1, on, groups: Object.entries(groups).map(([id, callers]) => ({ id, label: id, callers })), reserved: { claude: reserved } }),
 		planning: () => {
 			const held = process.env.CLAUDE_CONFIG_DIR;
 			process.env.CLAUDE_CONFIG_DIR = own;
@@ -433,13 +450,45 @@ test("the Claude profile plans on Fable only when every enabled Claude login is 
 		["Max with a Pro that is on but signed out", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.signOut(A); }, FABLE],
 		["an unreadable registry", (c) => { c.own(MAX_5X); c.write("claude-accounts.json", "{ nope"); }, OPUS],
 		["another device's Pro, no linked computers", (c) => { c.own(MAX_5X); c.added([{ id: A, device: "desk", identity: { plan: "pro" } }]); }, FABLE],
-		["another device's Pro a linked computer may lend here", (c) => { c.own(MAX_5X); c.write("sova/peers.json", { self: { id: "laptop" }, peers: [{ id: "desk" }] }); c.added([{ id: A, device: "desk", identity: { plan: "pro" } }]); }, OPUS],
+		// Linked computers: the pool's file lists what one may lend here, which the registry never does before the borrow.
+		["a Pro a linked computer may lend here", (c) => { c.own(MAX_5X); c.linked({ [A]: { plan: "pro" } }); }, OPUS],
+		["a Max a linked computer may lend here", (c) => { c.own(MAX_5X); c.linked({ [A]: { plan: "max" } }); }, FABLE],
+		["a lendable login of no known plan", (c) => { c.own(MAX_5X); c.linked({ [A]: {} }); }, OPUS],
+		["the pool's Pro is switched off", (c) => { c.own(MAX_5X); c.linked({ [A]: { plan: "pro", enabled: false } }); }, FABLE],
+		["the pool's Pro was removed", (c) => { c.own(MAX_5X); c.linked({ [A]: { plan: "pro", removed: true } }); }, FABLE],
+		["the pool's Pro is also a registry row held elsewhere", (c) => { c.own(MAX_5X); c.linked({}); c.added([{ id: A, device: "desk", identity: { plan: "pro" } }]); }, OPUS],
+		["a Max held here, whose pool entry is older", (c) => { c.linked({ [A]: { plan: "pro" } }); c.added([{ id: A, account: MAX_5X, device: "laptop" }]); }, FABLE],
+		["the pool's list can't be read", (c) => { c.own(MAX_5X); c.linked("{ nope"); }, OPUS],
+		["the pool's list is of a kind this Sova doesn't know", (c) => { c.own(MAX_5X); c.linked(JSON.stringify({ version: 2, logins: {} })); }, OPUS],
+		["the pool's list is out of date: its agent stopped", (c) => { c.own(MAX_5X); c.linked({ [A]: { plan: "max" } }, 60_000); }, OPUS],
+		["no list while the agent runs: an empty pool", (c) => { c.own(MAX_5X); c.linked(); }, FABLE],
+		["no list and no agent running", (c) => { c.own(MAX_5X); c.linked(undefined, 60_000); }, OPUS],
+		["linked computers off: an old list doesn't matter", (c) => { c.own(MAX_5X); c.linked({ [A]: { plan: "pro" } }, 60_000); c.write("sova/peers.json", { self: { id: "laptop" }, peers: [] }); }, FABLE],
+		// Reserved logins: one no chat can use doesn't count; one a group's chats may use counts for everyone.
+		["a Pro reserved for a group here", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.reserve({ [A]: "g" }, { g: ["operator"] }); }, OPUS],
+		["a Pro reserved for another group", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.reserve({ [A]: "g" }); }, OPUS],
+		["a Pro reserved, reservations off: nobody uses it", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.reserve({ [A]: "g" }, undefined, false); }, FABLE],
+		["a Pro reserved for a group that was removed", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.reserve({ [A]: "gone" }); }, FABLE],
+		["a Pro reserved for a group that lists nobody", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.reserve({ [A]: "g" }, { g: [] }); }, FABLE],
+		["a Pro, the reservations unreadable", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO }]); c.write("login-reservations.json", "{ nope"); }, OPUS],
+		["Max everywhere, the reservations unreadable", (c) => { c.own(MAX_5X); c.added([{ id: A, account: ULTRA }]); c.write("login-reservations.json", "{ nope"); }, FABLE],
+		["a Max reserved for a group beside this computer's own Pro", (c) => { c.own(PRO); c.added([{ id: A, account: MAX_5X }]); c.reserve({ [A]: "g" }); }, OPUS],
+		["a Max reserved for a group beside this computer's own Max", (c) => { c.own(MAX_5X); c.added([{ id: A, account: MAX_5X }]); c.reserve({ [A]: "g" }); }, FABLE],
+		// With nothing unreserved on, a chat here falls back to a login that is off: those count then.
+		["a reserved Max, this computer's own Pro off", (c) => { c.own(PRO); c.added([{ id: A, account: MAX_5X }], { local: { order: [A], defaultEnabled: false } }); c.reserve({ [A]: "g" }); }, OPUS],
+		["the same with reservations off", (c) => { c.own(PRO); c.added([{ id: A, account: MAX_5X }], { local: { order: [A], defaultEnabled: false } }); c.reserve({ [A]: "g" }, undefined, false); }, OPUS],
+		["a reserved Max, an added Pro off, this computer's own signed out", (c) => { c.added([{ id: A, account: MAX_5X }, { id: B, account: PRO, enabled: false }]); c.reserve({ [A]: "g" }); }, OPUS],
+		["a reserved Max and no other signed-in login", (c) => { c.added([{ id: A, account: MAX_5X }]); c.reserve({ [A]: "g" }); }, FABLE],
+		["a reserved Max, an unreserved Max, a Pro off", (c) => { c.own(MAX_5X); c.added([{ id: A, account: MAX_5X }, { id: B, account: PRO, enabled: false }]); c.reserve({ [A]: "g" }); }, FABLE],
 	];
+	const wrong: string[] = [];
 	for (const [label, setUp, want] of cases) {
 		const c = claudeComputer();
 		setUp(c);
-		assert.deepEqual(c.planning(), want, label);
+		const got = c.planning();
+		if (!isDeepStrictEqual(got, want)) wrong.push(`${label}: ${got?.primary.model}`);
 	}
+	assert.deepEqual(wrong, []);
 });
 
 test("the planning route follows a login added, removed, switched off or on, or a plan that changed, in the same process", () => {
@@ -462,6 +511,22 @@ test("the planning route follows a login added, removed, switched off or on, or 
 	assert.deepEqual(c.planning(), OPUS, "Claude Code's own login changed plan");
 	c.added([]);
 	assert.deepEqual(c.planning(), OPUS);
+	c.own(MAX_5X);
+	c.added([{ id: A, account: PRO }]);
+	assert.deepEqual(c.planning(), OPUS);
+	c.reserve({ [A]: "g" }, undefined, false);
+	assert.deepEqual(c.planning(), FABLE, "reserved, with reservations off: only the reservations file changed");
+	c.reserve({ [A]: "g" });
+	assert.deepEqual(c.planning(), OPUS, "reservations switched on");
+	c.added([]);
+	c.linked({ [B]: { plan: "max" } });
+	assert.deepEqual(c.planning(), FABLE, "a linked computer's Max");
+	c.linked({ [B]: { plan: "pro" } });
+	assert.deepEqual(c.planning(), OPUS, "a linked computer added a Pro: only the pool's list changed");
+	c.linked({ [B]: { plan: "max" } });
+	assert.deepEqual(c.planning(), FABLE);
+	c.linked(undefined, 60_000);
+	assert.deepEqual(c.planning(), OPUS, "the pool agent stopped: only its heartbeat aged");
 });
 
 test("a plan moves only the Claude profile's planning route, and never a profile that took its place", () => {

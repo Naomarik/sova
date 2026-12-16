@@ -40,10 +40,23 @@ and DeepSeek helper profiles (never stored), which accounts are connected here (
 sign-in, an Ollama Cloud key; read from their files, stat-cached, never the keychain), and which profile of the user's takes a
 built-in one's place (same id, then same name, then the seeded `my-setup` for Claude, shown as "Claude").
 One route follows the plan: the built-in Claude's Planning is Fable 5.2 with an Opus 5.5 fallback only when every
-Claude login that is on and signed in here (with linked computers, also one it may borrow) is known to include Fable (`ConnectedAccounts.claudeFable`, from
-`accounts.ts` `includesFable`: Max and Ultra, and a Team seat whose own `userRateLimitTier` is Max 5x's, never the organization's tier), else Opus 5.5 with no fallback. Anything that
-can't be told counts as not included. It is worked out at each resolution, so a login added, removed or switched
+Claude login a chat here may run on is known to include Fable (`ConnectedAccounts.claudeFable`, from
+`accounts.ts` `includesFable`: Max and Ultra, and a Team seat whose own `userRateLimitTier` is Max 5x's, never the
+organization's tier), else Opus 5.5 with no fallback. Anything that can't be told counts as not included. One answer
+holds for every chat here, so where it would differ per chat it is Opus. Which logins count (`claudeFableKnown`):
+- Every login that is on and signed in here, Claude Code's own included.
+- With linked computers, every login one of them may lend here, read from the pool's own list
+  (`<agent dir>/sova/claude-pool.json`; the registry names one only once it was borrowed). A list that can't be read, or
+  whose pool agent isn't running (`poolAgentAlive`, at most 30 s), means Opus, so while the server restarts too. Known
+  gap: a login another computer has just added may be missing from the list for about a minute.
+- A login reserved for a group ([claude-code](../claude-code/overview.md)), for everyone, while that group is listed with
+  a caller and reservations are on; also while the record can't be read. One no chat can use doesn't count.
+- A login that is off, only when no unreserved one is on and signed in: `selectId` then falls back to it. It also does
+  when every login that is on is limited or leaving, which the planner doesn't see: known gap, to be fixed in `selectId`.
+
+It is worked out at each resolution, so a login added, removed or switched
 off, or a changed plan, reaches a chat at its next turn; a profile of the user's in Claude's place never moves.
+A change to how a login is chosen (`walk`, `selectId`, `acquire`) is checked against this list.
 `helperProfileOf` takes the accounts as its third argument: pass them wherever the agent dir isn't this process's own.
 
 The module holds the shapes, the strict parses, the atomic writers and the pick entries (`restorePick`,

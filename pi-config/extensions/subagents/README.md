@@ -526,8 +526,9 @@ route is refused; `defaults` takes no `kind`. A member with neither a kind nor a
 model and fallback both can't run (the chat asks the user which model to use). The result has
 one line per member naming its kind, model, and whether it is the fallback. With no helper
 profile (a host's own chats, or `SOVA_NO_HELPER_PROFILE=1`, with no default chosen) nothing routes: `kind` is optional and a member runs on the model named, else the chat's own. The built-in Claude profile's
-planning kind runs on Fable 5.2 (Opus 5.5 its fallback) only when every Claude login here is known to include Fable in its
-plan, else on Opus 5.5 (`builtin-profiles.ts`). The kind is
+planning kind runs on Fable 5.2 (Opus 5.5 its fallback) only when every Claude login a session here may run on, one a
+linked computer may lend included, is known to include Fable in its plan, else on Opus 5.5 (`builtin-profiles.ts`
+`claudeFableKnown` says which logins count). The kind is
 saved on the member's record (`kind` in `subagents-team-v1`), so a successor is routed by the
 same kind under the chat's profile at that moment; when that can't run, or the record has no
 kind (named with no helper profile, or saved before kinds), the successor keeps its predecessor's model and

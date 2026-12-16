@@ -59,6 +59,10 @@ Team plan. With any other plan, or one Sova can't tell, it plans on Opus 5.5, be
 seat counts as one it can't tell. Add, remove or turn off a login and the next message follows. A
 Claude profile you changed keeps the planner you saved.
 
+With linked computers, a login one of them can lend here counts too, and while Sova can't read that
+list, or its server is restarting, it plans on Opus 5.5. A login reserved for a group of computers
+counts for everyone while that group can use it. One that nobody can use doesn't count.
+
 ### Changing a built-in profile
 
 You can change one in place: edit it in

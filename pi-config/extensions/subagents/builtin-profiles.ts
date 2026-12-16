@@ -13,13 +13,14 @@
  * from it), else one with the same name, else, for Claude, the seeded starter (`my-setup`, which older
  * builds created for everyone), shown as "Claude".
  *
- * Node built-ins, builtins-only siblings (claude-code/accounts.ts) and type-only imports only: the mode
+ * Node built-ins, builtins-only siblings (claude-code/accounts.ts, login-reservations.ts) and type-only imports only: the mode
  * engine, the subagents extension and Sova's server all import this file.
  */
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { deviceEntry, heldHere, includesFable, poolActive, readAccounts, readPlanFile, thisDeviceId } from "../claude-code/accounts.ts";
+import { deviceEntry, heldHere, includesFable, poolActive, poolAgentAlive, readAccounts, readPlanFile, thisDeviceId, type ClaudeLoginIdentity } from "../claude-code/accounts.ts";
+import { claudeReserved, readReservations, reservationsPath } from "../claude-code/login-reservations.ts";
 import type { SubagentProfile, TeamsSetting } from "./subagent-profiles.ts";
 import type { DelegateProfile, WorkerChoice } from "../mode/delegate.ts";
 import type { WorkerTuple } from "./team-defaults.ts";
@@ -225,30 +226,91 @@ function planAt(file: string): Plan {
 	return value;
 }
 
+/** The pool of linked computers' logins, as Sova's pool agent keeps it (server/claude-pool/doc.ts); no secret in it. */
+const poolListFile = (p: AccountPaths): string => path.join(p.agentDir, "sova", "claude-pool.json");
+
 /**
- * Whether every Claude login a chat here may run on is known to include Fable: Claude Code's own and every
- * added one that is on and signed in here (with linked computers, also those that are on and held elsewhere:
- * this one may borrow them). On macOS an added login with no credentials file counts too: its token may be in
- * the keychain, which this reader never opens. Helpers are chosen per profile, never per login, so one login that bills Fable
- * as usage credits, or whose plan can't be told, makes the answer no; so do no login at all and a registry
- * that can't be read. A login's own file says its plan now; the registry's copy, taken at sign-in, stands in.
+ * The logins linked computers may lend here, by id: those on and not removed, each with the identity the pool
+ * knows (null: none). The registry names one only once it was borrowed. Null when that can't be told: the list
+ * can't be read, or is out of date, which is when no pool agent runs here to keep it (`poolAgentAlive`, the rule
+ * a borrow goes by). The agent writes no list while the pool is empty, so with it running none means none.
+ */
+function lendable(p: AccountPaths): Map<string, ClaudeLoginIdentity | null> | null {
+	if (!poolAgentAlive(p.agentDir)) return null;
+	let raw: string;
+	try {
+		raw = fs.readFileSync(poolListFile(p), "utf8");
+	} catch (error) {
+		return (error as NodeJS.ErrnoException).code === "ENOENT" ? new Map() : null;
+	}
+	let list: unknown;
+	try {
+		list = JSON.parse(raw);
+	} catch {
+		return null;
+	}
+	if (!isRecord(list) || list.version !== 1 || !isRecord(list.logins)) return null;
+	const is = (field: unknown, value: boolean) => isRecord(field) && field.value === value;
+	const out = new Map<string, ClaudeLoginIdentity | null>();
+	for (const [id, l] of Object.entries(list.logins)) {
+		if (isRecord(l) && (is(l.enabled, false) || is(l.removed, true))) continue;
+		const identity: Record<string, unknown> = isRecord(l) && isRecord(l.identity) ? l.identity : {};
+		const { plan, rateLimitTier } = identity;
+		out.set(id, { ...(typeof plan === "string" ? { plan } : {}), ...(typeof rateLimitTier === "string" ? { rateLimitTier } : {}) });
+	}
+	return out;
+}
+
+/**
+ * Whether every Claude login a chat here may run on is known to include Fable. The answer is one for every
+ * chat here, and helpers are chosen per profile, never per login, so one login that bills Fable as usage
+ * credits, or whose plan can't be told, makes it no. A login's own file says its plan now; the registry's
+ * copy, taken at sign-in, stands in. What counts:
+ * - Claude Code's own login and every added one that is on and signed in here. On macOS an added one with no
+ *   credentials file counts too: its token may be in the keychain, which this reader never opens.
+ * - With linked computers, every login one of them may lend here (`lendable`); when that can't be told: no.
+ * - A login reserved for a group counts while a chat here can use it (login-reservations.ts), though other
+ *   chats can't. While reservations are off, or its group is gone or lists nobody, no chat can: it doesn't.
+ *   While the reservations can't be read, it counts.
+ * - A login that is off counts only where a chat may be left with it: with no unreserved one on and signed in,
+ *   a chat outside the group falls back to one that is off (accounts.ts `selectId`).
+ * No login on, or a registry that can't be read: no.
  */
 function claudeFableKnown(p: AccountPaths, platform: NodeJS.Platform): boolean {
 	const registry = readAccounts(p.agentDir);
 	if (registry.state === "malformed") return false;
 	const device = thisDeviceId(p.agentDir, { SOVA_DEVICE_ID: p.device });
 	const pool = poolActive(p.agentDir);
-	const mayRun = (l: { id: string; device: string | null }) => {
-		if (!heldHere(l.device, device, pool)) return pool;
-		const creds = loginCreds(p, l.id);
-		return claudeSignedIn(creds, loginJson(p, l.id), platform) || (platform === "darwin" && !fs.existsSync(creds));
-	};
-	const plans = registry.value.logins.filter((l) => l.enabled && mayRun(l)).map((l): Plan => {
+	const reservations = readReservations(p.agentDir);
+	const record = reservations.kind === "ok" ? reservations.record : undefined;
+	const unreserved = (id: string) => reservations.kind === "absent" || (!!record && !claudeReserved(record)[id]);
+	const usedByNobody = (id: string) => !!record && !unreserved(id) && !(record.on && record.groups.find((g) => g.id === claudeReserved(record)[id])?.callers.length);
+
+	const planOf = (l: { id: string; identity: ClaudeLoginIdentity | null }): Plan => {
 		const own = planAt(loginJson(p, l.id));
 		return own.identity?.plan ? own : { identity: l.identity };
-	});
-	if (deviceEntry(registry.value, device)?.defaultEnabled !== false && claudeSignedIn(p.claudeCreds, p.claudeJson, platform)) plans.push(planAt(p.claudeJson));
-	return plans.length > 0 && plans.every((plan) => includesFable(plan.identity, plan.seatTier));
+	};
+	const signedIn = (id: string) => claudeSignedIn(loginCreds(p, id), loginJson(p, id), platform);
+	const maybeSignedIn = (id: string) => signedIn(id) || (platform === "darwin" && !fs.existsSync(loginCreds(p, id)));
+
+	const held = registry.value.logins.filter((l) => heldHere(l.device, device, pool));
+	const on = held.filter((l) => l.enabled && maybeSignedIn(l.id) && !usedByNobody(l.id));
+	const own = claudeSignedIn(p.claudeCreds, p.claudeJson, platform);
+	const ownOn = own && deviceEntry(registry.value, device)?.defaultEnabled !== false;
+	const plans: Plan[] = [...on.map(planOf), ...(ownOn ? [planAt(p.claudeJson)] : [])];
+	if (pool) {
+		const elsewhere = lendable(p);
+		if (!elsewhere) return false;
+		for (const l of registry.value.logins) if (l.enabled && !held.includes(l) && !elsewhere.has(l.id)) elsewhere.set(l.id, l.identity);
+		for (const l of held) elsewhere.delete(l.id);
+		plans.push(...[...elsewhere.values()].map((identity) => ({ identity })));
+	}
+	if (!plans.length) return false;
+	if (!ownOn && !on.some((l) => unreserved(l.id) && signedIn(l.id))) {
+		if (own) plans.push(planAt(p.claudeJson));
+		plans.push(...held.filter((l) => !l.enabled && maybeSignedIn(l.id) && (!record || unreserved(l.id))).map(planOf));
+	}
+	return plans.every((plan) => includesFable(plan.identity, plan.seatTier));
 }
 
 const stamp = (file: string): string => {
@@ -264,17 +326,19 @@ const stampsOf = (files: readonly string[]): string => files.map(stamp).join("|"
 
 /**
  * The accounts connected for `agentDir` now, re-read only when one of the files changed (a stat each per
- * call, never a keychain read): the sign-ins, the registry, the linked computers (which logins may run here)
- * and each added login's credentials file and `.claude.json` (its plan).
+ * call, never a keychain read): the sign-ins, the registry, the login reservations, the linked computers and
+ * the logins they may lend, and each added login's credentials file and `.claude.json` (its plan); or when the
+ * pool agent started or stopped, which no file's change says (its heartbeat is read each call).
  */
 export function readConnectedAccounts(agentDir: string, env: NodeJS.ProcessEnv = process.env, home = os.homedir()): ConnectedAccounts {
 	const p = accountPaths(agentDir, env, home);
 	const key = JSON.stringify(p);
 	const hit = memo.get(key);
-	if (hit && hit.stamps === stampsOf(hit.files)) return hit.value;
-	const files = [p.piAuth, p.claudeCreds, p.claudeJson, p.claudeAccounts, path.join(agentDir, "sova", "peers.json"), ...readAccounts(agentDir).value.logins.flatMap((l) => [loginCreds(p, l.id), loginJson(p, l.id)])];
+	const now = (files: readonly string[]) => `${stampsOf(files)}|${poolAgentAlive(agentDir)}`;
+	if (hit && hit.stamps === now(hit.files)) return hit.value;
+	const files = [p.piAuth, p.claudeCreds, p.claudeJson, p.claudeAccounts, reservationsPath(agentDir), path.join(agentDir, "sova", "peers.json"), poolListFile(p), ...readAccounts(agentDir).value.logins.flatMap((l) => [loginCreds(p, l.id), loginJson(p, l.id)])];
 	// Stamped before the read, so a file that changes meanwhile is read again at the next call.
-	const stamps = stampsOf(files);
+	const stamps = now(files);
 	const value = readAccountsAt(p);
 	memo.set(key, { files, stamps, value });
 	return value;

@@ -286,6 +286,28 @@ describe("the top of the session list in a browser", { timeout: 240_000, skip },
     }
   });
 
+  test("with the list folded, the keys for the next and previous session open only what the list would show", async () => {
+    peopleTop = MINE_TEAM;
+    const page = await opened(1440);
+    try {
+      await settles(page, "on Mine", [MINE, NOBODYS], "2 hidden by this filter");
+      const listed = await list(page).evaluate((nav) => [...new Set([...nav.querySelectorAll("a.session-row")].map((a) => a.getAttribute("href")!))].sort());
+      assert.equal(listed.length, 2);
+      await page.getByRole("button", { name: "Collapse sessions pane" }).click();
+      const opens: string[] = [];
+      // More often than there are chats, each way: the hidden ones would be in between or past the end.
+      for (const key of [...OPEN, "+"].map(() => "Alt+ArrowDown").concat([...OPEN, "+"].map(() => "Alt+ArrowUp"))) {
+        await page.keyboard.press(key);
+        const hash = await page.evaluate(() => location.hash);
+        opens.push(hash);
+        await until(`${hash} is open`, async () => (await page.locator('.spine-tile[aria-current="page"]').getAttribute("href", { timeout: 1000 })) === hash, 10_000);
+      }
+      assert.deepEqual([...new Set(opens)].sort(), listed);
+    } finally {
+      await page.context().close();
+    }
+  });
+
   test("two extensions filter together; a button asks first, says it is waiting, and says how it ended", async () => {
     peopleTop = MINE_TEAM;
     buildTop = BUILDS;

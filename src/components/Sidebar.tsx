@@ -1393,11 +1393,12 @@ export function Sidebar(props: {
     return true;
   });
   // Alt+↓/↑ (also from the message box; j/k once bound, outside a text box): the next or previous session
-  // in the list as drawn (its sections and folded groups count), else, with the pane not drawn, in
-  // the list's own order (lib/session-step). Focus on a row moves with it.
+  // in the list as drawn (its sections and folded groups count), else, with the pane not drawn, through
+  // what it would list (`hits()`), in its own order (lib/session-step): never a session the list hides.
+  // Focus on a row moves with it.
   const stepTo = (dir: 1 | -1) => {
     const rows = [...(aside?.querySelectorAll<HTMLAnchorElement>(".sidebar-list a.session-row") ?? [])].filter((a) => a.getClientRects().length > 0);
-    const order = rows.length ? rows.map((a) => a.getAttribute("href") ?? "") : (props.sessions ?? []).map((s) => sessionHref(s.path));
+    const order = rows.length ? rows.map((a) => a.getAttribute("href") ?? "") : hits().map((s) => sessionHref(s.path));
     const current = rows.find((a) => a.getAttribute("aria-current") === "page")?.getAttribute("href") ?? (props.selected ? sessionHref(props.selected) : null);
     const to = stepSession(order, current, dir);
     if (!to) return false;

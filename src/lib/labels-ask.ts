@@ -3,7 +3,7 @@
  * `labels=` on the reads that carry rows: GET /api/sessions, /api/sessions/summary, /api/mesh/sessions and
  * the session feed's socket. The one owner of the set, for both places that name pairs: the list place's
  * declaration (its owner's pair, src/lib/list-place.ts) and the options at the top of the list
- * (src/lib/list-top-page.ts). A request may name LABELS_ASK_MAX, here and on every linked computer: the owner's
+ * (src/lib/list-top-page.ts). A request may name LABEL_PAIRS_MAX, here and on every linked computer: the owner's
  * comes first, what is over is not asked, and the place that named it says so.
  * Null while neither names any: every URL is then exactly today's, so a server sends rows
  * without labels, byte for byte. Plain module state, no Solid: src/lib/api.ts reads it.
@@ -14,14 +14,18 @@
  * starts from null; each place clears its key once it knows nothing names a pair there.
  */
 
+import { LABEL_KEY_RE, LABEL_PAIRS_MAX, validExtId } from "../../shared/session-labels";
+
 /** Where the last owner's pair is kept: absent unless an extension declared one in this browser. */
 export const LABELS_READ_KEY = "sova:labels-read";
 /** Where the last pairs of the list's top are kept, the same way. */
 export const LABELS_READ_TOP_KEY = "sova:labels-read-top";
-/** Pairs one request may name (server/session-labels.ts LABEL_PAIRS_MAX: one over, and it is answered with none). */
-export const LABELS_ASK_MAX = 16;
-/** One `<extension id>:<label key>` pair (the server's rules for both halves). */
-const PAIR_RE = /^[A-Za-z0-9._-]{1,64}:[a-z0-9][a-z0-9-]{0,31}$/;
+/** One `<extension id>:<label key>` pair by the server's rules. One bad pair and the server answers the whole request with no
+    labels, everyone's included: an extension id longer than a label may be kept under is never asked. */
+const validPair = (p: string): boolean => {
+  const i = p.indexOf(":");
+  return validExtId(p.slice(0, i)) && LABEL_KEY_RE.test(p.slice(i + 1));
+};
 
 const store = (): Storage | null => {
   try {
@@ -32,8 +36,7 @@ const store = (): Storage | null => {
 };
 const readStored = (key: string): string | null => {
   try {
-    const v = store()?.getItem(key) ?? null;
-    return v !== null && v.split(",").every((p) => PAIR_RE.test(p)) ? v : null;
+    return store()?.getItem(key) ?? null;
   } catch {
     return null;
   }
@@ -49,14 +52,14 @@ const keep = (key: string, v: string | null) => {
 
 let owner: string | null = readStored(LABELS_READ_KEY);
 let top: string | null = readStored(LABELS_READ_TOP_KEY);
-const merged = (): string | null => [...new Set([...(owner?.split(",") ?? []), ...(top?.split(",") ?? [])])].slice(0, LABELS_ASK_MAX).join(",") || null;
+const merged = (): string | null => [...new Set([...(owner?.split(",") ?? []), ...(top?.split(",") ?? [])])].filter(validPair).slice(0, LABEL_PAIRS_MAX).join(",") || null;
 let pairs: string | null = merged();
 let asked: ReadonlySet<string> = new Set(pairs?.split(","));
 const listeners = new Set<() => void>();
 
 /** The pairs this page reads, or null (none: today's URLs). */
 export const labelsAsk = (): string | null => pairs;
-/** Whether this page reads the pair: one past LABELS_ASK_MAX isn't. */
+/** Whether this page reads the pair: one past LABEL_PAIRS_MAX isn't. */
 export const readsPair = (pair: string): boolean => asked.has(pair);
 /** Whether the list place's own pair is there, its declaration's or last time's. */
 export const ownerPairKept = (): boolean => owner !== null;

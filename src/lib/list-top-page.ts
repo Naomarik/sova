@@ -15,7 +15,7 @@ import type { ExtensionInfo, SessionSummary } from "../../shared/protocol";
 import { offersPlace, screenPath } from "../../shared/extension-offers";
 import { labelsLanded, onLabelsAsk, onLabelsLanded, readsPair, setTopLabelsAsk } from "./labels-ask";
 import { effectivePersonFilter, listPlaceMuted, validateListAnswer, type ListDeclaration } from "./list-place";
-import { freeOption, pairsOf, resolveTop, TOP_ANSWER_MAX_BYTES, TOP_PLACES_MAX, validateListTopAnswer, type AnswerChoice, type ListTopAnswer, type TopAnswered, type TopExtension, type TopPlace } from "./list-top";
+import { freeOption, isObj, pairsOf, resolveTop, TOP_ANSWER_MAX_BYTES, TOP_PLACES_MAX, validateListTopAnswer, type AnswerChoice, type ListTopAnswer, type TopAnswered, type TopExtension, type TopPlace } from "./list-top";
 import { LIST_TOP_KEY, type ListTop, type ListTopPage } from "./list-top-door";
 import { countTop, readTop } from "./list-top-filter";
 import { runExtCommand } from "./menu-place";
@@ -243,7 +243,6 @@ interface Kept {
   people?: ListDeclaration;
 }
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 type Store = SlotStorage & { removeItem?(key: string): void };
 
 function readJson(store: Store | null, key: string): unknown {
@@ -370,14 +369,15 @@ export function createListTop(opts: ListTopPage & {
   const answered = () => shared().drawn;
 
   // The people of the person menu up here: the declaration in use, last time's until the list place has heard, and the last
-  // one while its extension is only too slow for that place.
+  // one while its extension is only too slow, for that place or for its health check.
   let lastPeople: ListDeclaration | null = null;
   const declaration = createMemo((): ListDeclaration | null => {
     const has = (id: string) => answered().some((a) => a.ext.id === id && a.answer.controls.some((c) => c.kind === "people"));
     const d = opts.listPlace.declaration();
     if (d) return (lastPeople = d);
     if (opts.listPlace.expected()) return (lastPeople = kept.find((k) => k.people && has(k.ext.id))?.people ?? null);
-    return lastPeople && listMuted(lastPeople.extension) && has(lastPeople.extension) ? lastPeople : null;
+    const slow = (id: string) => listMuted(id) || !!opts.extensions()?.find((e) => e.id === id)?.slow;
+    return lastPeople && slow(lastPeople.extension) && has(lastPeople.extension) ? lastPeople : null;
   });
   const person = () => {
     const d = declaration();

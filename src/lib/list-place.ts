@@ -145,22 +145,26 @@ export function parentLookup(rows: readonly SessionSummary[]): ParentOf {
   return (s) => (s.workerOf ? byKey.get(key(hostOf(s.path), s.workerOf.id)) : undefined);
 }
 
+/** A row's value under a label: its own, else its nearest parent's, at most OWNER_HOPS_MAX up. */
+export function labelValue(s: SessionSummary, ext: string, key: string, parentOf?: ParentOf): string | undefined {
+  let row: SessionSummary | undefined = s;
+  for (let hops = 0; row; hops++) {
+    const kv = row.labels?.[ext];
+    const v = kv && Object.hasOwn(kv, key) ? kv[key] : undefined;
+    if (typeof v === "string") return v;
+    if (!parentOf || !row.workerOf || hops >= OWNER_HOPS_MAX) return undefined;
+    row = parentOf(row);
+  }
+  return undefined;
+}
+
 /**
  * A row's owner label as the declaration names it (any host's row: the key is the local declaration's).
  * A helper chat with no owner label of its own follows the chat that started it (`workerOf`, through
  * `parentOf`), at most OWNER_HOPS_MAX parents up: its parent's owner is its owner. A parent the page
  * doesn't hold leaves it unowned.
  */
-export const ownerIdOf = (decl: ListDeclaration, s: SessionSummary, parentOf?: ParentOf): string | undefined => {
-  let row: SessionSummary | undefined = s;
-  for (let hops = 0; row; hops++) {
-    const v = row.labels?.[decl.ownerExt]?.[decl.ownerKey];
-    if (typeof v === "string") return v;
-    if (!parentOf || !row.workerOf || hops >= OWNER_HOPS_MAX) return undefined;
-    row = parentOf(row);
-  }
-  return undefined;
-};
+export const ownerIdOf = (decl: ListDeclaration, s: SessionSummary, parentOf?: ParentOf): string | undefined => labelValue(s, decl.ownerExt, decl.ownerKey, parentOf);
 
 /** A row's owner, when the label (its own, or its parent's for a helper chat) names a declared person. */
 export const ownerOf = (decl: ListDeclaration | null | undefined, s: SessionSummary, parentOf?: ParentOf): ListPerson | undefined => {

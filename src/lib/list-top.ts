@@ -8,6 +8,7 @@
  */
 import { distPathError } from "../../shared/drawing-kinds";
 import { isLabelValue, LABEL_KEY_RE, validExtId } from "../../shared/session-labels";
+import { EXT_SUB_RE, extHref } from "./ext-route";
 import type { ListDeclaration } from "./list-place";
 import { menuName } from "./menu-place";
 import { CHIP_ICONS, CHIP_TONES, type ChipTone } from "./reply-slot";
@@ -115,8 +116,6 @@ export interface ListTopAnswer {
 
 // ---- checking an answer ------------------------------------------------------------------------
 
-const ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
-const ROUTE_RE = /^[A-Za-z0-9._~:%/-]*$/;
 /** Control, invisible formatting, line and unassigned characters; a joiner inside a word is part of the word. */
 const HIDDEN_CHAR_RE = /[^\P{C}\u200c\u200d]|[\p{Zl}\p{Zp}]/u;
 /** One character that can be seen (the Hangul fillers and the empty Braille cell draw as nothing). */
@@ -131,9 +130,9 @@ const isShowAll = (label: string): boolean => menuName(label) === menuName(TOP_S
 const SOVA_LINE_RE = /\bhidden\s+by\b|\boutside\s+this\s+filter\b/i;
 
 /** A route of an extension's own page, without its `#/`; "" is its home. */
-export const isTopRoute = (v: unknown): v is string => typeof v === "string" && v.length <= TOP_ROUTE_MAX && ROUTE_RE.test(v);
+export const isTopRoute = (v: unknown): v is string => typeof v === "string" && v.length <= TOP_ROUTE_MAX && EXT_SUB_RE.test(v);
 
-const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+export const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const only = (o: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(o).every((k) => keys.includes(k));
 
 /** One condition, or null. A key it doesn't know drops it: a newer condition must not show the wrong sessions. */
@@ -195,7 +194,7 @@ export function validateListTopAnswer(raw: unknown, ext: TopExtension): CheckedA
     switch (c.kind) {
       case "tabs":
       case "menu": {
-        if (typeof c.id !== "string" || !ID_RE.test(c.id) || choices.has(c.id)) return bad("id is bad, or taken");
+        if (typeof c.id !== "string" || !LABEL_KEY_RE.test(c.id) || choices.has(c.id)) return bad("id is bad, or taken");
         if (!isPlainText(c.label, TOP_LABEL_MAX)) return bad("label is bad");
         if (!Array.isArray(c.options)) return bad("options is not a list");
         const max = c.kind === "tabs" ? TOP_TABS_MAX : TOP_MENU_MAX;
@@ -203,7 +202,7 @@ export function validateListTopAnswer(raw: unknown, ext: TopExtension): CheckedA
         const options: AnswerOption[] = [];
         for (const o of c.options.slice(0, max)) {
           const show = isObj(o) && o.show !== undefined ? validShow(o.show, ext.id) : undefined;
-          if (!isObj(o) || typeof o.id !== "string" || !ID_RE.test(o.id) || options.some((x) => x.id === o.id) || !isPlainText(o.label, TOP_OPTION_LABEL_MAX) || show === null || (show && isShowAll(o.label))) {
+          if (!isObj(o) || typeof o.id !== "string" || !LABEL_KEY_RE.test(o.id) || options.some((x) => x.id === o.id) || !isPlainText(o.label, TOP_OPTION_LABEL_MAX) || show === null || (show && isShowAll(o.label))) {
             bad(`option ${isObj(o) && typeof o.id === "string" ? JSON.stringify(o.id.slice(0, 32)) : "without an id"} is bad, or its id taken`);
             continue;
           }
@@ -237,7 +236,8 @@ export function validateListTopAnswer(raw: unknown, ext: TopExtension): CheckedA
         if (c.confirm !== undefined) {
           // Dropped whole: without its question the button would act at once.
           if (!isPlainText(c.confirm, TOP_CONFIRM_MAX)) return bad("confirm is bad");
-          b.confirm = c.confirm;
+          if (b.run !== undefined) b.confirm = c.confirm;
+          else bad("only a run button asks its confirm");
         }
         if (c.icon !== undefined) {
           if ((CHIP_ICONS as readonly unknown[]).includes(c.icon)) b.icon = c.icon as ChipIcon;
@@ -273,7 +273,7 @@ export function validateListTopAnswer(raw: unknown, ext: TopExtension): CheckedA
         return keep(v);
       }
       default:
-        return bad(`Sova doesn't know the kind ${JSON.stringify(String(c.kind).slice(0, 32))}`);
+        return bad(typeof c.kind === "string" ? `Sova doesn't know the kind ${JSON.stringify(c.kind.slice(0, 32))}` : "it has no kind");
     }
   });
   return answer.controls.length ? { answer, malformed: false, problems } : none(true);
@@ -308,6 +308,8 @@ export interface TopPlace {
   /** The tabs and menus drawn: the option that counts in each. */
   choices: Readonly<Record<string, string>>;
   commands: readonly string[];
+  /** The question each of its commands asks first: its button's, drawn or not. */
+  confirms: Readonly<Record<string, string>>;
   changed?: true;
 }
 
@@ -343,7 +345,6 @@ export function chosenOption(c: AnswerChoice, stored: string | undefined, reads:
 }
 
 const ownOf = <T>(o: Readonly<Record<string, T>> | undefined, key: string): T | undefined => (o && Object.hasOwn(o, key) ? o[key] : undefined);
-const hrefOf = (ext: string, route: string): string => `#/ext/${ext}${route ? `/${route}` : ""}`;
 
 /**
  * The answers of the extensions that have the place, in order, into what is drawn now and what that
@@ -356,6 +357,8 @@ export function resolveTop(answered: readonly TopAnswered[], cx: TopContext): To
   const places = answered.map(({ ext, answer, stale }): TopPlace => {
     const lines: TopControl[][] = [];
     const choices: Record<string, string> = {};
+    const confirms: Record<string, string> = {};
+    for (const c of answer.controls) if (c.kind === "button" && c.run !== undefined && c.confirm && !Object.hasOwn(confirms, c.run)) confirms[c.run] = c.confirm;
     const nth: Record<string, number> = {};
     let view: TopView | undefined;
     /** Put it on a line, or say there is no room. */
@@ -392,16 +395,16 @@ export function resolveTop(answered: readonly TopAnswered[], cx: TopContext): To
           break;
         }
         case "button":
-          place({ kind: "button", key, label: c.label, ...(c.icon ? { icon: c.icon } : {}), ...(c.confirm ? { confirm: c.confirm } : {}), ...(c.run !== undefined ? { run: c.run } : { href: hrefOf(ext.id, c.open ?? "") }) });
+          place({ kind: "button", key, label: c.label, ...(c.icon ? { icon: c.icon } : {}), ...(c.confirm ? { confirm: c.confirm } : {}), ...(c.run !== undefined ? { run: c.run } : { href: extHref(ext.id, c.open) }) });
           break;
         case "status":
-          place({ kind: "status", key, text: c.text, tone: c.tone, ...(c.open !== undefined ? { href: hrefOf(ext.id, c.open) } : {}) });
+          place({ kind: "status", key, text: c.text, tone: c.tone, ...(c.open !== undefined ? { href: extHref(ext.id, c.open) } : {}) });
           break;
         case "view":
           view = c;
       }
     }
-    return { id: ext.id, title: ext.title, stale, lines, ...(view ? { view } : {}), choices, commands: ext.commands, ...(ext.changed ? { changed: true as const } : {}) };
+    return { id: ext.id, title: ext.title, stale, lines, ...(view ? { view } : {}), choices, commands: ext.commands, confirms, ...(ext.changed ? { changed: true as const } : {}) };
   });
   return { places, conditions, peopleAtTop };
 }

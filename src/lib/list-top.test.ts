@@ -85,6 +85,7 @@ describe("an answer", () => {
     const status = { kind: "status", text: "Fine" };
     for (const c of [
       { kind: "chart" },
+      { kind: { toString: 1 } },
       { ...tabs, id: "Bad" },
       { ...tabs, label: "" },
       { ...tabs, when: { control: "client", option: "all" } },
@@ -108,6 +109,12 @@ describe("an answer", () => {
     assert.equal(kept({ kind: "people" }, { kind: "people" }).length, 1);
     assert.equal(validateListTopAnswer({ controls: [{ kind: "button", label: "Go", open: "" }, status] }, { ...ext, page: false }).answer.controls.length, 1, "no page to open");
     assert.deepEqual(validateListTopAnswer({ controls: [{ ...status, open: "x" }] }, { ...ext, page: false }).answer.controls, [{ kind: "status", text: "Fine", tone: "muted" }]);
+  });
+
+  test("a confirm belongs to a command: its question is known also while its button isn't drawn; on a link it is left out", () => {
+    const go = { kind: "button", label: "Go", run: "build", confirm: "Now?" };
+    assert.deepEqual(draw([tabs, tabs, { ...tabs, id: "two" }, go]).places[0]!.confirms, { build: "Now?" });
+    assert.deepEqual(kept({ kind: "button", label: "Go", open: "x", confirm: "Now?" }), [{ kind: "button", label: "Go", open: "x" }]);
   });
 
   test("a bad default, icon, tone or refresh leaves out only itself", () => {

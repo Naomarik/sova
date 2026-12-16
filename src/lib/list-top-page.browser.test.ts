@@ -18,7 +18,7 @@ type ListTop = import("./list-top-door").ListTop;
 const tick = async () => {
   for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0));
 };
-const row = (id: string, labels?: SessionSummary["labels"]) => ({ id, path: `/state/sessions/${id}.jsonl`, live: null, archived: false, labels }) as SessionSummary;
+const row = (id: string, labels?: SessionSummary["labels"]) => ({ id, path: `/state/sessions/${id}.jsonl`, live: null, origin: "web", archived: false, labels }) as SessionSummary;
 const ROWS = [row("a", { desk: { client: "acorn" } }), row("b", { desk: { client: "birch" } }), row("c")];
 const ext = (id: string, over: Partial<ExtensionInfo> = {}): ExtensionInfo => ({ id, title: id.toUpperCase(), status: "ok", offers: { screens: ["list-top"], commands: [{ name: "build", label: "Build" }] }, ...over });
 const opt = (id: string, key = "client") => ({ id, label: id, show: { label: { key }, is: [id] } });
@@ -387,6 +387,29 @@ describe("the person menu up here", () => {
     p.setDeclaration(people);
     await tick();
     assert.equal(p.person(), "lee");
+  });
+  test("a health check that only timed out keeps menu and person, with the released list place beside it", async () => {
+    const { createListPlace, LIST_OFF_KEY, PERSON_FILTER_KEY } = await import("./list-place");
+    const store = memory({ [PERSON_FILTER_KEY]: "lee" });
+    (globalThis as { localStorage?: unknown }).localStorage = store;
+    cleanups.push(() => delete (globalThis as { localStorage?: unknown }).localStorage);
+    const both = ext("desk", { offers: { screens: ["list", "list-top"] } });
+    const [extensions, setExtensions] = solid.createSignal<ExtensionInfo[] | undefined>([both]);
+    const fetch = async (url: string) => new Response(JSON.stringify(url.endsWith("/list") ? { people: people.people, ownerKey: "owner" } : { controls: [{ kind: "people" }] }));
+    const made = solid.createRoot((dispose) => {
+      cleanups.push(dispose);
+      const page = { sessions: () => ROWS, extensions, fetch };
+      const listPlace = createListPlace({ ...page, policy: createSlotPolicy(store, LIST_OFF_KEY) });
+      return { listPlace, top: createListTop({ ...page, listPlace, store, visible: () => true, policy: createSlotPolicy(store, LIST_TOP_OFF_KEY) }) };
+    });
+    await tick();
+    assert.deepEqual([made.top.peopleAtTop(), made.top.active(), made.listPlace.chosenPerson()], [true, true, "lee"]);
+    setExtensions([{ ...both, status: "down", slow: true }]);
+    await tick();
+    assert.deepEqual([made.top.peopleAtTop(), made.top.active(), made.listPlace.chosenPerson()], [true, true, "lee"]);
+    setExtensions([{ ...both, status: "down" }]);
+    await tick();
+    assert.deepEqual([made.top.peopleAtTop(), made.listPlace.chosenPerson()], [false, null]);
   });
   test("slow for the list place, it stays; Show All clears the person up here, never one in the foot", async () => {
     const p = page({ declaration: people, person: "lee", answers: { desk: { controls: [{ kind: "people" }] } } });

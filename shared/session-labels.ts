@@ -4,6 +4,9 @@
 /** A label key: the manual tags' rule. */
 export const LABEL_KEY_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
+/** Pairs one request may name (`labels=<extId>:<key>,…`): one over, and the server answers it with no labels at all. */
+export const LABEL_PAIRS_MAX = 16;
+
 /** A value's length, after trimming. */
 export const LABEL_VALUE_MAX = 64;
 // Plain text: no control characters, no line breaks.

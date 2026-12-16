@@ -4,10 +4,10 @@
  * own follows the chat that started it. Nothing here hides a row without counting it. Pure.
  */
 import type { SessionSummary } from "../../shared/protocol";
-import { OWNER_HOPS_MAX, parentLookup, type ParentOf } from "./list-place";
+import { labelValue, parentLookup, type ParentOf } from "./list-place";
 import { pairOf, type ListTopAnswer, type TopExtension, type TopShow } from "./list-top";
 import { hostOf } from "./mesh";
-import { inOpenScope } from "./summary-diff";
+import { inArchive } from "./regions";
 
 /** Whether a computer's rows on the page (null: this one's) were read with this label pair. */
 export type LabelsLanded = (pair: string, host: string | null) => boolean;
@@ -21,23 +21,10 @@ export interface TopRead {
   /** It hides something, or might (a filter has started and archived rows aren't read yet): Sova's line stands, and
       nothing that acts on all rows is offered. */
   hides: boolean;
-  /** How many of the pool's rows are not shown: the list's own, and archived ones read beside them. */
+  /** The pool's rows it doesn't show. */
+  outside: readonly SessionSummary[];
+  /** How many those are: the ones the pane's Archive would hold, and the rest. */
   hidden: { open: number; archived: number };
-  /** The open session doesn't pass: it is listed because it is open. */
-  keptOpen: boolean;
-}
-
-/** A row's value under a label: its own, else its nearest parent's, at most OWNER_HOPS_MAX up. */
-export function labelValue(s: SessionSummary, ext: string, key: string, parentOf: ParentOf): string | undefined {
-  let row: SessionSummary | undefined = s;
-  for (let hops = 0; row; hops++) {
-    const kv = row.labels?.[ext];
-    const v = kv && Object.hasOwn(kv, key) ? kv[key] : undefined;
-    if (typeof v === "string") return v;
-    if (!row.workerOf || hops >= OWNER_HOPS_MAX) return undefined;
-    row = parentOf(row);
-  }
-  return undefined;
 }
 
 /** The parent lookup, its map built only once a row asks for a parent (no row of the pane's does). */
@@ -70,7 +57,7 @@ const testOf = (show: TopShow, parentOf: ParentOf, landed: LabelsLanded) => {
 /** `pool` through every condition. `all`: every row the page holds, for a helper's parent. */
 export function readTop(opts: { conditions: readonly TopShow[]; all: readonly SessionSummary[]; pool: readonly SessionSummary[]; selected?: string | null; archivedUnread?: number; landed: LabelsLanded }): TopRead {
   const { pool, selected } = opts;
-  if (!opts.conditions.length) return { rows: pool, passes: () => true, hides: false, hidden: { open: 0, archived: 0 }, keptOpen: false };
+  if (!opts.conditions.length) return { rows: pool, passes: () => true, hides: false, outside: [], hidden: { open: 0, archived: 0 } };
   const parentOf = lazyParents(opts.all);
   // The rows not read yet are this computer's: before its labels are there, nothing is said of them.
   const mayHide = (opts.archivedUnread ?? 0) > 0 && opts.conditions.some((c) => opts.landed(pairOf(c), null));
@@ -81,17 +68,11 @@ export function readTop(opts: { conditions: readonly TopShow[]; all: readonly Se
   };
   const isOpen = (s: SessionSummary) => selected != null && s.path === selected;
   const rows: SessionSummary[] = [];
-  const hidden = { open: 0, archived: 0 };
-  let keptOpen = false;
-  for (const s of pool) {
-    if (meets(s)) rows.push(s);
-    else if (isOpen(s)) {
-      rows.push(s);
-      keptOpen = true;
-    } else if (inOpenScope(s)) hidden.open++;
-    else hidden.archived++;
-  }
-  return { rows: rows.length === pool.length ? pool : rows, passes: (s) => isOpen(s) || meets(s), hides: mayHide || hidden.open + hidden.archived > 0, hidden, keptOpen };
+  const outside: SessionSummary[] = [];
+  for (const s of pool) (isOpen(s) || meets(s) ? rows : outside).push(s);
+  const archived = outside.filter(inArchive).length;
+  const hidden = { open: outside.length - archived, archived };
+  return { rows: outside.length ? rows : pool, passes: (s) => isOpen(s) || meets(s), hides: mayHide || outside.length > 0, outside, hidden };
 }
 
 /** An option's number: null while this computer's rows don't carry its label yet. */
@@ -99,7 +80,7 @@ export type TopCounts = (ext: string, control: string, option: string) => number
 
 const countKey = (ext: string, control: string, option: string) => `${ext}\n${control}\n${option}`;
 
-/** How many of the pool's rows each tab and menu option shows by itself, archived ones left out, in one pass. */
+/** How many of the pool's rows each tab and menu option shows by itself, the Archive's left out, in one pass. */
 export function countTop(opts: { answers: readonly { ext: Pick<TopExtension, "id">; answer: ListTopAnswer }[]; all: readonly SessionSummary[]; pool: readonly SessionSummary[]; landed: LabelsLanded }): TopCounts {
   const counts = new Map<string, number | null>();
   /** Options by the label they read: a row's value is looked up once per label, not per option. */
@@ -139,7 +120,7 @@ export function countTop(opts: { answers: readonly { ext: Pick<TopExtension, "id
   let open = 0;
   if (counts.size || free.length)
     for (const s of opts.pool) {
-      if (!inOpenScope(s)) continue;
+      if (inArchive(s)) continue;
       open++;
       if (!pairs.length) continue;
       const host = hostOf(s.path);

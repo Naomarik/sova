@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { SessionLabels, SessionSummary } from "../shared/protocol";
-import { cleanLabelValue, LABEL_KEY_RE, LABEL_VALUE_MAX, validExtId } from "../shared/session-labels";
+import { cleanLabelValue, LABEL_KEY_RE, LABEL_PAIRS_MAX, LABEL_VALUE_MAX, validExtId } from "../shared/session-labels";
 import { stateRoot } from "./state-root";
 
 /**
@@ -17,8 +17,6 @@ import { stateRoot } from "./state-root";
 
 /** Keys one extension may keep on one chat. */
 export const LABEL_KEYS_MAX = 8;
-/** Pairs one request may name. */
-export const LABEL_PAIRS_MAX = 16;
 
 // --- the store -------------------------------------------------------------------------------
 

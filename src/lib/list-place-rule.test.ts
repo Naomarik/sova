@@ -55,8 +55,8 @@ test("the owner mark is drawn once, on the row, and the person menu in the foot,
 
 test("a chat's labels are read only through a key this computer's extensions name: the declaration's, or an option's at the top of the list", () => {
   const readers = files.filter((x) => /\.labels\?\.\[/.test(x.src)).map((x) => x.f);
-  assert.deepEqual(readers.sort(), ["lib/list-place.ts", "lib/list-top-filter.ts"], "nothing else on the page reads row.labels");
-  assert.match(src("lib/list-place.ts"), /row\.labels\?\.\[decl\.ownerExt\]\?\.\[decl\.ownerKey\]/);
+  assert.deepEqual(readers, ["lib/list-place.ts"], "one reader for both, and nothing else on the page reads row.labels");
+  assert.match(src("lib/list-place.ts"), /labelValue\(s, decl\.ownerExt, decl\.ownerKey, parentOf\)/);
   // A helper chat's owner is its parent's, followed through `workerOf` with a bound.
   assert.match(src("lib/list-place.ts"), /hops >= OWNER_HOPS_MAX/);
   // Today's answered chips stay this host's only.

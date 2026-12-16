@@ -11,7 +11,7 @@ import * as mesh from "./mesh";
 const PEER = "/peer/sessions/";
 mesh.notePeerSessions("node-lee", [`${PEER}remote.jsonl`, `${PEER}kims.jsonl`]);
 const row = (id: string, owner?: string, over: Partial<SessionSummary> = {}): SessionSummary =>
-  ({ id, path: `/state/sessions/${id}.jsonl`, cwd: "/w", title: id, live: null, archived: false, ...(owner ? { labels: { team: { owner } } } : {}), ...over }) as SessionSummary;
+  ({ id, path: `/state/sessions/${id}.jsonl`, cwd: "/w", title: id, live: null, origin: "web", archived: false, ...(owner ? { labels: { team: { owner } } } : {}), ...over }) as SessionSummary;
 const ids = (rows: readonly SessionSummary[]) => rows.map((r) => r.id);
 const yes: LabelsLanded = () => true;
 const mine: TopShow = { ext: "team", key: "owner", is: ["kim"], unlabelled: "here" };
@@ -69,8 +69,13 @@ describe("nothing hidden unsaid", () => {
   const archived = row("archived", "lee", { archived: true });
   test("the open session is listed, passes, and isn't counted", () => {
     const r = read([mine], [local, lees], { selected: lees.path });
-    assert.deepEqual([ids(r.rows), r.keptOpen, r.passes(lees), r.hides], [["local", "lees"], true, true, false]);
-    assert.equal(read([mine], [local, lees], { selected: local.path }).keptOpen, false);
+    assert.deepEqual([ids(r.rows), ids(r.outside), r.passes(lees), r.hides], [["local", "lees"], [], true, false]);
+    assert.deepEqual(ids(read([mine], [local, lees], { selected: local.path }).outside), ["lees"]);
+  });
+  test("archived means what the pane's Archive holds: an archived build of a project too, never one live", () => {
+    const build = row("build", "lee", { archived: true, project: { projectId: "p", kind: "coding" } as SessionSummary["project"] });
+    const live = row("live", "lee", { archived: true, live: { pid: 1, status: "idle" } as SessionSummary["live"] });
+    assert.deepEqual(read([mine], [build, live, lees]).hidden, { open: 2, archived: 1 });
   });
   test("archived rows are counted apart, and hiding them alone, or perhaps, still says so", () => {
     const r = read([mine], [local, archived]);
@@ -92,7 +97,7 @@ test("counts: each option alone, archived left out, and no number before its lab
   const ext: TopExtension = { id: "team", title: "Team", commands: [], page: false };
   const opt = (id: string, is: string[], unlabelled?: string) => ({ id, label: id, show: { label: { key: "owner" }, is, unlabelled } });
   const answer = validateListTopAnswer({ controls: [{ kind: "menu", id: "m", label: "M", options: [{ id: "all", label: "All" }, opt("both", ["kim", "lee"]), opt("lee", ["lee"]), opt("none", [], "all")] }] }, ext).answer;
-  const pool = [local, remote, parent, lees, row("old", "lee", { archived: true })];
+  const pool = [local, remote, parent, lees, row("old", "lee", { archived: true }), row("build", "lee", { archived: true, project: { projectId: "p", kind: "coding" } as SessionSummary["project"] })];
   const n = countTop({ answers: [{ ext, answer }], all: pool, pool, landed: yes });
   assert.deepEqual(["all", "both", "lee", "none"].map((o) => n("team", "m", o)), [4, 2, 1, 2]);
   const early = countTop({ answers: [{ ext, answer }], all: pool, pool, landed: () => false });

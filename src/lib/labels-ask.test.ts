@@ -4,6 +4,7 @@
 // declaration arriving changes nothing. A browser that never had one starts from null: today's URLs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { LABEL_PAIRS_MAX } from "../../shared/session-labels";
 
 const kept = new Map<string, string>([["sova:labels-read", "team-bar:owner"]]);
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -40,7 +41,7 @@ test("one set for both places, 16 at most: the owner's first, a shared pair once
   ask.setTopLabelsAsk(top);
   ask.setLabelsAsk("team-bar:owner");
   const asked = ask.labelsAsk()!.split(",");
-  assert.deepEqual([asked.length, asked.slice(0, 3)], [ask.LABELS_ASK_MAX, ["team-bar:owner", "desk:client", "desk:k0"]]);
+  assert.deepEqual([asked.length, asked.slice(0, 3)], [LABEL_PAIRS_MAX, ["team-bar:owner", "desk:client", "desk:k0"]]);
   assert.deepEqual([ask.readsPair("desk:k13"), ask.readsPair("desk:k14")], [true, false]);
   assert.deepEqual([kept.get(ask.LABELS_READ_KEY), kept.get(ask.LABELS_READ_TOP_KEY)], ["team-bar:owner", top.join(",")]);
   assert.equal(heard, 2);
@@ -48,6 +49,10 @@ test("one set for both places, 16 at most: the owner's first, a shared pair once
   assert.equal(ask.ownerPairKept(), false);
   ask.setTopLabelsAsk([]);
   assert.deepEqual([ask.labelsAsk(), kept.size], [null, 0]);
+  // One bad pair would make the server answer everyone's labels with none.
+  ask.setTopLabelsAsk([`${"x".repeat(65)}:client`, "..:client", "desk:client"]);
+  assert.equal(ask.labelsAsk(), "desk:client");
+  ask.setTopLabelsAsk([]);
   off();
 });
 

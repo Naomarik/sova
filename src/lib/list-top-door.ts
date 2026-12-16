@@ -52,7 +52,7 @@ export const NO_LIST_TOP: ListTop = {
   choose: () => false,
   showAll: () => {},
   run: async () => ({ ok: false, text: "" }),
-  read: (pool) => ({ rows: pool, passes: () => true, hides: false, hidden: { open: 0, archived: 0 }, keptOpen: false }),
+  read: (pool) => ({ rows: pool, passes: () => true, hides: false, outside: [], hidden: { open: 0, archived: 0 } }),
   counts: () => () => null,
 };
 

@@ -71,6 +71,18 @@ export function neverRan(items: readonly TranscriptItem[], results: ReadonlyMap<
 export const resultsByCall = (items: readonly TranscriptItem[]): Map<string, TranscriptItem> =>
   new Map(items.flatMap((it) => (it.kind === "tool-result" && it.toolCallId ? [[it.toolCallId, it] as const] : [])));
 
+/** The calls that started a worker or a team, or may be doing so now: every spawn but one refused before it
+    started anyone, and one that never ran. */
+export function startCalls(items: readonly TranscriptItem[], results: ReadonlyMap<string, TranscriptItem>): (TranscriptItem & { at: string })[] {
+  const dead = neverRan(items, results);
+  return items.flatMap((it) => {
+    if (it.kind !== "tool-call" || !it.at || !(SPAWN_TOOLS.has(it.text ?? "") || it.tool?.spawnOf) || dead.has(it.id)) return [];
+    const result = it.toolCallId ? results.get(it.toolCallId) : undefined;
+    const refused = result && rowFacts(result)?.tool?.isError === true && !result.tool?.spawned?.length;
+    return refused ? [] : [{ ...it, at: it.at }];
+  });
+}
+
 /** A row for several workers at once: the count, and their names under it (all of them in the tooltip). */
 function severalRow(row: Omit<TimelineRow, "kind" | "title">, names: readonly string[], verb: string): TimelineRow {
   const known = names.filter(Boolean).join(", ");
@@ -78,19 +90,14 @@ function severalRow(row: Omit<TimelineRow, "kind" | "title">, names: readonly st
 }
 
 function startRows(items: readonly TranscriptItem[], results: ReadonlyMap<string, TranscriptItem>): TimelineRow[] {
-  const dead = neverRan(items, results);
-  return items.flatMap((it): TimelineRow[] => {
-    if (it.kind !== "tool-call" || !it.at || !(SPAWN_TOOLS.has(it.text ?? "") || it.tool?.spawnOf)) return [];
-    const result = it.toolCallId ? results.get(it.toolCallId) : undefined;
-    // Refused, or never run: nothing started.
-    if (dead.has(it.id) || (result && rowFacts(result)?.tool?.isError === true)) return [];
+  return startCalls(items, results).map((it): TimelineRow => {
     const base = { key: `marker:spawn:${it.id}`, marker: "spawn" as const, at: it.at, entryId: it.id };
     if (it.text === "team_create" || it.tool?.spawnOf === "team")
-      return [{ ...base, kind: "marker", title: it.tool?.spawn ? `Team ${it.tool.spawn} started` : "A team started" }];
-    const started = result?.tool?.spawned;
+      return { ...base, kind: "marker", title: it.tool?.spawn ? `Team ${it.tool.spawn} started` : "A team started" };
+    const started = it.toolCallId ? results.get(it.toolCallId)?.tool?.spawned : undefined;
     const names = started?.length ? started : (it.tool?.spawns ?? [it.tool?.spawn ?? ""]);
-    if (names.length > 1) return [severalRow(base, names, "started")];
-    return [{ ...base, kind: "marker", title: names[0] ? `${names[0]} started` : MARKER_TITLE.spawn }];
+    if (names.length > 1) return severalRow(base, names, "started");
+    return { ...base, kind: "marker", title: names[0] ? `${names[0]} started` : MARKER_TITLE.spawn };
   });
 }
 

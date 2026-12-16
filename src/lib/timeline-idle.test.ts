@@ -58,6 +58,15 @@ test("with no record of the workers' time, a stretch one may have worked in has 
   assert.deepEqual(axis(ends([...spawn, reported("r", 30)]), { workers: { ids: ["ag_02"], ends: [], busy: [] } }), ["u1", "s", "r", "idle 30m", "u2"], "a record of other workers doesn't");
 });
 
+test("a start that was refused or never ran put nobody to work: later idle lines stay", () => {
+  const spawn: TranscriptItem = { ...call("s", 2, "agent_ops"), tool: { spawnOf: "agent", spawn: "w" } };
+  const refused: TranscriptItem = { ...result("s", 2), meta: { type: "message", role: "toolResult", isError: true } };
+  assert.deepEqual(axis(ends([spawn, refused])), ["u1", "idle 58m", "u2"], "refused");
+  assert.deepEqual(axis(ends([spawn, say("a2", 3)])), ["u1", "idle 57m", "u2"], "never ran");
+  assert.deepEqual(axis([user("u1", 0), spawn, reported("r", 40)]), ["u1", "s", "r"], "still in flight: it may have started someone");
+  assert.deepEqual(axis(ends([spawn, { ...refused, tool: { spawned: ["w"] } }])), ["u1", "s", "u2"], "it failed after starting one");
+});
+
 test("the stretch a rewind took turns from has no idle line", () => {
   assert.deepEqual(axis(ends([]), {}, [{ id: "rw", timestamp: at(40), targetId: "x", fromLeafId: "y" }]), ["u1", "rewind", "idle 20m", "u2"]);
 });

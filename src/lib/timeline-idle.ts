@@ -7,8 +7,7 @@
 import type { TranscriptItem, WorkerHistory } from "../../shared/protocol";
 import { entryOfRow } from "../../shared/row-counts";
 import { duration } from "./format";
-import { SPAWN_TOOLS } from "./message";
-import { neverRan, resultsByCall } from "./timeline-workers";
+import { neverRan, resultsByCall, startCalls } from "./timeline-workers";
 import type { TimelineRow } from "./timeline";
 
 /** [from, to] in ms; `to` is Infinity for what is still going on. */
@@ -54,6 +53,7 @@ function agentSpans(items: readonly TranscriptItem[]): Span[] {
     next report; and with no record at all, from a start no report followed, all the rest. */
 function possibleWork(items: readonly TranscriptItem[], workers: WorkerHistory | undefined): Span[] {
   const recorded = new Set(workers?.ids);
+  const starts = new Set(startCalls(items, resultsByCall(items)).map((it) => it.id));
   const out: Span[] = [];
   const last = new Map<string, number>();
   let first = NaN;
@@ -61,7 +61,7 @@ function possibleWork(items: readonly TranscriptItem[], workers: WorkerHistory |
   for (const it of items) {
     const t = stamp(it);
     if (Number.isNaN(t)) continue;
-    if (it.kind === "tool-call" && (SPAWN_TOOLS.has(it.text ?? "") || it.tool?.spawnOf)) {
+    if (starts.has(it.id)) {
       if (Number.isNaN(first)) first = t;
       if (Number.isNaN(unheard)) unheard = t;
     } else if (it.kind === "report" && it.report?.agent) {

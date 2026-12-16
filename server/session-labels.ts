@@ -252,11 +252,21 @@ export function parseLabelPairs(raw: string | null | undefined): LabelPairs | nu
   return { key: [...set].sort().join(","), byExt };
 }
 
-/** The union of several filters (the feed's base, from its sockets' filters); null for none. */
+/** The union of several filters (the feed's base, from its sockets' filters); null for none. Each was checked when
+    it was read, so it holds every pair of them all: LABEL_PAIRS_MAX is one request's limit, not all open pages'. */
 export function unionPairs(all: Iterable<LabelPairs>): LabelPairs | null {
-  const keys = new Set<string>();
-  for (const p of all) for (const k of p.key.split(",")) keys.add(k);
-  return keys.size ? parseLabelPairs([...keys].join(",")) : null;
+  const set = new Set<string>();
+  const byExt = new Map<string, Set<string>>();
+  for (const p of all)
+    for (const [ext, from] of p.byExt) {
+      let keys = byExt.get(ext);
+      if (!keys) byExt.set(ext, (keys = new Set()));
+      for (const k of from) {
+        keys.add(k);
+        set.add(`${ext}:${k}`);
+      }
+    }
+  return set.size ? { key: [...set].sort().join(","), byExt } : null;
 }
 
 /** What of a session's labels a filter lets through, or undefined when none. */

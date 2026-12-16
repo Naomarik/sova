@@ -58,6 +58,11 @@ describe("the declaration (labels=<extId>:<key>,…)", () => {
     const u = L.unionPairs([L.parseLabelPairs("a:x")!, L.parseLabelPairs("b:y,a:x")!]);
     assert.equal(u?.key, "a:x,b:y");
     assert.equal(L.unionPairs([]), null);
+    // Two pages' filters of 9 pairs each: more than one request may name, and every pair is in the union.
+    const nine = (ext: string) => L.parseLabelPairs(Array.from({ length: 9 }, (_, i) => `${ext}:k${i}`).join(","))!;
+    const many = L.unionPairs([nine("a"), nine("b")]);
+    assert.equal(many?.key.split(",").length, 18);
+    assert.deepEqual([...many!.byExt].map(([ext, keys]) => [ext, keys.size]), [["a", 9], ["b", 9]]);
   });
 });
 

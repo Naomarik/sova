@@ -4,7 +4,7 @@
 // `sova-member-sent` marker in the chat's own file (server/harness/state-kinds.ts MEMBER_SENT, written by the chat:
 // server/chat-manager.ts). Who started it is a sidecar, `<state root>/session-started-by.jsonl`, a line per chat:
 // never a byte into a JSONL, and never created while nothing asks for it (an extension asking for senders, or login
-// reservations being on: server/login-reservations.ts reads it for the logins a chat runs on). Neither is ever the model's to read.
+// reservations set up here, on or off: server/login-reservations.ts reads it for the logins a chat runs on). Neither is ever the model's to read.
 import { appendFileSync, closeSync, mkdirSync, openSync, readSync, statSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Context } from "hono";
@@ -12,8 +12,9 @@ import { MEMBER_SENT } from "./harness/state-kinds";
 import { stateView } from "./harness/state-view";
 import { readBranch } from "./harness/pi/reader";
 import { agentRoot, stateRoot } from "./state-root";
-import { readReservations, reservationsActive } from "../pi-config/extensions/claude-code/login-reservations.ts";
+import { readReservations } from "../pi-config/extensions/claude-code/login-reservations.ts";
 import { listenerPeer, requestExtension } from "./auth";
+import { CALLER_HEADER, callerKeys } from "./caller-keys";
 import { recordsAsked } from "./extensions";
 import type { MemberCaller } from "./member-frame";
 import { EXTENSION_SENDER_PREFIX, OPERATOR_CALLER, peerCaller } from "../shared/senders";
@@ -60,26 +61,69 @@ export function memberOfSend(c: Context): MemberCaller | undefined {
 
 // ---- who started it ----------------------------------------------------------------------------
 
-/** One line per chat started while senders were asked or login reservations were on, appended (a create costs one
+/** One line per chat started while senders were asked or login reservations were set up, appended (a create costs one
     short write whatever the file holds; several servers on one root append side by side), mode 0600. Read by the
     extensions' read and by a chat's login context (server/login-reservations.ts), newest line wins. */
 export const startedByFile = (): string => join(stateRoot(), "session-started-by.jsonl");
 
 type StartedBy = MemberCaller & { at: number };
 
-/** Login reservations on (or unreadable, which counts as on): one stat of their record, no file opened while absent. */
-export const reservationsOn = (): boolean => reservationsActive(readReservations(agentRoot()));
+/** Login reservations were set up here, switched on or off (or unreadable): one stat of their record. */
+export const reservationsSetUp = (): boolean => readReservations(agentRoot()).kind !== "absent";
 
-/** Record who started `sessionId`, only while senders are asked or login reservations are on. */
-export function noteStartedBy(sessionId: string, c: Context): void {
-  if (!sendersAsked() && !reservationsOn()) return;
+/** How far a worker's chain is followed up to the chat that started it. */
+const PARENT_HOPS_MAX = 8;
+/** A worker chat's parent chat (the chat router's records); undefined for a chat nobody's worker. */
+let parentChatOf: (chatId: string) => string | undefined = () => undefined;
+export const setParentChats = (fn: (chatId: string) => string | undefined): void => {
+  parentChatOf = fn;
+};
+
+/** Who started the chat at the top of `chatId`'s worker chain, if recorded. */
+export function topStarterOf(chatId: string, parentOf: (id: string) => string | undefined = parentChatOf): StartedBy | null {
+  let root = chatId;
+  for (let i = 0; i < PARENT_HOPS_MAX; i++) {
+    const up = parentOf(root);
+    if (!up || up === root) break;
+    root = up;
+  }
+  return startedByOf(root);
+}
+
+/**
+ * Who a chat made by this request belongs to, once login reservations are set up: its caller, or, when a chat running
+ * here makes it (its own key, good only while its process runs), whoever started that chat. Null when that isn't
+ * recorded: the new chat then has no starter either, rather than this Sova's page for one, whose logins it could gain.
+ * Never in `callerOf`: what else a chat does stays its own.
+ */
+function starterOf(c: Context): MemberCaller | null {
   const caller = callerOf(c);
+  if (caller.by !== OPERATOR_CALLER) return caller;
+  const from = callerKeys.callerOf(c.req.header(CALLER_HEADER));
+  if (!from.startsWith("chat:")) return caller;
+  const top = topStarterOf(from.slice("chat:".length));
+  return top && { by: top.by, ...(top.label ? { label: top.label } : {}) };
+}
+
+/**
+ * Record who started `sessionId`, only while senders are asked or login reservations are set up. False when they are and
+ * it couldn't be recorded: the caller makes no session, since one with no starter would never be held to them.
+ */
+export function noteStartedBy(sessionId: string, c: Context): boolean {
+  const setUp = reservationsSetUp();
+  if (!setUp && !sendersAsked()) return true;
+  const caller = setUp ? starterOf(c) : callerOf(c);
+  if (!caller) return true;
   try {
     const file = startedByFile();
     mkdirSync(dirname(file), { recursive: true });
     appendFileSync(file, `${JSON.stringify({ id: sessionId, ...caller, at: Date.now() })}\n`, { mode: 0o600 });
+    // Read back: a line an earlier write left unfinished (a full disk) swallows this one.
+    if (setUp && startedByOf(sessionId)?.by !== caller.by) throw new Error("it doesn't read back");
+    return true;
   } catch (err) {
     console.warn(`[senders] could not record who started ${sessionId}: ${err instanceof Error ? err.message : String(err)}`);
+    return !setUp;
   }
 }
 

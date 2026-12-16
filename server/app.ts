@@ -94,7 +94,7 @@ import { fixedNameRefusal } from "../shared/fixed-names";
 import { rowsOf } from "./transcript";
 import { parsePiBranchYielding, readBranch, unknownEntries } from "./harness/pi/reader";
 import { contextOfBranch } from "./harness/pi/usage";
-import { appendToClosedFile, type NewSessionFile } from "./harness/pi/state";
+import { appendToClosedFile, mintSessionId, type NewSessionFile } from "./harness/pi/state";
 import { modelCheck, modelCheckStatus } from "./harness/pi/model-sync";
 import { claudeCatalogInfo } from "./claude-models-sync";
 import { reapplyModelLevels } from "./harness/pi/open";
@@ -532,10 +532,15 @@ export function buildApp(deps: AppDeps) {
   async function createWebSessionFile(c: Context, cwd: string, seed?: NewSessionFile["seed"], scratch = false) {
     // pi defers writing until the first user or assistant message; the header is written now so the session
     // exists on disk (listable, watchable, openable by path).
+    const dir = resolve(cwd);
+    const id = mintSessionId(dir);
+    // Who started it, while an active extension asks for senders (§app.extensions/senders) or once login reservations
+    // are set up (§app.claude-logins/reserved-chats): before its file, so one that can't be recorded is never made.
+    if (!noteStartedBy(id, c)) return c.json({ error: "Couldn't record who started this session, so it wasn't made. Try again." }, 500);
     let made: { path: string; id: string };
     try {
       // A new chat's conversation goes into its own home while the Chat homes switch is on (§app.chat-homes/new-chats).
-      made = createNewChatFile({ cwd: resolve(cwd), ...(seed ? { seed } : {}) });
+      made = createNewChatFile({ cwd: dir, id, ...(seed ? { seed } : {}) });
     } catch (err) {
       const noFile = "SessionManager did not produce a session file";
       if (err instanceof Error && err.message === noFile) return c.json({ error: noFile }, 500);
@@ -557,9 +562,6 @@ export function buildApp(deps: AppDeps) {
       }
     }
     addWebSession(made.id);
-    // Who started it, while an active extension asks for senders (§app.extensions/senders) or login reservations are
-    // on (§app.claude-logins/reserved-chats): before the start answers and before a first message reaches it.
-    noteStartedBy(made.id, c);
     // Seen at birth: whoever made it is looking at it, so its first reply can later read as unread.
     markSeen(made.id);
     const summary = await getSessionSummary(path);

@@ -87,6 +87,7 @@ import { addOwnPid } from "./live";
 import { meshLinks } from "./mesh/links";
 import { resumeCrashedChat } from "./overseer";
 import { setRemoteHosted } from "./resource-monitor";
+import { setParentChats } from "./session-senders";
 import { sessionTokens } from "./session-tokens";
 import { subagentSessionRefusal } from "./session-guards";
 import { getSessionSummary, idOf } from "./sessions-index";
@@ -289,6 +290,8 @@ export class ChatHostRouter {
     this.cpuWindowMs = deps.cpuWindowMs ?? 3_000;
     // A key names its chat only while the supervisor tracks that chat on that unit: every end of a process untracks it.
     this.callerKeys.setLiveness((chatId, unit) => this.sup.list().some((r) => r.chatId === chatId && r.unit === unit));
+    // A session a worker's script makes belongs to whoever started the chat at the top of its chain.
+    setParentChats((chatId) => this.workers?.record(chatId)?.parent.sessionId);
     // Every process starts on the generation's copy, the checkout when there is none: a new chat, a
     // reopen, a reload's replacement, a worker. One already running keeps its own.
     const currentCode = deps.gen?.dir ?? REPO;
@@ -334,9 +337,9 @@ export class ChatHostRouter {
             ...(w?.spec.agentDir ? {} : { [SPEC_CORE_ENV]: specCoreOf(code) }),
             // The project's Claude login for a chat in its folder, and the logins saved for other work
             // (§app.claude-logins/project-login); none on a host with no assignment.
-            // While login reservations are on, who started it (for a worker, the chat at the top of its chain) and
-            // the last good record (§app.claude-logins/reserved-chats).
-            ...loginContextEnv(c.cwd, c.chatId, (id) => this.workers?.record(id)?.parent.sessionId),
+            // Once login reservations are set up, who started it (for a worker, the chat at the top of its chain), the
+            // last good record, and for a worker on its worktree's own .agent where the server's is (§app.claude-logins/reserved-chats).
+            ...loginContextEnv(c.cwd, c.chatId, (id) => this.workers?.record(id)?.parent.sessionId, w?.spec.agentDir),
             // Its own server, whatever port that is; a server started from this chat's tools hands its chats its own.
             ...(serverUrl ? { SOVA_URL: serverUrl } : {}),
             // After the worker spec's env: a loadout never chooses its key.

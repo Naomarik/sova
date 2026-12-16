@@ -4,6 +4,7 @@
 // owns the read-only source parse and the fork's bytes. The source is never written, opened as a
 // runtime, prompted or notified — and no model is called: creating the fork is file work only.
 import { forkBorn, newChatPlacer } from "./chat-homes/place";
+import { abandonNewHome } from "./chat-homes/root";
 import type { Hono } from "hono";
 import { ANTIGRAVITY_FORK_REFUSAL, modelCapabilities } from "../shared/antigravity";
 import { existsSync, rmSync } from "node:fs";
@@ -111,6 +112,14 @@ export function registerSessionForkRoutes(app: Hono): void {
     const fork = forkSessionFile(path, body.entryId.trim(), newChatPlacer());
     if (!fork.ok) return c.json({ error: fork.message }, fork.status);
     markOwned(fork.path); // the fresh fork file is this server's write, never a foreign one's
+    // Whoever forked it started it, as a new chat's starter is recorded (app.ts): before the fork is answered or opened,
+    // so its process is bound to their logins (§app.claude-logins/reserved-chats), never the source's. A copy whose
+    // starter can't be recorded would be bound to nobody: it goes.
+    if (!noteStartedBy(fork.sessionId, c)) {
+      rmSync(fork.path, { force: true });
+      abandonNewHome(fork.sessionId);
+      return c.json({ error: "Couldn't record who made this copy, so it wasn't made. Try again." }, 500);
+    }
     // A fork of a scratch session is scratch, in its source's folder (a fork keeps its cwd); the folder goes with the
     // last scratch session running there. Unmarked it would be an ordinary chat, which a scratch one never becomes.
     if (summary.scratch) {
@@ -121,9 +130,6 @@ export function registerSessionForkRoutes(app: Hono): void {
         return c.json({ error: `Couldn't fork that scratch session: ${err instanceof Error ? err.message : String(err)}` }, 500);
       }
     }
-    // Whoever forked it started it, as a new chat's starter is recorded (app.ts): before the fork is answered or opened,
-    // so its process is bound to their logins (§app.claude-logins/reserved-chats), never the source's.
-    noteStartedBy(fork.sessionId, c);
     addWebSession(fork.sessionId); // origin "web" in every list, this server's and restarts' alike
     markSeen(fork.sessionId); // seen at birth: whoever forked it is about to look at it
     // A Claude Code source whose CLI session is live and idle here: the fork's first turn resumes

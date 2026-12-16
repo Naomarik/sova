@@ -8,7 +8,7 @@ import { describe, test } from "node:test";
 if (!import.meta.resolve("solid-js").endsWith("/dist/solid.js")) throw new Error("run with --conditions=browser (the *.browser.test.ts invocation)");
 
 const solid = await import("solid-js");
-const { createListPlace, LIST_OFF_KEY, mineTeamSelf } = await import("./list-place");
+const { createListPlace, LIST_OFF_KEY } = await import("./list-place");
 const { ROW_ASK_MIN_MS } = await import("./row-place");
 const { createSlotPolicy } = await import("./reply-slot");
 const labelsAsk = await import("./labels-ask");
@@ -166,28 +166,6 @@ describe("with an extension that declares people", () => {
     assert.equal(down.place.expected(), true);
     assert.deepEqual(down.asked, []);
     down.dispose();
-  });
-
-  test("a declaration that gains or loses mineTeam while the page is open is taken up; a re-ask that changes nothing redraws nothing", async () => {
-    const answers: Record<string, unknown> = { "team-bar": DECL };
-    const p = page({ extensions: [team], answers });
-    const seen: (string | undefined)[] = [];
-    const stop = solid.createRoot((d) => {
-      solid.createEffect(() => void (p.place.declaration() && seen.push(mineTeamSelf(p.place.declaration()))));
-      return d;
-    });
-    p.setSessions(many(1));
-    await tick();
-    for (const [i, answer] of [DECL, { ...DECL, mineTeam: true }, { ...DECL, mineTeam: true }, { ...DECL, mineTeam: "yes" }].entries()) {
-      answers["team-bar"] = answer;
-      p.setSessions(many(2 + i));
-      p.advance(ROW_ASK_MIN_MS);
-      await tick();
-    }
-    assert.equal(p.calls.length, 5);
-    assert.deepEqual(seen, [undefined, "kim", undefined]);
-    stop();
-    p.dispose();
   });
 
   test("the first extension with a good declaration is the one", async () => {

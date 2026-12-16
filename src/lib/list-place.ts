@@ -55,10 +55,8 @@ export interface ListDeclaration {
   /** The label key under `ownerExt` whose value is the owner's person id. */
   ownerKey: string;
   people: ListPerson[];
-  /** Which person is you: their mark is highlighted. Alone it does nothing else. */
+  /** Which person is you: their mark is highlighted. */
   self?: string;
-  /** The extension asks for the Mine / Team switch (only with `self`); read it through `mineTeamSelf`. */
-  mineTeam?: true;
 }
 
 const PERSON_ID_RE = /^[A-Za-z0-9_.-]{1,64}$/;
@@ -89,8 +87,7 @@ export function validPerson(raw: unknown): ListPerson | null {
  * One extension's answer into its declaration, whether any of it was bad, and whether it was
  * malformed (dropped whole: the last good one stays). `null` (a 204) declares nothing, and is no
  * fault: the people go until it declares again. A bad person is dropped alone; a bad
- * `ownerKey`, `ownerExt` or `self`, or no good person at all, drops the whole answer. `mineTeam`
- * counts only when exactly `true` beside a `self`; anything else there is ignored, and no fault.
+ * `ownerKey`, `ownerExt` or `self`, or no good person at all, drops the whole answer.
  */
 export function validateListAnswer(raw: unknown, ext: RowExtension): { answer: ListDeclaration | null; bad: boolean; malformed: boolean } {
   // Nothing to declare (a 204, or `null`): no people, and nothing wrong with saying so.
@@ -117,7 +114,6 @@ export function validateListAnswer(raw: unknown, ext: RowExtension): { answer: L
   if (r.self !== undefined && (typeof r.self !== "string" || !ids.has(r.self))) return malformed;
   const answer: ListDeclaration = { extension: ext.id, extensionTitle: ext.title, ownerExt: (r.ownerExt as string | undefined) ?? ext.id, ownerKey: r.ownerKey, people };
   if (r.self !== undefined) answer.self = r.self as string;
-  if (r.self !== undefined && r.mineTeam === true) answer.mineTeam = true;
   return { answer, bad, malformed: false };
 }
 
@@ -176,51 +172,6 @@ export const ownerOf = (decl: ListDeclaration | null | undefined, s: SessionSumm
 export const effectivePersonFilter = (stored: string | null, decl: ListDeclaration | null | undefined): string | null =>
   stored !== null && decl?.people.some((p) => p.id === stored) ? stored : null;
 
-/** Where Mine / Team is kept, per browser (design A, §app.extensions/list-place): "team", or absent for Mine. */
-export const TEAM_VIEW_KEY = "sova:team-view";
-export type TeamView = "mine" | "team";
-
-/**
- * The one answer to "does this declaration want Mine / Team": who you are when it does, else undefined.
- * Everything the switch brings (the switch, Mine by default, its filter, its rows without marks, Needs you
- * for you alone) asks this, never `self`, which by itself only highlights your name.
- */
-export const mineTeamSelf = (decl: ListDeclaration | null | undefined): string | undefined => (decl?.mineTeam ? decl.self : undefined);
-
-/**
- * Whose sessions the pane shows: with a declaration that asks for Mine / Team, Mine is yours and Team is
- * everyone's, narrowed by the person menu; without the switch the person menu alone decides.
- */
-export const shownPerson = (view: TeamView, stored: string | null, decl: ListDeclaration | null | undefined): string | null =>
-  (view === "mine" ? mineTeamSelf(decl) : undefined) ?? effectivePersonFilter(stored, decl);
-
-/**
- * Whether `self` types as this machine's own page: its declared callers include `operator`. Only then is
- * this computer's chat with no owner label `self`'s; Sova assumes nothing about whose such a chat is.
- */
-export const selfIsOperator = (decl: ListDeclaration): boolean =>
-  decl.self !== undefined && !!decl.people.find((p) => p.id === decl.self)?.callers.includes("operator");
-
-/**
- * Whether a row is yours for Mine and Needs you (design A): its owner label names `self`; or it has no owner
- * label, is this computer's own chat, and the declaration says `self` types as this machine's page
- * (`operator` among `self`'s callers). Any other unlabelled row, another host's always, is Team's only.
- */
-export const isYours = (decl: ListDeclaration, s: SessionSummary, parentOf?: ParentOf): boolean => {
-  const owner = ownerIdOf(decl, s, parentOf);
-  return owner === undefined ? hostOf(s.path) === null && selfIsOperator(decl) : owner === decl.self;
-};
-
-/**
- * The "yours" filter Needs you counts by, over the rows the page holds (helpers follow their parent): only
- * while the declaration asks for Mine / Team; undefined otherwise, and then nothing is filtered.
- */
-export const yoursOf = (decl: ListDeclaration | null | undefined, rows: readonly SessionSummary[]): ((s: SessionSummary) => boolean) | undefined => {
-  if (!decl || !mineTeamSelf(decl)) return undefined;
-  const up = parentLookup(rows);
-  return (s) => isYours(decl, s, up);
-};
-
 /** Whether a row passes the person menu's choice (null: Everyone, every row). */
 export const passesPersonFilter = (decl: ListDeclaration | null | undefined, person: string | null, s: SessionSummary, parentOf?: ParentOf): boolean =>
   person === null || !decl || ownerIdOf(decl, s, parentOf) === person;
@@ -238,7 +189,6 @@ export const sameDeclaration = (a: ListDeclaration | null, b: ListDeclaration | 
     a.ownerExt === b.ownerExt &&
     a.ownerKey === b.ownerKey &&
     a.self === b.self &&
-    a.mineTeam === b.mineTeam &&
     a.people.length === b.people.length &&
     a.people.every((p, i) => {
       const q = b.people[i]!;

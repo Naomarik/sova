@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AttentionItem, SessionSummary } from "../../shared/protocol";
 import { sessionsGlance } from "./home-sessions";
-import { yoursOf, type ListDeclaration } from "./list-place";
 
 const session = (id: string, extra: Partial<SessionSummary> = {}): SessionSummary =>
   ({
@@ -48,25 +47,6 @@ test("needs you: the region's rows, first two newest first; none while proactivi
   assert.deepEqual(g.needsYouFirst.map((s) => s.id), ["b", "c"]);
   assert.equal(sessionsGlance(list, digest, "off").needsYou, 0);
   assert.equal(sessionsGlance(list, digest, undefined).needsYouFirst.length, 0);
-});
-
-test("needs you with a list declaration that asks for Mine / Team: only the sessions `yours` passes, as the pane's Needs you", () => {
-  const digest = { items: [act("a", 1), act("b", 3), act("c", 2)] };
-  const g = sessionsGlance(list, digest, "badge", null, (s) => s.id !== "b");
-  assert.equal(g.needsYou, 2, "b is someone else's");
-  assert.deepEqual(g.needsYouFirst.map((s) => s.id), ["c", "a"]);
-  assert.equal(g.total, 4, "the other counts are the whole list's still");
-  assert.equal(sessionsGlance(list, digest, "badge", null, undefined).needsYou, 3, "no filter: every session");
-});
-
-test("needs you by the declaration itself: `self` alone counts every session, `mineTeam` only yours", () => {
-  const digest = { items: [act("a", 1), act("b", 3)] };
-  const person = (id: string, callers: string[]) => ({ id, name: id, initials: "XX", callers });
-  const decl = { extension: "c", extensionTitle: "C", ownerExt: "c", ownerKey: "owner", people: [person("kim", ["operator"]), person("lee", [])], self: "kim" };
-  const rows = list.map((s) => (s.id === "b" ? { ...s, labels: { c: { owner: "lee" } } } : s));
-  const ids = (d: ListDeclaration) => sessionsGlance(rows, digest, "badge", null, yoursOf(d, rows)).needsYouFirst.map((s) => s.id);
-  assert.deepEqual(ids(decl), ["b", "a"]);
-  assert.deepEqual(ids({ ...decl, mineTeam: true }), ["a"]);
 });
 
 test("an empty list", () => {

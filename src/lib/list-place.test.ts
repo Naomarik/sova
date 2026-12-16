@@ -5,11 +5,6 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import {
-  isYours,
-  mineTeamSelf,
-  selfIsOperator,
-  yoursOf,
-  shownPerson,
   effectivePersonFilter,
   labelPairs,
   LIST_PEOPLE_MAX,
@@ -101,16 +96,6 @@ describe("an answer", () => {
     }
   });
 
-  test("mineTeam counts only when exactly true beside a valid self; any other value ignores the flag alone, and is no fault", () => {
-    const on = validateListAnswer({ ...good, mineTeam: true }, ext);
-    assert.deepEqual(on, { answer: { ...decl, mineTeam: true }, bad: false, malformed: false });
-    for (const mineTeam of [undefined, null, false, 1, 0, "true", "", {}, [true]])
-      assert.deepEqual(validateListAnswer({ ...good, mineTeam }, ext), { answer: decl, bad: false, malformed: false }, JSON.stringify(mineTeam));
-    const { self: _self, ...noSelf } = good;
-    assert.deepEqual(validateListAnswer({ ...noSelf, mineTeam: true }, ext), validateListAnswer(noSelf, ext), "no self: the flag alone is ignored");
-    assert.equal(validateListAnswer({ ...good, self: "nobody", mineTeam: true }, ext).malformed, true, "a bad self still drops the answer");
-  });
-
   test("null (a 204) declares nothing, and is no fault", () => {
     assert.deepEqual(validateListAnswer(null, ext), { answer: null, bad: false, malformed: false });
   });
@@ -132,10 +117,6 @@ describe("an answer", () => {
     assert.ok(sameDeclaration(decl, validateListAnswer(good, ext).answer));
     assert.ok(!sameDeclaration(decl, validateListAnswer({ ...good, self: "lee" }, ext).answer));
     assert.ok(!sameDeclaration(decl, validateListAnswer({ ...good, people: [kim, { ...lee, callers: [] }] }, ext).answer));
-    const flagged = validateListAnswer({ ...good, mineTeam: true }, ext).answer;
-    assert.ok(!sameDeclaration(decl, flagged), "gaining mineTeam is a change");
-    assert.ok(!sameDeclaration(flagged, decl), "and so is losing it");
-    assert.ok(sameDeclaration(flagged, validateListAnswer({ ...good, mineTeam: true }, ext).answer));
     assert.ok(sameDeclaration(null, null));
     assert.ok(!sameDeclaration(decl, null));
   });
@@ -221,59 +202,3 @@ describe("a row, read by the declaration", () => {
 
 const _typed: ListDeclaration = decl;
 void _typed;
-
-test("Mine / Team (design A): Mine is you only with a declaration that asks for the switch; Team, or no switch, is the person menu's choice", () => {
-  const people = [{ id: "lee", name: "Lee", initials: "LE", callers: [] }, { id: "kim", name: "Kim", initials: "KI", callers: [] }];
-  const base = { extension: "c", extensionTitle: "C", ownerExt: "c", ownerKey: "owner", people };
-  const selfOnly = { ...base, self: "kim" };
-  const withSelf: ListDeclaration = { ...selfOnly, mineTeam: true };
-  assert.equal(mineTeamSelf(withSelf), "kim");
-  for (const d of [selfOnly, { ...base, mineTeam: true as const }, base, null, undefined]) assert.equal(mineTeamSelf(d), undefined);
-  assert.equal(shownPerson("mine", null, selfOnly), null, "self alone: Everyone, as with no switch");
-  assert.equal(shownPerson("mine", "lee", selfOnly), "lee", "self alone: the menu's choice");
-  assert.equal(shownPerson("mine", null, withSelf), "kim");
-  assert.equal(shownPerson("mine", "lee", withSelf), "kim", "Mine ignores the menu's choice");
-  assert.equal(shownPerson("team", null, withSelf), null, "Team: everyone");
-  assert.equal(shownPerson("team", "lee", withSelf), "lee");
-  assert.equal(shownPerson("mine", "lee", base), "lee", "no self: no Mine, the menu as before");
-  assert.equal(shownPerson("mine", null, null), null);
-});
-
-test("Mine / Team (design A): an unlabelled chat of this computer is yours only when self's callers include operator", () => {
-  const lee = { id: "lee", name: "Lee", initials: "LE", callers: ["operator"] };
-  const kim = (callers: string[]) => ({ id: "kim", name: "Kim", initials: "KI", callers });
-  const declOf = (kimCallers: string[], self: string | null = "kim") => ({ extension: "c", extensionTitle: "C", ownerExt: "c", ownerKey: "owner", people: [lee, kim(kimCallers)], ...(self ? { self } : {}) });
-  const row = (path: string, owner?: string) => ({ id: path, path, cwd: "/w", title: "t", createdAt: "", lastActiveAt: "", model: null, ...(owner ? { labels: { c: { owner } } } : {}) }) as never;
-  mesh.noteHost("/peer/host-12345678/sessions/d.jsonl", "host-12345678");
-  mesh.noteHost("/peer/host-12345678/sessions/e.jsonl", "host-12345678");
-  const local = row("/state/sessions/a.jsonl");
-  const remote = row("/peer/host-12345678/sessions/d.jsonl");
-  // The edges of the unlabelled rule: operator among self's callers, among another person's only, or nowhere.
-  for (const [callers, yours] of [[["operator"], true], [["peer:n1", "operator"], true], [["peer:n1"], false], [[], false]] as const) {
-    const d = declOf([...callers]);
-    assert.equal(selfIsOperator(d), yours, `self's callers ${JSON.stringify(callers)}`);
-    assert.equal(isYours(d, local), yours, `this computer's unlabelled chat, self's callers ${JSON.stringify(callers)}`);
-    assert.equal(isYours(d, remote), false, "another host's unlabelled chat is Team's only, whatever self types as");
-  }
-  assert.equal(selfIsOperator(declOf(["operator"], null)), false, "no self: nobody's");
-  // A labelled row is read by its label alone, here or on another host.
-  for (const d of [declOf(["operator"]), declOf([])]) {
-    assert.equal(isYours(d, row("/state/sessions/b.jsonl", "kim")), true);
-    assert.equal(isYours(d, row("/state/sessions/c.jsonl", "lee")), false);
-    assert.equal(isYours(d, row("/peer/host-12345678/sessions/e.jsonl", "kim")), true, "yours on a linked computer");
-  }
-});
-
-test("Needs you's filter (yoursOf): none unless the declaration asks for Mine / Team; with it, isYours over the page's rows, a helper following its parent", () => {
-  const kim = { id: "kim", name: "Kim", initials: "KI", callers: ["operator"] };
-  const lee = { id: "lee", name: "Lee", initials: "LE", callers: [] };
-  const base = { extension: "c", extensionTitle: "C", ownerExt: "c", ownerKey: "owner", people: [kim, lee] };
-  const row = (id: string, owner?: string, workerOf?: string) =>
-    ({ id, path: `/state/sessions/${id}.jsonl`, cwd: "/w", title: id, createdAt: "", lastActiveAt: "", model: null, ...(owner ? { labels: { c: { owner } } } : {}), ...(workerOf ? { workerOf: { id: workerOf } } : {}) }) as never;
-  const rows = [row("mine", "kim"), row("theirs", "lee"), row("plain"), row("helper", undefined, "theirs")];
-  assert.equal(yoursOf(null, rows), undefined);
-  assert.equal(yoursOf(base, rows), undefined, "no self: nothing filtered");
-  assert.equal(yoursOf({ ...base, self: "kim" }, rows), undefined, "self alone only highlights: nothing filtered");
-  const yours = yoursOf({ ...base, self: "kim", mineTeam: true }, rows)!;
-  assert.deepEqual(rows.filter(yours).map((r: { id: string }) => r.id), ["mine", "plain"], "the helper is its parent's (Lee's)");
-});

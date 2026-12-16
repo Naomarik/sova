@@ -129,28 +129,3 @@ export function PersonMenu(props: { declaration: ListDeclaration; value: string 
     </div>
   );
 }
-
-/**
- * Mine / Team (design A): at the top of the session pane, only while the declaration asks for it
- * (lib/list-place `mineTeamSelf`). Mine lists your sessions, with no owner marks; Team lists everyone's, each row with its
- * owner's mark, and the person menu under it narrows that. Each tab counts its sessions.
- */
-export function TeamScope(props: { view: "mine" | "team"; mine: number; team: number; onChange(view: "mine" | "team"): void }) {
-  const tab = (view: "mine" | "team", label: string, n: () => number) => (
-    <button
-      type="button"
-      role="tab"
-      class="team-scope-tab"
-      aria-selected={props.view === view ? "true" : "false"}
-      onClick={() => props.view !== view && props.onChange(view)}
-    >
-      {label} <span class="team-scope-count">{n()}</span>
-    </button>
-  );
-  return (
-    <div class="team-scope" role="tablist" aria-label="Whose sessions">
-      {tab("mine", "Mine", () => props.mine)}
-      {tab("team", "Team", () => props.team)}
-    </div>
-  );
-}

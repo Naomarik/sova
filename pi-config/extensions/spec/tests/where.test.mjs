@@ -217,12 +217,14 @@ const topics = (root, ...words) => cli(root, ["where", ...words]).j.lines.filter
 
 test("where finds a promise by the reason behind it, saying which decision and whose why; its own words need no such line", () => {
   const root = fixture(), before = topics(root, "editor", "saves");
+  const reasonWords = ["quota", "cheap", "phones"];
+  assert.deepEqual(topics(root, ...reasonWords), [], "the reason's words are absent before the decision is recorded");
   const uid = decided(root, "§ed.seed/save", [{ statement: "Keep one copy", basis: "stated", by: "M", reason: "Quota on cheap phones", reasonBy: "M",
     recommendation: "Keep ten copies", rationale: "Easier rollback", recommendedBy: "m-1" }]);
-  // Common words of other claims' prose beside one word only the decision holds: it still leads.
-  const [row] = topics(root, "editor", "draft", "quota");
+  // The prose shares “draft” with the editor claim; the other words can only come from the reason.
+  const [row] = topics(root, "draft", ...reasonWords);
   assert.equal(row.id, "§ed.seed/save");
-  assert.deepEqual(row.because, { matched: ["quota"], decision: uid(0), statement: "Keep one copy", basis: "stated", by: "M", reason: "Quota on cheap phones", reasonBy: "M",
+  assert.deepEqual(row.because, { matched: reasonWords, decision: uid(0), statement: "Keep one copy", basis: "stated", by: "M", reason: "Quota on cheap phones", reasonBy: "M",
     recommendation: "Keep ten copies", rationale: "Easier rollback", recommendedBy: "m-1" });
   assert.equal(topics(root, "rollback")[0].id, "§ed.seed/save", "the recommendation's why finds it too");
   assert.equal(topics(root, "saving")[0].because, undefined, "found by its own words");

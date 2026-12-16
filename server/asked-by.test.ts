@@ -154,7 +154,7 @@ test("a Setup chat started fresh carries on in the earlier one's folder as a pla
   assert.deepEqual([by(first.body.sessionId), by(next.body.sessionId)], ["ext:builder", "peer:lan:piny"]);
 });
 
-test("a coding session started from a to-do, and the chat of an owner's request, are whoever pressed Start", async () => {
+test("a coding session or a Send to Person… started from a to-do, and the chat of an owner's request, are whoever pressed it", async () => {
   const { addTodo } = await import("./overseer-todos");
   const { projectOverseerPaths } = await import("./project-overseer-store");
   const { fileRequest } = await import("./project-assistant-store");
@@ -162,6 +162,9 @@ test("a coding session started from a to-do, and the chat of an owner's request,
   const code = await post(`/api/projects/${project.id}/overseer/items/code`, { todoId: todo.id }, { peer: "piny" });
   assert.equal(code.status, 201, JSON.stringify(code.body));
   assert.equal(by(code.body.sessionId), "peer:lan:piny");
+  const sent = await post(`/api/orgs/${org.id}/projects/${project.id}/items/send`, { todoId: todo.id, to: "operator", publicTitle: "The footer", question: "What should it say?" }, { peer: "piny" });
+  assert.equal(sent.status, 201, JSON.stringify(sent.body));
+  assert.equal(by(sent.body.sessionId), "peer:lan:piny");
   const asked = fileRequest(org.id, { projectId: project.id, kind: "bug", title: "Broken", text: "It is broken." });
   const chat = await post(`/api/orgs/${org.id}/owner/requests/${asked.id}/chat`, {}, { headers: { [CALLER_HEADER]: runningKey } });
   assert.equal(chat.status, 200, JSON.stringify(chat.body));

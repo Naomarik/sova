@@ -615,7 +615,7 @@ export function registerOrgRoutes(app: Hono<any>): void {
       const to = b.to;
       if (!(typeof to === "string" && to) && !(Array.isArray(to) && to.length && to.every((x) => typeof x === "string"))) return c.json({ error: "to must be a person id or a list of them" }, 400);
       // A minted link carries its warning when it may not open from outside (§app.baton/links).
-      const { result, outcome } = await awaitShareLinks(() => sendItem(p(c, "id"), p(c, "pid"), b, linkUrl));
+      const { result, outcome } = await awaitShareLinks(() => sendItem(p(c, "id"), p(c, "pid"), b, linkUrl, askedBy(c)));
       return c.json({ ...result, ...(result.links.length ? linkWarning(outcome) : {}) }, 201);
     }),
   );

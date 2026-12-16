@@ -128,9 +128,9 @@
        "rules": "@e389a39a8404dc13",
        "docs": "@a965f7b6e539e683",
        "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-       "mode": "@1296218c1ecd030e"
+       "mode": "@f450f480dc99787e"
       },
-      "toolsAdded": "@febd37fe6e3fe811"
+      "toolsAdded": "@c213db82c408370c"
      },
      {
       "role": "user",
@@ -181,9 +181,9 @@
       "rules": "@e389a39a8404dc13",
       "docs": "@a965f7b6e539e683",
       "cwd": "<cwd>\n<ws:plain>\n</cwd>",
-      "mode": "@1296218c1ecd030e"
+      "mode": "@f450f480dc99787e"
      },
-     "toolsAdded": "@ede87095f69870cc"
+     "toolsAdded": "@045f9c485615ae3c"
     }
    }
   ],

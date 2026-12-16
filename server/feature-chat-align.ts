@@ -1,6 +1,7 @@
 import type { HEntry, ToolCtx, ToolSpec } from "../shared/harness";
 import {
   ALIGN_OP_FIELDS,
+  ALIGN_OPTIONS_RULE,
   ALIGN_TOOL,
   ALIGN_VISUAL_FIELDS,
   ALIGN_VISUALS_MAX,
@@ -33,7 +34,7 @@ const arr = (items: unknown, description: string, extra: Record<string, unknown>
 
 const QID = S('A question id, e.g. "q3".', { pattern: "^q[1-9][0-9]*$" });
 const option = strict({ label: S("The choice, short."), tradeoff: S("What it costs and what it buys, for the person.") }, ["label", "tradeoff"]);
-const recommendation = strict({ choice: S("The answer you recommend (one of the options' labels when there are options)."), why: S("Why, in a sentence.") }, ["choice", "why"], { description: "Your recommended answer. Required: the person can accept it as is." });
+const recommendation = strict({ choice: S(`The answer you recommend: ${ALIGN_OPTIONS_RULE}.`), why: S("Why, in a sentence.") }, ["choice", "why"], { description: "Your recommended answer. Required: the person can accept it as is." });
 const visual = strict(
   {
     kind: S('The vis kind: "wireframe", "flow", "state", "steps", "chart", "timeline", "matrix", "sequence" or "html" (a clickable prototype).', { pattern: "^[a-z]+$" }),

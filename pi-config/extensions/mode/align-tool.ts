@@ -16,6 +16,7 @@ import {
 	ALIGN_REVIEW_STATES,
 	ALIGN_TOOL,
 	AlignError,
+	ALIGN_OPTIONS_RULE,
 	applyAlignCall,
 	projectSafeDecision,
 	type AlignDetails,
@@ -106,7 +107,7 @@ export function alignCompactParameters(form: AlignToolForm): TSchema {
 		});
 	const recommendation = (prose: boolean) =>
 		Type.Object(
-			{ choice: L(prose ? "The answer you recommend (an option's label when there are options)." : undefined), why: L(prose ? "Your rationale in one project-safe sentence. No quotes or private details." : undefined) },
+			{ choice: L(prose ? `The answer you recommend: ${ALIGN_OPTIONS_RULE}.` : undefined), why: L(prose ? "Your rationale in one project-safe sentence. No quotes or private details." : undefined) },
 		);
 	const drawing = Type.Object({ kind: L(), source: L() });
 	const question = Type.Object({

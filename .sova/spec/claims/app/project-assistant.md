@@ -663,7 +663,8 @@ The owner is never the operator: nothing an owner writes is operator identity, w
   confirm) lets the owner drop it.
 - **The plan card** (§app.baton/outsider-view): each plan the chat keeps shows once, at its latest
   change, with its title, summary, what we found, the plan (the steps), what was ruled out, its
-  drawings and its questions. An open question shows its options with the recommended one marked;
+  drawings and its questions. An open question shows its options, with the one its recommendation
+  names (§chat.alignment/document) marked;
   the owner taps an option per question and presses `Send My Answers`, or `Go With
   Recommendations`, or types; each sends an ordinary message in the alignment card's own words
   (§chat.alignment/card: "al_1: take your recommendation on q1. My answers: 2b — {option}.";
@@ -694,7 +695,8 @@ The owner is never the operator: nothing an owner writes is operator identity, w
   no built-in, file, shell or subagent tool.
 - **`align`, served by Sova**: the align tool's operations on the same documents (§chat.alignment/tool)
   except `import`, `status`, `exempt` and the review operations; its schema has no `technical`
-  field, and a call that carries one is refused; visuals are on (§chat.alignment/visuals). Its
+  field, and a call that carries one is refused; a question's recommendation is one of its options,
+  checked and refused as there; visuals are on (§chat.alignment/visuals). Its
   results are the plans the plan card shows.
 - **Others, when the owner names them.** `hand_to` works as in every gathering (§app.baton/hand-off):
   the person talking chooses who answers next, and the operator is always reachable. A hand-off to

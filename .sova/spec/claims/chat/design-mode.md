@@ -1495,10 +1495,13 @@ those blocks, never a second prompt and never inside the Full Prompt.
 
 ## §chat.design-mode/brief-questions — The Creative Director's questions, and your answers
 
-The Creative Director can put questions in the brief, especially when your request is ambiguous, each with
-options and a recommendation, looking like an alignment card's. It asks at most a few, only ones that
-change what gets built, and never about style, which your styles already cover, nor about
-arrangement when layouts are ticked.
+The Creative Director can put questions in the brief, especially when your request is ambiguous,
+each with options and a recommendation, looking like an alignment card's. The recommendation is one
+of the question's options, word for word, and no two labels of one question read the same or are
+only formatting, as on an alignment card (§chat.alignment/document), but a question may have more
+than 4 options here. If any question breaks this, all of them are refused and none is asked. It asks
+at most a few, only ones that change what gets built, and never about style, which your styles
+already cover, nor about arrangement when layouts are ticked.
 
 **Go With Recommendations** accepts all of them in one click. Or pick for each and press **Send
 Answers**. Your answers go straight to the Creative Director and never pass through the main chat.

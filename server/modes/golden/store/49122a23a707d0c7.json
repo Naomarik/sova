@@ -50,7 +50,7 @@
     "properties": {
      "choice": {
       "type": "string",
-      "description": "The answer you recommend (an option's label when there are options)."
+      "description": "The answer you recommend: when there are options, choice is one option's label, copied exactly; a question has at most 4 options, no two labels the same."
      },
      "why": {
       "type": "string",
@@ -75,21 +75,6 @@
    "spec": {
     "type": "string",
     "description": "The §id of the promise this decides, if known."
-   },
-   "visual": {
-    "type": "object",
-    "required": [
-     "kind",
-     "source"
-    ],
-    "properties": {
-     "kind": {
-      "type": "string"
-     },
-     "source": {
-      "type": "string"
-     }
-    }
    }
   }
  },

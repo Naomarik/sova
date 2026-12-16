@@ -113,7 +113,7 @@ import type { MeshFrontDoor, MeshLocalSettings } from "../../shared/mesh-local";
 import { REACH_PATH, type LinkReachAnswer, type LinkReachBody } from "../../shared/link-reach";
 import { WIRE_PARAM, type ClaudeCatalogInfo, type ChatProfileState, type ProfileSwitchResult, type ShellOutputPage, type ModelCheckStatus, type ProviderKeyRow, type ProviderKeysInfo, type ProviderKeyWrite } from "../../shared/protocol";
 import { ARCHIVED_COUNT_HEADER, ARCHIVED_GLANCE_HEADER, LIST_SAVED_HEADER, LIST_SAVED_QUERY, LIST_VERSION_HEADER, parseListVersion } from "./summary-diff";
-import { withLabels } from "./labels-ask";
+import { labelsAsk, noteLabelsRead, withLabels } from "./labels-ask";
 import type { ShellDraftMode } from "./draft-save";
 import type { LanPairingAdd, LanRelayPut, LanStatus } from "../../shared/mesh-lan";
 import type {
@@ -323,6 +323,7 @@ export async function readSessionList(r: SessionListRead): Promise<SessionListAn
   if (r.again) q.set("again", "1");
   else if (r.saved) q.set(LIST_SAVED_QUERY, "1");
   const qs = q.toString();
+  const labels = labelsAsk();
   const url = withLabels("/api/sessions");
   const read = () => {
     r.sent();
@@ -378,6 +379,7 @@ export async function readSessionList(r: SessionListRead): Promise<SessionListAn
   const g = heldBack === null ? null : /^(\d+),(\d+)$/.exec(res.headers.get(ARCHIVED_GLANCE_HEADER) ?? "");
   const glance: [number, number] | null = g ? [Number(g[1]), Number(g[2])] : null;
   const saved = res.headers.get(LIST_SAVED_HEADER) === "1";
+  noteLabelsRead("here", labels);
   return { rows, at: parseListVersion(res.headers.get(LIST_VERSION_HEADER)), heldBack, glance, saved };
 }
 /** The sessions folder and home folder of this host, or of the peer `host`. */
@@ -1425,7 +1427,12 @@ export const putMeshLanRelay = (relay: LanRelayPut) => request<LanStatus>("/api/
 export const fetchMeshCandidates = () => request<MeshCandidate[]>("/api/mesh/candidates");
 
 /** Every peer's own session list, through the proxy. Only asked for while a peer is configured. */
-export const fetchMeshSessions = () => request<MeshSessions>(withLabels("/api/mesh/sessions"), meshReadInit(true));
+export const fetchMeshSessions = async (): Promise<MeshSessions> => {
+  const labels = labelsAsk();
+  const answer = await request<MeshSessions>(withLabels("/api/mesh/sessions"), meshReadInit(true));
+  noteLabelsRead("linked", labels);
+  return answer;
+};
 
 /** This host's mesh settings, with the fields only its own page uses (shared/mesh-local.ts). */
 export const getMeshSettings = () => request<MeshLocalSettings>("/api/mesh/settings");

@@ -32,3 +32,28 @@ test("the same pairs again change nothing; new ones are kept; none clears the ke
   assert.equal(heard, 2);
   off();
 });
+
+test("one set for both places, 16 at most: the owner's first, a shared pair once, what is over not asked; each place keeps its own", () => {
+  let heard = 0;
+  const off = ask.onLabelsAsk(() => heard++);
+  const top = ["desk:client", "team-bar:owner", ...Array.from({ length: 16 }, (_, i) => `desk:k${i}`)];
+  ask.setTopLabelsAsk(top);
+  ask.setLabelsAsk("team-bar:owner");
+  const asked = ask.labelsAsk()!.split(",");
+  assert.deepEqual([asked.length, asked.slice(0, 3)], [ask.LABELS_ASK_MAX, ["team-bar:owner", "desk:client", "desk:k0"]]);
+  assert.deepEqual([ask.readsPair("desk:k13"), ask.readsPair("desk:k14")], [true, false]);
+  assert.deepEqual([kept.get(ask.LABELS_READ_KEY), kept.get(ask.LABELS_READ_TOP_KEY)], ["team-bar:owner", top.join(",")]);
+  assert.equal(heard, 2);
+  ask.setLabelsAsk(null);
+  assert.equal(ask.ownerPairKept(), false);
+  ask.setTopLabelsAsk([]);
+  assert.deepEqual([ask.labelsAsk(), kept.size], [null, 0]);
+  off();
+});
+
+test("a pair has landed once a read that named it was answered, this computer's and linked ones each on their own", () => {
+  ask.noteLabelsRead("here", "desk:client");
+  assert.deepEqual([ask.labelsLanded("desk:client", false), ask.labelsLanded("desk:client", true), ask.labelsLanded("desk:tag", false)], [true, false, false]);
+  ask.noteLabelsRead("here", null);
+  assert.equal(ask.labelsLanded("desk:client", false), false);
+});

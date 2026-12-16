@@ -45,6 +45,8 @@ export interface TopExtension {
   commands: readonly string[];
   /** It has a page of its own. */
   page: boolean;
+  /** Its files changed since they were approved: its program still answers, its drawing isn't run. */
+  changed?: true;
 }
 
 /** Which sessions an option shows, by one label. */
@@ -126,7 +128,10 @@ export const isPlainText = (v: unknown, max: number): v is string =>
 /** Sova's own button in the place, and its own lines about what a filter hides. */
 export const TOP_SHOW_ALL = "Show All";
 const isShowAll = (label: string): boolean => menuName(label) === menuName(TOP_SHOW_ALL);
-const SOVA_LINE_RE = /\bhidden by\b|\boutside this filter\b/i;
+const SOVA_LINE_RE = /\bhidden\s+by\b|\boutside\s+this\s+filter\b/i;
+
+/** A route of an extension's own page, without its `#/`; "" is its home. */
+export const isTopRoute = (v: unknown): v is string => typeof v === "string" && v.length <= TOP_ROUTE_MAX && ROUTE_RE.test(v);
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const only = (o: Record<string, unknown>, keys: readonly string[]): boolean => Object.keys(o).every((k) => keys.includes(k));
@@ -186,7 +191,7 @@ export function validateListTopAnswer(raw: unknown, ext: TopExtension): CheckedA
       when = { control: of.id, option: (w as { option: string }).option };
     }
     const keep = (control: AnswerControl) => void answer.controls.push(when ? { ...control, when } : control);
-    const route = (v: unknown): v is string => ext.page && typeof v === "string" && v.length <= TOP_ROUTE_MAX && ROUTE_RE.test(v);
+    const route = (v: unknown): v is string => ext.page && isTopRoute(v);
     switch (c.kind) {
       case "tabs":
       case "menu": {
@@ -302,6 +307,7 @@ export interface TopPlace {
   /** The tabs and menus drawn: the option that counts in each. */
   choices: Readonly<Record<string, string>>;
   commands: readonly string[];
+  changed?: true;
 }
 
 /** What one extension answered, for drawing. */
@@ -315,7 +321,7 @@ export interface TopResolved {
   places: TopPlace[];
   /** Every condition in force, all of them to be met: the options that count and the person chosen up here. */
   conditions: TopShow[];
-  /** The person menu stands up here, not in the foot (also while its `when` hides it). */
+  /** The person menu stands up here, not in the foot: also while its `when` hides it, not when it has no room. */
   peopleAtTop: boolean;
 }
 
@@ -335,6 +341,7 @@ export function chosenOption(c: AnswerChoice, stored: string | undefined, reads:
   return o && (!o.show || reads(pairOf(o.show))) ? o : freeOption(c);
 }
 
+const ownOf = <T>(o: Readonly<Record<string, T>> | undefined, key: string): T | undefined => (o && Object.hasOwn(o, key) ? o[key] : undefined);
 const hrefOf = (ext: string, route: string): string => `#/ext/${ext}${route ? `/${route}` : ""}`;
 
 /**
@@ -362,12 +369,14 @@ export function resolveTop(answered: readonly TopAnswered[], cx: TopContext): To
       const n = (nth[c.kind] = (nth[c.kind] ?? 0) + 1);
       const key = `${c.kind}:${n}`;
       const people = c.kind === "people" && cx.declaration?.extension === ext.id;
-      if (people) peopleAtTop = true;
-      if (c.when && choices[c.when.control] !== c.when.option) continue;
+      if (c.when && choices[c.when.control] !== c.when.option) {
+        if (people) peopleAtTop = true;
+        continue;
+      }
       switch (c.kind) {
         case "tabs":
         case "menu": {
-          const chosen = chosenOption(c, cx.choices[ext.id]?.[c.id], cx.reads);
+          const chosen = chosenOption(c, ownOf(ownOf(cx.choices, ext.id), c.id), cx.reads);
           const options = c.options.map((o): TopOption => ({ id: o.id, label: o.label, filters: !!o.show, ...(o.show && !cx.reads(pairOf(o.show)) ? { refused: "labels" as const } : {}) }));
           if (!place({ kind: c.kind, key: `choice:${c.id}`, id: c.id, label: c.label, chosen: chosen.id, options })) break;
           choices[c.id] = chosen.id;
@@ -377,6 +386,7 @@ export function resolveTop(answered: readonly TopAnswered[], cx: TopContext): To
         case "people": {
           const d = cx.declaration;
           if (!people || !d || !place({ kind: "people", key, declaration: d })) break;
+          peopleAtTop = true;
           if (cx.person !== null) conditions.push({ ext: d.ownerExt, key: d.ownerKey, is: [cx.person] });
           break;
         }
@@ -390,7 +400,7 @@ export function resolveTop(answered: readonly TopAnswered[], cx: TopContext): To
           view = c;
       }
     }
-    return { id: ext.id, title: ext.title, stale, lines, ...(view ? { view } : {}), choices, commands: ext.commands };
+    return { id: ext.id, title: ext.title, stale, lines, ...(view ? { view } : {}), choices, commands: ext.commands, ...(ext.changed ? { changed: true as const } : {}) };
   });
   return { places, conditions, peopleAtTop };
 }

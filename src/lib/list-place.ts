@@ -21,7 +21,7 @@ import { offersPlace, screenPath } from "../../shared/extension-offers";
 import { LABEL_KEY_RE, validExtId } from "../../shared/session-labels";
 import { createSlotPolicy, readCappedJson, type SlotPolicy, type SlotStorage } from "./reply-slot";
 import { createPlaceAnswers, sameRowExtensions, type RowClock, type RowExtension, type RowSource } from "./row-place";
-import { labelsAsk, setLabelsAsk } from "./labels-ask";
+import { ownerPairKept, setLabelsAsk } from "./labels-ask";
 import { hostOf } from "./mesh";
 import { readKey, removeKey, writeKey } from "./storage-keys";
 
@@ -273,7 +273,7 @@ export function createListPlace(opts: {
   const policy = opts.policy ?? listPolicy;
   const sources = createMemo(() => listExtensions(opts.extensions()), [], { equals: sameRowExtensions });
   const [declaration, setDeclaration] = createSignal<ListDeclaration | null>(null, { equals: sameDeclaration });
-  const [expected, setExpected] = createSignal(opts.expected ?? labelsAsk() !== null);
+  const [expected, setExpected] = createSignal(opts.expected ?? ownerPairKept());
   // The rows carry the owner label only while a declaration names it (lib/labels-ask). Said only
   // once it is known: an answer landed, or there is no extension to ask. Until then the pairs kept
   // from last time stand, so a page load that ends where the last one did changes nothing.

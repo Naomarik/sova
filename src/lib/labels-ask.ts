@@ -1,18 +1,25 @@
 /**
- * Which chat labels this page reads (§app.extensions/labels): the `<extension id>:<key>` pairs the
- * list place's declaration names (src/lib/list-place.ts), sent as `labels=` on the reads that carry
- * rows: GET /api/sessions, /api/sessions/summary, /api/mesh/sessions and the session feed's socket.
- * Null while no declaration exists: every URL is then exactly today's, so a server sends rows
+ * Which chat labels this page reads (§app.extensions/labels): the `<extension id>:<key>` pairs, sent as
+ * `labels=` on the reads that carry rows: GET /api/sessions, /api/sessions/summary, /api/mesh/sessions and
+ * the session feed's socket. The one owner of the set, for both places that name pairs: the list place's
+ * declaration (its owner's pair, src/lib/list-place.ts) and the options at the top of the list
+ * (src/lib/list-top-page.ts). A request may name LABELS_ASK_MAX, here and on every linked computer: the owner's
+ * comes first, what is over is not asked, and the place that named it says so.
+ * Null while neither names any: every URL is then exactly today's, so a server sends rows
  * without labels, byte for byte. Plain module state, no Solid: src/lib/api.ts reads it.
  *
- * The pairs are remembered per browser (LABELS_READ_KEY): a page load where an extension declared them
- * last time asks for them from its first list read and its first socket, so the declaration arriving
+ * The pairs are remembered per browser (LABELS_READ_KEY, LABELS_READ_TOP_KEY): a page load where an extension named
+ * them last time asks for them from its first list read and its first socket, so the answer arriving
  * changes nothing (no reconnect, no second list read). A browser that never had one stores nothing and
- * starts from null; the list place clears the key once it knows no declaration is there.
+ * starts from null; each place clears its key once it knows nothing names a pair there.
  */
 
-/** Where the last pairs read are kept: absent unless an extension declared some in this browser. */
+/** Where the last owner's pair is kept: absent unless an extension declared one in this browser. */
 export const LABELS_READ_KEY = "sova:labels-read";
+/** Where the last pairs of the list's top are kept, the same way. */
+export const LABELS_READ_TOP_KEY = "sova:labels-read-top";
+/** Pairs one request may name (server/session-labels.ts LABEL_PAIRS_MAX: one over, and it is answered with none). */
+export const LABELS_ASK_MAX = 16;
 /** One `<extension id>:<label key>` pair (the server's rules for both halves). */
 const PAIR_RE = /^[A-Za-z0-9._-]{1,64}:[a-z0-9][a-z0-9-]{0,31}$/;
 
@@ -23,33 +30,61 @@ const store = (): Storage | null => {
     return null;
   }
 };
-const readStored = (): string | null => {
+const readStored = (key: string): string | null => {
   try {
-    const v = store()?.getItem(LABELS_READ_KEY) ?? null;
+    const v = store()?.getItem(key) ?? null;
     return v !== null && v.split(",").every((p) => PAIR_RE.test(p)) ? v : null;
   } catch {
     return null;
   }
 };
+const keep = (key: string, v: string | null) => {
+  try {
+    if (v === null) store()?.removeItem(key);
+    else store()?.setItem(key, v);
+  } catch {
+    // storage full or denied: this page still reads them
+  }
+};
 
-let pairs: string | null = readStored();
+let owner: string | null = readStored(LABELS_READ_KEY);
+let top: string | null = readStored(LABELS_READ_TOP_KEY);
+const merged = (): string | null => [...new Set([...(owner?.split(",") ?? []), ...(top?.split(",") ?? [])])].slice(0, LABELS_ASK_MAX).join(",") || null;
+let pairs: string | null = merged();
+let asked: ReadonlySet<string> = new Set(pairs?.split(","));
 const listeners = new Set<() => void>();
 
 /** The pairs this page reads, or null (none: today's URLs). */
 export const labelsAsk = (): string | null => pairs;
+/** Whether this page reads the pair: one past LABELS_ASK_MAX isn't. */
+export const readsPair = (pair: string): boolean => asked.has(pair);
+/** Whether the list place's own pair is there, its declaration's or last time's. */
+export const ownerPairKept = (): boolean => owner !== null;
 
-/** Set the pairs (the list place, as its declaration changes); kept for the next load; listeners
-    hear only a real change. */
-export function setLabelsAsk(next: string | null): void {
+const change = () => {
+  const next = merged();
   if (next === pairs) return;
   pairs = next;
-  try {
-    if (next === null) store()?.removeItem(LABELS_READ_KEY);
-    else store()?.setItem(LABELS_READ_KEY, next);
-  } catch {
-    // storage full or denied: this page still reads them
-  }
+  asked = new Set(pairs?.split(","));
   for (const fn of [...listeners]) fn();
+};
+
+/** Set the owner's pair (the list place, as its declaration changes); kept for the next load; listeners
+    hear only a real change. */
+export function setLabelsAsk(next: string | null): void {
+  if (next === owner) return;
+  owner = next;
+  keep(LABELS_READ_KEY, next);
+  change();
+}
+
+/** Set the pairs of the list's top, the most wanted first (the list top, as its answers change). */
+export function setTopLabelsAsk(next: readonly string[]): void {
+  const v = next.join(",") || null;
+  if (v === top) return;
+  top = v;
+  keep(LABELS_READ_TOP_KEY, v);
+  change();
 }
 
 /** Call `fn` whenever the pairs change; returns the unsubscribe. */
@@ -60,3 +95,24 @@ export function onLabelsAsk(fn: () => void): () => void {
 
 /** `path` with `labels=<pairs>` appended while there are pairs; `path` itself otherwise. */
 export const withLabels = (path: string): string => (pairs === null ? path : `${path}${path.includes("?") ? "&" : "?"}labels=${encodeURIComponent(pairs)}`);
+
+// ---- what has arrived ----------------------------------------------------------------------------
+
+/** The pairs the last answered list read named: this computer's rows, and linked computers'. */
+const landed: { here: ReadonlySet<string>; linked: ReadonlySet<string> } = { here: new Set(), linked: new Set() };
+const landedListeners = new Set<() => void>();
+
+/** A list read that named `sent` (labelsAsk when it was sent) was answered: a filter by one of those pairs may start. */
+export function noteLabelsRead(from: "here" | "linked", sent: string | null): void {
+  const now = new Set(sent?.split(","));
+  const was = landed[from];
+  if (now.size === was.size && [...now].every((p) => was.has(p))) return;
+  landed[from] = now;
+  for (const fn of [...landedListeners]) fn();
+}
+/** Whether rows read with this pair have arrived. */
+export const labelsLanded = (pair: string, remote: boolean): boolean => landed[remote ? "linked" : "here"].has(pair);
+export function onLabelsLanded(fn: () => void): () => void {
+  landedListeners.add(fn);
+  return () => void landedListeners.delete(fn);
+}

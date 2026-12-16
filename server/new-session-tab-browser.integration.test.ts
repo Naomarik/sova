@@ -19,6 +19,7 @@ import { chooseBrowserTemp } from "./settings-browser-temp.test.helper";
 import { until } from "./forms-browser.test.helper";
 import { startHermeticServer, type HermeticServer } from "./testing/hermetic-server";
 import { discoverTourBrowser } from "./tours/browser";
+import { EXTENSION_CONTRACT } from "../shared/extension-contract";
 import { WIRE_AREAS } from "../shared/wire-areas";
 import { START_ACK_TIMEOUT_MS, START_SESSION_ACK, START_SESSION_RESULT } from "../src/lib/start-session";
 import { MUTE_AFTER } from "../src/lib/reply-slot";
@@ -207,7 +208,7 @@ async function tabFrame(ready: (f: Frame) => Promise<boolean>, p: Page = page): 
   }, 20_000);
   return f!;
 }
-const heardSova = async (f: Frame) => /Contract 23/.test((await f.locator("#where").textContent()) ?? "");
+const heardSova = async (f: Frame) => ((await f.locator("#where").textContent()) ?? "").includes(`Contract ${EXTENSION_CONTRACT} `);
 
 /** Every frame of the page records what it hears from Sova (`heard`), from before its own scripts run, so its
     listener is the first; once `watch(f, true)` is set the start's result stops there and the page never sees it

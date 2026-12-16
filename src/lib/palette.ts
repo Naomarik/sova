@@ -514,22 +514,24 @@ export const BESIDE_REASON = {
   self: "This is the chat that's open.",
   notInGroup: "Chats stand side by side in a group's workspace. This chat isn't in one.",
   otherGroup: (group: string) => `It isn't in ${group}, this chat's group. Move it there first (right-click it in the list, then Move to Group).`,
+  scratch: (group: string) => `It can't go in ${group}, this chat's group: scratch sessions stay in Scratch.`,
 } as const;
 
 /**
  * Where "Open beside this chat" goes: the workspace of the group both chats are in, on the picked
- * one. Nothing moves into a group from here: a chat outside this one's group says how to move it.
+ * one. Nothing moves into a group from here: a chat outside this one's group says how to move it, and a
+ * scratch session, which no group takes, says that.
  */
 export function besideOf(
   current: { path: string; groupId?: string | null } | null,
-  picked: { path: string; groupId?: string | null },
+  picked: { path: string; groupId?: string | null; scratch?: boolean },
   group: { name(id: string): string | null; href(id: string, path: string): string },
 ): Beside {
   if (!current) return { refused: BESIDE_REASON.noChat };
   if (current.path === picked.path) return { refused: BESIDE_REASON.self };
   const g = current.groupId;
   if (!g) return { refused: BESIDE_REASON.notInGroup };
-  if (picked.groupId !== g) return { refused: BESIDE_REASON.otherGroup(group.name(g) ?? "that group") };
+  if (picked.groupId !== g) return { refused: BESIDE_REASON[picked.scratch ? "scratch" : "otherGroup"](group.name(g) ?? "that group") };
   return { href: group.href(g, picked.path) };
 }
 

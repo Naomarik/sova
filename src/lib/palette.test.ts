@@ -341,6 +341,8 @@ test("open beside: only within this chat's group; otherwise refused with the way
   assert.deepEqual(besideOf({ path: "/a" }, { path: "/b", groupId: "g1" }, groups), { refused: BESIDE_REASON.notInGroup });
   assert.deepEqual(besideOf(here, { path: "/b" }, groups), { refused: BESIDE_REASON.otherGroup("Release work") });
   assert.deepEqual(besideOf(here, { path: "/b", groupId: "g2" }, groups), { refused: BESIDE_REASON.otherGroup("Release work") });
+  // No group takes a scratch session, so it is never told to move there.
+  assert.deepEqual(besideOf(here, { path: "/b", scratch: true }, groups), { refused: "It can't go in Release work, this chat's group: scratch sessions stay in Scratch." });
 });
 
 test("a session's menu: Open, Open beside this chat, Session details, Rename…, Archive, each with its reason", () => {

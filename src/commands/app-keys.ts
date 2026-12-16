@@ -58,8 +58,10 @@ export function openChatChanges(path: string, cwd: string | undefined): boolean 
 
 // ---- this chat's acts, shared with the palette ----
 
-/** Why the session can't be archived (lib/drag-archive's words, busy as this tab knows it), or null. */
-export const archiveReasonOf = (s: SessionSummary): string | null => archiveTileReason(archiveDragOf({ ...s, busy: localRunning()[s.path] ?? s.busy }), s.archived);
+/** Why the session can't be archived (lib/drag-archive's words, busy as this tab knows it), or null. A scratch session
+    never is, whatever its state: the drop overlay draws no Archive tile for one, so only the keys and the palette say it. */
+export const archiveReasonOf = (s: SessionSummary): string | null =>
+  s.scratch ? "Scratch sessions are never archived. Delete it instead." : archiveTileReason(archiveDragOf({ ...s, busy: localRunning()[s.path] ?? s.busy }), s.archived);
 
 /** Why the session can't be renamed (a name Sova fixes), or null. */
 export const renameReasonOf = (s: SessionSummary): string | null => (s.fixedName ? fixedNameRefusal(s.fixedName) : null);

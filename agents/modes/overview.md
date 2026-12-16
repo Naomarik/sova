@@ -51,7 +51,7 @@ nothing asks again. `loadState` (`state.ts`) fills with it only the fields `mode
 saves only the fields it is given and `clearModeFields` takes them out again, so an unchosen mode is never saved
 or synced. An automation's or a schedule's new session never gets them: nobody is there to answer align.
 `server/automation-session.ts` pins it to what its file or profile names, then what was saved (`readSavedMode`),
-then normal. `SOVA_NEW_USER_MODES=off` skips the decision: the test runner, `startHermeticServer` and
+then normal, and refuses the run before its first message when it can't. `SOVA_NEW_USER_MODES=off` skips the decision: the test runner, `startHermeticServer` and
 `dev:hermetic` set it ([testing](../testing/overview.md)).
 
 **The mode entry.** `mode.json` in the agent dir is the default mode for new sessions. The active mode is per

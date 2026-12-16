@@ -123,6 +123,31 @@ test("an existing user's automation runs in the saved modes as before, and follo
   assert.deepEqual(await reopened(path), ["normal", "spec"]);
 });
 
+test("a session that can't be kept out of a new user's modes is refused before its first message, for an automation and a schedule alike", async () => {
+  newUser();
+  const { LocalChatHandle } = await import("./testing/in-process-chats");
+  const real = { pinMode: LocalChatHandle.prototype.pinMode, switchMode: LocalChatHandle.prototype.switchMode };
+  const before = new Set((await (await request("/api/sessions")).json() as { path: string }[]).map((s) => s.path));
+  try {
+    for (const [what, broken] of [["pin", { pinMode: async () => false }], ["switch", { switchMode: async () => { throw new Error("no switch"); } }]] as const) {
+      Object.assign(LocalChatHandle.prototype, real, broken);
+      const runs = [
+        await createAutomationSession(request, cwd, automation({}), "Refused run.", "Nightly (automation)"),
+        await createScheduledSession(request, cwd, { source: "user", id: "plain" }, "Refused run.", "Nightly (scheduled)"),
+      ];
+      for (const r of runs) {
+        assert.equal(r.ok, false, what);
+        assert.match((r as { error: string }).error, /^Created the session, but its modes were not set: /, what);
+      }
+    }
+  } finally {
+    Object.assign(LocalChatHandle.prototype, real);
+  }
+  const made = (await (await request("/api/sessions")).json() as { path: string }[]).map((s) => s.path).filter((p) => !before.has(p));
+  assert.equal(made.length, 4);
+  for (const p of made) assert.doesNotMatch(readFileSync(p, "utf8"), /Refused run/, "nothing was sent");
+});
+
 test("a schedule's session: its profile's modes, never a new user's", async () => {
   newUser();
   const plain = await scheduled("plain");

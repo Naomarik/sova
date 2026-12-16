@@ -77,10 +77,10 @@ export async function configureAutomationSession(path: string, a: Automation): P
  * Keep a new user's starting modes out of a session nobody sits at, where align would wait for an answer: each mode
  * field its profile or automation leaves unnamed is what the user saved, else normal with nothing on, and the session
  * is pinned to it, so a reopen never brings them back. Where there are no such modes nothing is written: the session
- * follows the saved ones.
+ * follows the saved ones. A refusal means the session may still be in them, so nothing may be sent to it.
  */
-async function withoutNewUserModes(path: string): Promise<void> {
-  if (!hasNewUserModes()) return;
+async function withoutNewUserModes(path: string): Promise<SendResult> {
+  if (!hasNewUserModes()) return { ok: true };
   try {
     const chat = await acquireChatHandle(path);
     const named = chat.mirror.profile?.profile;
@@ -88,9 +88,9 @@ async function withoutNewUserModes(path: string): Promise<void> {
     const patch: ChatModePatch = { ...(named?.mode ? {} : { mode: saved.mode }), ...(named?.minorModes ? {} : { minorModes: [...saved.minorModes] }) };
     const now = chat.mirror.mode;
     if ((patch.mode && patch.mode !== now.mode) || (patch.minorModes && patch.minorModes.join(",") !== now.minorModes.join(","))) await chat.switchMode(patch);
-    if (!(await chat.pinMode())) throw new Error("the session can't be written now");
+    return (await chat.pinMode()) ? { ok: true } : { ok: false, error: "the session can't be written now" };
   } catch (err) {
-    console.warn(`[schedules] ${path}: it may start in a new user's modes: ${err instanceof Error ? err.message : String(err)}`);
+    return { ok: false, error: err instanceof Error ? err.message : String(err) };
   }
 }
 
@@ -108,7 +108,8 @@ export async function createAutomationSession(request: AppRequest, root: string,
   if (!applied.ok) return { ok: false, error: `Created the session, but its permissions were not set: ${applied.error}` };
   const configured = await configureAutomationSession(made.path, a);
   if (!configured.ok) console.warn(`[schedules] ${a.id}: settings not applied to its new session: ${configured.error}`);
-  await withoutNewUserModes(made.path);
+  const modes = await withoutNewUserModes(made.path);
+  if (!modes.ok) return { ok: false, error: `Created the session, but its modes were not set: ${modes.error}` };
   titleNewChat(made.id, title);
   const sent = await promptSession(made.path, text);
   if (!sent.ok) return { ok: false, error: `Created the session, but its first message was refused: ${sent.error}` };
@@ -124,7 +125,8 @@ export async function createScheduledSession(request: AppRequest, root: string, 
   const res = await request("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd: root, profile }) });
   const made = (await res.json().catch(() => null)) as { id?: string; path?: string; error?: string } | null;
   if (res.status !== 201 || !made?.id || !made.path) return { ok: false, error: made?.error ?? `HTTP ${res.status}` };
-  await withoutNewUserModes(made.path);
+  const modes = await withoutNewUserModes(made.path);
+  if (!modes.ok) return { ok: false, error: `Created the session, but its modes were not set: ${modes.error}` };
   titleNewChat(made.id, title);
   const sent = await promptSession(made.path, text);
   if (!sent.ok) return { ok: false, error: `Created the session with its profile, but its first message was refused: ${sent.error}` };

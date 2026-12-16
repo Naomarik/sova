@@ -33,6 +33,9 @@ export function hiddenLine(f: TopFacts): string | null {
   return archived > 0 ? `${archived} archived hidden by this filter` : "This filter applies to archived sessions too";
 }
 
+/** Whether Show All brings anything back: not for a search that matches nothing outside. */
+export const offersAll = (f: TopFacts): boolean => f.hides && (!f.searching || f.outside > 0);
+
 /** The spoken count of the list while the filter is on: how many it shows, then the line's own words, once. */
 export function spokenCount(shown: number, f: TopFacts): string {
   const line = hiddenLine(f);
@@ -78,6 +81,8 @@ export const staleWords = (title: string): string => `${title} isn't answering. 
 export const waitingWords = (title: string): string => `Waiting for ${title}…`;
 /** A button run says it is still waiting after this long. */
 export const RUN_WAIT_MS = 2000;
+/** A run that ended well is said for this long. */
+export const RUN_DONE_MS = 6000;
 
 /** The tab an arrow key moves to, skipping the ones that can't be chosen; null: the key isn't the strip's, or nowhere to go. */
 export function tabAfter(key: string, at: number, usable: readonly boolean[]): number | null {

@@ -11,7 +11,7 @@ import type { TopControl, TopPlace } from "../lib/list-top";
 import { listTopViewSupported, viewHeightCss } from "../lib/list-top-view";
 import { ForKey } from "../lib/for-key";
 import { createPopoverMenu } from "../lib/popover-menu";
-import { refusedSentence, refusedWords, RUN_WAIT_MS, staleWords, tabAfter, waitingWords } from "../lib/list-top-words";
+import { refusedSentence, refusedWords, RUN_DONE_MS, RUN_WAIT_MS, staleWords, tabAfter, waitingWords } from "../lib/list-top-words";
 import { announce } from "../lib/ui-state";
 import { PersonMenu } from "./ListPlace";
 import { Icon } from "./ui";
@@ -27,10 +27,9 @@ type Line = Extract<TopControl, { kind: "status" }>;
 export interface ListTopProps {
   top: ListTopPage;
   counts: TopCounts;
-  person: string | null;
   onPerson(id: string | null): void;
-  /** Sova's line about what the filter hides, or null. */
-  line: string | null;
+  /** Sova's line about what the filter hides, or null; `offer`: Show All would bring something back. */
+  line: { text: string; offer: boolean } | null;
   onShowAll(): void;
   /** The element the tabs switch: the session list. */
   listId: string;
@@ -57,12 +56,16 @@ export function ListTop(props: ListTopProps) {
         )}
       </ForKey>
       <Show when={props.line}>
-        <p class="list-top-hidden">
-          <span>{props.line}</span>
-          <button type="button" class="list-top-all" onClick={showAll}>
-            Show All
-          </button>
-        </p>
+        {(line) => (
+          <p class="list-top-hidden">
+            <span>{line().text}</span>
+            <Show when={line().offer}>
+              <button type="button" class="list-top-all" onClick={showAll}>
+                Show All
+              </button>
+            </Show>
+          </p>
+        )}
       </Show>
     </div>
   );
@@ -76,6 +79,7 @@ function Place(props: ListTopProps & { place: TopPlace; areas: number }) {
   const [running, setRunning] = createSignal<string | null>(null);
   let alive = true;
   let waitTimer: ReturnType<typeof setTimeout> | undefined;
+  let goneTimer: ReturnType<typeof setTimeout> | undefined;
   const asking = () => {
     const n = note();
     return n && "ask" in n ? n : null;
@@ -87,12 +91,14 @@ function Place(props: ListTopProps & { place: TopPlace; areas: number }) {
   /** A question that goes without its yes is a no. */
   const setNote = (n: Note | null) => {
     const open = asking();
+    clearTimeout(goneTimer);
     setNoteSignal(n);
     if (open && open !== n) open.answer(false);
   };
   onCleanup(() => {
     alive = false;
     clearTimeout(waitTimer);
+    clearTimeout(goneTimer);
     asking()?.answer(false);
   });
   const say = (text: string, tone: "muted" | "error") => {
@@ -123,6 +129,8 @@ function Place(props: ListTopProps & { place: TopPlace; areas: number }) {
     if (alive) {
       setRunning(null);
       say(end.text, end.ok ? "muted" : "error");
+      // A good end needs nothing from you, so it goes by itself; what went wrong stays until you have read it.
+      if (end.ok) goneTimer = setTimeout(() => setNote(null), RUN_DONE_MS);
     }
     return { ok: end.ok };
   };
@@ -153,7 +161,7 @@ function Place(props: ListTopProps & { place: TopPlace; areas: number }) {
                     {(m) => <Menu control={m()} count={(o) => props.counts(props.place.id, m().id, o)} onChoose={(o) => choose(m().id, o)} />}
                   </Show>
                   <Show when={c().kind === "people" && (c() as Extract<TopControl, { kind: "people" }>)}>
-                    {(p) => <PersonMenu declaration={p().declaration} value={props.person} onChange={props.onPerson} />}
+                    {(p) => <PersonMenu declaration={p().declaration} value={p().person} onChange={props.onPerson} />}
                   </Show>
                   <Show when={c().kind === "button" && (c() as Action)}>
                     {(b) => <ActionButton control={b()} busy={running() === b().key} onPress={() => void run(b().run!, b())} />}

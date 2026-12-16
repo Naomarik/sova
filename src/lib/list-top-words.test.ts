@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { emptyWords, groupOutsideNote, hiddenLine, outsideLine, spokenCount, tabAfter, type TopFacts } from "./list-top-words";
+import { emptyWords, groupOutsideNote, hiddenLine, offersAll, outsideLine, spokenCount, tabAfter, type TopFacts } from "./list-top-words";
 
 const facts = (x: Partial<TopFacts> = {}): TopFacts => ({ hides: true, hidden: { open: 0, archived: 0 }, archivedUnread: false, searching: false, outside: 0, ...x });
 
@@ -14,6 +14,7 @@ test("over every state: a line stands exactly when the filter hides or might, wi
               const f = facts({ hides, hidden: { open, archived }, archivedUnread, searching, outside });
               const line = hiddenLine(f);
               assert.equal(line !== null, hides, JSON.stringify(f));
+              assert.equal(offersAll(f), hides && (!searching || outside > 0));
               const known = searching ? (outside === 0 && archivedUnread ? [] : [outside]) : [open, archived].filter((n) => n > 0);
               assert.deepEqual((line?.match(/\d+/g) ?? []).map(Number), hides ? known : [], `${line} ${JSON.stringify(f)}`);
             }

@@ -75,7 +75,7 @@ import { RowPlaceView } from "./RowPlace";
 import { OwnerMark, PersonMenu } from "./ListPlace";
 import { ListPlaceContext, OwnerContext, ownerOf, parentLookup, passesPersonFilter, type OwnerOfRow } from "../lib/list-place";
 import { ListTopContext } from "../lib/list-top-page";
-import { ARCHIVE_FILTERED_NOTE, emptyWords, FILTER_ON, FOLDERS_FILTERED_NOTE, groupOutsideNote, hiddenLine, outsideLine, spokenCount, type TopFacts } from "../lib/list-top-words";
+import { ARCHIVE_FILTERED_NOTE, emptyWords, FILTER_ON, FOLDERS_FILTERED_NOTE, groupOutsideNote, hiddenLine, offersAll, outsideLine, spokenCount, type TopFacts } from "../lib/list-top-words";
 import { ListTop } from "./ListTop";
 import { orgHref } from "../lib/orgs-route";
 import { inLocalProjectsRegion, projectBlocks, projectOpenCount, PROJECTS_KEY } from "../lib/project-region";
@@ -1556,6 +1556,10 @@ export function Sidebar(props: {
     searching: !!query().trim(),
     outside: outside().length,
   });
+  const topLine = () => {
+    const text = hiddenLine(topFacts());
+    return text === null ? null : { text, offer: offersAll(topFacts()) };
+  };
   /** Every ordinary surface — Needs you, Recent, Groups, Folders, the Archive and its cleanup —
       reads these, never `all()`/`hits()`: an organization's session lives only in its own region. */
   const ordinary = createMemo(() => all().filter(isOrdinarySession));
@@ -3337,9 +3341,8 @@ export function Sidebar(props: {
           <ListTop
             top={listTop}
             counts={topCounts() ?? (() => null)}
-            person={listPlace.person()}
             onPerson={listPlace.choosePerson}
-            line={hiddenLine(topFacts())}
+            line={topLine()}
             onShowAll={listTop.showAll}
             listId="session-list"
           />

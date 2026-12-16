@@ -16,8 +16,8 @@
  *
  * Only `reserved.claude` is enforced; other providers' maps are kept as read and ignored.
  *
- * Written by a later version: a top-level field, a text key or a kind of caller this one doesn't know, and more groups
- * or callers than it writes, are read past and kept when it rewrites the record. Anything it does know that is missing
+ * Written by a later version: a field (of the record or of a group), a text key or a kind of caller this one doesn't
+ * know, and more groups or callers than it writes, are read past and kept when it rewrites the record. Anything it does know that is missing
  * or broken makes the whole record unreadable: a half-read one could unreserve a login.
  */
 import * as fs from "node:fs";
@@ -128,6 +128,11 @@ export const knownTexts = (r: LoginReservations): ReservationTexts => Object.fro
 /** `texts` in place of the record's, its keys from a later version kept. */
 export const replaceTexts = (r: LoginReservations, texts: ReservationTexts): ReservationTexts =>
 	({ ...Object.fromEntries(Object.entries(r.texts).filter(([k]) => !isTextKey(k))), ...texts });
+/** `group` in place of the record's of the same id, if any: what a later version put in that one (fields, kinds of caller) stays. */
+export function replaceGroup(r: LoginReservations, group: ReservationGroup): ReservationGroup {
+	const was = r.groups.find((g) => g.id === group.id);
+	return was ? { ...was, ...group, callers: [...group.callers, ...was.callers.filter((c) => !isReservationCaller(c))] } : group;
+}
 
 /** A whole record, or null when any part of it is wrong: a half-read record could unreserve a login. */
 export function parseReservations(raw: unknown): LoginReservations | null {
@@ -140,7 +145,7 @@ export function parseReservations(raw: unknown): LoginReservations | null {
 	for (const g of r.groups) {
 		const parsed = parseGroup(g, undefined, true);
 		if (!parsed || groups.some((x) => x.id === parsed.id)) return null;
-		groups.push(parsed);
+		groups.push({ ...(g as object), ...parsed });
 	}
 	// A caller is in one group at most: two would leave which login its chats use to the list's order.
 	if (callerClash(groups)) return null;

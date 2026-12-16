@@ -1266,7 +1266,7 @@ export class ClaudeLogins {
 		if (!ctx?.serverDir) return this.rulesOf(this.agentDir, ctx?.starter, ctx?.reservations);
 		const server = this.rulesOf(ctx.serverDir, ctx.starter, ctx.reservations);
 		if (server.kind === "on" && server.binding) return { ...server, worktree: true };
-		if (server.kind === "closed" && ctx.starter) return server; // it may be bound: not known
+		if (server.kind === "closed") return server; // as every chat of that server's
 		return this.rulesOf(this.agentDir, ctx.starter);
 	}
 	private rulesOf(agentDir: string, starter?: string, seed?: LoginReservations): ReservationRules {

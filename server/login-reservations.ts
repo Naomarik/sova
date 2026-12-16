@@ -13,6 +13,7 @@ import {
   parseGroup,
   parseTexts,
   readReservations,
+  replaceGroup,
   replaceTexts,
   reservationsFor,
   ReservationsUnreadable,
@@ -173,7 +174,7 @@ export function registerLoginReservationRoutes(app: Hono, accounts: ReservationA
         if (unlisted) r.unlistedPeers = unlisted;
         if (texts) r.texts = replaceTexts(r, texts);
         // A group gone from the list leaves its logins reserved: nobody uses them until it is listed again.
-        if (groups) r.groups = groups;
+        if (groups) r.groups = groups.map((g) => replaceGroup(r, g));
       }),
     );
   });
@@ -192,7 +193,7 @@ export function registerLoginReservationRoutes(app: Hono, accounts: ReservationA
     return write(c, () =>
       updateReservations(agentDir(), (r) => {
         const i = r.groups.findIndex((g) => g.id === id);
-        if (i >= 0) r.groups[i] = group;
+        if (i >= 0) r.groups[i] = replaceGroup(r, group);
         else r.groups.push(group);
       }),
     );

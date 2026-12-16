@@ -199,7 +199,7 @@ export async function giveBack(caller: string, body: unknown, drainMs = returnDr
   const { id, attempt: given } = (body ?? {}) as { id?: unknown; attempt?: unknown };
   const attempt = str(given, 64);
   const rules = reservationsHere();
-  if (isLoginId(id) && rules && !mayTakeBack(rules, id, caller) && usesReserved(rules, id, caller)) return { code: "not-mover", error: "Only the computer that moved this login here can take it back." };
+  if (isLoginId(id) && rules && !mayTakeBack(rules, id, caller) && usesReserved(rules, id, caller)) return { code: "not-mover", error: "Only the computer that moved this login to this Sova can take it back." };
   if (!isLoginId(id) || !attempt || !rules || !mayTakeBack(rules, id, caller)) return { code: "not-handed", error: "That Claude login isn't reserved for this computer's group here." };
   // Called off already: an ask that comes in late never sets the login aside again.
   if (calledOff.get(id) === attempt) return { code: "refused", error: "That take-back was called off." };
@@ -466,7 +466,8 @@ export function mountClaudeHandover(app: Hono, mesh: Pick<MeshApi, "peerFetch" |
           if (plausibleFiles(r.files)) return r;
           end = { code: "refused", error: `${name} sent no usable sign-in.` };
         }
-      } else if (r.code !== "peer-offline" || !heard || now - heard > LOST_MS) end = r;
+      } else if (r.code === "not-mover") end = { ...r, error: `Only the computer that moved this login to ${name} can take it back.` };
+      else if (r.code !== "peer-offline" || !heard || now - heard > LOST_MS) end = r;
       if (!end && now - began > ASK_FOR_MS) end = { code: "busy", error: `${name} is still using that login; try again.` };
       if (!end) await new Promise((ok) => setTimeout(ok, ASK_EVERY_MS));
     }

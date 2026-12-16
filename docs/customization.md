@@ -575,12 +575,8 @@ most 64 KB of JSON:
   a linked computer. A chat's transcript then says whose a message from another computer was. A bad
   person is left out alone; a second person with the same `id` too.
 - `ownerKey` follows the label key rule (1 to 32 of `a-z 0-9 -`, starting with a letter or digit).
-  `self`, optional, is one of your people's ids: that person is "you", and their mark and name are
-  highlighted. Alone it does nothing else. A bad `ownerKey`, `ownerExt` or `self`, or no good person at
-  all, drops the whole answer.
-- `mineTeam`, optional (extension contract v1.24), asks for the **Mine / Team** switch below. It counts
-  only when it is exactly `true` and the answer has a valid `self`; any other value ignores just this
-  field, and is no fault. An older Sova ignores the field, so you can send it without needing v1.24.
+  `self`, optional, is one of your people's ids: that person is "you". A bad `ownerKey`, `ownerExt` or
+  `self`, or no good person at all, drops the whole answer.
 - Answer `204` (or `null`) when you have no people to declare: that is no fault, and the menu and
   the marks go until you declare again.
 - Only the first extension (in the list's order) with a good answer is used: there is one person menu.
@@ -591,15 +587,6 @@ most 64 KB of JSON:
   your answer arriving changes nothing; once the page knows no declaration is there (your extension
   is gone, off, or answers 204), it forgets the pair. Without any extension naming `list`, Sova asks
   nothing, keeps no timer, and every row and every list read is exactly what it was.
-- With `"mineTeam": true` beside `self`, the top of the sessions pane holds a **Mine / Team** switch,
-  each tab with its count, kept per browser. Mine (the default) lists only your chats, with no marks;
-  Team lists everyone's, with marks, and the person menu moves under the switch. Needs you then lists
-  only your chats, in both. A chat is yours when its owner label names `self`. A chat with no owner label
-  is yours only when it is this computer's own and `self`'s `callers` include `operator`; otherwise, and
-  always for a linked computer's chat with no owner label, it shows only in Team. So declare `operator`
-  for `self` only where this machine's own page is that person. Without `mineTeam` there is no switch,
-  nothing is filtered or hidden, and the person menu stays in the foot. An answer that starts or stops
-  sending it changes the open page at Sova's next ask.
 - A late, malformed or oversized answer is dropped, and your last good answer stays. After 3 bad
   answers in a row Sova stops asking until the page reloads. The user can turn the people off from
   your extension's page (`Hide People in Session List`).
@@ -846,8 +833,9 @@ Check for it with `GET /api/commands`: `server.extensionContract` is `24` or hig
 Sova where nothing was ever set up. Don't delete the record to switch off: that opens every reserved login to
 everyone. `reserved` is keyed by provider, `{claude: {<login id>: <group id>}}`;
 only Claude logins are enforced today. `broughtBy` (`{<login id>: <caller>}`, not in the routes' answers) is which
-linked computer moved a login here. A top-level field, a text key or a kind of caller that this version doesn't know
-is ignored, and kept when Sova writes the record; a known one that is missing (`version`, `on`, `groups`, `reserved`)
+linked computer moved a login here. A field, of the record or of a group, a text key or a kind of caller that this
+version doesn't know is ignored, and kept when Sova writes the record, also when you replace the texts or that group. A
+write of yours can't name a kind of caller it doesn't know (400). A known one that is missing (`version`, `on`, `groups`, `reserved`)
 or broken makes the whole record unreadable (below).
 
 **Switched off** (`on: false`), no chat is bound to a group and none is refused, but nobody uses a reserved login: no
@@ -913,7 +901,9 @@ login's reservation.
 **Who runs on what, while on.** Who started a chat is recorded when it is made (`POST /api/sessions`); a
 worker, helper or team member follows the chat at the top of its chain. A copy of a chat
 (`POST /api/sessions/fork`) is bound to whoever made the copy, and never runs on the original's login unless
-that is theirs too. A chat or copy made by a chat's own script (`sova run` in it) belongs to whoever started that chat.
+that is theirs too. A chat or copy made by a chat's own script (`sova run` in it) belongs to whoever started that chat:
+the script says which chat it runs in with that chat's key (`$SOVA_CALLER_KEY`, which `sova run` sends). A request with
+the operator's token and no such key counts as this Sova's page.
 Once there is a record, on or off, Sova makes no chat or copy whose starter it can't record: the call answers 500.
 - A starter listed in a group, of any kind, runs only on that group's logins, several in turn, never
   `default` and never anything else. An `ext:<id>` in a group binds every chat that extension starts.
@@ -923,7 +913,7 @@ Once there is a record, on or off, Sova makes no chat or copy whose starter it c
 - Anyone else (this Sova's page, its scheduled runs, an extension no group lists) keeps the device's order with
   every reserved login left out. Background work (titles, summaries) does the same.
 - A chat with no recorded starter is bound to nobody and counts as anyone else: one made before there was a record
-  (unless an extension had asked for `senders`), a chat that such a chat makes, or one Sova starts by itself. A chat
+  (unless an extension had asked for `senders`), a chat that such a chat makes (never this Sova's page's), or one Sova starts by itself. A chat
   already running when the first record is written is bound only after its process restarts, if its starter was recorded.
 - A helper started with `useWorktreeConfig` runs on its worktree's own settings and logins. When its chat may use only
   reserved logins (or none), its Claude turns are refused, saying to start it without that option.
@@ -941,7 +931,7 @@ reserved for this session are turned off here.". A write of `texts` replaces the
 
 **A record that can't be read** never turns reservations off. Every reader keeps the last good copy it
 read, and a chat process starts with the server's. With no good copy at all every chat's turn is refused
-("Login reservations on this Sova can't be read right now."), whoever started it; the pool lends nothing and
+("Login reservations on this Sova can't be read right now."), whoever started it, a `useWorktreeConfig` helper's too; the pool lends nothing and
 no login leaves this computer; no project or organization is given a login but `default`; background work
 runs only on `default`; writes answer 409; Settings → Accounts shows a warning.
 

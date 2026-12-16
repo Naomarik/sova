@@ -286,6 +286,20 @@ describe("taking a login back while it is in use there", { timeout: 240_000 }, (
     assert.equal((await takeBack(id)).status, 200);
   });
 
+  test("that Sova has another computer as its mover: refused, naming that Sova, and it works there still", async () => {
+    const id = await moved("mover");
+    const record = join(A.agentDir, "login-reservations.json");
+    const good = readFileSync(record, "utf8");
+    const r = JSON.parse(good);
+    assert.equal(r.broughtBy[id], bOnA);
+    writeFileSync(record, JSON.stringify({ ...r, broughtBy: { ...r.broughtBy, [id]: "peer:someone-else" } }));
+    const refused = await takeBack(id);
+    assert.deepEqual([refused.status, refused.json()], [409, { code: "not-mover", error: "Only the computer that moved this login to Copy A can take it back." }]);
+    assert.equal(await worksOnA(id), true);
+    writeFileSync(record, good);
+    assert.equal((await takeBack(id)).status, 200);
+  });
+
   test("a link that shares logins both ways: refused before anything stops; shared one way, it moves; shared again after, each side keeps the copy it has", async () => {
     const share = async (bToA: boolean, aToB: boolean) => {
       await ok(B, "PUT", "/api/mesh/access", { peer: "a", grant: { preset: "sessions", caps: { "sync.logins": bToA } } });

@@ -325,7 +325,7 @@ test("a later version's record: what this one doesn't know is read past and kept
     ...base,
     future: { a: [1] },
     texts: { noLogin: "Ask.", waiting: { any: "shape" } },
-    groups: [{ ...gx, callers: [...gx.callers, "badge:7f", ...Array.from({ length: 600 }, (_, i) => `peer:lan:m${i}`)] }, ...Array.from({ length: 70 }, (_, i) => ({ id: `more${i}`, label: "More", callers: [] }))],
+    groups: [{ ...gx, color: "red", callers: [...gx.callers, "badge:7f", ...Array.from({ length: 600 }, (_, i) => `peer:lan:m${i}`)] }, ...Array.from({ length: 70 }, (_, i) => ({ id: `more${i}`, label: "More", callers: [] }))],
     broughtBy: { [A]: "badge:7f" },
   };
   try {
@@ -337,6 +337,14 @@ test("a later version's record: what this one doesn't know is read past and kept
     assert.deepEqual((await call("GET", R)).body.texts, { noLogin: "Ask." });
     assert.equal((await call("PUT", R, { on: true, texts: { off: "Off." } })).status, 200);
     assert.deepEqual(JSON.parse(readFileSync(record, "utf8")), { ...later, texts: { waiting: { any: "shape" }, off: "Off." } }, "rewritten with all of it");
+    // A write that replaces a group, alone or with the list, keeps what is a later version's in it; it can't name such a caller.
+    for (const [url, body] of [[`${R}/groups/gx`, { label: "X", callers: ["peer:lan:pinx"] }], [R, { on: true, groups: [{ ...gx, label: "X" }] }]] as const) {
+      writeFileSync(record, JSON.stringify(later));
+      assert.equal((await call("PUT", url, JSON.parse(JSON.stringify(body).replace('"peer:lan:pinx"', '"peer:lan:pinx","badge:7f"')))).status, 400);
+      assert.deepEqual(JSON.parse(readFileSync(record, "utf8")), later, "nothing written");
+      assert.equal((await call("PUT", url, body)).status, 200);
+      assert.deepEqual(JSON.parse(readFileSync(record, "utf8")).groups[0], { ...gx, label: "X", color: "red", callers: ["peer:lan:pinx", "badge:7f"] });
+    }
     const { groups: _g, ...noGroups } = base;
     const { reserved: _r, ...noReserved } = base;
     const { on: _o, ...noOn } = base;
@@ -657,7 +665,7 @@ test("the computer that moved a login here takes it back whatever became of its 
   for (const on of [true, false]) {
     await call("PUT", R, { on });
     for (const [who, id] of [["peer:lan:pinz", D], [X1, A]] as const)
-      assert.deepEqual(await giveBack(who, { id, attempt: "z" }), { code: "not-mover", error: "Only the computer that moved this login here can take it back." });
+      assert.deepEqual(await giveBack(who, { id, attempt: "z" }), { code: "not-mover", error: "Only the computer that moved this login to this Sova can take it back." });
     assert.equal(code(await giveBack(Y1, { id: D, attempt: "z" })), "not-handed", "a computer outside its group learns nothing");
   }
   await call("PUT", R, { on: true });

@@ -633,13 +633,13 @@ test("reserved logins, a helper on its worktree's own settings: refused when its
 	await free(Z, "a computer in no group, let use the rest");
 	updateReservations(server, (r) => { r.on = false; });
 	await free(X, "switched off");
-	// The server's record can't be read: its copy from the start decides, else a started chat's helper waits with it.
+	// The server's record can't be read: its copy from the start decides, else no helper runs.
 	const copy: LoginReservations = { version: 1, on: true, texts: {}, groups: GROUPS, reserved: { claude: { [A]: "gx" } } };
 	fs.writeFileSync(reservationsPath(server), "{ broken");
 	forgetReservationsForTest();
 	assert.match((await turn(helper({ ...X, reservations: copy }))).message, /reserved for Computer X/);
 	await free({ starter: "operator", reservations: copy }, "the page's, by that copy");
-	assert.equal((await turn(helper({ starter: "operator" }))).message, UNREADABLE_TEXT);
+	for (const ctx of [{ starter: "operator" }, {}]) assert.equal((await turn(helper(ctx))).message, UNREADABLE_TEXT, "as every chat of that server's");
 });
 
 test("reserved logins: with no record, every walk, selection, failover and pick is exactly today's; switched off, the same without the reserved ones", { timeout: 8000 }, async (t) => {

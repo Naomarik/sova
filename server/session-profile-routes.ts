@@ -5,7 +5,7 @@ import { DEFAULT_PROFILE, keyOf, OFF_ID, OFF_KEY, THINKING_LEVELS, type JoinedPr
 import type { SessionSummary } from "../shared/protocol";
 import { acquireChatHandle, chatHandle, type ChatHandle, closeChat, setOpeningChoice, setSingletonCheck } from "./chat-handle";
 import { modelDenial, readModelPolicy } from "./model-policy";
-import { parseModePatch, readMode, type ModePatch } from "./mode-state";
+import { parseModePatch, readMode, type ModePatch, type ModeState } from "./mode-state";
 import { listModels, modelNames } from "./models";
 import { profileModelCount, subagentProfilesInfo } from "./subagent-profiles";
 import { getSessionInsight } from "./insights";
@@ -71,6 +71,26 @@ const choiceOfRow = (row: JoinedProfile): ProfileChoice =>
   row.session ? { source: row.session.source, id: row.session.id } : `library:${row.libraryId ?? row.id}`;
 /* A project row's session half resolves in the session's own project (resolveChoice looks there first). */
 
+/**
+ * What a person's pick of no profile picks, the default `d`: its card as it stands, as a new chat starts on it. One
+ * nobody chose whose model can't be used here still gives its helpers, alone; a chosen one's refusal is said.
+ */
+async function choiceOfDefault(path: string, d: { row: JoinedProfile; fromAccounts: boolean }): Promise<ProfileChoice> {
+  const helpers = d.row.libraryId ?? d.row.library?.id;
+  const model = d.row.session?.model;
+  if (d.fromAccounts && helpers && model) {
+    const usable = !modelDenial(readModelPolicy(), model) && (await acquireChatHandle(path).then((c) => c.findModel(model)).then((f) => f.ok, () => false));
+    if (!usable) return `library:${helpers}`;
+  }
+  return choiceOfRow(d.row);
+}
+
+/** The modes a new chat on `row` starts in: the row's own, else mode.json's default. */
+function defaultModes(row: JoinedProfile): Pick<ModeState, "mode" | "minorModes"> {
+  const m = readMode();
+  return { mode: (row.session?.mode as ModeState["mode"] | undefined) ?? m.mode, minorModes: row.session?.minorModes ? [...row.session.minorModes] : m.minorModes };
+}
+
 async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "start"): Promise<ApplyResult> {
   const s = await getSessionSummary(path);
   if (!s) return { ok: false, status: 404, error: "Session file not found" };
@@ -81,11 +101,13 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   if (s.live) return { ok: false, status: 409, error: `It is open in a terminal (pid ${s.live.pid}), so this server must not write to it.` };
   // The user's pick of no profile (an older page's Off card, a board that changes nothing) is this computer's
   // default. A server start that names none (a run's new chat) keeps no profile of its own, as always.
+  // What a mode field a pick leaves unset goes back to, after a profile that set it (default: mode.json's).
+  let backTo: Pick<ModeState, "mode" | "minorModes"> | undefined;
   if (!by && namesDefault(choice)) {
-    // One nobody chose (the built-in one the accounts give) gives its helpers alone, as a new chat gets them.
     const d = await resolveDefaultProfile(s.cwd);
     // No default at all (nothing chosen, no account connected): a pick of no profile, which sets nothing.
-    choice = isNoDefault(d.row) ? null : d.fromAccounts && (d.row.libraryId ?? d.row.library?.id) ? `library:${d.row.libraryId ?? d.row.library!.id}` : choiceOfRow(d.row);
+    choice = isNoDefault(d.row) ? null : await choiceOfDefault(path, d);
+    backTo = defaultModes(d.row);
   }
   // A joined key ("sova:claude", "user:night", "project:<root>#id"): the row it names, a built-in profile's
   // place taken by one of yours included.
@@ -96,9 +118,9 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   }
   // A library profile no session profile links (§chat.profiles/joined) is picked by its helpers alone.
   let libraryPick = libraryPickOf(choice);
+  const board = !!choice && typeof choice === "object" && Array.isArray((choice as { remove?: unknown }).remove);
   // A board made from no card is named after the profile the chat is on.
-  const board = !!choice && typeof choice === "object" && Array.isArray((choice as { remove?: unknown }).remove) && !(choice as { from?: unknown }).from;
-  const inEffect = board ? await acquireChatHandle(path).then(async (c) => (await c.chatProfileState()).current.name, () => undefined) : undefined;
+  const inEffect = board && !(choice as { from?: unknown }).from ? await acquireChatHandle(path).then(async (c) => (await c.chatProfileState()).current.name, () => undefined) : undefined;
   let r = await resolveChoice(libraryPick ? null : choice, s.cwd, inEffect);
   if (!r.ok && typeof choice === "string" && !r.approval) {
     const row = (await joinedProfiles(s.cwd)).find((x) => x.kind === "library" && x.id === choice);
@@ -108,10 +130,10 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   const none = !by && !libraryPick && !r.profile ? await resolveDefaultProfile(s.cwd) : null;
   if (none && !isNoDefault(none.row)) {
     // A board that sets nothing: the default, as above (with no default at all, nothing).
-    const d = none;
-    const row = d.row;
-    if (row.session && !d.fromAccounts) r = await resolveChoice(choiceOfRow(row), s.cwd);
-    else libraryPick = { id: row.libraryId ?? row.id, name: row.name };
+    const def = await choiceOfDefault(path, none);
+    libraryPick = libraryPickOf(def);
+    if (libraryPick) libraryPick.name = none.row.name;
+    else r = await resolveChoice(def, s.cwd);
     if (!r.ok) return { ok: false, status: 400, error: r.error };
   }
   if (libraryPick) {
@@ -136,7 +158,9 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
     const switched = await switchChatProfile(path, `library:${libraryPick.id}`);
     return switched.ok ? { ok: true } : { ok: false, status: switched.status, error: `${libraryPick.name} can't be picked here: ${switched.error}` };
   }
-  const next = r.profile;
+  // A board edit moves tools and powers only: the chat keeps its modes, and its entry keeps what they came from, so a
+  // later pick of a card that sets none puts them back.
+  const next = board && r.profile?.custom && prev ? { ...r.profile, ...(prev.mode ? { mode: prev.mode } : {}), ...(prev.minorModes ? { minorModes: [...prev.minorModes] } : {}) } : r.profile;
   // Everything the pick sets is checked here first, so a pick that can't apply writes nothing.
   if (next?.model) {
     const why = modelDenial(readModelPolicy(), next.model) ?? (await chat.findModel(next.model).then((f) => (f.ok ? null : f.error)));
@@ -161,12 +185,15 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   const thinking = next?.thinking;
   const fresh = { model: !next?.model && !!prev?.model, thinking: !next?.thinking && !!prev?.thinking };
   // Its mode and minor modes, pinned together; a field it doesn't set, after a profile that set it,
-  // goes back to mode.json's default (read, never written) and is pinned with the other.
+  // goes back to mode.json's default (read, never written) and is pinned with the other. A board edit moves neither.
   const modePatch: ModePatch = {};
-  if (next?.mode) modePatch.mode = next.mode as ModePatch["mode"];
-  else if (prev?.mode) modePatch.mode = readMode().mode;
-  if (next?.minorModes) modePatch.minorModes = [...next.minorModes];
-  else if (prev?.minorModes) modePatch.minorModes = [...readMode().minorModes];
+  if (!board) {
+    const back = backTo ?? readMode();
+    if (next?.mode) modePatch.mode = next.mode as ModePatch["mode"];
+    else if (prev?.mode) modePatch.mode = back.mode;
+    if (next?.minorModes) modePatch.minorModes = [...next.minorModes];
+    else if (prev?.minorModes) modePatch.minorModes = [...back.minorModes];
+  }
   const now = chat.mirror.mode;
   const modeSame = (modePatch.mode === undefined || modePatch.mode === now.mode) &&
     (modePatch.minorModes === undefined || (modePatch.minorModes.length === now.minorModes.length && modePatch.minorModes.every((m) => now.minorModes.includes(m))));

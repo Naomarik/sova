@@ -1,4 +1,4 @@
-import { isCapabilityNeutral } from "../shared/profiles";
+import { isCapabilityNeutral, type Profile } from "../shared/profiles";
 import { scratchModePatch } from "../shared/scratch-sessions";
 import { acquireChatHandle, ModeRefusedError } from "./chat-handle";
 import { resolveDefaultProfile } from "./default-profile";
@@ -35,6 +35,10 @@ export const ownReason = (error: string, profile: string): string => {
   return error.startsWith(lead) ? error.slice(lead.length) : error;
 };
 
+/** The modes a profile sets, as a switch; null when it sets none. */
+const modesOf = (half: Pick<Profile, "mode" | "minorModes">): ModePatch | null =>
+  half.mode || half.minorModes ? { ...(half.mode ? { mode: half.mode as ModePatch["mode"] } : {}), ...(half.minorModes ? { minorModes: [...half.minorModes] } : {}) } : null;
+
 type Started = { ok: true; applied: "none" | "whole" | "models" } | { ok: false; error: string; profile: string; reason: string };
 
 async function startOn(path: string, cwd: string, byOverseer: boolean, helpers?: string): Promise<Started> {
@@ -55,7 +59,12 @@ async function startOn(path: string, cwd: string, byOverseer: boolean, helpers?:
     if (r.ok || !r.running) {
       // Also after a partly applied default, which may have moved the helpers before it failed.
       const repin = helpers === undefined ? null : await acquireChatHandle(path).then((chat) => chat.switchSubagentProfile(helpers)).then(() => null, (e) => String(e));
-      if (!r.ok) return { ok: false, error: `the default profile wasn't applied: ${r.error}`, profile, reason: ownReason(r.error, profile) };
+      if (!r.ok) {
+        // Refused whole (its model is off or has no credentials here, say): its modes need no model, so they still hold.
+        const modes = modesOf(half);
+        if (modes) await acquireChatHandle(path).then((chat) => chat.switchMode(modes).then(() => chat.pinMode())).catch((e) => console.warn(`[profiles] ${path}: the default's modes weren't set either: ${String(e)}`));
+        return { ok: false, error: `the default profile wasn't applied: ${r.error}`, profile, reason: ownReason(r.error, profile) };
+      }
       return repin ? { ok: false, error: `the named helpers weren't kept: ${repin}`, profile, reason: `the helpers it was started with weren't kept (${repin})` } : { ok: true, applied: "whole" };
     }
   }
@@ -63,10 +72,8 @@ async function startOn(path: string, cwd: string, byOverseer: boolean, helpers?:
   const failed: string[] = [];
   try {
     const chat = await acquireChatHandle(path);
-    const mode: ModePatch = {};
-    if (half.mode) mode.mode = half.mode as ModePatch["mode"];
-    if (half.minorModes) mode.minorModes = [...half.minorModes];
-    if (mode.mode || mode.minorModes) await chat.switchMode(mode).then(() => chat.pinMode()).catch((e) => failed.push(`modes (${String(e)})`));
+    const mode = modesOf(half);
+    if (mode) await chat.switchMode(mode).then(() => chat.pinMode()).catch((e) => failed.push(`modes (${String(e)})`));
     if (half.model && half.model !== chat.mirror.model?.ref) {
       const why = modelDenial(readModelPolicy(), half.model) ?? (await chat.findModel(half.model).then((f) => (f.ok ? null : f.error)));
       if (why) failed.push(`model (${why})`);

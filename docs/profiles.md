@@ -70,6 +70,10 @@ project's own coding model, if it has one, is still the session's model) and an 
 names none. All of them start in the profile's mode and add-on modes; what it doesn't set comes from
 the saved starting modes in `mode.json`.
 
+If the default's model can't be used here (turned off, or not signed in), the chat's empty screen says
+so, and the chat still starts in the default's modes. Turning tools off or powers on under **Custom…**
+on the empty screen changes only those: the chat keeps its modes.
+
 - **Choose it** with **Make Default** in Settings → Profiles. Nothing else moves it: picks, switches, model changes and Overseer calls change
   only that chat.
 - It is kept in `default-profile.json` in Sova's state folder, `{"version": 1, "profile": "<id or

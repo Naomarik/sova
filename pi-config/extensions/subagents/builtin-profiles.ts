@@ -1,7 +1,9 @@
 /**
  * The built-in helper profiles: Claude, OpenAI and DeepSeek, each a whole helper setup named after the
  * account it runs on. Computed here, never stored in `subagent-profiles.json`, so they never sync and an
- * older reader never sees them. Each names fixed models: a newer model never moves them.
+ * older reader never sees them. Each names fixed models: a newer model never moves them. One route follows
+ * the account instead: Claude's Planning runs on Fable only where every Claude login is known to include it
+ * (`ConnectedAccounts.claudeFable`), else on Opus.
  *
  * Which ones a computer has, and which one a chat with no default falls back to, follow the accounts
  * connected here (`readConnectedAccounts`): a Claude sign-in, pi's own OpenAI sign-in, an Ollama Cloud key.
@@ -11,12 +13,13 @@
  * from it), else one with the same name, else, for Claude, the seeded starter (`my-setup`, which older
  * builds created for everyone), shown as "Claude".
  *
- * Node built-ins and type-only imports only: the mode engine, the subagents extension and Sova's server
- * all import this file.
+ * Node built-ins, builtins-only siblings (claude-code/accounts.ts) and type-only imports only: the mode
+ * engine, the subagents extension and Sova's server all import this file.
  */
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
+import { deviceEntry, heldHere, includesFable, poolActive, readAccounts, readIdentityFile, thisDeviceId, type ClaudeLoginIdentity } from "../claude-code/accounts.ts";
 import type { SubagentProfile, TeamsSetting } from "./subagent-profiles.ts";
 import type { DelegateProfile, WorkerChoice } from "../mode/delegate.ts";
 import type { WorkerTuple } from "./team-defaults.ts";
@@ -52,14 +55,20 @@ function teams(coordinator: WorkerChoice, monitor: WorkerChoice): TeamsSetting {
 	};
 }
 
-/** A built-in profile's helper half, a fresh copy each call. */
-export function builtinHelpers(id: BuiltinProfileId): SubagentProfile {
+/**
+ * A built-in profile's helper half, a fresh copy each call. `accounts` is what the connected accounts say
+ * (readConnectedAccounts): Claude plans on Fable, with Opus as its fallback, only when they are known to
+ * include it. Left out, nothing is known, so Opus.
+ */
+export function builtinHelpers(id: BuiltinProfileId, accounts?: Pick<ConnectedAccounts, "claudeFable">): SubagentProfile {
 	const name = BUILTIN_PROFILE_NAMES[id];
 	if (id === "claude")
 		return {
 			id, name,
 			delegate: {
-				planning: route(claude("claude-fable-5-2", "high")),
+				planning: accounts?.claudeFable
+					? { primary: claude("claude-fable-5-2", "high"), fallback: claude("claude-opus-5-5", "high") }
+					: route(claude("claude-opus-5-5", "high")),
 				investigation: route(claude("claude-opus-5-5", "medium")),
 				routine: route(claude("claude-opus-5-5", "medium")),
 				complex: route(claude("claude-opus-5-5", "high")),
@@ -87,6 +96,8 @@ export interface ConnectedAccounts {
 	claude: boolean;
 	openai: boolean;
 	ollamaCloud: boolean;
+	/** Set only when every Claude login a chat here may run on is known to include Fable in its plan. */
+	claudeFable?: true;
 }
 
 /** The built-in profiles a computer with these accounts has, in order. With none connected, none. */
@@ -125,6 +136,9 @@ export function displayNameOf(p: { id: string; name: string }, profiles: readonl
 
 /** Where the accounts are read from; tests pass their own. */
 export interface AccountPaths {
+	agentDir: string;
+	/** This computer's device id when the environment names one (accounts.ts thisDeviceId). */
+	device?: string;
 	/** pi's auth.json (the OpenAI sign-in and the API keys). */
 	piAuth: string;
 	/** Claude Code's own directory's credentials file and `.claude.json`. */
@@ -143,6 +157,8 @@ export function accountPaths(agentDir: string, env: NodeJS.ProcessEnv = process.
 	const own = raw && !path.resolve(raw).startsWith(path.resolve(loginsDir) + path.sep) ? raw : undefined;
 	const dir = own ?? path.join(home, ".claude");
 	return {
+		agentDir,
+		...(env.SOVA_DEVICE_ID ? { device: env.SOVA_DEVICE_ID } : {}),
 		piAuth: path.join(agentDir, "auth.json"),
 		claudeCreds: path.join(dir, ".credentials.json"),
 		claudeJson: own ? path.join(own, ".claude.json") : path.join(home, ".claude.json"),
@@ -190,7 +206,41 @@ export function readAccountsAt(p: AccountPaths, platform: NodeJS.Platform = proc
 			return claudeSignedIn(path.join(dir, ".credentials.json"), path.join(dir, ".claude.json"), platform);
 		});
 	}
-	return { claude, openai, ollamaCloud };
+	return { claude, openai, ollamaCloud, ...(claude && claudeFableKnown(p, platform) ? { claudeFable: true } : {}) };
+}
+
+/** An added login's own `.claude.json`. */
+const loginJson = (p: AccountPaths, id: string): string => path.join(p.claudeLoginsDir, id, ".claude.json");
+
+const identities = new Map<string, { stamp: string; value: ClaudeLoginIdentity | null }>();
+/** readIdentityFile, parsed again only when the file changed (Claude Code rewrites it often, and it can be large). */
+function identityAt(file: string): ClaudeLoginIdentity | null {
+	const now = stamp(file);
+	const hit = identities.get(file);
+	if (hit && hit.stamp === now) return hit.value;
+	const value = readIdentityFile(file);
+	identities.set(file, { stamp: now, value });
+	return value;
+}
+
+/**
+ * Whether every Claude login a chat here may run on is known to include Fable: Claude Code's own, signed in
+ * and not off here, and every added login that is on (with linked computers, those another one holds too:
+ * this one may borrow them). Helpers are chosen per profile, never per login, so one login that bills Fable
+ * as usage credits, or whose plan can't be told, makes the answer no; so do no login at all and a registry
+ * that can't be read. A login's own file says its plan now; the registry's copy, taken at sign-in, stands in.
+ */
+function claudeFableKnown(p: AccountPaths, platform: NodeJS.Platform): boolean {
+	const registry = readAccounts(p.agentDir);
+	if (registry.state === "malformed") return false;
+	const device = thisDeviceId(p.agentDir, { SOVA_DEVICE_ID: p.device });
+	const pool = poolActive(p.agentDir);
+	const plans = registry.value.logins.filter((l) => l.enabled && (pool || heldHere(l.device, device, pool))).map((l) => {
+		const own = identityAt(loginJson(p, l.id));
+		return own?.plan ? own : l.identity;
+	});
+	if (deviceEntry(registry.value, device)?.defaultEnabled !== false && claudeSignedIn(p.claudeCreds, p.claudeJson, platform)) plans.push(identityAt(p.claudeJson));
+	return plans.length > 0 && plans.every(includesFable);
 }
 
 const stamp = (file: string): string => {
@@ -201,19 +251,24 @@ const stamp = (file: string): string => {
 		return "-";
 	}
 };
-const memo = new Map<string, { stamps: string; value: ConnectedAccounts }>();
+const memo = new Map<string, { files: string[]; stamps: string; value: ConnectedAccounts }>();
+const stampsOf = (files: readonly string[]): string => files.map(stamp).join("|");
 
 /**
  * The accounts connected for `agentDir` now, re-read only when one of the files changed (a stat each per
- * call; an added login's directory is read again only when claude-accounts.json changes).
+ * call, never a keychain read): the sign-ins, the registry, the linked computers (which logins may run here)
+ * and each added login's `.claude.json` (its plan). An added login's credentials are read again only when one
+ * of those changes.
  */
 export function readConnectedAccounts(agentDir: string, env: NodeJS.ProcessEnv = process.env, home = os.homedir()): ConnectedAccounts {
 	const p = accountPaths(agentDir, env, home);
-	const stamps = [p.piAuth, p.claudeCreds, p.claudeJson, p.claudeAccounts].map(stamp).join("|");
 	const key = JSON.stringify(p);
 	const hit = memo.get(key);
-	if (hit && hit.stamps === stamps) return hit.value;
+	if (hit && hit.stamps === stampsOf(hit.files)) return hit.value;
+	const files = [p.piAuth, p.claudeCreds, p.claudeJson, p.claudeAccounts, path.join(agentDir, "sova", "peers.json"), ...readAccounts(agentDir).value.logins.map((l) => loginJson(p, l.id))];
+	// Stamped before the read, so a file that changes meanwhile is read again at the next call.
+	const stamps = stampsOf(files);
 	const value = readAccountsAt(p);
-	memo.set(key, { stamps, value });
+	memo.set(key, { files, stamps, value });
 	return value;
 }

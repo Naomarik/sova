@@ -26,7 +26,7 @@ the parent session so old references cannot target unrelated new workers.
 ## Tools
 | Tool               | Behavior                                                                       |
 | ------------------ | ------------------------------------------------------------------------------ |
-| `agent_models`     | Discover loaded backends and exact model IDs using the active registry/CLI.    |
+| `agent_models`     | Discover loaded backends and exact model IDs using the active registry.        |
 | `agent_spawn`      | Start a batch and return agent/run IDs without waiting for tasks.              |
 | `agent_list`       | Show workers grouped by run, including model, status, task outcome, and usage. |
 | `agent_transcript` | Read current-task output, whole, paged by `offset`/`limit`; while busy, bounded recent activity; `full: true` for retained history. |
@@ -54,8 +54,10 @@ Find models without guessing IDs or invoking a separate Pi CLI:
 Pass this to `agent_models`; optionally set `backend: "pi"` or `"claude-code"`
 and `limit` (default 30, maximum 100). Pi uses the current session registry,
 including extension/cloud providers. `claude-code` lists Sova's Claude catalog
-(`claude-code/catalog.ts`) with each model's efforts, with no `claude` process. Discovery failures are
-reported per backend, not silently converted into an empty model list.
+(`claude-code/catalog.ts`) with each model's efforts, with no `claude` process. With no Claude login connected on
+the computer (`builtin-profiles.ts` `readConnectedAccounts`), Claude's models are listed on neither backend, unless the
+session itself runs on one; a search only they would have matched, or `backend: "claude-code"`, says so. Discovery
+failures are reported per backend, not silently converted into an empty model list.
 
 Spawn one worker:
 
@@ -523,7 +525,9 @@ route is refused; `defaults` takes no `kind`. A member with neither a kind nor a
 `defaults.model` for its backend) is refused before anything starts, and so is a kind whose
 model and fallback both can't run (the chat asks the user which model to use). The result has
 one line per member naming its kind, model, and whether it is the fallback. With no helper
-profile (a host's own chats, or `SOVA_NO_HELPER_PROFILE=1`, with no default chosen) nothing routes: `kind` is optional and a member runs on the model named, else the chat's own. The kind is
+profile (a host's own chats, or `SOVA_NO_HELPER_PROFILE=1`, with no default chosen) nothing routes: `kind` is optional and a member runs on the model named, else the chat's own. The built-in Claude profile's
+planning kind runs on Fable 5.2 (Opus 5.5 its fallback) only when every Claude login here is known to include Fable in its
+plan, else on Opus 5.5 (`builtin-profiles.ts`). The kind is
 saved on the member's record (`kind` in `subagents-team-v1`), so a successor is routed by the
 same kind under the chat's profile at that moment; when that can't run, or the record has no
 kind (named with no helper profile, or saved before kinds), the successor keeps its predecessor's model and

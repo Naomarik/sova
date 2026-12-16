@@ -15,7 +15,7 @@ import { canonicalClaudeId, claudeBareId, isClaudeIdShape, latestClaude } from "
 
 export const CLAUDE_CODE_BACKEND = "claude-code";
 /** The claude-code extension's provider id (claude-code/provider/index.ts CLAUDE_PROVIDER_ID). */
-const PROVIDER = "claude-code-cli";
+export const PROVIDER = "claude-code-cli";
 export const CLAUDE_WORKER_EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
 /** Claude Code's tool names → Sova's (pi's) tools. */
 export const CLAUDE_TOOL_NAMES: Readonly<Record<string, string>> = Object.freeze({

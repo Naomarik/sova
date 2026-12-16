@@ -588,6 +588,19 @@ export function planLabel(identity: ClaudeLoginIdentity | null | undefined): str
 	return plan ? PLAN_NAMES[plan] : undefined;
 }
 /**
+ * Whether a login's plan is known to include Claude's Fable models in its own usage limits, rather than
+ * billing them as usage credits (support.claude.com, article 15424964). Max does, and so does Ultra, the
+ * new name of Max 20x, which Claude Code still stores as `max` with the 20x tier (article 17728952); so
+ * does a premium seat on a Team plan, which Claude Code itself tells by the Max 5x tier. Pro and a standard
+ * Team seat don't. False for everything that can't be told: an Enterprise seat (premium ones do, but nothing
+ * stored here names them), an unknown or missing plan, a plan and a tier that disagree.
+ */
+export function includesFable(identity: ClaudeLoginIdentity | null | undefined): boolean {
+	const plan = identity?.plan?.toLowerCase().replace(/^claude_/, "");
+	if (plan === "max") return planLabel(identity)?.startsWith(PLAN_NAMES.max!) === true;
+	return plan === "team" && identity?.rateLimitTier?.toLowerCase() === "default_claude_max_5x";
+}
+/**
  * When the login directory `dir`'s credentials were last written: its `.credentials.json`'s mtime;
  * on macOS, with no file, its keychain item's (attributes only, ./keychain.ts). Undefined: not
  * signed in. `fresh` skips the item's 2 s memo (the check that finishes a sign-in).

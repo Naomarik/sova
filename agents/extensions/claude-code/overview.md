@@ -33,7 +33,8 @@ logins and the pool's marks, and holds Sova's Claude model catalog.
 - `accounts.ts` (builtins plus its siblings `keychain.ts`, `fixed-settings.ts` and `claude-executable.ts`): the logins, below.
   Imported by `server/claude-accounts.ts` (Settings → Accounts, and the login the server's own `claude`
   spawns run on: model discovery, `--version`), `server/auth-status.ts`, `server/claude-login-state.ts`, `server/claude-login-names.ts` (login notes), the
-  pool agent `server/claude-pool/`, and `usage-status/fetch.ts`.
+  pool agent `server/claude-pool/`, `usage-status/fetch.ts` and `subagents/builtin-profiles.ts` (`includesFable`: which
+  plans the built-in Claude profile may plan on Fable with; a plan's tier strings have a source or count as unknown).
 - `claude-executable.ts` (builtins only): the one Claude program every `claude` spawn runs, an absolute path
   resolved from the host's own `PATH` (never a chat's cwd), else `~/.local/bin/claude`, or a plain-words "Claude
   program not found" (§app.claude-code-provider/one-program). The provider, `accounts.ts`, `server/decide-llm.ts`,

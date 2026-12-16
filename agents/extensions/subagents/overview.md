@@ -34,17 +34,26 @@ Teams and their snapshots are a contract Sova parses: coordinate before changing
   and reads as no pick), newest on the branch wins. It is an id reference, not a snapshot: editing a profile reaches
   every chat on it from its next turn or team action.
 
-`builtin-profiles.ts` (builtins and type imports only; the server imports it too) holds the built-in Claude, OpenAI
+`builtin-profiles.ts` (builtins, type imports and `claude-code/accounts.ts` only; the server imports it too, and
+Sova's scripts load it in plain Node, so nothing it reaches may need more than type stripping) holds the built-in Claude, OpenAI
 and DeepSeek helper profiles (never stored), which accounts are connected here (a Claude sign-in, pi's own OpenAI
-sign-in, an Ollama Cloud key; read from their files, stat-cached), and which profile of the user's takes a
+sign-in, an Ollama Cloud key; read from their files, stat-cached, never the keychain), and which profile of the user's takes a
 built-in one's place (same id, then same name, then the seeded `my-setup` for Claude, shown as "Claude").
+One route follows the plan: the built-in Claude's Planning is Fable 5.2 with an Opus 5.5 fallback only when every
+Claude login a chat here may run on is known to include Fable (`ConnectedAccounts.claudeFable`, from
+`accounts.ts` `includesFable`: Max and Ultra, a premium Team seat), else Opus 5.5 with no fallback. Anything that
+can't be told counts as not included. It is worked out at each resolution, so a login added, removed or switched
+off, or a changed plan, reaches a chat at its next turn; a profile of the user's in Claude's place never moves.
+`helperProfileOf` takes the accounts as its third argument: pass them wherever the agent dir isn't this process's own.
 
 The module holds the shapes, the strict parses, the atomic writers and the pick entries (`restorePick`,
 `pickEntryFor`). Nothing is seeded: an absent library reads as an empty one, written by nobody. One resolver,
 `resolveSubagents`, goes pick → this device's default → the fallback: the built-in profile the connected accounts
-give (Claude, then OpenAI, then DeepSeek; Claude with none), or no helper profile for Sova's own chats (the
+give (Claude, then OpenAI, then DeepSeek), or no helper profile with none connected and for Sova's own chats (the
 `no-helper-profile` launch flag, which the engine and this extension both register and read; a playbook card's
-run; `SOVA_NO_HELPER_PROFILE=1`). A dangling or `"off"` pick falls to
+run; `SOVA_NO_HELPER_PROFILE=1`). With no helper profile, Delegate's prompt has the agent start workers on the
+chat's own model (what a spawn naming no backend, model or effort gets). Whatever the profile, `agent_models` lists no
+Claude model while no Claude login is connected, unless the chat itself runs on one. A dangling or `"off"` pick falls to
 the default; a missing, `"off"`, malformed or dangling default reads as the fallback; only a malformed library
 falls to the legacy files.
 - Written by the mode menu, Settings → Profiles, `/mode subagents <id|name>` ("off" answers with the profiles

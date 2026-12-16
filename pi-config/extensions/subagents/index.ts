@@ -23,7 +23,7 @@ import { BUILTIN_TOOLS as BUILTIN_TOOL_NAMES, claudeCodeProviderLoad, rpcScopedM
 import { ChatWorker } from "./chat-worker.ts";
 import { workerHostOf } from "./fork/background.ts";
 import { NO_WORKER_HOST } from "./worker-host.ts";
-import { BACKEND_DIALOG_EVENT, BACKEND_DISCOVER_EVENT, BACKEND_REGISTER_EVENT, type BackendDialogEvent, type BackendRegistration, type SteerMode, type SteerResult, type Worker, type WorkerFactory } from "./contracts.ts";
+import { BACKEND_DIALOG_EVENT, BACKEND_DISCOVER_EVENT, BACKEND_REGISTER_EVENT, type BackendDialogEvent, type BackendModel, type BackendRegistration, type SteerMode, type SteerResult, type Worker, type WorkerFactory } from "./contracts.ts";
 import {
 	MAX_LABEL_CHARS,
 	MAX_OBJECTIVE_CHARS,
@@ -118,11 +118,17 @@ const givenModesOf = (modes: ModeWorkerEvent): string[] => [...modes.minorModes,
 import { LANDED_FILE_ENV, readLandedLine } from "../mode/spec-guard.ts";
 import { goAheadRef, workerAgreeEnv } from "../mode/spec-agree.ts";
 import { canonicalClaudeId, claudeBareId, claudeOffer, unverifiedClaudeNote } from "../claude-code/catalog.ts";
-import { CLAUDE_CODE_BACKEND, claudeOnPi, continuationMessage, continuationOptions, continuationTools, seedContinuationSession } from "./claude-workers.ts";
+import { CLAUDE_CODE_BACKEND, PROVIDER as CLAUDE_CLI_PROVIDER, claudeOnPi, continuationMessage, continuationOptions, continuationTools, seedContinuationSession } from "./claude-workers.ts";
+import { readConnectedAccounts } from "./builtin-profiles.ts";
 import { workerSpecBrief, writesCode } from "./spec-brief.ts";
 import { usageOut } from "../provider-limits/usage-out.ts";
 import { PROJECT_TOOLS_FILE_ENV, PROJECT_TOOLS_WORKER_SLOT, writeWorkerToolsFile } from "../mode/project-tools.ts";
 import { restoreActive as restoreWorktrees, treeOf, workerCwdRefusal as worktreeCwdRefusal, type WorktreesActive } from "../worktrees/state.ts";
+
+/** Sova's Claude catalog as agent_models lists it; no CLI process runs for it. */
+const claudeChoices = (): BackendModel[] => claudeOffer().map((m) => ({ id: m.id, name: m.name, description: `Claude ${m.name}`, ...(m.efforts.length ? { efforts: [...m.efforts] } : {}) }));
+/** Why agent_models lists no Claude model. */
+const NO_CLAUDE_LOGIN = "no Claude login is connected on this computer, so its models aren't listed; the user connects one in Settings → Accounts.";
 
 /** Workers a chat may have live at once (idle ones, a team's coordinator and monitor included). No per-request limit. */
 export const MAX_LIVE = 24;
@@ -1603,19 +1609,23 @@ export function registerSubagents(
 		}
 	};
 
+	/** Whether Claude models are offered: a Claude login is connected here (the files the built-in profiles read), or the chat itself runs on one. */
+	const claudeOffered = (ctx: ExtensionContext): boolean => ctx.model?.provider === CLAUDE_CLI_PROVIDER || readConnectedAccounts(agentDir()).claude;
 	const modelCatalog = async (ctx: ExtensionContext, backendId?: string, signal?: AbortSignal) => {
 		signal?.throwIfAborted();
-		const ids = backendId ? [backendId] : ["pi", CLAUDE_CODE_BACKEND, ...backends.keys()];
+		const claude = claudeOffered(ctx);
+		const loaded = ["pi", ...(claude ? [CLAUDE_CODE_BACKEND] : []), ...backends.keys()];
+		const ids = backendId ? [backendId] : loaded;
 		const models: CatalogModel[] = [];
 		const errors: { backend: string; error: string }[] = [];
 		await Promise.all(ids.map(async (id) => {
 			try {
 				if (id !== "pi" && id !== CLAUDE_CODE_BACKEND && !backends.has(id)) throw new Error(`Backend ${id} is not loaded.`);
+				if (id === CLAUDE_CODE_BACKEND && !claude) throw new Error(NO_CLAUDE_LOGIN);
 				const backend = backends.get(id);
 				if (id !== "pi" && id !== CLAUDE_CODE_BACKEND && !backend?.listModels) throw new Error("This backend does not expose model discovery.");
-				// claude-code: Sova's Claude catalog (§app.claude-code-provider/catalog), no CLI process.
-				const choices = id === "pi" ? piModels(ctx)
-					: id === CLAUDE_CODE_BACKEND ? claudeOffer().map((m) => ({ id: m.id, name: m.name, description: `Claude ${m.name}`, ...(m.efforts.length ? { efforts: [...m.efforts] } : {}) }))
+				const choices = id === "pi" ? piModels(ctx).filter((m) => claude || !m.id.startsWith(`${CLAUDE_CLI_PROVIDER}/`))
+					: id === CLAUDE_CODE_BACKEND ? claudeChoices()
 					: await backend!.listModels!(ctx, signal);
 				// User policy (policy.ts): disabled providers and models never surface as choices.
 				for (const choice of choices) {
@@ -1628,7 +1638,7 @@ export function registerSubagents(
 			}
 		}));
 		signal?.throwIfAborted();
-		return { models, errors, backends: ["pi", CLAUDE_CODE_BACKEND, ...backends.keys()] };
+		return { models, errors, backends: loaded, claude };
 	};
 	/**
 	 * The one worker-creation path (agent_spawn and team tools). Validates the whole
@@ -3978,6 +3988,9 @@ export function registerSubagents(
 			const catalog = await modelCatalog(ctx, params.backend, signal);
 			const matches = matchingModels(catalog.models, params.query);
 			const selected = matches.slice(0, params.limit ?? 30);
+			// A search only Claude's models would have answered says why it found none; a plain list never names them.
+			if (!catalog.claude && !params.backend && params.query?.trim() && !matches.length && matchingModels(claudeChoices().map((m) => ({ ...m, backend: CLAUDE_CODE_BACKEND })), params.query).length)
+				catalog.errors.push({ backend: CLAUDE_CODE_BACKEND, error: NO_CLAUDE_LOGIN });
 			return result([
 				`Loaded backends: ${catalog.backends.join(", ")}`,
 				...selected.map(model => `${model.backend} · ${model.id} · ${model.name}${model.efforts?.length ? ` · effort: ${model.efforts.join(", ")}` : ""}${model.vision ? " · vision" : ""}`),

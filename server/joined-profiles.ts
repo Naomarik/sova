@@ -79,7 +79,7 @@ export function buildJoined(input: JoinInputs): JoinedProfile[] {
   const running = input.running ?? {};
   const unusable = input.unusable ?? {};
   // A link's helper half: the library's (named as screens show it), else a built-in one's (or the profile taking its place).
-  const helperOf = (id: string): SubagentProfile | undefined => (libError ? undefined : helperProfileOf(id, lib));
+  const helperOf = (id: string): SubagentProfile | undefined => (libError ? undefined : helperProfileOf(id, lib, input.connected ?? NO_ACCOUNTS));
   const fromSession = (p: ListedProfile, kind: JoinedProfile["kind"], group: JoinedProfile["group"]): JoinedProfile => {
     const libraryId = linkOf(p);
     const library = libraryId ? helperOf(libraryId) : undefined;

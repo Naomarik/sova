@@ -54,7 +54,7 @@ function profileLine(route: ProfileRoute): string {
 /** Delegate's sentence on team members' kinds (how Sova runs each kind is team_ops create's rules, its guide op, said
     there), and the Off variant that replaces it (both built from these, so the replace can't miss). */
 const TEAM_KINDS = "Name a kind for every team member (planning, investigation, routine or complex), picked by these same rules; name a member model only when the user gave one. ";
-const TEAM_KINDS_OFF = "A team member's kind (kind: planning, investigation, routine or complex) is optional here: no profile routes it, so give each member the model you chose for its work, or it runs on yours. ";
+const TEAM_KINDS_OFF = "A team member's kind (kind: planning, investigation, routine or complex) is optional here: no profile routes it, and a member with no model runs on yours. ";
 
 /** Delegate's sentence on whose job a worker's prompt is, and the variant Settings → Experimental's team briefing switch
     replaces it with (§app.teams/briefing): with it on, a team member starts with its role alone and its coordinator
@@ -80,13 +80,14 @@ Split first: break builds and multi-part investigations or test runs into parts 
 
 /**
  * Off (no subagent profile routes anything): the same orchestration, the four work kinds named
- * without a worker each, and the agent picks every worker itself.
+ * without a worker each, and every worker on the chat's own model (what a spawn naming no backend, model or
+ * effort gets) unless there is a reason to name another.
  */
-const DELEGATE_OFF_KINDS = `Work kinds — no subagent profile routes them, so choose each worker's backend, model and effort yourself (agent_models lists what you may use), fitted to the work:
+const DELEGATE_OFF_KINDS = `Work kinds — no subagent profile routes them, so start each worker on this chat's own model and effort: leave backend, model and effort out. Name another only when the user asks for one or the work needs what this one lacks, such as reading images (agent_models lists what you may use):
 ${DELEGATE_PROFILES.map((profile) => `- ${DELEGATE_PROFILE_INFO[profile].label} (${DELEGATE_PROFILE_INFO[profile].description.charAt(0).toLowerCase()}${DELEGATE_PROFILE_INFO[profile].description.slice(1)})`).join("\n")}`;
 
 /**
- * The delegate block. No routes (the chat has no helper profile) names the kinds and lets the agent pick.
+ * The delegate block. No routes (the chat has no helper profile) names the kinds and keeps workers on the chat's own model.
  * `teamBriefing` is Settings → Experimental's team-briefing switch as it stands now, read here at each
  * composition (§app.teams/briefing): off, today's text word for word; on, the chat writes no team member
  * a prompt because its coordinator does. A caller may pass the value it has instead (a test, or a caller
@@ -94,7 +95,7 @@ ${DELEGATE_PROFILES.map((profile) => `- ${DELEGATE_PROFILE_INFO[profile].label} 
  */
 export function buildDelegatePrompt(routes: readonly ProfileRoute[], teamBriefing = teamBriefingOn()): string {
 	if (routes.length === 0)
-		return DELEGATE_INSTRUCTIONS.replace("routed by the profiles below", "choosing a fitting worker for each")
+		return DELEGATE_INSTRUCTIONS.replace("routed by the profiles below", "on this chat's own model unless there is a reason to name another")
 			.replace("Profiles — pass the backend, model and effort exactly as written:\n{PROFILES}", DELEGATE_OFF_KINDS)
 			.replace(/If a spawn fails because its model is unavailable, retry once[^\n]*? never substitute one of your own\. /, "If a spawn fails because its model is unavailable, say so and pick another, or ask the user. ")
 			.replace("that choice wins over the profile;", "that choice wins;")

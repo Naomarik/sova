@@ -38,7 +38,7 @@ import {
 	type SubagentProfile,
 	type SubagentProfilesFile,
 } from "./subagent-profiles.ts";
-import { builtinHelpers, builtinsFor, builtinDefaultFor, readAccountsAt, accountPaths, BUILTIN_PROFILE_IDS, type ConnectedAccounts } from "./builtin-profiles.ts";
+import { builtinHelpers, builtinsFor, builtinDefaultFor, readAccountsAt, readConnectedAccounts, accountPaths, BUILTIN_PROFILE_IDS, type ConnectedAccounts } from "./builtin-profiles.ts";
 
 const tempDir = () => fs.mkdtempSync(path.join(os.tmpdir(), "pi-subagent-profiles-"));
 const claude = (model: string, effort = "low") => ({ backend: "claude-code" as const, model, effort });
@@ -52,7 +52,7 @@ const file = (profiles: SubagentProfile[]): SubagentProfilesFile => ({ version: 
 test("subagent-profiles.ts imports only node built-ins and builtins-only siblings, so Sova's server can import it", () => {
 	const source = fs.readFileSync(fileURLToPath(new URL("./subagent-profiles.ts", import.meta.url)), "utf8");
 	const specifiers = [...source.matchAll(/^import\s[^;]*?from\s+"([^"]+)"/gm)].map((m) => m[1]);
-	assert.deepEqual([...new Set(specifiers.filter((s) => !s!.startsWith("node:")))].sort(), ["../claude-code/catalog.ts", "../mode/align-settings.ts", "../mode/delegate.ts", "../mode/spec.ts", "../state-file/state-file.ts", "./builtin-profiles.ts", "./team-defaults.ts"]);
+	assert.deepEqual([...new Set(specifiers.filter((s) => !s!.startsWith("node:")))].sort(), ["../claude-code/accounts.ts", "../claude-code/catalog.ts", "../mode/align-settings.ts", "../mode/delegate.ts", "../mode/spec.ts", "../state-file/state-file.ts", "./builtin-profiles.ts", "./team-defaults.ts"]);
 });
 
 test("parse: a valid file round-trips; every error is collected, not the first", () => {
@@ -343,6 +343,153 @@ test("the built-in default by connected accounts (b2): Claude, then OpenAI, then
 	fs.rmSync(paths.claudeJson);
 	fs.writeFileSync(paths.claudeCreds, JSON.stringify({ claudeAiOauth: { accessToken: "t" } }));
 	assert.equal(read().claude, true);
+});
+
+// ── Planning by the connected plans ──────────────────────────────────────────
+
+/** A sign-in as Claude Code's `.claude.json` describes it (`oauthAccount`), or a file saying nothing of the plan. */
+type Account = { organizationType?: string; organizationRateLimitTier?: string } | null;
+const PRO: Account = { organizationType: "claude_pro", organizationRateLimitTier: "default_claude_ai" };
+const MAX_5X: Account = { organizationType: "claude_max", organizationRateLimitTier: "default_claude_max_5x" };
+/** Ultra: Claude Code stores the old Max 20x's values for it. */
+const ULTRA: Account = { organizationType: "claude_max", organizationRateLimitTier: "default_claude_max_20x" };
+const FABLE = { primary: { backend: "claude-code", model: "claude-fable-5-2", effort: "high" }, fallback: { backend: "claude-code", model: "claude-opus-5-5", effort: "high" } };
+const OPUS = { primary: { backend: "claude-code", model: "claude-opus-5-5", effort: "high" }, fallback: null };
+
+/** A computer with its own agent dir and Claude directory; CLAUDE_CONFIG_DIR names it while `run` runs. */
+function claudeComputer() {
+	const root = tempDir();
+	const agentDir = path.join(root, "agent");
+	const own = path.join(root, "claude");
+	fs.mkdirSync(agentDir);
+	fs.mkdirSync(own);
+	const write = (f: string, value: unknown) => {
+		fs.mkdirSync(path.dirname(f), { recursive: true });
+		fs.writeFileSync(f, typeof value === "string" ? value : JSON.stringify(value));
+	};
+	const signIn = (dir: string, account: Account | undefined) => {
+		write(path.join(dir, ".credentials.json"), { claudeAiOauth: { accessToken: "t" } });
+		if (account !== undefined) write(path.join(dir, ".claude.json"), account ? { oauthAccount: { emailAddress: "a@example.com", ...account } } : {});
+	};
+	type Added = { id: string; account?: Account; enabled?: boolean; device?: string | null; identity?: Record<string, string> | null };
+	const registry = path.join(agentDir, "claude-accounts.json");
+	return {
+		agentDir,
+		own: (account?: Account) => signIn(own, account),
+		/** Added logins: the registry's row (`identity`) and, with `account`, the login's own sign-in. */
+		added: (logins: Added[], devices: Record<string, unknown> = {}) => {
+			for (const l of logins) if (l.account !== undefined) signIn(path.join(agentDir, "claude-accounts", l.id), l.account);
+			write(registry, { version: 1, devices, logins: logins.map((l, i) => ({ id: l.id, addedAt: i + 1, enabled: l.enabled !== false, device: l.device === undefined ? "local" : l.device, identity: l.identity ?? null })) });
+		},
+		write: (name: string, value: unknown) => write(path.join(agentDir, name), value),
+		planning: () => {
+			const held = process.env.CLAUDE_CONFIG_DIR;
+			process.env.CLAUDE_CONFIG_DIR = own;
+			try {
+				return resolveSubagents(agentDir, "claude").delegate?.profiles.planning;
+			} finally {
+				if (held === undefined) delete process.env.CLAUDE_CONFIG_DIR;
+				else process.env.CLAUDE_CONFIG_DIR = held;
+			}
+		},
+	};
+}
+const A = "l-0000000a";
+const B = "l-0000000b";
+
+test("the Claude profile plans on Fable only when every enabled Claude login is known to include it, else on Opus", () => {
+	type Computer = ReturnType<typeof claudeComputer>;
+	const cases: [string, (c: Computer) => void, unknown][] = [
+		["no login", () => {}, OPUS],
+		["Pro", (c) => c.own(PRO), OPUS],
+		["Max 5x", (c) => c.own(MAX_5X), FABLE],
+		["Ultra (Max 20x)", (c) => c.own(ULTRA), FABLE],
+		["Max, no tier named", (c) => c.own({ organizationType: "claude_max" }), FABLE],
+		["plain Team", (c) => c.own({ organizationType: "claude_team", organizationRateLimitTier: "default_raven" }), OPUS],
+		["Team, no tier named", (c) => c.own({ organizationType: "claude_team" }), OPUS],
+		["a Team premium seat", (c) => c.own({ organizationType: "claude_team", organizationRateLimitTier: "default_claude_max_5x" }), FABLE],
+		["Enterprise, whose seat nothing here tells", (c) => c.own({ organizationType: "claude_enterprise", organizationRateLimitTier: "default_claude_max_5x" }), OPUS],
+		["Free", (c) => c.own({ organizationType: "claude_free" }), OPUS],
+		["a plan this Sova doesn't know", (c) => c.own({ organizationType: "claude_nova", organizationRateLimitTier: "default_claude_max_5x" }), OPUS],
+		["a tier without a plan", (c) => c.own({ organizationRateLimitTier: "default_claude_max_20x" }), OPUS],
+		["a plan and tier that disagree", (c) => c.own({ organizationType: "claude_max", organizationRateLimitTier: "default_claude_pro" }), OPUS],
+		["signed in, the account's file names no account", (c) => c.own(null), OPUS],
+		["signed in, no account file", (c) => c.own(), OPUS],
+		["Pro + Max", (c) => { c.own(PRO); c.added([{ id: A, account: MAX_5X }]); }, OPUS],
+		["Max + Max", (c) => { c.own(MAX_5X); c.added([{ id: A, account: ULTRA }]); }, FABLE],
+		["Max with an unknown one", (c) => { c.own(MAX_5X); c.added([{ id: A, account: null }]); }, OPUS],
+		["Max with a disabled Pro", (c) => { c.own(MAX_5X); c.added([{ id: A, account: PRO, enabled: false }]); }, FABLE],
+		["an added Max, Claude Code's own signed out", (c) => c.added([{ id: A, account: MAX_5X }]), FABLE],
+		["an added Max, Claude Code's own Pro off here", (c) => { c.own(PRO); c.added([{ id: A, account: MAX_5X }], { local: { order: [A], defaultEnabled: false } }); }, FABLE],
+		["every login off", (c) => { c.own(MAX_5X); c.added([{ id: A, account: MAX_5X, enabled: false }], { local: { order: [A], defaultEnabled: false } }); }, OPUS],
+		["the registry names the plan, the login's files don't", (c) => c.added([{ id: A, account: null, identity: { plan: "max" } }]), FABLE],
+		["the login's own file is newer than the registry (moved to Pro)", (c) => c.added([{ id: A, account: PRO, identity: { plan: "max", rateLimitTier: "default_claude_max_5x" } }]), OPUS],
+		["an unreadable registry", (c) => { c.own(MAX_5X); c.write("claude-accounts.json", "{ nope"); }, OPUS],
+		["another device's Pro, no linked computers", (c) => { c.own(MAX_5X); c.added([{ id: A, device: "desk", identity: { plan: "pro" } }]); }, FABLE],
+		["another device's Pro a linked computer may lend here", (c) => { c.own(MAX_5X); c.write("sova/peers.json", { self: { id: "laptop" }, peers: [{ id: "desk" }] }); c.added([{ id: A, device: "desk", identity: { plan: "pro" } }]); }, OPUS],
+	];
+	for (const [label, setUp, want] of cases) {
+		const c = claudeComputer();
+		setUp(c);
+		assert.deepEqual(c.planning(), want, label);
+	}
+});
+
+test("the planning route follows a login added, removed, switched off or on, or a plan that changed, in the same process", () => {
+	const c = claudeComputer();
+	c.own(MAX_5X);
+	assert.deepEqual(c.planning(), FABLE);
+	c.added([{ id: A, account: PRO }]);
+	assert.deepEqual(c.planning(), OPUS, "a Pro login added");
+	c.added([{ id: A, account: PRO, enabled: false }]);
+	assert.deepEqual(c.planning(), FABLE, "switched off");
+	c.added([{ id: A, account: PRO }, { id: B, account: MAX_5X }]);
+	assert.deepEqual(c.planning(), OPUS, "switched on again");
+	c.added([{ id: A, account: ULTRA }, { id: B, account: MAX_5X }]);
+	assert.deepEqual(c.planning(), FABLE, "its account upgraded: only the login's own file changed");
+	c.own(PRO);
+	assert.deepEqual(c.planning(), OPUS, "Claude Code's own login changed plan");
+	c.added([]);
+	assert.deepEqual(c.planning(), OPUS);
+});
+
+test("a plan moves only the Claude profile's planning route, and never a profile that took its place", () => {
+	const c = claudeComputer();
+	c.own(PRO);
+	const rest = ({ planning: _planning, ...others }: SubagentProfile["delegate"]) => others;
+	const onPro = builtinHelpers("claude");
+	const onMax = builtinHelpers("claude", { claudeFable: true });
+	assert.deepEqual(onPro.delegate.planning, OPUS);
+	assert.deepEqual(onMax.delegate.planning, FABLE);
+	assert.deepEqual({ ...onMax, delegate: rest(onMax.delegate) }, { ...onPro, delegate: rest(onPro.delegate) });
+	for (const id of ["openai", "deepseek"] as const) assert.deepEqual(builtinHelpers(id, { claudeFable: true }), builtinHelpers(id), id);
+	// Overridden while Fable was shipped for everyone: a copy under the built-in's id keeps its planner on a Pro login…
+	const kept = { primary: { backend: "claude-code" as const, model: "claude-fable-5-2", effort: "high" }, fallback: null };
+	writeSubagentProfiles(c.agentDir, file([{ ...onPro, delegate: { ...onPro.delegate, planning: kept } }]));
+	const bytes = fs.readFileSync(subagentProfilesPath(c.agentDir), "utf8");
+	assert.deepEqual(c.planning(), kept);
+	// …and one frozen on Opus keeps it on a Max login.
+	writeSubagentProfiles(c.agentDir, file([onPro]));
+	c.own(ULTRA);
+	assert.deepEqual(c.planning(), OPUS);
+	writeSubagentProfiles(c.agentDir, JSON.parse(bytes));
+	assert.deepEqual(c.planning(), kept);
+	assert.equal(fs.readFileSync(subagentProfilesPath(c.agentDir), "utf8"), bytes, "nothing rewrote it");
+	// Reset (the copy gone): what Sova ships for this login.
+	writeSubagentProfiles(c.agentDir, file([]));
+	assert.deepEqual(c.planning(), FABLE);
+});
+
+test("the accounts are read again only when a file of theirs changed", () => {
+	const c = claudeComputer();
+	c.own(MAX_5X);
+	c.added([{ id: A, account: ULTRA }]);
+	const env = { CLAUDE_CONFIG_DIR: path.join(path.dirname(c.agentDir), "claude") };
+	const first = readConnectedAccounts(c.agentDir, env);
+	assert.deepEqual(first, { claude: true, openai: false, ollamaCloud: false, claudeFable: true });
+	assert.equal(readConnectedAccounts(c.agentDir, env), first, "the same answer, not read again");
+	c.added([{ id: A, account: PRO }]);
+	assert.deepEqual(readConnectedAccounts(c.agentDir, env), { claude: true, openai: false, ollamaCloud: false });
 });
 
 test("a profile's teams resolve in team-defaults' own shape; null is absent", () => {

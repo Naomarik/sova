@@ -6,7 +6,8 @@ Sova's coordinator and monitor, and when team members got Delegate's work kinds)
 `f425253eb`, where its records matched the extension's byte for byte apart from al_1 a1's additions (the `spec` tool
 and its two sentences) and w07 (a worktree-config worker whose tree has no mode extension: refused by the extension,
 started by the engine). Since then only intended changes moved them: the spec block's trusted-tools line reads
-`SOVA_SPEC_CORE` first (al_1 q1). They are the yardstick that keeps every prompt and tool where it is. The code is in
+`SOVA_SPEC_CORE` first (al_1 q1), and the built-in Claude profile plans on Opus where the login isn't known to include
+Fable, as here. They are the yardstick that keeps every prompt and tool where it is. The code is in
 `server/modes/tests/` (`harness.fixture.ts` says what a recording holds; `cases.fixture.ts` lists the cases).
 
 ```

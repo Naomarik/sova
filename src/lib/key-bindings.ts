@@ -47,6 +47,8 @@
 //   KeyOverrides: one set's overrides (null = unbound; an id absent = its default). The stored
 //   document's shape (KeyboardSets) is shared/keyboard-sets, re-exported here.
 
+import type { DefaultChord } from "../../shared/key-defaults";
+
 /** One step of a chord. `key` is a letter in uppercase, a digit, one punctuation character, or a named key. */
 export interface Step {
   mod: boolean;
@@ -55,11 +57,8 @@ export interface Step {
   key: string;
 }
 
-/**
- * A row's default key: one chord everywhere, null for none, or one chord on a Mac and another on every other system
- * (Windows, Linux, the rest), where the Mac's would collide with the browser's own key (Alt+D, Linux's Alt+1–8).
- */
-export type DefaultChord = string | null | { mac: string; other: string };
+/** A default key: one chord everywhere, null for none, or one on a Mac and another on every other system. */
+export type { DefaultChord } from "../../shared/key-defaults";
 
 /** The default in force on this system (`mac`: the browser runs on a Mac). */
 export const chordForSystem = (d: DefaultChord, mac: boolean): string | null => (d === null || typeof d === "string" ? d : mac ? d.mac : d.other);

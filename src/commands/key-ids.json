@@ -1,5 +1,5 @@
 {
-  "about": "The action ids Settings → Keyboard saves keys under (keyboard-sets.json overrides). Append-only: a new rebindable row adds its id at the end of ids; a removed or renamed row moves its old id to retired, never deleted and never reused. src/commands/key-ids.test.ts holds it.",
+  "about": "The action ids Settings → Keyboard saves keys under (keyboard-sets.json overrides and defaults). Append-only: a new rebindable row adds its id at the end of ids, and its default to shared/key-defaults.ts; a removed or renamed row moves its old id to retired, never deleted and never reused. src/commands/key-ids.test.ts holds it.",
   "ids": [
     "palette.open",
     "overseer.open",

@@ -341,7 +341,7 @@ function newId(doc: KeyboardSets, name: string): string {
   return id;
 }
 
-/** A new set named `name`, holding a copy of `from`'s overrides (the set in force here). The page makes it this
+/** A new set named `name`, holding a copy of `from`'s keys (the set in force here), its frozen defaults included. The page makes it this
     browser's pick once it is saved. */
 export function addSet(doc: KeyboardSets, name: string, from: KeyboardSet = activeSet(doc)): Edit & { id?: string } {
   if (doc.sets.length >= MAX_SETS) return { error: `You can keep up to ${MAX_SETS} sets. Delete one first.` };
@@ -349,7 +349,7 @@ export function addSet(doc: KeyboardSets, name: string, from: KeyboardSet = acti
   if (problem) return { error: problem };
   const clean = cleanSetName(name)!;
   const id = newId(doc, clean);
-  return { doc: { sets: [...doc.sets, { id, name: clean, overrides: { ...from.overrides } }] }, id };
+  return { doc: { sets: [...doc.sets, { id, name: clean, defaults: { ...from.defaults }, overrides: { ...from.overrides } }] }, id };
 }
 
 export function renameSet(doc: KeyboardSets, id: string, name: string): Edit {

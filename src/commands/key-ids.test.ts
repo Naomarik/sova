@@ -1,10 +1,12 @@
 // The action ids people's saved keys hang on (src/commands/key-ids.json): Settings → Keyboard saves each changed key
-// under its row's id (keyboard-sets.json's overrides), so renaming a row would drop the key someone gave it without a
+// under its row's id (keyboard-sets.json's overrides and defaults), so renaming a row would drop the key someone gave it without a
 // word. The list is append-only: a new rebindable row adds its id; a row removed or renamed moves its old id to
 // `retired`, which no row may take again.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { KEY_DEFAULTS } from "../../shared/key-defaults";
+import { normalizeChord } from "../lib/key-bindings";
 import { KEYS } from "./keys";
 
 const file = JSON.parse(readFileSync(new URL("./key-ids.json", import.meta.url), "utf8")) as { ids: string[]; retired: string[] };
@@ -17,6 +19,13 @@ test("every rebindable row's id is listed, and every listed id is a rebindable r
     [],
     "a listed id has no row: a row was removed or renamed, so saved keys under that id stop working; move the old id to retired (src/commands/key-ids.json)",
   );
+});
+
+test("shared/key-defaults has one default for each listed id, in canonical form, and each row's default is the one there", () => {
+  assert.deepEqual(Object.keys(KEY_DEFAULTS).sort(), [...file.ids].sort(), "a new or retired id: add or remove its line in shared/key-defaults.ts (null: no default key)");
+  for (const r of KEYS.filter((r) => r.rebindable)) assert.deepEqual(r.defaultChord, KEY_DEFAULTS[r.id], r.id);
+  const chords = Object.values(KEY_DEFAULTS).flatMap((d) => (d && typeof d === "object" ? [d.mac, d.other] : [d])).filter((c) => c !== null);
+  assert.deepEqual(chords.filter((c) => normalizeChord(c) !== c), []);
 });
 
 test("ids and retired ids are listed once each, and a retired id is never a row again", () => {

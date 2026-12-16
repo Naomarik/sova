@@ -7,7 +7,7 @@
 // default document, and saves are refused) or was damaged and kept aside (`damaged`: the default document, once).
 // PUT `{revision, document}` replaces the whole document after `checkKeyboardSets`, only when `revision` is the saved
 // one: an out-of-date save answers 409 `{code: "stale"}` with the saved document, a newer Sova's file 409
-// `{code: "newer"}` with the default one. A body over 1 MB is refused unread.
+// `{code: "newer"}` with the default one. A body over 4 MB is refused unread.
 //
 // Access: past Sova's gate, any caller here may read and change them. Over the mesh, reading needs the `sessions`
 // grant and changing them the `admin` grant (server/mesh/access.ts, `settings`). Extension keys can't write here.
@@ -69,7 +69,7 @@ export type KeyboardSetsWrite = { ok: true; answer: KeyboardSetsAnswer } | { ok:
 export function writeKeyboardSets(body: unknown, file = keyboardSetsPath()): KeyboardSetsWrite {
   const b = (body && typeof body === "object" && !Array.isArray(body) ? body : {}) as { revision?: unknown; document?: unknown };
   if (typeof b.revision !== "number" || !Number.isSafeInteger(b.revision) || b.revision < 0)
-    return { ok: false, status: 400, refusal: { error: "Expected { revision, document: { sets: [{ id, name, overrides }] } }." } };
+    return { ok: false, status: 400, refusal: { error: "Expected { revision, document: { sets: [{ id, name, defaults, overrides }] } }." } };
   const checked = checkKeyboardSets(b.document);
   if (!checked.ok) return { ok: false, status: 400, refusal: { error: checked.why } };
   // Read first: a newer or unreadable file is known blocked before anything is written over it, and the revision a
@@ -103,7 +103,7 @@ export function writeKeyboardSets(body: unknown, file = keyboardSetsPath()): Key
 }
 
 const NO_STORE = { "Cache-Control": "no-store" };
-const capped = bodyLimit({ maxSize: KEYBOARD_SETS_MAX_BYTES, onError: (c) => c.json({ error: "Keyboard sets are kept up to 1 MB; this save is larger." }, 413) });
+const capped = bodyLimit({ maxSize: KEYBOARD_SETS_MAX_BYTES, onError: (c) => c.json({ error: "Keyboard sets are kept up to 4 MB; this save is larger." }, 413) });
 
 /** GET and PUT `/api/settings/keybindings`. */
 export function registerKeybindingRoutes(app: Hono, file: () => string = keyboardSetsPath): void {
@@ -119,7 +119,7 @@ export function registerKeybindingRoutes(app: Hono, file: () => string = keyboar
     try {
       body = await c.req.json();
     } catch {
-      return c.json({ error: "Expected JSON body { revision, document: { sets: [{ id, name, overrides }] } }." }, 400);
+      return c.json({ error: "Expected JSON body { revision, document: { sets: [{ id, name, defaults, overrides }] } }." }, 400);
     }
     const r = writeKeyboardSets(body, file());
     return r.ok ? c.json(r.answer, 200, NO_STORE) : c.json(r.refusal, r.status, NO_STORE);

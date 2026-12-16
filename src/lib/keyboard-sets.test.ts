@@ -36,8 +36,8 @@ import { caretWarning, rowNote } from "./keyboard-sets";
 
 const two = (): KeyboardSets => ({
   sets: [
-    { id: "default", name: "Default", overrides: {} },
-    { id: "laptop", name: "Laptop", overrides: { "session.new": "Alt+Y", "session.archive": "Alt+X" } },
+    { id: "default", name: "Default", defaults: {}, overrides: {} },
+    { id: "laptop", name: "Laptop", defaults: {}, overrides: { "session.new": "Alt+Y", "session.archive": "Alt+X" } },
   ],
 });
 /** The set in force when this browser picked `id` ("laptop"; the first set when the document has none by that id). */
@@ -343,7 +343,7 @@ describe("the edits keep a document the server accepts", () => {
 });
 
 describe("editing and caret keys (the recorder's refusals and warnings, the row's note)", () => {
-  const plain = { id: "default", name: "Default", overrides: {} };
+  const plain = { id: "default", name: "Default", defaults: {}, overrides: {} };
   const ON_MAC = { mac: true, linux: false };
   const OFF_MAC = [
     { mac: false, linux: false },

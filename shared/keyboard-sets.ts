@@ -1,12 +1,15 @@
 /**
- * Settings → Keyboard's **keyboard sets**: named sets of key overrides, Sova-wide (not tied to a chat profile) and kept
+ * Settings → Keyboard's **keyboard sets**: named sets of keys, Sova-wide (not tied to a chat profile) and kept
  * by the server so every device shows the same sets. Which set is in force is each browser's own pick, kept in that
  * browser (src/lib/keyboard-sets.ts), never in this document. GET and PUT `/api/settings/keybindings`
  * (server/keybindings.ts) carry the whole document with the revision it was saved at; the page edits it in
  * src/lib/keyboard-sets.ts.
  *
- * An override maps an action id of the key table (src/commands/keys.ts) to a chord, or to null (unbound). An
- * action with no override keeps the table's default. A chord is one step, or two steps split by one space
+ * A set holds two records, both keyed by an action id of the key table (src/commands/keys.ts): `overrides`, the keys the
+ * person chose, each a chord or null (unbound); and `defaults`, the default each action had when the set first held it
+ * (a DefaultChord, shared/key-defaults.ts: it may differ by system). An action's key in the set is its override, else
+ * its frozen default, so a later Sova with other defaults moves no key. An id Sova no longer knows may stay in either
+ * record; it means nothing. A chord is one step, or two steps split by one space
  * (a sequence, "Alt+G s"); a step is its modifiers in the order Mod, Alt, Shift, then the key: "Alt+N", "Mod+K",
  * "Alt+ArrowDown", "Alt+,", "j", "?". Mod is Ctrl, or ⌘ on a Mac. The key table's own parser
  * (src/lib/key-bindings.ts `parseChord`) is the full rule; this check is only the stored shape.
@@ -14,12 +17,16 @@
  * DOM-free and dependency-free: the server and the page both validate with `checkKeyboardSets`.
  */
 
+import type { DefaultChord } from "./key-defaults";
+
 export interface KeyboardSet {
   /** Stable id, `[a-z0-9-]`, 1–40 characters. */
   id: string;
   /** What the picker shows: one line, 1–40 characters, unique in the document (case aside). */
   name: string;
-  /** action id → chord, or null: unbound. */
+  /** action id → the default the action had when this set first held it, on each system; {} when none was saved. */
+  defaults: Record<string, DefaultChord>;
+  /** The keys the person chose: action id → chord, or null: unbound. */
   overrides: Record<string, string | null>;
 }
 
@@ -57,17 +64,18 @@ export interface KeyboardSetsRefusal {
   document: KeyboardSets;
 }
 
-/** The largest PUT body the server reads: above the largest document the check accepts (20 sets of 200 keys, about
-    600 KB). */
-export const KEYBOARD_SETS_MAX_BYTES = 1024 * 1024;
+/** The largest PUT body the server reads: above the largest document the check accepts (20 sets of 200 chosen keys and
+    200 defaults, about 2.7 MB in three-byte characters). */
+export const KEYBOARD_SETS_MAX_BYTES = 4 * 1024 * 1024;
 
 export const DEFAULT_SET_ID = "default";
 export const SET_NAME_MAX = 40;
 export const MAX_SETS = 20;
 export const MAX_OVERRIDES = 200;
+export const MAX_DEFAULTS = 200;
 
-/** What a server with no saved file answers: one set, "Default", with no overrides. */
-export const defaultKeyboardSets = (): KeyboardSets => ({ sets: [{ id: DEFAULT_SET_ID, name: "Default", overrides: {} }] });
+/** The starter document: one set, "Default", with no key chosen and no default frozen yet. */
+export const defaultKeyboardSets = (): KeyboardSets => ({ sets: [{ id: DEFAULT_SET_ID, name: "Default", defaults: {}, overrides: {} }] });
 
 const SET_ID = /^[a-z0-9-]{1,40}$/;
 const ACTION_ID = /^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)*$/;
@@ -80,6 +88,14 @@ export function isChord(chord: unknown): chord is string {
   if (typeof chord !== "string" || chord.length > 80) return false;
   const steps = chord.split(" ");
   return steps.length <= 2 && steps.every((s) => STEP.test(s));
+}
+
+/** A frozen default: a chord, null, or one of either for each system. */
+function frozenDefault(raw: unknown): { value: DefaultChord } | null {
+  if (raw === null || isChord(raw)) return { value: raw };
+  if (!raw || typeof raw !== "object") return null;
+  const { mac, other } = raw as Record<string, unknown>;
+  return (mac === null || isChord(mac)) && (other === null || isChord(other)) ? { value: { mac, other } } : null;
 }
 
 /** The name as it is kept, or null when it isn't one: one line, trimmed, 1–40 characters, no control characters. */
@@ -95,7 +111,7 @@ export type KeyboardSetsCheck = { ok: true; value: KeyboardSets } | { ok: false;
 /** The whole document checked, every refusal one sentence a page can show. Names come back trimmed. */
 export function checkKeyboardSets(raw: unknown): KeyboardSetsCheck {
   const no = (why: string): KeyboardSetsCheck => ({ ok: false, why });
-  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return no("Expected { sets: [{ id, name, overrides }] }.");
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return no("Expected { sets: [{ id, name, defaults, overrides }] }.");
   const r = raw as Record<string, unknown>;
   if (!Array.isArray(r.sets) || r.sets.length === 0) return no("There must be at least 1 keyboard set.");
   if (r.sets.length > MAX_SETS) return no(`There can be at most ${MAX_SETS} keyboard sets.`);
@@ -103,7 +119,7 @@ export function checkKeyboardSets(raw: unknown): KeyboardSetsCheck {
   const ids = new Set<string>();
   const names = new Set<string>();
   for (const s of r.sets as unknown[]) {
-    if (!s || typeof s !== "object" || Array.isArray(s)) return no("Each keyboard set must be { id, name, overrides }.");
+    if (!s || typeof s !== "object" || Array.isArray(s)) return no("Each keyboard set must be { id, name, defaults, overrides }.");
     const o = s as Record<string, unknown>;
     if (typeof o.id !== "string" || !SET_ID.test(o.id)) return no("A keyboard set's id must be 1–40 lowercase letters, digits or dashes.");
     if (ids.has(o.id)) return no(`2 keyboard sets have the id "${o.id}".`);
@@ -120,9 +136,20 @@ export function checkKeyboardSets(raw: unknown): KeyboardSetsCheck {
       if (chord !== null && !isChord(chord)) return no(`"${name}": the key for ${action} isn't a key this page can record.`);
       overrides[action] = chord;
     }
+    const fr = o.defaults ?? {}; // a set saved before defaults were frozen has none
+    if (!fr || typeof fr !== "object" || Array.isArray(fr)) return no(`"${name}": defaults must be an object of action id → default key.`);
+    const frozen = Object.entries(fr as Record<string, unknown>);
+    if (frozen.length > MAX_DEFAULTS) return no(`"${name}": at most ${MAX_DEFAULTS} default keys.`);
+    const defaults: Record<string, DefaultChord> = {};
+    for (const [action, raw] of frozen) {
+      if (action.length > 64 || !ACTION_ID.test(action)) return no(`"${name}": "${action.slice(0, 64)}" isn't an action id.`);
+      const d = frozenDefault(raw);
+      if (!d) return no(`"${name}": the default key for ${action} isn't a key this page can record.`);
+      defaults[action] = d.value;
+    }
     ids.add(o.id);
     names.add(name.toLowerCase());
-    sets.push({ id: o.id, name, overrides });
+    sets.push({ id: o.id, name, defaults, overrides });
   }
   return { ok: true, value: { sets } };
 }

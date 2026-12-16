@@ -6,7 +6,7 @@
 // box, lib/type-anywhere). The keyboard-driven set came last: Ctrl/⌘+K opens the command palette
 // (it takes the browser's Ctrl+K), Alt+↑/↓ move between sessions (j/k are rows with no default key),
 // Alt+G then a letter goes to a page, and Alt chords open a new session, Session details and its tabs, the Changes viewer, the
-// worktrees and Settings. Some rows have no default key (defaultChord null, "No key" in
+// worktrees and Settings. The default keys are in shared/key-defaults. Some rows have none (defaultChord null, "No key" in
 // Settings → Keyboard, no hint in the palette until the person binds one): back and forward, the
 // message box, rename, hide or show tool calls and thinking, copy the last reply, this chat's project
 // page, attach images, playbooks, and the pages (Overview, Organizations, Shares, Mesh, each Settings
@@ -67,6 +67,7 @@
 // This file stays DOM-free at import: listeners attach on the first `bindKey`.
 
 import { createSignal } from "solid-js";
+import { KEY_DEFAULTS } from "../../shared/key-defaults";
 import { ariaShortcut, chordForSystem, formatChord, isLoneModifier, normalizeChord, parseChord, SEQUENCE_MS, stepFiresInTextEntry, stepMatches, type DefaultChord, type KeyOverrides, type Step } from "../lib/key-bindings";
 import { TABS } from "../lib/pane-tabs";
 import { SETTINGS_TAB_LABEL, SETTINGS_TABS, type SettingsTab } from "../lib/settings-nav";
@@ -142,8 +143,8 @@ export interface KeyRow {
   label: string;
   /** What it does, and the condition its owner checks (not part of the chord): the shortcut sheet's line. */
   does: string;
-  /** The chord with no override (lib/key-bindings grammar); null: no key until the person gives it one; { mac, other }:
-      one on a Mac, another elsewhere (read it through defaultChordOf). */
+  /** Sova's default (shared/key-defaults, where it is written); null: no key until the person gives it one;
+      { mac, other }: one on a Mac, another elsewhere (read it through defaultChordOf). */
   defaultChord: DefaultChord;
   /** Whether Settings → Keyboard may change it. */
   rebindable: boolean;
@@ -155,13 +156,12 @@ export interface KeyRow {
 }
 
 type Defaults = "rebindable" | "composing" | "modal" | "target" | "textEntry";
-type RowSpec = Omit<KeyRow, Defaults> & Partial<Pick<KeyRow, Defaults>>;
-const row = (r: RowSpec): KeyRow => ({ rebindable: true, composing: "fires", modal: "ignored", target: "document", textEntry: "chord", ...r });
-/** A row with no default key: the person gives it one in Settings → Keyboard. */
-const unbound = (r: Omit<RowSpec, "defaultChord">): KeyRow => row({ ...r, defaultChord: null });
+type RowSpec = Omit<KeyRow, Defaults | "defaultChord"> & Partial<Pick<KeyRow, Defaults>>;
+/** A row, its default key read from shared/key-defaults (none there: no key until the person gives it one). */
+const row = (r: RowSpec): KeyRow => ({ rebindable: true, composing: "fires", modal: "ignored", target: "document", textEntry: "chord", ...r, defaultChord: KEY_DEFAULTS[r.id] ?? null });
 
 const settingsTab = (id: SettingsTab): KeyRow =>
-  unbound({ id: `settings-tab.${id}`, group: "Settings", label: `Settings → ${SETTINGS_TAB_LABEL[id]}`, does: `Opens Settings on its ${SETTINGS_TAB_LABEL[id]} tab.` });
+  row({ id: `settings-tab.${id}`, group: "Settings", label: `Settings → ${SETTINGS_TAB_LABEL[id]}`, does: `Opens Settings on its ${SETTINGS_TAB_LABEL[id]} tab.` });
 
 const detailsTab = (n: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8): KeyRow =>
   row({
@@ -169,7 +169,6 @@ const detailsTab = (n: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8): KeyRow =>
     group: "Session details",
     label: `${DETAILS_TABS[n - 1]} tab`,
     does: `Opens Session details on its ${DETAILS_TABS[n - 1]} tab, while a chat is open.`,
-    defaultChord: { mac: `Alt+${n}`, other: `Alt+Shift+${n}` }, // Linux browsers switch tabs on Alt+1..8
   });
 
 export const KEYS: readonly KeyRow[] = [
@@ -178,7 +177,6 @@ export const KEYS: readonly KeyRow[] = [
     group: "Navigation",
     label: "Command palette",
     does: "Opens the command palette: sessions, projects, views and actions, from anywhere.",
-    defaultChord: "Mod+K",
     modal: "fires", // its owner decides (an open palette closes)
   }),
   row({
@@ -186,57 +184,54 @@ export const KEYS: readonly KeyRow[] = [
     group: "Navigation",
     label: "Overseer",
     does: "Opens the Overseer, from anywhere.",
-    defaultChord: "Alt+O",
     target: "window",
     modal: "fires",
   }),
-  row({ id: "settings.open", group: "Navigation", label: "Settings", does: "Opens Settings, from anywhere.", defaultChord: "Alt+," }),
-  row({ id: "session.new", group: "Navigation", label: "New session", does: "Starts a new session, from anywhere.", defaultChord: "Alt+N" }),
-  row({ id: "session.next", group: "Navigation", label: "Next session", does: "Opens the next session in the sessions list, also from the message box.", defaultChord: "Alt+ArrowDown" }),
-  row({ id: "session.prev", group: "Navigation", label: "Previous session", does: "Opens the previous session in the sessions list, also from the message box.", defaultChord: "Alt+ArrowUp" }),
-  row({ id: "session.next-quick", group: "Navigation", label: "Next session (outside a text box)", does: "Opens the next session in the sessions list, outside a text box.", defaultChord: null }),
-  row({ id: "session.prev-quick", group: "Navigation", label: "Previous session (outside a text box)", does: "Opens the previous session in the sessions list, outside a text box.", defaultChord: null }),
-  row({ id: "go.settings", group: "Pages", label: "Go to Settings", does: "Goes to Settings.", defaultChord: "Alt+G s" }),
-  row({ id: "go.projects", group: "Pages", label: "Go to Projects", does: "Goes to Projects.", defaultChord: "Alt+G p" }),
-  row({ id: "go.overseer", group: "Pages", label: "Go to the Overseer", does: "Goes to the Overseer.", defaultChord: "Alt+G o" }),
-  row({ id: "go.usage", group: "Pages", label: "Go to Usage", does: "Goes to Usage.", defaultChord: "Alt+G u" }),
-  row({ id: "go.agents", group: "Pages", label: "Go to Agents", does: "Goes to Agents.", defaultChord: "Alt+G a" }),
-  unbound({ id: "nav.back", group: "Navigation", label: "Back", does: "Goes back to the page before, outside a text box.", textEntry: "never" }),
-  unbound({ id: "nav.forward", group: "Navigation", label: "Forward", does: "Goes forward again after Back, outside a text box.", textEntry: "never" }),
-  unbound({ id: "go.overview", group: "Pages", label: "Go to Overview", does: "Goes to the Overview." }),
-  unbound({ id: "go.orgs", group: "Pages", label: "Go to Organizations", does: "Goes to Organizations." }),
-  unbound({ id: "go.shares", group: "Pages", label: "Go to Shares", does: "Goes to Shares." }),
-  unbound({ id: "go.mesh", group: "Pages", label: "Go to Mesh", does: "Goes to Mesh." }),
+  row({ id: "settings.open", group: "Navigation", label: "Settings", does: "Opens Settings, from anywhere." }),
+  row({ id: "session.new", group: "Navigation", label: "New session", does: "Starts a new session, from anywhere." }),
+  row({ id: "session.next", group: "Navigation", label: "Next session", does: "Opens the next session in the sessions list, also from the message box." }),
+  row({ id: "session.prev", group: "Navigation", label: "Previous session", does: "Opens the previous session in the sessions list, also from the message box." }),
+  row({ id: "session.next-quick", group: "Navigation", label: "Next session (outside a text box)", does: "Opens the next session in the sessions list, outside a text box." }),
+  row({ id: "session.prev-quick", group: "Navigation", label: "Previous session (outside a text box)", does: "Opens the previous session in the sessions list, outside a text box." }),
+  row({ id: "go.settings", group: "Pages", label: "Go to Settings", does: "Goes to Settings." }),
+  row({ id: "go.projects", group: "Pages", label: "Go to Projects", does: "Goes to Projects." }),
+  row({ id: "go.overseer", group: "Pages", label: "Go to the Overseer", does: "Goes to the Overseer." }),
+  row({ id: "go.usage", group: "Pages", label: "Go to Usage", does: "Goes to Usage." }),
+  row({ id: "go.agents", group: "Pages", label: "Go to Agents", does: "Goes to Agents." }),
+  row({ id: "nav.back", group: "Navigation", label: "Back", does: "Goes back to the page before, outside a text box.", textEntry: "never" }),
+  row({ id: "nav.forward", group: "Navigation", label: "Forward", does: "Goes forward again after Back, outside a text box.", textEntry: "never" }),
+  row({ id: "go.overview", group: "Pages", label: "Go to Overview", does: "Goes to the Overview." }),
+  row({ id: "go.orgs", group: "Pages", label: "Go to Organizations", does: "Goes to Organizations." }),
+  row({ id: "go.shares", group: "Pages", label: "Go to Shares", does: "Goes to Shares." }),
+  row({ id: "go.mesh", group: "Pages", label: "Go to Mesh", does: "Goes to Mesh." }),
   row({
     id: "sidebar.toggle",
     group: "Navigation",
     label: "Sessions pane",
     does: "Collapses or expands the sessions pane, on desktop with the sidebar unfolded.",
-    defaultChord: "Mod+B",
     modal: "fires",
   }),
-  row({ id: "sidebar.search", group: "Navigation", label: "Search sessions", does: "Focuses session search, opening a collapsed pane.", defaultChord: "/", modal: "fires" }),
-  row({ id: "shortcuts.open", group: "Navigation", label: "Keyboard shortcuts", does: "Opens this list of keyboard shortcuts.", defaultChord: "?", modal: "fires" }),
+  row({ id: "sidebar.search", group: "Navigation", label: "Search sessions", does: "Focuses session search, opening a collapsed pane.", modal: "fires" }),
+  row({ id: "shortcuts.open", group: "Navigation", label: "Keyboard shortcuts", does: "Opens this list of keyboard shortcuts.", modal: "fires" }),
   row({
     id: "model.picker",
     group: "Chat",
     label: "Switch model",
     does: "Opens or closes the model picker while a chat is open, instead of print.",
-    defaultChord: "Mod+P",
     modal: "fires",
   }),
-  row({ id: "chat.changes", group: "Chat", label: "Changes", does: "Opens this chat's Changes viewer, when it has changes.", defaultChord: "Alt+M" }),
-  row({ id: "chat.worktrees", group: "Chat", label: "Worktrees", does: "Opens this chat's worktrees.", defaultChord: "Alt+W" }),
-  unbound({ id: "session.archive", group: "Chat", label: "Archive this session", does: "Archives the open session, with Undo." }),
-  unbound({ id: "session.rename", group: "Chat", label: "Rename this session", does: "Renames the open session." }),
-  unbound({ id: "chat.focus", group: "Chat", label: "Jump to the message box", does: "Puts the caret in this chat's message box." }),
-  unbound({ id: "chat.hide-tools", group: "Chat", label: "Hide or show tool calls", does: "Hides this chat's tool calls, or shows them again." }),
-  unbound({ id: "chat.hide-thinking", group: "Chat", label: "Hide or show thinking", does: "Hides this chat's thinking, or shows it again." }),
-  unbound({ id: "chat.copy-reply", group: "Chat", label: "Copy the last reply", does: "Copies this chat's last reply, outside a text box.", textEntry: "never" }),
-  unbound({ id: "chat.project", group: "Chat", label: "This chat's project", does: "Opens the page of the project this chat belongs to." }),
-  unbound({ id: "chat.attach", group: "Chat", label: "Attach images", does: "Opens this chat's file picker for images." }),
-  unbound({ id: "chat.playbooks", group: "Chat", label: "Playbooks", does: "Opens Playbooks for this chat." }),
-  row({ id: "details.toggle", group: "Session details", label: "Session details", does: "Opens or closes Session details, while a chat is open.", defaultChord: { mac: "Alt+D", other: "Alt+Shift+D" } }), // Alt+D: the address bar off a Mac
+  row({ id: "chat.changes", group: "Chat", label: "Changes", does: "Opens this chat's Changes viewer, when it has changes." }),
+  row({ id: "chat.worktrees", group: "Chat", label: "Worktrees", does: "Opens this chat's worktrees." }),
+  row({ id: "session.archive", group: "Chat", label: "Archive this session", does: "Archives the open session, with Undo." }),
+  row({ id: "session.rename", group: "Chat", label: "Rename this session", does: "Renames the open session." }),
+  row({ id: "chat.focus", group: "Chat", label: "Jump to the message box", does: "Puts the caret in this chat's message box." }),
+  row({ id: "chat.hide-tools", group: "Chat", label: "Hide or show tool calls", does: "Hides this chat's tool calls, or shows them again." }),
+  row({ id: "chat.hide-thinking", group: "Chat", label: "Hide or show thinking", does: "Hides this chat's thinking, or shows it again." }),
+  row({ id: "chat.copy-reply", group: "Chat", label: "Copy the last reply", does: "Copies this chat's last reply, outside a text box.", textEntry: "never" }),
+  row({ id: "chat.project", group: "Chat", label: "This chat's project", does: "Opens the page of the project this chat belongs to." }),
+  row({ id: "chat.attach", group: "Chat", label: "Attach images", does: "Opens this chat's file picker for images." }),
+  row({ id: "chat.playbooks", group: "Chat", label: "Playbooks", does: "Opens Playbooks for this chat." }),
+  row({ id: "details.toggle", group: "Session details", label: "Session details", does: "Opens or closes Session details, while a chat is open." }),
   detailsTab(1),
   detailsTab(2),
   detailsTab(3),
@@ -251,7 +246,6 @@ export const KEYS: readonly KeyRow[] = [
     group: "Chat",
     label: "Type a message",
     does: "Starts typing in the chat's message box, from outside a text field.",
-    defaultChord: null,
     rebindable: false,
     // On the window, so it runs after every widget's own handler (Solid delegates to the document).
     // Its owner always returns false, so the browser types the character in the box it focused.

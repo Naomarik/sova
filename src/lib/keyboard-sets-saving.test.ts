@@ -65,8 +65,8 @@ const other = {
 
 const two = (): KeyboardSets => ({
   sets: [
-    { id: "default", name: "Default", overrides: {} },
-    { id: "laptop", name: "Laptop", overrides: { "session.new": "Alt+Y" } },
+    { id: "default", name: "Default", defaults: {}, overrides: {} },
+    { id: "laptop", name: "Laptop", defaults: {}, overrides: { "session.new": "Alt+Y" } },
   ],
 });
 const withKey = (doc: KeyboardSets, setId: string, id: string, chord: string): KeyboardSets => ({
@@ -176,7 +176,7 @@ describe("saving", () => {
     writeFileSync(keyboardSetsPath(), JSON.stringify({ version: 99 }));
     await ks.loadKeyboardSets();
     assert.equal(ks.keysReadOnly(), true);
-    assert.deepEqual(ks.keyboardSets(), { sets: [{ id: "default", name: "Default", overrides: {} }] });
+    assert.deepEqual(ks.keyboardSets(), { sets: [{ id: "default", name: "Default", defaults: {}, overrides: {} }] });
     await assert.rejects(ks.saveKeyboardSets(two()), (err: unknown) => err instanceof ks.KeyboardSaveError && err.kind === "newer");
     assert.equal(puts, 0);
     // Read again (the window comes back): still the same, no loop of saves or reads.

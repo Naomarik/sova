@@ -3037,7 +3037,7 @@ export function Sidebar(props: {
                   <NameSessionsButton section="t" rows={topHits()} onDone={props.onRefresh} />
                 </h2>
               </summary>
-              <Show when={topHits().length > 0} fallback={<p class="sidebar-region-note">{foldersFiltered() ? FOLDERS_FILTERED_NOTE : foldersEmptyNote({ archive: showArchive(), scratch: showScratch() })}</p>}>
+              <Show when={topHits().length > 0} fallback={<p class="sidebar-region-note">{foldersFiltered() ? FOLDERS_FILTERED_NOTE : foldersEmptyNote({ archive: showArchive() && !archiveFiltered(), scratch: showScratch() })}</p>}>
                 <GroupList groups={topGroups()} selected={props.selected} now={props.now} idPrefix="t" targets={targets()} searching={searching()} />
               </Show>
             </details>

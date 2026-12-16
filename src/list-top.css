@@ -94,8 +94,8 @@
   color: var(--color-ink);
   font-size: var(--fs-caption);
 }
-/* A long status takes a second line of text instead of losing its end. */
-.list-top-status > .list-top-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+/* A long status takes up to 3 lines of text instead of losing its end. */
+.list-top-status > .list-top-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; white-space: normal; overflow-wrap: anywhere; }
 .list-top-status > .chip-dot { flex: none; color: var(--color-ink-muted); }
 .list-top-status-ok > .chip-dot { color: var(--status-success); }
 .list-top-status-warn > .chip-dot { color: var(--status-warn); }

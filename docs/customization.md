@@ -1115,8 +1115,7 @@ You can't turn these off, set them or word them yourself.
 - **Late or failing:** your last controls and their filter stay. Sova asks again after 10 seconds, then less and less
   often, up to 5 minutes apart. After 3 misses the person reads that what you show may be old.
 - **Stopped, turned off or removed, or hidden by the person:** your controls and your filter go, and every session shows.
-  In the page where the person did it that is at once. Otherwise, and after turning on, the page notices within about 15
-  seconds.
+  In the page where the person did it that is at once; another page notices within about 15 seconds.
 - **One bad thing** (an option, a control, an icon) is left out alone. The browser's console says what and why. A button
   with a bad `confirm` is left out whole, and so is an option whose `show` has a key Sova doesn't know.
 - **A broken answer** (not JSON, too large, no `controls` list, not one good control, `{}`) is dropped and your last good

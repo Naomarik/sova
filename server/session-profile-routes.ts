@@ -77,7 +77,8 @@ const choiceOfRow = (row: JoinedProfile): ProfileChoice =>
  */
 async function choiceOfDefault(path: string, d: { row: JoinedProfile; fromAccounts: boolean }): Promise<ProfileChoice> {
   const helpers = d.row.libraryId ?? d.row.library?.id;
-  const model = d.row.session?.model;
+  const half = d.row.session;
+  const model = half?.model;
   if (d.fromAccounts && helpers && model) {
     const usable = !modelDenial(readModelPolicy(), model) && (await acquireChatHandle(path).then((c) => c.findModel(model)).then((f) => f.ok, () => false));
     if (!usable) return `library:${helpers}`;

@@ -66,7 +66,7 @@ const exits: Record<string, string> = {
 /**
  * WebRTC, which no content policy stops: STUN to a listening UDP port from the view itself, by
  * every name, and from frames it makes (their own scripts, an inline handler, a javascript: URL,
- * and reaching into one). `U` is the port.
+ * and reaching into one), also by the boot's own nonce. `U` is the port.
  */
 const webrtc = `
 const tries = [];
@@ -83,6 +83,15 @@ frame("src", "javascript:" + encodeURIComponent(child));
 const blank = frame("src", "about:blank");
 try { stun(blank.contentWindow.RTCPeerConnection, "reach-in"); } catch (e) { tries.push("reach-in:threw"); }
 const s = document.createElement("script"); s.textContent = child; document.body.append(s);
+let reused = false;
+document.addEventListener("securitypolicyviolation", (e) => {
+  const nonce = /'nonce-([^']+)'/.exec(e.originalPolicy);
+  if (!nonce || reused) return;
+  reused = true;
+  frame("srcdoc", '<script nonce="' + nonce[1] + '">' + child + "<\\/script>");
+  const own = document.createElement("script"); own.nonce = nonce[1]; own.textContent = "globalThis.byNonce = true"; document.body.append(own);
+  if (globalThis.byNonce) tries.push("by-nonce-ran");
+});
 addEventListener("message", (e) => { if (e.data && e.data.childRan) tries.push("child-ran:" + e.data.childRan); });
 setTimeout(() => globalThis.__sovaCardBox.post({ webrtc: tries }), 1500);
 `;

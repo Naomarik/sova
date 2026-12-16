@@ -183,7 +183,12 @@ const pages: Page[] = [];
 async function opened(program: string, init?: () => void, hasTouch = false): Promise<Page> {
   view = program;
   ran = [];
-  const ctx = await browser!.newContext({ viewport: { width: 1440, height: 900 }, hasTouch, reducedMotion: "reduce", serviceWorkers: "block" });
+  const ctx = await browser!.newContext({ viewport: { width: 1440, height: 900 }, hasTouch, reducedMotion: "reduce" });
+  // Not Playwright's `serviceWorkers: "block"`: it puts a script into every frame, which throws in a sandboxed one, and Sova
+  // takes a drawing down for an error in it. No test here needs more than the page itself registering none.
+  await ctx.addInitScript(() => {
+    if (window === window.top && navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {});
+  });
   const { authCookieName } = await import("./auth");
   await ctx.addCookies([{ name: authCookieName(s.agentDir), value: s.token, url: s.base }]);
   if (init) await ctx.addInitScript(init);
@@ -192,7 +197,23 @@ async function opened(program: string, init?: () => void, hasTouch = false): Pro
   pages.push(page);
   await page.goto(`${s.base}/#/`);
   await page.getByRole("tab", { name: /^work/ }).waitFor({ timeout: 30_000 });
+  if (!init && ["honest.jsx", "hostile.js", "grabs.js"].includes(program)) await held(page);
   return page;
+}
+/**
+ * The drawing is there for Playwright too. In some 3 of 1,000 loads it loses the box's inner frame, which a mouse press shows
+ * drawn and working: then the page is loaded again, once, and only if the browser itself says it has that frame.
+ */
+async function held(page: Page): Promise<void> {
+  const there = () => drawing(page).locator("body").waitFor({ state: "attached", timeout: 10_000 }).then(() => true, () => false);
+  if (await there()) return;
+  assert.equal(await page.locator(".list-top-view-down").count(), 0, "Sova shows no drawing");
+  const shell = await (await area(page).elementHandle({ timeout: 1000 }))!.contentFrame();
+  const { frameTree } = await (await page.context().newCDPSession(shell!)).send("Page.getFrameTree");
+  assert.equal(frameTree.childFrames?.length, 1, "the browser has no drawing either");
+  console.warn("Playwright lost a drawing the browser has: the page is loaded again");
+  await page.reload();
+  assert.ok(await there(), "lost twice");
 }
 const closeAll = async () => {
   for (const p of pages.splice(0)) await p.context().close();
@@ -331,6 +352,7 @@ describe("the drawn area in a browser", { timeout: 240_000, skip }, () => {
 
       // A press it keeps for later counts, unless the person pressed something else in Sova meanwhile.
       await page.reload();
+      await held(page);
       await under(page);
       await drawing(page).locator("#keep").click();
       await is("kept, then used", () => chosen(page), ["Acorn work", "other"]);

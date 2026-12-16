@@ -161,6 +161,7 @@ try {
     ["Organizations", dialog.locator("#settings-orgs-title")],
     ["Merge Queue", dialog.locator("#settings-mq-title")],
     ["Themes", dialog.getByRole("radiogroup", { name: "Dark theme", exact: true })],
+    ["Keyboard", dialog.getByRole("combobox", { name: "Keyboard set" })],
     ["Mesh", hostInput],
     ["Public links", dialog.locator("#settings-public-links-title")],
     ["Outreach", dialog.locator("#outreach-heading")],

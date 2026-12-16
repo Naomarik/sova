@@ -5,7 +5,7 @@
 // Sova's file is shown as the defaults and nothing is saved.
 import { dropScratchAgentDir } from "../../server/testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { rmSync, writeFileSync } from "node:fs";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { after, beforeEach, describe, test } from "node:test";
 import { Hono } from "hono";
 import { keyboardSetsPath, registerKeybindingRoutes } from "../../server/keybindings";
@@ -58,7 +58,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 after(() => void (globalThis.fetch = realFetch));
 
 const ks = await import("./keyboard-sets");
-const { resetAllSaved } = await import("./keyboard-edits");
+const { resetAllSaved, setKey } = await import("./keyboard-edits");
 const { effectiveChord } = await import("../commands/keys");
 
 /** Another window or device: its own read and save, straight to the route. */
@@ -201,6 +201,51 @@ describe("saving", () => {
   });
 });
 
+describe("a file this Sova can't use, in a browser on a set of its own", () => {
+  const remembered = () => (JSON.parse(stored.get(ks.REMEMBERED_KEY)!) as Record<string, unknown>)["session.new"];
+  const picked = () => (JSON.parse(stored.get(ks.KEYBOARD_SET_KEY) ?? "null") as { id: string } | null)?.id ?? null;
+  const keys = () => ({ set: ks.activeSetId(), newSession: effectiveChord("session.new"), remembered: remembered(), picked: picked(), notice: ks.keyboardNotice() });
+  const mine = { set: "laptop", newSession: "Alt+Y", remembered: "Alt+Y", picked: "laptop", notice: null };
+  /** While the file is a newer Sova's: its defaults in force, and nothing this browser keeps has changed. */
+  const standIn = { ...mine, set: "default", newSession: "Alt+N" };
+  const write = (text: string) => {
+    resetStateFileForTest();
+    writeFileSync(keyboardSetsPath(), text);
+  };
+  const usable = (revision: number) => write(JSON.stringify({ version: 2, revision, ...two() }));
+  beforeEach(() => ks.chooseKeyboardSet("laptop"));
+
+  test("a newer Sova's: nothing is said about a deletion, and once Sova is updated the browser is on its set again, from the first instant", async () => {
+    assert.deepEqual(keys(), mine);
+    write(JSON.stringify({ version: 99 }));
+    for (const background of [false, true]) {
+      await ks.loadKeyboardSets(background);
+      assert.deepEqual([ks.keysReadOnly(), keys()], [true, standIn]);
+    }
+    usable(5);
+    await ks.loadKeyboardSets();
+    assert.deepEqual([ks.keysReadOnly(), keys()], [false, mine]);
+  });
+
+  test("a save refused because the file is a newer Sova's: the same, and the key that wasn't saved isn't remembered", async () => {
+    write(JSON.stringify({ version: 99 }));
+    await assert.rejects(ks.saveKeyboardSets(withKey(two(), "laptop", "session.new", "Alt+K")), (err: unknown) => err instanceof ks.KeyboardSaveError && err.kind === "newer");
+    assert.deepEqual([ks.keysReadOnly(), keys()], [true, standIn]);
+    usable(5);
+    await ks.loadKeyboardSets();
+    assert.deepEqual([ks.keysReadOnly(), keys()], [false, mine]);
+  });
+
+  test("a damaged one: the page says the file was set aside, never that the set was deleted, also after the next read", async () => {
+    write("{ not json");
+    await ks.loadKeyboardSets();
+    const fresh = { set: "default", newSession: "Alt+N", remembered: "Alt+N", picked: null, notice: ks.DAMAGED_LINE };
+    assert.deepEqual(keys(), fresh);
+    await ks.loadKeyboardSets(true);
+    assert.deepEqual(keys(), fresh);
+  });
+});
+
 describe("Undo after Reset All Keys", () => {
   const mine = () => ({ ...two().sets[1]!, defaults: { ...KEY_DEFAULTS, "session.new": "Alt+J" }, overrides: { "go.usage": "g x" } }); // an older release's set
   const inSet = (d: KeyboardSets | null) => d!.sets.find((s) => s.id === "laptop")!;
@@ -322,6 +367,21 @@ describe("the server completes a set under open pages", () => {
     assert.deepEqual(set.overrides, { "go.usage": "Alt+M", "go.agents": "g z" });
     assert.deepEqual([set.defaults["session.new"], set.defaults["chat.worktrees"], set.defaults["chat.changes"]], ["Alt+J", "Alt+W", null], "Changes' key was taken");
     assert.deepEqual([ks.keyboardNotice(), effectiveChord("session.new"), (await other.read()).document], [null, "Alt+J", { sets: [set] }]);
+  });
+});
+
+describe("a window opened before an update that added an action", () => {
+  test("it reads the set the update completed, then gives the new action's key to another: the new action is left with none", async () => {
+    // This page is the older release; the server after the update has one more action, on Alt+U.
+    const updated = new Hono();
+    registerKeybindingRoutes(updated, undefined, { ids: [...Object.keys(KEY_DEFAULTS), "chat.new-thing"], defaults: { ...KEY_DEFAULTS, "chat.new-thing": "Alt+U" } });
+    server = updated;
+    await ks.loadKeyboardSets(true);
+    assert.equal(ks.keyboardSets()!.sets[0]!.defaults["chat.new-thing"], "Alt+U");
+    await ks.saveKeyboardSets(setKey(ks.keyboardSets()!, "default", "go.agents", "Alt+U"));
+    const onDisk = (JSON.parse(readFileSync(keyboardSetsPath(), "utf8")) as KeyboardSets).sets;
+    assert.deepEqual([onDisk[0]!.overrides, onDisk[0]!.defaults["chat.new-thing"]], [{ "go.agents": "Alt+U" }, null]);
+    assert.equal(onDisk[1]!.defaults["chat.new-thing"], "Alt+U", "the other set is as it was");
   });
 });
 

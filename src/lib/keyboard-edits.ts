@@ -287,6 +287,31 @@ const toRelease = (s: KeyboardSet, id: string, release: Release): KeyboardSet =>
 });
 const allDefaults = (release: Release): Record<string, DefaultChord> => Object.fromEntries(release.rows.map((r) => [r.id, releaseDefault(r.id, release)]));
 
+/**
+ * One set after an edit of its keys, every edit's last step: an action the set holds and this release has no row for (a
+ * newer Sova's, in a window opened before the update) gives way to the keys the edit brings in. The page can't show or
+ * ask about a clash with it, so on each system where its frozen default would share a key with one, it is left with no
+ * key. A clash that stood before the edit stays, and so does a key somebody chose for it.
+ */
+function editKeys(doc: KeyboardSets, setId: string, release: Release, edit: (s: KeyboardSet) => KeyboardSet): KeyboardSets {
+  return withSet(doc, setId, (before) => {
+    const after = edit(before);
+    const defaults = { ...after.defaults };
+    for (const id of Object.keys(defaults).filter((id) => !rowOf(id, release) && !has(after.overrides, id))) {
+      const own = cleanDefault(defaults[id]);
+      const was = has(before.overrides, id) ? cleanDefault(before.overrides[id]) : own;
+      const half = (mac: boolean) => {
+        const key = chordForSystem(own, mac);
+        const stood = key === chordForSystem(was, mac) ? release.rows.map((r) => chordIn(before, r, mac, release)) : [];
+        return release.rows.map((r) => chordIn(after, r, mac, release)).some((c) => chordsClash(key, c) && !stood.includes(c)) ? null : key;
+      };
+      const [mac, other] = [half(true), half(false)];
+      if (mac !== chordForSystem(own, true) || other !== chordForSystem(own, false)) defaults[id] = mac === other ? mac : { mac, other };
+    }
+    return { ...after, defaults };
+  });
+}
+
 type EditOpts = { swap?: boolean; mac: boolean; release: Release };
 
 /** The rows `id`'s new key clashes with: with `swap` and exactly one, it takes the row's old key; otherwise they lose
@@ -312,7 +337,8 @@ function setKeyIn(s: KeyboardSet, id: KeyId, chord: string | null, opts: EditOpt
     anything else is an override. Rows it clashes with: with `swap` and exactly one, that one takes the row's old key;
     otherwise they lose theirs. */
 export function setKey(doc: KeyboardSets, setId: string, id: KeyId, chord: string | null, opts: Partial<EditOpts> = {}): KeyboardSets {
-  return withSet(doc, setId, (s) => setKeyIn(s, id, chord, editOpts(opts)));
+  const o = editOpts(opts);
+  return editKeys(doc, setId, o.release, (s) => setKeyIn(s, id, chord, o));
 }
 const editOpts = (o: Partial<EditOpts>): EditOpts => ({ swap: o.swap, mac: o.mac ?? keyPlatform.mac, release: o.release ?? RELEASE });
 
@@ -328,20 +354,21 @@ function resetKeyIn(s: KeyboardSet, id: KeyId, opts: EditOpts): KeyboardSet {
 /** The row goes to this release's default, on both systems. Rows that hold that key here lose it, or with `swap` the one
     other row takes the row's key before the reset. No two rows end up on one key. */
 export function resetKey(doc: KeyboardSets, setId: string, id: KeyId, opts: Partial<EditOpts> = {}): KeyboardSets {
-  return withSet(doc, setId, (s) => resetKeyIn(s, id, editOpts(opts)));
+  const o = editOpts(opts);
+  return editKeys(doc, setId, o.release, (s) => resetKeyIn(s, id, o));
 }
 
 /** The row keeps the key it has and every row that clashes with it on this system loses its own: the way out of a
     standing clash. */
 export function keepKey(doc: KeyboardSets, setId: string, id: KeyId, mac: boolean = keyPlatform.mac, release: Release = RELEASE): KeyboardSets {
   // The row's own entry stays as it is, so its key doesn't change on the other system either.
-  return withSet(doc, setId, (s) => displace(s, standingClashes(s, mac, release).get(id) ?? [], null, { mac, release }));
+  return editKeys(doc, setId, release, (s) => displace(s, standingClashes(s, mac, release).get(id) ?? [], null, { mac, release }));
 }
 
 /** Every row of the set goes to this release's defaults, on both systems. A frozen default of an action this release
-    doesn't have stays. */
+    doesn't have stays, where no key of these takes it. */
 export const resetAllKeys = (doc: KeyboardSets, setId: string, release: Release = RELEASE): KeyboardSets =>
-  withSet(doc, setId, (s) => ({ ...s, defaults: { ...s.defaults, ...allDefaults(release) }, overrides: {} }));
+  editKeys(doc, setId, release, (s) => ({ ...s, defaults: { ...s.defaults, ...allDefaults(release) }, overrides: {} }));
 
 /** resetAllKeys on the sets this page shows, saved; then Undo is on offer (keyboard-sets undoReset). */
 export async function resetAllSaved(setId: string): Promise<void> {

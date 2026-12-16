@@ -250,6 +250,62 @@ describe("recording a key on a set with older defaults", () => {
   });
 });
 
+describe("an edit in a window whose Sova doesn't know an action the set holds", () => {
+  // A window opened before an update: the set has the new action's key, and this release has no row for it.
+  const NEW = "chat.new-thing";
+  const withNew = (key: DefaultChord, overrides: KeyboardSet["overrides"] = {}, defaults: KeyboardSet["defaults"] = {}) => saved(overrides, { ...KEY_DEFAULTS, ...defaults, [NEW]: key });
+  const left = (d: KeyboardSets) => only(d).defaults[NEW];
+  const at = (mac: boolean) => ({ mac });
+
+  test("a key recorded on the new action's key leaves it with none; on one system, its key on the other stays", () => {
+    for (const { mac } of BOTH) {
+      assert.equal(left(setKey(withNew("Alt+U"), "default", "go.agents", "Alt+U", at(mac))), null);
+      assert.deepEqual(left(setKey(withNew({ mac: "Alt+U", other: "Alt+K" }), "default", "go.agents", "Alt+U", at(mac))), { mac: null, other: "Alt+K" });
+      assert.equal(left(setKey(withNew("Alt+U x"), "default", "go.agents", "Alt+U", at(mac))), null, "a key that starts its sequence");
+    }
+  });
+
+  test("the key the other row gets in a swap counts too", () => {
+    // New session gives its Alt+Y to the Overseer: the new action shared Alt+Y with it on a Mac before.
+    const d = withNew({ mac: "Alt+Y", other: "Alt+N" }, { "session.new": "Alt+Y" }, { "session.new": "Alt+N" });
+    const swapped = setKey(d, "default", "session.new", "Alt+O", { mac: false, swap: true });
+    assert.equal(only(swapped).overrides["overseer.open"], "Alt+Y");
+    assert.deepEqual(left(swapped), { mac: "Alt+Y", other: "Alt+N" }, "that clash stood already");
+    // On a Mac Session details gives its Alt+D to the Overseer, which then has it on Windows and Linux too: new there.
+    const pair = setKey(withNew({ mac: null, other: "Alt+D" }), "default", "details.toggle", "Alt+O", { mac: true, swap: true });
+    assert.equal(only(pair).overrides["overseer.open"], "Alt+D");
+    assert.equal(left(pair), null);
+  });
+
+  test("Reset and Reset All Keys: each system's default they bring in counts", () => {
+    const release = later({ "session.new": { mac: "Alt+U", other: "Alt+K" } });
+    const resets = [(d: KeyboardSets) => resetKey(d, "default", "session.new", { mac: true, release }), (d: KeyboardSets) => resetAllKeys(d, "default", release)];
+    for (const reset of resets) {
+      assert.equal(left(reset(withNew({ mac: "Alt+U", other: "Alt+K" }))), null);
+      assert.deepEqual(left(reset(withNew("Alt+K"))), { mac: "Alt+K", other: null });
+      assert.equal(left(reset(withNew("Alt+Z"))), "Alt+Z");
+    }
+  });
+
+  test("Reset All Keys: a chosen key of the new action's own goes, and the default under it stays only where it is free", () => {
+    // Its default was frozen under the key it was given, while Alt+N was (and is) New session's.
+    const d = resetAllKeys(withNew({ mac: "Alt+N", other: "Alt+U" }, { [NEW]: "Alt+Q" }), "default");
+    assert.deepEqual([only(d).overrides, left(d)], [{}, { mac: null, other: "Alt+U" }]);
+  });
+
+  test("an edit that doesn't touch its key, and a clash that stood before the edit, leave it alone", () => {
+    for (const key of ["Alt+U", "Alt+N", { mac: "Alt+N", other: "Alt+U" }] as DefaultChord[]) // Alt+N: New session's already
+      for (const { mac } of BOTH) {
+        const d = withNew(key, { "go.usage": "g x" });
+        const edits = [setKey(d, "default", "go.agents", "Alt+K", at(mac)), setKey(d, "default", "go.agents", null, at(mac)), resetKey(d, "default", "go.usage", at(mac)), resetAllKeys(d, "default")];
+        for (const e of edits) assert.deepEqual(left(e), key);
+      }
+    // A key the new action was given is somebody's choice: only its frozen default gives way.
+    const chosen = setKey(withNew("Alt+Z", { [NEW]: "Alt+Q" }), "default", "go.agents", "Alt+Z", at(true));
+    assert.deepEqual([left(chosen), only(chosen).overrides[NEW]], ["Alt+Z", "Alt+Q"]);
+  });
+});
+
 test("New Set copies the set whole: the chosen keys and the older defaults", () => {
   const from = only(saved({ "session.new": "Alt+Y" }, { ...KEY_DEFAULTS, "go.usage": "g u", "go.gone": "g g" }));
   const r = addSet({ sets: [from] }, "Laptop", from);

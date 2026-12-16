@@ -134,10 +134,11 @@ setKeysInForce(rememberedAtStart);
 /** Whether this page opened on remembered keys rather than Sova's defaults (what is in force until the sets load). */
 export const openedOnRemembered = rememberedAtStart !== null;
 
-/** The set's keys in force on this page, and remembered for the next one. */
+/** The set's keys in force on this page, and remembered for the next one (a newer Sova's file: not the stand-in's). */
 function putInForce(set: KeyboardSet): void {
   const table = tableOf(set);
   setKeysInForce(table);
+  if (newer()) return;
   try {
     writeKey(localStorage, REMEMBERED_KEY, JSON.stringify(table));
   } catch {
@@ -181,10 +182,10 @@ export const keysReadOnly = newer;
 let confirmed: { revision: number; document: KeyboardSets } | null = null;
 
 /** Put `next` on the page and this browser's set in force. A pick that is gone from it falls back to the first set,
-    and says so. */
+    and says so; a newer Sova's file is a stand-in here, so the pick waits for the update. */
 function show(next: KeyboardSets): void {
   setDoc(next);
-  const p = pick();
+  const p = newer() ? null : pick();
   const found = p && next.sets.find((s) => s.id === p.id);
   if (p && !found) {
     writePick(null);
@@ -214,7 +215,10 @@ function accept(a: KeyboardSetsAnswer): void {
   if (undo() && undo()!.revision !== a.revision) dropUndo();
   confirmed = { revision: a.revision, document: a.document };
   setNewer(a.state === "newer");
-  if (a.state === "damaged") setNotice(DAMAGED_LINE);
+  if (a.state === "damaged") {
+    writePick(null); // its set went with the file, which is what the page says
+    setNotice(DAMAGED_LINE);
+  }
   show(a.document);
 }
 
@@ -292,6 +296,7 @@ export function saveKeyboardSets(next: KeyboardSets): Promise<KeyboardSets> {
 function refused(err: unknown): KeyboardSaveError {
   const body = err instanceof ApiError && err.status === 409 ? (err.body as Partial<KeyboardSetsRefusal> | undefined) : undefined;
   if (body && (body.code === "stale" || body.code === "newer") && body.document && typeof body.revision === "number") {
+    if (body.code === "newer" && confirmed) show(confirmed.document); // what this browser remembers: never the unsaved keys
     accept({ state: body.code === "newer" ? "newer" : "ok", revision: body.revision, document: body.document });
     if (body.code === "stale") setNotice(STALE_LINE);
     return new KeyboardSaveError(body.code === "stale" ? STALE_LINE : NEWER_LINE, body.code);

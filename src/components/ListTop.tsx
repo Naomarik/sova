@@ -48,13 +48,15 @@ export function ListTop(props: ListTopProps) {
   };
   return (
     <div ref={box} class="list-top">
-      <ForKey each={props.top.places()} by={(p) => p.id}>
-        {(p) => (
-          <ErrorBoundary fallback={null}>
-            <Place {...props} place={p()} areas={areas()} />
-          </ErrorBoundary>
-        )}
-      </ForKey>
+      <div class="list-top-places">
+        <ForKey each={props.top.places()} by={(p) => p.id}>
+          {(p) => (
+            <ErrorBoundary fallback={null}>
+              <Place {...props} place={p()} areas={areas()} />
+            </ErrorBoundary>
+          )}
+        </ForKey>
+      </div>
       <Show when={props.line}>
         {(line) => (
           <p class="list-top-hidden">
@@ -71,8 +73,8 @@ export function ListTop(props: ListTopProps) {
   );
 }
 
-/** A button's question before it runs, or what Sova has to say about the last press. */
-type Note = { ask: Action; answer(yes: boolean): void } | { text: string; tone: "muted" | "error" };
+/** A command's question before it runs, with the words of its yes, or what Sova has to say about the last run. */
+type Note = { command: string; question: string; yes: string; answer(yes: boolean): void } | { text: string; tone: "muted" | "error" };
 
 function Place(props: ListTopProps & { place: TopPlace; areas: number }) {
   const [note, setNoteSignal] = createSignal<Note | null>(null);
@@ -82,7 +84,7 @@ function Place(props: ListTopProps & { place: TopPlace; areas: number }) {
   let goneTimer: ReturnType<typeof setTimeout> | undefined;
   const asking = () => {
     const n = note();
-    return n && "ask" in n ? n : null;
+    return n && "question" in n ? n : null;
   };
   const said = () => {
     const n = note();
@@ -110,8 +112,10 @@ function Place(props: ListTopProps & { place: TopPlace; areas: number }) {
     else say(refusedSentence(option.label), "muted");
   };
   const buttons = () => props.place.lines.flat().filter((c): c is Action => c.kind === "button" && !!c.run);
-  /** One of the extension's commands, its button's or its drawing's: one at a time, the drawn button's question first,
-      and its end said here. */
+  /** The question a command asks first: the pressed button's own, else the one any of its buttons asks, drawn or not, so a
+      drawing can't go round it. */
+  const questionOf = (command: string, from?: Action) => from?.confirm ?? props.place.confirms[command];
+  /** One of the extension's commands, its button's or its drawing's: one at a time, its question first, and its end said here. */
   const run = async (command: string, from?: Action): Promise<{ ok: boolean; reason?: "busy" | "declined" }> => {
     const waiting = () => say(waitingWords(props.place.title), "muted");
     if (running()) {
@@ -119,7 +123,8 @@ function Place(props: ListTopProps & { place: TopPlace; areas: number }) {
       return { ok: false, reason: "busy" };
     }
     const button = from ?? buttons().find((b) => b.run === command);
-    if (button?.confirm && !(await new Promise<boolean>((answer) => setNote({ ask: button, answer })))) return { ok: false, reason: "declined" };
+    const question = questionOf(command, from);
+    if (question && !(await new Promise<boolean>((answer) => setNote({ command, question, yes: button?.label ?? "Run", answer })))) return { ok: false, reason: "declined" };
     if (!alive || running()) return { ok: false, reason: alive ? "busy" : "declined" };
     setNote(null);
     setRunning(button?.key ?? command);
@@ -134,13 +139,13 @@ function Place(props: ListTopProps & { place: TopPlace; areas: number }) {
     }
     return { ok: end.ok };
   };
-  // A new answer may have taken the button its question is about, or changed what it asks or runs.
+  // A new answer may have taken the command its question is about, or changed what it asks.
   createEffect(
     on(
       () => props.place.lines,
       () => {
-        const a = asking()?.ask;
-        if (a && !buttons().some((b) => b.key === a.key && b.confirm === a.confirm && b.run === a.run)) setNote(null);
+        const a = asking();
+        if (a && props.place.confirms[a.command] !== a.question && !buttons().some((b) => b.run === a.command && b.confirm === a.question)) setNote(null);
       },
       { defer: true },
     ),
@@ -176,7 +181,8 @@ function Place(props: ListTopProps & { place: TopPlace; areas: number }) {
       <Show when={asking()}>
         {(q) => (
           <Confirm
-            button={q().ask}
+            question={q().question}
+            yes={q().yes}
             onYes={() => {
               const { answer } = q();
               setNoteSignal(null);
@@ -370,8 +376,8 @@ function Status(props: { control: Line }) {
   );
 }
 
-/** The button's own question, under the controls, with the button's own label as its yes. */
-function Confirm(props: { button: Action; onYes(): void; onNo(): void }) {
+/** A command's question, under the controls, with its button's own label as the yes. */
+function Confirm(props: { question: string; yes: string; onYes(): void; onNo(): void }) {
   const before = document.activeElement as HTMLElement | null;
   const back = () => queueMicrotask(() => before?.isConnected && before.focus());
   const no = () => {
@@ -382,14 +388,14 @@ function Confirm(props: { button: Action; onYes(): void; onNo(): void }) {
     <div
       class="list-top-ask"
       role="group"
-      aria-label={props.button.confirm}
+      aria-label={props.question}
       onKeyDown={(e) => {
         if (e.key !== "Escape") return;
         e.stopPropagation();
         no();
       }}
     >
-      <p>{props.button.confirm}</p>
+      <p>{props.question}</p>
       <button
         ref={(el) => queueMicrotask(() => el.focus())}
         type="button"
@@ -399,7 +405,7 @@ function Confirm(props: { button: Action; onYes(): void; onNo(): void }) {
           back();
         }}
       >
-        <span class="list-top-text">{props.button.label}</span>
+        <span class="list-top-text">{props.yes}</span>
       </button>
       <button type="button" class="button button-sm button-ghost" onClick={no}>
         Cancel

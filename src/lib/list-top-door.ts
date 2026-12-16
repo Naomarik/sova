@@ -91,8 +91,10 @@ export function createListTopDoor(page: ListTopPage, load: () => Promise<(page: 
         .finally(() => setHolding(false));
     }),
   );
+  // Its rows there, not each change of them: a busy list must not start the wait anew.
+  const landed = createMemo(() => page.sessions() !== undefined);
   createEffect(() => {
-    if (!holding() || page.sessions() === undefined) return;
+    if (!holding() || !landed()) return;
     const timer = setTimeout(() => setHolding(false), LIST_TOP_HOLD_MS);
     onCleanup(() => clearTimeout(timer));
   });

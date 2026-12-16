@@ -9,6 +9,17 @@
   padding: var(--space-2);
   border-bottom: var(--stroke-thin) solid var(--color-border);
 }
+/* At most half the window, less in a low one (a phone on its side, its keyboard open): past that the controls scroll in
+   themselves, so the list keeps room and Sova's line under them stays in sight. The padding leaves their focus rings whole. */
+.list-top-places {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  max-height: clamp(48px, 100dvh - 340px, 50dvh);
+  overflow-y: auto;
+  margin: calc(-1 * var(--space-1));
+  padding: var(--space-1);
+}
 .list-top-place { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .list-top-place + .list-top-place { padding-top: var(--space-2); border-top: var(--stroke-thin) solid var(--color-border); }
 .list-top-line { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }

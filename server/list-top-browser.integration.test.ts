@@ -320,6 +320,24 @@ describe("the top of the session list in a browser", { timeout: 240_000, skip },
     }
   });
 
+  test("a command's question is asked also when only a button that isn't drawn has it", async () => {
+    peopleTop = null;
+    const [status, button, menu] = BUILDS.controls;
+    buildTop = { controls: [menu, { kind: "button", label: "Build Now", run: "build" }, { ...button, when: { control: "result", option: "failed" } }, status] };
+    asked = [];
+    const page = await opened(1440);
+    try {
+      const place = page.getByRole("region", { name: "Build Demo" });
+      await place.getByRole("button", { name: "Build Now" }).click();
+      await place.getByText("Run the build now?").waitFor();
+      await place.getByRole("button", { name: "Cancel" }).click();
+      await place.getByText("Run the build now?").waitFor({ state: "detached" });
+      assert.deepEqual(asked.filter((a) => a.endsWith(" run")), []);
+    } finally {
+      await page.context().close();
+    }
+  });
+
   test("hidden on both extensions' pages, the place is not there at all: no node, no request, no filter, and the person menu is in the foot", async () => {
     peopleTop = MINE_TEAM;
     buildTop = BUILDS;

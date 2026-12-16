@@ -1545,10 +1545,9 @@ export function Sidebar(props: {
   });
   /** What the filter at the top leaves out of `hits()`: the same rows, the same search. */
   const outside = createMemo<readonly SessionSummary[]>(() => {
-    const top = topRead();
-    if (!top?.hides) return NO_ROWS;
+    const rows = topRead()?.outside ?? NO_ROWS;
     const test = searchTest();
-    return wholePool().filter((s) => !top.passes(s) && (!test || test(s)));
+    return test && rows.length ? rows.filter(test) : rows;
   });
   const topFacts = (): TopFacts => ({
     hides: topHides(),
@@ -2916,7 +2915,7 @@ export function Sidebar(props: {
           </Show>
 
           {/* Automations, under Groups (§app.session-list/automations): the sessions Sova's schedules run, a shortcut. */}
-          <AutomationsShelf sessions={topHides() ? all().filter(topRead()!.passes) : all()} searching={!!query().trim()} row={(s) => <SessionRow session={s()} selected={props.selected} now={props.now} targets={targets()} />} />
+          <AutomationsShelf sessions={all()} passes={topRead()?.passes} searching={!!query().trim()} row={(s) => <SessionRow session={s()} selected={props.selected} now={props.now} targets={targets()} />} />
 
           {/* Projects, above Folders and Organizations (lib/project-region): the only place a standalone project's own sessions
               are listed, and the place of the sessions in its folder; each project's heading with its overseer's eye, then

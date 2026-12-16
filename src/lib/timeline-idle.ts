@@ -1,4 +1,4 @@
-// The Timeline's idle lines (§chat.timeline/rows, "Idle means nobody worked"): the stretches in which
+// The Timeline's idle lines: the stretches in which
 // neither the chat's agent nor any of its workers did anything. The agent's work is read from the
 // transcript, the workers' from the insight's record of when they worked. Where the workers' time isn't
 // known, the stretch counts as work: an idle line is left out, never claimed. DOM-free, tested in

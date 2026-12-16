@@ -1,4 +1,4 @@
-// The Timeline's worker rows (§chat.timeline/rows, "Workers"): who started, who reported, who is gone.
+// The Timeline's worker rows: who started, who reported, who is gone.
 // A report is a pause, however often it comes; "finished" and "stopped" are said once, of a worker that
 // is gone. DOM-free, tested in timeline-workers.test.ts.
 //

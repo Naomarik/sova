@@ -1,4 +1,4 @@
-// When a session's workers worked, and how each ended (§chat.timeline/rows: the Timeline's idle lines
+// When a session's workers worked, and how each ended (the Timeline's idle lines
 // and its finished and stopped rows). Both are read from the workers' durable records, which the
 // subagents extension writes to the session's own file as they happen: a start and each new task
 // (running), each pause (waiting), the end (done, error, killed). The insight already holds those

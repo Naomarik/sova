@@ -1,4 +1,4 @@
-// Run: pnpm test src/lib/timeline-idle.test.ts. Idle means nobody worked (§chat.timeline/rows).
+// Run: pnpm test src/lib/timeline-idle.test.ts. Idle means nobody worked.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { RewindInfo, TranscriptItem, WorkerHistory } from "../../shared/protocol";

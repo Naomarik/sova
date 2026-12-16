@@ -1,4 +1,4 @@
-// Run: pnpm test src/lib/timeline-workers.test.ts. Who started, who reported and who is gone (§chat.timeline/rows).
+// Run: pnpm test src/lib/timeline-workers.test.ts. Who started, who reported and who is gone.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ReportInfo, ToolRowInfo, TranscriptItem, WorkerHistory } from "../../shared/protocol";

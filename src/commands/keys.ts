@@ -20,12 +20,13 @@
 // palette, the shortcut sheet, hover text, Settings → Keyboard and its clash checks all see this system's. Shift is part
 // of an Alt chord (it matches on e.code with Shift exact), so neither system's chord fires the other's row.
 //
-// Rebinding (Settings → Keyboard): every row but compose.type is rebindable. A row keeps its
-// `defaultChord`; the active keyboard set's overrides (setOverrides, called by the keyboard settings
-// with the active set's) give the effective chord, null meaning unbound. Chords are text
+// Rebinding (Settings → Keyboard): every row but compose.type is rebindable. The active keyboard set
+// holds a key for every row, and lib/keyboard-sets puts them in force whole (setKeysInForce); null means
+// unbound. `defaultChord` is this release's default: in force only while no table is (the first page a
+// browser opens, until the sets load), else what Reset puts back. Chords are text
 // (lib/key-bindings has the grammar and its API). effectiveChord, keyHint and withKey read a
 // Solid signal, so a hint drawn from them follows a rebind. Each row's chord is parsed once per
-// change of the overrides (or of the system), not on every keydown.
+// change of the table (or of the system), not on every keydown.
 //
 // Scope words:
 // - text entry: derived from the effective chord (lib/key-bindings stepFiresInTextEntry): a chord holding
@@ -68,7 +69,7 @@
 
 import { createSignal } from "solid-js";
 import { KEY_DEFAULTS } from "../../shared/key-defaults";
-import { ariaShortcut, chordForSystem, formatChord, isLoneModifier, normalizeChord, parseChord, SEQUENCE_MS, stepFiresInTextEntry, stepMatches, type DefaultChord, type KeyOverrides, type Step } from "../lib/key-bindings";
+import { ariaShortcut, chordForSystem, formatChord, isLoneModifier, normalizeChord, parseChord, SEQUENCE_MS, stepFiresInTextEntry, stepMatches, type DefaultChord, type Step } from "../lib/key-bindings";
 import { TABS } from "../lib/pane-tabs";
 import { SETTINGS_TAB_LABEL, SETTINGS_TABS, type SettingsTab } from "../lib/settings-nav";
 import { isTextEntry } from "../lib/text-entry";
@@ -262,35 +263,36 @@ export const isKeyId = (id: string): id is KeyId => BY_ID.has(id as KeyId);
 
 // ---- effective chords ----
 
-const [overrides, setOverridesSignal] = createSignal<KeyOverrides>({}, { equals: false });
+/** Every row's key: a chord on every system, one per system, or null (no key). */
+export type KeyTable = Readonly<Record<string, DefaultChord>>;
 
-/**
- * The active keyboard set's overrides (Settings → Keyboard calls it on load and on every change).
- * Chords are normalized; an entry for no row, for compose.type, or that isn't a chord is left out.
- */
-export function setOverrides(o: KeyOverrides | null | undefined): void {
-  const clean: KeyOverrides = {};
-  for (const [id, chord] of Object.entries(o ?? {})) {
-    if (!isKeyId(id) || !keyRow(id).rebindable) continue;
-    if (chord === null) clean[id] = null;
-    else {
-      const c = normalizeChord(chord);
-      if (c) clean[id] = c;
-    }
-  }
-  setOverridesSignal(clean);
+const [inForce, setInForce] = createSignal<KeyTable | null>(null, { equals: false });
+
+/** A saved key as the table uses it, its chords normalized; one that isn't a chord (or a pair of them) is no key. */
+export function cleanDefault(d: unknown): DefaultChord {
+  const one = (c: unknown) => (typeof c === "string" ? normalizeChord(c) : null);
+  if (!d || typeof d !== "object") return one(d);
+  const { mac, other } = d as { mac?: unknown; other?: unknown };
+  return { mac: one(mac), other: one(other) };
 }
 
-/** A row's default on this system (`mac`: on a Mac): its one chord, the Mac's or the other systems', or null. */
+/**
+ * Put a whole table of keys in force (lib/keyboard-sets: the active set's, or the ones this browser remembers while
+ * the sets load); null: this release's defaults. A rebindable row the table lacks has no key, never its default, so an
+ * action the table's maker didn't know can't take a key someone uses. compose.type isn't rebindable: its entry is left out.
+ */
+export function setKeysInForce(table: KeyTable | null): void {
+  setInForce(table && Object.fromEntries(KEYS.filter((r) => r.rebindable).map((r) => [r.id, Object.prototype.hasOwnProperty.call(table, r.id) ? cleanDefault(table[r.id]) : null])));
+}
+
+/** A row's default in this release on this system (`mac`: on a Mac): its one chord, the Mac's or the other systems', or null. */
 export const defaultChordOf = (r: KeyRow, mac: boolean = keyPlatform.mac): string | null => chordForSystem(r.defaultChord, mac);
 
-/** A row's chord after the overrides: a chord string, or null when unbound (reactive). An override holds on every
-    system; with none, the row's default on this one. */
+/** A row's chord in force on this system: a chord string, or null when unbound (reactive). */
 export function effectiveChord(id: KeyId, mac: boolean = keyPlatform.mac): string | null {
   const r = keyRow(id);
-  const o = overrides();
-  if (r.rebindable && Object.prototype.hasOwnProperty.call(o, id)) return o[id] ?? null;
-  return defaultChordOf(r, mac);
+  const table = inForce();
+  return table && r.rebindable ? chordForSystem(table[id] ?? null, mac) : defaultChordOf(r, mac);
 }
 
 /** A row's key as the person reads it: "Alt+D", "Ctrl+K" or "⌘K", "Alt+G then s"; "" when unbound (reactive). */
@@ -309,12 +311,12 @@ export function withKey(text: string, id: KeyId, mac: boolean = keyPlatform.mac)
 
 // ---- matching ----
 
-/** Each row's parsed chord, for the overrides and the system it was parsed under. */
-let parsed: { o: KeyOverrides; mac: boolean; steps: Map<KeyId, Step[] | null> } | null = null;
+/** Each row's parsed chord, for the table and the system it was parsed under. */
+let parsed: { o: KeyTable | null; mac: boolean; steps: Map<KeyId, Step[] | null> } | null = null;
 
-/** A row's effective chord as steps, parsed once per change of the overrides or the system (reactive, as effectiveChord). */
+/** A row's effective chord as steps, parsed once per change of the table or the system (reactive, as effectiveChord). */
 function stepsOf(id: KeyId): Step[] | null {
-  const o = overrides();
+  const o = inForce();
   const mac = keyPlatform.mac;
   if (!parsed || parsed.o !== o || parsed.mac !== mac) parsed = { o, mac, steps: new Map() };
   let steps = parsed.steps.get(id);
@@ -367,12 +369,12 @@ function scopeLets(r: KeyRow, e: KeyLike): boolean {
   return true;
 }
 
-/** Whether this keydown is the row's (whole) chord and its scope lets it fire. Pure but for the overrides. */
+/** Whether this keydown is the row's (whole) chord and its scope lets it fire. Pure but for the keys in force. */
 export const keyFires = (r: KeyRow, e: KeyLike, prefix: readonly Step[] = []): boolean => completes(r, e, prefix) && scopeLets(r, e);
 
 /**
  * The rows a keydown on `target` fires, in table order, after the armed steps `prefix`. When the key
- * completes no armed sequence it counts as itself, with nothing armed. Pure but for the overrides.
+ * completes no armed sequence it counts as itself, with nothing armed. Pure but for the keys in force.
  */
 export function firingRows(target: KeyRow["target"], e: KeyLike, prefix: readonly Step[] = []): KeyRow[] {
   if (prefix.length && KEYS.some((r) => r.id !== "compose.type" && keyFires(r, e, prefix))) return KEYS.filter((r) => r.target === target && keyFires(r, e, prefix));

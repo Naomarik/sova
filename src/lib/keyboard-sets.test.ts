@@ -1,43 +1,47 @@
-// Settings → Keyboard's edits to the keyboard sets document (src/lib/keyboard-sets.ts), in-process: every edit keeps
+// Settings → Keyboard's edits to the keyboard sets document (src/lib/keyboard-edits.ts), in-process: every edit keeps
 // the document one the server accepts, a recorded key is judged before anything changes, and the set edits keep their
 // rules (a copy of the set in force, names unique, the last set stays). Which set is in force is the browser's pick
 // (keyboard-sets-saving.test.ts); here every reading names it: "laptop" unless said.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { KEY_DEFAULTS } from "../../shared/key-defaults";
 import { checkKeyboardSets, defaultKeyboardSets, MAX_SETS, type KeyboardSets } from "../../shared/keyboard-sets";
 import { keyRow } from "../commands/keys";
 import {
-  activeSet,
   addSet,
-  changedCount,
+  caretWarning,
   changedIn,
-  chordIn,
+  chosenRows,
   clashPairs,
   clashSentence,
   deleteSet,
+  GROUPS,
   judgeRecording,
   judgeReset,
   keepKey,
+  pendingKey,
+  RELEASE_ALT,
   renameSet,
   resetAllKeys,
   resetKey,
+  rowNote,
   setKey,
   shownGroups,
   standingClashes,
   waitsForSecondKey,
-  pendingKey,
-  RELEASE_ALT,
+} from "./keyboard-edits";
+import {
+  activeSet,
+  chordIn,
   REBINDABLE,
-  GROUPS,
 } from "./keyboard-sets";
 import { defaultChordOf, type KeyId } from "../commands/keys";
 import { formatChord, movesCaret, optionTypesInField, unavailableReason } from "./key-bindings";
-import { caretWarning, rowNote } from "./keyboard-sets";
 
 const two = (): KeyboardSets => ({
   sets: [
-    { id: "default", name: "Default", defaults: {}, overrides: {} },
-    { id: "laptop", name: "Laptop", defaults: {}, overrides: { "session.new": "Alt+Y", "session.archive": "Alt+X" } },
+    { id: "default", name: "Default", defaults: { ...KEY_DEFAULTS }, overrides: {} },
+    { id: "laptop", name: "Laptop", defaults: { ...KEY_DEFAULTS }, overrides: { "session.new": "Alt+Y", "session.archive": "Alt+X" } },
   ],
 });
 /** The set in force when this browser picked `id` ("laptop"; the first set when the document has none by that id). */
@@ -56,8 +60,7 @@ describe("reading a set", () => {
     assert.equal(key(d, "sidebar.toggle"), null);
     assert.equal(key(d, "details.toggle"), "Alt+D");
     assert.equal(key(d, "details.toggle", false), "Alt+Shift+D");
-    assert.equal(changedCount(inForce(d), true), 3);
-    assert.equal(changedCount(inForce(d), false), 3);
+    assert.equal(chosenRows(inForce(d)).length, 3);
   });
 
   test("the defaults that go by the system: each system reads its own, and a set's key holds on both", () => {
@@ -343,7 +346,7 @@ describe("the edits keep a document the server accepts", () => {
 });
 
 describe("editing and caret keys (the recorder's refusals and warnings, the row's note)", () => {
-  const plain = { id: "default", name: "Default", defaults: {}, overrides: {} };
+  const plain = { id: "default", name: "Default", defaults: { ...KEY_DEFAULTS }, overrides: {} };
   const ON_MAC = { mac: true, linux: false };
   const OFF_MAC = [
     { mac: false, linux: false },

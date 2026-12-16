@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { bindKey, defaultChordOf, disarmSequence, effectiveChord, firingRows, keyAria, keyClock, KEYS, keyFires, keyHint, keyRow, nextPrefix, optionTypes, setOverrides, withKey, type KeyId, type KeyLike } from "./keys";
+import { bindKey, defaultChordOf, disarmSequence, effectiveChord, firingRows, keyAria, keyClock, KEYS, keyFires, keyHint, keyRow, nextPrefix, optionTypes, setKeysInForce, withKey, type KeyId, type KeyLike } from "./keys";
 import { ariaShortcut, chordsClash, findConflicts, optionTypesInField, parseChord, unavailableReason } from "../lib/key-bindings";
 import { keyPlatform } from "../lib/type-anywhere";
 import { SETTINGS_TABS } from "../lib/settings-nav";
+
+/** A set's keys in force: this release's defaults with these changed. */
+const setOverrides = (o: Record<string, string | null>) => setKeysInForce({ ...Object.fromEntries(KEYS.map((r) => [r.id, r.defaultChord])), ...o });
 
 const field = { tagName: "TEXTAREA" };
 const input = { tagName: "INPUT", type: "text" };
@@ -458,7 +461,7 @@ test("overrides: an effective chord replaces the default, null unbinds, and hint
     setOverrides({ "details.toggle": "alt+i", "session.next": null, "compose.type": "x", nope: "Alt+Q", "go.agents": "not a chord+" });
     assert.equal(effectiveChord("details.toggle"), "Alt+I");
     assert.equal(effectiveChord("session.next"), null);
-    assert.equal(effectiveChord("go.agents"), "Alt+G a", "an override that isn't a chord is dropped");
+    assert.equal(effectiveChord("go.agents"), null, "a saved key that isn't a chord is no key, as Settings → Keyboard shows it: never the release's default");
     assert.equal(withKey("Session details", "details.toggle", false), "Session details (Alt+I)");
     assert.equal(effectiveChord("compose.type"), defaultChordOf(keyRow("compose.type")), "the typed character isn't rebindable: its override is dropped");
     // The new chord fires the row; neither system's default does any more; an unbound row fires on nothing, and its key types again.

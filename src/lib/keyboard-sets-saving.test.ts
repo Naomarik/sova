@@ -10,6 +10,7 @@ import { after, beforeEach, describe, test } from "node:test";
 import { Hono } from "hono";
 import { keyboardSetsPath, registerKeybindingRoutes } from "../../server/keybindings";
 import { resetStateFileForTest } from "../../server/state-file";
+import { KEY_DEFAULTS } from "../../shared/key-defaults";
 import type { KeyboardSets, KeyboardSetsAnswer } from "../../shared/keyboard-sets";
 
 after(dropScratchAgentDir);
@@ -55,6 +56,8 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 after(() => void (globalThis.fetch = realFetch));
 
 const ks = await import("./keyboard-sets");
+const { resetAllSaved } = await import("./keyboard-edits");
+const { effectiveChord } = await import("../commands/keys");
 
 /** Another window or device: its own read and save, straight to the route. */
 const other = {
@@ -65,8 +68,8 @@ const other = {
 
 const two = (): KeyboardSets => ({
   sets: [
-    { id: "default", name: "Default", defaults: {}, overrides: {} },
-    { id: "laptop", name: "Laptop", defaults: {}, overrides: { "session.new": "Alt+Y" } },
+    { id: "default", name: "Default", defaults: { ...KEY_DEFAULTS }, overrides: {} },
+    { id: "laptop", name: "Laptop", defaults: { ...KEY_DEFAULTS }, overrides: { "session.new": "Alt+Y" } },
   ],
 });
 const withKey = (doc: KeyboardSets, setId: string, id: string, chord: string): KeyboardSets => ({
@@ -100,7 +103,7 @@ describe("the set in force is this browser's", () => {
   });
 
   test("a browser that never picked uses the first set", () => {
-    assert.equal(stored.size, 0);
+    assert.equal(stored.has(ks.KEYBOARD_SET_KEY), false);
     assert.equal(ks.activeSetId(), "default");
   });
 
@@ -192,5 +195,101 @@ describe("saving", () => {
     assert.equal(ks.keysReadOnly(), true);
     assert.deepEqual(ks.keyboardSets()?.sets.map((s) => s.id), ["default"]);
     assert.equal(puts, 1);
+  });
+});
+
+describe("Undo after Reset All Keys", () => {
+  const mine = () => ({ ...two().sets[1]!, defaults: { ...KEY_DEFAULTS, "session.new": "Alt+J" }, overrides: { "go.usage": "g x" } }); // an older release's set
+  const inSet = (d: KeyboardSets | null) => d!.sets.find((s) => s.id === "laptop")!;
+  beforeEach(async () => {
+    assert.equal((await other.save((await other.read()).revision, { sets: [two().sets[0]!, mine()] })).status, 200);
+    await ks.loadKeyboardSets();
+    ks.chooseKeyboardSet("laptop");
+  });
+
+  test("the set comes back exactly as it was, on the page and on the server, and the offer is used up", async () => {
+    await resetAllSaved("laptop");
+    assert.deepEqual([inSet(ks.keyboardSets()).overrides, inSet(ks.keyboardSets()).defaults], [{}, { ...KEY_DEFAULTS }]);
+    assert.equal(effectiveChord("session.new"), "Alt+N");
+    assert.deepEqual(ks.undoableReset(), mine());
+    // Coming back to the page reads the same revision: still on offer.
+    await ks.loadKeyboardSets(true);
+    assert.deepEqual(ks.undoableReset(), mine());
+    await ks.undoReset();
+    for (const d of [ks.keyboardSets(), (await other.read()).document]) assert.deepEqual(d, { sets: [two().sets[0]!, mine()] });
+    assert.equal(effectiveChord("session.new"), "Alt+J");
+    assert.equal(ks.undoableReset(), null);
+  });
+
+  test("refused when another window saved since: its keys are shown, and said; nothing is written over them", async () => {
+    await resetAllSaved("laptop");
+    const { revision, document } = await other.read();
+    const theirs = withKey(document, "laptop", "go.agents", "g z");
+    assert.equal((await other.save(revision, theirs)).status, 200);
+    await assert.rejects(ks.undoReset(), (err: unknown) => err instanceof ks.KeyboardSaveError && err.kind === "stale");
+    assert.deepEqual(ks.keyboardSets(), theirs);
+    assert.deepEqual((await other.read()).document, theirs);
+    assert.deepEqual([ks.keyboardNotice(), ks.undoableReset()], [ks.STALE_LINE, null]);
+  });
+
+  test("the offer goes at the next save, the next pick, and when a read brings another window's save", async () => {
+    const ends: Record<string, () => Promise<unknown> | unknown> = {
+      "an edit": () => ks.saveKeyboardSets(withKey(ks.keyboardSets()!, "default", "session.new", "Alt+K")),
+      "a pick": () => ks.chooseKeyboardSet("default"),
+      "another window's save": async () => {
+        const { revision, document } = await other.read();
+        await other.save(revision, withKey(document, "laptop", "go.agents", "g z"));
+        await ks.loadKeyboardSets(true);
+      },
+    };
+    for (const [what, end] of Object.entries(ends)) {
+      ks.chooseKeyboardSet("laptop");
+      await resetAllSaved("laptop");
+      assert.ok(ks.undoableReset(), what);
+      await end();
+      assert.equal(ks.undoableReset(), null, what);
+      puts = 0;
+      await ks.undoReset();
+      assert.equal(puts, 0, `${what}: nothing to undo, nothing sent`);
+    }
+    // One made while the reset was still being saved, too.
+    ks.chooseKeyboardSet("laptop");
+    const reset = resetAllSaved("laptop");
+    ks.chooseKeyboardSet("default");
+    await reset;
+    assert.equal(ks.undoableReset(), null);
+  });
+
+  test("a reset that fails offers no Undo and keeps the keys; an Undo that fails keeps its offer", async () => {
+    failNextPut = 500;
+    await assert.rejects(resetAllSaved("laptop"));
+    assert.deepEqual([inSet(ks.keyboardSets()), ks.undoableReset()], [mine(), null]);
+    await resetAllSaved("laptop");
+    failNextPut = 500;
+    await assert.rejects(ks.undoReset());
+    assert.deepEqual(ks.undoableReset(), mine());
+    await ks.undoReset();
+    assert.deepEqual(inSet(ks.keyboardSets()), mine());
+  });
+});
+
+describe("the keys this browser remembers", () => {
+  const remembered = () => JSON.parse(stored.get(ks.REMEMBERED_KEY)!) as Record<string, unknown>;
+  test("every change of the keys in force replaces them: a read, a save, a failed save, a pick", async () => {
+    assert.equal(remembered()["session.new"], "Alt+N");
+    ks.chooseKeyboardSet("laptop");
+    assert.equal(remembered()["session.new"], "Alt+Y");
+    const save = ks.saveKeyboardSets(withKey(two(), "laptop", "session.new", "Alt+K"));
+    assert.equal(remembered()["session.new"], "Alt+K", "shown at once, remembered at once");
+    await save;
+    failNextPut = 500;
+    await assert.rejects(ks.saveKeyboardSets(withKey(two(), "laptop", "session.new", "Alt+Z")));
+    assert.equal(remembered()["session.new"], "Alt+K");
+    const { revision } = await other.read();
+    await other.save(revision, withKey(two(), "laptop", "session.new", "Alt+X"));
+    await ks.loadKeyboardSets(true);
+    assert.deepEqual([remembered()["session.new"], effectiveChord("session.new")], ["Alt+X", "Alt+X"]);
+    ks.chooseKeyboardSet("default");
+    assert.equal(remembered()["session.new"], "Alt+N");
   });
 });

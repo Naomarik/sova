@@ -3,43 +3,46 @@ import { defaultChordOf, type KeyId, type KeyRow } from "../commands/keys";
 import { SET_NAME_MAX } from "../../shared/keyboard-sets";
 import { chordFromEvent, formatChord, SEQUENCE_MS } from "../lib/key-bindings";
 import {
-  activeSet,
   addSet,
-  changedCount,
+  canResetAll,
   changedIn,
-  chordIn,
+  chosenRows,
   clashSentence,
   deleteRefusal,
   deleteSet,
   judgeRecording,
   judgeReset,
   keepKey,
-  keyChangeRequest,
-  clearKeyChangeRequest,
-  clearKeyboardNotice,
-  forgetPick,
-  KeyboardSaveError,
-  keyboardNotice,
-  keyboardSets,
-  keysReadOnly,
-  loadKeyboardSets,
-  NEWER_LINE,
-  pickSet,
+  type PendingInput,
   pendingKey,
-  REBINDABLE,
+  type Recording,
   renameSet,
   resetAllKeys,
   resetKey,
   rowNote,
-  rowOf,
-  saveKeyboardSets,
   setKey,
   shownGroups,
   standingClashes,
   waitsForSecondKey,
+} from "../lib/keyboard-edits";
+import {
+  activeSet,
+  chordIn,
+  clearKeyboardNotice,
+  clearKeyChangeRequest,
+  forgetPick,
+  keyboardNotice,
+  KeyboardSaveError,
   type KeyboardSets,
-  type PendingInput,
-  type Recording,
+  keyboardSets,
+  keyChangeRequest,
+  keysReadOnly,
+  loadKeyboardSets,
+  NEWER_LINE,
+  pickSet,
+  REBINDABLE,
+  rowOf,
+  saveKeyboardSets,
 } from "../lib/keyboard-sets";
 import { keyPlatform } from "../lib/type-anywhere";
 import { announce } from "../lib/ui-state";
@@ -70,7 +73,7 @@ export function KeyboardSettingsSection() {
   /** The row listening for a key; `first`: a first key, waiting for a second to make a sequence. */
   const [recording, setRecording] = createSignal<{ id: KeyId; first: string | null } | null>(null);
   /** A recorded key that needs the person's word (taken) or was refused, under its row. */
-  const [judged, setJudged] = createSignal<{ id: KeyId; r: Recording } | null>(null);
+  const [judged, setJudged] = createSignal<{ id: KeyId; r: Recording; /** Asked for by Reset, which saves both systems' defaults. */ reset?: boolean } | null>(null);
   const keyButtons = new Map<KeyId, HTMLButtonElement>();
 
   const load = () => {
@@ -213,7 +216,7 @@ export function KeyboardSettingsSection() {
     if (!s || !d) return;
     const row = rowOf(id)!;
     const r = judgeReset(s, id);
-    if (r && (r.kind === "clash" || (r.kind === "ok" && r.warn))) return void setJudged({ id, r });
+    if (r && (r.kind === "clash" || (r.kind === "ok" && r.warn))) return void setJudged({ id, r, reset: true });
     const def = defaultChordOf(row, mac);
     void save(resetKey(d, s.id, id), `${row.label} is back to ${def ? fmt(def) : "no key"}.`);
   };
@@ -230,9 +233,11 @@ export function KeyboardSettingsSection() {
   const accept = (id: KeyId, r: Extract<Recording, { kind: "clash" | "ok" }>) => {
     const s = set();
     const d = doc();
+    const reset = judged()?.reset;
     setJudged(null);
     const row = rowOf(id)!;
-    if (s && d) void save(setKey(d, s.id, id, r.chord, { swap: r.kind === "clash" && r.swaps }), `${row.label} is now ${fmt(r.chord)}.`);
+    const swap = r.kind === "clash" && r.swaps;
+    if (s && d) void save(reset ? resetKey(d, s.id, id, { swap }) : setKey(d, s.id, id, r.chord, { swap }), `${row.label} is now ${fmt(r.chord) || "no key"}.`);
     keyButtons.get(id)?.focus();
   };
   const dismiss = (id: KeyId) => {
@@ -285,7 +290,7 @@ export function KeyboardSettingsSection() {
   });
   const changed = () => {
     const s = set();
-    return s ? changedCount(s) : 0;
+    return s ? chosenRows(s).length : 0;
   };
   /** The clashes the set already has on this system, by row (a set made on another system can hold one). */
   const standing = createMemo(() => {
@@ -623,8 +628,8 @@ export function KeyboardSettingsSection() {
                 <button
                   type="button"
                   class="button button-sm"
-                  disabled={changed() === 0}
-                  title={changed() === 0 ? `Every key in ${set()!.name} is its default.` : `Put every key in ${set()!.name} back to its default`}
+                  disabled={!canResetAll(set()!)}
+                  title={!canResetAll(set()!) ? `Every key in ${set()!.name} is its default.` : `Put every key in ${set()!.name} back to its default`}
                   onClick={() => (setNaming(null), setConfirming("reset-all"))}
                 >
                   Reset All Keys
@@ -633,7 +638,7 @@ export function KeyboardSettingsSection() {
             >
               <div class="kb-confirm" role="group" aria-label="Reset all keys">
                 <p>
-                  The {keys(changed())} you changed in {set()!.name} go back to their defaults. Your other sets stay.
+                  Every key in {set()!.name} goes to Sova's defaults. Your other sets stay.
                 </p>
                 <div class="kb-name-actions">
                   <button type="button" class="button button-sm button-destructive" onClick={() => void resetAll()}>

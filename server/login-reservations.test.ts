@@ -216,12 +216,14 @@ test("texts: supplied with the switch, kept in the record, used with no extensio
   assert.equal(handed(await start({ peer: "piny" }))?.reservations?.texts.noLogin, "Ask the admin for a login.", "carried to the chat process");
   // Limited: the record's text with the reset time.
   const ctxX = handed(await start({ peer: "pinx" }));
-  const until = Date.now() + 3_600_000;
-  writeFileSync(join(agentDir, "claude-accounts-state.json"), JSON.stringify({ version: 1, logins: { [A]: { kind: "limit", at: Date.now(), until } } }));
+  // At noon, whatever the time now: a reset after midnight carries its weekday.
+  const noon = new Date(2026, 0, 7, 12).getTime();
+  const atNoon = new ClaudeLogins({ agentDir, env: { PI_CODING_AGENT_DIR: agentDir, CLAUDE_CONFIG_DIR: join(agentDir, "no-default") }, now: () => noon });
+  writeFileSync(join(agentDir, "claude-accounts-state.json"), JSON.stringify({ version: 1, logins: { [A]: { kind: "limit", at: noon, until: noon + 3_600_000 } } }));
   try {
-    assert.match(logins.reservationRefusal(ctxX)!, /^Busy until \d\d:\d\d; back at \d\d:\d\d\.$/);
+    assert.equal(atNoon.reservationRefusal(ctxX), "Busy until 13:00; back at 13:00.");
     await call("PUT", R, { on: true, texts: {} });
-    assert.match(logins.reservationRefusal(ctxX)!, /^The logins reserved for this session are limited until \d\d:\d\d\. Send again after \d\d:\d\d\.$/);
+    assert.equal(atNoon.reservationRefusal(ctxX), "The logins reserved for this session are limited until 13:00. Send again after 13:00.");
   } finally {
     rmSync(join(agentDir, "claude-accounts-state.json"), { force: true });
   }

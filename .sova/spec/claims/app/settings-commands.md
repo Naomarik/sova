@@ -46,4 +46,7 @@ Nothing here grants power or reveals a secret: profile and schedule approval and
 revoke, a draft spec's approval, signing in and the
 Claude logins themselves (Settings → Accounts), the decision key, the model policy's and every
 other setting's writes stay off the catalogue. Which login an organization or project starts on
-names a login, never its credentials, and its four entries are the only paths naming a login.
+names a login, never its credentials. Which group of computers a login is reserved for
+(§app.claude-logins/reserved: `login-reservations.get`, `.set`, `.group.set`, `.group.delete`,
+`.login.reserve`, `.login.unreserve`) names a login id, group ids and callers, never a credential, and its read
+carries no email, plan or standing. Those four entries and these six are the only paths naming a login.

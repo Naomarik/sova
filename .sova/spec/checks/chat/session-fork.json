@@ -1,0 +1,107 @@
+{
+  "§chat.session-fork/claude-resume": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "08ed1ad3773b04268612f4d2656f0b52dc9decd0b45921ea8f8a293f5204068f",
+    "wordsSha256": "31c3a95fe8f4d269632352b4ba9c29c4cfccd520d5539eee664910751d0b0422",
+    "files": [
+      {
+        "path": "pi-config/extensions/claude-code/provider/bridge.test.ts",
+        "state": "present",
+        "sha256": "a1f1cba856f5c277ea7ad89e3319efd4113c8db1e007848c9ab1a0de3fdf5bd2"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/fork-point.ts",
+        "state": "present",
+        "sha256": "d264011691d3e96c2b6e31f59b33a60479eb4d7cc76e8b6b135548268ecebfd9"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/session-bridge.ts",
+        "state": "present",
+        "sha256": "c5b123fd08abcd8affa9f146025da5999a4a604fc08707b3ec509e6ee2614acf"
+      },
+      {
+        "path": "pi-config/extensions/subagents/fork/claude.ts",
+        "state": "present",
+        "sha256": "82a8aac9ac7887ad0b75ea1a01f6c4caec8e3098a302895ff1d1135c22fdc4b6"
+      },
+      {
+        "path": "server/session-fork-routes.ts",
+        "state": "present",
+        "sha256": "1a4b17c830284bc972f85abd99468c55864f74461894d8e47363d9ce306dfdd0"
+      }
+    ],
+    "note": "Changed sentence only: a fork on another login sends the history whole. Read forkPlan, as at 6cda7e43c, and the fork route. Tests: login-failover.test.ts 'a copy made by someone on another login…' and bridge.test.ts 'a fork seeded in the same process…'. The promise's main claim, older than this draft, disagrees with the code: each chat has a process of its own, so a page's fork sends the history whole. Reported before, not reworded. Tests ran on Linux at 38970a42a and passed."
+  },
+  "§chat.session-fork/from-reply": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "d19989eff1b67a7e6e89fd99ce2f84fc59cdbd4092ab17e62e61462a8c80bc1a",
+    "wordsSha256": "272925fd872d3c99923f0df9e8881b54d233259ed14bd0950639dd97eecc29b7",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "de099201702aabb09f09c4c76c0b28d4b246e8016a30d5dc2a5fa6c94588bc44"
+      },
+      {
+        "path": "server/harness/pi/fork.ts",
+        "state": "present",
+        "sha256": "32d4237d18c361af3a1e105763d04cb5dcd7d155e877f536c419e5912026a79f"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "server/merge-routes.test.ts",
+        "state": "present",
+        "sha256": "58683ca7e29285367358eea0579d3521b00b044e7ecef12cdf92088683a2c95e"
+      },
+      {
+        "path": "server/session-fork-routes.test.ts",
+        "state": "present",
+        "sha256": "092af8473f5fe29190ea47764ac54932844f9eadb84c9d28a60d7b219b14a258"
+      },
+      {
+        "path": "server/session-fork-routes.ts",
+        "state": "present",
+        "sha256": "1a4b17c830284bc972f85abd99468c55864f74461894d8e47363d9ce306dfdd0"
+      },
+      {
+        "path": "server/session-fork.test.ts",
+        "state": "present",
+        "sha256": "510a48cc86e598a207694ba844d3313206810b2e95a0d2c9d92755f0565c22b7"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+      },
+      {
+        "path": "src/components/MessageActions.tsx",
+        "state": "present",
+        "sha256": "e5545655efbc407a038b3e1dad50939591c5bcfa59edd52f4606b612882d5f59"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "2e625fd87c11e33ab5fdf0de3b22c4f381f106f54673e6755b43613a3e9cf568"
+      },
+      {
+        "path": "src/lib/message-actions.test.ts",
+        "state": "present",
+        "sha256": "7a301d854390f9beb95572b4d00dad91ae89e6c3f83ed88c6f83d7ed55027fc7"
+      },
+      {
+        "path": "src/lib/message-actions.ts",
+        "state": "present",
+        "sha256": "66bb6ecb8b662227b76d2cd6bd2635fe835100bdc2636128891852f1ad8d0c74"
+      }
+    ],
+    "note": "Changed sentences: who a fork is recorded as started by, and that one whose starter can't be recorded isn't made. Read session-fork-routes.ts: the starter is recorded right after the file and before the fork is listed or answered; on a failure the file and its empty home go. Tests: login-reservations.test.ts 'a copy of a session is its copier's…' and 'a starter that can't be recorded…'; session-fork-routes.test.ts, session-fork.test.ts, merge-routes.test.ts and message-actions.test.ts for the rest. 'just after a restart…' makes a fork with a chat's key: it is that chat's starter's. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a. After the merge with master at 012f94160: master changed app.ts, ChatView.tsx, api.ts, message-actions.test.ts, message-actions.ts, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
+  }
+}

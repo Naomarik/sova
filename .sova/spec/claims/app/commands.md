@@ -86,7 +86,10 @@ terminal has the session open, `new` makes a new one) and a `meshNeed`.
   `project.merge-queue.dry-run.start`, `project.merge-queue.dry-run.stop`, `project.merge-queue.fix`,
   `project.merge-queue.fix.new-chat`, `project.verb.merge.stop-try`, `settings.search.get`,
   `settings.search.set`, `settings.search.local.start`, `project.verb.merge.add-set`,
-  `session.scratch.create`, `session.scratch.delete`, `session.scratch.delete-all`.
+  `session.scratch.create`, `session.scratch.delete`, `session.scratch.delete-all`,
+  `login-reservations.get`, `login-reservations.set`, `login-reservations.group.set`,
+  `login-reservations.group.delete`, `login-reservations.login.reserve`,
+  `login-reservations.login.unreserve` (§app.claude-logins/reserved).
   `project.verb.merge.add-set` is Land All and Land All in Order, the verb `merge.add-set`
   (§app.merge-queue/land-set), passing only on your own click (§app.access/your-click).
   `project.merge-queue.dry-run.start` is Run Dry Run and Run Dry Run Again, `project.merge-queue.dry-run.stop`
@@ -173,9 +176,11 @@ streams changes (§app.commands/watch).
   before a request is made. It sends the token as `x-sova-token`, read as every script reads it
   (§app.access/callers), and in a chat Sova runs the chat's own key beside it as `x-sova-caller`.
   `run` names its command on the entry's request as `x-sova-command: <id>`; both headers only say
-  who ran what (§app.command-audit/attribution), except that a request carrying `x-sova-caller`
-  can't approve a project mode's hooks (§chat.mode-menu/project-mode-hooks) or give any approval of
-  §app.access/your-click. `run --host <peer>` (or `sova --host <peer> run
+  who ran what (§app.command-audit/attribution), except that, once login reservations are
+  set up, a session or copy made with a chat's `x-sova-caller` belongs to whoever started that chat, or
+  to no one once that chat's process has ended (§app.claude-logins/reserved-chats), and a request
+  carrying it can't approve a project mode's hooks
+  (§chat.mode-menu/project-mode-hooks) or give any approval of §app.access/your-click. `run --host <peer>` (or `sova --host <peer> run
   <id>`) runs the command on a mesh peer through this machine (§mesh.peers/remote-commands).
 - **Sessions by id or path.** `--session` takes either. Where the route takes a path, an id is
   turned into one through `GET /api/sessions/summary?id=`; where it takes an id, a path is turned

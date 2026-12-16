@@ -1,0 +1,142 @@
+{
+  "§app.commands/catalogue": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "c91839399a55ac6d63a9046afdb8be8336ed633682b5fb3f45aa3b17aa43bc8a",
+    "wordsSha256": "19cabc5aaf409127356b5a6375ba79e1b2b33f2af7d3f38803b27d0f02c1277c",
+    "files": [
+      {
+        "path": "docs/commands.md",
+        "state": "present",
+        "sha256": "51be7d4302d7c7eb5b42f8e2f377e677e656c736230117750719a78377c367e4"
+      },
+      {
+        "path": "server/commands-catalog.test.ts",
+        "state": "present",
+        "sha256": "ed7a77d6d897aa41dcac7ca59c715c39344d44e411f13a99933d7ec717d27489"
+      },
+      {
+        "path": "server/commands-fuzz.test.ts",
+        "state": "present",
+        "sha256": "f238e30f900f421f34d3cbe3d23b73a8fa6b668cd25361835ff72cbf40fc68c6"
+      },
+      {
+        "path": "server/commands-inventory/baseline.json",
+        "state": "present",
+        "sha256": "44410a468c8e63fc995cca83a7a2740c8ecd6969f387eb19ed38660b0deceff0"
+      },
+      {
+        "path": "server/commands-inventory/scan.ts",
+        "state": "present",
+        "sha256": "56c8a4e6e23f66b29f78a5b4a65826c1fd1cda4aff70fcc1c2d15cc9fc7838da"
+      },
+      {
+        "path": "server/commands-routes.ts",
+        "state": "present",
+        "sha256": "db34ca85f5aa9c5a4ab8c843c7985fa3a81a2744e88066a587b15a6b67d68355"
+      },
+      {
+        "path": "server/create-guide-growth.json",
+        "state": "present",
+        "sha256": "cf3e9532c76cee5138f586fa80b745666059564ba054aca2383520009f2fa18b"
+      },
+      {
+        "path": "server/mesh/access.ts",
+        "state": "present",
+        "sha256": "da54b6b951301d761c6c91bcdd15010d5b80e69d73b4f90941d8b664a0758f95"
+      },
+      {
+        "path": "server/topic-pairs.ts",
+        "state": "present",
+        "sha256": "0b74305b1dc5911e936f08a4d47780350ac7f89f00e2924ed07f41bb9f4da290"
+      },
+      {
+        "path": "shared/commands-catalog.test.ts",
+        "state": "present",
+        "sha256": "40bc04a61280db135976c8e03da1a1568152d766ae43a1abc14143dc365b2fd3"
+      },
+      {
+        "path": "shared/commands-catalog.ts",
+        "state": "present",
+        "sha256": "c76c0aeed3df0be990f51445494d69ac26ff771b3b6edbf0e1070f50e800abfb"
+      },
+      {
+        "path": "shared/commands-ids.json",
+        "state": "present",
+        "sha256": "6bf6177451eb79f0e6d3408fa4774eb721a591e4d04c50abb6f635d58ea724d6"
+      },
+      {
+        "path": "shared/commands-path-dots.test.ts",
+        "state": "present",
+        "sha256": "8a1f65292dc9dba8941ed96b1ad1e33467f096abfa06e53a955a1daef8702938"
+      },
+      {
+        "path": "shared/commands-retired.test.ts",
+        "state": "present",
+        "sha256": "4cb08e6eb57f2d695a5f58fb00df782624f046d40c787b2cedf968dc01d28ce3"
+      },
+      {
+        "path": "shared/commands/chats-folder.ts",
+        "state": "present",
+        "sha256": "fd84876e474b2d6228dac61e3ba417917560f74a79e27b40c4403a07b5cb4c28"
+      },
+      {
+        "path": "shared/commands/design.ts",
+        "state": "present",
+        "sha256": "37db7156dc87c7bd8fef87df7b7ba59b12a0a7f20ea0d6be98a4e9503d74bac9"
+      },
+      {
+        "path": "shared/commands/login-reservations.ts",
+        "state": "present",
+        "sha256": "26c55558c616f996af5832905888d1cb0ca57745e4191b5b4960e2d782fdc2f5"
+      },
+      {
+        "path": "shared/commands/other.ts",
+        "state": "present",
+        "sha256": "a713c1d0c96eba6e7f44d52a9f859ddc5474970b4c58d3656b5d1428240dc664"
+      },
+      {
+        "path": "shared/commands/projects.ts",
+        "state": "present",
+        "sha256": "3a9d221d2bf877b948555eabc995caf27e5973df545b7a543ca34f5024ea40e6"
+      },
+      {
+        "path": "shared/commands/sessions.ts",
+        "state": "present",
+        "sha256": "b03b82bf49468b9bdac647c51f560f0399bb373a726dd52dee5a709e20121964"
+      },
+      {
+        "path": "src/card-toolkit/commands.gen.ts",
+        "state": "present",
+        "sha256": "20f4d14a303adadea4db1ef5f38f37ed09ab2628390cfa651bcadaff5a097b40"
+      }
+    ],
+    "note": "Changed list: the six login-reservations commands. Read shared/commands/login-reservations.ts. Tests: commands-catalog (shared and server), commands-fuzz, commands-inventory and login-reservations-plain-script.integration, which runs them from a plain script. Tests ran on Linux at 38970a42a and passed. After the merge with master at 012f94160: master changed commands.md, baseline.json, create-guide-growth.json, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
+  },
+  "§app.commands/cli": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "ff2bc58ca5802b6ac47ae8899075439335ce0aac895454082c41bf61c1b24d95",
+    "wordsSha256": "9ef16f0ed8c3126e7cb84c3ea8b05364882547e8963cfb63ffd88ef324cfa522",
+    "files": [
+      {
+        "path": "scripts/sova.mjs",
+        "state": "present",
+        "sha256": "32d84fe8f92496ded088edfd514e2d12d0de6e4918619c2cdc3ff2fc71013344"
+      },
+      {
+        "path": "scripts/sova.test.ts",
+        "state": "present",
+        "sha256": "1b19498561ace92aa694ffeb58c6138ab4f6b2705132684d2ea28829fcce7fa9"
+      },
+      {
+        "path": "server/sova-cli.integration.test.ts",
+        "state": "present",
+        "sha256": "1f2509cd4da865bb6acb37e48d3b5afca2b41d9742c6bff41a1c932d023d1b4e"
+      }
+    ],
+    "note": "Changed sentence: once reservations are set up, a session or copy made with a chat's key belongs to whoever started that chat. Read starterFor. Tests: login-reservations.test.ts 'a session made by a session…' (the route with a chat's key, a dead one, a made-up one, none); sova.test.ts and sova-cli.integration.test.ts for the command line; approvals-routes.test.ts for what a key can't approve. No test runs the command line inside a chat against reservations. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a."
+  }
+}

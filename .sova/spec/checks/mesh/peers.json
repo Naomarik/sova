@@ -1,0 +1,162 @@
+{
+  "§mesh.peers/grants": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "b8782fec4923380cf98ea94f62b1cc4ef43dfdf9af9f218e341ddbc2e1fcb86a",
+    "wordsSha256": "014b68dee3b81f9fd6cb389286d2f83e61f19e31db6e312d139555fc41249aee",
+    "files": [
+      {
+        "path": "scripts/mesh-lab/e2e/m7-grants.test.mjs",
+        "state": "present",
+        "sha256": "2072a79d6cb9b46b555ed0e84218f6b24cfb7f47d07a53037910f884ab08f9ea"
+      },
+      {
+        "path": "server/claude-handover.ts",
+        "state": "present",
+        "sha256": "9a7e6cc93aa4dc2a675439a7a7a52513ccd401ba49f0ca0dcc465f614c0682f5"
+      },
+      {
+        "path": "server/claude-pool/index.ts",
+        "state": "present",
+        "sha256": "95da51a5b6d514154e87ca105dcd6468d43c20371fc62a47e41e04338b381166"
+      },
+      {
+        "path": "server/mesh/access.test.ts",
+        "state": "present",
+        "sha256": "48d1b21ef7287b7959b4de3f1224b8632dffb4b549589fc74a4a9ef8c0975749"
+      },
+      {
+        "path": "server/mesh/access.ts",
+        "state": "present",
+        "sha256": "da54b6b951301d761c6c91bcdd15010d5b80e69d73b4f90941d8b664a0758f95"
+      },
+      {
+        "path": "server/mesh/app-test-fixtures.ts",
+        "state": "present",
+        "sha256": "749e8f96436a3af381a4e014b919e24b53d15f806566e926abf968b2d452a84b"
+      },
+      {
+        "path": "server/mesh/details.ts",
+        "state": "present",
+        "sha256": "89f197a1e8a898aff90c27c8fb62cb3f81e0d2ef94062daa5eebd596dcbb69e2"
+      },
+      {
+        "path": "server/mesh/grants.integration.test.ts",
+        "state": "present",
+        "sha256": "5c18d9f7c3fd708b81785d895d84ea328b44af86665084d69b13b76e06fedefc"
+      },
+      {
+        "path": "server/mesh/grants.test.ts",
+        "state": "present",
+        "sha256": "ec4445985ee884309a4ea63b2716fde4c2ce76316a117c18510ed6f841a8879d"
+      },
+      {
+        "path": "server/mesh/index.ts",
+        "state": "present",
+        "sha256": "597293bb8d7648aa034a321ace02b6f71bc2ab30ff0faf9fbd794c3a03a21ace"
+      },
+      {
+        "path": "server/mesh/lan-mesh.integration.test.ts",
+        "state": "present",
+        "sha256": "0d547335fc246f275e2cbbdb9e32b942c2235ffe84086847de5a55d9fc34dff2"
+      },
+      {
+        "path": "server/mesh/lan-mesh.test.ts",
+        "state": "present",
+        "sha256": "8d97cfa73ef644ab64a76bb1ee25b2861e11eb32f6f8a8258aa0331f89415424"
+      },
+      {
+        "path": "server/mesh/listener.ts",
+        "state": "present",
+        "sha256": "9b1ef51b9c6fc2c0085ccbdbbe6d560d0b2d3184c6abe3eed8f1a889a5fe3524"
+      },
+      {
+        "path": "server/mesh/peer-gate-test-fixtures.ts",
+        "state": "present",
+        "sha256": "48f9fead1ef909bddb1b8671b962bb537ed7ae78f008925ec94ef65f41f31ad1"
+      },
+      {
+        "path": "server/mesh/peer-wire-test-fixtures.ts",
+        "state": "present",
+        "sha256": "f3cb9f9b18f0b91f92c50c27779d1dc5e5810f5877c60c66ee89348744d05e80"
+      },
+      {
+        "path": "server/mesh/proxy.ts",
+        "state": "present",
+        "sha256": "ede2fd8ced230f33265d5badeaef4a858a00a612613bf11d5d6fc05144002b32"
+      },
+      {
+        "path": "server/overseer-link-tools.test.ts",
+        "state": "present",
+        "sha256": "d699daa421df2c51597f5a32ada5e908ca01baa734aea09fee68c7e129204fc3"
+      },
+      {
+        "path": "server/sync/docs-grants.test.ts",
+        "state": "present",
+        "sha256": "81032040097f7e8a4fb90b5f8e8ba98ec8581358f4a4a8b6e11b746f7d5b3359"
+      },
+      {
+        "path": "server/sync/docs.ts",
+        "state": "present",
+        "sha256": "de3b2117794470d8144aca2c1b61711fb83508c4a56a83c8b14955e2ffc3f30d"
+      },
+      {
+        "path": "server/sync/grants-sync.test.ts",
+        "state": "present",
+        "sha256": "47825285ea080e680aefa9fb14da7481b5f3c0d01d53f86b9f9478053097cd61"
+      },
+      {
+        "path": "server/sync/index.ts",
+        "state": "present",
+        "sha256": "ca8f449c797af48d58ef7f4ce81fc6d429815bd15c190b444127841e69a1c529"
+      },
+      {
+        "path": "server/sync/logins.ts",
+        "state": "present",
+        "sha256": "3e87bf104532443fadbf958b62db0946f239a5e41dd368a6ccafe53169f3b0ba"
+      },
+      {
+        "path": "shared/mesh-access.ts",
+        "state": "present",
+        "sha256": "a059c4b09f1d9d6387d5ed42743253ad91fc0cb7a4d92c1c14dc70c341769f4d"
+      },
+      {
+        "path": "src/components/MeshAccess.tsx",
+        "state": "present",
+        "sha256": "72463763a5c366c1703c1899326790859c4db99a6ac14693281505a1b10c5d54"
+      },
+      {
+        "path": "src/components/MeshView.tsx",
+        "state": "present",
+        "sha256": "2050c2c20ff75e4b95a579d7d7a351c11a13cc827cc89fa495fb031effe6045b"
+      },
+      {
+        "path": "src/lib/claude-pool.test.ts",
+        "state": "present",
+        "sha256": "0b25fac04fbd94d245a887bfc6fd2478a3a0bd5f81810795b145b7931cc86944"
+      },
+      {
+        "path": "src/lib/claude-pool.ts",
+        "state": "present",
+        "sha256": "c8cde6d6f49f27ad1e3edfefea2ebd55c8203b9be1fa82538af531c336723239"
+      },
+      {
+        "path": "src/lib/mesh-access.test.ts",
+        "state": "present",
+        "sha256": "7a92388111e3182526e433e9dc5bf69b659148138854ea66c884eb0f22f56899"
+      },
+      {
+        "path": "src/lib/mesh-access.ts",
+        "state": "present",
+        "sha256": "5ad85f486d7f93bcd8630ee610d7d3b00b44af100ab3bf0e5fd140024e1d87ba"
+      },
+      {
+        "path": "src/lib/mesh.ts",
+        "state": "present",
+        "sha256": "af701429cf4f3ccfdfd18a8d72ed26fdc13b7809b53204b6c86889aadd35a903"
+      }
+    ],
+    "note": "Changed sentence: moving a login to a linked Sova goes with the sessions grant and is refused while each grants the other logins. Read the peer rule in mesh/access.ts and check in claude-handover.ts. Tests: login-move.integration.test.ts 'a link that shares logins both ways…' and give-back.integration.test.ts 'the receiving side refuses a login from a computer it shares logins with…'; access.test.ts, grants.test.ts, grants.integration.test.ts and lan-mesh.test.ts for the rest. The m7 mesh-lab walkthrough was not run. Tests ran on Linux at 38970a42a and passed."
+  }
+}

@@ -1,4 +1,84 @@
 {
+  "§app.access/callers": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "fe16acacb8c86d1e6f5e50ff30abb382842ba34f6da2c97a3c8f97818c988891",
+    "wordsSha256": "f2368cea318ab49a125d281bd79c605b35bc341a77dc0ef551be8f47d6030a0a",
+    "files": [
+      {
+        "path": "README.md",
+        "state": "present",
+        "sha256": "e53264ebbaedec97b3306db4d2a1cca89de7bc635179109a9dd454a186e64062"
+      },
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "0717e9d116122dd74bb3fc76373f3c09b89afc7553f1e85ceafdcd161a39547b"
+      },
+      {
+        "path": "docs/getting-started.md",
+        "state": "present",
+        "sha256": "2d1c4719874b985be9ead085e817bbe1ee9b0aa0484203ad21c87d6a2d4ac894"
+      },
+      {
+        "path": "docs/public-links.md",
+        "state": "present",
+        "sha256": "6cc79b7640464624ce1222b76a16cf17390f838d15b4500e9d8c5c249e6587aa"
+      },
+      {
+        "path": "pi-config/extensions/link/client.ts",
+        "state": "present",
+        "sha256": "90a55c5e41df4de27f50b53a5da1ddd1b0f41d15ee3826def547949cf003d795"
+      },
+      {
+        "path": "pi-config/extensions/link/index.ts",
+        "state": "present",
+        "sha256": "785a05dc612120d86356cabd42915c50050fb5506c4f25bdf3776f24144795ca"
+      },
+      {
+        "path": "scripts/hermetic-agent-dir.mjs",
+        "state": "present",
+        "sha256": "b32b7e54c5d5e5970385f2c241923adc64c817bdd9364b99e333099c3d92d1e9"
+      },
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "5827d98075a29811b5f44148944e3c45477c85a81d83ac934f0f584973914b82"
+      },
+      {
+        "path": "scripts/sova-project.mjs",
+        "state": "present",
+        "sha256": "d88386b7e2113efbc50953359df7a162ce662e7c209688dac6469bb49fa7e590"
+      },
+      {
+        "path": "scripts/sova-token.mjs",
+        "state": "present",
+        "sha256": "1f2b7414d87c97b085456af98772b235ae798a40e30cb1f12852cb8354507c4b"
+      },
+      {
+        "path": "scripts/sova.mjs",
+        "state": "present",
+        "sha256": "32d84fe8f92496ded088edfd514e2d12d0de6e4918619c2cdc3ff2fc71013344"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "5d1e7c05bb6087ee740e7f4aa7b4e07de8762f441c00b6597aaa07cc61816834"
+      },
+      {
+        "path": "server/extensions.ts",
+        "state": "present",
+        "sha256": "dc68b2a780aac7b526a39bd3e1264dc1e9edfb4a23f4ec16a6d5c79035548629"
+      },
+      {
+        "path": "vite.config.ts",
+        "state": "present",
+        "sha256": "b770b99991179aea7a2fc4b889b472ae19685a7b3311193a15f1b84f12daef7c"
+      }
+    ],
+    "note": "Changed clause: once reservations are set up, a session or copy made with a chat's key belongs to whoever started that chat. Read starterFor in session-senders.ts and callerOf in caller-keys.ts. Tests: login-reservations.test.ts 'a session made by a session…'; caller-auth.test.ts and chat-host-caller-key.test.ts for the key itself. The rest of the promise was not re-verified. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a."
+  },
   "§app.access/your-click": {
     "by": "the user (Land)",
     "at": "2026-12-15T17:16:34.531Z",

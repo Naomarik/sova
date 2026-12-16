@@ -6,7 +6,7 @@ any of a built UI (a folder with an `index.html`), a program that runs on this m
 adds to Sova's screens and chats. Sova shows it as a card on the landing page and as a page at
 `#/ext/<id>`, serves its UI and forwards its API and sockets from Sova's own
 origin, and knows nothing about what it does. The host is generic: no extension is named, special
-cased or shipped by Sova. The interface is `ext-contract-v1.23`; any change to it is a version bump
+cased or shipped by Sova. The interface is `ext-contract-v1.24`; any change to it is a version bump
 agreed with the extensions built on it. v1.15 added what an extension offers (§app.extensions/offers)
 and what it adds under replies (§app.commands/reply-slot). v1.16 added each backend's own key
 (§app.extensions/backend-key), a command's `menu` key (§app.extensions/session-menu), and the `row`
@@ -29,7 +29,9 @@ them sees no change but the `chat` field on its events.
 v1.22 added the `list` place (an extension's people on the session list) and its `records` key, which
 has Sova record who started each chat and typed each message only for an extension that asks. v1.23 added a tab of its own in New Session and the
 messages it and the extension's page use to start a session (§app.extensions/new-session-tab), additions
-only: an extension that declares none of it sees no change.
+only: an extension that declares none of it sees no change. v1.24 added logins reserved for groups of
+computers (§app.extensions/login-reservations), additions only: a Sova where nobody set reservations up
+sees no change.
 
 An extension is a guest with a name badge. It can hear what happens, show things, ask the user with a
 card and say things to a chat, always under its own name. It can never be the user.
@@ -736,8 +738,9 @@ its `screens` (v1.23). Each time the dialog opens, Sova asks every running exten
   - `{type: "sova:start-session-ack", id?}`, after a successful result, with that request's `id` (none
     when it had none): Sova opens the session now instead of waiting longer. An acknowledgement from
     another frame, or with another `id`, counts for nothing.
-- **What Sova says to the tab:** `{type: "sova:new-session-context", contract: 23, extension, host,
-  hostLabel}` when its frame loads and whenever the Host changes, where `host` is the host the tab works
+- **What Sova says to the tab:** `{type: "sova:new-session-context", contract, extension, host,
+  hostLabel}` (`contract` the extension contract this Sova speaks, `GET /api/commands`'s
+  `server.extensionContract`) when its frame loads and whenever the Host changes, where `host` is the host the tab works
   on (its own, for a tab that names one; else the dialog's Host); `{type: "sova:primary-pressed"}` when
   the main button is pressed while it is enabled and not busy; and `{type: "sova:start-session-result",
   ok: true, path, host}` or `{ok: false, error}`, with the request's `id` when it had one, for each
@@ -950,3 +953,24 @@ never keeps a second copy for that.
   (§app.transport/package), shows on each row as spent elsewhere, naming the devices, and is in the
   chat's total. It is kept apart from this device's own records, so Costs, Time and Today here never
   count it. A record this device wrote itself, on a chat that comes back, is counted once.
+
+## §app.extensions/login-reservations — Logins reserved for groups of computers (v1.24)
+
+An extension, a script or the operator can drive Sova's login reservations
+(§app.claude-logins/reserved, /reserved-chats, /move-to-linked) through its documented routes, each
+but the sign-in also a catalogue command (`login-reservations.*`); nothing in it is tied to one
+extension, and it works with the extension that set it up stopped or removed. Groups list callers in
+the forms Sova already records for who started a chat: `peer:<node id>`, `operator`, `ext:<id>`. Once
+reservations have been set up, on or off, Sova records who started each chat, and for a copy of a
+session who made the copy (§app.claude-logins/reserved-chats), in its one who-started record
+(`session-started-by.jsonl`, the record an extension that asks for senders reads), even with no
+extension asking; with neither, it writes nothing new. Switching them off frees no login: the reserved
+ones sit unused. `unlistedPeers` (`login-reservations.set`) says whether linked computers in no group
+are refused, the default, or use the logins nobody reserved. A chat or copy that a chat's own script
+makes then reads as started by whoever started that chat, or by no one when that isn't recorded or
+that chat's process has ended, and a session Sova starts on someone's request as started by whoever
+asked; where reservations were never set up it still reads `operator`. An extension learns that a Sova
+supports reservations, `unlistedPeers` and moving logins from `GET /api/commands`
+`server.extensionContract` being at least 24; no flag on another answer says it.
+`docs/customization.md` describes the record, routes, texts, starter rules, what off means, the
+can't-read rules, and moving a login and taking it back with their codes.

@@ -22,7 +22,8 @@ process started under one (a pi, a Sova) takes `~/.claude` for `default`. It is 
 which nothing shows.
 
 A project, or an organization for the projects it places, can be given one of this host's logins
-for the chats Sova starts in it (§app.claude-logins/project-login).
+for the chats Sova starts in it (§app.claude-logins/project-login). A Sova that several computers use
+can keep logins reserved for a named group of them (§app.claude-logins/reserved).
 
 The login registry, per-spawn selection and failover live in the claude-code extension
 (`pi-config/extensions/claude-code/accounts.ts`, node built-ins only); the server reads and
@@ -107,7 +108,8 @@ code is written to the process as one line; a code Claude Code refuses as malfor
 code") keeps the flow waiting for another. Once Claude Code exits successfully and the directory
 holds `.credentials.json`, the login is added to the registry, assigned to this host,
 appended to its order, enabled, and shown with its email, organization and plan; while the mesh is
-on it joins the pool, held by this device. **Sign In Again** on a login of the pool runs the same
+on it joins the pool, held by this device (one signed in reserved for a group, at this Sova's next
+start, §app.claude-logins/reserved). **Sign In Again** on a login of the pool runs the same
 flow for that login's id (`POST /api/claude/accounts/flow` `{login}`) in a fresh directory, moves the
 new credentials into the login's directory here on success, and makes this device its holder
 (§app.claude-logins/stuck). A flow that
@@ -122,7 +124,9 @@ failure does not stop the removal), deletes the directory, and drops the login f
 and from every device's order; every project and organization here that used it goes back to "No
 preference" (§app.claude-logins/project-login). While the mesh is on it also removes the login from the pool; when
 another device holds it, that device stops every process on it and deletes its copy as plain files,
-without signing out. `default` cannot be removed.
+without signing out. A login whose linked computer has already been sent it back
+(§app.claude-logins/move-to-linked) is never signed out either, which would end that computer's
+sign-in: only this copy is deleted, its keychain item included. `default` cannot be removed.
 
 ## §app.claude-logins/device-order — This device's order, and which logins it may use
 
@@ -178,7 +182,8 @@ one. When the session's child
 starts again — after a restart, a model change, a rewind — it keeps its current (or newest
 recorded) login while that login is still usable, else it takes the first usable one, and says so
 (§app.claude-logins/login-moved). When no
-login is usable, it keeps that login, else the order's first: that is how it behaved before, and
+login is usable, it keeps that login, else the order's first, passing over any that is leaving this
+device (§app.claude-logins/drain): that is how it behaved before, and
 the failure it meets is the one it would have met. A new chat's entries name logins by id only (§app.claude-logins/login-ids).
 
 ## §app.claude-logins/login-ids — A new chat's login entries hold no email
@@ -336,7 +341,7 @@ chat to another Claude login at any time.
   (else "Unknown account"), and each row is a `menuitemradio` named like the login
   (§app.claude-logins/registry, **Names**). This device's own login (`default`, "Claude Code's own
   login") comes last, in its own group "This device". The chat's login is checked. A row can be
-  picked when its login is enabled and ready (not limited, not needing sign-in, signed in), not
+  picked when reservations let it (§app.claude-logins/reserved-chats, their words first) and its login is enabled and ready (not limited, not needing sign-in, signed in), not
   pinned to another device, and either held here (not leaving) or, with the mesh on, free at the
   keeper while the keeper is online and hasn't said it can't hand it over (its row says
   "Borrow"), or held by another device that is
@@ -452,7 +457,9 @@ one Claude login of this host that its new chats start on.
   organization" (only while an organization places the project, and then its default), "No
   preference (this computer's order)" (a standalone project's default), "This computer's own
   login" (`default`), and each added login on this device (with the mesh on, the pool's too) by its
-  email (else its name, §app.claude-logins/registry, **Names**). A pick saves at once. Its hint reads "Open chats keep
+  email (else its name, §app.claude-logins/registry, **Names**); a login reserved for a group
+  (§app.claude-logins/reserved) is not offered, and naming one is refused: "That Claude login is
+  reserved for {label}.". A pick saves at once. Its hint reads "Open chats keep
   their login. A pick in a chat's composer wins for that chat." The org page's Settings tab has a
   **Claude login for its projects** card (§app.organizations/org-page): the same select without
   "Same as organization", setting the login every project the org places follows unless that
@@ -622,7 +629,9 @@ and a pick in a chat are refused for that login with the reason (§app.claude-lo
 device through the others. A device on an older build ignores the fields it doesn't know (a
 holder's reason, a Return's requester): it neither shows nor relays them, and everything else
 works as before.
-No rule counts logins: a device may give up any login it holds, its last included, and how much
+A login reserved for a group (§app.claude-logins/reserved) can be listed in the pool, but it is never
+lent, borrowed, freed for a borrow or taken by name, and no limit, idleness, Return, pin or new keeper
+moves it off the device that holds it. No rule counts logins: a device may give up any login it holds, its last included, and how much
 of an account's quota is used never holds a login back (only a recorded limit or failed sign-in
 does, §app.claude-logins/borrow-return).
 
@@ -721,6 +730,8 @@ pick of it in a chat on another device (§app.claude-logins/switch-login) still 
 lends a pinned login only to its device, that device takes it as soon as it is free and ready, a
 device holding a login pinned elsewhere returns it after the current turn, and a pinned login is
 never returned for idleness (a limit still returns it; its device takes it back after the reset).
+None of these moves a login reserved for a group on the device that holds it, nor any login there while
+that device's reservations can't be read (§app.claude-logins/reserved).
 
 ## §app.claude-logins/stuck — A holder that went away
 
@@ -801,7 +812,8 @@ Settings → Accounts → Claude." On every other platform neither field nor hin
 between devices as its credentials file. A login this Mac holds whose credentials are only in its
 keychain (no file, an item) leaves this Mac only when the user asks for it, from any device:
 **Return**, a pin to another device, or a pick of it in a chat on another device
-(§app.claude-logins/switch-login). Then, once every process on it has stopped
+(§app.claude-logins/switch-login); or, asked on this Mac, a move to a linked Sova that reserves logins
+(§app.claude-logins/move-to-linked). Then, once every process on it has stopped
 (§app.claude-logins/drain), Sova reads the item (`security find-generic-password … -w`, the same
 read as for usage) and sends its JSON, unchanged, as the login's credentials file, the way every
 return sends it (§app.claude-logins/borrow-return); only after the keeper confirms it has stored
@@ -839,3 +851,235 @@ clears, and Accounts → Claude shows that standing, with **Sign In Again** and 
 Accounts → Claude on this Mac offers **Return** and the pin select for it like for any held
 login. Removing it from the pool, or another device signing it in again, still drops it here as
 before, and now deletes its item too.
+
+## §app.claude-logins/reserved — Logins reserved for a group of computers
+
+A Sova that several computers use can keep Claude logins reserved for a named group of them. It is
+off until something turns it on. Where it was never set up, every chat, spawn, failover, pick and
+lend behaves exactly as before, at the cost of a look for the record as a chat starts, at each
+selection and at each model call (one more while the chat's Claude process runs): a look opens
+nothing unless the record changed, and nothing is written. Switched off after that, it binds and
+refuses no chat, and the reserved logins sit unused: no chat, background work, pool, project,
+organization or pick uses one until reservations are on again, it is unreserved or removed, or the
+computer that moved it here takes it back (§app.claude-logins/move-to-linked).
+
+- **Linked computers in no group.** `unlistedPeers` says what a chat one of them starts may use while
+  reservations are on: `"refuse"`, the default, nothing, so it doesn't run; `"unreserved"`, the logins
+  nobody reserved, like everyone else's (§app.claude-logins/reserved-chats). Absent, or a value this
+  version doesn't know, acts as `"refuse"`. Settings has no control for it.
+- **Where it shows.** On or off, `GET /api/claude/accounts` marks each reserved row `reservedFor:
+  {group, label}`, and this Sova's Settings → Accounts says "Reserved for {label}" on its row, in the
+  pool's list too; once its group is removed, plain words say so wherever {label} would show, in a
+  chat too, never the group's id. While the mesh is on, a reserved login the pool doesn't list yet
+  (signed in reserved, or moved here from a linked Sova) is listed under the pool's blocks until this
+  Sova's next start puts it in the pool's list. Either way it is never lent, borrowed, freed for a
+  borrow or taken by name. Held on a device that isn't the pool's keeper, it never leaves that device:
+  idleness, a limit, Return, a pin elsewhere or a new keeper never move it (a move already under way
+  is called off), and Return or a pin elsewhere asked on that device is refused with "That Claude
+  login is reserved for {label}.". A project or organization can't be given one ("That Claude login is
+  reserved for {label}."), and it isn't among their choices. Background work (titles, summaries,
+  memory, outlines) keeps the device's order with every reserved login left out. Removing a login
+  drops its reservation.
+- **Can't be read.** A record that is present but unreadable or malformed never turns reservations
+  off: every reader keeps the last good copy it read (a bad read never replaces it), and a chat
+  process starts with the server's last good copy. With no good copy at all, every chat's turn is
+  refused with "Login reservations on this Sova can't be read right now.", whoever started it; the
+  pool lends and frees nothing and takes nothing by name, and no login this device holds leaves it
+  (Return and a pin elsewhere asked here are refused with that sentence); no project or organization
+  is given a login but `default` (refused with that sentence); background work runs only on `default`;
+  Settings → Accounts shows a warning; and writes are refused until the file is fixed or removed
+  (removing it frees every login reserved in it).
+
+- §app.claude-logins/reserved-record — The reservations record and its groups
+- §app.claude-logins/reserved-routes — Changing reservations
+
+## §app.claude-logins/reserved-record — The reservations record and its groups
+
+What is reserved here, and for whom (§app.claude-logins/reserved), is one file on this Sova, kept in
+step by whoever runs the groups.
+
+- **The record.** `<agent dir>/login-reservations.json`, mode 0600, written atomically: `{version: 1,
+  on, texts?, groups, reserved, unlistedPeers?, broughtBy?}`. Absent, nothing is reserved; `on: false`
+  means off, with its groups and reservations kept. `version`, `on`, `groups` and `reserved` are
+  required: a record without one of them, or with a broken entry of a kind this version knows, is not
+  a good record (§app.claude-logins/reserved, **Can't be read**). A kind of caller, a text key, or a
+  field of a group or of the record it doesn't know does nothing (an unknown caller matches nobody),
+  and is kept when the record is rewritten, also by a write that replaces the texts or that group (a
+  group left out of a new list loses them). Counts over the limits below are kept too.
+  `reserved` is keyed by provider (`{claude: {<login id>: <group id>}}`); only Claude logins are
+  enforced, other providers' keys are kept and ignored. `broughtBy` (`{<login id>: <caller>}`) says
+  which linked computer moved a login here (§app.claude-logins/move-to-linked). The server, the pool
+  agent and every chat process read it.
+- **Groups.** A group is an id (`[A-Za-z0-9_.-]`, at most 64 characters), a label (at most 80) and its
+  callers (a write is refused over 64 groups, or over 512 callers: "At most 512 callers in all groups
+  together. Nothing was changed."), each in the form Sova records who started a chat
+  (§app.extensions/login-reservations): `peer:<node id>` for a linked computer, `operator` for this
+  Sova's own page, `ext:<id>` for an extension. A caller is in one group at most: a write that would
+  list it in a second is refused with "{caller} is already in group "{label}" ({id}); a caller can be
+  in one group only. Nothing was changed." and writes nothing, and a record listing a caller twice is
+  not a good record. Whoever runs the groups keeps their callers in step; Sova only reads them.
+
+## §app.claude-logins/reserved-routes — Changing reservations
+
+This Sova's page, an extension or a script reads and changes the record
+(§app.claude-logins/reserved-record) through these routes, and supplies the sentences a refused chat
+shows.
+
+- **The ways in.** `GET /api/login-reservations` answers `{v: 1, on, texts, groups, reserved,
+  unlistedPeers}` (the last as it acts) and nothing else (no emails, plans or standings, nor who moved
+  a login here); `PUT /api/login-reservations` `{on, texts?, groups?, unlistedPeers?}` switches it and
+  may set `unlistedPeers` (left out, it stays as it was; any value but those two answers 400) and
+  replace the texts and the whole group list; `PUT /api/login-reservations/groups/:id` `{label,
+  callers}` adds or replaces one group, and `DELETE` removes it (an unknown id answers 404). A write
+  naming a kind of caller this version doesn't know is refused (400); one already in the group stays,
+  and the read shows it. Removing a group, by `DELETE` or by replacing the list without it, keeps its
+  logins reserved, and nobody uses them: no chat, background work, pool, project, organization or
+  pick. An answer being written then finishes, and that chat's next model call doesn't use the login.
+  Listing a group with the same id again makes them work for it again; only unreserving a login or
+  removing it frees it. `PUT /api/claude/accounts/:id/reservation` `{group}` reserves an added login
+  of this host for a listed group (its project and organization assignments go back to No preference)
+  and `{group: null}` unreserves it. `POST /api/claude/accounts/flow` `{reservedFor: <group id>}`
+  signs a new login in that is reserved before it is registered, so no chat outside the group can take
+  it even for a moment; **Sign In Again** (`{login}`) keeps the reservation. This host's `default`
+  login is never reserved. All of these work while reservations are off too. Every write answers the
+  view; from a peer each needs admin, like every write under `/api/claude`. Each of these but the
+  sign-in is also a command in Sova's catalogue (§app.commands/catalogue), so a plain script drives
+  the whole flow with no extension: `login-reservations.get`, `.set` (`--unlisted-peers` sets
+  `unlistedPeers`), `.group.set`, `.group.delete`, `.login.reserve` and `.login.unreserve`.
+- **Texts.** Whoever switches it on may supply `texts` `{noLogin?, limited?, signIn?, off?}` (plain
+  text, at most 200 characters each, with `{time}` and `{name}` placeholders); they are stored in the
+  record and carried to each chat process, so they show with the extension that supplied them stopped
+  or gone. Without them Sova says: "This session has no login reserved for it on this Sova.", "The
+  logins reserved for this session are limited until {time}. Send again after {time}.", "Login {name}
+  needs signing in again." and "The logins reserved for this session are turned off here.".
+
+## §app.claude-logins/reserved-chats — A group's chats run only on its logins
+
+Once a reservations record exists, with reservations on or off, Sova records who started each chat
+made through `POST /api/sessions`, and who made each copy of a session (**Fork from here**,
+§chat.session-fork/from-reply), in its existing who-started record (`session-started-by.jsonl`, mode
+0600), whether or not any extension asks for senders, before the start or the copy answers and before
+any first message reaches the chat. A new chat's starter is recorded before its file is made, a copy's
+right after, and each is read back. When that fails, no chat or copy is made, nothing of it stays, and
+the request answers 500: "Couldn't record who started this session, so it wasn't made. Try again." or
+"Couldn't record who made this copy, so it wasn't made. Try again.".
+
+A copy belongs to whoever made it, not to whoever started its source, so it runs on its maker's
+group's logins. A chat or copy that another session on this Sova makes, sending its own key
+(§app.command-audit/keys), belongs to whoever started the chat at the top of that session's chain, and
+has no recorded starter when that chat has none, or when the key names no running chat (a script that
+outlived its chat's process); only a request with no key counts as made by this Sova's page. A session
+Sova starts on someone's request (a playbook run in a new chat, a project's coding session, its Setup
+or Project verbs chat, a baton session, an owner request's chat, a fix in a new chat, one a card's
+button starts) belongs to whoever asked, as if they had started it themselves, also when it is made
+later. One a project's overseer or the Project Assistant starts by itself, or a baton session the
+Overseer starts, has no recorded starter, so it runs on the logins nobody reserved; a scheduled one,
+the merge queue's and any other the Overseer starts count as made by this Sova's page. Known limit:
+the agent that receives a Transport here counts as this Sova's page too, whoever asked for the move.
+Just after this Sova restarts, a request with a chat's key waits until the chats that ran on are
+found, up to 20 seconds; if they aren't, nothing is made, with the same answer.
+
+Each time a chat's process starts (its first answer, a restart, a reload) the server hands it that
+starter, and of its last good record only what that starter's rules need (no other caller, nor who
+moved a login here), with the project login's context, on or off, so a chat started while reservations
+are off is bound at its next model call once they are on. A process that started before the first
+record existed is bound after its next restart, if its starter was recorded; a chat with no recorded
+starter is never bound. One whose starter can't be read as its process starts (the who-started record
+is there but can't be opened, and the server's copy of it in memory doesn't name the chat) is not
+taken for one with none: on or off, its Claude turns are refused with "Login reservations on this Sova
+can't be read right now." until it starts again and it can be read; while it can't, that chat can make
+no session or copy. A worker, helper or team member follows the chat at the top of its chain. No
+extension needs to be running for any of this. While reservations are off, every chat keeps this
+device's order with every reserved login left out; while they are on:
+
+- **In a group.** A chat whose starter is one of a group's callers, of any kind (`peer:`, `operator`,
+  `ext:<id>`: an extension listed in a group binds all its chats to it), runs only on that group's
+  reserved logins, in this device's order: from its first answer, after every restart, whoever types
+  in it. A limit or failed sign-in on one moves it to the group's next one with the usual note
+  (§app.claude-logins/failover); nothing else is tried: no other login, no borrow, never `default`.
+- **No login.** A chat started by a linked computer in no group (unless `unlistedPeers` is
+  `"unreserved"`, §app.claude-logins/reserved), or by a group with no reserved login here, does not
+  run: each turn ends at once with the no-login text. When every login of its group is limited the
+  turn ends with the limited text ({time} the first reset); when all are off, with the off text; else,
+  with the sign-in text naming the login.
+- **Everyone else.** A chat started on this Sova's page, by an extension or by a schedule that no group
+  lists, or with `unlistedPeers: "unreserved"` by a linked computer in no group, keeps this device's
+  order with every reserved login left out.
+- **A helper on its worktree's own agent dir** (§chat.worktrees/worktree-config) goes by this Sova's
+  record, never its tree's. When the chat it follows runs only on a group's logins, its Claude turn
+  ends at once, before the tree's logins are read, with "This helper runs on its worktree's own
+  settings, which have no login reserved for {label}. Start it without useWorktreeConfig."; when that
+  chat has no login because a linked computer in no group started it, with the no-login text and that
+  last sentence. While the record can't be read and no good copy is known it is refused as every chat
+  is (§app.claude-logins/reserved). Any other such helper, or one on another provider's model, runs as
+  it did.
+- **The composer.** A login reserved for another group is listed but `aria-disabled` with "Reserved
+  for {label}", and a pick of it is refused with "That Claude login is reserved for {label}."; while
+  reservations are off, so is every reserved login, in every chat. In a group's chat every login not
+  reserved for it reads "Only logins reserved for {label}" and a pick is refused with "This session
+  runs only on logins reserved for {label}.". A chat with no login shows "No login reserved for this
+  session" as its login. The terminal's `/claude-login` follows the same rules.
+
+## §app.claude-logins/move-to-linked — Moving a login to a linked Sova that reserves logins
+
+A computer can move one of its Claude logins to a linked Sova that reserves logins, as the pool
+moves a login to another device (§app.claude-logins/borrow-return), but only along this path, and never
+between two Sovas that share logins: with each granting the other Sync logins (§mesh.peers/grants) they
+are one pool already. Both sides are on every Sova.
+
+- **Move.** `POST /api/claude/accounts/:id/hand-over` `{peer, group}` (this host's page or an
+  extension's key) takes a login this device holds. It first asks the linked Sova whether it would
+  take it, so a refusal stops and sends nothing; then it lets every Claude process on the login
+  finish, for up to 2 minutes, and stop (§app.claude-logins/drain), and sends its identity and
+  credentials to `peer` over the peer listener only. The receiving Sova takes it only while
+  reservations are on there, only for a group it lists, only from a linked computer that is one of
+  that group's callers, and only while the two don't share logins; otherwise it refuses and stores and
+  logs nothing. Its peer routes (`/api/peer/claude-handover/*`) go with the sessions grant
+  (§mesh.peers/grants), which every linked computer that starts sessions there has: the gate is the
+  group for moving a login in, and who moved it for replacing it or taking it back. A login whose id
+  is already there is replaced only by the computer that moved it in; from any other it is `refused`.
+  It writes the reservation before it registers the login. Once stored there, this computer deletes
+  its own copy as plain files (never `claude auth logout`) and drops it from its logins and its pool,
+  keeping a note: `GET /api/claude/accounts` lists it under `handedOver` (its email, plan, label, the
+  peer, the group, when). A refusal keeps the login where it was and answers 409 with a `code`:
+  `not-held`, `busy`, `peer-offline`, `needs-update`, `reservations-off`, `not-in-group`,
+  `shares-logins` (it names that Sova and says to turn off Sync logins for it on the Mesh page first)
+  or `refused`; messages name the peer by its label ("{Sova} can't be reached", "{Sova} needs an
+  update", "{Sova} refused it"). If the two start sharing logins after the move, or a third Sova
+  shares logins with both, the login stays where it is: what the pool it left says of it as gone never
+  deletes the copy that moved. A later Remove, or signing it in again on another device, still does.
+- **Take back.** `POST /api/claude/accounts/:id/take-back` asks the linked Sova for it, which hands it
+  only to the computer that moved it there, even when its group is gone or no longer lists that
+  computer, with reservations on or off there. Another computer its listed group lists can use it but
+  not take it, and is refused with `not-mover`, "Only the computer that moved this login to {Sova} can
+  take it back."; anyone else with `not-handed`. Nobody can take back a login that was signed in
+  there. It isn't handed over once someone there unreserved it, nor while the record there can't be
+  read and no good copy is known, nor while that Sova's own pool has it on another device (refused
+  naming that device, with nothing changed, until it is back on that Sova). Its chats there stop on it
+  first: taking back waits for them as long as the linked Sova does, up to 2 minutes, then a reply
+  still running is stopped, so the credentials never leave while in use; meanwhile the pool there
+  neither lends nor moves it. This computer adds it back, held here, and the linked Sova then deletes
+  its copy and its reservation. If taking back fails, this computer calls it off and the login works
+  on the linked Sova again; if this computer disappeared before the files were sent, it works there
+  again by itself within about 30 seconds. Once the files were sent and this computer can't confirm it
+  holds nothing of them (a crash, a link that stays down), the copy there stays unused until the login
+  is taken back again, so taking back never leaves it live in two places. Credentials are taken back
+  only for a login this computer moved, only from the Sova it went to (`not-handed` otherwise). A
+  computer is known by its mesh identity. Unlinking it and linking it again keeps that; a new tailnet
+  node id, a regenerated LAN key, a change between LAN and tailnet, or a wiped or lost computer's
+  replacement is another computer, which can't take back what the first one moved. Its chats there can
+  still use the login once the group lists the new identity; to replace it, sign in afresh on the new
+  computer, move that login, and remove the old one in the linked Sova's Settings → Accounts. Neither
+  side ever logs or answers a credential. Until the linked Sova confirms it dropped its copy, or
+  answers that it holds none given back to this computer, the note stays (pending) and the next
+  take-back asks only for that. Known gap: if the linked Sova stores a moved login but its answer
+  never arrives, both keep a copy and this computer has no note of the move, so taking it back is
+  refused (`not-handed`); moving it there again repairs it. Known limit: a linked Sova on macOS gives
+  back the login's credentials file and neither reads nor deletes its keychain item
+  (§app.claude-logins/macos-keychain), so a login with only the item is refused and goes on working
+  there, and a sign-in renewed only in the item isn't what comes back.
+- **Sign in again** on the linked Sova is its own flow for that login, which keeps the reservation.
+  Known limit: once the login's files were sent back, a new sign-in there isn't kept: it goes with
+  that copy when it is released.
+- **What an extension reads.** Support is the extension contract number: `GET /api/commands`
+  `server.extensionContract` at least 24 on both Sovas.

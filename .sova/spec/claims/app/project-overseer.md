@@ -1565,6 +1565,9 @@ a plain name again. A branch in any other state has no popover: its name does no
   the heading, "Started, but its mode could not be set. Set it from the chat's mode menu before you
   send." A refusal (a worktree git refuses, the session not created) says why under the heading,
   ending "No session was started."
+- **Whose it is.** Once login reservations are set up on this Sova, the session belongs to whoever
+  asked for it (this Sova's page, a linked computer, a chat's script), so it runs on their logins, and
+  where that can't be recorded no session is started (§app.claude-logins/reserved-chats).
 - **Not a reason to look.** The overseer is not woken; it sees the session when it next looks,
   through `sova_list_sessions`, labelled "started by the operator".
 - **Never swept as an empty husk.** Clean Up's empty-husk sweep skips every session a project's

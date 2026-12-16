@@ -12,7 +12,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-10-10T10:58Z"
+      "at": "2026-12-16T00:54Z",
+      "source": "pi-session:01a27ac0-915c-71aa-b6fb-dd30cf24a4cf#34dd50e9"
     }
   },
   "§app.worker-restore/failure-reason": {

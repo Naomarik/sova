@@ -207,7 +207,7 @@ compaction, a memory-mode chat, a CLI that fails to resume) it re-sends the hist
 before, and the turn still completes.
 
 Forks resume too, by two routes. A fork point names the parent's live CLI session id,
-how many pi messages that session has heard, and their fingerprint; a bridge offers one only
+how many pi messages that session has heard, their fingerprint, and the login it runs on; a bridge offers one only
 while its CLI child is running, idle, in step with pi and has heard at least one message.
 
 - **A background fork** (`/explain`'s, and the read-only fork `/compact-handoff` writes its note
@@ -224,6 +224,6 @@ while its CLI child is running, idle, in step with pi and has heard at least one
 The fork's bridge tries the point once, for its first CLI launch, and resumes the parent's
 record into a new one (`--resume <parent> --fork-session`), sending only the new user messages,
 so its first request starts from the parent's cached prefix. It folds as before instead when the
-cwd differs, when its transcript doesn't start with exactly that prefix, when what follows holds
+cwd or the login differs, when its transcript doesn't start with exactly that prefix, when what follows holds
 a tool result or no user message, when the request is a one-shot (compaction or a branch
 summary), or when the CLI fails to resume the record.

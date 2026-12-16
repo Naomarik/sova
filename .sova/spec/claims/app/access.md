@@ -232,7 +232,9 @@ Every caller keeps working with no new step for the person:
   the same way on its requests and on its `/ws/watch` upgrade); a rig that starts its own servers pins one token for
   them with `SOVA_TOKEN`, or reads each server's file. From a chat Sova runs, the same helper also
   sends the chat's key in `x-sova-caller`, beside the token and never instead of it: the key only
-  says which chat called (§app.command-audit/attribution), and a request carrying it can't approve
+  says which chat called (§app.command-audit/attribution), so once login reservations are set up
+  a session or copy made with it belongs to whoever started that chat, or to no one once that chat's
+  process has ended (§app.claude-logins/reserved-chats), and a request carrying it can't approve
   a project mode's hooks (§chat.mode-menu/project-mode-hooks) or give any approval of
   §app.access/your-click.
 - **`sova token` and `sova open`** are the installed launcher's: `token` prints the token from the

@@ -67,7 +67,8 @@ new chat screen's old **My settings** card was. Off can be the default.
 Each computer has one default profile. A new chat's empty screen opens with it picked, and so does
 every chat Sova starts with no profile named: New Session, a project's coding sessions (where a
 project's own coding model, if it has one, is still the session's model) and an Overseer start that
-names none.
+names none. All of them start in the profile's mode and add-on modes; what it doesn't set comes from
+the saved starting modes in `mode.json`.
 
 - **Choose it** with **Make Default** in Settings → Profiles. Nothing else moves it: picks, switches, model changes and Overseer calls change
   only that chat.

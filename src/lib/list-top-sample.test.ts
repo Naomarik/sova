@@ -19,7 +19,7 @@ const check = (raw: unknown) => {
   return r.answer.controls;
 };
 
-test("the sample: tabs, a menu past five, the drawing once a client has a recent session", () => {
+test("the sample: tabs, a menu past four, the drawing once a client has a recent session", () => {
   const clients = readClients("/no/such/file");
   assert.deepEqual(check(listTopAnswer(clients, [])).map((c) => c.kind), ["tabs", "button"]);
   assert.deepEqual(check(listTopAnswer(clients, [{ client: clients[0]!.id, at: Date.now() }])).map((c) => c.kind), ["tabs", "button", "view"]);

@@ -1027,7 +1027,8 @@ Every control may also carry `when`.
   40 characters, is its name for a screen reader. An option is `{id, label, show?}`, its label at most 24 characters.
 - **Every tabs or menu control needs an option without `show`.** It shows every session, and it is what Sova's
   **Show All** picks. Put it first: past 5 tabs or 32 menu options the rest is cut, and without it the control is
-  dropped. With more than 5, send a menu.
+  dropped. In a list of the usual width three or four short tabs fit; more scroll sideways, out of sight. So send a menu
+  for more.
 - The person's own choice counts first, and Sova remembers it in that browser. Before they choose, `default` counts;
   without one, the first option without `show`. If the chosen option is gone from your answer, the list shows everything.
 - Button: a label of at most 20 characters, a `confirm` question of at most 120, an `icon` a reply chip may name
@@ -1113,8 +1114,9 @@ You can't turn these off, set them or word them yourself.
   page is looked at. Leave it out unless what you show changes by itself, like a build.
 - **Late or failing:** your last controls and their filter stay. Sova asks again after 10 seconds, then less and less
   often, up to 5 minutes apart. After 3 misses the person reads that what you show may be old.
-- **Stopped, turned off or removed, or hidden by the person:** your controls and your filter go at once, and every
-  session shows.
+- **Stopped, turned off or removed, or hidden by the person:** your controls and your filter go, and every session shows.
+  In the page where the person did it that is at once. Otherwise, and after turning on, the page notices within about 15
+  seconds.
 - **One bad thing** (an option, a control, an icon) is left out alone. The browser's console says what and why. A button
   with a bad `confirm` is left out whole, and so is an option whose `show` has a key Sova doesn't know.
 - **A broken answer** (not JSON, too large, no `controls` list, not one good control, `{}`) is dropped and your last good

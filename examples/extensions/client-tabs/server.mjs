@@ -3,7 +3,7 @@
 // this program; Sova filters the list by that label itself, so nothing is asked per session. Node builtins only.
 //
 // The clients come from $SOVA_EXTENSION_DATA_DIR/clients.json, read on each ask, so an edit needs no restart and no
-// new approval:  [{"id": "acorn", "name": "Acorn"}, …].  No file: the three made-up ones below.
+// new approval:  [{"id": "acorn", "name": "Acorn"}, …].  No file: the two made-up ones below.
 import { readFileSync, realpathSync } from "node:fs";
 import { createServer } from "node:http";
 import { join } from "node:path";
@@ -22,8 +22,7 @@ const DOTS = 40;
 
 const MADE_UP = [
   { id: "acorn", name: "Acorn" },
-  { id: "birch", name: "Birch & Sons" },
-  { id: "cedar", name: "Cedar" },
+  { id: "birch", name: "Birch" },
 ];
 
 /** The clients file, its bad entries left out. `all` and `none` are this sample's own option ids. */
@@ -46,11 +45,11 @@ export function listTopAnswer(clients, rows, now = Date.now()) {
     // First, so it is never cut: the option without `show` is what Show All chooses.
     { id: "all", label: "All" },
     ...clients.map((c) => ({ id: c.id, label: c.name, show: { label, is: [c.id] } })),
-    { id: "none", label: "No client", show: { label, is: [], unlabelled: "all" } },
+    { id: "none", label: "None", show: { label, is: [], unlabelled: "all" } },
   ];
   const controls = [
-    // Sova draws at most 5 tabs; a menu takes up to 32 options.
-    { kind: options.length > 5 ? "menu" : "tabs", id: "client", label: "Client", options },
+    // Sova takes 5 tabs, but past about four short ones the last are out of sight. A menu takes up to 32 options.
+    { kind: options.length > 4 ? "menu" : "tabs", id: "client", label: "Client", options },
     { kind: "button", label: "Sort Sessions", icon: "folder", open: "" },
   ];
   // What tabs can't say: how recently each client's sessions were used.

@@ -25,7 +25,7 @@ Your own clients go in `clients.json` in its data folder (`$SOVA_EXTENSION_DATA_
 [{ "id": "acorn", "name": "Acorn" }, { "id": "birch", "name": "Birch & Sons" }]
 ```
 
-With more than three clients the tabs become a menu, since Sova draws at most five tabs. A linked computer's sessions
+With more than two clients the tabs become a menu, since more would not fit beside each other in the list. A linked computer's sessions
 are filtered too, by the label its own copy of this extension wrote there.
 
 The rules are in Sova's `docs/customization.md`, "The top of the session list".

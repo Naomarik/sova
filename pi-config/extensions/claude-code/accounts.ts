@@ -696,8 +696,8 @@ export interface LoginLeaving {
 	/** A linked computer is taking the login back (Sova's server/claude-handover.ts, the only writer). */
 	giveBack?: LoginGiveBack;
 }
-/** `by`: the computer asking, in its try `attempt`. `sent`: its files were answered, so it may hold them now. `killedAt`: when its processes were first stopped. */
-export interface LoginGiveBack { by: string; attempt: string; sent?: true; killedAt?: number }
+/** `by`: the computer asking, in its try `attempt`. `sent`: its files were answered, so it may hold them now. `killedAt`: when its processes were first stopped. `goneAt`: the stamp this pool's removed mark will carry, as that computer was told. */
+export interface LoginGiveBack { by: string; attempt: string; sent?: true; killedAt?: number; goneAt?: number }
 const LEAVING_REASONS: readonly LeavingReason[] = ["limit", "auth", "user", "pin", "idle", "keeper", "removed", "superseded"];
 /** What a `moved` note says of a login leaving for `reason` (limit and auth name the standing instead). */
 const LEAVING_CAUSES: Record<LeavingReason, LoginGoneCause> = {
@@ -718,7 +718,7 @@ export function readLeaving(agentDir: string, id: string): LoginLeaving | undefi
 			v: 1, at: typeof json?.at === "number" ? json.at : 0, reason: LEAVING_REASONS.includes(json?.reason) ? json.reason : "user",
 			...(typeof json?.until === "number" ? { until: json.until } : {}),
 			...(typeof g?.by === "string" && typeof g.attempt === "string"
-				? { giveBack: { by: g.by, attempt: g.attempt, ...(g.sent === true ? { sent: true as const } : {}), ...(typeof g.killedAt === "number" ? { killedAt: g.killedAt } : {}) } }
+				? { giveBack: { by: g.by, attempt: g.attempt, ...(g.sent === true ? { sent: true as const } : {}), ...(typeof g.killedAt === "number" ? { killedAt: g.killedAt } : {}), ...(typeof g.goneAt === "number" ? { goneAt: g.goneAt } : {}) } }
 				: {}),
 		};
 	} catch { return { v: 1, at: 0, reason: "user" }; }

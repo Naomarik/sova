@@ -42,9 +42,12 @@ import {
   plausibleFiles,
   readLoginFiles,
   stageLoginFiles,
+  readMovedFrom,
   storeLoginFiles,
+  writeMovedFrom,
   INCOMING_DIR_NAME,
   type LoginFiles,
+  type MovedFrom,
 } from "./creds";
 import {
   accountLimitNow,
@@ -476,12 +479,15 @@ export class PoolAgent {
     this.updateDoc((doc) => {
       for (const l of accounts.value.logins) {
         if (journal.ops[l.id]) continue;
+        // Being taken back by the linked Sova it came from: it joins no pool it is about to leave.
+        if (readLeaving(this.o.agentDir, l.id)?.giveBack) continue;
         const here = l.device === self;
         const free = l.device === null;
         if (!here && !free) continue;
         const known = doc.logins[l.id];
         if (!known) {
           doc.logins[l.id] = newPoolLogin({ addedAt: l.addedAt, identity: l.identity, ...(l.label ? { label: l.label } : {}), enabled: l.enabled, device: self, free, now });
+          if (here && readMovedFrom(this.o.agentDir, l.id)) this.enter(doc, l.id);
         } else if (claimed.has(l.id) && known.holder.device === self) {
           known.holder = { device: self, free: false, seq: known.holder.seq + 1, at: now };
         }
@@ -951,6 +957,11 @@ export class PoolAgent {
       const kept = r.device === null;
       if (!held && !kept) continue;
       if (!l) continue; // not in the pool (yet): migrate() adds it
+      // Being taken back by the linked Sova it came from (claude-handover.ts): it may be live there already, so it goes
+      // nowhere, whatever the pool says of it and whether it is reserved still; its release deletes this copy.
+      if (readLeaving(this.o.agentDir, id)?.giveBack) continue;
+      // Moved here since what the document says of it: it is held here, not gone and not another device's.
+      if (this.saysOfTheCopyThatLeft(id, l)) { this.updateDoc((d) => this.enter(d, id)); continue; }
       if (l.removed.value) { this.leave(id, "drop", "removed"); continue; }
       if (l.holder.device !== this.self) { this.leave(id, "drop", "superseded"); continue; }
       if (l.holder.free !== kept) {
@@ -968,8 +979,6 @@ export class PoolAgent {
         if (mark && mark.reason !== "user") this.stayHere(id, "reserved for a group here");
         continue;
       }
-      // Being taken back by a linked Sova, and its reservation gone since: it may be live there already, so it goes nowhere.
-      if (readLeaving(this.o.agentDir, id)?.giveBack) continue;
       // Its sign-in is only in this Mac's keychain: it moves only when asked (Return, a pin
       // elsewhere, a chat's pull), never by itself (idle, a limit, a sign-in failure, a new keeper).
       if (this.keychainOnly(id)) {
@@ -1553,7 +1562,7 @@ export class PoolAgent {
    */
   async handOver(
     id: string,
-    send: (files: LoginFiles, info: { identity: ClaudeLoginIdentity | null; label?: string; addedAt: number }) => Promise<{ ok: true } | { code: string; error: string }>,
+    send: (files: LoginFiles, info: { identity: ClaudeLoginIdentity | null; label?: string; addedAt: number; pool: MovedFrom }) => Promise<{ ok: true } | { code: string; error: string }>,
     drainMs = 2 * 60_000,
   ): Promise<{ ok: true } | { code: string; error: string }> {
     const record = readAccounts(this.o.agentDir).value.logins.find((l) => l.id === id);
@@ -1584,12 +1593,14 @@ export class PoolAgent {
       const read = await this.readMovable(id);
       if (!("files" in read)) return { code: "refused", error: read.failed === "none" ? "That Claude login isn't signed in on this device." : `Its sign-in couldn't be read (${read.failed}).` };
       const l = this.doc().logins[id];
-      const reply = await send(read.files, { identity: record.identity, ...(record.label ? { label: record.label } : {}), addedAt: record.addedAt });
+      // The receiver is told the mark this pool writes once it is gone, so the mark never counts against its copy.
+      const pool = this.goneMark(id);
+      const reply = await send(read.files, { identity: record.identity, ...(record.label ? { label: record.label } : {}), addedAt: record.addedAt, pool });
       if (!("ok" in reply)) return reply;
       // Stored there: gone from here, from the pool on every device, and its copy deleted (never signed out).
       leaving = false;
       this.registryDrop(id);
-      if (l) this.remove(id);
+      if (l) this.writeGone(id, pool.at);
       const op = { op: "leave", kind: "return", state: "deleting", reason: "user", at: this.now(), cutAt: this.now(), ...("itemMtime" in read ? { itemMtime: read.itemMtime } : {}) } as JournalOp;
       try { await this.dropKeychainItem(id, op); } catch { /* the files go either way */ }
       deleteLoginFiles(this.o.agentDir, id);
@@ -1609,41 +1620,67 @@ export class PoolAgent {
   /** The name of the device the pool has login `id` on, when that is another one; undefined otherwise. */
   heldElsewhere(id: string): string | undefined {
     const l = this.doc().logins[id];
-    return l && !l.removed.value && l.holder.device !== this.self ? this.label(l.holder.device) : undefined;
+    return l && !l.removed.value && l.holder.device !== this.self && !this.saysOfTheCopyThatLeft(id, l) ? this.label(l.holder.device) : undefined;
+  }
+
+  /** The removed mark this pool writes of login `id` when it leaves for another Sova now, and its last holder counter. */
+  goneMark(id: string): MovedFrom {
+    const l = this.doc().logins[id];
+    return { at: Math.max(this.now(), (l?.removed.at ?? 0) + 1), by: this.self, seq: l?.holder.seq ?? 0 };
+  }
+  /** Write that mark, unless the document has newer word of it (the receiver's copy, through a shared pool). */
+  private writeGone(id: string, at: number): void {
+    this.updateDoc((doc) => { const l = doc.logins[id]; if (l) l.removed = mergeReg(l.removed, reg(true, at, this.self)); });
   }
 
   /**
    * Login `id` was given back to the linked Sova it came from, and left this registry: gone from the pool too, on every
-   * device, so none asks for it or waits for it. One another device has signed in again since is that device's.
+   * device, so none asks for it or waits for it; `at`: the mark's stamp that Sova was told (goneMark). One another
+   * device has signed in again since is that device's.
    */
-  movedOut(id: string): void {
-    if (this.doc().logins[id]?.holder.device === this.self) this.remove(id);
+  movedOut(id: string, at = this.goneMark(id).at): void {
+    if (this.doc().logins[id]?.holder.device === this.self) this.writeGone(id, at);
   }
 
   /**
-   * Login `id` was moved here from a linked Sova. A pool that knew it before (it was here, and went back) has it held
-   * here again, as it arrived: what the document still says of it would have this device drop the new copy. One the pool
-   * doesn't know stays out of it.
+   * Login `id` was moved here from a linked Sova, whose pool says `from` of it. A pool here that knew it before (it was
+   * here, and went back) has it held here again, as it arrived: what the document still says of it would have this
+   * device drop the new copy. One the pool doesn't know stays out of it.
    */
-  movedIn(id: string): void {
-    this.updateDoc((doc) => {
-      const l = doc.logins[id];
-      if (!l) return;
-      const set = <T>(value: T) => reg(value, this.now(), this.self);
-      const record = readAccounts(this.o.agentDir).value.logins.find((x) => x.id === id);
-      doc.logins[id] = {
-        ...l,
-        identity: record?.identity ?? l.identity,
-        label: set(record?.label ?? null),
-        enabled: set(true),
-        pin: set(null),
-        standing: set(null),
-        returnAsk: set(null),
-        pullFor: set(null),
-        removed: set(false),
-        holder: { device: this.self, free: false, seq: l.holder.seq + 1, at: this.now() },
-      };
-    });
+  movedIn(id: string, from?: MovedFrom): void {
+    writeMovedFrom(this.o.agentDir, id, from);
+    if (this.doc().logins[id]) this.updateDoc((doc) => this.enter(doc, id));
+  }
+
+  /** Whether what the document says against this device holding `id` is only the word of the Sova it was moved from, of the copy that left. */
+  private saysOfTheCopyThatLeft(id: string, l: PoolLogin): boolean {
+    if (!l.removed.value && l.holder.device === this.self) return false;
+    const from = readMovedFrom(this.o.agentDir, id);
+    if (!from) return false;
+    return l.removed.value ? l.removed.by === from.by && l.removed.at <= from.at : l.holder.seq <= from.seq;
+  }
+
+  /** Put login `id`, moved here and in this registry, in the document as held here, outranking all its former pool says of it. */
+  private enter(doc: PoolDoc, id: string): void {
+    const record = readAccounts(this.o.agentDir).value.logins.find((x) => x.id === id);
+    if (!record) return;
+    const from = readMovedFrom(this.o.agentDir, id);
+    const known = doc.logins[id];
+    const now = Math.max(this.now(), (from?.at ?? 0) + 1, (known?.removed.at ?? 0) + 1);
+    const set = <T>(value: T) => reg(value, now, this.self);
+    const seq = Math.max(from?.seq ?? 0, known?.holder.seq ?? 0) + 1;
+    const fresh = newPoolLogin({ addedAt: record.addedAt, identity: record.identity, ...(record.label ? { label: record.label } : {}), enabled: record.enabled, device: this.self, seq, now });
+    doc.logins[id] = {
+      ...fresh,
+      addedAt: Math.min(known?.addedAt ?? record.addedAt, record.addedAt),
+      identity: record.identity ?? known?.identity ?? null,
+      usage: known?.usage ?? fresh.usage,
+      pin: set(known?.pin.value === this.self ? this.self : null),
+      standing: set(null),
+      returnAsk: set(null),
+      pullFor: set(null),
+      removed: set(false),
+    };
   }
 
   /** Who runs on login `id` here, from a process list read now. */
@@ -1664,20 +1701,14 @@ export class PoolAgent {
   }
 
   /** A login this device moved came back (§app.claude-logins/move-to-linked): stored, held and used here again, in the pool. */
-  async takenBack(id: string, files: LoginFiles, info: { identity: ClaudeLoginIdentity | null; label?: string; addedAt: number }): Promise<void> {
+  async takenBack(id: string, files: LoginFiles, info: { identity: ClaudeLoginIdentity | null; label?: string; addedAt: number; pool?: MovedFrom }): Promise<void> {
     if (!isLoginId(id) || !plausibleFiles(files)) throw new Error("bad login");
     await storeLoginFiles(this.o.agentDir, id, this.o.defaultClaudeDir, files);
+    writeMovedFrom(this.o.agentDir, id, info.pool);
     this.registryPut(id, this.self, info.identity, info.addedAt, info.label);
-    const now = this.now();
     this.updateDoc((doc) => {
-      const l = doc.logins[id];
-      if (!l) doc.logins[id] = newPoolLogin({ addedAt: info.addedAt, identity: info.identity, ...(info.label ? { label: info.label } : {}), enabled: true, device: this.self, now });
-      else {
-        l.removed = reg(false, now, this.self);
-        l.holder = { device: this.self, free: false, seq: l.holder.seq + 1, at: now };
-        l.standing = reg(null, now, this.self);
-      }
-      if (!doc.keeper.value) doc.keeper = reg(this.self, now, this.self);
+      this.enter(doc, id);
+      if (!doc.keeper.value) doc.keeper = reg(this.self, this.now(), this.self);
     });
     this.log(`${id} came back`);
   }

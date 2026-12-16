@@ -78,8 +78,9 @@ const linked = () =>
   });
 
 before(async () => {
-  const boot = () => startHermeticServer({ bootTimeoutMs: 90_000, env: { SOVA_LOGIN_RETURN_DRAIN_MS: String(DRAIN_MS), SOVA_CLAUDE_POOL_TICK_MS: "300" } });
-  [A, B] = await Promise.all([boot(), boot()]);
+  // Each under the name the other links it by, as two computers are (both would take this machine's host name).
+  const boot = (id: string) => startHermeticServer({ bootTimeoutMs: 90_000, prepare: ({ agentDir }) => writeFileSync(join(agentDir, "sova", "peers.json"), JSON.stringify({ version: 1, self: { id }, peers: [] })), env: { SOVA_LOGIN_RETURN_DRAIN_MS: String(DRAIN_MS), SOVA_CLAUDE_POOL_TICK_MS: "300" } });
+  [A, B] = await Promise.all([boot("a"), boot("b")]);
   const aPin = (await ok(A, "POST", "/api/mesh/lan/key")).fingerprint as string;
   const bPin = (await ok(B, "POST", "/api/mesh/lan/key")).fingerprint as string;
   const relayPort = await freePort();
@@ -283,6 +284,60 @@ describe("taking a login back while it is in use there", { timeout: 240_000 }, (
     await sleep(1_500);
     assert.deepEqual([await has(A, id), existsSync(join(loginDirOn(A, id), ".credentials.json"))], [true, true]);
     assert.equal((await takeBack(id)).status, 200);
+  });
+
+  test("a link that shares logins both ways: refused before anything stops; shared one way, it moves; shared again after, each side keeps the copy it has", async () => {
+    const share = async (bToA: boolean, aToB: boolean) => {
+      await ok(B, "PUT", "/api/mesh/access", { peer: "a", grant: { preset: "sessions", caps: { "sync.logins": bToA } } });
+      await ok(A, "PUT", "/api/mesh/access", { peer: "b", grant: { preset: "sessions", caps: { "sync.logins": aToB } } });
+    };
+    const poolOf = async (hs: HermeticServer) => (await ok(hs, "GET", "/api/claude/accounts")).pool.logins as Array<{ id: string; label?: string; holder: { device: string } }>;
+    /** The two pools exchange their documents: a name given at B is read at A. */
+    const met = async (name: string) => {
+      await ok(B, "PATCH", `/api/claude/accounts/${other}`, { label: name });
+      await until(`${name} at A`, async () => (await poolOf(A)).some((l) => l.id === other && l.label === name));
+      await sleep(1_500); // several passes of each pool
+    };
+    const other = await addLogin(B, "other");
+    const id = await addLogin(B, "shared");
+    const move = () => call(B, "POST", `/api/claude/accounts/${id}/hand-over`, { peer: "a", group: "g" });
+    await share(true, true);
+    await met("one pool");
+    const lease = join(loginDirOn(B, id), ".sova-leases", `${process.pid}.json`);
+    mkdirSync(join(loginDirOn(B, id), ".sova-leases"), { recursive: true });
+    const credentials = readFileSync(join(loginDirOn(B, id), ".credentials.json"), "utf8");
+    const reservedBefore = JSON.stringify((await ok(A, "GET", R)).reserved);
+    writeFileSync(lease, JSON.stringify({ v: 1, owner: process.pid, users: 1, busy: 1, children: [], lastActiveAt: Date.now(), at: Date.now() }));
+    const began = Date.now();
+    const refused = await move();
+    assert.deepEqual([refused.status, refused.json()], [409, {
+      code: "shares-logins",
+      error: "This computer and Copy A share logins, so both already use one pool of Claude logins and a login can't be moved between them. On the Mesh page, turn off Sync logins for Copy A first, then move it.",
+    }]);
+    assert.ok(Date.now() - began < 5_000, "at once: the reply running on it isn't waited for");
+    assert.deepEqual([await has(B, id), readLeaving(B.agentDir, id), readFileSync(join(loginDirOn(B, id), ".credentials.json"), "utf8"), (await poolOf(B)).some((l) => l.id === id)], [true, undefined, credentials, true], "works here as before");
+    assert.deepEqual([await has(A, id), existsSync(loginDirOn(A, id)), JSON.stringify((await ok(A, "GET", R)).reserved)], [false, false, reservedBefore], "nothing there");
+    rmSync(lease);
+    // What the refusal says to do. A still grants its side: nothing passes one way.
+    await share(false, true);
+    const went = await move();
+    assert.equal(went.status, 200, went.text);
+    await sleep(1_500);
+    const there = () => existsSync(join(loginDirOn(A, id), ".credentials.json"));
+    const here = () => existsSync(join(loginDirOn(B, id), ".credentials.json"));
+    assert.deepEqual([there(), here()], [true, false], "moved, and A's pool, which knew it as B's, keeps it");
+    // And one A's pool never heard of, moved while nothing was shared.
+    await share(false, false);
+    const unknown = await moved("unheard");
+    assert.equal((await poolOf(A)).some((l) => l.id === unknown), false);
+    await share(true, true);
+    await met("one pool again");
+    assert.deepEqual([there(), here(), existsSync(join(loginDirOn(A, unknown), ".credentials.json"))], [true, false, true], "B's word that they are gone reached A: A keeps them");
+    assert.deepEqual((await poolOf(B)).filter((l) => l.id === id || l.id === unknown).map((l) => l.holder.device), ["a", "a"], "and B reads them as A's");
+    assert.equal((await takeBack(id)).status, 200);
+    await met("after the take-back");
+    assert.deepEqual([there(), here(), await has(B, id)], [false, true, true], "and so does B once it is back");
+    await share(false, false);
   });
 
   test("its group removed there: still reserved, named in words, and its computer takes it back; another is removed there", async () => {

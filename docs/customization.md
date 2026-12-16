@@ -929,6 +929,11 @@ call 3 minutes. If it fails before the login is stored here, the login works on 
 may be stored here, the other copy stays unused until it is dropped (`releasePending` while that is owed;
 take-back asks again). The receiving Sova takes a login only while its
 reservations are on, for a group it lists, from a linked computer that is one of that group's callers;
-anything else is refused and nothing is stored or logged. A refusal answers 409 `{code, error}` with
+anything else is refused and nothing is stored or logged. It is asked before anything stops on this computer, so a
+refusal leaves the login working here. Never between two Sovas that share logins: with **Sync logins** on for each
+other on both sides (what `full` gives, and what a tailnet link nobody changed has) they already use one pool of
+Claude logins. That move is refused with `shares-logins`; turn off Sync logins for the other Sova on the Mesh page,
+then move it. If the two start sharing logins after a move, or a third Sova shares with both, the login stays where
+it is. A refusal answers 409 `{code, error}` with
 `code` one of `not-held`, `busy`, `peer-offline`, `needs-update`, `reservations-off`, `not-in-group`,
-`refused` or `not-handed`; the messages name the other Sova by its label. Both Sovas need contract 24.
+`shares-logins`, `refused` or `not-handed`; the messages name the other Sova by its label. Both Sovas need contract 24.

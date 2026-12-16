@@ -18,7 +18,8 @@ mkdirSync(join(agentDir, "sova"), { recursive: true });
 writeFileSync(join(agentDir, "sova", "peers.json"), JSON.stringify({ version: 1, self: { id: "shared", label: "Shared" }, peers: [{ id: "desk", label: "Desk", nodeId: "n-desk", dnsName: "desk.example.invalid" }] }));
 
 const { mountClaudePool, poolAgent } = await import("./index");
-const { arrive, callOff, giveBack, release } = await import("../claude-handover");
+const { emptyDoc, newPoolLogin, reg } = await import("./doc");
+const { arrive, callOff, check, giveBack, release } = await import("../claude-handover");
 const { ClaudeLogins, loginDir, readAccounts, readLeaving } = await import("../../pi-config/extensions/claude-code/accounts.ts");
 const { forgetReservationsForTest, readReservations, reservationsPath, updateReservations } = await import("../../pi-config/extensions/claude-code/login-reservations.ts");
 
@@ -133,6 +134,53 @@ test("off, the pool lends it: busy while the loan is under way, refused naming t
   assert.ok("none" in (await lend(id)));
   assert.deepEqual(release(X, { id }), { ok: true });
   await gone(id);
+});
+
+test("what the Sova it came from says of it as gone never deletes it here, and that Sova is told this pool's own word when it goes back", async () => {
+  const id = "l-000000b5";
+  const pool = { at: Date.now() + 5, by: "laptop", seq: 7 };
+  switchTo(true);
+  assert.deepEqual(await arrive(X, { login: { id, identity: null, addedAt: 5 }, group: "gx", files: files(id), shares: false, pool }), { ok: true });
+  // The laptop's document gets here after all (a link that shares logins by now, or a Sova between them).
+  const theirs = emptyDoc();
+  theirs.logins[id] = { ...newPoolLogin({ addedAt: 5, identity: null, enabled: true, device: "laptop", seq: 7, now: 5 }), removed: reg(true, pool.at, "laptop") };
+  agent.receiveDoc(theirs, "laptop");
+  await agent.tick();
+  await agent.tick();
+  assert.equal(readFileSync(join(loginDir(agentDir, id), ".credentials.json"), "utf8"), files(id).credentials);
+  assert.deepEqual([agent.doc().logins[id]!.holder.device, agent.doc().logins[id]!.removed.value], ["shared", false]);
+  await giveBack(X, { id, attempt: "one" });
+  const first = (await giveBack(X, { id, attempt: "one" })) as { pool: unknown };
+  await new Promise((r) => setTimeout(r, 20));
+  const again = (await giveBack(X, { id, attempt: "one" })) as { pool: { at: number; by: string; seq: number } };
+  assert.deepEqual(again.pool, first.pool, "the same each time it is answered");
+  assert.deepEqual(release(X, { id }), { ok: true });
+  assert.deepEqual(agent.doc().logins[id]!.removed, { value: true, at: again.pool.at, by: "shared" }, "and what this pool then says");
+});
+
+test("a restart between its files going out and the release: it doesn't join the pool it is leaving", async () => {
+  const id = "l-000000b7";
+  switchTo(true);
+  assert.deepEqual(await arrive(X, { login: { id, identity: null, addedAt: 5 }, group: "gx", files: files(id) }), { ok: true });
+  await giveBack(X, { id, attempt: "one" });
+  assert.ok("files" in (await giveBack(X, { id, attempt: "one" })));
+  agent.migrate();
+  await agent.tick();
+  assert.deepEqual(release(X, { id }), { ok: true });
+  agent.migrate();
+  assert.equal(agent.doc().logins[id], undefined, "no entry for anyone to wait for");
+});
+
+test("the receiving side refuses a login from a computer it shares logins with, before it stores anything", async () => {
+  const id = "l-000000b6";
+  switchTo(true);
+  const body = { login: { id, identity: null, addedAt: 5 }, group: "gx", files: files(id) };
+  const state = () => JSON.stringify([agent.doc(), readAccounts(agentDir).value, readReservations(agentDir), existsSync(loginDir(agentDir, id))]);
+  const before = state();
+  assert.deepEqual([code(check(X, { group: "gx", shares: true }, true)), code(await arrive(X, { ...body, shares: true }, true)), code(await arrive(X, body, true))], ["shares-logins", "shares-logins", "shares-logins"], "also from one that doesn't say");
+  assert.equal(state(), before);
+  // Sharing one way only, nothing passes between the two pools.
+  assert.deepEqual([check(X, { group: "gx", shares: false }, true), check(X, { group: "gx", shares: true }, false)], [{ ok: true }, { ok: true }]);
 });
 
 test("off: called off, it is the pool's again; unreserved, or the record unreadable, it is nobody's to take", async () => {

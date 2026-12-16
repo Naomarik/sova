@@ -1405,6 +1405,112 @@ describe("moving a login to a linked Sova that reserves logins (§app.claude-log
   });
 });
 
+describe("a login moved between two Sovas whose pools meet (§app.claude-logins/move-to-linked)", () => {
+  // `l` moves L1 to `s` (what claude-handover.ts does on each side, on their agents) and takes it back; `t` is a third.
+  async function apart(pairs: string[]) {
+    const clock = { now: 1_000_000 };
+    const w = makeWorld(["l", "s", "t"], clock);
+    for (const p of pairs) w.cut.add(p);
+    const [l, s] = [w.dev("l"), w.dev("s")];
+    seedLogin(l, L1, "acct-one");
+    seedLogin(s, L2, "acct-two");
+    for (const d of [l, s]) d.agent.migrate();
+    const meet = async () => {
+      for (let i = 0; i < 3; i++) {
+        await w.syncAll();
+        await w.tickAll();
+      }
+    };
+    await meet();
+    const move = async () => {
+      clock.now += 1_000;
+      assert.deepEqual(await l.agent.handOver(L1, async (_files, info) => {
+        seedLogin(s, L1, "acct-one");
+        s.agent.movedIn(L1, info.pool);
+        clock.now += 1_000; // the answer takes its time
+        return { ok: true };
+      }), { ok: true });
+    };
+    const back = async () => {
+      clock.now += 1_000;
+      const told = s.agent.goneMark(L1);
+      writeGiveBack(s.agentDir, L1, { at: clock.now, giveBack: { by: "peer:lan:l", attempt: "one", sent: true, goneAt: told.at } });
+      await l.agent.takenBack(L1, { credentials: credentialsOf(L1), claudeJson: {} }, { identity: { accountUuid: "acct-one" }, addedAt: 1, pool: told });
+      clock.now += 1_000; // the release comes after it is in use there
+      const accounts = readAccounts(s.agentDir).value;
+      accounts.logins = accounts.logins.filter((x) => x.id !== L1);
+      writeAccounts(s.agentDir, accounts);
+      s.agent.movedOut(L1, told.at);
+      rmSync(join(s.agentDir, "claude-accounts", L1), { recursive: true });
+    };
+    const only = (at: string, when: string) => {
+      assert.deepEqual([usableOn(w, L1), copies(w, L1)], [[at], 1], when);
+      for (const d of w.devices.values()) {
+        const x = d.agent.doc().logins[L1];
+        if (x && !x.removed.value) assert.equal(x.holder.device, at, `${when}: as ${d.id} has it`);
+      }
+    };
+    return { w, clock, l, s, t: w.dev("t"), meet, move, back, only };
+  }
+
+  test("a link that starts sharing logins after the move: the removed mark of the Sova it left doesn't delete it; nor after it is taken back", async () => {
+    const { w, l, s, meet, move, back, only } = await apart(["l>s", "l>t", "s>t"]);
+    await move();
+    only("s", "moved");
+    assert.equal(s.agent.doc().logins[L1], undefined, "the pool there doesn't know it");
+    w.cut.delete("l>s");
+    await meet();
+    only("s", "the two pools met");
+    assert.equal(l.agent.doc().logins[L1]!.removed.value, false, "one pool now: held by s, on both");
+    w.cut.add("l>s");
+    await back();
+    only("l", "taken back, apart again");
+    w.cut.delete("l>s");
+    await meet();
+    only("l", "and met again");
+    // And round again, the stamps of both earlier rounds behind it.
+    w.cut.add("l>s");
+    await move();
+    w.cut.delete("l>s");
+    await meet();
+    only("s", "moved a second time");
+  });
+
+  test("a third Sova that shares logins with both, in touch all along: it carries the mark and deletes nothing", async () => {
+    const { w, meet, move, back, only } = await apart(["l>s"]);
+    assert.equal(w.dev("s").agent.doc().logins[L1]?.holder.device, "l", "t carried it");
+    await move();
+    await meet();
+    only("s", "moved");
+    await back();
+    await meet();
+    only("l", "taken back");
+  });
+
+  test("a third one that was away keeps its old word, that the first Sova holds it: it doesn't count either", async () => {
+    const { w, meet, move, only } = await apart(["l>s", "s>t"]);
+    w.cut.add("l>t");
+    await move();
+    w.cut.delete("s>t");
+    await meet();
+    only("s", "t met s before it heard of the move");
+    w.cut.delete("l>t");
+    await meet();
+    only("s", "then everyone");
+  });
+
+  test("a Remove pressed in the pool after the move is real: the copy goes", async () => {
+    const { w, clock, t, meet, move } = await apart(["l>s", "l>t"]);
+    await move();
+    w.cut.clear();
+    await meet();
+    clock.now += 1_000;
+    t.agent.remove(L1);
+    await meet();
+    assert.equal(copies(w, L1), 0);
+  });
+});
+
 describe("a login reserved for a group is never lent (§app.claude-logins/reserved)", () => {
   test("free at the keeper: no borrow takes it; held idle at the keeper: never given up for another device's borrow", async () => {
     const { w, k, clock } = await pool();

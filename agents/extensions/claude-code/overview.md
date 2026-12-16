@@ -88,6 +88,8 @@ never run while the mesh is on. `accounts.ts` owns the marks every spawn honours
   itself then: read it with `readLeaving`, never by the file's presence. `giveBack` is a linked computer taking a
   reserved login back (`server/claude-handover.ts`); once it says `sent`, that computer may hold the sign-in, so only
   its release or call-off ends the mark, and the pool never moves the login.
+- `<login dir>/.sova-moved-in` `{at, by, seq}` (`server/claude-pool/creds.ts`): a login moved here from a linked Sova,
+  and what that Sova's pool says of it as gone; the pool agent never counts that word against the copy here.
 - Leases `<login dir>/.sova-leases/<pid>.json` `{v: 1, owner, users, busy, children, lastActiveAt, at}`, kept
   by `LoginUsers` (a `globalThis` singleton that also releases idle users of a leaving login).
 - Hand-picks `<login dir>/.sova-picks/<pi session id>.json` `{v: 1, session, at}`: written by the provider on a

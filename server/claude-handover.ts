@@ -22,9 +22,10 @@ import { PEER_CALLER_PREFIX } from "../shared/senders";
 import type { HandedOverLogin } from "../shared/protocol";
 import { KILL_GRACE_MS } from "./claude-pool/agent";
 import { poolAgent } from "./claude-pool/index";
-import { deleteLoginFiles, plausibleFiles, readLoginFiles, storeLoginFiles, type LoginFiles } from "./claude-pool/creds";
+import { deleteLoginFiles, parseMovedFrom, plausibleFiles, readLoginFiles, storeLoginFiles, type LoginFiles, type MovedFrom } from "./claude-pool/creds";
 import { dropLoginReservation, setLoginReservation } from "./login-reservations";
 import type { MeshApi } from "./mesh";
+import { sharesWith } from "./mesh/access";
 import { callerOf } from "./session-senders";
 import { agentRoot, stateRoot } from "./state-root";
 
@@ -34,13 +35,19 @@ import { agentRoot, stateRoot } from "./state-root";
  * Credentials cross only between the two servers, over the peer listener; nothing here logs them, and no answer to a
  * page carries them.
  *
+ * Never over a link that shares logins (both sides' grants of Sync logins: only then do their pools exchange anything):
+ * there the two are one pool, which moves logins itself. Both sides refuse it, before anything is stopped or stored.
+ * `pool` is what the giving side's pool will say of the login once it is gone (creds.ts MovedFrom), so that word never
+ * counts against the copy that moved, should it arrive later or through another Sova.
+ *
  * On the computer the login leaves (its own page or an extension's key):
  *   POST /api/claude/accounts/:id/hand-over {peer, group}  the pool agent drains it, sends it, deletes its copy
  *   POST /api/claude/accounts/:id/take-back                 asks it back from the Sova it went to, waiting for it
  *   GET  /api/claude/accounts carries `handedOver` (readHandedOver), the note of where each went.
  * On the Sova that reserves it (peer listener, the sessions grant; a caller listed in the group, or, to take a login
  * back, the one that moved it here, whatever became of its group):
- *   POST /api/peer/claude-handover/arrive   {login: {id, identity, label?, addedAt}, group, files}
+ *   POST /api/peer/claude-handover/check    {group, shares}: whether it would take one, asked before anything stops
+ *   POST /api/peer/claude-handover/arrive   {login: {id, identity, label?, addedAt}, group, files, shares, pool}
  *   POST /api/peer/claude-handover/return   {id, attempt}: asked again each second; {waiting: true} while a reply on it
  *                                           runs, then its files
  *   POST /api/peer/claude-handover/cancel   {id, attempt}: the computer gave up without its files; it works here again
@@ -66,9 +73,9 @@ const CALL_OFF_EVERY_MS = 15_000;
 const CALL_OFF_TRIES = 40;
 const FILES_LIMIT = 256 * 1024;
 
-export type HandOverCode = "not-held" | "busy" | "peer-offline" | "needs-update" | "reservations-off" | "not-in-group" | "refused" | "not-handed";
+export type HandOverCode = "not-held" | "busy" | "peer-offline" | "needs-update" | "reservations-off" | "not-in-group" | "refused" | "not-handed" | "shares-logins";
 type Refusal = { code: HandOverCode; error: string };
-interface GivenBack { files: LoginFiles; identity: ClaudeLoginIdentity | null; label?: string; addedAt: number }
+interface GivenBack { files: LoginFiles; identity: ClaudeLoginIdentity | null; label?: string; addedAt: number; pool?: MovedFrom }
 
 // ---- the note on the computer it left ---------------------------------------------------------------
 
@@ -124,10 +131,25 @@ function reservationsHere(): LoginReservations | null {
   return state.kind === "ok" ? state.record : null;
 }
 
-export async function arrive(caller: string, body: unknown): Promise<{ ok: true } | Refusal> {
-  const b = (body ?? {}) as { login?: { id?: unknown; identity?: unknown; label?: unknown; addedAt?: unknown }; group?: unknown; files?: unknown };
+/**
+ * Whether this Sova would take a login for `group` from `caller` now, or why not. `granted`: it grants that computer
+ * Sync logins; `shares`: that computer says it grants this one the same. Both on, the two are one pool. A computer that
+ * doesn't say counts as sharing.
+ */
+export function check(caller: string, body: unknown, granted = false): { ok: true } | Refusal {
+  const b = (body ?? {}) as { group?: unknown; shares?: unknown };
+  const group = groupFor(b.group, caller);
+  if ("code" in group) return group;
+  if (granted && b.shares !== false) return { code: "shares-logins", error: "The two Sovas share logins. Turn off Sync logins between them first, then move the login." };
+  return { ok: true };
+}
+
+export async function arrive(caller: string, body: unknown, granted = false): Promise<{ ok: true } | Refusal> {
+  const b = (body ?? {}) as { pool?: unknown; login?: { id?: unknown; identity?: unknown; label?: unknown; addedAt?: unknown }; group?: unknown; files?: unknown };
   const id = b.login?.id;
   if (!isLoginId(id) || !plausibleFiles(b.files)) return { code: "refused", error: "Not a Claude login." };
+  const allowed = check(caller, body, granted);
+  if ("code" in allowed) return allowed;
   const group = groupFor(b.group, caller);
   if ("code" in group) return group;
   const agentDir = agentRoot();
@@ -159,7 +181,7 @@ export async function arrive(caller: string, body: unknown): Promise<{ ok: true 
     /* nothing recorded */
   }
   clearLeaving(agentDir, id);
-  poolAgent()?.movedIn(id);
+  poolAgent()?.movedIn(id, parseMovedFrom(b.pool));
   return { ok: true };
 }
 
@@ -217,10 +239,13 @@ export async function giveBack(caller: string, body: unknown, drainMs = returnDr
       return wait(mark.at, killedAt);
     }
   }
-  writeGiveBack(agentDir, id, { at: mark.at, giveBack: { by: caller, attempt, sent: true } });
+  // The stamp its removed mark in this pool will carry: kept, so the release writes the one that computer was told.
+  const gone = agent?.goneMark(id);
+  const goneAt = asked.goneAt ?? gone?.at;
+  writeGiveBack(agentDir, id, { at: mark.at, giveBack: { by: caller, attempt, sent: true, ...(goneAt !== undefined ? { goneAt } : {}) } });
   try {
     const files = await readLoginFiles(loginDir(agentDir, id), READ_FILES_MS);
-    return { files, identity: record.identity, ...(record.label ? { label: record.label } : {}), addedAt: record.addedAt };
+    return { files, identity: record.identity, ...(record.label ? { label: record.label } : {}), addedAt: record.addedAt, ...(gone && goneAt !== undefined ? { pool: { ...gone, at: goneAt } } : {}) };
   } catch {
     clearLeaving(agentDir, id);
     return { code: "refused", error: "Its sign-in couldn't be read here." };
@@ -253,7 +278,7 @@ export function release(caller: string, body: unknown): { ok: true } | Refusal {
     a.logins = a.logins.filter((l) => l.id !== id);
     for (const entry of Object.values(a.devices)) entry.order = entry.order.filter((x) => x !== id);
   });
-  poolAgent()?.movedOut(id);
+  poolAgent()?.movedOut(id, asked.goneAt);
   try {
     clearStanding(agentDir, id);
   } catch {
@@ -304,7 +329,13 @@ async function peerCall<T>(mesh: Pick<MeshApi, "peerFetch">, peer: string, name:
 const sovaName = (peer: { id: string; label?: string }): string => peer.label?.trim() || peer.id;
 const nameOf = (note: HandedOverLogin): string => note.peerLabel?.trim() || note.peer;
 
-export function mountClaudeHandover(app: Hono, mesh: Pick<MeshApi, "peerFetch" | "peers">): void {
+/** What the moving computer says when the two share logins: which Sova, why, and what to do. */
+const sharesLoginsRefusal = (name: string): Refusal => ({
+  code: "shares-logins",
+  error: `This computer and ${name} share logins, so both already use one pool of Claude logins and a login can't be moved between them. On the Mesh page, turn off Sync logins for ${name} first, then move it.`,
+});
+
+export function mountClaudeHandover(app: Hono, mesh: Pick<MeshApi, "peerFetch" | "peers" | "mayShareWith" | "requestPeer">): void {
   const limit = bodyLimit({ maxSize: FILES_LIMIT, onError: (c) => c.json({ error: "Too large" }, 413) });
   /** The calling linked computer's caller, or null (not a peer: these routes are the peer listener's only). */
   const peerOf = (c: Context): string | null => {
@@ -313,10 +344,20 @@ export function mountClaudeHandover(app: Hono, mesh: Pick<MeshApi, "peerFetch" |
   };
   const answer = (c: Context, r: object) => c.json(r, "code" in r ? 409 : 200, { "Cache-Control": "no-store" });
 
+  /** Whether this Sova grants the calling one Sync logins. */
+  const granted = (c: Context): boolean => {
+    const peer = mesh.requestPeer(c);
+    return !peer || sharesWith(mesh, peer.id, "sync.logins");
+  };
+  app.post("/api/peer/claude-handover/check", async (c) => {
+    const caller = peerOf(c);
+    if (!caller) return c.json({ error: "Not found" }, 404);
+    return answer(c, check(caller, await json(c), granted(c)));
+  });
   app.post("/api/peer/claude-handover/arrive", limit, async (c) => {
     const caller = peerOf(c);
     if (!caller) return c.json({ error: "Not found" }, 404);
-    return answer(c, await arrive(caller, await json(c)));
+    return answer(c, await arrive(caller, await json(c), granted(c)));
   });
   app.post("/api/peer/claude-handover/return", async (c) => {
     const caller = peerOf(c);
@@ -344,10 +385,16 @@ export function mountClaudeHandover(app: Hono, mesh: Pick<MeshApi, "peerFetch" |
     if (!agent) return answer(c, { code: "refused", error: "The mesh is off on this computer." });
     const group = b.group;
     const before = readAccounts(agentRoot()).value.logins.find((l) => l.id === id);
-    const done = await agent.handOver(id, async (files, info) => {
-      const r = await peerCall<{ ok: true }>(mesh, peer.id, sovaName(peer), "/api/peer/claude-handover/arrive", { login: { id, ...info }, group, files });
-      return "code" in r ? r : { ok: true };
-    });
+    /** Both calls say whether this computer grants the other Sync logins, as it stands at that moment. */
+    const tell = async (path: string, body: object): Promise<{ ok: true } | Refusal> => {
+      const r = await peerCall<{ ok: true }>(mesh, peer.id, sovaName(peer), `/api/peer/claude-handover/${path}`, { group, shares: sharesWith(mesh, peer.id, "sync.logins"), ...body });
+      if (!("code" in r)) return { ok: true };
+      return r.code === "shares-logins" ? sharesLoginsRefusal(sovaName(peer)) : r;
+    };
+    // Asked first: a refusal leaves the login working here, with nothing stopped, sent or deleted.
+    const would = await tell("check", {});
+    if ("code" in would) return answer(c, would);
+    const done = await agent.handOver(id, (files, { pool, ...info }) => tell("arrive", { login: { id, ...info }, files, pool }));
     if ("code" in done) return answer(c, done);
     const plan = planLabel(before?.identity);
     const row: HandedOverLogin = {
@@ -391,7 +438,7 @@ export function mountClaudeHandover(app: Hono, mesh: Pick<MeshApi, "peerFetch" |
     const got = await askBack(id, note, attempt);
     if ("code" in got) return got;
     try {
-      await agent.takenBack(id, got.files, { identity: cleanIdentity(got.identity), ...(str(got.label, 80) ? { label: got.label } : {}), addedAt: typeof got.addedAt === "number" ? got.addedAt : Date.now() });
+      await agent.takenBack(id, got.files, { identity: cleanIdentity(got.identity), ...(str(got.label, 80) ? { label: got.label } : {}), addedAt: typeof got.addedAt === "number" ? got.addedAt : Date.now(), pool: parseMovedFrom(got.pool) });
     } catch (err) {
       console.warn(`[claude-handover] ${id} couldn't be stored here: ${err instanceof Error ? err.message : String(err)}`);
       // Called off only once nothing of it is left here; else it stays set aside there until it is taken back again.

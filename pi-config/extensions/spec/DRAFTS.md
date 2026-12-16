@@ -289,11 +289,24 @@ node core/sova-spec-draft.mjs decision export --root . --id '§files/export' \
 ```
 
 `--decision JSON` needs a project-safe `statement` and `recordedBy`, the recorder. It creates no
-alignment. Include `ask` and `chosenOption` when applicable, `by` only when the decider was
-recorded, and `reason` only if supplied. `basis` is `stated`, `accepted-recommendation`, `automatic`
-(requires `rule`) or `unknown` (the default, not an inference). `at` is an ISO date or timestamp,
-default now. The tool supplies `id` (`dec_` and a UUIDv4). Never include a quote, transcript,
-private reference, session or local id. No other keys are accepted. To replace a decision, pass
+alignment. The tool supplies `id` (`dec_` and a UUIDv4); `at` is an ISO date or timestamp, default
+now. Add the rest only when it is known, never as a guess:
+
+| Field | Holds |
+|---|---|
+| `ask`, `chosenOption` | The question, and the option chosen (needs `ask`) |
+| `basis` | `stated`, `accepted-recommendation`, `delegated` (left to the agent: no `by`), `automatic` (needs `rule`) or `unknown` (the default, not an inference) |
+| `by` | The person who decided |
+| `decidedByModel` | The model that decided, only with `delegated` or `automatic`, without `by` |
+| `reason`, `reasonBy` | Why this was chosen, and who gave that reason |
+| `recommendation`, `rationale`, `recommendedBy` | What was recommended, whatever was chosen; why it was; who recommended it. The last two need the first |
+| `recordedByModel` | The recorder's model, beside `recordedBy` |
+
+A recommendation's `rationale` is never the `reason`, even when it was accepted. The two `…ByModel`
+fields take one model id, from the runtime's record of the response that did the work. `$PI_MODEL` is
+the selected model, which may not be the one that answered: leave the field out instead. Every value is one line. Never include a quote, transcript, private
+reference, session or local id: the tool refuses local ids and home paths, in Markdown too, but can't
+recognize a quote. A hand-written entry meets the same rule when its draft lands (`decision-unsafe`). No other keys are accepted. To replace a decision, pass
 `supersedes` with its id: the old entry stays. A decision id belongs to one record and is never
 reused. Earlier entries stay unchanged and in order. Changing, removing or filling in a `reason`
 under an existing id is refused (`decision-rewritten`), even with fresh evidence. To record a
@@ -303,13 +316,16 @@ With both modes on, use `--from-align JSON` instead, copying the export object `
 from the go-ahead. This takes the recorded fields including `id`, `at`, `ask`, `basis` and
 `target` without asking again. `spec`, `target` and `--id` must match one exact record and its
 declaration in the proposed spec, including a new one in that draft. Missing, wrong or ambiguous:
-`decision-unlinked`, no write. An identical retry adds nothing. If the superseded decision isn't
+`decision-unlinked`, no write. Wrapped text is put on one line. A `recommendation`, `rationale` or
+`recommendedBy`, `reasonBy` or a `…ByModel` that can't be kept is left out and named (`decision-field-omitted`), so it never costs
+the answer. An identical retry adds nothing. If the superseded decision isn't
 on this record, the export omits `supersedes` and reports `decision-prior-unlinked`. The record
 itself is the target: neither `target` nor `spec` is stored on the entry. Without a project spec,
 the decision stays in the alignment and session. Recording history doesn't stamp agreement: use
 `agree` below for the person's go-ahead.
 
-`read --json` gives the history on the passage; `where` and `toc` JSON list only id, basis and date.
+`read` gives the current decisions on the passage and `read --history` the whole list; `where` finds a promise
+by their words, and its JSON and `toc`'s list only the current ones' id, basis and date.
 A decision-only change may take `--doc-only` evidence even where the record is agreed and maps
 code. Evidence and the chat's note still bind the entire record: re-record them after an edit.
 A landing that changes only a record's decisions preserves its check and test observations unchanged.

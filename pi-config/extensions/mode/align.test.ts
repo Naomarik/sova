@@ -308,7 +308,7 @@ test("the call alone supplies basis and person, even for the exact recommendatio
 			const { last } = run([{ ops: [CREATE, { ...decide, ...fields }, { op: "accept_all" }] }]);
 			const doc = normalizeAlignDetails(last.details)!.doc!;
 			const d = doc.questions[1]!.decision!;
-			assert.deepEqual(d, { id: d.id, text: decide.decision, ask: "Format?", basis: "unknown", ...fields, recordedBy: "agent", at: NOW });
+			assert.deepEqual(d, { id: d.id, text: decide.decision, ask: "Format?", recommendation: "plain JSONL", rationale: "because Format", basis: "unknown", ...fields, recordedBy: "agent", at: NOW });
 			for (const q of doc.questions) {
 				const id = q.decision!.id!;
 				assert.ok(id && !ids.has(id), `missing or reused id ${id}`);
@@ -320,6 +320,9 @@ test("the call alone supplies basis and person, even for the exact recommendatio
 		[{ ...decide, basis: "automatic" }, /rule/], [{ ...decide, basis: "guessed" }, /basis/],
 		[{ ...decide, by: " " }, /by/], [{ ...decide, rule: "default" }, /only for an automatic/],
 		[{ ...decide, supersedes: "other" }, /unknown field "supersedes"/],
+		[{ ...decide, basis: "delegated", by: "Sam" }, /delegated/],
+		[{ ...decide, reasonBy: "Sam" }, /reasonBy/],
+		[{ ...decide, recommendedBy: "me" }, /unknown field "recommendedBy"/],
 		[{ op: "accept", qs: ["q2"], basis: "automatic" }, /unknown field "basis"/],
 		[{ op: "accept_all", rule: "x" }, /unknown field "rule"/],
 		[decide, /already decided/],
@@ -342,8 +345,8 @@ test("edit, drop and reopen keep the original decision frozen; replacements and 
 		assert.equal(q.spec, undefined);
 		const a = q.decisionHistory![0]!;
 		assert.ok(a.id);
-		assert.deepEqual(a, { id: a.id, text: "Full", ask: "Tool output?", chosenOption: "Full", target: "original target", basis: "stated", by: "Sam", recordedBy: "agent", reason: "Keep all data", at: NOW });
-		assert.deepEqual(q.decision, { id: q.decision!.id, supersedes: a.id, text: "Weekly", ask: "Which?", chosenOption: "Weekly", target: "another target", basis: "accepted-recommendation", recordedBy: "agent", at: NOW });
+		assert.deepEqual(a, { id: a.id, text: "Full", ask: "Tool output?", chosenOption: "Full", target: "original target", recommendation: "yes", rationale: "because Tool output", basis: "stated", by: "Sam", recordedBy: "agent", reason: "Keep all data", at: NOW });
+		assert.deepEqual(q.decision, { id: q.decision!.id, supersedes: a.id, text: "Weekly", ask: "Which?", chosenOption: "Weekly", target: "another target", recommendation: "Weekly", rationale: "Not a decision reason", basis: "accepted-recommendation", recordedBy: "agent", at: NOW });
 		const { docs } = run([{ ops: [{ op: "reopen", q: "q1" }, { op: "decide", q: "q1", decision: "Daily" }] }], [doc]);
 		const changed = docs[0]!.questions[0]!;
 		assert.deepEqual(changed.decisionHistory, [a, q.decision]);
@@ -355,6 +358,70 @@ test("edit, drop and reopen keep the original decision frozen; replacements and 
 		assert.match(step!, /With no spec, decisions stay in the alignment and session; write nothing to a spec/);
 		assert.match(step!, /decisions list.*--from-align.*unlinked.*absent or ambiguous/);
 		assert.deepEqual(rows.map((r) => JSON.parse(r).spec), ["original target", "another target", undefined]);
+	}
+});
+
+test("the proposer, recorder, chooser and source of a reason survive reload separately; private details stay out", () => {
+	const call = (docs: AlignDocument[], callerModel: string, ...ops: unknown[]) =>
+		normalizeAlignDetails(JSON.parse(JSON.stringify(applyAlignCall(docs, { ops }, { ...env, callerModel }).details)))!.doc!;
+	const initial = call([], "planner", CREATE, { op: "add", questions: [Q("Rate")] });
+	const open = call([initial], "editor",
+		{ op: "edit_question", q: "q1", ask: "How\nmuch?", recommendation: { choice: "Full", why: "Don't\nlose data" } },
+		{ op: "edit_question", q: "q2", topic: "File" },
+		{ op: "edit_question", q: "q3", recommendation: { choice: "Zip", why: "session:private" } });
+	const doc = call([open], "builder",
+		{ op: "accept", qs: ["q1"], by: "Lee", reason: "Keep\narchives", reasonBy: "Kai" },
+		{ op: "decide", q: "q2", decision: "CSV", basis: "delegated", reason: "Smaller", reasonBy: "builder" },
+		{ op: "accept_all", reason: "Look in /home/p/example", reasonBy: "Pat" });
+	const rows = alignSpecAgreeText(doc).split("\n").slice(1);
+	assert.doesNotMatch(rows.join(""), /'|session:|\/home\/|Pat/);
+	const [first, second, third, fourth] = rows.map((r) => JSON.parse(r).decision);
+	assert.deepEqual(first, { id: doc.questions[0]!.decision!.id, statement: "Full", ask: "How much?", chosenOption: "Full", recommendation: "Full", rationale: "Don't lose data", recommendedBy: "editor", basis: "accepted-recommendation", by: "Lee", reason: "Keep archives", reasonBy: "Kai", recordedBy: "agent", recordedByModel: "builder", at: NOW });
+	assert.deepEqual(second, { id: doc.questions[1]!.decision!.id, statement: "CSV", ask: "Format?", recommendation: "plain JSONL", rationale: "because Format", recommendedBy: "planner", basis: "delegated", decidedByModel: "builder", reason: "Smaller", reasonBy: "builder", recordedBy: "agent", recordedByModel: "builder", at: NOW });
+	assert.equal(third.rationale, undefined);
+	assert.equal(third.reason, undefined);
+	assert.equal(fourth.recommendedBy, "planner");
+	const unsafe = call([], "planner", { ...CREATE, questions: [Q("Destination", "session:private")] }, { op: "accept_all" });
+	assert.doesNotMatch(alignSpecAgreeText(unsafe), /session:private/);
+	assert.match(alignSpecAgreeText(unsafe), /unlinked; do not export/);
+	const { op: _, ...source } = CREATE;
+	files["/plan.json"] = JSON.stringify(source);
+	const imported = call([], "importer", { op: "import", path: "/plan.json" });
+	const legacy = call([imported], "session:private", { op: "accept_all" });
+	assert.doesNotMatch(alignSpecAgreeText(legacy), /recommendedBy|recordedByModel|decidedByModel/);
+});
+
+test("backticks and parentheses around a private home path never let it reach the decision export", () => {
+	for (const path of ["/home/fixture/private-export", "/Users/fixture/private-export", "~/private-export", "C:\\Users\\fixture\\private-export"]) {
+		for (const wrapped of [`\`${path}\``, `(${path})`]) {
+			const { last } = run([{ ops: [
+				{ ...CREATE, questions: [{ ...Q("Export"), recommendation: { choice: "CSV", why: `See ${wrapped}` } }] },
+				{ op: "accept_all", reason: `Needed for ${wrapped}` },
+			] }]);
+			const exported = alignSpecAgreeText(last.details.doc!);
+			assert.doesNotMatch(exported, /private-export/);
+			assert.match(exported, /"statement":"CSV"/);
+		}
+	}
+});
+
+test("a privacy omission names the field, never its value, without losing the decision", () => {
+	for (const [choice, why, fields, omitted] of [
+		["CSV", "Standard", { reason: "session:private", reasonBy: "Source", by: "ag_9" }, ["reason", "reasonBy", "by"]],
+		["CSV", "session:private", { reason: "Portable", reasonBy: "ag_9" }, ["rationale", "reasonBy"]],
+		["session:private", "Standard", {}, ["recommendation", "rationale"]],
+	] as const) {
+		const { last } = run([{ ops: [
+			{ ...CREATE, questions: [{ ...Q("Export"), recommendation: { choice, why } }] },
+			{ op: "decide", q: "q1", decision: "JSON", ...fields },
+		] }]);
+		assert.doesNotMatch(last.text, /session:private|ag_9/);
+		const answer = last.details.doc!.questions[0]!.decision!;
+		assert.equal(answer.text, "JSON");
+		for (const key of omitted) {
+			assert.equal(key in answer, false);
+			assert.match(last.text, new RegExp(`\\b${key}\\b`));
+		}
 	}
 });
 
@@ -391,8 +458,8 @@ test("retrying the go-ahead's actual JSON against a draft records each answer ju
 	}
 	const first = q.decisionHistory![0]!.id;
 	assert.deepEqual(JSON.parse(stored())[target].decisions, [
-		{ id: first, statement: "Collapsed", ask: "Tool output?", chosenOption: "Collapsed", by: "Sam", reason: "Save space", basis: "stated", recordedBy: "agent", at: NOW },
-		{ id: q.decision!.id, statement: "Full", ask: "Tool output?", chosenOption: "Full", supersedes: first, basis: "accepted-recommendation", recordedBy: "agent", at: NOW },
+		{ id: first, statement: "Collapsed", ask: "Tool output?", chosenOption: "Collapsed", recommendation: "Full", rationale: "Not a decision reason", by: "Sam", reason: "Save space", basis: "stated", recordedBy: "agent", at: NOW },
+		{ id: q.decision!.id, statement: "Full", ask: "Tool output?", chosenOption: "Full", recommendation: "Full", rationale: "Not a decision reason", supersedes: first, basis: "accepted-recommendation", recordedBy: "agent", at: NOW },
 	]);
 });
 
@@ -518,13 +585,16 @@ test("fold: a session written with the old op names (create + fromFile, accept \
 	assert.equal(dropped!.droppedWhy, "user changed course");
 	// Reopening a legacy decision preserves it exactly; it has no id to supersede or safe text to export.
 	const old = imported!.questions[0]!.decision!;
+	// The fixture's answer equals its recommendation, which legitimately travels with the new decision.
+	old.text = "private legacy answer";
 	const revised = applyAlignCall(docs, { doc: "al_1", ops: [{ op: "reopen", q: "q1" }, { op: "decide", q: "q1", decision: "New answer" }] }, env);
 	const revision = normalizeAlignDetails(revised.details)!.doc!;
 	assert.deepEqual(revision.questions[0]!.decisionHistory, [old]);
 	assert.ok(!("supersedes" in revision.questions[0]!.decision!));
 	const exported = alignSpecAgreeText(revision);
 	assert.match(exported, /q1: legacy decision, unlinked/);
-	assert.ok(!exported.includes(JSON.stringify(old.text)));
+	assert.ok(!exported.includes(old.text));
+	assert.ok(exported.includes('"recommendation":"400"'));
 	// New ops continue from the old state.
 	const done = applyAlignCall(docs, { doc: "al_1", ops: [{ op: "status", to: "done" }] }, env).details.doc!;
 	assert.equal(done.rev, 4);

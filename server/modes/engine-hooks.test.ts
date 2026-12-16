@@ -280,6 +280,28 @@ test("project modes: a workers: yes mode's copy reaches workers, within the cap"
 
 // ── The Agree step (§tools.spec/agree-source-relay, §tools.spec/writing-on-demand) ──────────────
 
+test("align credits only the responding model for each live call, never the requested model or a previous reply", async () => {
+  const p = fakePi([]);
+  await p.start();
+  await p.mode("align on");
+  await p.mode("spec on");
+  const run = (id: string, ...ops: unknown[]) => p.tools.get("align")!.execute(id, { ops }, undefined, undefined, p.ctx).then((r) => r.content[0]!.text);
+  const message = (ids: string[], responseModel?: string) => p.fire("message_end", { message: { role: "assistant", model: "requested", responseModel,
+    content: ids.map((id) => ({ type: "toolCall", name: "align", id })) } });
+  const question = { topic: "Format", ask: "Format?", spec: "§files/export", recommendation: { choice: "CSV", why: "Portable" } };
+  await message(["create", "stale"], "planner");
+  await run("create", { op: "create", title: "Export", summary: "Export", questions: [question] });
+  await message(["answer"], "recorder");
+  const first = await run("answer", { op: "accept_all" }, { op: "status", to: "implementing" });
+  assert.match(first, /"recommendedBy":"planner"/);
+  assert.match(first, /"recordedByModel":"recorder"/);
+  for (const id of ["stale", "answer", "missing"]) {
+    if (id === "missing") await message([id]);
+    const result = await run(id, { op: "add", questions: [question] }, { op: "accept_all" });
+    assert.doesNotMatch(result, /recommendedBy|recordedByModel/);
+  }
+});
+
 test("Agree step: align's go-ahead (an alignment moved to implementing) carries the Agree step and then the writing procedure, once, only with spec on too", async () => {
   const goAhead = async (minors: string[]) => {
     const p = fakePi([]);
@@ -290,9 +312,11 @@ test("Agree step: align's go-ahead (an alignment moved to implementing) carries 
     assert.ok(p.activeTools().includes("align"));
     await run([{ op: "create", title: "Export", summary: "Add a CSV export.", questions: [{ topic: "Format", ask: "Which format?", spec: "§files/export", recommendation: { choice: "CSV", why: "Portable" } }] }]);
     const text = await run([{ op: "decide", q: "q1", decision: "Use JSON", basis: "stated" }, { op: "status", to: "implementing" }]);
+    const later = await run([{ op: "add", questions: [{ topic: "Encoding", ask: "Encoding?", spec: "§files/export", recommendation: { choice: "UTF-8", why: "Standard" } }] }, { op: "accept_all" }]);
+    const unchanged = await run([{ op: "edit_doc", title: "New title" }]);
     // A second go-ahead (another alignment's) in the same chat: the procedure was handed over already.
     await run([{ op: "create", title: "Import", summary: "Add a CSV import." }]);
-    return { text, again: await run([{ op: "status", to: "implementing" }], "al_2") };
+    return { text, later, unchanged, again: await run([{ op: "status", to: "implementing" }], "al_2") };
   };
   for (const spec of [false, true]) {
     const p = fakePi([]);
@@ -307,6 +331,9 @@ test("Agree step: align's go-ahead (an alignment moved to implementing) carries 
   assert.equal(rows[0].decision.statement, "Use JSON");
   assert.equal(rows[0].decision.ask, "Which format?");
   assert.equal(rows[0].decision.basis, "stated");
+  assert.match(both.later, /--from-align[\s\S]*"statement":"UTF-8"/);
+  assert.doesNotMatch(both.later, /Use JSON|Agree step|Writing procedure/);
+  assert.doesNotMatch(both.unchanged, /--from-align/);
   assert.ok(!both.again.includes(rows[0].decision.id), "a later alignment never offers that answer again");
   assert.match(both.text, /Spec mode is on too, so this go-ahead is the Agree step\. .*sova-spec-draft\.mjs" agree <draft> --id '<§id>'/);
   const handover = both.text.search(/Writing procedure \(once; also at [^)]*\/pi-config\/extensions\/spec\/WRITING\.md\):/);
@@ -315,6 +342,7 @@ test("Agree step: align's go-ahead (an alignment moved to implementing) carries 
   const alignOnly = await goAhead(["align"]);
   assert.doesNotMatch(alignOnly.text, /Agree step|Use JSON|--from-align/,  "align alone never asks for the agree step");
   assert.doesNotMatch(alignOnly.text, /Writing procedure/, "nor hands the procedure over");
+  assert.doesNotMatch(alignOnly.later, /--from-align/);
 });
 
 // ── Hand a chat's plan to its workers (§chat.alignment/worker-handoff) ────────────────────────────────

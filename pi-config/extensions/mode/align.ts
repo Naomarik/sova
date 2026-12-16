@@ -51,7 +51,7 @@ export interface AlignRecommendation {
 	why: string;
 }
 
-export const DECISION_BASES = ["stated", "accepted-recommendation", "automatic", "unknown"] as const;
+export const DECISION_BASES = ["stated", "accepted-recommendation", "automatic", "delegated", "unknown"] as const;
 export type DecisionBasis = (typeof DECISION_BASES)[number];
 
 export interface RecordedDecision {
@@ -62,9 +62,16 @@ export interface RecordedDecision {
 	basis: DecisionBasis;
 	rule?: string;
 	by?: string;
+	decidedByModel?: string;
 	recordedBy: string;
+	recordedByModel?: string;
 	at: string;
 	reason?: string;
+	reasonBy?: string;
+	/** Snapshot of the proposal, never evidence of the chooser's reason. */
+	recommendation?: string;
+	rationale?: string;
+	recommendedBy?: string;
 	supersedes?: string;
 	target?: string;
 }
@@ -84,6 +91,8 @@ export interface AlignQuestion {
 	context?: string;
 	options?: AlignOption[];
 	recommendation: AlignRecommendation;
+	/** Set when the tool's caller supplies this recommendation, never on import. */
+	recommendedBy?: string;
 	spec?: string;
 	decision?: AlignDecision;
 	/** Oldest first. Reopening or dropping retires the current decision, not its record. */
@@ -578,9 +587,9 @@ export const ALIGN_OP_FIELDS: Record<AlignOpName, { required: readonly string[];
 	edit_rejected: { required: ["id"], optional: ["option", "why"], atLeast: 1 },
 	edit_doc: { required: [], optional: ["title", "summary"], atLeast: 1 },
 	remove: { required: ["ids"], optional: [] },
-	decide: { required: ["q", "decision"], optional: ["by", "reason", "basis", "rule"] },
-	accept: { required: ["qs"], optional: [] },
-	accept_all: { required: [], optional: [] },
+	decide: { required: ["q", "decision"], optional: ["by", "reason", "reasonBy", "basis", "rule"] },
+	accept: { required: ["qs"], optional: ["by", "reason", "reasonBy"] },
+	accept_all: { required: [], optional: ["by", "reason", "reasonBy"] },
 	reopen: { required: ["q"], optional: [] },
 	drop_question: { required: ["q", "reason"], optional: [] },
 	drop_alignment: { required: ["reason"], optional: [] },
@@ -637,6 +646,8 @@ function opShapeHint(o: Record<string, unknown>): string | undefined {
 }
 
 export interface AlignEnv {
+	/** Model making this call, if known at execution. Not supplied by the operation. */
+	callerModel?: string;
 	/** ISO timestamp stamped on decisions, drops and the document. */
 	now: string;
 	/** Reads an import's file (an absolute path). */
@@ -703,7 +714,7 @@ function itemKind(id: string): "f" | "a" | "x" | "q" | "t" | undefined {
 	return m ? (m[1] as "f" | "a" | "x" | "q" | "t") : undefined;
 }
 
-function freshDoc(id: string, input: AlignDocInput, now: string): AlignDocument {
+function freshDoc(id: string, input: AlignDocInput, now: string, model?: string): AlignDocument {
 	const doc: AlignDocument = {
 		id,
 		title: input.title,
@@ -718,13 +729,13 @@ function freshDoc(id: string, input: AlignDocInput, now: string): AlignDocument 
 		createdAt: now,
 		updatedAt: now,
 	};
-	addItems(doc, input);
+	addItems(doc, input, model);
 	if (input.visual) doc.visual = input.visual;
 	return doc;
 }
 
 /** Append items with fresh ids; returns the ids, in order. */
-function addItems(doc: AlignDocument, input: Pick<AlignDocInput, "findings" | "approach" | "rejected" | "technical" | "questions">): string[] {
+function addItems(doc: AlignDocument, input: Pick<AlignDocInput, "findings" | "approach" | "rejected" | "technical" | "questions">, model?: string): string[] {
 	const ids: string[] = [];
 	for (const t of input.findings) {
 		const id = `f${++doc.next.f}`;
@@ -748,7 +759,7 @@ function addItems(doc: AlignDocument, input: Pick<AlignDocInput, "findings" | "a
 	}
 	for (const q of input.questions) {
 		const id = `q${++doc.next.q}`;
-		doc.questions.push({ id, ...q });
+		doc.questions.push({ id, ...q, ...(model ? { recommendedBy: model } : {}) });
 		ids.push(id);
 	}
 	return ids;
@@ -813,8 +824,9 @@ function checkedOps(input: unknown, allowed: readonly string[], visuals = false)
 export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, env: AlignEnv): AlignOutcome {
 	const visuals = env.visuals === true;
 	const ops = checkedOps(input, env.review ? [...ALIGN_OPS, ...ALIGN_REVIEW_OPS] : ALIGN_OPS, visuals);
+	const model = modelId(env.callerModel);
 	const params = input as Record<string, unknown>;
-	/** Text a started review adds to the result (the worker and the filled prompt). */
+	/** Extra result paragraphs: review instructions, reminders and safety notices. */
 	const extra: string[] = [];
 
 	// The change-request mark touches no document: alone, or before the call's other ops (`lead` of them).
@@ -871,7 +883,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 		} else {
 			parsed = parseDocInput(Object.fromEntries([...DOC_INPUT_KEYS, ...(visuals ? ["visual"] : [])].map((k) => [k, o[k]])), `ops[${lead}] (create)`, visuals);
 		}
-		doc = freshDoc(nextDocId(docs), parsed, env.now);
+		doc = freshDoc(nextDocId(docs), parsed, env.now, o.op === "import" ? undefined : model);
 		changes.push(o.op === "import" ? { kind: "created", fromFile: true } : { kind: "created" });
 	} else {
 		const open = openDocsOf(docs);
@@ -907,7 +919,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 					rejected: o.rejected === undefined ? [] : list(o.rejected, `${where}: rejected`, rejectedInput),
 					technical: o.technical === undefined ? [] : list(o.technical, `${where}: technical`, text),
 					questions: o.questions === undefined ? [] : list(o.questions, `${where}: questions`, (q, at) => questionInput(q, at, visuals)),
-				});
+				}, model);
 				need(ids.length > 0, `${where}: nothing to add (every list is empty)`);
 				changes.push({ kind: "added", ids });
 				break;
@@ -923,7 +935,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 				break;
 			}
 			case "edit_question":
-				changes.push({ kind: "edited", ids: [editQuestion(d, o, where, visuals)] });
+				changes.push({ kind: "edited", ids: [editQuestion(d, o, where, visuals, model)] });
 				break;
 			case "edit_rejected": {
 				const id = text(o.id, `${where}: id`);
@@ -978,12 +990,11 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 				need(isBasis(basis), `${where}: basis must be ${DECISION_BASES.join(", ")}`);
 				need(basis !== "automatic" || nonEmpty(o.rule), `${where}: automatic needs the rule that made this decision`);
 				need(basis === "automatic" || o.rule === undefined, `${where}: rule is only for an automatic decision`);
+				need(basis !== "delegated" || o.by === undefined, `${where}: delegated means the agent chose, not a person; omit by`);
 				recordDecision(q, oneLine(text(o.decision, `${where}: decision`)), env.now, where, {
-					basis,
-					...(o.rule !== undefined ? { rule: text(o.rule, `${where}: rule`) } : {}),
-					...(o.by !== undefined ? { by: text(o.by, `${where}: by`) } : {}),
-					...(o.reason !== undefined ? { reason: text(o.reason, `${where}: reason`) } : {}),
-				});
+					basis, ...choiceDetails(o, where, extra),
+					...(o.rule !== undefined ? { rule: oneLine(text(o.rule, `${where}: rule`)) } : {}),
+				}, model, extra);
 				changes.push({ kind: "decided", q: q.id });
 				break;
 			}
@@ -1003,7 +1014,8 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 				// replace the user's own answer with the recommendation, silently.
 				const dup = targets.find((q, i) => targets.indexOf(q) !== i);
 				need(dup === undefined, `${where}: ${dup?.id} is named twice`);
-				for (const q of targets) recordDecision(q, q.recommendation.choice, env.now, where, { basis: "accepted-recommendation" });
+				const details = choiceDetails(o, where, extra);
+				for (const q of targets) recordDecision(q, q.recommendation.choice, env.now, where, { basis: "accepted-recommendation", ...details }, model, extra);
 				changes.push({ kind: "accepted", qs: targets.map((q) => q.id) });
 				break;
 			}
@@ -1195,7 +1207,7 @@ function closeBlocker(d: AlignDocument, o: Record<string, unknown>, where: strin
 	changes.push({ kind: "blocker-closed", phase, id });
 }
 
-function editQuestion(d: AlignDocument, o: Record<string, unknown>, where: string, visuals = false): string {
+function editQuestion(d: AlignDocument, o: Record<string, unknown>, where: string, visuals = false, model?: string): string {
 	const q = findQuestion(d, questionIdOf(o.q, `${where}: q`), where);
 	if (o.topic !== undefined) q.topic = text(o.topic, `${where}: topic`);
 	if (o.ask !== undefined) q.ask = text(o.ask, `${where}: ask`);
@@ -1211,7 +1223,11 @@ function editQuestion(d: AlignDocument, o: Record<string, unknown>, where: strin
 		if (options.length === 0) delete q.options;
 		else q.options = options;
 	}
-	if (o.recommendation !== undefined) q.recommendation = recommendation(o.recommendation, `${where}: recommendation`);
+	if (o.recommendation !== undefined) {
+		q.recommendation = recommendation(o.recommendation, `${where}: recommendation`);
+		if (model) q.recommendedBy = model;
+		else delete q.recommendedBy;
+	}
 	if (visuals && o.visual !== undefined) {
 		// null removes it.
 		if (o.visual === null) delete q.visual;
@@ -1264,11 +1280,43 @@ function namesOption(q: AlignQuestion, t: string, i: number): boolean {
 	return letters.some((f) => t.length > f.length + label.length && t.startsWith(f) && t.endsWith(label) && /^\s*[—–:).,-]\s*$/.test(t.slice(f.length, t.length - label.length)));
 }
 
+// Align also runs without spec. Keep the portable record's local-reference guard here so a
+// private explanation never even reaches the export prompt. Free text still needs safe wording.
+const LOCAL_REF = /(?:\b(?:ag|al)_\d+\b|\b[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}\b|\b(?:pi-)?session:|(?:^|\s)(?:~\/|\/(?:home|Users)\/|[A-Z]:\\Users\\))/i;
+// Keep this identical to spec/core/fields.mjs: catch wrapped private paths, not project routes.
+const HOME_PATH = /(?<![A-Za-z0-9./~\]})@#-])(?:~\/|\/(?:home|Users)\/)|(?<![A-Za-z0-9])[A-Za-z]:[\\/]+Users[\\/]|\bfile:\/\/[^/\s]*\/(?:home|Users)\//;
+function safeDetail(value: string, actor = false): boolean {
+	return !LOCAL_REF.test(value) && !HOME_PATH.test(value) && !/[\0-\x1f\x7f\u2028\u2029]/.test(value) && !(actor && /^(?:dec_|ag_|al_|session[_-])/i.test(value));
+}
+
+/** Historical and imported snapshots can predate the capture guard. Never offer their local
+ * references to a spec writer or change an old decision's facts under its original id. */
+export function projectSafeDecision(answer: RecordedDecision): boolean {
+	return Object.entries(answer).every(([key, value]) => key === "id" || key === "supersedes" ||
+		(typeof value === "string" && safeDetail(value, key === "by" || key === "reasonBy" || key === "recordedBy")));
+}
+
+function modelId(value: unknown): string | undefined {
+	return typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$/.test(value) && safeDetail(value, true) ? value : undefined;
+}
+
+function choiceDetails(o: Record<string, unknown>, where: string, extra: string[]): Pick<RecordedDecision, "by" | "reason" | "reasonBy"> {
+	need(o.reasonBy === undefined || o.reason !== undefined, `${where}: reasonBy needs a reason`);
+	const details: Pick<RecordedDecision, "by" | "reason" | "reasonBy"> = {};
+	for (const k of ["by", "reason", "reasonBy"] as const) {
+		if (o[k] === undefined) continue;
+		const value = oneLine(text(o[k], `${where}: ${k}`));
+		if (safeDetail(value, k !== "reason") && (k !== "reasonBy" || details.reason)) details[k] = value;
+		else extra.push(`${where}: decision kept without ${k} for privacy. Do not repeat private details.`);
+	}
+	return details;
+}
+
 /**
  * Freeze the answer with the question as it stood then. The option label can resolve a letter,
  * but neither a matching label nor a matching recommendation says anything about the basis.
  */
-function recordDecision(q: AlignQuestion, answer: string, at: string, where: string, fields: Pick<RecordedDecision, "basis" | "by" | "reason" | "rule">): void {
+function recordDecision(q: AlignQuestion, answer: string, at: string, where: string, fields: Pick<RecordedDecision, "basis" | "by" | "reason" | "reasonBy" | "rule">, model: string | undefined, extra: string[]): void {
 	need(!q.decision, `${where}: ${q.id} is already decided ("${q.decision?.text}"); reopen it first to replace that`);
 	const normalized = bareLabel(answer).replace(/[`\"]/g, "").replace(/[.!]+$/, "").trim();
 	const recommended = recommendedOption(q);
@@ -1276,13 +1324,26 @@ function recordDecision(q: AlignQuestion, answer: string, at: string, where: str
 		? q.options![recommended]!.label
 		: q.options?.find((_, i) => namesOption(q, normalized, i))?.label;
 	const previous = q.decisionHistory?.at(-1);
+	const recommendation = oneLine(q.recommendation.choice);
+	const rationale = oneLine(q.recommendation.why);
 	q.decision = {
-		id: `dec_${randomUUID()}`, text: answer, ask: q.ask,
-		...(chosenOption ? { chosenOption } : {}),
+		id: `dec_${randomUUID()}`, text: oneLine(answer), ask: oneLine(q.ask),
+		...(chosenOption ? { chosenOption: oneLine(chosenOption) } : {}),
+		...(safeDetail(recommendation) ? {
+			recommendation,
+			...(safeDetail(rationale) ? { rationale } : {}),
+			...(q.recommendedBy ? { recommendedBy: q.recommendedBy } : {}),
+		} : {}),
 		...fields, recordedBy: "agent", at,
+		...(model ? { recordedByModel: model } : {}),
+		...(model && fields.basis === "delegated" ? { decidedByModel: model } : {}),
 		...(previous?.id ? { supersedes: previous.id } : {}),
 		...(q.spec ? { target: q.spec } : {}),
 	};
+	if (!q.decision.rationale) {
+		const omitted = q.decision.recommendation ? "rationale" : "recommendation and rationale";
+		extra.push(`${q.id}: decision kept without ${omitted} for privacy. Do not repeat private details.`);
+	}
 }
 
 function retireDecision(q: AlignQuestion): void {
@@ -1398,7 +1459,16 @@ function normDecision(v: unknown): AlignDecision | undefined {
 	const basis = v.basis === undefined ? "unknown" : v.basis;
 	if (!isBasis(basis) || (basis === "automatic") !== (v.rule !== undefined)) return undefined;
 	const d: RecordedDecision = { id: v.id, text: v.text, ask: v.ask, at: v.at, recordedBy: v.recordedBy, basis };
-	for (const k of ["by", "rule", "reason", "chosenOption", "supersedes", "target"] as const) {
+	if ((basis === "delegated" && v.by !== undefined) || (v.reasonBy !== undefined && v.reason === undefined)) return undefined;
+	if (v.recommendation === undefined && (v.rationale !== undefined || v.recommendedBy !== undefined)) return undefined;
+	if (v.decidedByModel !== undefined && basis !== "delegated" && basis !== "automatic") return undefined;
+	for (const k of ["decidedByModel", "recordedByModel", "recommendedBy"] as const) {
+		if (v[k] === undefined) continue;
+		const model = modelId(v[k]);
+		if (!model) return undefined;
+		d[k] = model;
+	}
+	for (const k of ["by", "rule", "reason", "reasonBy", "recommendation", "rationale", "chosenOption", "supersedes", "target"] as const) {
 		const value = v[k];
 		if (value === undefined) continue;
 		if (!nonEmpty(value)) return undefined;
@@ -1412,6 +1482,11 @@ function normQuestion(v: unknown, ids: Set<string>): AlignQuestion | undefined {
 	const r = v.recommendation;
 	if (!isRecord(r) || !nonEmpty(r.choice) || !nonEmpty(r.why)) return undefined;
 	const q: AlignQuestion = { id: v.id, topic: v.topic, ask: v.ask, recommendation: { choice: r.choice, why: r.why } };
+	if (v.recommendedBy !== undefined) {
+		const model = modelId(v.recommendedBy);
+		if (!model) return undefined;
+		q.recommendedBy = model;
+	}
 	if (v.context !== undefined) {
 		if (!nonEmpty(v.context)) return undefined;
 		q.context = v.context;

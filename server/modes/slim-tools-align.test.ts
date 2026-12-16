@@ -34,7 +34,7 @@ function toolOf(form: { review: boolean; visual: boolean }) {
       startText: () => "START",
     }),
   };
-  registerAlignTool({ registerTool: (t: Tool) => reg.push(t) } as never, host as never, form);
+  registerAlignTool({ registerTool: (t: Tool) => reg.push(t), on: () => {} } as never, host as never, form);
   const tool = reg[0]!;
   const exec = (params: unknown) => tool.execute("c", (tool as { prepareArguments?: (a: unknown) => unknown }).prepareArguments?.(params) ?? params, undefined, undefined, { cwd: "/" }) as Promise<{ content: { text: string }[]; details: unknown }>;
   return { tool, exec };
@@ -141,7 +141,7 @@ test("the compact schema: one flat op object that takes every call; applyAlignCa
   await assert.rejects(exec({ ops: [{ op: "decide", q: "q1", decision: "Yes" }, { op: "decide", q: "q1", text: "x" }] }), (e: Error) => {
     assert.match(e.message, /ops\[1\] \(decide\): unknown field "text"/);
     assert.match(e.message, /Nothing was changed\./);
-    assert.match(e.message, /Rules for decide:\n- decide \{q, decision, by\?, reason\?, basis\?, rule\?\}: Record what was decided, not a quote/);
+    assert.match(e.message, /Rules for decide:\n- decide \{q, decision, by\?, reason\?, reasonBy\?, basis\?, rule\?\}: Record what was decided, not a quote/);
     return true;
   });
   const after = await exec({ ops: [{ op: "get" }] });

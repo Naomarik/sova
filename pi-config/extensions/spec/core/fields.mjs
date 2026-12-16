@@ -10,12 +10,33 @@ const ID_LIST = ["embeds", "about", "notOwned"];
 
 // Decisions are project facts, not alignment snapshots. Reject extra fields rather than copying a
 // session reference, quote, or caller-supplied target into the record. Never infer an actor or a basis.
-const DECISION_KEYS = new Set(["id", "statement", "ask", "chosenOption", "basis", "rule", "by", "recordedBy", "at", "reason", "supersedes"]);
+// reason is why the choice was made and reasonBy who gave it; rationale is only ever why recommendation
+// was recommended, whatever was chosen.
+const DECISION_KEYS = new Set(["id", "statement", "ask", "chosenOption", "basis", "rule", "by", "decidedByModel", "recordedBy", "recordedByModel", "at",
+  "reason", "reasonBy", "recommendation", "rationale", "recommendedBy", "supersedes"]);
+const DECISION_BASES = ["stated", "accepted-recommendation", "delegated", "automatic", "unknown"];
+const WHO_KEYS = new Set(["by", "decidedByModel", "recordedBy", "recordedByModel", "reasonBy", "recommendedBy"]);
+const NEEDS = { chosenOption: "ask", reasonBy: "reason", rationale: "recommendation", recommendedBy: "recommendation" };
 const DECISION_ID = /^dec_[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
 const DECISION_AT = /^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:\d{2}))?$/;
+const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$/;
 
 const LOCAL_REF = /(?:\b(?:ag|al)_\d+\b|\b[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}\b|\b(?:pi-)?session:|(?:^|\s)(?:~\/|\/(?:home|Users)\/|[A-Z]:\\Users\\))/i;
-export function decisionsProblem(rec) {
+// A home path however Markdown, quotes or a label wrap it. A path inside a project (`site/home/x`, `./home/x`,
+// `@/home/x`, `[slug]/home/x`), a web address or a `/users/…` route is none.
+const HOME_PATH = /(?<![A-Za-z0-9./~\]})@#-])(?:~\/|\/(?:home|Users)\/)|(?<![A-Za-z0-9])[A-Za-z]:[\\/]+Users[\\/]|\bfile:\/\/[^/\s]*\/(?:home|Users)\//;
+// Shapes only: a private quote on one line passes, so whoever writes the text answers for it.
+// loaded: the entry is already in a record, where its facts are fixed. A wrapped home path refuses what is being
+// written, never a spec that was kept before this rule: that would leave it unreadable with no way to mend it.
+export function decisionTextProblem(key, value, { loaded = false } = {}) {
+  if (typeof value !== "string" || !value.trim() || /[\0-\x1f\x7f\u2028\u2029]/.test(value) ||
+      (key !== "id" && key !== "supersedes" && (LOCAL_REF.test(value) || (!loaded && HOME_PATH.test(value)))) ||
+      (WHO_KEYS.has(key) && /^(?:dec_|ag_|al_|session[_-])/i.test(value)))
+    return `decision ${key} must be non-empty project-safe text on one line`;
+  if (key.endsWith("ByModel") && !MODEL_ID.test(value)) return `decision ${key} must be one model id`;
+  return null;
+}
+export function decisionsProblem(rec, how) {
   if (rec?.decisions === undefined) return null;
   if (!["behavior", "surface"].includes(rec.kind)) return "decisions belong on a behavior or surface";
   if (!Array.isArray(rec.decisions) || !rec.decisions.length) return "decisions must be a non-empty list";
@@ -23,17 +44,17 @@ export function decisionsProblem(rec) {
   for (const d of rec.decisions) {
     if (!d || typeof d !== "object" || Array.isArray(d) || Object.keys(d).some((k) => !DECISION_KEYS.has(k))) return "invalid decision or unexpected field";
     for (const k of ["id", "statement", "recordedBy", "at", ...Object.keys(d)]) {
-      if (typeof d[k] !== "string" || !d[k].trim() || /[\0-\x1f\x7f\u2028\u2029]/.test(d[k]) ||
-          (k !== "id" && k !== "supersedes" && LOCAL_REF.test(d[k])) ||
-          ((k === "by" || k === "recordedBy") && /^(?:dec_|ag_|al_|session[_-])/i.test(d[k])))
-        return `decision ${k} must be non-empty project-safe text on one line`;
+      const problem = decisionTextProblem(k, d[k], how);
+      if (problem) return problem;
     }
     if (!DECISION_ID.test(d.id) || seen.has(d.id)) return "decision id must be a unique dec_<UUIDv4>";
     const day = DECISION_AT.exec(d.at)?.[1];
     if (!day || !Number.isFinite(Date.parse(d.at)) || new Date(day).toISOString().slice(0, 10) !== day) return "decision at must be an ISO date or timestamp";
-    if (d.chosenOption && !d.ask) return "a chosen option needs its ask";
-    if (!["stated", "accepted-recommendation", "automatic", "unknown"].includes(d.basis ?? "unknown")) return "invalid decision basis";
+    for (const [k, needs] of Object.entries(NEEDS)) if (d[k] && !d[needs]) return `decision ${k} needs its ${needs}`;
+    if (!DECISION_BASES.includes(d.basis ?? "unknown")) return "invalid decision basis";
     if ((d.basis === "automatic") !== !!d.rule) return "only automatic decisions take a rule and must keep it";
+    if (d.basis === "delegated" && d.by) return "a delegated decision is the agent's: it takes no by";
+    if (d.decidedByModel && (d.by || !["delegated", "automatic"].includes(d.basis))) return "decidedByModel belongs on a delegated or automatic decision, without by";
     if (d.supersedes) {
       if (!seen.has(d.supersedes) || replaced.has(d.supersedes)) return "supersedes must name an earlier, unreplaced decision on this record";
       replaced.add(d.supersedes);
@@ -44,24 +65,83 @@ export function decisionsProblem(rec) {
 }
 
 export function decisionsOf(rec) {
-  if (rec?.decisions === undefined || decisionsProblem(rec)) return {};
+  if (rec?.decisions === undefined || decisionsProblem(rec, { loaded: true })) return {};
   return { decisions: rec.decisions.map((d) => ({ ...d, basis: d.basis ?? "unknown" })) };
 }
 
-// Navigation carries references, not the answer or anyone's identity. Only a read opens the history.
-export function decisionRefsOf(rec) {
-  const { decisions } = decisionsOf(rec);
-  return decisions ? recentDecisions(decisions.map(({ id, basis, at }) => ({ id, basis, at })), 1024) : {};
+const replacements = (list) => new Map(list.filter((d) => d.supersedes).map((d) => [d.supersedes, d.id]));
+// The choices that still stand, newest first: those no later entry on the record replaces.
+export function currentDecisions(list) {
+  const by = replacements(list);
+  return list.filter((d) => !by.has(d.id)).reverse();
+}
+// In record order, each replaced entry naming what replaced it. Derived for a reader, never stored.
+export function decisionHistory(list) {
+  const by = replacements(list);
+  return list.map((d) => (by.has(d.id) ? { ...d, replacedBy: by.get(d.id) } : d));
 }
 
-// Keep whole newest entries in record order. Never split a decision or present a clipped history
-// as the whole thing. This is a delivery limit only: the record and decisionsOf remain complete.
-export function recentDecisions(list, bytes) {
-  if (!list?.length) return {};
-  let i = list.length;
-  while (i && (bytes -= Buffer.byteLength(JSON.stringify(list[i - 1])) + 1) >= 0) i--;
-  return { decisions: list.slice(i), ...(i ? { decisionsOmitted: `${i} earlier decisions not shown` } : {}) };
+// The choice that now stands in place of one of a history's entries: the end of its chain.
+export function standingFor(history, decision) {
+  const byId = new Map(history.map((d) => [d.id, d]));
+  let now = decision;
+  while (now.replacedBy) now = byId.get(now.replacedBy);
+  return now;
 }
+
+// Navigation carries references to the current choices, not the answer or anyone's identity.
+export function decisionRefsOf(rec) {
+  const { decisions } = decisionsOf(rec);
+  if (!decisions) return {};
+  const refs = currentDecisions(decisions).map(({ id, basis, at }) => ({ id, basis, at })), n = fitting(refs, 1024);
+  return { decisions: refs.slice(0, n), ...(n < refs.length ? { decisionsOmitted: `${refs.length - n} current decisions not shown` } : {}),
+    ...(decisions.length > refs.length ? { decisionsReplaced: decisions.length - refs.length } : {}) };
+}
+const fitting = (list, bytes) => {
+  let n = 0;
+  while (n < list.length && (bytes -= Buffer.byteLength(JSON.stringify(list[n])) + 1) >= 0) n++;
+  return n;
+};
+
+// What a read shows of a record's decisions by default: the current ones, newest first, whole entries only, and at
+// least the newest however long it is. Whatever is left out is counted, never silently absent.
+export function decisionView(rec, id) {
+  const { decisions } = decisionsOf(rec);
+  if (!decisions) return null;
+  const current = currentDecisions(decisions), replaced = decisions.length - current.length;
+  return {
+    within: (bytes, least = 1) => Math.max(least, fitting(current, bytes)),
+    take: (n) => ({
+      decisions: current.slice(0, n),
+      ...(n < current.length ? { decisionsOmitted: `${current.length - n} current decisions not shown` } : {}),
+      ...(replaced ? { decisionsReplaced: replaced } : {}),
+      ...(replaced || n < current.length ? { decisionsNext: `read '${id}' --history` } : {}),
+    }),
+  };
+}
+
+// Who made a choice, in words: a person or model only when recorded. Delegation alone already says it was the agent.
+export const deciderOf = (d) => d.by ?? d.decidedByModel ?? (d.basis === "delegated" ? "the agent" : "not recorded");
+// The choice's own why, then the recommendation's, each with its source: the two never read as one.
+export const whyText = (d) => (d.reason ? `why: ${d.reason} (from: ${d.reasonBy ?? "not recorded"})` : "why: not recorded");
+export const recommendedText = (d) => `recommended by ${d.recommendedBy ?? "not recorded"}: ${d.recommendation}${d.rationale ? `, recommended because: ${d.rationale}` : ""}`;
+
+// One decision for a person at a terminal.
+export function decisionText(d) {
+  if (d.tooLong) return [`   decision${d.replacedBy ? " (replaced)" : ""}: ${d.id} [${d.basis}; ${d.at}] is ${d.tooLong} bytes, too long for this page: use a larger --budget, or open its record`];
+  return [
+    `   decision${d.replacedBy ? " (replaced)" : ""}: ${d.statement} [${d.basis}; decided by ${deciderOf(d)}; ${d.at}]`,
+    ...(d.ask ? [`     asked: ${d.ask}${d.chosenOption ? ` → ${d.chosenOption}` : ""}`] : []),
+    ...(d.rule ? [`     rule: ${d.rule}`] : []),
+    `     ${whyText(d)}`,
+    ...(d.recommendation ? [`     ${recommendedText(d)}`] : []),
+  ];
+}
+
+// The words a search may find a promise by: what was decided, recommended and why, never who.
+const SEARCHED = ["statement", "ask", "chosenOption", "reason", "recommendation", "rationale", "rule"];
+export const decisionWords = (d) => SEARCHED.map((k) => d[k]).filter(Boolean).join("\n");
+export const historyOf = (rec) => decisionHistory(decisionsOf(rec).decisions ?? []);
 
 // Shape errors, checked with the record (a malformed field is a record error, like a malformed requires).
 // bad(code, message, id) records the error; idRe is the core's § grammar.
@@ -78,7 +158,7 @@ export function fieldShape(rec, id, bad, idRe) {
     else for (const [i, name] of rec.tests.entries()) if (testNameOf(name) === null)
       bad("record-invalid", `tests[${i}] must be one printable line of 1–500 characters with no surrounding whitespace`, id);
   }
-  const problem = decisionsProblem(rec);
+  const problem = decisionsProblem(rec, { loaded: true });
   if (problem) bad("record-invalid", problem, id);
 }
 

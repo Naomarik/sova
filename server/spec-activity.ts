@@ -76,6 +76,8 @@ export interface SpecCall {
   op?: SpecReadOp;
   /** `unconfirmed` is a pure single command that ran; a tool answer is never unconfirmed, a command is never answered. */
   outcome: "answer" | "failure" | "unknown" | "unconfirmed";
+  /** For session history only. Both are still unknown in Project Spec. */
+  commandUnknown?: "missing" | "mixed";
   /** A tool answer only: what that one result delivered. Never filled from a command. */
   delivered?: readonly { id: string; kind: DeliveryKind }[];
 }
@@ -313,14 +315,21 @@ export function commandReadOps(command: unknown): SpecReadOp[] {
  * unknown, never all failed. An invocation with no result is unknown. The output is never split or
  * read as an answer.
  */
-function commandOutcome(result: { h: HEntry; order: number } | undefined, invocations: number, other: boolean): "failure" | "unknown" | "unconfirmed" {
-  if (invocations !== 1 || other || !result) return "unknown";
-  const h = result.h;
-  if (h.kind !== "tool-result") return "unknown";
-  if (h.isError === true) return "failure";
+function commandOutcome(h: HEntry | undefined, reads: CommandReads): Pick<SpecCall, "outcome" | "commandUnknown"> {
+  if (h?.kind !== "tool-result") return { outcome: "unknown", commandUnknown: "missing" };
+  if (reads.ops.length !== 1 || reads.other) return { outcome: "unknown", commandUnknown: "mixed" };
+  if (h.isError === true) return { outcome: "failure" };
   const details = h.details as { exitCode?: unknown; code?: unknown } | null | undefined;
   const code = typeof details?.exitCode === "number" ? details.exitCode : typeof details?.code === "number" ? details.code : undefined;
-  return code !== undefined && code !== 0 ? "failure" : "unconfirmed";
+  return { outcome: code !== undefined && code !== 0 ? "failure" : "unconfirmed" };
+}
+
+/** Pair results before calling: Session requires a later matching bash result, whereas
+ * Project keeps its original call-id association and counts. */
+export function specCommandCalls(command: unknown, result: HEntry | undefined, order: number, at?: string): SpecCall[] {
+  const reads = commandReads(command);
+  const outcome = commandOutcome(result, reads);
+  return reads.ops.map(op => ({ order, ...(at ? { at } : {}), source: "command", op, ...outcome }));
 }
 
 /** A tool result's frequency state: answer, explicit failure, or an unknown capture/missing result. */
@@ -631,10 +640,8 @@ export function scanSession(s: SessionSummary, record: SessionRecord, root: stri
         ...(outcome === "answer" && scan ? { delivered: [...scan.deliveries].map(([id, kind]) => ({ id, kind })) } : {}),
       });
     } else if (call.name === "bash") {
-      const reads = commandReads((call.args as { command?: unknown } | null)?.command);
-      if (!reads.ops.length) continue;
-      const outcome = commandOutcome(result, reads.ops.length, reads.other);
-      for (const op of reads.ops) specCalls.push({ order: result?.order ?? call.order, ...(at ? { at } : {}), source: "command", op, outcome });
+      const command = (call.args as { command?: unknown } | null)?.command;
+      for (const c of specCommandCalls(command, result?.h, result?.order ?? call.order, at)) specCalls.push(c);
     }
   }
   specCalls.sort((a, b) => a.order - b.order);
@@ -749,34 +756,70 @@ export interface ExtractedDecision {
   recordedBy?: string;
   at: string;
   reason?: string;
+  reasonBy?: string;
+  recommendation?: string;
+  rationale?: string;
+  recommendedBy?: string;
+  decidedByModel?: string;
+  recordedByModel?: string;
   supersedesDurable?: string;
   promise: string | null;
 }
 
 /** Local ids, home paths and newlines are never project-safe: a stored value carrying one is withheld. */
 const LOCAL_TOKEN = /(?:^|[^A-Za-z0-9_])(?:ag|al|sess)[_-][A-Za-z0-9_-]{1,}/i;
-const HOME_PATH = /(?:^|\s)(?:~\/|\/(?:home|Users|tmp|var|private|opt|mnt|Volumes)\/)/;
+const UUID_TOKEN = /\b[a-f\d]{8}-(?:[a-f\d]{4}-){3}[a-f\d]{12}\b/i;
+const SESSION_REF = /(?:^|[^A-Za-z0-9_])(?:pi-)?session:/i;
+const WHO_START = /^(?:dec_|ag_|al_|session[_-])/i;
+// A private home path however Markdown, quotes or a label wrap it (the core fields.mjs HOME_PATH). A path inside
+// a project or a route is none. The server's wider local folders keep their original start/whitespace boundary,
+// so `/var/log` or `/users/{id}` in backticks stays ordinary project text, as in the core.
+const HOME_PATH = /(?<![A-Za-z0-9./~\]})@#-])(?:~\/|\/(?:home|Users)\/)|(?<![A-Za-z0-9])[A-Za-z]:[\\/]+Users[\\/]|\bfile:\/\/[^/\s]*\/(?:home|Users)\//;
+const LOCAL_PATH = /(?:^|\s)(?:~\/|\/(?:home|Users|tmp|var|private|opt|mnt|Volumes)\/)/;
+const privatePath = (s: string): boolean => HOME_PATH.test(s) || LOCAL_PATH.test(s);
 const CONTROL = /[\0-\x08\x0b-\x1f\x7f\r\n]/;
 
-/** Free project-safe text, or undefined when it carries a newline, control, local id or home path. */
+/** Free project-safe text, or undefined when it carries a newline, control, local id, session ref or home path. */
 export function safeDecisionText(v: unknown): string | undefined {
   if (typeof v !== "string") return undefined;
   const s = v.trim();
-  if (!s || CONTROL.test(s) || /pi-session:/i.test(s) || HOME_PATH.test(s) || LOCAL_TOKEN.test(s)) return undefined;
+  if (!s || CONTROL.test(s) || SESSION_REF.test(s) || UUID_TOKEN.test(s) || privatePath(s) || LOCAL_TOKEN.test(s)) return undefined;
   return s;
 }
 
 /** A person's or recorder's name: free text, never a local id or a path. */
 export function safeDecisionName(v: unknown): string | undefined {
   const s = safeDecisionText(v);
-  return s && !/[/~]/.test(s) ? s : undefined;
+  return s && !/[/~]/.test(s) && !WHO_START.test(s) ? s : undefined;
 }
+
+const MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:/@-]{0,127}$/;
+/** A recorded model id: one project-safe token, never guessed from a session or settings. */
+export function safeDecisionModel(v: unknown): string | undefined {
+  const s = safeDecisionText(v);
+  return s && MODEL_ID.test(s) && !WHO_START.test(s) ? s : undefined;
+}
+
+/** Who recommended or supplied a reason: a recorded person's name or a model id. */
+function safeDecisionAttribution(v: unknown): string | undefined {
+  return safeDecisionModel(v) ?? safeDecisionName(v);
+}
+
+/** The v2 tradeoff fields on a recorded alignment decision (all optional, all project-safe). */
+type DecisionTradeoffs = {
+  reasonBy?: unknown;
+  recommendation?: unknown;
+  rationale?: unknown;
+  recommendedBy?: unknown;
+  decidedByModel?: unknown;
+  recordedByModel?: unknown;
+};
 
 /** A record id or a target: one word, no space or control, no local id or home path. */
 export function safeDecisionId(v: unknown): string | undefined {
   if (typeof v !== "string") return undefined;
   const s = v.trim();
-  if (!s || s.length > 200 || /[\s\0-\x1f\x7f]/.test(s) || /pi-session:/i.test(s) || HOME_PATH.test(s) || LOCAL_TOKEN.test(s)) return undefined;
+  if (!s || s.length > 200 || /[\s\0-\x1f\x7f]/.test(s) || /pi-session:/i.test(s) || privatePath(s) || LOCAL_TOKEN.test(s)) return undefined;
   return s;
 }
 
@@ -817,6 +860,14 @@ export function decisionsFromDetails(details: unknown, sessionKey: string): Extr
     const by = safeDecisionName(d.by);
     const recordedBy = safeDecisionName(d.recordedBy);
     const reason = safeDecisionText(d.reason);
+    const dv = d as AlignDecision & DecisionTradeoffs;
+    const reasonBy = reason ? safeDecisionAttribution(dv.reasonBy) : undefined;
+    const recommendation = safeDecisionText(dv.recommendation);
+    const rationale = recommendation ? safeDecisionText(dv.rationale) : undefined;
+    const recommendedBy = recommendation ? safeDecisionModel(dv.recommendedBy) : undefined;
+    const basis = d.basis ?? "unknown";
+    const decidedByModel = basis === "delegated" || basis === "automatic" ? safeDecisionModel(dv.decidedByModel) : undefined;
+    const recordedByModel = safeDecisionModel(dv.recordedByModel);
     const supersedes = safeDecisionId(d.supersedes);
     const target = safeDecisionId(d.target);
     out.set(id, {
@@ -825,12 +876,18 @@ export function decisionsFromDetails(details: unknown, sessionKey: string): Extr
       ...(statement ? { statement } : {}),
       ...(ask ? { ask } : {}),
       ...(chosenOption ? { chosenOption } : {}),
-      basis: d.basis ?? "unknown",
+      basis,
       ...(rule ? { rule } : {}),
       ...(by ? { by } : {}),
       ...(recordedBy ? { recordedBy } : {}),
       at,
       ...(reason ? { reason } : {}),
+      ...(reasonBy ? { reasonBy } : {}),
+      ...(recommendation ? { recommendation } : {}),
+      ...(rationale ? { rationale } : {}),
+      ...(recommendedBy ? { recommendedBy } : {}),
+      ...(decidedByModel ? { decidedByModel } : {}),
+      ...(recordedByModel ? { recordedByModel } : {}),
       ...(supersedes ? { supersedesDurable: supersedes } : {}),
       promise: target ?? null,
     });
@@ -1032,8 +1089,15 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
 
   // A planning-only chat may record a decision and no edit: decisions are collected from every
   // readable session of the project, never only from the actors an edit made.
+  // Baton sessions are never a source of project decisions: a feature request chat records the
+  // owner's own answers under the same `align` tool name, and those words are theirs, not project
+  // evidence. Excluded by the session's own organizational/baton identity, failing closed when the
+  // feature-chat store cannot say.
+  const carriesProjectDecisions = (s: SessionSummary): boolean =>
+    s.baton === undefined && s.org?.kind !== "gathering" && s.org?.kind !== "offer";
   const rawDecisions = new Map<string, ExtractedDecision>();
   for (const p of projections) {
+    if (!carriesProjectDecisions(p.session)) continue;
     const scan = "scan" in p ? p.scan : undefined;
     if (!scan) continue;
     for (const d of scan.decisions) if (!rawDecisions.has(d.key)) rawDecisions.set(d.key, d);
@@ -1214,6 +1278,12 @@ export async function readSpecActivity(query: SpecActivityQuery, deps: SpecActiv
     ...(d.recordedBy ? { recordedBy: d.recordedBy } : {}),
     at: d.at,
     ...(d.reason ? { reason: d.reason } : {}),
+    ...(d.reasonBy ? { reasonBy: d.reasonBy } : {}),
+    ...(d.recommendation ? { recommendation: d.recommendation } : {}),
+    ...(d.rationale ? { rationale: d.rationale } : {}),
+    ...(d.recommendedBy ? { recommendedBy: d.recommendedBy } : {}),
+    ...(d.decidedByModel ? { decidedByModel: d.decidedByModel } : {}),
+    ...(d.recordedByModel ? { recordedByModel: d.recordedByModel } : {}),
     ...(d.supersedesDurable && decisionKey.has(d.supersedesDurable) ? { supersedes: decisionKey.get(d.supersedesDurable)! } : {}),
     promise: d.promise,
   }));

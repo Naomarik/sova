@@ -593,6 +593,7 @@ export interface AlignQuestionInfo {
   context?: string;
   options?: { label: string; tradeoff: string }[];
   recommendation: { choice: string; why: string };
+  recommendedBy?: string;
   spec?: string;
   /** Before decision ids, by held the basis: user or accepted-recommendation. */
   decision?: { id?: never; text: string; by: "user" | "accepted-recommendation"; at: string } | {
@@ -602,10 +603,16 @@ export interface AlignQuestionInfo {
     id: string;
     ask: string;
     chosenOption?: string;
-    basis: "stated" | "accepted-recommendation" | "automatic" | "unknown";
+    basis: "stated" | "accepted-recommendation" | "automatic" | "delegated" | "unknown";
     rule?: string;
+    decidedByModel?: string;
     recordedBy: string;
+    recordedByModel?: string;
     reason?: string;
+    reasonBy?: string;
+    recommendation?: string;
+    rationale?: string;
+    recommendedBy?: string;
     supersedes?: string;
     target?: string;
   };

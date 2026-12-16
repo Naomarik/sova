@@ -81,7 +81,7 @@ describe("Sova's real spec answers the same before and after the cutover", { ski
 
   /** A reading with every `marks` key dropped: what a tool that predates the label spot's marks prints. */
   const withoutMarks = (v) => JSON.parse(JSON.stringify(v), (k, x) => (k === "marks" ? undefined : x));
-  function compare(runA, runB, label) {
+  function compare(runA, runB, label, { crossVersion = false } = {}) {
     const na = normalizer({ root: OLD.root, revs: OLD.revs }), nb = normalizer({ root: NEW.root, revs: NEW.revs });
     let answered = 0;
     for (const args of matrix(OLD)) {
@@ -114,6 +114,12 @@ describe("Sova's real spec answers the same before and after the cutover", { ski
       // The label-spot marks a promise's line carries (§tools.spec/kept-check, §tools.spec/freshness) are additive too:
       // a tool that predates them prints none, and between two of this branch's they are compared.
       if (!JSON.stringify(a).includes('"marks"')) b = withoutMarks(b);
+      // The notice now names decisions and test names. Accept only this exact wording change across versions.
+      if (crossVersion && args[0] === "where" &&
+          a.topicNotice === "A topic row is a ranked match of the query's words in the claim's text, never proof of what the claim covers: read it to judge." &&
+          b.topicNotice === "A topic row is a ranked match of the query's words in the claim's text, its decisions or its test names, never proof of what the claim covers: read it to judge.") {
+        b.topicNotice = a.topicNotice;
+      }
       same(nb(b), na(a), `${label}: ${args.join(" ")}`);
     }
     assert.ok(answered >= matrix(OLD).length - ids.length, `${label}: ${answered} of ${matrix(OLD).length} commands answered (only toc --dir up may refuse)`);
@@ -144,7 +150,7 @@ describe("Sova's real spec answers the same before and after the cutover", { ski
       let j; try { j = JSON.parse(r.stdout); } catch { assert.fail(`old tools ${args.join(" ")}: ${r.stdout.slice(0, 400)}${r.stderr.slice(0, 400)}`); }
       return { status: r.status, j };
     };
-    compare(oldCore, core, "landing");
+    compare(oldCore, core, "landing", { crossVersion: true });
   });
 
   test("the comparison sees the record files: one changed record in format 2 changes the answers", () => {

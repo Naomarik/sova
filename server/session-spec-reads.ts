@@ -31,9 +31,24 @@ export function passageReader() {
     const text = answerText(result);
     if (text.trim() === NO_SPEC_HERE) return failed('no-spec');
     const scan = scanSpecAnswer(text);
-    if (!scan.answered) return failed(scan.incomplete ? 'unreadable' : 'failed');
+    if (scan.incomplete) return failed('unreadable');
     const answer = object(JSON.parse(text));
+    if (!scan.answered) {
+      // A completed search can exit 1 solely because nothing matched.
+      if (args.op === 'where' && answer.command === 'where' && answer.status === 'done' && answer.exit === 1 &&
+          Array.isArray(answer.lines) && !answer.lines.length && (answer.shown === undefined || answer.shown === 0) &&
+          (answer.total === undefined || answer.total === 0)) return [];
+      const explicit = answer.status === 'error' || answer.status === 'refused' || (typeof answer.exit === 'number' && answer.exit !== 0);
+      return failed(explicit ? 'failed' : 'unreadable');
+    }
     if (answer.command !== args.op) return failed('unreadable');
+    // Plain impact (without near) returns a graph rather than a page of matches.
+    if (answer.command === 'impact' && answer.lines === undefined &&
+        [answer.consumers, answer.containers, answer.frontier, answer.code].every(Array.isArray)) return [];
+    // An empty page is evidence of an answer. A damaged list isn't an empty page.
+    const page = answer.command === 'read' ? answer.items : answer.lines;
+    if (!Array.isArray(page) || page.some(item => !item || typeof item !== 'object' || Array.isArray(item))) return failed('unreadable');
+    if (answer.command === 'where' && page.some(line => !promiseId(line.id) && !promiseId(object(line.part).id))) return failed('unreadable');
     const out: Passage[] = [];
     const titles = new Map<string, string | undefined>();
     const note = (item: Fields) => {
@@ -71,7 +86,7 @@ export function passageReader() {
       const id = promiseId(raw);
       if (id && !delivered.has(id)) out.push({ id, title: titles.get(id), kind: 'match' });
     }
-    if (!out.length && answer.command === 'read') return failed('unreadable');
+    if (!out.length && answer.command === 'read' && page.length) return failed('unreadable');
     return out;
   };
 }

@@ -3,7 +3,7 @@ import { getDrawingRuns, getListTopView, setDrawingRuns } from "../lib/api";
 import { openCardBox, themeNow, wallFrame, type CardBoxHost } from "../lib/card-box-host";
 import type { TopPlace } from "../lib/list-top";
 import { REFUSED, type ViewRefusal } from "../lib/list-top-refusal";
-import { createCallLimit, createPressGate, listTopViewSupported, readViewCall, VIEW_RUN_AGAIN_MS, viewHeightCss, type ViewAct } from "../lib/list-top-view";
+import { createCallLimit, createPressGate, listTopViewSupported, readViewCall, VIEW_FOCUS_MS, VIEW_FOCUS_STOP, VIEW_RUN_AGAIN_MS, viewHeightCss, type ViewAct } from "../lib/list-top-view";
 import { toast } from "../lib/ui-state";
 import { Icon } from "./ui";
 // The box's own rule (`.card-view-box`), then this area's.
@@ -98,6 +98,7 @@ function Area(props: ListTopViewProps & { style: { height: string }; onDown(d: D
   const limit = createCallLimit();
   let ran = -Infinity;
   let busy = false;
+  let grabs: number[] = [];
   const [ask, setAsk] = createSignal<((yes: boolean) => void) | null>(null);
 
   const gone = () => abort.signal.aborted;
@@ -166,6 +167,11 @@ function Area(props: ListTopViewProps & { style: { height: string }; onDown(d: D
         else console.warn(`[${id}] its drawing didn't handle this: ${message}`);
       },
       onPress: gate.pressed,
+      onFocusTaken() {
+        const t = performance.now();
+        grabs = [...grabs.filter((g) => t - g < VIEW_FOCUS_MS), t];
+        if (grabs.length >= VIEW_FOCUS_STOP) fail("it kept taking the keyboard focus", "stopped");
+      },
       onApi: (msg, active) => void onApi(msg, active),
     }));
     // The person went on to something else on the page: a press kept from before no longer counts.

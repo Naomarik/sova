@@ -80,6 +80,14 @@ all();
 want(listTop.choose("client", "acorn")); listTop.run("publish").catch(() => {}); listTop.open().catch(() => {});
 setInterval(() => { if (wants) want(listTop.choose("client", "acorn")); }, 200);
 `;
+/** Takes the keyboard again and again, and spends every press it gets on its command. */
+const grabs = `
+import { listTop } from "sova:list-top";
+document.body.innerHTML = '<button id="go">Go</button><input id="in">';
+let on = false;
+document.getElementById("go").onclick = () => (on = true);
+setInterval(() => { if (!on) return; document.getElementById("in").focus(); listTop.run("publish").catch(() => {}); }, 25);
+`;
 const exits = (L: string) => `setTimeout(() => { location.href = ${JSON.stringify(`${L}/left?data=1`)}; }, 300);`;
 const flood = `setInterval(() => { for (let i = 0; i < 200; i++) parent.postMessage({ ${JSON.stringify(CARD_BOX_MESSAGE)}: 1, op: "api", msg: { id: i, call: "choose", args: { control: "client", option: "acorn" } } }, "*"); }, 10);`;
 
@@ -131,7 +139,7 @@ before(async () => {
         return folder;
       };
       dist = page(DRAW);
-      for (const [name, text] of Object.entries({ "honest.jsx": HONEST, "hostile.js": hostile(elsewhere), "exits.js": exits(elsewhere), "flood.js": flood, "broken.js": `throw new Error("<b>x</b> is Sova's word");` })) writeFileSync(join(dist, name), text);
+      for (const [name, text] of Object.entries({ "honest.jsx": HONEST, "hostile.js": hostile(elsewhere), "exits.js": exits(elsewhere), "flood.js": flood, "grabs.js": grabs, "broken.js": `throw new Error("<b>x</b> is Sova's word");` })) writeFileSync(join(dist, name), text);
       const state = join(agentDir, "sova");
       mkdirSync(state, { recursive: true });
       const put = (name: string, value: unknown) => writeFileSync(join(state, name), JSON.stringify(value));
@@ -233,17 +241,21 @@ describe("the drawn area in a browser", { timeout: 240_000, skip }, () => {
       const ways: [string, (id: string) => Promise<void>][] = [
         ["mouse", (id) => drawing(page).locator(id).click()],
         ["touch", (id) => drawing(page).locator(id).tap()],
-        ["Enter", (id) => drawing(page).locator(id).press("Enter")],
-        ["Space", (id) => drawing(page).locator(id).press(" ")],
       ];
       for (let round = 0; round < 3; round++)
         for (const [how, press] of ways) {
           await press("#acorn");
           await is(`${how}, round ${round}`, () => chosen(page), ["Acorn work", "other"]);
-          if (round === 1) await page.getByRole("tab", { name: /^work/ }).click();
-          else await press("#all");
+          await (round === 1 ? page.getByRole("tab", { name: /^work/ }).click() : press("#all"));
           await is(`${how} back, round ${round}`, () => chosen(page), ["work", "other"]);
         }
+      // By keyboard: Tab from Sova's own tab goes into the drawing.
+      await page.getByRole("tab", { name: /^work/ }).click();
+      for (const [key, want] of [["Enter", "Acorn work"], [" ", "work"]] as const) {
+        await page.keyboard.press("Tab");
+        await page.keyboard.press(key);
+        await is(`Tab and ${key === " " ? "Space" : key}`, () => chosen(page), [want, "other"]);
+      }
     } finally {
       await closeAll();
     }
@@ -319,6 +331,24 @@ describe("the drawn area in a browser", { timeout: 240_000, skip }, () => {
       assert.equal(await page.evaluate(() => location.hash), "#/");
       assert.equal(new URL(page.url()).origin, new URL(s.base).origin);
       assert.deepEqual(leaks, []);
+    } finally {
+      await closeAll();
+    }
+  });
+
+  test("one that takes the keyboard after a press is taken away: what is typed lands where it is typed and starts nothing", async () => {
+    try {
+      const page = await opened("grabs.js");
+      await page.request.post(`${s.base}/api/session-cards/trust`, { data: { owner: `list-top:${DRAW}`, on: true } });
+      const search = page.getByPlaceholder("Title, folder, or tag");
+      await search.click();
+      await drawing(page).locator("#go").click();
+      await is("the press itself counts", async () => ran.length, 1);
+      await search.click();
+      await page.keyboard.type("birch is my secret", { delay: 40 });
+      assert.equal(ran.length, 1, "no key ran a command");
+      assert.match(await search.inputValue(), /is my secret$/);
+      await until("stopped", async () => (await page.locator(".list-top-view-down").innerText()).includes("was stopped"));
     } finally {
       await closeAll();
     }

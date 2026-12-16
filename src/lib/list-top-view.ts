@@ -55,20 +55,23 @@ export function readViewCall(raw: unknown, place: Pick<TopPlace, "id" | "lines" 
   }
 }
 
+/** The drawing the person's last press was in, while that press is unused; null once they pressed anywhere else. */
+let pressedIn: object | null = null;
+
 /**
- * One press buys one action. A press in the box counts until it is used, until the person presses
- * anywhere else in the page (Show All, a tab, another extension's controls), or until the browser
- * no longer says they acted in the box (`active`, its last 5 s).
+ * One press buys one action. A press in a drawing counts until it is used, until the person presses
+ * anywhere else in the page (Show All, a tab, another extension's drawing), or until the browser no
+ * longer says they acted in the box (`active`, its last 5 s).
  */
 export function createPressGate() {
-  let unused = false;
+  const me = {};
   return {
-    pressed: () => void (unused = true),
-    elsewhere: () => void (unused = false),
+    pressed: () => void (pressedIn = me),
+    elsewhere: () => void (pressedIn = null),
     /** Use the press up, if there is one. */
     take(active: boolean): boolean {
-      const ok = unused && active;
-      if (ok) unused = false;
+      const ok = pressedIn === me && active;
+      if (ok) pressedIn = null;
       return ok;
     },
   };
@@ -97,6 +100,10 @@ export function createCallLimit(now: () => number = () => performance.now()) {
     return ++over >= VIEW_CALLS_STOP ? "stop" : "over";
   };
 }
+
+/** A drawing that takes the keyboard focus this often in VIEW_FOCUS_MS is taken away: what the person types must land where they type it. */
+export const VIEW_FOCUS_STOP = 3;
+export const VIEW_FOCUS_MS = 10_000;
 
 /** Two presses this close on a command are one double click: it runs once. */
 export const VIEW_RUN_AGAIN_MS = 500;

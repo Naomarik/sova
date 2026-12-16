@@ -83,6 +83,10 @@ test("one press buys one action: not two, not one kept past a press elsewhere, n
   g.pressed();
   g.elsewhere();
   assert.equal(g.take(true), false, "Show All came after it");
+  const other = createPressGate();
+  g.pressed();
+  other.pressed();
+  assert.deepEqual([g.take(true), other.take(true)], [false, true], "another drawing was pressed after it");
   g.pressed();
   assert.deepEqual([g.take(false), g.take(true)], [false, true], "a refusal doesn't use the press up");
 });

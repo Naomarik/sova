@@ -1390,7 +1390,14 @@ export interface HandedOverLogin {
   at: number;
   /** The group it is reserved for there. */
   group: string;
+  /** That Sova isn't linked to this computer any more: linking the two again makes Take Back work. */
+  unlinked?: true;
   /** Taken back and used here again; the linked Sova hasn't confirmed dropping its copy yet (Take Back asks again). */
+  releasePending?: true;
+}
+/** POST /api/claude/accounts/:id/take-back: the login is back here; `releasePending`, the linked Sova hasn't confirmed dropping its copy. */
+export interface TakenBack {
+  ok: true;
   releasePending?: true;
 }
 /** A device of the mesh, as the pool shows it. */

@@ -19,13 +19,14 @@ import {
 } from "../pi-config/extensions/claude-code/accounts.ts";
 import { isGroupId, mayTakeBack, readReservations, UNREADABLE_TEXT, usesReserved, type LoginReservations, type ReservationGroup } from "../pi-config/extensions/claude-code/login-reservations.ts";
 import { PEER_CALLER_PREFIX } from "../shared/senders";
-import type { HandedOverLogin } from "../shared/protocol";
+import type { HandedOverLogin, TakenBack } from "../shared/protocol";
 import { KILL_GRACE_MS } from "./claude-pool/agent";
 import { poolAgent } from "./claude-pool/index";
 import { deleteLoginFiles, parseMovedFrom, plausibleFiles, readLoginFiles, storeLoginFiles, type LoginFiles, type MovedFrom } from "./claude-pool/creds";
 import { dropLoginReservation, setLoginReservation } from "./login-reservations";
 import type { MeshApi } from "./mesh";
 import { sharesWith } from "./mesh/access";
+import type { PeerEntry } from "./mesh/peers";
 import { callerOf } from "./session-senders";
 import { agentRoot, stateRoot } from "./state-root";
 
@@ -43,7 +44,7 @@ import { agentRoot, stateRoot } from "./state-root";
  * On the computer the login leaves (its own page or an extension's key):
  *   POST /api/claude/accounts/:id/hand-over {peer, group}  the pool agent drains it, sends it, deletes its copy
  *   POST /api/claude/accounts/:id/take-back                 asks it back from the Sova it went to, waiting for it
- *   GET  /api/claude/accounts carries `handedOver` (readHandedOver), the note of where each went.
+ *   GET  /api/claude/accounts carries `handedOver` (handedOverRows), the note of where each went.
  * On the Sova that reserves it (peer listener, the sessions grant; a caller listed in the group, or, to take a login
  * back, the one that moved it here, whatever became of its group):
  *   POST /api/peer/claude-handover/check    {group, shares}: whether it would take one, asked before anything stops
@@ -79,20 +80,43 @@ interface GivenBack { files: LoginFiles; identity: ClaudeLoginIdentity | null; l
 
 // ---- the note on the computer it left ---------------------------------------------------------------
 
+/** A note as this computer keeps it: `peerNode` is the node id the linked Sova goes by, whatever peer id a later link gives it. */
+type HandedOverNote = HandedOverLogin & { peerNode?: string };
+type LinkedPeer = Pick<PeerEntry, "id" | "label" | "nodeId">;
+
 const handedFile = (): string => join(stateRoot(), "claude-handed-over.json");
 
 /** The logins this computer handed over, by id; a missing or unreadable file lists none. */
-export function readHandedOver(): Record<string, HandedOverLogin> {
+export function readHandedOver(): Record<string, HandedOverNote> {
   try {
-    const raw = JSON.parse(readFileSync(handedFile(), "utf8")) as { logins?: Record<string, HandedOverLogin> };
-    const out: Record<string, HandedOverLogin> = {};
+    const raw = JSON.parse(readFileSync(handedFile(), "utf8")) as { logins?: Record<string, HandedOverNote> };
+    const out: Record<string, HandedOverNote> = {};
     for (const [id, l] of Object.entries(raw.logins ?? {})) if (isLoginId(id) && l && typeof l.peer === "string") out[id] = l;
     return out;
   } catch {
     return {};
   }
 }
-function writeHandedOver(change: (logins: Record<string, HandedOverLogin>) => void): void {
+/**
+ * `note` with the linked Sova as it is linked now, or null while it isn't. The same computer linked again may have
+ * another peer id, so its node id comes first; then the peer id, for a note without one and for a Sova whose own
+ * identity changed since.
+ */
+function linkedNow(note: HandedOverNote, peers: readonly LinkedPeer[]): HandedOverNote | null {
+  const same = note.peerNode ? peers.find((p) => p.nodeId === note.peerNode) : undefined;
+  if (same) return { ...note, peer: same.id, ...(same.label ? { peerLabel: same.label } : {}) };
+  return peers.some((p) => p.id === note.peer) ? note : null;
+}
+
+/** The notes as GET /api/claude/accounts lists them: each says when its Sova isn't linked any more. */
+export function handedOverRows(peers: readonly LinkedPeer[]): HandedOverLogin[] {
+  return Object.values(readHandedOver()).map((note) => {
+    const { peerNode: _node, ...row } = linkedNow(note, peers) ?? { ...note, unlinked: true as const };
+    return row;
+  });
+}
+
+function writeHandedOver(change: (logins: Record<string, HandedOverNote>) => void): void {
   const logins = readHandedOver();
   change(logins);
   const file = handedFile();
@@ -329,6 +353,12 @@ async function peerCall<T>(mesh: Pick<MeshApi, "peerFetch">, peer: string, name:
 const sovaName = (peer: { id: string; label?: string }): string => peer.label?.trim() || peer.id;
 const nameOf = (note: HandedOverLogin): string => note.peerLabel?.trim() || note.peer;
 
+/** Nothing of the Sova a login went to is linked here: none left (the mesh is off then), or not that one. */
+const notLinkedRefusal = (name: string): Refusal => ({
+  code: "peer-offline",
+  error: `This computer is no longer linked to ${name}. Link this same computer to it again, then take the login back.`,
+});
+
 /** What the moving computer says when the two share logins: which Sova, why, and what to do. */
 const sharesLoginsRefusal = (name: string): Refusal => ({
   code: "shares-logins",
@@ -408,13 +438,13 @@ export function mountClaudeHandover(app: Hono, mesh: Pick<MeshApi, "peerFetch" |
       group,
     };
     writeHandedOver((l) => {
-      l[id] = row;
+      l[id] = { ...row, peerNode: peer.nodeId };
     });
     return answer(c, { ok: true, handedOver: row });
   });
 
   /** One take-back per login at a time: a second press gets the first one's answer. */
-  const taking = new Map<string, Promise<{ ok: true } | Refusal>>();
+  const taking = new Map<string, Promise<TakenBack | Refusal>>();
   app.post("/api/claude/accounts/:id/take-back", async (c) => {
     const id = c.req.param("id");
     let run = taking.get(id);
@@ -425,14 +455,17 @@ export function mountClaudeHandover(app: Hono, mesh: Pick<MeshApi, "peerFetch" |
     return answer(c, await run);
   });
 
-  async function takeBack(id: string): Promise<{ ok: true } | Refusal> {
-    const note = readHandedOver()[id];
-    if (!note) return { code: "not-handed", error: "This computer didn't hand over that login." };
+  /** `releasePending`: the login is back, its release still owed. */
+  async function takeBack(id: string): Promise<TakenBack | Refusal> {
+    const kept = readHandedOver()[id];
+    if (!kept) return { code: "not-handed", error: "This computer didn't hand over that login." };
+    const linked = linkedNow(kept, mesh.peers());
+    const note = linked ?? kept;
     // Back here already (noted, or stopped just before the note), its release by the linked Sova still owed: ask that
     // only. Its files are never asked for again: they would replace a sign-in used here since.
     if (note.releasePending || readAccounts(agentRoot()).value.logins.some((l) => l.id === id)) return finishRelease(id, note);
     const agent = poolAgent();
-    if (!agent) return { code: "refused", error: "The mesh is off on this computer." };
+    if (!linked || !agent) return notLinkedRefusal(nameOf(note));
     // Credentials are taken only from the Sova it went to, only for a login it handed over.
     const attempt = randomUUID();
     const got = await askBack(id, note, attempt);
@@ -452,7 +485,7 @@ export function mountClaudeHandover(app: Hono, mesh: Pick<MeshApi, "peerFetch" |
   }
 
   /** Ask the linked Sova for login `id` until it answers its files; given up, the login works there again. */
-  async function askBack(id: string, note: HandedOverLogin, attempt: string): Promise<GivenBack | Refusal> {
+  async function askBack(id: string, note: HandedOverNote, attempt: string): Promise<GivenBack | Refusal> {
     const name = nameOf(note);
     const began = Date.now();
     let heard = 0; // when it last answered
@@ -477,7 +510,7 @@ export function mountClaudeHandover(app: Hono, mesh: Pick<MeshApi, "peerFetch" |
   }
 
   /** Call take-back `attempt` off at the linked Sova, again while it can't be reached: it names its try, so it never undoes a later one. */
-  async function sendCallOff(id: string, note: HandedOverLogin, attempt: string): Promise<void> {
+  async function sendCallOff(id: string, note: HandedOverNote, attempt: string): Promise<void> {
     for (let i = 0; i < CALL_OFF_TRIES; i++) {
       const r = await peerCall<{ ok: true }>(mesh, note.peer, nameOf(note), "/api/peer/claude-handover/cancel", { id, attempt });
       if (!("code" in r) || r.code !== "peer-offline") return;
@@ -486,12 +519,12 @@ export function mountClaudeHandover(app: Hono, mesh: Pick<MeshApi, "peerFetch" |
   }
 
   /** Tell the linked Sova to drop its copy; the note stays (releasePending) until it has, and a take-back asks again. */
-  async function finishRelease(id: string, note: HandedOverLogin): Promise<{ ok: true }> {
+  async function finishRelease(id: string, note: HandedOverNote): Promise<TakenBack> {
     const released = await peerCall<{ ok: true }>(mesh, note.peer, nameOf(note), "/api/peer/claude-handover/release", { id }, RELEASE_TIMEOUT_MS);
     // `not-handed`: it holds no copy given back to this computer any more (an earlier release whose answer was lost).
     if ("code" in released && released.code !== "not-handed") {
       console.warn(`[claude-handover] ${id} is back here; the linked Sova's copy stays unused until it is released (${released.code})`);
-      return { ok: true };
+      return { ok: true, releasePending: true };
     }
     writeHandedOver((l) => {
       if (l[id]?.at === note.at) delete l[id]; // not the note of a move made since

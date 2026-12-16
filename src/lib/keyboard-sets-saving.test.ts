@@ -24,6 +24,8 @@ const stored = new Map<string, string>();
 };
 const app = new Hono();
 registerKeybindingRoutes(app);
+/** The Sova the page talks to; a test puts an older release here. */
+let server = app;
 let puts = 0;
 /** Answers the next PUT with this status instead of sending it (a server or network failure). */
 let failNextPut: number | null = null;
@@ -38,7 +40,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
   if (!init?.method || init.method === "GET") {
     const hold = holdNextGet;
     holdNextGet = null;
-    const res = await app.request(url, init);
+    const res = await server.request(url, init);
     if (hold) await hold;
     return res;
   }
@@ -51,7 +53,7 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
       return new Response(JSON.stringify({ error: "The disk is full." }), { status, headers: { "content-type": "application/json" } });
     }
   }
-  return app.request(url, init);
+  return server.request(url, init);
 }) as typeof fetch;
 after(() => void (globalThis.fetch = realFetch));
 
@@ -77,6 +79,7 @@ const withKey = (doc: KeyboardSets, setId: string, id: string, chord: string): K
 });
 
 beforeEach(async () => {
+  server = app;
   resetStateFileForTest();
   rmSync(keyboardSetsPath(), { force: true });
   stored.clear();
@@ -270,6 +273,55 @@ describe("Undo after Reset All Keys", () => {
     assert.deepEqual(ks.undoableReset(), mine());
     await ks.undoReset();
     assert.deepEqual(inSet(ks.keyboardSets()), mine());
+  });
+});
+
+describe("the server completes a set under open pages", () => {
+  /** The saved file as a Sova that froze no defaults left it, or with some of them. */
+  const write = (revision: number, defaults: Record<string, string | null>) => {
+    resetStateFileForTest();
+    writeFileSync(keyboardSetsPath(), JSON.stringify({ version: 2, revision, sets: two().sets.map((s) => ({ ...s, defaults })) }));
+  };
+
+  test("two windows open across the fill: both save with no refusal and no notice, and the older keys stay", async () => {
+    // Both windows read at revision 4; then the file is found lacking an action and is completed by the next read.
+    const { ["chat.worktrees"]: _new, ...older } = { ...KEY_DEFAULTS, "session.new": "Alt+J" } as Record<string, string | null>;
+    write(4, older);
+    await ks.loadKeyboardSets();
+    const theirs = await other.read();
+    assert.equal(theirs.revision, 4, "completing the set is no new revision");
+    write(4, older);
+    await other.read(); // a third page's read completes it again
+    const seen: (string | null)[] = [ks.keyboardNotice()];
+    const a = ks.saveKeyboardSets(withKey(ks.keyboardSets()!, "default", "go.usage", "g x"));
+    const b = ks.saveKeyboardSets(withKey(ks.keyboardSets()!, "default", "go.agents", "g z")); // queued: not dropped
+    await Promise.all([a, b]);
+    seen.push(ks.keyboardNotice());
+    assert.deepEqual(seen, [null, null]);
+    const { revision, document } = await other.read();
+    assert.equal(revision, 6);
+    const set = document.sets[0]!;
+    assert.deepEqual([set.overrides, set.defaults["session.new"], set.defaults["chat.worktrees"]], [{ "go.usage": "g x", "go.agents": "g z" }, "Alt+J", "Alt+W"]);
+  });
+
+  test("a window opened before an update saves after it: accepted with no notice, its keys stay, and the new action arrives", async () => {
+    // The older Sova: New session is Alt+J, and it has neither Worktrees (Alt+W now) nor Changes (Alt+M now).
+    const added = ["chat.worktrees", "chat.changes"];
+    const older = { ids: Object.keys(KEY_DEFAULTS).filter((id) => !added.includes(id)), defaults: { ...KEY_DEFAULTS, "session.new": "Alt+J" } };
+    const before = new Hono();
+    registerKeybindingRoutes(before, undefined, older);
+    resetStateFileForTest();
+    writeFileSync(keyboardSetsPath(), JSON.stringify({ version: 2, revision: 4, sets: [{ id: "default", name: "Default", overrides: { "go.usage": "Alt+M" } }] }));
+    server = before;
+    await ks.loadKeyboardSets();
+    assert.ok(added.every((id) => !(id in ks.keyboardSets()!.sets[0]!.defaults)), "the window knows neither action");
+    server = app; // the update; another window's read completes the set
+    await other.read();
+    await ks.saveKeyboardSets(withKey(ks.keyboardSets()!, "default", "go.agents", "g z"));
+    const set = ks.keyboardSets()!.sets[0]!;
+    assert.deepEqual(set.overrides, { "go.usage": "Alt+M", "go.agents": "g z" });
+    assert.deepEqual([set.defaults["session.new"], set.defaults["chat.worktrees"], set.defaults["chat.changes"]], ["Alt+J", "Alt+W", null], "Changes' key was taken");
+    assert.deepEqual([ks.keyboardNotice(), effectiveChord("session.new"), (await other.read()).document], [null, "Alt+J", { sets: [set] }]);
   });
 });
 

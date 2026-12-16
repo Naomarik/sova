@@ -147,7 +147,7 @@ test("a view in the sealed box reaches no server, and only its shell's messages 
       window.shellReady = new Promise((r) => (ready = r));
       const box = document.getElementById("box");
       document.getElementById("composer").focus();
-      const guard = (${boxFocusGuard.toString()})(document, box, () => box.contentWindow.postMessage({ ${JSON.stringify(CARD_BOX_MESSAGE)}: 1, op: "focus?" }, "*"));
+      const guard = (${boxFocusGuard.toString()})(document, box, (since) => box.contentWindow.postMessage({ ${JSON.stringify(CARD_BOX_MESSAGE)}: 1, op: "focus?", since }, "*"));
       addEventListener("message", (e) => {
         window.got.push({ fromShell: e.source === box.contentWindow, data: e.data });
         if (e.source === box.contentWindow && e.data && e.data.op === "focus") guard.onBoxFocus(e.data.user === true);
@@ -240,7 +240,7 @@ test("a view in the sealed box reaches no server, and only its shell's messages 
     assert.equal(await tab.evaluate(() => document.activeElement?.id), "composer");
 
     const view = tab.frameLocator("#box").frameLocator("iframe");
-    const messages = async (): Promise<unknown[]> => (await taken()).flatMap((m): unknown[] => (m.op === "press" ? ["press"] : m.op === "api" ? [{ msg: m.msg, active: m.active === true }] : []));
+    const messages = async (): Promise<unknown[]> => (await taken()).flatMap((m): unknown[] => (m.op === "press" ? [`press by ${m.by}`] : m.op === "api" ? [{ msg: m.msg, active: m.active === true }] : []));
     // Whether the user pressed in the box: told by Sova's own scripts in it, one per press, whatever
     // the view changes, sends or clicks by itself.
     await clear();
@@ -259,7 +259,7 @@ test("a view in the sealed box reaches no server, and only its shell's messages 
       }
       await tab.waitForFunction(() => (window as unknown as { got: Got[] }).got.some((g) => (g.data as { msg?: { clicked?: boolean } })?.msg?.clicked));
       await new Promise((r) => setTimeout(r, 300));
-      assert.deepEqual(await messages(), ["press", { msg: { clicked: true }, active: true }, { msg: { tried: true, stolen: [] }, active: true }], `${how}: one press, told before what it caused; the view's own clicks after it make none`);
+      assert.deepEqual(await messages(), [`press by ${how === "click" ? "pointer" : "key"}`, { msg: { clicked: true }, active: true }, { msg: { tried: true, stolen: [] }, active: true }], `${how}: one press, told before what it caused; the view's own clicks after it make none`);
     }
     await tab.focus("#composer");
 
@@ -275,6 +275,15 @@ test("a view in the sealed box reaches no server, and only its shell's messages 
     await tab.keyboard.press("Tab");
     await new Promise((r) => setTimeout(r, 300));
     assert.equal(await tab.evaluate(() => document.activeElement?.id), "box", "Tab moves into the box");
+
+    // Right after the user's press in it, a view that keeps grabbing the focus doesn't get what they type elsewhere.
+    await run(`const b = document.createElement("button"); b.id = "go"; b.textContent = "Go"; const i = document.createElement("input"); document.body.append(b, i); b.onclick = () => setTimeout(() => i.focus(), 400);`);
+    await view.locator("#go").click();
+    await tab.locator("#composer").fill("");
+    await tab.locator("#composer").click();
+    await new Promise((r) => setTimeout(r, 800));
+    await tab.keyboard.type("secret");
+    assert.deepEqual(await tab.evaluate(() => [document.activeElement?.id, (document.getElementById("composer") as HTMLInputElement).value]), ["composer", "secret"]);
     assert.deepEqual(leaks, []);
   } finally {
     await browser.close();

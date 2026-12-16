@@ -132,21 +132,22 @@ export function cardViewDoc(baseCss: string): string {
   const repeats = read("repeat");
   let key = null;
   let touched = -Infinity;
-  const press = () => { touched = now(); if (key !== null) tell({ [T]: 1, op: "press", key }, "*"); };
-  addEventListener("pointerup", (e) => { if (e.isTrusted) press(); }, true);
+  const press = (by) => { touched = now(); if (key !== null) tell({ [T]: 1, op: "press", key, by }, "*"); };
+  addEventListener("pointerup", (e) => { if (e.isTrusted) press("pointer"); }, true);
   addEventListener("keydown", (e) => {
     if (!e.isTrusted) return;
     touched = now();
     const k = keyOf(e);
     if (k === "Tab" || k === "Escape" || k === "Shift" || k === "Control" || k === "Alt" || k === "Meta") return;
-    if (!repeats(e)) press();
+    if (!repeats(e)) press("key");
   }, true);
-  addEventListener("pointerdown", (e) => { if (e.isTrusted) touched = now(); }, true);
+  // A pointer going down moves the focus here: the shell hears of it first.
+  addEventListener("pointerdown", (e) => { if (!e.isTrusted) return; touched = now(); if (key !== null) tell({ [T]: 1, op: "touch", key }, "*"); }, true);
   addEventListener("keyup", (e) => { if (e.isTrusted) touched = now(); }, true);
   // A screen reader's press is a click alone, and a click is the one thing here a view might get the
   // browser to make (a label passing its click on): it counts only once the activation of every
   // earlier act here is over, so the one the shell sees then is the screen reader's own.
-  addEventListener("click", (e) => { if (e.isTrusted && now() - touched > ${PRESS_LASTS_MS}) press(); }, true);
+  addEventListener("click", (e) => { if (e.isTrusted && now() - touched > ${PRESS_LASTS_MS}) press("pointer"); }, true);
   globalThis.__sovaCardBox = { post: (m) => up({ op: "api", msg: m }), on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); } };
   const fail = (message) => up({ op: "error", message: String(message).slice(0, 2000) });
   addEventListener("error", (e) => fail(e.error && e.error.stack ? e.error.message + "\\n" + e.error.stack : e.message));
@@ -190,6 +191,8 @@ export function cardShellDoc(viewDoc: string): string {
   let view = null;
   let pending = null;
   let key = "";
+  // When the user's pointer last went down in the view.
+  let touchedAt = 0;
   // Set by the page when it gives the box a height of its own: what the view measures then goes nowhere.
   let fixed = false;
   const random = () => Array.from(crypto.getRandomValues(new Uint8Array(18)), (b) => b.toString(16).padStart(2, "0")).join("");
@@ -216,9 +219,9 @@ export function cardShellDoc(viewDoc: string): string {
     const m = e.data;
     if (!m || typeof m !== "object" || m[T] !== 1) return;
     if (e.source === parent) {
-      // Focus moved into the box: whether the user's own press inside it brought it there (a press
-      // in the view activates every frame above it, this one included; the page's keys don't).
-      if (m.op === "focus?") { up({ [T]: 1, op: "focus", user: !!(navigator.userActivation && navigator.userActivation.isActive) }); return; }
+      // Focus moved into the box: whether the user's own pointer brought it there, after their last
+      // press anywhere else in the page (\`since\`).
+      if (m.op === "focus?") { up({ [T]: 1, op: "focus", user: touchedAt > (Number(m.since) || 0) }); return; }
       if (m.op === "load") { fixed = m.fixed === true; pending = Object.assign({}, m, { op: "run" }); make(); return; }
       if (view && view.contentWindow) view.contentWindow.postMessage(m, "*");
       return;
@@ -234,7 +237,8 @@ export function cardShellDoc(viewDoc: string): string {
       return;
     }
     // Only the boot script knows the key: a press the view makes up is dropped.
-    if (m.op === "press") { if (key && m.key === key) up({ [T]: 1, op: "press" }); return; }
+    if (m.op === "touch") { if (key && m.key === key) touchedAt = Date.now(); return; }
+    if (m.op === "press") { if (key && m.key === key) up({ [T]: 1, op: "press", by: m.by }); return; }
     if (m.op === "height") { if (!fixed) up(m); }
     else if (m.op === "error") up(m);
     // Whether the browser saw the user act inside this box in its last few seconds: the shell's own word, over any the view put there.
@@ -251,7 +255,7 @@ export type CardBoxMessage =
   | { op: "height"; height: number }
   | { op: "error"; message: string }
   | { op: "focus"; user: boolean }
-  | { op: "press" }
+  | { op: "press"; by: "pointer" | "key" }
   | { op: "api"; msg: unknown; active?: true };
 
 /**
@@ -268,41 +272,69 @@ export function fromCardBox(e: { source: unknown; data: unknown }, shell: unknow
   if (m.op === "error") return { op: "error", message: String(m.message ?? "").slice(0, 2000) };
   if (m.op === "focus") return { op: "focus", user: m.user === true };
   if (m.op === "api") return { op: "api", msg: m.msg, ...(m.active === true ? { active: true as const } : {}) };
-  if (m.op === "press") return { op: "press" };
+  if (m.op === "press") return { op: "press", by: m.by === "key" ? "key" : "pointer" };
   return null;
 }
 
 /**
- * The page's half of "it never takes the keyboard focus on its own": when focus lands in the box
- * and neither the page's own Tab, just now, nor the user's press inside it (`ask` asks the shell,
- * whose answer comes back to `onBoxFocus`) brought it there, focus goes back where it was. Self-contained (no imports, no outer names), so a
- * test page can carry it as source; it reads the DOM only when called.
+ * The page's half of "it never takes the keyboard focus on its own". Focus in the box is the user's
+ * only when their pointer went down in it (`ask` asks the shell, whose answer comes back to
+ * `onBoxFocus`) or the page's own Tab led there, and only until they press anywhere else in the
+ * page. Any other focus there goes back where it was (`taken`), and keys typed meanwhile aren't
+ * the user's to the view (`holds`). Self-contained (no imports, no outer names), so a test page can
+ * carry it as source; it reads the DOM only when called.
  */
-export function boxFocusGuard(doc: Document, shell: HTMLIFrameElement, ask: () => void): { onBoxFocus(user: boolean): void; give(): void; dispose(): void } {
+export function boxFocusGuard(
+  doc: Document,
+  shell: HTMLIFrameElement,
+  ask: (since: number) => void,
+  taken?: () => void,
+): { onBoxFocus(user: boolean): void; holds(): boolean; give(): void; dispose(): void } {
   let last: HTMLElement | null = doc.activeElement instanceof HTMLElement && doc.activeElement !== shell ? doc.activeElement : null;
   let tabAt = -Infinity;
+  let since = 0;
+  let users = false;
+  const tabbed = () => performance.now() - tabAt < 1000;
   const onIn = (e: FocusEvent) => {
-    if (e.target instanceof HTMLElement && e.target !== shell && e.target.tagName !== "IFRAME") last = e.target;
+    if (!(e.target instanceof HTMLElement) || e.target === shell || e.target.tagName === "IFRAME") return;
+    last = e.target;
+    // That Tab has led somewhere else.
+    tabAt = -Infinity;
+    users = false;
+  };
+  const onPress = () => {
+    since = Date.now();
+    users = false;
   };
   const onKey = (e: KeyboardEvent) => {
+    onPress();
     if (e.key === "Tab") tabAt = performance.now();
   };
   // Focus leaving the page for a frame blurs its window; if the frame is this box, ask the shell.
   const onBlur = () =>
     setTimeout(() => {
-      if (doc.activeElement === shell && performance.now() - tabAt >= 1000) ask();
+      if (doc.activeElement !== shell) return;
+      if (tabbed()) users = true;
+      else ask(since);
     }, 0);
   const win = doc.defaultView;
   doc.addEventListener("focusin", onIn, true);
   doc.addEventListener("keydown", onKey, true);
+  doc.addEventListener("pointerdown", onPress, true);
   win?.addEventListener("blur", onBlur);
   return {
     onBoxFocus(user) {
-      if (user || performance.now() - tabAt < 1000) return;
       if (doc.activeElement !== shell) return;
+      if (user || tabbed()) {
+        users = true;
+        return;
+      }
       shell.blur();
       if (last?.isConnected) last.focus({ preventScroll: true });
+      taken?.();
     },
+    /** The focus in the box is the user's: keys there are typed into the view on purpose. */
+    holds: () => users,
     /** The page puts focus in the box itself, after a question of its own about it. */
     give() {
       tabAt = performance.now();
@@ -311,6 +343,7 @@ export function boxFocusGuard(doc: Document, shell: HTMLIFrameElement, ask: () =
     dispose() {
       doc.removeEventListener("focusin", onIn, true);
       doc.removeEventListener("keydown", onKey, true);
+      doc.removeEventListener("pointerdown", onPress, true);
       win?.removeEventListener("blur", onBlur);
     },
   };

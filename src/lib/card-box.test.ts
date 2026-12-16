@@ -49,7 +49,7 @@ test("the page takes only its card's shell's messages", () => {
   assert.deepEqual(fromCardBox({ source: shell, data: { [CARD_BOX_MESSAGE]: 1, op: "height", height: 120 } }, shell), { op: "height", height: 120 });
   assert.equal(fromCardBox({ source: shell, data: { [CARD_BOX_MESSAGE]: 1, op: "height", height: "120" } }, shell), null);
   assert.deepEqual(fromCardBox({ source: shell, data: { [CARD_BOX_MESSAGE]: 1, op: "focus", user: "yes" } }, shell), { op: "focus", user: false });
-  assert.deepEqual(fromCardBox({ source: shell, data: { [CARD_BOX_MESSAGE]: 1, op: "press", key: "x" } }, shell), { op: "press" });
+  assert.deepEqual(fromCardBox({ source: shell, data: { [CARD_BOX_MESSAGE]: 1, op: "press", key: "x", by: "key" } }, shell), { op: "press", by: "key" });
   assert.deepEqual(fromCardBox({ source: shell, data: { ...ok, active: true } }, shell), { op: "api", msg: { x: 1 }, active: true });
   assert.deepEqual(fromCardBox({ source: shell, data: { ...ok, active: "yes" } }, shell), { op: "api", msg: { x: 1 } });
 });

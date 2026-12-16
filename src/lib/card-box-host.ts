@@ -37,6 +37,8 @@ export interface CardBoxEvents {
   onHeight?(px: number): void;
   /** The user pressed inside this box (Sova's own scripts in it say so, not the view). */
   onPress?(): void;
+  /** The view took the keyboard focus on its own; it is back where it was. */
+  onFocusTaken?(): void;
   /** A call of the view's. `active`: the browser saw the user act inside this box in its last few seconds. */
   onApi(msg: unknown, active: boolean): void;
 }
@@ -54,7 +56,7 @@ export interface CardBoxHost {
 /** Start the box in `shell`, a frame already walled (`wallFrame`) and in the page. */
 export function openCardBox(shell: HTMLIFrameElement, on: CardBoxEvents): CardBoxHost {
   const post = (m: Record<string, unknown>) => shell.contentWindow?.postMessage({ [CARD_BOX_MESSAGE]: 1, ...m }, "*");
-  const guard = boxFocusGuard(document, shell, () => post({ op: "focus?" }));
+  const guard = boxFocusGuard(document, shell, (since) => post({ op: "focus?", since }), () => on.onFocusTaken?.());
   const onMessage = (e: MessageEvent) => {
     const m = fromCardBox(e, shell.contentWindow);
     if (!m) return;
@@ -62,7 +64,10 @@ export function openCardBox(shell: HTMLIFrameElement, on: CardBoxEvents): CardBo
     else if (m.op === "height") on.onHeight?.(m.height);
     else if (m.op === "error") on.onError(m.message.split("\n")[0] ?? m.message);
     else if (m.op === "focus") guard.onBoxFocus(m.user);
-    else if (m.op === "press") on.onPress?.();
+    else if (m.op === "press") {
+      // A key typed while the view held a focus it took on its own is no press of the user's.
+      if (m.by === "pointer" || guard.holds()) on.onPress?.();
+    }
     else on.onApi(m.msg, m.active === true);
   };
   addEventListener("message", onMessage);

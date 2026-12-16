@@ -855,7 +855,8 @@ as "Reserved for a group that was removed". Three things end that:
 - List a group with the same id again: the logins work for its callers again.
 - The computer that moved the login here takes it back (below).
 - Someone frees it on purpose: unreserve it (`{group: null}`), and everyone on this Sova can use it, or remove
-  the login. Unreserving also ends the right of the computer that moved it here to take it back.
+  the login. Switching reservations off doesn't free it for good: everyone can use it while they are off, and
+  the computer that moved it here can still take it back. Unreserving also ends the right of the computer that moved it here to take it back.
 
 **Routes**, each also a catalogue command any script can run (`sova run <id>`, below): this computer's page or
 your key; a linked computer reads with the sessions grant and needs admin to change anything.
@@ -920,8 +921,10 @@ runs only on `default`; writes answer 409; Settings → Accounts shows a warning
 peer listener only, and deletes its own copy once the other side stored it; `GET /api/claude/accounts` then
 lists it under `handedOver` (`{id, email?, plan?, label?, peer, peerLabel?, at, group, releasePending?}`).
 `POST /api/claude/accounts/:id/take-back` asks it back. The computer that moved a login can always take it back,
-also when its group was removed or no longer lists it; so can a computer its listed group lists. The answer
-waits: the other Sova lets a reply running on the login finish for up to 2 minutes, then stops it, so allow the
+also when its group was removed or no longer lists it, and while reservations are off; so can a computer its
+listed group lists. It is refused once someone there unreserved the login, while the record can't be read, and
+while that Sova's own pool has the login on another device: then it is refused with that device's name and
+nothing changes, until the login is back on that Sova. The answer waits: the other Sova lets a reply running on the login finish for up to 2 minutes, then stops it, so allow the
 call 3 minutes. If it fails before the login is stored here, the login works on the other Sova again; once it
 may be stored here, the other copy stays unused until it is dropped (`releasePending` while that is owed;
 take-back asks again). The receiving Sova takes a login only while its

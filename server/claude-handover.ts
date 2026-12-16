@@ -118,10 +118,10 @@ function groupFor(group: unknown, caller: string): ReservationGroup | Refusal {
   return g;
 }
 
-/** The reservations while they are on here and can be read; null otherwise. */
+/** The reservations record while there is one and it can be read, on or off; null otherwise. */
 function reservationsHere(): LoginReservations | null {
   const state = readReservations(agentRoot());
-  return state.kind === "ok" && state.record.on ? state.record : null;
+  return state.kind === "ok" ? state.record : null;
 }
 
 export async function arrive(caller: string, body: unknown): Promise<{ ok: true } | Refusal> {
@@ -159,6 +159,7 @@ export async function arrive(caller: string, body: unknown): Promise<{ ok: true 
     /* nothing recorded */
   }
   clearLeaving(agentDir, id);
+  poolAgent()?.movedIn(id);
   return { ok: true };
 }
 
@@ -170,6 +171,8 @@ export async function arrive(caller: string, body: unknown): Promise<{ ok: true 
  *   login works here again. At the drain's end its processes are stopped, as a hand-over stops them;
  * - nothing runs on it: the mark is made to stand, and its files are answered. That computer may hold them from here
  *   on, so only its own release or call-off (callOff) ends the mark: two live copies of one sign-in break each other.
+ * It goes by the record, on or off: off, everyone here uses the login, and this Sova's pool may lend it; the mark keeps
+ * the pool off it too, and one the pool already moved to another device is refused with nothing changed.
  */
 export async function giveBack(caller: string, body: unknown, drainMs = returnDrainMs()): Promise<GivenBack | { waiting: true } | Refusal> {
   const { id, attempt: given } = (body ?? {}) as { id?: unknown; attempt?: unknown };
@@ -179,12 +182,15 @@ export async function giveBack(caller: string, body: unknown, drainMs = returnDr
   // Called off already: an ask that comes in late never sets the login aside again.
   if (calledOff.get(id) === attempt) return { code: "refused", error: "That take-back was called off." };
   const agentDir = agentRoot();
+  const agent = poolAgent();
+  if (agent?.moving(id)) return { code: "busy", error: "That Claude login is already moving; try again in a minute." };
+  const away = agent?.heldElsewhere(id);
+  if (away) return { code: "refused", error: `That Claude login is on ${away} now: the linked Sova's pool moved it there. Take it back once it is on that Sova again.` };
   const record = readAccounts(agentDir).value.logins.find((l) => l.id === id);
   if (!record) return { code: "not-handed", error: "That Claude login isn't here." };
-  const agent = poolAgent();
   const mark = readLeaving(agentDir, id);
   const asked = mark?.giveBack;
-  if (agent?.moving(id) || (asked && asked.by !== caller)) return { code: "busy", error: "That Claude login is already moving; try again in a minute." };
+  if (asked && asked.by !== caller) return { code: "busy", error: "That Claude login is already moving; try again in a minute." };
   const now = Date.now();
   const wait = (at: number, killedAt?: number): { waiting: true } => {
     writeGiveBack(agentDir, id, { at, until: now + RETURN_LEASE_MS, giveBack: { by: caller, attempt, ...(killedAt ? { killedAt } : {}) } });
@@ -247,6 +253,7 @@ export function release(caller: string, body: unknown): { ok: true } | Refusal {
     a.logins = a.logins.filter((l) => l.id !== id);
     for (const entry of Object.values(a.devices)) entry.order = entry.order.filter((x) => x !== id);
   });
+  poolAgent()?.movedOut(id);
   try {
     clearStanding(agentDir, id);
   } catch {

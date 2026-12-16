@@ -71,8 +71,14 @@ async function addLogin(hs: HermeticServer, name: string): Promise<string> {
 }
 const loginsOf = async (hs: HermeticServer): Promise<Array<{ id: string; reservedFor?: { group: string; label: string } }>> => (await ok(hs, "GET", "/api/claude/accounts")).logins;
 
+const linked = () =>
+  until("the pairing's channels", async () => {
+    const p = ((await ok(B, "GET", "/api/mesh/lan")).pairings as { id: string; channels?: { answer?: { state: string }; ask?: { state: string } } }[]).find((x) => x.id === "a");
+    return p?.channels?.answer?.state === "connected" && p?.channels?.ask?.state === "connected" && (await call(B, "GET", "/peer/a/api/sessions")).status === 200;
+  });
+
 before(async () => {
-  const boot = () => startHermeticServer({ bootTimeoutMs: 90_000, env: { SOVA_LOGIN_RETURN_DRAIN_MS: String(DRAIN_MS) } });
+  const boot = () => startHermeticServer({ bootTimeoutMs: 90_000, env: { SOVA_LOGIN_RETURN_DRAIN_MS: String(DRAIN_MS), SOVA_CLAUDE_POOL_TICK_MS: "300" } });
   [A, B] = await Promise.all([boot(), boot()]);
   const aPin = (await ok(A, "POST", "/api/mesh/lan/key")).fingerprint as string;
   const bPin = (await ok(B, "POST", "/api/mesh/lan/key")).fingerprint as string;
@@ -81,10 +87,7 @@ before(async () => {
   await ok(A, "POST", "/api/mesh/lan/pairings", { id: "b", label: "Copy B", role: "accept", pin: bPin, grant: "sessions" });
   await ok(B, "POST", "/api/mesh/lan/pairings", { id: "a", label: "Copy A", role: "dial", pin: aPin, host: "127.0.0.1", port: relayPort });
   await ok(B, "PUT", "/api/mesh/access", { peer: "a", grant: { preset: "sessions" } });
-  await until("the pairing's channels", async () => {
-    const p = ((await ok(B, "GET", "/api/mesh/lan")).pairings as { id: string; channels?: { answer?: { state: string }; ask?: { state: string } } }[]).find((x) => x.id === "a");
-    return p?.channels?.answer?.state === "connected" && p?.channels?.ask?.state === "connected";
-  });
+  await linked();
   // Learn each computer's caller as the other records it: reservations on (no group yet), a chat started across.
   await ok(A, "PUT", R, { on: true });
   await ok(B, "PUT", R, { on: true });
@@ -248,6 +251,38 @@ describe("taking a login back while it is in use there", { timeout: 240_000 }, (
     assert.deepEqual((await takeBack(id)).json(), { ok: true });
     assert.equal(readFileSync(join(loginDirOn(B, id), ".credentials.json"), "utf8").includes("fake-newer"), true);
     assert.equal((await ok(B, "GET", "/api/claude/accounts")).handedOver, undefined, "and the note is gone");
+  });
+
+  test("reservations off there, the login in that Sova's own pool: taken back from a chat's reply, and no trace of it stays, across a restart", async () => {
+    const id = await moved("off");
+    const inPool = async () => ((await ok(A, "GET", "/api/claude/accounts")).pool?.logins as Array<{ id: string }> | undefined)?.some((l) => l.id === id);
+    await ok(A, "PUT", R, { on: false });
+    await A.restart(); // a start puts every login here in its pool
+    await until("the login in A's pool", inPool);
+    await linked();
+    const end = reply(id);
+    try {
+      const back = takeBack(id);
+      await until("the login set aside at A", async () => readLeaving(A.agentDir, id) !== undefined);
+      assert.equal(await has(B, id), false);
+      end();
+      const r = await back;
+      assert.deepEqual([r.status, r.text], [200, '{"ok":true}']);
+    } finally {
+      end();
+    }
+    for (const when of ["after the release", "after a restart"]) {
+      assert.deepEqual([await has(B, id), await has(A, id), await inPool(), existsSync(loginDirOn(A, id))], [true, false, false, false], when);
+      if (when === "after the release") await A.restart();
+    }
+    assert.equal((await ok(A, "GET", R)).reserved.claude?.[id], undefined);
+    // Moved there again: the pool's record of it gone doesn't cost the new copy (several of its passes later).
+    await ok(A, "PUT", R, { on: true });
+    await linked();
+    await ok(B, "POST", `/api/claude/accounts/${id}/hand-over`, { peer: "a", group: "g" });
+    await sleep(1_500);
+    assert.deepEqual([await has(A, id), existsSync(join(loginDirOn(A, id), ".credentials.json"))], [true, true]);
+    assert.equal((await takeBack(id)).status, 200);
   });
 
   test("its group removed there: still reserved, named in words, and its computer takes it back; another is removed there", async () => {

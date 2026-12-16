@@ -1246,7 +1246,9 @@ export class ClaudeLogins {
 		if (current && order.includes(current) && this.usable(current, accounts, state)) return current;
 		const first = order.find((id) => this.usable(id, accounts, state));
 		if (first) return first;
-		return current && order.includes(current) ? current : order[0] ?? (boundBy(rules, ctx) ? NO_LOGIN_ID : DEFAULT_LOGIN_ID);
+		// None is usable: one that will say why, never one on its way out (its copy may be live elsewhere already).
+		const here = order.filter((id) => !this.leaving(id));
+		return current && here.includes(current) ? current : here[0] ?? (boundBy(rules, ctx) ? NO_LOGIN_ID : DEFAULT_LOGIN_ID);
 	}
 	/** The reservations as they apply to a selection with `ctx`: the file's state, or the context's seed while it can't be read. */
 	rules(ctx?: ClaudeLoginContext): ReservationRules {

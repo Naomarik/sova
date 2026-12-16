@@ -616,6 +616,8 @@ export class PoolAgent {
         if (cantMoveNow(l) && l.cantMove.at >= Math.max(l.pin.at, l.pullFor.at)) return false;
       }
       if (journal.ops[id] || this.busyIds.has(id)) return false;
+      // Being taken back by the linked Sova it came from (claude-handover.ts giveBack): it may be live there already.
+      if (readLeaving(this.o.agentDir, id)?.giveBack) return false;
       if (l.pin.value && l.pin.value !== asker) return false;
       const kept = reservedFor(doc, id, now);
       if (kept && kept !== asker && l.pin.value !== asker) return false;
@@ -1602,6 +1604,46 @@ export class PoolAgent {
   /** Whether login `id` is being moved here now: a hand-over, or a move in the journal. */
   moving(id: string): boolean {
     return this.busyIds.has(id) || !!readJournal(this.o.stateDir).ops[id];
+  }
+
+  /** The name of the device the pool has login `id` on, when that is another one; undefined otherwise. */
+  heldElsewhere(id: string): string | undefined {
+    const l = this.doc().logins[id];
+    return l && !l.removed.value && l.holder.device !== this.self ? this.label(l.holder.device) : undefined;
+  }
+
+  /**
+   * Login `id` was given back to the linked Sova it came from, and left this registry: gone from the pool too, on every
+   * device, so none asks for it or waits for it. One another device has signed in again since is that device's.
+   */
+  movedOut(id: string): void {
+    if (this.doc().logins[id]?.holder.device === this.self) this.remove(id);
+  }
+
+  /**
+   * Login `id` was moved here from a linked Sova. A pool that knew it before (it was here, and went back) has it held
+   * here again, as it arrived: what the document still says of it would have this device drop the new copy. One the pool
+   * doesn't know stays out of it.
+   */
+  movedIn(id: string): void {
+    this.updateDoc((doc) => {
+      const l = doc.logins[id];
+      if (!l) return;
+      const set = <T>(value: T) => reg(value, this.now(), this.self);
+      const record = readAccounts(this.o.agentDir).value.logins.find((x) => x.id === id);
+      doc.logins[id] = {
+        ...l,
+        identity: record?.identity ?? l.identity,
+        label: set(record?.label ?? null),
+        enabled: set(true),
+        pin: set(null),
+        standing: set(null),
+        returnAsk: set(null),
+        pullFor: set(null),
+        removed: set(false),
+        holder: { device: this.self, free: false, seq: l.holder.seq + 1, at: this.now() },
+      };
+    });
   }
 
   /** Who runs on login `id` here, from a process list read now. */

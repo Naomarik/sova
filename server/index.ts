@@ -16,6 +16,7 @@ import { startModelCheck } from "./harness/pi/model-sync";
 import { onClaudeModelsChanged } from "./claude-models-sync";
 import { startClaudeTableCheck } from "./claude-table";
 import { markShutdown } from "./wrapup-recovery";
+import { recoverSessionReviews } from "./spec-review-boot";
 import { startBudgetRecount } from "./baton-recount";
 import { listProjects, openRegisteredProjects } from "./projects/spaces";
 import { startGitMaintenance } from "./git-maintenance";
@@ -207,6 +208,7 @@ rollForwardCopies();
 await openAttachedOrgs();
 await openRegisteredProjects();
 await finishImports();
+await recoverSessionReviews();
 // Remembered worktrees of builds whose project is gone are forgotten (build-loadout.ts), once every engine is open.
 // Housekeeping: a failure is logged and the server starts.
 try {

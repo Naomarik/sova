@@ -409,7 +409,7 @@ test("queueServes: a terminal chat merges plainly; a chat Sova started and missi
 		assert.equal(queueServes("/repo", {}), false, "neither variable: a chat Sova didn't start");
 		assert.equal(queueServes("/repo", { SOVA_CHAT_SOCK: "/s/c.sock" }), true, "Sova's socket and no state root: served, whatever the repo");
 		assert.equal(queueServes("/repo", { SOVA_CHAT_STATE_ROOT: root, SOVA_CHAT_SOCK: "/s/c.sock" }), true, "no file yet: served");
-		writeFileSync(join(root, "merge-served.json"), JSON.stringify({ v: 1, at: "2026-01-01T00:00:00Z", roots: [{ root: "/repo", target: "master" }] }));
+		writeFileSync(join(root, "merge-served.json"), JSON.stringify({ v: 2, at: "2026-01-01T00:00:00Z", roots: [{ root: "/repo", target: "master" }] }));
 		const env = { SOVA_CHAT_STATE_ROOT: root, SOVA_CHAT_SOCK: "/s/c.sock" };
 		assert.equal(queueServes("/repo", env), "master");
 		assert.equal(queueServes("/other", env), false, "the file's answer holds for a repo it doesn't serve");
@@ -436,7 +436,7 @@ function serve(state: string, roots: { root: string; target: string }[] | null) 
 	mkdirSync(state, { recursive: true });
 	const file = join(state, "merge-served.json");
 	if (roots === null) rmSync(file, { force: true });
-	else writeFileSync(file, JSON.stringify({ v: 1, at: "2026-11-03T12:00:00.000Z", roots }));
+	else writeFileSync(file, JSON.stringify({ v: 2, at: "2026-11-03T12:00:00.000Z", roots }));
 }
 
 test("in a chat Sova started, worktree merge into master is a plain merge where the merge queue doesn't serve the repo, refused where it does, and refused when the served answer is missing or damaged", async () => {

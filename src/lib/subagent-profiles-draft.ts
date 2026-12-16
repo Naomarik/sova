@@ -41,6 +41,7 @@ export function profilesFields(d: LibraryDraft): (FieldCheck | { message: string
       ...Object.values(p.delegate).map((r): [string, Tuple, Tuple | null] => ["Delegate", r.primary, r.fallback]),
       ...(p.teams ? ([["Coordinator", p.teams.coordinator.primary, p.teams.coordinator.fallback], ["Monitor", p.teams.monitor.primary, p.teams.monitor.fallback]] as [string, Tuple, Tuple | null][]) : []),
       ...(p.specWriter ? ([["Spec writer", p.specWriter.primary, p.specWriter.fallback]] as [string, Tuple, Tuple | null][]) : []),
+      ...(p.specReviewer ? ([["Spec reviewer", p.specReviewer.primary, p.specReviewer.fallback]] as [string, Tuple, Tuple | null][]) : []),
       ...(p.reviewer ? ([["Reviewer", p.reviewer.primary, p.reviewer.fallback]] as [string, Tuple, Tuple | null][]) : []),
     ];
     const row = rows.find(([, a, b]) => incomplete(a) || incomplete(b) || samePair(a, b));

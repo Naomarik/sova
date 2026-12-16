@@ -9,6 +9,7 @@ import { specPromiseHref } from "../lib/projects-route";
 import { activityLabel, draftStage, markedWording, outcomeLabel, rowLabel, specLayout } from "../lib/session-spec";
 import { announce, copyText } from "../lib/ui-state";
 import { Banner, CopyButton, Icon } from "./ui";
+import { SpecReview } from "./SpecReview";
 import "../session-spec.css";
 
 function readSpec<T extends SessionSpecView | SessionSpecDetail>(fetch: (signal: AbortSignal) => Promise<T>) {
@@ -81,7 +82,13 @@ function SpecSession(props: SpecProps) {
         {query.failure()}
         <Switch>
           <Match when={why()}>{reason => <Empty why={reason()} />}</Match>
-          <Match when={answer()}>{view => <RecordView view={view()} path={props.path} now={props.now} />}</Match>
+          <Match when={answer()}>{view => <>
+            <Show when={view().review?.state === "idle" && view().review?.canStart === false ? undefined : view().review}>{review => <>
+              <SpecReview initial={review()} path={props.path} now={props.now} />
+              <h4>Session activity</h4>
+            </>}</Show>
+            <RecordView view={view()} path={props.path} now={props.now} />
+          </>}</Match>
           <Match when={query.busy()}>
             <div class="spec-stack" aria-hidden="true">
               <span class="skeleton skeleton-line" />

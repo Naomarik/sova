@@ -25,17 +25,17 @@ test("a repo is served only when the file lists its main-checkout root; an absen
 		assert.equal(servedRoot(repo, file), "unknown", "absent");
 		writeFileSync(file, "{broken");
 		assert.equal(servedRoot(repo, file), "unknown", "not JSON");
-		writeFileSync(file, JSON.stringify({ v: 2, at: "t", roots: [] }));
+		writeFileSync(file, JSON.stringify({ v: 1, at: "t", roots: [] }));
 		assert.equal(servedRoot(repo, file), "unknown", "another version");
-		writeFileSync(file, JSON.stringify({ v: 1, at: "t", roots: [{ root: "relative", target: "master" }] }));
+		writeFileSync(file, JSON.stringify({ v: 2, at: "t", roots: [{ root: "relative", target: "master" }] }));
 		assert.equal(servedRoot(repo, file), "unknown", "a malformed root damages the whole file");
-		writeFileSync(file, JSON.stringify({ v: 1, at: "2026-11-03T12:00:00.000Z", roots: [{ root: repo, target: "master" }] }));
-		assert.deepEqual(readServed(file), { v: 1, at: "2026-11-03T12:00:00.000Z", roots: [{ root: repo, target: "master" }] });
+		writeFileSync(file, JSON.stringify({ v: 2, at: "2026-11-03T12:00:00.000Z", roots: [{ root: repo, target: "master" }] }));
+		assert.deepEqual(readServed(file), { v: 2, at: "2026-11-03T12:00:00.000Z", roots: [{ root: repo, target: "master" }] });
 		assert.deepEqual(servedRoot(repo, file), { root: repo, target: "master" });
 		assert.deepEqual(servedRoot(`${repo}/`, file), { root: repo, target: "master" }, "trailing slash");
 		assert.deepEqual(servedRoot(join(dir, "link"), file), { root: repo, target: "master" }, "through a symlink");
 		assert.equal(servedRoot(other, file), null, "not listed: not served");
-		writeFileSync(file, JSON.stringify({ v: 1, at: "t", roots: [] }));
+		writeFileSync(file, JSON.stringify({ v: 2, at: "t", roots: [] }));
 		assert.equal(servedRoot(repo, file), null, "an empty list serves nothing");
 	} finally {
 		rmSync(dir, { recursive: true, force: true });

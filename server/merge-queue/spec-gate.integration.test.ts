@@ -1,0 +1,165 @@
+import "../testing/scratch-agent-dir";
+import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { realGit } from "./guard";
+import { queueSpecGate } from "./spec-gate";
+import { landTip, recoverCheckout } from "./land";
+import { makeKit, makeRepo, sh, until } from "./testing/queue-kit";
+
+const refusal = { ready: false, required: true, rows: [], reason: "missing independent check" };
+
+test("Every approval option waits without a receipt, leaving committed drafts, target and remote intact", async () => {
+  for (const withoutReview of [true, false]) for (const withoutSpecs of [true, false]) {
+    const k = makeKit({ checks: "none", deps: { specGate: async work => {
+      assert.equal(work.candidate?.withoutSpecs, withoutSpecs);
+      if (withoutSpecs) assert.deepEqual(work.candidate.drafts, []);
+      return refusal;
+    } } });
+    try {
+      const base = k.repo.head();
+      const f = ".sova/spec/drafts/My.Draft/spec/claim.md";
+      const branch = k.repo.branch("topic", { [f]: "proposal", "a.txt": "changed" });
+      const q = await k.q();
+      const { entry } = await q.add({ branch: "topic", by: "land-button", withoutSpecs, withoutReview });
+      assert.equal(entry.state, "with-chat");
+      assert.match(entry.reason!, /missing independent check/);
+      assert.equal(k.repo.head("topic"), branch.head);
+      assert.equal(sh(branch.path, "show", `HEAD:${f}`), "proposal");
+      assert.equal(k.repo.head(), base);
+      assert.equal(sh(k.repo.origin, "rev-parse", "master"), base);
+      assert.equal(k.run.inputs.length, 0);
+    } finally { await k.done(); }
+  }
+});
+
+test("Production ingress: malformed committed draft stays intact when both optional steps are skipped", async () => {
+  const k = makeKit({ deps: { specGate: queueSpecGate } });
+  try {
+    const base = k.repo.head();
+    const draft = ".sova/spec/drafts/My.Draft/draft.json";
+    const b = k.repo.branch("malformed", { [draft]: "{", "a.txt": "work" });
+    const q = await k.q();
+    const { entry } = await q.add({ branch: "malformed", by: "land-button", withoutReview: true, withoutSpecs: true });
+    assert.equal(entry.state, "with-chat");
+    assert.match(entry.reason!, /Spec review/);
+    assert.equal(k.repo.head("malformed"), b.head);
+    assert.equal(sh(b.path, "show", `HEAD:${draft}`), "{");
+    assert.equal(k.repo.head(), base);
+    assert.equal(k.run.inputs.length, 0);
+    await q.cancel(entry.id);
+  } finally { await k.done(); }
+});
+
+test("The mixed set checks all members before the first set-aside", async () => {
+  const k = makeKit({ deps: { specGate: async w => ({ ...refusal, ready: w.branch === "first" }) } });
+  try {
+    const draft = ".sova/spec/drafts/own/spec/file";
+    const first = k.repo.branch("first", { [draft]: "draft", "x": "x" });
+    k.repo.branch("second", { "y": "y" });
+    await assert.rejects((await k.q()).addSet(["first", "second"].map(branch => ({ branch, by: "land-button" as const })), { order: "any" }), /missing independent check/);
+    assert.equal(k.repo.head("first"), first.head);
+    assert.equal(sh(first.path, "show", `HEAD:${draft}`), "draft");
+    assert.deepEqual(k.approvals, []);
+    assert.equal(k.run.inputs.length, 0);
+  } finally { await k.done(); }
+});
+
+test("Skipping both still checks the actual combined tip against the pinned source, not later work", async () => {
+  let seen = "";
+  const k = makeKit({ deps: { specGate: async w => {
+    const c = w.candidate!;
+    if (!c.final) return { ...refusal, ready: true };
+    seen = sh(c.root, "show", `${c.head}:a.txt`);
+    return refusal;
+  } } });
+  try {
+    const { path, head } = k.repo.branch("topic", { "a.txt": "approved" });
+    k.repo.commitOn(path, { "a.txt": "unapproved" });
+    const base = k.repo.head();
+    const q = await k.q();
+    const { entry } = await q.add({ branch: "topic", commit: head, by: "land-button", withoutSpecs: true, withoutReview: true });
+    await until(() => q.entry(entry.id)?.state === "with-chat", "final candidate hold");
+    assert.equal(seen, "approved");
+    assert.equal(k.repo.head(), base);
+    assert.equal(readFileSync(join(k.repo.root, "a.txt"), "utf8"), "one\ntwo\nthree\n");
+    assert.equal(sh(k.repo.origin, "rev-parse", "master"), base);
+  } finally { await k.done(); }
+});
+
+test("A draft changed during approval review never replaces the reviewed version", async () => {
+  const draft = ".sova/spec/drafts/topic/spec/file";
+  const k = makeKit({ deps: {
+    draftsHash: root => ({ hash: readFileSync(join(root, draft), "utf8"), names: ["topic"] }),
+    specGate: async work => {
+      writeFileSync(join(work.root, draft), "later version");
+      return { ...refusal, ready: true };
+    },
+  } });
+  try {
+    const base = k.repo.head();
+    const b = k.repo.branch("edited", { [draft]: "approved", "a.txt": "work" });
+    const q = await k.q();
+    const { entry } = await q.add({ branch: "edited", by: "land-button" });
+    assert.equal(entry.state, "with-chat");
+    assert.equal(entry.approval.drafts?.hash, "approved");
+    assert.equal(k.repo.head("edited"), b.head);
+    assert.equal(k.repo.head(), base);
+    assert.equal(k.run.inputs.length, 0);
+  } finally { await k.done(); }
+});
+
+test("Removing a landing interrupts the final review even when it returns a late pass", async () => {
+  let reviewing = false;
+  const k = makeKit({ deps: { specGate: async work => {
+    if (work.candidate?.final) {
+      reviewing = true;
+      await new Promise<void>(resolve => work.signal!.addEventListener("abort", () => resolve(), { once: true }));
+    }
+    return { ...refusal, ready: true };
+  } } });
+  try {
+    const base = k.repo.head();
+    k.repo.branch("cancelled", { "a.txt": "not approved any more" });
+    const q = await k.q();
+    const { entry } = await q.add({ branch: "cancelled", by: "land-button" });
+    await until(() => reviewing, "final review");
+    assert.equal((await q.cancel(entry.id)).state, "cancelled");
+    assert.equal(k.repo.head(), base);
+    assert.equal(sh(k.repo.origin, "rev-parse", "master"), base);
+  } finally { await k.done(); }
+});
+
+test("Crash after the target CAS: finish an untouched checkout once, never overwrite a later edit", async () => {
+  for (const edited of [false, true]) {
+    const r = makeRepo();
+    try {
+      const base = r.head();
+      const { head } = r.branch("topic", { "a.txt": "new version" });
+      sh(r.root, "update-ref", `refs/heads/${r.target}`, head, base);
+      const file = join(r.root, "a.txt");
+      if (edited) writeFileSync(file, "manual changes");
+      for (let i = 0; i < 2; i++) {
+        assert.equal(await recoverCheckout(realGit, r.root, r.target, base, head), !edited);
+        assert.equal(readFileSync(file, "utf8"), edited ? "manual changes" : "new version");
+      }
+    } finally { r.done(); }
+  }
+});
+
+test("A checked-out target that moves at the last instant is never fast-forwarded from an untested base", async () => {
+  const r = makeRepo();
+  try {
+    const base = r.head();
+    const b = r.branch("topic", { "a.txt": "new base" });
+    const tip = r.commitOn(b.path, { "a.txt": "tested" });
+    const result = await landTip(async (args, cwd, opts) => {
+      if (args[0] === "update-ref") sh(r.root, "merge", "--ff-only", b.head);
+      return realGit(args, cwd, opts);
+    }, r.root, r.target, base, tip);
+    assert.equal(result.kind, "moved");
+    assert.equal(r.head(), b.head);
+    assert.equal(readFileSync(join(r.root, "a.txt"), "utf8"), "new base");
+  } finally { r.done(); }
+});

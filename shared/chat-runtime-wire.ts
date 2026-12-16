@@ -252,6 +252,7 @@ export type ServerToolWire =
 
 /** Asks: the chat asking about server state. No side effects; safe to repeat. */
 export interface ChatAsks {
+  "spec.work": { args: { root?: string; decision?: boolean; writer?: { callId: string; effort?: string } }; result: string };
   "project.note": { args: { cwd: string; sessionId: string; leafId: string | null }; result: string | null };
   "playbook.bundleFor": { args: { sessionId: string; hint: unknown }; result: unknown | null };
   "playbook.reprime": { args: { sessionId: string; leafId: string | null }; result: { block: string; playbook: string; sha: string } | null };
@@ -288,6 +289,7 @@ export type ChatAskMethod = keyof ChatAsks;
  * falls back to its last answer, or fails its tool with NOT_RUN_NO_SERVER).
  */
 export const ASK_POLICY: Record<ChatAskMethod, "nothing" | "wait"> = {
+  "spec.work": "wait",
   "project.note": "nothing",
   "playbook.bundleFor": "nothing",
   "playbook.reprime": "nothing",

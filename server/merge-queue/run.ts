@@ -1776,7 +1776,7 @@ function keepLandedDrafts(runDir: string, copy: string, commit: string, names: r
     drafts[n] = { hash, promotions, pins };
   }
   try {
-    writeFileSync(join(runDir, LANDED_DRAFTS_FILE), JSON.stringify({ commit, drafts } satisfies LandedDraftsRecord, null, 2) + "\n");
+    writeFileSync(join(runDir, LANDED_DRAFTS_FILE), JSON.stringify({ version: 2, commit, drafts } satisfies LandedDraftsRecord, null, 2) + "\n");
   } catch (err) {
     log(`couldn't keep what landed for the branch folder's drafts: ${err instanceof Error ? err.message : String(err)}\n`);
   }

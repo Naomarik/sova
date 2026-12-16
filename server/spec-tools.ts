@@ -10,7 +10,7 @@ import { specReviewTool } from "./spec-review";
 /** A chat and its workers each get their own writer and review tickets. As in the
  * modes engine, a worker takes Spec from its launch flags or dedicated census
  * slot (code-writing workers), never the host default. */
-export function specToolExtension(workerFlags?: Record<string, string | true> | null, writerWorker = false) {
+export function specToolExtension(workerFlags?: Record<string, string | true> | null, writerWorker = false, finish?: (root: string) => Promise<string>) {
   return {
     name: "sova-spec",
     hidden: true,
@@ -19,7 +19,7 @@ export function specToolExtension(workerFlags?: Record<string, string | true> | 
       pi.registerTool(toPiTool(specCodingTool()));
       pi.registerTool(toPiTool(specReviewTool(writer, ctx => workerFlags === undefined
         ? chatModeOf(ctx.state()).minorModes.includes("spec")
-        : writerWorker || parseMinorFlag(workerFlags?.minor)?.minorModes.includes("spec") === true)));
+        : writerWorker || parseMinorFlag(workerFlags?.minor)?.minorModes.includes("spec") === true, finish)));
       const capture = new DraftCapture();
       pi.on("tool_call", async (event, ctx) => { await capture.start(event, toolCtx(ctx)); });
       pi.on("tool_result", async (event, ctx) => { await capture.finish(event, writer, ctx.signal); });

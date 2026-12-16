@@ -65,10 +65,10 @@ export async function isReviewCurrent(review: SpecReview, revision: string): Pro
 }
 
 interface ReviewParams {
-  id: string;
+  id?: string;
   draft?: string;
   root?: string;
-  outcome: "begin" | "intent" | SpecReview["outcome"];
+  outcome: "begin" | "intent" | "finish" | SpecReview["outcome"];
   files?: string[];
   reason?: string;
   authored?: boolean;
@@ -77,23 +77,23 @@ interface ReviewParams {
 
 const answer = (text: string) => ({ content: [{ type: "text" as const, text }], details: undefined });
 
-export function specReviewTool(writer: SessionStateWriter, enabled: (ctx: ToolCtx) => boolean): ToolSpec<ReviewParams> {
+export function specReviewTool(writer: SessionStateWriter, enabled: (ctx: ToolCtx) => boolean, finish?: (root: string) => Promise<string>): ToolSpec<ReviewParams> {
   const tickets = new Map<string, { key: string; files: string[]; digest: string }>();
   return {
     name: "spec_review",
     label: "Spec review",
-    description: "With Spec on, you or your spec writer must finish each affected promise before landing. Begin per §id (include draft if any), compare its words with the implementation, then send version + outcome. Update approved changes and restart after any edit. Record intent separately for each changed version. If already stale, ask before rewriting; if short of agreed behavior, surface disagreement for decision, never weaken it. Still record landing notes separately.",
+    description: "With Spec on, record intent per changed draft §id and verification notes separately. Begin per §id to compare implementation, report version + outcome; ask before rewriting stale promises or weakening agreements. Writer checks are not verdicts. Main chat: finish (root only) starts independent review when all work is done, not after replies. This can cost money; it never approves landing.",
     parameters: {
       type: "object",
       properties: {
         id: { type: "string" }, root: { type: "string" }, draft: { type: "string" },
-        outcome: { type: "string", enum: ["begin", "intent", "unchanged", "updated", "stale", "disagreement"], description: "unchanged = no wording change needed" },
+        outcome: { type: "string", enum: ["begin", "intent", "unchanged", "updated", "stale", "disagreement", "finish"], description: "unchanged = no wording change needed" },
         files: { type: "array", items: { type: "string" }, description: "begin: relevant implementation files beyond those listed on the promise, project-relative" },
         version: { type: "string", description: "From begin (not needed for intent)" },
         authored: { type: "boolean", description: "intent: true only to attest you made this exact draft change, including via shell" },
         reason: { type: "string", maxLength: 600, description: "Except begin: why this change (intent) or review finding. No paths, private text or ids." },
       },
-      required: ["id", "outcome"], additionalProperties: false,
+      required: ["outcome"], additionalProperties: false,
     },
     exposure: "model-only",
     executionMode: "sequential",
@@ -101,6 +101,13 @@ export function specReviewTool(writer: SessionStateWriter, enabled: (ctx: ToolCt
       if (!ctx || !enabled(ctx)) throw new SpecToolRefusal("Spec review needs Spec mode on.");
       const { id, draft, outcome, version } = params;
       const root = await realpath(specRootFor(ctx, params.root));
+      if (outcome === "finish") {
+        if (!finish) throw new SpecToolRefusal("Only the owning chat can finish Spec work.");
+        if (Object.keys(params).some(k => k !== "outcome" && k !== "root")) throw new SpecToolRefusal("Finish reviews the whole checkout. Give only root and outcome.");
+        signal?.throwIfAborted();
+        return answer(await finish(root));
+      }
+      if (!id) throw new SpecToolRefusal("Name the promise by §id.");
       if (draft !== undefined) draftDir(draft);
       const promise = await comparePromise(root, draft, id);
       if (!promise?.revision || promise.status === "unavailable") throw new SpecToolRefusal("Can't identify this promise version. Check root, draft and §id.");

@@ -34,7 +34,8 @@ import { settleLandedDrafts } from "./safety-net.ts";
 import { setAsideDrafts } from "./set-aside.ts";
 import { type LandedBranch, type LandingDetails, landingFile, type LandOrder, newestUserMessage, ordinal, recordGoAhead, type ReorderDetails, SET_MAX, typedGoAhead, userOrder } from "./landing.ts";
 import { StringEnum as OptionalEnum } from "../subagents/string-enum.ts";
-import { cleanUnchecked, type MarkAnswer, type MarkRequest, postMark, UNCHECKED_MAX } from "./mark.ts";
+import { cleanUnchecked, hostGate, type SpecGate, type MarkAnswer, type MarkRequest, postMark, UNCHECKED_MAX } from "./mark.ts";
+import { reviewedMerge } from "./reviewed-merge.ts";
 import { servedFile, servedKey, servedRoot } from "./served.ts";
 import { isSetupChange, setupChangeOf } from "./setup-rule.ts";
 import { carryAgreedDrafts, landDocs, type MergeSpecReport, mergeSpecReport, specLines } from "./spec.ts";
@@ -95,6 +96,7 @@ export interface WorktreesOptions {
 	mergeQueue?: boolean | ((mainRoot: string) => boolean | string);
 	/** How `done` / `undone` reach Sova's server (default mark.ts `postMark`, over SOVA_URL with this chat's key). */
 	mark?: (req: MarkRequest) => Promise<MarkAnswer>;
+	specGate?: SpecGate;
 }
 
 /** The default `mergeQueue` answer. A chat Sova didn't start merges plainly: it has neither `SOVA_CHAT_STATE_ROOT` nor
@@ -161,6 +163,8 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 	const carryOf = options.carry ?? carryAgreedDrafts;
 	const goAheadFile = options.landingFile ?? (() => landingFile());
 	const mergeQueue = options.mergeQueue ?? ((root: string) => queueServes(root));
+	const gate = options.specGate ?? hostGate;
+	const hosted = !!(options.specGate || process.env.SOVA_CHAT_SOCK || process.env.SOVA_CHAT_STATE_ROOT || process.env.SOVA_CALLER_KEY);
 	const markOf = options.mark ?? ((req: MarkRequest) => postMark(req));
 
 	/** The worktree `done`, `undone` and `land` act on: a tracked one named by path or branch, else the one this
@@ -233,17 +237,19 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 		// Into the main branch only the official spec arrives: the branch's drafts are set aside on it (kept in its folder
 		// as local files), and what is left of drafts in its history never reaches the target (git.ts mergeWorktree).
 		const targetDrafts = target === (await mainBranch(git, t.path).catch(() => undefined));
-		const docs = withoutDocs ? undefined : await docsOf(git, { path: t.path, branch: t.branch, target, targetDrafts });
+		const verified = hosted ? await reviewedMerge(git, gate, t, target, withoutDocs) : undefined;
+		if (verified && !verified.merge) throw new Error('Spec did not confirm this merge.');
+		const docs = verified ? verified.docs : withoutDocs ? undefined : await docsOf(git, { path: t.path, branch: t.branch, target, targetDrafts });
 		if (docs?.state === "refused") throw new Error(docs.text);
 		// The drafts the docs step didn't set aside (without its specs, or nothing of theirs to make official).
-		let setAside = docs?.setAside ?? [];
-		if (targetDrafts) {
+		let setAside = verified ? [] : docs?.setAside ?? [];
+		if (targetDrafts && !verified) {
 			const aside = await setAsideDrafts(git, t.path, { target: `refs/heads/${target}`, force: true });
 			if (aside.kind === "busy") throw new Error(`Nothing was merged: ${t.branch}'s folder is busy (a commit arrived at the same moment, or git is at work there), so its spec drafts couldn't be set aside and nothing changed. Try the merge again.`);
 			if (aside.kind === "failed") throw new Error(`Nothing was merged: ${aside.why}`);
 			if (aside.kind === "set-aside") setAside = [...setAside, ...aside.names];
 		}
-		const { before, branchSha, draftsLeftOut, ...m } = await mergeWorktree(git, { tree: t, target, targetDrafts });
+		const { before, branchSha, draftsLeftOut, ...m } = verified?.merge ?? await mergeWorktree(git, { tree: t, target, targetDrafts });
 		if (tracked) markMerged(tracked, { target: m.target, sha: m.sha, how: "tool" });
 		const spec = await reportOf(t.path, t.branch, before, m.sha, branchSha, target);
 		card({ ...m, how: "tool" });
@@ -414,6 +420,7 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 						if (!params.name) throw new Error("create needs a name.");
 						await approve(ctx, "Create a worktree?", `Create worktree feat/${params.name}${params.path ? ` at ${params.path}` : ""}${params.base ? ` from ${params.base}` : ""} for this session.`);
 						const f = await createWorktree(git, { repoCwd: ctx.cwd, name: params.name, ...(params.base ? { base: params.base } : {}), ...(params.path ? { path: expand(params.path, ctx.cwd) } : {}) });
+						await gate({ step: 'create', path: f.path, branch: f.branch, commit: f.head, target: f.baseBranch });
 						// Decisions agreed in the main checkout ride with the new branch, to become official when it lands.
 						const carried = await carryOf(git, { from: ctx.cwd, to: f.path }).catch(() => [] as string[]);
 						const tree: TrackedWorktree = { path: f.path, branch: f.branch, base: f.base, ...(f.baseBranch ? { baseBranch: f.baseBranch } : {}), status: "active", session: sessionId, how: "created", at: now() };
@@ -429,6 +436,7 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 						if (current?.status === "active") return done(`${f.path} is already tracked.\n${listing()}`);
 						await approve(ctx, "Attach a worktree?", `Track ${f.path} (${f.branch}) as one of this session's worktrees.`);
 						const target = await defaultTarget(git, f.path);
+						await gate({ step: 'attach', path: f.path, branch: f.branch, commit: f.head, target });
 						// The fork point from the default branch, so work committed before the attach still counts as unmerged.
 						const base = target && target !== f.branch ? (await forkPoint(git, f.path, f.branch, target)) ?? f.head : f.head;
 						const tree: TrackedWorktree = { path: f.path, branch: f.branch, base, ...(target && target !== f.branch ? { baseBranch: target } : {}), status: "active", session: sessionId, how: "attached", at: now() };
@@ -475,7 +483,17 @@ export default function worktrees(pi: ExtensionAPI, options: WorktreesOptions = 
 						const served = await servedOfAll(picked.map((p) => p.f.path));
 						const asked = word.via === "github-pr" ? "pull request" : word.via === "gitlab-mr" ? "merge request" : null;
 						const names = picked.map((p) => p.f.branch).join(", ");
-						// q12: "open a PR/MR" is never blocked. Unserved, the chat opens it itself; served, the queue does.
+						// No push or host-side merge happens here. Never project a successful review onto a floating ref.
+						if (hosted && asked && served === false) {
+							const heads: string[] = [];
+							for (const { f } of picked) {
+								const target = await mainBranch(git, f.path);
+								if (!target) throw new Error('The request needs a known target.');
+								const reviewed = await reviewedMerge(git, gate, f, target, word.withoutSpecs, true);
+								heads.push(reviewed?.request ?? f.head);
+							}
+							return done(`No queue serves this repo. Nothing was published. Use only these exact heads for the ${asked}: ${heads.join(', ')}. Recheck before pushing and opening the request. External merges are not confirmed by Sova.`, { landing: null, trees: set?.trees ?? [] });
+						}
 						if (asked && served === false)
 							return done(`Sova's merge queue doesn't serve this repo, so nothing was queued: open the request yourself, as the user asked, with gh pr create or glab mr create, whichever origin's host uses (after pushing ${names}).`, { landing: null, trees: set?.trees ?? [] });
 						// The landing order: the chat's, then the user's own words over it (landing.ts userOrder).

@@ -2,7 +2,7 @@
  * Which repos Sova's merge queue serves, as the server that started this chat last wrote it:
  *
  *   <state root>/merge-served.json
- *   { "v": 1, "at": "<ISO time>", "roots": [ { "root": "/abs/main/checkout", "target": "master" } ] }
+ *   { "v": 2, "at": "<ISO time>", "roots": [ { "root": "/abs/main/checkout", "target": "master" } ] }
  *
  * The server alone writes it (a project on its Projects list whose merge setup is done, with the queue's target
  * branch), atomically, at start-up and whenever the answer changes. The `worktree` tool reads it afresh at each
@@ -25,7 +25,7 @@ export interface ServedRoot {
 }
 
 export interface ServedData {
-	v: 1;
+	v: 2;
 	/** ISO time of the write. */
 	at: string;
 	roots: ServedRoot[];
@@ -54,13 +54,13 @@ export function servedKey(path: string): string {
 export function readServed(file: string = servedFile()): ServedData | null {
 	try {
 		const raw = JSON.parse(readFileSync(file, "utf8")) as unknown;
-		if (!isRec(raw) || raw.v !== 1 || !str(raw.at) || !Array.isArray(raw.roots)) return null;
+		if (!isRec(raw) || raw.v !== 2 || !str(raw.at) || !Array.isArray(raw.roots)) return null;
 		const roots: ServedRoot[] = [];
 		for (const r of raw.roots) {
 			if (!isRec(r) || !str(r.root) || !isAbsolute(r.root) || !str(r.target)) return null;
 			roots.push({ root: r.root, target: r.target });
 		}
-		return { v: 1, at: raw.at, roots };
+		return { v: 2, at: raw.at, roots };
 	} catch {
 		return null;
 	}

@@ -337,11 +337,12 @@ export async function beforeChat(path: string, action: ChatAction): Promise<Acti
   if (moving) return { status: 409, body: { error: moving, outcome: "refused", code: "moved" } };
   if (!cold && isArchived(idOf(path))) return { status: 409, body: { error: ARCHIVED_REFUSAL, outcome: "refused", code: "archived" } };
   if (!cold) return null;
+  const stoppedSpec = action.type === "abort" && (await import("./spec-readiness")).cancelSpecSession(idOf(path));
   if (await chatHandleTakenBack(path)) return null;
   // A chat that isn't open runs no command: a command keeps its chat open (§chat.shell-mode/lifecycle).
   if (action.type === "shell_list") return { status: 200, body: { outcome: "listed", commands: [] } };
   if (action.type === "shell_stop") return { status: 200, body: { outcome: "not-running", commands: [] } };
-  return { status: 200, body: action.type === "abort" ? { outcome: "stopped", wasRunning: false } : { outcome: "not-running" } };
+  return { status: 200, body: action.type === "abort" ? { outcome: "stopped", wasRunning: stoppedSpec } : { outcome: "not-running" } };
 }
 
 /** Mount the route (server/app.ts). */

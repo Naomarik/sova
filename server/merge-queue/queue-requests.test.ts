@@ -106,7 +106,34 @@ describe("how it lands, at the queue", () => {
     }
   });
 
-  test("Sova stopped after pushing and before opening: at load the host is asked and the request opened once", async () => {
+  test("The host reports merged but landed a different tree: no landing, no pin or automatic retry", async () => {
+    const h = host();
+    const k = makeKit({ deps: { ...h.deps, specGate: async () => ({ ready: true, required: true, rows: [] }) } });
+    try {
+      const q = await k.q();
+      h.setOrigin(k.repo.origin);
+      writeOverride(q.store.dir, "github-pr");
+      const base = k.repo.head();
+      const b = k.repo.branch("topic", { "a.txt": "reviewed" });
+      const { entry } = await q.add({ branch: "topic", by: "land-button" });
+      await until(() => q.entry(entry.id)?.state === "request-review", "checked");
+      await q.publish(entry.id, { title: "Topic", body: "Change", draft: false });
+      assert.equal(sh(k.repo.origin, "rev-parse", "topic"), b.head);
+      const other = k.repo.branch("elsewhere", { "a.txt": "different" });
+      sh(k.repo.root, "push", "origin", `${other.head}:master`);
+      Object.assign(h.reqs.get(1)!, { state: "merged", mergeCommit: other.head });
+      await q.pollHost();
+      const result = q.entry(entry.id)!;
+      assert.match(result.reason ?? "", /unconfirmed/);
+      assert.equal(result.landed, undefined);
+      assert.equal(q.file.hostPins?.topic, undefined);
+      assert.equal(k.repo.head(), base);
+      assert.equal(sh(k.repo.origin, "show", "master:a.txt"), "different");
+      assert.equal(h.reqs.size, 1);
+    } finally { await k.done(); }
+  });
+
+  for (const step of ["push", "create"] as const) test(`After ${step} intent: reconcile the publication, never replay an uncertain request`, async () => {
     const h = host();
     const k = makeKit({ deps: h.deps });
     try {
@@ -116,20 +143,23 @@ describe("how it lands, at the queue", () => {
       const b = k.repo.branch("feat/s", { "s.txt": "s\n" });
       const { entry } = await q.add({ branch: "feat/s", by: "land-button" });
       await until(async () => (await k.entry(entry.id)).state === "request-review", "request-review");
-      // As if the push went out and Sova stopped before the request was created.
+      // As if the push went out, with or without evidence the request creation was already attempted.
       sh(k.repo.root, "push", "-q", "origin", `${b.head}:refs/heads/feat/s`);
       const file = q.file;
-      file.publish = { entry: entry.id, run: (await k.entry(entry.id)).run!, how: "github-pr", branch: "feat/s", step: "create", head: b.head, at: new Date().toISOString() };
+      file.publish = { entry: entry.id, run: (await k.entry(entry.id)).run!, how: "github-pr", branch: "feat/s", step, head: b.head, at: new Date().toISOString() };
       q.save();
       await k.queues.stop();
       const k2 = makeKit({ repo: k.repo, deps: h.deps });
       try {
         const q2 = await k2.q();
-        assert.equal((await k2.entry(entry.id)).state, "requested");
-        assert.equal(h.reqs.size, 1);
+        const restored = await k2.entry(entry.id);
+        assert.equal(restored.state, step === "create" ? "request-review" : "requested");
+        if (step === "create") assert.match(restored.reason ?? "", /Check the host/);
+        assert.equal(h.reqs.size, step === "create" ? 0 : 1);
+        assert.equal(sh(k.repo.origin, "rev-parse", "feat/s"), b.head);
         assert.equal(q2.file.publish, undefined);
         await q2.recover();
-        assert.equal(h.reqs.size, 1, "never a second request");
+        assert.equal(h.reqs.size, step === "create" ? 0 : 1, "never a second request");
       } finally {
         await k2.queues.stop();
       }

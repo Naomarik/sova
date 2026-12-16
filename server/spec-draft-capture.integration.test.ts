@@ -6,6 +6,8 @@ import { after, test } from "node:test";
 import { readBranch } from "./harness/pi/reader";
 import { stateView } from "./harness/state-view";
 import { readSpecHistory } from "./spec-history";
+import type { Accounting } from "../pi-config/extensions/spec/core/accounting.mjs";
+import { lookupWriters, recordWriter } from "./spec-writer-provenance";
 
 const { beginCase, cm, workspace } = await import("./modes/tests/harness.fixture");
 const { workerCase } = await import("./modes/tests/cases.fixture");
@@ -30,6 +32,22 @@ test("a real worker's edit and attested shell change survive cleanup, scoped to 
     await r.prompt("edit", { toolCall: { name: "edit", arguments: { path, edits: [{ oldText: "Old words.", newText: "New words." }] } } }, { text: "edited" });
     assert.equal(readFileSync(join(w.cwd, path), "utf8"), body.replace("Old", "New"));
     assert.deepEqual((await events()).map(e => e.id), [id]);
+    const event = (await events())[0]!;
+    assert.ok(event.kind === "change" && event.after);
+    const record = { kind: "behavior", code: ["app.ts"] };
+    const before = { text: event.before!, record };
+    const scope: Accounting = {
+      ids: [{ id, key: event.revision, changed: true, before, target: before, after: { text: event.after, record },
+        reasons: ["promise changed"], dependencies: [], files: ["app.ts"] }],
+      paths: [], blockers: [], drafts: [{ name: draft, pin: event.pin!, ids: [id], reason: "pending", selected: true }],
+    };
+    const history = await readBranch(r.path);
+    recordWriter(w.cwd, "worker", history, "not a call");
+    assert.equal((await lookupWriters(w.cwd, scope)).size, 0);
+    recordWriter(w.cwd, "worker", history, event.callId);
+    assert.equal((await lookupWriters(w.cwd, scope)).get(id)?.actor, "worker");
+    scope.ids[0]!.after!.text += "later";
+    assert.equal((await lookupWriters(w.cwd, scope)).size, 0);
     await r.prompt("shell", { toolCall: { name: "bash", arguments: { command: `printf '\\nApproved.\\n' >> ${path}` } } }, { text: "changed" });
     assert.match(readFileSync(join(w.cwd, path), "utf8"), /Approved/);
     assert.equal((await events()).length, 1, "a successful shell result alone isn't authorship");

@@ -1,0 +1,160 @@
+[
+ {
+  "name": "read",
+  "description": "@491fc972ef0356ca",
+  "parameters": {
+   "type": "object",
+   "required": [
+    "path"
+   ],
+   "properties": {
+    "path": {
+     "type": "string",
+     "description": "Path to the file to read (relative or absolute)"
+    },
+    "offset": {
+     "type": "number",
+     "description": "Line number to start reading from (1-indexed)"
+    },
+    "limit": {
+     "type": "number",
+     "description": "Maximum number of lines to read"
+    }
+   }
+  },
+  "constrainedSampling": {
+   "type": "json_schema",
+   "strict": "prefer"
+  }
+ },
+ {
+  "name": "project_verbs",
+  "description": "@92bd36452c3a5ac1",
+  "parameters": {
+   "type": "object",
+   "properties": "@0f7e8354e8f51ab2",
+   "required": [
+    "verb"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "spec",
+  "description": "@3880c9cf7734d8cd",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "op": {
+     "type": "string",
+     "enum": [
+      "where",
+      "map",
+      "toc",
+      "read",
+      "impact"
+     ]
+    },
+    "query": {
+     "type": "string",
+     "description": "where: the words, path or name; map: a namespace"
+    },
+    "dir": {
+     "type": "string",
+     "enum": [
+      "out",
+      "in",
+      "down",
+      "up",
+      "mentions"
+     ],
+     "description": "toc: which links (default out)"
+    },
+    "whole": {
+     "type": "boolean",
+     "description": "read: the whole claim"
+    },
+    "history": {
+     "type": "boolean",
+     "description": "read: its replaced decisions too, not only the current ones"
+    },
+    "noFrame": {
+     "type": "boolean",
+     "description": "read: without the frame (every read after the first)"
+    },
+    "near": {
+     "type": "boolean",
+     "description": "impact: what relies on it, nearest first"
+    },
+    "cursor": {
+     "type": "string",
+     "description": "The previous answer's next cursor"
+    },
+    "root": {
+     "type": "string",
+     "description": "Project root (default your working directory): it or a folder below it, or a worktree you track"
+    },
+    "draft": {
+     "type": "string",
+     "description": "A draft's name, read instead of the current spec"
+    }
+   },
+   "required": [
+    "op"
+   ],
+   "additionalProperties": false
+  }
+ },
+ {
+  "name": "spec_review",
+  "description": "@2ef428e6b2f0a447",
+  "parameters": {
+   "type": "object",
+   "properties": {
+    "root": {
+     "type": "string"
+    },
+    "draft": {
+     "type": "string"
+    },
+    "outcome": {
+     "type": "string",
+     "enum": [
+      "begin",
+      "intent",
+      "unchanged",
+      "updated",
+      "stale",
+      "disagreement",
+      "finish"
+     ],
+     "description": "unchanged = no wording change needed"
+    },
+    "files": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "begin: relevant implementation files beyond those listed on the promise, project-relative"
+    },
+    "version": {
+     "type": "string",
+     "description": "From begin (not needed for intent)"
+    },
+    "authored": {
+     "type": "boolean",
+     "description": "intent: true only to attest you made this exact draft change, including via shell"
+    },
+    "reason": {
+     "type": "string",
+     "maxLength": 600,
+     "description": "Except begin: why this change (intent) or review finding. No paths, private text or ids."
+    }
+   },
+   "required": [
+    "outcome"
+   ],
+   "additionalProperties": false
+  }
+ }
+]

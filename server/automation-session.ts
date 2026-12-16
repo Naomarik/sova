@@ -3,7 +3,9 @@ import type { Automation } from "../shared/automations";
 import { PROFILE_MINOR_MODES, type ProfileMinorMode, type SnapshotProfile } from "../shared/profiles";
 import type { ChatModePatch } from "../shared/chat-runtime";
 import { acquireChatHandle } from "./chat-handle";
+import type { ProfilePick } from "./profile-sources";
 import { inlineChoice } from "./session-profile";
+import { hasNewUserModes, readSavedMode } from "./mode-state";
 import { applyProfile } from "./session-profile-routes";
 import { promptSession } from "./session-prompt";
 import { titleNewChat } from "./session-titles";
@@ -71,6 +73,27 @@ export async function configureAutomationSession(path: string, a: Automation): P
   }
 }
 
+/**
+ * Keep a new user's starting modes out of a session nobody sits at, where align would wait for an answer: each mode
+ * field its profile or automation leaves unnamed is what the user saved, else normal with nothing on, and the session
+ * is pinned to it, so a reopen never brings them back. Where there are no such modes nothing is written: the session
+ * follows the saved ones.
+ */
+async function withoutNewUserModes(path: string): Promise<void> {
+  if (!hasNewUserModes()) return;
+  try {
+    const chat = await acquireChatHandle(path);
+    const named = chat.mirror.profile?.profile;
+    const saved = readSavedMode();
+    const patch: ChatModePatch = { ...(named?.mode ? {} : { mode: saved.mode }), ...(named?.minorModes ? {} : { minorModes: [...saved.minorModes] }) };
+    const now = chat.mirror.mode;
+    if ((patch.mode && patch.mode !== now.mode) || (patch.minorModes && patch.minorModes.join(",") !== now.minorModes.join(","))) await chat.switchMode(patch);
+    if (!(await chat.pinMode())) throw new Error("the session can't be written now");
+  } catch (err) {
+    console.warn(`[schedules] ${path}: it may start in a new user's modes: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
 type AppRequest = (path: string, init?: RequestInit) => Response | Promise<Response>;
 
 /**
@@ -85,8 +108,25 @@ export async function createAutomationSession(request: AppRequest, root: string,
   if (!applied.ok) return { ok: false, error: `Created the session, but its permissions were not set: ${applied.error}` };
   const configured = await configureAutomationSession(made.path, a);
   if (!configured.ok) console.warn(`[schedules] ${a.id}: settings not applied to its new session: ${configured.error}`);
+  await withoutNewUserModes(made.path);
   titleNewChat(made.id, title);
   const sent = await promptSession(made.path, text);
   if (!sent.ok) return { ok: false, error: `Created the session, but its first message was refused: ${sent.error}` };
+  return { ok: true, id: made.id, path: made.path };
+}
+
+/**
+ * A new session for a schedule whose playbook names a profile (§chat.profiles/applying): made in the project's root
+ * with it, titled, then sent its first message. A profile that isn't approved, or is One at a time and running,
+ * refuses before anything is made.
+ */
+export async function createScheduledSession(request: AppRequest, root: string, profile: ProfilePick, text: string, title: string): Promise<{ ok: true; id: string; path: string } | { ok: false; error: string }> {
+  const res = await request("/api/sessions", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ cwd: root, profile }) });
+  const made = (await res.json().catch(() => null)) as { id?: string; path?: string; error?: string } | null;
+  if (res.status !== 201 || !made?.id || !made.path) return { ok: false, error: made?.error ?? `HTTP ${res.status}` };
+  await withoutNewUserModes(made.path);
+  titleNewChat(made.id, title);
+  const sent = await promptSession(made.path, text);
+  if (!sent.ok) return { ok: false, error: `Created the session with its profile, but its first message was refused: ${sent.error}` };
   return { ok: true, id: made.id, path: made.path };
 }

@@ -422,6 +422,11 @@ export const FIRST_MODES_FILE_NAME = "mode-first.json";
 /** The modes a new user starts in. */
 export const NEW_USER_MODES: { readonly mode: DefaultMode; readonly minorModes: readonly MinorMode[] } = { mode: "delegate", minorModes: ["align", "vis"] };
 
+/** FIRST_MODES_FILE_NAME's contents for a new user, or for someone who used Sova before. */
+export function firstModesRecord(newUser: boolean): Record<string, unknown> {
+	return newUser ? { version: 1, newUser, mode: NEW_USER_MODES.mode, minorModes: [...NEW_USER_MODES.minorModes] } : { version: 1, newUser };
+}
+
 /** The fields of mode.json a user chooses, each kept only once it was saved. */
 export type ModeField = "mode" | "strict" | "minorModes";
 
@@ -447,6 +452,11 @@ function readObject(path: string): Record<string, unknown> {
 function firstModes(path: string): { mode?: unknown; minorModes?: unknown } {
 	const record = readObject(join(dirname(path), FIRST_MODES_FILE_NAME));
 	return record.version === 1 && record.newUser === true ? { mode: record.mode, minorModes: record.minorModes } : {};
+}
+
+/** Whether the computer of the defaults file at `path` holds a new user's starting modes. */
+export function hasFirstModes(path: string): boolean {
+	return Object.keys(firstModes(path)).length > 0;
 }
 
 /**

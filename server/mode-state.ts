@@ -11,6 +11,7 @@ import {
   activeOf,
   clearSavedFields,
   defaultModeOf,
+  hasFirstModes,
   loadSavedState,
   loadState,
   MODE_ENTRY_TYPE,
@@ -188,6 +189,9 @@ export const readMode = (file = modeFile()): ModeState => loadState(file);
 /** The modes mode.json saved, else normal with nothing on: readMode without a new user's starting modes. What a
     session nobody sits at starts in (an automation that names no modes). */
 export const readSavedMode = (file = modeFile()): ModeState => loadSavedState(file);
+
+/** Whether a new user's starting modes are in force here, for the fields nobody saved. */
+export const hasNewUserModes = (file = modeFile()): boolean => hasFirstModes(file);
 
 /** Save the patch's fields over the fresh file (atomic), keeping what it holds and adding nothing nobody chose.
     Returns the modes new sessions then start in. */

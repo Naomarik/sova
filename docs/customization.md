@@ -1034,8 +1034,8 @@ Every control may also carry `when`.
 - Button: a label of at most 20 characters, a `confirm` question of at most 120, an `icon` a reply chip may name
   (`alert-circle`, `archive`, `arrow-right`, `bell`, `bulb`, `check`, `clock`, `code`, `external`, `eye`, `file`,
   `folder`, `gauge`, `info`, `network`, `search`, `settings`, `shield`, `sliders`, `star`, `terminal`, `wrench`,
-  `activity`). `run` names one of your `commands`: Sova sends `POST /ext/<id>/api/commands/<name>` with `{}`, tells the
-  person how it went, and asks for your answer again. Answer at once and work after: at 10 seconds the person reads that
+  `activity`). `run` names one of your `commands`: Sova sends `POST /ext/<id>/api/commands/<name>` with `{}` (not
+  the open session, nor the tab chosen), tells the person how it went, and asks for your answer again. Answer at once and work after: at 10 seconds the person reads that
   you haven't answered yet.
 - Status: at most 60 characters, and a `tone` (`ok`, `warn`, `error`, `info` or `muted`).
 - `open`, on a button or a status, is a route of your own page without `#/`: `sort`, or `""` for its home. At most 200 of
@@ -1297,14 +1297,21 @@ listen();
 
 - Install the folder on the shared Sova, which labels the sessions it holds, and on each person's own, which shows
   the tabs there too. Both must use the same id, `mine-team`: a label belongs to the extension that wrote it.
-- **`people.json` differs per computer.** `self` is the person who uses that Sova's own page. `callers` are what that
+- **`people.json` differs per computer.** `self` is the person who uses that Sova's own page, and everyone who opens that
+  page gets the same one. So to see your own Mine, open your own Sova and link it to the shared one. `callers` are what that
   Sova records for each person: `operator` for its own page, `peer:<node id>` for a computer linked to it (see **Who
   started a chat** above). On the shared Sova, Kim is `peer:<node id of Kim's computer>`.
 - Replace `NODE-ID-OF-LEES-COMPUTER` with that computer's `nodeId` in `GET /api/mesh`, under `peers`. Sova leaves out a
-  person whose caller has a space in it.
+  person whose caller has a space in it. A computer linked again under a new identity has a new id: change it in each
+  `people.json`. If you also reserve logins (above), the same id goes in the group's `callers`; Sova doesn't compare the two.
 - The list opens on Mine. `unlabelled: "here"` keeps in it what Kim started in a terminal, or before the extension was
   there. It is only right because `operator` is Kim: on a Sova whose page several people use, leave it out.
 - The person menu stands under the tabs, in Team only. In Mine it isn't drawn, so a person picked there hides nothing.
 - A helper's session follows its parent's owner, so it is never labelled.
-- Sova records who started a session only while the extension is on. On the shared Sova, older sessions have no owner and
-  show in Team only. Give them one by hand, with the `curl` line at the top of this section and this extension's key.
+- Sova records who started a session while this extension is on, and always once login reservations are set up. An older
+  session has no owner, and on the shared Sova shows in Team only. Give it one by hand, with the `curl` line at the top of
+  this section and this extension's key.
+- The program labels a new session when it hears of it, and every open one without an owner when it connects to Sova. So a
+  missed or failed label is put right at the next reconnect.
+- When someone leaves, keep their entry with `"callers": []`, so their sessions keep their name. Don't give their `id` to
+  anyone else.

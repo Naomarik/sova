@@ -7,6 +7,7 @@ import { join } from "node:path";
 import type { CommitNowOutcome, OrgDetail, OrgNeedsYou, OrgsInfo, PersonInput } from "../shared/orgs";
 import { attentionChanged } from "./attention-memo";
 import { unroutedConflicts } from "./decisions";
+import { askedBy } from "./asked-by";
 import { allBatons, batonById, batonOfPath, batonSummaryField, closeBaton, createBaton, extendBudget, handoffTo, keepLink, keptLinks, linkTimes, liveLinkCount, nameOf, namesOf, offerTo, revokeCurrent, rotateLink, sessionPathOf, setAbilities, setHiddenFromOwner, takeBack, withdrawOffer } from "./baton";
 import { readBatonSettings } from "./baton-settings";
 import { waitDismissed } from "./needs-you-dismissed";
@@ -736,7 +737,7 @@ export function registerOrgRoutes(app: Hono<any>): void {
       const b = await body(c);
       // `owner` is for in-process callers (the project overseer, the reconciler), never a request.
       const { owner: _owner, mintLink: _mint, startedVia: _via, ...input } = b;
-      const { result: created, outcome } = await awaitShareLinks(() => createBaton(input as unknown as BatonStartInput, { by: operatorBy(c) }));
+      const { result: created, outcome } = await awaitShareLinks(() => createBaton(input as unknown as BatonStartInput, { by: operatorBy(c), asked: askedBy(c) }));
       const orgId = String(b.orgId);
       return c.json(
         {

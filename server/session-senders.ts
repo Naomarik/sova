@@ -98,6 +98,9 @@ export interface Starter {
   must: boolean;
 }
 
+/** Where a request Sova makes to itself for someone keeps theirs (asked-by.ts): in its environment, which no client sets. */
+export const ASKER = Symbol("sova-asker");
+
 /**
  * Who a session or copy made by this request belongs to: its caller, or, once login reservations are set up and a chat
  * running here makes it (its own key, good only while its process runs), whoever started that chat. `caller` null when
@@ -111,6 +114,8 @@ export interface Starter {
  */
 export async function starterFor(c: Context, chatsKnown: () => Promise<boolean>): Promise<Starter | null> {
   if (!reservationsSetUp()) return { caller: sendersAsked() ? callerOf(c) : null, must: false };
+  const asker = (c.env as { [ASKER]?: Context } | undefined)?.[ASKER];
+  if (asker) return starterFor(asker, chatsKnown);
   const caller = callerOf(c);
   const key = c.req.header(CALLER_HEADER);
   if (caller.by !== OPERATOR_CALLER || key === undefined) return { caller, must: true };

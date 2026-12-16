@@ -3,6 +3,7 @@
  * queue, sent to the branch's own chat as the user's message, or as a fresh coding chat's first message. Refused,
  * nothing sent, while the chat works or is open in a terminal.
  */
+import type { AskedBy } from "../asked-by";
 import { join } from "node:path";
 import type { FixOffer } from "../../shared/merge-queue";
 import { fixLive, FIX_NO_CHAT, fixOfferOf, fixText, fixWorking, type FixChatState } from "./fix";
@@ -37,7 +38,7 @@ export async function liveFixOffer(o: { root: string; branch: string; worktree?:
   return fixOfferOf(chat, o.shared, target);
 }
 
-export async function liveFix(projectId: string, req: { branch: string; commit: string; run: string; newChat: boolean; check?: string }): Promise<FixAnswer> {
+export async function liveFix(projectId: string, req: { branch: string; commit: string; run: string; newChat: boolean; check?: string }, asked?: AskedBy): Promise<FixAnswer> {
   const [{ mergeQueues }, { listProjects }] = await Promise.all([import("./wire"), import("../projects/spaces")]);
   const root = listProjects().find((p) => p.id === projectId)?.root;
   const qs = mergeQueues();
@@ -86,7 +87,7 @@ export async function liveFix(projectId: string, req: { branch: string; commit: 
   }
   const first = ctx.failure.checks[0]?.label ?? "the failure";
   const { startFixChat } = await import("../project-overseer");
-  const made = await startFixChat(projectId, { prompt: text, title: `Fix ${first} on ${shared ? q.target : ctx.branch}`, ...(cwd ? { cwd } : {}) });
+  const made = await startFixChat(projectId, { prompt: text, title: `Fix ${first} on ${shared ? q.target : ctx.branch}`, ...(cwd ? { cwd } : {}), ...(asked ? { asked } : {}) });
   const wt = made.worktree as { path?: string; branch?: string } | undefined;
   return { session: made.sessionId, path: made.path, ...(wt?.branch ? { branch: wt.branch } : !shared ? { branch: ctx.branch } : {}), ...(wt?.path ? { worktree: wt.path } : cwd ? { worktree: cwd } : {}) };
 }
@@ -96,7 +97,7 @@ export async function liveFix(projectId: string, req: { branch: string; commit: 
  * the test, how often it failed and passed on its rerun, and each run's page and failing step's log. Marks the test
  * with the chat it started.
  */
-export async function liveFixFlaky(projectId: string, key: string): Promise<FixAnswer> {
+export async function liveFixFlaky(projectId: string, key: string, asked?: AskedBy): Promise<FixAnswer> {
   const [{ mergeQueues }, { listProjects }] = await Promise.all([import("./wire"), import("../projects/spaces")]);
   const root = listProjects().find((p) => p.id === projectId)?.root;
   const qs = mergeQueues();
@@ -113,7 +114,7 @@ export async function liveFixFlaky(projectId: string, key: string): Promise<FixA
   });
   const text = flakyFixText(t, { target: q.target, runPage: (run) => `#/projects/${encodeURIComponent(projectId)}/merge-queue/${run}`, logs });
   const { startFixChat } = await import("../project-overseer");
-  const made = await startFixChat(projectId, { prompt: text, title: `Fix flaky ${t.name ?? t.file ?? t.checkLabel}` });
+  const made = await startFixChat(projectId, { prompt: text, title: `Fix flaky ${t.name ?? t.file ?? t.checkLabel}`, ...(asked ? { asked } : {}) });
   q.flaky.markFix(key, { at: new Date().toISOString(), session: made.sessionId, path: made.path });
   const wt = made.worktree as { path?: string; branch?: string } | undefined;
   return { session: made.sessionId, path: made.path, ...(wt?.branch ? { branch: wt.branch } : {}), ...(wt?.path ? { worktree: wt.path } : {}) };

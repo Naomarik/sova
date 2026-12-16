@@ -4,7 +4,6 @@ import {
   GRANTABLE,
   keyOf,
   lockedReason,
-  normalizeCaps,
   powersText,
   REMOVABLE,
   singletonRunningText,
@@ -15,7 +14,7 @@ import {
 } from "../../shared/profiles";
 import type { ChatProfileInfo, ChatProfileState } from "../../shared/protocol";
 import { approveProfile, fetchProfiles, pickProfile, saveCurrentProfile, type ProfilePickRef } from "../lib/api";
-import { boardOrigin, cardUnusable, changeRows, chatDetailsLine, hasDefaultProfile, defaultTools, editedLabel, flippedRemove, guardrailNote, inEffectCard, isDefaultCard, isLibraryCard, joinedPickerProfiles, onDefaultProfile, pickRef, type JoinedCard, type MySettingsState } from "../lib/profiles";
+import { boardOrigin, cardUnusable, changeRows, chatDetailsLine, hasDefaultProfile, defaultTools, editedLabel, flippedBoard, guardrailNote, inEffectCard, isDefaultCard, isLibraryCard, joinedPickerProfiles, onDefaultProfile, pickRef, type JoinedCard, type MySettingsState } from "../lib/profiles";
 import { pickerNewChatLine } from "../lib/profile-switch";
 import { openProfiles } from "../lib/settings-nav";
 import { toast } from "../lib/ui-state";
@@ -124,8 +123,10 @@ export function ProfilePicker(props: {
       return;
     }
     setBoard(false);
-    // The card already in effect: nothing to change, so nothing is sent and nothing restarts.
-    if (p.key === currentKey()) return;
+    setEdited(null); // a card forgets the board's switches
+    // The card already in effect: nothing to change, so nothing is sent and nothing restarts. Unless it was switched by
+    // hand on the board and back: the pick forgets that.
+    if (p.key === currentKey() && !props.info.workers) return;
     void apply(refOf(p), p.label, p);
   };
   const approveAndPick = async (p: ListedProfile) => {
@@ -160,8 +161,8 @@ export function ProfilePicker(props: {
   }
 
   // The board: kept capabilities and grants, starting from the current pick.
-  const [edited, setEdited] = createSignal<{ remove: Removable[]; grant: Grantable[] } | null>(null);
-  const caps = () => edited() ?? { remove: current()?.remove ?? [], grant: current()?.grant ?? [] };
+  const [edited, setEdited] = createSignal<ReturnType<typeof flippedBoard> | null>(null);
+  const caps = () => edited() ?? { remove: current()?.remove ?? [], grant: current()?.grant ?? [], workers: props.info.workers };
   /** The card the board started from (boardOrigin). */
   const origin = createMemo(() => boardOrigin(lists(), current(), props.info.base, props.chatProfile?.current ?? null));
   /** The board's head: the profile it started from, also when it has no card here any more. */
@@ -173,16 +174,10 @@ export function ProfilePicker(props: {
     return (was?.remove ?? []).join() !== c.remove.join() || (was?.grant ?? []).join() !== c.grant.join();
   };
   const flip = (cap: Removable | Grantable, on: boolean) => {
-    const c = caps();
-    const isGrant = (GRANTABLE as readonly string[]).includes(cap);
-    let remove = [...c.remove] as string[];
-    let grant = [...c.grant] as string[];
-    if (isGrant) grant = on ? [...grant, cap] : grant.filter((g) => g !== cap && !(cap === "sessions.read" && (g === "sessions.message" || g === "sessions.all")));
-    else remove = flippedRemove(remove, cap as Removable, on);
-    const next = normalizeCaps(remove, grant);
+    const next = flippedBoard(caps(), cap, on, current()?.custom ? props.info.base : current());
     setEdited(next);
     const o = origin();
-    void apply({ ...next, ...(o ? { from: refOf(o) } : {}) }, "your changes");
+    void apply({ remove: next.remove, grant: next.grant, ...(o ? { from: refOf(o) } : {}) }, "your changes");
   };
 
   return (

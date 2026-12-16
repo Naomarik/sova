@@ -9,12 +9,14 @@ import {
   REMOVABLE,
   toolRemoved,
   keyOf,
+  nextBoard,
   type Grantable,
   type JoinedProfile,
   type ListedProfile,
   type Profile,
   type ProfilesListing,
   type Removable,
+  type WorkersSwitch,
 } from "../../shared/profiles";
 import type { ChatProfileInfo } from "../../shared/protocol";
 import { compactModel, modelLabel } from "./format";
@@ -104,14 +106,19 @@ function modeParts(p: Pick<Profile, "mode" | "minorModes">): string[] {
 /** A removal that takes Workers & teams with it (shared/profiles normalizeCaps): any tool, but not MCP Servers. */
 const takesWorkersAway = (cap: Removable): boolean => cap !== "workers" && cap !== "mcp";
 
-/** A capability's switch on the board: the list it leaves. Workers went with the last removal that
-    took them (§chat.profiles/enforcement), so they come back with it. MCP Servers takes nothing and
-    brings nothing back: Workers switched off by hand beside it stay off. */
-export function flippedRemove(remove: readonly string[], cap: Removable, on: boolean): string[] {
-  if (!on) return [...remove, cap];
-  const next = remove.filter((r) => r !== cap);
-  const took = cap !== "workers" && cap !== "mcp";
-  return took && !next.some((r) => takesWorkersAway(r as Removable)) ? next.filter((r) => r !== "workers") : next;
+/** The Custom… board after the person flipped `cap`'s switch: nextBoard's rule for Workers & teams, as the server writes
+    it. `profile`: what the chat was on before its first edit. Switching Read other sessions off takes the powers that need it. */
+export function flippedBoard(
+  was: { remove: readonly string[]; grant: readonly string[]; workers?: WorkersSwitch },
+  cap: Removable | Grantable,
+  on: boolean,
+  profile: Parameters<typeof nextBoard>[2],
+): ReturnType<typeof nextBoard> {
+  const isGrant = (GRANTABLE as readonly string[]).includes(cap);
+  const flip = (list: readonly string[], add: boolean) => (add ? [...list, cap] : list.filter((x) => x !== cap));
+  const remove = isGrant ? was.remove : flip(was.remove, !on);
+  const grant = !isGrant ? was.grant : flip(was.grant, on).filter((g) => on || cap !== "sessions.read" || (g !== "sessions.message" && g !== "sessions.all"));
+  return nextBoard(was, { remove, grant }, profile);
 }
 
 /** One row of "What changes vs My settings". */

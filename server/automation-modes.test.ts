@@ -158,6 +158,9 @@ test("a new user's run whose modes are safe goes on, whatever else failed", asyn
   // The switch is recorded in the session, so a reopen keeps it: only the pin after it failed.
   const pinned = await withBroken(noPin, () => ran());
   assert.deepEqual(await reopened(pinned), ["normal"]);
+  const entries = readFileSync(pinned, "utf8").trim().split("\n").map((l) => JSON.parse(l) as { customType?: string; data?: { active?: { mode: string; minorModes: string[] } } }).filter((e) => e.customType === "mode");
+  assert.deepEqual(entries.at(-1)?.data?.active, { version: 1, mode: "normal", strict: false, minorModes: [] }, "the switch alone wrote it to the session's file");
+  assert.deepEqual([readMode().mode, ...readMode().minorModes], ["delegate", "align", "vis"], "while a new chat would still start in a new user's modes");
   // Modes the user saved, with nothing left for the new user's to fill.
   writeMode({ mode: "normal", minorModes: ["spec"] });
   const saved = await withBroken({ ...noPin, ...noSwitch }, () => ran());

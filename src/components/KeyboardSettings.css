@@ -1,6 +1,6 @@
 /* ---- SETTINGS · KEYBOARD (KeyboardSettings.tsx). The set picker and its 3 actions on one line where they fit,
    then the search box, then one bordered list per group: each row its action, its key (a button that records a
-   new one) and Reset once it differs from the default. A judged key (refused, or taken) drops under its row. ---- */
+   new one) and Reset once it differs from Sova's default. A judged key (refused, or taken) drops under its row. ---- */
 
 .settings-keyboard { display: flex; flex-direction: column; gap: var(--space-3); }
 .settings-keyboard > .field-hint { margin: 0; }
@@ -31,6 +31,9 @@
   background: var(--color-surface);
 }
 .kb-row { flex-wrap: wrap; }
+/* The words keep room to be read: the key and its Reset go under them where both don't fit (a phone). */
+.kb-row > .list-main { flex: 1 1 10rem; }
+.kb-row .list-title, .kb-row .list-meta { white-space: normal; }
 .kb-row .list-meta { color: var(--color-ink-muted); font-size: var(--fs-caption); }
 .kb-row-recording { background: var(--color-accent-tint); }
 .kb-row-keys { display: flex; align-items: center; gap: var(--space-2); flex-shrink: 0; }
@@ -44,4 +47,8 @@
 .kb-judged > p { margin: 0; }
 .kb-clash { color: var(--status-warn); }
 
-.kb-foot { display: flex; padding-top: var(--space-2); }
+.kb-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); padding-top: var(--space-2); }
+
+/* A fact and its one button: the narrowed list's way back, a reset's Undo. */
+.kb-line { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.kb-line > p { margin: 0; color: var(--color-ink-2); }

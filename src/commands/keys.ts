@@ -41,7 +41,7 @@
 //   Alt with a named key (the arrows, Enter, Backspace) still fires there; ⌘ or Ctrl with Option types
 //   nothing, so those chords fire too. This holds for a chord the person binds as well (optionTypes). So on a Mac
 //   Option+↑/↓ in the message box switch session (the default Alt+↑/↓) instead of moving the caret by a paragraph;
-//   Settings → Keyboard says so on the row (lib/keyboard-sets rowNote).
+//   Settings → Keyboard says so on the row (lib/keyboard-edits rowNote).
 // - Widgets' navigation keys: an arrow, Home, End, Page Up/Down, Enter or Space, with any modifier, pressed on a select,
 //   a range, radio or number input, or inside a list box, combo box, menu, tree, grid, radio group, slider or spin button
 //   fires no row, on every system and whatever the row's `modal` (lib/type-anywhere navigationBelongsToTarget): Alt+↓

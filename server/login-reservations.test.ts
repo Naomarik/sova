@@ -305,19 +305,22 @@ test("512 groups: one more is refused by either write; a full record, every name
     assert.deepEqual([full.status, full.body.groups.length], [200, 512]);
     const more = await call("PUT", `${R}/groups/more`, { label: "More", callers: [] });
     assert.deepEqual([more.status, more.body.error], [400, "At most 512 groups"]);
-    // A login for each, and C for the last one's.
+    // A login for each, and C for the last one's. The longest texts too.
     const claude = Object.fromEntries([...groups.map((g, i) => [loginOf(i), g.id]), [C, groups[511]!.id]]);
-    writeFileSync(record, JSON.stringify({ ...JSON.parse(readFileSync(record, "utf8")), reserved: { claude } }));
+    writeFileSync(record, JSON.stringify({ ...JSON.parse(readFileSync(record, "utf8")), texts: Object.fromEntries(Object.keys(DEFAULT_TEXTS).map((k) => [k, "\u754c".repeat(200)])), reserved: { claude } }));
     const chat = await start({ peer: "full511" });
     const env = Object.entries(loginContextEnv(cwd, chat)).map(([k, v]) => `${k}=${v}`).join("");
     assert.ok(Buffer.byteLength(env) < 128 * 1024, `one variable holds 128 KB: ${Buffer.byteLength(env)}`);
     // The file unreadable and this process fresh: it goes by that copy alone.
-    const seeded = handed(chat);
-    const stranger = handed(await start({ peer: "full0" }));
+    const chats = [handed(chat), handed(await start({ peer: "full0" })), handed(await start({ peer: "nobody" })), handed(await start())];
+    const may = () => chats.map((ctx) => [logins.walk(undefined, ctx), ...[A, C, loginOf(7)].map((id) => logins.reservationBlock(id, ctx) === undefined)]);
+    const byTheFile = may();
+    assert.deepEqual(byTheFile.map(([walk]) => walk), [[C], [], [], [A, B, "default"]]);
     writeFileSync(record, "{ not json");
     forgetReservationsForTest();
-    assert.deepEqual([logins.walk(undefined, seeded), logins.walk(undefined, stranger)], [[C], []], "its own group's login, and no other group's");
-    assert.equal(logins.reservationBlock(A, seeded), `This session runs only on logins reserved for ${group(511).label}.`);
+    assert.deepEqual(may(), byTheFile, "a name left out changes no chat's logins");
+    assert.equal(logins.reservationBlock(A, chats[0]), `This session runs only on logins reserved for ${group(511).label}.`, "its own group is always named");
+    assert.equal(logins.reservationBlock(loginOf(7), chats[0]), "That Claude login is reserved for another group.");
   } finally {
     writeFileSync(record, good);
     forgetReservationsForTest();

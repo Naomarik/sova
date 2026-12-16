@@ -62,6 +62,8 @@ export interface LoginReservations {
 	reserved: Record<string, Record<string, string>>;
 	/** Claude login id → the linked computer (its caller) that moved it here: it alone can take it back. */
 	broughtBy?: Record<string, string>;
+	/** Only in the copy a chat is handed (`reservationsFor`): some other groups' names didn't fit. */
+	namesLeftOut?: true;
 	/** As written; read through `unlistedPeersOf`: absent, or a value this version doesn't know, refuses. */
 	unlistedPeers?: unknown;
 }
@@ -252,8 +254,10 @@ export const claudeReserved = (r: LoginReservations): Record<string, string> => 
 
 /** What a group no longer listed shows as, after "reserved for". */
 export const REMOVED_GROUP_LABEL = "a group that was removed";
+/** The same in a chat's copy that lacks some names: which of the two it is can't be told there. */
+export const UNNAMED_GROUP_LABEL = "another group";
 /** The label a group id shows as. */
-export const groupLabel = (r: LoginReservations, group: string): string => r.groups.find((g) => g.id === group)?.label ?? REMOVED_GROUP_LABEL;
+export const groupLabel = (r: LoginReservations, group: string): string => r.groups.find((g) => g.id === group)?.label ?? (r.namesLeftOut ? UNNAMED_GROUP_LABEL : REMOVED_GROUP_LABEL);
 
 /**
  * Whether linked computer `caller` may take login `id` back, on or off: it moved the login here, whatever became of its
@@ -285,29 +289,24 @@ export function bindingOf(r: LoginReservations, starter: string | undefined): { 
 /** The most bytes the other groups' names take in the copy a chat is handed. */
 const OTHER_GROUPS_BYTES = 64 * 1024;
 
-/** The groups a chat started by `starter` may have to name: its own, then those a login is reserved for, as many as fit. */
-function groupsToName(r: LoginReservations, starter: string | undefined): ReservationGroup[] {
+/** The groups a chat started by `starter` needs: its own, always; and, to name in a refusal, those a login is reserved for, all or none. */
+function groupsFor(r: LoginReservations, starter: string | undefined): Pick<LoginReservations, "groups" | "namesLeftOut"> {
+	const own = r.groups.filter((g) => starter && g.callers.includes(starter)).map((g) => ({ id: g.id, label: g.label, callers: [starter!] }));
 	const reservedFor = new Set(Object.values(claudeReserved(r)));
-	let left = OTHER_GROUPS_BYTES;
-	return r.groups.flatMap((g) => {
-		if (starter && g.callers.includes(starter)) return [{ id: g.id, label: g.label, callers: [starter] }];
-		if (!reservedFor.has(g.id)) return [];
-		const named = { id: g.id, label: g.label, callers: [] };
-		left -= Buffer.byteLength(JSON.stringify(named)) + 1;
-		return left >= 0 ? [named] : [];
-	});
+	const others = r.groups.filter((g) => reservedFor.has(g.id) && g.id !== own[0]?.id).map((g) => ({ id: g.id, label: g.label, callers: [] }));
+	return Buffer.byteLength(JSON.stringify(others)) <= OTHER_GROUPS_BYTES ? { groups: [...own, ...others] } : { groups: own, namesLeftOut: true };
 }
 
 /**
  * The record as a chat started by `starter` is handed it, in its process's environment: what its own rules need and no
- * other computer, so its size doesn't grow with the callers listed (one variable holds 128 KB at most). A login whose
- * group didn't fit stays reserved; only that group's name is missing, and only while the file itself can't be read.
+ * other computer, so its size doesn't grow with the callers listed (one variable holds 128 KB at most). Which logins it
+ * may use comes from `reserved`, always whole, and its own group, always there; other groups are only names.
  */
 export const reservationsFor = (r: LoginReservations, starter: string | undefined): LoginReservations => ({
 	version: 1,
 	on: r.on,
 	texts: knownTexts(r),
-	groups: groupsToName(r, starter),
+	...groupsFor(r, starter),
 	reserved: r.reserved,
 	...(unlistedPeersOf(r) === "refuse" ? {} : { unlistedPeers: unlistedPeersOf(r) }),
 });

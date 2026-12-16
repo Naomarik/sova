@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import type { Context, Hono } from "hono";
 import type { CardRaiser, ProjectCardsAnswer, SessionCardsAnswer } from "../shared/transcript-cards";
 import { extensionCaller, showsToken, TOKEN_HEADER } from "./auth";
+import { askedThrough } from "./asked-by";
 import { callerKeys, CALLER_HEADER } from "./caller-keys";
 import { OrgError } from "./org-error";
 import { yourClickRefusal } from "./page-only";
@@ -233,6 +234,7 @@ export function registerTranscriptCardRoutes(app: Hono<any>): void {
       const type = (await sessionCardsAt(path)).cards.find((x) => x.id === b.card)?.type ?? "unknown";
       const run = await runCardCommand(path, b.card, b.command, b.params, (row) =>
         commandAudit.note({ at: new Date().toISOString(), caller: `card:${type}`, command: row.command, method: row.method, route: row.route, status: row.status }),
+        askedThrough(c),
       );
       return c.json(run, 200, NO_STORE);
     }),
@@ -274,7 +276,7 @@ export function registerTranscriptCardRoutes(app: Hono<any>): void {
       if (b.sent !== undefined && typeof b.sent !== "boolean") throw new CardRefusal("sent is true or false", 400);
       if (typeof b.card !== "string") throw new CardRefusal("card must be a string naming a card of the session (cd_N)", 400);
       const who = await callerOf(c);
-      const card = await answerCard({ path, card: b.card, answer: b.answer, by: who.name, via: b.sent === true ? "send" : "at-once", ...(who.raiser.kind === "extension" ? { extensionKey: who.name } : {}) });
+      const card = await answerCard({ path, card: b.card, answer: b.answer, by: who.name, via: b.sent === true ? "send" : "at-once", env: askedThrough(c), ...(who.raiser.kind === "extension" ? { extensionKey: who.name } : {}) });
       return c.json({ card }, 200, NO_STORE);
     }),
   );

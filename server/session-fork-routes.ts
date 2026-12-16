@@ -8,8 +8,8 @@ import { abandonNewHome } from "./chat-homes/root";
 import type { Hono } from "hono";
 import { ANTIGRAVITY_FORK_REFUSAL, modelCapabilities } from "../shared/antigravity";
 import { existsSync, rmSync } from "node:fs";
-import { noteStartedBy } from "./session-senders";
-import { assertNotLive, BusyError, chatHandle } from "./chat-handle";
+import { noteStartedBy, starterFor } from "./session-senders";
+import { assertNotLive, BusyError, chatHandle, chatsKnown } from "./chat-handle";
 import { resolveSessionPath } from "./paths";
 import { forkSessionFile } from "./harness/pi/fork";
 import { copyMemory } from "./memory/store";
@@ -38,6 +38,8 @@ function unsupportedBecause(s: {
   if (s.target) return "Sessions on a remote target cannot be forked yet.";
   return null;
 }
+
+const STARTER_NOT_RECORDED = "Couldn't record who made this copy, so it wasn't made. Try again.";
 
 export function registerSessionForkRoutes(app: Hono): void {
   // Body { path, entryId } → 201 SessionSummary (the fork), or { error } with 400/404/409/500.
@@ -73,6 +75,11 @@ export function registerSessionForkRoutes(app: Hono): void {
     // The fork opens in the source's own cwd; a vanished folder would make an unopenable chat.
     const cwdError = await validateNewSessionCwd(summary.cwd);
     if (cwdError) return c.json({ error: `Cannot fork that session: its folder ${cwdError.slice("cwd ".length)}.` }, 400);
+
+    // Whose the copy is, known before its file is made: it may wait for the chats to be back after a restart, so it
+    // comes before the source is found idle.
+    const starter = await starterFor(c, chatsKnown);
+    if (!starter) return c.json({ error: STARTER_NOT_RECORDED }, 500);
 
     // Idle. A TUI-held session is read-only here. A chat this server holds answers from its own
     // runtime — mid-turn, compacting, or with a message still on its way out (a steer can sit in
@@ -115,10 +122,10 @@ export function registerSessionForkRoutes(app: Hono): void {
     // Whoever forked it started it, as a new chat's starter is recorded (app.ts): before the fork is answered or opened,
     // so its process is bound to their logins (§app.claude-logins/reserved-chats), never the source's. A copy whose
     // starter can't be recorded would be bound to nobody: it goes.
-    if (!noteStartedBy(fork.sessionId, c)) {
+    if (!noteStartedBy(fork.sessionId, starter)) {
       rmSync(fork.path, { force: true });
       abandonNewHome(fork.sessionId);
-      return c.json({ error: "Couldn't record who made this copy, so it wasn't made. Try again." }, 500);
+      return c.json({ error: STARTER_NOT_RECORDED }, 500);
     }
     // A fork of a scratch session is scratch, in its source's folder (a fork keeps its cwd); the folder goes with the
     // last scratch session running there. Unmarked it would be an ordinary chat, which a scratch one never becomes.

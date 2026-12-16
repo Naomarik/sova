@@ -4,7 +4,7 @@
 // the record that can't be read (mid-run and cold start), and moving a login in. The provider's side (a child's
 // first login, failover, the turn's refusal) is in pi-config/extensions/claude-code/provider/login-failover.test.ts.
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -29,6 +29,8 @@ const { disposeAllChats } = await import("./chat-manager");
 const { buildApp } = await import("./app");
 const { app } = buildApp({ extensionEntriesOf: async () => [] });
 const { setExtensionKeyCheck } = await import("./auth");
+const { setChatRouter, setChatsKnownWaitForTest } = await import("./chat-handle");
+const { installInProcessChats } = await import("./testing/in-process-chats");
 const { listedExtensions, recordsAsked } = await import("./extensions");
 const { forgetStartedByIndexForTest, setParentChats, startedByBytesReadForTest, startedByFile, startedByOf } = await import("./session-senders");
 const { CALLER_HEADER, callerKeys } = await import("./caller-keys");
@@ -74,7 +76,7 @@ type By = { peer?: string; key?: string; chatKey?: string };
 const call = async (method: string, url: string, body?: unknown, opts: By = {}) => {
   const res = await app.request(
     url,
-    { method, headers: { "content-type": "application/json", ...(opts.key ? { "x-sova-token": opts.key } : {}), ...(opts.chatKey ? { [CALLER_HEADER]: opts.chatKey } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) },
+    { method, headers: { "content-type": "application/json", ...(opts.key ? { "x-sova-token": opts.key } : {}), ...(opts.chatKey !== undefined ? { [CALLER_HEADER]: opts.chatKey } : {}) }, ...(body !== undefined ? { body: JSON.stringify(body) } : {}) },
     opts.peer ? { meshPeer: { id: opts.peer, label: opts.peer, nodeId: `lan:${opts.peer}`, dnsName: `${opts.peer}.example` } } : undefined,
   );
   return { status: res.status, body: (await res.json()) as any };
@@ -386,13 +388,17 @@ test("a session made by a session is whoever's started the first one; only a cha
     assert.equal(by(await start({ chatKey: keyOf("w2") })), "peer:lan:pinx", "a helper's helper");
     assert.equal(by(await start({ chatKey: own, peer: "piny" })), "peer:lan:piny", "a linked computer with that key is itself");
     assert.equal(by(await start({ chatKey: own, key: EXT_KEY })), "ext:builder");
-    assert.equal(by(await start({ chatKey: "not-a-key-0123456789" })), "operator");
+    assert.equal(by(await start()), "operator", "no key: this Sova's page");
     // Nobody recorded for the first: none for the second either, never this Sova's page, which may have logins of its own.
     const orphan = await start({ chatKey: keyOf(unknown) });
     assert.equal(by(orphan), null);
     assert.equal(handed(orphan)?.starter, undefined);
+    // Nor for a key that names no running chat: one whose process ended or was replaced, one that isn't ours, an empty one.
     running.delete(x);
-    assert.equal(by(await start({ chatKey: own })), "operator", "its process ended: the key names nobody");
+    for (const chatKey of [own, "not-a-key-0123456789", ""]) {
+      const made = await start({ chatKey });
+      assert.deepEqual([by(made), handed(made)?.starter], [null, undefined], JSON.stringify(chatKey.slice(0, 5)));
+    }
   } finally {
     callerKeys.setLiveness(() => false);
     setParentChats(() => undefined);
@@ -449,6 +455,119 @@ test("a starter that can't be recorded: no session and no copy is made, on or of
     rmSync(startedByFile(), { recursive: true, force: true });
     renameSync(kept, startedByFile());
     await call("PUT", R, { on: true });
+  }
+});
+
+test("just after a restart, before the chats that ran on are found again: one's session or copy waits for that and is its starter's, never this Sova's page's; if they aren't found in time, or looking failed, none is made", async () => {
+  const x = await start({ peer: "pinx" });
+  const path = finishedChat("0197a000-0000-7000-8000-00000000f0f2");
+  const running = new Set<string>();
+  const parents: Record<string, string> = {};
+  callerKeys.setLiveness((id) => running.has(id));
+  setParentChats((id) => parents[id]);
+  const [own, helper, dead] = [x, "w9", "ended"].map((id) => callerKeys.issue(id, `unit-${id}`));
+  const ways = [
+    ["a start", () => ["/api/sessions", { cwd }], "Couldn't record who started this session, so it wasn't made. Try again."],
+    ["a copy", () => ["/api/sessions/fork", { path, entryId: "a1" }], "Couldn't record who made this copy, so it wasn't made. Try again."],
+  ] as const;
+  const made = async (key: string | undefined, [url, body]: readonly [string, unknown] | readonly unknown[]) => {
+    const r = await call("POST", url as string, body, { chatKey: key });
+    return r.status === 201 ? (startedByOf(r.body.id)?.by ?? null) : [r.status, r.body.error];
+  };
+  let back!: (found?: boolean) => void;
+  /** A router still looking for them, as the server's (`known`), or one that only says when it is done. */
+  const looking = (says: boolean) => {
+    const found = new Promise<boolean>((r) => (back = (ok = true) => r(ok)));
+    setChatRouter({ ready: async () => void (await found), ...(says ? { known: () => found } : {}), get: () => undefined, all: () => [], acquire: async () => assert.fail("not opened here"), close: async () => false });
+  };
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    for (const [what, req, error] of ways)
+      for (const says of [true, false]) {
+        running.clear();
+        delete parents.w9;
+        delete parents.w8;
+        looking(says);
+        const asked = [own, helper, dead].map((key) => made(key, req()));
+        assert.equal(await made(undefined, req()), "operator", `${what}: with no key nothing waits`);
+        const settled = await Promise.race([...asked, new Promise((r) => setTimeout(r, 30, "waiting"))]);
+        assert.equal(settled, "waiting", what);
+        Object.assign(parents, { w9: "w8", w8: x }); // the workers' records, then the chats
+        running.add(x).add("w9");
+        back();
+        assert.deepEqual(await Promise.all(asked), ["peer:lan:pinx", "peer:lan:pinx", null], `${what}: X's, its helper's helper's, and nobody's for one whose process really ended`);
+        // Never found in time; or the looking failed.
+        for (const how of ["late", ...(says ? ["failed"] : [])]) {
+          running.clear();
+          looking(says);
+          const now = [sessionFiles(), homes()];
+          if (how === "late") setChatsKnownWaitForTest(20);
+          else back(false);
+          assert.deepEqual(await made(own, req()), [500, error], `${what}: ${how}`);
+          assert.deepEqual([sessionFiles(), homes()], now, "nothing made");
+          setChatsKnownWaitForTest(null);
+        }
+      }
+    // With no record nothing waits, whatever the key.
+    const good = readFileSync(record, "utf8");
+    rmSync(record);
+    forgetReservationsForTest();
+    looking(true);
+    try {
+      for (const [, req] of ways) assert.equal(await made(own, req()), null);
+    } finally {
+      writeFileSync(record, good);
+      forgetReservationsForTest();
+    }
+  } finally {
+    console.warn = warn;
+    setChatsKnownWaitForTest(null);
+    callerKeys.setLiveness(() => false);
+    setParentChats(() => undefined);
+    installInProcessChats();
+  }
+});
+
+test("who started a chat can't be read: the copy in memory answers; with none, or for a chat it doesn't name, no Claude turn runs until a start that can read it; no file at all is nobody", async () => {
+  const [x, later] = [await start({ peer: "pinx" }), "0197a000-0000-7000-8000-0000000000cc"];
+  assert.equal(startedByOf(x)?.by, "peer:lan:pinx");
+  const kept = `${startedByFile()}.kept`;
+  const warn = console.warn;
+  console.warn = () => {};
+  const refused = async (id: string, parentOf?: (id: string) => string | undefined) => {
+    const ctx = handed(id, parentOf);
+    assert.equal(logins.reservationRefusal(ctx), UNREADABLE_TEXT);
+    assert.deepEqual(logins.walk(undefined, ctx), [], "not even this computer's own login");
+    await assert.rejects(logins.acquire(undefined, ctx), { message: UNREADABLE_TEXT });
+    return ctx;
+  };
+  renameSync(startedByFile(), kept);
+  try {
+    // Its stat fails (a link to itself), then its read (a folder in its place).
+    for (const broken of [() => symlinkSync(startedByFile(), startedByFile()), () => mkdirSync(startedByFile())]) {
+      broken();
+      assert.equal((await logins.acquire(undefined, handed(x))).id, A, "named by the copy");
+      await refused(later);
+      forgetStartedByIndexForTest(); // a restart
+      const started = await refused(x);
+      rmSync(startedByFile(), { recursive: true });
+      renameSync(kept, startedByFile());
+      assert.equal(logins.reservationRefusal(started), UNREADABLE_TEXT, "until it starts again");
+      assert.equal((await logins.acquire(undefined, handed(x))).id, A);
+      assert.equal(handed(later)?.starter, undefined, "readable, and it names nobody: not refused");
+      assert.equal(logins.reservationRefusal(handed(later)), undefined);
+      renameSync(startedByFile(), kept);
+    }
+    assert.equal(logins.reservationRefusal(handed(x)), undefined, "no file: nobody recorded");
+  } finally {
+    rmSync(startedByFile(), { recursive: true, force: true });
+    renameSync(kept, startedByFile());
+  }
+  try {
+    await refused(x, () => { throw new Error("its parents can't be read"); });
+  } finally {
+    console.warn = warn;
   }
 });
 

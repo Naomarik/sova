@@ -612,7 +612,9 @@ GET /api/sessions/senders?path=<session file>
   Only chats made through `POST /api/sessions` (the page's New Session, a script, a key, a linked computer) and
   copies made through `POST /api/sessions/fork` have a `startedBy`: a copy's is whoever made the copy, not who
   started the original. Once login reservations (below) are set up, a chat or copy that a chat's own script makes has
-  the `startedBy` of the chat that script runs in. A chat Sova starts by itself (a helper, a worker, a background fork) reads `null`, never
+  the `startedBy` of the chat that script runs in, and a chat Sova makes because someone asked has that person's caller
+  too: a project's coding session, its Setup or Project verbs chat, a baton session, an owner request's chat, a fix in a
+  new chat, one a card's button starts. A chat Sova starts by itself (a helper, a worker, a background fork) reads `null`, never
   `operator`.
   Without any extension naming `senders`, and with login reservations (below) never set up, Sova writes nothing new, to
   a chat's file or beside it. Once they are set up, switched on or off, Sova records who started each chat in this same
@@ -902,19 +904,26 @@ login's reservation.
 **Who runs on what, while on.** Who started a chat is recorded when it is made (`POST /api/sessions`); a
 worker, helper or team member follows the chat at the top of its chain. A copy of a chat
 (`POST /api/sessions/fork`) is bound to whoever made the copy, and never runs on the original's login unless
-that is theirs too. A chat or copy made by a chat's own script (`sova run` in it) belongs to whoever started that chat:
+that is theirs too. A chat Sova makes because someone asked (a project's coding
+session, its Setup chat, a baton session, one a card's button starts) belongs to whoever asked, by the same rules, also
+when it is made later. A chat or copy made by a chat's own script (`sova run` in it) belongs to whoever started that chat:
 the script says which chat it runs in with that chat's key (`$SOVA_CALLER_KEY`, which `sova run` sends). A request with
 the operator's token and no such key counts as this Sova's page.
+Known limit: a script that outlives its chat's process (the chat stopped or reloaded) has a key that names no one, so
+what it makes has no recorded starter, not its chat's.
 Once there is a record, on or off, Sova makes no chat or copy whose starter it can't record: the call answers 500.
+Just after Sova restarts, a call with a chat's key may wait up to 20 seconds for Sova to find the chats that ran on; if
+it doesn't find them in time, the answer is the same 500.
 - A starter listed in a group, of any kind, runs only on that group's logins, several in turn, never
   `default` and never anything else. An `ext:<id>` in a group binds every chat that extension starts.
 - A linked computer in no group is refused, unless you set `unlistedPeers` to `"unreserved"`: then it runs on the
   logins nobody reserved, as this Sova's page does. `"refuse"` is the default. Any other value is refused with 400,
   and leaving it out of a write keeps what is set. The read always says which applies.
-- Anyone else (this Sova's page, its scheduled runs, an extension no group lists) keeps the device's order with
+- Anyone else (this Sova's page, its scheduled runs, the merge queue's chats, a Transport's agent, an extension no group lists) keeps the device's order with
   every reserved login left out. Background work (titles, summaries) does the same.
 - A chat with no recorded starter is bound to nobody and counts as anyone else: one made before there was a record
-  (unless an extension had asked for `senders`), a chat that such a chat makes (never this Sova's page's), or one Sova starts by itself. A chat
+  (unless an extension had asked for `senders`), a chat that such a chat makes or that a key of no running chat makes (never this Sova's page's), or one Sova starts by itself (an overseer's own coding session, the overseers' and the Project
+  Assistant's own chats). A chat
   already running when the first record is written is bound only after its process restarts, if its starter was recorded.
 - A helper started with `useWorktreeConfig` runs on its worktree's own settings and logins. When its chat may use only
   reserved logins (or none), its Claude turns are refused, saying to start it without that option.
@@ -932,7 +941,9 @@ reserved for this session are turned off here.". A write of `texts` replaces the
 
 **A record that can't be read** never turns reservations off. Every reader keeps the last good copy it
 read, and a chat process starts with the server's. With no good copy at all every chat's turn is refused
-("Login reservations on this Sova can't be read right now."), whoever started it, a `useWorktreeConfig` helper's too; the pool lends nothing and
+("Login reservations on this Sova can't be read right now."), whoever started it, a `useWorktreeConfig` helper's too. A chat
+whose own starter can't be read when it starts (Sova's who-started record is there and can't be opened) is refused the
+same way, until it starts again and it can. With no good copy of the reservations, the pool lends nothing and
 no login leaves this computer; no project or organization is given a login but `default`; background work
 runs only on `default`; writes answer 409; Settings → Accounts shows a warning.
 

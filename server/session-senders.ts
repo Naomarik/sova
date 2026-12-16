@@ -79,7 +79,7 @@ export const setParentChats = (fn: (chatId: string) => string | undefined): void
   parentChatOf = fn;
 };
 
-/** Who started the chat at the top of `chatId`'s worker chain, if recorded. */
+/** Who started the chat at the top of `chatId`'s worker chain, if recorded; throws as startedByOf does. */
 export function topStarterOf(chatId: string, parentOf: (id: string) => string | undefined = parentChatOf): StartedBy | null {
   let root = chatId;
   for (let i = 0; i < PARENT_HOPS_MAX; i++) {
@@ -90,40 +90,70 @@ export function topStarterOf(chatId: string, parentOf: (id: string) => string | 
   return startedByOf(root);
 }
 
+/** Who a session about to be made belongs to (starterFor), for noteStartedBy. */
+export interface Starter {
+  /** Null: nobody recorded, so nothing is. */
+  caller: MemberCaller | null;
+  /** Login reservations are set up: it must be recorded, or no session is made. */
+  must: boolean;
+}
+
+/** Where a request Sova makes to itself for someone keeps theirs (asked-by.ts): in its environment, which no client sets. */
+export const ASKER = Symbol("sova-asker");
+
 /**
- * Who a chat made by this request belongs to, once login reservations are set up: its caller, or, when a chat running
- * here makes it (its own key, good only while its process runs), whoever started that chat. Null when that isn't
- * recorded: the new chat then has no starter either, rather than this Sova's page for one, whose logins it could gain.
- * Never in `callerOf`: what else a chat does stays its own.
+ * Who a session or copy made by this request belongs to: its caller, or, once login reservations are set up and a chat
+ * running here makes it (its own key, good only while its process runs), whoever started that chat. `caller` null when
+ * that isn't recorded, or when the key names no running chat (its process ended or was reloaded, or the key isn't ours):
+ * the new one then has no starter either, rather than this Sova's page for one, whose logins it could gain. Only a
+ * request with no key is the page's. Never in `callerOf`: what else a chat does stays its own.
+ *
+ * Null: not known, so no session is made. After a restart a chat that ran on has a key this server can't place until it
+ * has found the chats again (`chatsKnown`, chat-handle.ts; its workers' parents are read before that): waited for, and
+ * never taken for the page meanwhile. Nothing is read or waited for with no reservations record, or no key.
  */
-function starterOf(c: Context): MemberCaller | null {
+export async function starterFor(c: Context, chatsKnown: () => Promise<boolean>): Promise<Starter | null> {
+  if (!reservationsSetUp()) return { caller: sendersAsked() ? callerOf(c) : null, must: false };
+  const asker = (c.env as { [ASKER]?: Context } | undefined)?.[ASKER];
+  if (asker) return starterFor(asker, chatsKnown);
   const caller = callerOf(c);
-  if (caller.by !== OPERATOR_CALLER) return caller;
-  const from = callerKeys.callerOf(c.req.header(CALLER_HEADER));
-  if (!from.startsWith("chat:")) return caller;
-  const top = topStarterOf(from.slice("chat:".length));
-  return top && { by: top.by, ...(top.label ? { label: top.label } : {}) };
+  const key = c.req.header(CALLER_HEADER);
+  if (caller.by !== OPERATOR_CALLER || key === undefined) return { caller, must: true };
+  let from = callerKeys.callerOf(key);
+  if (!from.startsWith("chat:")) {
+    if (!(await chatsKnown())) {
+      console.warn("[senders] a session was not made: the chats that ran on through the restart aren't back yet, and one of them asked for it");
+      return null;
+    }
+    from = callerKeys.callerOf(key);
+    if (!from.startsWith("chat:")) return { caller: null, must: true };
+  }
+  let top: StartedBy | null;
+  try {
+    top = topStarterOf(from.slice("chat:".length));
+  } catch (err) {
+    console.warn(`[senders] a session was not made: ${err instanceof Error ? err.message : String(err)}`);
+    return null;
+  }
+  return { caller: top && { by: top.by, ...(top.label ? { label: top.label } : {}) }, must: true };
 }
 
 /**
- * Record who started `sessionId`, only while senders are asked or login reservations are set up. False when they are and
- * it couldn't be recorded: the caller makes no session, since one with no starter would never be held to them.
+ * Record who started `sessionId`. False when it must be and couldn't: the caller makes no session, since one with no
+ * starter would never be held to the login reservations.
  */
-export function noteStartedBy(sessionId: string, c: Context): boolean {
-  const setUp = reservationsSetUp();
-  if (!setUp && !sendersAsked()) return true;
-  const caller = setUp ? starterOf(c) : callerOf(c);
+export function noteStartedBy(sessionId: string, { caller, must }: Starter): boolean {
   if (!caller) return true;
   try {
     const file = startedByFile();
     mkdirSync(dirname(file), { recursive: true });
     appendFileSync(file, `${JSON.stringify({ id: sessionId, ...caller, at: Date.now() })}\n`, { mode: 0o600 });
     // Read back: a line an earlier write left unfinished (a full disk) swallows this one.
-    if (setUp && startedByOf(sessionId)?.by !== caller.by) throw new Error("it doesn't read back");
+    if (must && startedByOf(sessionId)?.by !== caller.by) throw new Error("it doesn't read back");
     return true;
   } catch (err) {
     console.warn(`[senders] could not record who started ${sessionId}: ${err instanceof Error ? err.message : String(err)}`);
-    return !setUp;
+    return !must;
   }
 }
 
@@ -132,7 +162,8 @@ export function noteStartedBy(sessionId: string, c: Context): boolean {
  * this server or another on the same state root), so a lookup costs one stat however many chats were started before.
  * A file replaced (another inode) or cut shorter is read again from its start; a restart reads it once. A line not
  * yet ended by its newline waits for it; one cut short by a crash costs only itself. Entries are never pruned: an
- * archived chat can come back, and each entry is one short line.
+ * archived chat can come back, and each entry is one short line. No file: nobody recorded. One that can't be read now
+ * leaves the copy as it is, and the next lookup tries again.
  */
 interface StartedByIndex {
   file: string;
@@ -146,26 +177,23 @@ interface StartedByIndex {
 let index: StartedByIndex | null = null;
 let bytesRead = 0;
 
-function startedByIndex(): StartedByIndex | null {
+/** The index brought up to date, or why it couldn't be (`index` is then the copy from before, if any). */
+function refreshStartedBy(): unknown {
   const file = startedByFile();
-  let st: { ino: number; size: number };
+  if (index && index.file !== file) index = null;
+  let fd: number | undefined;
   try {
-    st = statSync(file);
-  } catch {
-    index = null;
-    return null;
-  }
-  if (!index || index.file !== file || index.ino !== st.ino || st.size < index.size) index = { file, ino: st.ino, size: 0, tail: "", byId: new Map() };
-  if (st.size > index.size) {
-    const buf = Buffer.alloc(st.size - index.size);
-    let fd: number | undefined;
-    try {
+    const st = statSync(file);
+    if (!st.isFile()) throw new Error("it isn't a file");
+    const at: StartedByIndex = !index || index.ino !== st.ino || st.size < index.size ? { file, ino: st.ino, size: 0, tail: "", byId: new Map() } : index;
+    if (st.size > at.size) {
+      const buf = Buffer.alloc(st.size - at.size);
       fd = openSync(file, "r");
-      const n = readSync(fd, buf, 0, buf.length, index.size);
+      const n = readSync(fd, buf, 0, buf.length, at.size);
       bytesRead += n;
-      const lines = (index.tail + buf.subarray(0, n).toString("utf8")).split("\n");
-      index.tail = lines.pop() ?? "";
-      index.size += n;
+      const lines = (at.tail + buf.subarray(0, n).toString("utf8")).split("\n");
+      at.tail = lines.pop() ?? "";
+      at.size += n;
       for (const line of lines) {
         let r: { id?: unknown; by?: unknown; label?: unknown; at?: unknown } | null;
         try {
@@ -174,20 +202,27 @@ function startedByIndex(): StartedByIndex | null {
           continue; // a line cut short by a crash costs only itself
         }
         if (!r || typeof r.id !== "string" || typeof r.by !== "string" || !r.by || typeof r.at !== "number") continue;
-        index.byId.set(r.id, { by: r.by, ...(typeof r.label === "string" && r.label ? { label: r.label } : {}), at: r.at });
+        at.byId.set(r.id, { by: r.by, ...(typeof r.label === "string" && r.label ? { label: r.label } : {}), at: r.at });
       }
-    } catch {
-      // unreadable now: what is indexed stands, and the next lookup tries the rest again
-    } finally {
-      if (fd !== undefined) closeSync(fd);
     }
+    index = at;
+    return at.size < st.size ? new Error("it was read only in part") : null;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException)?.code !== "ENOENT") return err;
+    index = null;
+    return null;
+  } finally {
+    if (fd !== undefined) closeSync(fd);
   }
-  return index;
 }
 
-/** Who started `sessionId`, if recorded: its newest good line. */
+/** Who started `sessionId`, if recorded: its newest good line. Throws when that can't be told: the record can't be read
+    now and the copy of it doesn't name this session. */
 export function startedByOf(sessionId: string): StartedBy | null {
-  return startedByIndex()?.byId.get(sessionId) ?? null;
+  const failed = refreshStartedBy();
+  const who = index?.byId.get(sessionId) ?? null;
+  if (!who && failed) throw new Error(`who started ${sessionId} can't be read: ${failed instanceof Error ? failed.message : String(failed)}`);
+  return who;
 }
 
 /** Tests: the bytes the index has read, and a restart (the index forgotten). */
@@ -202,5 +237,11 @@ export async function sessionSenders(path: string, sessionId: string): Promise<S
   const messages = stateView(branch)
     .list(MEMBER_SENT)
     .map((r) => ({ entryId: r.data.targetId, by: r.data.by, ...(r.data.label ? { label: r.data.label } : {}) }));
-  return { startedBy: startedByOf(sessionId), messages };
+  let startedBy: StartedBy | null = null;
+  try {
+    startedBy = startedByOf(sessionId);
+  } catch {
+    // can't be read now: not said
+  }
+  return { startedBy, messages };
 }

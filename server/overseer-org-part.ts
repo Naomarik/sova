@@ -7,6 +7,7 @@ import { ORG_ABOUT_MAX, type Person } from "../shared/orgs";
 import type { ProjectUpdate } from "../shared/owner";
 import { notSentReason, type LinkRef, type SendAnswer } from "../shared/outreach";
 import type { ItemSendInput, ItemSendResult, StartedSession } from "../shared/project-overseer";
+import type { AskedBy } from "./asked-by";
 import { allBatons, batonById, closeBaton, createBaton, nameOf, sessionPathOf, workspaceHasFile } from "./baton";
 import { readBuilds } from "./build-loadout";
 import { isSessionBusy } from "./chat-handle";
@@ -275,7 +276,7 @@ export function sendStatusRows(orgId: string, projectId: string): SendStatusRow[
 // ---- Send to person… (the project page's item route) -------------------------------------------------------
 
 /** Send to person…: a gathering session owned by the operator, prefilled from the item, linked to it. */
-export async function sendItem(orgId: string, projectId: string, body: ItemSendInput, linkUrl: (token: string) => string): Promise<ItemSendResult> {
+export async function sendItem(orgId: string, projectId: string, body: ItemSendInput, linkUrl: (token: string) => string, asked?: AskedBy): Promise<ItemSendResult> {
   if (!placedProject(orgId, projectId)) throw new OrgError("Unknown project", 404);
   const p = projectOverseerPaths(projectId);
   const item = itemOf(p, body);
@@ -297,7 +298,7 @@ export async function sendItem(orgId: string, projectId: string, body: ItemSendI
       question,
       ...(await gatheringChoice(projectId, { ...(typeof body.model === "string" ? { model: body.model } : {}), ...(typeof body.thinking === "string" ? { thinking: body.thinking } : {}) })),
     },
-    gapItem ? { item: gapItem } : {},
+    { ...(gapItem ? { item: gapItem } : {}), ...(asked ? { asked } : {}) },
   );
   linkItem(p, item, made.sessionId);
   const links = made.links ?? (made.token && typeof body.to === "string" && body.to !== OPERATOR ? [{ personId: body.to, token: made.token }] : []);

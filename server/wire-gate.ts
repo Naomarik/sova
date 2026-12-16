@@ -86,11 +86,12 @@ export const peerAreaGate = (host: () => string): MiddlewareHandler => async (c,
 };
 
 /** The app's in-process dispatch, for what this server runs itself (the Overseer's tools, offers'
-    buttons, schedules): it states this host's own number like any other sender. */
-export function statingOwnNumber(app: Pick<Hono, "request">): (path: string, init?: RequestInit) => Response | Promise<Response> {
-  return (path, init) => {
+    buttons, schedules): it states this host's own number like any other sender. `env`: whom it is made for
+    (asked-by.ts askedThrough). */
+export function statingOwnNumber(app: Pick<Hono, "request">): (path: string, init?: RequestInit, env?: object) => Response | Promise<Response> {
+  return (path, init, env) => {
     const headers = new Headers(init?.headers);
     headers.set(COMPOSER_HEADER, String(WIRE_AREAS.composer));
-    return app.request(path, { ...init, headers });
+    return app.request(path, { ...init, headers }, env);
   };
 }

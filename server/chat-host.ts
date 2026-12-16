@@ -250,6 +250,8 @@ export class ChatHostRouter {
   /** Each chat a previous server left running, by session file: its take-back (known once the
       supervisor has adopted them). */
   private takingBack: Promise<Map<string, Promise<void>>> = Promise.resolve(new Map());
+  /** The supervisor found every chat a previous server left running (false while it looks, or when that failed). */
+  private found = false;
   private readonly connect: typeof connectLink;
   private readonly bun: () => string | null;
   private readonly sweepChildren: (() => Promise<string[]>) | undefined;
@@ -694,6 +696,7 @@ export class ChatHostRouter {
       // Workers an older server ran as its own children (before every worker had a process of its own).
       for (const unit of await (this.sweepChildren ?? sweepOldChildren)()) log(`${unit}: an older server's worker child; stopped`);
       const { adopted } = await this.sup.adopt();
+      this.found = true;
       // Beside agentCpu().applyAtStart()'s lift("at start"): a server that stopped mid-start leaves no unit ahead.
       void this.cpu.resetStartBoosts(adopted.map((rec) => rec.unit));
       const each = new Map(adopted.map((rec) => [rec.sessionPath, this.takeBack(rec)] as const));
@@ -772,6 +775,11 @@ export class ChatHostRouter {
     await this.sup.lost(rec.chatId, "it did not answer this server").catch(() => {});
   }
 
+  /** Whether the chats a previous server left running were found, once that is done: a caller key names its chat from then on. */
+  async known(): Promise<boolean> {
+    await this.takingBack;
+    return this.found;
+  }
   ready(): Promise<void> {
     return Promise.race([this.readyP, new Promise<void>((r) => setTimeout(r, READY_WAIT_MS))]);
   }
@@ -1382,6 +1390,7 @@ export function startChatHost(): void {
   const waiting = new Map<string, number>();
   setChatRouter({
     ready: () => Promise.race([boot.then(() => router?.ready()), new Promise<void>((r) => setTimeout(r, 2 * READY_WAIT_MS))]),
+    known: () => boot.then(() => router?.known() ?? false),
     get: (path) => router?.get(path),
     all: () => router?.all() ?? [],
     // Opening waits for the router itself (the server's build can take seconds to compute).

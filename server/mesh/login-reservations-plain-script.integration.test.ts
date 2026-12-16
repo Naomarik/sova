@@ -98,12 +98,12 @@ test("a plain script switches reservations on, adds a group, reserves a login an
   const listed = await sova(["list"]);
   for (const id of ["login-reservations.get", "login-reservations.set", "login-reservations.group.set", "login-reservations.group.delete", "login-reservations.login.reserve", "login-reservations.login.unreserve"])
     assert.ok(listed.out.includes(id), `${id} is in the catalogue`);
-  await sovaOk(["login-reservations.set", "--on", "true", "--texts", JSON.stringify({ noLogin: NO_LOGIN })]);
+  await sovaOk(["login-reservations.set", "--on", "true", "--unlisted-peers", "unreserved", "--texts", JSON.stringify({ noLogin: NO_LOGIN })]);
   await sovaOk(["login-reservations.group.set", "--group", "page", "--label", "This page", "--callers", "operator"]);
   await sovaOk(["login-reservations.login.reserve", "--login", reserved, "--group", "page"]);
   const v = await sovaOk(["login-reservations.get"]);
   assert.equal(v.on, true);
-  assert.deepEqual(v.texts, { noLogin: NO_LOGIN });
+  assert.deepEqual([v.texts, v.unlistedPeers], [{ noLogin: NO_LOGIN }, "unreserved"]);
   assert.deepEqual(v.groups, [{ id: "page", label: "This page", callers: ["operator"] }]);
   assert.deepEqual(v.reserved, { claude: { [reserved]: "page" } });
   const twice = await sova(["login-reservations.group.set", "--group", "other", "--label", "Other", "--callers", "operator"]);

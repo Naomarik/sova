@@ -89,12 +89,16 @@ if the lists it covered change.
 A promise can name tests in its record's `tests` list. Those names and any saved with the check
 appear together, once per exact test name. A name without a result reads *missing*, not *passing*.
 
-When you confirm an alignment, that go-ahead is also your agreement to the promises it decides.
-Before it builds anything, the agent writes each decision that changes behavior as a promise in a
-draft and stamps it with who agreed and when, marked *agreed, not built*; the promises become official
-when the branch lands. If the agent hasn't been given the writing procedure yet, it comes with that
-go-ahead. The build then updates those same promises. If a later change edits the
-numbers or names in a promise you agreed to without a new agreement, promotion points it out.
+An Align go-ahead starts work; it doesn't record your agreement to a promise. With Spec on, Align
+hands the agent the recorded decisions but doesn't write the draft. Before building, the agent
+records the decisions that change behavior in the draft. It marks a promise as agreed only if you
+made a decision that still applies to that exact change, through your own reply after the question
+or a verified choice. A delegated or model-made choice, a go-ahead, and Land don't count as your
+answer. Neither an agreement nor a landing verification note counts as a review.
+
+If the agent hasn't been given the writing procedure yet, it comes with the go-ahead. The build
+updates those same promises, and they become official when the branch lands. If a later change
+edits the numbers or names in a promise you agreed to without a new agreement, promotion points it out.
 
 ## Finishing
 

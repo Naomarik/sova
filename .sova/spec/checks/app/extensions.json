@@ -1,0 +1,217 @@
+{
+  "§app.extensions/login-reservations": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "35c3eae901ac951cd1485d26700bb602cc22cdc5540d48091b094c8507914c9e",
+    "wordsSha256": "53422c3dd67ea74e762b6161972278251c35c9190d5b05e9926cfb1ca1d11213",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "0717e9d116122dd74bb3fc76373f3c09b89afc7553f1e85ceafdcd161a39547b"
+      },
+      {
+        "path": "server/commands-routes.test.ts",
+        "state": "present",
+        "sha256": "908f299d98301910db2d62e1dc3b02134290cf2e9c2041720ed5716bd3141538"
+      },
+      {
+        "path": "server/extension-openings.integration.test.ts",
+        "state": "present",
+        "sha256": "39cebc819e40207c1cdb360b0071e8447e8dc8d1584d1bcf00cccc08ee2ca4f8"
+      },
+      {
+        "path": "server/extensions.ts",
+        "state": "present",
+        "sha256": "dc68b2a780aac7b526a39bd3e1264dc1e9edfb4a23f4ec16a6d5c79035548629"
+      },
+      {
+        "path": "server/login-reservations.ts",
+        "state": "present",
+        "sha256": "46360f1a0c34ec70b4fde1a3749fe66e923bb2c3854b67742c610c0a72432f17"
+      },
+      {
+        "path": "server/session-senders.test.ts",
+        "state": "present",
+        "sha256": "6537d69a573f8941e188ea3a551f2317c392cea50bc9ef8893c0b827b9a3e5de"
+      },
+      {
+        "path": "server/session-senders.ts",
+        "state": "present",
+        "sha256": "3cd926c9c5d6f35fa345db37d326957d8616ceecdcf56dfd2cfc300c32835874"
+      },
+      {
+        "path": "shared/extension-contract.ts",
+        "state": "present",
+        "sha256": "baf40bb3e8b8f568ca3b0aea521b80cfb4b5eef818fd20d4267e3d124df6df92"
+      }
+    ],
+    "note": "Read starterFor and noteStartedBy in session-senders.ts, server/login-reservations.ts and the guide's section. Tests: login-reservations.test.ts 'the same with an extension installed but stopped…', 'a session made by a session…', 'a copy of a session is its copier's…', 'off: no record…'; asked-by.test.ts (who a session Sova starts on request reads as started by); session-senders.test.ts (asked by an extension alone, one that can't be recorded still starts) and its integration test; login-reservations-plain-script.integration; commands-routes.test.ts (24). By reading only: with no record, a chat made by a chat still reads operator. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a. Not verified: a real Claude login, two real computers, a tailnet link or macOS; the tests use Sovas on one machine and a stand-in claude. The Mac's real run was on an earlier build, c3824ae22."
+  },
+  "§app.extensions/new-session-tab": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "e76df3e3d9d593d1dc54e0051ab274d1d56880412d654bd2d4dd280c7fc9271e",
+    "wordsSha256": "7763ebcb2e0dc456e5dcf25522d2a5af300eadb9749470cda3cb36185da602e6",
+    "files": [
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "0717e9d116122dd74bb3fc76373f3c09b89afc7553f1e85ceafdcd161a39547b"
+      },
+      {
+        "path": "examples/extensions/new-session-tab/README.md",
+        "state": "present",
+        "sha256": "77b574116e1f304eb340c13816d5d196662a003783b90f535defa337016bc69a"
+      },
+      {
+        "path": "examples/extensions/new-session-tab/page/app.js",
+        "state": "present",
+        "sha256": "813c4739f2347ef95839217a0a553dc16a17200d30a220fd3ce280757cf41d39"
+      },
+      {
+        "path": "examples/extensions/new-session-tab/page/index.html",
+        "state": "present",
+        "sha256": "f30c5d2c31bbcd224397bb651d2558a19ffb4d957107cad6cb2b401920b4fab3"
+      },
+      {
+        "path": "examples/extensions/new-session-tab/server.mjs",
+        "state": "present",
+        "sha256": "34774592915a66742f34c58b08f7ecd97d65b99b20cf5c24f7f8f84ef6c38fba"
+      },
+      {
+        "path": "examples/extensions/new-session-tab/sova-extension.json",
+        "state": "present",
+        "sha256": "513ee27da8a019c5ad824eee5ca3a499a591681e08540963efad669a2019bcc1"
+      },
+      {
+        "path": "server/extension-offers.test.ts",
+        "state": "present",
+        "sha256": "2deeba0bf982496120cc3a1e4705c592d9c3ea9bd8639d7738f994a5f70ebe60"
+      },
+      {
+        "path": "server/new-session-tab-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "f13ee2071f9a4b5aa7c31da37dbcdbcb6f2d8110309d75946db69441c56b2862"
+      },
+      {
+        "path": "shared/extension-contract.ts",
+        "state": "present",
+        "sha256": "baf40bb3e8b8f568ca3b0aea521b80cfb4b5eef818fd20d4267e3d124df6df92"
+      },
+      {
+        "path": "shared/extension-offers.ts",
+        "state": "present",
+        "sha256": "a74f60050350dd0264107c8a459caf452c49ef7c63035f180c28483aeb4490dc"
+      },
+      {
+        "path": "shared/mesh-id.ts",
+        "state": "present",
+        "sha256": "942ffd8a8318a23b96b1ee81ddb5ca1e18f4ec1e258160f9fbf40c2448734e56"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "77ad3c2c3803f8d4e214a16da72e59f7a223fae8f763c1195a4a048a39225609"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/components/ExtensionView.tsx",
+        "state": "present",
+        "sha256": "262f47d68aeda07f6274735b9b3d175e515a0f241b4cf5cedb1f85a9f6e89453"
+      },
+      {
+        "path": "src/lib/ext-route.test.ts",
+        "state": "present",
+        "sha256": "b4f66626bb7a869ec56b761e80fb851eec002ea0a798a30e9322593c55644959"
+      },
+      {
+        "path": "src/lib/ext-route.ts",
+        "state": "present",
+        "sha256": "bf6634d90339a43cc15924b867cfa762e008a4bf3b54f4c6ce54fdd510c23a48"
+      },
+      {
+        "path": "src/lib/ns-ext-tab.test.ts",
+        "state": "present",
+        "sha256": "60f65334168dda72de5cc36a95b1d4b7226fa8bcb0998d46908bcc3a8cddb782"
+      },
+      {
+        "path": "src/lib/ns-ext-tab.ts",
+        "state": "present",
+        "sha256": "fc9364609d1ea5c04e30c5e0ae8030f52efe27b65f8a668ecf48d15eb2fed679"
+      },
+      {
+        "path": "src/lib/start-session-sova.ts",
+        "state": "present",
+        "sha256": "9c09a3f72cd914f0c1e1221453a8847ba219f69ce560f46002420caa9b494769"
+      },
+      {
+        "path": "src/lib/start-session.test.ts",
+        "state": "present",
+        "sha256": "af8b071f65ada90fbe256a8db7512b92537e45ebc85e1f8e21ca9636adcf34d3"
+      },
+      {
+        "path": "src/lib/start-session.ts",
+        "state": "present",
+        "sha256": "288dc10551d20cdf41e474fae451db893b2df7d1ea0e1bb2f1b95b8a06319faa"
+      }
+    ],
+    "note": "Changed sentence: the context message carries the contract this Sova speaks. NewSessionDialog.tsx sends EXTENSION_CONTRACT (24), unchanged since 6cda7e43c. Tests: new-session-tab-browser.integration.test.ts (10, a real Chrome), ns-ext-tab, ext-route, start-session and extension-offers tests. Tests ran on Linux at 38970a42a and passed. After the merge with master at 012f94160: master changed protocol.ts, App.tsx, ExtensionView.tsx, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
+  },
+  "§app/extensions": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "09a7278089539345a99dd6f3bb3affaa314eabc7c61816409b5351cdd5cce9d0",
+    "wordsSha256": "2293527c0467dfcb6549468a7ef02107b83a997990e0222ef84976cb19d7bccb",
+    "files": [
+      {
+        "path": "agents/extensions/overview.md",
+        "state": "present",
+        "sha256": "2dbae0df705b6cfb336c8c7d6555b6b2ed7ec2096c78f0179ceebaeef4182d72"
+      },
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "0717e9d116122dd74bb3fc76373f3c09b89afc7553f1e85ceafdcd161a39547b"
+      },
+      {
+        "path": "server/extension-keys.ts",
+        "state": "present",
+        "sha256": "3bbfb54097723b680a22084ee1841d3f9f49f4c8cf051fde7405f3bd3c1b801b"
+      },
+      {
+        "path": "server/extension-loader.ts",
+        "state": "present",
+        "sha256": "ea58f128c5ac0ba419a69d96f055630b0dad54693ac491f7ca6b4b5729b21968"
+      },
+      {
+        "path": "server/extensions.ts",
+        "state": "present",
+        "sha256": "dc68b2a780aac7b526a39bd3e1264dc1e9edfb4a23f4ec16a6d5c79035548629"
+      },
+      {
+        "path": "shared/extension-contract.ts",
+        "state": "present",
+        "sha256": "baf40bb3e8b8f568ca3b0aea521b80cfb4b5eef818fd20d4267e3d124df6df92"
+      },
+      {
+        "path": "shared/extension-offers.ts",
+        "state": "present",
+        "sha256": "a74f60050350dd0264107c8a459caf452c49ef7c63035f180c28483aeb4490dc"
+      },
+      {
+        "path": "src/components/ExtensionView.tsx",
+        "state": "present",
+        "sha256": "262f47d68aeda07f6274735b9b3d175e515a0f241b4cf5cedb1f85a9f6e89453"
+      }
+    ],
+    "note": "Changed sentences: the contract is v1.24 and adds reserved logins only. Read extension-contract.ts (24), the guide's v1.24 section, and searched the product for mineTeam: none. Tests: commands-routes.test.ts, extension-openings.integration.test.ts, and login-reservations.test.ts 'off: no record…' (nothing recorded where nobody set them up). The earlier versions' sentences were not re-verified. Tests ran on Linux at 38970a42a and passed. After the merge with master at 012f94160: master changed ExtensionView.tsx, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
+  }
+}

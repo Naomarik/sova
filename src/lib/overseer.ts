@@ -287,10 +287,6 @@ export function overseerButtonLabel(unread: number): string {
     counts and the attention digest are pushed instead (App, lib/session-feed). */
 export const OVERSEER_POLL_MS = 10_000;
 
-/** Alt+O opens the Overseer. `code`, not `key`: on a Mac, Option+O types "ø". */
-export const isOverseerShortcut = (e: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftKey: boolean; code: string }) =>
-  e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey && e.code === "KeyO";
-
 /** The proactivity cycle: Off → List Only → Brief Me → Off. */
 export const PROACTIVITY = ["off", "badge", "brief"] as const;
 export const PROACTIVITY_LABEL = { off: "Off", badge: "List Only", brief: "Brief Me" } as const;

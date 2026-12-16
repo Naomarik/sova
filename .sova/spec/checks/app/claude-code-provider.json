@@ -1,0 +1,32 @@
+{
+  "§app.claude-code-provider/continuity": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "79ca22bc365057dca919516db556ffd1857622d527cb6f693c5d470aeacdcd59",
+    "wordsSha256": "f5bbe1032c3c4d9fcc4b826b82a3c5d34c6e4eecf88f298742823d56547846c4",
+    "files": [
+      {
+        "path": "pi-config/extensions/claude-code/provider/bridge.test.ts",
+        "state": "present",
+        "sha256": "a1f1cba856f5c277ea7ad89e3319efd4113c8db1e007848c9ab1a0de3fdf5bd2"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/login-failover.test.ts",
+        "state": "present",
+        "sha256": "e0f263a3822ae2b39789b9acaea6bac55d3333ef78ba9f4a38791a5620be3375"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/resume-record.ts",
+        "state": "present",
+        "sha256": "0d0960ea42a6c7351ae3c0eb162c13f4d3a9ddf5a4ad8abb789e6947d63ac8da"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/session-bridge.ts",
+        "state": "present",
+        "sha256": "c5b123fd08abcd8affa9f146025da5999a4a604fc08707b3ec509e6ee2614acf"
+      }
+    ],
+    "note": "Changed sentences: a new child starts when the chat may no longer use its login, and a fork resumes only on the same login. session-bridge.ts is as at 6cda7e43c; the rules it asks were read. Tests: login-failover.test.ts 'a chat whose own group is removed…', 'a copy made by someone on another login…' and the switched-off test (a chat that ran on a reserved login leaves it); bridge.test.ts for the rest. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a."
+  }
+}

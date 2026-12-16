@@ -1,0 +1,37 @@
+{
+  "§chat.timeline/rewind": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "799285d341bf976864ad21734a6c72c1600781a6843ae6950ab072341d4d8376",
+    "wordsSha256": "63c7c06effa72d94beaf26795db6b9cc2b5ca6ee3ae8bea22770ece70f5b03f1",
+    "files": [
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "dbff92b19d54b44fdeeeec246e0492364164538d127af7d3a483411bff6b26dd"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+      },
+      {
+        "path": "src/lib/inputs.test.ts",
+        "state": "present",
+        "sha256": "65add2a493aa6b93c0cb137546afab0cb082069df4c9aa98ce3041dda0834155"
+      },
+      {
+        "path": "src/lib/inputs.ts",
+        "state": "present",
+        "sha256": "029312657a33e36a6e33e459ce231e7b7f17fc226d6dbf99b20787ac0deb4adf"
+      },
+      {
+        "path": "src/lib/timeline.ts",
+        "state": "present",
+        "sha256": "c3e7a5be8e4c062ed5d96c083db60a9eb17bacdbf09db813c236880a73eb1858"
+      }
+    ],
+    "note": "Read at e4780a75c: the palette's Actions list (src/lib/palette.ts) has no Undo last turn row; wording change only."
+  }
+}

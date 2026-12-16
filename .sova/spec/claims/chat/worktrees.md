@@ -365,7 +365,10 @@ transcript), it runs in normal mode, with the spec minor mode only while the cha
 has spec on, and the project is trusted for the run (`--approve`). A Claude Code worker, being a pi worker, may use it too. It is refused outside an
 active tracked worktree, or when the worktree has no `.agent`. Extension discovery stays off, and
 the tree's subagents and worktrees extensions are never loaded. The model policy is still the
-parent's. The choice is recorded with the worker, so a resume applies it again.
+parent's, and so is which Claude logins it may use: where the session it follows runs only on logins
+reserved for a group, or may use none, the worker's Claude turn is refused and says to start it without
+`useWorktreeConfig` (§app.claude-logins/reserved-chats). The choice is recorded with the worker, so a
+resume applies it again.
 
 No mode extension is loaded from the tree and none needs to be there: Sova gives the worker its
 modes itself (§chat.mode-menu/sova-runs-modes) whenever Sova started it, whatever the tree's

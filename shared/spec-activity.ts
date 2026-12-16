@@ -133,7 +133,7 @@ export interface SpecRecordedDecision {
   statementGap?: "legacy";
   ask?: string;
   chosenOption?: string;
-  basis: "stated" | "accepted-recommendation" | "automatic" | "unknown";
+  basis: SpecDecision["basis"];
   rule?: string;
   /** Who decided, only when the decision recorded a person. */
   by?: string;
@@ -141,8 +141,20 @@ export interface SpecRecordedDecision {
   recordedBy?: string;
   /** ISO 8601, the decision's own time. */
   at: string;
-  /** The reason only when one was supplied. */
+  /** Why the actual choice was made, whoever gave it; never the recommendation's rationale. */
   reason?: string;
+  /** Who supplied `reason` when recorded (a person or a model id); absent = not recorded. */
+  reasonBy?: string;
+  /** What was recommended, as it stood when answered. */
+  recommendation?: string;
+  /** Why the recommendation was made; only with `recommendation`. */
+  rationale?: string;
+  /** Who recommended it (model id), when recorded. */
+  recommendedBy?: string;
+  /** The model that decided; only with `delegated` or `automatic`. */
+  decidedByModel?: string;
+  /** The recorder's model, when recorded. */
+  recordedByModel?: string;
   /** The response-local d-key of the decision this replaces, when both are in this answer. */
   supersedes?: string;
   /** The record id the decision names, or null when it names none. The linked/unlinked check is the caller's. */

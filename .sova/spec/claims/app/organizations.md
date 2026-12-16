@@ -513,6 +513,15 @@ It shows the project's current promises with their labels and checked marks, whe
 since each check, the decisions that shaped them with each one's basis, who decided, who recorded
 it, when, the reason when one was supplied and what it supersedes, the tests named for them with
 each observed result at the revision it ran at, and the changes and exceptions the records carry.
+For code movement the page compares the files the check recorded with the project's revision read
+for the page, never the working tree. It compares SHA-256 digests against the exact bytes of the
+blobs at that revision, read in batches, and supports older checks that kept Git object ids.
+A known difference, including a file appearing, disappearing or becoming a directory or link,
+means changed. At least one recorded path and all paths known to match, including those still
+absent, means unchanged. Otherwise the comparison is unavailable:
+unreadable content is not an absent file. No check stays distinct. Movement is a reason to look,
+not a defect, a failed check or a measure of when the promise's words changed.
+
 A promise's conditions and exclusions are read only from its exact words; the page keeps no separate
 list and infers none, and says when its words weren't read.
 A result the trusted runner kept locally but no ordinary landing has shared yet is **local**; the
@@ -539,7 +548,18 @@ decisions, replacement history, changes, exceptions, named tests, results and lo
 it, or to the rows' heading when that row isn't drawn, with the section open.
 The overview draws every list's first 25 rows and, under it, **Show 25 More** beside the line saying
 how many of how many show, until every row is drawn — the rows a count opens and the promise list,
-with its **Find a promise** field, among them. A promise's own lists are not paged. Nothing is removed
+with its **Find a promise** field, among them. Find searches the promise's words, named tests and
+recorded decisions, including replaced ones, recommendations, both explanations and their sources,
+as well as its title, id and file. Find ignores case and repeated spaces. It matches a phrase within
+a field or all its terms across facts of one decision, never across decisions or tests. Each result
+says what matched, distinguishing current from replaced decisions. Opening a promise shows what
+still stands and what was replaced.
+The reason for the actual choice, even a delegated one, is separate from the recommendation's
+rationale, even when accepted. Who chose, who recommended, who supplied a reason and who recorded
+it are distinct, including the models when recorded. Missing reasons and unknown attribution are
+visible, never inferred. These are the same tradeoffs an agent can read, not a second account to
+maintain.
+A promise's own lists are not paged. Nothing is removed
 from the page: every row is still reachable through a Show More, and a closed section's line carries
 the figures the open section shows.
 The page's four metrics, each with its own definition and denominator and each read from
@@ -617,7 +637,8 @@ The local activity read supplies **Spec adoption**, **rule use** and **worker ha
 
 A decision that names no promise, or whose named promise is not in the spec, is listed as **unlinked**
 beside the promises and is never attached to one by position or wording; the page shows the exact
-project-safe wording the spec keeps, never a private message, quote or transcript. Gaps are explicit,
+project-safe wording the spec keeps, never a private message, quote or transcript. Local activity
+withholds private home paths even inside quotes, labels or markup. Gaps are explicit,
 never hidden behind a zero: no decision, no linked test, no result, a stale or missing result, an
 unknown basis, a record outside the selected period, a project with no spec, and a spec with no
 records each say so. The checks read is **partial** when a link inside the

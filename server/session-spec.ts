@@ -5,7 +5,7 @@ import { basename, isAbsolute, resolve } from 'node:path';
 import { canonical } from '../pi-config/extensions/worktrees/state.ts';
 import type { HEntry } from '../shared/harness';
 import type { SessionSummary } from '../shared/protocol';
-import type { SessionSpecView, SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecDraft, SpecRead } from '../shared/session-spec';
+import type { SessionSpecView, SessionSpecDetail, SessionSpecGroup, SessionSpecRow, SpecActivity, SpecDraft, SpecLookupWarning, SpecRead } from '../shared/session-spec';
 import { branchWorkers } from './insights';
 import { stateView } from './harness/state-view';
 import { SPEC_HISTORY, WORKER_SESSION } from './harness/state-kinds';
@@ -13,7 +13,8 @@ import { resolveSessionPath } from './paths';
 import { folderMatcher } from './project-folder';
 import { listProjects } from './projects/spaces';
 import { currentPromiseTitles } from './projects/spec';
-import { actorKind, EDIT_TOOLS, liveSources, scanSession, type SessionRecord } from './spec-activity';
+import { actorKind, EDIT_TOOLS, liveSources, specCommandCalls, type SessionRecord } from './spec-activity';
+import { entryFacts } from './worker-marks';
 import { draftDir, specRootFor, SPEC_CODING_TOOL } from './spec-coding-tool';
 import { comparePromise } from './spec-comparison';
 import { readSpecHistory, type SpecHistoryEvent } from './spec-history';
@@ -121,7 +122,7 @@ function mergeActors(events: SpecActivity[]): SpecActivity[] {
   return merged;
 }
 
-function scanActor(record: SessionRecord, summary: SessionSummary, actor: string, groups: Map<string, Group>, gaps: Set<string>, projectAt: (root: string) => Project | undefined) {
+function scanActor(record: SessionRecord, summary: SessionSummary, actor: string, groups: Map<string, Group>, gaps: Set<string>, warnings: SpecLookupWarning[], projectAt: (root: string) => Project | undefined) {
   const cwd = record.header?.cwd ?? summary.cwd;
   const state = stateView(record.branch);
   const warn = (message: string) => gaps.add(`${actor}: ${message}`);
@@ -163,17 +164,20 @@ function scanActor(record: SessionRecord, summary: SessionSummary, actor: string
     if (title) row.wire.title = title;
     return row;
   }
-  const scan = scanSession(summary, record, cwd ?? '');
-  for (const call of scan.specCalls) {
-    if (call.source === 'command') warn(`Spec command: ${call.outcome === 'failure' ? 'failed' : call.outcome === 'unknown' ? 'outcome unknown' : 'delivery unconfirmed'}.`);
-  }
+  type Attempt = SpecLookupWarning['kind'] | 'missing' | 'unreadable';
+  const counts = new Map<Attempt, number>();
+  const count = (kind: Attempt) => counts.set(kind, (counts.get(kind) ?? 0) + 1);
+  const refs = new Set<string>();
   const read = passageReader();
   const results = new Map<string, HEntry>();
   const calls = new Map<string, { name: string; args: Record<string, unknown>; entry: HEntry }>();
+  // Only the first matching result after the call counts. A different tool sharing its
+  // id cannot turn a missing result into a return (even for a mixed shell command).
   for (const h of record.branch) {
-    if (h.kind === 'tool-result' && h.callId) results.set(h.callId, h);
+    for (const ref of entryFacts(h).refs) refs.add(ref);
+    if (h.kind === 'tool-result' && h.callId && h.tool && calls.get(h.callId)?.name === h.tool && !results.has(h.callId)) results.set(h.callId, h);
     if (h.kind === 'assistant') for (const b of h.blocks) {
-      if (b.type === 'toolCall') calls.set(b.id, { name: b.name, args: object(b.arguments), entry: h });
+      if (b.type === 'toolCall' && !calls.has(b.id)) calls.set(b.id, { name: b.name, args: object(b.arguments), entry: h });
     }
   }
   const history = readSpecHistory(state);
@@ -183,16 +187,22 @@ function scanActor(record: SessionRecord, summary: SessionSummary, actor: string
     const h = record.branch[i]!;
     if (h.kind === 'assistant' || h.kind === 'user') { latest = i; break; }
   }
-  function consume(callId: string, h: HEntry, result?: HEntry) {
-    const call = calls.get(callId);
-    if (!call || (result?.kind === 'tool-result' && result.tool !== call.name)) return;
-    const { args, name } = call;
-    if (name === SPEC_CODING_TOOL) {
+  function consume(callId: string, h: HEntry, order: number, result?: HEntry) {
+    const { args, name } = calls.get(callId)!;
+    if (name === 'bash') {
+      for (const call of specCommandCalls(args.command, result, order)) {
+        count(call.commandUnknown ?? (call.outcome === 'failure' ? 'lookup-failed' : 'unconfirmed'));
+      }
+    } else if (name === SPEC_CODING_TOOL) {
       const { group } = place(args.root);
       const passages = read(group.root, args, result);
-      if (!passages.length) warn('Spec answered without matching a promise.');
+      // An unsuccessful lookup yields one outcome, with or without a known id.
+      // Never derive the attempt from a row: another lookup may win that row.
+      const outcome = passages[0]?.kind;
+      if (outcome === 'missing' || outcome === 'unreadable') count(outcome);
+      if (outcome === 'failed') count('lookup-failed');
       for (const { id, title, kind, frame, wording } of passages) {
-        if (!id) { warn(`Spec lookup: ${kind}.`); continue; }
+        if (!id) continue;
         const row = rowFor(group, id, title);
         if (!row.wire.read || strength.indexOf(kind) > strength.indexOf(row.wire.read)) row.wire.read = kind;
         row.events.push({ actor, at: time(h), draft: draftName(args.draft), kind, frame, wording });
@@ -204,7 +214,11 @@ function scanActor(record: SessionRecord, summary: SessionSummary, actor: string
       const draft = draftName(path?.[2]);
       if (!path || !draft) return;
       const pending = !result && summary.busy && record.branch[latest] === h && h.kind === 'assistant' && !h.error && h.stop !== 'aborted';
-      if (!pending) { warn(result?.kind === 'tool-result' && result.isError ? 'Draft edit failed.' : 'Draft change not confirmed.'); return; }
+      if (!pending) {
+        if (result?.kind === 'tool-result' && result.isError) count('edit-failed');
+        else warn('Draft change not confirmed.');
+        return;
+      }
       const { group, allowed } = place(path[1]);
       if (!allowed) return;
       for (const id of pendingDraftIds(group.root, draft, file, name, args)) {
@@ -213,10 +227,10 @@ function scanActor(record: SessionRecord, summary: SessionSummary, actor: string
       }
     }
   }
-  for (const h of record.branch) {
-    if (h.kind === 'tool-result' && h.callId) consume(h.callId, h, h);
+  for (const [order, h] of record.branch.entries()) {
+    if (h.kind === 'tool-result' && h.callId && results.get(h.callId) === h) consume(h.callId, h, order, h);
     if (h.kind === 'assistant') for (const b of h.blocks) {
-      if (b.type === 'toolCall' && !results.has(b.id)) consume(b.id, h);
+      if (b.type === 'toolCall' && calls.get(b.id)?.entry === h && !results.has(b.id)) consume(b.id, h, order);
     }
     if (h.kind === 'state' && h.key === SPEC_HISTORY.type) {
       const event = readSpecHistory(stateView([h]))[0];
@@ -225,7 +239,10 @@ function scanActor(record: SessionRecord, summary: SessionSummary, actor: string
       recordFact(rowFor(group, event.id, event.title), actor, { event, allowed });
     }
   }
-  const refs = new Set(scan.workerRefs.map(w => w.ref));
+  for (const [kind, count] of counts) {
+    if (kind === 'missing' || kind === 'unreadable') warn(`${count} lookup result${count === 1 ? '' : 's'} ${kind}.`);
+    else warnings.push({ actor, kind, count });
+  }
   for (const worker of branchWorkers(record.branch)) {
     const ref = worker.sessionFile ?? worker.sessionId;
     if (ref) refs.add(ref); else warn('A worker record is unavailable.');
@@ -237,6 +254,7 @@ export async function readSessionSpec(path: string, deps?: Deps): Promise<Sessio
 export async function readSessionSpec(path: string, deps: Deps | undefined, detail: string): Promise<SessionSpecDetail>;
 export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec, detail?: string): Promise<SessionSpecView | SessionSpecDetail> {
   const gaps = new Set<string>();
+  const warnings: SpecLookupWarning[] = [];
   const groups = new Map<string, Group>();
   const summaries = await deps.listSessions().catch(() => []);
   let projects: Project[] = [];
@@ -280,7 +298,7 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
       if (first < 0) gaps.add(`${actor}: the fork boundary is unavailable.`);
       branch = first < 0 ? [] : branch.slice(first);
     }
-    const refs = scanActor({ ...record, branch }, summary, actor, groups, gaps, projectAt);
+    const refs = scanActor({ ...record, branch }, summary, actor, groups, gaps, warnings, projectAt);
     for (const ref of refs) {
       const worker = ref.includes('/') ? resolveSessionPath(ref) : resolveSessionPath(summaries.find(s => s.id === ref)?.path);
       const owner = summaries.find(s => s.path === worker)?.workerOf;
@@ -353,5 +371,5 @@ export async function readSessionSpec(path: string, deps: Deps = liveSessionSpec
     output.push(wire);
   }
   if (detail !== undefined) return { read: 'not-read', why: 'This promise is not in the saved history.' };
-  return { read: 'ok', groups: output, gaps: [...gaps] };
+  return { read: 'ok', groups: output, gaps: [...gaps], warnings };
 }

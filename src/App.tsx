@@ -40,7 +40,9 @@ import { hostLabel, hostOf, isMeshHash, joinHostLists, linkedSessionRow, meshRet
 import { bindKey } from "./commands/keys";
 import { composerOf } from "./commands/composers";
 import { DETAILS_BESIDE_QUERY, OVERLAY_CANDIDATES, startTyping } from "./lib/type-anywhere";
-import { closePalette, paletteRequest } from "./commands/palette-open";
+import { closePalette, paletteRequest, togglePalette, type PaletteHost, type ShellHost } from "./commands/palette-open";
+import { bindAppKeys, changesAsk, closeChatChanges } from "./commands/app-keys";
+import { startKeyboardSets } from "./lib/keyboard-sets";
 import { isOverseerHash, OVERSEER_HASH, overseerHistoryId, overseerRedirect } from "./lib/overseer";
 import { followListRows, onFeedPush, requestListRead, sessionFeedOpen } from "./lib/session-feed";
 import { ListRows, ROW_STAMP_SLACK_MS } from "./lib/list-rows";
@@ -77,7 +79,7 @@ import { sessionsGlance } from "./lib/home-sessions";
 import { applySidebarWidth } from "./lib/sidebar-width";
 import { closeSettings, openSettings, settingsAccountFromHash, settingsOpenAt, settingsProjectFromHash, settingsTabFromHash } from "./lib/settings-nav";
 import type { RewindControl } from "./lib/inputs";
-import { activeTab, focusMoving, focusView, groupSendAll, hideThinking, hideTools, home, setActiveTab, setAdopter, toast } from "./lib/ui-state";
+import { activeTab, focusMoving, focusView, groupSendAll, home, setActiveTab, setAdopter, setDraftText, toast } from "./lib/ui-state";
 import { ensureHome } from "./lib/home-folder";
 import { createPaneInsight } from "./lib/pane-insight";
 import type { SessionRowActions } from "./lib/session-row-actions";
@@ -100,6 +102,7 @@ import { closeMonitor, monitorOpen } from "./lib/monitor-nav";
 import { paneIdFor, workspaceFocus } from "./lib/group-pane";
 import type { PaneWiring } from "./components/GroupView";
 import type { PaneInsight, TabId } from "./components/SessionPane";
+import { openingTab } from "./lib/pane-tabs";
 import { SessionView } from "./components/SessionView";
 import { startTimeSpent } from "./lib/time-spent";
 import { BrandLink, sessionHref, Sidebar } from "./components/Sidebar";
@@ -173,9 +176,10 @@ const EXTENSIONS_POLL_MS = 15_000;
 /** While a peer is configured, its status and its sessions are re-read this often. Never with none. */
 const MESH_POLL_MS = 15_000;
 const folded = () => window.matchMedia("(max-width: 767px)").matches;
-/** The Commands dialog and the shortcut sheet: their own files, fetched on their first opening. */
+/** The command palette, the shortcut sheet and the Changes viewer Alt+M opens: their own files, fetched on their first opening. */
 const CommandPalette = lazy(() => import("./components/CommandPalette"));
 const ShortcutSheet = lazy(() => import("./components/ShortcutSheet"));
+const ChangesKeyDialog = lazy(() => import("./components/ChangesKeyDialog"));
 
 /**
  * The column's loading skeleton while a screen's own file is on its way (§app.shell/on-demand-screens):
@@ -763,6 +767,8 @@ export function App() {
     setNewSessionPrefill(root);
     setCreating(true);
   };
+  /** What the new session's message box starts with (the palette's Ctrl/⌘+Enter); cleared with the prefill. */
+  const [newSessionText, setNewSessionText] = createSignal<string | null>(null);
   /** The folder New Session opens on: from this host's sessions only, since the dialog opens on this host (an open
       session on another host has that host's folders). */
   const newSessionCwdHere = () => {
@@ -776,13 +782,16 @@ export function App() {
       creating,
       (open) => {
         if (open) return;
-        setNewSessionPrefill(null);
-        setNewSessionExt(null);
+        batch(() => {
+          setNewSessionPrefill(null);
+          setNewSessionText(null);
+          setNewSessionExt(null);
+        });
       },
       { defer: true },
     ),
   );
-  /** The Commands dialog is open, by a composer's "+" (commands/palette-open.ts). */
+  /** The command palette is open, by Ctrl/⌘+K or a composer's "+" (commands/palette-open.ts). */
   const paletteOpen = () => paletteRequest() !== null;
   const [shortcutsOpen, setShortcutsOpen] = createSignal(false);
   // The Settings modal is opened from the sidebar foot's gear, and at Modes by the mode menu's
@@ -901,6 +910,12 @@ export function App() {
     setShortcutsOpen(true);
     return true;
   });
+  /** Ctrl/⌘+K: the command palette, anywhere, a text field included; pressed again, closed. */
+  const offPaletteKey = bindKey("palette.open", () => {
+    togglePalette();
+    return true;
+  });
+  onCleanup(offPaletteKey);
   /** Alt+O: the Overseer, from anywhere (commands/keys). */
   const offOverseerKey = bindKey("overseer.open", () => {
     if (location.hash !== OVERSEER_HASH) location.hash = OVERSEER_HASH;
@@ -1466,6 +1481,53 @@ export function App() {
     setInputsOnly(only ? path : null);
     if (!paneOn(path, "timeline")) openPane(path, "timeline");
   };
+  /** Session details open or closed on a chat on screen: closed when open on it, else open on the tab it last showed. */
+  const toggleDetails = (path: string) => {
+    if (subagentsPath() === path) return closeSubagents();
+    if (openPaths().includes(path)) openPane(path, openingTab(activeTab(path), "session"));
+  };
+  /** Session details on `path` at `tab`, never closing it; a chat not on screen opens first. */
+  const detailsAt = (path: string, tab: TabId) => {
+    if (!openPaths().includes(path)) {
+      location.hash = sessionHref(path);
+      batch(onHash);
+    }
+    if (!paneOn(path, tab)) openPane(path, tab);
+  };
+  /** What the command palette and the app keys both ask of the shell (commands/palette-open's ShellHost). */
+  const shell: ShellHost = {
+    unfolded,
+    toggleDetails,
+    detailsAt,
+    startNewSession: (opts) =>
+      batch(() => {
+        setNewSessionPrefill(opts?.cwd ?? null);
+        setNewSessionText(opts?.text ?? null);
+        setCreating(true);
+      }),
+    archiveStart: onArchiveStart,
+  };
+  /** What the command palette reads and asks of the shell (commands/palette-open's PaletteHost). */
+  const paletteHost: PaletteHost = {
+    ...shell,
+    sessions: sidebarSessions,
+    current: focusedPath,
+    extensions: () => (extensions.data() ?? []).map((x) => ({ id: x.id, title: x.title })),
+    refresh,
+    showShortcuts: () => setShortcutsOpen(true),
+  };
+  /** The keyboard-driven keys App owns (commands/app-keys): Settings and its tabs, the pages, back and forward, Alt+N,
+      Session details, and this chat's acts (Changes, archive, rename, the message box, copy the last reply…). */
+  onCleanup(
+    bindAppKeys({
+      ...shell,
+      chatPath: focusedPath,
+      cwdOf: (path) => summaryOf(path)?.cwd,
+      session: (path) => sidebarSessions()?.find((s) => s.path === path),
+    }),
+  );
+  /** The active keyboard set's keys in force (lib/keyboard-sets), read again when the window comes back. */
+  startKeyboardSets();
 
   /**
    * Everything a session view needs from the app shell, in one object so the single view and a
@@ -1672,7 +1734,7 @@ export function App() {
                       autofocus={autofocusPath() === path}
                       focusTitleOnArrival
                       lead={
-                        <a class="button button-icon button-ghost app-back" href="#/" aria-label="Back to Sessions">
+                        <a class="button button-icon button-ghost app-back" href="#/" title="Back to Sessions" aria-label="Back to Sessions">
                           <Icon name="chevron-left" />
                         </a>
                       }
@@ -1841,7 +1903,12 @@ export function App() {
             prefill={newSessionPrefill() ?? newSessionCwdHere() ?? ""}
             knownCwds={[...new Set(thisHostSessions(null, list() ?? [], (p) => !!hostOf(p)).sessions.filter((s) => !s.overseer && !s.org).map((s) => s.cwd))]}
             onCancel={() => setCreating(false)}
-            onCreated={adoptCreated}
+            onCreated={(s) => {
+              // The palette's Ctrl/⌘+Enter: what was typed there waits in the new chat's message box.
+              const text = newSessionText();
+              if (text) setDraftText(s.path, text);
+              adoptCreated(s);
+            }}
             extensions={extensions.data}
             initialExtension={newSessionExt()}
           />
@@ -1866,24 +1933,13 @@ export function App() {
         {(change) => <StaleTabBanner change={change()} onDismiss={() => setStaleChange(null)} />}
       </Show>
       <Show when={paletteRequest()}>
-        {(req) => (
-          <CommandPalette
-            returnTo={req().trigger}
-            state={() => {
-              // Every row acts on the chat whose "+" opened it, which need not be the workspace's
-              // focused one (§app.command-palette/opening).
-              const path = req().path;
-              const c = composerOf(path);
-              return c ? { off: c.off(), hideTools: hideTools(path), hideThinking: hideThinking(path), playbooks: c.canPlaybooks() } : null;
-            }}
-            chatPath={() => req().path}
-            composer={() => composerOf(req().path)}
-            onClose={closePalette}
-          />
-        )}
+        {(req) => <CommandPalette request={req()} host={paletteHost} onClose={closePalette} />}
       </Show>
       <Show when={shortcutsOpen()}>
         <ShortcutSheet onClose={() => setShortcutsOpen(false)} />
+      </Show>
+      <Show when={changesAsk()} keyed>
+        {(c) => <ChangesKeyDialog path={c.path} cwd={c.cwd} onClose={closeChatChanges} />}
       </Show>
       <GlobalRegions />
     </ListTopContext.Provider>

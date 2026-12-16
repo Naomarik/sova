@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,7 +9,7 @@ import { Hono } from "hono";
 import { bindingOf, checkFileOf } from "../../pi-config/extensions/spec/core/checks.mjs";
 import { DEFAULT_SPEC, ROOT_FILE } from "../../pi-config/extensions/spec/core/layout.mjs";
 import type { SessionSummary } from "../../shared/protocol";
-import type { SpecActivityAnswer, SpecActivityQuery } from "../../shared/spec-activity";
+import type { SpecActivityAnswer, SpecActivityQuery, SpecRecordedDecision } from "../../shared/spec-activity";
 import type { SpecDetail, SpecView } from "../../shared/spec-view";
 import { linkPiConfigExtensions } from "../testing/agent-dir";
 
@@ -430,7 +430,8 @@ test("a relay sees only this host's exact registered project and committed promi
     const detail = await (await get(pid, tail)).json() as SpecDetail;
     assert.equal(detail.text, prose);
     assert.equal(detail.promise.codeMoved, "moved");
-    assert.deepEqual(detail.promise, view.promises.find((p) => p.id === id));
+    assert.equal(detail.text, view.promises.find((p) => p.id === id)?.text);
+    assert.deepEqual({ ...detail.promise, text: detail.text }, view.promises.find((p) => p.id === id));
   }
 });
 
@@ -543,4 +544,306 @@ test("a promise whose own check file wasn't read reads not read, never no result
   for (const count of [...blocked.snapshot, ...blocked.events].filter((c) => ["checked", "with-tests", "results"].includes(c.id))) {
     assert.ok(count.rows === null && count.denominator === null && count.why);
   }
+});
+
+const sha = (b: Buffer | string) => createHash("sha256").update(b).digest("hex");
+const commitAll = (root: string, msg: string) => {
+  git(root, "add", "-A");
+  git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", msg);
+  return git(root, "rev-parse", "HEAD");
+};
+
+/** A note-led area (§area/file) with H2 promises (§area.file/<name>) and optional stale checks. */
+function movementSpec(root: string, area: string, file: string, defs: { name: string; code: string[]; words: string; files?: unknown }[]) {
+  const head = `§${area}/${file}`;
+  const claims: Record<string, unknown> = { [head]: { kind: "note" } };
+  let body = `# ${head} — Moves\n\nArea lede words.\n`;
+  for (const d of defs) {
+    const id = `§${area}.${file}/${d.name}`;
+    claims[id] = { kind: "behavior", authority: "accepted", evidence: "verified", code: d.code };
+    body += `\n## ${id} — ${d.name}\n\n${d.words}\n`;
+  }
+  put(root, `${DEFAULT_SPEC}/${ROOT_FILE}`, JSON.stringify({ formatVersion: 1, claims }));
+  put(root, `${DEFAULT_SPEC}/claims/${area}/${file}.md`, body);
+  const checks: Record<string, unknown> = {};
+  for (const d of defs) if (d.files !== undefined) {
+    checks[`§${area}.${file}/${d.name}`] = { by: "reader", at: start, commit: "c", recordSha: "x", wordsSha256: "y", files: d.files };
+  }
+  if (Object.keys(checks).length) put(root, `${DEFAULT_SPEC}/checks/${area}/${file}.json`, JSON.stringify(checks));
+}
+
+test("code movement compares pinned SHA-256 of exact committed bytes and legacy OIDs at the revision read, never the working tree", async () => {
+  const root = folder();
+  git(root, "init", "-q");
+  const bin = Buffer.from([0xff, 0xfe, 0x00, 0x41, 0x0a, 0x80]);
+  put(root, "src/keep.txt", "keep\n");
+  put(root, "src/change.txt", "one\n");
+  put(root, "src/gone.txt", "gone\n");
+  put(root, "src/legacy.txt", "legacy\n");
+  writeFileSync(join(root, "src/bin.dat"), bin);
+  mkdirSync(join(root, "src"), { recursive: true });
+  const legacyOid = git(root, "hash-object", "src/legacy.txt");
+  const defs = [
+    { name: "keep", code: ["src/keep.txt"], words: "Keep stays.", files: [{ path: "src/keep.txt", state: "present", sha256: sha("keep\n") }] },
+    { name: "change", code: ["src/change.txt"], words: "Change changes.", files: [{ path: "src/change.txt", state: "present", sha256: sha("one\n") }] },
+    { name: "bin", code: ["src/bin.dat"], words: "Binary stays.", files: [{ path: "src/bin.dat", state: "present", sha256: sha(bin) }] },
+    { name: "legacy", code: ["src/legacy.txt"], words: "Legacy stays.", files: [{ path: "src/legacy.txt", state: "present", oid: legacyOid }] },
+    { name: "absent", code: ["src/later.txt"], words: "Later is absent.", files: [{ path: "src/later.txt", state: "absent" }] },
+    { name: "gone", code: ["src/gone.txt"], words: "Gone is here.", files: [{ path: "src/gone.txt", state: "present", sha256: sha("gone\n") }] },
+    { name: "nocheck", code: ["src/keep.txt"], words: "No check at all." },
+  ];
+  movementSpec(root, "mv", "moves", defs);
+  const first = commitAll(root, "one");
+  const project = { root, id: randomUUID() };
+  const id = (name: string) => `§mv.moves/${name}`;
+  const view1 = await readSpecView(project, interval, false);
+  const atFirst = Object.fromEntries(view1.promises.map((p) => [p.id, p.codeMoved]));
+  assert.deepEqual([atFirst[id("keep")], atFirst[id("change")], atFirst[id("bin")], atFirst[id("legacy")], atFirst[id("absent")], atFirst[id("gone")], atFirst[id("nocheck")]],
+    ["not-moved", "not-moved", "not-moved", "not-moved", "not-moved", "not-moved", "no-check"]);
+  assert.equal(view1.revisionRead, first);
+  // Wording freshness is separate: a stale check still tells whether the code changed.
+  const keep1 = view1.promises.find((p) => p.id === id("keep"))!;
+  assert.deepEqual([keep1.check.mark, keep1.check.binding, keep1.codeMoved], ["unchecked", "changed", "not-moved"]);
+
+  // Second commit: one file changed, one removed, one appeared, one legacy-oid file changed. Then dirty the working tree both ways.
+  put(root, "src/change.txt", "two\n");
+  put(root, "src/legacy.txt", "legacy2\n");
+  put(root, "src/later.txt", "appeared\n");
+  git(root, "rm", "-q", "src/gone.txt");
+  git(root, "add", "src/change.txt", "src/legacy.txt", "src/later.txt");
+  git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "two");
+  put(root, "src/keep.txt", "dirty worktree\n");
+  put(root, "src/change.txt", "one\n");
+  const view2 = await readSpecView(project, interval, false);
+  assert.equal(view2.revisionRead, git(root, "rev-parse", "HEAD"));
+  const atSecond = Object.fromEntries(view2.promises.map((p) => [p.id, p.codeMoved]));
+  assert.deepEqual([atSecond[id("keep")], atSecond[id("change")], atSecond[id("bin")], atSecond[id("legacy")], atSecond[id("absent")], atSecond[id("gone")], atSecond[id("nocheck")]],
+    ["not-moved", "moved", "not-moved", "moved", "moved", "moved", "no-check"]);
+  const detail = await readSpecDetail(root, id("change"), interval);
+  if ("state" in detail) return assert.fail(detail.why);
+  assert.equal(detail.promise.codeMoved, "moved");
+  assert.equal(detail.text, view2.promises.find((p) => p.id === id("change"))?.text);
+  assert.ok(!("text" in detail.promise));
+});
+
+test("code movement stays separate from wording freshness: a changed file leaves a checked binding, a changed passage leaves an unchanged one", async () => {
+  const root = folder();
+  git(root, "init", "-q");
+  put(root, "src/a.txt", "A\n");
+  put(root, "src/b.txt", "B\n");
+  const area = "§wf/area", ida = "§wf.area/a", idb = "§wf.area/b";
+  const rec = (code: string[]) => ({ kind: "behavior", authority: "accepted", code });
+  const decl = (id: string, title: string, w: string) => `## ${id} — ${title}\n\n${w}\n`;
+  const write = (a: string, b: string, pinA: { recordSha: string; wordsSha256: string }, pinB: { recordSha: string; wordsSha256: string }) => {
+    put(root, `${DEFAULT_SPEC}/${ROOT_FILE}`, JSON.stringify({ formatVersion: 1, claims: { [area]: { kind: "note" }, [ida]: rec(["src/a.txt"]), [idb]: rec(["src/b.txt"]) } }));
+    put(root, `${DEFAULT_SPEC}/claims/wf/area.md`, `# ${area} — Area\n\nArea lede.\n\n## ${ida} — A\n\n${a}\n\n## ${idb} — B\n\n${b}\n`);
+    put(root, `${DEFAULT_SPEC}/checks/wf/area.json`, JSON.stringify({
+      [ida]: { by: "reader", at: start, commit: "c", ...pinA, files: [{ path: "src/a.txt", state: "present", sha256: sha("A\n") }] },
+      [idb]: { by: "reader", at: start, commit: "c", ...pinB, files: [{ path: "src/b.txt", state: "present", sha256: sha("B\n") }] },
+    }));
+  };
+  const pin = (id: string, title: string, w: string, code: string[]) => {
+    const b = bindingOf(rec(code), decl(id, title, w));
+    return { recordSha: b.recordSha, wordsSha256: b.wordsSha256 };
+  };
+  const pinA = pin(ida, "A", "A words", ["src/a.txt"]), pinB = pin(idb, "B", "B words", ["src/b.txt"]);
+  write("A words", "B words", pinA, pinB);
+  commitAll(root, "one");
+  const project = { root, id: randomUUID() };
+  const state = async () => (await readSpecView(project, interval, false)).promises.map((p) => [p.id, p.check.mark, p.check.binding, p.codeMoved]);
+  assert.deepEqual(await state(), [[ida, "checked", "matches", "not-moved"], [idb, "checked", "matches", "not-moved"]]);
+  put(root, "src/b.txt", "B2\n");
+  write("A words changed", "B words", pinA, pinB);
+  commitAll(root, "two");
+  assert.deepEqual(await state(), [[ida, "unchecked", "changed", "not-moved"], [idb, "checked", "matches", "moved"]]);
+});
+
+test("code movement: unreadable bytes are unavailable, a known difference wins, malformed checks stay unknown, and a folder appearing is a change", async () => {
+  const root = folder();
+  git(root, "init", "-q");
+  put(root, "src/a.txt", "A\n");
+  put(root, "src/b.txt", "B\n");
+  put(root, "src/dir/x.txt", "child\n");
+  const defs = [
+    { name: "unreadable", code: ["src/a.txt"], words: "U.", files: [{ path: "src/a.txt", state: "present", sha256: sha("A\n") }] },
+    { name: "match", code: ["src/b.txt"], words: "M.", files: [{ path: "src/b.txt", state: "present", sha256: sha("B\n") }] },
+    { name: "diffwins", code: ["src/a.txt", "src/b.txt"], words: "D.", files: [{ path: "src/a.txt", state: "present", sha256: sha("A\n") }, { path: "src/b.txt", state: "present", sha256: sha("other") }] },
+    { name: "nodigest", code: ["src/b.txt"], words: "N.", files: [{ path: "src/b.txt", state: "present" }] },
+    { name: "refused", code: ["src/b.txt"], words: "R.", files: [{ path: "src/b.txt", state: "refused", why: "not a file" }] },
+    { name: "badfiles", code: ["src/b.txt"], words: "F.", files: "not-a-list" },
+    { name: "badentry", code: ["src/b.txt"], words: "E.", files: [null] },
+    { name: "emptyfiles", code: ["src/b.txt"], words: "Empty.", files: [] },
+    { name: "folder", code: ["src/dir"], words: "Folder.", files: [{ path: "src/dir", state: "absent" }] },
+  ];
+  movementSpec(root, "um", "area", defs);
+  commitAll(root, "one");
+  const aOid = git(root, "rev-parse", "HEAD:src/a.txt");
+  rmSync(join(root, ".git/objects", aOid.slice(0, 2), aOid.slice(2)));
+  const view = await readSpecView({ root, id: randomUUID() }, interval, false);
+  const state = Object.fromEntries(view.promises.map((p) => [p.id, p.codeMoved]));
+  assert.deepEqual(Object.fromEntries(defs.map((d) => [d.name, state[`§um.area/${d.name}`]])), {
+    unreadable: "unknown", match: "not-moved", diffwins: "moved", nodigest: "unknown",
+    refused: "unknown", badfiles: "unknown", badentry: "unknown", emptyfiles: "unknown", folder: "moved",
+  });
+});
+
+test("code movement streams a batch larger than 16 MiB and works for a project inside a repository subfolder", async () => {
+  const root = folder();
+  git(root, "init", "-q");
+  mkdirSync(join(root, "big"), { recursive: true });
+  const big = Array.from({ length: 9 }, (_, i) => {
+    const b = Buffer.alloc(2 * 1024 * 1024, 0x80 + i);
+    b.write(`file-${i}`, "utf8");
+    writeFileSync(join(root, "big", `f${i}.bin`), b);
+    return b;
+  });
+  movementSpec(root, "big", "area", [{ name: "all", code: big.map((_, i) => `big/f${i}.bin`), words: "All bytes.", files: big.map((b, i) => ({ path: `big/f${i}.bin`, state: "present", sha256: sha(b) })) }]);
+  commitAll(root, "big");
+  assert.equal((await readSpecView({ root, id: randomUUID() }, interval, false)).promises[0]?.codeMoved, "not-moved");
+  const changed = Buffer.from(big[4]!);
+  changed[0] = 0x00;
+  writeFileSync(join(root, "big", "f4.bin"), changed);
+  git(root, "add", "big/f4.bin");
+  git(root, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "two");
+  assert.equal((await readSpecView({ root, id: randomUUID() }, interval, false)).promises[0]?.codeMoved, "moved");
+
+  const repo = folder(), proj = join(repo, "app");
+  git(repo, "init", "-q");
+  put(proj, "src/a.txt", "A\n");
+  movementSpec(proj, "sub", "area", [{ name: "a", code: ["src/a.txt"], words: "Sub.", files: [{ path: "src/a.txt", state: "present", sha256: sha("A\n") }] }]);
+  git(repo, "add", "-A");
+  git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "sub");
+  const sub = { root: proj, id: randomUUID() };
+  assert.equal((await readSpecView(sub, interval, false)).promises[0]?.codeMoved, "not-moved");
+  put(proj, "src/a.txt", "dirty\n");
+  assert.equal((await readSpecView(sub, interval, false)).promises[0]?.codeMoved, "not-moved");
+  git(repo, "add", "app/src/a.txt");
+  git(repo, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "change");
+  assert.equal((await readSpecView(sub, interval, false)).promises[0]?.codeMoved, "moved");
+});
+
+test("code movement is unavailable without a Git revision or with an unread check, never read from the working tree", async () => {
+  const root = folder();
+  put(root, "src/a.txt", "A\n");
+  movementSpec(root, "ng", "area", [{ name: "a", code: ["src/a.txt"], words: "No git.", files: [{ path: "src/a.txt", state: "present", sha256: sha("A\n") }] }]);
+  const view = await readSpecView({ root, id: randomUUID() }, interval, false);
+  assert.equal(view.promises[0]?.codeMoved, "unknown");
+
+  const broken = folder();
+  git(broken, "init", "-q");
+  put(broken, "src/a.txt", "A\n");
+  movementSpec(broken, "ng", "area", [{ name: "a", code: ["src/a.txt"], words: "Broken.", files: [{ path: "src/a.txt", state: "present", sha256: sha("A\n") }] }]);
+  put(broken, `${DEFAULT_SPEC}/checks/ng/area.json`, "not json");
+  commitAll(broken, "broken");
+  const unread = await readSpecView({ root: broken, id: randomUUID() }, interval, false);
+  assert.equal(unread.promises[0]?.check.mark, "not-read");
+  assert.equal(unread.promises[0]?.codeMoved, "unknown");
+});
+
+test("every promise carries its own declaration text, including under a note-led area, and the detail keeps one copy", async () => {
+  const root = folder();
+  const area = "§veg/plot";
+  put(root, `${DEFAULT_SPEC}/${ROOT_FILE}`, JSON.stringify({ formatVersion: 1, claims: {
+    [area]: { kind: "note" }, ["§veg.plot/leek"]: { kind: "behavior", code: [] }, ["§veg.plot/soil"]: { kind: "surface", code: [] },
+  } }));
+  put(root, `${DEFAULT_SPEC}/claims/veg/plot.md`, `# ${area} — Plot\n\nNote lede words that no promise owns.\n\n## §veg.plot/leek — Leek\n\nLeeks stand in rows.\n\nMore leek words.\n\n## §veg.plot/soil — Soil\n\nSoil is dark.\n`);
+  const view = await readSpecView({ root, id: randomUUID() }, interval, false);
+  assert.deepEqual(view.promises.map((p) => p.id), ["§veg.plot/leek", "§veg.plot/soil"]);
+  const leek = view.promises[0]!, soil = view.promises[1]!;
+  assert.equal(leek.title, "Leek");
+  assert.equal(leek.text, "## §veg.plot/leek — Leek\n\nLeeks stand in rows.\n\nMore leek words.\n");
+  assert.equal(soil.text, "## §veg.plot/soil — Soil\n\nSoil is dark.\n");
+  assert.ok(!leek.text!.includes("Note lede") && !leek.text!.includes("Soil") && !soil.text!.includes("Leeks"));
+  const detail = await readSpecDetail(root, leek.id, interval);
+  if ("state" in detail) return assert.fail(detail.why);
+  assert.equal(detail.text, leek.text);
+  assert.ok(!("text" in detail.promise));
+  assert.deepEqual({ ...detail.promise, text: leek.text }, leek);
+});
+
+test("promise decisions keep every recorded tradeoff field and replacement history; unlinked local decisions dedupe by durable id and carry only safe fields", async () => {
+  const root = folder();
+  const d1 = `dec_${randomUUID()}`, d2 = `dec_${randomUUID()}`;
+  const id = "§dec.area/one";
+  put(root, `${DEFAULT_SPEC}/${ROOT_FILE}`, JSON.stringify({ formatVersion: 1, claims: {
+    ["§dec/area"]: { kind: "note" },
+    [id]: { kind: "behavior", authority: "accepted", code: [], decisions: [
+      { id: d1, statement: "Use A", ask: "Which?", chosenOption: "A", basis: "accepted-recommendation", recommendation: "A", rationale: "A is safer", recommendedBy: "zai/glm-5.3", reason: "Ships sooner", reasonBy: "Dana", by: "Dana", recordedBy: "agent", recordedByModel: "openai/gpt-5.2", at: "2024-02-29T01:00:00Z" },
+      { id: d2, statement: "Use B", ask: "Which?", chosenOption: "B", basis: "delegated", recommendation: "A", rationale: "A is safer", reason: "B fits the budget", reasonBy: "zai/glm-5.3", recommendedBy: "zai/glm-5.3", decidedByModel: "zai/glm-5.3", recordedBy: "agent", recordedByModel: "zai/glm-5.3", at: "2024-02-29T02:00:00Z", supersedes: d1 },
+    ] },
+  } }));
+  put(root, `${DEFAULT_SPEC}/claims/dec/area.md`, `# §dec/area — Area\n\nNote.\n\n## ${id} — One\n\nOne behavior.\n`);
+  const local = (x: Partial<SpecRecordedDecision> & { id: string; at: string; basis: SpecRecordedDecision["basis"]; promise: string | null }): SpecRecordedDecision => ({ recordedBy: "agent", ...x });
+  const activity = async (): Promise<SpecActivityAnswer> => ({
+    activity: { read: "ok", interval, mappingGaps: [], unread: [], adoption: [], actors: [], rows: [] } as SpecActivityAnswer["activity"],
+    decisions: { read: "ok", decisions: [
+      local({ id: "l1", durableId: "dec_local_1", statement: "Local one", ask: "private-ask", chosenOption: "private-choice", basis: "delegated", reason: "Budget", reasonBy: "zai/glm-5.3", recommendation: "Use A", rationale: "A is safer", recommendedBy: "zai/glm-5.3", decidedByModel: "zai/glm-5.3", recordedByModel: "zai/glm-5.3", at: start, promise: null }),
+      local({ id: "l2", durableId: "dec_local_1", statement: "Duplicate wording", basis: "stated", at: start, promise: null }),
+      local({ id: "l3", durableId: "dec_local_2", statement: "Local one", basis: "stated", at: start, promise: null }),
+      local({ id: "l4", statementGap: "legacy", basis: "unknown", at: start, promise: null, recommendation: "private-legacy-reco" }),
+      local({ id: "l5", statementGap: "legacy", basis: "unknown", at: start, promise: null }),
+      local({ id: "l6", durableId: d1, statement: "On the record", basis: "stated", at: start, promise: id }),
+      local({ id: "l7", durableId: "dec_local_3", statement: "Newer local", basis: "stated", at: start, promise: null, supersedes: "l1" }),
+    ] },
+  });
+  const view = await readSpecView({ root, id: randomUUID() }, interval, true, activity);
+  assert.deepEqual(view.decisions.map((d) => d.id), [d1, d2]);
+  assert.deepEqual(view.promises[0]?.decisionIds, [d1, d2]);
+  assert.deepEqual(view.decisions[0], {
+    id: d1, statement: "Use A", ask: "Which?", chosenOption: "A", basis: "accepted-recommendation", recommendation: "A", rationale: "A is safer", recommendedBy: "zai/glm-5.3", reason: "Ships sooner", reasonBy: "Dana", by: "Dana", recordedBy: "agent", recordedByModel: "openai/gpt-5.2", at: "2024-02-29T01:00:00.000Z", promise: id, inPeriod: true,
+  });
+  assert.equal(view.decisions[1]?.supersedes, d1);
+  assert.equal(view.decisions[1]?.decidedByModel, "zai/glm-5.3");
+  assert.ok(view.unlinked.read === "ok");
+  const rows = view.unlinked.decisions;
+  assert.deepEqual(rows.map((r) => r.id), ["d1", "d2", "d3", "d4", "d5"]);
+  assert.deepEqual([rows[0]?.statement, rows[0]?.basis, rows[0]?.reason, rows[0]?.reasonBy, rows[0]?.recommendation, rows[0]?.rationale, rows[0]?.recommendedBy, rows[0]?.decidedByModel, rows[0]?.recordedByModel],
+    ["Local one", "delegated", "Budget", "zai/glm-5.3", "Use A", "A is safer", "zai/glm-5.3", "zai/glm-5.3", "zai/glm-5.3"]);
+  assert.equal(rows[1]?.statement, "Local one");
+  assert.ok(!("durableId" in rows[1]!));
+  assert.deepEqual(rows.slice(2, 4).map((r) => [r.statementGap, r.statement, r.recommendation]), [["legacy", undefined, undefined], ["legacy", undefined, undefined]]);
+  assert.deepEqual([rows[4]?.statement, rows[4]?.supersedes], ["Newer local", "d1"]);
+  const json = JSON.stringify(view);
+  for (const secret of ["Duplicate wording", "private-ask", "private-choice", "private-legacy-reco", "On the record"]) assert.ok(!json.includes(secret), secret);
+});
+
+test("a recorded link with a matching digest reads unchanged; a file replaced by a link reads changed", async () => {
+  const root = folder();
+  git(root, "init", "-q");
+  put(root, "src/a.txt", "A\n");
+  put(root, "src/replaced.txt", "file words\n");
+  symlinkSync("src/a.txt", join(root, "src/link"));
+  movementSpec(root, "ln", "area", [
+    { name: "link", code: ["src/link"], words: "Link.", files: [{ path: "src/link", state: "present", sha256: sha("src/a.txt") }] },
+    { name: "replaced", code: ["src/replaced.txt"], words: "Replaced.", files: [{ path: "src/replaced.txt", state: "present", sha256: sha("file words\n") }] },
+  ]);
+  commitAll(root, "one");
+  const project = { root, id: randomUUID() };
+  const read = async () => Object.fromEntries((await readSpecView(project, interval, false)).promises.map((p) => [p.id.split("/")[1], p.codeMoved]));
+  assert.deepEqual(await read(), { link: "not-moved", replaced: "not-moved" });
+  rmSync(join(root, "src/replaced.txt"));
+  symlinkSync("src/a.txt", join(root, "src/replaced.txt"));
+  commitAll(root, "two");
+  assert.deepEqual(await read(), { link: "not-moved", replaced: "moved" });
+});
+
+test("code movement ignores a Git replacement ref for a pinned blob before and after it is removed, and never caches the replacement's digest under the pinned oid", async () => {
+  const root = folder();
+  git(root, "init", "-q");
+  put(root, "src/a.txt", "original\n");
+  movementSpec(root, "rp", "area", [
+    { name: "a", code: ["src/a.txt"], words: "Pinned bytes.", files: [{ path: "src/a.txt", state: "present", sha256: sha("original\n") }] },
+  ]);
+  commitAll(root, "one");
+  const pinnedOid = git(root, "rev-parse", "HEAD:src/a.txt");
+  const replacementOid = execFileSync("git", ["hash-object", "-w", "--stdin"], { cwd: root, input: "replaced\n", encoding: "utf8" }).trim();
+  assert.notEqual(replacementOid, pinnedOid);
+  git(root, "replace", pinnedOid, replacementOid);
+  const project = { root, id: randomUUID() };
+  const moved = async () => (await readSpecView(project, interval, false)).promises.find((p) => p.id === "§rp.area/a")?.codeMoved;
+  // The first read happens with the replacement installed: the pinned blob's original bytes are what count.
+  assert.equal(await moved(), "not-moved");
+  // After removal the pinned oid must still read original; no replacement digest may be cached under it.
+  git(root, "replace", "-d", pinnedOid);
+  assert.equal(await moved(), "not-moved");
 });

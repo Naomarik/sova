@@ -1,0 +1,87 @@
+{
+  "§app/new-session-dialog": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "8a1b654398f3945e77c43dd3642cd6ad6da14dede6363b00614fe6f7ccc98844",
+    "wordsSha256": "b9274afc57e7ea7ce35e809bcc9a7efc4e3f2f02d5aa200e2b808649a3e7e41d",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "f9ecb28d638c771b0724b6c8e61674eeef74a32b3eb8853159f170bb5f294e04"
+      },
+      {
+        "path": "server/targets.integration.test.ts",
+        "state": "present",
+        "sha256": "0af8a914af562d33a9d79ed9d81757ea37052efe0407fbeb96ef89813609ff20"
+      },
+      {
+        "path": "server/targets.test.ts",
+        "state": "present",
+        "sha256": "a64f6d824b6215f4b193e1e83872999974e6fac85ac779f9c0d801fb39aeb978"
+      },
+      {
+        "path": "server/targets.ts",
+        "state": "present",
+        "sha256": "2e233ebf40c75d67f15b5f9d18cd5ebe28930b1d9631c37dfa21ecf0102eff81"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+      },
+      {
+        "path": "src/components/FolderPicker.tsx",
+        "state": "present",
+        "sha256": "703e9d66c748d721177b71930dffe5cbf8926c5a2407fc4d06ce0b099b6faa79"
+      },
+      {
+        "path": "src/components/NewSessionDialog.tsx",
+        "state": "present",
+        "sha256": "d4a78b75431c34a43e58033f30fc83f58c64f281a4d7f385800c6e6fee54fb07"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "2e625fd87c11e33ab5fdf0de3b22c4f381f106f54673e6755b43613a3e9cf568"
+      },
+      {
+        "path": "src/lib/hidden-folders.test.ts",
+        "state": "present",
+        "sha256": "d3d78740a687b692b33190a56c35fda279a1790f7e0f70a751efa954224fe692"
+      },
+      {
+        "path": "src/lib/hidden-folders.ts",
+        "state": "present",
+        "sha256": "e9439759dbccce68a07015f077d46c22d5c73d640974577dc75c1da18b4c405c"
+      },
+      {
+        "path": "src/lib/key-bindings.test.ts",
+        "state": "present",
+        "sha256": "7e3cf5bc8b5ffa40105247a19e42006f65db230562630bd87ae848ae7cc1e7d4"
+      },
+      {
+        "path": "src/lib/key-bindings.ts",
+        "state": "present",
+        "sha256": "42f0e0f9e9a822cea725b96c16d05569bfebe81a6d4d47fdf1a64cedd35ff38c"
+      },
+      {
+        "path": "src/lib/new-session.test.ts",
+        "state": "present",
+        "sha256": "7d6925bb23ca6e873c957db0d83772308b5c39d19fe4bf4a02754acb14b933f7"
+      },
+      {
+        "path": "src/lib/new-session.ts",
+        "state": "present",
+        "sha256": "06c3831988db02336390dbd9b7ad58a6c219b0ff025b5dec2268bfd7b5a4444b"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: this branch's parts only: Ctrl/⌘+Enter, the main button's hover text and aria-keyshortcuts on Sova's and an extension's tab in NewSessionDialog.tsx, and the palette's typed text reaching the new chat or being dropped on cancel in App.tsx. Master's text on the scratch button, prefill and extension tabs was kept as master had it and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: the hover text, and Ctrl/⌘+Enter creating a session once a folder is chosen. Not run: Ctrl/⌘+Enter on an extension's tab."
+  }
+}

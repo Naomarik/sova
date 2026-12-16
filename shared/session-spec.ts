@@ -42,8 +42,13 @@ export interface SessionSpecGroup {
   worktree: string;
   rows: SessionSpecRow[];
 }
+export interface SpecLookupWarning {
+  actor: string; // Chat, Worker or Worker N; never an id or a user-supplied name
+  kind: 'mixed' | 'unconfirmed' | 'lookup-failed' | 'edit-failed';
+  count: number;
+}
 type NotRead = { read: 'not-read'; why: string };
 /** GET /api/sessions/spec?path=… */
-export type SessionSpecView = { read: 'ok'; groups: SessionSpecGroup[]; gaps: string[] } | NotRead;
+export type SessionSpecView = { read: 'ok'; groups: SessionSpecGroup[]; gaps: string[]; warnings?: SpecLookupWarning[] } | NotRead;
 /** Same endpoint with &detail=<row.key> */
 export type SessionSpecDetail = { read: 'ok'; events: SpecActivity[]; drafts: SpecDraft[] } | NotRead;

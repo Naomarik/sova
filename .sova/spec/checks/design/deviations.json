@@ -1,0 +1,24 @@
+{
+  "§design/deviations": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "143b0c751a8a4e9d762ce6fc4dae0f298c0d63e77fe9d8a38cdfe77e0fbcc797",
+    "wordsSha256": "062db16720983ea78e4aa90cd6e0aaa5e37b679c84abb233287315d438c4fe0a",
+    "files": [
+      {
+        "path": "src/components/row-hover-card.css",
+        "state": "present",
+        "sha256": "fce37e3eba5cb153b1abf2d212390258247d7d5deb421e2ef9e64ab0f1162d9e",
+        "oid": "018dbd5b44e780e68c76ce623d082d6835b8edf8"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0",
+        "oid": "4d35d3406821a17392add0853b26b06c3644e95f"
+      }
+    ],
+    "note": "Read at e4780a75c: palette.open defaults to Mod+K and fires in text fields (keys.ts:177); the palette field's Alt/Ctrl+←/→ change tab (CommandPalette.tsx). Kept as the PR has it (al_1 q1)."
+  }
+}

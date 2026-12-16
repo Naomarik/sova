@@ -59,7 +59,7 @@ for (const width of [1280, 390]) {
   test(`${width}px: a host on older code still leaves the placeholder and says what it doesn't report`, async () => {
     // An answer with no measures and no unlinked part, and no rule-updates route: what an older host sends.
     const o = await open(width, TAB, {
-      view: (since, until) => ({ state: "ok", revisionRead: null, interval: { since, until, bounds: "[)" }, snapshot: [], events: [], promises: PROMISES, decisions: [], tests: [], checks: { read: "ok", problems: [] }, activity: { read: "not-read", why: "Local sessions aren't read on this host." } }),
+      view: (since, until) => ({ state: "ok", revisionRead: null, interval: { since, until, bounds: "[)" }, snapshot: [], events: [], promises: PROMISES.map(({ text, ...p }) => p), decisions: [], tests: [], checks: { read: "ok", problems: [] }, activity: { read: "not-read", why: "Local sessions aren't read on this host." } }),
       updates: null,
     });
     const { page } = o;
@@ -70,6 +70,10 @@ for (const width of [1280, 390]) {
     await fold(page, "Local activity by session").click();
     assert.equal(await page.locator("#project-tabpanel").getByText("This host doesn't report these measures.", { exact: true }).isVisible(), true);
     assert.match(await seen(page.locator('section[aria-labelledby="spec-sessions"]')), /Local activity wasn't read\. Local sessions aren't read on this host\./);
+    await fold(page, "All promises").click();
+    await page.getByLabel("Find a promise", { exact: true }).fill("cart/empty");
+    assert.match(await seen(page.locator(".spec-find")), /words aren't available to search/);
+    assert.deepEqual(await page.locator(".spec-row-title").allTextContents(), [EMPTY.title]);
     await idle(600);
     assert.equal(readsOf(o, "spec").length, 1);
     assert.equal(readsOf(o, "updates").length, 0, "rule updates aren't asked of a host that reports no measures");
@@ -100,7 +104,7 @@ for (const width of [1280, 390]) {
     assert.deepEqual(await rows.locator('td[data-label="Check"]').allInnerTexts(), PROMISES.map(() => "Not read"));
     assert.deepEqual(await rows.locator('td[data-label="Named tests"]').allInnerTexts(), PROMISES.map(() => "Not read"));
     assert.equal(await rows.locator(".chip").count(), 0, "no check or test mark on a row");
-    assert.doesNotMatch(await seen(rows), /no test linked|no check kept|unchecked|\bchecked\b|passing|no result|code (moved|unmoved)|promise changed since/i);
+    assert.doesNotMatch(await seen(rows), /no test linked|no check kept|unchecked|\bchecked\b|passing|no result|code (changed|unchanged|comparison)|promise changed/i);
     // The promise whose test state would have read "No test linked": its page says Not read in each place, never that.
     await page.locator(`a.spec-row-title[href="${promiseHash(EMPTY.id)}"]`).click();
     await page.locator(".spec-text").waitFor();
@@ -113,7 +117,7 @@ for (const width of [1280, 390]) {
     assert.match(await seen(page.locator('section[aria-labelledby="spec-promise-title"]')), /Checks and named tests weren't read, so no promise shows a check or a test state\. This host doesn't report them\./);
     const changes = await seen(page.locator('section[aria-labelledby="spec-promise-changes"]'));
     assert.match(changes, /Its records date no agreement and no decision\. Its check wasn't read, so no check is dated here\.$/);
-    assert.doesNotMatch(await seen(panel), /no test (is named|linked)|no check (is )?kept|\b(un)?checked\b|the code (moved|hasn't moved)|promise changed since/i);
+    assert.doesNotMatch(await seen(panel), /no test (is named|linked)|no check (is )?kept|\b(un)?checked\b|the code (changed|is unchanged|comparison)|promise changed since/i);
     assert.deepEqual(o.errors, []);
     await noSideScroll(page);
     await shot(page, `${width}-missing-checks`);
@@ -157,6 +161,26 @@ for (const width of [1280, 390]) {
     await o.ctx.close();
   });
 
+  test(`${width}px: several choices can stand; gaps in attribution and code comparison stay visible`, async () => {
+    const o = await open(width, promiseHash(TOTAL.id), {
+      view: (since, until) => {
+        const v = specView(since, until);
+        const first = { id: "dc1", promise: TOTAL.id, statement: "Round each total.", ask: "What should we round?", basis: "stated", by: "Mira", reason: "Match the bank.", recordedBy: "writer", at: v.decisions[0]!.at, inPeriod: true };
+        const next = { id: "dc2", promise: TOTAL.id, statement: "Show cents.", basis: "delegated", recordedBy: "agent", at: v.decisions[1]!.at, inPeriod: true };
+        return { ...v, promises: [{ ...TOTAL, codeMoved: "unknown" }], decisions: [first, next] };
+      },
+    });
+    const { page } = o;
+    await page.locator(".spec-text").waitFor({ timeout: 20_000 });
+    assert.match(await seen(page.locator(".spec-facts").first()), /Check Checked.*Code The code comparison is unavailable/);
+    const decisions = page.locator('section[aria-labelledby="spec-promise-decisions"] .spec-item');
+    assert.match(await seen(decisions.first()), /Round each total\. Status Current Asked What should we round\? Basis Stated Decided by Mira Why chosen Match the bank\. Reason from Not recorded Recommendation Not recorded Recorded by writer/);
+    assert.match(await seen(decisions.last()), /Status Current.*Decided by Agent, model not recorded Why chosen Not recorded/);
+    await noSideScroll(page);
+    assert.deepEqual(o.errors, []);
+    await o.ctx.close();
+  });
+
   test(`${width}px: a count lists the rows it counted, and a row opens its promise with its decisions, tests and activity`, async () => {
     const o = await open(width, TAB);
     const { page } = o;
@@ -190,7 +214,7 @@ for (const width of [1280, 390]) {
 
     await openPeriodCount("Unlinked decisions", "1 of 3 local decisions in the period\\.");
     assert.deepEqual(await rows.locator(".spec-item .spec-statement").allTextContents(), ["Ship the beta on Friday."]);
-    assert.match(await seen(rows.locator(".spec-item")), /^Ship the beta on Friday\. It names no promise\. /);
+    assert.match(await seen(rows.locator(".spec-item")), /^Ship the beta on Friday\. It names no promise\. Basis Stated .*Recommendation Wait until Monday\./);
     assert.equal(await rows.locator(".spec-item a").count(), 0, "an unlinked decision links to no promise");
 
     await openPeriodCount("Test results", "2 of 2 shared results\\.");
@@ -210,7 +234,22 @@ for (const width of [1280, 390]) {
     await page.getByRole("button", { name: "Show All Promises" }).click();
     assert.equal(await page.locator(".spec-row-title").count(), PROMISES.length);
 
-    await page.locator(`a.spec-row-title[href="${promiseHash(TOTAL.id)}"]`).click();
+    const find = rows.getByLabel("Find a promise", { exact: true });
+    assert.match(await seen(rows), /Code unchanged.*Promise changed · Code changed/);
+    for (const [query, title, source] of [
+      ["a line changes", TOTAL.title, "promise text"], ["receipt.test.ts", RECEIPT.title, "named test"],
+      ["beta on Friday", null, "No match here"], ["Match the invoice", TOTAL.title, "replaced decision · recommendation"],
+      ["Exclude shipping", TOTAL.title, "current decision · recommendation"], ["BUYER pays", TOTAL.title, "current decision · choice reason"],
+    ] as const) {
+      await find.fill(query);
+      assert.deepEqual(await rows.locator(".spec-row-title").allTextContents(), title ? [title] : [], query);
+      assert.ok((await seen(rows)).includes(source), `${query}: ${source}`);
+    }
+    assert.equal(readsOf(o, "promise").length, 0, "Find never opens promises to search them");
+    await noSideScroll(page);
+    const link = rows.getByRole("link", { name: TOTAL.title, exact: true });
+    if (width === 390) await link.tap();
+    else await link.press("Enter");
     const title = page.locator("#spec-promise-title");
     await title.waitFor();
     assert.equal(await hashOf(page), promiseHash(TOTAL.id));
@@ -220,8 +259,16 @@ for (const width of [1280, 390]) {
     // Its decisions oldest first, the later one saying what it replaces and the earlier one what replaced it.
     const decisions = page.locator('section[aria-labelledby="spec-promise-decisions"] .spec-item');
     assert.equal(await decisions.count(), 2);
-    assert.match(await seen(decisions.nth(0)), /^Totals include tax\..*Basis.*Decided by user Recorded by assistant.*Reason None supplied.*Replaced by Totals include tax and shipping\./);
-    assert.match(await seen(decisions.nth(1)), /^Totals include tax and shipping\..*Asked Should shipping be part of the total\?.*Chose Yes, include shipping.*Reason Shipping is part of what a buyer pays\..*Replaces Totals include tax\./);
+    assert.match(await seen(page.locator(".spec-facts").first()), /Check Checked.*Code The code is unchanged since the check\./);
+    const prior = await seen(decisions.first());
+    assert.match(prior, /^Totals include tax\. Status Replaced.*Decided by user Why chosen Not recorded/);
+    assert.match(prior, /Recommended by Not recorded Why recommended Match the invoice\..*Recorded by assistant.*Replaced by Totals include tax and shipping\./);
+    const current = await seen(decisions.last());
+    assert.match(current, /^Totals include tax and shipping\. Status Current Asked Should shipping be part of the total\? Choice Yes, include shipping/);
+    assert.match(current, /Delegated to a model Decided by model-b Why chosen Shipping is part of what a buyer pays\. Reason from model-b/);
+    assert.match(current, /Recommendation Exclude shipping Recommended by model-a Why recommended Rates depend on the destination\./);
+    assert.match(current, /Recorded by agent Recorder model model-c.*Replaces Totals include tax\./);
+    assert.match(current, /model-c[a-z]{80}/);
     // Its named test with every shared result at its own revision, and the local observation apart from them.
     const tests = page.locator('section[aria-labelledby="spec-promise-tests"]');
     assert.match(await seen(tests), /src\/cart\/total\.test\.ts › the total includes tax/);
@@ -239,6 +286,11 @@ for (const width of [1280, 390]) {
     assert.equal(readsOf(o, "spec").length, 1);
     await noSideScroll(page);
     await shot(page, `${width}-promise`);
+
+    await page.getByRole("link", { name: "Back to Spec", exact: true }).click();
+    await until("Back restores the filtered promise link", async () => await link.count() === 1 && await focused(link) && await inView(link));
+    assert.equal(await find.inputValue(), "BUYER pays");
+    assert.deepEqual(await rows.locator(".spec-row-title").allTextContents(), [TOTAL.title]);
 
     // A promise with nothing recorded says each gap in words.
     await page.goto(`http://sova.test/${promiseHash(RECEIPT.id)}`);

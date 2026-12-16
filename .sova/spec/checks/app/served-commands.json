@@ -1,0 +1,102 @@
+{
+  "§app.served-commands/route": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "442649e4e61fb499997a028430794b70f842eeab4e5496670ed6ab2d8227a703",
+    "wordsSha256": "6d74cbddcc40d870ba963c7691e5685a6e16daf88910fcde17cd87c151e4140a",
+    "files": [
+      {
+        "path": "agents/server/commands/overview.md",
+        "state": "present",
+        "sha256": "61236c88a21f52f4d36660017549fe0da8624d80ea9fd953c57b40388c2a1391"
+      },
+      {
+        "path": "docs/commands.md",
+        "state": "present",
+        "sha256": "51be7d4302d7c7eb5b42f8e2f377e677e656c736230117750719a78377c367e4"
+      },
+      {
+        "path": "docs/customization.md",
+        "state": "present",
+        "sha256": "0717e9d116122dd74bb3fc76373f3c09b89afc7553f1e85ceafdcd161a39547b"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "de099201702aabb09f09c4c76c0b28d4b246e8016a30d5dc2a5fa6c94588bc44"
+      },
+      {
+        "path": "server/commands-inventory.test.ts",
+        "state": "present",
+        "sha256": "46027ad5cc8b7c6d7f81711e035a4b6046db908c1bdd8477e02b74b58322d126"
+      },
+      {
+        "path": "server/commands-inventory/baseline.json",
+        "state": "present",
+        "sha256": "44410a468c8e63fc995cca83a7a2740c8ecd6969f387eb19ed38660b0deceff0"
+      },
+      {
+        "path": "server/commands-inventory/fixtures/frames.ts.txt",
+        "state": "present",
+        "sha256": "1c442987bb2d9a4e8ab863c762358989a4ebbe7e0e05acac3bbc56d9d84d61aa"
+      },
+      {
+        "path": "server/commands-inventory/fixtures/keydown.ts.txt",
+        "state": "present",
+        "sha256": "998f4f8f86bc5172967fd6867d8736642a7612e6e8c552dfab85ffdfe13e1c45"
+      },
+      {
+        "path": "server/commands-inventory/fixtures/tools.ts.txt",
+        "state": "present",
+        "sha256": "c4f92ee07a8833e576bd086bd539eb1b2738c5b12dfe938427ed52533de37125"
+      },
+      {
+        "path": "server/commands-inventory/render.ts",
+        "state": "present",
+        "sha256": "96ea990e8de98730d05bdb0cfe865dd7bf8dffe9651c278bd466c8d410bc41f0"
+      },
+      {
+        "path": "server/commands-inventory/scan.ts",
+        "state": "present",
+        "sha256": "56c8a4e6e23f66b29f78a5b4a65826c1fd1cda4aff70fcc1c2d15cc9fc7838da"
+      },
+      {
+        "path": "server/commands-routes.test.ts",
+        "state": "present",
+        "sha256": "908f299d98301910db2d62e1dc3b02134290cf2e9c2041720ed5716bd3141538"
+      },
+      {
+        "path": "server/commands-routes.ts",
+        "state": "present",
+        "sha256": "db34ca85f5aa9c5a4ab8c843c7985fa3a81a2744e88066a587b15a6b67d68355"
+      },
+      {
+        "path": "server/commands-served.integration.test.ts",
+        "state": "present",
+        "sha256": "8ae280dfaca4e49ec719b05d8371bab226029645c0fba82c501385dd7ce5903b"
+      },
+      {
+        "path": "server/extension-openings.integration.test.ts",
+        "state": "present",
+        "sha256": "39cebc819e40207c1cdb360b0071e8447e8dc8d1584d1bcf00cccc08ee2ca4f8"
+      },
+      {
+        "path": "server/extensions.ts",
+        "state": "present",
+        "sha256": "dc68b2a780aac7b526a39bd3e1264dc1e9edfb4a23f4ec16a6d5c79035548629"
+      },
+      {
+        "path": "server/mesh/access.ts",
+        "state": "present",
+        "sha256": "da54b6b951301d761c6c91bcdd15010d5b80e69d73b4f90941d8b664a0758f95"
+      },
+      {
+        "path": "shared/extension-contract.ts",
+        "state": "present",
+        "sha256": "baf40bb3e8b8f568ca3b0aea521b80cfb4b5eef818fd20d4267e3d124df6df92"
+      }
+    ],
+    "note": "Changed number: server.extensionContract is 24. Read extension-contract.ts and commands-routes.ts. Tests: commands-routes.test.ts (asserts 24), extension-openings.integration.test.ts, commands-served.integration and commands-inventory. Tests ran on Linux at 38970a42a and passed. After the merge with master at 012f94160: master changed commands.md, app.ts, baseline.json, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
+  }
+}

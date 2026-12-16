@@ -1,0 +1,47 @@
+{
+  "§chat.playbooks/entry-point": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "fcb3986cafb62c9bb5b9a9b0a0cc3694720ef6e2e321b82d2dea1ff951db341a",
+    "wordsSha256": "f17f1f9b9258be2bbaf87a50e5051d578cf6e12e05065aea2fce603f6a6eb655",
+    "files": [
+      {
+        "path": "src/commands/app-keys.ts",
+        "state": "present",
+        "sha256": "121a607027a331876468f2f159e997299f43de1b0c731f96335ba4fc31784c04"
+      },
+      {
+        "path": "src/commands/composers.ts",
+        "state": "present",
+        "sha256": "aa399bb9a19400daadfc5f0400f253848198fe116c93824cb320669ec827c629"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+      },
+      {
+        "path": "src/components/CommandPalette.tsx",
+        "state": "present",
+        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+      },
+      {
+        "path": "src/components/ComposerMenu.tsx",
+        "state": "present",
+        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+      },
+      {
+        "path": "src/lib/palette.ts",
+        "state": "present",
+        "sha256": "2bbb7470a6116b4aa5ab67db6d4b204d5f5c4151a97ec53bd753761c4ac5e90e"
+      }
+    ],
+    "note": "Read at e4780a75c: Playbooks is the palette action after Attach images and the unbound row chat.playbooks (keys.ts:238), one act in src/commands/composers.ts; the reason 'Only a chat open in Sova can send a playbook.' is in chat-acts."
+  }
+}

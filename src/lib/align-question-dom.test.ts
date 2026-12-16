@@ -72,18 +72,27 @@ const answer = (blocked: string | null) => ({
   goAhead() {},
 });
 
-const draw = (ctx: unknown): string =>
+const draw = (ctx: unknown, card = doc): string =>
   renderToString(() =>
     solid.createComponent(AlignAnswerContext.Provider, {
       value: ctx,
       get children() {
-        return solid.createComponent(AlignDocCard as never, { doc } as never);
+        return solid.createComponent(AlignDocCard as never, { doc: card } as never);
       },
     }),
   )
     .replace(/ data-hk="[^"]*"/g, "")
     .replace(/<!--[^>]*-->/g, "")
     .replace(/align-(doc|q)-\d+/g, "align-$1-N");
+
+test("a delegated decision credits the agent in the summary, its title and the expanded answer", () => {
+  const q = doc.questions[2]!;
+  const html = draw(null, { ...doc, questions: [{ ...q, decision: {
+    id: "choice", ask: q.ask, text: "B", basis: "delegated", recordedBy: "agent", at: AT,
+  } }] });
+  assert.match(html, /title="Decided: B · delegated to agent"/);
+  assert.equal(html.match(/class="align-q-by"> · delegated to agent</g)?.length, 2);
+});
 
 const drawn: Record<string, string> = {
   "read-only": draw(null),

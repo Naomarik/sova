@@ -1,0 +1,112 @@
+{
+  "§chat.worktrees/worktree-config": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "dc63ec7163969a337795a13296af88384fbb3c1c44d8358b876e184bb806a12a",
+    "wordsSha256": "ac311d7972cb9ba41a3811d6a13d45c5f5de25d79fa1416363981dfbbc24dfce",
+    "files": [
+      {
+        "path": "pi-config/extensions/claude-code/accounts.ts",
+        "state": "present",
+        "sha256": "71ec2f6649bbcec3bb29ff15b64db528a66e9aa77b92b0074e03bc077180b7c3"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/provider/login-failover.test.ts",
+        "state": "present",
+        "sha256": "e0f263a3822ae2b39789b9acaea6bac55d3333ef78ba9f4a38791a5620be3375"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/env.ts",
+        "state": "present",
+        "sha256": "397c24e4ba4bc95c99a54558cd276c2d65edc112ac43f5bf9e5556c959c09364"
+      },
+      {
+        "path": "pi-config/extensions/subagents/README.md",
+        "state": "present",
+        "sha256": "33be194fc97c2d26fb5318b54c16064928487900293b6048f6a5984d368950be"
+      },
+      {
+        "path": "pi-config/extensions/subagents/fork/background.ts",
+        "state": "present",
+        "sha256": "c6b9263a8b851d13920012adf894e22ae89c868960edf43fa7b467e0cf1b1e39"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "d32ef385d7f293abbf0c47e5dc3d414ba5691b25c2ef9b496f985549243dd566"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "41dfcd9a1d79df3b0436af4116e87f3101987350a03199491f2470be3cc03d76"
+      },
+      {
+        "path": "pi-config/extensions/subagents/registry.ts",
+        "state": "present",
+        "sha256": "498435b79e16ac9e8d4a1d737a8a78840e07442168618544037639d3e8e8b06e"
+      },
+      {
+        "path": "pi-config/extensions/subagents/runner.ts",
+        "state": "present",
+        "sha256": "cdc92bd7f491121f17259ac422a453b89d35decc59729fa0eee6425cf3906a55"
+      },
+      {
+        "path": "pi-config/extensions/subagents/worker-host.ts",
+        "state": "present",
+        "sha256": "c61b09ce301d278d505de1710e733d3b04d737788d1afc2ecf787bf21f107fda"
+      },
+      {
+        "path": "scripts/hermetic-agent-dir.mjs",
+        "state": "present",
+        "sha256": "b32b7e54c5d5e5970385f2c241923adc64c817bdd9364b99e333099c3d92d1e9"
+      },
+      {
+        "path": "server/chat-host-caller-key.test.ts",
+        "state": "present",
+        "sha256": "5d966d55a40605b692438906b5b4f3c79f23cf308c9ea2f2f2f2719efafb977e"
+      },
+      {
+        "path": "server/chat-host-login-context.test.ts",
+        "state": "present",
+        "sha256": "fdcbfbe85eeedc6c2a8f3d14c02bba5fce693905d182cadb2bc400f429069fa9"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "8aa1d6f3b76989d184bb211f5f81291633965ba143e14a84ee3d6af642c706eb"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "5d1e7c05bb6087ee740e7f4aa7b4e07de8762f441c00b6597aaa07cc61816834"
+      },
+      {
+        "path": "server/claude-login-context.ts",
+        "state": "present",
+        "sha256": "7f0270d03610fc76c11f5718bb2a0705e41732faed0b525fcf9c97d94f40cb5a"
+      },
+      {
+        "path": "server/harness/pi/own-code.ts",
+        "state": "present",
+        "sha256": "54de585371c807131e109b94f817d1edef58c7e709358387f9ade825b31641ba"
+      },
+      {
+        "path": "server/harness/pi/own-extensions.test.ts",
+        "state": "present",
+        "sha256": "90a17fa97f24dc2d1317866e18caccef28a16de29abd1b5ee8369d8295796289"
+      },
+      {
+        "path": "server/modes/worker-slots.golden.test.ts",
+        "state": "present",
+        "sha256": "85349d480371f2b29c7bf193782ca68eb02d82c2531f09fc988087ccbff7a1ec"
+      },
+      {
+        "path": "server/sova-modes-workers.test.ts",
+        "state": "present",
+        "sha256": "315f33fc1efb30883884c2ec8285b511ae14b5165a178bc913fea3dbe60b94fd"
+      }
+    ],
+    "note": "Changed sentence: a worker there is refused its Claude turn when the session it follows runs only on reserved logins, or none. Read rules in accounts.ts and loginContextEnv. Tests: login-failover.test.ts 'a helper on its worktree's own settings…' and chat-host-login-context.test.ts 'login reservations on: …' (it is told where the server's record is); subagents index.test.ts, sova-modes-workers.test.ts and own-extensions.test.ts for the rest. No real worktree helper was run. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a."
+  }
+}

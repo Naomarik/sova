@@ -80,7 +80,81 @@ test('requested, frame, matches and command outcomes stay separate; summaries om
   assert.equal(rows[0]!.projectId, 'prj_test');
   assert.equal(rows[1]!.projectId, undefined);
   assert.equal((await detail(file, rows[1]!.key)).events[0]!.frame, true);
-  for (const phrase of ['failed', 'unknown', 'unconfirmed']) assert.ok(data.gaps.some(g => g.includes(phrase)));
+  assert.deepEqual(data.gaps, []);
+  assert.deepEqual(data.warnings, [
+    { actor: 'Chat', kind: 'mixed', count: 1 },
+    { actor: 'Chat', kind: 'lookup-failed', count: 1 },
+    { actor: 'Chat', kind: 'unconfirmed', count: 1 },
+  ]);
+});
+
+test('each shell invocation needs a later matching bash result, even in a batch', async () => {
+  const cmd = 'node /x/sova-spec.mjs read private';
+  const batch = call('b', 'bash', { command: `${cmd}; ${cmd}` });
+  const saved = result('b', 'bash', 'private output', true);
+  for (const returned of [false, true]) {
+    const file = session([saved, batch, result('b', 'spec', answer()), ...(returned ? [saved, saved] : []),
+      call('p', 'bash', { command: `core=/x; node "$core/sova-spec.mjs" where private | head` }), result('p', 'bash', 'private'),
+      call('s', 'bash', { command: cmd })]);
+    const data = await view(file);
+    assert.deepEqual(data.groups, []);
+    assert.deepEqual(data.gaps, [returned ? 'Chat: 1 lookup result missing.' : 'Chat: 3 lookup results missing.']);
+    assert.deepEqual(data.warnings, [{ actor: 'Chat', kind: 'mixed', count: returned ? 3 : 1 }]);
+    assert.deepEqual(await view(file), data);
+  }
+});
+
+test('failed lookups and draft edits remain per actor after progress; unconfirmed edits stay gaps', async () => {
+  const args = { path: '.sova/spec/drafts/first/spec/claims/private.md' };
+  const attempts = ['a', 'b'].flatMap(cid => [call(cid, 'edit', args), result(cid, 'edit', 'private', true)]);
+  const worker = session([{ type: 'custom', customType: 'subagents-worker-session', data: {} }, ...attempts,
+    call('c', 'edit', args), result('c', 'edit', 'private'), history()]);
+  const file = session([ref(worker), ...attempts, call('d', 'write', args), result('d', 'write', 'private'),
+    ...read({ status: 'refused' }), ...read({ status: 'error' }), ...read()]);
+  const data = await view(file);
+  assert.deepEqual(data.warnings, [
+    { actor: 'Chat', kind: 'edit-failed', count: 2 }, { actor: 'Chat', kind: 'lookup-failed', count: 2 },
+    { actor: 'Worker 1', kind: 'edit-failed', count: 2 },
+  ]);
+  assert.deepEqual(data.gaps, ['Chat: Draft change not confirmed.']);
+  assert.equal(data.groups[0]!.rows[0]!.drafts[0]!.change, 'rewritten');
+  assert.doesNotMatch(JSON.stringify(data), /private|\.md/);
+  assert.deepEqual((await view(worker)).warnings, [{ actor: 'Worker', kind: 'edit-failed', count: 2 }]);
+});
+
+test('a completed where with zero matches and exit 1 is an answer, not a failure or read', async () => {
+  const file = session(read({ command: 'where', status: 'done', exit: 1, total: 0, shown: 0, lines: [] },
+    { op: 'where', id: undefined, query: 'no matching promises' }));
+  assert.deepEqual(await view(file), { read: 'ok', groups: [], gaps: [], warnings: [] });
+});
+
+test('a malformed where match leaves an unreadable gap after a later successful lookup', async () => {
+  const args = { op: 'where', id: undefined, query: 'test promise' };
+  const page = { command: 'where', status: 'done', exit: 0, shown: 1 };
+  const file = session([...read({ ...page, lines: [{}] }, args), ...read({ ...page, lines: [{ id, title: 'Promise' }] }, args)]);
+  const data = await view(file);
+  assert.deepEqual(data.gaps, ['Chat: 1 lookup result unreadable.']);
+  assert.deepEqual(data.groups[0]!.rows.map(row => [row.id, row.read]), [[id, 'match']]);
+});
+
+test('valid empty and plain no-spec answers are neither failures nor gaps', async () => {
+  const where = { op: 'where', id: undefined };
+  const file = session([...read({ command: 'where', lines: [], exit: 0 }, where), ...read(answer({ items: [] })),
+    ...read({ command: 'impact', exit: 0, id, consumers: [], containers: [], frontier: [], code: [] }, { op: 'impact' }),
+    ...read('This project has no spec here.', where)]);
+  assert.deepEqual(await view(file), { read: 'ok', groups: [], gaps: [], warnings: [] });
+});
+
+test('missing and unreadable results survive a stronger read on the same row in an intact history', async () => {
+  const file = session([call('s', 'spec', { op: 'read', id }), result('s', 'bash', answer()),
+    call('t', 'spec', { op: 'read', id }), ...read('cut [cut at 3 bytes:'), ...read(),
+    ...read({ command: 'where', lines: 'bad' }, { op: 'where', id: undefined }), ...read({}, { id: undefined }),
+    ...read({ command: 'where', lines: [], exit: 0 }, { op: 'map', id: undefined })]);
+  const data = await view(file);
+  assert.deepEqual(data.gaps, ['Chat: 2 lookup results missing.', 'Chat: 4 lookup results unreadable.']);
+  const row = data.groups[0]!.rows[0]!;
+  assert.equal(row.read, 'read');
+  assert.deepEqual((await detail(file, row.key)).events.map(e => e.kind), ['missing', 'missing', 'unreadable', 'read']);
 });
 
 test('only matching continuations complete a partial passage in that actor and root', async () => {

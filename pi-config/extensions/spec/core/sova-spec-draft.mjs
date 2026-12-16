@@ -46,7 +46,7 @@ import { fileURLToPath } from "node:url";
 import { createInspection, declarationSpans } from "./sova-spec.mjs";
 import { blocksOf, claimTexts, claimUnits, draftOfficial, promotionClaims } from "./official.mjs";
 import { assemble, serialize, isRecordFile, readSpecGit, readSpecFs, fixFor, mixedFix, layoutOf, withNewRecords as placeNewRecords, CLAIMS_POINTER, canonBehavior, dirKindsOf } from "./layout.mjs";
-import { decisionsProblem } from "./fields.mjs";
+import { decisionTextProblem, decisionsProblem } from "./fields.mjs";
 import { checkFileOf, groupChecks, mergeCheckFile, readCheckData, withRecordTests, nameTestsInCheckFile, testNameOf, readCheckFile, writeCheckFile,
   resultProblems, recordResultsInCheckFile, observationsOf } from "./checks.mjs";
 
@@ -1385,13 +1385,21 @@ async function cmdDecision(root, o) {
   catch { throw new Fail(2, "usage", "decision needs valid JSON"); }
   if (!obj(data)) refuse("expected a JSON object");
   let entry;
+  const dropped = [];
   if (align) {
     if (!obj(data.decision) || Object.keys(data).some((k) => k !== "decision" && k !== "spec")) refuse("expected only spec and decision");
     const { target, ...facts } = data.decision;
     if (!data.spec || !target) refuse("missing question spec or decision target");
     if (data.spec !== id || target !== id) refuse(`question spec ${JSON.stringify(data.spec)} and decision target ${JSON.stringify(target)} must both equal --id`);
     if (!facts.ask || !facts.basis) refuse("the alignment decision needs its ask and basis");
-    entry = facts;
+    // One line each, before anything compares them: a saved answer may hold a wrapped ask, and a retry must read the same.
+    entry = Object.fromEntries(Object.entries(facts).map(([k, v]) => [k, typeof v === "string" ? v.replace(/\s+/g, " ").trim() : v]));
+    // What was recommended, and whose model or reason it was, is beside the answer: what can't be kept is left
+    // unknown and never costs the answer itself.
+    const unsafe = (k) => entry[k] !== undefined && decisionTextProblem(k, entry[k]);
+    const drop = (keys, why) => { for (const k of keys) delete entry[k]; dropped.push({ code: "decision-field-omitted", message: `${id}: ${why}; omitted ${keys.join(", ")}` }); };
+    if (unsafe("recommendation")) drop(["recommendation", "rationale", "recommendedBy"].filter((k) => k in entry), unsafe("recommendation"));
+    for (const k of ["rationale", "recommendedBy", "reasonBy", "decidedByModel", "recordedByModel"]) if (unsafe(k)) drop([k], unsafe(k));
   } else {
     if ("id" in data) refuse("a direct decision gets a new id");
     entry = { id: `dec_${randomUUID()}`, at: new Date().toISOString(), ...data };
@@ -1406,7 +1414,7 @@ async function cmdDecision(root, o) {
     if (pc.exit === 2) refuse(`ambiguous or invalid proposed spec (${pc.findings.find((f) => f.severity === "error")?.code ?? "check failed"})`);
     if (!rec || !pc.decls.has(id)) refuse("no matching record and declaration in the proposed spec");
     if (!AGREED_KINDS.has(rec.kind)) refuse("target is not a behavior or surface");
-    const warnings = [];
+    const warnings = [...dropped];
     if (align && typeof entry.supersedes === "string" && entry.supersedes !== entry.id && !rec.decisions?.some((d) => d.id === entry.supersedes)) {
       delete entry.supersedes;
       warnings.push({ code: "decision-prior-unlinked", message: `${id}: prior decision not in this spec record; omitted supersedes` });
@@ -1419,7 +1427,8 @@ async function cmdDecision(root, o) {
       if (r.decisions?.some((d) => d.id === entry.id)) refuse("decision id already belongs to another record");
     }
     const updated = { ...rec, decisions: [...(rec.decisions ?? []), entry] };
-    const problem = decisionsProblem(updated);
+    // The new entry by today's rules; what the record already holds stays as it was kept.
+    const problem = Object.entries(entry).map(([k, v]) => decisionTextProblem(k, v)).find(Boolean) ?? decisionsProblem(updated, { loaded: true });
     if (problem) refuse(problem);
     if (o.write) {
       prop.records[id] = updated;
@@ -1586,6 +1595,9 @@ async function plan(root, o) {
     if (Array.isArray(proposed)) for (const d of proposed) {
       const owner = owners.get(d?.id);
       if (owner && owner !== id) rewritten(d.id, `record (was ${owner})`);
+      // An entry written by hand in the draft meets the same rule as one the decision command writes.
+      const unsafe = !owner && obj(d) && Object.entries(d).map(([k, v]) => decisionTextProblem(k, v)).find(Boolean);
+      if (unsafe) refuse("decision-unsafe", `${id}: ${d.id}: ${unsafe}`);
     }
     const bad = agreedProblem(recOf(a.prop, id));
     if (bad) refuse("agreed-invalid", `${id}: ${bad}`);

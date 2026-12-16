@@ -1,0 +1,32 @@
+{
+  "§app/settings-commands": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "ba555e83f37de0948e7d677b581f60ceb693e065aab2b75c8e61a1fa35e9b2c9",
+    "wordsSha256": "1752e3d0aa2fd65dbf70837b9838aee38c79664a7e3cb760c462ca03048e9727",
+    "files": [
+      {
+        "path": "server/commands-settings.test.ts",
+        "state": "present",
+        "sha256": "0a9d3846714024c3cabf53f12cc8cc4e20b13fef954fa5e643fa599afeba90e3"
+      },
+      {
+        "path": "server/web/search-settings-routes.ts",
+        "state": "present",
+        "sha256": "9f7c1b7319c1b45c79198bd5647b2867dd4adc72e2d6f4597600861ad55ec3ce"
+      },
+      {
+        "path": "shared/commands-ids.json",
+        "state": "present",
+        "sha256": "6bf6177451eb79f0e6d3408fa4774eb721a591e4d04c50abb6f635d58ea724d6"
+      },
+      {
+        "path": "shared/commands/other.ts",
+        "state": "present",
+        "sha256": "a713c1d0c96eba6e7f44d52a9f859ddc5474970b4c58d3656b5d1428240dc664"
+      }
+    ],
+    "note": "Changed sentences: the six reservation commands name a login id, groups and callers, never a credential, and their read carries no email, plan or standing. Read the entries and reservationsView (it now also says unlistedPeers). Tests: commands-settings.test.ts and login-reservations.test.ts 'off: no record…' and 'login reserved for computer X…' (the whole answer compared). Tests ran on Linux at 38970a42a and passed."
+  }
+}

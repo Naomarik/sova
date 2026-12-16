@@ -1,0 +1,92 @@
+{
+  "§app.project-overseer/new-coding-session": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T13:07:46.999Z",
+    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "recordSha": "96b973df24d65ae4a62754063fbbb2e0e7050f5d2f231487b90c1b66fbcfcde9",
+    "wordsSha256": "b2f5607a7e8623dc3e6c8ea22b60b13a2dad1eb34be89d41f17e77dec6d5f72d",
+    "files": [
+      {
+        "path": "server/asked-by.test.ts",
+        "state": "present",
+        "sha256": "d177f4ab468a1cd545221ee1c9d7a1d62025d4d3d7291a03499f691323725fbc"
+      },
+      {
+        "path": "server/asked-by.ts",
+        "state": "present",
+        "sha256": "64c243842819f0da1a14476e7654fefbfdbf0bfa707879a9fe1503e2ddf463ec"
+      },
+      {
+        "path": "server/build-loadout.ts",
+        "state": "present",
+        "sha256": "b64ce64d36d5a932411b9612808a0369f3677bbb7b73c24fad5f16f598b75a48"
+      },
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "5d1e7c05bb6087ee740e7f4aa7b4e07de8762f441c00b6597aaa07cc61816834"
+      },
+      {
+        "path": "server/org-sessions.ts",
+        "state": "present",
+        "sha256": "5b38dfef4be070e695f1ec803f9c36b006769ddd29cb813ee147aeb8a6cc0373"
+      },
+      {
+        "path": "server/project-coding-later.test.ts",
+        "state": "present",
+        "sha256": "c1f239502a63a1f6e3d1d866b8bf332ab362cdcf1759613ab0d074b36893620f"
+      },
+      {
+        "path": "server/project-coding-runtime.test.ts",
+        "state": "present",
+        "sha256": "2752b57955953b67d14b2de545a74cf0435f694cd209e10592a5e66671373eb7"
+      },
+      {
+        "path": "server/project-overseer-routes.ts",
+        "state": "present",
+        "sha256": "0c72b859a04fe44b22b58f97e83457a5723d4214c94ac62bc2791d6fd3a50de1"
+      },
+      {
+        "path": "server/project-overseer-tools.ts",
+        "state": "present",
+        "sha256": "01c182b161e883d0078f5fec0ee0d2075edfae39934712c3d3ccc44404ee9120"
+      },
+      {
+        "path": "server/project-overseer.ts",
+        "state": "present",
+        "sha256": "8665d6e3e5cdfad8d68fa2212b8276b1c29a6cd6a4dae4084818077947205f9c"
+      },
+      {
+        "path": "server/sessions-index.ts",
+        "state": "present",
+        "sha256": "f5add2e9e285d03ac70491ee6a310953ccae150a9cf6031328496c7a921bf275"
+      },
+      {
+        "path": "shared/project-overseer.ts",
+        "state": "present",
+        "sha256": "55f0b498083be4dd2b2ab7673867307c390de96d46376d432e92fff12b4c8030"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/components/ProjectOverseerPanel.tsx",
+        "state": "present",
+        "sha256": "65e1c6b534e632fffd93a956471c1108bcb822c35cf7168e0fac28cabdeced5c"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "2e625fd87c11e33ab5fdf0de3b22c4f381f106f54673e6755b43613a3e9cf568"
+      },
+      {
+        "path": "src/lib/ui-state.ts",
+        "state": "present",
+        "sha256": "5896da431545dae39917f98e36eb1859abe8abb28a1c0cfec1d0ce4380370cc0"
+      }
+    ],
+    "note": "Added sentence: once reservations are set up the session belongs to whoever asked for it, and where that can't be recorded none is started. Read noteAsked, startCoding, codeItem and startCodingSession. Tests: asked-by.test.ts 'asked by …: a project's coding session…' (a linked computer, a chat by its key, one whose process ended, the page), 'a coding session or a Send to Person… started from a to-do…' and 'who asked isn't known yet…, or can't be recorded: 500, and no coding session is made'; project-coding-runtime.test.ts and project-coding-later.test.ts for the rest. The unchanged sentences were not re-verified. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a. After the merge with master at 012f94160: master changed App.tsx, api.ts, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
+  }
+}

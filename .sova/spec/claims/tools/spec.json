@@ -64,9 +64,9 @@
   },
   "§tools.spec/align-agree": {
     "agreed": {
-      "at": "2026-12-14T10:32Z",
-      "by": "naomarik",
-      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+      "by": "user",
+      "at": "2026-12-15T23:18Z",
+      "source": "pi-session:a671efad-31b6-4494-9098-d941d9cfdbdc#5af6bf06"
     },
     "authority": "accepted",
     "code": [
@@ -206,12 +206,14 @@
       "pi-config/extensions/spec/README.md",
       "pi-config/extensions/spec/tests/frame.test.mjs",
       "pi-config/extensions/spec/core/checks.mjs",
-      "pi-config/extensions/spec/core/freshness.mjs"
+      "pi-config/extensions/spec/core/freshness.mjs",
+      "pi-config/extensions/spec/core/fields.mjs",
+      "pi-config/extensions/spec/tests/decision-entries.test.mjs"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-11T19:43Z",
-      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
+      "by": "user",
+      "at": "2026-12-15T23:23Z",
+      "source": "pi-session:a671efad-31b6-4494-9098-d941d9cfdbdc#5af6bf06"
     }
   },
   "§tools.spec/context-packets": {
@@ -238,9 +240,9 @@
   },
   "§tools.spec/decision-entries": {
     "agreed": {
-      "at": "2026-12-14T10:32Z",
-      "by": "naomarik",
-      "source": "pi-session:57c8974a-fe3f-45bb-9328-1ca33a3d1d53#e5f3ed66"
+      "by": "user",
+      "at": "2026-12-15T23:18Z",
+      "source": "pi-session:a671efad-31b6-4494-9098-d941d9cfdbdc#5af6bf06"
     },
     "authority": "accepted",
     "code": [
@@ -250,6 +252,9 @@
       "pi-config/extensions/spec/core/layout.mjs",
       "pi-config/extensions/spec/tests/decision-entries.test.mjs",
       "pi-config/extensions/spec/core/fields.d.mts",
+      "pi-config/extensions/spec/WRITING.md",
+      "pi-config/extensions/mode/prompt.ts",
+      "pi-config/extensions/mode/spec-mode.test.ts",
       "pi-config/extensions/spec/DRAFTS.md",
       "pi-config/extensions/spec/PROMOTE.md",
       "pi-config/extensions/spec/README.md",
@@ -617,14 +622,15 @@
       "pi-config/extensions/remote/index.test.ts",
       "scripts/test-env.mjs",
       "pi-config/extensions/spec/docs/MODE.md",
+      "pi-config/extensions/spec/docs/GOALS.md",
       "server/modes/golden/cases/c21-spec-census.json",
       "server/modes/golden/cases/c23-spec-reads-one-source.json",
       "pi-config/extensions/spec/tests/kept-check.test.mjs"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-15T19:31Z",
-      "source": "pi-session:373f0797-d4cd-410e-a794-a45848ff2852#9f252755"
+      "by": "user",
+      "at": "2026-12-15T23:23Z",
+      "source": "pi-session:a671efad-31b6-4494-9098-d941d9cfdbdc#5af6bf06"
     }
   },
   "§tools.spec/named-tests": {
@@ -868,13 +874,21 @@
     ],
     "code": [
       "pi-config/extensions/spec/core/read.mjs",
+      "pi-config/extensions/spec/core/fields.mjs",
+      "pi-config/extensions/spec/tests/decision-entries.test.mjs",
+      "pi-config/extensions/spec/tests/check-fingerprint.test.mjs",
       "pi-config/extensions/spec/core/toc.mjs",
       "pi-config/extensions/spec/core/sova-spec.mjs",
       "pi-config/extensions/spec/tests/toc.test.mjs",
       "pi-config/extensions/spec/core/README.md",
       "pi-config/extensions/spec/core/parts.mjs",
       "pi-config/extensions/spec/tests/parts.test.mjs"
-    ]
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-15T23:18Z",
+      "source": "pi-session:a671efad-31b6-4494-9098-d941d9cfdbdc#5af6bf06"
+    }
   },
   "§tools.spec/span-promotion": {
     "kind": "behavior",
@@ -1004,6 +1018,9 @@
     "code": [
       "pi-config/extensions/spec/core/where.mjs",
       "pi-config/extensions/spec/core/topic.mjs",
+      "pi-config/extensions/spec/core/fields.mjs",
+      "pi-config/extensions/spec/tests/bench/tradeoffs.mjs",
+      "pi-config/extensions/spec/docs/EVOLUTION.md",
       "pi-config/extensions/spec/core/sova-spec.mjs",
       "pi-config/extensions/spec/tests/where.test.mjs",
       "pi-config/extensions/spec/core/README.md",
@@ -1014,8 +1031,8 @@
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-20T10:51Z",
-      "source": "pi-session:e71bdc07-0b42-4cbc-89dd-c261c9e10dd3#4ff8b381"
+      "at": "2026-12-15T23:18Z",
+      "source": "pi-session:a671efad-31b6-4494-9098-d941d9cfdbdc#5af6bf06"
     }
   },
   "§tools.spec/worker-landed": {

@@ -115,7 +115,9 @@ comparison has only that one.
 
 - The session pane's Session tab: while the folder has uncommitted changes, the Repository section
   has an **Uncommitted changes** line with how many paths changed and their lines added and
-  removed, and a **Review Changes** control beside it, which opens the viewer on them against HEAD;
+  removed, and a **Review Changes** control beside it, which opens the viewer on them against HEAD
+  (its hover text, "Every uncommitted change, against HEAD. Nothing is changed. (Alt+M)", names the
+  key below, as the key table has it);
   each row of an active tracked worktree whose folder exists and that has commits of its own has a
   **Review Changes** control, first among the row's actions, that opens its branch as it is now
   against its merge-base with the branch it lands on, its uncommitted files included and marked as
@@ -130,6 +132,10 @@ comparison has only that one.
   on what that merge brought in: the merge commit against its first parent, or, for a
   fast-forward, the branch from the tracked worktree's base (§chat.changes/endpoint).
 - An agent's `show_changes` result (§chat.changes/show-changes-card).
+- **The Changes key**, `Alt+M` by default (§app.keyboard/navigation), with a chat open: the same
+  viewer the Session tab's Review Changes opens, on the chat's folder's uncommitted changes against
+  HEAD, as a dialog over the page. With none it opens nothing and says "This chat's folder has no
+  uncommitted changes." ("This chat's folder isn't in a git repository." outside one).
 - A finding's file on a merge queue review card (§chat.merge-queue/review-card) opens the viewer on
   that file in the change that was reviewed (a queue comparison): the commit the reviewer read
   against the target it was merged onto ("{branch} as reviewed ({sha})" against "{target} at {sha}");

@@ -202,3 +202,13 @@ test("census: a split topic ranks once, as the whole claim did, naming the touch
   for (const p of PARTS) assert.equal(after.touched.find((t) => t.id === p).rank, topic.rank, `${p} carries its topic's rank`);
   assert.equal(before.rank.find((r) => r.id === "§app.gate/check").part, undefined, "a whole claim's row has no part fields");
 });
+
+test("a decision on a part finds its topic and names that part", () => {
+  const id = "dec_00000000-0000-4000-8000-000000000001";
+  const decisions = [{ id, statement: "Skip health checks", reason: "Uptime probes hold no secret.", recordedBy: "agent", at: "2026-12-01" }];
+  const root = splitSpec({ records: { [PARTS[1]]: { ...SPLIT_RECORDS[PARTS[1]], decisions } } });
+  const row = cli(root, ["where", "uptime", "probes"]).j.lines.find((l) => l.type === "topic");
+  assert.equal(row.id, "§app.gate/check");
+  assert.equal(row.part.id, PARTS[1]);
+  assert.deepEqual([row.because.of, row.because.decision], [PARTS[1], id]);
+});

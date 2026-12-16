@@ -19,6 +19,7 @@ import { SessionTimeline } from "./SessionTimeline";
 import { createSessionSpend, SessionUsageTab } from "./SessionUsage";
 import { type AgentsView, SubagentPane } from "./SubagentPane";
 import { TimeSpentTab } from "./TimeSpent";
+import { withKey, type DetailsTabKeyId } from "../commands/keys";
 import { Chip, Icon } from "./ui";
 import { DesignGallery } from "./DesignGallery";
 import { DesignPageAssets } from "./DesignBriefImages";
@@ -180,7 +181,7 @@ export function SessionPane(props: {
             </button>
           )}
         </Show>
-        <button type="button" class="button button-icon button-ghost subagents-close" aria-label="Close session detail" onClick={() => props.onClose()}>
+        <button type="button" class="button button-icon button-ghost subagents-close" title="Close session detail" aria-label="Close session detail" onClick={() => props.onClose()}>
           <Icon name="chevron-right" />
         </button>
       </header>
@@ -201,6 +202,7 @@ export function SessionPane(props: {
               aria-controls={tab() === t.id ? "session-tabpanel" : undefined}
               tabindex={tab() === t.id ? 0 : -1}
               ref={(el) => (tabEls[i()] = el)}
+              title={i() < 8 ? withKey(t.label, `details.tab${i() + 1}` as DetailsTabKeyId) : t.label}
               onClick={() => setActiveTab(props.path, t.id)}
               onKeyDown={(e) => onTabKey(e, i())}
             >

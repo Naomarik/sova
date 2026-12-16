@@ -110,6 +110,14 @@ function Empty(props: { why?: string }) {
 
 function RecordView(props: { view: Extract<SessionSpecView, { read: "ok" }>; path: string; now: number }) {
   const layout = createMemo(() => specLayout(props.view.groups));
+  const unverified = createMemo(() => (props.view.warnings ?? []).filter(w => w.kind === "mixed" || w.kind === "unconfirmed"));
+  const failures = createMemo(() => (props.view.warnings ?? []).filter(w => w.kind === "lookup-failed" || w.kind === "edit-failed"));
+  const actors = createMemo(() => {
+    const workers = new Set(unverified().map(w => w.actor));
+    const chat = workers.delete("Chat");
+    const count = `${workers.size} worker${workers.size === 1 ? "" : "s"}`;
+    return chat ? (workers.size ? `Chat and ${count}` : "Chat") : count;
+  });
   // Key disclosures by opaque identities, never by index, title, branch label or bare promise id.
   const [expanded, setExpanded] = createSignal(new Map<string, boolean>());
   const open = (key: string, initial = false) => expanded().get(key) ?? initial;
@@ -127,9 +135,9 @@ function RecordView(props: { view: Extract<SessionSpecView, { read: "ok" }>; pat
       toggle?.scrollIntoView({ block: "start" });
     });
   }
-  function Group(p: { id: string; icon: "branch" | "folder" | "search"; label: string; caption?: string; children: JSX.Element }) {
+  function Group(p: { id: string; icon: "branch" | "folder" | "search" | "info"; label: string; caption?: string; initial?: boolean; children: JSX.Element }) {
     const id = createUniqueId();
-    const shown = () => open(p.id, p.icon !== "search" || layout().onlyMatches);
+    const shown = () => open(p.id, p.initial ?? true);
     return <>
       <button class="spec-group" type="button" aria-expanded={shown()} aria-controls={id} onClick={() => setOpen(p.id, !shown())}>
         <Icon name={p.icon} />
@@ -202,7 +210,7 @@ function RecordView(props: { view: Extract<SessionSpecView, { read: "ok" }>; pat
       <For each={data().work}>{key => <Entry tree={p.tree} rowKey={key} />}</For>
       <Show when={data().reads.length}>{list(data().reads)}</Show>
       <Show when={data().matches.length}>
-        <section><Group id={`search:${p.tree}`} icon="search" label={`Search matches ${data().matches.length}`}>{list(data().matches)}</Group></section>
+        <section><Group id={`search:${p.tree}`} icon="search" initial={layout().onlyMatches} label={`Search matches ${data().matches.length}`}>{list(data().matches)}</Group></section>
       </Show>
     </div>;
   }
@@ -210,7 +218,28 @@ function RecordView(props: { view: Extract<SessionSpecView, { read: "ok" }>; pat
     <Show when={props.view.gaps.length}>
       <Banner tone="warn" title="Some activity is missing." body={<For each={props.view.gaps}>{gap => <p>{gap}</p>}</For>} />
     </Show>
-    <Show when={layout().rows.size} fallback={!props.view.gaps.length && <Empty />}>
+    <Show when={failures().length}>
+      <div class="text-caption" role="group" aria-label="Failed attempts">
+        <For each={failures()}>{w => <p>
+          {w.actor}: {w.count} {w.kind === "edit-failed" ? "draft edit" : "lookup"}{w.count === 1 ? "" : "s"} failed.
+        </p>}</For>
+      </div>
+    </Show>
+    <Show when={unverified().length}>
+      <section>
+        <Group id="unverified" icon="info" initial={false} label="Unverified lookups" caption={actors()}>
+          <div class="text-caption">
+            <p>These lookups don’t count as reads.</p>
+            <For each={unverified()}>{w => <p>
+              {w.actor}: {w.count} lookup{w.count === 1 ? "" : "s"} · {w.kind === "mixed"
+                ? "Several commands shared a result."
+                : "The saved result doesn’t show which passages arrived."}
+            </p>}</For>
+          </div>
+        </Group>
+      </section>
+    </Show>
+    <Show when={layout().rows.size} fallback={!props.view.gaps.length && !props.view.warnings?.length && <Empty />}>
       <p class="spec-summary" role="status">{layout().summary}</p>
       <Show when={layout().trees.size > 1} fallback={<Tree tree={Array.from(layout().trees.keys())[0]!} />}>
         <For each={Array.from(layout().projects.keys())}>{project => {

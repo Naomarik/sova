@@ -17,7 +17,7 @@ import { lookCommand, graphMain, nearMain, occurs } from "./graph.mjs";
 import { mapMain } from "./map.mjs";
 import { whereMain } from "./where.mjs";
 import { splitOf, unitOf } from "./parts.mjs";
-import { readChecks, checkMarkOf } from "./checks.mjs";
+import { readCheckData, withRecordTests, checkMarkOf } from "./checks.mjs";
 import { freshnessReading, freshnessText } from "./freshness.mjs";
 import { ROOT_FILE, assemble, readSpecGit, fixFor, isMerging, mixedFix } from "./layout.mjs";
 
@@ -99,7 +99,7 @@ function parseArgs(argv) {
   if (!o.usage && o.ids.some((x) => !ID_RE.test(x))) o.usage = `not a § identifier: ${o.ids.find((x) => !ID_RE.test(x))}`;
   return o;
 }
-const USAGE = "usage: sova-spec <map [namespace | §id] | where <path|token|topic words…> [--token] [--all] | toc §id --dir out|in|down|up|mentions | read §id [--whole] [--no-frame] | read --frame | impact §id --near | graph | " +
+const USAGE = "usage: sova-spec <map [namespace | §id] | where <path|token|topic words…> [--token] [--all] | toc §id --dir out|in|down|up|mentions | read §id [--whole] [--history] [--no-frame] | read --frame | impact §id --near | graph | " +
   `packet §id [--part ${PACKET_PARTS.join("|")}] | scope §id | impact §id | check | records [--at REV] [--id §id]... | census [--changed [--base REV] [--related] [--own-base REV]...] | foreign --base REV [--head REV | --spec DIR] [--own-base REV]... [--landing [--drafts DIR]...]> [--root DIR] [--spec DIR] [--json] [--budget BYTES] [--cursor TOKEN]`;
 
 // --spec: a project-relative directory holding manifest.json (default .sova/spec). → {rel} | {why}
@@ -420,7 +420,10 @@ function load(root, specRel) {
   ctx.decls = scanDeclarations(root, ctx, walked);
   // The kept checks beside it (§tools.spec/kept-check): a landing's own facts, kept where no reader takes one for a
   // record and the record's fingerprint never covers it.
-  ctx.checks = readChecks(root, ctx.specRel);
+  const kept = readCheckData(root, ctx.specRel);
+  ctx.checks = kept.checks;
+  // A promise's named tests, the record's and the check data's as one list (§tools.spec/named-tests).
+  ctx.tests = withRecordTests(kept.tests, ctx.claims);
   return linkGraph(ctx);
 }
 

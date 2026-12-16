@@ -1,0 +1,216 @@
+{
+  "§design.ground-rules/icons": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "a637027e6aab640dcaa728dfe58937de491185a0ddc4243ea09f6a38249e87d4",
+    "wordsSha256": "06d01c4b0de6a15f5d9fbd16815efac5d821867e81ad99cf0fc91335e3d237bb",
+    "files": [
+      {
+        "path": "index.html",
+        "state": "present",
+        "sha256": "1c70b7f7af4ec4922921a1b100807cd3891aba60cc0e9a1fd6db2054bb5949c4",
+        "oid": "f8976605534bc731a672c279054613fb57edc8ce"
+      },
+      {
+        "path": "public/favicon.svg",
+        "state": "present",
+        "sha256": "92accb60f86c862e1f0f6a1dcecdcf6f3adcf7f9c1fe617302ee89b564c65dea",
+        "oid": "23ff26e5d09be004bda7cea1e0d26752afd32232"
+      },
+      {
+        "path": "public/icons/activity.svg",
+        "state": "present",
+        "sha256": "75d9120ce12cb06bf17a97d5e2f9174e30f49664253f1d4ac52fea2255871fe0",
+        "oid": "3a782b8537c5d2ad75f049d633ff1ab395b07b0e"
+      },
+      {
+        "path": "public/icons/agents-working.svg",
+        "state": "present",
+        "sha256": "952b634fae725de19cc0b3eaaf924f76978c94cc6ae85632d6464ac59b309859",
+        "oid": "a300099df32c0d0750f7234e0afd01e77e9a0e7a"
+      },
+      {
+        "path": "public/icons/alert-triangle.svg",
+        "state": "present",
+        "sha256": "723987465c350bae6555396ec124eb41d6932f31c597234a423ce3f0f83cb82f",
+        "oid": "4ac76563d7bfd7341a4576f3debee04c1e931030"
+      },
+      {
+        "path": "public/icons/apple-touch-icon.png",
+        "state": "present",
+        "sha256": "f8f606de8f6d5387a2542de46cf01c96afeb0c5d51d4a66da9ee76670aa78ccb",
+        "oid": "e5b7a42bd229c204d25d497ebb19671dc65fd961"
+      },
+      {
+        "path": "public/icons/bulb.svg",
+        "state": "present",
+        "sha256": "6ee17158880be7f7dcc96c919eabb4779e0c17afb4ad63e0662d4e77ea566bc2",
+        "oid": "76ef6c3a97f00b64638268ec49646e560867e888"
+      },
+      {
+        "path": "public/icons/check-double.svg",
+        "state": "present",
+        "sha256": "b9a92aa1394988b26607fb480d15f5faa7532ffe41e021ba301a4fb59ffe33bc",
+        "oid": "67352285959548ff1dcfe6c2b20a482b1b5bb478"
+      },
+      {
+        "path": "public/icons/mic.svg",
+        "state": "present",
+        "sha256": "9f7a04d56de108cb2020054a6dcabf89106759c1c9bdf452e53611c7124a3c7f",
+        "oid": "b33e8bd3c191a35fdfb7dac90803c40afdb3abce"
+      },
+      {
+        "path": "public/icons/mode-align.svg",
+        "state": "present",
+        "sha256": "557477cb6c9b50fcea728312040b8453f6e43e7a17d0ac161f816625bac04f88",
+        "oid": "e5d65ea9fdbb391a51eeb4ad0f8a26b1b2b0b326"
+      },
+      {
+        "path": "public/icons/mode-delegate.svg",
+        "state": "present",
+        "sha256": "e24a4e82d138930634d7c9c9f003b60aa75594a3aa111b02f9395dd532c56686",
+        "oid": "e5b8068b617c65601475bb3051966656c1220dad"
+      },
+      {
+        "path": "public/icons/mode-memory.svg",
+        "state": "present",
+        "sha256": "663975abab7d8f91df99953d92988b986a0b44c22e8e5535ffc5eca9729b9134",
+        "oid": "6ec3a15e6eaf8894a79227a1b1d9f6b71fc410a1"
+      },
+      {
+        "path": "public/icons/mode-spec.svg",
+        "state": "present",
+        "sha256": "c41437b0c7cbe1d1c9459712b67cd7fc8e937a3433b5cafd302a4512b5f84eb5",
+        "oid": "ff44357ed0d92c6f9a1b9105406b8279a32e2f7f"
+      },
+      {
+        "path": "public/icons/mode-vis.svg",
+        "state": "present",
+        "sha256": "4a4e0ffcfe2397429fa3e3c23a965595d1c1b854c1f9932c8c6374dbc64184f7",
+        "oid": "5dc51abb483f0ccf5cffa0c05aa3c59379192a6d"
+      },
+      {
+        "path": "public/icons/progress.svg",
+        "state": "present",
+        "sha256": "5b5486250c215379a1d56bfd32307a04769104264b04fe3aef8c03fdc6fa7f6e",
+        "oid": "e738aa6142f03350e9e85483defa0f18654e1180"
+      },
+      {
+        "path": "public/icons/pwa-192-maskable.png",
+        "state": "present",
+        "sha256": "3977ddd86a09e4c0e861d16a329da155a88456fb6a6fc4fa6262f1ac587c6241",
+        "oid": "3cf32c217f051b4682cb04c23b4c13676a19796e"
+      },
+      {
+        "path": "public/icons/pwa-192.png",
+        "state": "present",
+        "sha256": "2c1273edba910319a25f18b9eb54ce885686fd073b6a557e03193f9f8b47e76e",
+        "oid": "900b9f58659327904bfd44b465354b88aa0117a9"
+      },
+      {
+        "path": "public/icons/pwa-512-maskable.png",
+        "state": "present",
+        "sha256": "3e508b76ae7f2b55d539dd2f85c150f941b9fa3e8219248a50d228d08b435b44",
+        "oid": "31fab819d90f7546ab041d816d6e1fe956ac3c85"
+      },
+      {
+        "path": "public/icons/pwa-512.png",
+        "state": "present",
+        "sha256": "94afa34c5a131862560a8fa8d875907a9d31b1d6a16e0f797dcb1220774ce970",
+        "oid": "d28b415bc5c84b81bedc9f2eff9b98a92f1be3c7"
+      },
+      {
+        "path": "public/icons/share.svg",
+        "state": "present",
+        "sha256": "0a2b284ba88db0145d879b66791fbb5466a8a810ab70e93013783ff2a4e3e12f",
+        "oid": "40e0a38ad6711bb608be2dcf55650629cc86802e"
+      },
+      {
+        "path": "public/icons/shield-off.svg",
+        "state": "present",
+        "sha256": "2975944ee7189a18c7100b6dbea91b526b603386940a9f8482aea871effbd6b3",
+        "oid": "fca382a0319a980ce7ba3543c5ce1c42d64a5998"
+      },
+      {
+        "path": "public/icons/shield-on.svg",
+        "state": "present",
+        "sha256": "1282d65795bf50f918546637920f611b7387edd35de9409d8bbe9c6c44a9ea2a",
+        "oid": "960a5f6bdf0703fd3741f21a9d8b3475acb55580"
+      },
+      {
+        "path": "public/icons/shield-partial.svg",
+        "state": "present",
+        "sha256": "1ded0939d23b67b3f087d27040f35e30dcdd616133d9fc9b4fc485d024a6f030",
+        "oid": "826fbe3bec9dead5735e8b9a55d9a16bd95ecf97"
+      },
+      {
+        "path": "public/icons/subagents.svg",
+        "state": "present",
+        "sha256": "cd7e882f8f39464158813272e908307289480d07cb740bfdd9c1095759673087",
+        "oid": "ad3ccbd5875093a822058d5d1acb342f2f36e65f"
+      },
+      {
+        "path": "public/icons/usage-coin.svg",
+        "state": "present",
+        "sha256": "5fb324b6d5e0b3d9faf2b913d3a2916397ef8a7984fb5f17692f427614af3c8a",
+        "oid": "d328587831f0cb2c5a4176b5dd63d49966fe0dff"
+      },
+      {
+        "path": "public/icons/wrench.svg",
+        "state": "present",
+        "sha256": "10242cdbd9662f77610c1e8c697cc20ae242052dc481ac19b066163d4c237aaa",
+        "oid": "464001dd61a18e96a7efc606aad8d46c92b6ec98"
+      },
+      {
+        "path": "public/manifest.webmanifest",
+        "state": "present",
+        "sha256": "0d2ee5494bfb693f11a972feffb99ea25f150775d812395088a759660f74520b",
+        "oid": "086dc5e35293187abac2728581f6d843e8541176"
+      },
+      {
+        "path": "scripts/pwa-icons.sh",
+        "state": "present",
+        "sha256": "a816fb7497eb74f54460b14d96eace0688e81ab36eb7709c045d44039abc2b60",
+        "oid": "9ce6690f556b90281e95931ee5e43ae49a1f3396"
+      },
+      {
+        "path": "src/components/CommandPalette.tsx",
+        "state": "present",
+        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e",
+        "oid": "6ee627eaa5f184f35ae68e778fb3806d40d3e02f"
+      },
+      {
+        "path": "src/components/ProjectIcon.tsx",
+        "state": "present",
+        "sha256": "1d98564a563b280e37eeda4c49abe54c3564acb3aa11c73aff9f75c6991d6986",
+        "oid": "ac2f155f9df9b1cafd9c84a18d54292b677162af"
+      },
+      {
+        "path": "src/components/ui.tsx",
+        "state": "present",
+        "sha256": "d4cd52f204b051bf5aa6ea268990323c3817777a8f880d35fa4c1c916df6e669",
+        "oid": "24c9dada3cdf7976a028af844bebfe27975b7970"
+      },
+      {
+        "path": "src/project-icon.css",
+        "state": "present",
+        "sha256": "66c3afb344a945d0bece1447e7f1ebb584c0d2c70ab4707670a7349b37d9c50b",
+        "oid": "c53cb35e011c807451f7305eae88cc7843edc637"
+      },
+      {
+        "path": "src/vis/icons.ts",
+        "state": "present",
+        "sha256": "e30c5b8dd2aa2a1d66abedc6776f97540325d1ea5cec90760139f517cf90a238",
+        "oid": "5f6d21a9a2c3ba9045fb466ce00224e57c42606d"
+      },
+      {
+        "path": "src/vis/kinds/wireframe/icons.ts",
+        "state": "present",
+        "sha256": "d1e76b78a33d8f0656a4e66c5378061dd9dcf7e0ed98ba73a70359384e342a29",
+        "oid": "860a3dcdc843144423491554f80b0deac76fadcb"
+      }
+    ],
+    "note": "Read at e4780a75c: icon-only buttons carry aria-label without the key and title from withKey (keys.ts:311), e.g. Sidebar.tsx:2429 New Session: aria-label 'New Session', title 'New Session (Alt+N)', aria-keyshortcuts from keyAria; the palette's action rows draw command.svg."
+  }
+}

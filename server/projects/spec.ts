@@ -1,3 +1,5 @@
+import { spawn, type ChildProcess } from "node:child_process";
+import { createHash } from "node:crypto";
 import { lstatSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHECKS_DIR, checkFileOf, checkMarkOf, localResultsOf, namedTestsOf, readCheckData, testStateAt, withRecordTests, type CheckDataProblem, type KeptCheck, type TestResult } from "../../pi-config/extensions/spec/core/checks.mjs";
@@ -71,32 +73,216 @@ interface Source {
   named: ReturnType<typeof readCheckData>["tests"];
   /** Whether the promise's own check file wasn't read: its results are then unknown, never absent. */
   unread(id: string): boolean;
-  blobs?: Map<string, string>;
+  /** The Git tree at the revision read and the exact blob digests movement compares against; absent without Git. */
+  tree?: MovementTree;
+}
+
+interface TreeEntry {
+  /** Git object type at the revision read: `blob` for a file (or link), `tree` for a folder. */
+  type: string;
+  oid: string;
+}
+
+interface MovementTree {
+  /** Project-relative paths at the revision read: never the working tree. */
+  entries: Map<string, TreeEntry>;
+  /** Blob oid → SHA-256 of its exact bytes at that revision; null when the bytes couldn't be read. */
+  digests: Map<string, string | null>;
+}
+
+const READ_TIMEOUT_MS = 15_000;
+/** Oids per `cat-file --batch` process. */
+const BLOB_CHUNK = 256;
+/** Successful blob digests by repository root and object id; content-addressed, so immutable; bounded so memory stays small.
+    Scoped to the repository so a missing or unreadable object in another copy is never answered from here. Git
+    reads run with GIT_NO_REPLACE_OBJECTS, so a replace ref can neither poison nor spoof a cached digest. */
+const blobShaCache = new Map<string, string>();
+const BLOB_SHA_CACHE_MAX = 4096;
+const blobCacheKey = (cwd: string, oid: string) => `${cwd}\0${oid}`;
+
+/** Git's environment for a raw read: never a repo from the caller's environment, no optional locks. */
+function gitReadEnv(): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = { ...process.env, GIT_OPTIONAL_LOCKS: "0", GIT_TERMINAL_PROMPT: "0", GIT_NO_LAZY_FETCH: "1", GIT_NO_REPLACE_OBJECTS: "1", LC_ALL: "C" };
+  for (const k of ["GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_COMMON_DIR"]) delete env[k];
+  return env;
+}
+
+/** One chunk of blob oids through `git cat-file --batch`, streamed so any size works and bytes stay raw
+    (never decoded as text). An oid whose object is missing, not a blob or cut short stays null: unreadable
+    content is never an empty digest or an absent file. */
+function digestChunk(cwd: string, oids: string[]): Promise<Map<string, string | null>> {
+  return new Promise((done) => {
+    const result = new Map<string, string | null>(oids.map((oid) => [oid, null]));
+    if (!oids.length) { done(result); return; }
+    let child: ChildProcess;
+    try {
+      child = spawn("git", ["-c", "core.fsmonitor=false", "--no-optional-locks", "cat-file", "--batch"], {
+        cwd, env: gitReadEnv(), stdio: ["pipe", "pipe", "pipe"],
+      });
+    } catch {
+      done(result);
+      return;
+    }
+    let settled = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const finish = () => {
+      if (settled) return;
+      settled = true;
+      if (timer) clearTimeout(timer);
+      try { child.kill("SIGKILL"); } catch { /* already gone */ }
+      done(result);
+    };
+    timer = setTimeout(finish, READ_TIMEOUT_MS);
+    let buf: Buffer = Buffer.alloc(0);
+    let index = 0;
+    let state: "header" | "body" | "newline" = "header";
+    let need = 0;
+    let hash: ReturnType<typeof createHash> | undefined;
+    let current = "";
+    const advance = () => {
+      index++;
+      state = "header";
+      need = 0;
+      hash = undefined;
+      current = "";
+    };
+    const feed = (chunk: Buffer) => {
+      buf = buf.length ? Buffer.concat([buf, chunk]) : chunk;
+      for (;;) {
+        if (state === "header") {
+          const nl = buf.indexOf(10);
+          if (nl < 0) return;
+          const head = buf.subarray(0, nl).toString("utf8").split(" ");
+          buf = buf.subarray(nl + 1);
+          if (index >= oids.length) return finish();
+          const expected = oids[index]!;
+          // Git answers in input order; anything else is a desync, so the rest stays unreadable.
+          if (head[0] !== expected) return finish();
+          if (head[1] === "missing" || head.length < 3 || head[1] !== "blob") { advance(); continue; }
+          const size = Number(head[2]);
+          if (!Number.isSafeInteger(size) || size < 0) { advance(); continue; }
+          current = expected;
+          need = size;
+          hash = createHash("sha256");
+          state = need === 0 ? "newline" : "body";
+          continue;
+        }
+        if (state === "body") {
+          if (!buf.length) return;
+          const take = Math.min(need, buf.length);
+          hash!.update(buf.subarray(0, take));
+          buf = buf.subarray(take);
+          need -= take;
+          if (need > 0) return;
+          state = "newline";
+          continue;
+        }
+        if (!buf.length) return;
+        if (buf[0] !== 10) return finish();
+        buf = buf.subarray(1);
+        result.set(current, hash!.digest("hex"));
+        advance();
+      }
+    };
+    child.stdout!.on("data", (chunk: Buffer) => { if (!settled) feed(chunk); });
+    child.stderr!.on("data", () => {});
+    child.on("error", () => finish());
+    child.on("close", () => finish());
+    child.stdin!.on("error", () => {});
+    child.stdin!.end(`${oids.join("\n")}\n`);
+  });
+}
+
+/** SHA-256 of the exact bytes of each wanted blob, in batches by oid (cached by repository and oid): oids only
+    from the tree listing, never paths from check files and never the working tree. */
+async function blobDigests(cwd: string, oids: readonly string[]): Promise<Map<string, string | null>> {
+  const out = new Map<string, string | null>();
+  const missing: string[] = [];
+  for (const oid of oids) {
+    const hit = blobShaCache.get(blobCacheKey(cwd, oid));
+    if (hit !== undefined) out.set(oid, hit);
+    else missing.push(oid);
+  }
+  for (let i = 0; i < missing.length; i += BLOB_CHUNK) {
+    for (const [oid, digest] of await digestChunk(cwd, missing.slice(i, i + BLOB_CHUNK))) {
+      out.set(oid, digest);
+      if (digest) {
+        blobShaCache.set(blobCacheKey(cwd, oid), digest);
+        if (blobShaCache.size > BLOB_SHA_CACHE_MAX) blobShaCache.delete(blobShaCache.keys().next().value!);
+      }
+    }
+  }
+  return out;
 }
 
 // One tree at the revision read, never one subprocess per promise or file. The file names
 // from checks are only map keys, never arguments to git or paths to open.
-async function codeTree(cwd: string, revision: string, git: GitRunner) {
-  const result = await git(["ls-tree", "-rz", revision, "--", "."], { cwd });
+async function codeTree(cwd: string, revision: string, git: GitRunner): Promise<Map<string, TreeEntry> | undefined> {
+  const result = await git(["ls-tree", "-rz", "-t", revision, "--", "."], { cwd, env: { GIT_NO_LAZY_FETCH: "1", GIT_NO_REPLACE_OBJECTS: "1" } });
   if (result.code !== 0) return undefined;
-  const blobs = new Map<string, string>();
+  const entries = new Map<string, TreeEntry>();
   for (const line of result.stdout.split("\0")) {
-    const [mode, type, oid] = line.slice(0, line.indexOf("\t")).split(" ");
-    if (mode && type === "blob" && oid) blobs.set(line.slice(line.indexOf("\t") + 1), oid);
+    const tab = line.indexOf("\t");
+    if (tab < 0) continue;
+    const [mode, type, oid] = line.slice(0, tab).split(" ");
+    const path = line.slice(tab + 1);
+    // The subtree entry for the project folder itself (only with -t from a subfolder) is not a path.
+    if (!mode || !type || !oid || !path || path === "." || path === "./" || path.endsWith("/")) continue;
+    entries.set(path, { type, oid });
   }
-  return blobs;
+  return entries;
 }
 
-function movement(check: KeptCheck | undefined, blobs: Source["blobs"]): SpecPromise["codeMoved"] {
+async function movementTree(root: string, revision: string, checks: Source["checks"], git: GitRunner, only?: string): Promise<MovementTree | undefined> {
+  const entries = await codeTree(root, revision, git);
+  if (!entries) return undefined;
+  const want = new Set<string>();
+  const wanted = only === undefined ? checks.values() : [checks.get(only)].filter((c): c is KeptCheck => c !== undefined);
+  for (const check of wanted) {
+    const files = (check as { files?: unknown })?.files;
+    if (!Array.isArray(files)) continue;
+    for (const raw of files) {
+      if (!raw || typeof raw !== "object") continue;
+      const f = raw as { path?: unknown; state?: unknown; sha256?: unknown };
+      if (f.state !== "present" || typeof f.path !== "string" || typeof f.sha256 !== "string" || !f.sha256) continue;
+      const entry = entries.get(f.path);
+      if (entry?.type === "blob") want.add(entry.oid);
+    }
+  }
+  return { entries, digests: await blobDigests(root, [...want]) };
+}
+
+/** Whether the check's recorded code differs from the revision read. A known difference (a file changed,
+    appeared or disappeared, or is no longer a blob) wins over an unreadable file; all known matches, absent
+    paths included, are unchanged; any other gap is unknown. Wording freshness is kept in the check binding. */
+function movement(check: KeptCheck | undefined, tree: MovementTree | undefined): SpecPromise["codeMoved"] {
   if (!check) return "no-check";
-  if (!blobs || !Array.isArray(check.files) || !check.files.length) return "unknown";
+  if (!tree) return "unknown";
+  const files = (check as { files?: unknown }).files;
+  // A check that recorded no code files proves no file matches: never "unchanged".
+  if (!Array.isArray(files) || !files.length) return "unknown";
   let unknown = false;
-  for (const f of check.files) {
-    if (!f || typeof f.path !== "string") { unknown = true; continue; }
+  for (const raw of files) {
+    if (!raw || typeof raw !== "object") { unknown = true; continue; }
+    const f = raw as { path?: unknown; state?: unknown; sha256?: unknown; oid?: unknown };
+    if (typeof f.path !== "string" || !f.path) { unknown = true; continue; }
+    const now = tree.entries.get(f.path);
     if (f.state === "absent") {
-      if (blobs.has(f.path)) return "moved";
-    } else if (f.state === "present" && f.oid) {
-      if (blobs.get(f.path) !== f.oid) return "moved";
+      if (now) return "moved";
+      continue;
+    }
+    if (f.state !== "present") { unknown = true; continue; }
+    if (!now) return "moved";
+    if (now.type !== "blob") return "moved";
+    const sha = typeof f.sha256 === "string" && f.sha256 ? f.sha256 : undefined;
+    const oid = typeof f.oid === "string" && f.oid ? f.oid : undefined;
+    if (sha) {
+      // Compare the digest of the exact bytes at the revision read; unreadable bytes stay unknown.
+      const digest = tree.digests.get(now.oid);
+      if (!digest) { unknown = true; continue; }
+      if (digest !== sha) return "moved";
+    } else if (oid) {
+      if (now.oid !== oid) return "moved";
     } else unknown = true;
   }
   return unknown ? "unknown" : "not-moved";
@@ -118,14 +304,14 @@ function checksStatus(problems: CheckDataProblem[]): SpecView["checks"] {
     : { read: "partial", problems: [first, ...rest] };
 }
 
-async function source(root: string, git: GitRunner): Promise<Source> {
+async function source(root: string, git: GitRunner, withMovement = true, only?: string): Promise<Source> {
   try {
     if (!lstatSync(root).isDirectory()) throw unreadable();
     const { checks, tests: named, problems } = readCheckData(root);
     const checkRead = checksStatus(problems);
     if (problems.some((p) => p.code === "spec-not-a-directory")) throw new OrgError("This project's spec isn't a readable folder inside the project. Check its location and permissions.", 409);
     refuseLinks(root, `${DEFAULT_SPEC}/${ROOT_FILE}`);
-    const head = await git(["rev-parse", "--show-prefix", "--verify", "HEAD"], { cwd: root });
+    const head = await git(["rev-parse", "--show-prefix", "--verify", "HEAD"], { cwd: root, env: { GIT_NO_LAZY_FETCH: "1", GIT_NO_REPLACE_OBJECTS: "1" } });
     const [subdir, sha] = head.stdout.split("\n");
     const revision = head.code === 0 && sha ? sha : null;
     const prefix = subdir?.replace(/\/$/, "");
@@ -146,14 +332,14 @@ async function source(root: string, git: GitRunner): Promise<Source> {
     for (const [id, record] of Object.entries(spec.records)) {
       if (isPromise(record) && !declarations.has(id)) throw unreadable();
     }
-    const blobs = revision && checks.size ? await codeTree(root, revision, git) : undefined;
+    const tree = withMovement && revision && checks.size ? await movementTree(root, revision, checks, git, only) : undefined;
     // A problem names the file or folder that wasn't read: a promise's check file at it or below it wasn't read.
     const dirKinds = dirKindsOf(spec.manifest);
     const unread = (id: string) => {
       const file = `${DEFAULT_SPEC}/${checkFileOf(id, dirKinds)}`;
       return problems.some((p) => file === p.path || file.startsWith(`${p.path}/`));
     };
-    return { revision, records: spec.records, declarations, checkRead, checks, named: withRecordTests(named, spec.records), unread, blobs };
+    return { revision, records: spec.records, declarations, checkRead, checks, named: withRecordTests(named, spec.records), unread, tree };
   } catch (error) {
     if (error instanceof OrgError) throw error;
     throw unreadable();
@@ -186,7 +372,7 @@ function promiseAt(source: Source, id: string, interval: SpecInterval, observati
   const agreed = record.agreed as { by?: unknown; at?: unknown } | undefined;
   const agreedAt = recordedTime(agreed?.at);
   const promise: SpecPromise = {
-    id, title, file, kind: record.kind,
+    id, title, file, kind: record.kind, text,
     labels: {
       authority: typeof record.authority === "string" ? record.authority : undefined,
       evidence: typeof record.evidence === "string" ? record.evidence : undefined,
@@ -199,7 +385,7 @@ function promiseAt(source: Source, id: string, interval: SpecInterval, observati
       at: recordedTime(check?.at),
       revision: typeof check?.commit === "string" ? check.commit : undefined,
     },
-    codeMoved: notRead ? "unknown" : movement(check, source.blobs), decisionIds: decisions.map((d) => d.id),
+    codeMoved: notRead ? "unknown" : movement(check, source.tree), decisionIds: decisions.map((d) => d.id),
     testState: notRead ? "not-read" : reading.state === "none" ? "none-linked" : reading.state,
   };
   return { promise, text, decisions, tests };
@@ -207,7 +393,7 @@ function promiseAt(source: Source, id: string, interval: SpecInterval, observati
 
 /** Link targets for the session tab, using exactly the same source and promise filter as project detail. */
 export async function currentPromiseTitles(root: string): Promise<Map<string, string>> {
-  const data = await source(root, execGit);
+  const data = await source(root, execGit, false);
   const titles = new Map<string, string>();
   for (const [id, declaration] of data.declarations) {
     if (isPromise(data.records?.[id])) titles.set(id, declaration.title);
@@ -220,11 +406,13 @@ function readFailure(error: unknown) {
 }
 
 export async function readSpecDetail(root: string, id: string, interval: SpecInterval, localProjectId?: string): Promise<SpecDetailAnswer> {
-  const data = await source(root, execGit).catch(readFailure);
+  const data = await source(root, execGit, true, id).catch(readFailure);
   if ("state" in data) return data;
   if (!isPromise(data.records?.[id])) throw new OrgError("This promise isn't in the current spec.", 404);
   const { promise, text } = promiseAt(data, id, interval, localProjectId ? localObservationsOf(localProjectId).observations : undefined);
-  return { promise, text, checks: data.checkRead };
+  // The detail route carries the passage once at the top level; its promise copy omits the same text.
+  const { text: _same, ...withoutText } = promise;
+  return { promise: withoutText, text, checks: data.checkRead };
 }
 
 const ids = (rows: { id: string }[]) => rows.map((r) => r.id);
@@ -258,11 +446,16 @@ function targetGap(data: Source, d: SpecRecordedDecision): SpecUnlinkedReason | 
 function unlinkedIn(data: Source, local: SpecLocalDecisions, interval: SpecInterval): SpecView["unlinked"] {
   if (local.read === "not-read") return local;
   const keys = new Map<string, string>();
+  const seenDurable = new Set<string>();
   let hasOutsidePeriod = false;
   const rows = local.decisions.flatMap((d) => {
     const unlinked = targetGap(data, d);
     if (unlinked === "already-on-the-record") return [];
+    // A stable durable id is one decision, however many sessions recorded it. Entries without one
+    // (legacy) and unrelated decisions are never merged by wording, and org decisions are not read here.
+    if (d.durableId && seenDurable.has(d.durableId)) return [];
     if (!inPeriod(interval, day(Date.parse(d.at)))) { hasOutsidePeriod = true; return []; }
+    if (d.durableId) seenDurable.add(d.durableId);
     const id = `d${keys.size + 1}`;
     keys.set(d.id, id);
     return [{ id, d, unlinked }];
@@ -271,6 +464,12 @@ function unlinkedIn(data: Source, local: SpecLocalDecisions, interval: SpecInter
     id, unlinked, promise: null, inPeriod: true, at: utc(d.at), basis: d.basis,
     ...(d.statementGap ? { statementGap: d.statementGap } : {
       statement: d.statement, by: d.by, recordedBy: d.recordedBy, reason: d.reason, rule: d.rule,
+      ...(d.reasonBy ? { reasonBy: d.reasonBy } : {}),
+      ...(d.recommendation ? { recommendation: d.recommendation } : {}),
+      ...(d.rationale ? { rationale: d.rationale } : {}),
+      ...(d.recommendedBy ? { recommendedBy: d.recommendedBy } : {}),
+      ...(d.decidedByModel ? { decidedByModel: d.decidedByModel } : {}),
+      ...(d.recordedByModel ? { recordedByModel: d.recordedByModel } : {}),
     }),
     supersedes: d.supersedes ? keys.get(d.supersedes) : undefined,
   }));

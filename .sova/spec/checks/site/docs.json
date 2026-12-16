@@ -1,4 +1,19 @@
 {
+  "§site.docs/align": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T08:34:39.495Z",
+    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
+    "recordSha": "85bc49b95896b9a84e25ec5a86bae8a8af58c986c2f8b776c52782c97bce53dc",
+    "wordsSha256": "a7247b195dfd36a40654365295cda403d656e1e109f33d36a7357a300a976d0d",
+    "files": [
+      {
+        "path": "site/src/content/docs/modes/align/index.md",
+        "state": "present",
+        "sha256": "1c9e7d84f292bf3a05a93a2b8055a102af91ad8e2fd518bf7ac317222e0af569"
+      }
+    ],
+    "note": "Compared the public Align guide with follow-up export, explicit delegation, response model attribution and acceptance without inferring a choice reason. Reviewed wording directly, not by replay. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
+  },
   "§site.docs/chats-folder": {
     "by": "the user (Land)",
     "at": "2026-12-14T23:53:28.206Z",
@@ -36,17 +51,17 @@
   },
   "§site.docs/spec-mode": {
     "by": "the user (Land)",
-    "at": "2026-12-15T20:14:14.619Z",
-    "commit": "98a72c19ee4fefa3f81fe6b22ef6ef8e92dbb7db",
-    "recordSha": "df267acdb3f2bfdb7f44d4bde6a7ee25e83c4fd8a822da64440506c818320d70",
-    "wordsSha256": "7d78f4b580c08995beb617b72e688cf20e708c916334bf2208aaf25750baa992",
+    "at": "2026-12-16T08:34:39.495Z",
+    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
+    "recordSha": "9b97bf018859164e056a24e0ba5b1a3fb7e1d2617f32775dd97db42841a458a1",
+    "wordsSha256": "c659409d776e564c7a2666d2b4e244975d3dd0d692fd986fd421b735f3e48bcf",
     "files": [
       {
         "path": "site/src/content/docs/modes/spec.md",
         "state": "present",
-        "sha256": "f372585bacadf4a93980862f0b259da3aecb97a781e3e8400223578e428365cb"
+        "sha256": "0e425fe16f68f62fd45dfbc09a33797d3884dd54c8e1292ecfc365167b812fe3"
       }
     ],
-    "note": "Checked finishing instructions against spec_review integration for worker attribution, version invalidation and retained history, and tool loadout verification"
+    "note": "Compared the public Spec guide with default and history reads, lookup by test or tradeoff, and the authored decision fields. Reviewed wording directly, not by replay. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
   }
 }

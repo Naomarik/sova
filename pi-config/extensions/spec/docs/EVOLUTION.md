@@ -424,6 +424,15 @@ and its tests are gone, and the packets are archived outside the repository. The
 saved reviews stay. A 6 KB per-claim size warning ships on the same branch. 124 of Sova's claims are over
 the cap, waiting for the per-area migration.
 
+## Find a rule by its reason (2026-12-15, branch `feat/spec-tradeoffs`; not on master yet)
+
+An agent may remember the compromise, not the words of the rule. In five synthetic shop tasks
+against `1c35314e3`, searching decisions put the right promise first on two more queries, both
+phrased as reasons. One reason belonged to a replaced choice: finding it still had to lead to the
+current answer. Both tools eventually returned all five rules and reasons or recorded gaps.
+See `CHANGELOG.md` for the paired CLI measurements and their limits. Whether fresh agents make
+fewer mistaken reversals remains unmeasured.
+
 ## Open
 
 - **Records per area, after the conversion.** Run `tests/bench/merge-collisions.mjs --since <conversion

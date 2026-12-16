@@ -1046,7 +1046,11 @@
       "server/modes/worker-slots.golden.test.ts",
       "server/harness/pi/own-extensions.test.ts",
       "server/chat-host.ts",
-      "server/chat-host-caller-key.test.ts"
+      "server/chat-host-caller-key.test.ts",
+      "pi-config/extensions/claude-code/accounts.ts",
+      "pi-config/extensions/claude-code/provider/login-failover.test.ts",
+      "server/claude-login-context.ts",
+      "server/chat-host-login-context.test.ts"
     ],
     "agreed": {
       "by": "user",

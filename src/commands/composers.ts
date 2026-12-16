@@ -1,9 +1,9 @@
-// The chat composers on screen, by session path: for the Commands dialog's This chat rows
-// (§app.command-palette/rows: the composer's file picker and Playbooks, and why it takes nothing
-// now) and for a character typed outside any text field (lib/type-anywhere). A composer registers
+// The chat composers on screen, by session path: for the command palette's chat actions
+// (§app.command-palette/rows: the composer's file picker, Playbooks and model picker, and why it
+// takes nothing now) and for a character typed outside any text field (lib/type-anywhere). A composer registers
 // while mounted; the others only read and ask.
 //
-// Kept tiny and DOM-free: Composer is in the main bundle, the Commands dialog is not.
+// Kept tiny and DOM-free: Composer is in the main bundle, the command palette is not.
 
 export interface ComposerHandle {
   /** Why the composer takes nothing now, or null. */
@@ -18,6 +18,10 @@ export interface ComposerHandle {
   /** A Sova chat holds it, so `playbooks()` opens the Playbooks dialog (a watch view can't). */
   canPlaybooks(): boolean;
   playbooks(): void;
+  /** A chat session's composer has a model picker (a watch view's has none). */
+  canPickModel(): boolean;
+  /** Opens the composer's flyout on its model picker, as Ctrl/⌘+P does (the palette's Switch model). */
+  pickModel(): void;
 }
 
 const handles = new Map<string, ComposerHandle[]>();

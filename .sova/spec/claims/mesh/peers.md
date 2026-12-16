@@ -113,6 +113,9 @@ with that peer. The Claude login pool (§app.claude-logins/pool) goes with the l
 without it neither borrows from nor lends to this host, and each reads the other as not shared:
 none can ask the other for a login it holds. The Sync logins switch says how many of the pool's
 logins the peer holds and that they can't be asked back while it is off (§mesh.ui/page).
+Moving a login to a linked Sova that reserves logins goes with the sessions grant, not sync, and is
+refused while each of the two grants the other logins: they share one pool then
+(§app.claude-logins/move-to-linked).
 
 Defaults:
 - With no `mesh-access.json`, and for any peer the file doesn't list, a peer has `full`, exactly

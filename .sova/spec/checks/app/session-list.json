@@ -1,4 +1,84 @@
 {
+  "§app.session-list/anatomy": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "652c6eb5950e703c0e49c346e0a3785bd0640d8fa6a764243f140b9bc65b0173",
+    "wordsSha256": "aa266185ed9754da51ea55157e682e07b78f56773eda6940fbca779ddf742b06",
+    "files": [
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/components/RowPlace.tsx",
+        "state": "present",
+        "sha256": "8e2d4c83b375313b7111a2eb9b369a5e63c0e27c74df99c0657f60fdd3d9f558"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "ba2c263afdb269c9862da52ab3fd696ff61b334a610233a4c706d0a0c3fb6fd2"
+      },
+      {
+        "path": "src/components/WaitingGlyph.tsx",
+        "state": "present",
+        "sha256": "94e34b6a4948c4082c7fac508ca7c1be35821fc2ef1dc1a1f22c92091dec83ea"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+      },
+      {
+        "path": "src/lib/branch-status.test.ts",
+        "state": "present",
+        "sha256": "8a4c211b9b6a5f1f5146c012312a2998b7be5549e88991b160a290997bbe4a9c"
+      },
+      {
+        "path": "src/lib/branch-status.ts",
+        "state": "present",
+        "sha256": "1be908a94bf6800ba9136dbc0c915e31c1c8063943773b716780121d64812b8f"
+      },
+      {
+        "path": "src/lib/readiness.test.ts",
+        "state": "present",
+        "sha256": "58d05b4587a72159bbb50cf013d2c2af78c6b2d27aa08e3f0fd68827765288e3"
+      },
+      {
+        "path": "src/lib/readiness.ts",
+        "state": "present",
+        "sha256": "b01ee52106cd1b07a90d757790956ff7208b604b4223a649e13260c89394f614"
+      },
+      {
+        "path": "src/lib/row-place.ts",
+        "state": "present",
+        "sha256": "0e588105df986d7ba022174c98424d5eb4475ae27374f40f8a1c691206c4074a"
+      },
+      {
+        "path": "src/lib/session-row.snapshot.json",
+        "state": "present",
+        "sha256": "6ff7b7172759da38b80136f0246138d37e35a1ca089cad9bf16953bc30760c91"
+      },
+      {
+        "path": "src/lib/session-row.test.ts",
+        "state": "present",
+        "sha256": "c97e0fa446f6d302e874c2c35c935fc3770f7d543acd269145faf64597f1b593"
+      },
+      {
+        "path": "src/lib/signals.ts",
+        "state": "present",
+        "sha256": "e00cdb3c490514617a9941e379b2d6ffea46cb96259e2762f3dc5365ba756299"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: this branch's part only: Sidebar.tsx hover text on Collapse, the search field and the Overseer button, each from withKey. The Scratch region is master's text, kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: sidebar keys and hover text."
+  },
   "§app.session-list/archive-compress": {
     "by": "the user (Land)",
     "at": "2026-12-14T23:53:28.206Z",
@@ -569,6 +649,116 @@
     ],
     "note": "At 3378a5639: a compressed chat's draft save passes the guard and writes only the draft store (at-archive.test.ts new cases, text and image back after Unarchive); image upload and every other action still refused (view.test.ts); typecheck clean; 69 targeted tests pass; walkthrough archived-scroll 13/13 per worker"
   },
+  "§app.session-list/drop-overlay": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "61d90397ecb60ae7cea18d66342d90da03e40447d10a1a96d68bd84085358c54",
+    "wordsSha256": "544a020e194f7b895ef6df455844663cf48adfdcb5d3108cb5b237dba93a82a8",
+    "files": [
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/commands/app-keys.test.ts",
+        "state": "present",
+        "sha256": "74a8452d229aefe1ee761a3566c7563a8d8806094ee59439049a7e6e7a6aacc4"
+      },
+      {
+        "path": "src/commands/app-keys.ts",
+        "state": "present",
+        "sha256": "121a607027a331876468f2f159e997299f43de1b0c731f96335ba4fc31784c04"
+      },
+      {
+        "path": "src/components/DropOverlay.tsx",
+        "state": "present",
+        "sha256": "0233c7d1c678b94bd1ea004b5d2d556be3d151e414cff35ec50e663e55c375de"
+      },
+      {
+        "path": "src/components/RowHoverCard.tsx",
+        "state": "present",
+        "sha256": "ee914507329408e1a90485b5c643ba05c20d500b9d164c5152be02d83c582d75"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "ba2c263afdb269c9862da52ab3fd696ff61b334a610233a4c706d0a0c3fb6fd2"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+      },
+      {
+        "path": "src/lib/archive-block.test.ts",
+        "state": "present",
+        "sha256": "6ecbf829c654d9532e219ebf9d1d0ebf5233f2a7c819a59c5a2dc5e48fd15068"
+      },
+      {
+        "path": "src/lib/archive-block.ts",
+        "state": "present",
+        "sha256": "91061055ead47db854c1ad50c66409e3a457641b9eb1ba4c8fc390c3618a8511"
+      },
+      {
+        "path": "src/lib/drag-archive.test.ts",
+        "state": "present",
+        "sha256": "e632825c80d1de851f797401e1dea105fbd2f1ea7f13108ce6e17abfdea94067"
+      },
+      {
+        "path": "src/lib/drag-archive.ts",
+        "state": "present",
+        "sha256": "c4ef536f04dd8c2b8e98b466c501b8bcad01222b89156d4f2f47564f34188fa0"
+      },
+      {
+        "path": "src/lib/drag-overlay.test.ts",
+        "state": "present",
+        "sha256": "6e506e66dd2c777bd846792bf505fcc992c528c1fdc8610858a587f20ecbbec9"
+      },
+      {
+        "path": "src/lib/drag-overlay.ts",
+        "state": "present",
+        "sha256": "7ca9debb0a9695a6d975191b80fdff5d6997f2ed53ae1c9c3e868334e7835a27"
+      },
+      {
+        "path": "src/lib/hold-select.test.ts",
+        "state": "present",
+        "sha256": "e015a514dbac787ec92c95de496844d11ae5f1a070585589d5bca594b6521609"
+      },
+      {
+        "path": "src/lib/hold-select.ts",
+        "state": "present",
+        "sha256": "8ca29329d09ba01c80b90299a687c14ba3e97c47333a1826695df948c49b83d2"
+      },
+      {
+        "path": "src/lib/optimistic-archive.test.ts",
+        "state": "present",
+        "sha256": "3cfbddeaf48db5a0f6589ad8231e9477f220a08b6faf8013c8d82e5915d8f712"
+      },
+      {
+        "path": "src/lib/optimistic-archive.ts",
+        "state": "present",
+        "sha256": "84267920b4e14e532a6a5858ae0d515c23545956300b65633e89b24e5613ac5f"
+      },
+      {
+        "path": "src/lib/scratch.ts",
+        "state": "present",
+        "sha256": "aa59ac33aa0827646b8b74ed6a8af5fb00c585c42d53ba3d37e0440cf333835a"
+      },
+      {
+        "path": "src/lib/session-actions.test.ts",
+        "state": "present",
+        "sha256": "8000f70a772548bd07043e33d43c5df2bdfadefaec35b0b88172c2be11242274"
+      },
+      {
+        "path": "src/lib/session-actions.ts",
+        "state": "present",
+        "sha256": "fcb6a2b30df197e242eef038679817a905e5a7f5d64d7db84da17a43eeacbd8f"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: this branch's part only: src/lib/session-actions.ts archiveWithUndo, shared by the drop, the archive key and the palette, and app-keys.ts for a scratch session's reason, with their tests. Master's scratch Delete text was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: a scratch session can't be archived by key, palette or row menu. The report doesn't list dragging a row onto the overlay."
+  },
   "§app.session-list/list-builds": {
     "by": "the user (Land)",
     "at": "2026-12-15T20:57:39.521Z",
@@ -778,5 +968,95 @@
       }
     ],
     "note": "Archive busy state and not-compressed toast checked against code after merging master's sidebar changes; clash rewritten as one text; at a3dd23d3d (master merged): typecheck clean, pnpm test --changed 18,071 pass; draft check loads, no errors"
+  },
+  "§app.session-list/search": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "bd4a41b84c34105a40c15c6049685c3adec5227e506bbc8a11e410ef23f87ecc",
+    "wordsSha256": "8f18cf3d9ae3c74c6d2fce7dd15aeb26b0a261da9e348f155c2b3b4c9baafb77",
+    "files": [
+      {
+        "path": "server/sidebar-scroll.integration.test.ts",
+        "state": "present",
+        "sha256": "9abffb2fd13dd34e2549d2312fbc5aef4a9cdcf23a5be055d9cf7948bb581494"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "ba2c263afdb269c9862da52ab3fd696ff61b334a610233a4c706d0a0c3fb6fd2"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+      },
+      {
+        "path": "src/lib/list-scroll-hold.ts",
+        "state": "present",
+        "sha256": "7d37b22ce02723e966a7abfb544d31670aad0f9be60f0c6b4c0d281fb9dbbe26"
+      },
+      {
+        "path": "src/lib/org-region.ts",
+        "state": "present",
+        "sha256": "098c13a924401b2dbda72c12bf05d3947d41404f245793a2052819a202b9f666"
+      },
+      {
+        "path": "src/lib/signals.ts",
+        "state": "present",
+        "sha256": "e00cdb3c490514617a9941e379b2d6ffea46cb96259e2762f3dc5365ba756299"
+      },
+      {
+        "path": "src/lib/text-entry.test.ts",
+        "state": "present",
+        "sha256": "8a2eb3a533dca518c3841ebd5ada5e7cceaf42aa47f39f2620e7184ec6b39f23"
+      },
+      {
+        "path": "src/lib/text-entry.ts",
+        "state": "present",
+        "sha256": "0b849d9932242d2dfa56112a4f30fbcf8bf80d2393b6c1b00b1a64b98175dbeb"
+      }
+    ],
+    "note": "Read at 240ca4a52: the title comes from withKey(text, id) in src/commands/keys.ts, which appends ' (key)' from the set in force, or nothing for an unbound row; Sidebar.tsx:2095 titles the session search field withKey('Search sessions', 'sidebar.search'); its name stays 'Search sessions'."
+  },
+  "§app.session-list/spine": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "9504041dec882ab9a6675c3b20136c6afd1a7efde5f8b41b3f25b68afda7b207",
+    "wordsSha256": "e12b7165903ec4009bf621f63ffb159ebd618b7a815c2dcfd7cf987d918c7046",
+    "files": [
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "ba2c263afdb269c9862da52ab3fd696ff61b334a610233a4c706d0a0c3fb6fd2"
+      },
+      {
+        "path": "src/lib/archive.ts",
+        "state": "present",
+        "sha256": "cf2a1c68af09585093a28eb22f96b74ba2a884def61fc81dbdaab1106df3bf75"
+      },
+      {
+        "path": "src/lib/spine.ts",
+        "state": "present",
+        "sha256": "a94d4cec2cf2884388cc0acd85e2482eb70285d1b5a1e3493c18cecc23be1538"
+      },
+      {
+        "path": "src/lib/storage-keys.ts",
+        "state": "present",
+        "sha256": "842f27369c0a810f411330463e2e1b72639c2d7aba7822689707adb920ac6bcf"
+      }
+    ],
+    "note": "Read at 240ca4a52: the title comes from withKey(text, id) in src/commands/keys.ts, which appends ' (key)' from the set in force, or nothing for an unbound row; Sidebar.tsx spine: Expand/Collapse (Ctrl+B), New Session (Alt+N, aria-keyshortcuts=keyAria), Search sessions (/), Settings gear (Alt+,) at :2307/:2591."
   }
 }

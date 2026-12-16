@@ -550,7 +550,8 @@
       "scripts/e2e/settings-footer-save.mjs",
       "src/lib/experimental-draft.ts",
       "server/app.ts",
-      "pi-config/extensions/mode/align-worker-card.ts"
+      "pi-config/extensions/mode/align-worker-card.ts",
+      "src/components/KeyboardSettings.tsx"
     ],
     "requires": [
       "§app/settings-dialog",
@@ -779,7 +780,7 @@
   "§app/settings-dialog": {
     "kind": "surface",
     "authority": "accepted",
-    "evidence": "verified",
+    "evidence": "reviewed",
     "code": [
       "src/components/SettingsDialog.tsx",
       "src/lib/settings-nav.ts",

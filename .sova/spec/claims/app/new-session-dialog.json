@@ -66,12 +66,14 @@
       "src/lib/api.ts",
       "src/app.css",
       "server/app.ts",
-      "src/App.tsx"
+      "src/App.tsx",
+      "src/lib/key-bindings.ts",
+      "src/lib/key-bindings.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-11T10:59Z",
-      "source": "pi-session:65569cf4-13c3-4d90-844d-a2c31be62e09#ba8ae2a4"
+      "at": "2026-12-16T01:51Z",
+      "source": "pi-session:80b72f11-88cc-4293-acfa-308dd86743ee#911c72d0"
     },
     "notOwned": [
       "§mesh.remote-sessions/host-picker",

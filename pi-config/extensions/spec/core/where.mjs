@@ -3,13 +3,13 @@
 import { posix } from "node:path";
 import { whatOf, titleOf, fingerprintOf, boundedRefusal, emit } from "./toc.mjs";
 import { marksOf, marksText } from "./checks.mjs";
-import { decisionRefsOf } from "./fields.mjs";
+import { deciderOf, decisionRefsOf, recommendedText, whyText } from "./fields.mjs";
 import { lookArgs, openSpec, refuse, indexOf, labelsOf, labelSpot, occurs, nameRe, paged, pageFields } from "./graph.mjs";
-import { topicIndex, topicRank } from "./topic.mjs";
+import { becauseOf, topicIndex, topicRank } from "./topic.mjs";
 import { splitOf, topicOf, unitOf } from "./parts.mjs";
 
 const WHERE_NOTICE = "A shared token is a literal name match, never proof that the claim covers that code. Only a record's code list maps a file.";
-const TOPIC_NOTICE = "A topic row is a ranked match of the query's words in the claim's text, never proof of what the claim covers: read it to judge.";
+const TOPIC_NOTICE = "A topic row is a ranked match of the query's words in the claim's text, its decisions or its test names, never proof of what the claim covers: read it to judge.";
 const TOP = 10, SHOW = 8;
 const ticks = (ts) => ts.slice(0, SHOW).map((t) => `\`${t}\``).join(", ") + (ts.length > SHOW ? ` … +${ts.length - SHOW}` : "");
 
@@ -43,6 +43,24 @@ function shared(ix, id, text) {
   return { shared: hit, score: Math.round(hit.reduce((s, t) => s + ix.weight(t), 0) * 100) / 100 };
 }
 const ranked = (a, b) => b.score - a.score || (a.id < b.id ? -1 : 1);
+
+// The decision or test a topic row was found by, short: the choice, whose it is and why, apart from what was
+// recommended, or the test's name; and any replaced decision that holds a matched word it lacks.
+const CLIP = 160;
+const clip = (s) => (s.length > CLIP ? `${s.slice(0, CLIP - 1).replace(/[\uD800-\uDBFF]$/, "")}…` : s);
+const SHORT = ["id", "replacedBy", "statement", "basis", "by", "decidedByModel", "reason", "reasonBy", "recommendation", "rationale", "recommendedBy"];
+const short = (d) => Object.fromEntries(SHORT.filter((k) => d[k]).map((k) => [k === "id" ? "decision" : k, k === "id" || k === "replacedBy" ? d[k] : clip(d[k])]));
+function because(tix, ix, id, query) {
+  const b = becauseOf(tix, ix, id, query);
+  if (!b) return {};
+  const tell = (x) => ({ matched: x.words, ...(x.of !== id ? { of: x.of } : {}), ...(x.decision ? short(x.decision) : { test: clip(x.test) }) });
+  return { because: { ...tell(b), ...(b.replaced ? { replaced: tell(b.replaced) } : {}) } };
+}
+const choiceText = (b) => `${b.replacedBy ? "REPLACED " : ""}decision: ${b.statement} [${b.basis}; decided by ${deciderOf(b)}]`;
+const becauseText = (b) => [
+  b.test ? `by its test: ${b.test}` : `${b.matched.length ? "by a" : "now stands:"} ${choiceText(b)} · ${whyText(b)}${b.recommendation ? ` · ${recommendedText(b)}` : ""}`,
+  ...(b.replaced ? [`${b.replaced.matched.join(", ")}: only in a ${choiceText(b.replaced)}`] : []),
+];
 
 // A path: every claim whose code lists it, ranked; or, when none does, unmapped candidates. A split topic is listed
 // once, when it or any of its parts lists the file, saying how many of its parts do.
@@ -88,7 +106,7 @@ function byToken(ix, token) {
 const HEADS = { ranked: "ranked by interface tokens shared with the file", unranked: "listing the file, no interface token shared (code list only)",
   candidate: "UNMAPPED CANDIDATES: no record lists this file; these claims' interface tokens occur in it (a name match, not a mapping)",
   defines: "defines it (in its heading or first sentence)", mentions: "mentions it",
-  topic: "TOPIC MATCHES: ranked by the query's words in heading, first sentence, names, prose and area heading (a word match, not a name match or a mapping)" };
+  topic: "TOPIC MATCHES: ranked by the query's words in heading, first sentence, names, prose, area heading, decisions and test names (a word match, not a name match or a mapping)" };
 const partsText = (p) => (!p ? "" : p.topic === false ? ` · listed by ${p.listing} of its ${p.of} parts` : p.listing ? ` · ${p.listing} of its ${p.of} parts list it too` : ` · none of its ${p.of} parts lists it`);
 export function renderWhere(out) {
   const L = [], c = out.counts;
@@ -107,7 +125,7 @@ export function renderWhere(out) {
     if (e.type !== head) { head = e.type; L.push(HEADS[head]); }
     const base = `  ${e.id} — ${e.title}  ${e.kind} · ${labelSpot(e.labels, e.marks)}`;
     if (e.type === "ranked" || e.type === "candidate") L.push(`${base} · score ${e.score}${partsText(e.parts)}`, `    shares: ${ticks(e.shared)}`);
-    else if (e.type === "topic") L.push(`${base} · score ${e.score}`, `    matched: ${e.matched.join(", ")}`);
+    else if (e.type === "topic") L.push(`${base} · score ${e.score}`, `    matched: ${e.matched.join(", ")}`, ...(e.because ? becauseText(e.because).map((t) => `    ${t}`) : []));
     else if (e.type === "unranked") L.push(`${base}${e.tokens ? "" : " · no interface token"}${partsText(e.parts)}`);
     else L.push(`${base}`, `    as: ${ticks(e.spans)}`);
     if (e.part) L.push(`    ${e.type === "topic" ? "best part" : "in part"}: ${e.part.id} — ${e.part.title}${marksText(e.part.marks)}`);
@@ -137,11 +155,12 @@ export function whereMain(argv, core) {
   }
   if (mode === "path") r = byPath(ix, path, read);
   else r = byToken(ix, query.trim());
+  let tix = null;
   let full = o.all ? r.list : r.list.slice(0, TOP), total = r.list.length, cut = total - full.length, topic = null;
   if (mode === "token") {
     // Topic rows follow the name rows; a claim already listed by name is not repeated.
     const named = new Set(r.list.map((e) => e.id));
-    topic = topicRank(topicIndex(ix), query.trim());
+    tix = topicIndex(ix); topic = topicRank(tix, query.trim());
     const rows = topic.rows.filter((t) => !named.has(t.id)).map((t) => ({ type: "topic", ...claimLine(ix, t.id), score: t.score, matched: t.matched, ...(t.part ? { part: partLine(ix, t.part) } : {}) }));
     r.counts.topic = rows.length;
     // Name rows keep their top ten unchanged; topic rows fill only the places they leave free.
@@ -152,6 +171,7 @@ export function whereMain(argv, core) {
   // Every row's label spot: its kept check and its freshness, from one reading over the rows shown (§tools.spec/kept-check).
   const reading = core.freshness(ix.ctx, full.flatMap((e) => [e.id, e.part?.id]).filter(Boolean));
   for (const e of full) {
+    if (e.type === "topic") Object.assign(e, because(tix, ix, e.id, query.trim()));
     e.marks = marksOf(ix.ctx, e.id, reading);
     if (e.part) Object.assign(e.part, decisionRefsOf(ix.ctx.claims.get(e.part.id)), { marks: marksOf(ix.ctx, e.part.id, reading) });
   }

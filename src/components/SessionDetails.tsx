@@ -13,6 +13,7 @@ import { absoluteTime, firstLine, timelineEntries } from "../lib/spend";
 import { archivedProjectOf, unarchivedProjectOf } from "../lib/drag-archive";
 import { archiveSession, deleteScratch, deletingScratch } from "../lib/session-actions";
 import { DELETE_SCRATCH_LABEL, deleteFailedText, scratchDeleteBlock } from "../lib/scratch";
+import { withKey } from "../commands/keys";
 import { cwdLabel, remotePlaceOf } from "../lib/remote-session";
 import { addProject, ApiError, listProjects } from "../lib/api";
 import { sessionProjectOf } from "../lib/projects";
@@ -581,7 +582,7 @@ function RepositorySection(props: { path: string; cwd?: string; now: number; cha
             <button
               type="button"
               class="button button-sm git-review-action"
-              title="Every uncommitted change, against HEAD. Nothing is changed."
+              title={withKey("Every uncommitted change, against HEAD. Nothing is changed.", "chat.changes")}
               onClick={() => setReviewing(true)}
             >
               Review Changes

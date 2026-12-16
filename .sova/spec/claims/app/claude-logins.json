@@ -371,6 +371,54 @@
       "server/claude-pool/agent.integration.test.ts"
     ]
   },
+  "§app.claude-logins/move-to-linked": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.claude-logins/reserved",
+      "§app.claude-logins/borrow-return",
+      "§app.claude-logins/drain",
+      "§mesh.peers/grants"
+    ],
+    "code": [
+      "server/claude-handover.ts",
+      "server/mesh/access.ts",
+      "server/claude-accounts.ts",
+      "server/claude-pool/agent.ts",
+      "server/app.ts",
+      "shared/protocol.ts",
+      "server/mesh/login-move.integration.test.ts",
+      "server/login-reservations.test.ts",
+      "server/claude-pool/agent.test.ts",
+      "server/mesh/login-reservations-three-sovas.integration.test.ts",
+      "pi-config/extensions/claude-code/login-reservations.ts",
+      "pi-config/extensions/claude-code/accounts.ts",
+      "server/claude-pool/creds.ts",
+      "server/claude-pool/give-back.integration.test.ts",
+      "server/claude-accounts.integration.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-15T23:37Z",
+      "source": "pi-session:01a27ac0-915c-71aa-b6fb-dd30cf24a4cf#34dd50e9"
+    },
+    "decisions": [
+      {
+        "id": "dec_84340df6-edf0-4103-88fc-21ebf26c56d6",
+        "ask": "Who should be able to take back or replace a login that is on the shared Sova?",
+        "chosenOption": "Only the computer that moved it there",
+        "recommendation": "Only the computer that moved it there",
+        "rationale": "It is safe for groups of several people, and your extension already offers Take Back only on that computer.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "delegated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T10:00:25.203Z",
+        "recordedByModel": "claude-opus-5-5",
+        "decidedByModel": "claude-opus-5-5",
+        "statement": "Only the computer that moved it there"
+      }
+    ]
+  },
   "§app.claude-logins/pool": {
     "kind": "behavior",
     "requires": [
@@ -391,7 +439,9 @@
       "scripts/claude-pool-e2e/run.mjs",
       "server/app.ts",
       "server/claude-pool/doc.test.ts",
-      "shared/wire-areas.json"
+      "shared/wire-areas.json",
+      "server/claude-pool/creds.ts",
+      "server/claude-pool/give-back.integration.test.ts"
     ],
     "agreed": {
       "by": "user",
@@ -479,6 +529,152 @@
       "at": "2026-11-07T17:11Z",
       "source": "pi-session:a08b61c6-6f44-4ae1-ace0-ced83f26f0b0#55f8e26b"
     }
+  },
+  "§app.claude-logins/reserved": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.claude-logins/registry",
+      "§app.claude-logins/project-login",
+      "§app.claude-logins/add-remove",
+      "§app.claude-logins/pool",
+      "§app.claude-logins/reserved-record",
+      "§app.claude-logins/reserved-routes"
+    ],
+    "code": [
+      "pi-config/extensions/claude-code/login-reservations.ts",
+      "server/login-reservations.ts",
+      "server/claude-accounts.ts",
+      "pi-config/extensions/claude-code/accounts.ts",
+      "server/claude-pool/agent.ts",
+      "server/claude-login-known.ts",
+      "server/org-routes.ts",
+      "server/project-settings.ts",
+      "server/projects/routes.ts",
+      "src/components/AccountsSettings.tsx",
+      "src/lib/claude-login.ts",
+      "shared/protocol.ts",
+      "server/login-reservations.test.ts",
+      "server/claude-accounts.integration.test.ts",
+      "server/claude-pool/agent.test.ts",
+      "src/lib/claude-login.test.ts",
+      "server/login-reservations-off-io.test.ts",
+      "server/mesh/login-reservations-three-sovas.integration.test.ts",
+      "pi-config/extensions/claude-code/provider/session-bridge.ts",
+      "server/forms-accounts-reserved-browser.integration.test.ts",
+      "server/claude-pool/give-back.integration.test.ts",
+      "server/claude-login-state.ts",
+      "pi-config/extensions/claude-code/provider/login-failover.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-15T23:37Z",
+      "source": "pi-session:01a27ac0-915c-71aa-b6fb-dd30cf24a4cf#34dd50e9"
+    },
+    "decisions": [
+      {
+        "id": "dec_61877e98-16ea-4f66-b258-3fe3cc85e17e",
+        "ask": "If someone switches the whole reserved-logins feature off on a shared Sova, what should happen to the logins people moved there?",
+        "recommendation": "Nobody uses them until they are freed or taken back",
+        "rationale": "A login given for one person's sessions shouldn't become shared because a setting changed.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "delegated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T10:00:25.203Z",
+        "recordedByModel": "claude-opus-5-5",
+        "decidedByModel": "claude-opus-5-5",
+        "statement": "Nobody uses them until the feature is back on, they are freed, or they are taken back"
+      },
+      {
+        "id": "dec_f0dfb754-e13b-47c0-9468-80549e2ac5f0",
+        "ask": "Should a Sova be able to let linked computers that are in no group carry on as before?",
+        "recommendation": "Add the choice now",
+        "rationale": "Without it, a build runner or a home server needs every other computer listed first.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "delegated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T10:00:25.203Z",
+        "recordedByModel": "claude-opus-5-5",
+        "decidedByModel": "claude-opus-5-5",
+        "statement": "Add the choice now, with refusing as the default"
+      }
+    ]
+  },
+  "§app.claude-logins/reserved-chats": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.claude-logins/reserved",
+      "§app.claude-logins/spawn-selection",
+      "§app.claude-logins/failover",
+      "§app.claude-logins/switch-login",
+      "§chat.session-fork/from-reply",
+      "§app.command-audit/keys",
+      "§chat.worktrees/worktree-config"
+    ],
+    "code": [
+      "server/login-reservations.ts",
+      "server/session-senders.ts",
+      "server/session-fork-routes.ts",
+      "server/claude-login-context.ts",
+      "server/chat-host.ts",
+      "server/app.ts",
+      "pi-config/extensions/claude-code/accounts.ts",
+      "pi-config/extensions/claude-code/login-reservations.ts",
+      "pi-config/extensions/claude-code/provider/session-bridge.ts",
+      "pi-config/extensions/claude-code/provider/login-command.ts",
+      "pi-config/extensions/claude-code/provider/index.ts",
+      "server/claude-login-state.ts",
+      "server/chat-manager.ts",
+      "src/lib/claude-login.ts",
+      "shared/protocol.ts",
+      "server/login-reservations.test.ts",
+      "pi-config/extensions/claude-code/provider/login-failover.test.ts",
+      "server/chat-host-login-context.test.ts",
+      "server/mesh/login-reservations-three-sovas.integration.test.ts",
+      "server/session-senders.test.ts",
+      "server/asked-by.ts",
+      "server/asked-by.test.ts"
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-15T23:37Z",
+      "source": "pi-session:01a27ac0-915c-71aa-b6fb-dd30cf24a4cf#34dd50e9"
+    }
+  },
+  "§app.claude-logins/reserved-record": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.claude-logins/registry"
+    ],
+    "code": [
+      "pi-config/extensions/claude-code/login-reservations.ts",
+      "server/login-reservations.ts",
+      "server/login-reservations.test.ts",
+      "server/login-reservations-off-io.test.ts"
+    ]
+  },
+  "§app.claude-logins/reserved-routes": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.claude-logins/reserved-record",
+      "§app.claude-logins/project-login",
+      "§app.claude-logins/add-remove",
+      "§app.commands/catalogue"
+    ],
+    "code": [
+      "server/login-reservations.ts",
+      "server/claude-accounts.ts",
+      "shared/commands/login-reservations.ts",
+      "shared/protocol.ts",
+      "server/mesh/access.ts",
+      "pi-config/extensions/claude-code/login-reservations.ts",
+      "server/login-reservations.test.ts",
+      "server/claude-accounts.integration.test.ts",
+      "server/mesh/login-reservations-plain-script.integration.test.ts"
+    ]
   },
   "§app.claude-logins/spawn-selection": {
     "kind": "behavior",

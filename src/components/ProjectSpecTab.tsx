@@ -43,7 +43,6 @@ import {
   periodLabel,
   periodOf,
   periodRule,
-  promiseMatches,
   ruleBeforeLine,
   shortRevision,
   SPEC_PERIOD_DAYS,
@@ -516,7 +515,7 @@ function Rows(props: {
         <Match when={rows().rows.length === 0}>
           <p class="orgs-empty">{(props.count && countWhy(props.count)) ?? "This count names no rows."}</p>
         </Match>
-        <Match when={rows().of === "promises" && (rows().rows as SpecPromise[])}>{(list) => <PromiseRows projectId={props.projectId} rows={list()} checksRead={checksRead(props.view.checks)} typed={props.typed} onTyped={props.onTyped} drawn={props.drawn} onMore={props.onMore} />}</Match>
+        <Match when={rows().of === "promises" && (rows().rows as SpecPromise[])}>{(list) => <PromiseRows projectId={props.projectId} rows={list()} index={props.index} checksRead={checksRead(props.view.checks)} typed={props.typed} onTyped={props.onTyped} drawn={props.drawn} onMore={props.onMore} />}</Match>
         <Match when={rows().of === "decisions" && rows() as Extract<SpecCountRows, { of: "decisions" }>}>
           {(r) => (
             <ul class="spec-items">
@@ -549,15 +548,23 @@ function Rows(props: {
 }
 
 /** Promises as a table that stacks on a phone: a row opens its promise. A find field narrows them; the line beside it says how many show. */
-function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; /** False: the checks weren't read, so no row shows a check or a test state. */ checksRead: boolean; typed: string; onTyped(t: string): void; drawn: number; onMore(): void }) {
-  const found = createMemo(() => (props.typed.trim() ? props.rows.filter((p) => promiseMatches(p, props.typed)) : props.rows));
-  const shown = createMemo(() => found().slice(0, props.drawn));
+function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; index: SpecIndex; /** False: the checks weren't read, so no row shows a check or a test state. */ checksRead: boolean; typed: string; onTyped(t: string): void; drawn: number; onMore(): void }) {
+  const found = createMemo(() => props.index.find(props.rows, props.typed));
+  const incomplete = createMemo(() => props.rows.some((p) => typeof p.text !== "string"));
+  const shown = createMemo(() => found().rows.slice(0, props.drawn));
   return (
     <>
       <div class="spec-find">
-        <SearchField label="Find a promise" placeholder="Find a promise" spellcheck={false} value={props.typed} onInput={props.onTyped} />
+        <SearchField
+          label="Find a promise"
+          placeholder="Find a promise"
+          hint={<>Search words, titles, IDs, files, tests, decisions, and reasons.<Show when={incomplete()}> Some promises' words aren't available to search.</Show></>}
+          spellcheck={false}
+          value={props.typed}
+          onInput={props.onTyped}
+        />
       </div>
-      <Show when={found().length} fallback={<p class="orgs-empty">No promise here has "{props.typed.trim()}" in its title, id or file.</p>}>
+      <Show when={found().rows.length} fallback={<p class="orgs-empty">{figure(props.rows.length, "promise")} searched. No match here.</p>}>
         <div class="md md-table-wrap spec-table-wrap">
           <table class="spec-table">
             <caption class="visually-hidden">Promises</caption>
@@ -579,6 +586,7 @@ function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; /
                       </a>
                       <span class="spec-row-meta spec-mono">{p.id}</span>
                       <span class="spec-row-meta">{labelsLine(p)}</span>
+                      <Show when={found().matches.get(p.id)}>{(label) => <span class="spec-row-meta">Matched: {label()}</span>}</Show>
                     </th>
                     <td data-label="Check">
                       <Show when={props.checksRead && checkWasRead(p)} fallback={<span class="spec-cell-note">{CHECKS_NOT_READ}</span>}>
@@ -605,7 +613,7 @@ function PromiseRows(props: { projectId: string; rows: readonly SpecPromise[]; /
           </table>
         </div>
       </Show>
-      <SpecPager total={props.rows.length} shown={shown().length} matching={props.typed.trim() ? found().length : undefined} onMore={props.onMore} />
+      <SpecPager total={props.rows.length} shown={shown().length} matching={props.typed.trim() ? found().rows.length : undefined} onMore={props.onMore} />
     </>
   );
 }

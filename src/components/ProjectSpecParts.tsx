@@ -110,8 +110,8 @@ export const Stamp = (props: { at: string }) => (
 export const Gap = (props: { children: JSX.Element }) => <span class="spec-gap">{props.children}</span>;
 
 /**
- * One decision: its statement, what it answered, its basis, who decided and who recorded it, when, the reason when one
- * was supplied, and what it replaced or was replaced by. A field the record doesn't carry says so; nothing is filled in.
+ * The recommendation and the actual choice each have their own reason and source, even when they agree.
+ * The local unlinked list isn't a complete history, so only decisions on promises get a status.
  */
 export function DecisionItem(props: {
   d: DecisionFacts;
@@ -138,6 +138,10 @@ export function DecisionItem(props: {
           <dt>Promise</dt>
           <dd>{props.where}</dd>
         </Show>
+        <Show when={!props.why}>
+          <dt>Status</dt>
+          <dd>{props.replacedBy ? "Replaced" : "Current"}</dd>
+        </Show>
         <Show when={d().ask}>
           {(ask) => (
             <>
@@ -147,19 +151,33 @@ export function DecisionItem(props: {
           )}
         </Show>
         <Show when={d().chosenOption}>
-          {(chosen) => (
-            <>
-              <dt>Chose</dt>
-              <dd>{chosen()}</dd>
-            </>
-          )}
+          <dt>Choice</dt>
+          <dd>{d().chosenOption}</dd>
         </Show>
         <dt>Basis</dt>
         <dd>{basisLine(d())}</dd>
         <dt>Decided by</dt>
-        <dd>{d().by ?? <Gap>Not recorded</Gap>}</dd>
+        <dd>{d().decidedByModel ?? d().by ?? <Gap>{d().basis === "delegated" ? "Agent, model not recorded" : "Not recorded"}</Gap>}</dd>
+        <dt>Why chosen</dt>
+        <dd>{d().reason ?? <Gap>Not recorded</Gap>}</dd>
+        <Show when={d().reason}>
+          <dt>Reason from</dt>
+          <dd>{d().reasonBy ?? <Gap>Not recorded</Gap>}</dd>
+        </Show>
+        <dt>Recommendation</dt>
+        <dd>{d().recommendation ?? <Gap>Not recorded</Gap>}</dd>
+        <Show when={d().recommendation}>
+          <dt>Recommended by</dt>
+          <dd>{d().recommendedBy ?? <Gap>Not recorded</Gap>}</dd>
+          <dt>Why recommended</dt>
+          <dd>{d().rationale ?? <Gap>Not recorded</Gap>}</dd>
+        </Show>
         <dt>Recorded by</dt>
         <dd>{d().recordedBy ?? <Gap>Not recorded</Gap>}</dd>
+        <Show when={d().recordedByModel || d().recordedBy === "agent"}>
+          <dt>Recorder model</dt>
+          <dd>{d().recordedByModel ?? <Gap>Not recorded</Gap>}</dd>
+        </Show>
         <dt>When</dt>
         <dd>
           <Stamp at={d().at} />
@@ -168,8 +186,6 @@ export function DecisionItem(props: {
             {OUTSIDE_PERIOD}
           </Show>
         </dd>
-        <dt>Reason</dt>
-        <dd>{d().reason ?? <Gap>None supplied</Gap>}</dd>
         <Show when={d().supersedes}>
           <dt>Replaces</dt>
           <dd>

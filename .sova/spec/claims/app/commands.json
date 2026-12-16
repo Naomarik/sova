@@ -26,7 +26,8 @@
       "server/topic-pairs.ts",
       "server/create-guide-growth.json",
       "shared/commands/design.ts",
-      "shared/commands/chats-folder.ts"
+      "shared/commands/chats-folder.ts",
+      "shared/commands/login-reservations.ts"
     ],
     "authority": "accepted",
     "evidence": "reviewed",

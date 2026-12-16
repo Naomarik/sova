@@ -733,6 +733,7 @@ function AlignQuestion(props: { q: AlignQuestionInfo; doc: string; answer?: Alig
     const basis = d.id === undefined ? (d.by === "user" ? "stated" : d.by) : d.basis;
     if (basis === "stated") return "you";
     if (basis === "accepted-recommendation") return "accepted recommendation";
+    if (basis === "delegated") return "delegated to agent";
     return basis === "automatic" ? "automatic" : "unknown";
   };
   // The outcome: under an opened fold in full, and in its folded summary as one truncated line.

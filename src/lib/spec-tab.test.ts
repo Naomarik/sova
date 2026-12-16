@@ -60,7 +60,6 @@ import {
   periodOf,
   periodRule,
   preExistingLine,
-  promiseMatches,
   resultLine,
   ruleBeforeLine,
   SPEC_PERIOD_DAYS,
@@ -302,13 +301,18 @@ test("every state has its own words: no two test states, activity readings, unli
 test("a promise's check and code: checked is the only success, and a promise with no check never says its code moved or didn't", () => {
   assert.deepEqual(checkMark(promise("p")), { word: "Checked", tone: "success" });
   assert.equal(checkMark(promise("p", { check: { mark: "unchecked", binding: "no-check" } })).tone, undefined);
-  const lines = (["moved", "not-moved", "unknown"] as const).map((codeMoved) => codeMovedLine(promise("p", { codeMoved })));
-  assert.equal(new Set(lines).size, 3);
-  for (const p of [promise("p", { codeMoved: "no-check" }), promise("p", { check: { mark: "unchecked", binding: "no-check" }, codeMoved: "moved" })]) {
-    assert.doesNotMatch(codeMovedLine(p), /moved/);
-    assert.doesNotMatch(codeMovedWord(p), /moved/i);
+  for (const [codeMoved, state] of [["moved", /\bchanged\b/], ["not-moved", /\bunchanged\b/], ["unknown", /unavailable/]] as const) {
+    for (const line of [codeMovedLine, codeMovedWord]) {
+      assert.match(line(promise("p", { codeMoved })), state);
+      const stale = line(promise("p", { codeMoved, check: { mark: "unchecked", binding: "changed" } }));
+      assert.match(stale, /promise changed/i);
+      assert.match(stale.slice(stale.toLowerCase().indexOf("code")), state);
+    }
   }
-  assert.match(codeMovedLine(promise("p", { check: { mark: "unchecked", binding: "changed" }, codeMoved: "moved" })), /promise changed since the check.*code moved/);
+  for (const p of [promise("p", { codeMoved: "no-check" }), promise("p", { check: { mark: "unchecked", binding: "no-check" }, codeMoved: "moved" })]) {
+    assert.match(codeMovedLine(p), /no check/i);
+    assert.match(codeMovedWord(p), /no check/i);
+  }
   assert.equal(labelsLine(promise("p", { labels: {} })), "Authority: not labelled · Evidence: not labelled");
   assert.equal(labelsLine(promise("p", { labels: { authority: "migrated", evidence: "unreviewed" } })), "Authority: migrated · Evidence: unreviewed");
 });
@@ -397,10 +401,34 @@ test("a passage and an empty activity part: what was returned is said as recorde
   assert.doesNotMatch(unread, /\bNo\b|\b0\b/);
 });
 
-test("finding a promise, and the two empty reads: a project with no spec and a spec with no records are different sentences", () => {
-  const p = promise("area.part/name", { title: "The card in the list", file: "claims/area/part.md" });
-  for (const typed of ["", "  ", "card", "CARD", "area.part", "part.md"]) assert.ok(promiseMatches(p, typed), typed);
-  for (const typed of ["cards", "other"]) assert.ok(!promiseMatches(p, typed), typed);
+test("Find matches each linked public field across history, never a different promise, a private field or a local session", () => {
+  const p = promise("area.part/name", { title: "The card in the list", file: "claims/area/part.md", text: "Freeze the\ncolumn.", decisionIds: ["old", "new"] });
+  const other = promise("area.part/name-child"); // Host without search text, same id prefix.
+  const rows = [other, p];
+  const prior = decision("old", { promise: p.id, statement: "Replace pagination", inPeriod: false, basis: "delegated", decidedByModel: "design-model", reason: "Fewer clicks" });
+  const current = decision("new", {
+    promise: p.id, statement: "Keep controls visible", ask: "What about scrolling?", chosenOption: "Sticky toolbar",
+    recommendation: "Floating menu", rationale: "Save space", reason: "Avoid overlap", reasonBy: "analyst", supersedes: prior.id,
+    by: "operator", recommendedBy: "helper", recordedByModel: "scribe",
+  });
+  const { find } = indexView(view({
+    promises: rows, tests: [named("sticky-test", p.id, [], "not-read")], decisions: [prior, { ...current, source: "private-note" }],
+    unlinked: { read: "ok", decisions: [onNoPromise("loose", { statement: "Orphaned" })], hasOutsidePeriod: false },
+  }));
+  for (const q of ["", "  ", "area.part"]) assert.deepEqual(find(rows, q).rows, rows);
+  for (const q of ["CARD", "part.md", "freeze the COLUMN", "sticky-test", "pagination", "fewer clicks", "controls", "scrolling", "toolbar", "floating", "save space", "avoid overlap", "analyst", "operator", "helper", "scribe"]) {
+    assert.deepEqual(find(rows, q).rows, [p], q);
+    assert.deepEqual(find([other], q).rows, [], `count stays scoped: ${q}`);
+  }
+  assert.equal(find(rows, "delegated clicks design-model").matches.get(p.id), "replaced decision");
+  assert.equal(find(rows, "stated overlap operator").matches.get(p.id), "current decision");
+  for (const q of ["cards", "private-note", "orphaned", "pagination What", "delegated clicks operator", "stated clicks design-model"]) {
+    assert.deepEqual(find(rows, q).rows, [], q);
+  }
+  assert.deepEqual(find(rows, "child").rows, [other]);
+});
+
+test("the two empty reads: a project with no spec and a spec with no records are different sentences", () => {
   const none = emptyState(view({ state: "no-spec" }), "Harbor");
   const bare = emptyState(view({ state: "no-records" }), "Harbor");
   assert.match(none!.title, /^Harbor has no spec\.$/);

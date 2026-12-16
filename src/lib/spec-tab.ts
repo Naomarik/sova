@@ -73,6 +73,7 @@ export interface SpecResultRow {
 
 export interface SpecIndex {
   promise(id: string): SpecPromise | undefined;
+  find(rows: readonly SpecPromise[], typed: string): { rows: readonly SpecPromise[]; matches: Map<string, string> };
   decision(id: string): SpecDecision | undefined;
   /** A decision on no current promise, from the list the read keeps apart. */
   unlinked(id: string): SpecUnlinkedDecision | undefined;
@@ -101,8 +102,22 @@ export function indexView(view: SpecView): SpecIndex {
   const activity = new Map(rows.map((r) => [r.id, r]));
   const replacedBy = new Map<string, SpecDecision>();
   for (const d of view.decisions) if (d.supersedes) replacedBy.set(d.supersedes, d);
+  // Fold the searchable fields once, only when someone uses Find. Opening a detail still reads its own words.
+  let fields: Map<string, SearchField[]> | undefined;
   return {
     promise: (id) => promises.get(id),
+    find: (rows, typed) => {
+      const query = searchText(typed.trim());
+      const matches = new Map<string, string>();
+      if (!query) return { rows, matches };
+      const index = fields ??= searchableFields(view, replacedBy);
+      const terms = query.split(" ");
+      for (const p of rows) {
+        const hit = index.get(p.id)?.find((field) => field.decision ? terms.every((term) => field.text.includes(term)) : field.text.includes(query));
+        if (hit) matches.set(p.id, hit.label);
+      }
+      return { rows: rows.filter((p) => matches.has(p.id)), matches };
+    },
     decision: (id) => decisions.get(id),
     unlinked: (id) => unlinked.get(id),
     result: (id) => results.get(id),
@@ -188,7 +203,7 @@ export const checkMark = (p: SpecPromise): Mark =>
 export function codeMovedLine(p: SpecPromise): string {
   if (!checkWasRead(p)) return "Its check wasn't read.";
   if (p.check.binding === "no-check" || p.codeMoved === "no-check") return "No check is kept for it.";
-  const moved = p.codeMoved === "moved" ? "The code moved since the check." : p.codeMoved === "not-moved" ? "The code hasn't moved since the check." : "Whether the code moved since the check is unknown.";
+  const moved = p.codeMoved === "moved" ? "The code changed since the check." : p.codeMoved === "not-moved" ? "The code is unchanged since the check." : "The code comparison is unavailable.";
   return p.check.binding === "changed" ? `The promise changed since the check. ${moved}` : moved;
 }
 
@@ -196,8 +211,8 @@ export function codeMovedLine(p: SpecPromise): string {
 export function codeMovedWord(p: SpecPromise): string {
   if (!checkWasRead(p)) return CHECKS_NOT_READ;
   if (p.check.binding === "no-check" || p.codeMoved === "no-check") return "No check kept";
-  if (p.check.binding === "changed") return "Promise changed since";
-  return p.codeMoved === "moved" ? "Code moved since" : p.codeMoved === "not-moved" ? "Code unmoved since" : "Code movement unknown";
+  const code = p.codeMoved === "moved" ? "Code changed" : p.codeMoved === "not-moved" ? "Code unchanged" : "Code comparison unavailable";
+  return p.check.binding === "changed" ? `Promise changed · ${code}` : code;
 }
 
 const TEST_MARK: Record<SpecPromise["testState"], Mark> = {
@@ -259,16 +274,42 @@ export function ownWords(text: string): string {
 export const EXCEPTIONS_LINE = "The spec keeps no separate list of conditions or exclusions. Any this promise states are in its own words above.";
 export const EXCEPTIONS_UNREAD = "Its words weren't read, so any condition or exclusion it states isn't shown here.";
 
-/** Whether a promise's row matches what was typed: its title, its id or its file, any case. */
-export function promiseMatches(p: SpecPromise, typed: string): boolean {
-  const q = typed.trim().toLowerCase();
-  return !q || [p.title, p.id, p.file].some((s) => s.toLowerCase().includes(q));
+interface SearchField { label: string; text: string; decision?: boolean }
+const searchText = (s: string) => s.toLowerCase().replace(/\s+/g, " ");
+
+/** Index only a promise's own words and the public fields linked to it, including replaced decisions.
+    Terms can match different facts of a single decision, never different decisions or tests. */
+function searchableFields(view: SpecView, replacedBy: ReadonlyMap<string, SpecDecision>): Map<string, SearchField[]> {
+  const fields = new Map<string, SearchField[]>();
+  const add = (id: string, label: string, ...values: (string | undefined)[]) => {
+    for (const value of values) if (typeof value === "string") fields.get(id)?.push({ label, text: searchText(value) });
+  };
+  for (const p of view.promises) {
+    fields.set(p.id, []);
+    add(p.id, "title", p.title);
+    add(p.id, "ID", p.id);
+    add(p.id, "file", p.file);
+    add(p.id, "promise text", p.text);
+  }
+  for (const test of view.tests) add(test.promise, "named test", test.name);
+  for (const d of view.decisions) {
+    const origin = replacedBy.has(d.id) ? "replaced decision" : "current decision";
+    const reason = [d.reason, d.reasonBy];
+    const advice = [d.recommendation, d.recommendedBy, d.rationale];
+    // Prefer a precise match label before the broader, multi-term decision match.
+    add(d.promise, `${origin} · choice reason`, ...reason);
+    add(d.promise, `${origin} · recommendation`, ...advice);
+    const facts = [d.statement, d.ask, d.chosenOption, d.basis, d.rule, d.by, d.decidedByModel, d.recordedBy, d.recordedByModel, ...reason, ...advice];
+    const text = searchText(facts.filter((s) => typeof s === "string").join(" "));
+    fields.get(d.promise)?.push({ label: origin, text, decision: true });
+  }
+  return fields;
 }
 
 // ---- a decision ---------------------------------------------------------------------------------
 
 /** What the page shows of a decision, whichever list carries it: a promise's own, or one a local session recorded. */
-export type DecisionFacts = Pick<SpecDecision, "id" | "statement" | "statementGap" | "ask" | "chosenOption" | "basis" | "rule" | "by" | "recordedBy" | "at" | "reason" | "supersedes">;
+export type DecisionFacts = Omit<SpecDecision, "promise" | "inPeriod">;
 
 /** A decision's statement, in the spec's own wording; one kept from before that wording is withheld, and says so. */
 export const statementLine = (d: DecisionFacts): string =>
@@ -278,11 +319,12 @@ export const hasStatement = (d: DecisionFacts): boolean => d.statement !== undef
 const BASIS: Record<SpecDecision["basis"], string> = {
   stated: "Stated",
   "accepted-recommendation": "Accepted the recommendation",
+  delegated: "Delegated to a model",
   automatic: "Automatic",
   unknown: "Unknown: no basis was recorded",
 };
 /** A decision's basis as recorded; an automatic one names its rule, or says the rule wasn't kept. */
-export const basisLine = (d: DecisionFacts): string => (d.basis === "automatic" ? `Automatic, by this rule: ${d.rule ?? "not recorded"}` : BASIS[d.basis]);
+export const basisLine = (d: DecisionFacts): string => (d.basis === "automatic" ? `Automatic, by this rule: ${d.rule ?? "not recorded"}` : BASIS[d.basis] ?? "Unknown basis");
 
 export const OUTSIDE_PERIOD = "Outside the selected period";
 

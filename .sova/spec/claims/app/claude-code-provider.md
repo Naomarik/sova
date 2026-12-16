@@ -27,15 +27,16 @@ One CLI child carries a chat across its turns, and within a turn the same child 
 every tool call: the CLI's call is held open until pi's result arrives on the next provider call.
 Before each turn the bridge checks that pi's history is a clean extension of what the child has
 already seen. It starts a new child when there is no live child, the child fell out of step with
-pi, its Claude login is leaving this device, an interrupted turn has not settled, the model,
+pi, its Claude login is leaving this device or is no longer one the chat may use
+(§app.claude-logins/reserved-chats), an interrupted turn has not settled, the model,
 effort, system prompt, tool set or cwd changed, the history diverged (a rewind, branch, compaction
 or foreign append), pi answered only some of the child's tool calls or a result matches no held
 call, or there is nothing new to send. A new child gets the whole history folded into one user
 message, clipped to the fold budget, except in two cases where it resumes a Claude session
 (`--resume <id> --fork-session`, under its own new session id) and sends only the new user
 messages. The first child of a forked session resumes the parent's Claude session when the
-transcript extends exactly the prefix that session heard, with the same cwd and no tool results
-after it. And a chat picks up its own last Claude session (§app.worker-restore/claude-bridge-restart)
+transcript extends exactly the prefix that session heard, with the same cwd, on the same login and
+with no tool results after it. And a chat picks up its own last Claude session (§app.worker-restore/claude-bridge-restart)
 when its child was closed while idle (more idle children than the bridge keeps), ended, or went with
 a server restart: after each turn whose result is a success, with no tool call left open and the
 child in step with pi, the bridge saves a resume record for the pi session (the Claude session id,

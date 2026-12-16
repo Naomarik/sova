@@ -28,7 +28,8 @@
  * `RTCPeerConnection` with an ICE server sends STUN over UDP wherever it is told. So the view's
  * document takes every `RTC…` interface off its global before any view code runs, and nothing
  * else gets a global of its own to run in: the view document's own policy (`cardViewDocCsp`) runs
- * scripts by a nonce only, which the boot script hides before it runs the view's code by `eval`.
+ * scripts by a nonce only, and stops even that (`CARD_AFTER_BOOT_CSP`) before the boot script runs
+ * the view's code by `eval`.
  * A frame the view makes inherits that policy, so no script of its own, inline handler or
  * `javascript:` URL ever runs in it, and it is cross-origin to the view (sandboxed, each its own
  * opaque origin), so the view can't reach its fresh `RTCPeerConnection` either.
@@ -54,6 +55,9 @@ export const CARD_SHELL_CSP = CARD_VIEW_CSP;
 
 /** The view document's own policy, stricter: scripts by its nonce only (the boot), then eval. */
 export const cardViewDocCsp = (nonce: string) => `default-src 'none'; script-src 'nonce-${nonce}' 'unsafe-eval'; ${CSP_REST}`;
+
+/** Added to it once the boot has started: no script element runs any more, by the boot's nonce or not. */
+export const CARD_AFTER_BOOT_CSP = "script-src 'unsafe-eval'";
 
 /** Where the shell puts each view document's fresh nonce. */
 export const CARD_NONCE_SLOT = "__SOVA_CARD_NONCE__";
@@ -99,6 +103,13 @@ export function cardViewDoc(baseCss: string): string {
   for (const n of Object.getOwnPropertyNames(globalThis)) if (/^(webkit)?RTC/.test(n)) delete globalThis[n];
   document.currentScript.remove();
   for (const m of document.querySelectorAll("meta[http-equiv]")) m.remove();
+  // The view can learn this document's policy, nonce included: from here on no nonce runs a script,
+  // here or in a frame the view makes (policies add up, and a frame inherits both).
+  const shut = document.createElement("meta");
+  shut.httpEquiv = "Content-Security-Policy";
+  shut.content = ${JSON.stringify(CARD_AFTER_BOOT_CSP)};
+  document.head.append(shut);
+  shut.remove();
   const T = ${JSON.stringify(CARD_BOX_MESSAGE)};
   const up = (m) => parent.postMessage(Object.assign({ [T]: 1 }, m), "*");
   const listeners = new Set();

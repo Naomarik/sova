@@ -905,6 +905,8 @@ that is theirs too. A chat or copy made by a chat's own script (`sova run` in it
 the script says which chat it runs in with that chat's key (`$SOVA_CALLER_KEY`, which `sova run` sends). A request with
 the operator's token and no such key counts as this Sova's page.
 Once there is a record, on or off, Sova makes no chat or copy whose starter it can't record: the call answers 500.
+Just after Sova restarts, a call with a chat's key may wait up to 20 seconds for Sova to find the chats that ran on; if
+it doesn't find them in time, the answer is the same 500.
 - A starter listed in a group, of any kind, runs only on that group's logins, several in turn, never
   `default` and never anything else. An `ext:<id>` in a group binds every chat that extension starts.
 - A linked computer in no group is refused, unless you set `unlistedPeers` to `"unreserved"`: then it runs on the

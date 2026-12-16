@@ -6,7 +6,7 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { Duplex } from "node:stream";
 import { after, test } from "node:test";
 import { CHAT_WIRE_MIN_PROTO, CHAT_WIRE_PROTO } from "../shared/chat-runtime-wire";
@@ -71,9 +71,10 @@ function pair(): [Duplex, Duplex] {
   return [ends[0]!, ends[1]!];
 }
 
-function setup(o: { before?: (keys: InstanceType<typeof CallerKeys>) => void; sweepChildren?: () => Promise<string[]>; prune?: () => string[] } = {}) {
-  const driver = new FakeDriver();
-  const dir = mkdtempSync(join(agentDir, "sup-"));
+function setup(o: { before?: (keys: InstanceType<typeof CallerKeys>) => void; sweepChildren?: () => Promise<string[]>; prune?: () => string[]; after?: { driver: InstanceType<typeof FakeDriver>; dir: string }; connect?: () => Promise<never> } = {}) {
+  // `after`: the server that started these chats stopped, and they run on.
+  const driver = o.after?.driver ?? new FakeDriver();
+  const dir = o.after?.dir ?? mkdtempSync(join(agentDir, "sup-"));
   const supervisor = { registryDir: () => join(dir, "registry"), deathsFile: () => join(dir, "deaths.jsonl"), socketPath: (id: string, suffix?: string) => join(dir, `${id}${suffix ?? ""}.sock`), isChatProcess: () => false };
   const bySock = new Map<string, InstanceType<typeof ChatRuntimeHost>>();
   const connect = (async (sock: string, opts: { epoch: number; build: string; since: number | null; settings: never }) => {
@@ -96,7 +97,7 @@ function setup(o: { before?: (keys: InstanceType<typeof CallerKeys>) => void; sw
   const keys = new CallerKeys(() => join(dir, "caller-keys"));
   if (o.prune) keys.prune = o.prune;
   o.before?.(new CallerKeys(() => join(dir, "caller-keys"))); // what an earlier server left
-  const router = new ChatHostRouter(Date.now(), "b1", { driver, connect, supervisor, bun: () => process.execPath, resumeCrashed: () => {}, callerKeys: keys, sweepChildren: o.sweepChildren ?? (async () => []) });
+  const router = new ChatHostRouter(Date.now(), "b1", { driver, connect: (o.connect as never) ?? connect, supervisor, bun: () => process.execPath, resumeCrashed: () => {}, callerKeys: keys, sweepChildren: o.sweepChildren ?? (async () => []) });
   // As the server does at its start: the take-back (nothing to take back here), then the watch.
   router.start();
   return { router, driver, keys, dir };
@@ -200,6 +201,38 @@ test("a whole take-back prunes the keys of chats it didn't take back; a failed o
   await failed.router.ready();
   await new Promise((r) => setTimeout(r, 300));
   assert.ok(existsSync(join(failed.dir, "caller-keys", "unit-survivor.json")), "a failed take-back may not know a survivor: its key stays");
+  failed.router.detach();
+});
+
+test("after a restart a surviving chat's key names it once the router has found the chats (`known`), before they answer; its workers' parents are read by then; a failed looking says so", async () => {
+  const { startedByFile, topStarterOf } = await import("./session-senders");
+  const first = setup();
+  await first.router.ready();
+  const s = session();
+  await first.router.acquire(s.path, false);
+  const key = first.driver.started.at(-1)!.env.SOVA_CALLER_KEY!;
+  const spec = { kind: "pi", parent: { sessionId: s.id, path: s.path, workerId: "ag_r" }, cwd, model: null, thinking: null, builtins: null, extensions: [], flags: {}, appendSystemPrompt: null, env: {}, agentDir: null, lowered: true as const };
+  await first.router.workers.start({ key: "key:r", spec: spec as never, session: { new: { dir: join(agentDir, "sessions", "--r--") } }, task: null });
+  const worker = first.driver.started.at(-1)!.env;
+  mkdirSync(dirname(startedByFile()), { recursive: true });
+  writeFileSync(startedByFile(), `${JSON.stringify({ id: s.id, by: "peer:lan:pinx", at: 1 })}\n`);
+  first.router.detach();
+
+  let look!: () => void;
+  const looking = new Promise<void>((r) => (look = r));
+  const next = setup({ after: first, sweepChildren: async () => (await looking, []), connect: () => new Promise<never>(() => {}) });
+  const state = (p: Promise<unknown>) => Promise.race([p, new Promise((r) => setTimeout(r, 30, "pending"))]);
+  assert.equal(await state(next.router.known()), "pending");
+  assert.equal(next.keys.callerOf(key), "unattributed", "not placed yet, though its process runs");
+  assert.equal(topStarterOf(worker.SOVA_CHAT_ID!)?.by, "peer:lan:pinx", "a worker is never read as its own top meanwhile");
+  look();
+  assert.equal(await next.router.known(), true);
+  assert.deepEqual([next.keys.callerOf(key), next.keys.callerOf(worker.SOVA_CALLER_KEY)], [`chat:${s.id}`, `chat:${worker.SOVA_CHAT_ID}`]);
+  assert.equal(await state(next.router.ready()), "pending", "a chat that doesn't answer keeps no other waiting");
+  next.router.detach();
+
+  const failed = setup({ after: first, sweepChildren: async () => { throw new Error("injected"); } });
+  assert.equal(await failed.router.known(), false, "it may not know a survivor");
   failed.router.detach();
 });
 

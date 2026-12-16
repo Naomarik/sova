@@ -29,6 +29,8 @@ const { disposeAllChats } = await import("./chat-manager");
 const { buildApp } = await import("./app");
 const { app } = buildApp({ extensionEntriesOf: async () => [] });
 const { setExtensionKeyCheck } = await import("./auth");
+const { setChatRouter, setChatsKnownWaitForTest } = await import("./chat-handle");
+const { installInProcessChats } = await import("./testing/in-process-chats");
 const { listedExtensions, recordsAsked } = await import("./extensions");
 const { forgetStartedByIndexForTest, setParentChats, startedByBytesReadForTest, startedByFile, startedByOf } = await import("./session-senders");
 const { CALLER_HEADER, callerKeys } = await import("./caller-keys");
@@ -449,6 +451,77 @@ test("a starter that can't be recorded: no session and no copy is made, on or of
     rmSync(startedByFile(), { recursive: true, force: true });
     renameSync(kept, startedByFile());
     await call("PUT", R, { on: true });
+  }
+});
+
+test("just after a restart, before the chats that ran on are found again: one's session or copy waits for that and is its starter's, never this Sova's page's; if they aren't found in time, or looking failed, none is made", async () => {
+  const x = await start({ peer: "pinx" });
+  const path = finishedChat("0197a000-0000-7000-8000-00000000f0f2");
+  const running = new Set<string>();
+  const parents: Record<string, string> = {};
+  callerKeys.setLiveness((id) => running.has(id));
+  setParentChats((id) => parents[id]);
+  const [own, helper, dead] = [x, "w9", "ended"].map((id) => callerKeys.issue(id, `unit-${id}`));
+  const ways = [
+    ["a start", () => ["/api/sessions", { cwd }], "Couldn't record who started this session, so it wasn't made. Try again."],
+    ["a copy", () => ["/api/sessions/fork", { path, entryId: "a1" }], "Couldn't record who made this copy, so it wasn't made. Try again."],
+  ] as const;
+  const made = async (key: string | undefined, [url, body]: readonly [string, unknown] | readonly unknown[]) => {
+    const r = await call("POST", url as string, body, { chatKey: key });
+    return r.status === 201 ? (startedByOf(r.body.id)?.by ?? null) : [r.status, r.body.error];
+  };
+  let back!: (found?: boolean) => void;
+  /** A router still looking for them, as the server's (`known`), or one that only says when it is done. */
+  const looking = (says: boolean) => {
+    const found = new Promise<boolean>((r) => (back = (ok = true) => r(ok)));
+    setChatRouter({ ready: async () => void (await found), ...(says ? { known: () => found } : {}), get: () => undefined, all: () => [], acquire: async () => assert.fail("not opened here"), close: async () => false });
+  };
+  const warn = console.warn;
+  console.warn = () => {};
+  try {
+    for (const [what, req, error] of ways)
+      for (const says of [true, false]) {
+        running.clear();
+        delete parents.w9;
+        delete parents.w8;
+        looking(says);
+        const asked = [own, helper, dead].map((key) => made(key, req()));
+        assert.equal(await made(undefined, req()), "operator", `${what}: with no key nothing waits`);
+        const settled = await Promise.race([...asked, new Promise((r) => setTimeout(r, 30, "waiting"))]);
+        assert.equal(settled, "waiting", what);
+        Object.assign(parents, { w9: "w8", w8: x }); // the workers' records, then the chats
+        running.add(x).add("w9");
+        back();
+        assert.deepEqual(await Promise.all(asked), ["peer:lan:pinx", "peer:lan:pinx", "operator"], `${what}: X's, its helper's helper's, and one whose process really ended`);
+        // Never found in time; or the looking failed.
+        for (const how of ["late", ...(says ? ["failed"] : [])]) {
+          running.clear();
+          looking(says);
+          const now = [sessionFiles(), homes()];
+          if (how === "late") setChatsKnownWaitForTest(20);
+          else back(false);
+          assert.deepEqual(await made(own, req()), [500, error], `${what}: ${how}`);
+          assert.deepEqual([sessionFiles(), homes()], now, "nothing made");
+          setChatsKnownWaitForTest(null);
+        }
+      }
+    // With no record nothing waits, whatever the key.
+    const good = readFileSync(record, "utf8");
+    rmSync(record);
+    forgetReservationsForTest();
+    looking(true);
+    try {
+      for (const [, req] of ways) assert.equal(await made(own, req()), null);
+    } finally {
+      writeFileSync(record, good);
+      forgetReservationsForTest();
+    }
+  } finally {
+    console.warn = warn;
+    setChatsKnownWaitForTest(null);
+    callerKeys.setLiveness(() => false);
+    setParentChats(() => undefined);
+    installInProcessChats();
   }
 });
 

@@ -90,40 +90,58 @@ export function topStarterOf(chatId: string, parentOf: (id: string) => string | 
   return startedByOf(root);
 }
 
-/**
- * Who a chat made by this request belongs to, once login reservations are set up: its caller, or, when a chat running
- * here makes it (its own key, good only while its process runs), whoever started that chat. Null when that isn't
- * recorded: the new chat then has no starter either, rather than this Sova's page for one, whose logins it could gain.
- * Never in `callerOf`: what else a chat does stays its own.
- */
-function starterOf(c: Context): MemberCaller | null {
-  const caller = callerOf(c);
-  if (caller.by !== OPERATOR_CALLER) return caller;
-  const from = callerKeys.callerOf(c.req.header(CALLER_HEADER));
-  if (!from.startsWith("chat:")) return caller;
-  const top = topStarterOf(from.slice("chat:".length));
-  return top && { by: top.by, ...(top.label ? { label: top.label } : {}) };
+/** Who a session about to be made belongs to (starterFor), for noteStartedBy. */
+export interface Starter {
+  /** Null: nobody recorded, so nothing is. */
+  caller: MemberCaller | null;
+  /** Login reservations are set up: it must be recorded, or no session is made. */
+  must: boolean;
 }
 
 /**
- * Record who started `sessionId`, only while senders are asked or login reservations are set up. False when they are and
- * it couldn't be recorded: the caller makes no session, since one with no starter would never be held to them.
+ * Who a session or copy made by this request belongs to: its caller, or, once login reservations are set up and a chat
+ * running here makes it (its own key, good only while its process runs), whoever started that chat. `caller` null when
+ * that isn't recorded: the new one then has no starter either, rather than this Sova's page for one, whose logins it
+ * could gain. Never in `callerOf`: what else a chat does stays its own.
+ *
+ * Null: not known, so no session is made. After a restart a chat that ran on has a key this server can't place until it
+ * has found the chats again (`chatsKnown`, chat-handle.ts; its workers' parents are read before that): waited for, and
+ * never taken for the page meanwhile. Nothing is read or waited for with no reservations record, or no key.
  */
-export function noteStartedBy(sessionId: string, c: Context): boolean {
-  const setUp = reservationsSetUp();
-  if (!setUp && !sendersAsked()) return true;
-  const caller = setUp ? starterOf(c) : callerOf(c);
+export async function starterFor(c: Context, chatsKnown: () => Promise<boolean>): Promise<Starter | null> {
+  if (!reservationsSetUp()) return { caller: sendersAsked() ? callerOf(c) : null, must: false };
+  const caller = callerOf(c);
+  const key = c.req.header(CALLER_HEADER);
+  if (caller.by !== OPERATOR_CALLER || key === undefined) return { caller, must: true };
+  let from = callerKeys.callerOf(key);
+  if (!from.startsWith("chat:")) {
+    if (!(await chatsKnown())) {
+      console.warn("[senders] a session was not made: the chats that ran on through the restart aren't back yet, and one of them asked for it");
+      return null;
+    }
+    from = callerKeys.callerOf(key);
+    if (!from.startsWith("chat:")) return { caller, must: true }; // its process ended, or no key of ours
+  }
+  const top = topStarterOf(from.slice("chat:".length));
+  return { caller: top && { by: top.by, ...(top.label ? { label: top.label } : {}) }, must: true };
+}
+
+/**
+ * Record who started `sessionId`. False when it must be and couldn't: the caller makes no session, since one with no
+ * starter would never be held to the login reservations.
+ */
+export function noteStartedBy(sessionId: string, { caller, must }: Starter): boolean {
   if (!caller) return true;
   try {
     const file = startedByFile();
     mkdirSync(dirname(file), { recursive: true });
     appendFileSync(file, `${JSON.stringify({ id: sessionId, ...caller, at: Date.now() })}\n`, { mode: 0o600 });
     // Read back: a line an earlier write left unfinished (a full disk) swallows this one.
-    if (setUp && startedByOf(sessionId)?.by !== caller.by) throw new Error("it doesn't read back");
+    if (must && startedByOf(sessionId)?.by !== caller.by) throw new Error("it doesn't read back");
     return true;
   } catch (err) {
     console.warn(`[senders] could not record who started ${sessionId}: ${err instanceof Error ? err.message : String(err)}`);
-    return !setUp;
+    return !must;
   }
 }
 

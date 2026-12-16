@@ -518,6 +518,9 @@ export const chatHandles = (): ChatHandle[] => router?.all() ?? [];
 export interface ChatRouter {
   /** Resolves once the chats a previous server left running are taken back (bounded). */
   ready(): Promise<void>;
+  /** Resolves once the chats a previous server left running are found (their processes, before each answered), true;
+      false when the looking failed. Absent: once `ready`. */
+  known?(): Promise<boolean>;
   /** The chat of this path in a process of its own, if one is open. */
   get(path: string): ChatHandle | undefined;
   all(): ChatHandle[];
@@ -559,6 +562,28 @@ export const chatsReady = async (): Promise<void> => {
   if (!router && routerComing) await routerComing.promise;
   await router?.ready();
 };
+
+/** How long chatsKnown waits: chatsReady's own bound, which the wait for a router to come has none of. */
+let knownWaitMs = 20_000;
+export const setChatsKnownWaitForTest = (ms: number | null): void => {
+  knownWaitMs = ms ?? 20_000;
+};
+/** Whether this server knows which chats run: waits (bounded) until those a previous server left running are found.
+    False when the bound ended first or the looking failed; chatsReady resolves in both and says neither. */
+export async function chatsKnown(): Promise<boolean> {
+  const found = async (): Promise<boolean> => {
+    if (!router && routerComing) await routerComing.promise;
+    if (router?.known) return router.known();
+    await router?.ready();
+    return true;
+  };
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([found(), new Promise<boolean>((r) => (timer = setTimeout(() => r(false), knownWaitMs)))]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** The open chat of a session id, or undefined. */
 export const chatHandleById = (sessionId: string): ChatHandle | undefined => chatHandles().find((h) => h.mirror.sessionId === sessionId);

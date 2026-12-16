@@ -1031,7 +1031,7 @@ Every control may also carry `when`.
   for more.
 - The person's own choice counts first, and Sova remembers it in that browser. Before they choose, `default` counts;
   without one, the first option without `show`. If the chosen option is gone from your answer, the list shows everything.
-- Button: a label of at most 20 characters, a `confirm` question of at most 120, an `icon` a reply chip may name
+- Button: a label of at most 20 characters, with `run` a `confirm` question of at most 120, an `icon` a reply chip may name
   (`alert-circle`, `archive`, `arrow-right`, `bell`, `bulb`, `check`, `clock`, `code`, `external`, `eye`, `file`,
   `folder`, `gauge`, `info`, `network`, `search`, `settings`, `shield`, `sliders`, `star`, `terminal`, `wrench`,
   `activity`). `run` names one of your `commands`: Sova sends `POST /ext/<id>/api/commands/<name>` with `{}` (not

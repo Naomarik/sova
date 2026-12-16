@@ -3,11 +3,27 @@
     "§chat.design-mode/brief": {
       "named": [
         "src/lib/design-handover.test.ts"
+      ],
+      "results": [
+        {
+          "test": "src/lib/design-handover.test.ts",
+          "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
+          "day": "2026-12-15"
+        }
       ]
     },
     "§chat.design-mode/coordinator": {
       "named": [
         "server/design/coordinator.test.ts"
+      ],
+      "results": [
+        {
+          "test": "server/design/coordinator.test.ts",
+          "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
+          "day": "2026-12-15"
+        }
       ]
     }
   },

@@ -10,6 +10,12 @@
         {
           "test": "server/modes/slim-tools-align.test.ts > the compact schema: one flat op object that takes every call; applyAlignCall stays the gate",
           "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/modes/slim-tools-align.test.ts > the compact schema: one flat op object that takes every call; applyAlignCall stays the gate",
+          "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
           "day": "2026-12-15"
         },
@@ -46,6 +52,12 @@
         {
           "test": "server/modes/slim-tools-align.test.ts > the engine registers the compact tool in every chat, whatever its flags; a worker's never changes form",
           "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/modes/slim-tools-align.test.ts > the engine registers the compact tool in every chat, whatever its flags; a worker's never changes form",
+          "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
           "day": "2026-12-15"
         },
@@ -77,6 +89,12 @@
           "test": "server/modes/slim-tools-align.test.ts > the engine registers the compact tool in every chat, whatever its flags; a worker's never changes form",
           "state": "passing",
           "revision": "e2633520bfa3cf49dc7de5c64b1380c752bac470",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/modes/slim-tools-align.test.ts > when an alignment opens is said once, and the answers, the trade-off wording and the worked examples are kept",
+          "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
           "day": "2026-12-15"
         },
         {
@@ -127,6 +145,12 @@
         {
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > a missing basis reads unknown; no invented field, hidden identifier, non-text value or unsupported basis",
           "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > a missing basis reads unknown; no invented field, hidden identifier, non-text value or unsupported basis",
+          "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
           "day": "2026-12-15"
         },
@@ -163,6 +187,12 @@
         {
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > an old id cannot move or change historical facts at promotion",
           "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > an old id cannot move or change historical facts at promotion",
+          "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
           "day": "2026-12-15"
         },
@@ -194,6 +224,12 @@
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > an old id cannot move or change historical facts at promotion",
           "state": "passing",
           "revision": "e2633520bfa3cf49dc7de5c64b1380c752bac470",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > only the exact proposed record receives an export; retries, replacements and direct writing use one list",
+          "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
           "day": "2026-12-15"
         },
         {
@@ -244,6 +280,12 @@
         {
           "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a decision-only promotion writes no check and leaves the check file byte for byte",
           "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a decision-only promotion writes no check and leaves the check file byte for byte",
+          "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
           "day": "2026-12-15"
         },
@@ -280,6 +322,12 @@
         {
           "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a record with no decisions fingerprints byte for byte as the whole record, so no kept check moves",
           "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a record with no decisions fingerprints byte for byte as the whole record, so no kept check moves",
+          "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
           "day": "2026-12-15"
         },
@@ -311,6 +359,12 @@
           "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a record with no decisions fingerprints byte for byte as the whole record, so no kept check moves",
           "state": "passing",
           "revision": "e2633520bfa3cf49dc7de5c64b1380c752bac470",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: changing only a decision's reason after its note invalidates the evidence while the kept check still binds",
+          "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
           "day": "2026-12-15"
         },
         {
@@ -363,6 +417,12 @@
         {
           "test": "pi-config/extensions/spec/tests/named-tests.test.mjs > named-tests: a result is an observation of a test at a revision on a day — a rerun at a later revision keeps the earlier one",
           "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/named-tests.test.mjs > named-tests: a result is an observation of a test at a revision on a day — a rerun at a later revision keeps the earlier one",
+          "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
           "day": "2026-12-15"
         },
@@ -399,6 +459,12 @@
         {
           "test": "pi-config/extensions/spec/tests/named-tests.test.mjs > named-tests: one test at one revision on one day is one result, and a failure there beats a pass in either order",
           "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/named-tests.test.mjs > named-tests: one test at one revision on one day is one result, and a failure there beats a pass in either order",
+          "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
           "day": "2026-12-15"
         },
@@ -435,6 +501,12 @@
         {
           "test": "server/spec-observations.test.ts > a failure past the fifty a report keeps still overturns an earlier pass of that test at that revision",
           "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-observations.test.ts > a failure past the fifty a report keeps still overturns an earlier pass of that test at that revision",
+          "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
           "day": "2026-12-15"
         },
@@ -471,6 +543,12 @@
         {
           "test": "server/spec-observations.test.ts > a run in a clean checkout keeps what it observed at once, at that checkout's full revision and the UTC day",
           "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "server/spec-observations.test.ts > a run in a clean checkout keeps what it observed at once, at that checkout's full revision and the UTC day",
+          "state": "passing",
           "revision": "2e0236a6244adf5d8dd3647453a1094b366a3dae",
           "day": "2026-12-15"
         },
@@ -502,6 +580,12 @@
           "test": "server/spec-observations.test.ts > a run in a clean checkout keeps what it observed at once, at that checkout's full revision and the UTC day",
           "state": "passing",
           "revision": "e2633520bfa3cf49dc7de5c64b1380c752bac470",
+          "day": "2026-12-15"
+        },
+        {
+          "test": "src/lib/spec-tab.test.ts > a result belongs to the revision it ran at: one from another revision says which, and which revision the read is at",
+          "state": "passing",
+          "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
           "day": "2026-12-15"
         },
         {
@@ -545,10 +629,10 @@
   },
   "§tools.spec/align-agree": {
     "by": "the user (Land)",
-    "at": "2026-12-14T23:10:44.838Z",
-    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
-    "recordSha": "32828418a29bc3b126348dbbf087593678ba025509fe215d3e1be3e5649efd3a",
-    "wordsSha256": "4619f1fabf8098682e2beb06d945f8da02e3721c3569d53352f8091b90b663ec",
+    "at": "2026-12-16T08:34:39.495Z",
+    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
+    "recordSha": "8e3f6047ac7d2fc5838a45178b0fe04f8a8700f6e32bb18c67d26f93051b5dad",
+    "wordsSha256": "8c9ef8815227fe0d3204b9d53a49fa8c85f1bd659211c7c36118ea6cc6fa4304",
     "files": [
       {
         "path": "pi-config/extensions/mode/align-slim.ts",
@@ -558,62 +642,132 @@
       {
         "path": "pi-config/extensions/mode/align-tool.ts",
         "state": "present",
-        "sha256": "e55b0fd278015c06e7b8b99eeaac19e53b48a3dfc1bc5c1fca1c0d1d084e30f5"
+        "sha256": "836c3944440ec358553d1afde20a53aae434428fce077785622f1c12f66da2fe"
       },
       {
         "path": "pi-config/extensions/mode/align.ts",
         "state": "present",
-        "sha256": "eb487290a66e9607e884bcda6dd8ea55f72ecaff20fe708132c7c1e16d5a8393"
+        "sha256": "12b53ec3f5aa12b270731a1f66bb1864620622959abe865e119182a33f1448fb"
       },
       {
         "path": "pi-config/extensions/mode/modes.test.ts",
         "state": "present",
-        "sha256": "51ea539e705fe291d682940ea4e9e8949832cfd8c097df43475ba0c99d4f77e3"
+        "sha256": "bbfe38d819fc81ebd99580b88bfaeb91a1816fa878a1aa2d96e65ed4c70cee0a"
       },
       {
         "path": "pi-config/extensions/spec/docs/MODE.md",
         "state": "present",
-        "sha256": "008eea719c37eb57d5f2d59e8eb93a09776af61154f5c720cda80df66c144526"
+        "sha256": "76703700814f4bd0b5255008348dd54b330ddec104db707e99eb0bff4c059816"
       },
       {
         "path": "server/modes/engine-hooks.test.ts",
         "state": "present",
-        "sha256": "731cce8a720d638a7a8d340173fe3f60795df8aafe872b639deb4c6e564ec396"
+        "sha256": "06a47f47418fbfdcc0a286c277d2a8c7d7017e865e8b19758784a83ca5e402c7"
       },
       {
         "path": "server/modes/golden/cases/c13-create-align-spec.json",
         "state": "present",
-        "sha256": "ba98268500a2554a2d84418173a9c63c6032130b00987945bd5bdc3d8ba3206d"
+        "sha256": "85bd99a5e7e23b143d94d1445f6758bd5d8ddfcc3d495e64b1d9ffb2b800c694"
       },
       {
         "path": "server/modes/golden/cases/c15-align-flow.json",
         "state": "present",
-        "sha256": "ba695135248ad761b374485a92fe3ee6ebdcac62daf0579fb3d2eb2fee13fd1c"
+        "sha256": "ec5bb810c686f3d006ad9c1fd823cd8fcfbececedb3988d72223c42bf60f47d4"
       },
       {
         "path": "server/modes/slim-tools-align.test.ts",
         "state": "present",
-        "sha256": "ee21ff605feb9803196aa0aeb4775be77155f7d3f17198eda41497d1cdac0dc3"
+        "sha256": "d4f89d2c64ed1e9c2a2a13c7042a7d244d7dc9189931bc549c9f3a1cd11c36e0"
       },
       {
         "path": "site/src/content/docs/modes/spec.md",
         "state": "present",
-        "sha256": "e1c47b722fea01e511f0714b74f1d832f86894a297ffd7d2a05aaf30d15df296"
+        "sha256": "0e425fe16f68f62fd45dfbc09a33797d3884dd54c8e1292ecfc365167b812fe3"
       }
     ],
-    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+    "note": "Reviewed go-ahead and follow-up handling with the mode and alignment assertions. The advice travels separately; new answers during implementation do not repeat prior decisions or imply another approval. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
+  },
+  "§tools.spec/contents-view": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T08:34:39.495Z",
+    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
+    "recordSha": "c67d20843da9a675c19e0bc6ccd16733d49b12d4c8bb5b4773f3324fb778dbf0",
+    "wordsSha256": "958d981edc636f3509fcbe895bf7f3148c3b3ed92b876691236ed976975ebc87",
+    "files": [
+      {
+        "path": "pi-config/extensions/spec/README.md",
+        "state": "present",
+        "sha256": "de6feb54f276454c3b221efb15fb56f1f965a7ca093660032a8ceecd65b73585"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/README.md",
+        "state": "present",
+        "sha256": "3ed5911c02150d32642342f0191d50dbde5dcecfea1f06b534b58605da014602"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/checks.mjs",
+        "state": "present",
+        "sha256": "c916c29b523aaede536a194ebf0889b89d1ff21d2e4d4d147dcb7b8dc353e5e5"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/fields.mjs",
+        "state": "present",
+        "sha256": "f0cae0ac23041152d22280c672e0384ff9549323e32f7afb21b3b857de4e664d"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/freshness.mjs",
+        "state": "present",
+        "sha256": "2d934e31b87ec8106e38f4d7e1d947c3aab48a4bd934c591b8c1e55308cfa04c"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/sova-spec.mjs",
+        "state": "present",
+        "sha256": "03dca3006086021dcce89a1d22a8eecc01e6ba0c0252fa0f3efd042487abc8fb"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/toc.mjs",
+        "state": "present",
+        "sha256": "161c6a5b60d037f776e14c6e42b12d60659c3fcbd0c464af56f7980a91cafbbf"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/decision-entries.test.mjs",
+        "state": "present",
+        "sha256": "7a5f75bc40596fc52579eda95fab796c839db357b77185737184632ac9b4dc3c"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/frame.test.mjs",
+        "state": "present",
+        "sha256": "115d119f209b2beafe1ef05c7ba4333dbf631de5ecc55be1f475c9e7d5d98d8e"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/toc.test.mjs",
+        "state": "present",
+        "sha256": "afe24c1b07d5952995d22d84d89e79edc40ce44bed3117043f70b4130b42a47b"
+      }
+    ],
+    "note": "Reviewed the shared reference projection for contents and lookup rows. Current references omit identities and separate the count of replacements from current decisions left out for size. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
   },
   "§tools.spec/decision-entries": {
     "by": "the user (Land)",
-    "at": "2026-12-14T23:10:44.838Z",
-    "commit": "dd534ee2ec3e634518180a811125550f6ece85cd",
-    "recordSha": "08e53c88b4a7eae6bce053895193b82e92a18f905fa3f61e050c608d66ab6176",
-    "wordsSha256": "5dd4c1021a6cb31d03264532c6332fc40160f0b87e94e335f8c6c918d9aa7e14",
+    "at": "2026-12-16T08:34:39.495Z",
+    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
+    "recordSha": "7b0a7cdca95477297d30f563891405730bf1cfde1611aca6c2c4c4f395dc0037",
+    "wordsSha256": "53fc790868ae36c33de2cae50ae28ce77a5539709a04d3390bee705548325fef",
     "files": [
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "41d03d770b730c748127c1878f8cedd43817031c122582c70ca8191da81c3485"
+      },
+      {
+        "path": "pi-config/extensions/mode/spec-mode.test.ts",
+        "state": "present",
+        "sha256": "709fd5028bb66902cadf7e4d48eba0e3ff0888bcd586d3ad9337033a166ee92e"
+      },
       {
         "path": "pi-config/extensions/spec/DRAFTS.md",
         "state": "present",
-        "sha256": "c9bb70670eddeede434e8b1abfc874c78c7095b97ba2869a8e064ad30462ebda"
+        "sha256": "f6cabf899275f49bed676d0c72948ea16ad86ebba606a325802754c725ac8834"
       },
       {
         "path": "pi-config/extensions/spec/PROMOTE.md",
@@ -623,22 +777,27 @@
       {
         "path": "pi-config/extensions/spec/README.md",
         "state": "present",
-        "sha256": "5d10cd740c3f65b15a449630e42b5b73a81eedf31f1b78e4f15dbf3e7b43b45d"
+        "sha256": "de6feb54f276454c3b221efb15fb56f1f965a7ca093660032a8ceecd65b73585"
+      },
+      {
+        "path": "pi-config/extensions/spec/WRITING.md",
+        "state": "present",
+        "sha256": "6e76e2d2bbe88579d4b2035ef9a6c0b09a13b6c3c77b9632b6a72e50b3168ff7"
       },
       {
         "path": "pi-config/extensions/spec/core/README.md",
         "state": "present",
-        "sha256": "408995f001e3b9acd32b546b6ceece2cbe3a642544407df8d5249c23495e9ce0"
+        "sha256": "3ed5911c02150d32642342f0191d50dbde5dcecfea1f06b534b58605da014602"
       },
       {
         "path": "pi-config/extensions/spec/core/fields.d.mts",
         "state": "present",
-        "sha256": "205de3675750a1827f72ca41384b5a5e18b5817b571a509918e976cfa0e57d85"
+        "sha256": "65229000c0f756f2a32fc64b193cd3d8c727dd62e5e47a45eb64eba28b5efcfd"
       },
       {
         "path": "pi-config/extensions/spec/core/fields.mjs",
         "state": "present",
-        "sha256": "652e3a9aff3122d069305f8d587d81041e7887983b2cd8ddb58bad26d7b3a00e"
+        "sha256": "f0cae0ac23041152d22280c672e0384ff9549323e32f7afb21b3b857de4e664d"
       },
       {
         "path": "pi-config/extensions/spec/core/layout.mjs",
@@ -648,25 +807,25 @@
       {
         "path": "pi-config/extensions/spec/core/read.mjs",
         "state": "present",
-        "sha256": "d2ab33f2e06aaa04a5c76d4e42cc358c7c0dcaa6883c66b1533fff2c5be17275"
+        "sha256": "fd0e5c9dd9f4d71df73aa7a802ad41348d69545b680d357faf5e5ec5b91690e3"
       },
       {
         "path": "pi-config/extensions/spec/core/sova-spec-draft.mjs",
         "state": "present",
-        "sha256": "b007ff337b3913ca989c53ab07a9cced529e0135f6ed93b39b5504ddfe527b33"
+        "sha256": "48bdf5e97ee8fc44761f811b5f8c51009b2d346e43d4d2a8d63259dc76e163d5"
       },
       {
         "path": "pi-config/extensions/spec/tests/decision-entries.test.mjs",
         "state": "present",
-        "sha256": "3b67c0289701ca184dd6734f3062e886785907740a4cdc43bb59c7d18fc4df23"
+        "sha256": "7a5f75bc40596fc52579eda95fab796c839db357b77185737184632ac9b4dc3c"
       },
       {
         "path": "site/src/content/docs/modes/spec.md",
         "state": "present",
-        "sha256": "e1c47b722fea01e511f0714b74f1d832f86894a297ffd7d2a05aaf30d15df296"
+        "sha256": "0e425fe16f68f62fd45dfbc09a33797d3884dd54c8e1292ecfc365167b812fe3"
       }
     ],
-    "note": "HEAD 73b15b3b5, clean; the unit gate at 657ab0290 found the test-helper glob issue, fixed at 73b15b3b5, whose full unit run is green: 19,043 passed, 0 failed, 7 skipped, with typecheck and build passing. Sova's project test verb at e1a081e16: 305 passed, 0 skipped, 0 failed, no reuse, 12 Chromium, matching each of the 45 original test identities across the 46 links exactly once - 13 links through the 3 import-only integration entries, 4 through the 2 direct unit files, 28 previously covered - every named test printed once. Changed integration suites and the final isolated rehearsal were not run for this note."
+    "note": "Compared field validation, align import and promotion with decision-entries and check-fingerprint coverage. Separate reason and advice sources, delegated choices, wrapped home references, named privacy omissions, immutable facts and unchanged legacy history were checked. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
   },
   "§tools.spec/kept-check": {
     "by": "the user (Land)",
@@ -785,20 +944,20 @@
   },
   "§tools.spec/mode-reading": {
     "by": "the user (Land)",
-    "at": "2026-12-15T20:14:14.619Z",
-    "commit": "98a72c19ee4fefa3f81fe6b22ef6ef8e92dbb7db",
-    "recordSha": "f828f05176535734141ebefcc2ab10683490d96317d985f28e12185431a34c0b",
-    "wordsSha256": "3009d1c0da05b9907b1fdfab3e370b20471ae1dafd406d0e8b7544a58aa29a31",
+    "at": "2026-12-16T08:34:39.495Z",
+    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
+    "recordSha": "0fe6774075fcd4a4556c41b8aa120431641d792232af7164f465ff0309577453",
+    "wordsSha256": "758ce865a0a95012274c00c575d3e433d067b57a8639080eb45ee9c4bce01763",
     "files": [
       {
         "path": "pi-config/extensions/mode/modes.test.ts",
         "state": "present",
-        "sha256": "6030b6a19f293d1455cdc60c6d9fd49f328c89e16bc11234b0c201b3469aba5a"
+        "sha256": "bbfe38d819fc81ebd99580b88bfaeb91a1816fa878a1aa2d96e65ed4c70cee0a"
       },
       {
         "path": "pi-config/extensions/mode/prompt.ts",
         "state": "present",
-        "sha256": "903d0820635e4e1579b8e2b581aa4fb5c2bdccd518ae081ce68aaa16cd9ffb25"
+        "sha256": "41d03d770b730c748127c1878f8cedd43817031c122582c70ca8191da81c3485"
       },
       {
         "path": "pi-config/extensions/mode/spec-guard.test.ts",
@@ -818,7 +977,7 @@
       {
         "path": "pi-config/extensions/mode/spec-mode.test.ts",
         "state": "present",
-        "sha256": "06d5f01c79db508cc200a49218cc97c41962887255988a67dadab3b5ff052d45"
+        "sha256": "709fd5028bb66902cadf7e4d48eba0e3ff0888bcd586d3ad9337033a166ee92e"
       },
       {
         "path": "pi-config/extensions/remote/index.test.ts",
@@ -843,17 +1002,22 @@
       {
         "path": "pi-config/extensions/spec/WRITING.md",
         "state": "present",
-        "sha256": "f2bbe35303b72d739cab9e5041870563bc0404a50efbf84e2f5af4d9b3f0c793"
+        "sha256": "6e76e2d2bbe88579d4b2035ef9a6c0b09a13b6c3c77b9632b6a72e50b3168ff7"
       },
       {
         "path": "pi-config/extensions/spec/docs/CHANGELOG.md",
         "state": "present",
-        "sha256": "85609fb904564a5d2d5aacdad4f3f7479518f359130ad54f3ace20c62a2742fb"
+        "sha256": "2f87e3ab701ed0e382eec62678d0457f1769cbfd6bfba7be48e7b20602e8011d"
+      },
+      {
+        "path": "pi-config/extensions/spec/docs/GOALS.md",
+        "state": "present",
+        "sha256": "524ba9ec24e1e11d5ceccb1ded0af394664f6431773e501cd5e013dfb09fb45f"
       },
       {
         "path": "pi-config/extensions/spec/docs/MODE.md",
         "state": "present",
-        "sha256": "066f915dbdb20857f824b2e8e9193d1db10fc0981d073d06f2366b85b50bfe72"
+        "sha256": "76703700814f4bd0b5255008348dd54b330ddec104db707e99eb0bff4c059816"
       },
       {
         "path": "pi-config/extensions/spec/tests/kept-check.test.mjs",
@@ -883,35 +1047,35 @@
       {
         "path": "server/chat-host.ts",
         "state": "present",
-        "sha256": "355b3711b59c9a95fe4e2104d44c1b306e9d6a1c7bf1c0916a4842cd88ec4157"
+        "sha256": "54e3a37b58ef6b223b0c74addf393936512956c55f38ffc34fae003eff896c7c"
       },
       {
         "path": "server/chat-runtime/supervisor.test.ts",
         "state": "present",
-        "sha256": "01c0cee0125c53d2b9422f9af85428bf799467e9172896fabd446c82dc7a71e4"
+        "sha256": "3030ac85f0a98a89f1c5a5a389902669fb4254ca5bf1934c9e6d773ac0cec0ae"
       },
       {
         "path": "server/chat-runtime/supervisor.ts",
         "state": "present",
-        "sha256": "3a9ad6634acdd998ca004302d56347de0aabbf0e02449f81085f9e1c5ca2dca4"
+        "sha256": "6a030f5e054776b2536123b982cfef030f6b38203b142456cb39543a8c66a58f"
       },
       {
         "path": "server/modes/golden/cases/c21-spec-census.json",
         "state": "present",
-        "sha256": "5e18548c126af16e7f48a7015eadaa82564cc57a2ed140d516fb834af4be2545"
+        "sha256": "d530034320029c88751a2158ac80083eeece24e2489772ff2c3f97ab28ecc9ed"
       },
       {
         "path": "server/modes/golden/cases/c23-spec-reads-one-source.json",
         "state": "present",
-        "sha256": "fb34572d67564406e08f2b39dfb365d0aaf2e8d83c726e239075974d2dc63464"
+        "sha256": "04b27a71f7afb3877d8d96e01c76f5f0a5f8ef394b6665cbb7cd3b46a8991d34"
       },
       {
         "path": "server/modes/tests/fixtures/align-flag-off-master.json",
         "state": "present",
-        "sha256": "ca51c5c9036357fbe3724753da95c4490ce8a853a19ace6ac2dabcc39f75933a"
+        "sha256": "c6d8112c7c2e1c78e386faa7da1bc3f3d17696238d491faa0ef0334cdad7b176"
       }
     ],
-    "note": "Checked finishing instructions against spec_review integration for worker attribution, version invalidation and retained history, and tool loadout verification"
+    "note": "Read the writer handoff and procedure against the mode guard and goldens. The 1290-word guard covers the revised procedure, including history before reversal, distinct credit for advice and choices, and no backfill. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
   },
   "§tools.spec/named-tests": {
     "by": "the user (Land)",
@@ -1212,5 +1376,135 @@
       }
     ],
     "note": "Checked finishing instructions against spec_review integration for worker attribution, version invalidation and retained history, and tool loadout verification"
+  },
+  "§tools.spec/single-read": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T08:34:39.495Z",
+    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
+    "recordSha": "d47178eaf330e1c395df65f8813590d03aedd9c68cfce41469ff2e92db5a611f",
+    "wordsSha256": "caac4d662b2cf59dd4aed024bb3ec2a1c77f4dc05379128cc6f6d0fca8baba47",
+    "files": [
+      {
+        "path": "pi-config/extensions/spec/core/README.md",
+        "state": "present",
+        "sha256": "3ed5911c02150d32642342f0191d50dbde5dcecfea1f06b534b58605da014602"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/fields.mjs",
+        "state": "present",
+        "sha256": "f0cae0ac23041152d22280c672e0384ff9549323e32f7afb21b3b857de4e664d"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/parts.mjs",
+        "state": "present",
+        "sha256": "567a1f34d6a18c1a7a16769a4483bd649c20f793ae9775c84773dd74f2e85f95"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/read.mjs",
+        "state": "present",
+        "sha256": "fd0e5c9dd9f4d71df73aa7a802ad41348d69545b680d357faf5e5ec5b91690e3"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/sova-spec.mjs",
+        "state": "present",
+        "sha256": "03dca3006086021dcce89a1d22a8eecc01e6ba0c0252fa0f3efd042487abc8fb"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/toc.mjs",
+        "state": "present",
+        "sha256": "161c6a5b60d037f776e14c6e42b12d60659c3fcbd0c464af56f7980a91cafbbf"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs",
+        "state": "present",
+        "sha256": "aecca09362c7a00d8624d18ae5b2906d644bb1722e9478f123bdeba60471151c"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/decision-entries.test.mjs",
+        "state": "present",
+        "sha256": "7a5f75bc40596fc52579eda95fab796c839db357b77185737184632ac9b4dc3c"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/parts.test.mjs",
+        "state": "present",
+        "sha256": "aab44f7c87aa8802622d48ff96139f730c412d1fe8b3d3963b933cd0abb7f9c0"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/toc.test.mjs",
+        "state": "present",
+        "sha256": "afe24c1b07d5952995d22d84d89e79edc40ce44bed3117043f70b4130b42a47b"
+      }
+    ],
+    "note": "Compared current-first filtering and history paging with decision-entries and check-fingerprint assertions. Replacement links are derived, oversize entries retain identity and byte count, and history does not change verification. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
+  },
+  "§tools.spec/where-topic": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T08:34:39.495Z",
+    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
+    "recordSha": "0d873681b357751f04259586ba0e8ba9bb5660581b260c5f28da23c021456e2e",
+    "wordsSha256": "75ec17f9b360b0791ace71f0e9afbbce53d604b68eb35d69188e4952184d8ba5",
+    "files": [
+      {
+        "path": "pi-config/extensions/spec/README.md",
+        "state": "present",
+        "sha256": "de6feb54f276454c3b221efb15fb56f1f965a7ca093660032a8ceecd65b73585"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/README.md",
+        "state": "present",
+        "sha256": "3ed5911c02150d32642342f0191d50dbde5dcecfea1f06b534b58605da014602"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/fields.mjs",
+        "state": "present",
+        "sha256": "f0cae0ac23041152d22280c672e0384ff9549323e32f7afb21b3b857de4e664d"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/parts.mjs",
+        "state": "present",
+        "sha256": "567a1f34d6a18c1a7a16769a4483bd649c20f793ae9775c84773dd74f2e85f95"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/sova-spec.mjs",
+        "state": "present",
+        "sha256": "03dca3006086021dcce89a1d22a8eecc01e6ba0c0252fa0f3efd042487abc8fb"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/topic.mjs",
+        "state": "present",
+        "sha256": "7500b733803088d047abf8c407808ee8ebf420cfaa54ea2a3f4e6f15f129d16c"
+      },
+      {
+        "path": "pi-config/extensions/spec/core/where.mjs",
+        "state": "present",
+        "sha256": "f3db2f8c78b52e3e6de480cace4ef41932785c4153b30e29b940498a8a1107e3"
+      },
+      {
+        "path": "pi-config/extensions/spec/docs/EVOLUTION.md",
+        "state": "present",
+        "sha256": "e054f58b1dd0c6f58a794566abe7df15926f9c83f6eb140696e79fabf22fb1c6"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/bench/tradeoffs.mjs",
+        "state": "present",
+        "sha256": "82bfa45fad48fdfc462b4b254cdbb00059e27f19014f7782702f90b0ca233c39"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/parts.test.mjs",
+        "state": "present",
+        "sha256": "aab44f7c87aa8802622d48ff96139f730c412d1fe8b3d3963b933cd0abb7f9c0"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/search/split-units.mjs",
+        "state": "present",
+        "sha256": "d5e3b5d9e4a50c2325657230f7f805ad56a2a9e11a48c388ef5d87378279d7be"
+      },
+      {
+        "path": "pi-config/extensions/spec/tests/where.test.mjs",
+        "state": "present",
+        "sha256": "f74d22d0c69976141910ac475d730de8e299cfd6bd5ddd175c2f73fc1e0238e9"
+      }
+    ],
+    "note": "Confirmed that topic ranking and explanations use the union of record and check test names. Searches for an obsolete choice show the standing choice first and identify which terms matched only the replaced one. Reviewed where and split-topic assertions. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
   }
 }

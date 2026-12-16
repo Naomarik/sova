@@ -383,10 +383,30 @@
     ],
     "authority": "accepted",
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-15T19:30Z",
-      "source": "pi-session:373f0797-d4cd-410e-a794-a45848ff2852#9f252755"
-    }
+      "by": "user",
+      "at": "2026-12-15T23:31Z",
+      "source": "pi-session:a671efad-31b6-4494-9098-d941d9cfdbdc#5af6bf06"
+    },
+    "decisions": [
+      {
+        "id": "dec_cfbd71c1-b9e4-4880-bc85-0d488b686fae",
+        "ask": "How much should you see before expanding the details?",
+        "chosenOption": "One line with a worker count",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-15T23:30:24.840Z",
+        "statement": "One line with a worker count"
+      },
+      {
+        "id": "dec_95ec4b8d-0a5e-42b5-9b45-c5c8cd80306f",
+        "ask": "Should a known failure stay visible even when the worker later made progress?",
+        "chosenOption": "Keep a short failure note visible",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-15T23:30:24.840Z",
+        "statement": "Keep a short failure note visible"
+      }
+    ]
   },
   "§app.subagents-pane/tab-strip": {
     "kind": "behavior",

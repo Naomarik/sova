@@ -181,11 +181,13 @@ or Claude Code, but a team's monitor has a read-only tool for the spec of the pr
   §app.spec-lookup/who-gets-what keep theirs and don't get it.
 - **The spec tools' reading commands.** `op` is `where` (a path, a name or a few words of a topic),
   `map`, `toc` (a § id and a direction: out, in, down, up or mentions), `read` (a § id, optionally
-  whole and without the frame) or `impact` (a § id, optionally near), with a `cursor` that continues a
+  `whole`, `history` and `noFrame`) or `impact` (a § id, optionally near), with a `cursor` that continues a
   cut answer and an optional `draft`, the name of one of the root's drafts to read instead of its
   current spec. It runs the spec tools of the code the chat runs (`sova-spec.mjs`, no copy of them),
   as a child process with an argument list, never a shell, under a time limit, and answers what that
-  command answers in a shell.
+  command answers in a shell. A read gives the current choices by default. `history: true` adds the
+  requested promise's replaced choices (`--history`, §tools.spec/single-read) independently of
+  `whole`, so looking up an earlier decision need not load the rest of an area.
 - **Read only.** It writes nothing: no draft, note, agreement, census state or file. Writing (drafts,
   `agree`, evidence, the census by hand) stays the shell commands the spec guide names. It runs
   outside the chat's sandbox, which it doesn't need, since it only reads.

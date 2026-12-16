@@ -61,12 +61,12 @@ runs gets no notice: the route's warning in Settings is where you see it. If you
 model for a task, the agent searches the models you allow with your own words: with exactly one
 match it starts on it and tells you which, otherwise it asks you, listing only allowed models.
 
-Sova's [built-in profiles](/docs/subagent-profiles/#built-in) route the 4 kinds like this, each with
-no fallback:
+Sova's [built-in profiles](/docs/subagent-profiles/#built-in) route the 4 kinds like this. Only Claude's
+planning has a fallback, Opus 5.5, and only while it runs on Fable.
 
 | Work kind | Claude (Claude Code) | OpenAI | DeepSeek (Ollama Cloud) |
 |---|---|---|---|
-| Planning & specs | Fable 5.2 · high | GPT-6.2 Sol · xhigh | DeepSeek V4.1 Flash · max |
+| Planning & specs | Fable 5.2 · high where [your plan includes it](/docs/subagent-profiles/#planning-on-fable), else Opus 5.5 · high | GPT-6.2 Sol · xhigh | DeepSeek V4.1 Flash · max |
 | Investigation | Opus 5.5 · medium | GPT-6.2 Sol · low | DeepSeek V4.1 Flash · low |
 | Routine implementation | Opus 5.5 · medium | GPT-6.2 Sol · medium | DeepSeek V4.1 Flash · high |
 | Complex implementation | Opus 5.5 · high | GPT-6.2 Sol · high | DeepSeek V4.1 Flash · high |

@@ -19,7 +19,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
-import { deviceEntry, heldHere, includesFable, poolActive, readAccounts, readIdentityFile, thisDeviceId, type ClaudeLoginIdentity } from "../claude-code/accounts.ts";
+import { deviceEntry, heldHere, includesFable, poolActive, readAccounts, readPlanFile, thisDeviceId } from "../claude-code/accounts.ts";
 import type { SubagentProfile, TeamsSetting } from "./subagent-profiles.ts";
 import type { DelegateProfile, WorkerChoice } from "../mode/delegate.ts";
 import type { WorkerTuple } from "./team-defaults.ts";
@@ -213,14 +213,15 @@ export function readAccountsAt(p: AccountPaths, platform: NodeJS.Platform = proc
 const loginJson = (p: AccountPaths, id: string): string => path.join(p.claudeLoginsDir, id, ".claude.json");
 const loginCreds = (p: AccountPaths, id: string): string => path.join(p.claudeLoginsDir, id, ".credentials.json");
 
-const identities = new Map<string, { stamp: string; value: ClaudeLoginIdentity | null }>();
-/** readIdentityFile, parsed again only when the file changed (Claude Code rewrites it often, and it can be large). */
-function identityAt(file: string): ClaudeLoginIdentity | null {
+type Plan = ReturnType<typeof readPlanFile>;
+const planFiles = new Map<string, { stamp: string; value: Plan }>();
+/** readPlanFile, parsed again only when the file changed (Claude Code rewrites it often, and it can be large). */
+function planAt(file: string): Plan {
 	const now = stamp(file);
-	const hit = identities.get(file);
+	const hit = planFiles.get(file);
 	if (hit && hit.stamp === now) return hit.value;
-	const value = readIdentityFile(file);
-	identities.set(file, { stamp: now, value });
+	const value = readPlanFile(file);
+	planFiles.set(file, { stamp: now, value });
 	return value;
 }
 
@@ -242,12 +243,12 @@ function claudeFableKnown(p: AccountPaths, platform: NodeJS.Platform): boolean {
 		const creds = loginCreds(p, l.id);
 		return claudeSignedIn(creds, loginJson(p, l.id), platform) || (platform === "darwin" && !fs.existsSync(creds));
 	};
-	const plans = registry.value.logins.filter((l) => l.enabled && mayRun(l)).map((l) => {
-		const own = identityAt(loginJson(p, l.id));
-		return own?.plan ? own : l.identity;
+	const plans = registry.value.logins.filter((l) => l.enabled && mayRun(l)).map((l): Plan => {
+		const own = planAt(loginJson(p, l.id));
+		return own.identity?.plan ? own : { identity: l.identity };
 	});
-	if (deviceEntry(registry.value, device)?.defaultEnabled !== false && claudeSignedIn(p.claudeCreds, p.claudeJson, platform)) plans.push(identityAt(p.claudeJson));
-	return plans.length > 0 && plans.every(includesFable);
+	if (deviceEntry(registry.value, device)?.defaultEnabled !== false && claudeSignedIn(p.claudeCreds, p.claudeJson, platform)) plans.push(planAt(p.claudeJson));
+	return plans.length > 0 && plans.every((plan) => includesFable(plan.identity, plan.seatTier));
 }
 
 const stamp = (file: string): string => {

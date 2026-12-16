@@ -41,7 +41,7 @@ sign-in, an Ollama Cloud key; read from their files, stat-cached, never the keyc
 built-in one's place (same id, then same name, then the seeded `my-setup` for Claude, shown as "Claude").
 One route follows the plan: the built-in Claude's Planning is Fable 5.2 with an Opus 5.5 fallback only when every
 Claude login that is on and signed in here (with linked computers, also one it may borrow) is known to include Fable (`ConnectedAccounts.claudeFable`, from
-`accounts.ts` `includesFable`: Max and Ultra, a premium Team seat), else Opus 5.5 with no fallback. Anything that
+`accounts.ts` `includesFable`: Max and Ultra, and a Team seat whose own `userRateLimitTier` is Max 5x's, never the organization's tier), else Opus 5.5 with no fallback. Anything that
 can't be told counts as not included. It is worked out at each resolution, so a login added, removed or switched
 off, or a changed plan, reaches a chat at its next turn; a profile of the user's in Claude's place never moves.
 `helperProfileOf` takes the accounts as its third argument: pass them wherever the agent dir isn't this process's own.

@@ -348,7 +348,7 @@ test("the built-in default by connected accounts (b2): Claude, then OpenAI, then
 // ── Planning by the connected plans ──────────────────────────────────────────
 
 /** A sign-in as Claude Code's `.claude.json` describes it (`oauthAccount`), or a file saying nothing of the plan. */
-type Account = { organizationType?: string; organizationRateLimitTier?: string } | null;
+type Account = { organizationType?: string; organizationRateLimitTier?: string; userRateLimitTier?: string | null } | null;
 const PRO: Account = { organizationType: "claude_pro", organizationRateLimitTier: "default_claude_ai" };
 const MAX_5X: Account = { organizationType: "claude_max", organizationRateLimitTier: "default_claude_max_5x" };
 /** Ultra: Claude Code stores the old Max 20x's values for it. */
@@ -410,8 +410,11 @@ test("the Claude profile plans on Fable only when every enabled Claude login is 
 		["Max, no tier named", (c) => c.own({ organizationType: "claude_max" }), FABLE],
 		["plain Team", (c) => c.own({ organizationType: "claude_team", organizationRateLimitTier: "default_raven" }), OPUS],
 		["Team, no tier named", (c) => c.own({ organizationType: "claude_team" }), OPUS],
-		["a Team premium seat", (c) => c.own({ organizationType: "claude_team", organizationRateLimitTier: "default_claude_max_5x" }), FABLE],
-		["Enterprise, whose seat nothing here tells", (c) => c.own({ organizationType: "claude_enterprise", organizationRateLimitTier: "default_claude_max_5x" }), OPUS],
+		["a Team premium seat: its own tier, beside the organization's", (c) => c.own({ organizationType: "claude_team", organizationRateLimitTier: "default_raven", userRateLimitTier: "default_claude_max_5x" }), FABLE],
+		["a standard Team seat whose organization names the premium tier", (c) => c.own({ organizationType: "claude_team", organizationRateLimitTier: "default_claude_max_5x", userRateLimitTier: null }), OPUS],
+		["a Team login whose file names no seat", (c) => c.own({ organizationType: "claude_team", organizationRateLimitTier: "default_claude_max_5x" }), OPUS],
+		["a Team login only the registry describes: its one tier may be the organization's", (c) => c.added([{ id: A, account: null, identity: { plan: "team", rateLimitTier: "default_claude_max_5x" } }]), OPUS],
+		["Enterprise, whose seat nothing here tells", (c) => c.own({ organizationType: "claude_enterprise", organizationRateLimitTier: "default_claude_max_5x", userRateLimitTier: "default_claude_max_5x" }), OPUS],
 		["Free", (c) => c.own({ organizationType: "claude_free" }), OPUS],
 		["a plan this Sova doesn't know", (c) => c.own({ organizationType: "claude_nova", organizationRateLimitTier: "default_claude_max_5x" }), OPUS],
 		["a tier without a plan", (c) => c.own({ organizationRateLimitTier: "default_claude_max_20x" }), OPUS],

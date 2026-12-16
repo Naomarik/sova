@@ -447,6 +447,8 @@ export function onDefaultProfile(l: DefaultListing | undefined, picked: Paramete
   const rows = l?.joined ?? [];
   const lib = picked ? undefined : chat?.libraryId;
   const row = rows.find((r) => r.key === key || r.session?.key === key) ?? rows.find((r) => r.replaces === key) ?? (lib ? rows.find((r) => r.libraryId === lib) : undefined);
+  // No pick of its own, so on helpers alone: the default whole only where the default sets nothing else.
+  if (!picked && row?.session) return false;
   return isDefaultProfile(l, key, row);
 }
 

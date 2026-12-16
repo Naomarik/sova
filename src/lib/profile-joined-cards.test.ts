@@ -92,6 +92,7 @@ test("a chat is on the default while it is picked and not edited, also where the
   assert.equal(on([CLAUDE, FAST], "library:fast", null, { id: "fast", key: "library:fast" }), true);
   assert.equal(on([CLAUDE, FAST], "user:claude", null, { id: "fast", key: "library:fast", libraryId: "fast" }), false);
   assert.equal(on([CLAUDE], "user:claude", null, null), false, "not known yet: not claimed");
+  assert.equal(on([OPENAI], "sova:openai", null, { id: "openai", key: "sova:openai", libraryId: "openai" }), false, "on the default's helpers alone (its model was refused): not the default whole");
   assert.equal(onDefaultProfile(listing([CLAUDE]), claude, null), false);
 });
 

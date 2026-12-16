@@ -758,7 +758,7 @@ const LIGHT_SUMMARY_CHARS = 400;
 /**
  * A row as the session pane reads it (the Session tab's changes and fill, the Timeline's inputs,
  * turns, markers and chapters), without what only the thread draws: a reply's text, a tool's
- * content, image bytes (each image stays, as ""), a report's body and preview, an unknown row's
+ * content, image bytes (each image stays, as ""), a report's body (and its preview, but a worker's), an unknown row's
  * entry, a compaction's details. Every row stays, in order, so a turn's reply and tool counts and
  * its time are the same as on the whole branch. Made on wire 1: a wire-2 light row is this one's
  * mapping, so its compaction facts lose the details and the long summary too.
@@ -767,7 +767,8 @@ export function lightRow(it: TranscriptItem): TranscriptItem {
   const out: TranscriptItem = { ...it };
   if (!LIGHT_TEXT.has(it.kind)) delete out.text;
   if (it.images) out.images = it.images.map(() => "");
-  if (it.report) out.report = { ...it.report, body: "", preview: "" };
+  // A worker's update keeps its one line, cut already (reports.ts previewLine): the Timeline shows the latest.
+  if (it.report) out.report = { ...it.report, body: "", preview: it.report.agent ? it.report.preview : "" };
   // A command's output is the thread's alone; its line (`$ command`) and outcome stay.
   if (it.shell) out.shell = { ...it.shell, output: "" };
   if (it.meta && (it.meta.details !== undefined || (it.meta.summary?.length ?? 0) > LIGHT_SUMMARY_CHARS)) {

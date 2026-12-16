@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show, useContext } from "solid-js";
 import { ListPlaceContext } from "../lib/list-place";
 import { memberName } from "../lib/member-sender";
-import type { OutlineSnapshot, RewindInfo, SessionOutline, SessionSummary, TranscriptItem } from "../../shared/protocol";
+import type { OutlineSnapshot, RewindInfo, SessionOutline, SessionSummary, TranscriptItem, WorkerHistory } from "../../shared/protocol";
 import { clockTime, relativeTime } from "../lib/format";
 import {
   IDLE,
@@ -34,8 +34,8 @@ const isDrawer = () => window.matchMedia(DRAWER).matches;
  * The Timeline tab: one time axis for the whole session, newest first. Every user message is a
  * row that jumps to it in the transcript, with a density line under it, and a Rewind that takes
  * the chat back to just before it; the outline's topics sit beside the message each is anchored
- * to; compactions, subagents spawned and retired, model/thinking/mode changes and past summaries
- * are markers; a quiet stretch becomes a dotless "idle 38m". "Inputs Only" narrows it to your own
+ * to; compactions, subagents starting, reporting and ending, model/thinking/mode changes and past
+ * summaries are markers; a stretch nobody worked in becomes a dotless "idle 38m". "Inputs Only" narrows it to your own
  * messages and the gaps between them.
  *
  * The rhythm is fixed — a row is a row, whatever the span before it — so a long night and a long
@@ -55,6 +55,8 @@ export function SessionTimeline(props: {
   outlines?: OutlineSnapshot[];
   /** The branch's rewind markers, from the insight; absent when the session has none. */
   rewinds?: RewindInfo[];
+  /** When its workers worked and how each ended, from the insight; absent when nothing says. */
+  workers?: WorkerHistory;
   /** App's last successful rewind, from any origin: a row here, the composer's undo. `changed`
       moves once per rewind, and never on a refusal. App gates it on the path; we check it again,
       since a refresh aimed at another chat would drop rows that are live. */
@@ -86,7 +88,7 @@ export function SessionTimeline(props: {
   });
 
   const axis = (inputsOnly: boolean) =>
-    timelineRows(props.items ?? [], props.outline, props.rewinds ?? [], GAP_MS, { outlines: props.outlines, view: view(), inputsOnly });
+    timelineRows(props.items ?? [], props.outline, props.rewinds ?? [], GAP_MS, { outlines: props.outlines, view: view(), workers: props.workers, inputsOnly });
   const rows = createMemo(() => axis(props.inputsOnly));
   /** The rows as the list draws them, newest first; everything that reasons stays on `rows`. */
   const display = createMemo(() => newestFirst(groupRuns(rows())));

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { AlignChangeInfo, AlignDocInfo, OutlineSnapshot, RewindInfo, SessionOutline, TranscriptItem } from "../../shared/protocol";
-import { inputCount } from "./input-count";
+import { inputCount, showInputsOnTimelineLabel } from "./input-count";
 import { inputRows, rewoundAt, viewRows } from "./inputs";
 import {
   alignLifecycleVerb,
@@ -19,7 +19,6 @@ import {
   markerRows,
   newestFirst,
   outlineRows,
-  showInputsOnTimelineLabel,
   timelineRows,
   timelineState,
   turnPreview,
@@ -180,11 +179,14 @@ test("chapterRows keeps a manual topic's flag, for the # the strip draws", () =>
 
 // ---- Markers ------------------------------------------------------------------------------------
 
+/** A call and its result, in the same minute. */
+const ran = (call: TranscriptItem): TranscriptItem[] => [call, { id: `${call.id}-r`, kind: "tool-result", toolCallId: call.toolCallId, at: call.at, tool: {} }];
+
 test("markerRows reads compactions, spawns, retires and setting changes", () => {
   const rows = markerRows([
     user("u1", 0),
-    tool("s1", 1, "agent_spawn"),
-    tool("t1", 2, "team_create"),
+    ...ran(tool("s1", 1, "agent_spawn")),
+    ...ran(tool("t1", 2, "team_create")),
     tool("r1", 3, "read_file"),
     report("rep1", 4, "scout", "success"),
     compaction("c1", 5),
@@ -205,13 +207,8 @@ test("the Slim tools setting's folded spawns mark the timeline as agent_spawn an
     ...tool(id, min, name),
     tool: { summary: "spawn · scout", ...(spawnOf ? { spawn: "scout", spawnOf } : {}), lazy: true, bytes: 30 },
   });
-  const rows = markerRows([folded("a1", 1, "agent_ops", "agent"), folded("t1", 2, "team_ops", "team"), folded("l1", 3, "agent_ops"), folded("l2", 4, "team_ops")]);
+  const rows = markerRows([folded("a1", 1, "agent_ops", "agent"), folded("t1", 2, "team_ops", "team"), folded("l1", 3, "agent_ops"), folded("l2", 4, "team_ops")].flatMap(ran));
   assert.deepEqual(rows.map((r) => r.title), ["scout started", "Team scout started"]);
-});
-
-test("a subagent that errored stopped; one that finished, finished", () => {
-  const rows = markerRows([report("r1", 1, "scout", "error"), report("r2", 2, "guide", "success")]);
-  assert.deepEqual(rows.map((r) => r.title), ["scout stopped", "guide finished"]);
 });
 
 test("a compaction with no token count still reads as one", () => {
@@ -663,7 +660,7 @@ test("a header line with no marker is the user's own text, untouched", () => {
 
 /** A local wall-clock time today, so the meridiem cases hold in any time zone. */
 const local = (h: number, m: number) => new Date(2026, 8, 21, h, m).toISOString();
-const mark = (id: string, iso: string, title = "coordinator finished", marker: TimelineRow["marker"] = "retire", entryId: string | null = id): TimelineRow => {
+const mark = (id: string, iso: string, title = "coordinator reported", marker: TimelineRow["marker"] = "report", entryId: string | null = id): TimelineRow => {
   const row: TimelineRow = { key: `marker:${marker}:${id}`, kind: "marker", marker, at: iso, title };
   if (entryId !== null) row.entryId = entryId;
   return row;
@@ -674,23 +671,38 @@ test("a run of 31 identical markers becomes one row: oldest key, newest jump, co
   const out = groupRuns(rows);
   assert.equal(out.length, 1);
   const g = out[0]!;
-  assert.equal(g.key, "marker:retire:r0");
+  assert.equal(g.key, "marker:report:r0");
   assert.equal(g.entryId, "r30");
   assert.equal(g.at, local(15, 0));
-  assert.equal(g.title, "coordinator finished \u00d731");
+  assert.equal(g.title, "coordinator reported \u00d731");
   assert.equal(g.meta, "2:37\u20133:00 PM");
-  assert.equal(runLabel(g), "coordinator finished, 31 times, 2:37 PM to 3:00 PM");
+  assert.equal(runLabel(g), "coordinator reported, 31 times, 2:37 PM to 3:00 PM");
+});
+
+test("a run of reports shows and speaks the newest one's line, whatever the others said; a newest with none leaves the span", () => {
+  const said = (id: string, m: number, meta?: string): TimelineRow => ({ ...mark(id, local(14, m)), ...(meta ? { meta, full: meta } : {}) });
+  const [g] = groupRuns([said("a", 37, "Reading."), said("b", 40), said("c", 50, "2 findings left.")]);
+  assert.deepEqual([g!.meta, g!.full], ["2:37\u20132:50 PM \u00b7 2 findings left.", "2 findings left."]);
+  assert.equal(runLabel(g!), "coordinator reported, 3 times, 2:37 PM to 2:50 PM. 2 findings left.");
+  const [quiet] = groupRuns([said("a", 37, "Reading."), said("b", 40)]);
+  assert.equal(quiet!.meta, "2:37\u20132:40 PM");
+  assert.equal(runLabel(quiet!), "coordinator reported, 2 times, 2:37 PM to 2:40 PM");
+});
+
+test("a row for several workers never folds, not even with one that reads the same", () => {
+  const several = (id: string, m: number): TimelineRow => ({ ...mark(id, local(9, m), "2 workers started", "spawn"), several: true, meta: "a, b" });
+  assert.equal(groupRuns([several("a", 0), several("b", 1)]).length, 2);
 });
 
 test("a run of 2 groups; a lone marker stays as it was", () => {
-  const out = groupRuns([mark("a", local(9, 0)), mark("b", local(9, 5)), mark("c", local(9, 6), "other finished")]);
+  const out = groupRuns([mark("a", local(9, 0)), mark("b", local(9, 5)), mark("c", local(9, 6), "other reported")]);
   assert.deepEqual(out.map((r) => r.run?.count ?? 1), [2, 1]);
   assert.equal(out[1]!.run, undefined);
   assert.equal(runLabel(out[1]!), "");
 });
 
 test("anything between two identical markers splits them: another marker, a stopped one, a gap", () => {
-  const interleaved = [mark("a", local(9, 0)), mark("b", local(9, 1), "x finished"), mark("c", local(9, 2)), mark("d", local(9, 3), "x finished")];
+  const interleaved = [mark("a", local(9, 0)), mark("b", local(9, 1), "x reported"), mark("c", local(9, 2)), mark("d", local(9, 3), "x reported")];
   assert.equal(groupRuns(interleaved).length, 4);
   assert.equal(groupRuns([mark("a", local(9, 0)), mark("b", local(9, 1), "coordinator stopped")]).length, 2);
   const gap: TimelineRow = { key: "gap:2", kind: "gap", title: "idle 20m" };

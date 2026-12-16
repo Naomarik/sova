@@ -1291,7 +1291,7 @@ listen();
   "self": "kim",
   "people": [
     { "id": "kim", "name": "Kim Ortega", "initials": "KO", "callers": ["operator"] },
-    { "id": "lee", "name": "Lee Varga", "initials": "LV", "callers": ["peer:<node id of Lee's computer>"] }
+    { "id": "lee", "name": "Lee Varga", "initials": "LV", "callers": ["peer:NODE-ID-OF-LEES-COMPUTER"] }
   ]
 }
 ```
@@ -1301,6 +1301,8 @@ listen();
 - **`people.json` differs per computer.** `self` is the person who uses that Sova's own page. `callers` are what that
   Sova records for each person: `operator` for its own page, `peer:<node id>` for a computer linked to it (see **Who
   started a chat** above). On the shared Sova, Kim is `peer:<node id of Kim's computer>`.
+- Replace `NODE-ID-OF-LEES-COMPUTER` with that computer's `nodeId` in `GET /api/mesh`, under `peers`. Sova leaves out a
+  person whose caller has a space in it.
 - The list opens on Mine. `unlabelled: "here"` keeps in it what Kim started in a terminal, or before the extension was
   there. It is only right because `operator` is Kim: on a Sova whose page several people use, leave it out.
 - The person menu stands under the tabs, in Team only. In Mine it isn't drawn, so a person picked there hides nothing.

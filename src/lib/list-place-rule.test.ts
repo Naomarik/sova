@@ -24,7 +24,7 @@ test("one lane for the whole page, made by App; nothing else asks the list place
   const makers = files.filter((x) => /\bcreateListPlace\(/.test(x.src)).map((x) => x.f);
   assert.deepEqual(makers.sort(), ["App.tsx", "lib/list-place.ts"]);
   assert.equal(src("App.tsx").match(/\bcreateListPlace\(/g)?.length, 1);
-  const askers = files.filter((x) => /screenPath\("list"\)|screens\/list/.test(x.src)).map((x) => x.f);
+  const askers = files.filter((x) => /screenPath\("list"\)|screens\/list(?!-)/.test(x.src)).map((x) => x.f);
   assert.deepEqual(askers, ["lib/list-place.ts"]);
   // The one path it asks: no session in it.
   assert.match(src("lib/list-place.ts"), /fetch\(`\/ext\/\$\{encodeURIComponent\(id\)\}\$\{screenPath\("list"\)\}`,/);
@@ -33,17 +33,19 @@ test("one lane for the whole page, made by App; nothing else asks the list place
   assert.doesNotMatch(src("lib/list-place.ts"), /\bsetTimeout\(|\bsetInterval\(/);
 });
 
-test("the owner mark is drawn once, on the row, and the person menu once, in the foot, both Sova's own", () => {
+test("the owner mark is drawn once, on the row, and the person menu in the foot, or at the top of the list when an extension moves it there, both Sova's own", () => {
   assert.deepEqual(using("OwnerMark"), ["components/ListPlace.tsx", "components/Sidebar.tsx"]);
   assert.equal(src("components/Sidebar.tsx").match(/<OwnerMark[\s>]/g)?.length, 1);
-  assert.deepEqual(using("PersonMenu"), ["components/Sidebar.tsx"]);
+  assert.deepEqual(using("PersonMenu"), ["components/ListTop.tsx", "components/Sidebar.tsx"]);
   assert.equal(src("components/Sidebar.tsx").match(/<PersonMenu[\s>]/g)?.length, 1);
   // Both stand only while a declaration exists.
   // A row makes its slot only under the owner context, which the pane provides only while there is one.
   assert.match(src("components/Sidebar.tsx"), /const ownerSlot = owners \? <Show when=\{owners\(s\(\)\)\}>\{\(o\) => <OwnerMark /);
   assert.match(src("components/Sidebar.tsx"), /<Show when=\{hasDeclaration\(\)\} fallback=\{<ListBody \/>\}>\s*<OwnerContext\.Provider value=\{ownerOfRow\}>/);
   assert.equal(files.filter((x) => /<OwnerContext\.Provider[\s>]/.test(x.src)).map((x) => x.f).join(), "components/Sidebar.tsx");
-  assert.match(src("components/Sidebar.tsx"), /<Show when=\{listPlace\.declaration\(\)\}>\{\(d\) => <PersonMenu /);
+  // Never two of them: the foot's goes while it stands at the top (lib/list-top), and its choice filters in one place only.
+  assert.match(src("components/Sidebar.tsx"), /<Show when=\{!listTop\.peopleAtTop\(\) && listPlace\.declaration\(\)\}>\{\(d\) => <PersonMenu /);
+  assert.match(src("components/Sidebar.tsx"), /const personFilter = createMemo\(\(\) => \(listTop\.peopleAtTop\(\) \? null : listPlace\.person\(\)\)\);/);
   // The mark is no control and no markup: the row is the link.
   const place = src("components/ListPlace.tsx");
   const mark = place.slice(place.indexOf("export function OwnerMark"), place.indexOf("/** The gap the panel"));
@@ -51,9 +53,9 @@ test("the owner mark is drawn once, on the row, and the person menu once, in the
   assert.doesNotMatch(place, /innerHTML|outerHTML|insertAdjacentHTML|<iframe/);
 });
 
-test("a chat's labels are read only through the local declaration's key (the row-chips amendment)", () => {
+test("a chat's labels are read only through a key this computer's extensions name: the declaration's, or an option's at the top of the list", () => {
   const readers = files.filter((x) => /\.labels\?\.\[/.test(x.src)).map((x) => x.f);
-  assert.deepEqual(readers, ["lib/list-place.ts"], "nothing on the page reads row.labels except the list place");
+  assert.deepEqual(readers.sort(), ["lib/list-place.ts", "lib/list-top-filter.ts"], "nothing else on the page reads row.labels");
   assert.match(src("lib/list-place.ts"), /row\.labels\?\.\[decl\.ownerExt\]\?\.\[decl\.ownerKey\]/);
   // A helper chat's owner is its parent's, followed through `workerOf` with a bound.
   assert.match(src("lib/list-place.ts"), /hops >= OWNER_HOPS_MAX/);
@@ -63,7 +65,7 @@ test("a chat's labels are read only through the local declaration's key (the row
 
 test("the person filter narrows the host filter's pool, in the same memo, and leaves it whole without a choice", () => {
   const side = src("components/Sidebar.tsx");
-  const pool = side.slice(side.indexOf("const hostPool = createMemo("), side.indexOf("const hits = createMemo("));
+  const pool = side.slice(side.indexOf("const wholePool = createMemo("), side.indexOf("const topRead = createMemo("));
   assert.match(pool, /passesHostFilter\(h, s\.path\)/);
   assert.match(pool, /if \(p === null\) return pool;/);
   assert.match(pool, /passesPersonFilter\(d, p, s, up\)/);
@@ -78,5 +80,15 @@ test("labels ride on the row reads only through lib/labels-ask", () => {
   assert.match(api, /withLabels\("\/api\/mesh\/sessions"\)/);
   assert.match(src("lib/session-feed.ts"), /createReconnectingSocket<SessionFeedMessage>\(\(\) => withLabels\(url\)/);
   const setters = files.filter((x) => /\bsetLabelsAsk\b/.test(x.src)).map((x) => x.f).sort();
-  assert.deepEqual(setters, ["lib/labels-ask.ts", "lib/list-place.ts"], "the list place alone says which labels the page reads");
+  assert.deepEqual(setters, ["lib/labels-ask.ts", "lib/list-place.ts"], "the list place alone names the owner's pair");
+  const top = files.filter((x) => /\bsetTopLabelsAsk\b/.test(x.src)).map((x) => x.f).sort();
+  assert.deepEqual(top, ["lib/labels-ask.ts", "lib/list-top-page.ts"], "the top of the list alone names the rest");
+});
+
+test("the top of the list has one lane for the whole page, made by App; nothing else asks it, and no row does", () => {
+  const makers = files.filter((x) => /\bcreateListTop\(/.test(x.src)).map((x) => x.f);
+  assert.deepEqual(makers.sort(), ["App.tsx", "lib/list-top-page.ts"]);
+  assert.equal(src("App.tsx").match(/\bcreateListTop\(/g)?.length, 1);
+  const askers = files.filter((x) => /screenPath\("list-top"\)|screens\/list-top/.test(x.src)).map((x) => x.f);
+  assert.deepEqual(askers, ["lib/list-top-page.ts"]);
 });

@@ -1,4 +1,4 @@
-import { createResource, createSignal, onCleanup, Show, untrack } from "solid-js";
+import { createResource, createSignal, onCleanup, Show, untrack, useContext } from "solid-js";
 import { getExtensionCardsTrust, setCardTrust } from "../lib/api";
 import { openSettings } from "../lib/settings-nav";
 import { toast } from "../lib/ui-state";
@@ -9,6 +9,7 @@ import { additionsMuted, additionsOff, slotPolicy } from "../lib/reply-place";
 import { rowAdditionsMuted, rowAdditionsOff, rowPolicy } from "../lib/row-place";
 import { offersPlace } from "../../shared/extension-offers";
 import { listPlaceMuted, listPlaceOff, listPolicy } from "../lib/list-place";
+import { ListTopContext, listTopOff, listTopPolicy } from "../lib/list-top-page";
 import { cardLineMuted, cardLineOff, cardPolicy } from "../lib/card-place";
 import { nsTabMuted, nsTabOff, nsTabPolicy } from "../lib/ns-ext-tab";
 import { Icon } from "./ui";
@@ -55,6 +56,7 @@ export function ExtensionView(props: {
   /** Maximized or not, for the app root's `data-ext-maximized`. */
   onMaximized(on: boolean): void;
 }) {
+  const listTop = useContext(ListTopContext);
   let frame: HTMLIFrameElement | undefined;
   let titleEl: HTMLHeadingElement | undefined;
   const titleRef = (el: HTMLHeadingElement) => {
@@ -214,6 +216,9 @@ export function ExtensionView(props: {
                 <Show when={offersPlace(info().offers, "list") && !listPlaceOff(info().id) && listPlaceMuted(info().id)}>
                   <span>Its people are off the session list until you reload: what it sent broke Sova's rules for them.</span>
                 </Show>
+                <Show when={listTop.waiting().some((x) => x.id === info().id)}>
+                  <span>Not at the top of the session list: 2 other extensions are there.</span>
+                </Show>
                 <Show when={offersPlace(info().offers, "new-session") && !nsTabOff(info().id) && nsTabMuted(info().id)}>
                   <span>Hidden in New Session until you reload: what it sent broke Sova's rules for it.</span>
                 </Show>
@@ -246,6 +251,12 @@ export function ExtensionView(props: {
         <Show when={offersPlace(props.info?.offers, "list")}>
           <button type="button" class="button button-sm button-ghost" onClick={() => listPolicy.setOff(props.id, !listPlaceOff(props.id))}>
             {listPlaceOff(props.id) ? "Show People in Session List" : "Hide People in Session List"}
+          </button>
+        </Show>
+        {/* The same switch for its controls at the top of the session list (lib/list-top-page), only for one that adds them. */}
+        <Show when={offersPlace(props.info?.offers, "list-top")}>
+          <button type="button" class="button button-sm button-ghost" onClick={() => listTopPolicy.setOff(props.id, !listTopOff(props.id))}>
+            {listTopOff(props.id) ? "Show at Top of Session List" : "Hide at Top of Session List"}
           </button>
         </Show>
         {/* The same switch for its tab in New Session (lib/ns-ext-tab), only for one that adds one. */}

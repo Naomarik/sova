@@ -73,7 +73,10 @@ import { rowBranchMarks, type RowBranchMarks } from "../lib/branch-status";
 import { ROW_BUILT_INS, RowPlaceContext, useRowAdditions } from "../lib/row-place";
 import { RowPlaceView } from "./RowPlace";
 import { OwnerMark, PersonMenu } from "./ListPlace";
-import { effectivePersonFilter, ListPlaceContext, OwnerContext, ownerOf, parentLookup, passesPersonFilter, PERSON_FILTER_KEY, type OwnerOfRow } from "../lib/list-place";
+import { ListPlaceContext, OwnerContext, ownerOf, parentLookup, passesPersonFilter, type OwnerOfRow } from "../lib/list-place";
+import { ListTopContext } from "../lib/list-top-page";
+import { ARCHIVE_FILTERED_NOTE, emptyWords, FILTER_ON, FOLDERS_FILTERED_NOTE, groupOutsideNote, hiddenLine, outsideLine, spokenCount, type TopFacts } from "../lib/list-top-words";
+import { ListTop } from "./ListTop";
 import { orgHref } from "../lib/orgs-route";
 import { inLocalProjectsRegion, projectBlocks, projectOpenCount, PROJECTS_KEY } from "../lib/project-region";
 import { projectHref, projectSessionHref, PROJECTS_HREF } from "../lib/projects-route";
@@ -853,19 +856,23 @@ function GroupBlock(props: {
   targets: TargetInfo[];
   /** A search is on (the region forces its groups open with it). */
   searching: boolean;
+  /** Its sessions the filter at the top of the list leaves out. */
+  outside: number;
   onChanged(): void;
 }) {
   const group = () => props.group;
   const count = () => props.sessions.length;
+  /** Deleting a group ungroups the filtered-out ones too, so its words count them. */
+  const held = () => count() + props.outside;
 
   /** The confirm question, one sentence, in both its forms: what goes away, then what doesn't. */
   const question = () =>
-    count() === 0
+    held() === 0
       ? `Delete ${quoted(group().name)}? Nothing is in it.`
-      : `Delete ${quoted(group().name)}? Its ${sessionsWord(count())} stay${count() === 1 ? "s" : ""} in the list.`;
+      : `Delete ${quoted(group().name)}? Its ${sessionsWord(held())} stay${held() === 1 ? "s" : ""} in the list.`;
 
   const deleteGroup = async () => {
-    const n = count();
+    const n = held();
     const name = group().name;
     if (!(await removeGroup(group().id))) return;
     toast(
@@ -909,7 +916,7 @@ function GroupBlock(props: {
                     title={`Open ${quoted(group().name)} as a workspace`}
                     icon={<Icon name="external" small />}
                     href={groupHref(group().id)}
-                    disabled={count() === 0 ? EMPTY_GROUP_REASON : ""}
+                    disabled={held() === 0 ? EMPTY_GROUP_REASON : ""}
                   />
                   <menu.Item
                     label="Rename…"
@@ -966,7 +973,7 @@ function GroupBlock(props: {
           )}
         </ActionMenu>
       </summary>
-      <Show when={count() > 0} fallback={<p class="sidebar-region-note">No sessions yet. Drag a session to file it here.</p>}>
+      <Show when={count() > 0} fallback={<p class="sidebar-region-note">{props.outside > 0 ? groupOutsideNote(props.outside, 0) : "No sessions yet. Drag a session to file it here."}</p>}>
         {/* Flat: every member right under the group's name, newest first, as Recent draws them; no folder level
             and no folder name on a row (§app.session-list/groups). */}
         <ul class="list">
@@ -974,6 +981,9 @@ function GroupBlock(props: {
             {(s) => <SessionRow session={s()} selected={props.selected} now={props.now} targets={props.targets} />}
           </ForKey>
         </ul>
+        <Show when={props.outside > 0}>
+          <p class="sidebar-region-note">{groupOutsideNote(props.outside, count())}</p>
+        </Show>
       </Show>
       <GuideLine name={group().name} />
     </details>
@@ -1249,6 +1259,8 @@ function needsYouFocusAfter(button: HTMLElement): () => void {
   return () => (row?.isConnected ? row : head?.isConnected ? head : pane?.querySelector<HTMLElement>("summary"))?.focus();
 }
 
+const NO_ROWS: readonly SessionSummary[] = [];
+
 export function Sidebar(props: {
   sessions: SessionSummary[] | undefined;
   loading: boolean;
@@ -1301,25 +1313,14 @@ export function Sidebar(props: {
   });
   // "Open Through This Host" in the mesh details: the filter takes that host (a fresh ask each time).
   createEffect(on(hostFilterAsk, (ask) => ask && chooseHostFilter(ask.value), { defer: true }));
-  /** The person menu (lib/list-place), only while an extension declares people: its choice as
-      remembered (read from storage only once there is a declaration), and what applies, which
-      reads Everyone (null) while the declaration doesn't name that person. */
+  /** The person menu in the foot (lib/list-place), only while an extension declares people: what it applies, Everyone
+      (null) without one. Moved to the top of the list (lib/list-top), its choice is part of that place's filter. */
   const listPlace = useContext(ListPlaceContext);
-  const [storedPerson, setStoredPerson] = createSignal<string | null | undefined>(undefined);
-  const personFilter = createMemo(() => {
-    const d = listPlace.declaration();
-    if (!d) return null;
-    const stored = storedPerson();
-    return effectivePersonFilter(stored === undefined ? readKey(localStorage, PERSON_FILTER_KEY) : stored, d);
-  });
+  const listTop = useContext(ListTopContext);
+  const personFilter = createMemo(() => (listTop.peopleAtTop() ? null : listPlace.person()));
   /** A helper chat's parent among every row the page holds (lib/list-place parentLookup): its owner is
       its parent's. Built only while a declaration exists: without one there is no map and no work. */
   const parentOf = createMemo(() => (listPlace.declaration() ? parentLookup(props.sessions ?? []) : undefined));
-  const choosePerson = (value: string | null) => {
-    setStoredPerson(value);
-    if (value === null) removeKey(localStorage, PERSON_FILTER_KEY);
-    else writeKey(localStorage, PERSON_FILTER_KEY, value);
-  };
   const [showSkeleton, setShowSkeleton] = createSignal(false);
   const skeletonTimer = setTimeout(() => setShowSkeleton(true), 300);
   let search!: HTMLInputElement;
@@ -1500,8 +1501,9 @@ export function Sidebar(props: {
   );
   const [targetsRes] = createResource(usedTargets, () => fetchTargets().catch(() => [] as TargetInfo[]));
   const targets = () => targetsRes.latest ?? [];
-  /** `all()` narrowed by the host filter only (no query): what each region's "of {total}" counts. */
-  const hostPool = createMemo(() => {
+  /** `all()` narrowed by the host filter and the foot's person menu only (no query): what each region's "of {total}" counts,
+      and what the filter at the top of the list starts from. */
+  const wholePool = createMemo(() => {
     const h = hostFilter();
     const pool = h === null ? all() : all().filter((s) => passesHostFilter(h, s.path));
     // The person menu narrows the same pool (lib/list-place); Everyone, or no declaration, leaves it whole.
@@ -1511,20 +1513,48 @@ export function Sidebar(props: {
     const up = parentOf();
     return pool.filter((s) => passesPersonFilter(d, p, s, up));
   });
-  const hits = createMemo(() => {
+  /** Archived rows not read yet that this pane would list (this host's). */
+  const archivedUnread = () => {
+    const h = hostFilter();
+    return h !== null && h !== SELF_FILTER ? 0 : (props.archivedLeftOut ?? 0);
+  };
+  /** The filter at the top of the list (lib/list-top), only while an extension has something there: what passes, the open
+      session always, and what it hides. Null without one: every reader below then works on `wholePool()` itself. */
+  const topRead = createMemo(() => (listTop.places().length > 0 ? listTop.read(wholePool(), { selected: props.selected, archivedUnread: archivedUnread() }) : null));
+  const topHides = () => topRead()?.hides ?? false;
+  const topCounts = createMemo(() => (listTop.places().length > 0 ? listTop.counts(wholePool()) : null));
+  const hostPool = createMemo(() => topRead()?.rows ?? wholePool(), undefined, { equals: (a, b) => a === b || (a.length === b.length && a.every((s, i) => s === b[i])) });
+  /** Whether a row matches the search; null with no query. */
+  const searchTest = createMemo(() => {
     const q = query().trim().toLowerCase();
+    if (!q) return null;
     // A remote session is found by its target and remote folder, not by its placeholder path.
     const where = (s: SessionSummary) => {
       const r = remotePlaceOf(s);
       return r ? `${r.target} ${targets().find((t) => t.name === r.target)?.label ?? ""} ${r.remoteCwd}` : s.cwd;
     };
-    // The host filter narrows first; with the mesh off it is always All and changes nothing.
-    const pool = hostPool();
     // An org row is also found by its org, its project and the baton holder (lib/org-region); it
     // only ever shows in the Organizations region, so that is the only place such a hit appears.
-    return q
-      ? pool.filter((s) => `${s.title} ${where(s)} ${s.model ?? ""} ${tagSearchText(s.tags)} ${orgSearchText(s)}`.toLowerCase().includes(q))
-      : pool;
+    return (s: SessionSummary) => `${s.title} ${where(s)} ${s.model ?? ""} ${tagSearchText(s.tags)} ${orgSearchText(s)}`.toLowerCase().includes(q);
+  });
+  // The host filter narrows first; with the mesh off it is always All and changes nothing.
+  const hits = createMemo(() => {
+    const test = searchTest();
+    return test ? hostPool().filter(test) : hostPool();
+  });
+  /** What the filter at the top leaves out of `hits()`: the same rows, the same search. */
+  const outside = createMemo<readonly SessionSummary[]>(() => {
+    const top = topRead();
+    if (!top?.hides) return NO_ROWS;
+    const test = searchTest();
+    return wholePool().filter((s) => !top.passes(s) && (!test || test(s)));
+  });
+  const topFacts = (): TopFacts => ({
+    hides: topHides(),
+    hidden: topRead()?.hidden ?? { open: 0, archived: 0 },
+    archivedUnread: archivedUnread() > 0,
+    searching: !!query().trim(),
+    outside: outside().length,
   });
   /** Every ordinary surface — Needs you, Recent, Groups, Folders, the Archive and its cleanup —
       reads these, never `all()`/`hits()`: an organization's session lives only in its own region. */
@@ -1555,7 +1585,7 @@ export function Sidebar(props: {
   // Each region groups by cwd on its own, so a folder can appear in both.
   const topGroups = createMemo(() => groupByCreation(topHits()));
   /** Folders' head counts folders: all of them with no query, the "of {total}" while searching. */
-  const folderTotal = createMemo(() => groupByCreation(hostPool().filter((s) => inFolders(s, here(s)))).length);
+  const folderTotal = createMemo(() => groupByCreation(wholePool().filter((s) => inFolders(s, here(s)))).length);
   /**
    * Recent: the handful of sessions that moved last, said once more at the very top.
    * Purely additive, like a group — every row here is still in Folders or the Archive below, or in its project's block —
@@ -1589,12 +1619,15 @@ export function Sidebar(props: {
   /** Its items of no session: a project's failed deploy or an overseer's request to deploy (§app.project-services/deploy-status). */
   const needsYouProject = createMemo(() => needsYouItems(attention(), query()));
   const needsYouCount = () => needsYou().length + needsYouProject().length;
+  /** Waiting sessions the filter at the top leaves out, said under the region; a cut digest can't say it has them all. */
+  const needsYouOutside = createMemo(() => (outside().length ? needsYouRows(attention(), outside().filter(isOrdinarySession), outside().filter((s) => !isOrdinarySession(s) && here(s))).length : 0));
+  const needsYouLine = () => outsideLine(needsYouOutside(), needsYouCount(), outside().length > 0 && needsYouCut(attention()));
   /** The blockers, then the softer tier (the turn card's guesses) under its own label. */
   const needsYouHard = createMemo(() => needsYou().filter((r) => !r.soft));
   const needsYouSoft = createMemo(() => needsYou().filter((r) => r.soft));
   createEffect(() => setStalled(stalledPaths(props.attention)));
   /** ONE rule for the region and its spine door: rows, and proactivity known and not Off. */
-  const showNeedsYou = () => !!props.sessions && needsYouShown(props.overseer?.proactivity, needsYouCount());
+  const showNeedsYou = () => !!props.sessions && needsYouShown(props.overseer?.proactivity, needsYouCount() + (needsYouLine() ? 1 : 0));
   const needsYouCutNote = () => needsYouCut(attention());
   /** Needs you's rows as drawn (lib/needs-you-row): a held act's minutes on the list's clock, read at the real time. */
   const needsItemRow = (it: AttentionItem) => itemRow(it, { home: home(), now: Math.max(props.now, Date.now()) });
@@ -1666,12 +1699,14 @@ export function Sidebar(props: {
   /** Archived rows the list leaves out until something needs them (lib/archived-rows): this host's, so a peer's host
       filter counts none. A search reads them, so it never counts them. */
   const archivedLeftOut = () => {
-    const h = hostFilter();
-    return searching() || (h !== null && h !== SELF_FILTER) ? 0 : (props.archivedLeftOut ?? 0);
+    return searching() ? 0 : archivedUnread();
   };
-  /** The Archive's count: its rows, and the archived ones not read yet. */
-  const archiveCount = () => archiveHits().length + archivedLeftOut();
-  const showArchive = () => archiveCount() > 0;
+  /** The Archive's count: its rows, and the archived ones not read yet. Null while the filter at the top is on and those
+      aren't read: nobody knows how many of them pass. */
+  const archiveCount = () => (topHides() && archivedLeftOut() > 0 ? null : archiveHits().length + archivedLeftOut());
+  /** The filter at the top hides every archived row. */
+  const archiveFiltered = () => archiveHits().length === 0 && archivedLeftOut() === 0 && !searching() && (topRead()?.hidden.archived ?? 0) > 0;
+  const showArchive = () => archiveCount() !== 0 || archiveFiltered();
 
   // Groups: the user's own sections, above every region. They cut across regions — a
   // group can hold a TUI-live session and an archived one — so they read the whole search-hit list,
@@ -1684,6 +1719,8 @@ export function Sidebar(props: {
   const sections = createMemo(() => groupSections(groupableHits(), sessionGroups(), searching()));
   /** A group's rows, from the same hit list the sections were built from, by the rule the group workspace reads. */
   const rowsOf = (id: string) => groupMembersOf(groupableHits(), id);
+  /** A group's sessions the filter at the top leaves out. */
+  const outsideOf = (id: string) => (outside().length ? groupMembersOf(outside().filter(canJoinGroup), id).length : 0);
   /** With no query the region always stands: its head carries the `+` that makes a group, the
       feature's front door. While searching it appears only when a group has a match. */
   const groupsShown = () => !searching() || sections().length > 0;
@@ -1719,10 +1756,12 @@ export function Sidebar(props: {
 
   // Collapsed by default; the user's own choice persists for the tab.
   const [storedOpen, setStoredOpen] = createSignal(readKey(sessionStorage, ARCHIVE_KEY) === "1");
+  /** Folders is empty only because the filter at the top hides its sessions. */
+  const foldersFiltered = () => topHits().length === 0 && outside().some((s) => isOrdinarySession(s) && inFolders(s, here(s)));
   /** Forced open while searching, when the top is empty, or when the open session is archived. */
   const archiveHolds = () => archiveHits().some((s) => s.path === props.selected);
   const archiveOpen = () =>
-    archiveOpenRule({ stored: storedOpen(), searching: searching(), topEmpty: topHits().length === 0, holdsSelected: archiveHolds(), dismissed: dismissed("archive") });
+    archiveOpenRule({ stored: storedOpen(), searching: searching(), topEmpty: topHits().length === 0 && !foldersFiltered(), holdsSelected: archiveHolds(), dismissed: dismissed("archive") });
   const onArchiveToggle = (e: Event & { currentTarget: HTMLDetailsElement }) => {
     const open = e.currentTarget.open;
     if (open === archiveOpen()) return; // our own `open` update, not the user's
@@ -1812,6 +1851,9 @@ export function Sidebar(props: {
   /** Its Needs you items that are no session: projects to pick a main stakeholder for. */
   const orgItems = createMemo(() => orgProjectItems(attention(), query()));
   const orgWaitingCount = () => orgNeedsYou().length + orgItems().length;
+  /** The organization sessions waiting on you that the filter at the top leaves out. */
+  const orgOutside = createMemo(() => (outside().length ? orgNeedsYouRows(attention(), outside().filter(inOrgs)).length : 0));
+  const orgLine = () => outsideLine(orgOutside(), orgWaitingCount());
   /** r12: an open offer's invitees not reached yet (their hours haven't come) are said after the row's own sentences. */
   const orgChatRow = (r: NeedsYouRow) => {
     const waiting = waitingWords(attention()?.items.find((it) => it.path === r.session.path && it.waiting?.length)?.waiting ?? r.session.baton?.waiting, props.now);
@@ -1828,7 +1870,7 @@ export function Sidebar(props: {
   const waitingIn = (rows: readonly SessionSummary[]) => rows.filter((r) => orgWaiting().has(r.path)).length;
   /** ONE rule for the region and its spine door: any org row among the hits (an archived project's
       counts only while it waits on you, in the region's own Needs you). */
-  const showOrgs = () => !!props.sessions && (orgs().length > 0 || orgNeedsYou().length > 0 || orgItems().length > 0);
+  const showOrgs = () => !!props.sessions && (orgs().length > 0 || orgNeedsYou().length > 0 || orgItems().length > 0 || orgOutside() > 0);
   const [orgsStored, setOrgsStored] = createSignal(storedOrgsOpen(readKey(sessionStorage, ORGS_KEY)));
   const orgsOpen = () =>
     orgsRegionOpenRule({
@@ -1883,7 +1925,7 @@ export function Sidebar(props: {
     return searching() ? blocks.filter((b) => projectsFound()?.some((p) => p.id === b.id) || b.builds.active.length + b.builds.done.length > 0 || b.overseer) : blocks;
   });
   /** The head counts projects; while searching, "of" every project the region lists with no query. */
-  const projTotal = createMemo(() => projectBlocks(hostPool().filter((s) => inLocalProjectsRegion(s, here(s))), projectList()?.projects ?? undefined).length);
+  const projTotal = createMemo(() => projectBlocks(wholePool().filter((s) => inLocalProjectsRegion(s, here(s))), projectList()?.projects ?? undefined).length);
   /** A project's fold in the Projects region: open by default, the user's choice kept in memory; forced open by a search,
       opened for the open session among its rows (a folder session's too: Folders no longer lists it) unless folded on
       this visit. */
@@ -1984,6 +2026,8 @@ export function Sidebar(props: {
   const glanceText = () => glanceTitle(glance());
   const glanceName = () => glanceLabel(glance());
 
+  /** What the pane says with no row left. */
+  const nothing = () => emptyWords(query().trim(), all().length, topFacts());
   const clear = () => {
     setQuery("");
     search.focus();
@@ -2011,10 +2055,15 @@ export function Sidebar(props: {
       else collapseToggle?.focus();
     });
   };
+  const archiveDoorLabel = () => {
+    const n = archiveCount();
+    return n === null ? "Archive" : `Archive · ${sessionsWord(n)}`;
+  };
+  const needsYouDoorLabel = () => `Needs you · ${sessionsWord(needsYouCount())}${needsYouLine() ? `, ${needsYouLine()!.toLowerCase()}` : ""}`;
   /** The Organizations door: its sessions, and who is waiting, so nothing waits unseen behind the spine. */
   const orgsDoorLabel = () => {
     const k = orgWaitingCount();
-    return `Organizations · ${sessionsWord(orgRowCount())}${k > 0 ? ` · ${k} waiting on you` : ""}`;
+    return `Organizations · ${sessionsWord(orgRowCount())}${k > 0 ? ` · ${k} waiting on you` : ""}${orgLine() ? `, ${orgLine()!.toLowerCase()}` : ""}`;
   };
   const tuiSentence = () => `${liveCount()} ${liveCount() === 1 ? "session" : "sessions"} open in a TUI`;
 
@@ -2157,8 +2206,15 @@ export function Sidebar(props: {
   const SearchCount = () => (
     <p class="search-count visually-hidden" id="session-count" aria-live="polite">
       <Show when={props.sessions}>
-        <Show when={query().trim() || hostFilter() !== null || personFilter() !== null} fallback={`${all().length} sessions`}>
-          {hits().length} of {all().length} sessions
+        <Show
+          when={topHides()}
+          fallback={
+            <Show when={query().trim() || hostFilter() !== null || personFilter() !== null} fallback={`${all().length} sessions`}>
+              {hits().length} of {all().length} sessions
+            </Show>
+          }
+        >
+          {spokenCount(hits().length, topFacts())}
         </Show>
       </Show>
     </p>
@@ -2172,8 +2228,9 @@ export function Sidebar(props: {
       <Show when={hostFilterShown()}>
         <MeshHostMenu value={hostFilter()} onChange={chooseHostFilter} />
       </Show>
-      {/* Only while an extension declares people (lib/list-place): one person's chats, or Everyone. */}
-      <Show when={listPlace.declaration()}>{(d) => <PersonMenu declaration={d()} value={personFilter()} onChange={choosePerson} />}</Show>
+      {/* Only while an extension declares people (lib/list-place), and not while it stands at the top of the list
+          (lib/list-top): one person's chats, or Everyone. */}
+      <Show when={!listTop.peopleAtTop() && listPlace.declaration()}>{(d) => <PersonMenu declaration={d()} value={personFilter()} onChange={listPlace.choosePerson} />}</Show>
       {/* The monitor button takes the gear's exact markup, so the two stack in one column. */}
       <div class="sidebar-foot-row">
         <a
@@ -2459,11 +2516,14 @@ export function Sidebar(props: {
             type="button"
             class="button button-icon spine-item"
             aria-expanded="false"
-            title="Expand sessions pane · Ctrl/⌘+B"
-            aria-label="Expand sessions pane"
+            title={`Expand sessions pane · Ctrl/⌘+B${listTop.active() ? ` · ${FILTER_ON}` : ""}`}
+            aria-label={`Expand sessions pane${listTop.active() ? `. ${FILTER_ON}` : ""}`}
             onClick={() => setCollapsed(false)}
           >
             <Icon name="panel-expand" />
+            <Show when={listTop.active()}>
+              <span class="update-dot" aria-hidden="true" />
+            </Show>
           </button>
           <button type="button" class="button button-icon spine-item" title="New Session" aria-label="New Session" onClick={() => props.onNew()}>
             <Icon name="plus" />
@@ -2510,8 +2570,8 @@ export function Sidebar(props: {
               <button
                 type="button"
                 class="button button-icon spine-item spine-region"
-                title={`Needs you · ${sessionsWord(needsYouCount())}`}
-                aria-label={`Needs you · ${sessionsWord(needsYouCount())}`}
+                title={needsYouDoorLabel()}
+                aria-label={needsYouDoorLabel()}
                 onClick={() =>
                   expandToRegion(
                     () => aside.querySelector<HTMLElement>(".sidebar-needs-you > summary"),
@@ -2555,7 +2615,7 @@ export function Sidebar(props: {
               >
                 <Icon name="building" />
                 <span class="spine-count text-num">{orgRowCount()}</span>
-                <Show when={orgWaitingCount() > 0}>
+                <Show when={orgWaitingCount() + orgOutside() > 0}>
                   <span class="spine-dot spine-dot-warn" aria-hidden="true" />
                 </Show>
               </button>
@@ -2564,8 +2624,8 @@ export function Sidebar(props: {
               <button
                 type="button"
                 class="button button-icon spine-item spine-region"
-                title={`Archive · ${sessionsWord(archiveCount())}`}
-                aria-label={`Archive · ${sessionsWord(archiveCount())}`}
+                title={archiveDoorLabel()}
+                aria-label={archiveDoorLabel()}
                 onClick={() =>
                   expandToRegion(
                     () => aside.querySelector<HTMLElement>(".sidebar-archive > summary"),
@@ -2637,6 +2697,13 @@ export function Sidebar(props: {
       </div>
     );
   };
+
+  /** A region's "5 more outside this filter": pressing it is Show All. */
+  const OutsideButton = (p: { line: string }) => (
+    <button type="button" class="list-top-outside" title="Show All" onClick={() => listTop.showAll()}>
+      {p.line}
+    </button>
+  );
 
   /** The session list's whole body, inside its scroll box (drawn under the owner context while a declaration exists). */
   const ListBody = () => (
@@ -2721,13 +2788,17 @@ export function Sidebar(props: {
 
           <Show when={all().length > 0 && hits().length === 0}>
             <div class="empty">
-              <p class="empty-title">
-                0 of {all().length} match “{query().trim()}”.
-              </p>
-              <p class="empty-body">We search titles, folders, models, and tags.</p>
-              <button type="button" class="button empty-action" onClick={clear}>
-                Clear Search
-              </button>
+              <p class="empty-title">{nothing().title}</p>
+              <Show when={nothing().body}>
+                <p class="empty-body">{nothing().body}</p>
+              </Show>
+              <Show when={nothing().action}>
+                {(act) => (
+                  <button type="button" class="button empty-action" onClick={() => (act() === "show-all" ? listTop.showAll() : clear())}>
+                    {act() === "show-all" ? "Show All" : "Clear Search"}
+                  </button>
+                )}
+              </Show>
             </div>
           </Show>
 
@@ -2768,6 +2839,8 @@ export function Sidebar(props: {
                 <p class="sidebar-region-note">Some sessions may not be listed: this list stops at the 30 most urgent items.</p>
               </Show>
             </details>
+            {/* Outside the details: said with the region collapsed too. Pressing it shows them. */}
+            <Show when={needsYouLine()}>{(line) => <OutsideButton line={line()} />}</Show>
           </Show>
 
           {/* Recent, above everything else: a flat list, no folder sections — with 5 rows a
@@ -2831,14 +2904,14 @@ export function Sidebar(props: {
               </Show>
               <ForKey each={sections().map((s) => s.group)} by={(g) => g.id}>
                 {(group) => (
-                  <GroupBlock group={group()} sessions={rowsOf(group().id)} selected={props.selected} now={props.now} targets={targets()} searching={searching()} onChanged={props.onRefresh} />
+                  <GroupBlock group={group()} sessions={rowsOf(group().id)} selected={props.selected} now={props.now} targets={targets()} searching={searching()} outside={outsideOf(group().id)} onChanged={props.onRefresh} />
                 )}
               </ForKey>
             </details>
           </Show>
 
           {/* Automations, under Groups (§app.session-list/automations): the sessions Sova's schedules run, a shortcut. */}
-          <AutomationsShelf sessions={all()} searching={!!query().trim()} row={(s) => <SessionRow session={s()} selected={props.selected} now={props.now} targets={targets()} />} />
+          <AutomationsShelf sessions={topHides() ? all().filter(topRead()!.passes) : all()} searching={!!query().trim()} row={(s) => <SessionRow session={s()} selected={props.selected} now={props.now} targets={targets()} />} />
 
           {/* Projects, above Folders and Organizations (lib/project-region): the only place a standalone project's own sessions
               are listed, and the place of the sessions in its folder; each project's heading with its overseer's eye, then
@@ -2960,7 +3033,7 @@ export function Sidebar(props: {
                   <NameSessionsButton section="t" rows={topHits()} onDone={props.onRefresh} />
                 </h2>
               </summary>
-              <Show when={topHits().length > 0} fallback={<p class="sidebar-region-note">{foldersEmptyNote({ archive: showArchive(), scratch: showScratch() })}</p>}>
+              <Show when={topHits().length > 0} fallback={<p class="sidebar-region-note">{foldersFiltered() ? FOLDERS_FILTERED_NOTE : foldersEmptyNote({ archive: showArchive(), scratch: showScratch() })}</p>}>
                 <GroupList groups={topGroups()} selected={props.selected} now={props.now} idPrefix="t" targets={targets()} searching={searching()} />
               </Show>
             </details>
@@ -2982,8 +3055,9 @@ export function Sidebar(props: {
                       <span class="visually-hidden">, an agent is working here</span>
                     </span>
                   </Show>
-                  {/* Every scratch session of this computer (the server's Delete All deletes its own), never only the hits. */}
-                  <Show when={scratchLocal().length > 0}>
+                  {/* Every scratch session of this computer (the server's Delete All deletes its own), never only the hits: so
+                      never offered while the filter at the top hides some. */}
+                  <Show when={scratchLocal().length > 0 && !topHides()}>
                     <ScratchDeleteAll rows={scratchLocal()} />
                   </Show>
                 </h2>
@@ -3158,6 +3232,7 @@ export function Sidebar(props: {
                 }}
               </ForKey>
             </details>
+            <Show when={orgLine()}>{(line) => <OutsideButton line={line()} />}</Show>
           </Show>
 
           <Show when={showArchive()}>
@@ -3166,7 +3241,8 @@ export function Sidebar(props: {
                 <Icon name="chevron-right" small class="icon-twist" />
                 <span>Archive</span>
                 <span class="sidebar-region-count">
-                  · {query().trim() ? `${archiveHits().length} of ${archiveTotal()}` : archiveCount()}
+                  {archiveCount() === null ? "" : "· "}
+                  {query().trim() ? `${archiveHits().length} of ${archiveTotal()}` : archiveCount()}
                 </span>
                 <NameSessionsButton section="a" rows={archiveHits()} onDone={props.onRefresh} />
               </summary>
@@ -3183,8 +3259,11 @@ export function Sidebar(props: {
                   </details>
                 )}
               </ForKey>
-              {/* Cleanup ignores the search, so it's hidden while one filters the list. */}
-              <Show when={!query().trim()}>
+              <Show when={archiveFiltered()}>
+                <p class="sidebar-region-note">{ARCHIVE_FILTERED_NOTE}</p>
+              </Show>
+              {/* Cleanup ignores the search and the filter at the top, so it's hidden while one filters the list. */}
+              <Show when={!query().trim() && !topHides()}>
                 <ArchiveCleanup sessions={ordinary()} selected={props.selected} onDeleted={() => props.onRefresh()} />
               </Show>
             </details>
@@ -3253,9 +3332,22 @@ export function Sidebar(props: {
           </div>
         </div>
 
+        {/* What extensions put between the search and the list (lib/list-top): no node at all without one. */}
+        <Show when={listTop.places().length > 0}>
+          <ListTop
+            top={listTop}
+            counts={topCounts() ?? (() => null)}
+            person={listPlace.person()}
+            onPerson={listPlace.choosePerson}
+            line={hiddenLine(topFacts())}
+            onShowAll={listTop.showAll}
+            listId="session-list"
+          />
+        </Show>
+
         {/* Only the user scrolls this list (lib/list-scroll-hold): the first row on screen holds still through every
             refresh and every section that opens or closes on its own. */}
-        <nav ref={(el) => onCleanup(holdListScroll(el))} class="sidebar-list pane" aria-label="Session list" aria-busy={props.sessions === undefined && props.loading ? "true" : undefined}>
+        <nav ref={(el) => onCleanup(holdListScroll(el))} id={listTop.places().length > 0 ? "session-list" : undefined} class="sidebar-list pane" aria-label="Session list" aria-busy={props.sessions === undefined && props.loading ? "true" : undefined}>
           {/* The rows take an owner slot only while an extension declares people (lib/list-place): the
               list is drawn again once when one appears or goes, so without one no row does any of it. */}
           <RowCardScope.Provider value={true}>

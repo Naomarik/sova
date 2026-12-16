@@ -1,0 +1,145 @@
+/* The place between the search field and the session list that extensions fill (src/components/ListTop.tsx). Sova's own
+   markup over checked data. Every piece of an extension's text is clipped to its own line box: text may be any script, and
+   stacked marks would otherwise draw over Sova's line about what the filter hides. */
+.list-top {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border-bottom: var(--stroke-thin) solid var(--color-border);
+}
+.list-top-place { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.list-top-place + .list-top-place { padding-top: var(--space-2); border-top: var(--stroke-thin) solid var(--color-border); }
+.list-top-line { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
+.list-top-text { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: var(--lh-caption); }
+
+/* Tabs: one segmented strip in `.tabs`' clothes, so an edge fades while tabs are hidden past it. The chosen one is a raised
+   segment with the control-weight edge: a shape, not a tint. */
+.tabs.list-top-tabs {
+  flex: 1;
+  min-width: 0;
+  gap: 2px;
+  padding: 3px;
+  border: var(--stroke-thin) solid var(--color-border);
+  border-radius: var(--r-md);
+  background: var(--color-sunken);
+  scrollbar-width: none;
+}
+.list-top-tab {
+  flex: 1 0 auto;
+  max-width: 100%;
+  height: 32px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--color-ink-muted);
+  font: inherit;
+  font-weight: var(--fw-medium);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-standard), color var(--dur-fast) var(--ease-standard);
+}
+.list-top-tab:hover { color: var(--color-ink); }
+.list-top-tab:focus-visible { outline: var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); }
+.list-top-tab[aria-selected="true"] { background: var(--color-surface); color: var(--color-ink); box-shadow: inset 0 0 0 var(--stroke-thin) var(--color-border-strong); }
+.list-top-tab[aria-disabled="true"] { opacity: .42; cursor: not-allowed; }
+.list-top-count { flex: none; font-family: var(--font-mono); font-size: var(--fs-caption); color: var(--color-ink-muted); }
+.list-top-tab[aria-selected="true"] .list-top-count { color: var(--color-ink-2); }
+
+/* A menu's trigger, and the person menu's while it stands up here: a select's shape at the strip's height. */
+.list-top-menu,
+.list-top .person-menu { flex: 1; min-width: 0; }
+.list-top-trigger,
+.list-top .person-menu-trigger {
+  width: 100%;
+  min-height: 36px;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0 var(--space-2) 0 var(--space-3);
+  border: var(--stroke-icon) solid var(--color-border-strong);
+  border-radius: var(--r-md);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.list-top-trigger:hover,
+.list-top .person-menu-trigger:hover { background: var(--color-sunken); }
+.list-top-trigger:focus-visible,
+.list-top .person-menu-trigger:focus-visible { outline: var(--focus-ring); outline-offset: var(--focus-offset); }
+.list-top-trigger > .list-top-text { flex: 1; }
+.list-top-trigger > .icon { flex: none; color: var(--color-ink-muted); }
+.list-top .person-menu-text { flex: 1; min-width: 0; justify-content: space-between; }
+
+.list-top-button { flex: none; max-width: 100%; }
+.list-top-button[aria-busy="true"] { cursor: progress; color: var(--color-ink-muted); }
+
+.list-top-status {
+  flex: 1;
+  min-width: 0;
+  min-height: 36px;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--color-ink);
+  font-size: var(--fs-caption);
+}
+/* A long status takes a second line of text instead of losing its end. */
+.list-top-status > .list-top-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
+.list-top-status > .chip-dot { flex: none; color: var(--color-ink-muted); }
+.list-top-status-ok > .chip-dot { color: var(--status-success); }
+.list-top-status-warn > .chip-dot { color: var(--status-warn); }
+.list-top-status-error > .chip-dot { color: var(--status-error); }
+.list-top-status-info > .chip-dot { color: var(--status-info); }
+a.list-top-status { text-decoration: underline; text-decoration-color: var(--color-border-strong); text-underline-offset: 3px; }
+a.list-top-status:hover { text-decoration-color: currentColor; }
+
+.list-top-note,
+.list-top-hidden,
+.list-top-ask { margin: 0; display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
+.list-top-note { justify-content: space-between; overflow: hidden; overflow-wrap: anywhere; }
+.list-top-note-error { color: var(--status-error); }
+.list-top-ask { flex-wrap: wrap; }
+.list-top-ask > p { flex: 1 1 100%; margin: 0; overflow: hidden; overflow-wrap: anywhere; }
+.list-top-hidden { justify-content: space-between; position: relative; }
+/* Sova's own Show All and the notes that act as it: text with an underline, a full-height target. */
+.list-top-all,
+.list-top-outside {
+  flex: none;
+  min-height: 28px;
+  padding: 0 var(--space-1);
+  border: 0;
+  background: none;
+  color: var(--color-accent);
+  font: inherit;
+  font-size: var(--fs-caption);
+  font-weight: var(--fw-medium);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.list-top-outside { display: block; width: 100%; text-align: start; padding: 0 var(--space-3); color: var(--color-ink-2); }
+.list-top-all:hover,
+.list-top-outside:hover { color: var(--color-accent-hover); }
+.list-top-all:focus-visible,
+.list-top-outside:focus-visible { outline: var(--focus-ring); outline-offset: calc(var(--focus-offset) * -1); }
+
+/* A finger's target. */
+@media (pointer: coarse), (max-width: 767px) {
+  .list-top-tab { height: var(--tap-min); }
+  .list-top-trigger,
+  .list-top .person-menu-trigger,
+  .list-top-button,
+  .list-top-ask > .button,
+  a.list-top-status { min-height: var(--tap-min); }
+  .list-top-all,
+  .list-top-outside { min-height: var(--tap-min); }
+}

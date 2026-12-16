@@ -7,7 +7,7 @@ import { ApiError, fetchProfiles, getChatMode, getMode, pickProfile, postMode, r
 import type { ChatProfileState } from "../../shared/protocol";
 import { OFF_KEY, type JoinedProfile, type ProfilesListing } from "../../shared/profiles";
 import { hasDefaultProfile } from "../lib/profiles";
-import { editedName, isEditedBuiltin, menuPick, pickDoesSomething, pickerRows, rowDisabledReason, resetAsk, resetOffered, startsOfRow, switchedLine, switchRefused, switchWaitingLine, updateOffered, namesProfile } from "../lib/profile-switch";
+import { editedName, isEditedBuiltin, menuPick, pickDoesSomething, pickerRows, rowDisabledReason, resetAsk, resetOffered, startsModel, startsOfRow, switchedLine, switchRefused, switchWaitingLine, updateOffered, namesProfile } from "../lib/profile-switch";
 import {
   APPROVE_HOOKS_LABEL,
   approvalFootFor,
@@ -338,12 +338,9 @@ export function ModeMenu(props: { control: ModeControl }) {
   /** The foot's sentence: what new chats start with, as the listing (or the last save's answer) says. */
   const foot = () => {
     const n = listing()?.newChats;
-    const starts = startsOfRow(currentRow(), listing()?.startsBase);
-    const model = props.control.model?.() ?? null;
-    const thinking = props.control.thinking?.() ?? null;
     // ", on {model} · {effort}" when the model or effort is what differs: what a new chat on this profile starts on.
-    const modelDiffers = !!starts && ((!!starts.model && !!model && starts.model !== model) || (!!starts.thinking && !!thinking && starts.thinking !== thinking));
-    const modelLine = modelDiffers ? [modelLabel(starts!.model ?? model), starts!.thinking ?? thinking].filter(Boolean).join(" · ") : null;
+    const on = startsModel(startsOfRow(currentRow(), listing()?.startsBase), { model: props.control.model?.() ?? null, thinking: props.control.thinking?.() ?? null });
+    const modelLine = on ? [modelLabel(on.model), on.thinking].filter(Boolean).join(" · ") : null;
     return footNote(shown(), chatProfile() && updatable() ? profileName() : null, {
       newChats: n ? { name: n.name, mode: n.mode, minorModes: n.minorModes } : null,
       onDefault: onDefault(),

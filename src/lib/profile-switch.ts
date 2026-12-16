@@ -135,6 +135,18 @@ export function startsOfRow(row: { session?: Pick<Profile, "mode" | "minorModes"
 }
 
 /**
+ * The model and effort a new chat starts on, named in the menu's foot only when one differs from this chat's. Only what
+ * the server says: a part it leaves out (the profile sets none and none is saved) is never filled with this chat's, and
+ * with no model known there is nothing to name.
+ */
+export function startsModel(starts: Partial<ChatStarts> | null | undefined, chat: UpdateSides["chat"]): { model: string; thinking?: string } | null {
+  if (!starts?.model) return null;
+  const differs = (a: string | undefined, b: string | null | undefined) => !!a && !!b && a !== b;
+  if (!differs(starts.model, chat.model) && !differs(starts.thinking, chat.thinking)) return null;
+  return { model: starts.model, ...(starts.thinking ? { thinking: starts.thinking } : {}) };
+}
+
+/**
  * Whether Update {name} is offered (§chat.subagent-profiles/menu): for one of yours or a built-in
  * one (whose first save makes it yours), never a project's file, while saving would change what a
  * new chat on it starts with: its mode, its add-on modes (only those a profile can hold: memory and

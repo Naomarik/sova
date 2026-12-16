@@ -24,7 +24,7 @@ type Choice = Extract<TopControl, { kind: "tabs" | "menu" }>;
 type Action = Extract<TopControl, { kind: "button" }>;
 type Line = Extract<TopControl, { kind: "status" }>;
 
-export interface ListTopProps {
+interface ListTopProps {
   top: ListTopObject;
   counts: TopCounts;
   onPerson(id: string | null): void;

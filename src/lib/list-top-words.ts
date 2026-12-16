@@ -50,7 +50,7 @@ export function outsideLine(leftOut: number, listed: number, atLeast = false): s
 }
 
 /** A list with no row left: its title, its sentence, and what the button does. */
-export interface EmptyWords {
+interface EmptyWords {
   title: string;
   body?: string;
   action: "clear-search" | "show-all" | null;

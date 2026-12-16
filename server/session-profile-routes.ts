@@ -1,7 +1,7 @@
 import { yourClickRefusal } from "./page-only";
 import type { Hono } from "hono";
 import { QUEUE_CHAT_MODE_REFUSAL } from "../shared/merge-queue";
-import { DEFAULT_PROFILE, keyOf, normalizeCaps, OFF_ID, OFF_KEY, THINKING_LEVELS, type JoinedProfile, type ListedProfile, type ProfilesListing } from "../shared/profiles";
+import { DEFAULT_PROFILE, keyOf, nextBoard, normalizeCaps, OFF_ID, OFF_KEY, THINKING_LEVELS, type JoinedProfile, type ListedProfile, type ProfilesListing } from "../shared/profiles";
 import type { SessionSummary } from "../shared/protocol";
 import { acquireChatHandle, chatHandle, type ChatHandle, closeChat, setOpeningChoice, setSingletonCheck } from "./chat-handle";
 import { modelDenial, readModelPolicy } from "./model-policy";
@@ -157,7 +157,7 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   const modesFrom: { mode?: string; minorModes?: readonly string[] } | undefined = setBy ?? refusedDefaultModesOf(path);
   // Helpers alone, on a chat that started on no profile: only the helpers move, as a mid-chat switch moves them,
   // with no reopen; the chat's line names the profile. Picking it again changes nothing.
-  if (libraryPick && !prev) {
+  if (libraryPick && !prev && !prevData?.workers) {
     const switched = await switchChatProfile(path, `library:${libraryPick.id}`);
     if (!switched.ok) return { ok: false, status: switched.status, error: `${libraryPick.name} can't be picked here: ${switched.error}` };
     const back = modesFrom ? (backTo ?? readMode()) : undefined;
@@ -206,7 +206,7 @@ async function applyNow(path: string, choice: ProfileChoice, by?: "overseer" | "
   const modeSame = (modePatch.mode === undefined || modePatch.mode === now.mode) &&
     (modePatch.minorModes === undefined || (modePatch.minorModes.length === now.minorModes.length && modePatch.minorModes.every((m) => now.minorModes.includes(m))));
   // The profile it is on already, as it stands: nothing to write, nothing to reopen.
-  const sameProfile = !!next && !!prev && JSON.stringify(next) === JSON.stringify(prev);
+  const sameProfile = !!next && !!prev && !prevData?.workers && JSON.stringify(next) === JSON.stringify(prev);
   if (sameProfile && !subagents && modeSame && (!model || model === chat.mirror.model?.ref) && (!thinking || thinking === chat.mirror.thinking) && !fresh.model && !fresh.thinking)
     return { ok: true };
   try {
@@ -258,15 +258,11 @@ async function applyBoard(path: string, cwd: string, board: Board): Promise<Appl
   const inEffect = board.from ? undefined : await chat.chatProfileState().then((c) => c.current.name, () => undefined);
   const r = await resolveChoice(board as ProfileChoice, cwd, inEffect);
   if (!r.ok) return { ok: false, status: 400, error: r.error };
-  let caps = normalizeCaps(board.remove, board.grant);
   const data = chat.mirror.profile;
   const prev = data?.profile ?? null;
-  if (prev?.custom && data?.base === undefined && !caps.remove.length && !caps.grant.length) return "older";
+  if (prev?.custom && data?.base === undefined && !board.remove.length && !board.grant.length) return "older";
   const base = prev?.custom ? data?.base : prev;
-  // Any tool switched off takes Workers & teams with it, and a page brings them back with the last one. A profile that
-  // has them off on its own keeps them off then: the board locks their switch while such a tool is off, so this
-  // request can't also be someone switching them on.
-  if (prev && base && workersOffAlone(base.remove) && prev.remove.some(takesWorkersAlong) && !caps.remove.some(takesWorkersAlong)) caps = normalizeCaps([...caps.remove, "workers"], caps.grant);
+  const { workers, ...caps } = nextBoard({ remove: prev?.remove ?? [], workers: data?.workers }, board, base);
   const asBase = base !== undefined && sameCaps(caps, normalizeCaps(base?.remove ?? [], base?.grant ?? []));
   if (asBase && !prev?.custom) return { ok: true }; // as the chat has it: nothing to write, nothing to reopen
   if (asBase && base?.singleton) {
@@ -275,7 +271,7 @@ async function applyBoard(path: string, cwd: string, board: Board): Promise<Appl
   }
   const next = asBase ? base : prev?.custom ? { ...prev, ...caps } : base ? customOf(base.label, caps, base.limits) : r.profile;
   try {
-    await chat.writeProfile({ v: 1, profile: next, ...(next?.custom && base !== undefined ? { base } : {}) });
+    await chat.writeProfile({ v: 1, profile: next, ...(next?.custom && base !== undefined ? { base } : {}), ...(workers ? { workers } : {}) });
     await chat.pinMode(); // the modes it has, also when it only followed the saved ones
   } catch (err) {
     return { ok: false, status: 409, error: err instanceof Error ? err.message : String(err) };
@@ -283,10 +279,6 @@ async function applyBoard(path: string, cwd: string, board: Board): Promise<Appl
   await closeChat(path, "Applying the profile.");
   return { ok: true };
 }
-
-/** A tool whose removal takes Workers & teams too: every one but MCP Servers (normalizeCaps). */
-const takesWorkersAlong = (cap: string): boolean => cap !== "workers" && cap !== "mcp";
-const workersOffAlone = (remove: readonly string[]): boolean => remove.includes("workers") && !remove.some(takesWorkersAlong);
 
 const sameCaps = (a: { remove: readonly string[]; grant: readonly string[] }, b: { remove: readonly string[]; grant: readonly string[] }): boolean =>
   (["remove", "grant"] as const).every((k) => a[k].length === b[k].length && a[k].every((c) => b[k].includes(c)));

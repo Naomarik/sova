@@ -34,6 +34,8 @@ const { defaultProfileFile } = await import("./default-profile");
 const { addWebSession } = await import("./web-sessions");
 const { markOwned } = await import("./write-guard");
 const { applyProfile } = await import("./session-profile-routes");
+const { lockedReason, nextBoard, normalizeCaps } = await import("../shared/profiles");
+type Removable = import("../shared/profiles").Removable;
 const sp = await import("../pi-config/extensions/subagents/subagent-profiles.ts");
 await warmClaudeCodeProvider(await getModelRuntime(), agentDir);
 after(() => disposeAllChats());
@@ -47,8 +49,9 @@ writeFileSync(join(agentDir, "sova", "session-profiles.json"), JSON.stringify({ 
   { ...half, ...own, id: "night", label: "Night" },
   // Has tools off and a power of its own.
   { ...half, ...own, id: "reader", label: "Reader", remove: ["shell"], grant: ["sessions.read"] },
-  // Workers & teams off on its own, with no other tool.
+  // Workers & teams off with every other tool on, and with Shell off.
   { ...half, ...own, id: "alone", label: "Alone", remove: ["workers"] },
+  { ...half, ...own, id: "shut", label: "Shut", remove: ["shell", "workers"] },
   { ...half, id: "bare", label: "Bare" },
 ] }));
 const computer = (c: { chosen?: string; refused?: boolean } = {}) => {
@@ -164,34 +167,79 @@ test("a picked profile with tools off and powers of its own: switching back mean
   assert.deepEqual([await entry(), await rest(path)], [board, was]);
 });
 
-test("undoing an edit of a profile with Workers & teams off never leaves them on, whatever page sends it", async () => {
-  const entry = async (path: string) => { const p = (await acquireChatHandle(path)).mirror.profile?.profile; return [p?.label, ...(p?.remove ?? [])].join(" "); };
-  const start = async () => { const p = await ON["a picked profile, not the default"]!.make(); await pick(p, { source: "user", id: "alone" }); assert.equal(await entry(p), "Alone workers"); return p; };
-  // Each board in turn as a page sends it, and what the chat is on then. An older page brings Workers back with the last
-  // tool that took them away; today's leaves them off where the profile has.
-  const turns: Record<string, [string[], string][]> = {
-    "today's page": [[["web", "workers"], "Alone, edited workers web"], [["workers"], "Alone workers"]],
-    "an older page": [[["web"], "Alone, edited workers web"], [[], "Alone workers"]],
-    "an older page, two tools": [[["web", "shell"], "Alone, edited shell workers web"], [["shell"], "Alone, edited shell workers"], [[], "Alone workers"]],
-    "MCP Servers off too": [[["web", "mcp"], "Alone, edited workers web mcp"], [["mcp"], "Alone, edited workers mcp"], [["workers"], "Alone workers"]],
-    "turned on by hand, the one way the board allows": [[[], "Alone, edited"], [["web"], "Alone, edited workers web"], [[], "Alone workers"]],
+test("Workers & teams come back with the last tool as the person last switched them, else as the profile has them", async () => {
+  const entry = async (path: string) => { const p = (await acquireChatHandle(path)).mirror.profile?.profile; return [p?.label ?? "none", ...(p?.remove ?? [])].join(" "); };
+  const told = async (path: string) => (await acquireChat(path, true)).profileMessage().workers;
+  // Where a chat starts: five tools on and Workers off; everything on; Shell off; no profile picked.
+  const starts: Record<string, () => Promise<string>> = {
+    Alone: async () => { const p = await ON["a picked profile, not the default"]!.make(); await pick(p, { source: "user", id: "alone" }); return p; },
+    Night: () => ON["a picked profile, not the default"]!.make(),
+    Shut: async () => { const p = await ON["a picked profile, not the default"]!.make(); await pick(p, { source: "user", id: "shut" }); return p; },
+    none: () => ON["helpers picked alone"]!.make(),
   };
-  for (const [page, boards] of Object.entries(turns))
+  // Each board a page asks for in turn, and what the chat is on then. "[]" after a tool is what a page asks that knows no
+  // rule (an older one); "workers" there is one that keeps them off: the answer is the same.
+  type Turns = [asked: string, on: string, hand: "on" | "off" | undefined][];
+  const tables: [string, string, Turns][] = [
+    ["Alone", "nobody switched them", [["web", "Alone, edited workers web", undefined], ["", "Alone workers", undefined]]],
+    ["Alone", "the page keeps them off", [["web workers", "Alone, edited workers web", undefined], ["workers", "Alone workers", undefined]]],
+    ["Alone", "two tools", [["web shell", "Alone, edited shell workers web", undefined], ["shell", "Alone, edited shell workers", undefined], ["", "Alone workers", undefined]]],
+    ["Alone", "MCP Servers takes nothing and brings nothing", [["workers mcp", "Alone, edited workers mcp", undefined], ["web mcp", "Alone, edited workers web mcp", undefined], ["mcp", "Alone, edited workers mcp", undefined], ["workers", "Alone workers", undefined]]],
+    ["Alone", "switched on by hand", [["", "Alone, edited", "on"], ["web", "Alone, edited workers web", "on"], ["", "Alone, edited", "on"], ["web", "Alone, edited workers web", "on"], ["workers", "Alone, edited", "on"]]],
+    ["Alone", "on, then off by hand", [["", "Alone, edited", "on"], ["workers", "Alone workers", "off"], ["web", "Alone, edited workers web", "off"], ["", "Alone workers", "off"]]],
+    ["Night", "nobody switched them", [["web", "Night, edited workers web", undefined], ["", "Night", undefined]]],
+    ["Night", "switched off by hand", [["workers", "Night, edited workers", "off"], ["web", "Night, edited workers web", "off"], ["", "Night, edited workers", "off"], ["", "Night", "on"]]],
+    ["Shut", "they come on with Shell", [["", "Shut, edited", undefined], ["shell", "Shut shell workers", undefined], ["workers", "Shut, edited", undefined]]],
+    ["Shut", "switched off by hand, also through the profile's own board", [["", "Shut, edited", undefined], ["workers", "Shut, edited workers", "off"], ["shell", "Shut shell workers", "off"], ["", "Shut, edited workers", "off"]]],
+    ["none", "the board it had", [["web", "solo, edited workers web", undefined], ["", "none", undefined], ["workers", "solo, edited workers", "off"], ["web", "solo, edited workers web", "off"], ["", "solo, edited workers", "off"]]],
+  ];
+  for (const [on, what, turns] of tables)
     for (const reopen of [false, true]) {
-      const path = await start();
+      const path = await starts[on]!();
       const was = await rest(path);
-      for (const [remove, want] of boards) {
-        await flip(path, remove);
+      for (const [asked, want, hand] of turns) {
+        await flip(path, asked ? asked.split(" ") : []);
         if (reopen) await disposeHeldChat(path, "test: reopen");
-        assert.equal(await entry(path), want, `${page}: ${remove.join() || "nothing"} off${reopen ? ", reopened" : ""}`);
+        assert.deepEqual([await entry(path), await told(path)], [want, hand], `${on}, ${what}: asked for "${asked}"${reopen ? ", reopened" : ""}`);
       }
-      assert.deepEqual(await rest(path), was, page);
+      assert.deepEqual(await rest(path), was, `${on}, ${what}: nothing else moved`);
     }
-  // A profile with another tool off: its Workers went with that tool, so they come back with it.
-  const reader = await ON["a picked profile, not the default"]!.make();
-  await pick(reader, { source: "user", id: "reader" });
-  await flip(reader, [], ["sessions.read"]);
-  assert.equal(await entry(reader), "Reader, edited");
+  // Picking a card forgets the person's switch, the card it is on included.
+  for (const before of [[""], ["", "workers"]]) {
+    const path = await starts.Alone!();
+    for (const asked of before) await flip(path, asked ? [asked] : []);
+    assert.ok(await told(path));
+    await pick(path, { source: "user", id: "alone" });
+    assert.deepEqual([await entry(path), await told(path)], ["Alone workers", undefined]);
+  }
+});
+
+test("the page and the server agree after every switch, from every board, an older page's included", () => {
+  type Board = { remove: Removable[]; workers?: "on" | "off" };
+  const caps = ["shell", "workers", "web", "mcp"] as const;
+  const FIVE = new Set<string>(["shell", "web"]);
+  const subsets = caps.reduce<Removable[][]>((all, c) => [...all, ...all.map((s) => [...s, c])], [[]]);
+  let checked = 0;
+  for (const profile of [null, ...subsets.map((s) => ({ remove: normalizeCaps(s, []).remove }))]) {
+    const todo: Board[] = [{ remove: profile?.remove ?? [] }];
+    const seen = new Set<string>();
+    for (let was = todo.pop(); was; was = todo.pop()) {
+      if (seen.has(JSON.stringify(was))) continue;
+      seen.add(JSON.stringify(was));
+      for (const cap of caps) {
+        if (lockedReason(cap, was.remove)) continue;
+        const left = was.remove.filter((r) => r !== cap);
+        const asked = was.remove.includes(cap) ? left : [...was.remove, cap];
+        const shown = nextBoard(was, { remove: asked, grant: [] }, profile);
+        // The server gets what the page shows; an older page asks for Workers back with the last of the five.
+        const older = was.remove.includes(cap) && FIVE.has(cap) && !left.some((r) => FIVE.has(r)) ? left.filter((r) => r !== "workers") : asked;
+        for (const sent of [shown.remove, older]) assert.deepEqual(nextBoard(was, { remove: sent, grant: [] }, profile), shown, `${JSON.stringify(profile)}: ${JSON.stringify(was)}, ${cap}`);
+        checked++;
+        todo.push({ remove: shown.remove, ...(shown.workers ? { workers: shown.workers } : {}) });
+      }
+    }
+  }
+  assert.ok(checked > 200, String(checked));
 });
 
 test("the page is told which profile an edit was made from, whole, and nothing once it is undone", async () => {

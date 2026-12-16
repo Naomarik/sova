@@ -3046,6 +3046,9 @@ export interface ChatProfileInfo {
   /** With a Custom profile: the one it was made from, whole, which switching everything back returns to; null: the chat
       had none of its own. Absent on an edit an older build made. */
   base?: import("./profiles").ProfileEntryData["base"];
+  /** How the person last switched Workers & teams on the Custom… board (nextBoard), which a later switch needs; absent: they
+      never did, or picked a card since. */
+  workers?: import("./profiles").WorkersSwitch;
   by?: "overseer" | "start";
   /** A user message is on the branch: fixed. */
   locked: boolean;

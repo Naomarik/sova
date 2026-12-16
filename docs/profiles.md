@@ -90,8 +90,9 @@ switched it in that chat, else as the profile has it.
 - Making another profile the default gives up what the old one saved and the new one doesn't set: the
   main mode, the add-on modes, the model and the effort, each on its own. New chats then start in your
   computer's starting modes, on Sova's normal model and effort. Anything you changed since stays.
-- Until you choose one, the default is the profile linking your saved default subagent profile, else
-  Off.
+- Until you choose one, the default is the profile linking your saved default subagent profile. With
+  nothing chosen there either, it is the built-in profile your connected accounts give: Claude, then
+  OpenAI, then DeepSeek. With none of those accounts connected there is no default profile.
 - You can't delete the default: make another one the default first.
 
 ## Changing a built-in profile, and back

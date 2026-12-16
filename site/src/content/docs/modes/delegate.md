@@ -25,7 +25,8 @@ doing it all itself. Delegate routes 4 kinds of work:
 Each kind has a **route**: a worker described by its backend (`pi` or `Claude Code`), its model and
 its effort, plus an optional **fallback**. The routes come from the chat's
 [profile](/docs/subagent-profiles/), so two chats can route the same kind of work to
-different models.
+different models. With no helper profile, workers run on the chat's own model unless you name another
+or the work needs something that model lacks, such as reading images.
 
 ## When a route can't run
 

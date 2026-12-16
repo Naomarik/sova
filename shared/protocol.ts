@@ -947,7 +947,8 @@ export interface SessionsDirInfo {
 //                                  outside /tmp / the attachments root or too large, 404 missing)
 // DELETE /api/attachment?path=… -> { ok: true }   (removes one file under the attachments root, e.g. a composer
 //                                  chip's remove; 403 anything else, /tmp included; 400 no path; 404 missing)
-// GET  /api/mode                -> ModeInfo   (the DEFAULT for new sessions: ~/.pi/agent/mode.json; missing file → defaults)
+// GET  /api/mode                -> ModeInfo   (the DEFAULT for new sessions: each field as ~/.pi/agent/mode.json saved it, else a new user's
+//                                  starting modes (mode-first.json), else normal and none)
 // POST /api/mode { mode?, minorModes? } -> ModeInfo   (writes that default only, merged into the fresh file with the
 //                                  other fields kept. No open chat changes. 400 bad body or unknown name.)
 // POST /api/mode?path=… { mode?, minorModes? } -> ChatModeResult   (switches THAT chat only, from its next message;

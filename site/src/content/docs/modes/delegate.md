@@ -10,7 +10,8 @@ order: 2
 
 [Create](/docs/modes/create/) does everything on this page and shares these settings.
 
-Delegate is a major mode: pick **delegate** in the chat's mode menu (see [Modes](/docs/modes/)).
+Delegate is a major mode: pick **delegate** in the chat's mode menu (see [Modes](/docs/modes/)). If you're
+[new to Sova](/docs/modes/#if-youre-new-to-sova), your chats already start in it.
 From the chat's next message, the agent plans and routes the work to subagents (workers) instead of
 doing it all itself. Delegate routes 4 kinds of work:
 

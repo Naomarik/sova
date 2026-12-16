@@ -28,6 +28,8 @@ test("Send My Answers words the picks as the alignment card does; the recommende
   assert.deepEqual(openQuestions(plan).map((q) => q.id), ["q1", "q2"]);
   assert.equal(isRecommended(plan.questions[0]!, 0), true);
   assert.equal(isRecommended(plan.questions[0]!, 1), false);
+  // An older plan's looser recommendation marks the option Sova's card marks.
+  assert.equal(isRecommended({ ...plan.questions[0]!, recommendation: { choice: "Members only, to start", why: "." } }, 1), true);
 });
 
 test("Go With Recommendations names the plan and never says go ahead (nothing is built here)", () => {

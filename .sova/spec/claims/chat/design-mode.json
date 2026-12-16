@@ -155,13 +155,17 @@
       "server/design/coordinator.ts",
       "server/design/coordinator-routes.ts",
       "src/components/DesignBrief.tsx",
-      "pi-config/extensions/mode/align.ts"
+      "pi-config/extensions/mode/align.ts",
+      "server/design/brief.test.ts",
+      "pi-config/extensions/mode/design/coordinator.md"
     ],
-    "requires": [],
+    "requires": [
+      "§chat.alignment/document"
+    ],
     "agreed": {
       "by": "user",
-      "at": "2026-11-12T10:39Z",
-      "source": "pi-session:c6e7f9da-6608-46f4-a4d9-6db219882520#b5acf41a"
+      "at": "2026-12-16T18:43Z",
+      "source": "pi-session:a21cb5ea-2caf-483d-a993-cad4aed58b71#fc18c66f"
     }
   },
   "§chat.design-mode/brief-start": {

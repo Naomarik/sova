@@ -16,6 +16,12 @@
           "state": "passing",
           "revision": "6ec7ace54676e16707974b893b02a8b97cbd1725",
           "day": "2026-12-16"
+        },
+        {
+          "test": "src/lib/design-handover.test.ts",
+          "state": "passing",
+          "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
         }
       ]
     },
@@ -34,6 +40,12 @@
           "test": "server/design/coordinator.test.ts",
           "state": "passing",
           "revision": "6ec7ace54676e16707974b893b02a8b97cbd1725",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "server/design/coordinator.test.ts",
+          "state": "passing",
+          "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
           "day": "2026-12-16"
         }
       ]
@@ -233,6 +245,51 @@
       }
     ],
     "note": "read against the code and the team's tests at 6b42fa5b5; unit tier 19,146 pass on the fixed tree; the diff review's three findings fixed and closed."
+  },
+  "§chat.design-mode/brief-questions": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T19:41:53.065Z",
+    "commit": "096470b1b3eec235c0110469e192f50cef8744c0",
+    "recordSha": "10af43e8c4f660ad4454215e83fd492bff00a1e6e10b05d32dfdbdc6c15088fb",
+    "wordsSha256": "9e48c913e5771eadb62a712eed42318f2b1477fba4d9dfc10d01f9851eace584",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/align.ts",
+        "state": "present",
+        "sha256": "c9809ebf3db02a78f32de0abade0767d9615fe2927da2cbf49705bbc810538f8"
+      },
+      {
+        "path": "pi-config/extensions/mode/design/coordinator.md",
+        "state": "present",
+        "sha256": "dcdf6b9c927631713824afded9d39257c74045bbac74d2c031d2d7b2d22e836a"
+      },
+      {
+        "path": "server/design/brief.test.ts",
+        "state": "present",
+        "sha256": "4b7e890fc1a7a66599904c731da3798eecf010a491a002d4035f483da125b3d1"
+      },
+      {
+        "path": "server/design/brief.ts",
+        "state": "present",
+        "sha256": "9a5feb5a778b692221409d892f718ecd2d5f164300a5daa7ebcb129ba034104a"
+      },
+      {
+        "path": "server/design/coordinator-routes.ts",
+        "state": "present",
+        "sha256": "2048917c31187d229807b731ff7773ab325b43fe3b8387dab759044c19923f82"
+      },
+      {
+        "path": "server/design/coordinator.ts",
+        "state": "present",
+        "sha256": "ced4a34cd532f9e11b2b399fd54c36f241676b20ef4cc4922de4f479ed7484d3"
+      },
+      {
+        "path": "src/components/DesignBrief.tsx",
+        "state": "present",
+        "sha256": "3b67b00d3ebc4cfe61b6f19d56d012953d0a5bf6629d29ddeef612b51c53c140"
+      }
+    ],
+    "note": "Spec writer at 807c3579c: compared the text with parseBriefQuestions (optionFaults without a limit), the design_brief call that refuses on its error, and the Creative Director's instructions; brief.test.ts passes, including labels equal but for case, a label of bold markers alone, and five options taken. Parent session at 807c3579c: read the full diff; a script reproducing the review's three blockers and the originally reported card gave the expected refusals and passes; typecheck passed; pnpm test 19,607 pass, 0 fail, 10 skipped; five mode test files 142 pass, 0 fail. Builder at 807c3579c: mode tests 256 pass, build passed, 11 integration files covering this code 146 pass, 0 fail. Builder at cafae9041 only: changed integration tests, 1 failure in the shell-mode integration test, also seen intermittently on the base commit. A GPT-6.3 Astra review covered cafae9041, not the fixes. Not tried: a real model, a browser."
   },
   "§chat.design-mode/brief-start": {
     "by": "the user (Land)",

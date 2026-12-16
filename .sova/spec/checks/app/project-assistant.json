@@ -1,0 +1,197 @@
+{
+  "§app.project-assistant/feature-chats": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T19:41:53.065Z",
+    "commit": "096470b1b3eec235c0110469e192f50cef8744c0",
+    "recordSha": "8406ac8b2ad57503b8769ea1572a5094b0b50c3ae706f46db417052c55f78597",
+    "wordsSha256": "ad4193f378db1465dd8fdcdfdd7e26dd4f4013b2ccaacdebefc6402f9764ef00",
+    "files": [
+      {
+        "path": "server/baton-loadout.ts",
+        "state": "present",
+        "sha256": "576dae6da082b354b700b75b7f728a8d0c2684cdc67ebe9547f10b15753b5c10"
+      },
+      {
+        "path": "server/baton-view.ts",
+        "state": "present",
+        "sha256": "afd52f94c9c7f18620aa2d4841c6df96a971ce72e7173d2696da04fccf1e2b08"
+      },
+      {
+        "path": "server/baton.ts",
+        "state": "present",
+        "sha256": "481f3c65180c6ddbb7b5eec84ae99d0585f2a0881b7828053a7370b18230bccf"
+      },
+      {
+        "path": "server/conversation-draft-tools.ts",
+        "state": "present",
+        "sha256": "9866c5c8708f4ac2d95dc8d6493e9927a1fa8cc9214ad4433477086c3c3d7272"
+      },
+      {
+        "path": "server/feature-chat-align.test.ts",
+        "state": "present",
+        "sha256": "6bbc25c3591bd70952fecdbb5ca1f639039490bda41d3a99eb32ef740bd0be54"
+      },
+      {
+        "path": "server/feature-chat-align.ts",
+        "state": "present",
+        "sha256": "7ee8f9ca5f40039e00439ba11fb35bfcd84f420a3bd9809deeda0e1eb3fd4b57"
+      },
+      {
+        "path": "server/feature-chat-view.test.ts",
+        "state": "present",
+        "sha256": "8cf1aab376c785c33e37fa93c47782c7fdee820995cac74f7d188f20c5ca63bb"
+      },
+      {
+        "path": "server/feature-chats.integration.test.ts",
+        "state": "present",
+        "sha256": "d3785d9c9b399b24628cb7cf72185241894a5ec3f9670c845e4203a7e3d3533b"
+      },
+      {
+        "path": "server/feature-chats.ts",
+        "state": "present",
+        "sha256": "a1fa94ab08cc7988ddc327afde201ff4378ccf323dea47751b6cf83912de5e75"
+      },
+      {
+        "path": "server/org-effects.ts",
+        "state": "present",
+        "sha256": "65139c215ae4f33bfd87496842c3d4c9823ca26f13cd7e053247cc9a5ff53339"
+      },
+      {
+        "path": "server/org-envelope.ts",
+        "state": "present",
+        "sha256": "e5850f29b268f530d013a80bf67b077969a3220ea516f0710238a94758a96845"
+      },
+      {
+        "path": "server/org-routes.ts",
+        "state": "present",
+        "sha256": "7443442c971fb8793564c3b63dfc998abc702d0acfff15da8cdf13daffc86156"
+      },
+      {
+        "path": "server/owner-attention.ts",
+        "state": "present",
+        "sha256": "6c79f7c1ea621711c8a533e50606b185218ee1212491af53787df300dbb127e8"
+      },
+      {
+        "path": "server/owner-page.ts",
+        "state": "present",
+        "sha256": "625d75d687e8f743130b6bcd27934901f7776c8c73e2183621aa42e32d6f7e3f"
+      },
+      {
+        "path": "server/project-assistant-prompt.md",
+        "state": "present",
+        "sha256": "f507468b60d2cb0a823ca9ec7c3082fe380b1cc4abccecc4657041b24dd6f56b"
+      },
+      {
+        "path": "server/project-assistant-store.ts",
+        "state": "present",
+        "sha256": "1ad0d28d09bcafdfca7e524477ddd09061f5621352545b9c969d8f937fa9b5ed"
+      },
+      {
+        "path": "server/project-assistant-tools.ts",
+        "state": "present",
+        "sha256": "d60a0355ba474a028f31f8bdff8cad287e1f103df03f871739ce51c07093c8a2"
+      },
+      {
+        "path": "server/project-assistant.ts",
+        "state": "present",
+        "sha256": "2407b1dd0293e6b9e03b8fac23ae5566e4c6404fb7fb65b465c22fe9a865e730"
+      },
+      {
+        "path": "server/share/edge.ts",
+        "state": "present",
+        "sha256": "679185540145b8ebe9ff9d40dae20cf564d69af3667d404a249bf26e4556c5e5"
+      },
+      {
+        "path": "server/share/hub.ts",
+        "state": "present",
+        "sha256": "b0663049574acb66fd637d7520cb36bf262f224d236e9bb9d169168a62dcde21"
+      },
+      {
+        "path": "server/share/routes.ts",
+        "state": "present",
+        "sha256": "131a09225d9cd2e09167693f79b72f8d73f5ea5b001f9a4e098ac7a4f41a87c6"
+      },
+      {
+        "path": "shared/baton.ts",
+        "state": "present",
+        "sha256": "39973c697c8221c41e263cb05f63f7d717e40e3b5e2301ed76e8fe2a5e858383"
+      },
+      {
+        "path": "shared/owner.ts",
+        "state": "present",
+        "sha256": "833f44126e432b91dc4c3cfade89c194f4d5779a73363a699ee59a76eb845d8b"
+      },
+      {
+        "path": "shared/project-assistant.ts",
+        "state": "present",
+        "sha256": "238b03b74b5ee76a72eb932a720778bebb0129b73a6808cae95a828accc3b5ec"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "77ad3c2c3803f8d4e214a16da72e59f7a223fae8f763c1195a4a048a39225609"
+      },
+      {
+        "path": "src/components/BatonStrip.tsx",
+        "state": "present",
+        "sha256": "e39675f16cfecf3480ec4eb0317009d3ceb6e90ebec1eeba9c3e09be0e56541b"
+      },
+      {
+        "path": "src/lib/needs-you.ts",
+        "state": "present",
+        "sha256": "84c757da8bcd07c8fc177dc112713078024d63971cc6a99baa240d609f90ee7e"
+      },
+      {
+        "path": "src/lib/owner-words.ts",
+        "state": "present",
+        "sha256": "a10f0c81926c8bf6f12029c9f776b8a7e305baa7fbc9603ef32d4b984cb25a5f"
+      },
+      {
+        "path": "src/lib/plan-answers.test.ts",
+        "state": "present",
+        "sha256": "d729cb24e253ead7ab57cc156645511b3ae7590fec6cf4f23ac40e898254f8be"
+      },
+      {
+        "path": "src/lib/plan-answers.ts",
+        "state": "present",
+        "sha256": "cb0f89b91483bcebf6360f7a7b9b047e1ac9662ca07ef5bfa3ef0b65a407cd73"
+      },
+      {
+        "path": "src/share/OwnerApp.tsx",
+        "state": "present",
+        "sha256": "5c90ed5e57a6661af1944f7538c23cf486fb9084db8bf38959173aa1a2176e7d"
+      },
+      {
+        "path": "src/share/assistant-view.tsx",
+        "state": "present",
+        "sha256": "bfb828487363e3042518b0598bc8ee9896100987002715e4ef94ed8e1b7387c9"
+      },
+      {
+        "path": "src/share/owner-view.tsx",
+        "state": "present",
+        "sha256": "330114939d18b2cce3eaca607da25a6bdca8844b7eba5361ed69ac1e3d2b0d90"
+      },
+      {
+        "path": "src/share/owner.css",
+        "state": "present",
+        "sha256": "35d813b0b600e45dbcb5f9b40819c77dad2d99feff1c4680b7f4a82aac23a2cf"
+      },
+      {
+        "path": "src/share/plan-card.tsx",
+        "state": "present",
+        "sha256": "60efff566a6b655776faa13f498db67c80dacd70d91a78cce2fb506640bd86fc"
+      },
+      {
+        "path": "src/share/thread.css",
+        "state": "present",
+        "sha256": "09b48c6f5088574228430eda61794ef78aba1071fd48f0bf9502f3248b581f7c"
+      },
+      {
+        "path": "src/share/thread.tsx",
+        "state": "present",
+        "sha256": "451404302ce80da4721214ba838b8783d0e54358e825c36237173a4062129e0e"
+      }
+    ],
+    "note": "Spec writer at 807c3579c: compared the two changed passages with feature-chat-align.ts (applyAlignCall's check, the rule in its schema), plan-answers.ts and the plan card; feature-chat-align.test.ts and plan-answers.test.ts pass. The rest of this promise was not re-verified. Parent session at 807c3579c: read the full diff; a script reproducing the review's three blockers and the originally reported card gave the expected refusals and passes; typecheck passed; pnpm test 19,607 pass, 0 fail, 10 skipped; five mode test files 142 pass, 0 fail. Builder at 807c3579c: mode tests 256 pass, build passed, 11 integration files covering this code 146 pass, 0 fail. Builder at cafae9041 only: changed integration tests, 1 failure in the shell-mode integration test, also seen intermittently on the base commit. A GPT-6.3 Astra review covered cafae9041, not the fixes. Not tried: a real model, a browser."
+  }
+}

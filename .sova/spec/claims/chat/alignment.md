@@ -52,11 +52,22 @@ findings (`fN`) it is based on, and `shapes`, the approach steps (`aN`) its answ
 naming an item of the same document, none twice. A document without technical notes, a style,
 visuals or links reads exactly as before: each field is absent until something sets it.
 
+**A recommendation is one of the options.** When a question has options, its recommendation's choice
+is one option's label, word for word. A question's labels are distinct: two that differ only by case
+or bold markers count as the same, since the card reads them as one option, and a label that is only
+formatting (empty once its bold markers are removed) is refused. A question has at most 4 options. A
+question with no options keeps a recommendation in the agent's own words. The tool refuses a call
+that would break this (§chat.alignment/tool). An alignment recorded before this rule is never
+rewritten: it reads and takes every answer as before, and only a change to such a question's options
+or recommendation has to bring that question within the whole rule, so a new recommendation alone is
+refused while the question still has more than 4 options.
+
 **Options are lettered** a, b, c… in their order, wherever they are listed, so the user can answer
-a question by its number and an option's letter ("3a": q3's option a). A recommendation **names an
-option** when its choice equals the option's label (trimmed, case-insensitive, bold markers
+a question by its number and an option's letter ("3a": q3's option a). When read, a recommendation
+**names an option** when its choice equals the option's label (trimmed, case-insensitive, bold markers
 ignored), or starts with it followed by a non-word character, the longest such label winning; it
-then reads by that letter and label ("b — Parquet"), otherwise by its choice as written. The
+then reads by that letter and label ("b — Parquet"), otherwise by its choice as written, which is left
+only to a question without options and to an alignment recorded before the rule above. The
 extension and Sova's card apply the same rule.
 
 **Status is derived from the data**, never typed: `dropped` or `done` when the document was dropped
@@ -153,6 +164,24 @@ also `review` and `close_blocker`, and their refusals of implementing and done,
   of the document, refuses the call with the question, the id and the ids it has. Removing a finding
   or a step drops it from every question's links, and the answer says which questions lost which
   ids.
+- **Options and recommendations are checked once the call's ops have run** too, against the rule in
+  §chat.alignment/document, whether the question came by create, import, add or edit_question: so
+  one call may relabel an option and change the recommendation with it, and one that changes only
+  one of them so they no longer fit is refused. A question the call has already written, or whose
+  options or recommendation it has already set, is also checked as it stands when a later op of the
+  call records a decision on it, so a still later op can't mend what that decision rests on. Only
+  the questions the call wrote, or whose options or recommendation it set, are checked; any other
+  question, an older one that breaks the rule included, never refuses a call, and can still be
+  accepted, decided and edited in its other fields. A near match (a shortened label, a bare letter,
+  a label followed by more words) is refused, never guessed at. As with every refusal nothing is
+  recorded. The one refusal lists every question at fault: its number and topic (in an import, q1 is
+  the file's first question), the choice it recommended (whichever part of the rule it broke) and
+  its options by letter, long texts cut short, then the ways out: copy one option's label exactly,
+  or add what is recommended as an option; for labels that repeat or are only formatting, reword
+  them; for more than 4 options, merge or drop some. For an import it also says to have the worker
+  correct only those lines and to import the file again. The rule is said beforehand, in the same
+  words, in the tool's fields, in the description of the file planning workers get, and in a feature
+  request chat's `align`.
 - **decide** `{q, decision, basis?, rule?, by?, reason?, reasonBy?}` records an answer, including
   the agent's choice on explicit delegation (`basis: "delegated"`, never with `by`); **accept**
   `{qs: [ids], by?, reason?, reasonBy?}` takes the recommendation for exactly those questions,
@@ -554,8 +583,9 @@ card, which "Hide tool calls" folds like any other.
   text), each its label in bold on one line and its trade-off on the next, set in slightly (no
   separator), then the recommendation after the options (no fill, no rule) in the same two lines:
   first, bold, a small-caps accent "Recommended" then "b — {label}" when it names an option
-  (§chat.alignment/document), else "{choice}"; below it, set in the same, its why — and the decision
-  with its recorded basis once there is one. Each
+  (§chat.alignment/document), else "{choice}" (a question without options, or an older alignment
+  whose recommendation names none, which carries no note about it); below it, set in the same, its
+  why — and the decision with its recorded basis once there is one. Each
   question's head carries its state as a chip: Open, Decided, or Dropped with its why.
 - **Only open questions are expanded.** A decided or dropped question is folded by default to
   **one line** that never wraps: a twist, the id, the topic, then its outcome
@@ -597,6 +627,8 @@ card, which "Hide tool calls" folds like any other.
   its recommendation replaces an option picked for it, and picking an option replaces the tick.
   The option the recommendation names (§chat.alignment/document) **is** the recommendation: picking
   it ticks the recommendation, and ticking the recommendation shows that option picked, both ways.
+  Only an older alignment's recommendation can name none of a question's options; ticking it then
+  shows no option picked.
 - **Picks are staged, not sent.** A tick or a pick stages nothing on the server: picks live in
   memory per session, like the draft, until the next send. They show above the composer as one
   removable row (§chat.composer/anatomy) and go out with the next message. A pick whose question

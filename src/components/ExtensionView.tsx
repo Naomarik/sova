@@ -1,7 +1,7 @@
 import { createResource, createSignal, onCleanup, Show, untrack, useContext } from "solid-js";
-import { getExtensionCardsTrust, setCardTrust } from "../lib/api";
+import { getDrawingRuns, getExtensionCardsTrust, setCardTrust, setDrawingRuns } from "../lib/api";
 import { openSettings } from "../lib/settings-nav";
-import { toast } from "../lib/ui-state";
+import { announce, toast } from "../lib/ui-state";
 import type { ExtensionInfo, SessionSummary } from "../../shared/protocol";
 import { extFrameSrc, extRouteFromHash, MAXIMIZED, parseExtMessage, subFromExtHash } from "../lib/ext-route";
 import { focusHeadingOnArrival } from "../lib/screen-focus";
@@ -259,6 +259,10 @@ export function ExtensionView(props: {
             {listTopOff(props.id) ? "Show at Top of Session List" : "Hide at Top of Session List"}
           </button>
         </Show>
+        {/* The yes its drawing there has to run the extension's own commands (§app.extensions/list-top-view), only while it stands. */}
+        <Show when={offersPlace(props.info?.offers, "list-top")}>
+          <DrawingRuns id={props.id} />
+        </Show>
         {/* The same switch for its tab in New Session (lib/ns-ext-tab), only for one that adds one. */}
         <Show when={offersPlace(props.info?.offers, "new-session")}>
           <button type="button" class="button button-sm button-ghost" onClick={() => nsTabPolicy.setOff(props.id, !nsTabOff(props.id))}>
@@ -306,6 +310,33 @@ export function ExtensionView(props: {
           allowfullscreen
         />
       </Show>
+    </Show>
+  );
+}
+
+/** Its drawing at the top of the session list may run its commands: said only while you allowed it, with the way back to being asked. */
+function DrawingRuns(props: { id: string }) {
+  const [runs, { refetch }] = createResource(() => props.id, (id) => getDrawingRuns(id).catch(() => false));
+  const [busy, setBusy] = createSignal(false);
+  const askAgain = async () => {
+    if (busy()) return;
+    setBusy(true);
+    try {
+      await setDrawingRuns(props.id, false);
+      announce("Sova asks again before its drawing runs an action.");
+    } catch (err) {
+      toast(`Its drawing may still run its actions: ${err instanceof Error ? err.message : String(err)}`);
+    } finally {
+      setBusy(false);
+      void refetch();
+    }
+  };
+  return (
+    <Show when={runs()}>
+      <span class="ext-cards-trust text-muted">Its drawing may run its own actions.</span>
+      <button type="button" class="button button-sm" aria-disabled={busy() ? "true" : undefined} onClick={() => void askAgain()}>
+        Ask Again
+      </button>
     </Show>
   );
 }

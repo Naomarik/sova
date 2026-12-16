@@ -21,7 +21,7 @@ test("over every state: a line stands exactly when the filter hides or might, wi
 
 test("the line's words", () => {
   assert.equal(hiddenLine(facts({ hidden: { open: 1, archived: 0 } })), "1 hidden by this filter");
-  assert.equal(hiddenLine(facts({ hidden: { open: 36, archived: 30 } })), "36 hidden by this filter, and 30 archived");
+  assert.equal(hiddenLine(facts({ hidden: { open: 36, archived: 30 } })), "36 hidden, and 30 archived");
   assert.equal(hiddenLine(facts({ hidden: { open: 0, archived: 30 } })), "30 archived hidden by this filter");
   assert.equal(hiddenLine(facts({ archivedUnread: true })), "This filter applies to archived sessions too");
   assert.equal(hiddenLine(facts({ hidden: { open: 36, archived: 0 }, searching: true, outside: 1 })), "1 match outside this filter");

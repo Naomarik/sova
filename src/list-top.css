@@ -67,9 +67,11 @@
   background: var(--color-surface);
   color: var(--color-ink);
   font: inherit;
+  font-size: var(--fs-body);
   text-align: start;
   cursor: pointer;
 }
+.list-top .person-menu-text { font-size: inherit; }
 .list-top-trigger:hover,
 .list-top .person-menu-trigger:hover { background: var(--color-sunken); }
 .list-top-trigger:focus-visible,
@@ -105,7 +107,9 @@ a.list-top-status:hover { text-decoration-color: currentColor; }
 .list-top-note,
 .list-top-hidden,
 .list-top-ask { margin: 0; display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-caption); line-height: var(--lh-caption); color: var(--color-ink-2); }
-.list-top-note { justify-content: space-between; overflow: hidden; overflow-wrap: anywhere; }
+/* One height whether or not it can be dismissed yet, so the list under it doesn't move when a run ends. */
+.list-top-note { min-height: var(--control-sm); justify-content: space-between; overflow: hidden; overflow-wrap: anywhere; }
+.list-top-note > .button { flex: none; width: var(--control-sm); min-height: 0; height: var(--control-sm); }
 .list-top-note-error { color: var(--status-error); }
 .list-top-ask { flex-wrap: wrap; }
 .list-top-ask > p { flex: 1 1 100%; margin: 0; overflow: hidden; overflow-wrap: anywhere; }
@@ -140,6 +144,8 @@ a.list-top-status:hover { text-decoration-color: currentColor; }
   .list-top-button,
   .list-top-ask > .button,
   a.list-top-status { min-height: var(--tap-min); }
+  .list-top-note { min-height: var(--tap-min); }
+  .list-top-note > .button { width: var(--tap-min); height: var(--tap-min); }
   .list-top-all,
   .list-top-outside { min-height: var(--tap-min); }
 }

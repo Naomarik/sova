@@ -1,12 +1,14 @@
 /**
  * The place between the search field and the session list, filled by extensions (src/lib/list-top.ts): tabs, menus,
- * buttons, status text and the person menu, all Sova's own markup over an answer already checked, then Sova's own line about what the filter hides. Only mounted while an extension has
+ * buttons, status text and the person menu, all Sova's own markup over an answer already checked, then each extension's
+ * drawn area (ListTopView), then Sova's own line about what the filter hides. Only mounted while an extension has
  * something there. The numbers and sentences are the pane's (src/lib/list-top-words.ts): an extension can't word them.
  */
-import { createEffect, createSignal, createUniqueId, ErrorBoundary, Index, on, onCleanup, Show } from "solid-js";
+import { createEffect, createSignal, createUniqueId, ErrorBoundary, Index, lazy, on, onCleanup, Show, Suspense } from "solid-js";
 import type { ListTop as ListTopPage } from "../lib/list-top-page";
 import type { TopCounts } from "../lib/list-top-filter";
 import type { TopControl, TopPlace } from "../lib/list-top";
+import { listTopViewSupported, viewHeightCss } from "../lib/list-top-view";
 import { ForKey } from "../lib/for-key";
 import { createPopoverMenu } from "../lib/popover-menu";
 import { refusedSentence, refusedWords, RUN_WAIT_MS, staleWords, tabAfter, waitingWords } from "../lib/list-top-words";
@@ -14,6 +16,9 @@ import { announce } from "../lib/ui-state";
 import { PersonMenu } from "./ListPlace";
 import { Icon } from "./ui";
 import "../list-top.css";
+
+/** Its code comes only with the first drawing. */
+const ListTopView = lazy(() => import("./ListTopView"));
 
 type Choice = Extract<TopControl, { kind: "tabs" | "menu" }>;
 type Action = Extract<TopControl, { kind: "button" }>;
@@ -33,6 +38,8 @@ export interface ListTopProps {
 
 export function ListTop(props: ListTopProps) {
   let box!: HTMLDivElement;
+  /** Drawn areas share a quarter of the window. */
+  const areas = () => props.top.places().filter((p) => p.view).length;
   const showAll = () => {
     props.onShowAll();
     // The line goes with its button: focus stays in the place instead of falling to the page.
@@ -45,7 +52,7 @@ export function ListTop(props: ListTopProps) {
       <ForKey each={props.top.places()} by={(p) => p.id}>
         {(p) => (
           <ErrorBoundary fallback={null}>
-            <Place {...props} place={p()} />
+            <Place {...props} place={p()} areas={areas()} />
           </ErrorBoundary>
         )}
       </ForKey>
@@ -64,7 +71,7 @@ export function ListTop(props: ListTopProps) {
 /** A button's question before it runs, or what Sova has to say about the last press. */
 type Note = { ask: Action; answer(yes: boolean): void } | { text: string; tone: "muted" | "error" };
 
-function Place(props: ListTopProps & { place: TopPlace }) {
+function Place(props: ListTopProps & { place: TopPlace; areas: number }) {
   const [note, setNoteSignal] = createSignal<Note | null>(null);
   const [running, setRunning] = createSignal<string | null>(null);
   let alive = true;
@@ -185,6 +192,13 @@ function Place(props: ListTopProps & { place: TopPlace }) {
       </Show>
       <Show when={props.place.stale}>
         <p class="list-top-note">{staleWords(props.place.title)}</p>
+      </Show>
+      <Show when={listTopViewSupported() && props.place.view}>
+        {(v) => (
+          <Suspense fallback={<div style={{ height: viewHeightCss(v().height, props.areas) }} />}>
+            <ListTopView place={props.place} areas={props.areas} choose={(control, option) => props.top.choose(props.place.id, control, option)} run={(command) => run(command)} />
+          </Suspense>
+        )}
       </Show>
     </section>
   );

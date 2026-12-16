@@ -1853,7 +1853,7 @@ export function Sidebar(props: {
   const orgWaitingCount = () => orgNeedsYou().length + orgItems().length;
   /** The organization sessions waiting on you that the filter at the top leaves out. */
   const orgOutside = createMemo(() => (outside().length ? orgNeedsYouRows(attention(), outside().filter(inOrgs)).length : 0));
-  const orgLine = () => outsideLine(orgOutside(), orgWaitingCount());
+  const orgLine = () => outsideLine(orgOutside(), orgWaitingCount(), outside().some(inOrgs) && needsYouCut(attention()));
   /** r12: an open offer's invitees not reached yet (their hours haven't come) are said after the row's own sentences. */
   const orgChatRow = (r: NeedsYouRow) => {
     const waiting = waitingWords(attention()?.items.find((it) => it.path === r.session.path && it.waiting?.length)?.waiting ?? r.session.baton?.waiting, props.now);
@@ -1870,7 +1870,7 @@ export function Sidebar(props: {
   const waitingIn = (rows: readonly SessionSummary[]) => rows.filter((r) => orgWaiting().has(r.path)).length;
   /** ONE rule for the region and its spine door: any org row among the hits (an archived project's
       counts only while it waits on you, in the region's own Needs you). */
-  const showOrgs = () => !!props.sessions && (orgs().length > 0 || orgNeedsYou().length > 0 || orgItems().length > 0 || orgOutside() > 0);
+  const showOrgs = () => !!props.sessions && (orgs().length > 0 || orgNeedsYou().length > 0 || orgItems().length > 0 || !!orgLine());
   const [orgsStored, setOrgsStored] = createSignal(storedOrgsOpen(readKey(sessionStorage, ORGS_KEY)));
   const orgsOpen = () =>
     orgsRegionOpenRule({

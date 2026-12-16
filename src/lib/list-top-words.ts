@@ -29,7 +29,7 @@ export function hiddenLine(f: TopFacts): string | null {
     return f.outside === 0 && f.archivedUnread ? "Reading archived sessions…" : `${matches(f.outside)} outside this filter`;
   }
   const { open, archived } = f.hidden;
-  if (open > 0) return `${open} hidden by this filter${archived > 0 ? `, and ${archived} archived` : ""}`;
+  if (open > 0) return archived > 0 ? `${open} hidden, and ${archived} archived` : `${open} hidden by this filter`;
   return archived > 0 ? `${archived} archived hidden by this filter` : "This filter applies to archived sessions too";
 }
 

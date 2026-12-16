@@ -16,6 +16,11 @@ import { startHermeticServer } from "./testing/hermetic-server";
 
 const ROOT = resolve(import.meta.dirname, "..");
 
+/** The hermetic server pins its random token instead of creating the file hosted tools read. */
+function enableHostedTools(server: Awaited<ReturnType<typeof startHermeticServer>>) {
+  writeFileSync(join(server.agentDir, "sova", "auth-token"), server.token, { mode: 0o600, flag: "wx" });
+}
+
 type Ask = { messages?: { role: string; content?: unknown }[] };
 
 /** The stand-in model: each request gets the next step, a `worktree` call or a closing text. */
@@ -74,6 +79,7 @@ test("in a served repo, a chat's `worktree merge` is refused and `land` records 
     writeFileSync(settingsFile, JSON.stringify({ ...settings, extensions: [join(ROOT, "pi-config", "extensions", "worktrees")] }, null, 2));
     const modelsFile = join(server.agentDir, "models.json");
     writeFileSync(modelsFile, readFileSync(modelsFile, "utf8").replaceAll(`127.0.0.1:${server.mockPort}`, `127.0.0.1:${model.port}`));
+    enableHostedTools(server);
     // The server's writer first, then this repo as served.
     const servedFile = join(server.agentDir, "sova", "merge-served.json");
     const end = Date.now() + 30_000;
@@ -84,7 +90,7 @@ test("in a served repo, a chat's `worktree merge` is refused and `land` records 
       }
     };
     await until("the server's served file", () => existsSync(servedFile));
-    writeFileSync(servedFile, JSON.stringify({ v: 1, at: new Date().toISOString(), roots: [{ root: work, target: "master" }] }));
+    writeFileSync(servedFile, JSON.stringify({ v: 2, at: new Date().toISOString(), roots: [{ root: work, target: "master" }] }));
 
     const headers = { "content-type": "application/json", "x-sova-token": server.token };
     const res = await fetch(`${server.base}/api/sessions`, { method: "POST", headers, body: JSON.stringify({ cwd: work }) });
@@ -96,6 +102,7 @@ test("in a served repo, a chat's `worktree merge` is refused and `land` records 
 
     ws.send(JSON.stringify({ type: "prompt", text: "Make a worktree and merge it.", clientId: "one" }));
     await until("the merge's answer", () => model.results.length >= 2);
+    assert.match(model.results[0]!, /Created \S+ on feat\/probe/);
     assert.match(model.results[1]!, /is the branch others land into/);
 
     ws.send(JSON.stringify({ type: "prompt", text: "land it", clientId: "two" }));
@@ -106,7 +113,7 @@ test("in a served repo, a chat's `worktree merge` is refused and `land` records 
     assert.equal(git("rev-parse", "master"), master, "nothing went around the queue");
 
     // The chat reads the file its server named, so a repo no longer served merges plainly: not a fail-closed "served".
-    writeFileSync(servedFile, JSON.stringify({ v: 1, at: new Date().toISOString(), roots: [] }));
+    writeFileSync(servedFile, JSON.stringify({ v: 2, at: new Date().toISOString(), roots: [] }));
     ws.send(JSON.stringify({ type: "prompt", text: "land it", clientId: "three" }));
     await until("the plain land's answer", () => model.results.length >= 4);
     assert.doesNotMatch(model.results[3]!, /Queued/);
@@ -172,6 +179,7 @@ test("the queue takes a typed \"land it\" its chat's conversation shows, never a
     writeFileSync(settingsFile, JSON.stringify({ ...settings, extensions: [join(ROOT, "pi-config", "extensions", "worktrees")] }, null, 2));
     const modelsFile = join(server.agentDir, "models.json");
     writeFileSync(modelsFile, readFileSync(modelsFile, "utf8").replaceAll(`127.0.0.1:${server.mockPort}`, `127.0.0.1:${model.port}`));
+    enableHostedTools(server);
     const end = Date.now() + 90_000;
     const until = async (what: string, ok: () => boolean) => {
       while (!ok()) {

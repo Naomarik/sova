@@ -419,6 +419,9 @@ test("queueServes: a terminal chat merges plainly; a chat Sova started and missi
 });
 
 /** Runs `fn` as a chat Sova started with state root `root` (undefined: a chat Sova didn't start), restoring the env after. */
+// These fake hosted chats exercise queue policy in repositories without Spec.
+const specGate = async () => "untracked" as const;
+
 async function asChat<T>(root: string | undefined, fn: () => Promise<T>): Promise<T> {
 	const was = process.env.SOVA_CHAT_STATE_ROOT;
 	if (root === undefined) delete process.env.SOVA_CHAT_STATE_ROOT;
@@ -445,7 +448,7 @@ test("in a chat Sova started, worktree merge into master is a plain merge where 
 		const state = join(r.root, "state");
 		await asChat(state, async () => {
 			const f = fakePi();
-			worktrees(f.pi);
+			worktrees(f.pi, { specGate });
 			const c = f.ctx(r.main);
 			await f.fire("session_start", c);
 			await f.call(c, { action: "create", name: "s" });
@@ -485,7 +488,7 @@ test("served under its declared target (merge-served.json's target, not master):
 		sh(r.main, "branch", "release");
 		await asChat(state, async () => {
 			const f = fakePi();
-			worktrees(f.pi);
+			worktrees(f.pi, { specGate });
 			const c = f.ctx(r.main);
 			await f.fire("session_start", c);
 			await f.call(c, { action: "create", name: "t" });
@@ -509,7 +512,7 @@ test("land, where the merge queue doesn't serve the repo: the user's word is a p
 		await asChat(state, async () => {
 			serve(state, []);
 			const f = fakePi();
-			worktrees(f.pi, { docs: async (_git, req) => (docsCalls.push(req), { state: "none" }) as never });
+			worktrees(f.pi, { specGate, docs: async (_git, req) => (docsCalls.push(req), { state: "none" }) as never });
 			const tree = join(r.root, "wt-u");
 			sh(r.main, "worktree", "add", "-q", "-b", "feat/u", tree);
 			writeFileSync(join(tree, "u.txt"), "u\n");
@@ -552,7 +555,7 @@ test("land, where the merge queue doesn't serve the repo, with the sandbox on: a
 		await asChat(state, async () => {
 			serve(state, []);
 			const f = fakePi();
-			worktrees(f.pi, { docs: async () => ({ state: "none" }) as never });
+			worktrees(f.pi, { specGate, docs: async () => ({ state: "none" }) as never });
 			const tree = join(r.root, "wt-z");
 			sh(r.main, "worktree", "add", "-q", "-b", "feat/z", tree);
 			writeFileSync(join(tree, "z.txt"), "z\n");
@@ -874,7 +877,7 @@ test("unserved: merge and land refuse a setup branch (pipeline sections or the r
 			const f = fakePi();
 			let failDiff = false;
 			const git: any = async (args: string[], cwd: string) => (failDiff && args[0] === "diff" && args.includes("--name-only") ? { code: 128, stdout: "", stderr: "boom" } : runGit(args, cwd));
-			worktrees(f.pi, { git, docs: async () => ({ state: "none" }) as never });
+			worktrees(f.pi, { git, specGate, docs: async () => ({ state: "none" }) as never });
 			const c = f.ctx(r.main);
 			await f.fire("session_start", c);
 			const branch = async (name: string, file: string, body: string) => {
@@ -925,7 +928,7 @@ test("unserved: a branch editing only the release playbook folder the definition
 		await asChat(state, async () => {
 			serve(state, []);
 			const f = fakePi();
-			worktrees(f.pi, { docs: async () => ({ state: "none" }) as never });
+			worktrees(f.pi, { specGate, docs: async () => ({ state: "none" }) as never });
 			const c = f.ctx(r.main);
 			await f.fire("session_start", c);
 			await f.call(c, { action: "create", name: "ops" });

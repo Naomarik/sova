@@ -4,13 +4,16 @@ import { dropScratchAgentDir } from './testing/scratch-agent-dir';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { scratchRoot } from './test-scratch';
 import { deliveryWork } from './merge-queue/spec-gate';
 import { activateSpec, checkSpec, ensureSpec, recoverSpec, specStatus, type SpecStatus } from './spec-readiness';
+import type { SessionSummary } from '../shared/protocol';
+import { worktreeGate } from './spec-worktree-gate';
+import { landedReceiptOf } from './spec-drafts-state';
 import type { runReview } from './spec-independent-review';
 
 const scratch = scratchRoot('spec-signoff-');
@@ -60,8 +63,8 @@ function reviewer() {
   const seen: string[] = [];
   const run: typeof runReview = async batch => {
     seen.push(...batch.ids);
-    assert.deepEqual(batch.paths, []);
-    return { session: randomUUID(), route: 'fixture/reviewer', fallback: false, packet: 'a'.repeat(64), dispositions: [],
+    assert.ok(!('paths' in batch));
+    return { session: randomUUID(), route: 'fixture/reviewer', fallback: false, packet: 'a'.repeat(64),
       verdicts: batch.ids.map(id => ({ id, depth: 'full', outcome: 'pass', code: 'matches', reason: 'The function returns a number.', evidence: ['src/value:1'] })) };
   };
   return { run, seen };
@@ -191,6 +194,38 @@ test('a mixed draft retains the proposal and sign-off excludes it', async () => 
   assert.deepEqual(result.proposals, [proposal]);
   assert.deepEqual(model.seen, [owner]);
   assert.deepEqual(readFileSync(join(root, '.sova/spec/claims/a/value.md')), before);
+});
+
+test('the unserved host records a landed draft only after confirming its proved official tip', async () => {
+  const { root: cwd, sessionId } = fixture();
+  const root = join(scratch, randomUUID()), branch = 'topic', target = 'main';
+  git(cwd, 'worktree', 'add', '-qb', branch, root);
+  const chat = { cwd, id: sessionId, path: join(scratch, `${sessionId}.jsonl`) } as SessionSummary;
+  writeFileSync(chat.path, '');
+  const work = { root, project: cwd, branch, target, sessionId };
+  await activateSpec(work);
+  const base = git(cwd, 'rev-parse', 'HEAD');
+  write(root, 'src/value', 'return 2;\n');
+  const head = commit(root);
+  edit(root);
+  const dir = join(root, '.sova/spec/drafts/edit');
+  const candidate = { root, head, base, source: head, drafts: ['edit'], withoutSpecs: false };
+  ready(await ensureSpec({ ...work, candidate }, reviewer().run), [owner]);
+  const pins = { path: root, branch, target, commit: head, base, withoutDocs: false };
+  assert.equal(await worktreeGate(chat, { ...pins, step: 'merge' }), 'tracked');
+  const staging = join(scratch, randomUUID());
+  git(root, 'worktree', 'add', '-q', '--detach', staging, head);
+  cpSync(dir, join(staging, '.sova/spec/drafts/edit'), { recursive: true });
+  draft(staging, 'land', '--commit', head, '--draft', 'edit', '--by', 'chat', '--verification', 'Checked that the result is positive');
+  const tip = commit(staging);
+  assert.equal(await worktreeGate(chat, { ...pins, step: 'candidate', tip }), 'verified');
+  const confirm = { ...pins, step: 'confirm', tip };
+  await assert.rejects(worktreeGate(chat, confirm), /target moved/);
+  assert.equal(landedReceiptOf(dir), null);
+  git(cwd, 'merge', '-q', '--ff-only', tip);
+  assert.equal(await worktreeGate(chat, confirm), 'verified');
+  assert.equal(landedReceiptOf(dir)?.commit, tip);
+  assert.equal(landedReceiptOf(dir)?.target, target);
 });
 
 test('delivery reconciles the selected set independently of a late observer, including both skips', async () => {

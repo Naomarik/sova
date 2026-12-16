@@ -3,7 +3,7 @@ export type Inventory = Record<string, BlobPin>;
 export interface Delta {path:string; before:BlobPin|null; after:BlobPin|null; kind:string}
 export interface Baseline {
   root:string; head:string|null; target:string|null; base:string|null;
-  files:Inventory; index:Inventory; drafts:string[]; git:boolean; digest:string;
+  files:Inventory; index:Inventory; drafts:string[]; skipped?:string[]; mapped?:string[]; git:boolean; digest:string;
 }
 export interface Snapshot extends Baseline {
   hasOrigin:boolean; old:Inventory; targetFiles:Inventory; deltas:Delta[]; bytesHashed:number;

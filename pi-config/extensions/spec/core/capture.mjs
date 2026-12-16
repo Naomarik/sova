@@ -5,6 +5,7 @@ import { constants, closeSync, fstatSync, lstatSync, mkdirSync, openSync, readSy
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { setImmediate as yieldToHost } from 'node:timers/promises';
 import { blobs, commit, common, currentBranch, inGit, list } from './capture-git.mjs';
+import { recordsIn } from './layout.mjs';
 
 const DRAFTS = '.sova/spec/drafts';
 const limit = 128 * 1024 * 1024;
@@ -15,9 +16,10 @@ const below = (path, parent) => path === parent || path.startsWith(`${parent}/`)
 const busy = () => new Error('The project changed during capture. Wait for writes to finish and retry.');
 const unsafe = path => new Error(`Unsafe review input: ${path}. Use readable regular files, without links or credentials.`);
 const secrets = /^(?:\.env(?:\..*)?|\.envrc|auth\.json|credentials(?:\.json)?|\.netrc|\.npmrc|\.pypirc|\.pgpass|\.git-credentials|\.htpasswd|id_(?:rsa|dsa|ecdsa|ed25519)(?:\.pub)?|secrets?(?:(?:[.-][a-z0-9_-]+)*\.(?:json|ya?ml|toml|ini|conf|cfg|env|txt|properties|xml|enc|age|asc))?|.*\.(?:pem|key|p12|pfx|jks|keystore|kdbx|gpg))$/i;
+const privatePath = path => path.split('/').some(x => secrets.test(x) || /^\.(ssh|gnupg|aws|azure|kube|docker)$/i.test(x));
 function checkPath(path) {
   const parts = path.split('/');
-  if (/[\\\x00-\x1f\x7f]/.test(path) || parts.some(x => !x || x === '.' || x === '..' || /^\.(git|hg|svn|ssh|gnupg|aws|azure|kube|docker)$/i.test(x)) || secrets.test(parts.at(-1))) throw unsafe(path);
+  if (/[\\\x00-\x1f\x7f]/.test(path) || parts.some(x => !x || x === '.' || x === '..' || /^\.(git|hg|svn)$/i.test(x))) throw unsafe(path);
 }
 
 function directory(path) {
@@ -76,6 +78,7 @@ export function materialize(store,files,dest) {
   mkdirSync(dest,{mode:0o700});
   for (const [path,pin] of Object.entries(files)) {
     checkPath(path);
+    if (privatePath(path)) throw unsafe(path);
     const out = join(dest,path);
     mkdirSync(dirname(out),{recursive:true,mode:0o700});
     writeFileSync(out, readBlob(store,pin), {flag:'wx',mode:pin.mode & 0o100 ? 0o500 : 0o400});
@@ -87,18 +90,46 @@ export function materialize(store,files,dest) {
 const generated = path => !below(path,'.sova') && path.split('/').some(x => ['.agent','node_modules','.cache','.venv','__pycache__'].includes(x));
 const excluded = path => generated(path) || ['.git','.hg','.svn','.sova/spec/reviews','.sova/spec/.cache'].includes(path);
 
-async function scan(root, prefix, freeze, tracked) {
-  const files = inventory(), drafts = [], mapped = new Set(tracked);
+// Keep skipped names, never bytes or link destinations. A skipped ancestor
+// must not turn a mapped file into an apparent deletion. Spec metadata itself
+// is mandatory: omitting a link there could hide the mapping or an entire draft.
+function coverage() {
+  const skipped = new Set(), mapped = new Set();
+  function skip(path,link) {
+    if (!link && !privatePath(path)) return false;
+    if (below(path,'.sova/spec') || path === '.sova') throw unsafe(path);
+    skipped.add(path);
+    return true;
+  }
+  function mappings(data) {
+    let json;
+    try { json = JSON.parse(data); } catch { return; } // graph validation owns malformed declarations
+    for (const record of Object.values(recordsIn(json))) {
+      if (Array.isArray(record?.code)) for (const p of record.code) if (typeof p === 'string') mapped.add(p);
+    }
+  }
+  function validate(baseline) {
+    const omitted = new Set([...skipped,...(baseline?.skipped ?? [])]);
+    for (const path of [...mapped,...(baseline?.mapped ?? [])]) {
+      if (privatePath(path)) throw unsafe(path);
+      let prefix = '';
+      for (const part of path.split('/')) {
+        prefix = prefix ? `${prefix}/${part}` : part;
+        if (omitted.has(prefix)) throw unsafe(path);
+      }
+    }
+    return [...skipped].sort();
+  }
+  return {mapped,skip,mappings,validate};
+}
+
+async function scan(root, prefix, freeze, tracked, seen) {
+  const files = inventory(), drafts = [];
   let n = 0;
   function take(abs,path) {
     const {data,mode} = file(abs,path);
     files[path] = {...freeze(data),mode};
-    if (!below(path,'.sova/spec') || !path.endsWith('.json')) return;
-    let json;
-    try { json = JSON.parse(data); } catch { return; } // graph validation owns malformed declarations
-    for (const record of Object.values(json?.claims && typeof json.claims === 'object' ? json.claims : json ?? {})) {
-      if (Array.isArray(record?.code)) for (const p of record.code) if (typeof p === 'string') mapped.add(p);
-    }
+    if (below(path,'.sova/spec') && path.endsWith('.json')) seen.mappings(data);
   }
   async function walk(abs,rel) {
     directory(abs);
@@ -110,20 +141,23 @@ async function scan(root, prefix, freeze, tracked) {
       checkPath(path);
       if (++n % 128 === 0) await yieldToHost();
       const child = join(abs,name);
-      if (lstatSync(child).isDirectory()) await walk(child,path);
+      const st = lstatSync(child);
+      if (seen.skip(path,st.isSymbolicLink())) continue;
+      if (st.isDirectory()) await walk(child,path);
       else take(child,path);
     }
   }
   await walk(root,prefix);
-  if (!prefix) for (const path of [...mapped].sort()) {
+  if (!prefix) for (const path of [...new Set([...tracked,...seen.mapped])].sort()) {
     if (!generated(path) || files[path]) continue;
     checkPath(path);
+    if (seen.skip(path,false)) continue;
     let abs = root, missing = false;
     for (const part of path.split('/')) {
       abs = join(abs,part);
       const st = lstatSync(abs,{throwIfNoEntry:false});
       if (!st) { missing = true; break; }
-      if (st.isSymbolicLink()) throw unsafe(path);
+      if (st.isSymbolicLink()) { seen.skip(path,true); missing = true; break; }
     }
     if (!missing) take(abs,path);
   }
@@ -151,7 +185,7 @@ function historical(files, views) {
 }
 
 function context(store) {
-  const seen = new Set(), objects = new Map(), trees = new Map();
+  const seen = new Set(), objects = new Map(), trees = new Map(), declarations = new Map();
   let bytes = 0;
   function freeze(data) {
     bytes += data.length;
@@ -160,23 +194,30 @@ function context(store) {
     seen.add(pin.hash);
     return pin;
   }
-  function tree(root,sha,index = false) {
+  function tree(inputs,root,sha,index = false) {
     if (!index && !sha) return inventory();
-    if (sha && trees.has(sha)) return trees.get(sha);
-    const listing = list(root,sha,checkPath);
-    const needed = new Set();
-    for (const {oid} of listing.values()) if (!objects.has(oid)) needed.add(oid);
-    blobs(root,[...needed],(oid,data) => objects.set(oid,freeze(data)));
-    const result = inventory();
-    for (const [path,{oid,mode}] of listing) result[path] = {...objects.get(oid),mode,oid};
-    if (sha) trees.set(sha,result);
+    const listing = trees.get(sha) ?? list(root,sha,checkPath);
+    if (sha) trees.set(sha,listing);
+    const needed = new Set(), records = new Set(), result = inventory();
+    for (const [path,{oid,mode}] of listing) {
+      if (inputs.skip(path,mode === 0o120000)) continue;
+      if (below(path,'.sova/spec') && path.endsWith('.json')) records.add(oid);
+      if (!objects.has(oid) || (records.has(oid) && !declarations.has(oid))) needed.add(oid);
+      result[path] = {mode,oid};
+    }
+    blobs(root,[...needed],(oid,data) => {
+      objects.set(oid,freeze(data));
+      if (records.has(oid)) declarations.set(oid,data);
+    });
+    for (const oid of records) inputs.mappings(declarations.get(oid));
+    for (const pin of Object.values(result)) Object.assign(pin,objects.get(pin.oid));
     return result;
   }
   return {freeze,tree,bytes:()=>bytes};
 }
 
 function baselineDigest(b) {
-  return digest([b.root,b.git,b.head,b.target,b.base,b.files,b.index,b.drafts,b.ref]);
+  return digest([b.root,b.git,b.head,b.target,b.base,b.files,b.index,b.drafts,b.ref,...(b.mapped ? [b.skipped,b.mapped] : [])]);
 }
 
 async function capture({root,store,baseline:b,target,candidate:c}, starting) {
@@ -190,6 +231,8 @@ async function capture({root,store,baseline:b,target,candidate:c}, starting) {
   }
   const ctx = context(starting ? null : store);
   async function pass() {
+    const inputs = coverage();
+    const tree = (sha,index) => ctx.tree(inputs,repo,sha,index);
     const git = inGit(repo);
     if (!git && (c || b?.git)) throw new Error('Git history disappeared. Restore the project checkout.');
     const source = git ? commit(repo,c?.head ?? 'HEAD',!!c) : null;
@@ -198,15 +241,15 @@ async function capture({root,store,baseline:b,target,candidate:c}, starting) {
     const onTarget = ref && (ref === target || ref === `refs/heads/${target}`);
     const to = c ? commit(repo,c.target,true) : git && target && !onTarget ? commit(repo,target) : b ? b.target : head;
     const base = common(repo,source,to);
-    const index = git && !c ? ctx.tree(repo,null,true) : inventory();
-    const branch = ctx.tree(repo,source), tip = ctx.tree(repo,head);
+    const index = git && !c ? tree(null,true) : inventory();
+    const branch = tree(source), tip = head === source ? branch : tree(head);
     const tracked = new Set([...Object.keys(branch),...Object.keys(index),...Object.keys(b?.files ?? {})]);
     let files, drafts;
     if (c) {
       files = Object.assign(inventory(),tip);
       const dir = c.draftsDir ?? join(root,DRAFTS);
       if (lstatSync(dir,{throwIfNoEntry:false})) {
-        const overlay = await scan(directory(dir),DRAFTS,ctx.freeze,[]);
+        const overlay = await scan(directory(dir),DRAFTS,ctx.freeze,[],inputs);
         for (const path of Object.keys(files)) if (below(path,DRAFTS)) delete files[path];
         Object.assign(files,overlay.files);
         drafts = overlay.drafts;
@@ -215,27 +258,29 @@ async function capture({root,store,baseline:b,target,candidate:c}, starting) {
         for (const path of Object.keys(branch)) if (below(path,DRAFTS)) files[path] = branch[path];
         drafts = [...new Set(Object.keys(files).filter(p => below(p,DRAFTS)).map(p => p.split('/')[3]))].sort();
       }
-    } else ({files,drafts} = await scan(root,'',ctx.freeze,tracked));
+    } else ({files,drafts} = await scan(root,'',ctx.freeze,tracked,inputs));
     for (const [path,pin] of Object.entries(files)) {
       if (index[path]?.hash === pin.hash) pin.oid = index[path].oid;
     }
     const boundary = {root,git,head,target:to,base,index,files,drafts,ref};
-    const pin = baselineDigest(boundary);
-    if (starting) return {...boundary,digest:pin};
+    if (starting) {
+      const start = {...boundary,skipped:inputs.validate(),mapped:[...inputs.mapped].sort()};
+      return {...start,digest:baselineDigest(start)};
+    }
     // Missing history is not a delta from an empty project.
     const hasOrigin = git ? !!(base || b?.head) : !!b;
-    const old = git ? ctx.tree(repo,base ?? b?.head) : historical(b?.files ?? {},[files]);
-    const targetFiles = git ? ctx.tree(repo,to) : old;
+    const old = git ? tree(base ?? b?.head) : historical(b?.files ?? {},[files]);
+    const targetFiles = git ? tree(to) : old;
     const deltas = [];
     if (git) {
       if (b?.git) {
-        const start = ctx.tree(repo,b.head);
+        const start = tree(b.head);
         const views = [files,index,branch,tip,start,old,targetFiles];
         const initial = historical(b.index,views);
         compare(deltas,'initial-index',start,initial);
         compare(deltas,'initial-work',initial,historical(b.files,views));
         compare(deltas,'committed',start,branch);
-        if (b.base) compare(deltas,'lineage',ctx.tree(repo,b.base),old);
+        if (b.base) compare(deltas,'lineage',tree(b.base),old);
       }
       if (hasOrigin) compare(deltas,'branch',old,branch);
       if (base && to) compare(deltas,'target-change',old,targetFiles);
@@ -248,7 +293,8 @@ async function capture({root,store,baseline:b,target,candidate:c}, starting) {
       }
     }
     if (hasOrigin) compare(deltas,'net',old,c ? tip : files);
-    return {...boundary,old,targetFiles,hasOrigin,deltas,digest:digest([pin,b?.digest,source,hasOrigin,deltas])};
+    const skipped = inputs.validate(b);
+    return {...boundary,skipped,old,targetFiles,hasOrigin,deltas,digest:digest([baselineDigest(boundary),b?.digest,source,hasOrigin,deltas,skipped])};
   }
   let last;
   for (let i=0;i<4;i++) {

@@ -177,9 +177,9 @@ test('Refuse an unmerged index or a gitlink rather than reading only the working
   await assert.rejects(captureSnapshot(f),/Unsupported Git entry.*linked/);
 });
 
-test('A link, credentials, unsafe destination or missing private copy cannot yield a complete snapshot', async t => {
+test('An unsafe destination or missing private copy cannot yield a complete snapshot', async t => {
   const f = setup(t);
-  const src = f.write('file','safe');
+  f.write('file','safe');
   const s = await captureSnapshot(f);
   const pin = s.files.file;
   assert.ok(pin);
@@ -187,9 +187,53 @@ test('A link, credentials, unsafe destination or missing private copy cannot yie
   rmSync(join(f.store,pin.hash));
   assert.throws(()=>readBlob(f.store,pin));
   await assert.rejects(captureSnapshot({...f,store:join(f.root,'private')}),/Unsafe/);
-  symlinkSync(src,join(f.root,'link'));
-  await assert.rejects(captureSnapshot(f),/Unsafe.*link/);
-  rmSync(join(f.root,'link'));
-  f.write('.env','no');
-  await assert.rejects(captureSnapshot(f),/Unsafe.*env/);
+});
+
+test('No Git: a skipped file cannot pass as absent for an old or a new mapping', async t => {
+  const f = setup(t);
+  const path = f.write('src','safe');
+  const declare = () => f.write('.sova/spec/claims/a.json',JSON.stringify({a:{code:['src']}}));
+  const claim = declare();
+  const mapped = await captureBaseline(f);
+  rmSync(claim);
+  rmSync(path);
+  symlinkSync('missing',path);
+  await assert.rejects(captureSnapshot({...f,baseline:mapped}),/Unsafe.*src/);
+  const skipped = await captureBaseline(f);
+  rmSync(path);
+  f.write('src','new');
+  declare();
+  await assert.rejects(captureSnapshot({...f,baseline:skipped}),/Unsafe.*src/);
+});
+
+test('Private files and links are listed but never copied; mappings cannot rely on skipped inputs', async t => {
+  const f = setup(t);
+  f.git('init','-q','-b','main');
+  f.write('.gitignore','.env\n');
+  f.write('.env','ignored');
+  f.write('.env.example','example');
+  f.write('.npmrc','tracked');
+  symlinkSync('missing',join(f.root,'link'));
+  const head = f.commit();
+  const candidate = {head,tip:head,target:head};
+  const baseline = await captureBaseline(f);
+  assert.deepEqual(baseline.skipped,['.env','.env.example','.npmrc','link']);
+  const live = await captureSnapshot({...f,baseline});
+  const delivery = await captureSnapshot({...f,baseline,candidate});
+  assert.deepEqual(live.skipped,baseline.skipped);
+  assert.deepEqual(delivery.skipped,['.env.example','.npmrc','link']);
+  for (const s of [live,delivery]) {
+    for (const files of [s.files,s.old,s.targetFiles]) assert.deepEqual(Object.keys(files),['.gitignore']);
+    assert.deepEqual(s.deltas,[]);
+  }
+  for (const path of ['.env','.env.example','.npmrc','link','link/file']) {
+    f.write('.sova/spec/drafts/change/spec/claims/a.json',JSON.stringify({claims:{a:{code:[path]}}}));
+    for (const attempt of [() => captureBaseline(f), () => captureSnapshot({...f,candidate})]) {
+      await assert.rejects(attempt(),(e: Error) => e.message.includes(`Unsafe review input: ${path}.`));
+    }
+  }
+  rmSync(join(f.root,'.sova'),{recursive:true});
+  f.write('.sova/spec/claims/a.json',JSON.stringify({a:{code:['link/child']}}));
+  const tip = f.commit();
+  await assert.rejects(captureSnapshot({...f,candidate:{...candidate,tip}}),/Unsafe.*link\/child/);
 });

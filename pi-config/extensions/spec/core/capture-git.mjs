@@ -74,8 +74,8 @@ export function list(root, revision, checkPath) {
     const oid = revision ? stage : kind;
     checkPath(path);
     if (!revision && stage !== '0') throw new Error(`Unmerged index at ${path}. Resolve conflicts and retry.`);
-    if (split < 1 || !oidPattern.test(oid) || (revision && kind !== 'blob') || !['100644','100755'].includes(mode) || result.has(path)) {
-      throw new Error(`Unsupported Git entry: ${path}. Resolve links, gitlinks or malformed paths and retry.`);
+    if (split < 1 || !oidPattern.test(oid) || (revision && kind !== 'blob') || !['100644','100755','120000'].includes(mode) || result.has(path)) {
+      throw new Error(`Unsupported Git entry: ${path}. Resolve gitlinks or malformed paths and retry.`);
     }
     result.set(path, {mode:parseInt(mode,8),oid});
   }

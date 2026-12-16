@@ -39,7 +39,7 @@ async function work(count = total) {
   return request;
 }
 const respond: typeof runReview = async batch => ({
-  session: randomUUID(), packet: 'a'.repeat(64), route: 'fixture', fallback: false, dispositions: [],
+  session: randomUUID(), packet: 'a'.repeat(64), route: 'fixture', fallback: false,
   verdicts: batch.ids.map(id => ({ id, depth: 'full', outcome: 'pass', code: 'matches', reason: 'Returns the correct value.', evidence: ['value:1'] })),
 });
 

@@ -1,18 +1,18 @@
 import { join } from 'node:path';
-import { instructions, packets, validateReply, type Packet, type PlanInput, type Verdict, type Disposition } from '../pi-config/extensions/spec/core/review-packet.mjs';
+import { instructions, packets, validateReply, type Packet, type PlanInput, type Verdict } from '../pi-config/extensions/spec/core/review-packet.mjs';
 import { digest } from '../pi-config/extensions/spec/core/readiness-receipt.mjs';
 import { readBook } from './spec-proof';
 import { callReviewModel } from './spec-review-model';
 import { readStore, writeJsonStore } from './state-file';
 import { stateRoot } from './state-root';
 
-export type { Verdict, Disposition };
+export type { Verdict };
 export const reviewLimits = Object.freeze({ remaining: 96, bytes: 16 * 1024 * 1024, assignments: 32 });
-export type ReviewBatch = { ids: string[]; paths: string[]; calls?: number; bytes?: number };
+export type ReviewBatch = { ids: string[]; calls?: number; bytes?: number };
 export type ReviewControl = { signal: AbortSignal; remaining: number; bytes?: number; assignments?: number };
 export type ReviewResult = {
   session: string; route: string; packet: string; fallback: boolean;
-  verdicts: Verdict[]; dispositions: Disposition[];
+  verdicts: Verdict[];
 };
 
 type Part = { packet: Packet; bytes: number; key?: string; saved?: ReviewResult };
@@ -26,8 +26,7 @@ function checked(packet: Packet, result: ReviewResult, writer?: string) {
       typeof result.session !== 'string' || !result.session || result.session === writer || typeof result.fallback !== 'boolean') {
     throw new Error('Missing or stale review fragment. Retry the comparison.');
   }
-  const { verdicts, dispositions } = result;
-  validateReply(packet, { verdicts, dispositions });
+  validateReply(packet, { verdicts: result.verdicts });
   return result;
 }
 
@@ -62,8 +61,8 @@ export function planReview(input: PlanInput): ReviewBatch[] {
       return { packet, bytes, key, saved: key ? resume(key, packet, input.sessionId) : undefined };
     });
     const needed = parts.filter(p => !p.saved);
-    const handle = { ids, paths: [], calls: needed.length, bytes: needed.reduce((n, p) => n + p.bytes, 0) };
-    Object.freeze(handle.ids); Object.freeze(handle.paths); Object.freeze(handle);
+    const handle = { ids, calls: needed.length, bytes: needed.reduce((n, p) => n + p.bytes, 0) };
+    Object.freeze(handle.ids); Object.freeze(handle);
     pending.set(handle, { parts, sessionId: input.sessionId });
     return handle;
   });
@@ -91,7 +90,7 @@ export function combineParts(parts: Packet[], results: ReviewResult[]): ReviewRe
     return { ...finding, reason: rows.map(r => r.reason).join('\n'), evidence: rows.flatMap(r => r.evidence) };
   });
   return { session: results.map(r => r.session).join(','), route: [...new Set(results.map(r => r.route))].join(', '),
-    packet: digest(results.map(r => r.packet)), fallback: results.some(r => r.fallback), verdicts, dispositions: [] };
+    packet: digest(results.map(r => r.packet)), fallback: results.some(r => r.fallback), verdicts };
 }
 
 export async function runReview(batch: ReviewBatch, control: ReviewControl = { signal: new AbortController().signal, ...reviewLimits }, call: typeof callReviewModel = callReviewModel): Promise<ReviewResult> {

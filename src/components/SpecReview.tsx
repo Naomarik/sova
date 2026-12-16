@@ -50,7 +50,6 @@ export function SpecReview(props: { path: string; initial: SpecReviewStatus; now
     if (s.reason) return s.reason;
     if (s.needsDecision) return "Answer the open questions in Align or in this chat to continue.";
     if (s.incomplete) return "We couldn’t identify all of this session’s changes. Check the drafts and retry.";
-    if (headline() === "Landed") return "These changes are now official.";
     if (headline() === "Done") return s.total ? "This version passed review and verification. Landing is separate." : "This session has no accepted promise changes to review.";
     if (s.state === "blocked") return "Resolve the outstanding items, then retry review.";
     return "";
@@ -58,7 +57,7 @@ export function SpecReview(props: { path: string; initial: SpecReviewStatus; now
   return <section class="spec-review stack-2" aria-label="Independent Spec review">
     <div class="spread">
       <h4 class="text-num">Required · <span role="status" classList={{ "text-warn": blocked() }}>{headline()}</span></h4>
-      <Show when={!reviewing(status()) && status().canStart !== false && !status().landed}>
+      <Show when={!reviewing(status()) && status().canStart !== false}>
         <button type="button" class="button" disabled={sending()} onClick={submit}>
           {sending() ? "Starting…" : retry() ? "Retry Review" : "Start Review"}
         </button>

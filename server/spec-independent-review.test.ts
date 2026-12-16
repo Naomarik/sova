@@ -24,7 +24,7 @@ function fixture(): PlanInput {
   const text = { text: 'returns value', record: { code: ['a'] } };
   const q = { id: 'q', before: text, after: text, target: text };
   return {
-    job: 'job', epoch: 'epoch', generation: 'generation', store, ids: ['p'], paths: [], full: [], answers: [],
+    job: 'job', epoch: 'epoch', generation: 'generation', store, ids: ['p'], full: [], answers: [],
     snapshot: { root: 'not-a-directory', digest: 'snapshot', head: null, target: null, base: null, files, index: {}, drafts: [], git: false,
       hasOrigin: true, old, targetFiles: old, bytesHashed: 0, deltas: [{ path: 'a', kind: 'edit', before: old.a, after: files.a }] },
     scope: { ids: [{ ...q, id: 'p', changed: false, reasons: [], files: ['a'], comparisonKey: 'key', key: 'key' }], drafts: [], blockers: [] },
@@ -37,7 +37,6 @@ function reply(packet: Packet) {
   return {
     verdicts: promises.map(({ id, depth, evidence }: {id: string; depth: string; evidence: string[]}) =>
       ({ id, depth, evidence, outcome: 'pass', code: depth === 'full' ? 'matches' : 'unaffected', reason })),
-    dispositions: [],
   };
 }
 
@@ -77,7 +76,7 @@ test('evidence binds every assigned fragment; reject partial, duplicate, forged 
   assert.deepEqual(validateReply(packet, good), good);
   const v = good.verdicts[0]!;
   for (const bad of [
-    { verdicts: [] }, { verdicts: [v, v] }, { dispositions: [{}] }, { by: 'reviewer' }, { session: 'writer' }, { fallback: false },
+    { verdicts: [] }, { verdicts: [v, v] }, { dispositions: [] }, { paths: [] }, { by: 'reviewer' }, { session: 'writer' }, { fallback: false },
     { verdicts: [{...v, evidence: v.evidence.slice(0, -1)}] }, { verdicts: [{...v, code: 'screened'}] },
     { verdicts: [{...v, id: 'other'}] }, { verdicts: [{ ...v, outcome: 'expand', code: 'context', addIds: ['other'] }] },
   ]) assert.throws(() => validateReply(packet, {...good, ...bad}), /assignment/);

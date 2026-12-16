@@ -7,7 +7,7 @@ import { dirname, join, posix } from 'node:path';
 import { materialize } from './capture.mjs';
 import { graphAt } from './sova-spec.mjs';
 import { projectDraft } from './sova-spec-draft.mjs';
-import { canonRecord, DEFAULT_SPEC as SPEC } from './layout.mjs';
+import { canonRecord, DEFAULT_SPEC as SPEC, ROOT_FILE } from './layout.mjs';
 
 const DRAFTS = `${SPEC}/drafts/`;
 const draftName = /^[a-z0-9][a-z0-9_-]{0,63}$/;
@@ -20,7 +20,7 @@ const pathsOf = promise => (promise?.record.code ?? []).map(p => posix.normalize
 const changes = (before, after) => uniq([...before.keys(), ...after.keys()]).filter(id => !equal(before.get(id), after.get(id)));
 
 function graph(root, rel = SPEC) {
-  if (!existsSync(join(root, rel, 'manifest.json'))) {
+  if (!existsSync(join(root, rel, ROOT_FILE))) {
     if (existsSync(join(root, rel, 'claims'))) throw Error(`Missing ${rel} spec manifest; recover it and retry`);
     return new Map();
   }
@@ -115,7 +115,7 @@ async function compose(root, snapshot, selected, source, blockers) {
     const spec = join(root, SPEC);
     const { claimsRel } = graphAt(root)?.ctx ?? { claimsRel: `${SPEC}/claims` };
     rmSync(join(root, claimsRel), { recursive: true, force: true });
-    rmSync(join(spec, 'manifest.json'), { force: true });
+    rmSync(join(spec, ROOT_FILE), { force: true });
     for (const [path, buf] of result.candidate) {
       const dest = join(spec, path);
       mkdirSync(dirname(dest), { recursive: true });

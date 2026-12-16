@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { mapLimit } from './map-limit';
 import { lstatSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
+import { DEFAULT_SPEC, ROOT_FILE } from '../pi-config/extensions/spec/core/layout.mjs';
 import { account, type Accounting } from '../pi-config/extensions/spec/core/accounting.mjs';
 import { captureBaseline, captureSnapshot, restoreBlob, type Snapshot } from '../pi-config/extensions/spec/core/capture.mjs';
 import { digest, exact, policy, verifyReceipt } from '../pi-config/extensions/spec/core/readiness-receipt.mjs';
@@ -31,13 +32,13 @@ export type SpecRow = {
   depth: 'full'|'focused'; passed: boolean; finding?: string; route?: string; evidence?: string[];
   writerAt?: string; writerActor?: string; reviewedAt?: string;
   verification?: { text: string; at?: string; current: boolean }[];
-  reused?: boolean; note?: 'missing'|'current'; title?: string; history?: string[]; landed?: boolean; writer?: string;
+  reused?: boolean; note?: 'missing'|'current'; title?: string; history?: string[]; writer?: string;
 };
 export type SpecStatus = {
   required: boolean; ready: boolean; state: 'none'|'requested'|'capturing'|'reviewing'|'blocked'|'ready';
   reason?: string; epoch?: string; generation?: string; snapshot?: string; rows: SpecRow[]; issues: string[];
   batches: number; completed: number; full?: boolean; needsDecision?: boolean;
-  proposals?: string[]; incomplete?: boolean; landed?: boolean;
+  proposals?: string[]; incomplete?: boolean;
 };
 const empty = (): SpecStatus => ({ required: false, ready: true, state: 'none', rows: [], issues: [], batches: 0, completed: 0 });
 function hold(reason: string, status = empty()): SpecStatus {
@@ -77,7 +78,7 @@ function required(work: SpecWork) {
   return !!work.required || !!work.promotion || !!work.candidate?.drafts.length || hasDrafts(work.root);
 }
 export function hasOfficialSpec(root: string) {
-  try { lstatSync(join(root, '.sova', 'spec', 'manifest.json')); return true; }
+  try { lstatSync(join(root, DEFAULT_SPEC, ROOT_FILE)); return true; }
   catch (e) { return (e as NodeJS.ErrnoException).code !== 'ENOENT'; }
 }
 export function hasSpecMarker(work: SpecWork): boolean {
@@ -304,7 +305,7 @@ async function review(work: SpecWork, marker: Marker, signal: AbortSignal, runne
       }
       const job = randomUUID();
       const batches = planReview({ store, snapshot, scope, generation, epoch: marker.epoch, job, project: marker.project,
-        ids, paths: [], full, prior, answers: decisions.answers, sessionId: work.sessionId });
+        ids, full, prior, answers: decisions.answers, sessionId: work.sessionId });
       if (!exact(ids, batches.flatMap(b => b.ids))) throw new Error('Incomplete Spec review plan. Retry from Spec.');
       state({ state: 'reviewing', batches: marker.status.batches + batches.length }, 'plan',
         { job, full, assignments: batches.map(({ids}) => ({ids})) });
@@ -337,9 +338,8 @@ async function review(work: SpecWork, marker: Marker, signal: AbortSignal, runne
         for (const [index, result] of results.entries()) {
           if (!result) continue;
           const batch = group[index]!;
-          const { session, route, packet, fallback, verdicts, dispositions } = result.value;
-          if (!session || session === work.sessionId || !route || !packet || !exact(batch.ids, verdicts.map(v => v.id)) ||
-              dispositions.length) throw new Error('Invalid independent Spec review. Retry from Spec.');
+          const { session, route, packet, fallback, verdicts } = result.value;
+          if (!session || session === work.sessionId || !route || !packet || !exact(batch.ids, verdicts.map(v => v.id))) throw new Error('Invalid independent Spec review. Retry from Spec.');
           const stamp = { policy, reviewedAt: result.reviewedAt, project: marker.project, generation, epoch: marker.epoch, job, session, route, packet, fallback, role: 'independent' as const };
           for (const verdict of verdicts) {
             const item = scope.ids.find(i => i.id === verdict.id)!;

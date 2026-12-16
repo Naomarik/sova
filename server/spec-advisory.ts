@@ -133,7 +133,7 @@ async function compare(request: Request, id: string, signal: AbortSignal, leases
   const ids = pending.map(item => item.id);
   const scope: Accounting = { ids: pending, drafts: [], blockers: [] };
   const batches = planReview({ store, snapshot, scope, generation: digest(leases), epoch, project: key,
-    job: randomUUID(), ids, full: ids, paths: [], answers: [], sessionId: id });
+    job: randomUUID(), ids, full: ids, answers: [], sessionId: id });
   if (!exact(ids, batches.flatMap(batch => batch.ids))) throw new Error(unavailable);
   for (const batch of batches) {
     if (signal.aborted) return;

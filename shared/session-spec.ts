@@ -66,7 +66,6 @@ export interface SpecReviewItem {
   evidence?: string[];
   history?: string[];
   verification?: { text: string; at?: string; current: boolean }[];
-  landed?: boolean;
   reused?: boolean;
 }
 
@@ -86,7 +85,6 @@ export interface SpecReviewStatus {
   needsDecision?: boolean;
   proposals?: string[];
   incomplete?: boolean;
-  landed?: boolean;
   canStart?: boolean;
   rows: SpecReviewItem[];
   batches?: { done: number; total: number };

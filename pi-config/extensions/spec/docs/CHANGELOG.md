@@ -1511,6 +1511,8 @@ hashes are not on master; they are listed only to map old references.
 
 **feat/spec-signoff (not on master yet).** Changed: Spec tracks the work at activation and takes an explicit `spec_review` finish. Independent review, not writer history, checks this chat's and its workers' directly changed accepted promises before Ready. Current writer evidence is required. Delivery checks the actual combined selection. Separate automatic drift checks cover up to 10 more promises per session. Align and chat answers need a matching user source; failed checks remain open. Goals 4–5. § §app.spec-lookup/spec-tool, §tools.spec/mode-reading, §app.subagents-pane/spec-tab. Numbers: one writer `updated` outcome supplies zero independent verdicts, before and after. A missing starting point triggers zero project sweeps instead of one; ending a turn starts zero jobs. See `server/spec-session-scope.test.ts` for session isolation. See `server/spec-review.test.ts` and `server/spec-decisions.test.ts`.
 
+Capture (§app.spec-signoff/snapshot) lists unmapped private files and symlinks without reading their contents. A mapped one still blocks review. Capture and accounting use `core/layout.mjs` for both record layouts (§tools.spec/record-layout).
+
 ## UPGRADING another project
 
 - 2026-12-16: update the entire tools folder and `WRITING.md` together. Reload Sova chats to get finish and the independent reviewer. For older work without a saved starting copy, record intent on exact draft changes if coverage is unknown.

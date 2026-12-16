@@ -1,11 +1,57 @@
+import { dropScratchAgentDir } from './testing/scratch-agent-dir';
+import { randomUUID } from 'node:crypto';
+import type { SessionSummary } from '../shared/protocol';
+import { activateSpec } from './spec-readiness';
+import { worktreeGate } from './spec-worktree-gate';
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import { reviewedMerge } from '../pi-config/extensions/worktrees/reviewed-merge.ts';
 import { runGit } from '../pi-config/extensions/worktrees/git.ts';
+
+after(dropScratchAgentDir);
+
+test('the unserved host checks the caller, repository and both live refs, then confirms only the proved tip', async t => {
+  const scratch = mkdtempSync(join(tmpdir(), 'spec-host-'));
+  t.after(() => rmSync(scratch, { recursive: true, force: true }));
+  const cwd = join(scratch, 'main'), path = join(scratch, 'branch'), branch = 'topic';
+  const git = (...args: string[]) => execFileSync('git', args, { cwd: scratch, encoding: 'utf8' }).trim();
+  git('init', '-q', '-b', 'main', cwd);
+  git('-C', cwd, 'config', 'user.name', 'Test');
+  git('-C', cwd, 'config', 'user.email', 'test@example.test');
+  git('-C', cwd, 'commit', '--allow-empty', '-qm', 'base');
+  const base = git('-C', cwd, 'rev-parse', 'HEAD');
+  git('-C', cwd, 'worktree', 'add', '-qb', branch, path);
+  const owner = { id: randomUUID(), cwd, path: join(scratch, 'owner.jsonl') } as SessionSummary;
+  writeFileSync(owner.path, '');
+  const start = { path, branch, target: 'main', step: 'create', commit: base };
+  await assert.rejects(worktreeGate({ ...owner, workerSession: true }, start), /local owning chat/);
+  await assert.rejects(worktreeGate({ ...owner, cwd: scratch }, start), /outside this chat/);
+  assert.equal(await worktreeGate(owner, start), 'untracked');
+  await activateSpec({ root: path, branch, project: cwd, target: 'main', sessionId: owner.id });
+  assert.equal(await worktreeGate(owner, { ...start, step: 'attach' }), 'tracked');
+  writeFileSync(join(path, 'code'), 'change');
+  git('-C', path, 'add', 'code');
+  git('-C', path, 'commit', '-qm', 'change');
+  await assert.rejects(worktreeGate(owner, start), /branch moved/);
+  const commit = git('-C', path, 'rev-parse', 'HEAD');
+  const pins = { ...start, commit, base, withoutDocs: false };
+  for (const step of ['request', 'merge']) assert.equal(await worktreeGate(owner, { ...pins, step }), 'tracked');
+  const proof = { ...pins, step: 'candidate', tip: commit };
+  const confirm = { ...proof, step: 'confirm' };
+  await assert.rejects(worktreeGate(owner, confirm), /target moved/);
+  assert.equal(await worktreeGate(owner, proof), 'verified');
+  // An intervening commit isn't confirmed merely because it reached the target.
+  git('-C', cwd, 'commit', '--allow-empty', '-qm', 'intervening');
+  const other = git('-C', cwd, 'rev-parse', 'HEAD');
+  await assert.rejects(worktreeGate(owner, proof), /target moved/);
+  await assert.rejects(worktreeGate(owner, { ...confirm, tip: other }), /unconfirmed/);
+  git('-C', cwd, 'update-ref', 'refs/heads/main', commit, other);
+  assert.equal(await worktreeGate(owner, confirm), 'verified');
+});
 
 test('an unserved request or merge needs final proof even without docs; only the checked tree moves', async () => {
   const root = mkdtempSync(join(tmpdir(), 'spec-unserved-'));

@@ -7,6 +7,7 @@ export type CommandId =
   | "session.get"
   | "session.read"
   | "session.senders.get"
+  | "session.spec.review"
   | "session.create"
   | "session.scratch.create"
   | "session.scratch.delete"
@@ -365,6 +366,13 @@ export interface CommandParams {
   "session.senders.get": {
     /** The session, by id or by path */
     "session"?: string;
+  };
+  /** Request independent review for the local session's current work. May spend model time; does not approve landing. (changes something; needs the card's owner trusted) */
+  "session.spec.review": {
+    /** The session, by id or by path */
+    "session"?: string;
+    /** Start review or retry a blocked review */
+    "action": "start" | "retry";
   };
   /** A new empty session in a folder, optionally with a profile and a first message. (changes something; needs the card's owner trusted) */
   "session.create": {
@@ -5798,6 +5806,7 @@ export const COMMAND_EFFECTS: Record<CommandId, "looks" | "changes"> = {
   "session.get": "looks",
   "session.read": "looks",
   "session.senders.get": "looks",
+  "session.spec.review": "changes",
   "session.create": "changes",
   "session.scratch.create": "changes",
   "session.scratch.delete": "changes",

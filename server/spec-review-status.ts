@@ -28,7 +28,7 @@ export function projectSpecReview(value: SpecStatus, work: SpecWork, summary = f
   const state = value.state === 'none' ? 'idle' : value.state;
   const item = (row: SpecRow, active: boolean): SpecReviewItem => ({
     id: row.id, title: row.title && clean(row.title), change: row.change === 'added' ? 'new' : row.change,
-    note: row.note, depth: row.depth, landed: row.landed, reused: row.reused,
+    note: row.note, depth: row.depth, reused: row.reused,
     state: row.passed ? 'passed' : row.finding ? 'blocked' : active ? 'reviewing' : row.history?.length ? 'expired' : 'pending',
     reviewer: row.route && clean(row.route), reviewedAt: row.reviewedAt,
     writer: row.writer && clean(row.writer), writerActor: row.writerActor && clean(row.writerActor), writerAt: row.writerAt,
@@ -42,7 +42,7 @@ export function projectSpecReview(value: SpecStatus, work: SpecWork, summary = f
     added: value.rows.filter(row => row.change === 'added').length,
     edited: value.rows.filter(row => row.change === 'edited').length,
     removed: value.rows.filter(row => row.change === 'removed').length,
-    incomplete: value.incomplete, landed: value.landed, proposals: summary ? undefined : value.proposals?.map(clean),
+    incomplete: value.incomplete, proposals: summary ? undefined : value.proposals?.map(clean),
     generation: value.generation, needsDecision: value.needsDecision,
     reason: value.reason && clean(value.reason), issues: summary ? undefined : value.issues.map(clean),
     batches: { done: value.completed, total: value.batches },
@@ -105,14 +105,14 @@ export async function sessionReview(path: string, action?: ReviewAction, summary
     }
     const work = roots[0]!;
     const current = specStatus(work);
-    if (!current.landed && !enabled && !current.required) return idle;
-    const status = action && !current.landed ? await finishSpec({ ...work, late: true }) : current;
+    if (!enabled && !current.required) return idle;
+    const status = action ? await finishSpec({ ...work, late: true }) : current;
     let extra: Advisory;
     if (!summary) {
       try { extra = (await import('./spec-advisory')).advisoryStatus(work); }
       catch { extra = { rows: [], reason: advisoryUnavailable }; }
     }
-    return { ...projectSpecReview(status, work, summary, extra), canStart: !status.landed,
+    return { ...projectSpecReview(status, work, summary, extra), canStart: true,
       projectId: summary ? undefined : session.project?.projectId };
   } catch {
     return unavailable('Could not read the current work. Reopen this chat and retry.');

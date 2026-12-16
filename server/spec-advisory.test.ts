@@ -44,7 +44,7 @@ async function prepare(work: Work, required: string[] = [], baseline?: Baseline)
 function reviewer(seen: string[]): typeof runReview {
   return async batch => {
     seen.push(...batch.ids);
-    return { session: randomUUID(), route: 'fixture', packet: 'a'.repeat(64), fallback: false, dispositions: [],
+    return { session: randomUUID(), route: 'fixture', packet: 'a'.repeat(64), fallback: false,
       verdicts: batch.ids.map(id => ({ id, outcome: 'pass', depth: 'full', code: 'match', reason: 'Returns a number.', evidence: ['source'] })) };
   };
 }

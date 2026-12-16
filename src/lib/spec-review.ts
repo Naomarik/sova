@@ -23,7 +23,7 @@ export function reviewHeadline(s: SpecReviewStatus): string {
   if (s.needsDecision) return [count, "Needs you"].filter(Boolean).join(" · ");
   if (s.state === "blocked") return [count, "Paused"].filter(Boolean).join(" · ");
   if (s.state === "ready" && s.passed === s.total && Number.isSafeInteger(s.total) && s.total >= 0 && !s.issues?.length)
-    return s.landed && s.total > 0 ? "Landed" : "Done";
+    return "Done";
   if (s.state === "idle") return reviewChanges(s) || "Not started";
   return count ?? (s.state === "reviewing" ? "Reviewing" : "Not confirmed");
 }
@@ -35,7 +35,7 @@ export function reviewBlocked(s: SpecReviewStatus) {
 export function reviewTrigger(s: SpecReviewStatus) {
   if (s.state === "idle" && !s.incomplete && !reviewChanges(s) && !s.needsDecision && !s.issues?.length) return;
   const headline = reviewHeadline(s);
-  const tone = reviewBlocked(s) ? "warn" : headline === "Done" || headline === "Landed" ? "success" : "";
+  const tone = reviewBlocked(s) ? "warn" : headline === "Done" ? "success" : "";
   const text = headline === "Done" ? "Spec done" : `Spec · ${headline}`;
   const changes = reviewChanges(s);
   return { text, tone, changes: changes === headline ? "" : changes };
@@ -43,7 +43,6 @@ export function reviewTrigger(s: SpecReviewStatus) {
 
 export function reviewRowLabel(r: SpecReviewItem, advisory = false): string {
   if (advisory && r.state === "blocked") return "See finding";
-  if (r.landed && !advisory) return "Landed";
   if (r.state === "blocked") return "Needs attention";
   if (r.state === "expired") return "Recheck";
   if (r.state === "reviewing") return "Reviewing";

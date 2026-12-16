@@ -12,7 +12,7 @@ import { stateRoot } from './state-root';
 export type Marker = {
   root: string; project: string; checkout: string; branch?: string; target?: string; sessionId?: string;
   epoch: string; baseline?: string; status: SpecStatus; receipt?: string; candidate?: string;
-  delivery?: boolean; sessionBaseline?: string; paused?: string; pausedGeneration?: string;
+  delivery?: boolean; sessionBaseline?: string; sessionEpoch?: string; promotion?: string; paused?: string; pausedGeneration?: string;
 };
 export type Writer = { route: string; actor: string; at: string };
 export function writerFields(writers: ReadonlyMap<string, Writer>, id: string) {
@@ -87,6 +87,7 @@ export function readIndex(): Index {
   if (index) {
     if (index.version !== 1 || !Array.isArray(index.active) || !index.head || !index.books) throw new Error(error);
     readEntry(index.head);
+    reconcileLegacy(index, index.head);
     return index;
   }
   // A missing index beside a journal is damage, not an opt-out.
@@ -99,10 +100,9 @@ export function readBook(project: string): Book {
 }
 export function publish(marker: Marker, event: string, detail?: unknown, book?: Book) {
   const index = readIndex();
-  const at = index.active.findIndex(item => item.root === marker.root && sameScope(item, marker.sessionId, marker.delivery));
+  const at = index.active.findIndex(item => sameCheckout(item, marker) && sameScope(item, marker.sessionId, marker.delivery));
   if (event === 'activate' ? at !== -1 : index.active[at]?.epoch !== marker.epoch) throw new Error('Spec work changed. Retry review.');
-  if (event === 'complete') index.active.splice(at, 1);
-  else if (at < 0) index.active.push(marker);
+  if (at < 0) index.active.push(marker);
   else index.active[at] = marker;
   mkdirSync(proofDir(), { recursive: true, mode: 0o700 });
   if (book) index.books[marker.project] = saveEntry(book);
@@ -111,23 +111,84 @@ export function publish(marker: Marker, event: string, detail?: unknown, book?: 
   writeJsonStore(indexPath(), { data: index, checksum: digest(index) }, options);
 }
 
+// Remove the proved epochs together. The journal (including the project proof book)
+// survives; a late result for a retired epoch can no longer publish into the new one.
+export function retireMarkers(markers: Marker[], event: 'complete' | 'discard', detail: string) {
+  if (!markers.length) return;
+  const index = readIndex();
+  const epochs = new Set(markers.map(m => m.epoch));
+  index.active = index.active.filter(m => !epochs.has(m.epoch));
+  index.head = saveEntry({ previous: index.head, at: Date.now(), event, epochs: [...epochs], detail });
+  writeJsonStore(indexPath(), { data: index, checksum: digest(index) }, options);
+  for (const epoch of epochs) expireSpecHint(epoch);
+}
+
 function canonical(path: string) {
   try { return realpathSync(path); } catch { return resolve(path); }
 }
 function identity(path: string) {
-  try { const stat = statSync(path); return `${stat.dev}:${stat.ino}`; } catch { return path; }
+  // Directory inodes can be reused immediately after a worktree is removed.
+  const stat = statSync(path, { bigint: true });
+  if (!stat.isDirectory()) throw new Error(moved);
+  return { id: `${stat.dev}:${stat.ino}:${stat.birthtimeNs}`, born: stat.birthtimeNs, legacy: `${Number(stat.dev)}:${Number(stat.ino)}` };
+}
+const moved = 'Spec work moved. Restore its checkout and branch to resume review.';
+type Checkout = Pick<Marker, 'project' | 'root' | 'checkout' | 'branch'>;
+export function sameCheckout(a: Checkout, b: Checkout) {
+  return a.root === b.root && a.checkout === b.checkout && a.project === b.project && a.branch === b.branch;
+}
+
+// Capture before removal: after a successful discard only these exact epochs ended,
+// never a replacement checkout or another folder that once used this branch name.
+export function discardSpecAfterRemoval(project: string, root: string, branch: string): () => void {
+  const info = locate({ root, project, branch });
+  const markers = readIndex().active.filter(m => sameCheckout(m, info));
+  return () => retireMarkers(markers, 'discard', branch);
 }
 // A delivery can cover another session's work, but it cannot replace that session's
 // baseline, pending comparisons or display. Keep the approval lane separate.
 function sameScope(marker: Marker, sessionId?: string, delivery = false) {
   return !!marker.delivery === delivery && marker.sessionId === sessionId;
 }
+// Earlier indexes used only dev:ino. Reconcile in memory (the next ordinary
+// publication persists it), never by adopting the present files as a new baseline.
+// Both directory births must predate the original journaled activation, not a
+// later review or restart. Leave ambiguous rows intact for recovery by their owner.
+function reconcileLegacy(index: Index, head: string) {
+  const pending = new Map<string, { marker: Marker; checkout: string; project: string; born: bigint }>();
+  for (const marker of index.active) {
+    if (!/^\d+:\d+$/.test(marker.checkout)) continue;
+    try {
+      const dir = identity(marker.root);
+      if (dir.legacy !== marker.checkout || canonical(marker.root) !== marker.root) continue;
+      const { project } = repository(marker.root);
+      const main = project === marker.root ? dir : identity(project);
+      if (marker.project !== digest([project, main.legacy]) || dir.born <= 0n || main.born <= 0n) continue;
+      pending.set(marker.epoch, { marker, checkout: dir.id, project: digest([project, main.id]), born: dir.born > main.born ? dir.born : main.born });
+    } catch { /* Missing or unreadable: a path isn't proof of identity. */ }
+  }
+  type Event = { previous?: string; event: string; epoch: string; root: string; project: string; at: number };
+  for (let hash: string | undefined = head; hash && pending.size;) {
+    const entry: Event = readEntry<Event>(hash);
+    hash = entry.previous;
+    const match = pending.get(entry.epoch);
+    if (!match || entry.event !== 'activate') continue;
+    pending.delete(entry.epoch);
+    const { marker, checkout, project, born } = match;
+    if (entry.root !== marker.root || entry.project !== marker.project ||
+        !Number.isSafeInteger(entry.at) || born >= BigInt(entry.at) * 1_000_000n) continue;
+    marker.checkout = checkout;
+    marker.project = project;
+    delete marker.receipt;
+    if (marker.status.ready) marker.status = { ...marker.status, ready: false, state: 'blocked', reason: 'Recheck this version in Spec to resume review.' };
+  }
+}
+
 // Do not invoke Git on status reads. Recognize linked worktrees via their private gitdir
-// and its common directory. Caller-provided branch/project pins also work after detach.
-export function locate(work: SpecWork) {
-  const root = canonical(work.root);
-  let project = canonical(work.project ?? root);
-  let branch = work.branch;
+// and its common directory. Verify caller-provided branch pins against the checkout.
+function repository(root: string, pinned?: string) {
+  let project = canonical(pinned ?? root);
+  let current: string | undefined;
   let git = join(root, '.git');
   try {
     if (lstatSync(git).isFile()) {
@@ -135,22 +196,40 @@ export function locate(work: SpecWork) {
       if (link.startsWith('gitdir: ')) {
         git = resolve(root, link.slice(8));
         const common = canonical(resolve(git, readFileSync(join(git, 'commondir'), 'utf8').trim()));
-        if (!work.project && common.endsWith('/.git') && canonical(readFileSync(join(git, 'gitdir'), 'utf8').trim()) === join(root, '.git')) project = dirname(common);
+        if (!pinned && common.endsWith('/.git') && canonical(readFileSync(join(git, 'gitdir'), 'utf8').trim()) === join(root, '.git')) project = dirname(common);
       }
     }
-    branch ??= /^ref: refs\/heads\/(.+)$/.exec(readFileSync(join(git, 'HEAD'), 'utf8').trim())?.[1];
-  } catch { /* No Git, detached, removed or missing checkout. Capture decides eligibility. */ }
-  const projectKey = digest([project, identity(project)]);
-  const checkout = identity(root);
-  const matches = readIndex().active.filter(item => item.root === root || item.checkout === checkout ||
-    (branch && item.branch === branch && item.project === projectKey));
+    current = /^ref: refs\/heads\/(.+)$/.exec(readFileSync(join(git, 'HEAD'), 'utf8').trim())?.[1];
+  } catch { /* No Git or unreadable HEAD. A prior branch cannot match this. */ }
+  return { project, current };
+}
+export function locate(work: SpecWork) {
+  const root = canonical(work.root);
+  const { project, current } = repository(root, work.project);
+  let checkout: string, projectKey: string;
+  try {
+    checkout = identity(root).id;
+    projectKey = digest([project, root === project ? checkout : identity(project).id]);
+  } catch { throw new Error(moved); }
+  // Branch-only queue entries read objects in the main repository, not a
+  // checkout of the source branch. Otherwise a stale pin must not mask a switch.
+  const branch = work.branch ?? current;
+  if (work.objectsOnly) checkout = `objects:${digest([projectKey, branch])}`;
+  else if (work.branch && current !== work.branch) throw new Error(moved);
+  const info = { root, checkout, project: projectKey, branch };
+  const matches = readIndex().active.filter(item => {
+    if (sameCheckout(item, info)) return true;
+    // Preserve ambiguous moves for their owner. An unrelated new checkout does
+    // not acquire that history merely by reusing the old path or branch name.
+    const owner = work.sessionId && item.sessionId === work.sessionId;
+    const samePath = !work.objectsOnly && !item.checkout.startsWith('objects:') && item.root === root;
+    const sameBranch = branch && item.branch === branch && item.project === projectKey;
+    if (item.checkout === checkout || owner && (samePath || sameBranch)) throw new Error(moved);
+    return false;
+  });
   const scoped = matches.filter(item => sameScope(item, work.sessionId, !!(work.candidate || work.promotion)));
-  const marker = scoped[0];
-  if (scoped.length > 1 || matches.some(item => item.root !== root || item.checkout !== checkout ||
-      branch && item.branch && item.branch !== branch || item.project !== projectKey)) {
-    throw new Error('Spec work moved. Restore its checkout and branch to resume review.');
-  }
-  return { root, checkout, project: projectKey, branch, marker, tracked: matches.length > 0 };
+  if (scoped.length > 1) throw new Error(moved);
+  return { ...info, marker: scoped[0], tracked: matches.length > 0 };
 }
 // A watcher is a display hint, never evidence. It has no persistence or write path.
 // A restart, missing watch or error leaves only the historical checked snapshot.

@@ -101,7 +101,9 @@ export async function worktreeGate(s: SessionSummary | undefined, body: Record<s
   if (step === 'confirm') {
     // A successful push, a preview and a missing draft are not delivery. The target
     // must actually point at the proved object (including all official spec bytes).
-    if (!specStatus(final).ready || !(await checkSpec(final)).ready || await revParse(realGit, root, `refs/heads/${target}`) !== tip) throw new Error('Merged, but the official result is unconfirmed.');
+    const checked = specStatus(final).ready && await checkSpec(final);
+    if (!checked || !checked.ready || await revParse(realGit, root, `refs/heads/${target}`) !== tip) throw new Error('Merged, but the official result is unconfirmed.');
+    const landed = new Map<string, string>();
     if (drafts.length) {
       const { backfillLandedDrafts } = await import('./merge-queue/landed-drafts');
       const dir = join(root, '.sova/spec/drafts');
@@ -112,15 +114,16 @@ export async function worktreeGate(s: SessionSummary | undefined, body: Record<s
       if (rows.some(r => r.state === 'unreadable')) throw new Error('Cannot confirm the landed drafts.');
       const result = await withDraftsLock(dir, () => {
         for (const { draft, state } of rows) {
-          if (state !== 'marked') continue;
+          if (state !== 'marked' && state !== 'current') continue;
           const hash = hashes.get(draft);
-          if (!hash || draftSpecHash(dir, draft) !== hash || !storeLandedReceipt(join(dir, draft), { hash, commit: tip, target, at: new Date().toISOString(), by: 'worktree merge' })) throw new Error('Draft changed during confirmation.');
+          if (!hash || draftSpecHash(dir, draft) !== hash || (state === 'marked' && !storeLandedReceipt(join(dir, draft), { hash, commit: tip, target, at: new Date().toISOString(), by: 'worktree merge' }))) throw new Error('Draft changed during confirmation.');
+          landed.set(draft, hash);
         }
       });
       if (result.busy) throw new Error('Drafts busy during confirmation.');
       if (rows.some(r => r.state === 'not-landed')) return 'verified';
     }
-    if (!body.withoutDocs) completeSpec(final);
+    if (!body.withoutDocs) await completeSpec(final, checked.generation, landed);
     return 'verified';
   }
   const blocker = hold(await ensureSpec(final)) ?? hold(await checkSpec(final));

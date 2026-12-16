@@ -26,7 +26,7 @@ export function deliveryWork(project: string, target: string, e: Source, base: s
   const withoutSpecs = !!e.approval.withoutSpecs;
   return {
     project, root: e.worktree ?? project, branch: e.branch, sessionId: e.session, target,
-    required: !!e.approval.drafts,
+    required: !!e.approval.drafts, objectsOnly: !e.worktree,
     candidate: { root: project, head: tip ?? e.commit, source: e.commit, base, final: tip !== undefined,
       drafts: withoutSpecs ? [] : e.approval.drafts?.names ?? [], withoutSpecs, approval: binding(e) },
   };
@@ -86,8 +86,9 @@ export async function confirmDelivery(git: Git, project: string, target: string,
     }
     writeJsonStore(join(dir, "spec-official.json"), { version: 1, actual, tree: p.tree, docs: p.docs, pins, verified: p.verified }, { durable: true, mode: 0o600 });
   }
-  if (p.required && !e.approval.withoutSpecs && e.worktree && await revParse(git, project, `refs/heads/${e.branch}`) === e.commit) {
-    await completeSpec(deliveryWork(project, target, e, run.base, run.tip));
+  if (p.required && !e.approval.withoutSpecs && await revParse(git, project, `refs/heads/${e.branch}`) === e.commit) {
+    const landed = new Map(Object.entries(docs?.record.drafts ?? {}).map(([name, draft]) => [name, draft.hash]));
+    await completeSpec(deliveryWork(project, target, e, run.base, run.tip), p.generation, landed);
   }
   return true;
 }

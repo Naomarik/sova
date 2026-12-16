@@ -2,6 +2,7 @@ import { dropScratchAgentDir } from './testing/scratch-agent-dir';
 import { randomUUID } from 'node:crypto';
 import type { SessionSummary } from '../shared/protocol';
 import { activateSpec } from './spec-readiness';
+import { readIndex } from './spec-proof';
 import { worktreeGate } from './spec-worktree-gate';
 import { strict as assert } from 'node:assert';
 import { execFileSync } from 'node:child_process';
@@ -49,8 +50,11 @@ test('the unserved host checks the caller, repository and both live refs, then c
   const other = git('-C', cwd, 'rev-parse', 'HEAD');
   await assert.rejects(worktreeGate(owner, proof), /target moved/);
   await assert.rejects(worktreeGate(owner, { ...confirm, tip: other }), /unconfirmed/);
+  const markers = () => readIndex().active.filter(m => m.sessionId === owner.id);
+  assert.deepEqual(markers().map(m => !!m.delivery), [false, true], 'unconfirmed work keeps both obligations');
   git('-C', cwd, 'update-ref', 'refs/heads/main', commit, other);
   assert.equal(await worktreeGate(owner, confirm), 'verified');
+  assert.deepEqual(markers(), [], 'only exact, verified landing ends the session and delivery');
 });
 
 test('an unserved request or merge needs final proof even without docs; only the checked tree moves', async () => {

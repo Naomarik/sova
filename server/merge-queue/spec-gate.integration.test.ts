@@ -1,10 +1,13 @@
 import "../testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import type { MergeRun } from "../../shared/merge-queue";
+import { locate, proofDir, readIndex } from "../spec-proof";
+import { activateSpec, checkSpec } from "../spec-readiness";
 import { join } from "node:path";
 import { test } from "node:test";
 import { realGit } from "./guard";
-import { queueSpecGate } from "./spec-gate";
+import { confirmDelivery, deliveryWork, prepareDelivery, queueSpecGate } from "./spec-gate";
 import { landTip, recoverCheckout } from "./land";
 import { makeKit, makeRepo, sh, until } from "./testing/queue-kit";
 
@@ -50,6 +53,112 @@ test("Production ingress: malformed committed draft stays intact when both optio
     assert.equal(k.run.inputs.length, 0);
     await q.cancel(entry.id);
   } finally { await k.done(); }
+});
+
+test("A missing checkout or unreadable proof index cannot block Remove, Switch Off or shutdown", async () => {
+  for (const change of ["deleted", "replaced", "damaged"]) {
+    const k = makeKit({ deps: { specGate: async () => refusal } });
+    const file = join(proofDir(), "index.json");
+    let backup: Buffer | undefined;
+    try {
+      const branch = `broken-${change}`;
+      const { path: root, head } = k.repo.branch(branch, { "a.txt": "pending" });
+      const work = { root, branch, project: k.repo.root };
+      const saved = await activateSpec({ ...work, late: true });
+      assert.ok(saved.epoch);
+      const q = await k.q();
+      const { entry } = await q.add({ branch, by: "land-button" });
+      assert.equal(entry.state, "with-chat");
+      assert.equal(q.entry(entry.id)?.specRequired, true);
+      assert.equal(entry.worktree, root);
+      if (change === "deleted") rmSync(root, { recursive: true });
+      if (change === "replaced") {
+        sh(k.repo.root, "worktree", "move", root, `${root}-old`);
+        sh(k.repo.root, "worktree", "add", "-b", "replacement", root);
+      }
+      if (change === "damaged") {
+        backup = readFileSync(file);
+        writeFileSync(file, "{");
+        assert.throws(() => locate(work), /Restore local/);
+        await q.stop();
+        assert.equal(q.entry(entry.id)?.state, "with-chat", "shutdown preserves standing approval");
+        assert.deepEqual((await q.switchOff()).map(e => e.id), [entry.id]);
+      } else {
+        assert.throws(() => locate(work), /work moved/i);
+        assert.equal((await q.cancel(entry.id)).state, "cancelled");
+        assert.ok(k.notices.some(n => n.kind === "removed" && n.branch === branch));
+      }
+      assert.equal(q.entry(entry.id)?.state, "cancelled");
+      assert.equal(k.repo.head(branch), head);
+      if (backup) writeFileSync(file, backup);
+      assert.ok(readIndex().active.some(m => m.epoch === saved.epoch), "removing a landing is not discard");
+    } finally {
+      if (backup) writeFileSync(file, backup);
+      await k.done();
+    }
+  }
+});
+
+test("Queue confirmation retires the included session only, never an unfinished checkout", async () => {
+  const r = makeRepo();
+  try {
+    const base = r.head();
+    for (const branch of ["exact", "dirty", "newer", "without", "ignored"]) {
+      const { path: root, head: commit } = r.branch(branch, { "a.txt": branch });
+      const session = `owner-${branch}`;
+      const own = { root, sessionId: session };
+      const saved = await activateSpec(own);
+      const other = await activateSpec({ root, sessionId: `other-${branch}`, late: true });
+      assert.ok(saved.epoch && other.epoch);
+      const at = new Date().toISOString();
+      const approval = { by: "land-button" as const, at, commit, ...(branch === "without" ? { withoutSpecs: true as const } : {}) };
+      const e = { branch, commit, approval, worktree: root, session };
+      const run: MergeRun = { id: branch, entry: branch, project: r.root, branch, base, commit, tip: commit,
+        steps: [], checks: [], verdict: "passed", startedAt: at };
+      const work = deliveryWork(r.root, r.target, e, base, run.tip);
+      const proof = await checkSpec(work);
+      assert.ok(proof.ready && proof.epoch, proof.reason);
+      await prepareDelivery(realGit, r.root, r.state, e, run, proof);
+      const active = () => readIndex().active.filter(m => m.root === root).map(m => m.epoch);
+      const before = [saved.epoch, other.epoch, proof.epoch];
+      assert.deepEqual(active(), before, "Ready alone retires neither marker");
+      const confirm = (actual: string) => confirmDelivery(realGit, r.root, r.target, r.state, e, run, actual);
+      assert.equal(await confirm(base), false);
+      assert.deepEqual(active(), before, "unconfirmed landing");
+      if (branch === "dirty") writeFileSync(join(root, "a.txt"), "uncommitted");
+      if (branch === "newer") r.commitOn(root, { "a.txt": "not approved" });
+      if (branch === "ignored") {
+        writeFileSync(join(r.root, ".git/info/exclude"), ".sova/spec/drafts/\n");
+        const ignored = join(root, ".sova/spec/drafts/pending");
+        mkdirSync(ignored, { recursive: true });
+        writeFileSync(join(ignored, "draft.json"), "{}");
+        assert.equal(sh(root, "status", "--porcelain"), "");
+      }
+      sh(r.root, "update-ref", `refs/heads/${r.target}`, commit, base);
+      assert.equal(await confirm(commit), true);
+      if (branch === "exact") assert.deepEqual(active(), [other.epoch]);
+      else assert.ok(active().includes(saved.epoch), branch);
+      sh(r.root, "update-ref", `refs/heads/${r.target}`, base, commit);
+    }
+  } finally { r.done(); }
+});
+
+test("A delivery without a checkout does not collide with its owner's main checkout", async () => {
+  const r = makeRepo();
+  try {
+    const session = "shared-owner";
+    const main = { root: r.root, sessionId: session };
+    const original = await activateSpec(main);
+    assert.ok(original.epoch);
+    const branch = "branch-only";
+    const { path, head: commit } = r.branch(branch, { "a.txt": "changed" });
+    sh(r.root, "worktree", "remove", path);
+    const e = { branch, commit, session, approval: { by: "land-button" as const, commit, at: new Date().toISOString() } };
+    const work = deliveryWork(r.root, r.target, e, r.head(), commit);
+    const proof = await checkSpec({ ...work, required: true });
+    assert.ok(proof.ready && proof.epoch && proof.epoch !== original.epoch, proof.reason);
+    assert.equal(locate(main).marker?.epoch, original.epoch);
+  } finally { r.done(); }
 });
 
 test("The mixed set checks all members before the first set-aside", async () => {

@@ -10,6 +10,7 @@ import { after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { scratchRoot } from './test-scratch';
 import { deliveryWork } from './merge-queue/spec-gate';
+import { makeKit, sh } from './merge-queue/testing/queue-kit';
 import { activateSpec, checkSpec, ensureSpec, recoverSpec, specStatus, type SpecStatus } from './spec-readiness';
 import type { SessionSummary } from '../shared/protocol';
 import { worktreeGate } from './spec-worktree-gate';
@@ -74,6 +75,45 @@ function ready(status: SpecStatus, ids: string[]) {
   assert.equal(status.ready, true, JSON.stringify(status));
   assert.deepEqual(status.rows.filter(r => r.passed).map(r => r.id).sort(), ids);
 }
+
+test('removing an old queue entry cannot abort a review in a recreated checkout of the same branch', async () => {
+  let approval: AbortSignal | undefined;
+  const k = makeKit({ deps: { specGate: async work => {
+    approval = work.signal;
+    return { required: true, ready: false, rows: [], reason: 'waiting' };
+  } } });
+  try {
+    const branch = 'reused';
+    const { path: root } = k.repo.branch(branch, { 'a.txt': 'approved' });
+    const session = randomUUID();
+    assert.ok((await activateSpec({ root, sessionId: session })).epoch);
+    const q = await k.q();
+    const { entry } = await q.add({ branch, session, by: 'land-button' });
+    assert.equal(q.entry(entry.id)?.specRequired, true);
+    assert.equal(entry.worktree, root);
+    assert.equal(approval?.aborted, false);
+    sh(k.repo.root, 'worktree', 'remove', root);
+    sh(k.repo.root, 'worktree', 'add', root, branch);
+    const source = fixture(false);
+    cpSync(source.root, root, { recursive: true });
+    commit(root);
+    const work = { root, sessionId: randomUUID() };
+    assert.ok((await activateSpec(work)).epoch);
+    edit(root);
+    const { run } = reviewer();
+    let aborted: boolean | undefined;
+    const status = await ensureSpec(work, async (batch, control) => {
+      // Keep the replacement review pending until the old removal completes.
+      await q.cancel(entry.id);
+      aborted = control?.signal.aborted;
+      return run(batch, control);
+    });
+    assert.equal(q.entry(entry.id)?.state, 'cancelled', status.reason);
+    assert.equal(approval?.aborted, true, 'the cancelled approval still stops its own review');
+    assert.equal(aborted, false, 'old removal must not abort the replacement review');
+    ready(status, [owner]);
+  } finally { await k.done(); }
+});
 
 for (const finding of [false, true]) {
   test(finding ? 'returning to A cannot resurrect a pass revoked by a finding on B' : 'returning to A after passing B reuses A without another call', async () => {

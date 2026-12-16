@@ -117,7 +117,6 @@ import { dropScratch, isScratchCopy, makeScratchCopy, pinResolution, REVIEW_FIX_
 import { NO_BACKGROUND_CLEANUP } from "../git-no-background";
 import { commitResolution } from "./resolve-content";
 import { dropRunDrafts } from "./run-logs";
-import { cancelSpec } from "../spec-readiness";
 import { confirmDelivery, deliveryWork, prepareDelivery, queueSpecGate, verifyPublishedTree, type QueueSpecGate } from "./spec-gate";
 import { isTestCheck } from "./checks";
 import { checkKindOf } from "../ready-to-land";
@@ -548,10 +547,10 @@ export class ProjectQueue {
   private stopped = false;
   private readonly specControllers = new WeakMap<MergeApproval, AbortController>();
 
-  /** Do not wait behind a serial action that is itself waiting for a reviewer. */
+  /** Abort before waiting behind a serial action that may itself be waiting for the reviewer.
+   * Only the approval owns that job: another session may already use the same path and branch. */
   private cancelEntryReview(e: Entry) {
     this.specControllers.get(e.approval)?.abort();
-    if (e.specRequired && e.worktree) cancelSpec({ root: e.worktree, project: this.root, branch: e.branch });
   }
 
   private cancelling(e: Entry) {
@@ -2119,13 +2118,13 @@ export class ProjectQueue {
     return why;
   }
 
-  private async specHold(e: Pick<Entry, "branch" | "commit" | "approval" | "session" | "worktree" | "specRequired">, base: string, run?: MergeRun, start = true): Promise<string | undefined> {
+  private async specHold(e: Pick<Entry, "branch" | "commit" | "approval" | "session" | "worktree" | "specRequired">, base: string, run?: MergeRun, start = true, owner = e.approval): Promise<string | undefined> {
     try {
       if (e.commit !== e.approval.commit || (run && (!run.tip || run.commit !== e.commit || run.branch !== e.branch))) return "The tested work no longer matches its approval. Check the branch again.";
       const work = deliveryWork(this.root, this.q.target, e, base, run?.tip);
       if (e.specRequired) work.required = true;
-      const controller = this.specControllers.get(e.approval) ?? new AbortController();
-      this.specControllers.set(e.approval, controller);
+      const controller = this.specControllers.get(owner) ?? new AbortController();
+      this.specControllers.set(owner, controller);
       work.signal = controller.signal;
       work.automatic = true;
       if (controller.signal.aborted || this.stopped) return "Spec review stopped.";
@@ -4034,7 +4033,8 @@ export class ProjectQueue {
     const wt = e.worktree && existsSync(e.worktree) ? e.worktree : undefined;
     const drafts = !e.approval.withoutSpecs && wt ? await this.branchDrafts(wt, commit) : undefined;
     const base = await this.targetHead();
-    const hold = base ? await this.specHold({ ...e, commit, approval: { ...e.approval, commit, drafts } }, base, undefined, start) : "The target is unavailable. Check it before retrying.";
+    // The proposed pins are temporary; the standing approval still owns the review.
+    const hold = base ? await this.specHold({ ...e, commit, approval: { ...e.approval, commit, drafts } }, base, undefined, start, e.approval) : "The target is unavailable. Check it before retrying.";
     if (hold) return this.holdForSpec(e, hold);
     const blocked = await this.fixBlocked(e, commit, drafts);
     if (blocked) {

@@ -14,7 +14,7 @@ const specDecisions: typeof import('./spec-decisions').specDecisions = async (..
   (await import('./spec-decisions')).specDecisions(...args);
 const runReview: typeof import('./spec-independent-review').runReview = async (...args) =>
   (await import('./spec-independent-review')).runReview(...args);
-import { baselineOf, indexVerdict, expireSpecHint, trackSpecHint, visibleSpecHint, locate, proofDir, publish, readBook, readEntry, readIndex, saveEntry,
+import { baselineOf, indexVerdict, expireSpecHint, trackSpecHint, visibleSpecHint, locate, proofDir, publish, retireMarkers, readBook, readEntry, readIndex, saveEntry,
   writerFields, type Writer, type Marker, type Verdict } from './spec-proof';
 import { cancelAdvisory, scheduleAdvisory } from './spec-advisory';
 
@@ -25,7 +25,7 @@ export type SpecCandidate = {
 export type SpecWork = {
   root: string; project?: string; branch?: string; target?: string; sessionId?: string;
   required?: boolean; late?: boolean; candidate?: SpecCandidate; signal?: AbortSignal; automatic?: boolean;
-  promotion?: string;
+  promotion?: string; objectsOnly?: boolean;
 };
 export type SpecRow = {
   id: string; key: string; change: 'added'|'edited'|'removed'|'unchanged'; reasons: string[];
@@ -52,13 +52,6 @@ const stores = () => join(proofDir(), 'copies');
 const active = new Map<string, { key: string; result: Promise<SpecStatus>; controller: AbortController; sessions: Set<string>; paid: boolean }>();
 const stopped = 'Spec review stopped. Retry in Spec to continue.';
 const budget = 'This Spec review reached its spending limit. Retry in Spec to continue from the completed checks.';
-export function cancelSpec(work: SpecWork): boolean {
-  const job = active.get(locate(work).root);
-  const cancelled = cancelAdvisory(work);
-  if (!job) return cancelled;
-  job.controller.abort();
-  return true;
-}
 export function cancelSpecSession(sessionId: string): boolean {
   let cancelled = cancelAdvisory({ sessionId });
   for (const job of active.values()) if (job.sessions.has(sessionId)) {
@@ -139,17 +132,45 @@ export function recoverSpec(): void {
     for (const marker of readIndex().active) {
       expireSpecHint(marker.epoch);
       marker.status = hold('Recheck this version in Spec to resume review.', marker.status);
-      delete marker.receipt;
+      // An interrupted landing may still confirm its prepared generation. Keep
+      // that delivery's receipt as history only; the held status can't authorize it.
+      if (!marker.delivery) delete marker.receipt;
       publish(marker, 'recovered');
     }
   } catch (e) { console.warn('[spec] Recovery blocked:', message(e)); }
 }
-export function completeSpec(work: SpecWork): void {
+// Called only after the actual target has been confirmed. A completed delivery
+// cannot discharge another session, a new epoch, or work outside its selection.
+export async function completeSpec(work: SpecWork, generation: string | undefined, landed: ReadonlyMap<string, string> = new Map()) {
+  const c = work.candidate;
+  if (!generation || c?.withoutSpecs || !(c?.final || work.promotion)) return;
+  if (c && !work.objectsOnly) {
+    const { realGit, revParse } = await import('./merge-queue/guard');
+    const { unofficialDrafts, draftSpecHash } = await import('./spec-drafts-state');
+    const state = await realGit(['status', '--porcelain', '--untracked-files=all'], work.root);
+    if (state.code !== 0 || state.stdout || await revParse(realGit, work.root, 'HEAD') !== c.source) return;
+    const dir = join(work.root, DEFAULT_SPEC, 'drafts');
+    // Ignored drafts don't appear in Git status. Compare their current versions,
+    // not just the approved names, before discarding a session's starting point.
+    if (hasDrafts(work.root)) {
+      try {
+        if (!lstatSync(dir).isDirectory() || readdirSync(dir, { withFileTypes: true }).some(entry =>
+          entry.name === '.gitignore' ? !entry.isFile() : !entry.isDirectory() || entry.name.startsWith('.'))) return;
+      } catch { return; }
+    }
+    for (const name of unofficialDrafts(work.root) ?? []) {
+      const hash = landed.get(name);
+      if (!hash || !c.drafts.includes(name) || draftSpecHash(dir, name) !== hash) return;
+    }
+  }
   const { marker } = locate(work);
-  if (!marker || !marker.receipt || active.has(marker.root) || work.candidate?.withoutSpecs ||
-      marker.candidate !== digest(work.candidate ?? null)) return;
-  expireSpecHint(marker.epoch);
-  publish(marker, 'complete', marker.receipt);
+  if (!marker?.delivery || !marker.receipt || active.has(marker.root) || activating.has(marker.root) ||
+      marker.status.generation !== generation || marker.promotion !== work.promotion ||
+      marker.candidate !== digest(c ?? null)) return;
+  const session = c && marker.sessionEpoch && locate({ ...work, candidate: undefined }).marker;
+  const retire = [marker];
+  if (session && session.epoch === marker.sessionEpoch && (!session.target || session.target === work.target)) retire.push(session);
+  retireMarkers(retire, 'complete', generation);
 }
 
 async function freeze(work: SpecWork, marker: Marker, store: string) {
@@ -235,6 +256,8 @@ async function review(work: SpecWork, marker: Marker, signal: AbortSignal, runne
     expireSpecHint(marker.epoch);
     delete marker.receipt;
     marker.candidate = digest(work.candidate ?? null);
+    marker.promotion = work.promotion;
+    if (work.candidate && work.sessionId) marker.sessionEpoch = locate({ ...work, candidate: undefined }).marker?.epoch;
     state({ ...empty(), epoch: marker.epoch, ready: false, required: true, state: 'requested', reason: busy,
       snapshot: undefined, generation: undefined, incomplete: true, proposals: [], needsDecision: false }, 'requested');
     mkdirSync(store, { recursive: true, mode: 0o700 });

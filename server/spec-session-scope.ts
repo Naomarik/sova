@@ -1,7 +1,7 @@
 // Per-session selection, after direct accounting. Delivery must always use the
 // actual candidate's entire selection, never this narrower interactive view.
 import { draftKeys, type Accounting } from '../pi-config/extensions/spec/core/accounting.mjs';
-import { readEntry, readIndex, saveEntry, type Marker } from './spec-proof';
+import { readEntry, readIndex, sameCheckout, saveEntry, type Marker } from './spec-proof';
 import { observedOwner } from './spec-writer-provenance';
 
 type Keys = ReturnType<typeof draftKeys>;
@@ -17,7 +17,7 @@ const at = (keys: Keys, name: string, id: string) => Object.hasOwn(keys, name) ?
 export async function applySessionScope(marker: Marker, scope: Accounting) {
   if (!marker.sessionId || marker.delivery) return;
   const baseline = marker.sessionBaseline && readEntry<Keys>(marker.sessionBaseline);
-  const peers = readIndex().active.filter(m => m.root === marker.root && !m.delivery && m.sessionId && m.epoch !== marker.epoch);
+  const peers = readIndex().active.filter(m => sameCheckout(m, marker) && !m.delivery && m.sessionId && m.epoch !== marker.epoch);
   const other = peers.map(m => m.sessionBaseline && readEntry<Keys>(m.sessionBaseline));
   const kept = new Set<string>();
   const unknown = new Set<string>();

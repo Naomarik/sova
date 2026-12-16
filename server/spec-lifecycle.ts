@@ -14,9 +14,11 @@ import { targetOfCwd } from "./targets";
 // on resume). Never accept an owner supplied in a model's tool arguments.
 const supervisors = new Map<string, string>();
 
-async function activate(work: SpecWork) {
+async function activate(work: SpecWork, explicit = false) {
   const status = await (await import("./spec-readiness")).activateSpec(work);
-  if (!status.epoch) throw new Error(status.reason || "Cannot start Spec tracking. Check local state and retry.");
+  // On open a blocked checkout holds Ready, not the chat or registration of its
+  // other roots. Only an explicit mode switch promises tracking has started.
+  if (explicit && !status.epoch) throw new Error(status.reason || "Cannot start Spec tracking. Check local state and retry.");
 }
 
 /** Called before opening, never from a turn or the status surface. A restored
@@ -38,7 +40,7 @@ export async function openSpecWork(path: string, worker?: WorkerSpec, activating
   if (!cwd || targetOfCwd(cwd)) return;
   const late = branch.some(h => h.kind === "user");
   const roots = new Set([cwd, ...activeTrees(state.latest(WORKTREES)?.data).map(t => t.path)]);
-  for (const root of roots) await activate({ root, sessionId: file.header?.id, late });
+  for (const root of roots) await activate({ root, sessionId: file.header?.id, late }, activating);
 }
 
 export async function askSpecWork(path: string, root?: string, decision = false, writer?: { callId: string; effort?: string }): Promise<string> {

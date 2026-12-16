@@ -530,6 +530,8 @@ export async function promoteEdit(root: string, edit: SpecEdit, verification: (i
   const name = `${BATCH_PREFIX}${now.toISOString().replace(/[^0-9]/g, "").slice(0, 17)}`;
   removeOwnDraft(root, name);
   let promoted = false;
+  let generation: string | undefined;
+  const work = { root, required: true, promotion: name };
   try {
     await must(root, ["new", name, "--purpose", "Promote reconciled decisions", "--write"]);
     const changed = applyToSpecDir(draftSpecDir(root, name), edit, opts);
@@ -541,12 +543,12 @@ export async function promoteEdit(root: string, edit: SpecEdit, verification: (i
     if (!plan) throw new SpecToolError("promote printed no plan");
     if (tracked || hasSpecMarker({ root })) {
       const { ensureSpec, checkSpec } = await import('./spec-readiness');
-      const work = { root, required: true, promotion: name };
       const reviewed = await ensureSpec(work);
       const status = reviewed.ready ? await checkSpec(work) : reviewed;
       if (!status.ready || status.snapshot !== reviewed.snapshot || !status.snapshot || changed.some(id => !status.rows.some(row => row.id === id && row.passed))) {
         throw new SpecToolError(status.reason || 'Spec review must cover the exact changes before promotion. Retry from Spec.');
       }
+      generation = status.generation;
     }
     await must(root, ["promote", name, ...ids, "--plan", plan, "--write"]);
     promoted = true;
@@ -559,6 +561,7 @@ export async function promoteEdit(root: string, edit: SpecEdit, verification: (i
       if (!current?.official || !recorded || !Array.isArray(recorded.ids) || recorded.ids.length !== changed.length || changed.some(id => !recorded.ids.includes(id))) {
         throw new SpecToolError('Promotion was written but could not be confirmed. Inspect the official versions before continuing.');
       }
+      await (await import('./spec-readiness')).completeSpec(work, generation);
     }
     return { promoted: changed, plan, draft: name };
   } finally {

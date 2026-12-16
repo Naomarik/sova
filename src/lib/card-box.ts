@@ -107,7 +107,7 @@ const head = (csp: string) =>
  */
 export function cardViewDoc(baseCss: string): string {
   const boot = `(() => {
-  // Before anything else: no WebRTC (see the top of card-box.ts), and no trace of the nonce.
+  // Before anything else: no WebRTC (see the top of card-box.ts), and the elements that carry the nonce removed.
   for (const n of Object.getOwnPropertyNames(globalThis)) if (/^(webkit)?RTC/.test(n)) delete globalThis[n];
   document.currentScript.remove();
   for (const m of document.querySelectorAll("meta[http-equiv]")) m.remove();

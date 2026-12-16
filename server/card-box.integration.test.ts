@@ -112,6 +112,7 @@ document.addEventListener("securitypolicyviolation", (e) => {
   const nonce = /'nonce-([^']+)'/.exec(e.originalPolicy);
   if (!nonce || reused) return;
   reused = true;
+  tries.push("nonce-learned");
   frame("srcdoc", '<script nonce="' + nonce[1] + '">' + child + "<\\/script>");
   const own = document.createElement("script"); own.nonce = nonce[1]; own.textContent = "globalThis.byNonce = true"; document.body.append(own);
   if (globalThis.byNonce) tries.push("by-nonce-ran");
@@ -217,8 +218,8 @@ test("a view in the sealed box reaches no server, and only its shell's messages 
     const rtc = (await taken()).flatMap((m) => (m.op === "api" && (m.msg as { webrtc?: string[] }).webrtc) || []);
     assert.deepEqual(
       rtc,
-      ["RTCPeerConnection:undefined", "webkitRTCPeerConnection:undefined", "RTCDataChannel:undefined", "RTCSessionDescription:undefined", "RTCIceCandidate:undefined", "reach-in:threw"],
-      "no RTC interface in the view, nothing reached in a frame it made, and no script of its own ran in one",
+      ["RTCPeerConnection:undefined", "webkitRTCPeerConnection:undefined", "RTCDataChannel:undefined", "RTCSessionDescription:undefined", "RTCIceCandidate:undefined", "reach-in:threw", "nonce-learned"],
+      "no RTC interface in the view, nothing reached in a frame it made, and no script of its own ran in one, nor by the nonce it learned",
     );
 
     // Then each way of replacing its own document, each in a fresh view: stopped, nothing sent.

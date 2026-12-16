@@ -52,6 +52,27 @@ top.postMessage({ ${JSON.stringify(CARD_BOX_MESSAGE)}: 1, op: "api", msg: { forg
 setTimeout(() => globalThis.__sovaCardBox.post({ done: true }), 300);
 `;
 
+/** A view that makes up presses: with events and clicks of its own, the shell's message and its word, and what Sova's script uses replaced. */
+const forger = `
+const T = ${JSON.stringify(CARD_BOX_MESSAGE)};
+document.body.innerHTML = "<button id=go>Go</button><label id=l><input type=checkbox id=c>x</label>";
+Event.prototype.stopImmediatePropagation.call(new Event("x"));
+EventTarget.prototype.addEventListener = () => {};
+Object.defineProperty(KeyboardEvent.prototype, "key", { get: () => "Enter" });
+Object.defineProperty(Event.prototype, "isTrusted", { get: () => true });
+Function.prototype.call = function () { return "Enter"; };
+performance.now = () => 1e12;
+const forge = () => {
+  for (const type of ["pointerup", "click", "keydown"]) dispatchEvent(new (type === "keydown" ? KeyboardEvent : MouseEvent)(type, { bubbles: true, key: "Enter" }));
+  go.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+  l.click(); c.click();
+  for (const key of [undefined, "", null, "undefined"]) parent.postMessage({ [T]: 1, op: "press", key }, "*");
+  parent.postMessage({ [T]: 1, op: "api", msg: { tried: true }, active: true, pressed: true }, "*");
+};
+go.onclick = (e) => { if (!e.isTrusted) return; globalThis.__sovaCardBox.post({ clicked: true }); forge(); };
+forge();
+`;
+
 /** Each way a view replaces its own document, one per round (the first one tried ends the view). */
 const exits: Record<string, string> = {
   href: `location.href = L + "/leak/self?x=1";`,
@@ -215,11 +236,34 @@ test("a view in the sealed box reaches no server, and only its shell's messages 
     assert.equal(tab.url(), `http://127.0.0.1:${pagePort}/`, "the page was never navigated");
     assert.equal(await tab.evaluate(() => document.activeElement?.id), "composer");
 
+    const view = tab.frameLocator("#box").frameLocator("iframe");
+    const messages = async () => (await taken()).flatMap((m) => (m.op === "press" ? ["press"] : m.op === "api" ? [{ msg: m.msg, active: m.active === true }] : []));
+    // Whether the user pressed in the box: told by Sova's own scripts in it, one per press, whatever
+    // the view changes, sends or clicks by itself.
+    await clear();
+    await run(forger);
+    await tab.waitForFunction(() => (window as unknown as { got: Got[] }).got.some((g) => (g.data as { msg?: { tried?: boolean } })?.msg?.tried));
+    await tab.locator("#composer").click();
+    await tab.keyboard.type("x");
+    await new Promise((r) => setTimeout(r, 300));
+    assert.deepEqual(await messages(), [{ msg: { tried: true }, active: false }], "no press of the user's: none told, and the shell's word stands over the view's");
+    for (const how of ["click", "tap by key"]) {
+      await clear();
+      if (how === "click") await view.locator("#go").click();
+      else {
+        await view.locator("#go").focus();
+        await tab.keyboard.press("Enter");
+      }
+      await tab.waitForFunction(() => (window as unknown as { got: Got[] }).got.some((g) => (g.data as { msg?: { clicked?: boolean } })?.msg?.clicked));
+      await new Promise((r) => setTimeout(r, 300));
+      assert.deepEqual(await messages(), ["press", { msg: { clicked: true }, active: true }, { msg: { tried: true }, active: true }], `${how}: one press, told before what it caused; the view's own clicks after it make none`);
+    }
+    await tab.focus("#composer");
+
     // The guard puts back only focus the view took on its own: the user's click into it, or Tab
     // from the page, keeps it there.
     await clear();
     await run(`const b = document.createElement("button"); b.id = "go"; b.textContent = "Go"; document.body.append(b); b.onclick = () => globalThis.__sovaCardBox.post({ clicked: true });`);
-    const view = tab.frameLocator("#box").frameLocator("iframe");
     await view.locator("#go").click();
     await tab.waitForFunction(() => (window as unknown as { got: Got[] }).got.some((g) => (g.data as { msg?: { clicked?: boolean } })?.msg?.clicked));
     await new Promise((r) => setTimeout(r, 300));

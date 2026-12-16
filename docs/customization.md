@@ -1130,7 +1130,9 @@ You can't turn these off, set them or word them yourself.
 - **One bad thing** (an option, a control, an icon) is left out alone. The browser's console says what and why. A button
   with a bad `confirm` is left out whole, and so is an option whose `show` has a key Sova doesn't know.
 - **A broken answer** (not JSON, too large, no `controls` list, not one good control, `{}`) is dropped and your last good
-  one stays. After 3 in a row your controls and filter go, until a good answer comes.
+  one stays. After 3 in a row your controls and filter go, until a good answer comes. If every control is of a kind this
+  Sova doesn't know, that counts as nothing to show, not as a broken answer, so an extension written for a newer Sova does
+  no harm on this one.
 - Sova remembers your last good answer in the browser, so the next page load opens with your controls in place.
 
 #### With other extensions

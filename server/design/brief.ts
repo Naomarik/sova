@@ -3,7 +3,7 @@
 // coordinator is told what, and when Start launches, is coordinator.ts's.
 import { isDesignLinkUse, runOwnImage, type DesignBrief, type DesignBriefQuestion, type DesignLink, type DesignLinkUse, type DesignLook, type DesignMaterial, type DesignRun, type DesignSetup } from "../../shared/design";
 import type { DesignAssetCatalogue, DesignCapture, DesignPageNotes } from "../../shared/design-assets";
-import { questionInput, recommendedOption, recommendsAnOption } from "../../pi-config/extensions/mode/align.ts";
+import { optionFaults, questionInput, recommendedOption } from "../../pi-config/extensions/mode/align.ts";
 import { applyEdits, type Edit } from "./edits";
 
 export const BRIEF_LIMITS = Object.freeze({ summaryChars: 4_000, promptChars: 20_000, lookChars: 4_000, answerChars: 2_000, openQuestions: 5, links: 8 });
@@ -188,7 +188,9 @@ export function parseBriefQuestions(raw: unknown): Omit<DesignBriefQuestion, "id
   if (!Array.isArray(raw)) throw new Error("questions must be a list.");
   return raw.map((q, i) => {
     const parsed = questionInput(q, `questions[${i}]`) as Omit<DesignBriefQuestion, "id" | "answer">;
-    if (!recommendsAnOption(parsed)) throw new Error(`questions[${i}]: the recommendation must be one of its options, its label copied exactly; to recommend something else, add it as an option.`);
+    // No limit on how many options a brief question has.
+    const fault = optionFaults(parsed, Infinity);
+    if (fault) throw new Error(`questions[${i}] ${fault.what}. To fix: ${fault.fixes.join("; ")}.`);
     return parsed;
   });
 }

@@ -315,11 +315,13 @@ link to its own findings and steps: `f1` is the first listed): an id that names 
 finding or step of the document refuses the call. Options and recommendations are
 checked then too (`checkOptions`), on the questions the call wrote or whose `options` or
 `recommendation` it set: with options, the recommendation's `choice` is one option's label, copied
-exactly; at most 4 options, no two labels the same (case and bold aside). So relabelling an option and
-changing the recommendation with it go in one call. The refusal names every question at fault with
+exactly; at most 4 options, no two labels the same (case and bold aside), none of bold marks alone. So relabelling an option and
+changing the recommendation with it go in one call, but before any op that records the question's
+answer (`accept`, `accept_all`, `decide`): that op judges a question the call wrote as it stands then. The refusal names every question at fault with
 its choice, its lettered options and the ways out; an import's also says to correct those lines in the
 file and import it again. The rule is one text, `ALIGN_OPTIONS_RULE`, in the tool, the planning
-worker's file description and a feature request chat's `align`. An alignment recorded before the rule stays
+worker's file description and a feature request chat's `align`; a design brief's questions are held to
+it too (`optionFaults`), without the limit of 4. An alignment recorded before the rule stays
 as it is, and a question the call doesn't touch is never judged. A stored snapshot reads a stray
 link as none rather than refusing the document. A field or op borrowed from
 elsewhere gets a did-you-mean (`newText` → `text`, `why` → `reason`, op

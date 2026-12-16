@@ -25,6 +25,7 @@ import {
 	normalizeAlignDetails,
 	normalizeAlignEntry,
 	openText,
+	optionFaults,
 	optionLetter,
 	planSignal,
 	recommendedOption,
@@ -823,6 +824,9 @@ test("options rule: create, import, add and edit_question take a question exactl
 		["something else", ["CSV", "Parquet"], "Avro", false],
 		["the same label twice", ["CSV", "Parquet", "csv"], "CSV", false],
 		["the same label but for bold", ["CSV", "**CSV**"], "**CSV**", false],
+		["a bold label", ["CSV", "**Parquet**"], "**Parquet**", true],
+		["a label of bold marks alone", ["**", "None"], "**", false],
+		["such a label beside the one recommended", ["****", "None"], "None", false],
 		["5 options", ["A", "B", "C", "D", "E"], "A", false],
 	];
 	const base = run([{ ops: [{ op: "create", title: "T", summary: "S.", questions: [QO("First", "X", "X", "Y")] }] }]).docs;
@@ -839,7 +843,7 @@ test("options rule: create, import, add and edit_question take a question exactl
 			const before = structuredClone(docs);
 			if (fits) {
 				const q = applyAlignCall(docs, { ops: [op] }, env).details.doc!.questions.at(-1)!;
-				assert.ok(!q.options || q.options.filter((o) => o.label === q.recommendation.choice).length === 1, `${way}: ${why}`);
+				assert.ok(!q.options || q.options[recommendedOption(q) ?? -1]?.label === q.recommendation.choice, `${way}: ${why}`);
 			} else {
 				assert.match(refusal({ ops: [op] }, docs), /q\d+ "Format"|q1 "First"/, `${way}: ${why}`);
 				assert.deepEqual(docs, before, `${way}: ${why}: nothing changed`);
@@ -861,12 +865,47 @@ test("options rule: judged once the call's ops have run, so options and recommen
 	assert.deepEqual([free.options, free.recommendation.choice], [undefined, "Whatever fits"]);
 });
 
+test("options rule: a question is judged when an op of the same call records its answer too, so a later op can't leave a misfit answer behind", () => {
+	const { docs } = run([{ ops: [{ op: "create", title: "T", summary: "S.", questions: [QO("Format", "CSV", "CSV", "Parquet"), QO("Zip", "Yes", "Yes", "No")] }] }]);
+	const before = structuredClone(docs);
+	const rec = (choice: string) => ({ op: "edit_question", q: "q1", recommendation: REC(choice) });
+	const fresh = (choice: string) => ({ op: "create", title: "T", summary: "S.", questions: [QO("Format", choice, "CSV", "Parquet")] });
+	for (const record of [{ op: "accept", qs: ["q1"] }, { op: "accept_all" }, { op: "decide", q: "q1", decision: "CSV" }]) {
+		const said = refusal({ ops: [rec("JSON"), record, rec("CSV")] }, docs);
+		assert.ok(said.includes('q1 "Format" recommends "JSON"') && said.includes(`when ops[1] (${record.op}) records its answer`) && !said.includes("q2"), said);
+		assert.deepEqual(docs, before, `${record.op}: nothing changed`);
+		refusal({ ops: [fresh("JSON"), record, rec("CSV")] });
+		refusal({ ops: [rec("JSON"), record, { op: "reopen", q: "q1" }, rec("CSV")] }, docs);
+		// Fixed before the answer, in one op or two, it is taken.
+		const relabel = { op: "edit_question", q: "q1", options: OPTS("JSON", "Parquet") };
+		for (const ops of [[rec("JSON"), relabel, record], [{ ...relabel, ...rec("JSON") }, record]]) {
+			const q = applyAlignCall(docs, { ops }, env).details.doc!.questions[0]!;
+			if (record.op !== "decide") assert.equal((q.decision as { chosenOption?: string }).chosenOption, "JSON");
+		}
+	}
+});
+
+test("options rule: a question that fits is always read as recommending the option it copies", () => {
+	// Every list of up to 3 labels from parts that bold marks, case, spaces and prefixes bring close together.
+	const labels = ["A", "a", "**A**", "A b", "a **b**", "A, b", "**", "** **", "****a", "*", "-", "İ", "i̇", "ẞ", "ß"];
+	const lists = [...labels.map((a) => [a]), ...labels.flatMap((a) => labels.map((b) => [a, b])), ...labels.flatMap((a) => labels.flatMap((b) => labels.map((c) => [a, b, c])))];
+	let taken = 0;
+	for (const list of lists)
+		list.forEach((choice, i) => {
+			const q = QO("T", choice, ...list);
+			if (optionFaults(q) !== undefined) return;
+			taken++;
+			assert.equal(recommendedOption(q), i, JSON.stringify([list, choice]));
+		});
+	assert.ok(taken > 1000, `only ${taken} questions fit: the property was hardly tested`);
+});
+
 test("options rule: one refusal names every question at fault, with what it recommended, its lettered options and the ways out", () => {
 	const long = "x".repeat(300);
 	const questions = [QO("Place", "A closed section", "A closed Spec section", "A tab"), QO("Fine", "Yes", "Yes", "No"), QO("Both", "Both, apart", "Apart", long), QO("Many", "A", "A", "B", "C", "D", "a")];
 	files["/p/faults.json"] = JSON.stringify({ title: "T", summary: "S.", questions });
 	const said = refusal({ ops: [{ op: "import", path: "/p/faults.json" }] });
-	for (const part of ["import /p/faults.json: 3 questions", ALIGN_OPTIONS_RULE, 'q1 "Place"', '"A closed section"', 'a "A closed Spec section", b "A tab"', 'q3 "Both"', '"Both, apart"', 'q4 "Many"', "options a and e have the same label", "has 5 options", "add that as an option", "reword", "merge or drop", "import it again"])
+	for (const part of ["import /p/faults.json: 3 questions", ALIGN_OPTIONS_RULE, 'q1 "Place"', '"A closed section"', 'a "A closed Spec section", b "A tab"', 'q3 "Both"', '"Both, apart"', 'q4 "Many"', 'recommends "A"; its options are a "A"', "options a and e have the same label", "there are 5 options", "add that as an option", "reword", "merge or drop", "import it again"])
 		assert.ok(said.includes(part), part);
 	assert.ok(!said.includes("Fine"), "a question that fits is not named");
 	assert.ok(!said.includes("x".repeat(120)), "long texts are cut");

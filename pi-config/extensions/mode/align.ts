@@ -275,12 +275,41 @@ export function recommendedOption(q: Pick<AlignQuestion, "options" | "recommenda
 	return best >= 0 ? best : undefined;
 }
 
+/** A label or choice as a refusal quotes it: as a JSON string, cut when long. */
+const quoted = (s: string): string => JSON.stringify(s.length > 100 ? `${s.slice(0, 100)}…` : s);
+
 /**
- * The rule for a recommendation being written: one option's label, word for word, or free text when there
- * are no options. recommendedOption above is how any recommendation, an older one included, is read.
+ * What breaks the rule for a question being written (ALIGN_OPTIONS_RULE), with the ways out; undefined when it
+ * fits. The choice is compared word for word, the labels as recommendedOption reads them, so a question that
+ * fits is always read as recommending the very option it copies. `max`: the design brief sets no limit.
  */
-export const recommendsAnOption = (q: Pick<AlignQuestion, "options" | "recommendation">): boolean =>
-	!q.options?.length || q.options.some((o) => o.label === q.recommendation.choice);
+export function optionFaults(q: Pick<AlignQuestion, "options" | "recommendation">, max = ALIGN_OPTIONS_MAX): { what: string; fixes: string[] } | undefined {
+	if (!q.options?.length) return undefined;
+	const wrong: string[] = [];
+	const fixes: string[] = [];
+	if (!q.options.some((o) => o.label === q.recommendation.choice)) {
+		wrong.push("the recommendation is not one of them");
+		fixes.push("copy one option's label into recommendation.choice exactly (any extra words go in its why), or, to recommend something else, add that as an option first");
+	}
+	const labels = q.options.map((o) => bareLabel(o.label));
+	const empty = labels.indexOf("");
+	if (empty >= 0) {
+		wrong.push(`option ${optionLetter(empty)} has no words in its label`);
+		fixes.push("give every option a label in words");
+	}
+	const repeat = labels.findIndex((l, i) => l !== "" && labels.indexOf(l) !== i);
+	if (repeat >= 0) {
+		wrong.push(`options ${optionLetter(labels.indexOf(labels[repeat]!))} and ${optionLetter(repeat)} have the same label (case and bold aside)`);
+		fixes.push("reword a repeated label");
+	}
+	if (labels.length > max) {
+		wrong.push(`there are ${labels.length} options`);
+		fixes.push(`merge or drop options until there are at most ${max}`);
+	}
+	if (wrong.length === 0) return undefined;
+	const options = q.options.map((o, i) => `${optionLetter(i)} ${quoted(o.label)}`).join(", ");
+	return { what: `recommends ${quoted(q.recommendation.choice)}; its options are ${options}: ${wrong.join("; ")}`, fixes };
+}
 
 /** The recommendation's short form: "b — Parquet" when it names option b, else its choice. */
 export function recommendedText(q: AlignQuestion): string {
@@ -873,6 +902,12 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 	/** The questions this call wrote, or whose options or recommendation it set: the only ones checkOptions judges. */
 	const written = new Set<string>();
 	let importPath: string | undefined;
+	/** The written questions that broke the rule when an op recorded their answer, which is kept as it stood then. */
+	const recorded = new Map<string, { what: string; fixes: string[] }>();
+	const judgeRecorded = (q: AlignQuestion, where: string): void => {
+		const fault = written.has(q.id) && !recorded.has(q.id) ? optionFaults(q) : undefined;
+		if (fault) recorded.set(q.id, { what: `${fault.what}, when ${where} records its answer`, fixes: [...fault.fixes, "make the fix before the op that records the answer"] });
+	};
 	if (creates) {
 		const o = ops[lead]!;
 		let parsed: AlignDocInput;
@@ -1010,6 +1045,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 				need(basis !== "automatic" || nonEmpty(o.rule), `${where}: automatic needs the rule that made this decision`);
 				need(basis === "automatic" || o.rule === undefined, `${where}: rule is only for an automatic decision`);
 				need(basis !== "delegated" || o.by === undefined, `${where}: delegated means the agent chose, not a person; omit by`);
+				judgeRecorded(q, where);
 				recordDecision(q, oneLine(text(o.decision, `${where}: decision`)), env.now, where, {
 					basis, ...choiceDetails(o, where, extra),
 					...(o.rule !== undefined ? { rule: oneLine(text(o.rule, `${where}: rule`)) } : {}),
@@ -1034,7 +1070,10 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 				const dup = targets.find((q, i) => targets.indexOf(q) !== i);
 				need(dup === undefined, `${where}: ${dup?.id} is named twice`);
 				const details = choiceDetails(o, where, extra);
-				for (const q of targets) recordDecision(q, q.recommendation.choice, env.now, where, { basis: "accepted-recommendation", ...details }, model, extra);
+				for (const q of targets) {
+					judgeRecorded(q, where);
+					recordDecision(q, q.recommendation.choice, env.now, where, { basis: "accepted-recommendation", ...details }, model, extra);
+				}
 				changes.push({ kind: "accepted", qs: targets.map((q) => q.id) });
 				break;
 			}
@@ -1105,7 +1144,7 @@ export function applyAlignCall(docs: readonly AlignDocument[], input: unknown, e
 	const changed = changes.length > 0;
 	if (doc && changed) {
 		checkLinks(doc);
-		checkOptions(doc, written, importPath);
+		checkOptions(doc, written, recorded, importPath);
 		const n = visualCount(doc);
 		need(n <= ALIGN_VISUALS_MAX, `${doc.id} would carry ${n} visuals: at most ${ALIGN_VISUALS_MAX} per alignment (its questions' and its own); remove one with edit_question or edit_doc {visual: null}`);
 		// The style in effect at the document's latest change (§chat.alignment/document); "default" is Technical.
@@ -1278,40 +1317,26 @@ function checkLinks(doc: AlignDocument): void {
 	}
 }
 
-/** A label or choice as a refusal quotes it: as a JSON string, cut when long. */
-const quoted = (s: string): string => JSON.stringify(s.length > 100 ? `${s.slice(0, 100)}…` : s);
-
 /**
- * Every question the call wrote keeps ALIGN_OPTIONS_RULE, checked once the call's ops have run, so one call may
- * relabel an option and change the recommendation with it. Every question at fault is named in the one refusal,
- * with what it takes to fix it. A question the call didn't write is never judged: an older one may break the rule.
+ * Every question the call wrote fits optionFaults, judged once the call's ops have run, so one call may relabel an
+ * option and change the recommendation with it. `recorded`: the misfits an op recorded an answer on before that,
+ * which a later op can't undo. Every question at fault is named in the one refusal, with the ways out. A question
+ * the call didn't write is never judged: an older one may break the rule.
  */
-function checkOptions(doc: AlignDocument, written: ReadonlySet<string>, importPath?: string): void {
+function checkOptions(doc: AlignDocument, written: ReadonlySet<string>, recorded: ReadonlyMap<string, { what: string; fixes: string[] }>, importPath?: string): void {
 	const faults: string[] = [];
 	const fixes = new Set<string>();
 	for (const q of doc.questions) {
-		if (!written.has(q.id) || !q.options) continue;
-		const wrong: string[] = [];
-		if (!recommendsAnOption(q)) {
-			wrong.push(`recommends ${quoted(q.recommendation.choice)}, which is not one of them`);
-			fixes.add("copy one option's label into recommendation.choice exactly (any extra words go in its why), or, to recommend something else, add that as an option first");
-		}
-		const labels = q.options.map((o) => bareLabel(o.label));
-		const repeat = labels.findIndex((l, i) => labels.indexOf(l) !== i);
-		if (repeat >= 0) {
-			wrong.push(`options ${optionLetter(labels.indexOf(labels[repeat]!))} and ${optionLetter(repeat)} have the same label`);
-			fixes.add("reword a repeated label");
-		}
-		if (labels.length > ALIGN_OPTIONS_MAX) {
-			wrong.push(`has ${labels.length} options`);
-			fixes.add(`merge or drop options until there are at most ${ALIGN_OPTIONS_MAX}`);
-		}
-		if (wrong.length > 0) faults.push(`${q.id} ${quoted(q.topic)} (options ${q.options.map((o, i) => `${optionLetter(i)} ${quoted(o.label)}`).join(", ")}) ${wrong.join("; ")}`);
+		const fault = recorded.get(q.id) ?? (written.has(q.id) ? optionFaults(q) : undefined);
+		if (!fault) continue;
+		faults.push(`- ${q.id} ${quoted(q.topic)} ${fault.what}`);
+		for (const fix of fault.fixes) fixes.add(fix);
 	}
 	if (faults.length === 0) return;
+	const from = importPath !== undefined ? `import ${importPath}: ` : "";
 	const again = importPath !== undefined ? ". Have the worker that wrote the file correct only those lines (q1 is the file's first question), then import it again" : "";
 	throw new AlignError(
-		`${importPath !== undefined ? `import ${importPath}: ` : ""}${faults.length} question${faults.length === 1 ? " breaks" : "s break"} the options rule: ${ALIGN_OPTIONS_RULE}.\n${faults.map((f) => `- ${f}`).join("\n")}\nTo fix: ${[...fixes].join("; ")}${again}`,
+		`${from}${faults.length} question${faults.length === 1 ? " breaks" : "s break"} the options rule: ${ALIGN_OPTIONS_RULE}.\n${faults.join("\n")}\nTo fix: ${[...fixes].join("; ")}${again}`,
 	);
 }
 

@@ -2,14 +2,21 @@
 // two hermetic servers paired through the mesh (a LAN pairing on loopback, each granting the other `sessions`).
 // Each adds a login through Settings → Accounts' sign-in (the stand-in `claude`), moves it to the other and takes it
 // back. The receiving side refuses (reservations off, no such group, a group that doesn't list the caller) with
-// nothing stored, and accepts only a linked computer its named group lists.
+// nothing stored, and accepts only a linked computer its named group lists. Taking a login back while a reply runs on
+// it there (a lease stands in for the reply): past a peer call's timeout, cut at the drain's end, across a restart of
+// the other Sova, pressed twice, failing to store, and back here with its release still owed.
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { spawn } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { type HermeticServer, startHermeticServer } from "../testing/hermetic-server";
 import { RESERVATIONS_ROUTE as R } from "../login-reservations";
+import { readLeaving } from "../../pi-config/extensions/claude-code/accounts.ts";
+
+/** How long a reply may go on before a take-back stops it: longer than one call between two Sovas waits (20 s). */
+const DRAIN_MS = 26_000;
 
 let A: HermeticServer;
 let B: HermeticServer;
@@ -65,7 +72,8 @@ async function addLogin(hs: HermeticServer, name: string): Promise<string> {
 const loginsOf = async (hs: HermeticServer): Promise<Array<{ id: string; reservedFor?: { group: string; label: string } }>> => (await ok(hs, "GET", "/api/claude/accounts")).logins;
 
 before(async () => {
-  [A, B] = await Promise.all([startHermeticServer({ bootTimeoutMs: 90_000 }), startHermeticServer({ bootTimeoutMs: 90_000 })]);
+  const boot = () => startHermeticServer({ bootTimeoutMs: 90_000, env: { SOVA_LOGIN_RETURN_DRAIN_MS: String(DRAIN_MS) } });
+  [A, B] = await Promise.all([boot(), boot()]);
   const aPin = (await ok(A, "POST", "/api/mesh/lan/key")).fingerprint as string;
   const bPin = (await ok(B, "POST", "/api/mesh/lan/key")).fingerprint as string;
   const relayPort = await freePort();
@@ -139,5 +147,116 @@ describe("moving a login between two plain linked Sovas", { timeout: 240_000 }, 
   });
   test("A to B: the same the other way", async () => {
     await both(A, B, "b", aOnB, "ay");
+  });
+});
+
+describe("taking a login back while it is in use there", { timeout: 240_000 }, () => {
+  const takeBack = (id: string) => call(B, "POST", `/api/claude/accounts/${id}/take-back`, {});
+  const loginDirOn = (hs: HermeticServer, id: string) => join(hs.agentDir, "claude-accounts", id);
+  const has = async (hs: HermeticServer, id: string) => (await loginsOf(hs)).some((l) => l.id === id);
+  /** Whether A's chats could take it: there, and not set aside. */
+  const worksOnA = async (id: string) => (await has(A, id)) && readLeaving(A.agentDir, id) === undefined;
+  /** A login of B's, moved to A. */
+  async function moved(name: string): Promise<string> {
+    const id = await addLogin(B, name);
+    await ok(B, "POST", `/api/claude/accounts/${id}/hand-over`, { peer: "a", group: "g" });
+    return id;
+  }
+  /** A reply running on login `id` at A until the returned function ends it: its process's lease, rewritten each second. */
+  function reply(id: string, children: number[] = []): () => void {
+    const dir = join(loginDirOn(A, id), ".sova-leases");
+    mkdirSync(dir, { recursive: true });
+    const file = join(dir, `${process.pid}.json`);
+    const write = () => writeFileSync(file, JSON.stringify({ v: 1, owner: process.pid, users: 1, busy: 1, children, lastActiveAt: Date.now(), at: Date.now() }));
+    write();
+    const timer = setInterval(write, 1_000);
+    return () => {
+      clearInterval(timer);
+      rmSync(file, { force: true });
+    };
+  }
+  before(async () => {
+    await ok(A, "PUT", R, { on: true, groups: [{ id: "g", label: "Group G", callers: [bOnA] }] });
+  });
+
+  test("a reply longer than one call waits, ends by itself, then the login comes back; one that goes on is stopped at the drain's end", async () => {
+    const [long, endless] = [await moved("long"), await moved("endless")];
+    const endLong = reply(long);
+    // A Claude process on the login, as the lease and its environment name it.
+    const bin = join(A.scratch, "claude");
+    symlinkSync(process.execPath, bin);
+    const child = spawn(bin, ["-e", "setInterval(() => {}, 1000)"], { env: { PATH: process.env.PATH, CLAUDE_CONFIG_DIR: loginDirOn(A, endless) }, stdio: "ignore" });
+    const stopped = new Promise<string | null>((done) => child.once("exit", (_code, signal) => done(signal)));
+    const endEndless = reply(endless, [child.pid!]);
+    void stopped.then(endEndless);
+    try {
+      const began = Date.now();
+      const back = [takeBack(long), takeBack(endless)];
+      setTimeout(endLong, 22_000);
+      await until("the login set aside at A", async () => readLeaving(A.agentDir, long) !== undefined);
+      assert.deepEqual([await has(A, long), await has(B, long)], [true, false], "not here before its reply ended");
+      const [first, second] = await Promise.all(back);
+      assert.deepEqual([first!.status, first!.text], [200, '{"ok":true}']);
+      assert.deepEqual([second!.status, second!.text], [200, '{"ok":true}']);
+      assert.equal(await stopped, "SIGTERM");
+      assert.ok(Date.now() - began >= DRAIN_MS, "never before the drain's end");
+      for (const id of [long, endless]) {
+        assert.deepEqual([await has(B, id), await has(A, id)], [true, false]);
+        assert.equal(existsSync(loginDirOn(A, id)), false, "no copy left there");
+      }
+    } finally {
+      endLong();
+      endEndless();
+      child.kill("SIGKILL");
+    }
+  });
+
+  test("the other Sova restarts meanwhile, and Take Back is pressed twice: the one take-back goes on, and both answers say it came back", async () => {
+    const id = await moved("restart");
+    const end = reply(id);
+    try {
+      const presses = [takeBack(id), takeBack(id)];
+      await until("the login set aside at A", async () => readLeaving(A.agentDir, id) !== undefined);
+      await A.restart();
+      assert.notEqual(readLeaving(A.agentDir, id), undefined, "still set aside");
+      end();
+      for (const r of await Promise.all(presses)) assert.deepEqual([r.status, r.text], [200, '{"ok":true}']);
+      assert.deepEqual([await has(B, id), await has(A, id)], [true, false]);
+    } finally {
+      end();
+    }
+  });
+
+  test("the files can't be stored here: refused, nothing of them kept, and the login works there again; then taken back", async () => {
+    const id = await moved("store");
+    writeFileSync(loginDirOn(B, id), "in the way");
+    const failed = await takeBack(id);
+    assert.deepEqual([failed.status, failed.json()], [409, { code: "refused", error: "Its sign-in couldn't be stored on this computer." }]);
+    await until("the login working at A again", () => worksOnA(id));
+    assert.deepEqual([existsSync(loginDirOn(B, id)), await has(B, id)], [false, false]);
+    assert.equal((await takeBack(id)).status, 200);
+    assert.equal(await has(B, id), true);
+  });
+
+  test("stopped between storing it and noting so: the next take-back asks only for its release, never for the old files again", async () => {
+    const id = await moved("note");
+    const file = join(B.agentDir, "sova", "claude-handed-over.json");
+    const note = readFileSync(file, "utf8");
+    assert.equal((await takeBack(id)).status, 200);
+    writeFileSync(join(loginDirOn(B, id), ".credentials.json"), '{"claudeAiOauth":{"accessToken":"fake-newer"}}');
+    writeFileSync(file, note); // as it stood before the take-back
+    assert.deepEqual((await takeBack(id)).json(), { ok: true });
+    assert.equal(readFileSync(join(loginDirOn(B, id), ".credentials.json"), "utf8").includes("fake-newer"), true);
+    assert.equal((await ok(B, "GET", "/api/claude/accounts")).handedOver, undefined, "and the note is gone");
+  });
+
+  test("its group removed there: still reserved, named in words, and its computer takes it back; another is removed there", async () => {
+    const [id, gone] = [await moved("orphan"), await moved("gone")];
+    await ok(A, "DELETE", `${R}/groups/g`);
+    for (const l of [id, gone]) assert.deepEqual((await loginsOf(A)).find((x) => x.id === l)?.reservedFor, { group: "g", label: "a group that was removed" });
+    assert.equal((await takeBack(id)).status, 200);
+    assert.deepEqual([await has(B, id), await has(A, id)], [true, false]);
+    await ok(A, "DELETE", `/api/claude/accounts/${gone}`);
+    assert.equal((await ok(A, "GET", R)).reserved.claude?.[gone], undefined);
   });
 });

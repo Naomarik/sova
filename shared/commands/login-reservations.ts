@@ -23,7 +23,7 @@ export const LOGIN_RESERVATION_ENTRIES: CommandEntry[] = [
   {
     id: "login-reservations.set",
     label: "Set Login Reservations",
-    summary: "Turn login reservations on or off, and optionally replace the texts chats show and the whole list of groups. A group dropped from the list takes its reservations with it; a caller may be in one group only.",
+    summary: "Turn login reservations on or off, and optionally replace the texts chats show and the whole list of groups. A group dropped from the list leaves its logins reserved and unused until it is listed again or they are unreserved; a caller may be in one group only.",
     effect: "changes",
     params: {
       on: { type: "boolean", description: "Reservations on (true) or off (false)", in: "body", required: true },
@@ -53,7 +53,7 @@ export const LOGIN_RESERVATION_ENTRIES: CommandEntry[] = [
   {
     id: "login-reservations.group.delete",
     label: "Delete Reservation Group",
-    summary: "Remove a group; the logins reserved for it are no longer reserved.",
+    summary: "Remove a group. The logins reserved for it stay reserved and nobody uses them, until a group with the same id is added again, the computer that moved one here takes it back, or they are unreserved.",
     effect: "changes",
     params: { group: groupId },
     route: { method: "DELETE", path: "/api/login-reservations/groups/:id" },
@@ -75,7 +75,7 @@ export const LOGIN_RESERVATION_ENTRIES: CommandEntry[] = [
   {
     id: "login-reservations.login.unreserve",
     label: "Unreserve Login",
-    summary: "Make a reserved Claude login on this computer an ordinary one again.",
+    summary: "Make a reserved Claude login on this computer an ordinary one again, usable by everyone here; also one whose group was removed.",
     effect: "changes",
     params: { login: loginId },
     route: { method: "PUT", path: "/api/claude/accounts/:id/reservation", fixed: { group: null } },

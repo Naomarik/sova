@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Context, Hono } from "hono";
@@ -8,16 +9,18 @@ import {
   clearStanding,
   isLoginId,
   loginDir,
-  markLeaving,
   planLabel,
   readAccounts,
+  readLeaving,
   readLoginUse,
   updateAccounts,
+  writeGiveBack,
   type ClaudeLoginIdentity,
 } from "../pi-config/extensions/claude-code/accounts.ts";
-import { claudeReserved, isGroupId, readReservations, UNREADABLE_TEXT, type ReservationGroup } from "../pi-config/extensions/claude-code/login-reservations.ts";
+import { claudeReserved, isGroupId, mayTakeBack, readReservations, UNREADABLE_TEXT, type LoginReservations, type ReservationGroup } from "../pi-config/extensions/claude-code/login-reservations.ts";
 import { PEER_CALLER_PREFIX } from "../shared/senders";
 import type { HandedOverLogin } from "../shared/protocol";
+import { KILL_GRACE_MS } from "./claude-pool/agent";
 import { poolAgent } from "./claude-pool/index";
 import { deleteLoginFiles, plausibleFiles, readLoginFiles, storeLoginFiles, type LoginFiles } from "./claude-pool/creds";
 import { dropLoginReservation, setLoginReservation } from "./login-reservations";
@@ -33,21 +36,39 @@ import { agentRoot, stateRoot } from "./state-root";
  *
  * On the computer the login leaves (its own page or an extension's key):
  *   POST /api/claude/accounts/:id/hand-over {peer, group}  the pool agent drains it, sends it, deletes its copy
- *   POST /api/claude/accounts/:id/take-back                 asks it back from the Sova it went to
+ *   POST /api/claude/accounts/:id/take-back                 asks it back from the Sova it went to, waiting for it
  *   GET  /api/claude/accounts carries `handedOver` (readHandedOver), the note of where each went.
- * On the Sova that reserves it (peer listener, the sessions grant; only a caller listed in the group):
+ * On the Sova that reserves it (peer listener, the sessions grant; a caller listed in the group, or, to take a login
+ * back, the one that moved it here, whatever became of its group):
  *   POST /api/peer/claude-handover/arrive   {login: {id, identity, label?, addedAt}, group, files}
- *   POST /api/peer/claude-handover/return   {id}: its chats stop on it, its files are answered
+ *   POST /api/peer/claude-handover/return   {id, attempt}: asked again each second; {waiting: true} while a reply on it
+ *                                           runs, then its files
+ *   POST /api/peer/claude-handover/cancel   {id, attempt}: the computer gave up without its files; it works here again
  *   POST /api/peer/claude-handover/release  {id}: the computer stored it; this copy and its reservation go
  */
 
 const PEER_CALL_TIMEOUT_MS = 20_000;
-/** A login's chats on the Sova that reserved it finish their reply first, up to this long. */
-const RETURN_DRAIN_MS = 2 * 60_000;
+/** A login's chats on the Sova that reserved it finish their reply first, up to this long; then it is stopped. SOVA_LOGIN_RETURN_DRAIN_MS: tests. */
+const returnDrainMs = (): number => Number(process.env.SOVA_LOGIN_RETURN_DRAIN_MS) || 2 * 60_000;
+/** A take-back not asked for again for this long is over (above a call's timeout and a short break). */
+const RETURN_LEASE_MS = 30_000;
+/** How long the files' read waits for Claude Code's locks: under a call's timeout, so no read outlives its ask. */
+const READ_FILES_MS = 10_000;
+/** The computer taking a login back asks this often, and for this long in all: past the drain and its stop. */
+const ASK_EVERY_MS = 1_000;
+const ASK_FOR_MS = 145_000;
+/** With the asks' last call, a whole take-back stays under the 180 s its callers wait. */
+const RELEASE_TIMEOUT_MS = 10_000;
+/** Once answered, a Sova that stops answering (a restart, a break in the link) is asked again for this long. */
+const LOST_MS = 45_000;
+/** A call-off that can't reach the other Sova is tried again this often, this many times. */
+const CALL_OFF_EVERY_MS = 15_000;
+const CALL_OFF_TRIES = 40;
 const FILES_LIMIT = 256 * 1024;
 
 export type HandOverCode = "not-held" | "busy" | "peer-offline" | "needs-update" | "reservations-off" | "not-in-group" | "refused" | "not-handed";
 type Refusal = { code: HandOverCode; error: string };
+interface GivenBack { files: LoginFiles; identity: ClaudeLoginIdentity | null; label?: string; addedAt: number }
 
 // ---- the note on the computer it left ---------------------------------------------------------------
 
@@ -97,13 +118,10 @@ function groupFor(group: unknown, caller: string): ReservationGroup | Refusal {
   return g;
 }
 
-/** The group login `id` is reserved for, when `caller` is one of its callers (reservations on). */
-function groupOfLogin(id: string, caller: string): string | null {
+/** The reservations while they are on here and can be read; null otherwise. */
+function reservationsHere(): LoginReservations | null {
   const state = readReservations(agentRoot());
-  if (state.kind !== "ok" || !state.record.on || !isLoginId(id)) return null;
-  const group = claudeReserved(state.record)[id];
-  const g = group ? state.record.groups.find((x) => x.id === group) : undefined;
-  return g?.callers.includes(caller) ? g.id : null;
+  return state.kind === "ok" && state.record.on ? state.record : null;
 }
 
 export async function arrive(caller: string, body: unknown): Promise<{ ok: true } | Refusal> {
@@ -116,9 +134,13 @@ export async function arrive(caller: string, body: unknown): Promise<{ ok: true 
   const logins = new ClaudeLogins({ agentDir });
   const accounts = logins.accounts();
   const known = accounts.logins.some((l) => l.id === id);
-  if (known && groupOfLogin(id, caller) !== group.id) return { code: "refused", error: "A Claude login with that id is already here." };
-  // Reserved before it is registered: no chat outside its group can take it, even for a moment.
-  setLoginReservation(id, group.id, agentDir);
+  const rules = reservationsHere();
+  const bringer = known ? rules?.broughtBy?.[id] : undefined;
+  // Here already (its answer was lost, say): only from the computer that brought it, or for the group it is reserved for.
+  if (known && bringer !== caller && (!rules || claudeReserved(rules)[id] !== group.id)) return { code: "refused", error: "A Claude login with that id is already here." };
+  // Reserved before it is registered: no chat outside its group can take it, even for a moment. Who brought it is kept
+  // in the same write; another computer of its group moving it again doesn't replace the first.
+  setLoginReservation(id, group.id, agentDir, bringer ?? caller);
   await storeLoginFiles(agentDir, id, logins.defaultDir, b.files as LoginFiles);
   const identity = cleanIdentity(b.login?.identity);
   const label = str(b.login?.label, 80);
@@ -140,18 +162,58 @@ export async function arrive(caller: string, body: unknown): Promise<{ ok: true 
   return { ok: true };
 }
 
-export async function giveBack(caller: string, body: unknown, drainMs = RETURN_DRAIN_MS): Promise<{ files: LoginFiles; identity: ClaudeLoginIdentity | null; label?: string; addedAt: number } | Refusal> {
-  const id = (body as { id?: unknown } | null)?.id;
-  if (typeof id !== "string" || !groupOfLogin(id, caller)) return { code: "not-handed", error: "That Claude login isn't reserved for this computer's group here." };
+/**
+ * One ask of a take-back, answered at once: the computer asks again each second with the same `attempt` until its files
+ * come (or a refusal). Everything between asks is in the login's leaving mark, so a restart here changes nothing:
+ * - the first ask sets the login aside: its chats here move to their next login, or wait, as their reply ends;
+ * - while a reply runs, each ask renews the mark for RETURN_LEASE_MS; an asker that is gone stops renewing it, and the
+ *   login works here again. At the drain's end its processes are stopped, as a hand-over stops them;
+ * - nothing runs on it: the mark is made to stand, and its files are answered. That computer may hold them from here
+ *   on, so only its own release or call-off (callOff) ends the mark: two live copies of one sign-in break each other.
+ */
+export async function giveBack(caller: string, body: unknown, drainMs = returnDrainMs()): Promise<GivenBack | { waiting: true } | Refusal> {
+  const { id, attempt: given } = (body ?? {}) as { id?: unknown; attempt?: unknown };
+  const attempt = str(given, 64);
+  const rules = reservationsHere();
+  if (!isLoginId(id) || !attempt || !rules || !mayTakeBack(rules, id, caller)) return { code: "not-handed", error: "That Claude login isn't reserved for this computer's group here." };
+  // Called off already: an ask that comes in late never sets the login aside again.
+  if (calledOff.get(id) === attempt) return { code: "refused", error: "That take-back was called off." };
   const agentDir = agentRoot();
   const record = readAccounts(agentDir).value.logins.find((l) => l.id === id);
   if (!record) return { code: "not-handed", error: "That Claude login isn't here." };
-  // Its chats here stop on it (each moves to its group's next login, or waits); a reply in flight finishes first.
-  markLeaving(agentDir, id, "user");
-  const until = Date.now() + drainMs;
-  while (readLoginUse(agentDir, id).inUse && Date.now() < until) await new Promise((r) => setTimeout(r, 250));
+  const agent = poolAgent();
+  const mark = readLeaving(agentDir, id);
+  const asked = mark?.giveBack;
+  if (agent?.moving(id) || (asked && asked.by !== caller)) return { code: "busy", error: "That Claude login is already moving; try again in a minute." };
+  const now = Date.now();
+  const wait = (at: number, killedAt?: number): { waiting: true } => {
+    writeGiveBack(agentDir, id, { at, until: now + RETURN_LEASE_MS, giveBack: { by: caller, attempt, ...(killedAt ? { killedAt } : {}) } });
+    return { waiting: true };
+  };
+  if (!mark || !asked) return wait(now);
+  if (!asked.sent) {
+    wait(mark.at, asked.killedAt); // renewed first: nothing starts on it while this looks
+    const use = agent?.useNow(id) ?? readLoginUse(agentDir, id);
+    if (use.inUse || use.children.length) {
+      if (now - mark.at < drainMs) return { waiting: true };
+      const killedAt = asked.killedAt ?? now;
+      if (now - killedAt > 2 * KILL_GRACE_MS) {
+        clearLeaving(agentDir, id);
+        return { code: "busy", error: "Claude processes on that login didn't stop; try again." };
+      }
+      for (const pid of use.children) {
+        try {
+          process.kill(pid, now - killedAt > KILL_GRACE_MS ? "SIGKILL" : "SIGTERM");
+        } catch {
+          /* gone */
+        }
+      }
+      return wait(mark.at, killedAt);
+    }
+  }
+  writeGiveBack(agentDir, id, { at: mark.at, giveBack: { by: caller, attempt, sent: true } });
   try {
-    const files = await readLoginFiles(loginDir(agentDir, id));
+    const files = await readLoginFiles(loginDir(agentDir, id), READ_FILES_MS);
     return { files, identity: record.identity, ...(record.label ? { label: record.label } : {}), addedAt: record.addedAt };
   } catch {
     clearLeaving(agentDir, id);
@@ -159,21 +221,39 @@ export async function giveBack(caller: string, body: unknown, drainMs = RETURN_D
   }
 }
 
+/** The last take-back called off, per login (giveBack). */
+const calledOff = new Map<string, string>();
+
+/**
+ * The computer gave up take-back `attempt` and holds none of the login's files: the login works here again. Only the
+ * computer whose try set it aside, and only that try: a later one may hold the files.
+ */
+export function callOff(caller: string, body: unknown): { ok: true } | Refusal {
+  const { id, attempt } = (body ?? {}) as { id?: unknown; attempt?: unknown };
+  const asked = isLoginId(id) ? readLeaving(agentRoot(), id)?.giveBack : undefined;
+  if (!isLoginId(id) || asked?.by !== caller || asked.attempt !== attempt) return { code: "not-handed", error: "That Claude login isn't being taken back by this computer." };
+  calledOff.set(id, asked.attempt);
+  clearLeaving(agentRoot(), id);
+  return { ok: true };
+}
+
+/** The computer stored the files it was answered: this copy and its reservation go. Only the computer that was answered. */
 export function release(caller: string, body: unknown): { ok: true } | Refusal {
   const id = (body as { id?: unknown } | null)?.id;
-  if (typeof id !== "string" || !groupOfLogin(id, caller)) return { code: "not-handed", error: "That Claude login isn't reserved for this computer's group here." };
+  const asked = isLoginId(id) ? readLeaving(agentRoot(), id)?.giveBack : undefined;
+  if (!isLoginId(id) || !asked?.sent || asked.by !== caller) return { code: "not-handed", error: "That Claude login wasn't given back to this computer." };
   const agentDir = agentRoot();
   updateAccounts(agentDir, (a) => {
     a.logins = a.logins.filter((l) => l.id !== id);
     for (const entry of Object.values(a.devices)) entry.order = entry.order.filter((x) => x !== id);
   });
-  deleteLoginFiles(agentDir, id);
   try {
     clearStanding(agentDir, id);
   } catch {
     /* nothing recorded */
   }
   dropLoginReservation(id, agentDir);
+  deleteLoginFiles(agentDir, id); // last: its mark is what a release asked again goes by
   return { ok: true };
 }
 
@@ -188,10 +268,10 @@ async function json(c: Context): Promise<unknown> {
 }
 
 /** A peer's call answered: its JSON body, or the refusal its status means. Never echoes the body of an error. */
-async function peerCall<T>(mesh: Pick<MeshApi, "peerFetch">, peer: string, name: string, path: string, body: unknown): Promise<T | Refusal> {
+async function peerCall<T>(mesh: Pick<MeshApi, "peerFetch">, peer: string, name: string, path: string, body: unknown, timeoutMs = PEER_CALL_TIMEOUT_MS): Promise<T | Refusal> {
   let res: Response;
   try {
-    res = await mesh.peerFetch(peer, path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(PEER_CALL_TIMEOUT_MS) });
+    res = await mesh.peerFetch(peer, path, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body), signal: AbortSignal.timeout(timeoutMs) });
   } catch {
     return { code: "peer-offline", error: `${name} can't be reached.` };
   }
@@ -210,7 +290,7 @@ async function peerCall<T>(mesh: Pick<MeshApi, "peerFetch">, peer: string, name:
     const code = typeof r?.code === "string" ? (r.code as HandOverCode) : "refused";
     return { code, error: typeof r?.error === "string" ? r.error.slice(0, 300) : `${name} refused it (HTTP ${res.status}).` };
   }
-  return out as T;
+  return out && typeof out === "object" ? (out as T) : { code: "refused", error: `${name} sent an answer that couldn't be read.` };
 }
 
 /** A linked Sova as messages name it: its label, else its id. */
@@ -235,6 +315,11 @@ export function mountClaudeHandover(app: Hono, mesh: Pick<MeshApi, "peerFetch" |
     const caller = peerOf(c);
     if (!caller) return c.json({ error: "Not found" }, 404);
     return answer(c, await giveBack(caller, await json(c)));
+  });
+  app.post("/api/peer/claude-handover/cancel", async (c) => {
+    const caller = peerOf(c);
+    if (!caller) return c.json({ error: "Not found" }, 404);
+    return answer(c, callOff(caller, await json(c)));
   });
   app.post("/api/peer/claude-handover/release", async (c) => {
     const caller = peerOf(c);
@@ -274,34 +359,87 @@ export function mountClaudeHandover(app: Hono, mesh: Pick<MeshApi, "peerFetch" |
     return answer(c, { ok: true, handedOver: row });
   });
 
+  /** One take-back per login at a time: a second press gets the first one's answer. */
+  const taking = new Map<string, Promise<{ ok: true } | Refusal>>();
   app.post("/api/claude/accounts/:id/take-back", async (c) => {
     const id = c.req.param("id");
+    let run = taking.get(id);
+    if (!run) {
+      run = takeBack(id).finally(() => taking.delete(id));
+      taking.set(id, run);
+    }
+    return answer(c, await run);
+  });
+
+  async function takeBack(id: string): Promise<{ ok: true } | Refusal> {
     const note = readHandedOver()[id];
-    if (!note) return answer(c, { code: "not-handed", error: "This computer didn't hand over that login." });
-    // Back here already, its release by the linked Sova still owed: ask that again only.
-    if (note.releasePending) return answer(c, await finishRelease(id, note));
+    if (!note) return { code: "not-handed", error: "This computer didn't hand over that login." };
+    // Back here already (noted, or stopped just before the note), its release by the linked Sova still owed: ask that
+    // only. Its files are never asked for again: they would replace a sign-in used here since.
+    if (note.releasePending || readAccounts(agentRoot()).value.logins.some((l) => l.id === id)) return finishRelease(id, note);
     const agent = poolAgent();
-    if (!agent) return answer(c, { code: "refused", error: "The mesh is off on this computer." });
+    if (!agent) return { code: "refused", error: "The mesh is off on this computer." };
     // Credentials are taken only from the Sova it went to, only for a login it handed over.
-    const back = await peerCall<{ files: LoginFiles; identity: ClaudeLoginIdentity | null; label?: string; addedAt: number }>(mesh, note.peer, nameOf(note), "/api/peer/claude-handover/return", { id });
-    if ("code" in back) return answer(c, back);
-    if (!back || !plausibleFiles(back.files)) return answer(c, { code: "refused", error: `${nameOf(note)} sent no usable sign-in.` });
-    await agent.takenBack(id, back.files, { identity: cleanIdentity(back.identity), ...(str(back.label, 80) ? { label: back.label } : {}), addedAt: typeof back.addedAt === "number" ? back.addedAt : Date.now() });
+    const attempt = randomUUID();
+    const got = await askBack(id, note, attempt);
+    if ("code" in got) return got;
+    try {
+      await agent.takenBack(id, got.files, { identity: cleanIdentity(got.identity), ...(str(got.label, 80) ? { label: got.label } : {}), addedAt: typeof got.addedAt === "number" ? got.addedAt : Date.now() });
+    } catch (err) {
+      console.warn(`[claude-handover] ${id} couldn't be stored here: ${err instanceof Error ? err.message : String(err)}`);
+      // Called off only once nothing of it is left here; else it stays set aside there until it is taken back again.
+      if (agent.undoTakenBack(id)) void sendCallOff(id, note, attempt);
+      return { code: "refused", error: "Its sign-in couldn't be stored on this computer." };
+    }
     writeHandedOver((l) => {
       l[id] = { ...note, releasePending: true };
     });
-    return answer(c, await finishRelease(id, note));
-  });
+    return finishRelease(id, note);
+  }
+
+  /** Ask the linked Sova for login `id` until it answers its files; given up, the login works there again. */
+  async function askBack(id: string, note: HandedOverLogin, attempt: string): Promise<GivenBack | Refusal> {
+    const name = nameOf(note);
+    const began = Date.now();
+    let heard = 0; // when it last answered
+    let end: Refusal | undefined;
+    while (!end) {
+      const r = await peerCall<GivenBack | { waiting: true }>(mesh, note.peer, name, "/api/peer/claude-handover/return", { id, attempt });
+      const now = Date.now();
+      if (!("code" in r)) {
+        heard = now;
+        if (!("waiting" in r)) {
+          if (plausibleFiles(r.files)) return r;
+          end = { code: "refused", error: `${name} sent no usable sign-in.` };
+        }
+      } else if (r.code !== "peer-offline" || !heard || now - heard > LOST_MS) end = r;
+      if (!end && now - began > ASK_FOR_MS) end = { code: "busy", error: `${name} is still using that login; try again.` };
+      if (!end) await new Promise((ok) => setTimeout(ok, ASK_EVERY_MS));
+    }
+    // Never answered: the most that happened there is a first ask, whose mark ends by itself.
+    if (heard) void sendCallOff(id, note, attempt);
+    return end;
+  }
+
+  /** Call take-back `attempt` off at the linked Sova, again while it can't be reached: it names its try, so it never undoes a later one. */
+  async function sendCallOff(id: string, note: HandedOverLogin, attempt: string): Promise<void> {
+    for (let i = 0; i < CALL_OFF_TRIES; i++) {
+      const r = await peerCall<{ ok: true }>(mesh, note.peer, nameOf(note), "/api/peer/claude-handover/cancel", { id, attempt });
+      if (!("code" in r) || r.code !== "peer-offline") return;
+      await new Promise((ok) => setTimeout(ok, CALL_OFF_EVERY_MS).unref());
+    }
+  }
 
   /** Tell the linked Sova to drop its copy; the note stays (releasePending) until it has, and a take-back asks again. */
   async function finishRelease(id: string, note: HandedOverLogin): Promise<{ ok: true }> {
-    const released = await peerCall<{ ok: true }>(mesh, note.peer, nameOf(note), "/api/peer/claude-handover/release", { id });
-    if ("code" in released) {
+    const released = await peerCall<{ ok: true }>(mesh, note.peer, nameOf(note), "/api/peer/claude-handover/release", { id }, RELEASE_TIMEOUT_MS);
+    // `not-handed`: it holds no copy given back to this computer any more (an earlier release whose answer was lost).
+    if ("code" in released && released.code !== "not-handed") {
       console.warn(`[claude-handover] ${id} is back here; the linked Sova's copy stays unused until it is released (${released.code})`);
       return { ok: true };
     }
     writeHandedOver((l) => {
-      delete l[id];
+      if (l[id]?.at === note.at) delete l[id]; // not the note of a move made since
     });
     return { ok: true };
   }

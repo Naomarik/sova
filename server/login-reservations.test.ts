@@ -32,13 +32,13 @@ const { setExtensionKeyCheck } = await import("./auth");
 const { listedExtensions, recordsAsked } = await import("./extensions");
 const { forgetStartedByIndexForTest, startedByBytesReadForTest, startedByFile, startedByOf } = await import("./session-senders");
 const { loginContextEnv } = await import("./claude-login-context");
-const { ClaudeLogins, loginContextFromEnv, loginDir, writeAccounts } = await import("../pi-config/extensions/claude-code/accounts.ts");
+const { ClaudeLogins, loginContextFromEnv, loginDir, readLeaving, updateAccounts, writeAccounts } = await import("../pi-config/extensions/claude-code/accounts.ts");
 const { forgetReservationsForTest, parseReservations, readReservations, reservationsPath, UNREADABLE_TEXT, DEFAULT_TEXTS } = await import("../pi-config/extensions/claude-code/login-reservations.ts");
 const { loginOptions, reservedLoginRefusal } = await import("./claude-login-known");
 const { classifyRequest } = await import("./mesh/access");
 const { chatClaudeLogin } = await import("./claude-login-state");
-const { arrive, giveBack, release } = await import("./claude-handover");
-const { RESERVATIONS_ROUTE: R } = await import("./login-reservations");
+const { arrive, callOff, giveBack, release } = await import("./claude-handover");
+const { dropLoginReservation, RESERVATIONS_ROUTE: R } = await import("./login-reservations");
 
 // One extension, `builder`, by its key (it is installed nowhere: only its key is known, as a key sync would).
 const EXT_KEY = "test-extension-key-builder";
@@ -358,10 +358,10 @@ test("moving a login in: only while on, only for a listed group's linked compute
     assert.equal(logins.walk().includes(L), false, "in no shared order");
     assert.ok(logins.walk(undefined, { starter: "peer:lan:pinx" }).includes(L), "X's chats use it");
 
-    const notYours = await giveBack("peer:lan:piny", { id: L }, 10);
+    const notYours = await giveBack("peer:lan:piny", { id: L, attempt: "t" }, 10);
     answers.push(notYours);
     assert.equal((notYours as { code: string }).code, "not-handed");
-    const back = await giveBack("peer:lan:pinx", { id: L }, 10);
+    const back = await takeBack("peer:lan:pinx", L);
     assert.equal((back as { files: { credentials: string } }).files.credentials, files.credentials, "only its group's computer gets it back");
     answers.push(release("peer:lan:piny", { id: L }));
     const gone = release("peer:lan:pinx", { id: L });
@@ -375,6 +375,167 @@ test("moving a login in: only while on, only for a listed group's linked compute
     Object.assign(console, keep);
   }
   assert.ok(!said.join("\n").includes(SECRET) && !said.join("\n").includes("fake-refresh-move"), "nor in any log line");
+});
+
+/** The asks a linked computer makes to take `id` back, until it is answered with more than "waiting". */
+async function takeBack(caller: string, id: string, attempt = "t", drainMs = 10): Promise<any> {
+  for (;;) {
+    const r = await giveBack(caller, { id, attempt }, drainMs);
+    if (!("waiting" in r)) return r;
+  }
+}
+/** Remove a login, without the sign-out its route runs (that route: server/mesh/login-move.integration.test.ts). */
+function removeHere(id: string): void {
+  updateAccounts(agentDir, (a) => {
+    a.logins = a.logins.filter((l) => l.id !== id);
+  });
+  dropLoginReservation(id);
+  rmSync(loginDir(agentDir, id), { recursive: true, force: true });
+}
+const FILES = { credentials: JSON.stringify({ claudeAiOauth: { accessToken: "fake-access", refreshToken: "fake-refresh" } }), claudeJson: {} };
+const moveIn = (caller: string, id: string, group: string) => arrive(caller, { login: { id, identity: { accountUuid: `acct-${id}` }, addedAt: 5 }, group, files: FILES });
+
+test("a group removed (deleted, or left out of a new list): its logins stay reserved and nobody uses them; listed again, they work for it; unreserving or removing the login frees it", async () => {
+  const x = handed(await start({ peer: "pinx" }));
+  const contexts = async () => [undefined, handed(await start()), handed(await start({ peer: "piny" })), handed(await start({ key: EXT_KEY })), handed(await start({ peer: "pinx" }))];
+  const groups = (await call("GET", R)).body.groups as Array<{ id: string }>;
+  const gx = groups.find((g) => g.id === "gx")!;
+  const removals: Array<[string, () => Promise<{ status: number; body: any }>]> = [
+    ["deleted", async () => {
+      assert.equal((await call("PUT", `${R}/groups/gx`, { ...gx, callers: [] })).status, 200); // emptied first, as an extension does
+      return call("DELETE", `${R}/groups/gx`);
+    }],
+    ["left out", () => call("PUT", R, { on: true, groups: groups.filter((g) => g.id !== "gx") })],
+  ];
+  for (const [how, remove] of removals) {
+    const gone = await remove();
+    assert.deepEqual([gone.status, gone.body.groups.some((g: any) => g.id === "gx"), gone.body.reserved.claude[A]], [200, false, "gx"], `${how}: still reserved`);
+    for (const ctx of await contexts()) {
+      assert.equal(logins.walk(undefined, ctx).includes(A), false, `${how}: in no chat's order, nor background work's (${ctx?.starter})`);
+      const refused = (logins.pickable(A, ctx) as { refused?: string }).refused;
+      assert.equal(refused, "That Claude login is reserved for a group that was removed.", `${how}: no pick`);
+    }
+    assert.equal(logins.reservationRefusal(x), DEFAULT_TEXTS.noLogin, `${how}: its own computer's chats wait too`);
+    assert.deepEqual([reservedLoginRefusal(A), loginOptions().some((o) => o.id === A)], ["That Claude login is reserved for a group that was removed.", false], `${how}: no project's or organization's`);
+    // What Settings → Accounts and the composer show names no id.
+    const row = (await call("GET", "/api/claude/accounts")).body.logins.find((l: any) => l.id === A);
+    assert.deepEqual(row.reservedFor, { group: "gx", label: "a group that was removed" });
+    assert.equal(chatClaudeLogin([], logins, { context: undefined })?.reserved?.[A], "Reserved for a group that was removed");
+    // A chat process started now, the file then unreadable, keeps it unused too.
+    const good = readFileSync(record, "utf8");
+    const seeded = handed(await start());
+    writeFileSync(record, "{ not json");
+    forgetReservationsForTest();
+    assert.equal(logins.walk(undefined, seeded).includes(A), false, `${how}: from the last good copy`);
+    writeFileSync(record, good);
+    assert.equal((await call("PUT", `${R}/groups/gx`, gx)).status, 200);
+    assert.equal((await logins.acquire(undefined, x)).id, A, `${how}: listed again, it works for its group`);
+  }
+  // Freed on purpose, its group still gone.
+  assert.equal((await call("DELETE", `${R}/groups/gx`)).status, 200);
+  assert.equal((await call("PUT", `/api/claude/accounts/${A}/reservation`, { group: null })).status, 200);
+  assert.equal(logins.walk().includes(A), true, "unreserved: an ordinary login");
+  await call("PUT", `${R}/groups/gx`, gx);
+  const D = "l-000000d1";
+  assert.deepEqual(await moveIn("peer:lan:pinx", D, "gx"), { ok: true });
+  await call("DELETE", `${R}/groups/gx`);
+  removeHere(D);
+  assert.deepEqual([(readReservations(agentDir) as any).record.reserved.claude[D], (readReservations(agentDir) as any).record.broughtBy], [undefined, undefined], "removed: nothing of it stays in the record");
+  await call("PUT", `${R}/groups/gx`, gx);
+  await call("PUT", `/api/claude/accounts/${A}/reservation`, { group: "gx" });
+});
+
+test("the computer that moved a login here takes it back whatever became of its group; no other computer does", async () => {
+  const X1 = "peer:lan:pinx";
+  const Y1 = "peer:lan:piny";
+  const code = (r: unknown) => (r as { code?: string }).code;
+  const [gx, gy] = ["gx", "gy"].map((id) => ((readReservations(agentDir) as any).record.groups as Array<{ id: string }>).find((g) => g.id === id)!);
+  const D = "l-000000d2";
+  // Its group deleted.
+  assert.deepEqual(await moveIn(X1, D, "gx"), { ok: true });
+  await call("DELETE", `${R}/groups/gx`);
+  assert.equal(code(await giveBack(Y1, { id: D, attempt: "y" })), "not-handed");
+  assert.equal(code(await giveBack("peer:lan:pinx2", { id: D, attempt: "y" })), "not-handed", "nor one its group listed");
+  assert.equal((await takeBack(X1, D)).files.credentials, FILES.credentials);
+  assert.equal(code(release(Y1, { id: D })), "not-handed");
+  assert.deepEqual(release(X1, { id: D }), { ok: true });
+  // The computer moved to another group; its login stayed reserved for the first, which lists others still.
+  await call("PUT", `${R}/groups/gx`, gx);
+  assert.deepEqual(await moveIn(X1, D, "gx"), { ok: true });
+  await call("PUT", `${R}/groups/gx`, { ...gx, callers: ["peer:lan:pinx2"] });
+  await call("PUT", `${R}/groups/gy`, { ...gy, callers: [X1] });
+  // Moved in again (the first answer was lost): its group now, and still its login. A stranger's is refused.
+  assert.equal(code(await moveIn(Y1, D, "gy")), "not-in-group");
+  await call("PUT", `${R}/groups/svc`, { label: "Build service", callers: ["ext:builder", Y1] });
+  assert.equal(code(await moveIn(Y1, D, "svc")), "refused", "a group of its own doesn't let another computer claim it");
+  assert.deepEqual(await moveIn(X1, D, "gy"), { ok: true });
+  assert.equal((readReservations(agentDir) as any).record.reserved.claude[D], "gy");
+  // Another computer of the listed group moving the same login again doesn't become the one that brought it.
+  await call("PUT", `${R}/groups/gy`, { ...gy, callers: [X1, "peer:lan:pinz"] });
+  assert.deepEqual(await moveIn("peer:lan:pinz", D, "gy"), { ok: true });
+  await call("DELETE", `${R}/groups/gy`);
+  assert.equal(code(await giveBack("peer:lan:pinz", { id: D, attempt: "z" })), "not-handed");
+  assert.ok((await takeBack(X1, D)).files);
+  assert.deepEqual(release(X1, { id: D }), { ok: true });
+  // Unreserved on purpose: an ordinary login here, nobody's to take.
+  await call("PUT", `${R}/groups/gx`, gx);
+  assert.deepEqual(await moveIn(X1, D, "gx"), { ok: true });
+  await call("PUT", `/api/claude/accounts/${D}/reservation`, { group: null });
+  assert.equal(code(await giveBack(X1, { id: D, attempt: "x" })), "not-handed");
+  removeHere(D);
+  await call("PUT", `${R}/groups/svc`, { label: "Build service", callers: ["ext:builder"] });
+  await call("PUT", `${R}/groups/gy`, gy);
+});
+
+test("a take-back given up or abandoned before its files went out leaves the login working here; once they may be stored there, it never works here again", async () => {
+  const X1 = "peer:lan:pinx";
+  const D = "l-000000d3";
+  assert.deepEqual(await moveIn(X1, D, "gx"), { ok: true });
+  const ctx = handed(await start({ peer: "pinx" }));
+  const usable = () => logins.walk(undefined, ctx).includes(D) && !("refused" in logins.pickable(D, ctx));
+  const leases = join(loginDir(agentDir, D), ".sova-leases");
+  mkdirSync(leases, { recursive: true });
+  const lease = join(leases, `${process.pid}.json`);
+  const reply = (at = Date.now()) => writeFileSync(lease, JSON.stringify({ v: 1, owner: process.pid, users: 1, busy: 1, children: [], lastActiveAt: at, at }));
+  const ask = (attempt: string, caller = X1) => giveBack(caller, { id: D, attempt }, 60_000);
+  const realNow = Date.now;
+  try {
+    // A reply runs: waiting, and unused here meanwhile. Called off: it works here again, and a late ask changes nothing.
+    reply();
+    assert.equal(usable(), true);
+    for (let i = 0; i < 3; i++) assert.deepEqual(await ask("one"), { waiting: true });
+    assert.equal(usable(), false);
+    assert.equal((await ask("other", "peer:lan:pinx2") as any).code, "busy", "two computers of a group at once: the first goes on");
+    assert.equal((callOff("peer:lan:pinx2", { id: D, attempt: "one" }) as any).code, "not-handed");
+    assert.deepEqual(callOff(X1, { id: D, attempt: "one" }), { ok: true });
+    assert.equal(usable(), true);
+    assert.equal((await ask("one") as any).code, "refused");
+    assert.equal(usable(), true);
+    // The asker is gone (its Sova stopped): the mark ends by itself.
+    assert.deepEqual(await ask("two"), { waiting: true });
+    assert.equal(usable(), false);
+    Date.now = () => realNow() + 31_000;
+    assert.equal(readLeaving(agentDir, D), undefined);
+    assert.equal(usable(), true);
+    Date.now = realNow;
+    // The files went out: no time ends that; the answer lost, they are answered again; only that try's call-off counts.
+    rmSync(lease);
+    assert.ok((await takeBack(X1, D, "three")).files);
+    Date.now = () => realNow() + 24 * 3_600_000;
+    assert.equal(usable(), false);
+    Date.now = realNow;
+    assert.ok("files" in (await ask("four")), "answered again, at once");
+    assert.equal((callOff(X1, { id: D, attempt: "three" }) as any).code, "not-handed", "an earlier try's call-off, come late");
+    assert.equal(usable(), false);
+    assert.deepEqual(callOff(X1, { id: D, attempt: "four" }), { ok: true });
+    assert.equal(usable(), true, "that computer says it holds nothing");
+    assert.equal((release(X1, { id: D }) as any).code, "not-handed", "nothing to release: its copy stays");
+    assert.equal(existsSync(loginDir(agentDir, D)), true);
+    await takeBack(X1, D, "five");
+    assert.deepEqual(release(X1, { id: D }), { ok: true });
+  } finally {
+    Date.now = realNow;
+  }
 });
 
 test("who started a chat is read from an index, not the whole file per spawn; it follows appends and survives a restart", async () => {

@@ -833,10 +833,11 @@ their token) drives it through the routes below; Sova enforces it with your exte
 Check for it with `GET /api/commands`: `server.extensionContract` is `24` or higher.
 
 **The record.** `<agent dir>/login-reservations.json` (mode 0600, written atomically):
-`{version: 1, on, texts, groups, reserved}`. No record, or `on: false`, means off: every chat behaves
+`{version: 1, on, texts, groups, reserved, broughtBy?}`. No record, or `on: false`, means off: every chat behaves
 exactly as it would on a Sova where nothing was ever set up. Switching off keeps the groups and
 reservations for switching back on. `reserved` is keyed by provider, `{claude: {<login id>: <group id>}}`;
-only Claude logins are enforced today.
+only Claude logins are enforced today. `broughtBy` (`{<login id>: <caller>}`, not in the routes' answers) is which
+linked computer moved a login here.
 
 **Groups.** `{id, label, callers}`: an id of 1 to 64 letters, digits, dots, dashes or underscores, a label
 of at most 80 characters, and at most 8 callers, each in the form Sova records who started a chat (see
@@ -846,6 +847,14 @@ a second group is refused (400, naming the group it is in) and nothing is writte
 rewriting its old group first, or send the whole list at once. Keep the callers in step yourself; Sova
 only reads them.
 
+**Removing a group keeps its logins reserved**, whether you delete it or leave it out of a replaced list.
+Nobody uses such a login: no chat, no background work, no pool, project or organization, and no pick. It shows
+as "Reserved for a group that was removed". Three things end that:
+- List a group with the same id again: the logins work for its callers again.
+- The computer that moved the login here takes it back (below).
+- Someone frees it on purpose: unreserve it (`{group: null}`), and everyone on this Sova can use it, or remove
+  the login. Unreserving also ends the right of the computer that moved it here to take it back.
+
 **Routes**, each also a catalogue command any script can run (`sova run <id>`, below): this computer's page or
 your key; a linked computer reads with the sessions grant and needs admin to change anything.
 
@@ -853,7 +862,7 @@ your key; a linked computer reads with the sessions grant and needs admin to cha
 GET    /api/login-reservations                 → {v: 1, on, texts, groups, reserved}            login-reservations.get
 PUT    /api/login-reservations                 {on, texts?, groups?}   (groups replaces the list)    login-reservations.set
 PUT    /api/login-reservations/groups/:id      {label, callers}        → the view                    login-reservations.group.set
-DELETE /api/login-reservations/groups/:id      (its logins become unreserved; 404 if unknown)        login-reservations.group.delete
+DELETE /api/login-reservations/groups/:id      (its logins stay reserved, unused; 404 if unknown)    login-reservations.group.delete
 PUT    /api/claude/accounts/:id/reservation     {group} | {group: null} → the view                    login-reservations.login.reserve / .unreserve
 POST   /api/claude/accounts/flow                {reservedFor: <group id>} signs a new login in, reserved before it is registered
 GET    /api/claude/accounts                     each reserved row carries reservedFor: {group, label}
@@ -906,7 +915,12 @@ runs only on `default`; writes answer 409; Settings → Accounts shows a warning
 `POST /api/claude/accounts/:id/hand-over {peer, group}` lets its Claude processes finish, sends it over the
 peer listener only, and deletes its own copy once the other side stored it; `GET /api/claude/accounts` then
 lists it under `handedOver` (`{id, email?, plan?, label?, peer, peerLabel?, at, group, releasePending?}`).
-`POST /api/claude/accounts/:id/take-back` asks it back. The receiving Sova takes a login only while its
+`POST /api/claude/accounts/:id/take-back` asks it back. The computer that moved a login can always take it back,
+also when its group was removed or no longer lists it; so can a computer its listed group lists. The answer
+waits: the other Sova lets a reply running on the login finish for up to 2 minutes, then stops it, so allow the
+call 3 minutes. If it fails before the login is stored here, the login works on the other Sova again; once it
+may be stored here, the other copy stays unused until it is dropped (`releasePending` while that is owed;
+take-back asks again). The receiving Sova takes a login only while its
 reservations are on, for a group it lists, from a linked computer that is one of that group's callers;
 anything else is refused and nothing is stored or logged. A refusal answers 409 `{code, error}` with
 `code` one of `not-held`, `busy`, `peer-offline`, `needs-update`, `reservations-off`, `not-in-group`,

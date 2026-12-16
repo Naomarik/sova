@@ -283,6 +283,8 @@ export interface ClaudeLoginSource {
 	take?(id: string): Promise<void>;
 	/** Why this chat can't run now under the login reservations (accounts.ts reservationRefusal); undefined while it can. */
 	reservationRefusal?(ctx?: ClaudeLoginContext): string | undefined;
+	/** Why a chat with `ctx` may not use login `id` under the reservations (accounts.ts reservationBlock). */
+	reservationBlock?(id: string, ctx?: ClaudeLoginContext): string | undefined;
 	/** Whether a chat with `ctx` runs only on logins reserved for it (accounts.ts bound). */
 	bound?(ctx?: ClaudeLoginContext): boolean;
 	/** Mark (or drop) a session's hand-pick of a login (accounts.ts `.sova-picks/`). */
@@ -1210,6 +1212,10 @@ class CliSession {
 			// would rotate the copy that moves). The restart takes the next login.
 			return { restart: true, reason: `Claude login ${this.login.label} is leaving this device`, why: "login-leaving", results: [], users: [] };
 		}
+		if (this.login && this.reservedAway(this.login.id)) {
+			// Reserved since this child started, or its group went: it runs no further turn on that login.
+			return { restart: true, reason: `Claude login ${this.login.label} is reserved`, why: "login-leaving", results: [], users: [] };
+		}
 		if (this.abortPending) {
 			// Its late result would otherwise end this turn.
 			return { restart: true, reason: "an interrupted turn has not settled", why: "aborted", results: [], users: [] };
@@ -1802,6 +1808,11 @@ class CliSession {
 	/** Why this chat can't run now under the login reservations; undefined while it can (and with none). */
 	private reservationRefusal(): string | undefined {
 		try { return this.options.logins?.reservationRefusal?.(this.loginContext()); } catch { return undefined; }
+	}
+
+	/** Whether the login reservations keep this chat off login `id` now. */
+	private reservedAway(id: string): boolean {
+		try { return this.options.logins?.reservationBlock?.(id, this.loginContext()) !== undefined; } catch { return false; }
 	}
 
 	/** Whether this chat runs only on logins reserved for it. */

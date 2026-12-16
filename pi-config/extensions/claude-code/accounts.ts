@@ -689,7 +689,15 @@ export function readiness(standing: ClaudeLoginStanding | undefined, dir: string
 
 /** Why a login is leaving this device. */
 export type LeavingReason = "limit" | "auth" | "user" | "pin" | "idle" | "keeper" | "removed" | "superseded";
-export interface LoginLeaving { v: 1; at: number; reason: LeavingReason }
+export interface LoginLeaving {
+	v: 1; at: number; reason: LeavingReason;
+	/** The mark ends by itself then (a take-back still waiting, whose asker may be gone); absent: it stands until cleared. */
+	until?: number;
+	/** A linked computer is taking the login back (Sova's server/claude-handover.ts, the only writer). */
+	giveBack?: LoginGiveBack;
+}
+/** `by`: the computer asking, in its try `attempt`. `sent`: its files were answered, so it may hold them now. `killedAt`: when its processes were first stopped. */
+export interface LoginGiveBack { by: string; attempt: string; sent?: true; killedAt?: number }
 const LEAVING_REASONS: readonly LeavingReason[] = ["limit", "auth", "user", "pin", "idle", "keeper", "removed", "superseded"];
 /** What a `moved` note says of a login leaving for `reason` (limit and auth name the standing instead). */
 const LEAVING_CAUSES: Record<LeavingReason, LoginGoneCause> = {
@@ -697,14 +705,22 @@ const LEAVING_CAUSES: Record<LeavingReason, LoginGoneCause> = {
 	idle: "left", keeper: "keeper", removed: "removed", superseded: "left",
 };
 
-/** The login's `.sova-leaving` mark, or undefined. Unreadable = leaving (fail closed). */
+/** The login's `.sova-leaving` mark, or undefined (none, or ended by its `until`). Unreadable = leaving (fail closed). */
 export function readLeaving(agentDir: string, id: string): LoginLeaving | undefined {
 	let raw: string;
 	try { raw = fs.readFileSync(path.join(loginDir(agentDir, id), LEAVING_FILE_NAME), "utf8"); }
 	catch (error) { return (error as NodeJS.ErrnoException).code === "ENOENT" ? undefined : { v: 1, at: 0, reason: "user" }; }
 	try {
 		const json = JSON.parse(raw);
-		return { v: 1, at: typeof json?.at === "number" ? json.at : 0, reason: LEAVING_REASONS.includes(json?.reason) ? json.reason : "user" };
+		if (typeof json?.until === "number" && Date.now() >= json.until) return undefined;
+		const g = json?.giveBack;
+		return {
+			v: 1, at: typeof json?.at === "number" ? json.at : 0, reason: LEAVING_REASONS.includes(json?.reason) ? json.reason : "user",
+			...(typeof json?.until === "number" ? { until: json.until } : {}),
+			...(typeof g?.by === "string" && typeof g.attempt === "string"
+				? { giveBack: { by: g.by, attempt: g.attempt, ...(g.sent === true ? { sent: true as const } : {}), ...(typeof g.killedAt === "number" ? { killedAt: g.killedAt } : {}) } }
+				: {}),
+		};
 	} catch { return { v: 1, at: 0, reason: "user" }; }
 }
 /** Mark a login as leaving (kept if already marked: the first reason stands). */
@@ -715,6 +731,10 @@ export function markLeaving(agentDir: string, id: string, reason: LeavingReason,
 	const dir = loginDir(agentDir, id);
 	if (fs.existsSync(dir)) writeJsonAtomic(path.join(dir, LEAVING_FILE_NAME), mark, 0o600);
 	return mark;
+}
+/** Write a take-back's mark over whatever mark stands. Throws when it can't be written. */
+export function writeGiveBack(agentDir: string, id: string, mark: { at: number; until?: number; giveBack: LoginGiveBack }): void {
+	writeJsonAtomic(path.join(loginDir(agentDir, id), LEAVING_FILE_NAME), { v: 1, reason: "user", ...mark } satisfies LoginLeaving, 0o600);
 }
 export function clearLeaving(agentDir: string, id: string): void {
 	try { fs.rmSync(path.join(loginDir(agentDir, id), LEAVING_FILE_NAME), { force: true }); } catch { /* gone */ }

@@ -549,6 +549,20 @@ test("reserved logins: the composer refuses another group's login, and moving a 
 	assert.equal(await pickChatLogin(A, { id: "pi-session-1", branch: [] }, { bridge: x.bridge, logins: x.logins, context: () => X }), "same", "X may pick its own");
 });
 
+test("reserved logins: a chat whose own group is removed leaves that group's login at its next turn, though its Claude process still runs", { timeout: 8000 }, async (t) => {
+	// This Sova's page, listed in a group: with the group gone it is a chat like any other, and the login nobody's.
+	const s = setup(t, (login) => ANSWER(`on ${login}`), {}, false, () => ({ starter: "operator" }));
+	updateReservations(s.agentDir, (r) => { r.on = true; r.groups = [{ id: "ops", label: "Operators", callers: ["operator"] }]; r.reserved = { claude: { [A]: "ops" } }; });
+	await collect(s.bridge.runTurn(request([user("hi")])));
+	assert.deepEqual(s.children.map((c) => s.loginOf(c)), [A]);
+	updateReservations(s.agentDir, (r) => { r.groups = []; });
+	const next = await collect(s.bridge.runTurn(request([user("hi"), said(`on ${A}`), user("again")])));
+	assert.ok(texts(next).includes(`on ${B}`));
+	assert.deepEqual(s.children.map((c) => s.loginOf(c)), [A, B], "a new process, on the next login no one reserved");
+	await collect(s.bridge.runTurn(request([user("hi"), said(`on ${A}`), user("again"), said(`on ${B}`), user("more")])));
+	assert.equal(s.children.length, 2, "and it stays there");
+});
+
 test("reserved logins, can't be read: with no good copy every chat's turn is refused whoever started it; with the server's copy X still runs", { timeout: 8000 }, async (t) => {
 	for (const ctx of [X, { starter: "operator" }, { starter: "ext:builder" }, undefined] as Array<ClaudeLoginContext | undefined>) {
 		const s = setup(t, () => ANSWER("should not answer"), {}, false, () => ctx);

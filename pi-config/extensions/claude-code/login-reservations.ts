@@ -1,7 +1,7 @@
 /**
  * Logins reserved for groups of computers: the record and its readers.
  *
- * `<agent dir>/login-reservations.json`, `{version: 1, on, texts, groups, reserved}`, written by Sova's
+ * `<agent dir>/login-reservations.json`, `{version: 1, on, texts, groups, reserved, broughtBy?}`, written by Sova's
  * server (atomically, 0600) and read by the server, the pool agent and every chat process.
  * - Absent, or `on: false`: off. Every selection behaves as it would with no record at all; the cost is
  *   one failed stat per read.
@@ -9,6 +9,9 @@
  * - Present but unreadable or malformed: never off. Each reader keeps the last good copy it parsed (a bad
  *   read never replaces it); a chat process starts seeded with the server's last good copy. With no good
  *   copy at all the state is `closed`: chats are refused, the pool lends nothing.
+ *
+ * A reservation outlives its group: a login reserved for a group no longer listed is used by nobody until the group is
+ * listed again, the login is unreserved, or the computer that moved it here (`broughtBy`) takes it back.
  *
  * Only `reserved.claude` is enforced; other providers' maps are kept as read and ignored.
  */
@@ -43,6 +46,8 @@ export interface LoginReservations {
 	groups: ReservationGroup[];
 	/** provider → login id → group id. */
 	reserved: Record<string, Record<string, string>>;
+	/** Claude login id → the linked computer (its caller) that moved it here: it can always take it back. */
+	broughtBy?: Record<string, string>;
 }
 
 export const emptyReservations = (): LoginReservations => ({ version: 1, on: false, texts: {}, groups: [], reserved: {} });
@@ -123,7 +128,14 @@ export function parseReservations(raw: unknown): LoginReservations | null {
 		}
 		reserved[provider] = out;
 	}
-	return { version: 1, on: r.on, texts, groups, reserved };
+	const broughtIn = r.broughtBy ?? {};
+	if (!broughtIn || typeof broughtIn !== "object" || Array.isArray(broughtIn)) return null;
+	const broughtBy: Record<string, string> = {};
+	for (const [login, caller] of Object.entries(broughtIn as Record<string, unknown>)) {
+		if (!RESERVABLE_LOGIN_RE.test(login) || !isReservationCaller(caller)) return null;
+		broughtBy[login] = caller;
+	}
+	return { version: 1, on: r.on, texts, groups, reserved, ...(Object.keys(broughtBy).length ? { broughtBy } : {}) };
 }
 
 /**
@@ -208,8 +220,20 @@ export class ReservationsUnreadable extends Error {
 /** The Claude logins reserved, by id → group id. */
 export const claudeReserved = (r: LoginReservations): Record<string, string> => r.reserved.claude ?? {};
 
-/** The label a group id shows as (its id when no longer listed). */
-export const groupLabel = (r: LoginReservations, group: string): string => r.groups.find((g) => g.id === group)?.label ?? group;
+/** What a group no longer listed shows as, after "reserved for". */
+export const REMOVED_GROUP_LABEL = "a group that was removed";
+/** The label a group id shows as. */
+export const groupLabel = (r: LoginReservations, group: string): string => r.groups.find((g) => g.id === group)?.label ?? REMOVED_GROUP_LABEL;
+
+/**
+ * Whether linked computer `caller` may take login `id` back while the rules apply: it moved the login here (whatever
+ * became of its group), or a listed group the login is reserved for lists it. Never for a login not reserved.
+ */
+export function mayTakeBack(r: LoginReservations, id: string, caller: string): boolean {
+	const group = claudeReserved(r)[id];
+	if (!group) return false;
+	return r.broughtBy?.[id] === caller || !!r.groups.find((g) => g.id === group)?.callers.includes(caller);
+}
 
 /**
  * Whose logins a chat started by `starter` runs on, while the rules apply:

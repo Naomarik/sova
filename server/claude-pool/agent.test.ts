@@ -17,6 +17,7 @@ import {
   parseEtime,
   readAccounts,
   readLeaving,
+  writeGiveBack,
   readLoginPicks,
   writeAccounts,
   writeLoginPick,
@@ -1455,6 +1456,16 @@ describe("a login reserved for a group is never lent (§app.claude-logins/reserv
     await d.agent.tick();
     await d.agent.tick();
     assert.deepEqual([usableOn(w, L1), readLeaving(d.agentDir, L1)?.reason, readJournal(d.stateDir).ops[L1]], [[], "user", undefined], "a hand-back's mark stays, unused, and nothing moves it");
+    clearLeaving(d.agentDir, L1);
+    // Nor once its reservation is gone: the computer it is given back to may have it live already.
+    writeGiveBack(d.agentDir, L1, { at: clock.now, giveBack: { by: "peer:lan:x", attempt: "one", sent: true } });
+    updateReservations(d.agentDir, (r) => { r.reserved = {}; });
+    await d.agent.tick();
+    await d.agent.tick();
+    assert.deepEqual([usableOn(w, L1), readJournal(d.stateDir).ops[L1]], [[], undefined], "given back: unused, and moved nowhere");
+    const elsewhere = await d.agent.handOver(L1, async () => ({ ok: true }));
+    assert.equal("code" in elsewhere && elsewhere.code, "busy", "nor handed to another Sova");
+    updateReservations(d.agentDir, (r) => { r.reserved = { claude: { [L1]: "gx" } }; });
     clearLeaving(d.agentDir, L1);
     // Return and a pin elsewhere, asked at d: refused with why.
     assert.equal(d.agent.moveRefusal(L1), "That Claude login is reserved for Computer X.");

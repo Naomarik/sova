@@ -70,12 +70,16 @@ export function reservedForOf(id: string, agentDir = agentRoot()): { group: stri
 /** Whether the record can't be read now with no good copy: Settings → Accounts warns. */
 export const reservationsUnreadable = (agentDir = agentRoot()): boolean => readReservations(agentDir).kind === "closed";
 
-/** Reserve login `id` for `group` (null: unreserve). Reserving sends its project and organization assignments back to No preference. */
-export function setLoginReservation(id: string, group: string | null, agentDir = agentRoot()): void {
+/**
+ * Reserve login `id` for `group` (null: unreserve). Reserving sends its project and organization assignments back to No
+ * preference. `broughtBy`: the linked computer moving it here, kept until it is unreserved, removed or taken back;
+ * absent, who brought it stays as it was.
+ */
+export function setLoginReservation(id: string, group: string | null, agentDir = agentRoot(), broughtBy?: string): void {
   updateReservations(agentDir, (r) => {
-    const claude = (r.reserved.claude ??= {});
-    if (group) claude[id] = group;
-    else delete claude[id];
+    if (!group) return unreserve(r, id);
+    (r.reserved.claude ??= {})[id] = group;
+    if (broughtBy) (r.broughtBy ??= {})[id] = broughtBy;
   });
   if (group) clearLoginAssignments(id);
 }
@@ -84,9 +88,11 @@ export function setLoginReservation(id: string, group: string | null, agentDir =
 export function dropLoginReservation(id: string, agentDir = agentRoot()): void {
   const state = readReservations(agentDir);
   if (state.kind !== "ok" || !claudeReserved(state.record)[id]) return;
-  updateReservations(agentDir, (r) => {
-    if (r.reserved.claude) delete r.reserved.claude[id];
-  });
+  updateReservations(agentDir, (r) => unreserve(r, id));
+}
+function unreserve(r: LoginReservations, id: string): void {
+  delete r.reserved.claude?.[id];
+  delete r.broughtBy?.[id];
 }
 
 /** The group a request names, when listed; null otherwise. */
@@ -94,12 +100,6 @@ export function listedGroup(group: unknown, agentDir = agentRoot()): Reservation
   if (!isGroupId(group)) return null;
   const state = readReservations(agentDir);
   return state.kind === "ok" ? state.record.groups.find((g) => g.id === group) ?? null : null;
-}
-
-/** Groups gone from the list take their reservations with them. */
-function dropOrphans(r: LoginReservations): void {
-  for (const [provider, map] of Object.entries(r.reserved))
-    for (const [login, group] of Object.entries(map)) if (!r.groups.some((g) => g.id === group)) delete r.reserved[provider]![login];
 }
 
 // ---- the routes -----------------------------------------------------------------------------------
@@ -166,10 +166,8 @@ export function registerLoginReservationRoutes(app: Hono, accounts: ReservationA
       updateReservations(agentDir(), (r) => {
         r.on = on;
         if (texts) r.texts = texts;
-        if (groups) {
-          r.groups = groups;
-          dropOrphans(r);
-        }
+        // A group gone from the list leaves its logins reserved: nobody uses them until it is listed again.
+        if (groups) r.groups = groups;
       }),
     );
   });
@@ -199,8 +197,7 @@ export function registerLoginReservationRoutes(app: Hono, accounts: ReservationA
     if (!isGroupId(id) || state.kind !== "ok" || !state.record.groups.some((g) => g.id === id)) return c.json({ error: "No such group" }, 404);
     return write(c, () =>
       updateReservations(agentDir(), (r) => {
-        r.groups = r.groups.filter((g) => g.id !== id);
-        dropOrphans(r);
+        r.groups = r.groups.filter((g) => g.id !== id); // its logins stay reserved, used by nobody
       }),
     );
   });

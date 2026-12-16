@@ -190,7 +190,7 @@ const PROC_SCAN_MS = 60_000;
 /** agent.json is rewritten when its device or pid changes, else once this old (readers want < 30 s). */
 const HEARTBEAT_MS = 10_000;
 const SYNC_MS = 60_000;
-const KILL_GRACE_MS = 10_000;
+export const KILL_GRACE_MS = 10_000;
 const FREE_WAIT_MS = 8_000;
 
 /**
@@ -966,6 +966,8 @@ export class PoolAgent {
         if (mark && mark.reason !== "user") this.stayHere(id, "reserved for a group here");
         continue;
       }
+      // Being taken back by a linked Sova, and its reservation gone since: it may be live there already, so it goes nowhere.
+      if (readLeaving(this.o.agentDir, id)?.giveBack) continue;
       // Its sign-in is only in this Mac's keychain: it moves only when asked (Return, a pin
       // elsewhere, a chat's pull), never by itself (idle, a limit, a sign-in failure, a new keeper).
       if (this.keychainOnly(id)) {
@@ -1554,7 +1556,8 @@ export class PoolAgent {
   ): Promise<{ ok: true } | { code: string; error: string }> {
     const record = readAccounts(this.o.agentDir).value.logins.find((l) => l.id === id);
     if (!isLoginId(id) || !record || record.device !== this.self) return { code: "not-held", error: "That Claude login isn't held on this device." };
-    if (this.busyIds.has(id) || readJournal(this.o.stateDir).ops[id]) return { code: "busy", error: "That Claude login is already moving; try again in a minute." };
+    // Moving already, or being taken back by the linked Sova it came from (claude-handover.ts giveBack).
+    if (this.moving(id) || readLeaving(this.o.agentDir, id)?.giveBack) return { code: "busy", error: "That Claude login is already moving; try again in a minute." };
     this.busyIds.add(id);
     let leaving = false;
     try {
@@ -1593,6 +1596,28 @@ export class PoolAgent {
     } finally {
       if (leaving) clearLeaving(this.o.agentDir, id);
       this.busyIds.delete(id);
+    }
+  }
+
+  /** Whether login `id` is being moved here now: a hand-over, or a move in the journal. */
+  moving(id: string): boolean {
+    return this.busyIds.has(id) || !!readJournal(this.o.stateDir).ops[id];
+  }
+
+  /** Who runs on login `id` here, from a process list read now. */
+  useNow(id: string): { inUse: boolean; children: number[] } {
+    this.procs = undefined;
+    return this.use(id);
+  }
+
+  /** Drop what a failed takenBack left of login `id`; true once nothing of it is here. */
+  undoTakenBack(id: string): boolean {
+    try {
+      this.registryDrop(id);
+      deleteLoginFiles(this.o.agentDir, id);
+      return true;
+    } catch {
+      return false;
     }
   }
 

@@ -13,10 +13,10 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 748 |
+| Routes registered | 749 |
 | Routes a catalogue entry points at | 265 |
 | Catalogue entries | 343 |
-| Class: Peer protocol | 57 |
+| Class: Peer protocol | 58 |
 | Class: Auth | 8 |
 | Class: Share pages | 0 |
 | Class: Extension proxy | 5 |
@@ -417,7 +417,7 @@ class, leaves it, and a new route never joins it.
 
 ## Not-a-command classes
 
-### Peer protocol (57)
+### Peer protocol (58)
 
 Sova-to-Sova calls on the mesh and the relay to a peer's own routes; the peer listener's door, never the operator's actions.
 
@@ -426,6 +426,7 @@ Sova-to-Sova calls on the mesh and the relay to a peer's own routes; the peer li
 | `ALL /api/peer/*` | full |
 | `POST /api/peer/browser-access` | presence |
 | `POST /api/peer/claude-handover/arrive` | sessions |
+| `POST /api/peer/claude-handover/cancel` | sessions |
 | `POST /api/peer/claude-handover/release` | sessions |
 | `POST /api/peer/claude-handover/return` | sessions |
 | `POST /api/peer/claude-pool/commit` | sync.logins |

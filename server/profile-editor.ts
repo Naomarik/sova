@@ -7,7 +7,7 @@ import { problemOf } from "../shared/form-rules";
 import type { SubagentProfile, SubagentProfilesFile } from "../shared/subagent-profiles";
 import { helperProfileOf, idFor, loadSubagentProfiles, writeSubagentProfiles } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { subagentProfilesInfo } from "./subagent-profiles";
-import { chooseDefaultProfile, giveUpModel, giveUpModes, readDefaultProfileFile, resolveDefaultProfile, writeOlderDefaults } from "./default-profile";
+import { giveUpModel, giveUpModes, resetDefaultTo, resolveDefaultProfile, writeOlderDefaults } from "./default-profile";
 import { isBuiltinProfileId } from "../pi-config/extensions/subagents/builtin-profiles.ts";
 import type { DelegateSources } from "./delegate";
 import { joinedProfiles, pickJoined } from "./joined-profiles";
@@ -159,7 +159,7 @@ function modelProblem(req: Pick<ProfileSaveRequest, "model" | "thinking">): stri
 /**
  * POST /api/profiles/mine: save one of yours, both halves; a new one when `key` is absent. Saved into the chosen
  * default (a built-in one's first save takes its place there), the older default files follow, as choosing it wrote
- * them: what it sets is written, and modes it no longer sets are given up.
+ * them: what it sets is written, and what it no longer sets is given up.
  */
 export async function saveMine(req: ProfileSaveRequest, deps: EditorDeps): Promise<EditorAnswer> {
   const dir = deps.dir ?? agentRoot();
@@ -170,6 +170,7 @@ export async function saveMine(req: ProfileSaveRequest, deps: EditorDeps): Promi
     const after = await resolveDefaultProfile(deps.cwd, undefined, dir);
     if (after.info.chosen && after.row.key === r.savedKey) {
       giveUpModes(before.row.session, after.row.session);
+      giveUpModel(before.row.session, after.row.session);
       writeOlderDefaults(after.row, {}, dir);
     }
   } catch (err) {
@@ -306,7 +307,7 @@ export async function deleteMine(key: unknown, deps: EditorDeps): Promise<Editor
  * Reset to Defaults (§chat.subagent-profiles/edited-builtin): a profile of yours that takes a built-in one's place is
  * deleted, both halves of its own, so the built-in one as Sova ships it now is back in its place. Unlike Delete it is
  * never refused for being the default, which then names the built-in one; the modes and model it had saved for new
- * sessions as the chosen default go with it (giveUpModes, giveUpModel).
+ * sessions as the chosen default go with it, except any changed since (resetDefaultTo).
  */
 export async function resetToBuiltin(key: unknown, deps: EditorDeps): Promise<EditorAnswer> {
   const dir = deps.dir ?? agentRoot();
@@ -320,29 +321,14 @@ export async function resetToBuiltin(key: unknown, deps: EditorDeps): Promise<Ed
   const wasChosen = def.info.chosen && def.row.key === row.key;
   const r = await deleteHalves(row, rows, dir);
   if (!r.ok) return r;
-  const warnings: string[] = [];
-  if (wasChosen) {
-    try {
-      giveUpModes(row.session);
-      giveUpModel(row.session, builtinSessionProfile(builtin));
-    } catch (err) {
-      warnings.push(`New chats may still start in what it had saved: ${message(err)}`);
-    }
-  }
-  const done = (savedKey: string): EditorAnswer => ({ ok: true, savedKey, ...(warnings.length ? { warnings } : {}) });
-  // The default keeps naming the same id, which now finds the built-in one (or will, once its account is connected
-  // here). Only a default named some other way (the seeded starter's id, say) is moved onto the built-in one.
-  const file = readDefaultProfileFile();
-  if (!wasChosen || (file.state === "ok" && file.profile === builtin)) return done(`sova:${builtin}`);
-  const after = await joinedProfiles(deps.cwd, {}, dir);
-  const shipped = pickJoined(after, `sova:${builtin}`);
-  if (!shipped) return done(`sova:${builtin}`);
+  if (!wasChosen) return { ok: true, savedKey: `sova:${builtin}` };
+  // The default names the built-in one's id, which finds the built-in one now, or once its account is connected here.
   try {
-    chooseDefaultProfile(shipped, after, {}, dir);
+    resetDefaultTo(builtin, row, builtinSessionProfile(builtin), dir);
   } catch (err) {
-    return fail(409, `${row.name} was reset, but the default wasn't moved to the built-in one: ${message(err)}`);
+    return { ok: true, savedKey: `sova:${builtin}`, warnings: [`${row.name} was reset, but new chats may still start in what it had saved: ${message(err)}`] };
   }
-  return done(shipped.key);
+  return { ok: true, savedKey: `sova:${builtin}` };
 }
 
 /** Delete `row`'s own halves: its session half first, then its library half when no other profile links it. */

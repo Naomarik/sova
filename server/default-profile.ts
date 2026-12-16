@@ -7,7 +7,7 @@ import {
 import { joinedProfiles, pickJoined } from "./joined-profiles";
 import { clearModeFields, readMode, readSavedMode, writeMode, type ModePatch } from "./mode-state";
 import { agentRoot, stateRoot } from "./state-root";
-import { loadDefaults, saveDefaults } from "./web-defaults";
+import { clearDefaults, loadDefaults, saveDefaults } from "./web-defaults";
 
 /**
  * This computer's one default profile (§chat.profiles/default): `<state root>/default-profile.json`,
@@ -182,14 +182,28 @@ export function giveUpModes(was: Pick<Profile, "mode" | "minorModes"> | undefine
   ]);
 }
 
-/** The same for the new-session model and effort, which a reset puts back to the `shipped` profile's. */
-export function giveUpModel(was: Pick<Profile, "model" | "thinking"> | undefined, shipped: Pick<Profile, "model" | "thinking">): void {
+/**
+ * The same for the new-session model and effort in defaults.json: a field that still holds what `was` wrote takes
+ * what `now` sets, or leaves the file when it sets none, so new sessions open on what they would without it.
+ */
+export function giveUpModel(was: Pick<Profile, "model" | "thinking"> | undefined, now: Pick<Profile, "model" | "thinking"> = {}): void {
   const saved = loadDefaults();
-  const patch = {
-    ...(was?.model && was.model === saved.model && shipped.model && shipped.model !== saved.model ? { model: shipped.model } : {}),
-    ...(was?.thinking && was.thinking === saved.thinking && shipped.thinking && shipped.thinking !== saved.thinking ? { thinking: shipped.thinking } : {}),
-  };
-  if (Object.keys(patch).length) saveDefaults(patch);
+  const left = (["model", "thinking"] as const).filter((f) => was?.[f] && was[f] === saved[f] && now[f] !== saved[f]);
+  const set = Object.fromEntries(left.flatMap((f) => (now[f] ? [[f, now[f]]] : [])));
+  if (Object.keys(set).length) saveDefaults(set);
+  clearDefaults(left.filter((f) => !now[f]));
+}
+
+/**
+ * A reset of the chosen default `was`: the built-in profile `id` is the default in its place. Only what still holds
+ * what `was` wrote moves, the saved default helpers included; nothing changed since is rewritten.
+ */
+export function resetDefaultTo(id: string, was: JoinedProfile, shipped: Profile, dir = agentRoot()): void {
+  writeDefaultProfileFile(id);
+  giveUpModes(was.session, shipped);
+  giveUpModel(was.session, shipped);
+  const helpers = readProfilesDefault(dir);
+  if (was.library && helpers.state === "ok" && helpers.value.default === was.library.id && was.library.id !== id) writeProfilesDefault(dir, { version: 1, default: id });
 }
 
 /**

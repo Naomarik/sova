@@ -140,3 +140,78 @@ test("an override stays as saved when Sova ships other values; a reset gives the
     BUILTIN_CHAT_MODELS.claude = was;
   }
 });
+
+// ── The model, the effort and the default helpers ────────────────────────────
+
+const sp = await import("../pi-config/extensions/subagents/subagent-profiles.ts");
+const OWN = { model: "claude-code-cli/claude-sonnet-5", thinking: "high" as const };
+const CHANGED = { model: "openai-codex/gpt-5.5", thinking: "low" };
+const SAVED_STARTS = { mode: "delegate" as const, minorModes: ["align" as const, "spec" as const] };
+/** Neither changed since, each alone, both. */
+const SINCE: { model?: string; thinking?: string }[] = [{}, { model: CHANGED.model }, { thinking: CHANGED.thinking }, CHANGED];
+const said = (o: object) => Object.keys(o).join(" and ") || "nothing";
+/** No profile of yours, no helper library, no default. */
+const noProfiles = (newUser = false) => {
+  fresh(newUser);
+  for (const f of [join(agentDir, "sova", "session-profiles.json"), join(agentDir, "subagent-profiles.json"), join(agentDir, "subagent-profiles-default.json")]) rmSync(f, { force: true });
+};
+const helpersDefault = () => { const d = sp.readProfilesDefault(agentDir); return d.state === "ok" ? d.value.default : null; };
+const defaultNamed = () => (JSON.parse(readFileSync(defaultProfileFile(), "utf8")) as { profile: string }).profile;
+
+test("a reset of a copy under another id keeps a model or effort changed since, and gives up the rest", async () => {
+  for (const since of SINCE) {
+    noProfiles();
+    // A profile of yours renamed Claude takes the built-in one's place under its own id.
+    ok(await saveMine({ name: "Night", ...OWN, starts: { ...half, ...SAVED_STARTS } }, deps));
+    ok(await saveMine({ key: "user:night", name: "Claude", starts: { ...half, ...SAVED_STARTS }, ...OWN }, deps));
+    await choose("user:night");
+    assert.deepEqual([loadDefaults(), helpersDefault(), defaultNamed(), await starts()], [OWN, "night", "night", both("delegate", "align", "spec")]);
+    if (Object.keys(since).length) saveDefaults(since);
+    ok(await resetToBuiltin("user:night", deps));
+    assert.deepEqual(loadDefaults(), { model: "claude-code-cli/claude-opus-5-5", thinking: "medium", ...since }, `changed since: ${said(since)}`);
+    assert.deepEqual([helpersDefault(), defaultNamed(), await starts()], ["claude", "claude", both("normal")]);
+    assert.equal((await resolveDefaultProfile()).row.key, "sova:claude");
+  }
+});
+
+test("a reset of the seeded starter, which sets no model and no modes, leaves the saved ones as they are", async () => {
+  noProfiles();
+  sp.writeSubagentProfiles(agentDir, { version: 1, profiles: [sp.legacyProfile(agentDir, "my-setup", "My setup")] });
+  writeMode({ mode: "normal", minorModes: ["vis"] });
+  saveDefaults(CHANGED);
+  await choose("my-setup");
+  assert.deepEqual([helpersDefault(), defaultNamed()], ["my-setup", "my-setup"]);
+  ok(await resetToBuiltin("library:my-setup", deps));
+  assert.deepEqual([loadDefaults(), helpersDefault(), defaultNamed(), await starts()], [CHANGED, "claude", "claude", both("normal", "vis")]);
+});
+
+test("default helpers changed since stay after a reset", async () => {
+  noProfiles();
+  ok(await saveMine({ name: "Other", starts: half }, deps));
+  await choose("sova:claude");
+  ok(await updateFromChat("sova:claude", SAVED, deps));
+  sp.writeProfilesDefault(agentDir, { version: 1, default: "other" });
+  ok(await resetToBuiltin("user:claude", deps));
+  assert.equal(helpersDefault(), "other");
+});
+
+test("a model or effort taken off the chosen default in Settings is no longer saved for new sessions, unless changed since", async () => {
+  for (const off of [{ model: null }, { thinking: null }, { model: null, thinking: null }])
+    for (const since of SINCE) {
+      noProfiles();
+      await choose("sova:claude");
+      ok(await updateFromChat("sova:claude", { ...SAVED, ...OWN }, deps));
+      assert.deepEqual(loadDefaults(), OWN);
+      if (Object.keys(since).length) saveDefaults(since);
+      ok(await saveMine({ key: "user:claude", name: "Claude", ...off }, deps));
+      // What it still sets is written again; what it no longer sets is given up, or stays as you changed it.
+      const want: { model?: string; thinking?: string } = { ...OWN };
+      for (const k of Object.keys(off) as ("model" | "thinking")[]) if (since[k]) want[k] = since[k]; else delete want[k];
+      const when = `taken off: ${said(off)}; changed since: ${said(since)}`;
+      assert.deepEqual({ ...loadDefaults() }, want, when);
+      // A later reset finds nothing of the copy's left behind.
+      ok(await resetToBuiltin("user:claude", deps));
+      const shipped = { model: "claude-code-cli/claude-opus-5-5", thinking: "medium" };
+      for (const k of ["model", "thinking"] as const) assert.equal(loadDefaults()[k], k in off ? since[k] : shipped[k], `${when}; ${k} after the reset`);
+    }
+});

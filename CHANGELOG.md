@@ -4,6 +4,12 @@ What changed in each Sova release, newest first: the highlights, written by hand
 list. The install command installs the newest release (the `stable` tag); `SOVA_REF=vX.Y.Z` installs
 or keeps one release. How a release is cut: [CONTRIBUTING.md](CONTRIBUTING.md#releases).
 
+## v0.22.1 — 2026-12-16
+
+Keyboard shortcuts you can set and a command palette, search in archived chats, a project Spec tab,
+Lookbook material, logins reserved for groups of computers, and fixes for live chats wrongly called
+dead (#38) and session-list slowdowns (#39).
+
 ## v0.22.0 — 2026-12-14
 
 Scratch sessions, extension tabs in the New Session dialog, landing several branches in a set order,

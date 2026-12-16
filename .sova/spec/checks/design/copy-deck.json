@@ -45,6 +45,110 @@
     ],
     "note": "Toast and Not searched notes match code strings; at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
   },
+  "§design.copy-deck/composer": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "ab375522bfa7177c8cfe3b46bf70ccc012e36b1d8573b5ef2c846a8e1e8958e7",
+    "wordsSha256": "7c01548beae132bae30f2a0720110944eb3ae2b29c293c7e56d4429942ab30d5",
+    "files": [
+      {
+        "path": "shared/chat-frame.ts",
+        "state": "present",
+        "sha256": "a46b225ca5025cb0dfcbf07c8026d9f37834d9de9a3ff6f0fb6d2247562b9310",
+        "oid": "a44d79801f0ba05d20a87e7c8da05cc315bde041"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a",
+        "oid": "2e961ab2cecab6ecb7b19493bb32cb19657331b6"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d",
+        "oid": "7987ccbf00c1d4190094b9717024f4ee984ef535"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "2e5d6573b78977b9aaa0f06ac8e44e986c71a1ea5f04742d441191b5ef631f93",
+        "oid": "17215091869ceb4945b0a47a921e6239ffc6a902"
+      },
+      {
+        "path": "src/components/ShellCard.tsx",
+        "state": "present",
+        "sha256": "7a7901d062c601e0cac7d0aed7b355e0fd4ff5724dd50c79ac56775b57621013",
+        "oid": "0755541062f4a9e0a86e8d226e08cecc15b0303c"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "f3b2d4460a80e74537bc7a976e2dbc7f8f35ab2c7ec2564c62ce8816e44b337a",
+        "oid": "9fa3e792b2b12df79a16b4f17b867404633759be"
+      },
+      {
+        "path": "src/components/VoiceInput.tsx",
+        "state": "present",
+        "sha256": "cadee2a79370eb703101b90c90495ae67e7d873992e11c3dc5e09fcd2223d9ac",
+        "oid": "b6e1ffc580659f3394f47f430b42364be7b91295"
+      },
+      {
+        "path": "src/lib/error-feed.ts",
+        "state": "present",
+        "sha256": "d3168298ec23f1ce86471666b7c4f99a49963b51072e86ee1376eb3b122dc8da",
+        "oid": "5d6ea050d766839e7674456ed7527b16dc861eab"
+      },
+      {
+        "path": "src/lib/frame-size.ts",
+        "state": "present",
+        "sha256": "4eb48b462f682b13e98fc9b559c3a175ebcbe2792efed82bd8809f5e4b79b1b7",
+        "oid": "bb40aa8a3a457084a89cd5305a0e33cc8b9b7438"
+      },
+      {
+        "path": "src/lib/placeholder-fit.ts",
+        "state": "present",
+        "sha256": "7da622f90a055742930c5ebeffc439e2f49472ffadf9373bd0e547fedef2484e",
+        "oid": "de0545149e5a00bd642ef833b42be67e931f432e"
+      },
+      {
+        "path": "src/lib/shell-mode.ts",
+        "state": "present",
+        "sha256": "1668b21147897e71846e6a701ae9548cb4d5b7e3045b055809a359e9c2cc8df2",
+        "oid": "b5199e7864f8dcedddc1d67ce8d5e235341ec677"
+      },
+      {
+        "path": "src/lib/shell-runs.ts",
+        "state": "present",
+        "sha256": "e102aebac3e2824c2688378f1247231894a60d8539f44e7d32927efb0a31d4f6",
+        "oid": "5b2b8704f16eee382ece9a31582be9b89e7443fe"
+      },
+      {
+        "path": "src/lib/voice/format.ts",
+        "state": "present",
+        "sha256": "9eef7e829835187a884f8ef1d9f3c4c45c72bb9bb8f2335acbebfcb5b5cfa1a8",
+        "oid": "6d7722dbb4565f8c57d2e78e7580df8e4801440b"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: this branch's part only: the model indicator's title in Composer.tsx, which adds the key in brackets through withKey. Master's archived-chat wording was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). The checker's report doesn't name this hover text."
+  },
+  "§design.copy-deck/composer-flyout": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "5a10c63b1149eb8c28db3b9c8c972288c1c086633e1130e97ee1388e010616b3",
+    "wordsSha256": "d483f9ab653163152fb334c5efa99153f11f7794f129e5431d2a759e298c4265",
+    "files": [
+      {
+        "path": "src/components/ComposerMenu.tsx",
+        "state": "present",
+        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c",
+        "oid": "438dbfae3ae23ac834dd8a0c0b0ab155c9c9addf"
+      }
+    ],
+    "note": "Read at e4780a75c: ComposerMenu.tsx:398 plus title 'More Actions' + palette key, aria-label 'More Actions', aria-haspopup dialog; opens the palette on Actions with the chat actions and their reasons (chat-acts)."
+  },
   "§design.copy-deck/lookbook-setup": {
     "by": "the user (Land)",
     "at": "2026-12-15T21:10:02.143Z",
@@ -96,6 +200,22 @@
       }
     ],
     "note": "read against the code and the team's tests at 6b42fa5b5; unit tier 19,146 pass on the fixed tree; the diff review's three findings fixed and closed."
+  },
+  "§design.copy-deck/new-session-dialog": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "e3c7911587c0829778b6dc43a43b6f8fc6d573568ff2a3743db170fef186c7fb",
+    "wordsSha256": "cde9e5c16c0d0a67aaae67e4a946b495907d9c249005733f0a9133c75995f9f3",
+    "files": [
+      {
+        "path": "src/components/NewSessionDialog.tsx",
+        "state": "present",
+        "sha256": "d4a78b75431c34a43e58033f30fc83f58c64f281a4d7f385800c6e6fee54fb07",
+        "oid": "f5d0df942485984559d876df1164d43a32ff4591"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: this branch's part only: Create Session's title in NewSessionDialog.tsx. Master's scratch and extension-tab wording was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: New Session's hover text."
   },
   "§design.copy-deck/project-setup": {
     "by": "the user (Land)",
@@ -200,6 +320,175 @@
       }
     ],
     "note": "Copy deck updated to the final Sharing section wording; checked against the implementation strings and the section placement. No product changes."
+  },
+  "§design.copy-deck/settings-overseer": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "c6cecfe38bcf36e9769d712eb471c51837c0945e49b887ac9317b8cdc104c236",
+    "wordsSha256": "002b6a07c217dcba6826d009ef302b606a2402b24cc9d7cadaa0a34fdcd809a0",
+    "files": [],
+    "note": "Read at e4780a75c: OverseerSettings.tsx:231-232 intro ends ', or {key}' only when overseer.open has a key (keyHint)."
+  },
+  "§design.copy-deck/sidebar": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "5837c0e4478c527ba8090c03cb79606703de5f9aa96b0441fa591572c1cf6d3f",
+    "wordsSha256": "4dc8581a96b23befc65a76c586c8a28575d4abcfc568b6436610c196cd5b0d81",
+    "files": [
+      {
+        "path": "shared/scratch-sessions.ts",
+        "state": "present",
+        "sha256": "559ae8a773f409363b750bee3585a501337a6fdc36560f726ee4805aac913249",
+        "oid": "d6e1567b4270dcec88b131e71a189bdb19fa8355"
+      },
+      {
+        "path": "src/components/NeedsYouRow.tsx",
+        "state": "present",
+        "sha256": "997e2fb127aa69d76bda5ca3dbb824ebc00d20655e82876fe113aa6ffca8739a",
+        "oid": "ba74835ad74560ece7ce185d2a7a4a73b4d2ba1f"
+      },
+      {
+        "path": "src/components/ScratchDeleteAll.tsx",
+        "state": "present",
+        "sha256": "bde5ed5b74f4e4fb9d013c780363c3130c86cdbbf1c5663bcdc2c2fcb7da2a59",
+        "oid": "1cc6bc7dbeded280c204cbd9b6a190eecfc7d277"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "583733c5247e42f96ba6e975a238d7f70622c0820aaf7dbb4ee1b91dcb4a987a",
+        "oid": "d9c2ac0b05b6afe82fbfa7b483df0e49555ed50b"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "ba2c263afdb269c9862da52ab3fd696ff61b334a610233a4c706d0a0c3fb6fd2",
+        "oid": "a0cde0e56db9cf6b24ea625a589bcdd95d2af7ec"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0",
+        "oid": "4d35d3406821a17392add0853b26b06c3644e95f"
+      },
+      {
+        "path": "src/lib/archive-block.ts",
+        "state": "present",
+        "sha256": "91061055ead47db854c1ad50c66409e3a457641b9eb1ba4c8fc390c3618a8511",
+        "oid": "37deb991499b7ffecbf2e9eed47f179e6f199810"
+      },
+      {
+        "path": "src/lib/branch-place.ts",
+        "state": "present",
+        "sha256": "bef140b475897038da6e589c72454a804005d906f2f6a1457a3b1fee9384c490",
+        "oid": "10281a6523106eece50a629d6641f91e3f2cf67b"
+      },
+      {
+        "path": "src/lib/branch-status.test.ts",
+        "state": "present",
+        "sha256": "8a4c211b9b6a5f1f5146c012312a2998b7be5549e88991b160a290997bbe4a9c",
+        "oid": "4798349804b9b8494d39ca74d95fceaa4c4209a1"
+      },
+      {
+        "path": "src/lib/branch-status.ts",
+        "state": "present",
+        "sha256": "1be908a94bf6800ba9136dbc0c915e31c1c8063943773b716780121d64812b8f",
+        "oid": "54902e1942c43855cd000b6400faf63f71644bf7"
+      },
+      {
+        "path": "src/lib/drag-archive.ts",
+        "state": "present",
+        "sha256": "c4ef536f04dd8c2b8e98b466c501b8bcad01222b89156d4f2f47564f34188fa0",
+        "oid": "ec04706550c51bd0be398b078a45bc3133573d08"
+      },
+      {
+        "path": "src/lib/drag-overlay.ts",
+        "state": "present",
+        "sha256": "7ca9debb0a9695a6d975191b80fdff5d6997f2ed53ae1c9c3e868334e7835a27",
+        "oid": "daeca1d039b5c3189caf127ffe5bdef3db693b46"
+      },
+      {
+        "path": "src/lib/needs-you-row.ts",
+        "state": "present",
+        "sha256": "65e484f3b2fc6ab31339bf4aa84462bb24ea8b311c1e4478d1bfbb1cb456809d",
+        "oid": "a4af141a536e326834bb14fcb415570eed8bcdfd"
+      },
+      {
+        "path": "src/lib/needs-you.ts",
+        "state": "present",
+        "sha256": "84c757da8bcd07c8fc177dc112713078024d63971cc6a99baa240d609f90ee7e",
+        "oid": "0b3aae085dd1f61fe0cc9d3a62cca4f173711e8a"
+      },
+      {
+        "path": "src/lib/org-region.ts",
+        "state": "present",
+        "sha256": "098c13a924401b2dbda72c12bf05d3947d41404f245793a2052819a202b9f666",
+        "oid": "8df0d240ef0dd36e6c473f4ed2f1471b4b8244cc"
+      },
+      {
+        "path": "src/lib/overseer-menu.ts",
+        "state": "present",
+        "sha256": "355b5138b7ae65c095bc410ce48638016f46e33c3bce3d05e744a885270dcb15",
+        "oid": "f4fda6c3c52216f1ce5fcf9dc6dafa8cbb31a732"
+      },
+      {
+        "path": "src/lib/readiness.ts",
+        "state": "present",
+        "sha256": "b01ee52106cd1b07a90d757790956ff7208b604b4223a649e13260c89394f614",
+        "oid": "f8184250e20ea4077ffb7b61ea4b5a730130ccc1"
+      },
+      {
+        "path": "src/lib/regions.ts",
+        "state": "present",
+        "sha256": "660387844dfe63425e871b8c5c6ebc5c58ae6dbb6bdc8a95ad61d7d9d5b24a06",
+        "oid": "e8f6514a797b647cfafd72da16688f658caebd8e"
+      },
+      {
+        "path": "src/lib/row-card.ts",
+        "state": "present",
+        "sha256": "ec76ee8bb85991f59094e9dbf5a14404e9889060541e8587fb052b25037684bd",
+        "oid": "82781e73e6a9ceed2b05df44d6c13c0952771751"
+      },
+      {
+        "path": "src/lib/row-place.ts",
+        "state": "present",
+        "sha256": "0e588105df986d7ba022174c98424d5eb4475ae27374f40f8a1c691206c4074a",
+        "oid": "3bbabfd2d5887203a0515c427329c71beaf9c105"
+      },
+      {
+        "path": "src/lib/scratch.ts",
+        "state": "present",
+        "sha256": "aa59ac33aa0827646b8b74ed6a8af5fb00c585c42d53ba3d37e0440cf333835a",
+        "oid": "4d7052f41ab5dd8148e0edb090e2a63a49819174"
+      },
+      {
+        "path": "src/lib/session-row.test.ts",
+        "state": "present",
+        "sha256": "c97e0fa446f6d302e874c2c35c935fc3770f7d543acd269145faf64597f1b593",
+        "oid": "ac30f16bea2a47c9f7fcec145ea3991047b4e01b"
+      },
+      {
+        "path": "src/lib/setup-chat.ts",
+        "state": "present",
+        "sha256": "ee72e38940bd93ea658caa7d2400feff5c983a6876f0018c9d3a45f9e1bb4320",
+        "oid": "64c393e4f65b0bf5da58e0eae612819ab2b0b130"
+      },
+      {
+        "path": "src/lib/signals.ts",
+        "state": "present",
+        "sha256": "e00cdb3c490514617a9941e379b2d6ffea46cb96259e2762f3dc5365ba756299",
+        "oid": "0b1659d1ee8c6cdd169871864eb05928d4e28b55"
+      },
+      {
+        "path": "src/lib/waiting.ts",
+        "state": "present",
+        "sha256": "a8368052122c2cf9b69526f54d5948f33d6a273e21f19baba60cae4ddc699c88",
+        "oid": "29bb9a35dc6de3db7aaadc505845547599897ffa"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: this branch's part only: the Overseer button's title in Sidebar.tsx, which adds its key in brackets through withKey. Master's scratch-session wording was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: sidebar hover text."
   },
   "§design.copy-deck/your-click": {
     "by": "the user (Land)",

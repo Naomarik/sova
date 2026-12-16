@@ -1,0 +1,112 @@
+{
+  "§chat.changes/entry": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "732afcd2999bcafbaf59458209e4c46551739635c3efc7b17fd8ce9008594c0f",
+    "wordsSha256": "57fa801e775c4a6a138f95c9b0526f56898270e6a7547e9e8a3e59a80eee5108",
+    "files": [
+      {
+        "path": "server/git-diff.test.ts",
+        "state": "present",
+        "sha256": "7c309a54330da8f28c0314cba5d0e71e13543b5834fe7e6004a3fc253701ec01"
+      },
+      {
+        "path": "server/git-diff.ts",
+        "state": "present",
+        "sha256": "4d3ec1fb03149af1d4746cbdf9b08630b1c283a424581fc746209e6a7c0e7d89"
+      },
+      {
+        "path": "server/merge-queue-ui.integration.test.ts",
+        "state": "present",
+        "sha256": "8a92da93805eaf840ff18dc8e1e96528806de06ac0cb9536e7a645f3115626e7"
+      },
+      {
+        "path": "server/merge-queue/wire.ts",
+        "state": "present",
+        "sha256": "5946f39b5e8a3a7c359cca28545a86522897b7200a086610b374b5260d548b46"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "58f30114285fd4e34f1c3cd31841205bb6916294f8cb4e8cf422348bb2a93bd1"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+      },
+      {
+        "path": "src/commands/app-keys.ts",
+        "state": "present",
+        "sha256": "121a607027a331876468f2f159e997299f43de1b0c731f96335ba4fc31784c04"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/components/ChangesKeyDialog.tsx",
+        "state": "present",
+        "sha256": "2595a6b2617995f3c0466a813e8c46e8813286c554fe5de6d757a66168dc36ce"
+      },
+      {
+        "path": "src/components/ChangesViewer.css",
+        "state": "present",
+        "sha256": "77360c15f1a1882cb5dce48fec7a54b2bbdfa8cecf26695d871690fe76dc1635"
+      },
+      {
+        "path": "src/components/ChangesViewer.tsx",
+        "state": "present",
+        "sha256": "a1519fcbcd4298ca4f61955e31567dd363071bf1fbc67188cbd1141d8efc6736"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+      },
+      {
+        "path": "src/components/MergeQueueTab.tsx",
+        "state": "present",
+        "sha256": "112e1ed3bbf1fb76cd35bc02657e206ec7397dc1ef7f2f1dddb20c81069bf4fa"
+      },
+      {
+        "path": "src/components/MergeReviewCard.tsx",
+        "state": "present",
+        "sha256": "53cc7af7522af5c0cd123fdbafecf50202881e7f7bc70879e5d89b025690fe4e"
+      },
+      {
+        "path": "src/components/ReviewChanges.tsx",
+        "state": "present",
+        "sha256": "6881098178cd68478e850057340320b3f3e8d17add965ad3ca5a3d8c7f5da4b9"
+      },
+      {
+        "path": "src/components/SessionDetails.tsx",
+        "state": "present",
+        "sha256": "f0c31ad71048e15639ef1545563bcdd84ecca42947a7d3b7295028ef99aa083c"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "f3b2d4460a80e74537bc7a976e2dbc7f8f35ab2c7ec2564c62ce8816e44b337a"
+      },
+      {
+        "path": "src/components/WatchView.tsx",
+        "state": "present",
+        "sha256": "897f8c2f54394588c4d1d770fb857bf463b6356b92d3a68ead8e1f25a31549b2"
+      },
+      {
+        "path": "src/components/WorktreeMergeCard.tsx",
+        "state": "present",
+        "sha256": "524d166a588338b746e46436c3d9473e96b4055cbe1a57c08feb278296017f20"
+      },
+      {
+        "path": "src/components/WorktreesModal.tsx",
+        "state": "present",
+        "sha256": "fd4a3d163c38d3f0f7f2c5a3f03b1bc5d09a9f5fd6bf357174284a4267b61b98"
+      }
+    ],
+    "note": "Read at 240ca4a52: SessionDetails.tsx:569 titles Review Changes withKey(..., 'chat.changes'); src/components/ChangesKeyDialog.tsx:30 toasts 'This chat's folder has no uncommitted changes.' / '...isn't in a git repository.'"
+  }
+}

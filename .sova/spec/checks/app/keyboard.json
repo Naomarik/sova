@@ -1,0 +1,642 @@
+{
+  "§app.keyboard/actions": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "b50068fe2eacbda20978cd75ed867f4eb9a6d6886b4401a56b95afe33f8d85f5",
+    "wordsSha256": "e1cb61c6abf1dd930387938103a9d5ddd5150a2fb3eed4c579b9566c4fbd5509",
+    "files": [
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/commands/app-keys.test.ts",
+        "state": "present",
+        "sha256": "74a8452d229aefe1ee761a3566c7563a8d8806094ee59439049a7e6e7a6aacc4"
+      },
+      {
+        "path": "src/commands/app-keys.ts",
+        "state": "present",
+        "sha256": "121a607027a331876468f2f159e997299f43de1b0c731f96335ba4fc31784c04"
+      },
+      {
+        "path": "src/commands/chat-acts.test.ts",
+        "state": "present",
+        "sha256": "d4129183272c7a98f2dbd66d375d4ef9395480c64de523d70a44031d34222e6c"
+      },
+      {
+        "path": "src/commands/chat-acts.ts",
+        "state": "present",
+        "sha256": "5f33183e52d02f4419e52317805c24cd0153c4f74f0e70ecd881923167836301"
+      },
+      {
+        "path": "src/commands/keys.test.ts",
+        "state": "present",
+        "sha256": "2e653b4ffafbcec0a65e9fe7927faa831ff2cb45c38f833af286e884b98f7d1f"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+      },
+      {
+        "path": "src/components/WatchView.tsx",
+        "state": "present",
+        "sha256": "897f8c2f54394588c4d1d770fb857bf463b6356b92d3a68ead8e1f25a31549b2"
+      },
+      {
+        "path": "src/lib/message-actions.test.ts",
+        "state": "present",
+        "sha256": "7a301d854390f9beb95572b4d00dad91ae89e6c3f83ed88c6f83d7ed55027fc7"
+      },
+      {
+        "path": "src/lib/message-actions.ts",
+        "state": "present",
+        "sha256": "66bb6ecb8b662227b76d2cd6bd2635fe835100bdc2636128891852f1ad8d0c74"
+      },
+      {
+        "path": "src/lib/session-actions.ts",
+        "state": "present",
+        "sha256": "fcb6a2b30df197e242eef038679817a905e5a7f5d64d7db84da17a43eeacbd8f"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: keys.ts and shared/key-defaults.ts (these rows have no default key) and app-keys.ts (what each does, and its refusals). The text is as it was; only the file list grew, by app-keys.test.ts, after the scratch session's archive reason. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: the archive key on a scratch session. The report doesn't list the other rows one by one."
+  },
+  "§app.keyboard/frozen-defaults": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "8f4e1ac04e42ea7788d6e019030a025975a1854b79ef76beb180f9a1a0ae6d15",
+    "wordsSha256": "8a3fa288f573fef9d01365d9b4540bda029180efad9351e45b05fabbef5539c2",
+    "files": [
+      {
+        "path": "server/keybindings.test.ts",
+        "state": "present",
+        "sha256": "be94286775f455117cd4672713975d6d9e044b9fc008f109ca367e190ebf04f0"
+      },
+      {
+        "path": "server/keybindings.ts",
+        "state": "present",
+        "sha256": "a99a25ed03d19657ade7cbbb118290f23df6d99011d2bbd0a0085697809eabca"
+      },
+      {
+        "path": "server/keyboard-fill.test.ts",
+        "state": "present",
+        "sha256": "649c7ee06d47e5d5f02ea28c2f9efeb016622bf7b21798995664d7cad5cdbf1b"
+      },
+      {
+        "path": "server/keyboard-fill.ts",
+        "state": "present",
+        "sha256": "bd80ca407b778b0a6d3f90b44b80a95d1be1461d0ab974280c2d40cd080cf080"
+      },
+      {
+        "path": "shared/key-defaults.ts",
+        "state": "present",
+        "sha256": "d502702e6db62379db7fbed743ba616315625f8e06fd1ab22053b9af2ec15307"
+      },
+      {
+        "path": "shared/keyboard-sets.ts",
+        "state": "present",
+        "sha256": "14bd829de38760a6fe1f3c4f8dcf78ad366cba88d56eb53eea89e1fff2edad1e"
+      },
+      {
+        "path": "src/commands/key-ids.json",
+        "state": "present",
+        "sha256": "ff233eb2798ff5af3973a98c90f18d424b0c8c36aa85294b27648e9ed5c31db1"
+      },
+      {
+        "path": "src/commands/key-ids.test.ts",
+        "state": "present",
+        "sha256": "a1e0d3cb5a5e1631aaca7a55bc894f647d49178291dd24d92babed9ac7fa8160"
+      },
+      {
+        "path": "src/commands/keys.test.ts",
+        "state": "present",
+        "sha256": "2e653b4ffafbcec0a65e9fe7927faa831ff2cb45c38f833af286e884b98f7d1f"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/lib/keyboard-defaults.test.ts",
+        "state": "present",
+        "sha256": "d6707f38d77ac98289896238515a47ecdbae4814f09e5e7dcff961b1497e258e"
+      },
+      {
+        "path": "src/lib/keyboard-edits.ts",
+        "state": "present",
+        "sha256": "5c14b501d640b5c961b35086c92ca7f5ed063532a6cae06a99281eca5f52b8b7"
+      },
+      {
+        "path": "src/lib/keyboard-remembered.test.ts",
+        "state": "present",
+        "sha256": "1c574bdccf68ff1da2928e2d40484080b4a96712e8903c95bda5f842a2d3f468"
+      },
+      {
+        "path": "src/lib/keyboard-sets-saving.test.ts",
+        "state": "present",
+        "sha256": "e17cccd393b0b2937c618873f49511b1315d6aac8cc82422576465b088756f71"
+      },
+      {
+        "path": "src/lib/keyboard-sets.test.ts",
+        "state": "present",
+        "sha256": "32ed875012b791cca2ab637b591dae77c668e493ee22d579660bd2c2f706d02d"
+      },
+      {
+        "path": "src/lib/keyboard-sets.ts",
+        "state": "present",
+        "sha256": "68c23464cd3cb18c220f98f630356159b3ad2c4d4ab09d89e448669f063be575"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: server/keyboard-fill.ts, server/keybindings.ts (the read completes and saves at the same revision; newer, damaged and unreadable files untouched), src/lib/keyboard-sets.ts (keys from the set alone, remembered keys), keyboard-edits.ts editKeys (an older window's edit, per system), and their tests. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: first open saves every action without opening Settings; two windows across a fill; first instant with the sets never answered. At 6133b0d0d: an older window recording, resetting and undoing over a newer action's key. Limits: a later release was stood in by editing saved files; a file that can't be read and a fill that can't be written are unit tests only; in one first-instant run on a very busy machine the old key acted 2 to 3 s late, untraced."
+  },
+  "§app.keyboard/hover-text": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "987cf320209da20f1c70ce9ded4d8f54655beeaa6e8539074b20b1e1538f5dc6",
+    "wordsSha256": "eb4f109d0a0af245056cf3fbcad1252e868806dd5d5b129c92e370d571cb7c3e",
+    "files": [
+      {
+        "path": "src/commands/keys.test.ts",
+        "state": "present",
+        "sha256": "2e653b4ffafbcec0a65e9fe7927faa831ff2cb45c38f833af286e884b98f7d1f"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+      },
+      {
+        "path": "src/components/ComposerMenu.tsx",
+        "state": "present",
+        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+      },
+      {
+        "path": "src/components/SessionDetails.tsx",
+        "state": "present",
+        "sha256": "f0c31ad71048e15639ef1545563bcdd84ecca42947a7d3b7295028ef99aa083c"
+      },
+      {
+        "path": "src/components/SessionPane.tsx",
+        "state": "present",
+        "sha256": "8518f57e66e5661894578f79099658fcfd6322d67fb06c90db4c908873cedc1b"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "2e5d6573b78977b9aaa0f06ac8e44e986c71a1ea5f04742d441191b5ef631f93"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "ba2c263afdb269c9862da52ab3fd696ff61b334a610233a4c706d0a0c3fb6fd2"
+      },
+      {
+        "path": "src/components/WorktreesControl.tsx",
+        "state": "present",
+        "sha256": "de8697468d5576a3e3bce78c8f642cc896c678117e0cd2c7845683a8c3952e63"
+      },
+      {
+        "path": "src/lib/key-bindings.test.ts",
+        "state": "present",
+        "sha256": "7e3cf5bc8b5ffa40105247a19e42006f65db230562630bd87ae848ae7cc1e7d4"
+      },
+      {
+        "path": "src/lib/key-bindings.ts",
+        "state": "present",
+        "sha256": "42f0e0f9e9a822cea725b96c16d05569bfebe81a6d4d47fdf1a64cedd35ff38c"
+      }
+    ],
+    "note": "Read at c887c4c5c: withKey (keys.ts:311) gives '{text} ({key})' from the set in force; Sidebar's New Session has aria-label 'New Session' and aria-keyshortcuts=keyAria('session.new') (ariaShortcut, key-bindings.test); checker drove a hermetic copy at e4780a75c (Linux, emulated Mac and Windows), team_02/checker/report.md confirmed Alt+N there. Following a rebind wasn't driven."
+  },
+  "§app.keyboard/navigation": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "310c398bd40550b2a383ebe2a2a7f70ceb7921a99d4501d737c4df4cd5ab1187",
+    "wordsSha256": "449e5dc1ee6682ee41a665910ba4f8e2a11bc466ece5a69d67604986e01c9b2c",
+    "files": [
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/commands/app-keys.ts",
+        "state": "present",
+        "sha256": "121a607027a331876468f2f159e997299f43de1b0c731f96335ba4fc31784c04"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/components/ChangesKeyDialog.tsx",
+        "state": "present",
+        "sha256": "2595a6b2617995f3c0466a813e8c46e8813286c554fe5de6d757a66168dc36ce"
+      },
+      {
+        "path": "src/components/Sidebar.tsx",
+        "state": "present",
+        "sha256": "ba2c263afdb269c9862da52ab3fd696ff61b334a610233a4c706d0a0c3fb6fd2"
+      },
+      {
+        "path": "src/components/WorktreesControl.tsx",
+        "state": "present",
+        "sha256": "de8697468d5576a3e3bce78c8f642cc896c678117e0cd2c7845683a8c3952e63"
+      },
+      {
+        "path": "src/lib/session-step.test.ts",
+        "state": "present",
+        "sha256": "68b9465e70afc69b3b98bbe21e5085d3a6b9d0aa844385adb8c8e141ec12b412"
+      },
+      {
+        "path": "src/lib/session-step.ts",
+        "state": "present",
+        "sha256": "a726546fd92c889c4897f725b967761df7311d3ac35464d914f16bdf305fd06d"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: app-keys.ts bindings, Sidebar.tsx stepTo with session-step.ts, and pane-tabs.ts: the eight tabs in order, the seventh now Spec. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: Session details and its 8 tabs, sidebar keys, Alt+M opens Changes, Alt+W opens Worktrees. The report doesn't name the page sequences (Alt+G) or stepping between sessions, so those rest on reading and unit tests."
+  },
+  "§app.keyboard/new-defaults": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "0937812093cd009db198a3c6f10aee16f5de1ad8612552f6f3dd1defaaa854f7",
+    "wordsSha256": "8d93dce0bfd57f6a73d921917ff541f8e2e6e0a5d092cf9bbc70744c3b27a62a",
+    "files": [
+      {
+        "path": "shared/key-defaults.ts",
+        "state": "present",
+        "sha256": "d502702e6db62379db7fbed743ba616315625f8e06fd1ab22053b9af2ec15307"
+      },
+      {
+        "path": "src/components/KeyboardSettings.css",
+        "state": "present",
+        "sha256": "2e182fa26083593c879450c6a823ec5a4d3cc8df7300d0fa43382f69b6415566"
+      },
+      {
+        "path": "src/components/KeyboardSettings.tsx",
+        "state": "present",
+        "sha256": "6806250fccff6eab8bb6bcc5dbac0bf13d1bc25ae7d578dd7eae2446f55f20f6"
+      },
+      {
+        "path": "src/lib/keyboard-defaults.test.ts",
+        "state": "present",
+        "sha256": "d6707f38d77ac98289896238515a47ecdbae4814f09e5e7dcff961b1497e258e"
+      },
+      {
+        "path": "src/lib/keyboard-edits.ts",
+        "state": "present",
+        "sha256": "5c14b501d640b5c961b35086c92ca7f5ed063532a6cae06a99281eca5f52b8b7"
+      },
+      {
+        "path": "src/lib/keyboard-sets-saving.test.ts",
+        "state": "present",
+        "sha256": "e17cccd393b0b2937c618873f49511b1315d6aac8cc82422576465b088756f71"
+      },
+      {
+        "path": "src/lib/keyboard-sets.test.ts",
+        "state": "present",
+        "sha256": "32ed875012b791cca2ab637b591dae77c668e493ee22d579660bd2c2f706d02d"
+      },
+      {
+        "path": "src/lib/keyboard-sets.ts",
+        "state": "present",
+        "sha256": "68c23464cd3cb18c220f98f630356159b3ad2c4d4ab09d89e448669f063be575"
+      },
+      {
+        "path": "src/lib/keyboard-settings-page.test.ts",
+        "state": "present",
+        "sha256": "479633840f50c306b5d00ac4f3ed367d99ac6b98e306e2686669af7bb44673b9"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: KeyboardSettings.tsx, keyboard-edits.ts (movedRows, dismissal, Reset, resetAllQuestion) and keyboard-sets.ts (saveWithUndo, undoReset) with their tests, every quoted sentence compared. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: the notice, Show Them, Dismiss across a reload, row note, Back to {key}, Reset with Swap Keys, Use It Anyway and Reset Anyway, Reset All Keys' question, Undo and its refusal when stale, defaults moved only on the other system. Reset Anyway needed the page's script altered, since no default today has no key on one system only. Undo kept after a failed save: read only, by spec-writer."
+  },
+  "§app.keyboard/recording": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "9f77bb97c064447f77341e51b50edff3883e7734b77bc58c04253de56dfe5ab9",
+    "wordsSha256": "d21f1f07d9d8182636abc2acbc3dc3e64f13893d7738cacb2b66b4e27a62bcb1",
+    "files": [
+      {
+        "path": "src/components/KeyboardSettings.tsx",
+        "state": "present",
+        "sha256": "6806250fccff6eab8bb6bcc5dbac0bf13d1bc25ae7d578dd7eae2446f55f20f6"
+      },
+      {
+        "path": "src/lib/key-bindings.test.ts",
+        "state": "present",
+        "sha256": "7e3cf5bc8b5ffa40105247a19e42006f65db230562630bd87ae848ae7cc1e7d4"
+      },
+      {
+        "path": "src/lib/key-bindings.ts",
+        "state": "present",
+        "sha256": "42f0e0f9e9a822cea725b96c16d05569bfebe81a6d4d47fdf1a64cedd35ff38c"
+      },
+      {
+        "path": "src/lib/keyboard-edits.ts",
+        "state": "present",
+        "sha256": "5c14b501d640b5c961b35086c92ca7f5ed063532a6cae06a99281eca5f52b8b7"
+      },
+      {
+        "path": "src/lib/keyboard-sets.test.ts",
+        "state": "present",
+        "sha256": "32ed875012b791cca2ab637b591dae77c668e493ee22d579660bd2c2f706d02d"
+      },
+      {
+        "path": "src/lib/keyboard-sets.ts",
+        "state": "present",
+        "sha256": "68c23464cd3cb18c220f98f630356159b3ad2c4d4ab09d89e448669f063be575"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: KeyboardSettings.tsx (listening, waiting for a second key, the ways out) and keyboard-edits.ts judgeRecording and pendingKey, with key-bindings.ts unavailableReason, browserUses and movesCaret. The wording was moved from Settings → Keyboard; only its first bullet's name changed. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). The checker's browser pass covered recording a key and Swap Keys, Cancel and Use It Anyway through Reset; it doesn't list each refused key or each warning, so those rest on reading and unit tests."
+  },
+  "§app.keyboard/sets": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "8c09742837d399eacd135b1aa989f89cddd37551690f7a6f48efb5b86ecea714",
+    "wordsSha256": "9c65c318f983877fdd5585ffdb0532f22f6c12289f9fbd51018f8e6dd4faa0a4",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "f9ecb28d638c771b0724b6c8e61674eeef74a32b3eb8853159f170bb5f294e04"
+      },
+      {
+        "path": "server/keybindings.test.ts",
+        "state": "present",
+        "sha256": "be94286775f455117cd4672713975d6d9e044b9fc008f109ca367e190ebf04f0"
+      },
+      {
+        "path": "server/keybindings.ts",
+        "state": "present",
+        "sha256": "a99a25ed03d19657ade7cbbb118290f23df6d99011d2bbd0a0085697809eabca"
+      },
+      {
+        "path": "server/keyboard-fill.ts",
+        "state": "present",
+        "sha256": "bd80ca407b778b0a6d3f90b44b80a95d1be1461d0ab974280c2d40cd080cf080"
+      },
+      {
+        "path": "shared/key-defaults.ts",
+        "state": "present",
+        "sha256": "d502702e6db62379db7fbed743ba616315625f8e06fd1ab22053b9af2ec15307"
+      },
+      {
+        "path": "shared/keyboard-sets.ts",
+        "state": "present",
+        "sha256": "14bd829de38760a6fe1f3c4f8dcf78ad366cba88d56eb53eea89e1fff2edad1e"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/commands/key-ids.json",
+        "state": "present",
+        "sha256": "ff233eb2798ff5af3973a98c90f18d424b0c8c36aa85294b27648e9ed5c31db1"
+      },
+      {
+        "path": "src/commands/key-ids.test.ts",
+        "state": "present",
+        "sha256": "a1e0d3cb5a5e1631aaca7a55bc894f647d49178291dd24d92babed9ac7fa8160"
+      },
+      {
+        "path": "src/components/CommandPalette.tsx",
+        "state": "present",
+        "sha256": "09f354d9d5232a6b3be0165510d200176756f9732f815e9cd610fe929a82b18e"
+      },
+      {
+        "path": "src/components/KeyboardSettings.tsx",
+        "state": "present",
+        "sha256": "6806250fccff6eab8bb6bcc5dbac0bf13d1bc25ae7d578dd7eae2446f55f20f6"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "2e625fd87c11e33ab5fdf0de3b22c4f381f106f54673e6755b43613a3e9cf568"
+      },
+      {
+        "path": "src/lib/keyboard-edits.ts",
+        "state": "present",
+        "sha256": "5c14b501d640b5c961b35086c92ca7f5ed063532a6cae06a99281eca5f52b8b7"
+      },
+      {
+        "path": "src/lib/keyboard-sets-saving.test.ts",
+        "state": "present",
+        "sha256": "e17cccd393b0b2937c618873f49511b1315d6aac8cc82422576465b088756f71"
+      },
+      {
+        "path": "src/lib/keyboard-sets.test.ts",
+        "state": "present",
+        "sha256": "32ed875012b791cca2ab637b591dae77c668e493ee22d579660bd2c2f706d02d"
+      },
+      {
+        "path": "src/lib/keyboard-sets.ts",
+        "state": "present",
+        "sha256": "68c23464cd3cb18c220f98f630356159b3ad2c4d4ab09d89e448669f063be575"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: shared/keyboard-sets.ts, server/keybindings.ts (shape, revision, 400/409/413 answers, 4 MB, whoever asks), src/lib/keyboard-sets.ts (pick per browser, when it reads, failed saves) and their tests. The mesh grants were not re-read for this change. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: two windows saving, newer and damaged files, picks, a fresh set saved complete. Not verified: reading or saving sets from another computer over the mesh."
+  },
+  "§app.keyboard/settings-tab": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "c8da53ebb586a63671d946b866d19872abc4b654f131901462b7047bc70b03a4",
+    "wordsSha256": "df1fdb29b63e10610cde0c7e186df1b1c4ab1856cbe38797e4201272489b42df",
+    "files": [
+      {
+        "path": "shared/key-defaults.ts",
+        "state": "present",
+        "sha256": "d502702e6db62379db7fbed743ba616315625f8e06fd1ab22053b9af2ec15307"
+      },
+      {
+        "path": "shared/keyboard-sets.ts",
+        "state": "present",
+        "sha256": "14bd829de38760a6fe1f3c4f8dcf78ad366cba88d56eb53eea89e1fff2edad1e"
+      },
+      {
+        "path": "src/commands/keys.test.ts",
+        "state": "present",
+        "sha256": "2e653b4ffafbcec0a65e9fe7927faa831ff2cb45c38f833af286e884b98f7d1f"
+      },
+      {
+        "path": "src/components/KeyboardSettings.css",
+        "state": "present",
+        "sha256": "2e182fa26083593c879450c6a823ec5a4d3cc8df7300d0fa43382f69b6415566"
+      },
+      {
+        "path": "src/components/KeyboardSettings.tsx",
+        "state": "present",
+        "sha256": "6806250fccff6eab8bb6bcc5dbac0bf13d1bc25ae7d578dd7eae2446f55f20f6"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "583733c5247e42f96ba6e975a238d7f70622c0820aaf7dbb4ee1b91dcb4a987a"
+      },
+      {
+        "path": "src/lib/key-bindings.test.ts",
+        "state": "present",
+        "sha256": "7e3cf5bc8b5ffa40105247a19e42006f65db230562630bd87ae848ae7cc1e7d4"
+      },
+      {
+        "path": "src/lib/key-bindings.ts",
+        "state": "present",
+        "sha256": "42f0e0f9e9a822cea725b96c16d05569bfebe81a6d4d47fdf1a64cedd35ff38c"
+      },
+      {
+        "path": "src/lib/keyboard-edits.ts",
+        "state": "present",
+        "sha256": "5c14b501d640b5c961b35086c92ca7f5ed063532a6cae06a99281eca5f52b8b7"
+      },
+      {
+        "path": "src/lib/keyboard-set-open.browser.test.ts",
+        "state": "present",
+        "sha256": "48d9546ec8b86243aab026da12e17a292bcad1ece5c7fd498d6315dc8c0dbd71"
+      },
+      {
+        "path": "src/lib/keyboard-sets.test.ts",
+        "state": "present",
+        "sha256": "32ed875012b791cca2ab637b591dae77c668e493ee22d579660bd2c2f706d02d"
+      },
+      {
+        "path": "src/lib/keyboard-sets.ts",
+        "state": "present",
+        "sha256": "68c23464cd3cb18c220f98f630356159b3ad2c4d4ab09d89e448669f063be575"
+      },
+      {
+        "path": "src/lib/keyboard-settings-page.test.ts",
+        "state": "present",
+        "sha256": "479633840f50c306b5d00ac4f3ed367d99ac6b98e306e2686669af7bb44673b9"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "272c1ffc79842253960a15188418797c7a549ff0767f3a418d47ae35dd57e00b"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "5647ce0a58769a94e2b7a5f5878eed10e3324e6ef50ac9b993533c851ddda99d"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: KeyboardSettings.tsx and its CSS, keyboard-edits.ts (questions, counts, createAboutSet), keyboard-sets.ts (picks, notices, newer and damaged files, failed reads and saves) and their tests, every quoted sentence compared. EXCEPTION, read in the code, not run by anyone: the text says this browser keeps its pick when a newer Sova saved the file, but if Delete Set is refused because the file has just become a newer Sova's, the pick is forgotten and the browser is on the first set after the update, until the person picks again. The set isn't deleted. Accepted as a known limit by the main chat, as the coordinator reported. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail); in the browser, Linux and emulated Mac, a newer file with a set picked, a save refused as newer, a damaged file, a set really deleted elsewhere. At 17572745f (part 2): New Set and Delete Set's count, the failed-read banner, 390 px wide; another tab's pick closing Rename, New and Delete Set on Linux only. Not verified: a screen reader, a real phone."
+  },
+  "§app.keyboard/table": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "e18e1a00678a0e3223e4bff469ea5cf9ceb773bd2d001b900bd8de8f9acfa481",
+    "wordsSha256": "86746efe997c909788c3c3ae2ca433d896d184c0c0ea012f963879ff245861d3",
+    "files": [
+      {
+        "path": "shared/key-defaults.ts",
+        "state": "present",
+        "sha256": "d502702e6db62379db7fbed743ba616315625f8e06fd1ab22053b9af2ec15307"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "0a700d9c52ad3c7151e395df198074385e1ecf76d6b39bf96c46804cda9c8858"
+      },
+      {
+        "path": "src/commands/keys.test.ts",
+        "state": "present",
+        "sha256": "2e653b4ffafbcec0a65e9fe7927faa831ff2cb45c38f833af286e884b98f7d1f"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/lib/key-bindings.test.ts",
+        "state": "present",
+        "sha256": "7e3cf5bc8b5ffa40105247a19e42006f65db230562630bd87ae848ae7cc1e7d4"
+      },
+      {
+        "path": "src/lib/key-bindings.ts",
+        "state": "present",
+        "sha256": "42f0e0f9e9a822cea725b96c16d05569bfebe81a6d4d47fdf1a64cedd35ff38c"
+      },
+      {
+        "path": "src/lib/type-anywhere.ts",
+        "state": "present",
+        "sha256": "95ef60eb39971decf9dab6d36b233821ad38021b03523975ceab79e941ac3777"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: shared/key-defaults.ts and src/commands/keys.ts against the table of defaults; the matching, text-field, Option, overlay and one-row rules in keys.ts and src/lib/key-bindings.ts; which controls keep their own arrows in src/lib/type-anywhere.ts; Reset writing both systems' defaults in keyboard-edits.ts. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: Reset writes both systems' defaults; the palette, the ? list, Session details and its 8 tabs, sidebar keys and hover text. Not on a real Mac or real Windows."
+  },
+  "§app/keyboard": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "47a846c5338d4abf2094d3e3fef2ad83f24c334992b14eb516e3b35edcb16a65",
+    "wordsSha256": "ce578b882afb4214eb3950529e20b91a69986abcc81085af9c96a429a1a671b2",
+    "files": [
+      {
+        "path": "server/keybindings.ts",
+        "state": "present",
+        "sha256": "a99a25ed03d19657ade7cbbb118290f23df6d99011d2bbd0a0085697809eabca"
+      },
+      {
+        "path": "shared/key-defaults.ts",
+        "state": "present",
+        "sha256": "d502702e6db62379db7fbed743ba616315625f8e06fd1ab22053b9af2ec15307"
+      },
+      {
+        "path": "shared/keyboard-sets.ts",
+        "state": "present",
+        "sha256": "14bd829de38760a6fe1f3c4f8dcf78ad366cba88d56eb53eea89e1fff2edad1e"
+      },
+      {
+        "path": "src/commands/keys.ts",
+        "state": "present",
+        "sha256": "1712870157450d268817ff5fd70eb619a490a2b3e95be150b7589f10875eabf5"
+      },
+      {
+        "path": "src/components/KeyboardSettings.tsx",
+        "state": "present",
+        "sha256": "6806250fccff6eab8bb6bcc5dbac0bf13d1bc25ae7d578dd7eae2446f55f20f6"
+      },
+      {
+        "path": "src/lib/key-bindings.ts",
+        "state": "present",
+        "sha256": "42f0e0f9e9a822cea725b96c16d05569bfebe81a6d4d47fdf1a64cedd35ff38c"
+      },
+      {
+        "path": "src/lib/keyboard-edits.ts",
+        "state": "present",
+        "sha256": "5c14b501d640b5c961b35086c92ca7f5ed063532a6cae06a99281eca5f52b8b7"
+      },
+      {
+        "path": "src/lib/keyboard-sets.ts",
+        "state": "present",
+        "sha256": "68c23464cd3cb18c220f98f630356159b3ad2c4d4ab09d89e448669f063be575"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: the overview against keys.ts, keyboard-sets.ts, KeyboardSettings.tsx, server/keybindings.ts and shared/key-defaults.ts. Its promises are verified in the sections below it. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail)."
+  }
+}

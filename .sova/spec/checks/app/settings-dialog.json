@@ -108,5 +108,235 @@
       }
     ],
     "note": "Compress switch removed from Chats group (ChatStorageSetting.tsx); at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
+  },
+  "§app.settings-dialog/save-bar": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "7b7f1d92adc0e2e499031000f46a59fb52d29bd782965ac99a35a25b01f07dca",
+    "wordsSha256": "f7c556ebcf076c731b4695150f5b96390f1a926a87b24764f78268967707606f",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/align-worker-card.ts",
+        "state": "present",
+        "sha256": "c0b5bb3bd8f9a4e7fe5d10fee5767e079407319f7d028f18dfb81eb41c7b04a3"
+      },
+      {
+        "path": "scripts/e2e/settings-footer-save.mjs",
+        "state": "present",
+        "sha256": "56fbd4cbfe4e5e1b0a26c809fbbf892b0e77ecd9716ffaa44d4a626f66a48119"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "f9ecb28d638c771b0724b6c8e61674eeef74a32b3eb8853159f170bb5f294e04"
+      },
+      {
+        "path": "server/settings-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "d67f16feeb1afaabb505e4af89634515c06822669032ea0a44b70ad8e7d96154"
+      },
+      {
+        "path": "server/settings-roundtrip.integration.test.ts",
+        "state": "present",
+        "sha256": "e9060ef6e0457d83693a6661387c517f64278de4631a4f9d1c762b9406d9d769"
+      },
+      {
+        "path": "server/web-settings.test.ts",
+        "state": "present",
+        "sha256": "a51dea799e2bc51fbd1ce39b5ddc6f8ee49b33b05aae51c6ec63aa336f78f16a"
+      },
+      {
+        "path": "server/web-settings.ts",
+        "state": "present",
+        "sha256": "e2d050abc2132fb80dd10f05138a1f5e64cac9fb6a700b68be77a79e7e98da95"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+      },
+      {
+        "path": "src/components/AlignmentSettings.tsx",
+        "state": "present",
+        "sha256": "986ab7330bcfb3f67859b59b58afdf196cb905a81d72c6eb2030452cde380612"
+      },
+      {
+        "path": "src/components/BatonSettings.tsx",
+        "state": "present",
+        "sha256": "ab5db4d5d9683ea057dadc4e9577fc13c85d9cf7d5ee0db6e9ec1bd021c8d5ac"
+      },
+      {
+        "path": "src/components/DecisionSettings.tsx",
+        "state": "present",
+        "sha256": "963e3733c2f89ea3c6437f19e57c07f9c476ab84a54673a6c7732dacf74157a5"
+      },
+      {
+        "path": "src/components/KeyboardSettings.tsx",
+        "state": "present",
+        "sha256": "6806250fccff6eab8bb6bcc5dbac0bf13d1bc25ae7d578dd7eae2446f55f20f6"
+      },
+      {
+        "path": "src/components/MeshSettings.tsx",
+        "state": "present",
+        "sha256": "7b971a078fe759109b678584edb7220b0a88865a82af4db6906facbc319da800"
+      },
+      {
+        "path": "src/components/OverseerSettings.tsx",
+        "state": "present",
+        "sha256": "a93cfbad2588975cbbc9aecf5a7df12148815f4f5bfbdae834ca3bfbcdb893b5"
+      },
+      {
+        "path": "src/components/ProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "9e09bd349c4030fc2674aef78b5c995ab54eea735d7f14afd768c61da4f64363"
+      },
+      {
+        "path": "src/components/PushSettings.tsx",
+        "state": "present",
+        "sha256": "9c8fa68e5d33196bcf3701c1039fb61ca4d4b06447abade7f83eb9338b7a6961"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "583733c5247e42f96ba6e975a238d7f70622c0820aaf7dbb4ee1b91dcb4a987a"
+      },
+      {
+        "path": "src/components/SubagentProfilesSettings.tsx",
+        "state": "present",
+        "sha256": "ea42e32f72e049f66b0e1ac9b52f236eb921167e0de4a2b84691c021c9266ac7"
+      },
+      {
+        "path": "src/components/SummarizerSettings.tsx",
+        "state": "present",
+        "sha256": "b8c47ff90bc3e633aaa7df5f176823273dbdcef6258e6cd0d048cbb549d8059a"
+      },
+      {
+        "path": "src/lib/alignment-draft.test.ts",
+        "state": "present",
+        "sha256": "b69a52d2456bf02000802e61eeeab17fabed431d893e2e6922d2554595b1d21b"
+      },
+      {
+        "path": "src/lib/alignment-draft.ts",
+        "state": "present",
+        "sha256": "6aa775433ce39f568d2a0d22ccfc3b34c4c60bcd256d2d08f3ca3a67a894d018"
+      },
+      {
+        "path": "src/lib/baton-settings-draft.ts",
+        "state": "present",
+        "sha256": "159e54be606ad7d2cedc6312bf54ade6bb8e73d0063480e62db7853b1e63f34b"
+      },
+      {
+        "path": "src/lib/decision-draft.ts",
+        "state": "present",
+        "sha256": "cb9ab42be7e3ecd9ddd58b69b3118f5c29b514dd5e181ce91dca2454a223e0cb"
+      },
+      {
+        "path": "src/lib/experimental-draft.ts",
+        "state": "present",
+        "sha256": "21b1db713c35917c8d87faddefa1c9e22921038313ed1be595b5a75b2849f942"
+      },
+      {
+        "path": "src/lib/mesh-draft.ts",
+        "state": "present",
+        "sha256": "275034cad880e23ec1d918f17160455f43b13f4401b4a14680ce66eb5ac746ed"
+      },
+      {
+        "path": "src/lib/model-policy-draft.ts",
+        "state": "present",
+        "sha256": "476237de4f7527fa4e1654ec17aafc2e65cf27856e2b432680a233c543681221"
+      },
+      {
+        "path": "src/lib/overseer-draft.ts",
+        "state": "present",
+        "sha256": "129bbb0db7d80c827a9426bff52dc80c28ab3e8ffdbc1e5b1f89eac2a6d3a044"
+      },
+      {
+        "path": "src/lib/profiles-draft.ts",
+        "state": "present",
+        "sha256": "f0e5cd106acb65393b47601357a270f0ed962cfecec9e55e0df3fdacf9618d66"
+      },
+      {
+        "path": "src/lib/push-draft.ts",
+        "state": "present",
+        "sha256": "874de6da3e6addbcabe5ca10d348d085800789e13aa62532d47784df1bec8af3"
+      },
+      {
+        "path": "src/lib/settings-draft.test.ts",
+        "state": "present",
+        "sha256": "dbefaa352040029db52ee7599206dc6496bd2ab25a053c20931ff47f225829dd"
+      },
+      {
+        "path": "src/lib/settings-draft.ts",
+        "state": "present",
+        "sha256": "cee344502c0067d7459effbdde7f1e4f7353c255958723ec466ede242ed0415e"
+      },
+      {
+        "path": "src/lib/settings-forms-roundtrip.test.ts",
+        "state": "present",
+        "sha256": "ad839ea89caef45ab23d09e897bebb30e0078aaf9fffe223c5dc480c0911ea91"
+      },
+      {
+        "path": "src/lib/settings-save-all.test.ts",
+        "state": "present",
+        "sha256": "cbe7ebb0f1bba809b6d063b27bb5dd6fc9dab0753fcb4c2a791f7b6c8fd9daa0"
+      },
+      {
+        "path": "src/lib/subagent-profiles-draft.test.ts",
+        "state": "present",
+        "sha256": "8f74da6d877481f8f1a023b0d89b7822601dcb18637bd0fb06ec3b780283906b"
+      },
+      {
+        "path": "src/lib/subagent-profiles-draft.ts",
+        "state": "present",
+        "sha256": "6272a23e2315480ecf8cab122c49d8fb3c48c72458aff5660b53a035ebc37db7"
+      },
+      {
+        "path": "src/lib/summarizer-draft.ts",
+        "state": "present",
+        "sha256": "dc8eaa739481303cf8185b3fad0c4fe3aebe30c7738fe892d65e23841bd74584"
+      },
+      {
+        "path": "src/lib/summarizer-form.ts",
+        "state": "present",
+        "sha256": "3718bd9956630beb1790a021ab84c78fbe9cd61ed66c9fe6276ebde3b42c9237"
+      },
+      {
+        "path": "src/lib/updates-draft.ts",
+        "state": "present",
+        "sha256": "5da1ba3203fed45d07824fc375cc5db8df4de7584bca45938cac3017c5b0e199"
+      }
+    ],
+    "note": "Read by spec-writer at 6133b0d0d: this branch's part only: the Keyboard tab saves each change through saveKeyboardSets and stages nothing for the dialog's footer (KeyboardSettings.tsx, SettingsDialog.tsx). Master's Experimental text was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: Reset, Reset All Keys, Undo and New Set in Settings → Keyboard each saved on the spot."
+  },
+  "§app/settings-dialog": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "b4c580abbac07e4040895821188092e70a4bdaef07fbda81128e0dc92ce394d3",
+    "wordsSha256": "1288b5d74f532f20a3b7fd5b5a7c49137ea7621d460bc3e04131f9be68d6ff28",
+    "files": [
+      {
+        "path": "src/components/SearchSettings.tsx",
+        "state": "present",
+        "sha256": "f6832150c1e8228960908c2e4bafd9e09d600146cae954b6793ffb558a32035e"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "583733c5247e42f96ba6e975a238d7f70622c0820aaf7dbb4ee1b91dcb4a987a"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "272c1ffc79842253960a15188418797c7a549ff0767f3a418d47ae35dd57e00b"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "5647ce0a58769a94e2b7a5f5878eed10e3324e6ef50ac9b993533c851ddda99d"
+      }
+    ],
+    "note": "Read at e4780a75c: SETTINGS_TABS in src/lib/settings-nav.ts has search after mcp-servers and keyboard after themes (22 tabs); SettingsDialog.tsx renders KeyboardSettings for it."
   }
 }

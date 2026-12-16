@@ -38,5 +38,110 @@
       }
     ],
     "note": "typecheck, build, pnpm test 18662 pass; compass icon swap a6ce7af67; no browser check of the new icon"
+  },
+  "§chat.transcript/message-actions": {
+    "by": "the user (Land)",
+    "at": "2026-12-16T09:02:41.482Z",
+    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "recordSha": "cbebf413c26a773af503a1cb74b107f5f39bc616b0921395c10c7cf01b471115",
+    "wordsSha256": "2f26d0e8ae7c2401ed9d493bec6f0a135877fbdb6ae0e63792c6c48892088bd9",
+    "files": [
+      {
+        "path": "server/chat-regenerate.test.ts",
+        "state": "present",
+        "sha256": "13456b798f85a851a82e3600042547a9c3d8685d4b8fa3d54e9ac339cc6929c0"
+      },
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+      },
+      {
+        "path": "src/commands/app-keys.ts",
+        "state": "present",
+        "sha256": "121a607027a331876468f2f159e997299f43de1b0c731f96335ba4fc31784c04"
+      },
+      {
+        "path": "src/commands/chat-acts.test.ts",
+        "state": "present",
+        "sha256": "d4129183272c7a98f2dbd66d375d4ef9395480c64de523d70a44031d34222e6c"
+      },
+      {
+        "path": "src/commands/chat-acts.ts",
+        "state": "present",
+        "sha256": "5f33183e52d02f4419e52317805c24cd0153c4f74f0e70ecd881923167836301"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+      },
+      {
+        "path": "src/components/LiveKinds.tsx",
+        "state": "present",
+        "sha256": "344e4fd0709342d96b23b37d639a49f8469de3b0e9a632fc61b10d5757a666d9"
+      },
+      {
+        "path": "src/components/MessageActions.tsx",
+        "state": "present",
+        "sha256": "e5545655efbc407a038b3e1dad50939591c5bcfa59edd52f4606b612882d5f59"
+      },
+      {
+        "path": "src/components/ReplyPlace.tsx",
+        "state": "present",
+        "sha256": "72924f1fa2a0a6600eaca5b0a7fea026aac5ea5c36e1bae3f22aad8b0b891d05"
+      },
+      {
+        "path": "src/components/Thread.tsx",
+        "state": "present",
+        "sha256": "f3b2d4460a80e74537bc7a976e2dbc7f8f35ab2c7ec2564c62ce8816e44b337a"
+      },
+      {
+        "path": "src/components/WatchView.tsx",
+        "state": "present",
+        "sha256": "897f8c2f54394588c4d1d770fb857bf463b6356b92d3a68ead8e1f25a31549b2"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+      },
+      {
+        "path": "src/lib/confirm-step.test.ts",
+        "state": "present",
+        "sha256": "b32f5227c86c5f169968c9c8fdf088fb3ec99457edda8ececb12df280852ae08"
+      },
+      {
+        "path": "src/lib/confirm-step.ts",
+        "state": "present",
+        "sha256": "325dd66ef8ae12d6fa98670226718c0537528d70cfc5a04033243e9e5eb128d5"
+      },
+      {
+        "path": "src/lib/inputs.ts",
+        "state": "present",
+        "sha256": "029312657a33e36a6e33e459ce231e7b7f17fc226d6dbf99b20787ac0deb4adf"
+      },
+      {
+        "path": "src/lib/message-actions.test.ts",
+        "state": "present",
+        "sha256": "7a301d854390f9beb95572b4d00dad91ae89e6c3f83ed88c6f83d7ed55027fc7"
+      },
+      {
+        "path": "src/lib/message-actions.ts",
+        "state": "present",
+        "sha256": "66bb6ecb8b662227b76d2cd6bd2635fe835100bdc2636128891852f1ad8d0c74"
+      },
+      {
+        "path": "src/lib/message-reveal.ts",
+        "state": "present",
+        "sha256": "ed2ada4a31f37926c864af907a98d4833eb5523b2aca0a27480102dee77dfaf8"
+      },
+      {
+        "path": "src/lib/work-run-handover.test.ts",
+        "state": "present",
+        "sha256": "cb957b306f44571afa45ac5d20ca43f4e2cc3f791b095c86a999e917001341f6"
+      }
+    ],
+    "note": "Read at 240ca4a52: src/commands/app-keys.ts:90 copies the last reply's Copy text and says 'Copied the last reply.'; chat-acts reason 'This chat has no reply to copy yet.' (hasReplyOf, chat-acts.test.ts); the row is textEntry 'never' in keys.ts."
   }
 }

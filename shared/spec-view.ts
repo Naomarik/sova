@@ -30,6 +30,10 @@ export interface SpecPromise {
   title: string;
   kind: string;
   file: string;
+  /** The promise's own declaration text as the spec keeps it (its heading included), its own span only:
+      children and following declarations excluded. The same text the detail route returns. The view carries
+      every promise's own text eagerly (about 6 MB on Sova's own spec); absent from an older host. */
+  text?: string;
   labels: { authority?: string; evidence?: string };
   agreed?: { by: string; at: string };
   check: {
@@ -40,6 +44,10 @@ export interface SpecPromise {
     by?: string;
     revision?: string;
   };
+  /** Compared against the revision read, never the working tree: `moved` is a known difference (changed,
+      including a file appearing or disappearing), `not-moved` all files known to match (including paths
+      still absent), `unknown` an unavailable comparison (unreadable bytes, malformed check, no revision or
+      unread check), `no-check` no check kept. Wording freshness stays in `check.mark`/`check.binding`. */
   codeMoved: "moved" | "not-moved" | "no-check" | "unknown";
   decisionIds: string[];
   testState: SpecPromiseTestState;
@@ -51,12 +59,26 @@ interface DecisionFacts {
   statementGap?: "legacy";
   ask?: string;
   chosenOption?: string;
-  basis: "stated" | "accepted-recommendation" | "automatic" | "unknown";
+  basis: "stated" | "accepted-recommendation" | "automatic" | "delegated" | "unknown";
   rule?: string;
   by?: string;
   recordedBy?: string;
   at: string;
+  /** Why the actual choice was made, whoever gave it (a person, or the model for its own delegated choice).
+      Never the recommendation's rationale. */
   reason?: string;
+  /** Who supplied `reason`, when recorded: the person as recorded, or a model id. Absent = not recorded. */
+  reasonBy?: string;
+  /** What was recommended, as it stood when answered; it may differ from the chosen option. */
+  recommendation?: string;
+  /** Why the recommendation was made (never the reason for the choice, even when accepted). */
+  rationale?: string;
+  /** Who recommended it (model id), when recorded. */
+  recommendedBy?: string;
+  /** The model that decided; recorded only with `delegated` or `automatic`. */
+  decidedByModel?: string;
+  /** The recorder's model, when recorded; `recordedBy` is unchanged. */
+  recordedByModel?: string;
   supersedes?: string;
 }
 

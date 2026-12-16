@@ -97,11 +97,16 @@ Answer in the composer, in your own words. Short forms work:
 
 The agent records what you decided, not a quote of your message. The card says “you” for your
 own answer, “accepted recommendation” when you took the recommendation, “automatic” for a
-recorded rule, or “unknown” when the basis wasn't recorded. Questions you didn't answer stay open.
+recorded rule, “delegated to the agent” when you left the choice to it, or “unknown” when the basis
+wasn't recorded. Questions you didn't answer or delegate stay open.
 If you change your mind, the agent reopens the question and keeps the earlier answer in its history.
 
 With [Spec](../spec/) on, the agent can record your decision in a draft alongside the promise it
-changes. It reports decisions it can't link instead of guessing. Without a spec, the decisions
+changes, including new answers while it builds. It keeps what it recommended and why separate
+from your choice and any reason you gave. Accepting a recommendation doesn't make its reasoning
+yours. If you leave a choice to the agent, the choice is credited to it. A model is named only
+when the provider reports which model answered. Some providers don't. Earlier decisions stay
+as recorded. The agent reports decisions it can't link instead of guessing. Without a spec, the decisions
 stay in the chat.
 
 ## The card

@@ -201,3 +201,88 @@ test("topic words: a word's -s, -ed and -ing forms land on one term, and -tion w
   assert.notDeepEqual(termsOf("caption"), termsOf("caps"));
   assert.deepEqual(termsOf("read-only spec/rules.md"), ["spec/rules.md", "read", "spec", "rule"]);
 });
+
+// Records whose decisions and tests hold words their claims lack. Each entry: the fields beside id, at and recordedBy.
+const decided = (root, id, list, tests) => {
+  const file = join(root, ".sova/spec/manifest.json"), m = JSON.parse(readFileSync(file, "utf8"));
+  const key = [...id].reduce((n, c) => n + c.charCodeAt(0), 0).toString(16).padStart(8, "0");
+  const uid = (i) => `dec_${key}-0000-4000-8000-${String(i).padStart(12, "0")}`;
+  const decisions = list.map((d, i) => ({ id: uid(i), at: "2026-12-01", recordedBy: "agent", ...d, ...(d.replaces === undefined ? {} : { supersedes: uid(d.replaces) }) }));
+  for (const d of decisions) delete d.replaces;
+  m.claims[id] = { ...m.claims[id], ...(decisions.length ? { decisions } : {}), ...(tests ? { tests } : {}) };
+  write(root, ".sova/spec/manifest.json", JSON.stringify(m));
+  return uid;
+};
+const topics = (root, ...words) => cli(root, ["where", ...words]).j.lines.filter((l) => l.type === "topic");
+
+test("where finds a promise by the reason behind it, saying which decision and whose why; its own words need no such line", () => {
+  const root = fixture(), before = topics(root, "editor", "saves");
+  const uid = decided(root, "§ed.seed/save", [{ statement: "Keep one copy", basis: "stated", by: "M", reason: "Quota on cheap phones", reasonBy: "M",
+    recommendation: "Keep ten copies", rationale: "Easier rollback", recommendedBy: "m-1" }]);
+  // Common words of other claims' prose beside one word only the decision holds: it still leads.
+  const [row] = topics(root, "editor", "draft", "quota");
+  assert.equal(row.id, "§ed.seed/save");
+  assert.deepEqual(row.because, { matched: ["quota"], decision: uid(0), statement: "Keep one copy", basis: "stated", by: "M", reason: "Quota on cheap phones", reasonBy: "M",
+    recommendation: "Keep ten copies", rationale: "Easier rollback", recommendedBy: "m-1" });
+  assert.equal(topics(root, "rollback")[0].id, "§ed.seed/save", "the recommendation's why finds it too");
+  assert.equal(topics(root, "saving")[0].because, undefined, "found by its own words");
+  assert.match(cli(root, ["where", "quota"], { json: false }).r.stdout, /^    by a decision: Keep one copy \[stated; decided by M\] · why: Quota on cheap phones \(from: M\) · recommended by m-1: Keep ten copies, recommended because: Easier rollback$/m);
+  assert.deepEqual(topics(root, "editor", "saves").map((l) => l.id), before.map((l) => l.id), "a query the decision shares no word with ranks as before");
+});
+
+test("where: a choice since replaced never outranks one that stands, and never reads as the answer", () => {
+  const root = fixture(), many = "Nightly nightly nightly nightly";
+  const uid = decided(root, "§ot/uses", [{ statement: many }, { statement: "Hourly", reason: "Fresher.", replaces: 0 }]);
+  decided(root, "§ot/whole", [{ statement: `Nightly, ${"with much else to say about backups ".repeat(6)}` }]);
+  const rows = topics(root, "nightly");
+  assert.deepEqual(rows.map((l) => l.id), ["§ot/whole", "§ot/uses"], "however often the replaced one says it, and however long the current one is");
+  assert.ok(rows[1].because.replaced);
+  const [old] = topics(root, "nightly", "composer").filter((l) => l.id === "§ot/uses");
+  assert.deepEqual([old.because.decision, old.because.replacedBy, old.because.matched], [uid(1), undefined, []], "the choice that stands, though it matched nothing");
+  assert.deepEqual([old.because.replaced.decision, old.because.replaced.replacedBy, old.because.replaced.matched], [uid(0), uid(1), ["nightly"]]);
+  assert.match(cli(root, ["where", "nightly", "composer"], { json: false }).r.stdout, /^    now stands: decision: Hourly .* · why: Fresher\. .*\n    nightly: only in a REPLACED decision: Nightly /m);
+  const now = topics(root, "hourly")[0];
+  assert.deepEqual([now.id, now.because.decision, now.because.replacedBy], ["§ot/uses", uid(1), undefined]);
+});
+
+test("where: words only a replaced choice holds are told beside the current one they matched with, never as it", () => {
+  const root = fixture();
+  const uid = decided(root, "§ot/uses", [{ statement: "Copy nightly onto magnetic tape offsite" }, { statement: "Stream hourly to disk", reason: "Cheaper vendor", replaces: 0 }]);
+  const query = ["where", "nightly", "magnetic", "tape", "offsite", "vendor"], { because } = topics(root, ...query.slice(1))[0];
+  assert.deepEqual([because.decision, because.matched], [uid(1), ["vendor"]]);
+  assert.deepEqual([because.replaced.decision, because.replaced.replacedBy, because.replaced.matched], [uid(0), uid(1), ["nightly", "magnetic", "tape", "offsite"]]);
+  const text = cli(root, query, { json: false }).r.stdout;
+  assert.match(text, /^    by a decision: Stream hourly to disk \[unknown; decided by not recorded\] · why: Cheaper vendor \(from: not recorded\)$/m);
+  assert.match(text, /^    nightly, magnetic, tape, offsite: only in a REPLACED decision: Copy nightly onto magnetic tape offsite /m);
+  // A word something current holds too, the shown decision or another, is not the replaced one's alone.
+  const both = fixture();
+  decided(both, "§ot/uses", [{ statement: "Copy nightly onto magnetic tape offsite" }, { statement: "Copy nightly onto disk", reason: "Cheaper vendor", replaces: 0 }, { statement: "Label offsite boxes" }]);
+  const mixed = topics(both, "nightly", "magnetic", "tape", "offsite", "vendor")[0].because;
+  assert.deepEqual([mixed.matched, mixed.replaced.matched], [["nightly", "vendor"], ["magnetic", "tape"]]);
+  assert.equal(topics(both, "nightly", "offsite", "vendor")[0].because.replaced, undefined);
+});
+
+test("where: whose choice it was shows, and a recommendation's why never reads as the choice's", () => {
+  const advice = { recommendation: "Keep zebra cache", rationale: "Cheap" }, line = (d) => {
+    const root = fixture();
+    decided(root, "§ot/uses", [{ statement: "Keep it", ...advice, ...d }]);
+    const b = topics(root, "zebra")[0].because;
+    assert.deepEqual([b.basis ?? "unknown", b.by, b.decidedByModel, b.reason], [d.basis ?? "unknown", d.by, d.decidedByModel, undefined]);
+    return /^    by a decision: .*$/m.exec(cli(root, ["where", "zebra"], { json: false }).r.stdout)[0].trim();
+  };
+  const told = (who) => `by a decision: Keep it [${who}] · why: not recorded · recommended by not recorded: Keep zebra cache, recommended because: Cheap`;
+  assert.equal(line({ basis: "accepted-recommendation", by: "M" }), told("accepted-recommendation; decided by M"));
+  assert.equal(line({ basis: "accepted-recommendation" }), told("accepted-recommendation; decided by not recorded"));
+  assert.equal(line({ basis: "delegated" }), told("delegated; decided by the agent"));
+  assert.equal(line({ basis: "delegated", decidedByModel: "m-2" }), told("delegated; decided by m-2"));
+  assert.equal(line({}), told("unknown; decided by not recorded"));
+});
+
+test("where finds a promise by its named test; a spec with neither decisions nor tests carries no such line", () => {
+  const root = fixture();
+  assert.ok(topics(root, "editor", "pane").every((l) => l.because === undefined));
+  decided(root, "§ot/second", [], ["survives a flaky network"]);
+  const [row] = topics(root, "flaky", "network");
+  assert.equal(row.id, "§ot/second");
+  assert.deepEqual(row.because, { matched: ["flaky", "network"], test: "survives a flaky network" });
+});

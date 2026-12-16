@@ -3,7 +3,7 @@
  "tool": {
   "name": "align",
   "label": "Align",
-  "description": "Record alignments with the user, one per concern (al_N); item ids (f1, a1, x1, t1, q1…) are assigned in order and never reused.\n\nA call {doc?, ops: [...]} applies its ops in order to ONE alignment, atomically: an invalid op changes nothing, and the error says why with that op's rules. doc (\"al_2\") is required while more than one is open. change_request comes first, then create or import, once.\n\nOps (? optional; + at least one): change_request {note?} · create {title, summary, findings?, approach?, rejected?, technical?, questions?} · import {path} · add {findings+, approach+, rejected+, technical+, questions+} · edit {id, text} · edit_question {q, a question's fields+} · edit_rejected {id, option+, why+} · edit_doc {title+, summary+} · remove {ids} · decide {q, decision, by?, reason?, basis?, rule?} · accept {qs} · accept_all {} · reopen {q} · drop_question {q, reason} · drop_alignment {reason} · status {to} · exempt {reason} · get {} · guide {about?}. {\"op\": \"guide\"} returns every op's full rules and examples.\n\nExample: the user replied \"q2: weekly is fine; take your rec on q4\", and asked to upload to GCS instead. q1 and q3 stay open.\n{\"doc\": \"al_3\", \"ops\": [{\"op\": \"decide\", \"q\": \"q2\", \"decision\": \"Weekly\", \"basis\": \"stated\"}, {\"op\": \"accept\", \"qs\": [\"q4\"]}, {\"op\": \"edit\", \"id\": \"a2\", \"text\": \"Upload to GCS\"}]}",
+  "description": "Record alignments with the user, one per concern (al_N); item ids (f1, a1, x1, t1, q1…) are assigned in order and never reused.\n\nA call {doc?, ops: [...]} applies its ops in order to ONE alignment, atomically: an invalid op changes nothing, and the error says why with that op's rules. doc (\"al_2\") is required while more than one is open. change_request comes first, then create or import, once.\n\nOps (? optional; + at least one): change_request {note?} · create {title, summary, findings?, approach?, rejected?, technical?, questions?} · import {path} · add {findings+, approach+, rejected+, technical+, questions+} · edit {id, text} · edit_question {q, a question's fields+} · edit_rejected {id, option+, why+} · edit_doc {title+, summary+} · remove {ids} · decide {q, decision, by?, reason?, reasonBy?, basis?, rule?} · accept {qs, by?, reason?, reasonBy?} · accept_all {by?, reason?, reasonBy?} · reopen {q} · drop_question {q, reason} · drop_alignment {reason} · status {to} · exempt {reason} · get {} · guide {about?}. {\"op\": \"guide\"} returns every op's full rules and examples.\n\nExample: the user replied \"q2: weekly is fine; take your rec on q4\", and asked to upload to GCS instead. q1 and q3 stay open.\n{\"doc\": \"al_3\", \"ops\": [{\"op\": \"decide\", \"q\": \"q2\", \"decision\": \"Weekly\", \"basis\": \"stated\"}, {\"op\": \"accept\", \"qs\": [\"q4\"]}, {\"op\": \"edit\", \"id\": \"a2\", \"text\": \"Upload to GCS\"}]}",
   "promptSnippet": "Record alignments with the user (plans, open questions, decisions) as structured documents",
   "parameters": {
    "type": "object",
@@ -153,7 +153,7 @@
             },
             "why": {
              "type": "string",
-             "description": "Why, in a sentence."
+             "description": "Your rationale in one project-safe sentence. No quotes or private details."
             }
            }
           },
@@ -275,9 +275,10 @@
          "stated",
          "accepted-recommendation",
          "automatic",
+         "delegated",
          "unknown"
         ],
-        "description": "decide: pass stated for the user's own answer. Omitted means unknown."
+        "description": "decide: stated for their answer, delegated only when they explicitly left the choice to you. Omitted means unknown."
        },
        "rule": {
         "type": "string",
@@ -285,7 +286,7 @@
        },
        "by": {
         "type": "string",
-        "description": "decide: who decided, only if supplied."
+        "description": "Person who chose, only if supplied; omit on delegated."
        },
        "qs": {
         "type": "array",
@@ -296,7 +297,11 @@
        },
        "reason": {
         "type": "string",
-        "description": "Why (decide only if supplied; drop_question, drop_alignment, exempt, review)."
+        "description": "Choice: only the explicit, project-safe why for these answers, never copy the recommendation's rationale. Also drop_question, drop_alignment, exempt, review."
+       },
+       "reasonBy": {
+        "type": "string",
+        "description": "Who gave that reason, only if known."
        },
        "to": {
         "type": "string",

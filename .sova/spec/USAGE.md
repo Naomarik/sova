@@ -132,10 +132,12 @@ node $d decision composer-paste --id '§chat.composer/behavior' --root . \
   --decision '{"statement":"Attach pasted images.","recordedBy":"writer"}' --write
 ```
 
-Include the ask, chosen option, basis, decider and reason when recorded. With align, pass
+Include the ask, chosen option, basis, decider, reason and whose it is, and separately what was
+recommended, why and by whom, each only when known. With align, pass
 `--from-align '<export JSON>'` instead, once for the exact § named by the question. An absent or
-ambiguous target stays unlinked. See `pi-config/extensions/spec/DRAFTS.md`. `read --json` shows
-`decisions` in full; `where` and `toc` JSON show only each id, basis and date. A decision-only
+ambiguous target stays unlinked. See `pi-config/extensions/spec/DRAFTS.md`. `read` shows
+the current decisions and `read '§id' --history` the replaced ones too; `where` also finds a promise by
+the words of its decisions and named tests. A decision-only
 promotion keeps earlier checks and results, but still needs fresh evidence after a record edit.
 `evidence --test NAME` (repeatable) names a test, never a result.
 

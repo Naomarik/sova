@@ -78,6 +78,16 @@ test("spec: the shell prefix resolves the agent dir the way pi does, after SOVA_
 		assert.equal(coreDir(env, "/h"), resolve(env), JSON.stringify(env));
 });
 
+test("spec: the writer records a tradeoff once, without turning a recommendation or delegated choice into user testimony", () => {
+	const writing = readFileSync(new URL("../spec/WRITING.md", import.meta.url), "utf8");
+	assert.match(writing, /once on the owning promise, without extra questions or approval/);
+	assert.match(writing, /ordinary discussion or delegated choices use `decision .* --decision JSON --write`.*For align answers substitute `--from-align JSON` at the question's exact §/);
+	assert.match(writing, /`reason` and `reasonBy`, separately `recommendation`, `recommendedBy` and `rationale` even if declined\. Acceptance never makes the model's rationale the user's reason\./);
+	assert.match(writing, /basis `delegated`, `decidedByModel`, no `by` or `agree`\. Keep `recordedBy`\/`recordedByModel` separate/);
+	assert.match(writing, /Only use model ids from the action's runtime metadata; writers supply only their own recorder id/);
+	assert.match(writing, /Omit unknown identities and reasons; no guesses from settings, Git or silence, quotes, private pointers, history scans or backfill/);
+});
+
 test("spec: the trusted-tools line rides the short part only, in its exact words", () => {
 	const short = buildMinorPrompt("spec", undefined, true);
 	const here = dirname(fileURLToPath(import.meta.url));

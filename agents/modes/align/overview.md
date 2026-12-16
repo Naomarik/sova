@@ -32,8 +32,13 @@ reaches both.
   decision. The card mirrors the rule. A new decision has a project-safe statement, never a user quote;
   `decide` without a basis records `unknown`. Reopen and drop retire it into the question's
   `decisionHistory`, oldest first. Never rewrite an earlier ask, chosen option or target on edit, or
-  invent an id for a legacy decision. Only an explicit go-ahead with spec on offers the decision JSON
-  for a draft; the agent exports it only if the project has a spec. Align never writes a spec.
+  invent an id for a legacy decision. Freeze the recommendation and its project-safe rationale at answer
+  time; an accepted recommendation is not the user's reason. A `delegated` choice belongs to the agent,
+  not the person who delegated. `reasonBy` names the source of a supplied choice reason, not necessarily
+  the chooser. The model at create/add/edit is the recommender (unknown on import); the model at answer
+  time records the decision and, only for delegation, chooses it. Never fill a missing model on reload.
+  With spec on, a go-ahead offers the decision JSON for a draft, and new answers during implementation
+  offer just those new decisions. The agent exports only if the project has a spec. Align never writes a spec.
 - **An option's `tradeoff` is its consequence line**: one plain line on what happens if the user picks it. Sova
   sends it, with the ask and the recommendation, to the alignment card's triage (`server/align-triage.ts`,
   §app.decisions/align-triage: a stakes chip per open question, one decision per card version). Renaming the field

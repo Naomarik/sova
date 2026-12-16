@@ -1472,6 +1472,41 @@ hashes are not on master; they are listed only to map old references.
 
 **feat/promise-pane (not on master yet).** Changed: the finishing procedure in `WRITING.md` and Sova's `spec_review` tool give the chat or its writer a per-promise comparison step (goal 4: code and spec agree after building). Record why separately. No new gate; no CLI change. § +§app.subagents-pane/spec-tab. Numbers: the same worker draft edit without an explicit review has zero review outcomes; with one it has one, kept after cleanup. Code-only and wording-only edits both invalidate a review (`server/spec-review*.test.ts`).
 
+- **Find the current rule and the reason behind it** (Goals 1, 2 and 6).
+  - Branch: `feat/spec-tradeoffs` (not on master yet), baseline `1c35314e3`.
+  - Changed: `GOALS.md` puts fast, accurate retrieval by a fresh agent first and judges visibility by
+    whether someone spots missing or mistaken information. The independent rebuild test remains.
+    `WRITING.md` and the writer handoff cover new choices in discussion, align and delegated work.
+    An accepted recommendation keeps its own rationale; it never supplies a missing choice reason.
+    The tools search tradeoffs and present current decisions before replacement history. The `spec`
+    tool takes `history` on a read, matching the CLI's `--history`.
+  - Limit: ordinary discussion and direct writes usually have no reliable id for the model that
+    answered. Omit it unless the runtime supplied it for that action. A selected model may not have
+    answered, and neither a model's self-description nor the writer's own id identifies another actor.
+  - §: `§tools.spec/decision-entries`, `§tools.spec/mode-reading`, `§tools.spec/align-agree`,
+    `§tools.spec/where-topic`, `§tools.spec/single-read`, `§chat.alignment/decision`.
+  - Cost: the writing procedure grows from 1,185 to 1,288 words (cap 1,188 → 1,290) to separate
+    choice, advice, sources and explicit delegation. It still arrives on demand. The short guide is
+    unchanged; only chats routing to a writer have a longer handoff in their prompt.
+  - Numbers: `tests/bench/tradeoffs.mjs` on the same synthetic shop, five identical tasks, one
+    paired run reported (baseline → branch). `where`'s first hit was right on 3 → 5. Both gains used
+    words from stored reasons, not fresh agents' own phrasings. With one rephrase
+    on a miss and a `read` of the top hit, correct rules 5 → 5, correct reasons 5 → 5 (including
+    one correctly absent), elapsed 2,103 → 1,590 ms, calls 12 → 10, JSON bytes 11,203 → 10,536.
+    Taking an unreplaced answer gave 0 → 0 mistaken reversals; a replaced answer appeared first
+    on 2 → 0 tasks. Separate reads: no decision 798 → 798 bytes, one 982 → 982, a chain of 24
+    4,920 → 1,110. Three branch-only cases for new fields (accepted advice, delegation and a
+    different choice) returned the right rule and attribution on 3/3. The old tool rejects those
+    fields. These are scripted lookups and CLI times including startup, not a speed guarantee,
+    a test of human visibility, or evidence that an agent would have made or avoided a reversal.
+  - Final topic search dev run (`tests/search/bench.mjs`), same project spec and 52 queries: no ranking
+    regression or gain. R@1 25.0%, R@3 50.0%, MRR 0.399 and R@3 any 65.4% were unchanged. Mean
+    output rose from 3,254 to 3,292 bytes. This spec had only nine decisions.
+  - Held-out set (48 queries): R@1 33.3%, R@3 54.2%, MRR 0.469 and R@3 any 66.7% were also
+    unchanged. Mean output rose from 3,339 to 3,376 bytes. The first branch run timed out without
+    output and was repeated without tuning. Unlike the final dev run, the held-out run preceded
+    the fix that lets `where` find test names recorded only in check data.
+
 ## UPGRADING another project
 
 - 2026-12-15: pick up `WRITING.md` with the tools. The finishing comparison works without Sova; recording its outcome uses `spec_review` only when offered.
@@ -1721,3 +1756,10 @@ The tools are Node standard library only. Nothing is installed.
     older writer keeps it. A script of yours that calls `readCheckFile` or `writeCheckFile` must
     expect a thrown error with code `checks-not-a-directory` where the path runs through a symbolic
     link, and one that reads checks should read `readCheckData(...).problems` too.
+24. **Tradeoffs and attribution** (branch `feat/spec-tradeoffs`). Update every copy of `core/*.mjs`
+    together and take `WRITING.md` before writing any new decision fields or the `delegated` basis:
+    older tools reject them. No migration or backfill. `read --json` now returns current decisions
+    newest first, not a recent slice of the whole list. For replacement history use `read --history`,
+    separate from `--whole`. Don't write derived `replacedBy` back into records. `where` and `toc`
+    references are current too.
+    A `where` topic row can carry `because` for matches on decision text or a named test.

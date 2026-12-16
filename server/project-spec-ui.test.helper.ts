@@ -42,10 +42,13 @@ export const PROJECT: ProjectSummary = { id: PID, name: "shop", root: "/w/shop",
 export const REV = "3f9c1a7b2e4d5f60718293a4b5c6d7e8f9012345";
 export const OLD_REV = "a1b2c3d4e5f60718293a4b5c6d7e8f9012345678";
 
+export const WORDS = "The cart shows the **total of its lines**, tax included, and updates it when a line changes.";
+
 /** Three promises: one checked with decisions, a test and results; one whose check no longer matches; one with no check and a test that never ran. */
 export const TOTAL: SpecPromise = {
   id: "cart/total",
   title: "The cart shows its total",
+  text: WORDS,
   kind: "behavior",
   file: "spec/claims/cart.md",
   labels: { authority: "accepted", evidence: "verified" },
@@ -58,6 +61,7 @@ export const TOTAL: SpecPromise = {
 export const EMPTY: SpecPromise = {
   id: "cart/empty",
   title: "An empty cart says so",
+  text: "Show a message when the basket is empty.",
   kind: "behavior",
   file: "spec/claims/cart.md",
   labels: { authority: "accepted" },
@@ -69,6 +73,7 @@ export const EMPTY: SpecPromise = {
 export const RECEIPT: SpecPromise = {
   id: "checkout/receipt",
   title: "A receipt follows every order",
+  text: "Email a receipt on checkout.",
   kind: "surface",
   file: "spec/claims/checkout.md",
   labels: {},
@@ -78,7 +83,6 @@ export const RECEIPT: SpecPromise = {
   testState: "missing",
 };
 export const PROMISES = [TOTAL, EMPTY, RECEIPT];
-export const WORDS = "The cart shows the **total of its lines**, tax included, and updates it when a line changes.";
 
 const chat: SpecActivityActor = { key: "a1", kind: "parent", label: "Chat" };
 const worker: SpecActivityActor = { key: "a2", kind: "worker", label: "Worker 1", parent: "a1" };
@@ -212,8 +216,18 @@ export function specView(since: string, until: string, x: Partial<SpecView> = {}
     metrics: activityMetrics(activity),
     promises: PROMISES,
     decisions: [
-      { id: "dc1", promise: TOTAL.id, statement: "Totals include tax.", basis: "stated", by: "user", recordedBy: "assistant", at: at(5), inPeriod: true },
-      { id: "dc2", promise: TOTAL.id, statement: "Totals include tax and shipping.", ask: "Should shipping be part of the total?", chosenOption: "Yes, include shipping", basis: "accepted-recommendation", by: "user", recordedBy: "assistant", at: at(4), reason: "Shipping is part of what a buyer pays.", supersedes: "dc1", inPeriod: true },
+      {
+        id: "dc1", promise: TOTAL.id, statement: "Totals include tax.", basis: "accepted-recommendation", by: "user", chosenOption: "Include tax",
+        recommendation: "Include tax", rationale: "Match the invoice.", recordedBy: "assistant", at: at(5), inPeriod: true,
+      },
+      {
+        id: "dc2", promise: TOTAL.id, statement: "Totals include tax and shipping.", ask: "Should shipping be part of the total?",
+        chosenOption: "Yes, include shipping", basis: "delegated", decidedByModel: "model-b",
+        reason: "Shipping is part of what a buyer pays.", reasonBy: "model-b",
+        recommendation: "Exclude shipping", recommendedBy: "model-a",
+        rationale: "Rates depend on the destination. A quote before the address is known might mislead a buyer comparing delivery methods.",
+        recordedBy: "agent", recordedByModel: `model-c${"x".repeat(80)}`, at: at(4), supersedes: "dc1", inPeriod: true,
+      },
     ],
     tests: [
       {
@@ -231,7 +245,7 @@ export function specView(since: string, until: string, x: Partial<SpecView> = {}
     ],
     checks: { read: "ok", problems: [] },
     activity,
-    unlinked: { read: "ok", decisions: [{ id: "u1", promise: null, unlinked: "no-target", statement: "Ship the beta on Friday.", basis: "stated", by: "user", recordedBy: "assistant", at: at(2), inPeriod: true }], hasOutsidePeriod: false },
+    unlinked: { read: "ok", decisions: [{ id: "u1", promise: null, unlinked: "no-target", statement: "Ship the beta on Friday.", recommendation: "Wait until Monday.", basis: "stated", by: "user", recordedBy: "assistant", at: at(2), inPeriod: true }], hasOutsidePeriod: false },
     ...x,
   } as SpecView;
 }
@@ -423,7 +437,7 @@ export async function open(
       const promise = PROMISES.find((x) => x.id === id);
       const own = o.detail?.(id);
       if (own) return route.fulfill(json(own));
-      return promise ? route.fulfill(json({ promise, checks: { read: "ok", problems: [] }, text: WORDS } satisfies SpecDetailAnswer)) : route.fulfill(json({ error: "No such promise" }, 404));
+      return promise ? route.fulfill(json({ promise, checks: { read: "ok", problems: [] }, text: promise.text! } satisfies SpecDetailAnswer)) : route.fulfill(json({ error: "No such promise" }, 404));
     }
     if (p === "/api/sessions") return route.fulfill(json([]));
     if (p === "/api/projects") return route.fulfill(json({ projects: [PROJECT] }));

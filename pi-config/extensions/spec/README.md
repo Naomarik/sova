@@ -49,7 +49,7 @@ to assert that those decisions have been implemented.
 ```sh
 node core/sova-spec.mjs <map [namespace | '<§id>'] | where <path|name|topic words…> [--token] [--all] | graph --json> [--cursor TOKEN] [--budget BYTES] [--root DIR] [--spec DIR] [--json]
 node core/sova-spec.mjs toc '<§id>' --dir out|in|down|up|mentions [--cursor TOKEN] [--budget BYTES] [--root DIR] [--spec DIR] [--json]
-node core/sova-spec.mjs <read '<§id>' [--whole] [--no-frame] | read --frame> [--cursor TOKEN] [--budget BYTES] [--root DIR] [--spec DIR] [--json]
+node core/sova-spec.mjs <read '<§id>' [--whole] [--history] [--no-frame] | read --frame> [--cursor TOKEN] [--budget BYTES] [--root DIR] [--spec DIR] [--json]
 node core/sova-spec.mjs impact '<§id>' --near [--cursor TOKEN] [--budget BYTES] [--root DIR] [--spec DIR] [--json]
 node core/sova-spec.mjs packet '<§id>' [--part prose|inventory|frontier|code|findings|frame] [--cursor TOKEN] [--budget BYTES] [--root DIR] [--spec DIR]
 node core/sova-spec.mjs <check | census [--changed [--base <rev>] [--related]] | foreign --base <rev> [--head <rev>] | scope '<§id>' [--budget <bytes>] | impact '<§id>'> [--root DIR] [--spec DIR] [--json]
@@ -194,8 +194,8 @@ node core/sova-spec-draft.mjs migrate [--reverse] [--drafts | --draft NAME] --ro
    through `--spec`) never write. The draft is a proposal. Agreeing on it
    approves the intent, and makes nothing current. **`decision`** appends a project-safe decision
    to a behavior or surface record, directly or from an alignment targeting that exact record.
-   `read --json` returns its `decisions`; `toc` and `where` JSON show only each decision's id,
-   basis and date. A change to decisions alone may take `--doc-only` evidence even on built promises;
+   `read` returns its current `decisions`, `read --history` the replaced ones too; `where` also searches
+   their words; `toc` and `where` JSON list only the current ones' id, basis and date. A change to decisions alone may take `--doc-only` evidence even on built promises;
    it writes no kept check and preserves any existing one. The record can also name tests in
    `tests: [name, …]`. Editing only these names writes no check either, but needs ordinary evidence
    on a built promise. New checks bind behavior and words, excluding both lists; an older whole-record

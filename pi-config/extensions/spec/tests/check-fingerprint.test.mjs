@@ -245,7 +245,8 @@ test("check-fingerprint: a decision-only promotion writes no check and leaves th
   assert.deepEqual(run(...LAND, "--write").checks, []);
   assert.equal(read(CHECKS), kept.bytes);
   const passage = core("read", A).items[0];
-  assert.equal(passage.decisions.length, 2, "both decisions are official, the replaced one still listed");
+  assert.deepEqual([passage.decisions.length, passage.decisionsReplaced], [1, 1], "the read gives the decision that stands and counts the other");
+  assert.equal(core("read", A, "--history").items[0].decisions.length, 2, "both decisions are official, the replaced one still listed");
   assert.equal(passage.marks.check, "checked", "and the promise still reads checked by its old check");
   assert.deepEqual(readNamedTests(root), kept.tests);
 });

@@ -34,6 +34,7 @@ export interface SpecParams {
   dir?: (typeof TOC_DIRS)[number];
   whole?: boolean;
   noFrame?: boolean;
+  history?: boolean;
   near?: boolean;
   cursor?: string;
   root?: string;
@@ -118,7 +119,7 @@ export function specArgs(p: SpecParams): string[] {
       args = ["toc", flagIs(need(p.id, "id (a §id)"), "id"), "--dir", p.dir ?? "out"];
       break;
     case "read":
-      args = ["read", flagIs(need(p.id, "id (a §id)"), "id"), ...(p.whole ? ["--whole"] : []), ...(p.noFrame ? ["--no-frame"] : [])];
+      args = ["read", flagIs(need(p.id, "id (a §id)"), "id"), ...(p.whole ? ["--whole"] : []), ...(p.history ? ["--history"] : []), ...(p.noFrame ? ["--no-frame"] : [])];
       break;
     case "impact":
       args = ["impact", flagIs(need(p.id, "id (a §id)"), "id"), ...(p.near ? ["--near"] : [])];
@@ -144,7 +145,7 @@ export function specCodingTool(): ToolSpec<SpecParams> {
     name: SPEC_CODING_TOOL,
     label: "Spec",
     description:
-      "Look up this project's spec (.sova/spec: promises under § ids, each with the code files that carry it out), read-only: where (query: 3–5 task words, a path or a name), map (optional namespace or §id), toc (id, dir), read (id; whole, noFrame), impact (id; near). cursor continues a page; draft reads one of the root's drafts by name. Answers the spec tools' JSON.",
+      "Look up this project's spec (.sova/spec: promises under § ids, each with the code files that carry it out), read-only: where (query: 3–5 task words, a path or a name), map (optional namespace or §id), toc (id, dir), read (id; whole, history, noFrame), impact (id; near). cursor continues a page; draft reads one of the root's drafts by name. Answers the spec tools' JSON.",
     parameters: {
       type: "object",
       properties: {
@@ -153,6 +154,7 @@ export function specCodingTool(): ToolSpec<SpecParams> {
         id: { type: "string", description: "A §id (toc, read, impact, map)" },
         dir: { type: "string", enum: [...TOC_DIRS], description: "toc: which links (default out)" },
         whole: { type: "boolean", description: "read: the whole claim" },
+        history: { type: "boolean", description: "read: its replaced decisions too, not only the current ones" },
         noFrame: { type: "boolean", description: "read: without the frame (every read after the first)" },
         near: { type: "boolean", description: "impact: what relies on it, nearest first" },
         cursor: { type: "string", description: "The previous answer's next cursor" },

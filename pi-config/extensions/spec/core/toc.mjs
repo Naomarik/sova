@@ -30,6 +30,7 @@ export function pullArgs(argv, command) {
     const a = argv[i];
     if (a === "--json") o.json = true;
     else if (a === "--whole" && command === "read") o.whole = true;
+    else if (a === "--history" && command === "read") o.history = true;
     else if (a === "--frame" && command === "read") o.frame = true;
     else if (a === "--no-frame" && command === "read") o.noFrame = true;
     else if (a === "--help" || a === "-h") o.help = true;
@@ -43,7 +44,7 @@ export function pullArgs(argv, command) {
   o.budget = budgetOf(o.budget, DEFAULT_BUDGET[command]);
   if (o.usage || o.help) return o;
   if (o.budget === null) { o.usage = `${command} --budget takes an integer from 1024 to 32768`; return o; }
-  if (o.frame) { if (o.pos.length || o.whole || o.noFrame) o.usage = "read --frame takes no §id, --whole or --no-frame"; return o; }
+  if (o.frame) { if (o.pos.length || o.whole || o.history || o.noFrame) o.usage = "read --frame takes no §id, --whole, --history or --no-frame"; return o; }
   if (o.pos.length !== 1) { o.usage = `${command} takes one §id`; return o; }
   const raw = o.pos[0];
   if (/^§[a-z][a-z-]*\.[a-z][a-z-]*$/.test(raw)) { o.alias = raw; o.id = raw.replace(".", "/"); }

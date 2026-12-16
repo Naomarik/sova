@@ -6,7 +6,7 @@
 // edge states (empty, not-read, failed request, cleaned-up draft, outside a project). Chrome or Chromium must be
 // installed (as the tour tests: nothing is downloaded).
 import assert from "node:assert/strict";
-import { readFileSync, renameSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { test } from "node:test";
 import type { Locator, Page } from "playwright-core";
 import type { SessionSpecDetail, SessionSpecView } from "../shared/session-spec";
@@ -49,7 +49,7 @@ test("1440px: the real branch groups by project and worktree, lists changes befo
     "§app.cart/total", "§app.cart/discount", "§app.cart/empty", "§app.cart/tax", "§app.cart/gift",
     "§app.cart/shipping", "§app.cart/refund", "§app.cart/warranty", "§app.cart/pickup", "§app.cart/promo",
   ]);
-  assert.deepEqual(view.gaps, ["Worker 5: saved record unavailable."]);
+  assert.deepEqual([...view.gaps].sort(), ["Chat: 1 lookup result missing.", "Chat: 1 lookup result unreadable.", "Worker 5: saved record unavailable."]);
   // Nothing private crosses the wire: no paths, session ids, call ids, conversation text or raw tool errors.
   const wire = JSON.stringify(view);
   for (const leak of [h.fx.roots.shop, h.fx.roots.cartWt, h.fx.roots.billing, ".jsonl", h.fx.ids.parent, h.fx.ids.worker1, "Fix the cart total", "could not read that passage", "cut at 120 bytes", "This project has no spec here"]) {
@@ -74,7 +74,8 @@ test("1440px: the real branch groups by project and worktree, lists changes befo
   // A gap is a warning banner naming what is missing; nothing is credited to the chat for it.
   const gapBanner = page.locator("#session-spec .banner-warn");
   assert.equal(await seen(gapBanner.locator(".banner-title")), "Some activity is missing.");
-  assert.match(await seen(gapBanner), /Worker 5: saved record unavailable\./);
+  assert.deepEqual((await gapBanner.locator(".banner-body p").allInnerTexts()).sort(), [...view.gaps].sort());
+  assert.equal(await seen(spec(page).getByRole("group", { name: "Failed attempts" })), "Chat: 1 lookup failed.");
 
   // Work rows lead in the worktree: the five changed promises, in the wire's order, before any read-only row.
   // The collapsed search group's rows aren't in the DOM yet; the nine shown rows keep their order.
@@ -435,7 +436,7 @@ test("1440px: an empty session says no promises were used yet; a session outside
   assert.match(await seen(e.page.locator("#session-spec .empty-body")), /Promises this session or its workers read or change will show here\./);
   assert.equal(await e.page.locator("#session-spec article, #session-spec .spec-summary, #session-spec .banner").count(), 0);
   const emptyView = await h.api<SessionSpecView>(`/api/sessions/spec?path=${encodeURIComponent(h.fx.paths.empty)}`);
-  assert.deepEqual(emptyView, { read: "ok", groups: [], gaps: [] });
+  assert.deepEqual(emptyView, { read: "ok", groups: [], gaps: [], warnings: [] });
   await h.close(e);
 
   // Outside a project: the known activity is shown, with no project and no promise link.
@@ -581,6 +582,83 @@ test("1440px: a session on another device is never requested and says Not read w
   assert.equal(await o.page.locator('button[aria-label="Refresh Spec Use"]').count(), 0, "a remote session is not read on this host");
   assert.equal(await o.page.locator("#session-spec article").count(), 0);
   await h.close(o);
+});
+
+const lookup = (id: string, suffix = "") => [
+  call(isoAgo(3), id, "bash", { command: `node /private/sova-spec.mjs read '§app.cart/private'${suffix}` }),
+  result(isoAgo(2), id, "bash", "private output"),
+];
+
+test("1440px: failed edits and unverified lookups stand alone without a false empty state or warning", async () => {
+  const path = h.fx.paths.empty;
+  const saved = readFileSync(path);
+  try {
+    appendSession(path, [
+      call(isoAgo(5), "bad-edit", "edit", { path: ".sova/spec/drafts/cart-v2/spec/claims/app/cart.md", oldText: "private", newText: "other" }),
+      result(isoAgo(4), "bad-edit", "edit", "private error", true),
+    ]);
+    const o = await h.open(1440, { path });
+    const panel = spec(o.page);
+    await openTab(o);
+    assert.equal(await seen(panel.getByRole("group", { name: "Failed attempts" })), "Chat: 1 draft edit failed.");
+    assert.equal(await panel.locator(".empty, .banner, .spec-summary, article").count(), 0);
+    await h.close(o);
+
+    writeFileSync(path, saved);
+    appendSession(path, lookup("chat-only"));
+    const before = readFileSync(path);
+    const reopened = await h.open(1440, { path });
+    const notes = spec(reopened.page);
+    await openTab(reopened);
+    assert.equal(await notes.locator(".empty, .banner, .spec-summary, article").count(), 0);
+    const toggle = notes.getByRole("button", { name: /Unverified lookups.*Chat$/ });
+    await toggle.press("Enter");
+    assert.match(await seen(notes), /Chat: 1 lookup · The saved result/);
+    assert.doesNotMatch(await seen(notes), /failed|private|sova-spec|retry/i);
+    assert.deepEqual(readFileSync(path), before);
+    await h.close(reopened);
+  } finally {
+    writeFileSync(path, saved);
+  }
+});
+
+test("390px: one disclosure counts workers once, keeps the chat separate and stays open on Refresh alongside real gaps", async () => {
+  const { parent, worker1, worker2 } = h.fx.paths;
+  const originals = [parent, worker1, worker2].map(path => [path, readFileSync(path)] as const);
+  try {
+    appendSession(parent, lookup("chat"));
+    appendSession(worker1, [...lookup("one"), ...lookup("two"), ...lookup("mixed", " | head")]);
+    appendSession(worker2, lookup("three"));
+    const o = await h.open(390);
+    const { page } = o;
+    await openTab(o);
+    const panel = spec(page);
+    const toggle = panel.getByRole("button", { name: /Unverified lookups/ });
+    assert.equal(await toggle.getAttribute("aria-expanded"), "false");
+    assert.match(await seen(toggle), /Chat and 2 workers/);
+    const details = panel.locator(`[id="${await toggle.getAttribute("aria-controls")}"]`);
+    assert.equal(await details.isVisible(), false);
+    assert.match(await seen(panel.locator(".banner-warn")), /Worker 5/);
+    assert.doesNotMatch(await seen(panel.locator(".banner-warn")), /failed|unverified|Worker [12]/i);
+    assert.equal(await panel.getByRole("group", { name: "Failed attempts" }).isVisible(), true);
+    await controlsTall(page, "lookup disclosure");
+    await noSideScroll(page);
+    await toggle.click();
+    assert.match(await seen(details), /Worker 1: 2 lookups · The saved result/);
+    assert.match(await seen(details), /Worker 1: 1 lookup · Several commands/);
+    assert.match(await seen(details), /Worker 2: 1 lookup/);
+    assert.doesNotMatch(await seen(panel), /private|sova-spec|retry/i);
+    await noSideScroll(page);
+    await h.shot(page, "phone-390-lookup-notes");
+    await h.refresh(o);
+    assert.equal(await toggle.getAttribute("aria-expanded"), "true");
+    assert.equal(await details.isVisible(), true);
+    assert.equal(o.specReads.some(r => r.detail), false);
+    assert.deepEqual(o.errors, []);
+    await h.close(o);
+  } finally {
+    for (const [path, saved] of originals) writeFileSync(path, saved);
+  }
 });
 
 test("390px: the phone pane reaches Spec, fits sideways, keeps every control a full tap target and expands a row", async () => {

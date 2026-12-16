@@ -1,5 +1,13 @@
 # Sova's spec: goals and constraints
 
+## First priority: a fresh agent finds the right rule and why, quickly
+
+An agent with no memory of the discussion should find the current promise, the choice it reflects and the tradeoff behind it before proposing a change. If nobody recorded a reason, it should know that too. A suggestion isn't a choice. Agreeing to it doesn't make the suggestion's reasoning yours. A past answer isn't today's rule.
+
+Judge a change on the **same tasks before and after**, with the same starting information and an answer key independent of the search results. Count correct current rules and correctly attributed reasons separately, including honest unknowns. Record elapsed time, tool calls, amount read and mistaken reversals of settled decisions. Check real fresh agents as well as tools: returning a passage doesn't show that anyone understood it.
+
+Visibility matters when **you can spot what's missing or mistaken**. Can you tell when a reason is absent, credited to the wrong person or attached to a replaced choice? Check those cases directly, not how many records are shown. The independent rebuild in Goal 5 still tests completeness.
+
 ## What the spec is
 
 The spec says in plain English what a system promises to do. It includes the exact names, addresses and messages other parts rely on, and the shapes of data stored and sent. Each promise has a permanent name (a `§` id), names the promises it depends on, and lists the code files that carry it out. It lives in `.sova/spec/`, beside the code, never inside it.
@@ -26,7 +34,7 @@ Agreed but unbuilt promises are the normal state between steps 2 and 4. Text wri
 - a detail nobody decided becomes a flagged assumption plus an open question;
 - a pure wording choice, the agent just makes.
 
-Once a decision is made, later readers build on it. They don't argue it again.
+Record new tradeoffs where they arise, in ordinary discussion, an alignment answer or a delegated choice. No extra question, approval or search through old conversations. The promise keeps what was chosen and why, separately from what was recommended and why. Credit each to its source when known, not to whoever wrote it down. Once a decision is made, later readers build on it. A new decision can replace it without erasing it.
 
 ### What the tools give at each step
 

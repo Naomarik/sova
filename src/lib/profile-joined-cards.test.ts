@@ -92,7 +92,7 @@ test("a Custom edit's card is the one the server says it was made from, never on
   assert.equal(boardOrigin(g, custom, null, { id: "custom", libraryId: "fast" })?.key, "library:fast");
   assert.equal(boardOrigin(g, { ...custom, label: editedLabel("OpenAI") }, undefined, null)?.key, "sova:openai");
   // No edit yet: the card in effect.
-  assert.equal(boardOrigin(g, { id: "openai", source: "sova" }, undefined, null)?.key, "sova:openai");
+  assert.equal(boardOrigin(g, { id: "openai", source: "sova", label: "OpenAI" }, undefined, null)?.key, "sova:openai");
 });
 
 test("the checked card is the profile in effect: the pick, else what the chat follows", () => {

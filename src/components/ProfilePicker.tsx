@@ -38,7 +38,7 @@ export function ProfilePicker(props: {
   /** The session's folder: its project's profiles are listed (§chat.profiles/projects). */
   cwd: string | null;
   info: ChatProfileInfo;
-  /** The session's mode, minor modes, model and effort now: an edited profile's details line names the last two. */
+  /** The session's mode, every add-on mode on, model and effort now: what the details line names. */
   live?: MySettingsState | null;
   /** Which joined profile the chat is on (its `chat_profile` message): checks a library-only card. */
   chatProfile?: ChatProfileState | null;
@@ -303,7 +303,7 @@ export function ProfilePicker(props: {
         {(p) => (
           <>
             {/* What the card's glyphs draw, in full words (§chat.profiles/picker). */}
-            <Show when={chatDetailsLine(p(), props.info.base, { model: props.live?.model, thinking: props.live?.thinking, helpers: props.chatProfile?.current.helpers }, listing()?.subagents)}>
+            <Show when={chatDetailsLine(p(), props.info.base, { ...props.live, helpers: props.chatProfile?.current.helpers }, listing()?.subagents)}>
               {(line) => <p class="profile-settings-line">{line()}</p>}
             </Show>
             <Show when={p().description}>

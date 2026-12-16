@@ -243,13 +243,22 @@ export function mySettingsCaptionParts(s: MySettingsState | null | undefined): C
   return parts.length ? { kind: "glyphs", label, parts } : { kind: "words", text: label };
 }
 
+/** What a profile sets for a chat, or a chat is on: any mode, also one no profile holds. */
+interface ProfileSettings {
+  model?: string;
+  thinking?: string;
+  subagents?: string;
+  mode?: string;
+  minorModes?: readonly string[];
+}
+
 /**
  * The picked profile's settings in full words (§chat.profiles/picker), the first line of its
  * details: "Model: Opus 5.5 · Effort: high · Helpers: Claude subs (Opus 5.5, glm-5.3) · Main mode:
  * delegate · Add-on modes: align, spec", what it leaves unset left out; null when it sets none.
  */
 export function profileSettingsLine(
-  p: Pick<Profile, "model" | "thinking" | "subagents" | "mode" | "minorModes">,
+  p: ProfileSettings,
   subagents: readonly { id: string; name: string; footprint: string }[] = [],
 ): string | null {
   const parts: string[] = [];
@@ -270,27 +279,31 @@ export interface ChatDetailsLive {
   thinking?: string | null;
   /** The id of the helpers in effect; absent from an older server. */
   helpers?: string | null;
+  mode?: string | null;
+  /** Every one on, memory and project modes too. */
+  minorModes?: readonly string[] | null;
 }
 
 /**
- * The details line of a chat's profile. A picked one's is its settings. A Custom edit moves tools only, so the line
- * stays: the model, effort and helpers, those the profile it was made from sets (`base`; with none of its own, all
- * three), each as the chat is really on, changed by hand or not. What isn't known is left out, never filled from the
- * profile.
+ * The details line of a chat's profile: the parts the profile sets (profileSettingsLine), each as the chat is really on,
+ * changed by hand or not. A Custom edit moves tools only, so its line is that of the profile it was made from (`base`);
+ * one made with no profile picked has none, as before it. What isn't known is left out, never filled from the profile.
  */
 export function chatDetailsLine(
-  p: Pick<Profile, "model" | "thinking" | "subagents" | "mode" | "minorModes"> & { custom?: boolean },
-  base: Pick<Profile, "model" | "thinking" | "subagents"> | null | undefined,
+  p: ProfileSettings & { custom?: boolean },
+  base: ProfileSettings | null | undefined,
   live: ChatDetailsLive,
   subagents: readonly { id: string; name: string; footprint: string }[] = [],
 ): string | null {
-  if (!p.custom) return profileSettingsLine(p, subagents);
-  const sets = base ?? { model: true, thinking: true, subagents: true };
+  const sets = p.custom ? base : p;
+  if (!sets) return null;
   return profileSettingsLine(
     {
       ...(sets.model && live.model ? { model: live.model } : {}),
-      ...(sets.thinking && live.thinking ? { thinking: live.thinking as Profile["thinking"] } : {}),
+      ...(sets.thinking && live.thinking ? { thinking: live.thinking } : {}),
       ...(sets.subagents && live.helpers ? { subagents: live.helpers } : {}),
+      ...(sets.mode && live.mode ? { mode: live.mode } : {}),
+      ...(sets.minorModes && live.minorModes ? { minorModes: live.minorModes } : {}),
     },
     subagents,
   );

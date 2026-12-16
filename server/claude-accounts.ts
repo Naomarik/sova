@@ -179,7 +179,10 @@ export class ClaudeAccountsService {
       logins: this.logins.order(accounts).map((id) => this.row(id, accounts)),
       elsewhere: accounts.logins
         .filter((l) => !assignedHere(l.device, device))
-        .map((l) => ({ id: l.id, device: l.device, ...(l.label ? { label: l.label } : {}), identity: wireIdentity(l.identity) })),
+        .map((l) => {
+          const reservedFor = reservedForOf(l.id, this.agentDir);
+          return { id: l.id, device: l.device, ...(l.label ? { label: l.label } : {}), identity: wireIdentity(l.identity), ...(reservedFor ? { reservedFor } : {}) };
+        }),
       ...(read.state === "malformed" ? { error: `${read.file}: ${read.errors.join("; ")}` } : {}),
       flow: this.flow?.state ?? null,
       ...(this.pool() ? { pool: this.pool()!.view() } : {}),

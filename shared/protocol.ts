@@ -1351,8 +1351,8 @@ export interface ClaudeAccountsInfo {
   device: { id: string; label: string };
   /** This device's logins, in its order, `default` included. */
   logins: ClaudeLoginRow[];
-  /** Logins assigned to another device (listed, never used here). */
-  elsewhere: { id: string; device: string | null; label?: string; identity: ClaudeLoginIdentity | null }[];
+  /** Logins assigned to another device (listed, never used here), and with the pool on those kept free here. */
+  elsewhere: { id: string; device: string | null; label?: string; identity: ClaudeLoginIdentity | null; reservedFor?: ClaudeLoginRow["reservedFor"] }[];
   /** The registry could not be read: only `default` is used, and nothing is written. */
   error?: string;
   flow: ClaudeLoginFlowState | null;

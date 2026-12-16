@@ -151,7 +151,7 @@ function LoginRow(props: {
   /** The projects and organizations that use it (§app.claude-logins/project-login). */
   usedBy?: string[];
   /** The group it is reserved for (§app.claude-logins/reserved). */
-  reservedFor?: { group: string; label: string };
+  reservedFor?: ReservedFor;
 }) {
   const [naming, setNaming] = createSignal(false);
   const [draft, setDraft] = createSignal("");
@@ -296,6 +296,7 @@ interface LoginActions {
   /** Login id → who uses it (GET /api/claude/accounts `usedBy`). */
   usedBy?: Record<string, string[]>;
 }
+type ReservedFor = ClaudeLoginRow["reservedFor"];
 
 /**
  * The pool (§app.claude-logins/pool, mesh on): every login of every device, one block per
@@ -306,6 +307,8 @@ function PoolLogins(props: LoginActions & {
   pool: ClaudePoolInfo;
   act: (what: string, fn: () => Promise<unknown>) => void;
   onSignIn: (id: string) => void;
+  /** The group a login here is reserved for: the pool itself doesn't know (§app.claude-logins/reserved). */
+  reservedFor: (id: string) => ReservedFor;
 }) {
   const deviceLabel = (id: string) => props.pool.devices.find((d) => d.id === id)?.label ?? id;
   // A minute clock: a usage figure goes when its window resets, a return request when it expires, with the page left open.
@@ -378,6 +381,7 @@ function PoolLogins(props: LoginActions & {
                       <LoginRow
                         id={l.id}
                         usedBy={props.usedBy?.[l.id]}
+                        reservedFor={props.reservedFor(l.id)}
                         name={name()}
                         {...(l.identity?.email ? { account: l.identity.email } : {})}
                         {...(l.label ? { label: l.label } : {})}
@@ -679,6 +683,7 @@ export function AccountsSettingsSection() {
                   busy={!!busy()}
                   act={(what, fn) => void act(what, fn)}
                   onSignIn={(id) => void startFlow(id)}
+                  reservedFor={(id) => [...i().logins, ...i().elsewhere].find((l) => l.id === id)?.reservedFor}
                   onToggle={actions.onToggle}
                   onClear={actions.onClear}
                   onRemove={actions.onRemove}

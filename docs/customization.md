@@ -615,8 +615,10 @@ GET /api/sessions/senders?path=<session file>
 
 - `label` is the linked computer's name when it was sent, if it had one.
 - What was typed before your extension asked carries no caller, and nothing is recorded while it is off.
-  Only chats made through `POST /api/sessions` (the page's New Session, a script, a key, a linked computer) have
-  a `startedBy`; a chat Sova starts by itself (a helper, a worker, a fork) reads `null`, never `operator`.
+  Only chats made through `POST /api/sessions` (the page's New Session, a script, a key, a linked computer) and
+  copies made through `POST /api/sessions/fork` have a `startedBy`: a copy's is whoever made the copy, not who
+  started the original. A chat Sova starts by itself (a helper, a worker, a background fork) reads `null`, never
+  `operator`.
   Without any extension naming `senders`, and while login reservations (below) are off, Sova writes nothing new, to
   a chat's file or beside it. While they are on, Sova records who started each chat in this same record (mode 0600)
   whether or not anything asks for senders: it is what binds a chat to its group.
@@ -887,7 +889,9 @@ own login (`default`) can't be reserved. Sign In Again (`POST /api/claude/accoun
 login's reservation.
 
 **Who runs on what, while on.** Who started a chat is bound when it is made (`POST /api/sessions`); a
-worker, helper or team member follows the chat at the top of its chain.
+worker, helper or team member follows the chat at the top of its chain. A copy of a chat
+(`POST /api/sessions/fork`) is bound to whoever made the copy, and never runs on the original's login unless
+that is theirs too.
 - A starter listed in a group, of any kind, runs only on that group's logins, several in turn, never
   `default` and never anything else. An `ext:<id>` in a group binds every chat that extension starts.
 - A linked computer in no group is refused.

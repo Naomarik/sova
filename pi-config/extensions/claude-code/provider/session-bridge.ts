@@ -1053,7 +1053,7 @@ class CliSession {
 	forkPoint(): ClaudeForkPoint | undefined {
 		if (!this.started || !this.claudeId || !this.transport || this.transport.isClosed() || this.transport.hasExited()) return undefined;
 		if (this.isBusy() || this.desynced || this.abortPending || this.recorded.length === 0) return undefined;
-		return { v: 1, claudeSessionId: this.claudeId, messages: this.recorded.length, prefix: this.recorded[this.recorded.length - 1]!, cwd: this.cwd };
+		return { v: 1, claudeSessionId: this.claudeId, messages: this.recorded.length, prefix: this.recorded[this.recorded.length - 1]!, cwd: this.cwd, ...(this.login ? { login: this.login.id } : {}) };
 	}
 
 	// -- turn ---------------------------------------------------------------
@@ -1298,7 +1298,7 @@ class CliSession {
 		if (tail.some((m) => m.role === "toolResult")) return undefined;
 		const users = tail.filter((m) => m.role === "user");
 		if (!users.length) return undefined;
-		return { restart: true, reason: "forked from the parent's Claude session", why: "fork", results: [], users, resume: seed.claudeSessionId };
+		return { restart: true, reason: "forked from the parent's Claude session", why: "fork", results: [], users, resume: seed.claudeSessionId, resumeLogin: seed.login };
 	}
 
 	/**

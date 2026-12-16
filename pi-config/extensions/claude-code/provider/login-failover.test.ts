@@ -23,6 +23,7 @@ class FakeCli extends EventEmitter {
 	readonly stderr = new PassThrough();
 	readonly stdin: Writable;
 	readonly env: Record<string, string>;
+	argv: string[] = [];
 	readonly users: Record<string, any>[] = [];
 	exited = false;
 	private buffer = "";
@@ -105,10 +106,11 @@ function setup(t: { after: (fn: () => void) => void }, replyFor: (login: string,
 	const loginOf = (child: FakeCli) => child.env.CLAUDE_CONFIG_DIR === loginDir(agentDir, A) ? A : child.env.CLAUDE_CONFIG_DIR === loginDir(agentDir, B) ? B : "default";
 	const bridge = new SessionBridge({
 		cwd: root, projectsRoot: path.join(claudeDir, "projects"), logins, executable: "claude", ...(loginContext ? { loginContext } : {}),
-		spawnImpl: ((_c: string, _argv: string[], options: any) => {
+		spawnImpl: ((_c: string, argv: string[], options: any) => {
 			const n = children.length;
 			let child!: FakeCli;
 			child = new FakeCli(options, 7000 + n, () => replyFor(loginOf(child), n));
+			child.argv = argv;
 			children.push(child);
 			return child as any;
 		}) as any,
@@ -121,7 +123,7 @@ function setup(t: { after: (fn: () => void) => void }, replyFor: (login: string,
 	// An announced session: without it a tool-less request is a one-shot, torn down after its turn.
 	bridge.setSessionCwd("pi-session-1", root);
 	t.after(() => bridge.disposeAll());
-	return { bridge, children, entries, agentDir, loginOf, logins };
+	return { bridge, children, entries, agentDir, root, loginOf, logins };
 }
 
 async function collect(frames: AsyncIterable<ClaudeFrame>): Promise<ClaudeFrame[]> {
@@ -561,6 +563,30 @@ test("reserved logins: a chat whose own group is removed leaves that group's log
 	assert.deepEqual(s.children.map((c) => s.loginOf(c)), [A, B], "a new process, on the next login no one reserved");
 	await collect(s.bridge.runTurn(request([user("hi"), said(`on ${A}`), user("again"), said(`on ${B}`), user("more")])));
 	assert.equal(s.children.length, 2, "and it stays there");
+});
+
+test("reserved logins: a copy made by someone on another login doesn't resume the original's Claude session: the whole history goes to their own", { timeout: 8000 }, async (t) => {
+	let who: ClaudeLoginContext = X;
+	const s = setup(t, (login) => ANSWER(`on ${login}`), {}, false, () => who);
+	reserve(s.agentDir, { [A]: "gx", [B]: "gy" });
+	await collect(s.bridge.runTurn(request([user("the question")])));
+	const point = s.bridge.forkPoint("pi-session-1")!;
+	assert.equal(point.login, A);
+	const copy = [user("the question"), said(`on ${A}`), user("go on")];
+	for (const [id, ctx, login, whole] of [["pi-copy-y", Y, B, true], ["pi-copy-x", X, A, false]] as const) {
+		who = ctx;
+		s.bridge.setSessionCwd(id, s.root);
+		// The copy's file carries the original's newest login record.
+		s.bridge.setSessionLogin(id, A, () => {});
+		s.bridge.seedFork(id, point, "pi-session-1");
+		const frames = await collect(s.bridge.runTurn({ ...request(copy), sessionId: id }));
+		assert.equal((frames.at(-1) as any).outcome, "success");
+		const child = s.children.at(-1)!;
+		assert.equal(s.loginOf(child), login);
+		const sent = JSON.stringify(child.users[0]!.message.content);
+		assert.deepEqual([sent.includes("the question"), sent.includes("go on"), child.argv.includes("--resume")], [whole, true, !whole]);
+	}
+	assert.equal(s.children.length, 3);
 });
 
 test("reserved logins, can't be read: with no good copy every chat's turn is refused whoever started it; with the server's copy X still runs", { timeout: 8000 }, async (t) => {

@@ -4,7 +4,7 @@
 // the record that can't be read (mid-run and cold start), and moving a login in. The provider's side (a child's
 // first login, failover, the turn's refusal) is in pi-config/extensions/claude-code/provider/login-failover.test.ts.
 import assert from "node:assert/strict";
-import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, test } from "node:test";
@@ -536,6 +536,32 @@ test("a take-back given up or abandoned before its files went out leaves the log
   } finally {
     Date.now = realNow;
   }
+});
+
+test("a copy of a session is its copier's: recorded at the copy, it runs on their group's login, never the original's", async () => {
+  const E = "l-0000000e"; // Y's
+  assert.deepEqual(await moveIn("peer:lan:piny", E, "gy"), { ok: true });
+  const id = "0197a000-0000-7000-8000-00000000f0f0";
+  const path = join(agentDir, "sessions", "--copy--", `2026-01-01T00-00-00-000Z_${id}.jsonl`);
+  mkdirSync(join(agentDir, "sessions", "--copy--"), { recursive: true });
+  const at = (s: number) => new Date(Date.UTC(2026, 0, 1, 0, 0, s)).toISOString();
+  // X's chat, its newest login record X's own.
+  writeFileSync(path, [
+    { type: "session", version: 3, id, timestamp: at(0), cwd },
+    { type: "custom", id: "l1", parentId: null, timestamp: at(1), customType: "claude-login", data: { login: A, label: "a" } },
+    { type: "message", id: "u1", parentId: "l1", timestamp: at(2), message: { role: "user", content: [{ type: "text", text: "question" }], timestamp: 0 } },
+    { type: "message", id: "a1", parentId: "u1", timestamp: at(3), message: { role: "assistant", content: [{ type: "text", text: "answer" }], stopReason: "stop", timestamp: 0 } },
+  ].map((l) => `${JSON.stringify(l)}\n`).join(""));
+  utimesSync(path, Date.now() / 1000 - 600, Date.now() / 1000 - 600);
+  appendFileSync(startedByFile(), `${JSON.stringify({ id, by: "peer:lan:pinx", at: 1 })}\n`);
+  for (const [who, opts, login] of [["Y", { peer: "piny" }, E], ["this Sova's page", {}, C]] as const) {
+    const copy = await call("POST", "/api/sessions/fork", { path, entryId: "a1" }, opts);
+    assert.equal(copy.status, 201, JSON.stringify(copy.body));
+    const ctx = handed(copy.body.id);
+    assert.equal(ctx?.starter, "peer" in opts ? "peer:lan:piny" : "operator", who);
+    assert.equal((await logins.acquire(A, ctx)).id, login, `${who}: though the copy's newest login record is X's`);
+  }
+  assert.equal(startedByOf(id)?.by, "peer:lan:pinx", "the original stays X's");
 });
 
 test("who started a chat is read from an index, not the whole file per spawn; it follows appends and survives a restart", async () => {

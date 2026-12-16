@@ -20,7 +20,7 @@ import { EXTENSION_SENDER_PREFIX, OPERATOR_CALLER, peerCaller } from "../shared/
 
 /** GET /api/sessions/senders's answer (§app.extensions/senders). */
 export interface SessionSenders {
-  /** Who started it, when that was recorded; null: started while nothing asked, or not by POST /api/sessions. */
+  /** Who started it, when that was recorded; null: started while nothing asked, or neither by POST /api/sessions nor a fork of it. */
   startedBy: (MemberCaller & { at: number }) | null;
   /** Each user message's caller, oldest first, on the chat's current branch. */
   messages: Array<MemberCaller & { entryId: string }>;

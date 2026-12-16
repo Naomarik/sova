@@ -77,6 +77,7 @@ describe("nothing hidden unsaid", () => {
     assert.deepEqual([r.hidden, r.hides], [{ open: 0, archived: 1 }, true]);
     assert.equal(read([mine], [local], { archivedUnread: 3 }).hides, true);
     assert.equal(read([mine], [local], { archivedUnread: 0 }).hides, false);
+    assert.equal(read([mine], [lees], { archivedUnread: 3, landed: () => false }).hides, false, "its label isn't read yet: nothing is filtered");
     assert.equal(read([], [local], { archivedUnread: 3 }).hides, false, "no filter: nothing to say");
   });
   test("rows whose labels haven't arrived are shown, this computer's and linked ones each on their own", () => {

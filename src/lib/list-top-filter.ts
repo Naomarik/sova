@@ -18,7 +18,7 @@ export interface TopRead {
   /** The same rule for any row, true for the open session too: Needs you and search filter what they had before
       the place with it. */
   passes(s: SessionSummary): boolean;
-  /** It hides something, or might (a filter is in force and archived rows aren't read yet): Sova's line stands, and
+  /** It hides something, or might (a filter has started and archived rows aren't read yet): Sova's line stands, and
       nothing that acts on all rows is offered. */
   hides: boolean;
   /** How many of the pool's rows are not shown: the list's own, and archived ones read beside them. */
@@ -72,6 +72,8 @@ export function readTop(opts: { conditions: readonly TopShow[]; all: readonly Se
   const { pool, selected } = opts;
   if (!opts.conditions.length) return { rows: pool, passes: () => true, hides: false, hidden: { open: 0, archived: 0 }, keptOpen: false };
   const parentOf = lazyParents(opts.all);
+  // The rows not read yet are this computer's: before its labels are there, nothing is said of them.
+  const mayHide = (opts.archivedUnread ?? 0) > 0 && opts.conditions.some((c) => opts.landed(pairOf(c), null));
   const tests = opts.conditions.map((c) => testOf(c, parentOf, opts.landed));
   const meets = (s: SessionSummary) => {
     const host = hostOf(s.path);
@@ -89,7 +91,7 @@ export function readTop(opts: { conditions: readonly TopShow[]; all: readonly Se
     } else if (inOpenScope(s)) hidden.open++;
     else hidden.archived++;
   }
-  return { rows: rows.length === pool.length ? pool : rows, passes: (s) => isOpen(s) || meets(s), hides: hidden.open + hidden.archived + (opts.archivedUnread ?? 0) > 0, hidden, keptOpen };
+  return { rows: rows.length === pool.length ? pool : rows, passes: (s) => isOpen(s) || meets(s), hides: mayHide || hidden.open + hidden.archived > 0, hidden, keptOpen };
 }
 
 /** An option's number: null while this computer's rows don't carry its label yet. */

@@ -374,7 +374,7 @@ describe("the person menu up here", () => {
     landAll();
     const p = page({ store: first.store, extensions: undefined, sessions: undefined, person: "lee", expected: true });
     const c = p.top.places()[0]!.lines[0]![0]!;
-    assert.ok(c.kind === "people" && c.declaration.people[0]!.id === "lee");
+    assert.ok(c.kind === "people" && c.declaration.people[0]!.id === "lee" && c.person === "lee");
     assert.deepEqual([p.top.peopleAtTop(), p.top.active()], [true, true]);
     p.setExtensions([ext("desk")]);
     await tick();

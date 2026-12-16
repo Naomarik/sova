@@ -292,7 +292,8 @@ export interface TopOption {
 /** One control ready to draw. `key` is unique in its place and the same from one answer to the next. */
 export type TopControl =
   | { kind: "tabs" | "menu"; key: string; id: string; label: string; chosen: string; options: TopOption[] }
-  | { kind: "people"; key: string; declaration: ListDeclaration }
+  /** `person`: the one chosen, as the filter takes it (null: Everyone). */
+  | { kind: "people"; key: string; declaration: ListDeclaration; person: string | null }
   | { kind: "button"; key: string; label: string; icon?: ChipIcon; confirm?: string; run?: string; href?: string }
   | { kind: "status"; key: string; text: string; tone: ChipTone; href?: string };
 
@@ -385,7 +386,7 @@ export function resolveTop(answered: readonly TopAnswered[], cx: TopContext): To
         }
         case "people": {
           const d = cx.declaration;
-          if (!people || !d || !place({ kind: "people", key, declaration: d })) break;
+          if (!people || !d || !place({ kind: "people", key, declaration: d, person: cx.person })) break;
           peopleAtTop = true;
           if (cx.person !== null) conditions.push({ ext: d.ownerExt, key: d.ownerKey, is: [cx.person] });
           break;

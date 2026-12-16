@@ -85,9 +85,9 @@ board is back as it was, the chat is on the profile you had picked again.
 - A profile saved while it is the default, in Settings or with Update {name} in a chat, writes them
   again. What the profile no longer sets leaves them (its modes `mode.json`, its model and effort
   `defaults.json`), unless you changed it there since.
-- Making another profile the default gives up the modes the old one saved, each one the new profile
-  doesn't set: new chats then start in your computer's starting modes. A mode you changed since stays.
-  The old one's model and effort stay saved until the new profile sets its own.
+- Making another profile the default gives up what the old one saved and the new one doesn't set: the
+  main mode, the add-on modes, the model and the effort, each on its own. New chats then start in your
+  computer's starting modes, on Sova's normal model and effort. Anything you changed since stays.
 - Until you choose one, the default is the profile linking your saved default subagent profile, else
   Off.
 - You can't delete the default: make another one the default first.

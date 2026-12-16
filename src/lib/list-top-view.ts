@@ -14,6 +14,9 @@ import type { ViewRefusal } from "./list-top-refusal";
 
 export type ViewAct = { do: "choose"; control: string; option: string } | { do: "run"; command: string } | { do: "open"; href: string };
 
+/** An area with no drawing, by its extension's title. */
+export const drawingFailed = (title: string): string => `${title}'s drawing couldn't be shown.`;
+
 /** Whether this browser can hold the box (Chromium): elsewhere no area is drawn and the other controls stand alone. */
 export const listTopViewSupported = (): boolean => cardBoxSupported(globalThis.HTMLIFrameElement?.prototype);
 

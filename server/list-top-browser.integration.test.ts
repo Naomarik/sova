@@ -338,6 +338,25 @@ describe("the top of the session list in a browser", { timeout: 240_000, skip },
     }
   });
 
+  test("a drawing whose code can't be loaded takes nothing with it: one line, and the tabs still filter", async () => {
+    peopleTop = MINE_TEAM;
+    buildTop = null;
+    const page = await opened(1440);
+    try {
+      await settles(page, "on Mine", [MINE, NOBODYS], "2 hidden by this filter");
+      await page.route(/\/assets\/ListTopView-[^/]*\.js/, (r) => r.abort());
+      peopleTop = { controls: [...MINE_TEAM.controls, { kind: "view", label: "Who works on what", view: "who.js", height: 80 }] };
+      await page.reload();
+      await page.getByText("People Demo's drawing couldn't be shown.").waitFor({ timeout: 15_000 });
+      await tab(page, "Team").click();
+      await settles(page, "Team", OPEN, "");
+      await tab(page, "Mine").click();
+      await settles(page, "back on Mine", [MINE, NOBODYS], "2 hidden by this filter");
+    } finally {
+      await page.context().close();
+    }
+  });
+
   test("hidden on both extensions' pages, the place is not there at all: no node, no request, no filter, and the person menu is in the foot", async () => {
     peopleTop = MINE_TEAM;
     buildTop = BUILDS;

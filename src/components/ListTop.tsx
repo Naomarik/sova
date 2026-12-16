@@ -8,7 +8,7 @@ import { createEffect, createSignal, createUniqueId, ErrorBoundary, Index, lazy,
 import type { ListTop as ListTopObject } from "../lib/list-top-door";
 import type { TopCounts } from "../lib/list-top-filter";
 import type { TopControl, TopPlace } from "../lib/list-top";
-import { listTopViewSupported, viewHeightCss } from "../lib/list-top-view";
+import { drawingFailed, listTopViewSupported, viewHeightCss } from "../lib/list-top-view";
 import { ForKey } from "../lib/for-key";
 import { createPopoverMenu } from "../lib/popover-menu";
 import { refusedSentence, refusedWords, RUN_DONE_MS, RUN_WAIT_MS, staleWords, tabAfter, waitingWords } from "../lib/list-top-words";
@@ -19,6 +19,12 @@ import "../list-top.css";
 
 /** Its code comes only with the first drawing. */
 const ListTopView = lazy(() => import("./ListTopView"));
+
+/** What broke goes to whoever builds it; the page keeps everything round it. */
+const caught = (what: string) => (err: unknown) => {
+  console.error(`[extensions] ${what} at the top of the session list:`, err);
+  return null;
+};
 
 type Choice = Extract<TopControl, { kind: "tabs" | "menu" }>;
 type Action = Extract<TopControl, { kind: "button" }>;
@@ -51,7 +57,7 @@ export function ListTop(props: ListTopProps) {
       <div class="list-top-places">
         <ForKey each={props.top.places()} by={(p) => p.id}>
           {(p) => (
-            <ErrorBoundary fallback={null}>
+            <ErrorBoundary fallback={caught(`${p().title}'s controls`)}>
               <Place {...props} place={p()} areas={areas()} />
             </ErrorBoundary>
           )}
@@ -209,9 +215,17 @@ function Place(props: ListTopProps & { place: TopPlace; areas: number }) {
       </Show>
       <Show when={listTopViewSupported() && props.place.view}>
         {(v) => (
-          <Suspense fallback={<div style={{ height: viewHeightCss(v().height, props.areas) }} />}>
-            <ListTopView place={props.place} areas={props.areas} choose={(control, option) => props.top.choose(props.place.id, control, option)} run={(command) => run(command)} />
-          </Suspense>
+          // Its own boundary: an area whose code can't be loaded, or that breaks, leaves the controls and their filter usable.
+          <ErrorBoundary
+            fallback={(err) => {
+              caught(`${props.place.title}'s drawing`)(err);
+              return <p class="list-top-note">{drawingFailed(props.place.title)}</p>;
+            }}
+          >
+            <Suspense fallback={<div style={{ height: viewHeightCss(v().height, props.areas) }} />}>
+              <ListTopView place={props.place} areas={props.areas} choose={(control, option) => props.top.choose(props.place.id, control, option)} run={(command) => run(command)} />
+            </Suspense>
+          </ErrorBoundary>
         )}
       </Show>
     </section>

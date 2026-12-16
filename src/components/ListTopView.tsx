@@ -3,7 +3,7 @@ import { getDrawingRuns, getListTopView, setDrawingRuns } from "../lib/api";
 import { openCardBox, themeNow, wallFrame, type CardBoxHost } from "../lib/card-box-host";
 import type { TopPlace } from "../lib/list-top";
 import { REFUSED, type ViewRefusal } from "../lib/list-top-refusal";
-import { createCallLimit, createPressGate, listTopViewSupported, readViewCall, VIEW_FOCUS_MS, VIEW_FOCUS_STOP, VIEW_RUN_AGAIN_MS, viewHeightCss, type ViewAct } from "../lib/list-top-view";
+import { createCallLimit, createPressGate, drawingFailed, listTopViewSupported, readViewCall, VIEW_FOCUS_MS, VIEW_FOCUS_STOP, VIEW_RUN_AGAIN_MS, viewHeightCss, type ViewAct } from "../lib/list-top-view";
 import { toast } from "../lib/ui-state";
 // The box's own rule (`.card-view-box`), then this area's.
 import "../data-cards.css";
@@ -47,7 +47,7 @@ export default function ListTopView(props: ListTopViewProps) {
   const why = (): Down | null => (props.place.changed ? "changed" : down());
   const words = () => {
     const t = props.place.title;
-    return why() === "changed" ? `${t} changed, so its drawing is off until you approve it.` : why() === "stopped" ? `${t}'s drawing was stopped.` : `${t}'s drawing couldn't be shown.`;
+    return why() === "changed" ? `${t} changed, so its drawing is off until you approve it.` : why() === "stopped" ? `${t}'s drawing was stopped.` : drawingFailed(t);
   };
   const height = () => ({ height: viewHeightCss(props.place.view?.height ?? 0, props.areas) });
   /** One frame per program, try and look at the page. */

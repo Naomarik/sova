@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { join } from 'node:path';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { digest, policy, verifyReceipt } from '../pi-config/extensions/spec/core/readiness-receipt.mjs';
-import { proofDir, publish, readIndex, type Marker, writerFields, trackSpecHint, visibleSpecHint, expireSpecHint } from './spec-proof';
+import { proofDir, publish, readIndex, retireMarkers, type Marker, writerFields, trackSpecHint, visibleSpecHint, expireSpecHint } from './spec-proof';
+import { activateSpec, checkSpec, specStatus } from './spec-readiness';
 
 after(dropScratchAgentDir);
 const project = digest('project');
@@ -64,6 +65,37 @@ test('an external edit invalidates a checked snapshot hint without starting anot
   } finally { expireSpecHint(root); }
 });
 
+test('only passive status can ignore a missing or switched checkout with no Spec obligation', async () => {
+  const root = join(scratchAgentDir, 'topic');
+  const work = { root, branch: 'topic', sessionId: 'owner' };
+  const head = join(root, '.git', 'HEAD');
+  mkdirSync(join(root, '.git'), { recursive: true });
+  writeFileSync(head, 'ref: refs/heads/topic\n');
+  const saved = await activateSpec({ ...work, late: true });
+  assert.ok(saved.epoch);
+  try {
+    for (const change of ['switch', 'delete']) {
+      if (change === 'switch') writeFileSync(head, 'ref: refs/heads/other\n');
+      else rmSync(root, { recursive: true });
+      assert.match(specStatus(work).reason ?? '', /work moved/i);
+      const bare = { ...work, root: join(scratchAgentDir, change), sessionId: 'another' };
+      if (change === 'switch') {
+        mkdirSync(join(bare.root, '.git'), { recursive: true });
+        writeFileSync(join(bare.root, '.git', 'HEAD'), 'ref: refs/heads/other\n');
+      }
+      assert.equal(specStatus(bare).state, 'none', change);
+      assert.equal(specStatus({ ...bare, required: true }).ready, false);
+      const delivery = { ...bare, candidate: { root: bare.root, base: 'base', source: 'source', head: 'tip', drafts: [] } };
+      assert.equal(specStatus(delivery).ready, false);
+      assert.equal((await checkSpec(delivery)).ready, false);
+      if (change === 'switch') {
+        mkdirSync(join(bare.root, '.sova', 'spec', 'drafts', 'pending'), { recursive: true });
+        assert.equal(specStatus(bare).ready, false);
+      }
+    }
+  } finally { retireMarkers(readIndex().active.filter(m => m.epoch === saved.epoch), 'discard', 'topic'); }
+});
+
 test('a missing or changed proof index is never interpreted as an untracked checkout', () => {
   const marker: Marker = { epoch: 'epoch', root: 'root', project, checkout: 'inode',
     status: { ready: false, required: true, state: 'blocked', rows: [], issues: [], batches: 0, completed: 0 } };
@@ -72,7 +104,10 @@ test('a missing or changed proof index is never interpreted as an untracked chec
   assert.throws(() => publish({ ...marker, epoch: 'other' }, 'ready'), /changed/);
   const file = join(proofDir(), 'index.json');
   writeFileSync(file, JSON.stringify({ version: 1, active: [] }));
+  const absent = { root: join(scratchAgentDir, 'absent'), branch: 'topic' };
   assert.throws(readIndex, /Restore local/);
+  assert.match(specStatus(absent).reason ?? '', /Restore local/);
   rmSync(file);
   assert.throws(readIndex, /Restore local/);
+  assert.match(specStatus(absent).reason ?? '', /Restore local/);
 });

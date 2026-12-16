@@ -14,7 +14,7 @@ const specDecisions: typeof import('./spec-decisions').specDecisions = async (..
   (await import('./spec-decisions')).specDecisions(...args);
 const runReview: typeof import('./spec-independent-review').runReview = async (...args) =>
   (await import('./spec-independent-review')).runReview(...args);
-import { baselineOf, indexVerdict, expireSpecHint, trackSpecHint, visibleSpecHint, locate, proofDir, publish, retireMarkers, readBook, readEntry, readIndex, saveEntry,
+import { baselineOf, indexVerdict, expireSpecHint, trackSpecHint, visibleSpecHint, locate, statusMarker, proofDir, publish, retireMarkers, readBook, readEntry, readIndex, saveEntry,
   writerFields, type Writer, type Marker, type Verdict } from './spec-proof';
 import { cancelAdvisory, scheduleAdvisory } from './spec-advisory';
 
@@ -79,7 +79,7 @@ export function hasSpecMarker(work: SpecWork): boolean {
 }
 export function specStatus(work: SpecWork): SpecStatus {
   try {
-    const { marker } = locate(work);
+    const marker = statusMarker(work);
     if (!marker) return required(work) ? hold(waiting) : empty();
     if (marker.status.ready && !marker.delivery && !visibleSpecHint(marker.epoch)) {
       return hold('The earlier Spec check covers a saved snapshot. Recheck this version.', {

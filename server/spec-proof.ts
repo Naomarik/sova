@@ -204,20 +204,43 @@ function repository(root: string, pinned?: string) {
   return { project, current };
 }
 export function locate(work: SpecWork) {
+  const info = lookup(work, false);
+  if (!info) throw new Error(moved);
+  return info;
+}
+
+// Only a passive status read may find no work without a usable checkout.
+// Never manufacture a checkout identity for activation, approval or discard.
+export function statusMarker(work: SpecWork) {
+  const optional = !work.required && !work.candidate && !work.promotion && !work.objectsOnly;
+  return lookup(work, optional)?.marker;
+}
+
+function lookup(work: SpecWork, optional: boolean) {
+  const active = readIndex().active;
   const root = canonical(work.root);
   const { project, current } = repository(root, work.project);
+  const branch = work.branch ?? current;
+  const unrelated = (checkout?: string) => optional && !active.some(item =>
+    item.root === root || item.checkout === checkout ||
+    (work.sessionId && item.sessionId === work.sessionId && branch && item.branch === branch));
   let checkout: string, projectKey: string;
-  try {
-    checkout = identity(root).id;
-    projectKey = digest([project, root === project ? checkout : identity(project).id]);
-  } catch { throw new Error(moved); }
+  try { checkout = identity(root).id; }
+  catch (e) {
+    if ((e as NodeJS.ErrnoException).code === 'ENOENT' && unrelated()) return;
+    throw new Error(moved);
+  }
+  try { projectKey = digest([project, root === project ? checkout : identity(project).id]); }
+  catch { throw new Error(moved); }
   // Branch-only queue entries read objects in the main repository, not a
   // checkout of the source branch. Otherwise a stale pin must not mask a switch.
-  const branch = work.branch ?? current;
   if (work.objectsOnly) checkout = `objects:${digest([projectKey, branch])}`;
-  else if (work.branch && current !== work.branch) throw new Error(moved);
+  else if (work.branch && current !== work.branch) {
+    if (unrelated(checkout)) return;
+    throw new Error(moved);
+  }
   const info = { root, checkout, project: projectKey, branch };
-  const matches = readIndex().active.filter(item => {
+  const matches = active.filter(item => {
     if (sameCheckout(item, info)) return true;
     // Preserve ambiguous moves for their owner. An unrelated new checkout does
     // not acquire that history merely by reusing the old path or branch name.

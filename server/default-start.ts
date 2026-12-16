@@ -23,7 +23,9 @@ import { applyProfile } from "./session-profile-routes";
  * the default's helpers are.
  *
  * `ownProfile`: the starter gives the session a profile of its own next (an automation's run, a playbook's with
- * permissions). Nobody may sit at it, so a default refused whole leaves it untouched, its modes included.
+ * permissions). Nobody may sit at it, where align would wait for an answer, so a default that isn't picked whole sets
+ * no modes on it: one refused leaves it untouched, and one that gives only its modes, model and effort and helpers
+ * (One at a time and live elsewhere, or not approved) gives it the last two alone.
  */
 export async function startOnDefault(path: string, cwd: string, byOverseer: boolean, helpers?: string, ownProfile = false): Promise<{ ok: true; applied: "none" | "whole" | "models" } | { ok: false; error: string }> {
   const r = await startOn(path, cwd, byOverseer, helpers, ownProfile);
@@ -72,11 +74,11 @@ async function startOn(path: string, cwd: string, byOverseer: boolean, helpers: 
       return repin ? { ok: false, error: `the named helpers weren't kept: ${repin}`, profile, reason: `the helpers it was started with weren't kept (${repin})` } : { ok: true, applied: "whole" };
     }
   }
-  // Its modes, model and effort, and helpers only.
+  // Its modes (never with a profile of its own next), model and effort, and helpers only.
   const failed: string[] = [];
   try {
     const chat = await acquireChatHandle(path);
-    const mode = modesOf(half);
+    const mode = ownProfile ? null : modesOf(half);
     if (mode) await chat.switchMode(mode).then(() => chat.pinMode()).catch((e) => failed.push(`modes (${String(e)})`));
     if (half.model && half.model !== chat.mirror.model?.ref) {
       const why = modelDenial(readModelPolicy(), half.model) ?? (await chat.findModel(half.model).then((f) => (f.ok ? null : f.error)));

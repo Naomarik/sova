@@ -110,7 +110,7 @@ import { setExtensionListRefresh } from "./lib/extensions-settings";
 import { lockedStart, sovaStart } from "./lib/start-session-sova";
 import { createListPlace, ListPlaceContext } from "./lib/list-place";
 import { createListTop, ListTopContext } from "./lib/list-top-page";
-import { labelsAsk, noteLabelsRead, onLabelsAsk } from "./lib/labels-ask";
+import { labelsAsk, labelsMissing, noteLabelsRead, onLabelsAsk } from "./lib/labels-ask";
 
 /** The session the hash names. A peer's (`#/p/<host>/s/<path>`) records its host first, so every
     request the view makes for it goes there even before the peer's list has loaded. */
@@ -744,8 +744,16 @@ export function App() {
   const listPlace = createListPlace({ sessions: list, extensions: extensions.data });
   /** The top of the session list (lib/list-top): what extensions put there, and its filter. Inert while none names the place. */
   const listTop = createListTop({ sessions: list, extensions: extensions.data, listPlace });
-  // The labels the declaration names (lib/labels-ask) changed: the peers' rows are read again at once.
-  onCleanup(onLabelsAsk(() => void loadPeerSessions()));
+  // The labels extensions name for the list (lib/labels-ask) changed: the peers' rows are read again at once, and this computer's when
+  // the ones held were read without one. The feed's own reconnect may find a read it takes for recent enough, sent without it.
+  onCleanup(
+    onLabelsAsk(() => {
+      void loadPeerSessions();
+      if (!labelsMissing()) return;
+      if (listReads.busy && untrack(listHeld)) listReads.replace();
+      else listReads.request();
+    }),
+  );
   const [creating, setCreating] = createSignal(false);
   /** A folder New Session opens set to (a Home project card's New Chat…); cleared when the dialog closes. */
   const [newSessionPrefill, setNewSessionPrefill] = createSignal<string | null>(null);

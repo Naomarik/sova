@@ -367,8 +367,10 @@ export function createListTop(opts: {
 
   const kept = readKeptAnswers(store).filter((k) => !policy.isOff(k.ext.id));
   const [choices, setChoicesSignal] = createSignal<Choices>(readChoices(store));
-  const setChoices = (next: Choices) => {
-    setChoicesSignal(next);
+  /** Change choices here, and in what is kept: another window may have kept its own for other controls since. */
+  const changeChoices = (change: (c: Choices) => Choices) => {
+    setChoicesSignal(change(untrack(choices)));
+    const next = change(readChoices(store));
     writeJson(store, LIST_TOP_CHOICE_KEY, Object.keys(next).length ? next : null);
   };
 
@@ -417,7 +419,7 @@ export function createListTop(opts: {
     const has = (id: string) => answered().some((a) => a.ext.id === id && a.answer.controls.some((c) => c.kind === "people"));
     const d = opts.listPlace.declaration();
     if (d) return (lastPeople = d);
-    if (opts.listPlace.expected()) return kept.find((k) => k.people && has(k.ext.id))?.people ?? null;
+    if (opts.listPlace.expected()) return (lastPeople = kept.find((k) => k.people && has(k.ext.id))?.people ?? null);
     return lastPeople && listMuted(lastPeople.extension) && has(lastPeople.extension) ? lastPeople : null;
   });
   const person = () => {
@@ -459,15 +461,16 @@ export function createListTop(opts: {
   createEffect(
     on([known, extensions], () => {
       if (!known()) return;
+      // Last time's answer stands in at the page's load only: one that comes back later answers for itself.
+      const load = !untrack(ready);
       batch(() => {
-        lane.set(extensions(), (id) => kept.find((k) => k.ext.id === id)?.raw);
+        lane.set(extensions(), (id) => (load ? kept.find((k) => k.ext.id === id)?.raw : undefined));
         setReady(true);
       });
       lane.plan();
       // A choice lasts as long as its extension is installed.
       const installed = new Set((opts.extensions() ?? []).map((e) => e.id));
-      const all = untrack(choices);
-      if (Object.keys(all).some((id) => !installed.has(id))) setChoices(Object.fromEntries(Object.entries(all).filter(([id]) => installed.has(id))));
+      if (Object.keys(untrack(choices)).some((id) => !installed.has(id))) changeChoices((c) => Object.fromEntries(Object.entries(c).filter(([id]) => installed.has(id))));
     }),
   );
   createEffect(on([opts.sessions, visible], () => lane.plan(true), { defer: true }));
@@ -513,14 +516,16 @@ export function createListTop(opts: {
         const drawn = resolved()?.places.find((p) => p.id === ext)?.choices;
         const o = choiceOf(ext, control)?.options.find((x) => x.id === option);
         if (!drawn || !Object.hasOwn(drawn, control) || !o || (o.show && !readsPair(`${o.show.ext}:${o.show.key}`))) return false;
-        setChoices({ ...choices(), [ext]: { ...choices()[ext], [control]: option } });
+        changeChoices((c) => ({ ...c, [ext]: { ...c[ext], [control]: option } }));
         return true;
       }),
     showAll: () =>
       untrack(() => {
-        const next = { ...choices() };
-        for (const { ext, answer } of answered()) for (const c of answer.controls) if (c.kind === "tabs" || c.kind === "menu") next[ext.id] = { ...next[ext.id], [c.id]: freeOption(c).id };
-        setChoices(next);
+        changeChoices((was) => {
+          const next = { ...was };
+          for (const { ext, answer } of answered()) for (const c of answer.controls) if (c.kind === "tabs" || c.kind === "menu") next[ext.id] = { ...next[ext.id], [c.id]: freeOption(c).id };
+          return next;
+        });
         if (peopleAtTop()) opts.listPlace.choosePerson(null);
       }),
     run: async (ext, command) => {

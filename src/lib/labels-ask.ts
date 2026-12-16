@@ -98,20 +98,28 @@ export const withLabels = (path: string): string => (pairs === null ? path : `${
 
 // ---- what has arrived ----------------------------------------------------------------------------
 
-/** The pairs the last answered list read named: this computer's rows, and linked computers'. */
-const landed: { here: ReadonlySet<string>; linked: ReadonlySet<string> } = { here: new Set(), linked: new Set() };
+/** By computer (null: this one), the pairs its rows on the page were read with. */
+const landed = new Map<string | null, ReadonlySet<string>>();
 const landedListeners = new Set<() => void>();
 
-/** A list read that named `sent` (labelsAsk when it was sent) was answered: a filter by one of those pairs may start. */
-export function noteLabelsRead(from: "here" | "linked", sent: string | null): void {
+/** The rows of these computers are the answer to a read that named `sent` (labelsAsk when it was sent): a filter by one of those
+    pairs may start on them. Said where the rows land (App), with them, never when the answer arrives: until then the page
+    still holds rows without them. */
+export function noteLabelsRead(hosts: Iterable<string | null>, sent: string | null): void {
   const now = new Set(sent?.split(","));
-  const was = landed[from];
-  if (now.size === was.size && [...now].every((p) => was.has(p))) return;
-  landed[from] = now;
-  for (const fn of [...landedListeners]) fn();
+  let moved = false;
+  for (const h of hosts) {
+    const was = landed.get(h);
+    if (now.size === (was?.size ?? 0) && [...now].every((p) => was!.has(p))) continue;
+    landed.set(h, now);
+    moved = true;
+  }
+  if (moved) for (const fn of [...landedListeners]) fn();
 }
-/** Whether rows read with this pair have arrived. */
-export const labelsLanded = (pair: string, remote: boolean): boolean => landed[remote ? "linked" : "here"].has(pair);
+/** Whether this computer's rows on the page (null: this one's) were read with this pair. */
+export const labelsLanded = (pair: string, host: string | null): boolean => landed.get(host)?.has(pair) ?? false;
+/** This computer's rows on the page were read without a pair asked for now. */
+export const labelsMissing = (): boolean => [...asked].some((p) => !labelsLanded(p, null));
 export function onLabelsLanded(fn: () => void): () => void {
   landedListeners.add(fn);
   return () => void landedListeners.delete(fn);

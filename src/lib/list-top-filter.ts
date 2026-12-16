@@ -9,8 +9,8 @@ import { pairOf, type ListTopAnswer, type TopExtension, type TopShow } from "./l
 import { hostOf } from "./mesh";
 import { inOpenScope } from "./summary-diff";
 
-/** Whether rows read with this label pair have arrived: this computer's, or linked computers'. */
-export type LabelsLanded = (pair: string, remote: boolean) => boolean;
+/** Whether a computer's rows on the page (null: this one's) were read with this label pair. */
+export type LabelsLanded = (pair: string, host: string | null) => boolean;
 
 export interface TopRead {
   /** The pool's rows that pass, and the open session's: the pool itself when nothing is hidden. */
@@ -46,30 +46,36 @@ const lazyParents = (all: readonly SessionSummary[]): ParentOf => {
   return (s) => (of ??= parentLookup(all))(s);
 };
 
-type Test = (s: SessionSummary, remote: boolean) => boolean;
-
-/** One condition as a test of a row; a row whose labels haven't arrived yet passes `unread`. */
-const testOf = (show: TopShow, parentOf: ParentOf, landed: LabelsLanded, unread: boolean): Test => {
-  const is = new Set(show.is);
-  const ready = [landed(pairOf(show), false), landed(pairOf(show), true)];
-  return (s, remote) => {
-    if (!ready[remote ? 1 : 0]) return unread;
-    const v = labelValue(s, show.ext, show.key, parentOf);
-    return v !== undefined ? is.has(v) : show.unlabelled === "all" || (show.unlabelled === "here" && !remote);
+/** Whether a pair has landed on a computer, looked up once per computer. */
+const landedOn = (pair: string, landed: LabelsLanded) => {
+  const known = new Map<string | null, boolean>();
+  return (host: string | null): boolean => {
+    let v = known.get(host);
+    if (v === undefined) known.set(host, (v = landed(pair, host)));
+    return v;
   };
 };
 
-const isRemote = (s: SessionSummary): boolean => hostOf(s.path) !== null;
+/** One condition as a test of a row; a row whose labels haven't arrived yet passes. */
+const testOf = (show: TopShow, parentOf: ParentOf, landed: LabelsLanded) => {
+  const is = new Set(show.is);
+  const ready = landedOn(pairOf(show), landed);
+  return (s: SessionSummary, host: string | null): boolean => {
+    if (!ready(host)) return true;
+    const v = labelValue(s, show.ext, show.key, parentOf);
+    return v !== undefined ? is.has(v) : show.unlabelled === "all" || (show.unlabelled === "here" && host === null);
+  };
+};
 
 /** `pool` through every condition. `all`: every row the page holds, for a helper's parent. */
 export function readTop(opts: { conditions: readonly TopShow[]; all: readonly SessionSummary[]; pool: readonly SessionSummary[]; selected?: string | null; archivedUnread?: number; landed: LabelsLanded }): TopRead {
   const { pool, selected } = opts;
   if (!opts.conditions.length) return { rows: pool, passes: () => true, hides: false, hidden: { open: 0, archived: 0 }, keptOpen: false };
   const parentOf = lazyParents(opts.all);
-  const tests = opts.conditions.map((c) => testOf(c, parentOf, opts.landed, true));
+  const tests = opts.conditions.map((c) => testOf(c, parentOf, opts.landed));
   const meets = (s: SessionSummary) => {
-    const remote = isRemote(s);
-    return tests.every((t) => t(s, remote));
+    const host = hostOf(s.path);
+    return tests.every((t) => t(s, host));
   };
   const isOpen = (s: SessionSummary) => selected != null && s.path === selected;
   const rows: SessionSummary[] = [];
@@ -107,7 +113,7 @@ export function countTop(opts: { answers: readonly { ext: Pick<TopExtension, "id
           continue;
         }
         const pair = pairOf(o.show);
-        if (!opts.landed(pair, false)) {
+        if (!opts.landed(pair, null)) {
           counts.set(key, null);
           continue;
         }
@@ -127,21 +133,21 @@ export function countTop(opts: { answers: readonly { ext: Pick<TopExtension, "id
   const add = (keys: readonly string[] | undefined) => {
     for (const k of keys ?? []) counts.set(k, counts.get(k)! + 1);
   };
-  const pairs = [...byPair].map(([pair, p]) => ({ ...p, remoteReady: opts.landed(pair, true) }));
+  const pairs = [...byPair].map(([pair, p]) => ({ ...p, ready: landedOn(pair, opts.landed) }));
   let open = 0;
   if (counts.size || free.length)
     for (const s of opts.pool) {
       if (!inOpenScope(s)) continue;
       open++;
       if (!pairs.length) continue;
-      const remote = isRemote(s);
+      const host = hostOf(s.path);
       for (const p of pairs) {
-        if (remote && !p.remoteReady) continue;
+        if (!p.ready(host)) continue;
         const v = labelValue(s, p.show.ext, p.show.key, parentOf);
         if (v !== undefined) add(p.byValue.get(v));
         else {
           add(p.everywhere);
-          if (!remote) add(p.here);
+          if (host === null) add(p.here);
         }
       }
     }

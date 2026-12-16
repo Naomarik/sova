@@ -82,8 +82,8 @@ describe("nothing hidden unsaid", () => {
   test("rows whose labels haven't arrived are shown, this computer's and linked ones each on their own", () => {
     const pool = [lees, remote];
     assert.deepEqual(ids(read([mine], pool, { landed: () => false }).rows), ["lees", "remote"]);
-    assert.deepEqual(ids(read([mine], pool, { landed: (_, linked) => !linked }).rows), ["remote"]);
-    assert.deepEqual(ids(read([mine], pool, { landed: (_, linked) => linked }).rows), ["lees"]);
+    assert.deepEqual(ids(read([mine], pool, { landed: (_, host) => host === null }).rows), ["remote"]);
+    assert.deepEqual(ids(read([mine], pool, { landed: (_, host) => host === "node-lee" }).rows), ["lees"]);
   });
 });
 

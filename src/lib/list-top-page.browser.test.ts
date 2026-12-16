@@ -29,7 +29,7 @@ const cleanups: (() => void)[] = [];
 beforeEach(() => {
   ask.setLabelsAsk(null);
   ask.setTopLabelsAsk([]);
-  ask.noteLabelsRead("here", null);
+  ask.noteLabelsRead([null], null);
 });
 afterEach(() => {
   for (const fn of cleanups.splice(0)) fn();
@@ -53,6 +53,7 @@ function page(opts: { extensions?: ExtensionInfo[]; sessions?: SessionSummary[];
   const [visible, setVisible] = solid.createSignal(true);
   const [declaration, setDeclaration] = solid.createSignal<ListDeclaration | null>(opts.declaration ?? null);
   const [person, setPerson] = solid.createSignal<string | null>(opts.person ?? null);
+  const [expected, setExpected] = solid.createSignal(opts.expected ?? false);
   let muted = false;
   let top!: ListTop;
   const dispose = solid.createRoot((d) => {
@@ -63,7 +64,7 @@ function page(opts: { extensions?: ExtensionInfo[]; sessions?: SessionSummary[];
       policy,
       store,
       listMuted: () => muted,
-      listPlace: { declaration, personOfCaller: () => undefined, expected: () => opts.expected ?? false, person, chosenPerson: person, choosePerson: setPerson },
+      listPlace: { declaration, personOfCaller: () => undefined, expected, person, chosenPerson: person, choosePerson: setPerson },
       clock: {
         now: () => now,
         setTimeout: (fn, ms) => {
@@ -86,7 +87,7 @@ function page(opts: { extensions?: ExtensionInfo[]; sessions?: SessionSummary[];
   });
   cleanups.push(dispose);
   return {
-    top, calls, answers, store, policy, timers, setSessions, setExtensions, setVisible, setDeclaration, person, setPerson,
+    top, calls, answers, store, policy, timers, setSessions, setExtensions, setVisible, setDeclaration, setExpected, person,
     mute: () => void (muted = true),
     async advance(ms: number) {
       const end = now + ms;
@@ -105,7 +106,7 @@ function page(opts: { extensions?: ExtensionInfo[]; sessions?: SessionSummary[];
 }
 const drawn = (p: ReturnType<typeof page>) => p.top.places().map((x) => x.id);
 const rows = (p: ReturnType<typeof page>) => p.top.read(ROWS, { archivedUnread: 0 }).rows.map((r) => r.id).join("");
-const landAll = () => ask.noteLabelsRead("here", ask.labelsAsk());
+const landAll = () => ask.noteLabelsRead([null], ask.labelsAsk());
 
 describe("inert when unused", () => {
   test("no extension names the place: no request, no timer, nothing stored, no pair, the same rows back", async () => {
@@ -175,6 +176,16 @@ describe("choosing", () => {
     const again = page({ answers: p.answers, store: p.store });
     await tick();
     assert.equal(again.top.active(), false, "after a reload too");
+  });
+  test("another window's choice in another control is kept", async () => {
+    const two = { desk: { controls: [tabs(), tabs({ kind: "menu", id: "more" })] } };
+    const p = page({ answers: two });
+    const other = page({ answers: two, store: p.store });
+    await tick();
+    p.top.choose("desk", "client", "acorn");
+    other.top.choose("desk", "more", "birch");
+    assert.deepEqual(JSON.parse(p.store.m.get(LIST_TOP_CHOICE_KEY)!), { desk: { client: "acorn", more: "birch" } });
+    assert.equal(other.top.places()[0]!.choices.client, "all", "this window's own list doesn't move");
   });
   test("choosing never changes the pairs asked, a control its `when` hides included", async () => {
     const p = page({ answers: { desk: { controls: [tabs(), { ...tabs({ kind: "menu", id: "tag", options: [{ id: "all", label: "All" }, opt("x", "tag")] }), when: { control: "client", option: "acorn" } }] } } });
@@ -255,6 +266,18 @@ describe("a trouble extension", () => {
       assert.equal(ask.labelsAsk(), name === "removed" || name === "hidden" ? null : "desk:client", name);
       assert.equal(p.store.m.has(LIST_TOP_CHOICE_KEY), name !== "removed", name);
     }
+  });
+  test("stopped and back: nothing old is drawn, it answers for itself", async () => {
+    const first = page({ answers: { desk: { controls: [{ kind: "status", text: "Old" }] } } });
+    await tick();
+    const p = page({ store: first.store, answers: { desk: { controls: [{ kind: "status", text: "New" }] } } });
+    await tick();
+    p.setExtensions([ext("desk", { status: "down" })]);
+    await tick();
+    p.answers.desk = HANG;
+    p.setExtensions([ext("desk")]);
+    await tick();
+    assert.deepEqual(drawn(p), []);
   });
   test("a health check that only timed out leaves it in place", async () => {
     const p = page();
@@ -354,6 +377,12 @@ describe("the person menu up here", () => {
     assert.ok(c.kind === "people" && c.declaration.people[0]!.id === "lee");
     assert.deepEqual([p.top.peopleAtTop(), p.top.active()], [true, true]);
     p.setExtensions([ext("desk")]);
+    await tick();
+    // The list place gives up on it, never heard on this page: the menu up here stays, with Lee.
+    p.mute();
+    p.setExpected(false);
+    await tick();
+    assert.deepEqual([p.top.peopleAtTop(), p.person()], [true, "lee"]);
     p.setDeclaration(people);
     await tick();
     assert.equal(p.person(), "lee");

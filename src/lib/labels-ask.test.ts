@@ -51,9 +51,16 @@ test("one set for both places, 16 at most: the owner's first, a shared pair once
   off();
 });
 
-test("a pair has landed once a read that named it was answered, this computer's and linked ones each on their own", () => {
-  ask.noteLabelsRead("here", "desk:client");
-  assert.deepEqual([ask.labelsLanded("desk:client", false), ask.labelsLanded("desk:client", true), ask.labelsLanded("desk:tag", false)], [true, false, false]);
-  ask.noteLabelsRead("here", null);
-  assert.equal(ask.labelsLanded("desk:client", false), false);
+test("a pair has landed on a computer once its rows on the page were read with it", () => {
+  ask.noteLabelsRead([null], "desk:client");
+  ask.noteLabelsRead(["lee"], "desk:client,desk:tag");
+  const landed = (pair: string) => [null, "lee", "ana"].map((h) => ask.labelsLanded(pair, h));
+  assert.deepEqual([landed("desk:client"), landed("desk:tag")], [[true, true, false], [false, true, false]]);
+  ask.setTopLabelsAsk(["desk:client"]);
+  assert.equal(ask.labelsMissing(), false);
+  ask.setTopLabelsAsk(["desk:client", "desk:tag"]);
+  assert.equal(ask.labelsMissing(), true, "another computer's rows don't count");
+  ask.setTopLabelsAsk([]);
+  ask.noteLabelsRead([null], null);
+  assert.equal(ask.labelsLanded("desk:client", null), false);
 });

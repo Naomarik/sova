@@ -318,9 +318,29 @@ test("512 groups: one more is refused by either write; a full record, every name
     assert.deepEqual(byTheFile.map(([walk]) => walk), [[C], [], [], [A, B, "default"]]);
     writeFileSync(record, "{ not json");
     forgetReservationsForTest();
-    assert.deepEqual(may(), byTheFile, "a name left out changes no chat's logins");
-    assert.equal(logins.reservationBlock(A, chats[0]), `This session runs only on logins reserved for ${group(511).label}.`, "its own group is always named");
-    assert.equal(logins.reservationBlock(loginOf(7), chats[0]), "That Claude login is reserved for another group.");
+    assert.deepEqual(may(), byTheFile, "the other groups left out change no chat's logins");
+  } finally {
+    writeFileSync(record, good);
+    forgetReservationsForTest();
+  }
+});
+
+test("a refusal names the login's group, or says it was removed; a chat on its handed copy, given only its own group, says another group", async () => {
+  const good = readFileSync(record, "utf8");
+  const gx = { id: "gx", label: "Computer X", callers: ["peer:lan:pinx"] };
+  const gy = { id: "gy", label: "Computer Y", callers: ["peer:lan:piny"] };
+  const set = (groups: unknown[]) => writeFileSync(record, JSON.stringify({ version: 1, on: true, groups, reserved: { claude: { [A]: "gx", [B]: "gy" } } }));
+  try {
+    set([gx, gy]);
+    const x = handed(await start({ peer: "pinx" }));
+    const said = () => [B, C].map((id) => logins.reservationBlock(id, x));
+    const own = "This session runs only on logins reserved for Computer X.";
+    assert.deepEqual(said(), ["That Claude login is reserved for Computer Y.", own]);
+    set([gx]);
+    assert.deepEqual(said(), ["That Claude login is reserved for a group that was removed.", own]);
+    writeFileSync(record, "{ not json");
+    forgetReservationsForTest();
+    assert.deepEqual(said(), ["That Claude login is reserved for another group.", own]);
   } finally {
     writeFileSync(record, good);
     forgetReservationsForTest();

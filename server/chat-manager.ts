@@ -2494,6 +2494,7 @@ class ChatSession {
     return {
       type: "profile",
       profile: data?.profile ?? null,
+      ...(data?.profile?.custom && data.base !== undefined ? { base: data.base } : {}),
       ...(data?.by ? { by: data.by } : {}),
       locked: !this.isPristine(),
       pickable: !this.special && !live,

@@ -162,6 +162,22 @@ test("a picked profile with tools off and powers of its own: switching back mean
   assert.deepEqual([await entry(), await rest(path)], [board, was]);
 });
 
+test("the page is told which profile an edit was made from, whole, and nothing once it is undone", async () => {
+  const told = async (path: string) => { const m = (await acquireChat(path, true)).profileMessage(); return [m.profile?.custom ?? false, m.base === undefined ? "absent" : m.base && { source: m.base.source, id: m.base.id, model: m.base.model, thinking: m.base.thinking, subagents: m.base.subagents, mode: m.base.mode, minorModes: m.base.minorModes }]; };
+  const picked = await ON["a picked profile, not the default"]!.make();
+  assert.deepEqual(await told(picked), [false, "absent"]);
+  await flip(picked, ["web"]);
+  assert.deepEqual(await told(picked), [true, { source: "user", id: "night", ...own }]);
+  await flip(picked, ["web", "timers"]);
+  assert.deepEqual(await told(picked), [true, { source: "user", id: "night", ...own }], "the same after a second edit");
+  await flip(picked, []);
+  assert.deepEqual(await told(picked), [false, "absent"]);
+  // On helpers alone there is no profile of its own to name.
+  const alone = await ON["helpers picked alone"]!.make();
+  await flip(alone, ["web"]);
+  assert.deepEqual(await told(alone), [true, null]);
+});
+
 test("a card picked after an edit applies as after the profile the edit was made from", async () => {
   for (const edited of [false, true]) {
     const path = await ON["a picked profile, not the default"]!.make();

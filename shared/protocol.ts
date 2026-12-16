@@ -3043,6 +3043,9 @@ export interface SessionProfileField {
 export interface ChatProfileInfo {
   /** The branch's whole snapshot; null = Default. */
   profile: import("./profiles").ProfileEntryData["profile"];
+  /** With a Custom profile: the one it was made from, whole, which switching everything back returns to; null: the chat
+      had none of its own. Absent on an edit an older build made. */
+  base?: import("./profiles").ProfileEntryData["base"];
   by?: "overseer" | "start";
   /** A user message is on the branch: fixed. */
   locked: boolean;

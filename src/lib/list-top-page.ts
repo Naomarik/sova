@@ -393,8 +393,7 @@ export function createListTop(opts: ListTopPage & {
   const before = new Map<string, string[]>();
   createEffect(
     on([version, answered, ready, declaration, opts.extensions, offVersion], () => {
-      // Not every one heard yet, and one without last time's answer: the pairs read last time stand until it is known.
-      if (!ready() || [...lane.held.values()].some((h) => !h.heard && !h.answer)) return;
+      if (!ready()) return;
       const d = declaration();
       for (const a of answered()) {
         const own = d?.extension === a.ext.id && a.answer.controls.some((c) => c.kind === "people") ? [`${d.ownerExt}:${d.ownerKey}`] : [];
@@ -403,7 +402,9 @@ export function createListTop(opts: ListTopPage & {
       const installed = new Set((opts.extensions() ?? []).map((e) => e.id));
       for (const id of [...before.keys()]) if (!installed.has(id) || policy.isOff(id)) before.delete(id);
       const drawn = answered().map((a) => a.ext.id);
-      setTopLabelsAsk([...new Set([...drawn, ...[...before.keys()].filter((id) => !drawn.includes(id))].flatMap((id) => before.get(id) ?? []))]);
+      // One not heard yet, and without last time's answer: the pairs read last time stay beside the known ones until it is.
+      const unheard = [...lane.held.values()].some((h) => !h.heard && !h.answer);
+      setTopLabelsAsk([...drawn, ...[...before.keys()].filter((id) => !drawn.includes(id))].flatMap((id) => before.get(id) ?? []), unheard);
     }),
   );
 

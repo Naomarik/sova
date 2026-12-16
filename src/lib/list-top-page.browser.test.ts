@@ -311,6 +311,15 @@ describe("several extensions", () => {
     await p.advance(SLOT_TIMEOUT_MS);
     assert.deepEqual(drawn(p), ["two", "three"]);
   });
+  test("one that is silent doesn't hold back another's options, nor drop the pairs last time's load read", async () => {
+    ask.setTopLabelsAsk(["two:tag"]);
+    const p = page({ extensions: list.slice(0, 2), answers: { one: { controls: [tabs({ default: "acorn" })] }, two: HANG } });
+    await tick();
+    assert.equal(ask.labelsAsk(), "one:client,two:tag");
+    assert.deepEqual([p.top.places()[0]!.choices, p.top.choose("one", "client", "birch")], [{ client: "acorn" }, true]);
+    await p.advance(SLOT_TIMEOUT_MS);
+    assert.equal(ask.labelsAsk(), "one:client", "known now: nothing names the other");
+  });
   test("16 pairs for the page, the owner's first: what is over stays visible, refused", async () => {
     ask.setLabelsAsk("team:owner");
     const many = (n: number) => ({ controls: [{ kind: "menu", id: "client", label: "M", options: [{ id: "all", label: "All" }, ...Array.from({ length: n }, (_, i) => opt(`k${i}`, `k${i}`))] }] });

@@ -81,9 +81,10 @@ export function setLabelsAsk(next: string | null): void {
   change();
 }
 
-/** Set the pairs of the list's top, the most wanted first (the list top, as its answers change). */
-export function setTopLabelsAsk(next: readonly string[]): void {
-  const v = next.join(",") || null;
+/** Set the pairs of the list's top, the most wanted first (the list top, as its answers change). `grow`: the ones there stay,
+    behind them, while not every answer is known. */
+export function setTopLabelsAsk(next: readonly string[], grow = false): void {
+  const v = [...new Set([...next, ...(grow ? (top?.split(",") ?? []) : [])])].join(",") || null;
   if (v === top) return;
   top = v;
   keep(LABELS_READ_TOP_KEY, v);

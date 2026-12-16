@@ -77,7 +77,7 @@ const flip = async (path: string, remove: string[], grant: string[] = [], from?:
   const r = await applyProfile(path, { remove, grant, ...(from ? { from } : {}) });
   assert.ok(r.ok, JSON.stringify(r));
 };
-const pick = async (path: string, ref: Ref) => { const r = await applyProfile(path, ref); assert.ok(r.ok, JSON.stringify(r)); };
+const pick = async (path: string, ref: { source: "user"; id: string }) => { const r = await applyProfile(path, ref); assert.ok(r.ok, JSON.stringify(r)); };
 
 /** How a chat comes to be on a profile, its name, and the card the page names in its edits. */
 const ON: Record<string, { name: string; from: Ref; make: () => Promise<string> }> = {

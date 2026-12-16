@@ -46,6 +46,8 @@ export interface CardBoxHost {
   load(code: string, init: unknown): void;
   /** Hand the running view a message: an answer to its call, or a push. */
   send(msg: unknown): void;
+  /** Put the keyboard focus in the box. */
+  focus(): void;
   dispose(): void;
 }
 
@@ -76,6 +78,7 @@ export function openCardBox(shell: HTMLIFrameElement, on: CardBoxEvents): CardBo
   return {
     load: (code, init) => post({ op: "load", css: themeNow().css, init, code, ...(on.onHeight ? {} : { fixed: true }) }),
     send: (msg) => post({ op: "api", msg }),
+    focus: () => guard.give(),
     dispose() {
       removeEventListener("message", onMessage);
       themeWatch.disconnect();

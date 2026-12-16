@@ -136,15 +136,16 @@ export function cardViewDoc(baseCss: string): string {
   addEventListener("pointerup", (e) => { if (e.isTrusted) press(); }, true);
   addEventListener("keydown", (e) => {
     if (!e.isTrusted) return;
+    touched = now();
     const k = keyOf(e);
     if (k === "Tab" || k === "Escape" || k === "Shift" || k === "Control" || k === "Alt" || k === "Meta") return;
-    if (repeats(e)) touched = now();
-    else press();
+    if (!repeats(e)) press();
   }, true);
+  addEventListener("pointerdown", (e) => { if (e.isTrusted) touched = now(); }, true);
   addEventListener("keyup", (e) => { if (e.isTrusted) touched = now(); }, true);
-  // A screen reader's press is a click alone. So is a label's that the view clicks itself, which the
-  // browser trusts too: it counts only once every earlier press's activation is over, so the
-  // activation the shell sees then is the screen reader's own.
+  // A screen reader's press is a click alone, and a click is the one thing here a view might get the
+  // browser to make (a label passing its click on): it counts only once the activation of every
+  // earlier act here is over, so the one the shell sees then is the screen reader's own.
   addEventListener("click", (e) => { if (e.isTrusted && now() - touched > ${PRESS_LASTS_MS}) press(); }, true);
   globalThis.__sovaCardBox = { post: (m) => up({ op: "api", msg: m }), on: (fn) => { listeners.add(fn); return () => listeners.delete(fn); } };
   const fail = (message) => up({ op: "error", message: String(message).slice(0, 2000) });
@@ -277,7 +278,7 @@ export function fromCardBox(e: { source: unknown; data: unknown }, shell: unknow
  * whose answer comes back to `onBoxFocus`) brought it there, focus goes back where it was. Self-contained (no imports, no outer names), so a
  * test page can carry it as source; it reads the DOM only when called.
  */
-export function boxFocusGuard(doc: Document, shell: HTMLIFrameElement, ask: () => void): { onBoxFocus(user: boolean): void; dispose(): void } {
+export function boxFocusGuard(doc: Document, shell: HTMLIFrameElement, ask: () => void): { onBoxFocus(user: boolean): void; give(): void; dispose(): void } {
   let last: HTMLElement | null = doc.activeElement instanceof HTMLElement && doc.activeElement !== shell ? doc.activeElement : null;
   let tabAt = -Infinity;
   const onIn = (e: FocusEvent) => {
@@ -301,6 +302,11 @@ export function boxFocusGuard(doc: Document, shell: HTMLIFrameElement, ask: () =
       if (doc.activeElement !== shell) return;
       shell.blur();
       if (last?.isConnected) last.focus({ preventScroll: true });
+    },
+    /** The page puts focus in the box itself, after a question of its own about it. */
+    give() {
+      tabAt = performance.now();
+      shell.focus({ preventScroll: true });
     },
     dispose() {
       doc.removeEventListener("focusin", onIn, true);

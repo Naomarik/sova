@@ -8,10 +8,11 @@ import { yourClickRefusal } from "./page-only";
 import { resolveSessionPath } from "./paths";
 import { readProject } from "./projects/spaces";
 import { answerCard, CardRefusal, extensionCardsTrust, ownerName, projectCards, sessionDrawingKind, raiseCard, runCardCommand, sessionCardsAt, sessionCardType, setCardState, setCardsTrusted } from "./transcript-cards";
-import { viewCodeAt, type Source } from "./card-views";
+import { forgetView, viewCodeAt, type Source } from "./card-views";
 import { codeStillApproved } from "./extension-loader";
 import { EXTENSION_ID_RE, findExtension, isKeyFile, listedExtension } from "./extensions";
-import { DRAWING_VIEW_FILE, DRAWINGS_DIR, PROJECT_OWNER } from "../shared/drawing-kinds";
+import { DRAWING_VIEW_FILE, DRAWINGS_DIR, distPathError, PROJECT_OWNER } from "../shared/drawing-kinds";
+import { distFile } from "./extension-views";
 import { commandAudit } from "./command-audit";
 import { CARD_NAME_RE, CARDS_DIR, needsUpdatingText, TOOLKIT_VERSION, VIEW_FILE } from "../shared/transcript-cards";
 
@@ -141,7 +142,30 @@ async function approvedBuild<B extends { ok: boolean; hash: string }>(name: stri
   return build;
 }
 
+/** The drawing each extension has at the top of the session list, as last asked for: one is kept and watched. */
+const topViews = new Map<string, Source>();
+
 export function registerTranscriptCardRoutes(app: Hono<any>): void {
+  // The program an extension draws its area at the top of the session list with (extension contract 25), built
+  // as a card's view is. Its path comes with the extension's answer, not its manifest, so it is checked here:
+  // a file in `dist`, followed through links, and only while the code is what you approved.
+  app.get(
+    "/api/extensions/:id/list-top-view",
+    handle(async (c) => {
+      const id = c.req.param("id") ?? "";
+      const view = c.req.query("view");
+      if (!EXTENSION_ID_RE.test(id)) throw new CardRefusal("Names an installed extension's id.", 400);
+      const bad = distPathError(view);
+      if (bad) throw new CardRefusal(`view ${bad}`, 400);
+      const src = viewSource(id, { id, title: ownerName(`ext:${id}`), view: view as string }, null, () => "");
+      if ("error" in src) return c.json({ ok: false, hash: src.hash, error: src.error }, 200, NO_STORE);
+      if (!distFile(src.root, src.entry)) return c.json({ ok: false, hash: "missing", error: `${src.entry} isn't in its page's folder.` }, 200, NO_STORE);
+      const last = topViews.get(id);
+      if (last && (last.root !== src.root || last.entry !== src.entry)) forgetView(last);
+      topViews.set(id, src);
+      return c.json(await approvedBuild(`list-top ${id}`, { id, title: ownerName(`ext:${id}`) }, await viewCodeAt(src)), 200, NO_STORE);
+    }),
+  );
   // A view card's built code (§chat.transcript-cards/building), from the chat's own checkout: at
   // once, or with `have` (the build the page has) and `wait`, once a save changes it
   // (§chat.transcript-cards/redraw). A view built for another toolkit never builds
@@ -269,7 +293,7 @@ export function registerTranscriptCardRoutes(app: Hono<any>): void {
       if (typeof b.owner !== "string" || typeof b.on !== "boolean") throw new CardRefusal("owner names whose cards, and on is true or false", 400);
       // Only the widening closes (§app.access/your-click): stopping trusting stays open.
       if (b.on) {
-        const notYou = yourClickRefusal(c, { cardsOf: ownerName(b.owner) });
+        const notYou = yourClickRefusal(c, b.owner.startsWith("list-top:") ? { drawingOf: ownerName(b.owner) } : { cardsOf: ownerName(b.owner) });
         if (notYou) return notYou;
       }
       setCardsTrusted(b.owner, b.on);

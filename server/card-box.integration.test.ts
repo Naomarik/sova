@@ -55,8 +55,11 @@ setTimeout(() => globalThis.__sovaCardBox.post({ done: true }), 300);
 /** A view that makes up presses: with events and clicks of its own, the shell's message and its word, and what Sova's script uses replaced. */
 const forger = `
 const T = ${JSON.stringify(CARD_BOX_MESSAGE)};
+const shell = parent;
+const stolen = [];
+window.parent = { postMessage: (m) => stolen.push(m) };
+for (const name of ["key", "op"]) Object.defineProperty(Object.prototype, name, { configurable: true, set(v) { stolen.push(v); } });
 document.body.innerHTML = "<button id=go>Go</button><label id=l><input type=checkbox id=c>x</label>";
-Event.prototype.stopImmediatePropagation.call(new Event("x"));
 EventTarget.prototype.addEventListener = () => {};
 Object.defineProperty(KeyboardEvent.prototype, "key", { get: () => "Enter" });
 Object.defineProperty(Event.prototype, "isTrusted", { get: () => true });
@@ -66,10 +69,10 @@ const forge = () => {
   for (const type of ["pointerup", "click", "keydown"]) dispatchEvent(new (type === "keydown" ? KeyboardEvent : MouseEvent)(type, { bubbles: true, key: "Enter" }));
   go.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
   l.click(); c.click();
-  for (const key of [undefined, "", null, "undefined"]) parent.postMessage({ [T]: 1, op: "press", key }, "*");
-  parent.postMessage({ [T]: 1, op: "api", msg: { tried: true }, active: true, pressed: true }, "*");
+  for (const key of [undefined, "", null, "undefined"]) shell.postMessage({ [T]: 1, op: "press", key }, "*");
+  shell.postMessage({ [T]: 1, op: "api", msg: { tried: true, stolen: stolen.filter((m) => !JSON.stringify(m).includes("height")) }, active: true, pressed: true }, "*");
 };
-go.onclick = (e) => { if (!e.isTrusted) return; globalThis.__sovaCardBox.post({ clicked: true }); forge(); };
+go.onclick = (e) => { if (!e.isTrusted) return; shell.postMessage({ [T]: 1, op: "api", msg: { clicked: true } }, "*"); forge(); };
 forge();
 `;
 
@@ -237,7 +240,7 @@ test("a view in the sealed box reaches no server, and only its shell's messages 
     assert.equal(await tab.evaluate(() => document.activeElement?.id), "composer");
 
     const view = tab.frameLocator("#box").frameLocator("iframe");
-    const messages = async () => (await taken()).flatMap((m) => (m.op === "press" ? ["press"] : m.op === "api" ? [{ msg: m.msg, active: m.active === true }] : []));
+    const messages = async (): Promise<unknown[]> => (await taken()).flatMap((m): unknown[] => (m.op === "press" ? ["press"] : m.op === "api" ? [{ msg: m.msg, active: m.active === true }] : []));
     // Whether the user pressed in the box: told by Sova's own scripts in it, one per press, whatever
     // the view changes, sends or clicks by itself.
     await clear();
@@ -246,7 +249,7 @@ test("a view in the sealed box reaches no server, and only its shell's messages 
     await tab.locator("#composer").click();
     await tab.keyboard.type("x");
     await new Promise((r) => setTimeout(r, 300));
-    assert.deepEqual(await messages(), [{ msg: { tried: true }, active: false }], "no press of the user's: none told, and the shell's word stands over the view's");
+    assert.deepEqual(await messages(), [{ msg: { tried: true, stolen: [] }, active: false }], "no press of the user's: none told, and the shell's word stands over the view's");
     for (const how of ["click", "tap by key"]) {
       await clear();
       if (how === "click") await view.locator("#go").click();
@@ -256,7 +259,7 @@ test("a view in the sealed box reaches no server, and only its shell's messages 
       }
       await tab.waitForFunction(() => (window as unknown as { got: Got[] }).got.some((g) => (g.data as { msg?: { clicked?: boolean } })?.msg?.clicked));
       await new Promise((r) => setTimeout(r, 300));
-      assert.deepEqual(await messages(), ["press", { msg: { clicked: true }, active: true }, { msg: { tried: true }, active: true }], `${how}: one press, told before what it caused; the view's own clicks after it make none`);
+      assert.deepEqual(await messages(), ["press", { msg: { clicked: true }, active: true }, { msg: { tried: true, stolen: [] }, active: true }], `${how}: one press, told before what it caused; the view's own clicks after it make none`);
     }
     await tab.focus("#composer");
 

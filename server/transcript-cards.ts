@@ -453,7 +453,7 @@ export const cardsTrusted = (owner: string, file = cardTrustFile()): boolean => 
 
 /** Trust an owner's cards, or stop trusting them: a trust grant the page alone makes, never a catalogue command. */
 export function setCardsTrusted(owner: string, on: boolean, file = cardTrustFile()): void {
-  if (!/^project:\//.test(owner) && !/^ext:[A-Za-z0-9._-]+$/.test(owner)) throw new CardRefusal("owner names a project's cards (project:<root>) or an extension's (ext:<id>).", 400);
+  if (!/^project:\//.test(owner) && !/^(?:ext|list-top):[A-Za-z0-9._-]+$/.test(owner)) throw new CardRefusal("owner names a project's cards (project:<root>), an extension's (ext:<id>) or its drawing at the top of the session list (list-top:<id>).", 400);
   const all = readTrust(file);
   if (on) all[owner] = { at: deps.now().toISOString() };
   else delete all[owner];
@@ -463,13 +463,16 @@ export function setCardsTrusted(owner: string, on: boolean, file = cardTrustFile
 /** The trust key of an extension's cards: its id, whatever its manifest entry says later. */
 export const extensionOwner = (id: string): string => `ext:${id}`;
 
-const listedTitle = (id: string): string | undefined => (listedExtensions() ?? []).find((l) => l.valid?.entry.id === id)?.valid?.entry.title;
-export const ownerName = (owner: string): string => (owner.startsWith("ext:") ? (listedTitle(owner.slice(4)) ?? owner.slice(4)) : basename(owner.replace(/^project:/, "")) || owner);
+/** The trust key of what an extension draws at the top of the session list: to run its own commands, nothing of Sova's. Never the cards' trust, nor the cards' this one. */
+export const drawingOwner = (id: string): string => `list-top:${id}`;
 
-/** An extension's cards' trust, as its page shows it with Stop Trusting Cards. */
-export const extensionCardsTrust = (id: string): { owner: string; name: string; trusted: boolean } => {
+const listedTitle = (id: string): string | undefined => (listedExtensions() ?? []).find((l) => l.valid?.entry.id === id)?.valid?.entry.title;
+export const ownerName = (owner: string): string => (/^(?:ext|list-top):/.test(owner) ? (listedTitle(owner.slice(owner.indexOf(":") + 1)) ?? owner.slice(owner.indexOf(":") + 1)) : basename(owner.replace(/^project:/, "")) || owner);
+
+/** An extension's cards' trust, as its page shows it with Stop Trusting Cards; `drawing`: its drawing at the top of the session list may run its commands. */
+export const extensionCardsTrust = (id: string): { owner: string; name: string; trusted: boolean; drawing: boolean } => {
   const owner = extensionOwner(id);
-  return { owner, name: ownerName(owner), trusted: cardsTrusted(owner) };
+  return { owner, name: ownerName(owner), trusted: cardsTrusted(owner), drawing: cardsTrusted(drawingOwner(id)) };
 };
 
 /**

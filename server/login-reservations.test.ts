@@ -293,6 +293,37 @@ test("guards: a reserved login is no project's or organization's; routes check w
   assert.equal((await logins.acquire(undefined, whileOff)).id, A);
 });
 
+test("512 groups: one more is refused by either write; a full record, every name as long as it may be, still starts a chat that keeps its rules", async () => {
+  const good = readFileSync(record, "utf8");
+  const pad = (tag: string, i: number) => `${tag}${i}`.padEnd(64, "x");
+  const group = (i: number) => ({ id: pad("g", i), label: "\u754c".repeat(80), callers: [`peer:lan:full${i}`] });
+  const loginOf = (i: number) => `l-${(0xf000 + i).toString(16).padStart(8, "0")}`;
+  const groups = Array.from({ length: 512 }, (_, i) => group(i));
+  try {
+    assert.deepEqual([(await call("PUT", R, { on: true, groups: [...groups, { ...group(512), callers: [] }] })).body.error], ["Expected at most 512 groups"]);
+    const full = await call("PUT", R, { on: true, groups });
+    assert.deepEqual([full.status, full.body.groups.length], [200, 512]);
+    const more = await call("PUT", `${R}/groups/more`, { label: "More", callers: [] });
+    assert.deepEqual([more.status, more.body.error], [400, "At most 512 groups"]);
+    // A login for each, and C for the last one's.
+    const claude = Object.fromEntries([...groups.map((g, i) => [loginOf(i), g.id]), [C, groups[511]!.id]]);
+    writeFileSync(record, JSON.stringify({ ...JSON.parse(readFileSync(record, "utf8")), reserved: { claude } }));
+    const chat = await start({ peer: "full511" });
+    const env = Object.entries(loginContextEnv(cwd, chat)).map(([k, v]) => `${k}=${v}`).join("");
+    assert.ok(Buffer.byteLength(env) < 128 * 1024, `one variable holds 128 KB: ${Buffer.byteLength(env)}`);
+    // The file unreadable and this process fresh: it goes by that copy alone.
+    const seeded = handed(chat);
+    const stranger = handed(await start({ peer: "full0" }));
+    writeFileSync(record, "{ not json");
+    forgetReservationsForTest();
+    assert.deepEqual([logins.walk(undefined, seeded), logins.walk(undefined, stranger)], [[C], []], "its own group's login, and no other group's");
+    assert.equal(logins.reservationBlock(A, seeded), `This session runs only on logins reserved for ${group(511).label}.`);
+  } finally {
+    writeFileSync(record, good);
+    forgetReservationsForTest();
+  }
+});
+
 test("linked computers in no group: refused, or let use the logins nobody reserved; listed ones and reserved logins are the same either way", async () => {
   const z = handed(await start({ peer: "pinz" }));
   const y = handed(await start({ peer: "piny" }));

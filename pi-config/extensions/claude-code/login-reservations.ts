@@ -28,7 +28,7 @@ export const RESERVATIONS_FILE_NAME = "login-reservations.json";
 export const reservationsPath = (agentDir: string): string => path.join(agentDir, RESERVATIONS_FILE_NAME);
 
 export const GROUP_LABEL_MAX = 80;
-export const GROUPS_MAX = 64;
+export const GROUPS_MAX = 512;
 /** All groups together: the most callers a write may leave listed. */
 export const CALLERS_MAX = 512;
 export const TEXT_MAX = 200;
@@ -282,15 +282,32 @@ export function bindingOf(r: LoginReservations, starter: string | undefined): { 
 	return starter.startsWith("peer:") && unlistedPeersOf(r) === "refuse" ? {} : undefined;
 }
 
+/** The most bytes the other groups' names take in the copy a chat is handed. */
+const OTHER_GROUPS_BYTES = 64 * 1024;
+
+/** The groups a chat started by `starter` may have to name: its own, then those a login is reserved for, as many as fit. */
+function groupsToName(r: LoginReservations, starter: string | undefined): ReservationGroup[] {
+	const reservedFor = new Set(Object.values(claudeReserved(r)));
+	let left = OTHER_GROUPS_BYTES;
+	return r.groups.flatMap((g) => {
+		if (starter && g.callers.includes(starter)) return [{ id: g.id, label: g.label, callers: [starter] }];
+		if (!reservedFor.has(g.id)) return [];
+		const named = { id: g.id, label: g.label, callers: [] };
+		left -= Buffer.byteLength(JSON.stringify(named)) + 1;
+		return left >= 0 ? [named] : [];
+	});
+}
+
 /**
  * The record as a chat started by `starter` is handed it, in its process's environment: what its own rules need and no
- * other computer, so its size doesn't grow with the callers listed (one variable holds 128 KB at most).
+ * other computer, so its size doesn't grow with the callers listed (one variable holds 128 KB at most). A login whose
+ * group didn't fit stays reserved; only that group's name is missing, and only while the file itself can't be read.
  */
 export const reservationsFor = (r: LoginReservations, starter: string | undefined): LoginReservations => ({
 	version: 1,
 	on: r.on,
 	texts: knownTexts(r),
-	groups: r.groups.map((g) => ({ id: g.id, label: g.label, callers: starter && g.callers.includes(starter) ? [starter] : [] })),
+	groups: groupsToName(r, starter),
 	reserved: r.reserved,
 	...(unlistedPeersOf(r) === "refuse" ? {} : { unlistedPeers: unlistedPeersOf(r) }),
 });

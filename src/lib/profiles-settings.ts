@@ -149,7 +149,7 @@ export interface ListRow {
   /** The profile in effect for the chat Settings was opened from: its "This chat" chip. */
   thisChat: boolean;
   /** One of yours in a built-in one's place, saved or still a draft (§chat.subagent-profiles/edited-builtin): listed
-      under Built in where the built-in was, with a Yours chip, and Reset to Built-in in Delete's place. */
+      under Built in where the built-in was, with a Yours chip, and Reset to Defaults in Delete's place. */
   editedBuiltin: boolean;
   wire?: JoinedRowWire;
 }
@@ -227,7 +227,7 @@ export function builtInLine(providers: readonly string[]): string {
 }
 
 /** The line of an edited built-in one (`builtin`: its name): it is yours, frozen (§chat.subagent-profiles/edited-builtin). */
-export const yoursFromBuiltinLine = (builtin: string): string => `Yours, changed from the built-in ${builtin}. Sova's updates to ${builtin} no longer reach it.`;
+export const yoursFromBuiltinLine = (builtin: string): string => `Your version of the built-in ${builtin}. It no longer changes with Sova updates. Reset to Defaults brings back what Sova ships now, models and modes included.`;
 
 /**
  * The row a chat's profile key names: that key when a row has it; else the row that now takes a
@@ -289,7 +289,7 @@ export function editTarget(
 }
 
 /**
- * Reset to Built-in (§app.settings-dialog/profile-editor): an edited built-in one leaves the draft like a deleted one,
+ * Reset to Defaults (§app.settings-dialog/profile-editor): an edited built-in one leaves the draft like a deleted one,
  * and its library half with it, but never refused for being the default (the default keeps naming its id, which then
  * finds the built-in one). Saved with Save Changes, as the server's reset.
  */

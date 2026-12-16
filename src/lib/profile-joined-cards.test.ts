@@ -93,6 +93,7 @@ test("the checked card is the profile in effect: the pick, else what the chat fo
   // A built-in key a profile of yours now replaces: that copy's card.
   const copied = joinedPickerProfiles(listing([{ ...CLAUDE, replaces: "sova:claude" }]));
   assert.equal(inEffectCard(copied, null, { id: "claude", key: "sova:claude" })?.key, "user:claude");
+  assert.equal(inEffectCard(copied, { id: "claude", source: "sova" }, null)?.key, "user:claude", "and for the chat that picked it before you changed it");
   // Nothing names a card: none checked, never a card for no profile.
   assert.equal(inEffectCard(g, null, { id: "off", key: "sova:default" }), null);
   assert.equal(inEffectCard(g, null, null), null);

@@ -77,13 +77,15 @@ Press it to open the menu. It has these groups:
   holds in every project. One with the same id as a project's mode replaces it in that chat, and its
   row says so.
 - **Profile**: one row, **Profile · {name}**, that opens the picker for this chat's
-  [profile](/docs/subagent-profiles/).
+  [profile](/docs/subagent-profiles/). A built-in one you changed has a **Yours** chip.
 
 The menu's foot reads `strict: off` (or `on`), then what new chats start with. When this chat's
 profile isn't the default, it says "New chats start from {default}. Choose the default in Settings →
 Profiles." While this chat's modes, model or effort differ from what a new chat on its profile would
 start with, it says what new chats start with now ("New chats start in normal.") and offers **Update
-{name}**, which saves them into this chat's profile. Otherwise it reads "A switch here is this chat's
+{name}**, which saves them into this chat's profile. When only memory or project modes are on, there is nothing
+a profile can save, so it says "Memory is chosen in each chat." (or "Project modes are chosen in each
+chat.") in the button's place. Otherwise it reads "A switch here is this chat's
 own. New chats start from {default}." In a scratch session it always reads "Scratch sessions start
 without Delegate, align and spec." and offers no Update button: a scratch session starts in normal
 with align and spec off, whatever its profile sets.
@@ -130,10 +132,16 @@ them, and neither does Create: in a Create chat it saves the chat's last normal 
 built-in profile is updated too: its first update makes it yours, in its place (see
 [Profiles](/docs/subagent-profiles/)).
 
-After the press the foot says what new chats now start with: "Saved. New chats start in delegate ·
+After the press the button reads **Saved** for a moment, the Profile row says **Yours** if the profile
+is a built-in one, and the foot says what new chats now start with: "Saved. New chats start in delegate ·
 align · spec." When this chat's profile isn't the default, it says "Saved to {name}. New chats still
 start from {default}." Which profile is the default is chosen in Settings → Profiles, with **Make
 Default**.
+
+On a built-in profile you changed, the foot also has **Reset to Defaults**. It asks first, then
+deletes your version, so new chats on it start with what
+[Sova ships now](/docs/subagent-profiles/#changing-a-built-in-profile), and the foot says what that is:
+"Claude reset. New chats start in normal." This chat keeps its own modes.
 
 A saved default reaches new sessions from their next start. It also
 reaches any session that has never switched, the next time it starts or reopens. Chats that have

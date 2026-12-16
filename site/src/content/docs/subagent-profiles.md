@@ -65,9 +65,15 @@ You can change one in place: edit it in
 Settings → Profiles and press **Save Changes**, or press **Update {name}** in the mode menu of a chat
 on it. Its first change makes it yours: a profile of yours with the same name, still listed under
 **Built in** where it was, with a **Yours** chip, that takes the built-in one's place everywhere, so
-it's listed once. From then on Sova's updates to that built-in profile never reach it, and its editor
-says it is yours, changed from the built-in one, with **Reset to Built-in** to go back to it as Sova
-ships it. A profile of yours with a built-in one's name
+it's listed once. Your version stays exactly as you saved it: it no longer changes with Sova updates.
+
+**Reset to Defaults** brings back what Sova ships now, models and modes included, and deletes your
+version. It's in the profile's editor, where **Save Changes** applies it, and in the mode menu of a
+chat on that profile, which asks first and then says what new chats start in. Starting modes you
+changed elsewhere since you saved your version stay as you set them. Chats you already have keep
+their own modes.
+
+A profile of yours with a built-in one's name
 takes its place the same way.
 
 Every chat you work in runs on a profile where one of these accounts is connected. With none, such
@@ -147,7 +153,7 @@ A profile's editor has its name, **Make Default** (or the Default chip), and two
   whether the Overseer may start it.
 
 A built-in profile opens in the editor like yours: its first change makes it yours, saved with **Save
-Changes**. An edited built-in one has **Reset to Built-in** in Delete's place: with **Save Changes** it
+Changes**. An edited built-in one has **Reset to Defaults** in Delete's place: with **Save Changes** it
 deletes your copy and brings the built-in one back, also when it is the default. A profile of yours with no helpers of its own takes them from the default, and offers **Choose
 Helpers** or **Open {default}**.
 

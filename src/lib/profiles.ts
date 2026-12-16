@@ -335,7 +335,8 @@ export function inEffectCard(
   if (picked) {
     if (picked.custom) return null;
     const k = keyOf(picked);
-    return all.find((p) => p.key === k || p.joined?.key === k) ?? null;
+    // A built-in one it picked that you have changed since: your version's card, in its place.
+    return all.find((p) => p.key === k || p.joined?.key === k) ?? all.find((p) => p.joined?.replaces === k) ?? null;
   }
   if (!chat || chat.id === "off" || chat.key === "sova:default") return null;
   const byKey = chat.key ? all.find((p) => p.key === chat.key || p.joined?.key === chat.key || p.joined?.replaces === chat.key) : undefined;

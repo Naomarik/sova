@@ -25,6 +25,13 @@ export interface SwitchRow {
     listed where the built-in one was, under Built in, with a Yours chip. */
 export const isEditedBuiltin = (r: { group: string; replaces?: string }): boolean => r.group === "yours" && !!r.replaces;
 
+/** Whether the mode menu offers Reset to Defaults: on a chat whose profile is a built-in one you changed. Not for a
+    linked computer's chat (`peer`): its profiles are that computer's. */
+export const resetOffered = (r: { group: string; replaces?: string } | null | undefined, peer: boolean): boolean => !!r && !peer && isEditedBuiltin(r);
+
+/** What the menu asks before it resets: the press deletes your version at once, where Settings waits for Save Changes. */
+export const resetAsk = (name: string): string => `${name} goes back to what Sova ships now, models and modes included. Your version is deleted.`;
+
 /** The order Sova ships its built-in profiles in; an edited one takes its built-in one's place in it. */
 const BUILTIN_ORDER = ["claude", "openai", "deepseek"];
 const builtinRank = (r: { id: string; replaces?: string }) => {

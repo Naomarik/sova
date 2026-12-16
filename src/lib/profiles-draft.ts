@@ -133,7 +133,7 @@ export const profilesDraft = createDraftStore<ProfilesDraft, ProfilesDraft, Prof
     // Deletes first, so a new profile may take a removed one's name; the old default's last, after
     // the default moved off it (the server refuses to delete the default).
     const gone = base.rows.filter((r) => !d.rows.some((x) => x.key === r.key)).map((r) => r.key);
-    // An edited built-in one left by Reset to Built-in (§chat.subagent-profiles/edited-builtin): the server's reset,
+    // An edited built-in one left by Reset to Defaults (§chat.subagent-profiles/edited-builtin): the server's reset,
     // which brings the built-in one back and is never refused for the default.
     const edited = new Set((listing()?.joined ?? []).filter((j) => j.group === "yours" && j.replaces).map((j) => j.key));
     const remove = (key: string) => (edited.has(key) ? resetMyProfile(key, cwd) : deleteMyProfile(key, cwd));

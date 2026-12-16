@@ -118,7 +118,7 @@ test("a built-in profile's line names the account it is for and that a change ma
   assert.equal(builtInLine(["openai-codex"]), "Built in for your OpenAI account. Your changes make it yours.");
   assert.equal(builtInLine(["ollama-cloud"]), "Built in for your Ollama Cloud account. Your changes make it yours.");
   assert.equal(builtInLine(["claude", "openai-codex"]), "Built in. Your changes make it yours.", "more than one account: none named");
-  assert.equal(yoursFromBuiltinLine("Claude"), "Yours, changed from the built-in Claude. Sova's updates to Claude no longer reach it.");
+  assert.equal(yoursFromBuiltinLine("Claude"), "Your version of the built-in Claude. It no longer changes with Sova updates. Reset to Defaults brings back what Sova ships now, models and modes included.");
 });
 
 test("a built-in's first change: a copy under Yours with the built-in's name and both its parts; refused when one of yours has the name", () => {
@@ -153,7 +153,7 @@ test("editing a built-in one in place: its first change makes one copy of yours,
   assert.equal(editTarget(d, {}, [...WIRE, builtinClaude], "sova:claude").to, "sova:claude");
 });
 
-test("an edited built-in one is listed under Built in, in the built-in one's place, with Reset to Built-in", () => {
+test("an edited built-in one is listed under Built in, in the built-in one's place, with Reset to Defaults", () => {
   const deepseek = joined({ key: "sova:deepseek", kind: "builtin", group: "builtin", name: "DeepSeek", id: "deepseek" });
   const wire = [builtinOpenai, deepseek];
   const d = draftOf(wire, "sova:openai");

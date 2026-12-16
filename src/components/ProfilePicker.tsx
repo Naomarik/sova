@@ -1,4 +1,4 @@
-import { createMemo, createResource, createSignal, For, onCleanup, onMount, Show } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import {
   CAPABILITY_LABEL,
   GRANTABLE,
@@ -48,6 +48,8 @@ export function ProfilePicker(props: {
   onFirstMessage?: (text: string) => void;
   /** A pick went through: what reads the chat's setup can read again, ahead of its socket. */
   onApplied?: () => void;
+  /** Goes up when this chat's mode menu saved or reset a profile: the cards are read again. */
+  writes?: number;
 }) {
   const [listing, { refetch, mutate }] = createResource(() => fetchProfiles(props.cwd).catch(() => undefined));
   // Save Current As Profile's form.
@@ -78,6 +80,7 @@ export function ProfilePicker(props: {
   // A One at a time profile stopped elsewhere turns back into a card that picks: read the listing
   // again whenever the window regains focus.
   const onFocus = () => void refetch();
+  createEffect(on(() => props.writes, () => void refetch(), { defer: true }));
   onMount(() => window.addEventListener("focus", onFocus));
   onCleanup(() => window.removeEventListener("focus", onFocus));
   /** The card of the profile in effect: the session's own pick, else the one its `chat_profile` names

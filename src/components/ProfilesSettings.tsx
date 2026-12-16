@@ -54,7 +54,7 @@ const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T;
  * project and Built in. The editor (§app.settings-dialog/profile-editor): the name and Default or
  * Make Default, then the Models part (§chat.subagent-profiles/settings) and the When a Chat Starts
  * part. Yours are the dialog's draft, saved with Save Changes; a built-in one edits in place, its first
- * change making it yours (a copy in its place, frozen, with Reset to Built-in); a project's are
+ * change making it yours (a copy in its place, frozen, with Reset to Defaults); a project's are
  * read-only, with Approve Profile; Approve and Hide save at once.
  */
 export function ProfilesSettingsSection(props: { cwd: string | null; chatPath?: string | null }) {
@@ -235,7 +235,7 @@ export function ProfilesSettingsSection(props: { cwd: string | null; chatPath?: 
     setPicked(null);
   };
   const makeDefault = (key: string) => edit((d) => void (d.default = key));
-  /** Reset to Built-in: the edited built-in one leaves the draft (saved with Save Changes, never refused for the
+  /** Reset to Defaults: the edited built-in one leaves the draft (saved with Save Changes, never refused for the
       default), and the built-in one is back in its place, open in the editor. */
   const resetToBuiltin = (key: string) => {
     const d = draft();
@@ -647,7 +647,7 @@ function ProfileEditor(props: {
         </Show>
         <Show when={yours() && props.r.editedBuiltin}>
           <button type="button" class="button button-sm button-ghost" disabled={props.saving} onClick={props.onReset}>
-            Reset to Built-in
+            Reset to Defaults
           </button>
         </Show>
         <Show when={yours() && !props.r.editedBuiltin}>

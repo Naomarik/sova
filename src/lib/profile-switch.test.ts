@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { PROFILE_MINOR_MODES, startsFrom, type ChatStarts, type Profile } from "../../shared/profiles";
-import { isEditedBuiltin, namesProfile, menuPick, startsOfRow, updateOffered, editedName, limitLine, limitOffers, newChatLine, pickDoesSomething, pickerNewChatLine, pickerRows, rowDisabledReason, switchedLine, switchRefused, switchWaitingLine, type SwitchRow } from "./profile-switch";
+import { isEditedBuiltin, resetAsk, resetOffered, namesProfile, menuPick, startsOfRow, updateOffered, editedName, limitLine, limitOffers, newChatLine, pickDoesSomething, pickerNewChatLine, pickerRows, rowDisabledReason, switchedLine, switchRefused, switchWaitingLine, type SwitchRow } from "./profile-switch";
 
 const row = (key: string, providers: string[], extra: Partial<SwitchRow> = {}): SwitchRow => ({ key, id: key, kind: "pair", group: "yours", name: key.toUpperCase(), providers, setsModel: providers.length > 0, ...extra });
 const OFF = row("off", [], { kind: "off", group: "builtin", name: "Off" });
@@ -159,4 +159,17 @@ test("a chat names a profile unless it has none (no account, none of yours) or a
   assert.equal(namesProfile({ id: "off", key: "sova:default", name: "Off" }), false);
   assert.equal(namesProfile({ id: "x", name: "" }), false);
   assert.equal(namesProfile(null), false);
+});
+
+test("Reset to Defaults: offered for every built-in one you changed, whatever the chat is on, and only on this computer", () => {
+  for (const [id, name] of [["claude", "Claude"], ["openai", "OpenAI"], ["deepseek", "DeepSeek"]] as const) {
+    const edited = { group: "yours", replaces: `sova:${id}` };
+    assert.equal(resetOffered(edited, false), true, name);
+    assert.equal(resetOffered(edited, true), false, "a linked computer's profile is reset there");
+    assert.equal(resetOffered({ group: "builtin" }, false), false, `${name} as shipped`);
+  }
+  assert.equal(resetOffered({ group: "yours" }, false), false);
+  assert.equal(resetOffered({ group: "project" }, false), false);
+  assert.equal(resetOffered(undefined, false), false);
+  assert.equal(resetAsk("Claude"), "Claude goes back to what Sova ships now, models and modes included. Your version is deleted.");
 });

@@ -21,9 +21,8 @@ import {
 import { getBaton } from "../lib/api";
 import { jumpWhenArrived } from "../lib/jump";
 import { absoluteTime } from "../lib/spend";
-import { GAP_MS, groupRuns, jumpPrefix, runLabel, newestFirst, timelineRows, timelineState, type TimelineRow } from "../lib/timeline";
+import { GAP_MS, groupRuns, jumpPrefix, rowTooltip, runLabel, newestFirst, timelineRows, timelineState, type TimelineRow } from "../lib/timeline";
 import { toast } from "../lib/ui-state";
-import { capTitle } from "../lib/workers";
 import { Icon } from "./ui";
 
 const DRAWER = "(max-width: 1279px)";
@@ -307,13 +306,13 @@ function Row(props: {
             <Show
               when={jumps()}
               fallback={
-                <span class="timeline-body timeline-body-static" title={capTitle(row().full ?? "") || undefined}>
+                <span class="timeline-body timeline-body-static" title={rowTooltip(row())}>
                   {/* No visually-hidden prefix: it names what pressing does, and there is nothing to press. */}
                   <Body row={row()} />
                 </span>
               }
             >
-              <button type="button" class="timeline-body" title={capTitle(row().full ?? "") || undefined} onClick={() => props.onJump(row().entryId)}>
+              <button type="button" class="timeline-body" title={rowTooltip(row())} onClick={() => props.onJump(row().entryId)}>
                 <span class="visually-hidden">{jumpPrefix(row())}</span>
                 <Body row={row()} />
               </button>
@@ -453,7 +452,7 @@ function InputBody(props: {
     // and the notes sit under both.
     <div style={{ "grid-column": "3", "min-width": "0" }}>
       <div class="input-row-line">
-        <button type="button" class="timeline-body input-row-body" title={capTitle(props.row.full ?? "") || undefined} onClick={() => props.onJump(id())}>
+        <button type="button" class="timeline-body input-row-body" title={rowTooltip(props.row)} onClick={() => props.onJump(id())}>
           <span class="visually-hidden">Jump to this message: </span>
           <Body row={props.row} />
         </button>

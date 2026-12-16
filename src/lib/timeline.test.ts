@@ -11,6 +11,7 @@ import {
   chapterRows,
   clockRange,
   groupRuns,
+  rowTooltip,
   runLabel,
   densityLine,
   GAP_MS,
@@ -692,6 +693,16 @@ test("a run of reports shows and speaks the newest one's line, whatever the othe
 test("a row for several workers never folds, not even with one that reads the same", () => {
   const several = (id: string, m: number): TimelineRow => ({ ...mark(id, local(9, m), "2 workers started", "spawn"), several: true, meta: "a, b" });
   assert.equal(groupRuns([several("a", 0), several("b", 1)]).length, 2);
+});
+
+test("the tooltip of a row for several workers names every one; any other row's long text is cut", () => {
+  const names = Array.from({ length: 30 }, (_, i) => `implementation-worker-${i + 1}`);
+  const spawn = tool("s1", 1, "agent_spawn");
+  const [several] = groupRuns(markerRows(ran({ ...spawn, tool: { spawns: names } })));
+  assert.equal(several!.title, "30 workers started");
+  assert.deepEqual(rowTooltip(several!)!.split(", "), names);
+  const [update] = groupRuns([{ ...mark("a", local(9, 0)), full: names.join(", ") }]);
+  assert.ok(rowTooltip(update!)!.endsWith("\u2026") && rowTooltip(update!)!.length <= 301);
 });
 
 test("a run of 2 groups; a lone marker stays as it was", () => {

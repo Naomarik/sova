@@ -15,6 +15,7 @@ import { absoluteTime, firstLine, timelineEntries } from "./spend";
 import { silences, withIdle, type Span } from "./timeline-idle";
 import { workerRows } from "./timeline-workers";
 import { isTurnStart } from "./turn";
+import { capTitle } from "./workers";
 import { rowFacts } from "../../shared/wire-v1";
 
 /** A row's shape on the axis; the `data-kind` the stylesheet keys off. */
@@ -61,6 +62,10 @@ export function alignLifecycleVerb(change: AlignChangeInfo): string | null {
 
 /** The visually hidden words before a jumping row's text: what pressing it does. */
 export const jumpPrefix = (row: TimelineRow): string => (row.marker === "align" ? "Jump to this alignment: " : "Jump to this message: ");
+
+/** A row's tooltip: its whole text kept to a readable size, but for several workers every name, as the line
+    under the row may cut them and nothing else lists them. */
+export const rowTooltip = (row: TimelineRow): string | undefined => (row.several ? row.full : capTitle(row.full));
 
 /** One row of the axis. `at` is absent only on a gap, which marks the space between two rows. */
 export interface TimelineRow {

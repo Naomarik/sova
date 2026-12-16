@@ -2,13 +2,15 @@
 // store behind GET/PUT /api/settings/keybindings (default when none is saved, each save one revision on, an
 // out-of-date save refused with the saved document, a refused body changes nothing, a damaged file is kept aside and
 // said once, a newer one is said and never written over, a version 1 file read without its `active`, a body over 4 MB
-// refused unread).
+// refused unread), each set completed with the defaults it has not frozen yet by the read that finds it so. Which
+// default an action gets: server/keyboard-fill.test.ts.
 import { scratchAgentDir, dropScratchAgentDir } from "./testing/scratch-agent-dir";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { after, beforeEach, describe, test } from "node:test";
+import { after, afterEach, beforeEach, describe, test } from "node:test";
 import { Hono } from "hono";
+import { KEY_DEFAULTS, type DefaultChord } from "../shared/key-defaults";
 import {
   checkKeyboardSets,
   defaultKeyboardSets,
@@ -21,17 +23,27 @@ import {
   type KeyboardSetsAnswer,
   type KeyboardSetsRefusal,
 } from "../shared/keyboard-sets";
+import type { KeyRelease } from "./keyboard-fill";
 import { keyboardSetsPath, registerKeybindingRoutes } from "./keybindings";
-import { resetStateFileForTest } from "./state-file";
+import { resetStateFileForTest, setStateFileIoForTest } from "./state-file";
 
 after(dropScratchAgentDir);
 
+/** The release the routes run here, and what a set freezes from it. */
+const RELEASE: KeyRelease = {
+  ids: ["session.new", "session.archive", "details.toggle"],
+  defaults: { "session.new": "Alt+N", "session.archive": null, "details.toggle": { mac: "Alt+D", other: "Alt+Shift+D" } },
+};
+const frozen = (): Record<string, DefaultChord> => ({ "session.new": "Alt+N", "session.archive": null, "details.toggle": { mac: "Alt+D", other: "Alt+Shift+D" } });
+const starter = (): KeyboardSets => ({ sets: [{ id: "default", name: "Default", defaults: frozen(), overrides: {} }] });
 const valid = (): KeyboardSets => ({
   sets: [
-    { id: "default", name: "Default", defaults: {}, overrides: {} },
-    { id: "laptop", name: "Laptop", defaults: { "session.new": "Alt+N", "session.archive": null, "details.toggle": { mac: "Alt+D", other: null } }, overrides: { "session.new": "Alt+Y", "sidebar.toggle": null, "go.settings": "g x" } },
+    { id: "default", name: "Default", defaults: frozen(), overrides: {} },
+    { id: "laptop", name: "Laptop", defaults: frozen(), overrides: { "session.new": "Alt+Y", "sidebar.toggle": null, "go.settings": "g x" } },
   ],
 });
+/** `valid()` as a page that read it before anything was frozen has it. */
+const unfrozen = (): KeyboardSets => ({ sets: valid().sets.map((s) => ({ ...s, defaults: {} })) });
 
 describe("the document's rules", () => {
   test("chords: modifiers in order, then a key; one or two steps", () => {
@@ -112,20 +124,32 @@ describe("the document's rules", () => {
 });
 
 describe("GET and PUT /api/settings/keybindings", () => {
-  const app = new Hono();
-  registerKeybindingRoutes(app);
-  const get = async () => (await app.request("/api/settings/keybindings")).json() as Promise<KeyboardSetsAnswer>;
-  const put = (body: unknown) => app.request("/api/settings/keybindings", { method: "PUT", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
+  const serve = (release?: KeyRelease) => {
+    const app = new Hono();
+    registerKeybindingRoutes(app, undefined, release);
+    return app;
+  };
+  const app = serve(RELEASE);
+  const get = async (from = app) => (await from.request("/api/settings/keybindings")).json() as Promise<KeyboardSetsAnswer>;
+  const put = (body: unknown, to = app) => to.request("/api/settings/keybindings", { method: "PUT", headers: { "content-type": "application/json" }, body: typeof body === "string" ? body : JSON.stringify(body) });
   const save = (revision: number, document: KeyboardSets = valid()) => put({ revision, document });
   const fresh = () => {
     resetStateFileForTest();
     rmSync(keyboardSetsPath(), { force: true });
   };
+  const onDisk = () => readFileSync(keyboardSetsPath(), "utf8");
+  const damagedCopies = () => readdirSync(join(scratchAgentDir, "sova")).filter((f) => f.startsWith("keyboard-sets.json.damaged-"));
   beforeEach(fresh);
+  afterEach(() => setStateFileIoForTest(null));
 
-  test("nothing saved: one Default set with no overrides, revision 0", async () => {
+  test("nothing saved: one Default set with no chosen key and every default frozen, saved by the read at revision 0", async () => {
     assert.equal(existsSync(keyboardSetsPath()), false);
-    assert.deepEqual(await get(), { state: "ok", revision: 0, document: defaultKeyboardSets() });
+    assert.deepEqual(await get(), { state: "ok", revision: 0, document: starter() });
+    assert.deepEqual(JSON.parse(onDisk()), { version: 2, revision: 0, sets: starter().sets });
+  });
+
+  test("the running Sova freezes shared/key-defaults, whole", async () => {
+    assert.deepEqual((await get(serve())).document.sets[0]!.defaults, { ...KEY_DEFAULTS });
   });
 
   test("each save is what the next read answers, one revision on, kept with its version and no `active`", async () => {
@@ -144,7 +168,7 @@ describe("GET and PUT /api/settings/keybindings", () => {
     // Two windows read revision 0; the first saves; the second's save carries revision 0.
     assert.equal((await save(0)).status, 200);
     const before = readFileSync(keyboardSetsPath(), "utf8");
-    const other = defaultKeyboardSets();
+    const other = starter();
     for (const revision of [0, 2, 99]) {
       const res = await save(revision, other);
       assert.equal(res.status, 409, `revision ${revision}`);
@@ -188,17 +212,27 @@ describe("GET and PUT /api/settings/keybindings", () => {
   });
 
   test("a damaged file is kept aside and said once; the default is shown and the next save writes a fresh one", async () => {
-    writeFileSync(keyboardSetsPath(), JSON.stringify({ version: 2, revision: 3, sets: [] }));
+    const damaged = JSON.stringify({ version: 2, revision: 3, sets: [] });
+    writeFileSync(keyboardSetsPath(), damaged);
+    const before = damagedCopies();
     assert.deepEqual(await get(), { state: "damaged", revision: 0, document: defaultKeyboardSets() });
-    assert.ok(readdirSync(join(scratchAgentDir, "sova")).some((f) => f.startsWith("keyboard-sets.json.damaged-")));
-    assert.deepEqual(await get(), { state: "ok", revision: 0, document: defaultKeyboardSets() });
+    const aside = damagedCopies().filter((f) => !before.includes(f));
+    assert.deepEqual(aside.map((f) => readFileSync(join(scratchAgentDir, "sova", f), "utf8")), [damaged]);
+    assert.equal(existsSync(keyboardSetsPath()), false, "the read that found it damaged writes nothing in its place");
+    assert.deepEqual(await get(), { state: "ok", revision: 0, document: starter() });
     assert.equal((await save(0)).status, 200);
     assert.deepEqual(await get(), { state: "ok", revision: 1, document: valid() });
   });
 
-  test("a newer Sova's file is said, shown as the default, and never written over", async () => {
-    const newer = JSON.stringify({ version: 3, whatever: true });
-    writeFileSync(keyboardSetsPath(), newer);
+  /** Puts `text` in the file, dated long ago; the check that nothing has touched it since. */
+  const leftAlone = (text: string) => {
+    writeFileSync(keyboardSetsPath(), text);
+    utimesSync(keyboardSetsPath(), 1000, 1000);
+    return () => assert.deepEqual([onDisk(), statSync(keyboardSetsPath()).mtimeMs], [text, 1_000_000]);
+  };
+
+  test("a newer Sova's file is said, shown as the default, and never written over or completed", async () => {
+    const untouched = leftAlone(JSON.stringify({ version: 3, sets: unfrozen().sets }));
     assert.deepEqual(await get(), { state: "newer", revision: 0, document: defaultKeyboardSets() });
     for (const revision of [0, 1]) {
       const res = await save(revision);
@@ -207,14 +241,125 @@ describe("GET and PUT /api/settings/keybindings", () => {
       assert.equal(body.code, "newer");
       assert.deepEqual(body.document, defaultKeyboardSets());
     }
-    assert.equal(readFileSync(keyboardSetsPath(), "utf8"), newer);
+    untouched();
   });
 
-  test("a version 1 file reads at revision 0 without its `active`, and the next save writes version 2", async () => {
-    writeFileSync(keyboardSetsPath(), JSON.stringify({ version: 1, active: "laptop", ...valid() }));
-    assert.deepEqual(await get(), { state: "ok", revision: 0, document: valid() });
+  test("a damaged file that can't be kept aside is never written over or completed", async () => {
+    const untouched = leftAlone(JSON.stringify({ version: 2, revision: 3, sets: [] }));
+    setStateFileIoForTest({
+      renameSync: () => {
+        throw new Error("EACCES: no");
+      },
+    });
+    for (let i = 0; i < 2; i++) assert.deepEqual(await get(), { state: "damaged", revision: 0, document: defaultKeyboardSets() });
+    assert.equal((await save(0)).status, 503);
+    untouched();
+  });
+
+  test("a file that can't be read is never written over or completed: the read and the save both say so", async () => {
+    mkdirSync(keyboardSetsPath()); // reading a folder fails, whoever runs this
+    try {
+      assert.equal((await app.request("/api/settings/keybindings")).status, 503);
+      assert.equal((await save(0)).status, 503);
+      assert.deepEqual(readdirSync(keyboardSetsPath()), []);
+    } finally {
+      rmSync(keyboardSetsPath(), { recursive: true });
+    }
+  });
+
+  test("a file from before defaults were frozen is completed by its first read, at its own revision, and written once", async () => {
+    const bare = unfrozen().sets.map(({ defaults: _none, ...s }) => s);
+    for (const [file, revision] of [
+      [{ version: 2, revision: 4, sets: bare }, 4],
+      [{ version: 1, active: "laptop", sets: bare }, 0],
+    ] as const) {
+      fresh();
+      writeFileSync(keyboardSetsPath(), JSON.stringify(file));
+      assert.deepEqual(await get(), { state: "ok", revision, document: valid() });
+      assert.deepEqual(JSON.parse(onDisk()), { version: 2, revision, sets: valid().sets });
+      const untouched = leftAlone(onDisk());
+      assert.deepEqual(await get(), { state: "ok", revision, document: valid() });
+      untouched();
+    }
+  });
+
+  // The release after RELEASE: New session moved onto the key Laptop gave it, Session details moved, and two new
+  // actions, one on a free key, one on New session's old key.
+  const LATER: KeyRelease = {
+    ids: [...RELEASE.ids, "chat.free", "chat.taken"],
+    defaults: { "session.new": "Alt+Y", "session.archive": null, "details.toggle": "Alt+I", "chat.free": "Alt+U", "chat.taken": "Alt+N" },
+  };
+  const afterUpdate = (): KeyboardSets => {
+    const [first, laptop] = valid().sets as [KeyboardSets["sets"][0], KeyboardSets["sets"][0]];
+    return {
+      sets: [
+        { ...first, defaults: { ...frozen(), "chat.free": "Alt+U", "chat.taken": null } },
+        { ...laptop, defaults: { ...frozen(), "chat.free": "Alt+U", "chat.taken": "Alt+N" } }, // New session has Alt+Y there
+      ],
+    };
+  };
+
+  test("an update that moves defaults moves no saved key, and adds its new actions at the same revision", async () => {
     assert.equal((await save(0)).status, 200);
-    const file = JSON.parse(readFileSync(keyboardSetsPath(), "utf8"));
-    assert.deepEqual([file.version, file.revision, "active" in file], [2, 1, false]);
+    assert.deepEqual(await get(serve(LATER)), { state: "ok", revision: 1, document: afterUpdate() });
+    assert.deepEqual(JSON.parse(onDisk()).sets, afterUpdate().sets);
+  });
+
+  test("two windows opened before a first fill: one save is accepted, the other refused with the filled sets, then accepted", async () => {
+    writeFileSync(keyboardSetsPath(), JSON.stringify({ version: 2, revision: 0, sets: unfrozen().sets }));
+    await get(); // the fill, after both read revision 0
+    const a = unfrozen();
+    a.sets[0]!.overrides = { "session.new": "Alt+J" };
+    const aSaved = valid();
+    aSaved.sets[0]!.overrides = { "session.new": "Alt+J" };
+    const first = await save(0, a);
+    assert.deepEqual([first.status, await first.json()], [200, { state: "ok", revision: 1, document: aSaved }]);
+    const second = await save(0, unfrozen());
+    const refusal = (await second.json()) as KeyboardSetsRefusal;
+    assert.deepEqual([second.status, refusal.code, refusal.revision, refusal.document], [409, "stale", 1, aSaved]);
+    assert.equal((await save(1, valid())).status, 200);
+    assert.deepEqual(await get(), { state: "ok", revision: 2, document: valid() });
+  });
+
+  test("a window opened before the fill, saving after an update moved defaults, keeps the keys the sets froze", async () => {
+    assert.equal((await save(0)).status, 200);
+    const later = serve(LATER);
+    const res = await put({ revision: 1, document: unfrozen() }, later);
+    assert.deepEqual([res.status, await res.json()], [200, { state: "ok", revision: 2, document: afterUpdate() }]);
+    assert.deepEqual(JSON.parse(onDisk()).sets, afterUpdate().sets);
+  });
+
+  test("a save with as many defaults as a set may hold, none of them known here, leaves a file the next read takes", async () => {
+    const before = damagedCopies();
+    const full = starter();
+    full.sets[0]!.defaults = Object.fromEntries(Array.from({ length: MAX_DEFAULTS }, (_, i) => [`newer.a${i}`, null]));
+    const res = await save(0, full);
+    assert.equal(res.status, 200);
+    assert.deepEqual(await get(), await res.json());
+    assert.deepEqual(damagedCopies(), before);
+  });
+
+  test("a fill that can't be written still answers the filled sets, is logged once, and is written by a later read", async () => {
+    const file = JSON.stringify({ version: 2, revision: 4, sets: unfrozen().sets });
+    writeFileSync(keyboardSetsPath(), file);
+    const logged: string[] = [];
+    const warn = console.warn;
+    console.warn = (line: string) => void logged.push(line);
+    try {
+      setStateFileIoForTest({
+        openSync: (f) => {
+          throw new Error(`EROFS: read-only file system, open '${f}'`);
+        },
+      });
+      for (let i = 0; i < 3; i++) assert.deepEqual(await get(), { state: "ok", revision: 4, document: valid() });
+    } finally {
+      console.warn = warn;
+    }
+    assert.equal(onDisk(), file);
+    assert.equal(logged.length, 1, logged.join("\n"));
+    assert.match(logged[0]!, /couldn't save the default keys .*EROFS/);
+    setStateFileIoForTest(null);
+    assert.deepEqual(await get(), { state: "ok", revision: 4, document: valid() });
+    assert.deepEqual(JSON.parse(onDisk()), { version: 2, revision: 4, sets: valid().sets });
   });
 });

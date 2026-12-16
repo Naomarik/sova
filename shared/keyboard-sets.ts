@@ -8,8 +8,10 @@
  * A set holds two records, both keyed by an action id of the key table (src/commands/keys.ts): `overrides`, the keys the
  * person chose, each a chord or null (unbound); and `defaults`, the default each action had when the set first held it
  * (a DefaultChord, shared/key-defaults.ts: it may differ by system). An action's key in the set is its override, else
- * its frozen default, so a later Sova with other defaults moves no key. An id Sova no longer knows may stay in either
- * record; it means nothing. A chord is one step, or two steps split by one space
+ * its frozen default, so a later Sova with other defaults moves no key. The server freezes them (server/keyboard-fill.ts),
+ * on every read and before every save, so a set it answers has an entry for every action it knows; only the default
+ * document of a damaged or newer file has none. An id Sova no longer knows may stay in either record; it means nothing.
+ * A chord is one step, or two steps split by one space
  * (a sequence, "Alt+G s"); a step is its modifiers in the order Mod, Alt, Shift, then the key: "Alt+N", "Mod+K",
  * "Alt+ArrowDown", "Alt+,", "j", "?". Mod is Ctrl, or ⌘ on a Mac. The key table's own parser
  * (src/lib/key-bindings.ts `parseChord`) is the full rule; this check is only the stored shape.
@@ -40,8 +42,8 @@ export interface KeyboardSets {
     document; said once, by the read that found it). */
 export type KeyboardSetsState = "ok" | "newer" | "damaged";
 
-/** GET `/api/settings/keybindings`'s answer, and PUT's when it saved. `revision` goes up by 1 on each save; 0 when
-    nothing is saved. */
+/** GET `/api/settings/keybindings`'s answer, and PUT's when it saved. `revision` goes up by 1 on each save, never when
+    the server only froze defaults (a page that read before can still save); 0 before the first save. */
 export interface KeyboardSetsAnswer {
   state: KeyboardSetsState;
   revision: number;

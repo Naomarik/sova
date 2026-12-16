@@ -66,6 +66,8 @@ walks the server's imports and fails when it is stale); the entry points are:
 - `server/claude-login-state.ts` (a chat's pick of a Claude login) imports `src/lib/claude-login.ts`
   (`pullBlock`, with `src/lib/context.ts`) and `src/lib/claude-pool.ts` (`handOverReason`), so a pick the
   server refuses says it in the login panel's own words.
+- `server/keyboard-fill.ts` (freezing Sova's default keys into keyboard sets) imports `src/lib/key-bindings.ts`
+  (`chordsClash`, `chordForSystem`), so the server judges a clash exactly as Settings → Keyboard does.
 - `server/transcript.ts` imports `src/lib/message.ts` (`argsSummary`, `contentText`, `spawnName`) and
   `src/lib/tool-diff-stats.ts` (with `src/lib/diff/parse.ts`), so a slim tool row's folded line and
   "+n −m" are the card's own (§chat.transcript/slim-rows).

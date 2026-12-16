@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { KEY_DEFAULTS } from "../../shared/key-defaults";
+import { MAX_DEFAULTS } from "../../shared/keyboard-sets";
 import { normalizeChord } from "../lib/key-bindings";
 import { KEYS } from "./keys";
 
@@ -31,6 +32,7 @@ test("shared/key-defaults has one default for each listed id, in canonical form,
 test("ids and retired ids are listed once each, and a retired id is never a row again", () => {
   assert.equal(new Set(file.ids).size, file.ids.length, "an id listed twice");
   assert.equal(new Set(file.retired).size, file.retired.length, "a retired id listed twice");
+  assert.ok(file.ids.length + file.retired.length <= MAX_DEFAULTS, "a set holds a default for each, retired ones too: raise MAX_DEFAULTS (shared/keyboard-sets.ts, with its size cap)");
   assert.deepEqual(file.retired.filter((id) => file.ids.includes(id) || live.includes(id)), [], "a retired id is in use again: retired ids are never reused");
 });
 

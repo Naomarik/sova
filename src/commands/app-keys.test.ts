@@ -9,7 +9,7 @@ import { archiveChat, archiveReasonOf } from "./app-keys";
 const session = (over: Partial<SessionSummary>): SessionSummary => ({ path: "/s/a.jsonl", title: "A", origin: "web", live: null, ...over }) as SessionSummary;
 
 test("a scratch session says it is never archived, whatever its state; any other says the drop overlay's own reason, or none", () => {
-  const never = "Scratch sessions are never archived. Delete it instead.";
+  const never = "A scratch session is never archived. Delete it instead.";
   for (const over of [{}, { busy: true }, { archived: true }, { origin: "external" as const }]) assert.equal(archiveReasonOf(session({ scratch: true, ...over })), never, JSON.stringify(over));
   assert.equal(archiveReasonOf(session({})), null);
   assert.equal(archiveReasonOf(session({ archived: true })), "Already archived.");
@@ -18,5 +18,5 @@ test("a scratch session says it is never archived, whatever its state; any other
 
 test("the archive key on a scratch session says why, and archives nothing", () => {
   archiveChat(session({ scratch: true }), () => assert.fail("nothing is archived"));
-  assert.equal(toasts().at(-1)?.text, "Scratch sessions are never archived. Delete it instead.");
+  assert.equal(toasts().at(-1)?.text, "A scratch session is never archived. Delete it instead.");
 });

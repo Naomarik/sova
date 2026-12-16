@@ -2,11 +2,20 @@
 // device on this server shows the same sets. Which set is in force is each browser's own pick (src/lib/keyboard-sets),
 // never saved here.
 //
-// GET answers `{state, revision, document}`: the saved sets (one "Default" set with no overrides when none is saved),
+// GET answers `{state, revision, document}`: the saved sets (one "Default" set with no chosen key when none is saved),
 // the revision they were saved at, and whether the file read cleanly (`ok`), was saved by a newer Sova (`newer`: the
 // default document, and saves are refused) or was damaged and kept aside (`damaged`: the default document, once).
+//
+// A set freezes the default of every action (server/keyboard-fill.ts), so a later release's defaults move nobody's keys.
+// The read does it: a missing file, a version 1 file, a set saved before defaults were frozen, or an action a set has
+// never held is completed and written back, at the same revision, the first time anything reads the sets (any caller's
+// GET: it is the server's own upkeep, not that caller's change). A read that completes nothing writes nothing; when the
+// write fails the answer is complete all the same, and the next read tries again. A newer, damaged or unreadable file is
+// answered as it was found and never completed or written by a read.
+//
 // PUT `{revision, document}` replaces the whole document after `checkKeyboardSets`, only when `revision` is the saved
-// one: an out-of-date save answers 409 `{code: "stale"}` with the saved document, a newer Sova's file 409
+// one, and completes it first: a default the saved set froze and the save lacks is taken from the saved set. An
+// out-of-date save answers 409 `{code: "stale"}` with the saved document, a newer Sova's file 409
 // `{code: "newer"}` with the default one. A body over 4 MB is refused unread.
 //
 // Access: past Sova's gate, any caller here may read and change them. Over the mesh, reading needs the `sessions`
@@ -22,6 +31,7 @@ import {
   type KeyboardSetsAnswer,
   type KeyboardSetsRefusal,
 } from "../shared/keyboard-sets";
+import { fillDefaults, THIS_RELEASE, type KeyRelease } from "./keyboard-fill";
 import { readStore, StoreBlockedError, writeJsonStore, type StoreParse } from "./state-file";
 import { stateRoot } from "./state-root";
 
@@ -51,22 +61,43 @@ export function parseKeyboardSetsFile(raw: unknown): StoreParse<Saved> {
   return checked.ok ? { ok: true, value: { revision, document: checked.value } } : { ok: false, why: checked.why };
 }
 
-/** What GET answers. Missing: the default document at revision 0. Damaged: kept aside by readStore, the default
-    document at revision 0, said once. Newer: the default document, and a save is refused until Sova is updated.
-    Unreadable (the file system refused the read): thrown, so the page says it couldn't read them. */
-export function readKeyboardSets(file = keyboardSetsPath()): KeyboardSetsAnswer {
+const write = (file: string, { revision, document }: Saved): void => writeJsonStore(file, { version: VERSION, revision, sets: document.sets }, { pretty: true });
+
+/** The last failure to write a completed file, by file: the page reads again at every return, so each is logged once. */
+const fillFailed = new Map<string, string>();
+
+/** The read sets with every default frozen, written back at the same revision when that completed them. */
+function completed(file: string, read: Saved, release: KeyRelease, missing: boolean): Saved {
+  const document = fillDefaults(read.document, release);
+  if (document === read.document && !missing) return read;
+  const full = { revision: read.revision, document };
+  try {
+    write(file, full);
+    fillFailed.delete(file);
+  } catch (err) {
+    const why = (err as Error).message.replace(/\.\d+\.[0-9a-f]{8}\.tmp/g, ""); // the temporary file is named afresh each try
+    if (fillFailed.get(file) !== why) console.warn(`[state] keyboard sets: couldn't save the default keys into ${file} (${why}); they are in force, and the next read tries again`);
+    fillFailed.set(file, why);
+  }
+  return full;
+}
+
+/** What GET answers, completed (see the top of this file). Missing: the default document at revision 0. Damaged: kept
+    aside by readStore, the default document at revision 0, said once. Newer: the default document, and a save is refused
+    until Sova is updated. Unreadable (the file system refused the read): thrown, so the page says it couldn't read them. */
+export function readKeyboardSets(file = keyboardSetsPath(), release: KeyRelease = THIS_RELEASE): KeyboardSetsAnswer {
   const r = readStore(file, parseKeyboardSetsFile, { label: "keyboard sets" });
-  if (r.state === "ok") return { state: "ok", ...r.value };
-  if (r.state === "missing") return { state: "ok", revision: 0, document: defaultKeyboardSets() };
+  if (r.state === "ok") return { state: "ok", ...completed(file, r.value, release, false) };
+  if (r.state === "missing") return { state: "ok", ...completed(file, { revision: 0, document: defaultKeyboardSets() }, release, true) };
   if (r.state === "unreadable") throw new Error(`Sova can't read ${KEYBOARD_SETS_FILE} right now (${r.why}).`);
   return { state: r.state, revision: 0, document: defaultKeyboardSets() };
 }
 
 export type KeyboardSetsWrite = { ok: true; answer: KeyboardSetsAnswer } | { ok: false; status: 400 | 409 | 503; refusal: KeyboardSetsRefusal | { error: string } };
 
-/** Check and save the whole document at `revision + 1`, when `revision` is the saved one. A newer Sova's file, or one
+/** Check, complete and save the whole document at `revision + 1`, when `revision` is the saved one. A newer Sova's file, or one
     the last read found damaged in place or couldn't read, stays as it is. */
-export function writeKeyboardSets(body: unknown, file = keyboardSetsPath()): KeyboardSetsWrite {
+export function writeKeyboardSets(body: unknown, file = keyboardSetsPath(), release: KeyRelease = THIS_RELEASE): KeyboardSetsWrite {
   const b = (body && typeof body === "object" && !Array.isArray(body) ? body : {}) as { revision?: unknown; document?: unknown };
   if (typeof b.revision !== "number" || !Number.isSafeInteger(b.revision) || b.revision < 0)
     return { ok: false, status: 400, refusal: { error: "Expected { revision, document: { sets: [{ id, name, defaults, overrides }] } }." } };
@@ -76,7 +107,7 @@ export function writeKeyboardSets(body: unknown, file = keyboardSetsPath()): Key
   // save must carry is the one on disk now (the read, the compare and the write run with nothing in between).
   let current: KeyboardSetsAnswer;
   try {
-    current = readKeyboardSets(file);
+    current = readKeyboardSets(file, release);
   } catch (err) {
     return { ok: false, status: 503, refusal: { error: (err as Error).message } };
   }
@@ -92,24 +123,25 @@ export function writeKeyboardSets(body: unknown, file = keyboardSetsPath()): Key
       status: 409,
       refusal: { code: "stale", error: "These keys were changed in another window.", revision: current.revision, document: current.document },
     };
-  const revision = current.revision + 1;
+  // A damaged file has no saved sets: what it answered is the default document, which froze nothing.
+  const next = { revision: current.revision + 1, document: fillDefaults(checked.value, release, current.state === "ok" ? current.document : undefined) };
   try {
-    writeJsonStore(file, { version: VERSION, revision, sets: checked.value.sets }, { pretty: true });
+    write(file, next);
   } catch (err) {
     if (err instanceof StoreBlockedError) return { ok: false, status: 503, refusal: { error: `${err.message}.` } };
     throw err;
   }
-  return { ok: true, answer: { state: "ok", revision, document: checked.value } };
+  return { ok: true, answer: { state: "ok", ...next } };
 }
 
 const NO_STORE = { "Cache-Control": "no-store" };
 const capped = bodyLimit({ maxSize: KEYBOARD_SETS_MAX_BYTES, onError: (c) => c.json({ error: "Keyboard sets are kept up to 4 MB; this save is larger." }, 413) });
 
-/** GET and PUT `/api/settings/keybindings`. */
-export function registerKeybindingRoutes(app: Hono, file: () => string = keyboardSetsPath): void {
+/** GET and PUT `/api/settings/keybindings`. `release`: the defaults to freeze (tests stand in a later Sova's). */
+export function registerKeybindingRoutes(app: Hono, file: () => string = keyboardSetsPath, release: KeyRelease = THIS_RELEASE): void {
   app.get("/api/settings/keybindings", (c) => {
     try {
-      return c.json(readKeyboardSets(file()), 200, NO_STORE);
+      return c.json(readKeyboardSets(file(), release), 200, NO_STORE);
     } catch (err) {
       return c.json({ error: (err as Error).message }, 503, NO_STORE);
     }
@@ -121,7 +153,7 @@ export function registerKeybindingRoutes(app: Hono, file: () => string = keyboar
     } catch {
       return c.json({ error: "Expected JSON body { revision, document: { sets: [{ id, name, defaults, overrides }] } }." }, 400);
     }
-    const r = writeKeyboardSets(body, file());
+    const r = writeKeyboardSets(body, file(), release);
     return r.ok ? c.json(r.answer, 200, NO_STORE) : c.json(r.refusal, r.status, NO_STORE);
   });
 }

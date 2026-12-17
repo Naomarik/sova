@@ -1,0 +1,117 @@
+{
+  "§chat.sandbox/policy-file": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "1d6314b169e7de59cd47fec210c8e6141f74af7db89fb2404ef552d9ec5fa85d",
+    "wordsSha256": "53676410d4c244c7e59ec23567dde88825b8c69f01f0e6fb4c096ed4746d4f50",
+    "files": [
+      {
+        "path": "pi-config/extensions/sandbox/README.md",
+        "state": "present",
+        "sha256": "276fc8327e10a57c2c2c3cc9694e7df0023f52ed405a190de226471fac3b19d7"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/backends/darwin-seatbelt.ts",
+        "state": "present",
+        "sha256": "1a46076b2313f249beadccead75d3fbc30bd78d34e40608148f386090a787c7a"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/backends/linux-bwrap.ts",
+        "state": "present",
+        "sha256": "b50d611bc1d18952a039820a9e0d7a6c375648171f35dd674237a34dacc72ac3"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/index.ts",
+        "state": "present",
+        "sha256": "a3b271e80bfbaa10b229dc03518d24d694c531800887b338abd39fd8b9e7f92f"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/policy.ts",
+        "state": "present",
+        "sha256": "5bd824cfab5b497c0590645392870a46f402bd7c2efc2ee86d596fbd2b4491a8"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/shadow-prune.ts",
+        "state": "present",
+        "sha256": "090b91d96595bfaca729dc2e9264b19526c7cc4ad433a1064b5e6e567716ad35"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/shared-folder.ts",
+        "state": "present",
+        "sha256": "312de9f1b437fb19201badf2dad17a8bab5d73efbfeb200497476bccf14032a7"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/tests/policy.unit.test.ts",
+        "state": "present",
+        "sha256": "8e71dd38924c97d8637ef4ae2f147df674a72ae06391adc99899c55e4de397d5"
+      },
+      {
+        "path": "pi-config/extensions/sandbox/tools.ts",
+        "state": "present",
+        "sha256": "388ed8f1410c4615a6e39aea65da2a86c783a4986f48682442eb4da1eeb6d411"
+      },
+      {
+        "path": "pi-config/install.sh",
+        "state": "present",
+        "sha256": "d9cd8d8d3b2f104f9b15384003e25031c0e8508b4fce7467258b6c8ae66ee7e2"
+      },
+      {
+        "path": "pi-config/install.test.mjs",
+        "state": "present",
+        "sha256": "f4210d86eda36f6a685c5ae1b2494d0b982778fc52d8d31dd5dfb6d83f12c142"
+      },
+      {
+        "path": "pi-config/sandbox-policy/darwin/CLAUDE.md",
+        "state": "present",
+        "sha256": "e581b23eb652de945cb9772d5db74493fad5ecbe4f7f64839f0d1bef5739f80b"
+      },
+      {
+        "path": "pi-config/sandbox-policy/darwin/caches.json",
+        "state": "present",
+        "sha256": "242f0ad70e7bd8c6b69a7075403003efab1f628f7c6bef31668833024fef3ebf"
+      },
+      {
+        "path": "pi-config/sandbox-policy/darwin/policy.json",
+        "state": "present",
+        "sha256": "b45ee9f9244e78f2c27275450f459b85989f740c9146ea46c04f8e6b10f64f05"
+      },
+      {
+        "path": "pi-config/sandbox-policy/linux/CLAUDE.md",
+        "state": "present",
+        "sha256": "4c31f4283cf5e937ccbf77f286de751593ca83fca13cb53b987a003300608e28"
+      },
+      {
+        "path": "pi-config/sandbox-policy/linux/caches.json",
+        "state": "present",
+        "sha256": "242f0ad70e7bd8c6b69a7075403003efab1f628f7c6bef31668833024fef3ebf"
+      },
+      {
+        "path": "pi-config/sandbox-policy/linux/policy.json",
+        "state": "present",
+        "sha256": "b45ee9f9244e78f2c27275450f459b85989f740c9146ea46c04f8e6b10f64f05"
+      },
+      {
+        "path": "scripts/hermetic-agent-dir.mjs",
+        "state": "present",
+        "sha256": "b32b7e54c5d5e5970385f2c241923adc64c817bdd9364b99e333099c3d92d1e9"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2e6115e320ecdc47dc50ebc6daa908377f0e40e06eac0cadf130bd2026199dda"
+      },
+      {
+        "path": "server/sandbox-seed.ts",
+        "state": "present",
+        "sha256": "0545e964df7d9d4be3091ebed62918b5528e9192675351f6a698984956bfe807"
+      },
+      {
+        "path": "server/share/tunnel/account-token.test.ts",
+        "state": "present",
+        "sha256": "867d49199432c42fec09a6ef4a363ba2b94ea5626c9d5c3528f59ebcd8ff8e3c"
+      }
+    ],
+    "note": "server/sandbox-seed.ts and its call in server/index.ts at 5cd508670: each missing template file per platform, written whole, never replacing, failure logged. Not run by me."
+  }
+}

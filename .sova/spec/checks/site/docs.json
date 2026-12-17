@@ -99,6 +99,21 @@
     ],
     "note": "Compared with the code at b19e95fd9. Read: the page's new section against the promises it names. `pnpm run build` passed at b19e95fd9; the site itself was not built here."
   },
+  "§site.docs/install": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "975e992dcff7915930f491a1cfc4a7b4341518c3476ba2975b16e7805665ad8b",
+    "wordsSha256": "93e710c61b9a173c0f8819dc87e8dec76824104813b7653cb64649b2541b34c7",
+    "files": [
+      {
+        "path": "site/src/content/docs/install.md",
+        "state": "present",
+        "sha256": "c8363c99f0dc0ae4b8dc974b31743d88ac5cac4c0fee3b4f9574e250c8849caf"
+      }
+    ],
+    "note": "site/src/content/docs/install.md at 5cd508670 covers each listed item. Site build not run."
+  },
   "§site.docs/modes": {
     "by": "the user (Land)",
     "at": "2026-12-17T14:03:18.624Z",

@@ -1,10 +1,35 @@
 # §app/installer — The one-shot installer
 
 `scripts/install.sh` installs Sova on a Mac or a Linux machine in one run, safe to pipe from curl.
-It needs bash, git, Node.js (>= 22.19), curl, and unzip or python3 already there, and a pnpm that
-runs or, failing that, npx to run the pnpm the repository pins (§app.installer/version-managers). Apart from the Bun the server runs on, which it
-downloads into the install directory (§app.installer/bun), it installs no toolchain and no system
-package, and it never uses sudo. It
+It needs bash, git, curl, tar, and unzip or python3, and no Node.js, npm or pnpm: the Bun the
+server runs on and the pnpm that installs and builds it are its own, downloaded into the install
+directory (§app.installer/bun). Run by hand, it checks the computer once, shows one list of what
+this run adds ("Sova installs into <dir>. This run adds:", a row each: the system programs Sova
+needs, the everyday helpers, Sova and its own Bun, its own pnpm, the local build, the `sova` command
+and app shortcut, the pi extension links, the login service where there is one, Claude Code when
+it isn't there, the local server's port) and asks one question, "Install Sova? [Y/n]": Enter or
+yes takes the whole list, anything else ends with "Nothing was changed." and exit 0. The
+administrator password is asked for at most once (`sudo -v`), only when it adds system programs
+and isn't root ("Adding programs asks for your administrator password once." under the list).
+
+- **System programs.** Sova needs git, curl, tar and unzip (unzip only when neither unzip nor
+  python3 is there); the everyday helpers are the safety sandbox (`bwrap` and `socat`, Linux
+  only), a PDF reader (`pdftotext`), YouTube transcripts (`yt-dlp`) and GitHub's tool (`gh`).
+  They are added with the system's own package manager on Arch, Debian, Ubuntu and Fedora and
+  the systems built on them, found from `/etc/os-release`'s `ID`, then its `ID_LIKE`: `pacman -S
+  --needed --noconfirm` (never `-y`), `apt-get update` then `apt-get install -y
+  --no-install-recommends` with `DEBIAN_FRONTEND=noninteractive`, or `dnf install -y`, each with
+  `sudo -n` after the one password, and by root itself. A helper the system doesn't offer is
+  skipped and named in a closing line ("Couldn't add … with <manager>."); it never fails the
+  install.
+- **A Mac, or another system.** Nothing is installed and no password is asked. A program Sova
+  needs that is missing stops the run (exit 1), naming how to add it ("Sova needs Git to install:
+  add git with Apple's command line tools (xcode-select --install), then run this again; nothing
+  was changed", elsewhere "with your system's package manager"); missing helpers are a closing
+  line ("Not added: PDF reader, …, which chats use; install poppler yt-dlp gh yourself.").
+
+Every question has a switch, and a run by script never waits (§app.installer/switches); how a run
+looks, and when it prints plain lines, is §app.installer/look. It
 clones the requested ref (§app.installer/ref) into an install directory of its own (default `~/.local/share/sova`),
 installs its dependencies and builds it in a staging directory beside it, whose path its output
 names (`staging in <path>`), promotes the build only
@@ -23,11 +48,100 @@ browser as an app of its own, with its own Dock icon and no browser title bar (�
 that is not a clean clone of Sova, or a launcher or app entry this script did not write, is
 refused and left alone.
 
+When it is done it starts Sova, waits until it answers, and opens it (§app.installer/service). It
+ends, after the lines that say what it installed, with how to begin: "To chat from the page you
+need an AI account that works: add one in Settings → Accounts (the page leads you there)." (§app.claude-logins/setup-card),
+a closing line each for what it left out (helpers not added, Claude Code, a busy port), and, in
+plain lines, last "Sova is running: http://127.0.0.1:<port>" when it started Sova and Sova answered
+(with the receipt drawn, its last sheet says so, and the last line is the log's path). A failure ends
+with one line on stderr, `sova install: <what failed>; nothing was changed`. An upgrade from
+Settings (§app.updates/upgrade) runs the same script and stays as it was (§app.installer/switches).
+
 Beyond that it links Sova's pi extensions into the agent directory (§app.installer/pi-extensions),
-says what Claude Code's models need (§app.installer/claude-code-provider), and offers a login
-service (§app.installer/service). Re-running it with the same inputs changes nothing
+offers Claude Code (§app.installer/claude-code-provider), and a login service
+(§app.installer/service). Re-running it with the same inputs changes nothing
 (§app.installer/idempotent). It runs on the bash and the BSD tools a stock macOS ships
 (§app.installer/portable).
+
+## §app.installer/switches — A switch for every question, and runs that never wait
+
+The installer runs one of three ways: **by hand** (at a terminal), with the one list and the one
+question (§app/installer); **by script** (no terminal, or `--no-input`); or as **an upgrade from
+Settings**. Every question has a switch that answers it:
+
+| Switch | What it does |
+| --- | --- |
+| `--yes` | yes to everything recommended: needed programs, everyday helpers, Claude Code, the service (where usable), start, open |
+| `--no-input` | ask nothing, even at a terminal (a by-script run) |
+| `--system-packages` / `--no-system-packages` | add the programs Sova needs with the administrator password / never (the helpers are added at a terminal, with `--yes` or with `--extras everyday`, unless `--extras none` or `--no-system-packages`) |
+| `--extras everyday\|none` | the everyday helpers: add them / never |
+| `--claude` / `--no-claude` | install Claude Code with Anthropic's installer / never |
+| `--service` / `--no-service` | the login service (§app.installer/service); default yes at a terminal |
+| `--start` / `--no-start` | start Sova and wait until it answers |
+| `--open` / `--no-open` | open it in a window (needs a display) |
+| `--plain` | plain lines, no drawing (§app.installer/look) |
+
+`--port`, `--dir`, `--bin`, `--no-extensions`, `--no-app-entry`, `--reinstall` and the environment
+(`SOVA_REF`, `SOVA_REPO`, `SOVA_TTY`, `SOVA_KEEP_PREVIOUS`, `SOVA_DIR`, `SOVA_BIN`,
+`SOVA_NO_APP_ENTRY`) are as they were. The new switches have no variable of their own: a script
+passes them as `curl … | bash -s -- --yes`.
+
+- **By script, never waiting.** What it would ask keeps its default: nothing added, no Claude
+  Code, no service, nothing started (the text then says `run: sova`). When something Sova needs is
+  missing and no switch said to add it, it stops before changing anything, exit 3, its last line
+  naming the switch: "sova install: Sova needs Git, unzip to install; run again with --yes (or
+  --system-packages) to add git unzip with apt-get, or add it yourself first; nothing was changed".
+  Adding programs where sudo would want a password with nobody to type it stops the same way
+  ("…sudo wants a password with nobody here to type it; run this at a terminal, or install git
+  first; nothing was changed").
+- **An upgrade from Settings** (`SOVA_KEEP_PREVIOUS` set, or `SOVA_TTY=/dev/null`) stays as it was:
+  it asks nothing, calls no sudo, adds no program, installs no Claude Code, draws nothing, starts
+  nothing beyond the service restart it always did, and prints the same plain lines (`installing
+  dependencies …`, `building`) that the upgrade reads (§app.updates/upgrade).
+- **Exit codes.** 0 done (declining the question at a terminal included, "Nothing was changed."); 1
+  a step failed (the previous install untouched, or put back); 2 a bad switch ("sova install:
+  unknown argument: --x (try --help)", "--extras takes everyday or none", "--port needs a number,
+  got 'x'"); 3 an answer or a right is missing (a wrong password at a terminal included: "sova
+  install: sudo gave no administrator rights to add …; nothing was changed"); 130 stopped by Ctrl-C
+  or TERM ("sova install: stopped; nothing was changed", or "stopped" once Sova was put in place).
+
+## §app.installer/look — The receipt, and plain lines where it can't be drawn
+
+Run by hand where it can be shown whole, the installer draws a receipt: a dark sheet with torn
+edges, headed "Sova  /  Install receipt" with the system and the ref, listing what this run adds
+(the one list, §app/installer) with a status ("To install", "Installing", "Installed" or
+"Stopped") and a counter ("<done> of <all>"). The question is asked on the sheet. As the work
+runs, each item's dot turns into a tick where it stands (the running one shows its seconds, one
+that failed a cross), and only the lines that changed are written again. Below the fold the sheet
+says what runs now and where the log is, and at the end "Sova is running", "Open in your browser:"
+and the address (or "Sova is installed" with the command that starts it), with the app icon
+beside it. The icon is a picture in Kitty, Ghostty and WezTerm, recognised by name without asking
+the terminal anything and never inside tmux or screen; elsewhere it is drawn with coloured quarter
+blocks (truecolor) or the letter's shape (256 colours). A failure ends the sheet with its line in
+red and the log's path, then "Run it again:" and the command with the same switches.
+
+- **It holds up.** Right after the yes the question's sheet is cleared and sudo asks for the
+  password where it stood, in its own words (a lecture, its retries); the working sheet is then
+  drawn once below and ticks in place. Nothing is cleared or asked when no password is needed
+  (run as root, rights already given, nothing to add). Without the question on screen (`--yes`,
+  a resized window) the sheet says "Asking for your administrator password", sudo asks under it,
+  and the next sheet is drawn anew below. Keys typed while it works are neither shown nor kept (Ctrl-C still stops
+  it), and the terminal is put back as it was on every way out. A resized window gets a new sheet
+  below.
+- **Plain lines** instead, with nothing drawn, with `--plain`, in an upgrade from Settings, and
+  whenever stdout is not a terminal, `TERM` is unset or `dumb`, `CI` or `NO_COLOR` is set, the
+  locale isn't UTF-8, the terminal shows fewer than 256 colours, has fewer than 60 columns or too
+  few rows for the whole sheet, or the installer runs in the background. Then each step's output
+  goes to stdout as it did before, with no log file, so the upgrade job keeps reading its progress
+  lines.
+- **Drawing never fails an install.** A sheet that stops fitting, or a write that fails, switches
+  to plain lines for the rest of the run.
+- **The log.** With the receipt drawn, each step's output, what the installer says on stderr and
+  the whole plain closing text go to `~/.local/state/sova/install.log` (under `$XDG_STATE_HOME` when set; mode 600, written
+  anew each run), which the sheet names.
+- **Ctrl-C or TERM** stops the running step's whole process group, removes the staging directory,
+  puts the previous install back and exits 130 ("stopped; nothing was changed", or "stopped" once
+  Sova was put in place).
 
 ## §app.installer/pi-extensions — Sova's pi extensions, installed by default
 
@@ -82,15 +196,23 @@ default. The agent dir is `$PI_CODING_AGENT_DIR` when set (a leading `~` expande
   `pi-sessions` command. `pi-config/install.sh`, which does install a whole personal setup,
   stays a separate, deliberate step.
 
-## §app.installer/claude-code-provider — Claude Code models on first start
+## §app.installer/claude-code-provider — Claude Code, offered in the list
 
 Sova always offers the Claude Code CLI's models (`claude-code-cli/*`); there is no switch to turn
 on (§app.claude-code-provider/always-on), so the installer writes no `<agent dir>/sova/settings.json`
 for it, and an existing one is never changed. A fresh install lists Claude Code models once the
-`claude` CLI is installed and logged in. When extensions are installed and no `claude` is on
-`PATH`, the installer says the models need it.
+`claude` CLI is installed and logged in. When no `claude` is on `PATH` or in `~/.local/bin`, the
+installer's list offers Claude Code ("Claude Code (From Anthropic)"): with a yes, `--claude` or
+`--yes`, once Sova is in place, it downloads Anthropic's own installer
+(`https://claude.ai/install.sh`) to a file and runs it with no keyboard. An upgrade from Settings
+never installs it. A run by script without `--claude` or `--yes` ends with "Claude Code isn't
+installed: run this again with --claude, or see https://claude.com/claude-code". When the install
+fails, the run still succeeds, with the closing line "Claude Code didn't install. Anthropic's
+installer can be run by hand: curl -fsSL https://claude.ai/install.sh | bash". When extensions are
+installed and no `claude` is there at the end, the installer also says the models need it. Signing
+in is then Settings → Accounts (§app.claude-logins/setup-card).
 
-## §app.installer/service — An optional login service
+## §app.installer/service — A login service, started and waited for
 
 The installer offers to run Sova as a per-user service that starts at login and restarts when it
 exits: a launchd agent on macOS (`~/Library/LaunchAgents/io.github.naomarik.sova.plist`), a
@@ -98,8 +220,8 @@ systemd user unit on Linux (`~/.config/systemd/user/sova.service`, or under
 `$XDG_CONFIG_HOME`). Neither needs sudo.
 
 - **Asking.** `--service` installs it and `--no-service` does not, without asking. With neither,
-  it asks on the terminal (`/dev/tty`, so a curl pipe can still answer), defaulting to no. With
-  no terminal it installs none and says how to add one. A service this script installed before
+  it asks in its list on the terminal (`/dev/tty`, so a curl pipe can still answer), defaulting
+  to yes. With no terminal it installs none and says how to add one. A service this script installed before
   is kept and updated without asking, unless `--no-service` is given, which leaves it untouched.
 - **Restarts and stops.** Both restart it whenever it exits (systemd `Restart=always`,
   `RestartSec=2`; launchd `KeepAlive`, `ThrottleInterval` 2), and a stop you ask for stays
@@ -116,6 +238,16 @@ systemd user unit on Linux (`~/.config/systemd/user/sova.service`, or under
   shims when present, Homebrew's `/opt/homebrew/bin` and `/usr/local/bin`, and the system
   directories. `PI_CODING_AGENT_DIR` is passed on when it was set. On macOS its output goes to
   `~/Library/Logs/sova.log`; on Linux, to the journal.
+- **Started and waited for.** At the end the installer starts Sova (by script only with `--start`
+  or `--yes`; otherwise its text says `run: sova`): through the service when there is one, else the
+  launcher's own background start (output in `<agent dir>/sova/app-server.log`). It waits up to 30
+  seconds for `GET /api/health` to report the installed commit; with no answer it exits 1: "Sova is
+  installed, but it didn't answer on port <port> within 30 seconds; see <log>" (the journal,
+  `~/Library/Logs/sova.log` or `app-server.log`). When something else already answers on the port
+  it doesn't wait, and a closing line says "Something already answers on port <port> (a Sova
+  started earlier?): stop it, then start this one with: <launcher>". Then, when there is a display
+  (`DISPLAY` or `WAYLAND_DISPLAY`, or macOS), it opens Sova with `sova app` (`--no-open` doesn't),
+  never waiting for the browser.
 - **Not ours.** A file at the service path that this script did not write is refused before
   anything is installed, and left alone.
 - **One instance.** Before starting a service that is not running, the installer checks the
@@ -308,13 +440,18 @@ named updates to that branch's latest commit.
   pnpm ran). The default branch is never installed in a
   ref's place.
 - **A repository it cannot reach** stops the install the same way, saying so.
+- **A ref older than the installer** (one whose tree has no `scripts/own-pnpm.sh` and
+  `scripts/fetch-pnpm.sh`, so it can't be built without Node) stops it before anything is promoted:
+  "'<ref>' is older than this installer and can't be built by it; install it with its own
+  scripts/install.sh; nothing was changed". Such a release installs with the script of its own tag.
 - **The closing message names what it installed:** "installed <ref> (<short commit>) in <install
   dir>", or "<install dir> is already at <ref> (<short commit>); nothing to rebuild".
 
 ## §app.installer/version-managers — Tools behind a version manager
 
-Node or pnpm on `PATH` may be a version manager's shim, and the repository's `mise.toml` pins tools
-for developers. An installed copy runs on the user's own tools, whatever that pin says:
+A tool on `PATH` may be a version manager's shim, and the repository's `mise.toml` pins tools for
+developers. An installed copy runs on its own Bun and pnpm (§app.installer/bun) and on the user's
+other tools, whatever that pin says:
 
 - **mise leaves Sova's folders alone.** Before it runs anything in the clone, the installer adds the
   staging directory and the install directory to `MISE_IGNORED_CONFIG_PATHS` for the programs it
@@ -323,11 +460,6 @@ for developers. An installed copy runs on the user's own tools, whatever that pi
   Sova's `mise.toml`, and doesn't download what that file pins: a shim runs the version the user's
   own mise configuration names. Neither ever asks mise to trust a folder, so mise's trust list stays
   as it was.
-- **A pnpm that runs.** pnpm counts only when `pnpm --version` succeeds in the clone. One that is on
-  `PATH` but doesn't run there, such as a shim with no version set, is passed over for npx running
-  the pnpm the repository pins, the same way as no pnpm at all, and the output says which of the
-  two it was. With no npx either, the install stops with a message naming both, and nothing has
-  changed.
 - **Developer copies keep the pin.** This belongs to the installer and the launcher it writes, not
   to `scripts/start-server.sh`, so a checkout started any other way still follows `mise.toml`.
 
@@ -353,6 +485,15 @@ was changed". A rebuild keeps the previous install's Bun when it is still the pi
 instead of downloading it again, and an install whose Bun is missing or not the pinned version is
 rebuilt even at the same commit.
 
+- **Its own pnpm beside it.** The installer also downloads the pnpm release `package.json`'s
+  `packageManager` pins (one native program that needs no Node) from pnpm's GitHub releases into
+  `<install dir>/.pnpm/pnpm`, through the clone's `scripts/fetch-pnpm.sh`, checked against the
+  sha256 `scripts/pnpm-release.txt` records, and installs and builds Sova with it through
+  `scripts/own-pnpm.sh`: for that command `node` is this Bun (with `--no-install`), the package
+  store and cache are Sova's own (`~/.cache/sova/pnpm`, on macOS `~/Library/Caches/sova/pnpm`),
+  and of the person's npm and pnpm settings only proxies and certificates are read. The person's
+  own Node and pnpm are neither used nor changed. A pnpm that can't be fetched or checked stops the
+  install before anything is promoted, as for Bun.
 - **The launcher.** `sova` sets `SOVA_BUN` to that Bun unless the caller set one, has mise ignore
   the install directory's `mise.toml` (§app.installer/version-managers), and runs the
   clone's `scripts/start-server.sh` with its arguments, so the server runs on Bun

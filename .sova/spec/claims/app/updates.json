@@ -312,7 +312,7 @@
       "server/updates/manager.test.ts",
       "src/components/UpdatesSettings.tsx",
       "scripts/install.sh",
-      "scripts/install.test.sh",
+      "scripts/install-check/run.mjs",
       "src/lib/updates.ts",
       "server/updates/manager-restart.test.ts",
       "src/lib/updates.test.ts",

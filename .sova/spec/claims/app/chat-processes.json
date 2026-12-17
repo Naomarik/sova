@@ -193,7 +193,8 @@
       "server/chat-server-url.integration.test.ts",
       "server/chat-host-caller-key.test.ts",
       "server/index.ts",
-      "scripts/test-env.mjs"
+      "scripts/test-env.mjs",
+      "server/chat-runtime/chat-node.ts"
     ],
     "requires": [
       "§app.command-audit/keys",

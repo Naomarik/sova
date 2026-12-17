@@ -267,6 +267,22 @@ What an extension's controls say is the extension's own. These are the words Sov
 | Dictation announcements | Recording. · Recording cancelled. · Transcribing. · `Inserted {n} words.` (1: `Inserted 1 word.`) · `{s} seconds left.` at 0:30 |
 | SR announcements | Working. · Reply finished. · The turn stopped with an error. (once per error, and it replaces that turn's "Reply finished." — an errored turn still settles, and two endings would read as two turns) · This chat didn't start. Your message is back in the composer. (once; the second sentence only when one came back) · Stopped. Your message is back in the composer. (a Stop that took a message back before its chat started, §chat.transcript/send-while-starting; never "Removed from the queue.") |
 
+## §design.copy-deck/setup-card — The setup card (§app.claude-logins/setup-card)
+
+| Where | Copy |
+|---|---|
+| Home, and above a chat's message box | title **Connect an account to start** · "Sova needs one to answer you." |
+| Claude row | **Claude** · "Claude Code is installed" · `Sign In` (primary; accessible name "Sign In to Claude") |
+| Claude row, no Claude Code here | **Claude** · "Sign-in needs Claude Code, which isn't installed. Run this in a terminal:" · `curl -fsSL https://claude.ai/install.sh \| bash` · `Copy Command` (toast "Command copied.") |
+| OpenAI row | **OpenAI** · "Use your ChatGPT plan" · `Sign In` (accessible name "Sign In to OpenAI"; primary when Claude Code isn't here) |
+| Another provider row | **Another provider** · "Use an API key" · `Add Key` (accessible name "Add Key for another provider") |
+| Over the message box, no account works | "Connect an account, then send this. Your message stays here." |
+| Over the message box, a Claude model where Claude can't run | "Claude Code isn't installed here, so Claude models can't answer. Pick another model, or add Claude Code in Settings → Accounts." · "Claude isn't signed in here, so Claude models can't answer. Pick another model, or sign in in Settings → Accounts." · `Open Accounts` |
+| Read out when the card goes | "An account is connected. You can start a chat." |
+| Settings → Accounts → Claude, no Claude Code here (in place of Add Login) | "Signing in to Claude needs Claude Code, which isn't installed here. Run this in a terminal:" · the command · `Copy Command` |
+| Settings → Accounts → Claude, Add a login's hint | "Sign in to your Claude subscription." while Claude has no sign-in here, else "Sign in to another Claude subscription." · then "Claude Code keeps its sign-in in its own directory on this device." |
+| Add a login refused, no Claude Code (409) | "Signing in to Claude needs Claude Code, which isn't installed here. Run this in a terminal, then try again: curl -fsSL https://claude.ai/install.sh \| bash" |
+
 ## §design.copy-deck/composer-flyout — Composer flyout
 
 | Where | Copy |

@@ -151,10 +151,10 @@
   },
   "§app.claude-logins/add-remove": {
     "by": "the user (Land)",
-    "at": "2026-12-16T13:07:46.999Z",
-    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
     "recordSha": "89689ea7656a5895458d6df834accf9f708d948f5eac31faedb91d4be25c2e52",
-    "wordsSha256": "eecf1e5b2ae23c2d1b1a3a929c3adcd42b84de3927b49d662273828b55d772bc",
+    "wordsSha256": "aa194addf5d6a35df1c5527d0e6a84b128901237622137eea29604bd104783f9",
     "files": [
       {
         "path": "scripts/fake-claude.mjs",
@@ -164,7 +164,7 @@
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "de099201702aabb09f09c4c76c0b28d4b246e8016a30d5dc2a5fa6c94588bc44"
+        "sha256": "5f960021d17c1e37dac40b22389225df53e3f8585d08a182d88f319895b7f070"
       },
       {
         "path": "server/claude-accounts.integration.test.ts",
@@ -174,12 +174,12 @@
       {
         "path": "server/claude-accounts.test.ts",
         "state": "present",
-        "sha256": "106e2b542da8738f8075ec3b9bde4ed0de3096a5c5714ee8d29bfbe35f5854a8"
+        "sha256": "7ba727c20b36eda8bf3b9a6ff086a7a6f1c6c8a7e32d7a56cd9275ec466b293e"
       },
       {
         "path": "server/claude-accounts.ts",
         "state": "present",
-        "sha256": "6162055b170c89a982d264b98c7065da134e9db24f08173880789117a0b17cf1"
+        "sha256": "8a78e761c3d6ecf42ec138ca42d25e055f76773ee3693616789243e3ca237f9f"
       },
       {
         "path": "server/claude-pool/agent.ts",
@@ -189,25 +189,150 @@
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+        "sha256": "2e6115e320ecdc47dc50ebc6daa908377f0e40e06eac0cadf130bd2026199dda"
       },
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "77ad3c2c3803f8d4e214a16da72e59f7a223fae8f763c1195a4a048a39225609"
+        "sha256": "d4e8a557fcd5a6527eea8c2807e0b5525b43af65e8b73c91114d054d210ecdd5"
       },
       {
         "path": "src/components/AccountsSettings.tsx",
         "state": "present",
-        "sha256": "9143f81ca0c6b1babd94d93d21655dab969c548a0e3121dd715305812b4f9607"
+        "sha256": "76be829e999ad06401fefdd9f7659ef0bee25df5867e240eef430a4e86873736"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "2e625fd87c11e33ab5fdf0de3b22c4f381f106f54673e6755b43613a3e9cf568"
+        "sha256": "74a68d26da4138e342ea0f4569451ecf9b97ec9d187b3e9960deba7320b51fef"
       }
     ],
-    "note": "Changed sentences: a login signed in reserved joins the pool at the next start, and removing one already sent back deletes this copy without signing it out. claude-accounts.ts is as it was at 6cda7e43c. Tests: claude-accounts.integration.test.ts 'removing a login its owner has taken back…' and 'a login signed in reserved for a group…'; claude-accounts.test.ts; forms-accounts-reserved-browser.integration for the restart. Tests ran on Linux at 38970a42a and passed. Not verified: a real sign-out or a real macOS keychain. After the merge with master at 012f94160: master changed app.ts, protocol.ts, api.ts, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
+    "note": "server/claude-accounts.ts at 5cd508670 returns 409 with the install command before any directory is made. Not run."
+  },
+  "§app.claude-logins/cli-status": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "16b1030765afbc11489ae84cfb0fc511eed811b21b0eb609229cc5956258df57",
+    "wordsSha256": "2ed2919408b628220fb5369dca33a4b938afb737eb7f03168c961cbdeed25f23",
+    "files": [
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "5f960021d17c1e37dac40b22389225df53e3f8585d08a182d88f319895b7f070"
+      },
+      {
+        "path": "server/claude-status.ts",
+        "state": "present",
+        "sha256": "dea40710a6879226cc27abcc269bfdf7cec543ea6f22a9d6c9ae28f21ba2f9a0"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "2e6115e320ecdc47dc50ebc6daa908377f0e40e06eac0cadf130bd2026199dda"
+      },
+      {
+        "path": "server/models.ts",
+        "state": "present",
+        "sha256": "c91ba42415be940f39322e3d8ed77f11dd8299c0e9f8a625a3a03dabdbdac6eb"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "d4e8a557fcd5a6527eea8c2807e0b5525b43af65e8b73c91114d054d210ecdd5"
+      },
+      {
+        "path": "src/components/AccountsSettings.tsx",
+        "state": "present",
+        "sha256": "76be829e999ad06401fefdd9f7659ef0bee25df5867e240eef430a4e86873736"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "c33daca22795f16c63eb257db64f2628b59516e72454e182e6e8c14cc539130d"
+      }
+    ],
+    "note": "src/components/AccountsSettings.tsx at 5cd508670: CLI status resource keyed on the program's presence. Not run."
+  },
+  "§app.claude-logins/device-order": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "00b3fa5486716a927185855c699816ba54905617925ed884f3363e15efc68d2d",
+    "wordsSha256": "c19a4c6988af069ffaf5700fad4c39a06e5113d55933c89d8991da43184095ab",
+    "files": [
+      {
+        "path": "pi-config/extensions/claude-code/accounts.test.ts",
+        "state": "present",
+        "sha256": "8bd69c9225340a06d97893ec73ecac1b9d5c991dda9affdcde9171c7dcf17462"
+      },
+      {
+        "path": "pi-config/extensions/claude-code/accounts.ts",
+        "state": "present",
+        "sha256": "48897473950667261601b73bd226449cb7bec15f6196c5cd64e1ed709ea08809"
+      },
+      {
+        "path": "server/claude-accounts.integration.test.ts",
+        "state": "present",
+        "sha256": "0a267e74f82f69e33ff63b31e4b823a630d41de117420d6e3831029da7b8bd12"
+      },
+      {
+        "path": "server/claude-accounts.test.ts",
+        "state": "present",
+        "sha256": "7ba727c20b36eda8bf3b9a6ff086a7a6f1c6c8a7e32d7a56cd9275ec466b293e"
+      },
+      {
+        "path": "server/claude-accounts.ts",
+        "state": "present",
+        "sha256": "8a78e761c3d6ecf42ec138ca42d25e055f76773ee3693616789243e3ca237f9f"
+      },
+      {
+        "path": "server/insights-claude-logins.test.ts",
+        "state": "present",
+        "sha256": "89229dadc728bc2be27c781de53b872af81f34d772dbd56727eeaf32e4d0371e"
+      },
+      {
+        "path": "server/settings-limits-parity.test.ts",
+        "state": "present",
+        "sha256": "3fb6e4bbdc7c6ac18a06645783410f4aa436fd2d750299bae9173e8d5f35bb8f"
+      },
+      {
+        "path": "shared/account-limits.ts",
+        "state": "present",
+        "sha256": "b0eb6ee8f017d869ebcaab58a0bd2bec6eca292bc0b58a28aeaf5afe340bf0e5"
+      },
+      {
+        "path": "src/components/AccountsSettings.tsx",
+        "state": "present",
+        "sha256": "76be829e999ad06401fefdd9f7659ef0bee25df5867e240eef430a4e86873736"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "92a82a5c80e8fb9a511a3f8b2026ddbb80e7555f3a6eadaa3664af01d3aa2939"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "74a68d26da4138e342ea0f4569451ecf9b97ec9d187b3e9960deba7320b51fef"
+      },
+      {
+        "path": "src/lib/claude-login-groups.test.ts",
+        "state": "present",
+        "sha256": "bf2327fede236d6ab84688889579dd724d33a4edc8793b4cd6a304af32d2faa0"
+      },
+      {
+        "path": "src/lib/claude-login-groups.ts",
+        "state": "present",
+        "sha256": "16718e5d2e8da8b924c21683931e9e4cc323435ea786d0b84619eac77cda1977"
+      }
+    ],
+    "note": "src/components/AccountsSettings.tsx at 5cd508670: default's Not signed in chip has no error tone. Not run."
   },
   "§app.claude-logins/idle-pin": {
     "by": "the user (Land)",
@@ -1083,6 +1208,111 @@
       }
     ],
     "note": "Read registerLoginReservationRoutes, the sign-in flow's reservedFor in claude-accounts.ts, the catalogue entries and the peer rules in mesh/access.ts. Tests: login-reservations.test.ts 'guards: …' (reserve and unreserve while off), 'linked computers in no group…' (400 for another value, left out stays), 'texts: …', 'a group removed…', 'a later version's record…' (naming an unknown kind of caller is 400); claude-accounts.integration.test.ts 'a login signed in reserved for a group…'; login-reservations-plain-script.integration (the whole flow with no extension, --unlisted-peers included); access.test.ts. By reading only: a reserved sign-in while off, and that the read shows callers of an unknown kind. Tests ran on Linux at 38970a42a and passed. After the merge with master at 012f94160: master changed protocol.ts, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
+  },
+  "§app.claude-logins/setup-card": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "19ccc101cd352e76a9059b231446683522ad6864c1a234d4bc61dc0efcd12697",
+    "wordsSha256": "b2065c51ad3701242ff32a9b3536539f180180faa68da38626035d9c018ab1e8",
+    "files": [
+      {
+        "path": "docs/commands.md",
+        "state": "present",
+        "sha256": "8fa5b1810a85599fea63247de3fa3747fcec37b834074ae6b1f2f4132bd24819"
+      },
+      {
+        "path": "server/account-setup.ts",
+        "state": "present",
+        "sha256": "8fad58b0438a3e9e954b4c7f36269badbeb28926fc1cecf16b120c1392bc4166"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "5f960021d17c1e37dac40b22389225df53e3f8585d08a182d88f319895b7f070"
+      },
+      {
+        "path": "server/claude-accounts.ts",
+        "state": "present",
+        "sha256": "8a78e761c3d6ecf42ec138ca42d25e055f76773ee3693616789243e3ca237f9f"
+      },
+      {
+        "path": "server/claude-status.ts",
+        "state": "present",
+        "sha256": "dea40710a6879226cc27abcc269bfdf7cec543ea6f22a9d6c9ae28f21ba2f9a0"
+      },
+      {
+        "path": "server/commands-inventory/baseline.json",
+        "state": "present",
+        "sha256": "8d9d46d5f4bd24f79d70b658fa3131047deb322934e99a1f8d8275bf68f51c59"
+      },
+      {
+        "path": "server/models.ts",
+        "state": "present",
+        "sha256": "c91ba42415be940f39322e3d8ed77f11dd8299c0e9f8a625a3a03dabdbdac6eb"
+      },
+      {
+        "path": "shared/account-setup.ts",
+        "state": "present",
+        "sha256": "65afa4ff97ca89db3b7bcea1bfda9f7486423cbd925161b78398242b35afb38e"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "d4e8a557fcd5a6527eea8c2807e0b5525b43af65e8b73c91114d054d210ecdd5"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "790de1ccdd31a5260a8321c2f1e9cc4089e8bd6028d20cccc946464ac1f7fb4f"
+      },
+      {
+        "path": "src/components/AccountsSettings.tsx",
+        "state": "present",
+        "sha256": "76be829e999ad06401fefdd9f7659ef0bee25df5867e240eef430a4e86873736"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "67fcfa5ae2da4e9ca460e462aaedd32f43ec9cd4033f972d3b5c7e335defb8c4"
+      },
+      {
+        "path": "src/components/ConnectAccountCard.tsx",
+        "state": "present",
+        "sha256": "b90870ae7bea35edaf77f3996f12acf14f97906d1bdae147ca0f44f058d44c2f"
+      },
+      {
+        "path": "src/components/OpenAiAccount.tsx",
+        "state": "present",
+        "sha256": "7db1ac357ce3d8b8994d56f7e4036aa57f547e79e2d6aaf9065f959b12732c2c"
+      },
+      {
+        "path": "src/components/ProviderKeys.tsx",
+        "state": "present",
+        "sha256": "5fa7dd90eb6f7ebeffa3cacd2e6ab2b7c966ddac8dcdee85b27e5d552e090d8f"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "c33daca22795f16c63eb257db64f2628b59516e72454e182e6e8c14cc539130d"
+      },
+      {
+        "path": "src/connect-account.css",
+        "state": "present",
+        "sha256": "dde5da89c9e4eb5c8994fda0adcad20b1117dc5ae1b71fb058ea7b3ad65f3226"
+      },
+      {
+        "path": "src/lib/account-setup.ts",
+        "state": "present",
+        "sha256": "93228c78923ebb375c3c302a17bd2fb924dbb499b22818122ac24d83a0ac87ff"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "74a68d26da4138e342ea0f4569451ecf9b97ec9d187b3e9960deba7320b51fef"
+      }
+    ],
+    "note": "server/account-setup.ts, shared/account-setup.ts, src/lib/account-setup.ts, src/components/ConnectAccountCard.tsx, ChatView.tsx, AccountsSettings.tsx at 5cd508670. Not clicked through by me."
   },
   "§app.claude-logins/spawn-selection": {
     "by": "the user (Land)",

@@ -81,6 +81,12 @@
         {
           "test": "server/design/coordinator.test.ts",
           "state": "passing",
+          "revision": "acd0ffd2a55ad42798ad632ba288b482442d9bf7",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "server/design/coordinator.test.ts",
+          "state": "passing",
           "revision": "c0fc5bb28c8ec051c1d0f716da7fbceae927a71d",
           "day": "2026-12-17"
         }

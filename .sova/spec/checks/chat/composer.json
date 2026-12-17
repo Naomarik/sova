@@ -319,6 +319,91 @@
     ],
     "note": "Read modelSummaryLine; model-names.test.ts asserts GLM 5.3 Flash (US), Fireworks and the level. Read again at 9640a7a75. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
   },
+  "§chat.composer/disabled-states": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "81cd9dc2e02355b68edb3239d33dc0f66818ccdcc16cc4e66a1eeef1fa5b673f",
+    "wordsSha256": "c7f852f4da7ffbe3b1c2e9d9aa8e5f2e8eda7420874fab7a1d37b0a718bc6202",
+    "files": [
+      {
+        "path": "src/app.css",
+        "state": "present",
+        "sha256": "a2e6368a61a9f89bc725a36df9a8d99f007bd651965cf5140a7038706e0093f6"
+      },
+      {
+        "path": "src/components/ArchivedBar.tsx",
+        "state": "present",
+        "sha256": "c39f5809dbbdaa37dae980aecc5df8c140edfc2b363ca8f47cee41958c05d70d"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "67fcfa5ae2da4e9ca460e462aaedd32f43ec9cd4033f972d3b5c7e335defb8c4"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "270da635ab0429a886d23a2cf920f40afc3a7e598b7fcfeb11fae24e1bb5cc8c"
+      },
+      {
+        "path": "src/components/HostStateNotices.tsx",
+        "state": "present",
+        "sha256": "f41f3a8f46219a2a22ef57b88086995496123d2918a26f6a602424462f4757de"
+      },
+      {
+        "path": "src/components/SessionView.tsx",
+        "state": "present",
+        "sha256": "2e5d6573b78977b9aaa0f06ac8e44e986c71a1ea5f04742d441191b5ef631f93"
+      },
+      {
+        "path": "src/components/VoiceInput.tsx",
+        "state": "present",
+        "sha256": "cadee2a79370eb703101b90c90495ae67e7d873992e11c3dc5e09fcd2223d9ac"
+      },
+      {
+        "path": "src/components/WatchView.tsx",
+        "state": "present",
+        "sha256": "897f8c2f54394588c4d1d770fb857bf463b6356b92d3a68ead8e1f25a31549b2"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/approval-hold.ts",
+        "state": "present",
+        "sha256": "d9de3b2a2863429df0934b0ef3819dc554b81401b7a92427918807bb692d2192"
+      },
+      {
+        "path": "src/lib/archived-bar-dom.test.ts",
+        "state": "present",
+        "sha256": "98f0b70989319f80af517bc0d437451ef5935064d651e612702be00d8a8c2a00"
+      },
+      {
+        "path": "src/lib/chat-wait.test.ts",
+        "state": "present",
+        "sha256": "6299ec426e90a3f7cbf3a746baec6f38057b05c2387654e3f084898031963027"
+      },
+      {
+        "path": "src/lib/chat-wait.ts",
+        "state": "present",
+        "sha256": "fd1d8b9897113c9a77846cbc1604f406052d0f3ab44347baded0e3e9ab01cae2"
+      },
+      {
+        "path": "src/lib/first-connect-send.browser.test.ts",
+        "state": "present",
+        "sha256": "ed0a5ac4956b2e5e5a140c9af490c2cd2846df5f88bfe13f39c28869b5127176"
+      },
+      {
+        "path": "src/lib/shell-mode.ts",
+        "state": "present",
+        "sha256": "1668b21147897e71846e6a701ae9548cb4d5b7e3045b055809a359e9c2cc8df2"
+      }
+    ],
+    "note": "src/components/ChatView.tsx and src/lib/account-setup.ts at 5cd508670: send block words and Open Accounts. Not clicked through by me."
+  },
   "§chat.composer/sandbox-shield": {
     "by": "the user (Land)",
     "at": "2026-12-16T09:02:41.482Z",

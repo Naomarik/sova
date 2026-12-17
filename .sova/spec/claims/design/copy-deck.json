@@ -734,6 +734,19 @@
       "§app.settings-dialog/voice-clip-check"
     ]
   },
+  "§design.copy-deck/setup-card": {
+    "kind": "note",
+    "authority": "accepted",
+    "code": [
+      "src/components/ConnectAccountCard.tsx",
+      "src/components/ChatView.tsx",
+      "src/components/AccountsSettings.tsx",
+      "server/claude-accounts.ts"
+    ],
+    "about": [
+      "§app.claude-logins/setup-card"
+    ]
+  },
   "§design.copy-deck/sidebar": {
     "kind": "note",
     "authority": "accepted",

@@ -715,6 +715,34 @@
       "server/mesh/login-reservations-plain-script.integration.test.ts"
     ]
   },
+  "§app.claude-logins/setup-card": {
+    "kind": "behavior",
+    "requires": [
+      "§app.claude-logins/cli-status"
+    ],
+    "authority": "accepted",
+    "code": [
+      "server/account-setup.ts",
+      "shared/account-setup.ts",
+      "server/app.ts",
+      "shared/protocol.ts",
+      "src/lib/api.ts",
+      "server/claude-status.ts",
+      "server/models.ts",
+      "server/claude-accounts.ts",
+      "src/lib/account-setup.ts",
+      "src/components/ConnectAccountCard.tsx",
+      "src/connect-account.css",
+      "src/App.tsx",
+      "src/components/ChatView.tsx",
+      "src/components/AccountsSettings.tsx",
+      "src/components/OpenAiAccount.tsx",
+      "src/components/ProviderKeys.tsx",
+      "src/components/SettingsDialog.tsx",
+      "docs/commands.md",
+      "server/commands-inventory/baseline.json"
+    ]
+  },
   "§app.claude-logins/spawn-selection": {
     "kind": "behavior",
     "requires": [

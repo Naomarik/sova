@@ -160,7 +160,9 @@
       "pi-config/install.test.mjs",
       "pi-config/extensions/sandbox/shared-folder.ts",
       "pi-config/extensions/sandbox/tests/policy.unit.test.ts",
-      "server/share/tunnel/account-token.test.ts"
+      "server/share/tunnel/account-token.test.ts",
+      "server/sandbox-seed.ts",
+      "server/index.ts"
     ],
     "agreed": {
       "by": "user",

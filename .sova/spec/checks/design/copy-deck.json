@@ -435,6 +435,40 @@
     "files": [],
     "note": "Read at e4780a75c: OverseerSettings.tsx:231-232 intro ends ', or {key}' only when overseer.open has a key (keyHint)."
   },
+  "§design.copy-deck/setup-card": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "97a91cb5c5bbabfe9ba332cc0da6ed0c1233245a921f38c886e8cb8f9c44f10b",
+    "wordsSha256": "1f5c51f98f5a938ec3c00f4cba4f2a5e7e2b5d0a9aa81d4b177a32feb83fa463",
+    "files": [
+      {
+        "path": "server/claude-accounts.ts",
+        "state": "present",
+        "sha256": "8a78e761c3d6ecf42ec138ca42d25e055f76773ee3693616789243e3ca237f9f",
+        "oid": "2aad5e35fd947684e4e515d60091303c968e3e0c"
+      },
+      {
+        "path": "src/components/AccountsSettings.tsx",
+        "state": "present",
+        "sha256": "76be829e999ad06401fefdd9f7659ef0bee25df5867e240eef430a4e86873736",
+        "oid": "da4ae6390a2339f943485efbcbf21e78ca46ba11"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "67fcfa5ae2da4e9ca460e462aaedd32f43ec9cd4033f972d3b5c7e335defb8c4",
+        "oid": "4acba239ab5b89b3fc1d75007ef68e37af8444e0"
+      },
+      {
+        "path": "src/components/ConnectAccountCard.tsx",
+        "state": "present",
+        "sha256": "b90870ae7bea35edaf77f3996f12acf14f97906d1bdae147ca0f44f058d44c2f",
+        "oid": "da6b9e327d624a3832171f5e4238e0e55659043b"
+      }
+    ],
+    "note": "Each string grepped in src/components/ConnectAccountCard.tsx, src/lib/account-setup.ts, src/App.tsx, shared/account-setup.ts and server/claude-accounts.ts at 5cd508670."
+  },
   "§design.copy-deck/sidebar": {
     "by": "the user (Land)",
     "at": "2026-12-16T09:02:41.482Z",

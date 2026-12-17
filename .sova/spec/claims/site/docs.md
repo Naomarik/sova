@@ -370,8 +370,10 @@ running turn, and switching models mid-session (favorites and the saved default)
 
 ## §site.docs/install — Install (`/docs/install/`)
 
-Installing Sova on a Mac or Linux machine with one command and its options, starting it and
-opening it unlocked, the pi extension links (no `mode` link, and one an older install left removed; a leftover link into another copy of Sova repointed, anything
+Installing Sova on a Mac or Linux machine with one command and no Node needed: the one list of
+what it adds, the one yes and the one administrator password, the switch for each question and
+the unattended form (`curl … | bash -s -- --yes`) with its exit codes, the plain output and the
+install log; its options, starting it and opening it unlocked, the pi extension links (no `mode` link, and one an older install left removed; a leftover link into another copy of Sova repointed, anything
 else kept and named; Sova's own chats run their own copy's extensions whatever the links say,
 §app.installer/pi-extensions), the app-launcher entry that opens it in its own window (on macOS, an app of its own with its own
 Dock icon and no title bar), the access token,
@@ -379,7 +381,7 @@ the login service, running the installer again and the self-update from Settings
 (§site.docs/updates), removing it (the service, the extension links,
 the install, the launcher, the app entry and its browser profile, with on macOS the browser's
 launcher for the app, and optionally pnpm's store and
-cache), and the Claude Code models.
+cache), and Claude Code, which the list offers to install.
 
 ## §site.docs/memory — Memory (`/docs/modes/memory/`)
 

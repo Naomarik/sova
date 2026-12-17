@@ -275,7 +275,14 @@ process counts as ended: a death, a failed start, or neither.
 The chat's process gets the server's environment, minus the service manager's
 per-unit variables (`INVOCATION_ID`, `NOTIFY_SOCKET`, `LISTEN_*`, `WATCHDOG_*` and the like), `PWD`
 and `OLDPWD`, and the server's own `PORT` and `HOST`. On `PATH` come Sova's Bun first, then the
-directory of the Claude program the server resolved, then the server's `PATH`. It also gets
+directory of the Claude program the server resolved, then the server's `PATH`, and last the folder
+of Sova's stand-in `node` (`<agent dir>/sova/node/`), a small program that runs a Node script on
+Sova's Bun without reading the folder's `.env` or `bunfig.toml` and without downloading a missing
+package (that fails, as on Node); `node --version` prints Bun's Node version, and `node --test` or
+a debugger still need a real Node. It is written when a chat process starts, only when it would
+change. A machine's own `node` is always found first; the stand-in serves only where there is
+none, and its folder is left off `PATH` when it can't be written. A version manager's `node` shim that is on `PATH`
+but has no version set is found first and still fails. It also gets
 `HOME`, `PI_CODING_AGENT_DIR` and the chat's own `SOVA_CHAT_*` (among them the checkout's and the
 copies' places, `SOVA_CHAT_LIVE_ROOT` and `SOVA_CHAT_COPIES_ROOT`), and its own key,
 `SOVA_CALLER_KEY` (§app.command-audit/keys), `SOVA_SPEC_CORE`, the spec tools in the code copy it runs

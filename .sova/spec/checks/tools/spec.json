@@ -343,6 +343,12 @@
         {
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > a missing basis reads unknown; no invented field, hidden identifier, non-text value or unsupported basis",
           "state": "passing",
+          "revision": "acd0ffd2a55ad42798ad632ba288b482442d9bf7",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > a missing basis reads unknown; no invented field, hidden identifier, non-text value or unsupported basis",
+          "state": "passing",
           "revision": "c0fc5bb28c8ec051c1d0f716da7fbceae927a71d",
           "day": "2026-12-17"
         },
@@ -439,6 +445,12 @@
         {
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > an old id cannot move or change historical facts at promotion",
           "state": "passing",
+          "revision": "acd0ffd2a55ad42798ad632ba288b482442d9bf7",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > an old id cannot move or change historical facts at promotion",
+          "state": "passing",
           "revision": "c0fc5bb28c8ec051c1d0f716da7fbceae927a71d",
           "day": "2026-12-17"
         },
@@ -530,6 +542,12 @@
           "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > only the exact proposed record receives an export; retries, replacements and direct writing use one list",
           "state": "passing",
           "revision": "a814c3b479b9250c3de1c6a7ff6fbc792bcc7fa0",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/decision-entries.test.mjs > only the exact proposed record receives an export; retries, replacements and direct writing use one list",
+          "state": "passing",
+          "revision": "acd0ffd2a55ad42798ad632ba288b482442d9bf7",
           "day": "2026-12-17"
         },
         {
@@ -634,6 +652,12 @@
         {
           "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a decision-only promotion writes no check and leaves the check file byte for byte",
           "state": "passing",
+          "revision": "acd0ffd2a55ad42798ad632ba288b482442d9bf7",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a decision-only promotion writes no check and leaves the check file byte for byte",
+          "state": "passing",
           "revision": "c0fc5bb28c8ec051c1d0f716da7fbceae927a71d",
           "day": "2026-12-17"
         },
@@ -724,6 +748,12 @@
         {
           "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a record with no decisions fingerprints byte for byte as the whole record, so no kept check moves",
           "state": "passing",
+          "revision": "acd0ffd2a55ad42798ad632ba288b482442d9bf7",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: a record with no decisions fingerprints byte for byte as the whole record, so no kept check moves",
+          "state": "passing",
           "revision": "c0fc5bb28c8ec051c1d0f716da7fbceae927a71d",
           "day": "2026-12-17"
         },
@@ -809,6 +839,12 @@
           "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: changing only a decision's reason after its note invalidates the evidence while the kept check still binds",
           "state": "passing",
           "revision": "a814c3b479b9250c3de1c6a7ff6fbc792bcc7fa0",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/spec/tests/check-fingerprint.test.mjs > check-fingerprint: changing only a decision's reason after its note invalidates the evidence while the kept check still binds",
+          "state": "passing",
+          "revision": "acd0ffd2a55ad42798ad632ba288b482442d9bf7",
           "day": "2026-12-17"
         },
         {

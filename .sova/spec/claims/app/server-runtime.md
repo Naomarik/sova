@@ -4,7 +4,7 @@ Sova's server runs on Bun. It runs on Node only when the operator asks for it ex
 (§app.server-runtime/choice), and the test suite, both its tiers, follows the same switch. A server
 on Node runs no chats and no workers, since they run on the server's own Bun: a host with chats runs
 on Bun. A launcher starts the
-server on that runtime; when Bun is wanted but missing or the server fails to start on it, that is
+server on that runtime, and a start on Bun runs no Node at all; when Bun is wanted but missing or the server fails to start on it, that is
 an error, never a quiet start on Node (§app.server-runtime/fallback). The server says which
 runtime it is on in `GET /api/health` (§app.server-runtime/health). There is no picker in Settings
 and no setting file: the operator sets the environment or the launcher's option, and the change
@@ -32,8 +32,12 @@ is counted rather than written each time (§app.server-runtime/log-lines).
   (§app.server-runtime/test-tiers) and the project's test verb run on Bun, and on Node with
   `SOVA_RUNTIME=node` or through `pnpm run test:node`. The runner's own `--runtime node|bun`
   wins over the environment; `pnpm run test:bun` runs Bun whatever the environment says.
-- The Bun binary is `$SOVA_BUN` when set, else `bun` on `PATH`, else what `mise which bun`
-  answers. The Node binary the launcher uses is `$SOVA_NODE`, else `node` on `PATH`.
+- The Bun binary is `$SOVA_BUN` when set (only it), else the checkout's own `.bun/bin/bun`, else
+  the first `bun` on `PATH` that runs, else what `mise which bun` answers. The launcher finds it
+  itself and has that Bun check the choice (`server/runtime-choice.ts launch`) before it runs the
+  server, so a start on Bun runs no `node`: one that is missing or broken (a version manager's shim
+  with no version set) can't stop it. The Node binary the launcher uses for a start on Node is
+  `$SOVA_NODE`, else `node` on `PATH`.
 - On Node the server serves everything but chats: every chat open is refused with "Chats need Bun
   to run Sova's chat runtime" and every worker start with "Workers need Bun to run Sova's chat
   runtime" (§app.server-runtime/pi-workers), whatever Bun the machine has. Node is for tooling and
@@ -43,7 +47,9 @@ is counted rather than written each time (§app.server-runtime/log-lines).
 
 When Bun is wanted and no Bun binary is found (or `$SOVA_BUN` names one that is missing or not
 executable), the launcher and the dev watcher print one line on stderr naming the reason and how
-to ask for Node (`SOVA_RUNTIME=node` or `--node`), and exit with an error; nothing starts. The unit
+to ask for Node (`SOVA_RUNTIME=node` or `--node`), and exit with an error; nothing starts. A Bun the
+launcher found but whose start check ends with an error is the same: one line saying it doesn't run,
+with how to name another (`SOVA_BUN`) or install again, and no Node. The unit
 test runner does the same, exiting 2 with one line that names `pnpm run test:node`, before any test
 file runs. A Bun server that fails to start fails like any other: nothing counts its boots and
 nothing switches to Node, and no `runtime-fallback.json` or `runtime-bun-boots` file is written.

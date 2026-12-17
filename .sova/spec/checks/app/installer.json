@@ -1,0 +1,337 @@
+{
+  "§app.installer/app-entry": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "841c3270658b20cb98586867612fc22fcf9a63b9301fb2f003d74aefc6f16723",
+    "wordsSha256": "aef0aeaf5b1799c2a6a1d4c63856c676975a7c9f892c1b4d6490d478545d77e2",
+    "files": [
+      {
+        "path": "README.md",
+        "state": "present",
+        "sha256": "759dd0ed3f7a9e13eacb62c7b5e088478f830746e95ca4bbcb7150f81a380865"
+      },
+      {
+        "path": "docs/getting-started.md",
+        "state": "present",
+        "sha256": "e246a642aebefd2038a8c31a79d137df61d75a69b2375476e83f08fe054e7879"
+      },
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
+      },
+      {
+        "path": "scripts/mac-app.ts",
+        "state": "present",
+        "sha256": "77df657c464f89a787d3d55667178257dac0c0197320d98aa5e547608a6eb790"
+      },
+      {
+        "path": "site/src/content/docs/install.md",
+        "state": "present",
+        "sha256": "c8363c99f0dc0ae4b8dc974b31743d88ac5cac4c0fee3b4f9574e250c8849caf"
+      }
+    ],
+    "note": "Code list only (removed scripts/install.test.sh); app-entry code in scripts/install.sh at 5cd508670 unchanged in behaviour. Not run."
+  },
+  "§app.installer/bun": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "f873e6db2aa2357a811cab426268d9dd68a025de5dace30c5c5b37cab0ed2ba4",
+    "wordsSha256": "bd84e426cdca055829618c947ea289356286fb71818cea0e5187dcb13d5bc6c8",
+    "files": [
+      {
+        "path": "package.json",
+        "state": "present",
+        "sha256": "060994ec34986dcb1bd57e38391be5a105afb375fc8437588fe5f82b57ff06cc"
+      },
+      {
+        "path": "scripts/bun-release.txt",
+        "state": "present",
+        "sha256": "24df9ec5a647d85528e8ade027b14bd0840f2157328312183dcf017524ba915a"
+      },
+      {
+        "path": "scripts/fetch-bun.sh",
+        "state": "present",
+        "sha256": "0e8bf88c4bba566e5fac06ff2ff374b70637965ec5e693e73a7f1a3c185305a4"
+      },
+      {
+        "path": "scripts/fetch-pnpm.sh",
+        "state": "present",
+        "sha256": "49c7020d7cbd2e01b9d737bdfe34d4cf6c7d1d5968c3991eaa78ae8f0e5f6260"
+      },
+      {
+        "path": "scripts/install-check/run.mjs",
+        "state": "present",
+        "sha256": "1f3d848ff1c57e75d04f8450dd379de8df0f64deaf24f4cb16f6b3e26b33344b"
+      },
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
+      },
+      {
+        "path": "scripts/own-pnpm.sh",
+        "state": "present",
+        "sha256": "eedb1c881483b63fd555a4e18215cc72db914247616bae16dfae74bef794e99c"
+      },
+      {
+        "path": "scripts/pnpm-release.txt",
+        "state": "present",
+        "sha256": "0ff6671165be82b7e85c37a8e273fcde9c54b9cd7eb53755d8eb88057593d050"
+      }
+    ],
+    "note": "scripts/install.sh at 5cd508670 fetches pnpm via scripts/fetch-pnpm.sh into .pnpm (checked against scripts/pnpm-release.txt), keeps the previous one, and runs install and build:install through scripts/own-pnpm.sh (node = Bun, own store, proxy lines only). Read, not run by me; runs are the harness's container script and the checker's."
+  },
+  "§app.installer/claude-code-provider": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "39b9d4ada8e5e0d4982a32aa10b4e86d5a40d462d75606106fe9768eae90e5c5",
+    "wordsSha256": "4511fbfa2918fd2d7fbbfa1e9258f03a9a34f9968a5083174e8c20ff1dc881b6",
+    "files": [
+      {
+        "path": "scripts/install-check/run.mjs",
+        "state": "present",
+        "sha256": "1f3d848ff1c57e75d04f8450dd379de8df0f64deaf24f4cb16f6b3e26b33344b"
+      },
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
+      }
+    ],
+    "note": "scripts/install.sh at 5cd508670: claude_here (PATH or ~/.local/bin), the list row, the download to a file run with </dev/null after promotion, the by-script and failure lines, no install when as_today. Read, not run by me; runs are the harness's container script and the checker's."
+  },
+  "§app.installer/idempotent": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "ddad5988e30cf9229bb3ea360092ea0804e1d1dedf75732a5cb5fb47eadfd49c",
+    "wordsSha256": "e1bd1ff6b7d1a1e25b6aa68d8ca8ae86e42d2bd19dfe5f43cb7bad501fdbca7a",
+    "files": [
+      {
+        "path": "scripts/install-check/run.mjs",
+        "state": "present",
+        "sha256": "1f3d848ff1c57e75d04f8450dd379de8df0f64deaf24f4cb16f6b3e26b33344b"
+      },
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
+      }
+    ],
+    "note": "Code list only; same-commit check in scripts/install.sh at 5cd508670 unchanged. Not run."
+  },
+  "§app.installer/look": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "30a5f285a7dd1cb70bdc48191268e2b9aa9c513071d49ff04a96afa9140bde5a",
+    "wordsSha256": "77f10f9f19bd8393dae7422f17b08257ddb57301d0b711e9a14652c24572eaf9",
+    "files": [
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
+      }
+    ],
+    "note": "Compared the rewritten password sentence with scripts/install.sh at 94bcdc3e7 (sheet_password and the sudo step after the question): sheet cleared in place when drawn and unchanged in size, sudo -v asks there; nothing asked for root, rights already given (sudo -n true) or nothing to add; otherwise the sheet says it asks and the next sheet is drawn below. Run: the implementing worker's tmux checks with a stand-in sudo (Arch lecture, right, wrong then right, three wrong, cached) at 84x34 and 80x24, one receipt on screen in each drawn case; also --yes, plain and Settings upgrade captures. Not verified: real sudo, the Docker run on the four Linux systems, Macs."
+  },
+  "§app.installer/mac-app": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "299878e1b3fca1d9e76d8b8e8e15e1a9da055c6152b9a7d79277050f000ec132",
+    "wordsSha256": "f6229de4acb84ac154fcf64cb6b2089e503494ce3384b4711810b41ce237a275",
+    "files": [
+      {
+        "path": "docs/getting-started.md",
+        "state": "present",
+        "sha256": "e246a642aebefd2038a8c31a79d137df61d75a69b2375476e83f08fe054e7879"
+      },
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
+      },
+      {
+        "path": "scripts/mac-app-store.test.ts",
+        "state": "present",
+        "sha256": "f7201f1d6f82e658c2e4b8afb30b89686715ba255a42b0a22e19285e0fdcaff8"
+      },
+      {
+        "path": "scripts/mac-app-store.ts",
+        "state": "present",
+        "sha256": "9846caaa06a5f0cebf706821f4a039346747b08ed5821e4847d5e969443a3a38"
+      },
+      {
+        "path": "scripts/mac-app.integration.test.ts",
+        "state": "present",
+        "sha256": "bdb62a8570349cc7561f964b3c5f9b11231500122b1b4a8d405a366281e2242c"
+      },
+      {
+        "path": "scripts/mac-app.ts",
+        "state": "present",
+        "sha256": "77df657c464f89a787d3d55667178257dac0c0197320d98aa5e547608a6eb790"
+      },
+      {
+        "path": "scripts/mac-mic-launch-check.ts",
+        "state": "present",
+        "sha256": "3c7276949d0aa776925bf8ff47881f835a19ca17b75f3456ae086fb4211ad66d"
+      },
+      {
+        "path": "site/src/content/docs/install.md",
+        "state": "present",
+        "sha256": "c8363c99f0dc0ae4b8dc974b31743d88ac5cac4c0fee3b4f9574e250c8849caf"
+      }
+    ],
+    "note": "Code list only (removed scripts/install.test.sh). Not run; no Mac here."
+  },
+  "§app.installer/pi-extensions": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "22e45c0da01d11d35ada3857db819b1913eaa844be489b58e573a25ecef7c31e",
+    "wordsSha256": "844781098cf40217d60650c29771041d93a12debe71f32887d47463bee760e4e",
+    "files": [
+      {
+        "path": "pi-config/install.sh",
+        "state": "present",
+        "sha256": "d9cd8d8d3b2f104f9b15384003e25031c0e8508b4fce7467258b6c8ae66ee7e2"
+      },
+      {
+        "path": "pi-config/install.test.mjs",
+        "state": "present",
+        "sha256": "f4210d86eda36f6a685c5ae1b2494d0b982778fc52d8d31dd5dfb6d83f12c142"
+      },
+      {
+        "path": "scripts/hermetic-agent-dir.mjs",
+        "state": "present",
+        "sha256": "b32b7e54c5d5e5970385f2c241923adc64c817bdd9364b99e333099c3d92d1e9"
+      },
+      {
+        "path": "scripts/install-check/run.mjs",
+        "state": "present",
+        "sha256": "1f3d848ff1c57e75d04f8450dd379de8df0f64deaf24f4cb16f6b3e26b33344b"
+      },
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
+      }
+    ],
+    "note": "Code list only; linking code unchanged. Not run."
+  },
+  "§app.installer/portable": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "9270528a5e64ed92fee1120aab9bbce90fb88cd80e18df448e139f30a8b635cb",
+    "wordsSha256": "50c2e66e9cef97e7031c42d2f5f4304c3f64b60fa24b139356e1f3eb2ef02838",
+    "files": [
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
+      }
+    ],
+    "note": "Code list only. New code reads /proc only when readable, else ps; not run on macOS bash 3.2 (q4: checked by hand on a Mac later)."
+  },
+  "§app.installer/ref": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "2ef84e3f8c8b5732a21cec36204ad64f99825db6acdaeace0dd42842e3fa89f7",
+    "wordsSha256": "68458ebd586cbd633d76929b9ffbe5b2930d7d744f132d77e0f0a301006a9a2c",
+    "files": [
+      {
+        "path": "scripts/install-check/run.mjs",
+        "state": "present",
+        "sha256": "1f3d848ff1c57e75d04f8450dd379de8df0f64deaf24f4cb16f6b3e26b33344b"
+      },
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
+      },
+      {
+        "path": "site/src/data/site.ts",
+        "state": "present",
+        "sha256": "43f9c0ca7ac1539e4e4919625241fff4e517c9b8a52d64135a1d7490c3d5ffa5"
+      }
+    ],
+    "note": "scripts/install.sh at 5cd508670 refuses a clone without scripts/own-pnpm.sh and fetch-pnpm.sh with the quoted line before promotion. Not run."
+  },
+  "§app.installer/service": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "7802df1fa29d400af2c33b83a31d4d8f07731a934ebba630c8a7b92acdf597c5",
+    "wordsSha256": "e6e20674f91fe105da46691b459a5f818cccafd1b612347935a5befbcf99c042",
+    "files": [
+      {
+        "path": "docs/running-as-a-service.md",
+        "state": "present",
+        "sha256": "d13abe795c62c75d460c7a1349391541ffdd6bd6a07147b6c7e1c0462d6bc335"
+      },
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
+      }
+    ],
+    "note": "scripts/install.sh at 5cd508670: service=yes at a terminal or --yes where launchd or a systemd user manager answers; start via service or nohup launcher; 30 s wait on /api/health head; busy-port note; sova app on a display. No systemd in my checks; the container script has none either."
+  },
+  "§app.installer/switches": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "d7db435f607f187bf28a7caa5cb1b21e2510fa285e32f3f75cd9d6d51f041bca",
+    "wordsSha256": "76079af6cfdb9709937960adbbadd33f80f39cb0c9644d44a89c2b41ae9516f3",
+    "files": [
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
+      }
+    ],
+    "note": "Read the argument parser, as_today/interactive, the helper rule (add_helpers), the by-script defaults and the exit 2/3/130 lines in scripts/install.sh at 5cd508670; the system-packages row corrected after the checker's finding. Not run by me."
+  },
+  "§app.installer/version-managers": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "616d2acb46d4ad5f5f05a559a695f95b16245c53efac3faf7b83470071face84",
+    "wordsSha256": "597bf8b2983874b8dfd6c5751b1b9164f518e0f11258bf3fc7d979a34fa7fd68",
+    "files": [
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
+      }
+    ],
+    "note": "scripts/install.sh at 5cd508670: no pnpm/npx check left; MISE_IGNORED_CONFIG_PATHS still set for the installer's programs and in the launcher. Read, not run by me; runs are the harness's container script and the checker's."
+  },
+  "§app/installer": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "ab5cbd4eb105880951731b20dd7c046e42644f7b62aa43b5d5461d0cfe8b2d1e",
+    "wordsSha256": "839b18759c189fc967d632b7e445fbdd2cccaba5e0cc93178667833c39ee2df8",
+    "files": [
+      {
+        "path": "scripts/install-check/run.mjs",
+        "state": "present",
+        "sha256": "1f3d848ff1c57e75d04f8450dd379de8df0f64deaf24f4cb16f6b3e26b33344b"
+      },
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
+      }
+    ],
+    "note": "Read scripts/install.sh at 5cd508670: needs check (git curl tar, unzip or python3), os-release ID then ID_LIKE to pacman/apt-get/dnf and the package names, the list rows and 'Install Sova? [Y/n]', one sudo -v, the Mac/other-system die and notes, the ending lines. Read, not run by me; runs are the harness's container script and the checker's."
+  }
+}

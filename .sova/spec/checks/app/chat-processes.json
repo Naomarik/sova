@@ -71,15 +71,15 @@
   },
   "§app.chat-processes/environment": {
     "by": "the user (Land)",
-    "at": "2026-12-15T20:57:39.521Z",
-    "commit": "0287bcfe985f4c1eee8706e30c9a534e4dad03c1",
-    "recordSha": "d38de3230f0267f74985553951a9590d0fd3c90e93931d8bcfc82257eaa9d610",
-    "wordsSha256": "a9fd9be74c46f378942898f43038e4ef2925609e1c64ff24fd77d3b8d41d8603",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "3a99d415829ca67ec138026dbc94500ee165c51b54c912c5979de369e542926c",
+    "wordsSha256": "69b8a58d5e7ab9ca0130c279ac4d8c46ce94c64211cc2abea861d2bccc23e7c4",
     "files": [
       {
         "path": "scripts/test-env.mjs",
         "state": "present",
-        "sha256": "a262a48d503c14cab08819f55de2ca6cf32e1b6ffb93b3da5646a0a0273ba897"
+        "sha256": "f0232c28da56aec2bf8837815ed58372362dfbf4f8a4c73658fe69827f8828d4"
       },
       {
         "path": "server/caller-keys.ts",
@@ -89,7 +89,12 @@
       {
         "path": "server/chat-host-caller-key.test.ts",
         "state": "present",
-        "sha256": "ac3d5686093b087624a08304c57be88c53a5d15c2c304de07db73709b4bee0f4"
+        "sha256": "5d966d55a40605b692438906b5b4f3c79f23cf308c9ea2f2f2f2719efafb977e"
+      },
+      {
+        "path": "server/chat-runtime/chat-node.ts",
+        "state": "present",
+        "sha256": "4f507262f48b99436c6e4552bad944d583d1d5cf906eb37a5270f2d574621ab2"
       },
       {
         "path": "server/chat-runtime/main.ts",
@@ -104,7 +109,7 @@
       {
         "path": "server/chat-runtime/supervisor.ts",
         "state": "present",
-        "sha256": "6a030f5e054776b2536123b982cfef030f6b38203b142456cb39543a8c66a58f"
+        "sha256": "6b8a697787abeda2d23fde6bab3783449302e941f1bafc11a03059c39acce552"
       },
       {
         "path": "server/chat-server-url.integration.test.ts",
@@ -114,10 +119,10 @@
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+        "sha256": "2e6115e320ecdc47dc50ebc6daa908377f0e40e06eac0cadf130bd2026199dda"
       }
     ],
-    "note": "Moved unchanged from supervision's Environment bullet; no code change touches it. Full suite at e0e47b041: unit 19,227 pass, integration (all groups, SOVA_TEST_SYSTEMD=1) 2,761 pass, 0 fail."
+    "note": "server/chat-runtime/supervisor.ts chatEnv and server/chat-runtime/chat-node.ts at 5cd508670: stand-in folder last on PATH, left off when it can't be written, flags --no-env-file --config=/dev/null --no-install. Not run by me; container script checks node --version from a chat's PATH."
   },
   "§app.chat-processes/supervision": {
     "by": "the user (Land)",

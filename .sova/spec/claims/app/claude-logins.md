@@ -94,7 +94,9 @@ Code's own login". A label is at most 80 characters; an empty one is removed.
 ## §app.claude-logins/add-remove — Adding and removing a login
 
 Settings → Accounts → **Add login** starts `claude auth login --claudeai` for a new login
-directory, with no terminal: its standard input is a pipe, `BROWSER` does nothing, and the
+directory (with no Claude Code here it is refused before anything is made, saying signing in needs
+Claude Code and giving the command that installs it, and Accounts shows that in its place,
+§app.claude-logins/setup-card), with no terminal: its standard input is a pipe, `BROWSER` does nothing, and the
 variables that would override a login (`ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN`,
 `CLAUDE_CODE_OAUTH_TOKEN`) are removed. The dialog shows the authorize URL Claude Code prints
 (to open in any browser, on any device) and a field for the code the page shows afterwards. The URL
@@ -150,7 +152,9 @@ that a project or organization here uses (§app.claude-logins/project-login) say
 (`resetsAt`), **Sign in again**, or **Not signed in** (its directory holds no credentials; on
 macOS, neither a `.credentials.json` nor a keychain item, so a login whose sign-in Claude Code
 keeps in the keychain reads as signed in, and a **Sign in again** clears once Claude Code rewrites
-that item, §app.claude-logins/macos-keychain). A
+that item, §app.claude-logins/macos-keychain). `default`'s **Not signed in** is a plain chip, not
+an error, and it never reads **Ready** while its directory holds no sign-in and nothing says Claude
+has one. A
 limited or sign-in-again login has **Clear**, which forgets that standing. Under the blocks,
 **This device's own login** lists `default` (always last) with its email, organization and plan,
 its standing, **Use** and **Clear**, and, when its account is also one of the blocks, that it shares
@@ -757,13 +761,52 @@ keeper and holder, and every login on it is used as before (§app.claude-logins/
 ## §app.claude-logins/cli-status — Is the Claude Code CLI here
 
 Accounts → Claude's sign-ins end with one muted status line about the Claude Code CLI, read when the tab
-opens (`GET /api/settings/claude-status`: `claude --version` on this host's first usable login,
+opens and again when the program comes or goes (`GET /api/settings/claude-status`: `claude --version` on this host's first usable login,
 and how many `claude-code-cli` models the server's runtime holds). It says, first match wins:
 "Checking for the Claude Code CLI…" while it asks; "Claude Code CLI: {reason}" when the CLI could
 not be run (not installed, no answer within 5 s, a failed `--version`); "Claude Code CLI {version}
 · {n} model(s) in the picker." when models are registered; else "Claude Code CLI {version} found,
 but no models are registered yet — start a session, or restart the server." It is a line, not a
 control: nothing to switch, and nothing else on the tab waits for it.
+
+## §app.claude-logins/setup-card — A setup card on Home until one account works
+
+While no account on this computer can answer a chat, Home opens with a setup card, its first
+section after the Overview title: "Connect an account to start", "Sova needs one to answer you." It
+has a row each for Claude, OpenAI and another provider, each button opening that provider's tab in
+Settings → Accounts (Claude, OpenAI, Other provider), the one place that signs in. When Claude Code
+isn't installed, the Claude row says so and gives the command that installs it, with no sign-in,
+and OpenAI's button becomes the main one. Its wording is §design.copy-deck/setup-card.
+
+- **What counts as an account that works.** A provider pi lists models of, except Claude Code
+  (always listed) and Antigravity (listed while its switch is on); a Claude login whose files are
+  signed in and that a chat started on this page runs on (a login reserved for a group counts only
+  where that group lists this page, §app.claude-logins/reserved); a mesh-pool login this device can
+  borrow; Claude Code's own `claude auth status --json` saying it is logged in (asked only when no
+  login's files say signed in, and kept 30 seconds); Antigravity switched on and signed in. Claude
+  counts only while its program is here (on the server's `PATH`, else `~/.local/bin/claude`,
+  found anew each time, so installing it needs no restart). Nothing is sent to a provider to find out.
+- **Not known is not none.** When something can't be read (pi's provider list, Claude Code giving
+  no answer within 5 seconds or no yes or no, Antigravity not yet answered) the answer is unknown,
+  and unknown never shows the card.
+- **It goes by itself** once an account works, without a reload: the page asks again every 5
+  seconds while the answer is no, every 30 seconds while it is unknown, when Settings closes and
+  when the tab is shown again, and stops once an account works. Then it says "An account is
+  connected. You can start a chat." to assistive technology and reloads the model list. When
+  Settings closes and the card has gone, focus goes to the message box (not on a touch screen) or
+  Home's New Session card.
+- **A chat's message box.** While no account works, the same card stands above a chat's message
+  box on this computer (a chat another host runs is not judged, and never over a running turn),
+  and Send does nothing while the typed text stays (§chat.composer/disabled-states). A chat on a
+  Claude model while another account works, with no Claude Code here or Claude Code known not to
+  be signed in, gets no card but a line saying so, with Open Accounts.
+- **Adding a login without Claude Code.** Settings → Accounts → Claude then shows, in place of Add
+  Login, that signing in needs Claude Code, with the command and Copy Command, and Add Login comes
+  back by itself once the program is there; an add asked for anyway is refused before anything is
+  made (§app.claude-logins/add-remove).
+
+The answer is one read, `GET /api/settings/accounts/setup`, never cached: `connected` (`yes`, `no`
+or `unknown`) and `claude` (`program`, and `signedIn`: true, false or unknown).
 
 ## §app.claude-logins/macos-keychain — Claude logins in the macOS keychain
 

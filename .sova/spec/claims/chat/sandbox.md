@@ -364,7 +364,13 @@ reasons, shown in the status and in the marker. An unattended worker refuses to 
 
 The policy is `<agentDir>/sandbox-policy/<platform>/policy.json`, with a `CLAUDE.md` beside it,
 where `<agentDir>` is pi's agent directory (`PI_CODING_AGENT_DIR`, else `~/.pi/agent`). It is a
-real directory, seeded by **copying** the repo template `pi-config/sandbox-policy/` when absent,
+real directory, seeded by **copying** the repo template `pi-config/sandbox-policy/` when absent
+(by `pi-config/install.sh`, and by Sova's server at every start, before any chat: each file of its
+own `pi-config/sandbox-policy/<platform>/` that is missing there, for every platform, written whole
+or not at all, so an installed Sova has the standard rules before its first sandboxed chat; a file
+already there is the person's and is never replaced, a damaged one included; a copy that fails
+never stops the start and is logged, saying chats with the sandbox on refuse commands until there
+is a policy),
 never a link into the repo: a policy inside a checkout would be writable whenever that checkout
 is the workspace. `install.sh --check` reports drift from the template and never overwrites it.
 

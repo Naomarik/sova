@@ -12,7 +12,6 @@
     "evidence": "reviewed",
     "code": [
       "scripts/install.sh",
-      "scripts/install.test.sh",
       "README.md",
       "docs/getting-started.md",
       "site/src/content/docs/install.md",
@@ -33,9 +32,13 @@
     "evidence": "reviewed",
     "code": [
       "scripts/install.sh",
-      "scripts/install.test.sh",
+      "scripts/install-check/run.mjs",
       "scripts/fetch-bun.sh",
-      "scripts/bun-release.txt"
+      "scripts/bun-release.txt",
+      "scripts/fetch-pnpm.sh",
+      "scripts/pnpm-release.txt",
+      "scripts/own-pnpm.sh",
+      "package.json"
     ],
     "agreed": {
       "by": "naomarik",
@@ -50,7 +53,7 @@
     "evidence": "verified",
     "code": [
       "scripts/install.sh",
-      "scripts/install.test.sh"
+      "scripts/install-check/run.mjs"
     ]
   },
   "§app.installer/idempotent": {
@@ -60,12 +63,60 @@
     "evidence": "verified",
     "code": [
       "scripts/install.sh",
-      "scripts/install.test.sh"
+      "scripts/install-check/run.mjs"
     ],
     "agreed": {
       "by": "naomarik",
       "at": "2026-10-11T11:27Z"
     }
+  },
+  "§app.installer/look": {
+    "kind": "behavior",
+    "requires": [
+      "§app/installer"
+    ],
+    "authority": "accepted",
+    "code": [
+      "scripts/install.sh"
+    ],
+    "decisions": [
+      {
+        "id": "dec_b99b9790-2c4a-46fe-8ab3-00ec761d7ab3",
+        "ask": "Should items tick off in place on the receipt, as in the mock, or should the receipt print from top to bottom?",
+        "chosenOption": "Tick in place, as in the mock",
+        "recommendation": "Print top to bottom",
+        "rationale": "It keeps the receipt, the ticks, the counter and the ending, and removes the one part of the look that kept breaking.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-17T13:15:40.345Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Tick in place, as in the mock"
+      },
+      {
+        "id": "dec_06253ae1-b775-4b64-8e64-19b28a1824f5",
+        "ask": "How should the app icon be shown on the last screen?",
+        "chosenOption": "Picture where the terminal is known to show one",
+        "recommendation": "Picture where the terminal is known to show one",
+        "rationale": "You asked for the best the terminal can show, and this gives it on the terminals most likely to be used, without the waiting and the extra weight.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-17T13:15:40.345Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Picture where the terminal is known to show one"
+      },
+      {
+        "id": "dec_0c3432e4-6fac-485e-a0fa-949ef7e072e3",
+        "ask": "How should the installer ask for the administrator password so only one receipt shows?",
+        "recommendation": "Type it inside the receipt",
+        "rationale": "It is the only way the screen never jumps, which is what the in-place look is for, and it still asks exactly one password.",
+        "recommendedBy": "claude-opus-5-5",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-17T18:16:39.818Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Ask for the password right after the yes, before anything is installed: the question receipt is cleared from the screen, the system's own password prompt runs where it stood, then the working receipt is drawn once below it and ticks in place to the end."
+      }
+    ]
   },
   "§app.installer/mac-app": {
     "kind": "behavior",
@@ -79,7 +130,6 @@
     "evidence": "reviewed",
     "code": [
       "scripts/install.sh",
-      "scripts/install.test.sh",
       "scripts/mac-app.ts",
       "scripts/mac-app-store.ts",
       "scripts/mac-app-store.test.ts",
@@ -101,7 +151,7 @@
     "evidence": "verified",
     "code": [
       "scripts/install.sh",
-      "scripts/install.test.sh",
+      "scripts/install-check/run.mjs",
       "pi-config/install.sh",
       "pi-config/install.test.mjs",
       "scripts/hermetic-agent-dir.mjs"
@@ -118,9 +168,21 @@
     "authority": "accepted",
     "evidence": "verified",
     "code": [
-      "scripts/install.sh",
-      "scripts/install.test.sh",
-      "scripts/install.integration.test.ts"
+      "scripts/install.sh"
+    ],
+    "decisions": [
+      {
+        "id": "dec_3cc44984-372e-4f2e-9699-e874f905e29c",
+        "ask": "How should Macs be handled, given that containers can't check them?",
+        "chosenOption": "Same installer, checked by hand on a Mac",
+        "recommendation": "Same installer, checked by hand on a Mac",
+        "rationale": "Mac users get this script through Settings whether we check or not, so one run by hand before the release is cheap insurance.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-17T13:15:40.345Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Same installer, checked by hand on a Mac"
+      }
     ]
   },
   "§app.installer/ref": {
@@ -130,8 +192,7 @@
     "evidence": "verified",
     "code": [
       "scripts/install.sh",
-      "scripts/install.test.sh",
-      "scripts/install.integration.test.ts",
+      "scripts/install-check/run.mjs",
       "site/src/data/site.ts"
     ],
     "agreed": {
@@ -146,9 +207,18 @@
     "evidence": "reviewed",
     "code": [
       "scripts/install.sh",
-      "scripts/install.test.sh",
-      "scripts/install.integration.test.ts",
       "docs/running-as-a-service.md"
+    ]
+  },
+  "§app.installer/switches": {
+    "kind": "behavior",
+    "requires": [
+      "§app/installer",
+      "§app.updates/upgrade"
+    ],
+    "authority": "accepted",
+    "code": [
+      "scripts/install.sh"
     ]
   },
   "§app.installer/version-managers": {
@@ -173,8 +243,7 @@
     "evidence": "verified",
     "code": [
       "scripts/install.sh",
-      "scripts/install.test.sh",
-      "scripts/install.integration.test.ts"
+      "scripts/install-check/run.mjs"
     ],
     "agreed": {
       "by": "naomarik",
@@ -185,6 +254,32 @@
       "§app/access",
       "§app/updates",
       "§app.server-runtime/choice"
+    ],
+    "decisions": [
+      {
+        "id": "dec_ab4393bd-b227-4d11-abe0-2f122cd33957",
+        "ask": "Which missing system programs should the installer add after your yes?",
+        "chosenOption": "Needed programs and everyday helpers",
+        "recommendation": "Needed programs and everyday helpers",
+        "rationale": "It is what you decided before, it is what makes a first run end in a Sova that fully works, and it costs about 100 lines over the middle option.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-17T13:15:40.345Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Needed programs and everyday helpers"
+      },
+      {
+        "id": "dec_5c93ca2d-37f6-490f-a7b3-4fae616e5336",
+        "ask": "Which Linux systems should the container script install Sova on?",
+        "chosenOption": "Arch, Debian, Ubuntu, Fedora",
+        "recommendation": "Arch, Debian, Ubuntu, Fedora",
+        "rationale": "It covers the laptop that started this and most Linux users, and keeps a full run short enough that it really gets run before a release.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-17T13:15:40.345Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Arch, Debian, Ubuntu, Fedora"
+      }
     ]
   }
 }

@@ -1,0 +1,97 @@
+{
+  "§app.updates/upgrade": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T21:49:45.586Z",
+    "commit": "2f69a8ff2eb3e6a1f74f6d24dc1113b114bb2dcc",
+    "recordSha": "b25faf48240860d2ce1550faa57d870ce48b4f0bbc4d402d854fe9033519ba5c",
+    "wordsSha256": "6e4e2af7062d22d9921921730e2d1cf2da2ca0c83ce80a6831a78297c556799a",
+    "files": [
+      {
+        "path": "scripts/install-check/run.mjs",
+        "state": "present",
+        "sha256": "1f3d848ff1c57e75d04f8450dd379de8df0f64deaf24f4cb16f6b3e26b33344b"
+      },
+      {
+        "path": "scripts/install.sh",
+        "state": "present",
+        "sha256": "7c5d5271d398831d1a80d290475fdbeb58f1965b7f4483193756d452166bd388"
+      },
+      {
+        "path": "server/updates/manager-hold.test.ts",
+        "state": "present",
+        "sha256": "4ce2bfbb08c9493bae641ad451c6ea3a7667c8ef2ee3ab21285bc5e1a30f4075"
+      },
+      {
+        "path": "server/updates/manager-restart.test.ts",
+        "state": "present",
+        "sha256": "3257715c26f32bab1499f4fa81a99ff895cce9c42998011449a2e266c445bf8d"
+      },
+      {
+        "path": "server/updates/manager.test.ts",
+        "state": "present",
+        "sha256": "55fab03eb38baca12be0fc9118a9252947821489cc713bd5c1f63c48dc336898"
+      },
+      {
+        "path": "server/updates/manager.ts",
+        "state": "present",
+        "sha256": "7a2145edce9967219671e55dbcc68097dd9f5a697aef23264ab1ab4e030f9006"
+      },
+      {
+        "path": "server/updates/releases.ts",
+        "state": "present",
+        "sha256": "2448333d0a9ca4aa6325275261fe82183e994ad1a7a3f662906030a015a660bf"
+      },
+      {
+        "path": "server/updates/routes.ts",
+        "state": "present",
+        "sha256": "7166e1e540073b9ad2b8216ebf036ed6439f652b97b8a3d21153ad727b4c3908"
+      },
+      {
+        "path": "server/updates/runner.integration.test.ts",
+        "state": "present",
+        "sha256": "cd67257a549d9730ae704afc12acaa148a13c7475c9f9bbb324755ab103dcb1e"
+      },
+      {
+        "path": "server/updates/runner.test.ts",
+        "state": "present",
+        "sha256": "38f6c0f8767c5679493bfa10ac34303dbde6b460bde284918f914ff9a7c3f08b"
+      },
+      {
+        "path": "server/updates/runner.ts",
+        "state": "present",
+        "sha256": "662d53d26ad6b34f212c9eb35877a7dcfe9725eb00052cfc11a00edb328faa3b"
+      },
+      {
+        "path": "server/updates/testing.ts",
+        "state": "present",
+        "sha256": "2fea02c50972bbd21fcf070c5b7bf34fe8edf3bf84b7870ac670ccd2f67aadbb"
+      },
+      {
+        "path": "src/components/UpdatesSettings.tsx",
+        "state": "present",
+        "sha256": "ec3cee941095b0262f09285c7175e9b34ce8c9dd2ad2d67a9f03644f537d97f0"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "74a68d26da4138e342ea0f4569451ecf9b97ec9d187b3e9960deba7320b51fef"
+      },
+      {
+        "path": "src/lib/updates-draft.test.ts",
+        "state": "present",
+        "sha256": "789bc23d93b845817f1096b3ad19e507e6d23cd3eb5a81aa1be08d5d20ed1801"
+      },
+      {
+        "path": "src/lib/updates.test.ts",
+        "state": "present",
+        "sha256": "b53a0adf311b18c0bd32d711baba2782cc1779d054a18f15fc719688184ff588"
+      },
+      {
+        "path": "src/lib/updates.ts",
+        "state": "present",
+        "sha256": "055d3183a6989e86689589c35dcf83404175bea8ad0965dc6ed87d33af09fbf4"
+      }
+    ],
+    "note": "Code list only. scripts/install.sh at 5cd508670 keeps SOVA_KEEP_PREVIOUS, the literal --dir --bin --port --service --no-service --no-extensions --no-app-entry arms and the 'installing dependencies'/'building' lines. The v0.22.1 upgrade run is the container script's case 4 (harness), not run by me."
+  }
+}

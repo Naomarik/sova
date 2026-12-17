@@ -111,6 +111,7 @@ import { unpackChat, UnpackError } from "./archive-compress/unpack";
 import { realRetireDeps, removeFinished, restoreRetired } from "./worktree-retire";
 import { retirementViewOf } from "./worktree-retire-view";
 import { cleanupAnswer, pendingWhileOff, removeGate, summaryWhileOff, viewWhileOff } from "./cleanup-switch";
+import { providerWord } from "../shared/fireworks";
 import type { SessionSummary, WorktreeRestoreRequest } from "../shared/protocol";
 import { applyLoadout, getSessionSetup, readSetupFile } from "./session-setup";
 import { notPageNorProven } from "./mesh/click-proof";
@@ -923,7 +924,7 @@ export function buildApp(deps: AppDeps) {
       try {
         const runtime = await getModelRuntime();
         if (!runtime.getModel(choice.model.slice(0, slash), choice.model.slice(slash + 1))) return "not in pi's model registry";
-        if (!runtime.hasConfiguredAuth(choice.model.slice(0, slash))) return `no key for ${choice.model.slice(0, slash)}`;
+        if (!runtime.hasConfiguredAuth(choice.model.slice(0, slash))) return `no key for ${providerWord(choice.model.slice(0, slash))}`;
       } catch {
         return "pi's model registry couldn't be read";
       }

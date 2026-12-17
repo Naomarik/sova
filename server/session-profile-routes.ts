@@ -1,6 +1,7 @@
 import { yourClickRefusal } from "./page-only";
 import type { Hono } from "hono";
 import { QUEUE_CHAT_MODE_REFUSAL } from "../shared/merge-queue";
+import { namedModel } from "../shared/fireworks";
 import { DEFAULT_PROFILE, keyOf, OFF_ID, OFF_KEY, THINKING_LEVELS, type JoinedProfile, type ListedProfile, type ProfilesListing } from "../shared/profiles";
 import type { SessionSummary } from "../shared/protocol";
 import { acquireChatHandle, chatHandle, type ChatHandle, closeChat, setOpeningChoice, setSingletonCheck } from "./chat-handle";
@@ -233,7 +234,7 @@ async function unusableProfiles(profiles: readonly ListedProfile[], info = subag
   if (profiles.some((p) => p.model)) available = await listModels().then((ms) => new Set(ms.map((m) => m.ref)), () => null);
   for (const p of profiles) {
     const why =
-      (p.model ? (modelDenial(policy, p.model) ?? (available && !available.has(p.model) ? `No credentials here for ${p.model}.` : null)) : null) ??
+      (p.model ? (modelDenial(policy, p.model) ?? (available && !available.has(p.model) ? `No credentials here for ${namedModel(p.model)}.` : null)) : null) ??
       (p.subagents ? subagentsUnusable(p.subagents, info) : null);
     if (why) out[p.key] = why;
   }

@@ -106,6 +106,7 @@ import { readablePath } from "./archive-compress/read";
 import { compressedRowAt, compressedRowOfId } from "./archive-compress/store";
 import { branchOf, joinedText, lineEntry, parsePi, readBranch } from "./harness/pi/reader";
 import { confirmedClicks } from "./overseer-copies";
+import { namedModel } from "../shared/fireworks";
 import type { HEntry, ToolSpec } from "../shared/harness";
 import type { ServerToolDecl } from "../shared/chat-runtime";
 import { archiveWorktrees } from "./archive-worktrees";
@@ -487,7 +488,7 @@ export async function saveOverseerSettings(body: unknown): Promise<OverseerSaveR
     const known = (await listModels().catch(() => [])).some((m) => m.ref === parsed.model);
     if (!known) {
       if (parsed.model.startsWith("claude-code-cli/")) warnings.push(`${parsed.model} is not listed right now, so it could not be verified.`);
-      else return { error: `Unknown model, or no credentials configured: ${parsed.model}` };
+      else return { error: `Unknown model, or no credentials configured: ${namedModel(parsed.model)}` };
     }
   }
   // The explorer is a subagent: the policy's subagent view decides whether it may run. Saved either

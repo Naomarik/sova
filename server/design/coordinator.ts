@@ -5,6 +5,7 @@
 import { captureDesignPage } from "./capture";
 import { changeAssets, noteSignedInConsent, readAssetPart, readAssets } from "./assets";
 import { askVision, assetBlock, assetsForCoordinator, cleanShotWords, describerModels, describing, onAssetsSettled, onDescribingStarted, screenshotBlock } from "./describe";
+import { namedModel } from "../../shared/fireworks";
 import { DESIGN_ASSET_KINDS, isDesignAssetKind, isScreenshot, kindAllowed, screenshotsInUse, type DesignAssetKind, type DesignShotWords } from "../../shared/design-assets";
 import { picturesForMessage, shotsDirOf, type DesignPicture } from "./pictures";
 import { randomBytes } from "node:crypto";
@@ -485,6 +486,10 @@ export function coordinatorMaterialBlock(material: readonly DesignMaterial[] | u
     ...rows,
   ].join("\n");
 }
+
+/** The question before Sova captures a signed-in page, naming the model that would read its pictures. */
+export const signedInAsk = (origin: string, model?: string): string =>
+  `${origin} is behind a sign-in, so its pictures may be private. Sova would save up to 30 of them in this chat${model ? `, and ${namedModel(model)} would read them to describe them` : ""}. Capture them?`;
 
 function firstMessage(run: DesignRun, images: readonly string[] = []): string {
   const designers = run.setup.models.filter((m) => m.design).map((m) => m.name);
@@ -1609,7 +1614,7 @@ export function coordinatorTools(sessionId: string): ToolSpec[] {
         }
         case "needs-signed-in-consent": {
           const model = (await describerModels().catch(() => []))[0];
-          return raiseAsk(st, { kind: "capture-signed-in", origin: out.origin, text: `${out.origin} is behind a sign-in, so its pictures may be private. Sova would save up to 30 of them in this chat${model ? `, and ${model} would read them to describe them` : ""}. Capture them?` });
+          return raiseAsk(st, { kind: "capture-signed-in", origin: out.origin, text: signedInAsk(out.origin, model) });
         }
         case "needs-site":
           return raiseAsk(st, { kind: "site", origin: out.origin, text: `May I open ${out.origin}?` });

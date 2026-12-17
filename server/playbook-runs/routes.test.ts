@@ -95,6 +95,27 @@ describe("a playbook card", () => {
     }
   });
 
+  test("a Fireworks model in a card: its name and its provider's, and the reason it is skipped in the same words as any other's", async () => {
+    const US = "fireworks/accounts/fireworks/routers/glm-5p3-us";
+    const dir = join(scratchAgentDir, "sova", "playbooks", "fw");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(join(dir, "PLAYBOOK.md"), "---\ntitle: Fw\ndescription: d\n---\nGo.\n");
+    writeFileSync(join(dir, "playbook.json"), JSON.stringify({ version: 1, teams: { t: { goal: "g", members: { m: { label: "M", brief: "b", models: [{ model: US, effort: "low" }, { model: "zai/glm-5.2", effort: "low" }] } } } }, steps: [{ id: "s", label: "S", teams: ["t"] }] }));
+    const { writeModelPolicy } = await import("../model-policy");
+    const none = { disabledProviders: [], disabledModels: [], subagentDisabledProviders: [], subagentDisabledModels: [] };
+    const reason = async (policy: object) => {
+      writeModelPolicy({ ...none, ...policy });
+      const res = await app.request("/api/playbook-runs", json({ playbook: { source: "user", id: "fw" }, cwd: scratchAgentDir, path: chatPath, text: "" }));
+      return ((await res.json()) as PlaybookRunView).teams[0]!.members[0]!.resolved?.reason;
+    };
+    try {
+      assert.equal(await reason({ disabledModels: [US] }), "GLM 5.3 (US) · Fireworks is turned off in Settings → Models, so glm-5.2 · z.ai");
+      assert.equal(await reason({ subagentDisabledModels: [US] }), "GLM 5.3 (US) · Fireworks is off for subagents in Settings → Models, so glm-5.2 · z.ai");
+    } finally {
+      writeModelPolicy(none);
+    }
+  });
+
   test("an edit saves against the revision shown; a stale revision is refused with the card as it is", async () => {
     const v = await open();
     const res = await asPage(`/api/playbook-runs/${v.id}`, patch({ revision: v.revision, edits: { choices: { topic: "parsing" }, roles: { helper: { on: true, note: "Be brief." } }, teams: { lookers: { note: "Quick look only." } }, stops: { look: false } } }));

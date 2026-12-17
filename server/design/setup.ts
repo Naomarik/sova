@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { periodAt, priceUsage, resolvePriceRef, type Aliases, type PriceTable } from "../../shared/model-prices/prices";
 import { stateRoot } from "../state-root";
+import { fireworksModelName, namedModel } from "../../shared/fireworks";
 import { DESIGN_DEFAULT_EFFORT, designerSkills, designEffortOf, designPictureTokens, designLinksIn, designPlan, designRouteOf, type DesignLeftOut, type DesignModelChoice, type DesignRun, type DesignSetup } from "../../shared/design";
 import { DESIGN_NEVER_IDS, DESIGN_NEVER_REFS, designInGroup, designModelOrder, designSectionOf, designSectionOfWord } from "../../shared/design-models";
 import { modelStanding, readHiddenSections, readStandings, type StandingReadings } from "./standing";
@@ -52,11 +53,14 @@ export function designModelAllowed(policy: ModelPolicy, ref: string, retired: Re
 /** Why a design may not run on this model, in words for the Creative Director's card; null when it may. */
 export function designModelRefusal(policy: ModelPolicy, ref: string, retired: ReadonlySet<string> = new Set()): string | null {
   if (designModelAllowed(policy, ref, retired)) return null;
-  if (!modelAllowed(policy, ref)) return modelDenial(policy, ref) ?? `${ref} isn't allowed in Settings → Models.`;
+  if (!modelAllowed(policy, ref)) return modelDenial(policy, ref) ?? `${namedModel(ref)} isn't allowed in Settings → Models.`;
   const id = ref.slice(ref.indexOf("/") + 1);
-  if (DESIGN_NEVER_IDS.has(id) || DESIGN_NEVER_REFS.has(ref) || retired.has(ref)) return `${ref} can't write a design: Sova knows it can only fail.`;
-  return `${ref} is barred for workers in Settings, so no design can run on it.`;
+  if (DESIGN_NEVER_IDS.has(id) || DESIGN_NEVER_REFS.has(ref) || retired.has(ref)) return `${namedModel(ref)} can't write a design: Sova knows it can only fail.`;
+  return `${namedModel(ref)} is barred for workers in Settings, so no design can run on it.`;
 }
+
+/** The name a design's card keeps for its model: a Fireworks model's readable one, any other's id. */
+const cardName = (m: Pick<ModelInfo, "ref" | "id">): string => fireworksModelName(m.ref) ?? m.id;
 
 /** One model a design may run on, as the Creative Director lists and names them. */
 export interface DesignModelOption {
@@ -73,7 +77,7 @@ export interface DesignModelOption {
 /** Every model a design may run on, ticked at Setup or not: what the user is allowed to use, best first. */
 export function designModelOptions(listed: readonly ModelInfo[], policy: ModelPolicy, retired: ReadonlySet<string>, setup?: Pick<DesignSetup, "models">): DesignModelOption[] {
   const ticked = new Set((setup?.models ?? []).filter((m) => m.design).map((m) => m.ref));
-  return designModelOrder(listed.filter((m) => designModelAllowed(policy, m.ref, retired))).map((m) => ({ ref: m.ref, name: m.id, vision: !!m.input?.includes("image"), route: designRouteOf(m.ref), efforts: m.thinkingLevels ?? [], onSetup: ticked.has(m.ref) }));
+  return designModelOrder(listed.filter((m) => designModelAllowed(policy, m.ref, retired))).map((m) => ({ ref: m.ref, name: cardName(m), vision: !!m.input?.includes("image"), route: designRouteOf(m.ref), efforts: m.thinkingLevels ?? [], onSetup: ticked.has(m.ref) }));
 }
 
 /** The model a new design runs on, from a provider/id or a bare id, and its thinking level: the one named, else low for a
@@ -103,10 +107,10 @@ export function resolveDesignModel(listed: readonly ModelInfo[], policy: ModelPo
   const refusal = designModelRefusal(policy, known.ref, retired);
   if (refusal) return refusal;
   const levels = known.thinkingLevels ?? [];
-  if (effort && !levels.includes(effort)) return `${known.ref} doesn't take the effort ${effort}${levels.length ? `; it takes ${levels.join(", ")}` : ""}.`;
+  if (effort && !levels.includes(effort)) return `${namedModel(known.ref)} doesn't take the effort ${effort}${levels.length ? `; it takes ${levels.join(", ")}` : ""}.`;
   const row = ticked.find((m) => m.ref === known.ref);
   // A model ticked at Setup runs at the effort its row names there, as the Setup's own designs do.
-  return { ref: known.ref, name: known.id, vision: !!known.input?.includes("image"), route: designRouteOf(known.ref), ...(effort ? { effort } : row ? launchEffortField(row) : { effort: null }) };
+  return { ref: known.ref, name: cardName(known), vision: !!known.input?.includes("image"), route: designRouteOf(known.ref), ...(effort ? { effort } : row ? launchEffortField(row) : { effort: null }) };
 }
 
 /** The effort a design on a Setup row is recorded with: absent (low) on a row from before efforts, else the row's level,
@@ -168,7 +172,7 @@ export function setupModels(listed: readonly ModelInfo[], policy: ModelPolicy, r
   const coordinatorRef = input.coordinator ? resolveNames(available, [input.coordinator], groups, context)[0] : undefined;
   const models: DesignModelChoice[] = available.map((m) => ({
     ref: m.ref,
-    name: m.id,
+    name: cardName(m),
     // A section the user hid keeps its rows, unticked and not drawn.
     design: shown(m.ref) && (named.has(m.ref) || groups.some((g) => designInGroup(m.ref, g))),
     coordinator: false,
@@ -338,8 +342,8 @@ export function cleanSetup(previous: DesignSetup, next: unknown, briefOpen = fal
 export function effortProblem(m: Pick<DesignModelChoice, "ref" | "name" | "efforts">, effort: unknown): string | null {
   if (typeof effort !== "string" || !effort) return "effort is a thinking level, such as low or high.";
   const levels = (m.efforts ?? []).filter((l) => l !== "off");
-  if (!levels.length) return `${m.ref} has no effort to pick.`;
-  return levels.includes(effort) ? null : `${m.ref} doesn't take the effort ${effort}; it takes ${levels.join(", ")}.`;
+  if (!levels.length) return `${namedModel(m.ref)} has no effort to pick.`;
+  return levels.includes(effort) ? null : `${namedModel(m.ref)} doesn't take the effort ${effort}; it takes ${levels.join(", ")}.`;
 }
 
 /** Roughly how much more a page writes at each thinking level than at low: thinking is billed as output. */

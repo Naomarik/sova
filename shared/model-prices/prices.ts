@@ -1,6 +1,7 @@
 /**
- * API prices for the models Sova runs (§app.project-costs/pricing). Pure: no fs, no network, no
- * imports, so the server, `scripts/prices-update.mjs` and the tests share one rule.
+ * API prices for the models Sova runs (§app.project-costs/pricing). Pure: no fs, no network, nothing
+ * imported but the naming rule (shared/fireworks.ts, as pure), so the server,
+ * `scripts/prices-update.mjs` and the tests share one rule.
  *
  * The only price source is models.dev (https://models.dev/api.json). `aliases.json` (hand-kept)
  * maps a Sova model ref onto a models.dev `provider/model` key; a ref with no mapping, or whose
@@ -9,6 +10,7 @@
  * refresh sees a changed price it closes the old period and opens a new one, so an older message
  * keeps the price that was in force at its timestamp.
  */
+import { namedModel } from "../fireworks";
 
 /** USD per 1M tokens. A missing rate means models.dev lists none. */
 export interface Rates {
@@ -111,6 +113,9 @@ export type PricedUsage =
   | { status: "free"; why: "local" | "synthetic" }
   | { status: "unpriced"; ref: string; why: string };
 
+/** Why a key has no price, as the Costs tab says it: a Fireworks version by its readable name. */
+const noPrice = (key: string): string => `models.dev lists no price for ${namedModel(key)}`;
+
 const toMs = (at: number | string): number => (typeof at === "number" ? at : Date.parse(at));
 
 /** `opus[1m]` → `opus`: the 1M window is a request option, not a model. */
@@ -138,7 +143,7 @@ export function resolvePriceRef(table: PriceTable, aliases: Aliases, ref: ModelR
       if (!t) return null;
       if (t.free) return { free: t.free };
       if (t.unpriced) return { unpriced: t.unpriced };
-      if (t.to) return table.models[t.to] ? { key: t.to } : { unpriced: `models.dev lists no price for ${t.to}` };
+      if (t.to) return table.models[t.to] ? { key: t.to } : { unpriced: noPrice(t.to) };
       return null;
     }
     if (!rule?.to) return null;
@@ -154,13 +159,13 @@ export function resolvePriceRef(table: PriceTable, aliases: Aliases, ref: ModelR
     if (hit && !("unpriced" in hit)) return hit;
     // A Claude answer the table doesn't price (Sonnet 5.5 before models.dev lists it) is unpriced:
     // the model asked for may be an alias of an older sibling, whose price is not its own.
-    if (/^claude-/i.test(answered) && rule?.to) return hit ?? { unpriced: `models.dev lists no price for ${rule.to}/${answered.replace(/-\d{8}$/, "")}` };
+    if (/^claude-/i.test(answered) && rule?.to) return hit ?? { unpriced: noPrice(`${rule.to}/${answered.replace(/-\d{8}$/, "")}`) };
   }
   const id = baseId(ref.model);
   const hit = lookup(id);
   if (hit) return hit;
   if (!rule) return { unpriced: `no price mapping for provider ${provider}` };
-  return { unpriced: `models.dev lists no price for ${rule.to}/${id}` };
+  return { unpriced: noPrice(`${rule.to}/${id}`) };
 }
 
 /** The period in force at `atMs`: from ≤ at < until; before the first period, the first. */
@@ -203,7 +208,7 @@ export function priceUsage(table: PriceTable, aliases: Aliases, ref: ModelRef, u
   if ("free" in r) return { status: "free", why: r.free };
   if ("unpriced" in r) return { status: "unpriced", ref: `${ref.provider}/${ref.model}`, why: r.unpriced };
   const period = periodAt(table.models[r.key]!, atMs);
-  if (!period) return { status: "unpriced", ref: `${ref.provider}/${ref.model}`, why: `models.dev lists no price for ${r.key}` };
+  if (!period) return { status: "unpriced", ref: `${ref.provider}/${ref.model}`, why: noPrice(r.key) };
   let tier: Tier | null = null;
   if (opts.tier !== undefined) tier = (opts.tier !== null && period.tiers?.find((t) => t.inputAbove === opts.tier)) || null;
   else {

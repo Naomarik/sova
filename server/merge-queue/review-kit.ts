@@ -19,6 +19,7 @@
  */
 import { join } from "node:path";
 import { readFile } from "node:fs/promises";
+import { namedModel } from "../../shared/fireworks";
 import { REVIEW_KIT_TOOLS, type ReviewKitDecl, type ReviewKitTool } from "../../shared/merge-queue";
 import { THINKING_LEVELS } from "../../shared/profiles";
 import { parseFrontmatter } from "../playbooks";
@@ -28,6 +29,10 @@ export const PASSES_MAX = 3;
 export const TIME_LIMIT_MAX_MIN = 120;
 export const TIME_LIMIT_DEFAULT_MIN = 20;
 const MODEL_REF = /^[^/\s]+\/\S+$/;
+
+/** The run's event for a finished review: which kit it ran with, on which model, and how far it got. Pure. */
+export const reviewRanText = (kit: string, stamp: { hash: string; model?: string }, how: { passes?: number; limited?: string }): string =>
+  `The review ran with kit ${kit} (${stamp.hash.slice(0, 7) || "no hash"})${stamp.model ? ` on ${namedModel(stamp.model)}` : ""}${how.passes && how.passes > 1 ? `, ${how.passes} reviewers` : ""}${how.limited ? `; ${how.limited}` : ""}`;
 
 /** The reviewer's profiles: read-only (the default), with a shell, and the fixer (shell and edit tools). */
 export const REVIEWER_PROFILE = "merge-reviewer";

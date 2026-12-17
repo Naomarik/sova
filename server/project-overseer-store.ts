@@ -44,6 +44,7 @@ import {
   type StoredPowers,
   WORK_KINDS,
 } from "../shared/powers";
+import { namedModel } from "../shared/fireworks";
 import type { OverseerState } from "../shared/protocol";
 import { setProjectSettingsSource } from "./org-engine";
 import { EXTRA_PROMPT_MAX, HISTORY_MAX, writeAtomic } from "./overseer-store";
@@ -225,7 +226,7 @@ export function fitThinking(next: ProjectOverseerSettings, patch: ProjectOversee
     if (!level || !ref) continue;
     const offered = models.find((m) => m.ref === ref)?.thinkingLevels;
     if (!offered?.length || offered.includes(level)) continue;
-    if (patch[pair.thinking] !== undefined) throw new OrgError(`${ref} offers thinking ${offered.join(", ")}.`);
+    if (patch[pair.thinking] !== undefined) throw new OrgError(`${namedModel(ref)} offers thinking ${offered.join(", ")}.`);
     next[pair.thinking] = clampLevel(level, offered);
   }
 }

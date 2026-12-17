@@ -1,6 +1,6 @@
 import { CREATE_SETTINGS_TOOL, createSettingsTool } from "./create-settings-tool";
 import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, modelCapabilities } from "../shared/antigravity";
-import { fireworksModelName } from "../shared/fireworks";
+import { fireworksModelName, namedModel, providerWord } from "../shared/fireworks";
 import { randomUUID } from "node:crypto";
 import { closeSync, existsSync, openSync, readFileSync, readSync } from "node:fs";
 import { homedir } from "node:os";
@@ -5546,6 +5546,10 @@ async function openLocked(path: string, onDisposed: () => void, onStep: (step: s
   }
 }
 
+/** Why a worker didn't start on `model`, as its row and the chat that started it read it. */
+export const workerModelNotSet = (model: string, err: unknown): string =>
+  `Model ${namedModel(model)} could not be set on the worker (${err instanceof Error ? err.message : String(err)}); the task was not started. The ${providerWord(model.slice(0, model.indexOf("/")))} provider must be registered in the worker (the claude-code extension with --claude-code-provider).`;
+
 /**
  * A worker's model when the open could not take it (a `claude-code-cli` id the catalog lacks: its
  * provider registers it at session_start, after the build), and its thinking again on that model, set
@@ -5556,10 +5560,7 @@ async function bringWorkerModel(chat: ChatSession, w: WorkerSpec): Promise<void>
   try {
     await chat.setModelRef(w.model);
   } catch (err) {
-    const provider = w.model.slice(0, w.model.indexOf("/"));
-    throw new Error(
-      `Model ${w.model} could not be set on the worker (${err instanceof Error ? err.message : String(err)}); the task was not started. The ${provider} provider must be registered in the worker (the claude-code extension with --claude-code-provider).`,
-    );
+    throw new Error(workerModelNotSet(w.model, err));
   }
   if (w.thinking) chat.setThinking(w.thinking);
 }

@@ -4,6 +4,7 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { findCommand } from "../../shared/commands-catalog";
+import { fireworksModelName, namedModel } from "../../shared/fireworks";
 import { checkInputValue, inputValueText, MAIN_ROLE, refOfChoice, type InputValue, type PlaybookSpec } from "../../shared/playbook-format";
 import { resolveRoleModel } from "../../shared/playbook-models";
 import { THINKING_LEVELS } from "../../shared/profiles";
@@ -77,7 +78,7 @@ export async function liveEnv(spec: PlaybookSpec, info: PlaybookInfo, chatPath?:
   };
   const name = (c: WorkerChoice) => {
     const ref = chatRefOf(c);
-    return { label: names.get(ref) ?? c.model.replace(/^.*\//, ""), provider: ref.slice(0, Math.max(0, ref.indexOf("/"))) };
+    return { label: fireworksModelName(ref) ?? names.get(ref) ?? c.model.replace(/^.*\//, ""), provider: ref.slice(0, Math.max(0, ref.indexOf("/"))) };
   };
   /** A model in words for a reason: "GLM 5.3 · z.ai". */
   const words = (c: WorkerChoice) => {
@@ -87,7 +88,7 @@ export async function liveEnv(spec: PlaybookSpec, info: PlaybookInfo, chatPath?:
   /** The rest of a sentence after the model's words, as the resolver puts it: "is turned off in Settings → Models". */
   const rest = (c: WorkerChoice, why: string): string => {
     const ref = chatRefOf(c);
-    for (const head of [`${ref} `, `${c.model} `, `${refOfChoice(c)} `]) if (why.startsWith(head)) return why.slice(head.length).replace(/ and can't be used\..*$/, "").replace(/\.$/, "");
+    for (const head of [`${namedModel(ref)} `, `${ref} `, `${c.model} `, `${refOfChoice(c)} `]) if (why.startsWith(head)) return why.slice(head.length).replace(/ and can't be used\..*$/, "").replace(/\.$/, "");
     const provider = /^Provider (\S+) is turned off in Settings → Models/.exec(why);
     if (provider) return `is off: its provider, ${PROVIDER_WORDS[provider[1]!] ?? provider[1]}, is turned off in Settings → Models`;
     return `can't run: ${why.replace(/\.$/, "")}`;
@@ -141,6 +142,7 @@ const PROVIDER_WORDS: Record<string, string> = {
   "ollama-cloud": "Ollama Cloud",
   ollama: "Ollama",
   deepseek: "DeepSeek",
+  fireworks: "Fireworks",
   google: "Google",
   openrouter: "OpenRouter",
 };

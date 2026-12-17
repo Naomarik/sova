@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { namedModel } from "../shared/fireworks";
+import { namedModel, providerWord } from "../shared/fireworks";
 // The provider-limits gate (node builtins only, see agents/extensions/provider-limits/overview.md): a one-shot waits for a slot of its
 // provider as background work (§app.provider-limits/queue), within its own timeout.
 import { acquireSlot, defaultAgentDir, whileHolding, type Slot } from "../pi-config/extensions/provider-limits/gate.ts";
@@ -200,7 +200,7 @@ export async function piText(choice: WorkerChoice, call: TextCall, deps: LlmProv
   }
   const model = runtime.getModel(providerId, modelId);
   if (!model) throw fail("unavailable", `${namedModel(choice.model)} is not in pi's model registry`);
-  if (!runtime.hasConfiguredAuth(providerId)) throw fail("auth", `no auth configured for ${providerId}`);
+  if (!runtime.hasConfiguredAuth(providerId)) throw fail("auth", `no auth configured for ${providerWord(providerId)}`);
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   timer.unref?.();

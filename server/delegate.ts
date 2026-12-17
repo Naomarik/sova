@@ -29,7 +29,7 @@ import type {
 } from "../shared/protocol";
 import { claudeModel, claudeOffer } from "../pi-config/extensions/claude-code/catalog.ts";
 import { CLAUDE_CODE_PROVIDER } from "./models";
-import { FIREWORKS_NAME, FIREWORKS_PROVIDER, namedModel } from "../shared/fireworks";
+import { namedModel, providerWord } from "../shared/fireworks";
 
 // Delegate routing (legacy file; Settings → Profiles now edits it per profile): which worker each
 // kind of Delegate work goes to. The file (~/.pi/agent/mode-delegate.json) and its rules are the mode
@@ -69,7 +69,7 @@ const has = (list: string[], value: string) => list.some((e) => e.toLowerCase() 
 export function workerDenial(policy: ModelPolicy, backend: DelegateBackend, model: string): string | null {
   const provider = backend === "pi" ? model.slice(0, Math.max(0, model.indexOf("/"))).toLowerCase() : backend;
   const refs = backend === "pi" ? [model] : [model, `${backend}/${model}`];
-  const called = provider === FIREWORKS_PROVIDER ? FIREWORKS_NAME : provider;
+  const called = providerWord(provider);
   if (provider && has(policy.disabledProviders, provider)) return `${called} is turned off in Settings → Models`;
   if (provider && has(policy.subagentDisabledProviders, provider)) return `${called} is off for subagents in Settings → Models`;
   if (refs.some((r) => has(policy.disabledModels, r))) return `${namedModel(model)} is turned off in Settings → Models`;

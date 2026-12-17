@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { agentRoot } from "./state-root";
 import type { ModelPolicy } from "../shared/protocol";
-import { FIREWORKS_NAME, FIREWORKS_PROVIDER, namedModel } from "../shared/fireworks";
+import { namedModel, providerWord } from "../shared/fireworks";
 
 /**
  * The unified model policy: which providers and models may be
@@ -129,7 +129,7 @@ export function modelAllowed(policy: ModelPolicy, ref: string): boolean {
 export function modelDenial(policy: ModelPolicy, ref: string): string | null {
   const provider = providerOf(ref);
   if (provider && listed(policy.disabledProviders, provider))
-    return `Provider ${provider === FIREWORKS_PROVIDER ? FIREWORKS_NAME : provider} is turned off in Settings → Models, so ${namedModel(ref)} can't be used. Pick a model from another provider, or turn the provider back on.`;
+    return `Provider ${providerWord(provider)} is turned off in Settings → Models, so ${namedModel(ref)} can't be used. Pick a model from another provider, or turn the provider back on.`;
   if (listed(policy.disabledModels, ref))
     return `${namedModel(ref)} is turned off in Settings → Models and can't be used. Pick another model, or turn this one back on.`;
   return null;

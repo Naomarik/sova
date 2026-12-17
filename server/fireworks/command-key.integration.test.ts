@@ -35,7 +35,7 @@ test("a command key offers nothing, isn't checked, and the page can say why", as
   const post = await app.request(path, { method: "POST" });
   assert.deepEqual([post.status, await post.json()], [409, { error: "A command key isn't checked." }]);
   const status = (await (await app.request(path)).json()) as FireworksCheckStatus;
-  assert.deepEqual([status.hasKey, status.checking, status.checkedAt, status.models], [true, false, undefined, []]);
+  assert.deepEqual([status.hasKey, status.commandKey, status.checking, status.checkedAt, status.models], [true, true, false, undefined, []]);
   assert.ok(!(await listModels()).some((m) => m.provider === "fireworks"));
   assert.deepEqual([...stub.requests, ...stub.strays.filter((s) => s.carriesKey)], []);
 });

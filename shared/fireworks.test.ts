@@ -1,7 +1,7 @@
 // Run: pnpm test shared/fireworks.test.ts. The one rule that names Fireworks' models (§app.fireworks-provider/names).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { fireworksModelName } from "./fireworks";
+import { fireworksModelName, namedModel, providerWord } from "./fireworks";
 
 const name = (slug: string, kind = "models") => fireworksModelName(`accounts/fireworks/${kind}/${slug}`);
 
@@ -31,6 +31,11 @@ test("a ref and an id, a model and a router, read the same; anything else has no
   assert.equal(name("kimi-k3-us", "routers"), "Kimi K3 (US)");
   for (const other of ["", "glm-5.3", "zai/glm-5.3", "fireworks/auto", "accounts/fireworks/models/", "accounts/fireworks/deployments/x", "ollama-cloud/accounts/fireworks/models/glm-5p3"])
     assert.equal(fireworksModelName(other), null, other);
+});
+
+test("a sentence names Fireworks and its models in words, and leaves every other provider's names as they are", () => {
+  assert.deepEqual(["fireworks", "zai", "claude-code-cli", ""].map(providerWord), ["Fireworks", "zai", "claude-code-cli", ""]);
+  assert.deepEqual(["fireworks/accounts/fireworks/routers/glm-5p3-us", "zai/glm-5.3"].map(namedModel), ["GLM 5.3 (US)", "zai/glm-5.3"]);
 });
 
 test("no two different ids read the same: every part is kept, in whatever order the parts come", () => {

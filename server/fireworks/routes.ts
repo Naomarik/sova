@@ -12,12 +12,12 @@ const NO_STORE = { "Cache-Control": "no-store" };
 
 export function registerFireworksRoutes(app: Hono, keys: ProviderKeysService): void {
   const status = async (): Promise<FireworksCheckStatus> => {
-    const [kind, list] = await Promise.all([fireworksKeyKind(), fireworksList()]);
+    const [key, list] = await Promise.all([fireworksKeyKind(), fireworksList()]);
     const check = fireworksCheck();
     return fireworksCheckStatus({
       enabled: check.enabled,
       checking: check.checking(),
-      hasKey: kind !== "none",
+      key,
       // The key's own chip and this line say one thing: both read the newest word Fireworks gave on this key.
       keyRefused: keys.statusOf(FIREWORKS_PROVIDER) === "refused",
       list,

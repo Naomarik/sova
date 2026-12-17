@@ -37,6 +37,9 @@ function word(part: string): string {
   return dotted.charAt(0).toUpperCase() + dotted.slice(1);
 }
 
+/** A provider as a person reads it: Fireworks by its name, every other by its id, as before. */
+export const providerWord = (provider: string): string => (provider === FIREWORKS_PROVIDER ? FIREWORKS_NAME : provider);
+
 /** A model as a sentence for a person names it: a Fireworks model by its readable name, any other by its ref. */
 export const namedModel = (ref: string): string => fireworksModelName(ref) ?? ref;
 

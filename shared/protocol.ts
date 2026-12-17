@@ -1695,6 +1695,8 @@ export interface FireworksCheckStatus {
   checking: boolean;
   /** A key is in use here: saved, else the environment's FIREWORKS_API_KEY. */
   hasKey: boolean;
+  /** The key in use is a command (`!…`): it is never checked, so it offers no models. `hasKey` stays true. */
+  commandKey?: true;
   /** The last check that succeeded. Absent = Not checked yet, and `models` is empty. */
   checkedAt?: number;
   /** The last attempt. After a failure `checkedAt` and `models` stay the last success's. */

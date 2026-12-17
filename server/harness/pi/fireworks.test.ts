@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
+import { applyModelLevels, CACHE_FILE } from "../../../pi-config/extensions/model-levels/core";
 import { queueSnapshot, writeProviderLimits } from "../../../pi-config/extensions/provider-limits/gate";
 import { applyGates } from "../../../pi-config/extensions/provider-limits/index";
 import { createFireworksStub, type FireworksStub, model, replyText, router } from "../../fireworks-stub.test.helper";
@@ -32,7 +33,7 @@ const modelsJson = (fireworks: object) => writeFileSync(file("models.json"), `{ 
 
 let stub: FireworksStub;
 beforeEach(() => {
-  for (const f of ["auth.json", "models.json", "models.link", "pi-config-models.json", "pi-config-models.json.2", "sova/fireworks-models.json", "provider-limits.json", "provider-limits"]) rmSync(file(f), { force: true, recursive: true });
+  for (const f of ["auth.json", "models.json", "models.link", "pi-config-models.json", "pi-config-models.json.2", "sova/fireworks-models.json", "provider-limits.json", "provider-limits", CACHE_FILE]) rmSync(file(f), { force: true, recursive: true });
   stub = createFireworksStub();
   globalThis.fetch = stub.fetch;
 });
@@ -573,6 +574,57 @@ describe("a request limit (the provider-limits extension's own code)", () => {
       await p.runtime.refresh({ allowNetwork: false });
       assert.deepEqual(await p.offered(), ["theirs/one"], when);
       assert.deepEqual(p.runtime.getAvailableSnapshot().filter((m) => m.provider === "fireworks").map((m) => m.id), ["theirs/one"], when);
+      p.fw.stop();
+    }
+  });
+});
+
+describe("thinking levels for hand-written models (the model-levels extension's own code)", () => {
+  const URL = "https://api.fireworks.ai/inference/v1", MINE = model("mine");
+  /** What the extension does at a session's start, before each turn and when fresh levels land. */
+  const levels = ({ runtime }: Awaited<ReturnType<typeof start>>) => applyModelLevels({ models: () => runtime.getModels() as never, register: (id, models) => runtime.registerProvider(id, { models } as never) }, { agentDir: scratchAgentDir });
+  const byHand = () => {
+    modelsJson({ baseUrl: URL, api: "openai-completions", models: [{ id: MINE, reasoning: true }] });
+    // The extension reads the file as plain JSON.
+    writeFileSync(file("models.json"), JSON.stringify(plainJson(readFileSync(file("models.json"), "utf8"))));
+    writeFileSync(file(CACHE_FILE), JSON.stringify({ v: 1, providers: { fireworks: { fetchedAt: Date.now(), baseUrl: URL, models: { [MINE]: { source: "models.dev", reasoning: true, options: [{ type: "effort", values: ["low", "high"] }] } } } } }));
+  };
+
+  test("registering them before any check leaves Sova's provider: the checked models join beside them, under a limit too", async (t) => {
+    byHand();
+    for (const limited of [false, true]) {
+      save(stub.account(`a-${limited}`, { us: true }));
+      writeProviderLimits(scratchAgentDir, { version: 1, limits: limited ? { fireworks: 1 } : {} });
+      const p = await start(t);
+      const both = () => {
+        const made = levels(p);
+        applyGates({ registerProvider: (name, config) => p.runtime.registerProvider(name, config) }, new ModelRegistry(p.runtime) as never, () => scratchAgentDir);
+        return made;
+      };
+      const mine = p.runtime.getModel("fireworks", MINE);
+      const session = await p.open(SessionManager.inMemory(scratchAgentDir), MINE);
+      assert.deepEqual(both(), ["fireworks"], "the extension makes its call");
+      assert.deepEqual(await p.offered(), [MINE]);
+      await p.checker.checkNow();
+      both();
+      const offered = await p.offered();
+      assert.ok(offered.includes(MINE) && offered.includes(FLASH_US), `${offered}`);
+      assert.deepEqual(p.runtime.getModel("fireworks", MINE), mine, "as written");
+      await session.setModel(p.runtime.getModel("fireworks", FLASH_US) as never);
+      assert.equal((await say(session)).text, replyText(FLASH_US, "us", `a-${limited}`));
+      p.fw.stop();
+    }
+  });
+
+  test("another extension's call goes to pi, for the very models written by hand too, and with the extension's own among them", async (t) => {
+    byHand();
+    save(stub.account("a"));
+    for (const mixed of [false, true]) {
+      const p = await start(t);
+      const theirs: object[] = [{ ...p.runtime.getModel("fireworks", MINE), name: "Theirs" }];
+      if (mixed) applyModelLevels({ models: () => p.runtime.getModels() as never, register: (_, models) => void theirs.push(...models.map((m) => ({ ...m, id: "levels/one" }))) }, { agentDir: scratchAgentDir });
+      p.runtime.registerProvider("fireworks", { models: theirs } as never);
+      assert.deepEqual(p.runtime.getModels("fireworks").map((m) => m.name), mixed ? ["Theirs", MINE] : ["Theirs"]);
       p.fw.stop();
     }
   });

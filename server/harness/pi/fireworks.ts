@@ -35,6 +35,9 @@ const UNSETTLED = "https://unsettled.fireworks.invalid";
 /** The mark the provider-limits extension puts on a stream that waits for its turn (its index.ts, not imported: it
     loads pi). fireworks.test.ts runs that extension's own code against this. */
 const LIMITED = Symbol.for("sova.provider-limits.gated");
+/** The mark the model-levels extension puts on every model it registers (its core.ts): the hand-written ones of
+    models.json again, with their thinking levels. */
+const LEVELED = Symbol.for("sova:model-levels.sig");
 /** On the options of a request under a limit, through its wait: how it was asked for. */
 const ASKED = Symbol("sova.fireworks.asked");
 interface Asked {
@@ -285,14 +288,19 @@ export async function installFireworks(runtime: Runtime, o: {
   /** Until an extension of the user's own registers Fireworks: from then on it is that extension's, as pi has it. */
   const inForce = () => runtime.getRegisteredNativeProvider(FIREWORKS_PROVIDER) === provider;
 
-  // A request limit registers a stream of its own for the provider, which pi answers by dropping this one and bringing
-  // its built-in models back. So that call, and no other, is taken here: the extension is given `turn` to wrap, and
-  // what it makes of it is what requests go through (P57).
+  // Any registration makes pi drop this provider, and two of Sova's own extensions make one, told here by their marks
+  // (P57). A request limit brings a stream alone: it is given `turn` to wrap, and what it makes of it is what requests
+  // go through. Thinking levels bring the hand-written models alone, as a fixed list, while nothing else is listed:
+  // that one is let go, and those models stay as written. Every other call is pi's to answer.
   const register = runtime.registerProvider.bind(runtime);
   const registered = runtime.getRegisteredProviderConfig.bind(runtime);
   runtime.registerProvider = (id, config) => {
-    if (id === FIREWORKS_PROVIDER && inForce() && !config.models && config.streamSimple && LIMITED in config.streamSimple) limited = config.streamSimple;
-    else register(id, config);
+    if (id === FIREWORKS_PROVIDER && inForce()) {
+      const { models: list, streamSimple } = config;
+      if (!list && streamSimple && LIMITED in streamSimple) return void (limited = streamSimple);
+      if (list?.length && list.every((m) => LEVELED in m)) return;
+    }
+    register(id, config);
   };
   // The extension wraps the stream of the one API named here. `turn` serves every API the provider has.
   runtime.getRegisteredProviderConfig = (id) => (id === FIREWORKS_PROVIDER && inForce() ? { api: "openai-completions", streamSimple: limited ?? turn } : registered(id));

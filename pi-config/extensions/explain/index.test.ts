@@ -12,6 +12,7 @@ import { join } from "node:path";
 import test from "node:test";
 import { ExplainRuns, MAX_LIVE, WORKER_NAME, explainPolicy, failureWakeText, oneLineError, wakeMessage, wakeText, childHasWeb, type ExplainHost } from "./explain.ts";
 import { parentIdentity } from "./identity.ts";
+import explainExtension from "./index.ts";
 import { buildChildPrompt, bylineName, bylineText } from "./prompt.ts";
 import {
 	EXPLAIN_ENTRY_TYPE,
@@ -34,6 +35,7 @@ import {
 	type KnownMeta,
 } from "./store.ts";
 import { forkable } from "../subagents/fork/copy.ts";
+import { WORKER_HOST_DISCOVER_EVENT, WORKER_HOST_EVENT } from "../subagents/worker-host.ts";
 
 function tmp(prefix = "explain-test-"): string {
 	return mkdtempSync(join(tmpdir(), prefix));
@@ -387,6 +389,26 @@ test("a run on a named model hands the child the name, and records the ref", () 
 	} finally {
 		rmSync(root, { recursive: true, force: true });
 	}
+});
+
+test("/explain's byline reads the chat's Fireworks model by pi's name; the child runs on the ref", async () => {
+	const handlers = new Map<string, (data: unknown) => void>();
+	let explain: ((args: string, ctx: unknown) => Promise<void>) | undefined;
+	let started: { task: string; spec: { model: string | null } } | undefined;
+	const host = { start: async (req: typeof started) => { started = req; throw new Error("no worker in a test"); }, list: async () => [] };
+	explainExtension({
+		events: {
+			on: (event: string, fn: (data: unknown) => void) => (handlers.set(event, fn), () => {}),
+			emit: (event: string) => event === WORKER_HOST_DISCOVER_EVENT && handlers.get(WORKER_HOST_EVENT)?.({ version: 1, host }),
+		},
+		on: () => {}, registerEntryRenderer: () => {}, getActiveTools: () => [], appendEntry: () => {}, sendMessage: () => {},
+		registerCommand: (_name: string, command: { handler: typeof explain }) => (explain = command.handler),
+	} as never);
+	const id = "accounts/fireworks/routers/glm-5p3-flash-us";
+	const sessionManager = { getSessionId: () => "sess-1", getSessionFile: () => undefined, getBranch: () => [] };
+	await explain!("clocks", { cwd: tmpdir(), model: { provider: "fireworks", id, name: "GLM 5.3 Flash (US)" }, sessionManager, ui: { notify: () => {} }, hasUI: false });
+	await new Promise((resolve) => setImmediate(resolve)); // the refused start settles, and frees its place
+	assert.deepEqual([/Explained by (.*) · /.exec(started!.task)?.[1], started!.spec.model], ["GLM 5.3 Flash (US)", `fireworks/${id}`]);
 });
 
 test("a failed child and a child that wrote nothing both record a failure entry", () => {

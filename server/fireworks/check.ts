@@ -125,7 +125,8 @@ export interface FireworksCheckInput {
 
 /** Check every candidate; the record to save. Throws only when `signal` aborts (the key changed): nothing to save. */
 export async function checkFireworks(o: FireworksCheckInput): Promise<FireworksListFile> {
-  const previous = o.previous?.fp === o.fp ? o.previous : null;
+  // An id this code leaves out goes with the next check whatever comes of it, though an older Sova saved it.
+  const previous = o.previous?.fp === o.fp ? { ...o.previous, models: o.previous.models.filter((m) => fireworksVersion(m.id)) } : null;
   const failed = (error: string, key: NonNullable<FireworksListFile["last"]["key"]>): FireworksListFile => {
     const at = o.now();
     return { version: 1, fp: o.fp, host: previous?.host ?? "standard", ...(previous?.checkedAt ? { checkedAt: previous.checkedAt } : {}), last: { at, ok: false, error, retryAt: at + FIREWORKS_RETRY_MS, key }, models: previous?.models ?? [] };

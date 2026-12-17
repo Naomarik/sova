@@ -3,8 +3,9 @@
 // mode and region, and a row marked global can name the -us id.
 const ID = /^accounts\/[^/]+\/(?:models|routers)\/([^/]+)$/;
 
-/** Versions Sova leaves out: cheaper or faster tiers, and ids that pick a model for you. */
-const LEFT_OUT = new Set(["spot", "ultrafast", "flex", "priority", "latest"]);
+/** Tiers Sova leaves out, cheaper or faster than standard and fast: wherever the word stands between an id's dashes
+    ("glm-5p3-spot", "spot-deepseek-v4-flash"), and only as a whole part ("spotlight-1" is a name). */
+const LEFT_OUT = new Set(["spot", "ultrafast", "flex", "priority", "batch"]);
 /** Ids that are no one chat model: routers that choose, and embedding, reranking, image and audio models. */
 const NOT_A_CHAT_MODEL = /^(?:auto|rune)$|embed|rerank|whisper|flux|diffusion/;
 
@@ -17,17 +18,18 @@ export interface FireworksVersion {
 }
 
 /**
- * The version an id names, or null for one Sova neither checks nor offers. Only the endings above leave an id
- * out. Any other ending ("-turbo", a date, one Fireworks adds tomorrow) is part of the model's own name, so the
+ * The version an id names, or null for one Sova neither checks nor offers: a tier above, or one ending in
+ * "-latest", which picks a model for you. Any other ending ("-turbo", a date, one Fireworks adds tomorrow) is part of the model's own name, so the
  * id is a standard model: checked, and offered when the key can use it.
  */
 export function fireworksVersion(id: string): FireworksVersion | null {
   const slug = ID.exec(id)?.[1];
   if (!slug || NOT_A_CHAT_MODEL.test(slug)) return null;
   const parts = slug.split("-");
+  if (parts.some((p) => LEFT_OUT.has(p))) return null;
   const ends = new Set<string>();
-  while (parts.length > 1 && (parts.at(-1) === "us" || parts.at(-1) === "fast" || LEFT_OUT.has(parts.at(-1)!))) ends.add(parts.pop()!);
-  if ([...ends].some((e) => LEFT_OUT.has(e))) return null;
+  while (parts.length > 1 && ["us", "fast", "latest"].includes(parts.at(-1)!)) ends.add(parts.pop()!);
+  if (ends.has("latest")) return null;
   return { kind: ends.has("fast") ? "fast" : "standard", us: ends.has("us"), base: parts.join("-") };
 }
 

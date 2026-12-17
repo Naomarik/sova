@@ -119,7 +119,7 @@ export function metaOf(id: string, pi: ReadonlyMap<string, PiFireworksModel>, de
   const base = fireworksVersion(id)?.base;
   /** `id`'s own entry, else the same model's plainest version there. */
   const find = <T>(of: ReadonlyMap<string, T>): T | undefined => {
-    if (of.has(id)) return of.get(id);
+    if (of.has(id) || base === undefined) return of.get(id);
     const same = [...of.keys()].filter((k) => fireworksVersion(k)?.base === base).sort((a, b) => a.length - b.length || a.localeCompare(b));
     return same.length ? of.get(same[0]!) : undefined;
   };

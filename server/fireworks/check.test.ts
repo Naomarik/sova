@@ -28,14 +28,16 @@ const check = async (account: StubAccount, previous: FireworksListFile | null = 
   return { stub, key, record };
 };
 
-test("an id's ending decides its version; an ending Sova doesn't know is part of the model's name", () => {
+test("an id's parts decide its version; one Sova doesn't know is part of the model's name", () => {
   const of = (slug: string) => fireworksVersion(router(slug));
   assert.deepEqual(of("glm-5p3-flash-us"), { kind: "standard", us: true, base: "glm-5p3-flash" });
   assert.deepEqual(of("glm-5p3-us-fast"), { kind: "fast", us: true, base: "glm-5p3" });
   assert.deepEqual(of("glm-5p3-fast"), { kind: "fast", us: false, base: "glm-5p3" });
   assert.deepEqual(of("glm-5p3-turbo"), { kind: "standard", us: false, base: "glm-5p3-turbo" });
-  for (const left of ["glm-5p3-spot", "kimi-k3-us-spot", "x-ultrafast", "kimi-fast-latest", "glm-latest", "auto", "rune", "stub-embedding-8b", "stub-reranker-8b"]) assert.equal(of(left), null, left);
+  for (const left of ["glm-5p3-spot", "kimi-k3-us-spot", "spot-deepseek-v4-flash", "glm-5p3-flex-spot", "x-batch-us", "priority-x", "x-ultrafast", "kimi-fast-latest", "glm-latest", "auto", "rune", "stub-embedding-8b", "stub-reranker-8b"]) assert.equal(of(left), null, left);
   assert.equal(fireworksVersion("auto"), null);
+  // The letters alone are no tier.
+  for (const name of ["spotlight-1", "glm-5p3-flexible", "batched-2"]) assert.deepEqual(of(name), { kind: "standard", us: false, base: name });
 });
 
 describe("which address and which models", () => {
@@ -151,6 +153,19 @@ describe("no clear answer", () => {
       assert.deepEqual([record.host, record.checkedAt, record.models], ["us", first.checkedAt, first.models]);
     }
   });
+});
+
+test("a version left out is never asked about, and goes from a list an older Sova saved it in, at a check that fails too", async () => {
+  const SPOT = router("spot-deepseek-v4-flash");
+  const { record, stub } = await check({ us: true });
+  assert.equal(get(record, SPOT), undefined, "though Fireworks lists it");
+  assert.ok(!stub.requests.some((r) => r.model === SPOT));
+  const old: FireworksListFile = { ...record, models: [...record.models, { ...get(record, FAST)!, id: SPOT, name: "Spot DeepSeek V4 Flash" }] };
+  for (const account of [{ us: true }, { verdicts: { "*": "down" } }] as StubAccount[]) {
+    const next = (await check(account, old)).record;
+    assert.equal(next.last.ok, account.us === true);
+    assert.deepEqual(next.models.map((m) => m.id), record.models.map((m) => m.id));
+  }
 });
 
 describe("one key's list", () => {

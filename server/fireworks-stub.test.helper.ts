@@ -82,6 +82,8 @@ export const STUB_MODELS: StubModel[] = [
   m(router("glm-5p3-spot"), "GLM 5.3 Spot", { mode: "spot", base: model("glm-5p3") , lists: ["serverless", "openai"] }),
   m(router("glm-5p3-us-spot"), "GLM 5.3 Spot (US)", { mode: "spot", geo: "us", base: model("glm-5p3"), lists: ["serverless"] }),
   m(router("deepseek-v4p1-flash-1017-ultrafast"), "DeepSeek V4.1 Flash 1017 Ultrafast", { mode: "ultrafast", geo: "any", base: model("deepseek-v4p1-flash-1017"), lists: ["serverless", "openai"] }),
+  // The same, with the tier first: seen on the real list, refused to a US-only account.
+  m(router("spot-deepseek-v4-flash"), "Spot DeepSeek V4 Flash", { mode: "spot", base: model("deepseek-v4-flash"), lists: ["openai"], dev: undefined }),
   // Not chat models, and not models at all.
   m(model("stub-embedding-8b"), "Stub Embedding 8B", { mode: "embedding", lists: ["openai", "account"], dev: undefined }),
   m(model("stub-reranker-8b"), "Stub Reranker 8B", { mode: "reranker", lists: ["openai", "account"], dev: undefined }),

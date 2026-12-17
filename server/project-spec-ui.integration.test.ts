@@ -167,7 +167,10 @@ for (const width of [1280, 390]) {
         const v = specView(since, until);
         const first = { id: "dc1", promise: TOTAL.id, statement: "Round each total.", ask: "What should we round?", basis: "stated", by: "Mira", reason: "Match the bank.", recordedBy: "writer", at: v.decisions[0]!.at, inPeriod: true };
         const next = { id: "dc2", promise: TOTAL.id, statement: "Show cents.", basis: "delegated", recordedBy: "agent", at: v.decisions[1]!.at, inPeriod: true };
-        return { ...v, promises: [{ ...TOTAL, codeMoved: "unknown" }], decisions: [first, next] };
+        // All three of its models are Fireworks', whose refs are paths: each place reads the name.
+        const ref = (id: string) => `fireworks/accounts/fireworks/models/${id}`;
+        const named = { id: "dc3", promise: TOTAL.id, statement: "Hide the currency.", basis: "delegated", decidedByModel: ref("glm-5p3-flash-us"), recommendation: "Hide it", recommendedBy: ref("glm-5p3-fast"), recordedBy: "agent", recordedByModel: ref("glm-5p3"), at: v.decisions[1]!.at, inPeriod: true };
+        return { ...v, promises: [{ ...TOTAL, codeMoved: "unknown" }], decisions: [first, next, named] };
       },
     });
     const { page } = o;
@@ -175,7 +178,10 @@ for (const width of [1280, 390]) {
     assert.match(await seen(page.locator(".spec-facts").first()), /Check Checked.*Code The code comparison is unavailable/);
     const decisions = page.locator('section[aria-labelledby="spec-promise-decisions"] .spec-item');
     assert.match(await seen(decisions.first()), /Round each total\. Status Current Asked What should we round\? Basis Stated Decided by Mira Why chosen Match the bank\. Reason from Not recorded Recommendation Not recorded Recorded by writer/);
-    assert.match(await seen(decisions.last()), /Status Current.*Decided by Agent, model not recorded Why chosen Not recorded/);
+    assert.match(await seen(decisions.filter({ hasText: "Show cents." })), /Status Current.*Decided by Agent, model not recorded Why chosen Not recorded.*Recorded by agent Recorder model Not recorded/);
+    const named = await seen(decisions.filter({ hasText: "Hide the currency." }));
+    assert.match(named, /Decided by GLM 5\.3 Flash \(US\) Why chosen.*Recommended by GLM 5\.3 Fast Why recommended.*Recorder model GLM 5\.3 When/);
+    assert.doesNotMatch(named, /accounts\//);
     await noSideScroll(page);
     assert.deepEqual(o.errors, []);
     await o.ctx.close();

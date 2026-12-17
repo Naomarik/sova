@@ -158,7 +158,7 @@ export function DecisionItem(props: {
         <dt>Basis</dt>
         <dd>{basisLine(d())}</dd>
         <dt>Decided by</dt>
-        <dd title={d().decidedByModel}>{(d().decidedByModel && namedIn(d().decidedByModel!)) ?? d().by ?? <Gap>{d().basis === "delegated" ? "Agent, model not recorded" : "Not recorded"}</Gap>}</dd>
+        <dd title={d().decidedByModel}>{d().decidedByModel ? namedIn(d().decidedByModel!) : (d().by ?? <Gap>{d().basis === "delegated" ? "Agent, model not recorded" : "Not recorded"}</Gap>)}</dd>
         <dt>Why chosen</dt>
         <dd>{d().reason ?? <Gap>Not recorded</Gap>}</dd>
         <Show when={d().reason}>
@@ -169,7 +169,7 @@ export function DecisionItem(props: {
         <dd>{d().recommendation ?? <Gap>Not recorded</Gap>}</dd>
         <Show when={d().recommendation}>
           <dt>Recommended by</dt>
-          <dd>{(d().recommendedBy && namedIn(d().recommendedBy!)) ?? <Gap>Not recorded</Gap>}</dd>
+          <dd>{d().recommendedBy ? namedIn(d().recommendedBy!) : <Gap>Not recorded</Gap>}</dd>
           <dt>Why recommended</dt>
           <dd>{d().rationale ?? <Gap>Not recorded</Gap>}</dd>
         </Show>
@@ -177,7 +177,7 @@ export function DecisionItem(props: {
         <dd>{d().recordedBy ?? <Gap>Not recorded</Gap>}</dd>
         <Show when={d().recordedByModel || d().recordedBy === "agent"}>
           <dt>Recorder model</dt>
-          <dd title={d().recordedByModel}>{(d().recordedByModel && namedIn(d().recordedByModel!)) ?? <Gap>Not recorded</Gap>}</dd>
+          <dd title={d().recordedByModel}>{d().recordedByModel ? namedIn(d().recordedByModel!) : <Gap>Not recorded</Gap>}</dd>
         </Show>
         <dt>When</dt>
         <dd>

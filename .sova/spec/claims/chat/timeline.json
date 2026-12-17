@@ -189,12 +189,14 @@
       "server/worker-history.test.ts",
       "src/lib/message.ts",
       "server/transcript.ts",
-      "src/design/base.css"
+      "src/design/base.css",
+      "src/lib/member-sender.ts",
+      "src/lib/member-sender.test.ts"
     ],
     "agreed": {
       "by": "user",
-      "at": "2026-12-16T19:20Z",
-      "source": "pi-session:5c8d6abd-3e42-4adb-8aab-802e712b8613#c7baccab"
+      "at": "2026-12-17T19:38Z",
+      "source": "pi-session:01a28577-351b-7612-ad75-7ae86e86a6e0#0b3e05e6"
     },
     "decisions": [
       {

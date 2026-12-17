@@ -1,4 +1,15 @@
 {
+  "tests": {
+    "§app.extensions/senders": {
+      "named": [
+        "a chat's frame comes from the mesh state: the holder's node identity and name, else its id",
+        "a message's header names who really typed it, over every typist, declaration and place the chat lives",
+        "the rule catches the reading that ignored where the chat lives and fell back to 'another computer'",
+        "this computer's own page is never named, whatever the declaration says",
+        "your message reads the same header while its reply runs and after it ends"
+      ]
+    }
+  },
   "§app.extensions/list": {
     "by": "the user (Land)",
     "at": "2026-12-17T12:14:08.637Z",
@@ -623,6 +634,41 @@
       }
     ],
     "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/list-top-browser.integration.test.ts (Hide and Show at Top of Session List, and what hiding does), list-top-view.integration.test.ts (the yes taken back). Read only: the Ask Again button, the line when two others have the place."
+  },
+  "§app.extensions/senders": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T20:24:14.123Z",
+    "commit": "dbce183a9312fe03667c0ce05b9b6a9ff6d70c50",
+    "recordSha": "f9c218ef6ba5513bb35df0defd701820cca433e01678518ae800e8683521c64b",
+    "wordsSha256": "d3961b5bcfc99739a4479f7fc3210554a589f1f787a19a44f7d3258e98857b73",
+    "files": [
+      {
+        "path": "src/components/BuiltinKinds.tsx",
+        "state": "present",
+        "sha256": "18af7dfcf05484fe51b3e21a036ea275db93ad7e621071e937ba05496b0c7c43"
+      },
+      {
+        "path": "src/components/SessionTimeline.tsx",
+        "state": "present",
+        "sha256": "ffe79f836459179ef93d159e2a2bb0b848f2d4d8184690660fa8c0889f6fbee4"
+      },
+      {
+        "path": "src/lib/member-sender.test.ts",
+        "state": "present",
+        "sha256": "85abdd93ed05214c678af941bfd5d0fe4b8cd92d47cd7ac4b00a9e37faf3d290"
+      },
+      {
+        "path": "src/lib/member-sender.ts",
+        "state": "present",
+        "sha256": "ba5496deb6c6da1d7ad1564c28da2cb7feab8ca6d46b99f2b44ca49a16a04246"
+      },
+      {
+        "path": "src/lib/user-header-handover.test.ts",
+        "state": "present",
+        "sha256": "f147619a0996e2722235026752b0ab2b601a1ffc816ef7b3e4b8dcac487bfefb"
+      }
+    ],
+    "note": "Unit rule test over callers x declarations x holders (src/lib/member-sender.test.ts) and during/after header SSR test (src/lib/user-header-handover.test.ts, fails on master with From another computer vs You) pass; full pnpm test and test:int --changed green; hermetic browser run with a senders stand-in extension showed You live, settled and after reload. Remote-held chat path verified by reading only."
   },
   "§app.extensions/trust": {
     "by": "the user (Land)",

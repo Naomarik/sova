@@ -187,8 +187,10 @@ rows; the direction is the tab's, so both modes run newest first.
 
 A message another session or an extension sent (§chat.profiles/delivery,
 §app.extensions/name-badge), one the Overseer sent (its
-`sova-overseer-sent` marker, or a brief) and one a teammate sent in a shared session (a
-`sova-baton-sent` marker whose `by` isn't `operator`, §app.baton/attribution) keep their row,
+`sova-overseer-sent` marker, or a brief), one a teammate sent in a shared session (a
+`sova-baton-sent` marker whose `by` isn't `operator`, §app.baton/attribution) and one another
+computer typed while an extension records senders (a `sova-member-sent` marker whose caller isn't
+the page of the computer that holds the chat, §app.extensions/senders) keep their row,
 their place in time, their density line, their jump and their Rewind. Above the title, inside the
 row's third column and outside its jump button (so no control nests in another), a
 `p.session-sender.timeline-sender` names the sender the way the transcript does:
@@ -198,6 +200,10 @@ row's third column and outside its jump button (so no control nests in another),
 - **The Overseer**: the `eye` icon, "From the Overseer".
 - **A teammate**: the `chat` icon, "From {name}", the name the shared session's roster gives the
   person ("Someone" while unknown).
+- **Another computer** (§app.extensions/senders): the `network` icon, "From {name}", the person the
+  extension's list of people gives that caller, else the computer's name. A message typed on the page
+  of the computer that holds the chat, one you typed from this computer into a chat another holds, or
+  one by the person the list calls you has no sender line.
 - **An extension** (§app.extensions/name-badge), or a card's press marked during an alignment's wait
   (§chat.alignment/session-mark): the `sliders` icon, "From {title}", with no link and no hop.
 

@@ -668,6 +668,62 @@
       "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
     }
   },
+  "§app.extensions/senders": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.extensions/folder",
+      "§app.extensions/loader",
+      "§app.extensions/login-reservations",
+      "§app.extensions/name-badge",
+      "§chat.timeline/rows"
+    ],
+    "code": [
+      "src/lib/member-sender.ts",
+      "src/components/BuiltinKinds.tsx",
+      "src/components/SessionTimeline.tsx",
+      "src/lib/member-sender.test.ts",
+      "src/lib/user-header-handover.test.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_72df316e-03c0-40df-a1be-2c7c85fcf9b8",
+        "ask": "Should a message someone typed on another linked computer keep its \"From {name}\" header?",
+        "chosenOption": "Keep \"From {name}\"",
+        "recommendation": "Keep \"From {name}\"",
+        "rationale": "It is the one thing the sender notes are shown for, the recording behind it is correct, and the public guide for extension authors already promises it.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-17T19:35:38.801Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Keep \"From {name}\""
+      },
+      {
+        "id": "dec_247b65f8-59f0-4ba5-b8db-5995abc9f2e8",
+        "ask": "When you open a chat that lives on another linked computer, what should the header say over messages typed on that computer's own page, and over the ones you typed from here?",
+        "chosenOption": "Name who really typed it",
+        "recommendation": "Name who really typed it",
+        "rationale": "The plain fix alone would make a colleague's messages read \"You\" in their chat, which trades one wrong header for another on exactly the team setups that record senders. Sova already knows which computer holds the open chat and what it is called.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-17T19:35:38.801Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Name who really typed it"
+      }
+    ],
+    "agreed": {
+      "by": "user",
+      "at": "2026-12-17T19:38Z",
+      "source": "pi-session:01a28577-351b-7612-ad75-7ae86e86a6e0#0b3e05e6"
+    },
+    "tests": [
+      "a message's header names who really typed it, over every typist, declaration and place the chat lives",
+      "this computer's own page is never named, whatever the declaration says",
+      "the rule catches the reading that ignored where the chat lives and fell back to 'another computer'",
+      "a chat's frame comes from the mesh state: the holder's node identity and name, else its id",
+      "your message reads the same header while its reply runs and after it ends"
+    ]
+  },
   "§app.extensions/serving": {
     "kind": "behavior",
     "requires": [

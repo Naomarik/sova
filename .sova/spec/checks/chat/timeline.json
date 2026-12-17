@@ -245,10 +245,10 @@
   },
   "§chat.timeline/rows": {
     "by": "the user (Land)",
-    "at": "2026-12-17T13:29:14.379Z",
-    "commit": "a16258977649648b4d64df7da7522789874bc82d",
-    "recordSha": "7d4499c6cd329907cb72717b40b271face132ae638a8dda3c89d5b9d141246ed",
-    "wordsSha256": "51e871e2f725332aa09777239b6876b80a64a353f9a05a4cc0c59b15abd2739f",
+    "at": "2026-12-17T20:24:14.123Z",
+    "commit": "dbce183a9312fe03667c0ce05b9b6a9ff6d70c50",
+    "recordSha": "29036af7ab7bcdf31de8a629000f6739e3ba5e28420843183be9b805c4aec9b5",
+    "wordsSha256": "db0bbf3d7af97cf7a8bda680032e2ad126f3bfd5b99bcfc9c5933edfa6cfdc45",
     "files": [
       {
         "path": "server/insights.ts",
@@ -258,7 +258,7 @@
       {
         "path": "server/transcript.ts",
         "state": "present",
-        "sha256": "087e24c079382a2def8816a19a21ed78bd302d2f5586597ec92b1d759c2402dd"
+        "sha256": "ba45e5424708538bf83344cbaa547b79765e18dfdd4ec3c4b07e57d59e6f9499"
       },
       {
         "path": "server/worker-history.test.ts",
@@ -283,17 +283,27 @@
       {
         "path": "src/components/SessionTimeline.tsx",
         "state": "present",
-        "sha256": "6aab5e6324051ee3777bd79d09f0c791b55266e33917855ec485b27eb8edf7c5"
+        "sha256": "ffe79f836459179ef93d159e2a2bb0b848f2d4d8184690660fa8c0889f6fbee4"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "f629b77f802e60d3eaa4056199a68d7607f39f3d62dabef27f22094f426d602f"
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
       },
       {
         "path": "src/lib/inputs.ts",
         "state": "present",
         "sha256": "029312657a33e36a6e33e459ce231e7b7f17fc226d6dbf99b20787ac0deb4adf"
+      },
+      {
+        "path": "src/lib/member-sender.test.ts",
+        "state": "present",
+        "sha256": "85abdd93ed05214c678af941bfd5d0fe4b8cd92d47cd7ac4b00a9e37faf3d290"
+      },
+      {
+        "path": "src/lib/member-sender.ts",
+        "state": "present",
+        "sha256": "ba5496deb6c6da1d7ad1564c28da2cb7feab8ca6d46b99f2b44ca49a16a04246"
       },
       {
         "path": "src/lib/message.ts",
@@ -331,7 +341,7 @@
         "sha256": "0f477550ff35bf0e4e2c951d0d9eaca71a8cac01defc4282ae098e0565fe165b"
       }
     ],
-    "note": "At 016da34cf. Read timeline-workers.ts, timeline-idle.ts, timeline.ts, worker-history.ts and the tests' assertions: started, reported, finished, stopped and nameless titles; refused, never-run and partly refused starts; one row per stop from any mix of record, command and last report; handover, pane stops within 3 s, stopped twice; idle as the longest silence, running and cut-off tools, long thinking, unknown worker time, rewinds, summaries; a start of 30 workers names all 30 in its tooltip, and stops of several are built and shown the same way. Ran the functions on a partly refused start, a busy and a waiting kill and a pane stop. The parent session reports a read-only run on 28 real chats: 1,002 reports read reported, the known false idle lines gone. Timeline, timeline-workers, timeline-idle and worker-history tests: 84 pass. Team milestones getting no row was read in code only; parts of the claim this change didn't touch were not rechecked. Not looked at in a browser."
+    "note": "Unit rule test over callers x declarations x holders (src/lib/member-sender.test.ts) and during/after header SSR test (src/lib/user-header-handover.test.ts, fails on master with From another computer vs You) pass; full pnpm test and test:int --changed green; hermetic browser run with a senders stand-in extension showed You live, settled and after reload. Remote-held chat path verified by reading only."
   },
   "§chat/timeline": {
     "by": "the user (Land)",

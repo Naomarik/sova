@@ -330,6 +330,12 @@
         {
           "test": "pi-config/extensions/mode/align.test.ts > edit, drop and reopen keep the original decision frozen; replacements and their exports follow the same chain across calls",
           "state": "passing",
+          "revision": "a814c3b479b9250c3de1c6a7ff6fbc792bcc7fa0",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > edit, drop and reopen keep the original decision frozen; replacements and their exports follow the same chain across calls",
+          "state": "passing",
           "revision": "c0fc5bb28c8ec051c1d0f716da7fbceae927a71d",
           "day": "2026-12-17"
         },
@@ -409,6 +415,12 @@
           "test": "pi-config/extensions/mode/align.test.ts > the call alone supplies basis and person, even for the exact recommendation; another chat's same answer gets its own id",
           "state": "passing",
           "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > the call alone supplies basis and person, even for the exact recommendation; another chat's same answer gets its own id",
+          "state": "passing",
+          "revision": "a814c3b479b9250c3de1c6a7ff6fbc792bcc7fa0",
           "day": "2026-12-17"
         },
         {
@@ -506,6 +518,12 @@
         {
           "test": "pi-config/extensions/mode/align.test.ts > create: strict — every question needs a recommendation, unknown fields are named, empty strings refused",
           "state": "passing",
+          "revision": "a814c3b479b9250c3de1c6a7ff6fbc792bcc7fa0",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > create: strict — every question needs a recommendation, unknown fields are named, empty strings refused",
+          "state": "passing",
           "revision": "c0fc5bb28c8ec051c1d0f716da7fbceae927a71d",
           "day": "2026-12-17"
         },
@@ -585,6 +603,12 @@
           "test": "pi-config/extensions/mode/align.test.ts > ids are never reused: add after remove continues the count; a question is dropped, never removed",
           "state": "passing",
           "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > ids are never reused: add after remove continues the count; a question is dropped, never removed",
+          "state": "passing",
+          "revision": "a814c3b479b9250c3de1c6a7ff6fbc792bcc7fa0",
           "day": "2026-12-17"
         },
         {
@@ -683,6 +707,12 @@
         {
           "test": "pi-config/extensions/mode/align.test.ts > \"1 yes, 2 your rec\": decide one, accept the other, the third stays open and blocks implementing",
           "state": "passing",
+          "revision": "a814c3b479b9250c3de1c6a7ff6fbc792bcc7fa0",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > \"1 yes, 2 your rec\": decide one, accept the other, the third stays open and blocks implementing",
+          "state": "passing",
           "revision": "c0fc5bb28c8ec051c1d0f716da7fbceae927a71d",
           "day": "2026-12-17"
         },
@@ -767,6 +797,12 @@
         {
           "test": "pi-config/extensions/mode/align.test.ts > ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required",
           "state": "passing",
+          "revision": "a814c3b479b9250c3de1c6a7ff6fbc792bcc7fa0",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > ALIGN_OP_FIELDS is what applyAlignCall enforces: each op's minimal call applies, and each required field is required",
+          "state": "passing",
           "revision": "c0fc5bb28c8ec051c1d0f716da7fbceae927a71d",
           "day": "2026-12-17"
         },
@@ -846,6 +882,12 @@
           "test": "pi-config/extensions/mode/align.test.ts > answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data",
           "state": "passing",
           "revision": "89ad9554e45d61d602fc23f31739e87386777ffb",
+          "day": "2026-12-17"
+        },
+        {
+          "test": "pi-config/extensions/mode/align.test.ts > answers: decide records the answer, accept takes the recommendation, reopen and drop; status follows the data",
+          "state": "passing",
+          "revision": "a814c3b479b9250c3de1c6a7ff6fbc792bcc7fa0",
           "day": "2026-12-17"
         },
         {

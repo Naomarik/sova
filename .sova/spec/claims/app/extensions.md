@@ -1143,3 +1143,45 @@ supports reservations, `unlistedPeers` and moving logins from `GET /api/commands
 `server.extensionContract` being at least 24; no flag on another answer says it.
 `docs/customization.md` describes the record, routes, texts, starter rules, what off means, the
 can't-read rules, and moving a login and taking it back with their codes.
+
+## §app.extensions/senders — Who typed a message, when an extension asks
+
+While an extension that asks for senders is on, Sova notes who typed each message sent into a chat on
+this computer, and a chat's transcript then names a message another computer typed "From {name}",
+while one typed on the page of the computer that holds the chat reads "You", as it always did.
+
+- **Asking.** An extension asks with `"records": ["senders"]` in its description file
+  (§app.extensions/folder); the review says so under **Records**, and a change of it asks again
+  (§app.extensions/loader). Nothing is recorded before it asks or while it is off. With nothing asking,
+  and login reservations never set up (§app.extensions/login-reservations), Sova writes nothing new, to a
+  chat's file or beside it.
+- **What is recorded.** Who started each chat Sova makes on request, kept beside the chat, and who typed
+  each message, an invisible note beside the message in the chat's own file. Neither is ever the model's
+  to read: it reads exactly what was typed, with no "From" line added. A caller is `operator` for the
+  page of this computer (in any browser, a phone included) or its token, `peer:<node id>` for a linked
+  computer (a page on that computer typing through its own Sova is that computer), with that computer's
+  name when it was sent, and, for who started a chat, `ext:<id>` for an extension's key. A message an
+  extension sends names no one: its own badge says whose it is (§app.extensions/name-badge). The
+  extension reads both with its key, for chats on this computer only (`GET /api/sessions/senders`).
+  `docs/customization.md` gives the routes and fields.
+- **Your own page's messages are yours.** A message typed on the page of the computer that holds the
+  chat reads "You" over its row, with no "From" line: while the reply runs, after it ends and when the
+  chat is reopened, whatever the extension's list of people declares. Nothing saved needs repair: an
+  older chat reads the same way.
+- **Another computer's messages name it.** A message a linked computer typed reads "From {name}" over
+  its row once its turn is saved: the person the extension's list of people (the `list` place,
+  `docs/customization.md`) gives that caller, else that computer's name. A caller the list gives to the
+  person it calls you (`self`) reads "You".
+- **A chat that lives on another linked computer** is read from that computer's side. A message typed on
+  its own page names that computer, or the person the list gives it; a message you typed into it from
+  here reads "You".
+- **The same in each view.** The open chat, a watched chat and a worker's transcript draw the header the
+  same way, and the Timeline names a linked computer's message the same way above its row
+  (§chat.timeline/rows, "Who sent it"). Inputs Only and the count of your inputs judge by the note alone,
+  as before: a message typed on the page of the computer that holds the chat is an input, one a linked
+  computer typed is not. So in a chat another linked computer holds, the Timeline draws no sender line
+  over a message typed on that computer's own page, which counts as an input there, nor over one you
+  typed from here, which doesn't.
+- **Not yet: a linked computer's message while its reply runs.** The running view is not told who typed a
+  message, so one a linked computer typed reads "You" until its turn is saved, and "From {name}" from
+  then on.

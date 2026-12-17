@@ -33,7 +33,21 @@
       "by": "user",
       "at": "2026-11-06T21:52Z",
       "source": "pi-session:01a1acdc-5fed-7735-96f5-96f6019e339d#c412bec1"
-    }
+    },
+    "decisions": [
+      {
+        "id": "dec_9b252be4-4676-429b-8491-82d9962cd62e",
+        "ask": "A message typed on a linked computer reads \"You\" while the reply runs and \"From {name}\" once it ends. Fix that in this change too?",
+        "chosenOption": "Own messages now, this later",
+        "recommendation": "Own messages now, this later",
+        "rationale": "The reported bug is a small, safe change that should not wait on a change to what linked computers send each other. The second mismatch is real but is briefly wrong rather than permanently wrong, and it is recorded here so it is not lost.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-17T19:35:38.801Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Own messages now, this later"
+      }
+    ]
   },
   "§chat.transcript/accessibility": {
     "kind": "behavior",

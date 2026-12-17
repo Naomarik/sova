@@ -1,7 +1,8 @@
 import { ANTIGRAVITY_PROVIDER } from "../../shared/antigravity";
+import { providerWord } from "../../shared/fireworks";
 import type { ModelInfo } from "../../shared/protocol";
 import { claudeModelName } from "./format";
-import { inListOrder, listNames, matchesWords, providerWord } from "./model-names";
+import { inListOrder, listNames, matchesWords } from "./model-names";
 
 /** A provider as the picker names it: Antigravity and Fireworks by name, every other by its id, as before. */
 export const providerLabel = (provider: string): string => (provider === ANTIGRAVITY_PROVIDER ? "Antigravity" : providerWord(provider));

@@ -2,6 +2,7 @@
 // so they run under tsx --test. Words: §design.copy-deck/project-costs.
 
 import { cardKindOf, COST_CARD_KINDS, type CostCardKind, type CostKind, type CostModelRow, type CostStarter, type CostTokens, type ProjectCost } from "../../shared/costs";
+import { namedModel } from "../../shared/fireworks";
 import { shortDate } from "./format";
 import { tokens } from "./project-overseer-view";
 
@@ -74,7 +75,7 @@ export function costNotes(c: Pick<ProjectCost, "unpriced" | "notOnHost" | "price
   const out: CostNote[] = [];
   for (const u of c.unpriced) {
     if (u.model === "unknown") out.push({ text: `${tokens(u.tokens)} tokens counted before costs have no model recorded, so they aren't in the total.` });
-    else out.push({ text: `${tokens(u.tokens)} tokens on ${u.model} have no API price, so they aren't in the total.`, title: u.why || undefined });
+    else out.push({ text: `${tokens(u.tokens)} tokens on ${namedModel(u.model)} have no API price, so they aren't in the total.`, title: [namedModel(u.model) !== u.model && u.model, u.why].filter(Boolean).join(": ") || undefined });
   }
   const off = c.notOnHost;
   if (off && off.sessions > 0) {

@@ -1,4 +1,5 @@
 import { ClaudeLoginCard } from "./ClaudeLoginCard";
+import { namedModel } from "../../shared/fireworks";
 import { createEffect, createMemo, createResource, createSignal, For, type JSX, on, onMount, Show } from "solid-js";
 import { TODO_TEXT_MAX, type IdeaRecord, type OverseerAction, type OverseerTodosInfo } from "../../shared/protocol";
 import {
@@ -34,7 +35,7 @@ import {
   projectOverseerTodos,
 } from "../lib/api";
 import type { GatheringAbilities } from "../../shared/baton";
-import { nameOr, refLabels } from "../lib/model-names";
+import { refLabels } from "../lib/model-names";
 import { ABILITIES_KEYS, abilitiesKey, abilitiesLabel, abilitiesOfKey, abilitiesWords, drawHtmlSavedToast, drawHtmlSettable, type AbilitiesKey } from "../lib/gathering-abilities";
 import { codingFromList, codingModeHint } from "../lib/coding-worktrees";
 import { relativeTime } from "../lib/format";
@@ -405,11 +406,11 @@ function SessionModel(props: { info: ProjectOverseerInfo; host: string | null; k
             const v = el.value;
             const before = thinking();
             const patch: ProjectOverseerPatch = v === SAME ? { [modelKey()]: null, [thinkingKey()]: null } : { [modelKey()]: v };
-            if (!(await save(patch, v === SAME ? `${noun()} use the overseer's model.` : `${noun()} use ${nameOr(v)}.`, el, model))) return;
+            if (!(await save(patch, v === SAME ? `${noun()} use the overseer's model.` : `${noun()} use ${namedModel(v)}.`, el, model))) return;
             // The server moved a level the new model doesn't offer to the one pi would run: said after the model's own toast.
             const after = thinking();
             if (v !== SAME && before && after && after !== before) {
-              const words = `Thinking is now ${after}: ${nameOr(v)} doesn't offer ${before}.`;
+              const words = `Thinking is now ${after}: ${namedModel(v)} doesn't offer ${before}.`;
               toast(words);
               announce(words);
             }

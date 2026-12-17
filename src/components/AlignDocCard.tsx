@@ -1,6 +1,6 @@
 import { createContext, createEffect, createMemo, createSignal, For, onCleanup, Show, useContext } from "solid-js";
+import { namedIn } from "../lib/model-names";
 import type { AlignDocInfo, AlignQuestionInfo, AlignRowInfo, AlignTriage } from "../../shared/protocol";
-import { nameOr } from "../lib/model-names";
 import { stakesChip } from "../lib/align-triage";
 import type { AlignVisualInfo } from "../../shared/protocol";
 import { ALIGN_STATUS_CHIP, alignStatusOf, alignStyleMark, cardSections, footGo, isOpenDoc, openLabel, optionLetter, QUESTION_CHIP, questionStateOf, recommendedOption, visualFence, type AlignCardSection } from "../lib/align";
@@ -210,7 +210,7 @@ export function AlignDocCard(props: { doc: AlignDocInfo; line?: string }) {
             <span>
               Plan review in progress — the alignment may change; it shows once the review finishes.
               <Show when={props.doc.review?.plan?.model}>
-                {(m) => <span class="align-review-model"> · {nameOr(m())}</span>}
+                {(m) => <span class="align-review-model" title={m()}> · {namedIn(m())}</span>}
               </Show>
             </span>
           </p>
@@ -559,7 +559,7 @@ function AlignReviewLines(props: { doc: AlignDocInfo }) {
               <span class="align-review-text">
                 {l.text}
                 <Show when={l.model}>
-                  <span class="align-review-model"> · {nameOr(l.model!)}</span>
+                  <span class="align-review-model" title={l.model}> · {namedIn(l.model!)}</span>
                 </Show>
               </span>
               <Show when={l.open.length > 0}>

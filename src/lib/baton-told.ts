@@ -3,6 +3,7 @@
 // every prompt state is pinned by tsx --test.
 
 import type { BatonStarted, BatonStartedFor, BatonTold } from "../../shared/baton";
+import { namedModel } from "../../shared/fireworks";
 import { relativeTime, stampTime } from "./format";
 import { projectOverseerHref } from "./projects-route";
 import { OVERSEER_HASH, overseerHistoryHref } from "./overseer";
@@ -92,7 +93,7 @@ export function toldMarkdown(t: BatonTold, now: number): string {
   }
   if (!t.tools.length) out.push("", "None.");
   if (t.inactive.length) out.push("", `Not active now: ${t.inactive.map((x) => `\`${x.name}\` (${x.when})`).join(", ")}.`);
-  out.push("", "## Model", "", `${t.model ? `\`${t.model}\`` : "The new-session default"}${t.thinking ? `, thinking ${t.thinking}` : ""}.`);
+  out.push("", "## Model", "", `${t.model ? (namedModel(t.model) === t.model ? `\`${t.model}\`` : namedModel(t.model)) : "The new-session default"}${t.thinking ? `, thinking ${t.thinking}` : ""}.`);
   out.push("", `Message limit: ${t.budget.messagesUsed} of ${t.budget.messagesMax} used.`);
   out.push("", "---", "", "Only you see this. It's never on their page.");
   return out.join("\n");

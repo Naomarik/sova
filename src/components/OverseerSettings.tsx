@@ -1,6 +1,7 @@
 import { createEffect, createMemo, createResource, createSignal, For, Index, on, onCleanup, Show } from "solid-js";
+import { namedModel, providerWord } from "../../shared/fireworks";
 import type { OverseerAutonomy, OverseerCaps, OverseerProactivity, OverseerQuickAction } from "../../shared/protocol";
-import { listNames, nameOr, providerWord, refLabel } from "../lib/model-names";
+import { listNames, refLabel } from "../lib/model-names";
 import { liveDelegateOptions } from "../lib/claude-catalog";
 import { getDelegateSettings, getOverseerAutonomy, getOverseerNotes, getOverseerSettings } from "../lib/api";
 import { tildePath } from "../lib/format";
@@ -549,7 +550,7 @@ export function OverseerSettingsSection() {
                       fallback={
                         <p class="field-hint">
                           <Show when={backends.error} fallback="Loading the backends…">
-                            Couldn't load the backends. Saved: <code>{cur().settings.explorer.backend}</code> · <code>{nameOr(cur().settings.explorer.model)}</code> ·{" "}
+                            Couldn't load the backends. Saved: <code>{cur().settings.explorer.backend}</code> · <code>{namedModel(cur().settings.explorer.model)}</code> ·{" "}
                             {cur().settings.explorer.effort}.
                           </Show>
                         </p>

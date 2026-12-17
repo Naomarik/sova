@@ -23,11 +23,18 @@ export function countsWords(models: readonly FireworksModelState[]): string {
 export const usesNone = (s: FireworksCheckStatus | undefined): boolean =>
   !!s?.hasKey && s.checkedAt !== undefined && !s.models.some((m) => m.state === "usable" || m.state === "unknown");
 
+/** Whether the key tab warns that the key can use no Fireworks models (§app.fireworks-provider/failures): not once
+    Fireworks refused the key itself, since the warning says it accepts it. */
+export const warnsNoModels = (s: FireworksCheckStatus | undefined): boolean => usesNone(s) && !s?.keyRefused;
+
 /** A key in use that no check has said anything about yet: its first one is about to start, or checks can't run. */
 export const awaitingFirstCheck = (s: FireworksCheckStatus | undefined): boolean =>
-  !!s && s.enabled && s.hasKey && s.checkedAt === undefined && s.last === undefined;
+  !!s && s.enabled && s.hasKey && !s.commandKey && s.checkedAt === undefined && s.last === undefined;
 
 const sentence = (text: string) => text.replace(/[.\s]+$/, "");
+
+/** What stands in place of that line while the key in use is a command (`!…`), which is never checked. */
+export const COMMAND_KEY_LINE = "A command key isn't checked, so no Fireworks models are offered with it.";
 
 /**
  * The line about the last check, the same on both screens (§app.fireworks-provider/check-line). Until the key's
@@ -37,6 +44,7 @@ const sentence = (text: string) => text.replace(/[.\s]+$/, "");
 export function fireworksLine(s: FireworksCheckStatus | undefined, now: number, checking = false): string {
   if (!s) return "Not checked yet.";
   if (!s.hasKey) return "No key yet.";
+  if (s.commandKey) return COMMAND_KEY_LINE;
   if (checking || s.checking) return s.checkedAt === undefined ? "Not checked yet. Checking which models this key can use…" : "Checking…";
   const found = usesNone(s) ? "This key can use no models" : countsWords(s.models);
   if (!s.enabled)
@@ -57,6 +65,7 @@ export function fireworksLine(s: FireworksCheckStatus | undefined, now: number, 
 /** Why Check Now can't be pressed, or null when it can. */
 export function checkNowBlocked(s: FireworksCheckStatus | undefined): string | null {
   if (!s) return "Fireworks' last check hasn't loaded";
+  if (s.commandKey) return "A command key isn't checked";
   if (!s.enabled) return "Model checks are off on this server (PI_OFFLINE or SOVA_MODELS_FETCH=off)";
   return s.hasKey ? null : "Add a Fireworks key in Settings → Accounts first";
 }

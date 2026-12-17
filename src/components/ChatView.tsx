@@ -1,5 +1,4 @@
-import { fireworksModelName } from "../../shared/fireworks";
-import { providerWord } from "../lib/model-names";
+import { fireworksModelName, providerWord } from "../../shared/fireworks";
 import { archivedDropToast, archivedProjectOf, unarchivedProjectOf } from "../lib/drag-archive";
 import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, ANTIGRAVITY_SWITCH_REASON, ANTIGRAVITY_SWITCHED_OFF, ANTIGRAVITY_SWITCHED_OFF_KEPT, canSwitchModel, isAntigravityRef, modelCapabilities, modelLocked } from "../../shared/antigravity";
 import { antigravityEnabled } from "../lib/antigravity-switch";
@@ -86,7 +85,7 @@ import { CHAT_HOLD_FULL_OTHER_TEXT, CHAT_HOLD_FULL_TEXT } from "../../shared/cha
 import { ANSWER_TOO_BIG, frameTooBig, TOO_BIG_TO_SEND } from "../lib/frame-size";
 import { codeFailure, codeView, type CodeControl, type CodeView } from "../lib/code-state";
 import { isObj, str } from "../lib/message";
-import { ensureModelPolicy, modelEnabled, modelPolicy } from "../lib/model-policy";
+import { ensureModelPolicy, modelEnabled, modelOffLine, modelPolicy } from "../lib/model-policy";
 import { HOST_MOVE_GRACE_MS, hostOf, mayBeHostMove, meshOn, recheckHost, sendingOff, sessionHrefOn, sessionViewKey } from "../lib/mesh";
 import { cachedTranscript, cacheItems, cacheSpot, keptOlder, transcripts } from "../lib/transcript-cache";
 import { inputsPending, knownInputs, knownWorkers, workersShown } from "../lib/known-before-mount";
@@ -2400,7 +2399,7 @@ export function ChatView(props: {
     const ref = model();
     const policy = modelPolicy(hostOf(props.path));
     if (!ref || !policy || modelEnabled(policy, ref)) return null;
-    return `${ref} is turned off in Settings → Models. Pick another model, then send this again.`;
+    return modelOffLine(ref);
   };
 
   // The same pane's turn-error state as data (the prop's doc, above): the workspace meta line

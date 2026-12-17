@@ -1,12 +1,13 @@
 // Fireworks models named in lists (§app.fireworks-provider/names): by name, in name order, never two alike; and the
 // places that label a bare ref.
 import assert from "node:assert/strict";
+import { namedModel } from "../../shared/fireworks";
 import { test } from "node:test";
 import type { ModelInfo } from "../../shared/protocol";
 import { modelSelectOptions } from "./delegate-form";
 import { modelSummaryLine } from "./effort";
 import { compactModel, modelLabel } from "./format";
-import { inListOrder, listNames, matchesWords, nameOr, refLabels } from "./model-names";
+import { inListOrder, listNames, matchesWords, refLabels } from "./model-names";
 import { pickerGroups, pickerModelName, providerLabel } from "./model-picker";
 import { footprintModel } from "./subagent-editor";
 
@@ -14,11 +15,11 @@ const US = "fireworks/accounts/fireworks/routers/glm-5p3-flash-us";
 const A = "fireworks/accounts/fireworks/models/glm-5p3";
 const B = "fireworks/accounts/fireworks/routers/glm-5p3";
 const C = "fireworks/accounts/other/models/glm-5p3";
-const info = (ref: string): ModelInfo => ({ ref, provider: ref.slice(0, ref.indexOf("/")), id: ref.slice(ref.indexOf("/") + 1), favorite: false, thinkingLevels: ["off"], name: nameOr(ref) === ref ? undefined : nameOr(ref) });
+const info = (ref: string): ModelInfo => ({ ref, provider: ref.slice(0, ref.indexOf("/")), id: ref.slice(ref.indexOf("/") + 1), favorite: false, thinkingLevels: ["off"], name: namedModel(ref) === ref ? undefined : namedModel(ref) });
 
 test("every label of a bare Fireworks ref or id is its name, with no part of the id left in it", () => {
   for (const id of [US, US.slice("fireworks/".length)])
-    for (const said of [modelLabel(id), compactModel(id), footprintModel(id), nameOr(id)]) assert.equal(said, "GLM 5.3 Flash (US)", id);
+    for (const said of [modelLabel(id), compactModel(id), footprintModel(id), namedModel(id)]) assert.equal(said, "GLM 5.3 Flash (US)", id);
   assert.equal(modelLabel(US, "accounts/fireworks/models/glm-5p3-flash"), "GLM 5.3 Flash (US)", "the version asked for, though the base model answered");
   assert.equal(modelSummaryLine(US, "high"), "GLM 5.3 Flash (US) · Fireworks · high");
   assert.equal(modelLabel("zai/glm-5.3"), "glm-5.3", "another provider's as before");

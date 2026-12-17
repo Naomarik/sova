@@ -1,6 +1,7 @@
 // The Agents page's Costs tab (#/agents/costs): its filter and its address, and the pure shaping
 // of what the usage helper answers. Nothing here touches the DOM, so it runs under the unit tests.
 
+import { FIREWORKS_NAME, FIREWORKS_PROVIDER } from "../../shared/fireworks";
 import { type CostTokens, USAGE_KIND_ORDER, type UsageCosts, type UsageKind, type UsageProjectRow, type UsageSpend } from "../../shared/usage/wire";
 
 /** The range chips. */
@@ -260,7 +261,7 @@ const PROVIDER_NAMES: Record<string, string> = {
   "ollama-cloud": "Ollama Cloud",
   ollama: "Ollama",
   deepseek: "DeepSeek",
-  fireworks: "Fireworks",
+  [FIREWORKS_PROVIDER]: FIREWORKS_NAME,
   google: "Google",
   openrouter: "OpenRouter",
   jev: "Jev",

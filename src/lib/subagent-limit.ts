@@ -1,3 +1,5 @@
+import { providerWord } from "../../shared/fireworks";
+
 /** Usage-limit wording, and only that: auth, network and policy failures are never a usage limit,
     and a bare "429" doesn't even say whose it is. The first three alternatives are the claude-code
     transport's own limit classifier (its LIMIT_TEXT) verbatim, so a real Claude limit the row
@@ -65,9 +67,7 @@ export function providerLabel(provider: string): string {
       return "Ollama";
     case "deepseek":
       return "DeepSeek";
-    case "fireworks":
-      return "Fireworks";
     default:
-      return provider;
+      return providerWord(provider);
   }
 }

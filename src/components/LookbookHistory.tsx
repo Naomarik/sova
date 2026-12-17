@@ -1,9 +1,9 @@
 import { createMemo, For, Show } from "solid-js";
+import { namedModel } from "../../shared/fireworks";
 import { designDirectionLine } from "../../shared/design";
 import type { LookbookHistoryRow } from "../../shared/lookbook-words";
-import { nameOr } from "../lib/model-names";
 import { versionLabel } from "../lib/design-frame";
-import { historyLine, picturesSentLines, promptChanges } from "../lib/lookbook-history";
+import { historyLine, lookbookLine, picturesSentLines, promptChanges } from "../lib/lookbook-history";
 import { Stamp } from "./MessageRows";
 import { Icon } from "./ui";
 
@@ -44,12 +44,12 @@ export function LookbookHistoryItem(props: { row: LookbookHistoryRow }) {
           </Show>
           <Show when={item().designs?.length}>
             <ul class="lookbook-item-designs">
-              <For each={item().designs}>{(d) => <li>{`${d.label} · ${designDirectionLine(d)} · ${nameOr(d.model)}${d.noPictures ? " · reads no pictures, got descriptions" : ""}`}</li>}</For>
+              <For each={item().designs}>{(d) => <li>{`${d.label} · ${designDirectionLine(d)} · ${namedModel(d.model)}${d.noPictures ? " · reads no pictures, got descriptions" : ""}`}</li>}</For>
             </ul>
           </Show>
           <For each={sentPictures()}>{(line) => <p class="text-caption text-muted">{line}</p>}</For>
           <Show when={item().kind === "new" && (item().direction || item().model)}>
-            <p class="text-caption text-muted">{[item().direction && designDirectionLine({ direction: item().direction!, layout: item().layout }), item().model].filter(Boolean).join(" · ")}</p>
+            <p class="text-caption text-muted">{lookbookLine(item())}</p>
           </Show>
           <Show when={changes()}>
             {(c) => (

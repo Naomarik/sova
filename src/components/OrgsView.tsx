@@ -1,5 +1,6 @@
 import { createEffect, createMemo, createResource, createSignal, For, Match, on, onCleanup, onMount, Show, Switch, type JSX } from "solid-js";
-import { nameOr, refLabels } from "../lib/model-names";
+import { namedModel } from "../../shared/fireworks";
+import { refLabels } from "../lib/model-names";
 import { hoursLine, offHoursNote, offHoursTail, withCompanyHours } from "../lib/working-hours";
 import { AUTOMATIC_ABILITIES, MESSAGES_CAP, MESSAGES_DEFAULT, MESSAGES_MIN, OPERATOR, type BatonStartResult, type GatheringAbilities, type BatonView, type BatonViewItem, type OfferLink } from "../../shared/baton";
 import { ORG_ABOUT_MAX, type NamedChange, type OrgChange, type OrgDetail, type Person, type PersonInput, type ProfileChange } from "../../shared/orgs";
@@ -766,7 +767,7 @@ function BatonSection(props: { org: OrgDetail; start?: string; act: Act; onLinks
                     // A level the new model doesn't offer goes back to Default, and says so.
                     if (before && !levelsFor(v).includes(before)) {
                       setPickedThinking("");
-                      const words = `Thinking is now Default: ${v ? nameOr(v) : "the default model"} doesn't offer ${before}.`;
+                      const words = `Thinking is now Default: ${v ? namedModel(v) : "the default model"} doesn't offer ${before}.`;
                       toast(words);
                       announce(words);
                     }

@@ -1,9 +1,9 @@
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show, type Accessor, type JSX } from "solid-js";
+import { namedModel } from "../../shared/fireworks";
 import type { DesignBriefQuestion, DesignLinkUse, DesignLook } from "../../shared/design";
 import type { DesignAsset, DesignAssetCatalogue } from "../../shared/design-assets";
 import { assetKind, shotWords } from "../../shared/design-assets";
 import { designBriefBlock } from "../../shared/design";
-import { nameOr } from "../lib/model-names";
 import type { DesignSpendAsk } from "../lib/design-api";
 import { createSpendAsk } from "../lib/design-spend-ask";
 import { answerLine, assetsOfRun, briefFacts, pickIsRecommended, recommendedPick, runScreenshots, screenUseBy, screenUseOf, shotWordsText, shotWordsToSave, stagedAnswers, startLabel, usedCount, type StagedPick } from "../lib/design-brief";
@@ -160,7 +160,7 @@ function BriefQuestion(props: { q: DesignBriefQuestion; staged: Accessor<StagedP
 function LookText(props: { url: string; look: DesignLook | undefined; run: DesignRunView; store: DesignStore; many: boolean }) {
   const ready = () => (props.look?.state === "ready" ? props.look : undefined);
   const empty = () => (props.look?.state === "unread" ? props.look.reason : "Reading the page's look.");
-  const note = () => (ready()?.by === "user" ? "Yours" : ready()?.model ? `Read by ${nameOr(ready()!.model!)}` : "");
+  const note = () => (ready()?.by === "user" ? "Yours" : ready()?.model ? `Read by ${namedModel(ready()!.model!)}` : "");
   return (
     <BriefText
       title={props.many ? props.url : "The look designers will get, in words"}

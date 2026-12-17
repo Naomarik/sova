@@ -1,5 +1,5 @@
 import { createMemo, For, Show } from "solid-js";
-import { checkNowBlocked, fireworksLine, reasonText, refusedModels, unansweredModels, usesNone } from "../lib/fireworks-check";
+import { checkNowBlocked, COMMAND_KEY_LINE, fireworksLine, reasonText, refusedModels, unansweredModels, warnsNoModels } from "../lib/fireworks-check";
 import type { FireworksStatus } from "../lib/fireworks-status";
 import { listNames, matchesWords } from "../lib/model-names";
 import { openSettings } from "../lib/settings-nav";
@@ -85,7 +85,7 @@ export function FireworksUnoffered(props: { refused: FireworksModelState[]; unan
 /** Settings → Accounts → Fireworks, below the key: what the last check of its models found (§app.provider-keys/key-tab). */
 export function FireworksKeyFindings(props: { check: FireworksStatus; command: boolean }) {
   const c = props.check;
-  const none = () => usesNone(c.status()) && !c.checking();
+  const none = () => warnsNoModels(c.status()) && !c.checking();
   return (
     <Show when={props.command || c.status()?.hasKey || c.loadError()}>
       <div class="fireworks-findings">
@@ -102,7 +102,7 @@ export function FireworksKeyFindings(props: { check: FireworksStatus; command: b
           />
         </Show>
         <p class="field-hint" aria-live="polite">
-          <Show when={!props.command} fallback="A command key isn't checked, so no Fireworks models are offered with it.">
+          <Show when={!props.command} fallback={COMMAND_KEY_LINE}>
             <CheckLine check={c} />
           </Show>{" "}
           <Show when={!props.command && !c.status() && c.loadError()}>

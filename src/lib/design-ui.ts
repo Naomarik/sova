@@ -2,7 +2,7 @@
 import { designModelOrder, designSectionOf, type DesignSection } from "../../shared/design-models";
 import { designEffortOf, designHasEfforts, DESIGN_DEFAULT_EFFORT, designPlan, type DesignLeftOut, type DesignChatView, type DesignCombine, type DesignCoordinatorView, type DesignModelChoice, type DesignPlan, type DesignRecord, type DesignRun, type DesignSetup, type DesignStatus } from "../../shared/design";
 import { waitingSentence, type ProviderWait } from "../../shared/provider-limits";
-import { fireworksModelName } from "../../shared/fireworks";
+import { fireworksModelName, namedModel } from "../../shared/fireworks";
 import { providerName } from "./cost-history";
 import { claudeModelName } from "./format";
 
@@ -97,7 +97,7 @@ const andList = (names: readonly string[]): string =>
 
 /** The sentence naming one provider left off the card and why; the models the chat asked for from it, when any. */
 export function leftOutSentence(l: DesignLeftOut): string {
-  const asked = l.models?.length ? andList(l.models) : "";
+  const asked = l.models?.length ? andList(l.models.map(namedModel)) : "";
   const which = asked ? `, so ${asked} ${l.models!.length === 1 ? "isn't" : "aren't"} listed.` : ", so it isn't listed.";
   switch (l.why) {
     case "not-running":
@@ -113,11 +113,14 @@ export function leftOutSentence(l: DesignLeftOut): string {
   }
 }
 
+/** The models the chat asked for that sit in a provider the user hid. */
+export const hiddenAskedLine = (asked: readonly string[]): string => `${andList(asked.map(namedModel))} ${asked.length === 1 ? "is" : "are"} in a provider you hid.`;
+
 /** The quiet line under the providers: what was left off and why, then the hidden count ("2 hidden"), which a Show
     beside it brings back. Empty parts are absent. */
 export function leftOutLine(run: Pick<DesignRun, "leftOut" | "hiddenSections" | "hiddenAsked">): { text: string; hidden: string } {
   const parts = (run.leftOut ?? []).map(leftOutSentence);
-  if (run.hiddenAsked?.length) parts.push(`${andList(run.hiddenAsked)} ${run.hiddenAsked.length === 1 ? "is" : "are"} in a provider you hid.`);
+  if (run.hiddenAsked?.length) parts.push(hiddenAskedLine(run.hiddenAsked));
   const n = run.hiddenSections?.length ?? 0;
   return { text: parts.join(" "), hidden: n ? `${n} hidden` : "" };
 }

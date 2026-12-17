@@ -60,6 +60,7 @@ test("What It's Told: who, why, goal, the recorded prompt, tools, model, and the
   assert.match(md, /### `read_link`\n\nOpen a page\.\n\nTurned on by \*\*Read links\*\*\./);
   assert.match(md, /Not active now: `write_profile_updates` \(only during the wrap-up\)\./);
   assert.match(md, /`zai\/glm-5\.3`, thinking low\./);
+  assert.match(toldMarkdown(doc({ model: "fireworks/accounts/fireworks/models/glm-5p3" }), NOW), /## Model\n\nGLM 5\.3, thinking low\./, "a Fireworks model by its name");
   assert.match(md, /Message limit: 3 of 60 used\./);
   assert.ok(md.trimEnd().endsWith("Only you see this. It's never on their page."));
   assert.doesNotMatch(md, /Not sent yet|Wrap-up prompt/);

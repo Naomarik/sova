@@ -1,6 +1,6 @@
 import { THINKING_LEVELS, type ThinkingLevel } from "../../shared/profiles";
+import { providerWord } from "../../shared/fireworks";
 import { modelLabel, modelProvider } from "./format";
-import { providerWord } from "./model-names";
 import { RING_ARC } from "./waiting";
 
 /**

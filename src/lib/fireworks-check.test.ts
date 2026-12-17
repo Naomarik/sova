@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { FireworksCheckStatus, FireworksModelState } from "../../shared/protocol";
-import { awaitingFirstCheck, checkNowBlocked, countsWords, fireworksLine, keptNote, newFireworksRefs, reasonText, refusedModels, unansweredModels, usesNone } from "./fireworks-check";
+import { awaitingFirstCheck, checkNowBlocked, countsWords, fireworksLine, keptNote, newFireworksRefs, reasonText, refusedModels, unansweredModels, usesNone, warnsNoModels } from "./fireworks-check";
 import { clockTime } from "./format";
 import { NEW_FOR_MS } from "./model-check";
 
@@ -58,6 +58,21 @@ test("a key can use nothing only once every model got an answer", () => {
   assert.equal(usesNone(checked(limited)), false);
   assert.equal(usesNone(status()), false, "never checked");
   assert.equal(usesNone(undefined), false);
+});
+
+test("the tab warns that the key can use nothing only while Fireworks recognizes the key", () => {
+  const none = checked(many(3, "refused"));
+  assert.equal(warnsNoModels(none), true);
+  assert.equal(warnsNoModels({ ...none, last: failed }), true, "Fireworks out of reach since: the key is still the one it accepted");
+  assert.equal(warnsNoModels({ ...none, last: failed, keyRefused: true }), false, "a 401 since: the banner would say Fireworks accepts the key");
+  assert.equal(warnsNoModels(checked(limited)), false);
+});
+
+test("a command key reads as one at once: never as checking or waiting for a check, and Check Now is off", () => {
+  const s = { ...status(), commandKey: true as const };
+  for (const asking of [true, false]) for (const enabled of [true, false]) assert.equal(fireworksLine({ ...s, enabled }, NOW, asking), "A command key isn't checked, so no Fireworks models are offered with it.");
+  assert.equal(awaitingFirstCheck(s), false, "no check is due, so nothing polls for one");
+  assert.equal(checkNowBlocked(s), "A command key isn't checked");
 });
 
 test("the rows without switches: Fireworks' reason as given, or why there was no answer", () => {

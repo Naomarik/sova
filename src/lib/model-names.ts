@@ -1,15 +1,15 @@
-import { FIREWORKS_NAME, FIREWORKS_PROVIDER, fireworksModelName } from "../../shared/fireworks";
+import { FIREWORKS_NAME, FIREWORKS_PROVIDER, fireworksModelName, namedModel } from "../../shared/fireworks";
 
 /**
  * How a list names models that have a readable name (§app.fireworks-provider/names). The names themselves are
  * shared/fireworks.ts's; this holds only what a list adds: which provider, and telling two like names apart.
  */
 
-/** A provider as a list heads it: Fireworks by its name, every other by its id. */
-export const providerWord = (provider: string): string => (provider === FIREWORKS_PROVIDER ? FIREWORKS_NAME : provider);
+/** A name's possessive: "zai's", "Fireworks'". */
+export const ofName = (name: string): string => `${name}${name.endsWith("s") ? "'" : "'s"}`;
 
-/** A model as a sentence names it: a Fireworks model by its name, every other by the ref or id given. */
-export const nameOr = (ref: string): string => fireworksModelName(ref) ?? ref;
+/** A line that holds model refs among other words ("pi · fireworks/… · high"), as a person reads it. */
+export const namedIn = (text: string): string => text.replace(/(?:\bfireworks\/)?\baccounts\/[^/\s]+\/(?:models|routers)\/[\w-]+/g, namedModel);
 
 /** What a list knows of a model: its ref, and the server's name for it when it sent one. */
 export type Listed = string | { ref: string; name?: string };

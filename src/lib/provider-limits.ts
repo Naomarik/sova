@@ -1,5 +1,7 @@
 import { check, firstIssue } from "../../shared/form-rules";
+import { providerWord } from "../../shared/fireworks";
 import { LIMIT_RULE, type ProviderLimits } from "../../shared/provider-limits";
+import { ofName } from "./model-names";
 
 /**
  * Settings → Models' "At once" fields (§app.provider-limits/setting), pure. The draft is each
@@ -52,7 +54,7 @@ export function rebaseLimits(draft: LimitsDraft, base: ProviderLimits, fresh: Pr
 }
 
 /** One "At once" box per provider, each with its rule (the draft store's `fields`). */
-export const limitsFields = (draft: LimitsDraft) => Object.entries(draft).map(([p, text]) => ({ rule: LIMIT_RULE, value: text, label: `${p}'s At once` }));
+export const limitsFields = (draft: LimitsDraft) => Object.entries(draft).map(([p, text]) => ({ rule: LIMIT_RULE, value: text, label: `${ofName(providerWord(p))} At once` }));
 
 /** Why the draft can't be saved, naming the provider, or null. */
 export const limitsProblem = (draft: LimitsDraft): string | null => firstIssue(limitsFields(draft))?.message ?? null;

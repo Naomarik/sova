@@ -8,7 +8,8 @@ import type {
   WorkerChoice,
 } from "../../shared/protocol";
 import { canonicalClaudeId, claudeModel, claudeModelName } from "./format";
-import { nameOr, refLabels } from "./model-names";
+import { namedModel } from "../../shared/fireworks";
+import { refLabels } from "./model-names";
 
 /**
  * Worker-row form rules (first Delegate's, now Settings → Profiles' and others'). Pure, so the
@@ -186,8 +187,8 @@ export function slotIssue(
     return { tone: "muted", text: `Not verified: ${choice.model.slice(0, choice.model.indexOf("/"))} models exist only in sessions started with that provider on.` };
   if (!model && unlistedClaudeAlias(choice))
     return { tone: "muted", text: `Not verified: ${choice.model} is not in Sova's Claude catalog. It will still be used.` };
-  if (!model) return { tone: "error", text: `${label} doesn't offer ${nameOr(choice.model)}.` };
-  if (!model.efforts.includes(choice.effort)) return { tone: "error", text: `${nameOr(choice.model)} doesn't take ${choice.effort} effort.` };
+  if (!model) return { tone: "error", text: `${label} doesn't offer ${namedModel(choice.model)}.` };
+  if (!model.efforts.includes(choice.effort)) return { tone: "error", text: `${namedModel(choice.model)} doesn't take ${choice.effort} effort.` };
   if (model.denied) return { tone: "warn", text: hasFallback ? `${model.denied}. ${owner} uses the fallback, or ${otherwise}.` : `${model.denied}.` };
   return null;
 }

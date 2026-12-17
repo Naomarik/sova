@@ -183,5 +183,30 @@
       }
     ],
     "note": "Read and compared at 26f726e88. Read startRun, newChat (ownProfile when the run has its own permissions) and startOn with 2a671cfca. Run by me at 26f726e88, passing: automation-default-refused.test.ts (10, whole runs with and without permissions of their own, the default running elsewhere or not approved), playbook-runs/start.test.ts (11), run-starters.test.ts (5), default-start-modes-kept.test.ts (6). Three real runs by the team on cc9d1389d. A new user's run with its own permissions starts in the new-user modes, as decided: someone has just pressed Start. Older than this branch: the code uses a new chat in more cases than the first bullet says. Not verified: macOS, real logins, linked computers."
+  },
+  "§chat.playbooks/when-sending-stops-being-possible": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "5a000d416e254f39d30f0345ffbbf5788aff0143d290040f4234cff227fb7150",
+    "wordsSha256": "7e10ac152eb50bb3675b30be80a6ed54290e24589e1c0eeecea367b33f1f37e4",
+    "files": [
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "498a75a5f598fc49fbd587aa890f87d8fddfe5607112ba4c553a87096b642d67"
+      },
+      {
+        "path": "src/components/PlaybooksDialog.tsx",
+        "state": "present",
+        "sha256": "6dd1758735957cd4dc037c3cba0e855ac14386d2e3ef06ae95d4a9fd28b0b951"
+      },
+      {
+        "path": "src/lib/model-policy.ts",
+        "state": "present",
+        "sha256": "12525a4e71e0aa978ca5fbd0cadf4422d2c58908bf253e701c1e6ac451247c05"
+      }
+    ],
+    "note": "Read offNow in ChatView.tsx and modelOffLine in model-policy.ts at 9640a7a75; fireworks-sentences.test.ts asserts the sentence for a Fireworks model and for another provider's. Only that wording was checked, not the rest of the table. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
   }
 }

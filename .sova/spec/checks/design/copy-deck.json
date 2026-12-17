@@ -47,10 +47,10 @@
   },
   "§design.copy-deck/composer": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
     "recordSha": "ab375522bfa7177c8cfe3b46bf70ccc012e36b1d8573b5ef2c846a8e1e8958e7",
-    "wordsSha256": "7c01548beae132bae30f2a0720110944eb3ae2b29c293c7e56d4429942ab30d5",
+    "wordsSha256": "821309307c96f47671af94e8d7e51d6bfc5f2d461b87b4027aa12002875b5bd4",
     "files": [
       {
         "path": "shared/chat-frame.ts",
@@ -61,14 +61,14 @@
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a",
-        "oid": "2e961ab2cecab6ecb7b19493bb32cb19657331b6"
+        "sha256": "498a75a5f598fc49fbd587aa890f87d8fddfe5607112ba4c553a87096b642d67",
+        "oid": "97a678a2e9a445142216777c7ad633d0214429bb"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d",
-        "oid": "7987ccbf00c1d4190094b9717024f4ee984ef535"
+        "sha256": "270da635ab0429a886d23a2cf920f40afc3a7e598b7fcfeb11fae24e1bb5cc8c",
+        "oid": "e177de124b87cf181993c719b461cea337033a14"
       },
       {
         "path": "src/components/SessionView.tsx",
@@ -131,7 +131,7 @@
         "oid": "6d7722dbb4565f8c57d2e78e7580df8e4801440b"
       }
     ],
-    "note": "Read by spec-writer at 6133b0d0d: this branch's part only: the model indicator's title in Composer.tsx, which adds the key in brackets through withKey. Master's archived-chat wording was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). The checker's report doesn't name this hover text."
+    "note": "Compared the model indicator's accessible name and hover text with Composer.tsx at 9640a7a75. No test covers the accessible name. Only that wording was checked, not the rest of the table. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
   },
   "§design.copy-deck/composer-flyout": {
     "by": "the user (Land)",
@@ -232,6 +232,15 @@
     "files": [],
     "note": "Read and compared at f1b62996c. Compared the changed rows with the strings in ModeMenu.tsx, mode-menu.ts and profile-switch.ts. Run by me at f1b62996c, passing: mode-menu.test.ts (23), profile-switch.test.ts (16). Unchanged rows were not compared."
   },
+  "§design.copy-deck/model-menu": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "5ec8d9974b209ed3321913cc0b485269039557e3570a09462574555379906aac",
+    "wordsSha256": "202b9bb08d076696b35568a14f6e055ca405a2eadf6f498adf0634e2edebb530",
+    "files": [],
+    "note": "Read the picker's labels, the switch sentences in ChatView.tsx and providerLabel: Fireworks and the model's readable name in each. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
+  },
   "§design.copy-deck/new-session-dialog": {
     "by": "the user (Land)",
     "at": "2026-12-16T09:02:41.482Z",
@@ -247,6 +256,22 @@
       }
     ],
     "note": "Read by spec-writer at 6133b0d0d: this branch's part only: Create Session's title in NewSessionDialog.tsx. Master's scratch and extension-tab wording was kept as it was and not re-verified. Checker ran at 6133b0d0d (al2-check-report part 1): typecheck, build, full unit tier (19,527 pass, 0 fail), test:int --changed (1,649 pass, 0 fail). Checker's browser pass at 17572745f (part 2), Linux and emulated Mac: New Session's hover text."
+  },
+  "§design.copy-deck/playbooks": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "a6b7c905140e6a6bedcc14ee5e56ac5d5ebb8b9b43ead6de8b5a2f9e19135110",
+    "wordsSha256": "7e25de44142d6f2aab3e5fa22f02f5cc401c54ee15627c5e6b3e874b13333eeb",
+    "files": [
+      {
+        "path": "src/components/PlaybooksDialog.tsx",
+        "state": "present",
+        "sha256": "6dd1758735957cd4dc037c3cba0e855ac14386d2e3ef06ae95d4a9fd28b0b951",
+        "oid": "6348835e4d6e1d573ec694ac7c172edd2ad21175"
+      }
+    ],
+    "note": "Compared the turned-off wording with modelOffLine at 9640a7a75; fireworks-sentences.test.ts asserts it. Only that wording was checked, not the rest of the table. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
   },
   "§design.copy-deck/profiles": {
     "by": "the user (Land)",

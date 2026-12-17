@@ -258,14 +258,15 @@ are kept, and what the foot and its model indicator show.
     not a star). The ring is omitted when the model's ladder has one level or none, exactly as
     the flyout's group is (a model with no effort choice shows no ring); until the model catalog
     brings that ladder, a known level other than "off" shows its ring.
-  - **The name** is the model's existing short name: its Claude catalog name (`Opus 5.5`), else
-    its id without provider, date or `claude-` prefix (`gpt-6.1-sol`), cut with an ellipsis only
+  - **The name** is the model's existing short name: its Claude catalog name (`Opus 5.5`), a
+    Fireworks model's name (§app.fireworks-provider/names), else its id without provider, date or `claude-` prefix (`gpt-6.1-sol`), cut with an ellipsis only
     when the foot is still too tight after its gaps narrow and the mode icons fold (**The foot**,
     above). The backend
     or provider name is not shown, and no provider icon is drawn, here or anywhere.
   - While a switch is pending it shows the **target** with a `.live-dot`, the model's and the
     level's each before their own value (the level's before the ring, the model's before the name); with no model yet it reads "Choose model". Its
-    accessible name and desktop hover text are the complete wording: the full `provider/id`, the
+    accessible name and desktop hover text are the complete wording: the full `provider/id` (a Fireworks
+    model's name in the accessible name), the
     thinking level and what a click does. It carries `aria-haspopup="menu"`,
   `aria-controls="composer-flyout"` and an `aria-expanded` that is true only while the flyout is
   open **and anchored to it** — clicking it again closes it; the "+" button opens the palette instead. The
@@ -507,7 +508,7 @@ turn is the Timeline's Rewind (§chat.timeline/rewind). The button has no popove
 opens the **sandbox** panel: the Sandbox group alone, its one place. The model indicator in `.composer-foot` (§chat/composer) opens the **model**
 panel — the Model row and this model's Thinking ladder, the two things the indicator is the label
 for, under a one-line summary at its top that spells the choice out in full: "{model} · {backend} ·
-{effort}" (the model's Claude catalog name, else its id without the provider; its provider; the level; the effort part left out when the model
+{effort}" (the model's Claude catalog name, a Fireworks model's name, else its id without the provider; its provider; the level; the effort part left out when the model
 has no effort choice; the target while a switch is pending). The summary describes the panel's
 menu (`aria-describedby`). The Model row opens the §chat/model-menu **picker** as a third panel, which comes back to the model
 panel it was opened from. Where the Claude login label is shown (§app.claude-logins/active-login),

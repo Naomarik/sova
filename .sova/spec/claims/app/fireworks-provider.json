@@ -1,0 +1,442 @@
+{
+  "§app.fireworks-provider/access-check": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/fireworks/check.ts",
+      "server/fireworks/ids.ts",
+      "server/fireworks/list-file.ts",
+      "server/fireworks/keys.test.ts",
+      "server/fireworks/check.test.ts",
+      "server/fireworks-check-rules.test.ts",
+      "server/fireworks-stub.test.helper.ts",
+      "server/fireworks-stub.integration.fixture.ts",
+      "server/fireworks-stub.test.ts"
+    ],
+    "requires": [
+      "§app.fireworks-provider/settings-group"
+    ]
+  },
+  "§app.fireworks-provider/candidates": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/fireworks/candidates.ts",
+      "server/fireworks/ids.ts",
+      "server/harness/pi/fireworks.ts",
+      "server/fireworks/check.test.ts",
+      "server/fireworks-check-rules.test.ts"
+    ],
+    "requires": [
+      "§app.fireworks-provider/access-check",
+      "§chat.model-menu/content-and-order"
+    ]
+  },
+  "§app.fireworks-provider/check-line": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/lib/fireworks-check.ts",
+      "src/lib/fireworks-check.test.ts",
+      "src/lib/fireworks-status.ts",
+      "src/lib/fireworks-status.browser.test.ts",
+      "src/components/FireworksModels.tsx",
+      "server/fireworks/status.ts",
+      "server/fireworks/routes.ts",
+      "shared/protocol.ts"
+    ],
+    "requires": [
+      "§app.fireworks-provider/refresh",
+      "§app.fireworks-provider/failures",
+      "§app.fireworks-provider/key-binding"
+    ]
+  },
+  "§app.fireworks-provider/everywhere": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/harness/pi/fireworks.ts",
+      "server/harness/pi/fireworks.test.ts",
+      "server/harness/pi/open.ts",
+      "server/harness/pi/session.ts",
+      "server/harness/pi/quirks.ts",
+      "server/harness/pi/QUIRKS.md",
+      "server/harness/pi/contract.test.ts",
+      "server/fireworks/list-file.ts",
+      "server/fireworks-processes.integration.test.ts",
+      "server/fireworks-keys.integration.test.ts",
+      "server/fireworks-stub.test.helper.ts",
+      "server/fireworks-stub.integration.fixture.ts",
+      "server/fireworks-stub.test.ts",
+      "server/fireworks-server.test.helper.ts",
+      "server/fireworks-limits.integration.test.ts",
+      "agents/server/harness/overview.md",
+      "agents/extensions/provider-limits/overview.md",
+      "agents/extensions/model-levels/overview.md"
+    ],
+    "requires": [
+      "§app.fireworks-provider/key-binding",
+      "§app.fireworks-provider/us-address",
+      "§app.fireworks-provider/refresh"
+    ]
+  },
+  "§app.fireworks-provider/failures": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/fireworks/check.ts",
+      "server/harness/pi/fireworks.ts",
+      "server/harness/pi/model-sync.ts",
+      "server/provider-keys.ts",
+      "server/fireworks/status.ts",
+      "server/fireworks/keys.test.ts",
+      "src/components/FireworksModels.tsx",
+      "src/lib/fireworks-check.ts",
+      "src/lib/fireworks-check.test.ts",
+      "server/fireworks/check.test.ts",
+      "server/fireworks-check-rules.test.ts",
+      "server/fireworks-keys.integration.test.ts"
+    ],
+    "requires": [
+      "§app.fireworks-provider/access-check",
+      "§app.fireworks-provider/key-binding",
+      "§app.fireworks-provider/check-line",
+      "§app.provider-keys/key-tab"
+    ]
+  },
+  "§app.fireworks-provider/hand-written": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/harness/pi/fireworks.ts",
+      "server/harness/pi/fireworks.test.ts",
+      "server/fireworks/check.ts",
+      "server/fireworks/candidates.ts",
+      "server/fireworks/check.test.ts",
+      "server/models.ts",
+      "server/models.test.ts",
+      "src/lib/model-names.ts",
+      "src/lib/model-names.test.ts",
+      "server/fireworks-processes.integration.test.ts",
+      "server/fireworks-keys.integration.test.ts",
+      "server/fireworks-limits.integration.test.ts"
+    ],
+    "requires": [
+      "§app.fireworks-provider/everywhere"
+    ],
+    "decisions": [
+      {
+        "id": "dec_c3b522e6-fd38-4513-9a36-38746901bf4f",
+        "at": "2026-12-17T01:21:11.115Z",
+        "statement": "Fireworks models written by hand in models.json stay as they are, neither checked nor removed.",
+        "ask": "What happens to Fireworks entries the user wrote by hand in models.json?",
+        "chosenOption": "Leave them as today",
+        "basis": "delegated",
+        "recordedBy": "spec writer",
+        "recordedByModel": "claude-opus-5-5"
+      },
+      {
+        "id": "dec_ff25ac21-efaa-4a79-bc97-b3aa39d91657",
+        "at": "2026-12-17T01:21:58.857Z",
+        "statement": "Fireworks models written by hand in models.json stay offered and unchecked with the address and settings they name; the checked list is added beside them, a hand-written entry wins on the same id, and they don't count in the available or refused numbers.",
+        "ask": "What happens to Fireworks entries the user wrote by hand in models.json?",
+        "chosenOption": "Leave them as today, beside the checked list",
+        "basis": "delegated",
+        "recordedBy": "spec writer",
+        "recordedByModel": "claude-opus-5-5",
+        "supersedes": "dec_c3b522e6-fd38-4513-9a36-38746901bf4f"
+      }
+    ]
+  },
+  "§app.fireworks-provider/key-binding": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/key-fingerprint.ts",
+      "server/fireworks/list-file.ts",
+      "server/fireworks/check.ts",
+      "server/harness/pi/fireworks.ts",
+      "server/harness/pi/fireworks.test.ts",
+      "server/fireworks/keys.test.ts",
+      "server/fireworks/command-key.integration.test.ts",
+      "server/fireworks-key-race.test.ts",
+      "src/components/FireworksModels.tsx",
+      "src/components/ProviderKeys.tsx",
+      "server/fireworks/check.test.ts",
+      "server/fireworks-check-rules.test.ts",
+      "server/fireworks-keys.integration.test.ts",
+      "server/fireworks/routes.ts",
+      "server/fireworks/status.ts",
+      "src/lib/fireworks-check.ts",
+      "src/lib/fireworks-check.test.ts"
+    ],
+    "requires": [
+      "§app.provider-keys/check-before-save"
+    ]
+  },
+  "§app.fireworks-provider/names": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "shared/fireworks.ts",
+      "shared/fireworks.test.ts",
+      "src/lib/model-names.ts",
+      "src/lib/model-names.test.ts",
+      "src/lib/format.ts",
+      "src/lib/model-picker.ts",
+      "src/lib/cost-history.ts",
+      "src/lib/effort.ts",
+      "src/lib/delegate-form.ts",
+      "src/lib/design-store.ts",
+      "src/lib/design-ui.ts",
+      "src/lib/signals.ts",
+      "src/lib/subagent-editor.ts",
+      "src/lib/subagent-limit.ts",
+      "src/lib/summarizer-form.ts",
+      "src/lib/provider-groups.ts",
+      "server/models.ts",
+      "server/models.test.ts",
+      "server/chat-manager.ts",
+      "server/decide-llm.ts",
+      "server/delegate.ts",
+      "server/delegate.test.ts",
+      "server/joined-profiles.ts",
+      "server/joined-profiles.test.ts",
+      "server/merge-queue/models.ts",
+      "server/model-policy.ts",
+      "server/model-policy.test.ts",
+      "server/subagent-profiles.ts",
+      "server/subagent-profiles.test.ts",
+      "server/harness/pi/session.ts",
+      "server/usage-helper/price-book.ts",
+      "server/usage-helper/query.ts",
+      "server/usage-helper/project.ts",
+      "src/components/AlignDocCard.tsx",
+      "src/components/ChatView.tsx",
+      "src/components/Composer.tsx",
+      "src/components/DesignBrief.tsx",
+      "src/components/LookbookHistory.tsx",
+      "src/components/ModelMenu.tsx",
+      "src/components/OrgsView.tsx",
+      "src/components/OverseerSettings.tsx",
+      "src/components/ProjectCostCard.tsx",
+      "src/components/ProjectOverseerPanel.tsx",
+      "src/components/ReportRow.tsx",
+      "src/components/SettingsDialog.tsx",
+      "src/components/Sidebar.tsx",
+      "src/components/SubagentPane.tsx",
+      "src/components/SubagentProfilesSettings.tsx",
+      "src/components/FireworksModels.tsx",
+      "pi-config/extensions/explain/README.md",
+      "pi-config/extensions/explain/explain.ts",
+      "pi-config/extensions/explain/index.test.ts",
+      "pi-config/extensions/explain/index.ts",
+      "pi-config/extensions/explain/prompt.ts",
+      "pi-config/extensions/model-policy/README.md",
+      "pi-config/extensions/model-policy/index.test.ts",
+      "pi-config/extensions/model-policy/index.ts",
+      "pi-config/extensions/model-policy/policy.ts",
+      "server/app.ts",
+      "server/create-settings-cards.test.ts",
+      "server/design/coordinator.ts",
+      "server/design/describe.test.ts",
+      "server/design/describe.ts",
+      "server/design/setup.ts",
+      "server/fireworks/names.test.ts",
+      "server/merge-queue/review-kit.ts",
+      "server/merge-queue/run.ts",
+      "server/modes/engine-review.test.ts",
+      "server/modes/engine.ts",
+      "server/overseer.ts",
+      "server/playbook-runs/env.ts",
+      "server/playbook-runs/routes.test.ts",
+      "server/project-overseer-store.ts",
+      "server/project-settings.ts",
+      "server/provider-limits.test.ts",
+      "server/provider-limits.ts",
+      "server/reports.ts",
+      "server/session-autotitle.ts",
+      "server/session-profile-routes.ts",
+      "server/session-share-designs.test.ts",
+      "server/session-share-designs.ts",
+      "server/sova-settings.ts",
+      "server/transcript.ts",
+      "shared/model-prices/prices.ts",
+      "shared/provider-limits.ts",
+      "src/components/MeshAccess.tsx",
+      "src/components/ProjectSpecParts.tsx",
+      "src/lib/baton-told.test.ts",
+      "src/lib/baton-told.ts",
+      "src/lib/costs.ts",
+      "src/lib/decision-form.ts",
+      "src/lib/design-brief.ts",
+      "src/lib/fireworks-sentences.test.ts",
+      "src/lib/lookbook-history.ts",
+      "src/lib/mesh-access.ts",
+      "src/lib/mesh.ts",
+      "src/lib/model-policy.ts",
+      "src/lib/pipeline.test.ts",
+      "src/lib/pipeline.ts",
+      "src/lib/provider-keys.ts",
+      "src/lib/provider-limits.ts",
+      "pi-config/extensions/btw/README.md",
+      "pi-config/extensions/btw/btw.test.ts",
+      "pi-config/extensions/btw/btw.ts",
+      "server/modes/engine-rules.test.ts",
+      "server/project-spec-ui.integration.test.ts"
+    ],
+    "requires": [
+      "§app.project-costs/pricing",
+      "§chat.model-menu/content-and-order"
+    ],
+    "decisions": [
+      {
+        "id": "dec_c7f4f68c-aad6-4928-95b9-fb8c54e72017",
+        "at": "2026-12-17T04:52:00.617Z",
+        "statement": "A few places keep showing a Fireworks model by its long id: the tags on described images, /btw on an unknown model, pi's own missing-key message, /outline status while paused, the notice that an image could not be described, and alignment cards saved earlier.",
+        "ask": "What to do with the raw Fireworks names that are left?",
+        "chosenOption": "Leave them and state them as exceptions",
+        "basis": "delegated",
+        "reason": "Changing them means redrawing every message or rewriting text that pi or a model owns, or it is a rare notice.",
+        "reasonBy": "the deciding agent",
+        "recordedBy": "spec writer",
+        "recordedByModel": "claude-opus-5-5"
+      }
+    ]
+  },
+  "§app.fireworks-provider/refresh": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/harness/pi/fireworks.ts",
+      "server/harness/pi/fireworks.test.ts",
+      "server/harness/pi/model-sync.ts",
+      "server/index.ts",
+      "server/app.ts",
+      "server/provider-keys.ts",
+      "server/fireworks/routes.ts",
+      "server/fireworks/check.ts",
+      "server/fireworks/check.test.ts",
+      "server/fireworks/keys.test.ts",
+      "server/fireworks-key-race.test.ts",
+      "server/fireworks-keys.integration.test.ts"
+    ],
+    "requires": [
+      "§app.fireworks-provider/key-binding",
+      "§mesh.sync/logins",
+      "§app.model-levels/cache"
+    ]
+  },
+  "§app.fireworks-provider/refused-in-chat": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/harness/pi/fireworks.ts",
+      "server/harness/pi/fireworks.test.ts",
+      "server/harness/pi/open.ts",
+      "server/harness/pi/session.ts",
+      "server/models.ts",
+      "server/models.test.ts",
+      "server/fireworks-processes.integration.test.ts",
+      "server/fireworks-keys.integration.test.ts",
+      "server/fireworks-limits.integration.test.ts"
+    ],
+    "requires": [
+      "§app.fireworks-provider/access-check",
+      "§app.fireworks-provider/key-binding"
+    ],
+    "decisions": [
+      {
+        "id": "dec_073b80e0-2753-4c48-a04b-a9f373178878",
+        "at": "2026-12-17T01:21:08.013Z",
+        "statement": "A chat on a Fireworks model that is no longer offered keeps it and never moves by itself; its next message fails with the reason.",
+        "ask": "What happens to a chat whose Fireworks model is no longer offered after a check or a key change?",
+        "chosenOption": "Keep the model and fail the next message with Fireworks' reason, or with Sova's own when nothing is checked for the key in use",
+        "basis": "delegated",
+        "recordedBy": "spec writer",
+        "recordedByModel": "claude-opus-5-5"
+      },
+      {
+        "id": "dec_15f507fe-d4a1-4fa4-9e6e-d779fac9d6ee",
+        "at": "2026-12-17T01:21:56.650Z",
+        "statement": "A chat on a Fireworks model that is no longer offered keeps it and never moves by itself. Its next message fails with the reason only when the key can't use the model or the key isn't checked yet; on a US version hidden because its standard version became usable, the chat carries on.",
+        "ask": "What happens to a chat whose Fireworks model is no longer offered after a check or a key change?",
+        "chosenOption": "Keep the model; refuse the next message only for a model the key can't use or a key not yet checked",
+        "basis": "delegated",
+        "recordedBy": "spec writer",
+        "recordedByModel": "claude-opus-5-5",
+        "supersedes": "dec_073b80e0-2753-4c48-a04b-a9f373178878"
+      }
+    ]
+  },
+  "§app.fireworks-provider/settings-group": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/components/FireworksModels.tsx",
+      "src/components/FireworksModels.css",
+      "src/components/SettingsDialog.tsx",
+      "src/lib/fireworks-check.ts",
+      "src/lib/fireworks-check.test.ts",
+      "src/lib/fireworks-status.ts",
+      "src/lib/fireworks-status.browser.test.ts",
+      "src/lib/model-names.ts",
+      "src/lib/provider-groups.ts",
+      "src/lib/api.ts",
+      "server/fireworks/routes.ts",
+      "server/fireworks/status.ts",
+      "server/fireworks/keys.test.ts",
+      "server/app.ts",
+      "server/commands-inventory/baseline.json",
+      "shared/protocol.ts"
+    ],
+    "requires": [
+      "§app.fireworks-provider/access-check",
+      "§app.fireworks-provider/check-line",
+      "§app.settings-dialog/models"
+    ]
+  },
+  "§app.fireworks-provider/us-address": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/fireworks/hosts.ts",
+      "server/fireworks/check.ts",
+      "server/harness/pi/fireworks.ts",
+      "server/harness/pi/fireworks.test.ts",
+      "server/fireworks/status.ts",
+      "src/components/FireworksModels.tsx",
+      "server/fireworks/check.test.ts",
+      "server/fireworks-check-rules.test.ts",
+      "server/fireworks-processes.integration.test.ts"
+    ],
+    "requires": [
+      "§app.fireworks-provider/access-check",
+      "§app.fireworks-provider/key-binding"
+    ]
+  },
+  "§app/fireworks-provider": {
+    "kind": "surface",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "server/harness/pi/fireworks.ts",
+      "server/fireworks/check.ts",
+      "shared/fireworks.ts",
+      "shared/protocol.ts",
+      "src/components/FireworksModels.tsx"
+    ]
+  }
+}

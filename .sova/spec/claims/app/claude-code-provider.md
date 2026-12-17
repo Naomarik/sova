@@ -315,8 +315,9 @@ with a minor of 0 dropped, so `claude-fable-5-2` is family Fable, version 5.2, "
 (`claude-nova-1-2`, "Nova 1.2"). A trailing 8-digit date and a `[1m]` are dropped first, so
 `claude-opus-6-20270101` is "Opus 6". The rule reads nothing but the id: no list, no file, no answer
 from `claude`, and neither the table's labels nor the list `claude` gives at initialize can change a
-name. An id in the old word order (`claude-3-5-sonnet`) isn't standard and, like every other
-provider's model, keeps its short id as before.
+name. An id in the old word order (`claude-3-5-sonnet`) isn't standard and, like the model of any
+provider without names of its own (Antigravity and Fireworks have them,
+§app.fireworks-provider/names), keeps its short id as before.
 
 ## §app.claude-code-provider/legacy-ids — Old Claude ids are read, never written
 

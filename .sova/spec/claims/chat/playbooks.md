@@ -321,7 +321,7 @@ ack, and the same restore on refusal as any other message.
 | What happens | Result |
 |---|---|
 | The composer becomes blocked while the modal is open (socket drop, reconnecting, archiving, saving, model switch) | The modal **stays open** with your text and your playbook. On step 2, `Send Playbook` is `aria-disabled`, and the composer's own reason (icon and words) shows beside `Back` as its description. A forced click sends nothing. It re-enables by itself when the reason clears |
-| The chat's model is turned off in Settings → Models | Treated as blocked, with the reason "{ref} is turned off in Settings → Models. Pick another model, then send this again." |
+| The chat's model is turned off in Settings → Models | Treated as blocked, with the reason "{ref} is turned off in Settings → Models. Pick another model, then send this again." (a Fireworks model by its name) |
 | A TUI takes the session, or another program writes to it | `SessionView` swaps `ChatView` for `WatchView`, and **the dialog is removed with it**. The **open playbook's** text (the one on step 2, or `last` on step 1) is moved to the **top of that session's composer draft** (`onOrphan`), above any existing draft with a blank line between, and its entry is removed from the dialog's copy so it exists in one place only. Text kept for other playbooks stays in the dialog's per-session copy |
 
 ## §chat.playbooks/description-file — A playbook may describe its cast, choices and steps

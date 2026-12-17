@@ -249,7 +249,7 @@ What an extension's controls say is the extension's own. These are the words Sov
 | Waiting badge (§chat.composer/waiting-badge) | numeral: `I` `II` `III` `IV` `V+` · no number at 0 · `aria-label` and hover text "Context: {n}% used, as of the last reply · {q} questions open in {n} alignments, {c} cards waiting — show what's waiting" ({n}% as the head words it, `<1%` under 1%; the context part left out with no reading; 1: question, alignment, card; empty parts left out: "1 card waiting — show what's waiting"; nothing undecided: "All questions decided in {n} alignments — show what's waiting"; nothing waiting: the context part alone, "Context: {n}% used, as of the last reply — show what's waiting" (no reading either: "Nothing waiting — show what's waiting"); the `title` is the name without " — show what's waiting") |
 | Waiting on you dialog (§chat.composer/waiting-dialog) | title `Waiting on you · {n}` (no item: `Waiting on you`) · close `aria-label` "Close" · groups `Option cards`, `Alignments` · alignment: `{decided}/{total}` meter, `Next: {topic}` (none open: `All decided`) · `Show in Chat` · empty, and opened from a badge with nothing waiting: "Nothing is waiting on you in this chat." · off-screen toasts: "That alignment isn't in the transcript on screen." / "That card isn't in the transcript on screen." |
 | Staged answers (§chat.alignment/card) | `Answering: {al_N} q1 b, q3 rec` (alignments joined by "; ") · group label "Staged answers" · `Clear Picks` |
-| Model indicator (§chat.composer/behavior) | visible: the effort ring (mark: none · dot · `L` · `M` · `H` · `X` · bolt) and the model's short name (`Opus 5.5`, `gpt-6.1-sol`), no provider · no model: Choose model · `aria-label` "{provider/id}, thinking {level} — Change Model & Thinking" · desktop `title` "{provider/id} · thinking {level} · Change model & thinking (Ctrl+P)" (no effort choice: the thinking part left out; the key as the key table has it, §app.keyboard/hover-text) |
+| Model indicator (§chat.composer/behavior) | visible: the effort ring (mark: none · dot · `L` · `M` · `H` · `X` · bolt) and the model's short name (`Opus 5.5`, `gpt-6.1-sol`), no provider · no model: Choose model · `aria-label` "{provider/id, or a Fireworks model's name}, thinking {level} — Change Model & Thinking" · desktop `title` "{provider/id} · thinking {level} · Change model & thinking (Ctrl+P)" (no effort choice: the thinking part left out; the key as the key table has it, §app.keyboard/hover-text) |
 | Login indicator (§app.claude-logins/active-login) | visible: the avatar's letters (`o`, `ow`) or number (`2`); at a composer 620px or wider, the email beside it · `aria-label` "Claude login: {email}" · `title` as that claim says |
 | Reason: TUI-live | Read only while this session is open in the TUI. |
 | Reason: archived | This session is archived. Unarchive it to send. |
@@ -350,7 +350,7 @@ What an extension's controls say is the extension's own. These are the words Sov
 | This project, missing | the server's message: cwd must be an absolute path · {path} doesn't exist · {path} is not a folder · Sova can't read {path} ({code}) · Sova couldn't read {path}/.sova/marketing/playbooks: {error} · client fallback, no message sent: We couldn't read this session's folder, so project playbooks aren't listed. |
 | Step 2 body | {description} (the title is in the modal head, not repeated) · textarea label: Anything to add · hint: {promptHint} verbatim, or no hint |
 | Buttons, step 2 | `Back` · `Send Playbook` (the label never changes; there is no in-flight label) |
-| Send blocked | the composer's reason for that state, with its icon, beside `Back` (§design.copy-deck/composer, §design.copy-deck/connection) · model turned off: {ref} is turned off in Settings → Models. Pick another model, then send this again. |
+| Send blocked | the composer's reason for that state, with its icon, beside `Back` (§design.copy-deck/composer, §design.copy-deck/connection) · model turned off: {ref} is turned off in Settings → Models. Pick another model, then send this again. ({ref}: a Fireworks model's name) |
 | Row, description unreadable | {exact file and fault}, with the attention icon, in warn |
 | Step 2, a playbook with a description in a chat that runs none | `Send Playbook` off, reason: This chat runs no playbooks. |
 | Step 2, description unreadable | warn banner: Its playbook.json can't be read, so it can't run. {fault} · `Send Playbook` off, reason: Fix its playbook.json first. |
@@ -449,6 +449,7 @@ What an extension's controls say is the extension's own. These are the words Sov
 | Where | Copy |
 |---|---|
 | Opened from | the Model row on the composer flyout's model panel (see "Composer flyout" above) and `Ctrl+P` / `⌘P` |
+| `{provider}`, `{id}` and `{current}` below, for a Fireworks model | Fireworks · the model's readable name, GLM 5.3 Flash (US) (§app.fireworks-provider/names) |
 | Menu `aria-label` | Choose model |
 | Search placeholder / label | Search models · on one provider's step: Search {provider} |
 | Listbox `aria-label` | Models · on one provider's step: {provider} models |

@@ -41,7 +41,7 @@ in this document is sent or shown, except the tab's own figures.
   120 characters on one line and redacted as a decision's excerpt is, and the time counted to it. The
   lines add up to the row. Before An Action and Since Your Last Message don't open.
 - **Who labelled it.** A line whose label came from the fallback model reads `Labelled by {model id}`: the
-  id without its provider (`Labelled by glm-5.3`), or a Claude model's catalog name, as the chat shows it.
+  id without its provider (`Labelled by glm-5.3`), or a Claude or Fireworks model's name, as the chat shows it.
   A line Jev labelled says nothing about who did.
 - **Reviewing Screenshots.** With the switch on, the Reviewing Screenshots activity row opens to what
   followed that time, under `Followed By Reworking`, `Followed By Specifying`, `Followed By Directing`

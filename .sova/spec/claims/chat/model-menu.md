@@ -14,7 +14,7 @@ and which models are turned off (§app/settings-dialog).
 
 **It has no trigger of its own.** The picker is the composer flyout's third panel (§chat.composer/composer-flyout), opened from the Model row on the flyout's model panel — which the composer's model
 indicator (§chat/composer) opens — or straight from `Ctrl+P` / `⌘P`. `Back` returns to that model panel. The
-Model row carries the label ({id} in mono, the provider beside it, the full `provider/id` in `title`,
+Model row carries the label ({id} in mono, a Fireworks model's name, the provider beside it, the full `provider/id` in `title`,
 "Choose model" with no model yet) and the pending state. Everything below describes the panel.
 
 ## §chat.model-menu/menu — Menu
@@ -115,9 +115,13 @@ The picker has two steps in one panel, **Providers** (what the Model row and `Ct
 ## §chat.model-menu/content-and-order — Content and order
 
 Step 1 lists the favorites and then one row per provider, step 2 one provider's models, and typing
-searches instead. The `antigravity-cli` provider is named "Antigravity" wherever the picker names a
-provider (its row, search group labels, the provider step's head and search box, favorites'
-caption); every other provider shows its id as before.
+searches instead. The `antigravity-cli` provider is named "Antigravity" and the `fireworks` provider
+"Fireworks" wherever the picker names a provider (its row, search group labels, the provider step's
+head and search box, favorites' caption); every other provider shows its id as before. Of Fireworks'
+models the picker lists only the standard and fast versions the key in use can use
+(§app.fireworks-provider/access-check): one the key is refused is never shown here, not even greyed
+out, and until the key's first successful check Fireworks has no row. Fireworks models written by hand in
+`models.json` are listed as they always were (§app.fireworks-provider/hand-written).
 
 - **Step 1, Providers.**
   - **Favorites** (`favorite: true`) come first, sorted by `ref`, as model rows you can choose
@@ -128,21 +132,22 @@ caption); every other provider shows its id as before.
     Models has no row.
   - The current model's provider row has `aria-selected="true"`, the check, and the accent-tint
     fill. With no favorites there's only the Providers group.
-- **Step 2, one provider.** That provider's models, sorted by id, with no provider caption: the
-  head names it.
+- **Step 2, one provider.** That provider's models, sorted by id (Fireworks' by name), with no provider
+  caption: the head names it.
 - **Rows.** Each row is 44px. A model row has a check mark (visible only on the current model),
   the id in mono (a Claude model: its catalog name, then its id in mono, muted,
   §app.claude-code-provider/model-names; an Antigravity model: the program's own name, then its id,
-  §app.antigravity-provider/catalog), and, where the step says so, the provider in a muted caption on the right. The
+  §app.antigravity-provider/catalog; a Fireworks model: its readable name alone, its full ref in the
+  row's `title`, §app.fireworks-provider/names), and, where the step says so, the provider in a muted caption on the right. The
   current model has `aria-selected="true"`, the check, and the accent-tint fill, so the mark isn't
   color alone. Every other row has `aria-selected="false"`.
 - **Search.**
   - Matching is case-insensitive. The query is split on whitespace, and every token must appear
-    in `provider/id` (for an Antigravity model, in it or in the program's name for the model). So "anth opus" finds `anthropic/claude-opus-5`, and "zai" finds every zai
+    in `provider/id` (for an Antigravity or Fireworks model, in it or in the model's name). So "anth opus" finds `anthropic/claude-opus-5`, and "zai" finds every zai
     model.
   - On step 1 it searches every model you can use: the Favorites and Providers groups give way to
-    the matching models grouped under their provider's name, sorted by provider, then id, each
-    one chosen right there. On step 2 it searches only that provider's models. The active option
+    the matching models grouped under their provider's name, sorted by provider, then id
+    (Fireworks' by name), each one chosen right there. On step 2 it searches only that provider's models. The active option
     resets to the first match whenever the query changes.
   - Filtering starts when the user types or taps the input. A printable key on the listbox (or
     Backspace with a query) moves focus into the input and applies that key, so typing is still

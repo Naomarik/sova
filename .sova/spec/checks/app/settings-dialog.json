@@ -164,6 +164,121 @@
     ],
     "note": "Compress switch removed from Chats group (ChatStorageSetting.tsx); at 72a9b90ba: typecheck clean, pnpm test 18,801 pass (main chat run); test:int --changed 2,509 pass at e867ca556 (team); checker and deepseek-verifier-2 pass"
   },
+  "§app.settings-dialog/models": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "127a71200325bb7a64c90722533c973ca8cde89ca2710f77fa82913ec1b52af5",
+    "wordsSha256": "6a80cea8dc8c7c674e3edf91f469aafad1569903dae0405a3d512bbc90c29662",
+    "files": [
+      {
+        "path": "pi-config/extensions/mode/align.ts",
+        "state": "present",
+        "sha256": "c9809ebf3db02a78f32de0abade0767d9615fe2927da2cbf49705bbc810538f8"
+      },
+      {
+        "path": "pi-config/extensions/mode/prompt.ts",
+        "state": "present",
+        "sha256": "98fdb5dce3fc924262383bff55ededce4a2b56c6c34c68a29e55374541f59f46"
+      },
+      {
+        "path": "pi-config/extensions/mode/review-prompt.ts",
+        "state": "present",
+        "sha256": "7d51a9bdd92576e79e5ec3d18d74d7a9fca621fa3b2b558fba18f73dfc06837a"
+      },
+      {
+        "path": "pi-config/extensions/mode/routing.ts",
+        "state": "present",
+        "sha256": "ffd8a5f9161f5de101378301f726ded3efd5d7d2d05c96e61ecf20e8399d08b2"
+      },
+      {
+        "path": "pi-config/extensions/model-policy/README.md",
+        "state": "present",
+        "sha256": "e33137dd52ae2c8dbafa4d447c5aceed8d290a5359e9e399a49df9fa6f9c7adf"
+      },
+      {
+        "path": "pi-config/extensions/model-policy/index.test.ts",
+        "state": "present",
+        "sha256": "7e895c71446a8e315b6a05ec080e9835f206c683909a9ec435179082b351aac7"
+      },
+      {
+        "path": "pi-config/extensions/model-policy/index.ts",
+        "state": "present",
+        "sha256": "f22889dda6082522804054f0f3ed6dc8dc058cd1f2fb6da4d3cf4161eeea995e"
+      },
+      {
+        "path": "pi-config/extensions/model-policy/policy.ts",
+        "state": "present",
+        "sha256": "545dfc18a7506f40bfecc3634349bda85e978ca7b1c530fe593511b50c8d6db8"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.test.ts",
+        "state": "present",
+        "sha256": "c41895d33a0c0718efd732c78f0b0947d828cde9cf308a0ac9c6d796f3bdf771"
+      },
+      {
+        "path": "pi-config/extensions/subagents/index.ts",
+        "state": "present",
+        "sha256": "485b802de9a3f16c1f6e7de579e082d110c493209651075cb232aa827a358357"
+      },
+      {
+        "path": "pi-config/extensions/subagents/policy.test.ts",
+        "state": "present",
+        "sha256": "a0f1424ed6cb7286b81dbfcca8318891220e4d42531dec2bcec612a8fa0e9fcf"
+      },
+      {
+        "path": "pi-config/extensions/subagents/policy.ts",
+        "state": "present",
+        "sha256": "747a1be008e593988058db3cc79e9fc6b195ad2d2fecc5bebcc6e8ad597584e7"
+      },
+      {
+        "path": "src/components/FireworksModels.tsx",
+        "state": "present",
+        "sha256": "c52798183ff187610ef763589daa6c5c8fa2e7de46d7dabd570199f826c873a0"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "38439958fde99dde2dcc7593ab2f3dca8ce37eeba741f399666766026be9134a"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/model-check.ts",
+        "state": "present",
+        "sha256": "5810264c26c113d4067bb5e501a9e6db055a19e59fc745469e0d30b9d5f3dd5d"
+      },
+      {
+        "path": "src/lib/model-names.ts",
+        "state": "present",
+        "sha256": "8ef7122a883d03ddab81f04070cdf77dd3d92eec033e0a9587763c857386836f"
+      },
+      {
+        "path": "src/lib/model-policy-draft.ts",
+        "state": "present",
+        "sha256": "476237de4f7527fa4e1654ec17aafc2e65cf27856e2b432680a233c543681221"
+      },
+      {
+        "path": "src/lib/model-policy.ts",
+        "state": "present",
+        "sha256": "12525a4e71e0aa978ca5fbd0cadf4422d2c58908bf253e701c1e6ac451247c05"
+      },
+      {
+        "path": "src/lib/settings-draft.test.ts",
+        "state": "present",
+        "sha256": "dbefaa352040029db52ee7599206dc6496bd2ab25a053c20931ff47f225829dd"
+      },
+      {
+        "path": "src/lib/settings-draft.ts",
+        "state": "present",
+        "sha256": "cee344502c0067d7459effbdde7f1e4f7353c255958723ec466ede242ed0415e"
+      }
+    ],
+    "note": "Read ModelsPanel: refused Fireworks models are listed with the reason and no switch, Fireworks rows show the name with the full ref in the title, and Save Changes is untouched. fireworks-check.test.ts asserts the lists and reasons. model-policy's own tests assert that a Fireworks model and provider are named as pi names them, and that the model put back is still its ref. Since the test trim at 1aaaa738e and 775cedaad (one proof per behaviour), with the wording trim at 264e65982, no test runs the Enabled and Subagents switches for a Fireworks model or the provider, and none checks that other providers' notices are unchanged: the settings integration file was deleted and model-policy's naming cases cut to one. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Observed live by the parent chat with one US-limited account, at 5cd27caeb and, where said, 97846fb31: the first check took about 9 s with no rate limiting, chose the US address, and found 10 usable models and 15 refused, each with Fireworks' reason; after 97846fb31, 10 and 14, with no Spot version. What this screen showed was not part of that report. The live results above it are from 97846fb31 or earlier. Repeated live by the parent chat on 9640a7a75, same US-limited account: 10 usable and 14 refused. Nothing was tried live on 8093028b0."
+  },
   "§app.settings-dialog/profile-editor": {
     "by": "the user (Land)",
     "at": "2026-12-17T14:03:18.624Z",

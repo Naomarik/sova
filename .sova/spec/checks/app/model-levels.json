@@ -1,0 +1,62 @@
+{
+  "§app.model-levels/server-check": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "7910d2e517ea60253c6f8ce8f04420c7ff26491958e9a2f5dd78f5bccfff7b4b",
+    "wordsSha256": "dd0930864e7500359649f645e65cc249cad55323726396bf091196c0cfadc22d",
+    "files": [
+      {
+        "path": "pi-config/extensions/model-levels/core.test.ts",
+        "state": "present",
+        "sha256": "99d68009a95ed02217a687c5c0585773ccfa009ebcfe70b39ad3b541343104bc"
+      },
+      {
+        "path": "pi-config/extensions/model-levels/core.ts",
+        "state": "present",
+        "sha256": "72fc0c8c763ed3d801c6f5f9d20de29ac0e16dcbd5382ca63b125267e4e8d593"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "8c2a19437820926fd295d91301222ae2865964c01979731273109baec119bd76"
+      },
+      {
+        "path": "server/harness/pi/model-sync.integration.test.ts",
+        "state": "present",
+        "sha256": "eba603c193d79d8743ae518daa0662818ef506f97459ff0d9f87a6ed487244cf"
+      },
+      {
+        "path": "server/harness/pi/model-sync.test.ts",
+        "state": "present",
+        "sha256": "63d67c53353e108a986cd448c56943877930db8d90346055942d6d5eb0238594"
+      },
+      {
+        "path": "server/harness/pi/model-sync.ts",
+        "state": "present",
+        "sha256": "34a4e986c80afcea070ff5e1bfaaf822840a3e0c28f0ae4fc2dc53c9fb341098"
+      },
+      {
+        "path": "server/harness/pi/open.ts",
+        "state": "present",
+        "sha256": "0546af4698807ee07683fdaa2d6076e9019b757ee210e6910f4342f6500eb414"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "7a8f6a3d355e88964a9c5b9c0e19324fecac17413afc18d1a0951c284fbe3de4"
+      },
+      {
+        "path": "shared/commands/other.ts",
+        "state": "present",
+        "sha256": "a713c1d0c96eba6e7f44d52a9f859ddc5474970b4c58d3656b5d1428240dc664"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "688c09be6e31a9b046767cf7f8fc9200748c50dc82dd146dd46f88518901a70f"
+      }
+    ],
+    "note": "Read model-sync.ts and the Ollama Cloud check in the model-levels core: that check is unchanged and stores a retry time only after a failure, so the shared timer's change doesn't reach it. The edit only points to Fireworks' own check. Unchanged at 9640a7a75. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
+  }
+}

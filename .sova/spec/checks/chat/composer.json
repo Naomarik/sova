@@ -79,27 +79,157 @@
     ],
     "note": "Read at 240ca4a52: the title comes from withKey(text, id) in src/commands/keys.ts, which appends ' (key)' from the set in force, or nothing for an unbound row; ComposerMenu.tsx:398 titles the plus 'More Actions' + palette.open's key; Composer.tsx:1555 adds the model key to the indicator's title."
   },
+  "§chat.composer/behavior": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "9f47c2f9b8e93122cfbe604b1e2ed4b04d0c25f34a7151eee4995eb341fb61a3",
+    "wordsSha256": "b6b9c97459bd6ea339784e22bc680df5f89b46b25ab4fd225e3b7e1ad0bced5f",
+    "files": [
+      {
+        "path": "server/chat-manager.ts",
+        "state": "present",
+        "sha256": "96ea0ce6c36934bf2410d7f10a160de1c21decd95bc3c395c1fba9a2dd71d18e"
+      },
+      {
+        "path": "server/chat-queue-clients.test.ts",
+        "state": "present",
+        "sha256": "af33cb52088bc91c26cb2895e8729d304eed4de3d58c5084750a2e2483b7c0cb"
+      },
+      {
+        "path": "server/harness/pi/chat-wiring.test.ts",
+        "state": "present",
+        "sha256": "e6ec7e9aa7268b188fcc0bae93760550c786d254b9d896266ab9905d741e0657"
+      },
+      {
+        "path": "src/components/ChatView.tsx",
+        "state": "present",
+        "sha256": "498a75a5f598fc49fbd587aa890f87d8fddfe5607112ba4c553a87096b642d67"
+      },
+      {
+        "path": "src/components/Composer.tsx",
+        "state": "present",
+        "sha256": "270da635ab0429a886d23a2cf920f40afc3a7e598b7fcfeb11fae24e1bb5cc8c"
+      },
+      {
+        "path": "src/components/ComposerMenu.tsx",
+        "state": "present",
+        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+      },
+      {
+        "path": "src/components/EffortRing.tsx",
+        "state": "present",
+        "sha256": "5666f05953f6e47617d95423ecfbb66b4ec08da091a530895b6231cd7c38cfa6"
+      },
+      {
+        "path": "src/components/ModelMenu.tsx",
+        "state": "present",
+        "sha256": "cce41f73098eff523f1c4ba20db3901bfbd188871b282c6dbddf3fa0a34f437e"
+      },
+      {
+        "path": "src/components/VoiceInput.tsx",
+        "state": "present",
+        "sha256": "cadee2a79370eb703101b90c90495ae67e7d873992e11c3dc5e09fcd2223d9ac"
+      },
+      {
+        "path": "src/components/fold-fit.ts",
+        "state": "present",
+        "sha256": "1b9ac89efa6ca17f6e728435e81e71a10f16c8c60750bf037ea1a962d36a3302"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/compact.test.ts",
+        "state": "present",
+        "sha256": "69d96f66c1e184fc9a256142aa86a3bdd9e94a429d44a11256fd35b6ba245821"
+      },
+      {
+        "path": "src/lib/compact.ts",
+        "state": "present",
+        "sha256": "2168c2b2e352c2e1e48b0c87a8384e0ca0f89c53940366c834bb70fc0736508f"
+      },
+      {
+        "path": "src/lib/effort.test.ts",
+        "state": "present",
+        "sha256": "4cbf3cc5bb88fc195aacc850c3c0007a0ea7dbb8352119ec3e11f63ec0c3ffce"
+      },
+      {
+        "path": "src/lib/effort.ts",
+        "state": "present",
+        "sha256": "9b5b59b6ca985ce10219b4f60de1d303427aa3ec982cc3a1fdc253d90702f5ac"
+      },
+      {
+        "path": "src/lib/input-mode.test.ts",
+        "state": "present",
+        "sha256": "437afaea850207b01d696985d8bcc17472e16e6feca7d0b683a5ed25a4fede9c"
+      },
+      {
+        "path": "src/lib/input-mode.ts",
+        "state": "present",
+        "sha256": "65fc6a9f9ddcdd692153072331a11ef9247e44a8dfbd3881c307ad3979fcdd3f"
+      },
+      {
+        "path": "src/lib/placeholder-fit.test.ts",
+        "state": "present",
+        "sha256": "16ae69bc9d9bad41a32179291e3c0f98322d1e8c2264dc1507885d430d28692c"
+      },
+      {
+        "path": "src/lib/placeholder-fit.ts",
+        "state": "present",
+        "sha256": "7da622f90a055742930c5ebeffc439e2f49472ffadf9373bd0e547fedef2484e"
+      },
+      {
+        "path": "src/lib/release-control.test.ts",
+        "state": "present",
+        "sha256": "74855a31a2f845e712adff5a15395ba23f251222f532bb3eea58269dc272ee9f"
+      },
+      {
+        "path": "src/lib/release-control.ts",
+        "state": "present",
+        "sha256": "e66e0e35f3e19fef7cefd4a5ccae1aad2d594374cffd230a709fc6c2cad8f0af"
+      },
+      {
+        "path": "src/lib/send-frame.ts",
+        "state": "present",
+        "sha256": "afb3b885b0f73f8f154881b7822cb0abdec8ff1f549a08f5694eb18f7e2eb4d1"
+      },
+      {
+        "path": "src/lib/shell-mode.test.ts",
+        "state": "present",
+        "sha256": "8f76167d56d1a8081290dcc06962fb24afa991c017987f917527b7407e19f1fe"
+      },
+      {
+        "path": "src/lib/shell-mode.ts",
+        "state": "present",
+        "sha256": "1668b21147897e71846e6a701ae9548cb4d5b7e3045b055809a359e9c2cc8df2"
+      }
+    ],
+    "note": "Read Composer.tsx: the accessible name uses the readable name and the hover text the full ref. model-names.test.ts asserts the short name. No test covers the accessible name. Read again at 9640a7a75. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
+  },
   "§chat.composer/composer-flyout": {
     "by": "the user (Land)",
-    "at": "2026-12-16T09:02:41.482Z",
-    "commit": "6eff2320787138e27c1ad594c94bd1cd6d81c1d5",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
     "recordSha": "9828d0ff313d4d7275572d3afb4f9350eaf504c6764c646a57a21764f3e39d31",
-    "wordsSha256": "3022e49c28492e30b311fb3b03868a6c8b2830a2f41e5f6a45e810911568fb3c",
+    "wordsSha256": "d29489a5b090709d73ffc36a4f712f38e5788c5158658daf5819f749c2f8248d",
     "files": [
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "f9ecb28d638c771b0724b6c8e61674eeef74a32b3eb8853159f170bb5f294e04"
+        "sha256": "8c2a19437820926fd295d91301222ae2865964c01979731273109baec119bd76"
       },
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "dbff92b19d54b44fdeeeec246e0492364164538d127af7d3a483411bff6b26dd"
+        "sha256": "96ea0ce6c36934bf2410d7f10a160de1c21decd95bc3c395c1fba9a2dd71d18e"
       },
       {
         "path": "server/index.ts",
         "state": "present",
-        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+        "sha256": "7a8f6a3d355e88964a9c5b9c0e19324fecac17413afc18d1a0951c284fbe3de4"
       },
       {
         "path": "server/sandbox-state.ts",
@@ -109,7 +239,7 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "58f30114285fd4e34f1c3cd31841205bb6916294f8cb4e8cf422348bb2a93bd1"
+        "sha256": "688c09be6e31a9b046767cf7f8fc9200748c50dc82dd146dd46f88518901a70f"
       },
       {
         "path": "src/commands/keys.ts",
@@ -124,12 +254,12 @@
       {
         "path": "src/components/ChatView.tsx",
         "state": "present",
-        "sha256": "cdfa97222a06ea2b539490f8257e1e123d0da31819ee1153b6ea09e89764533a"
+        "sha256": "498a75a5f598fc49fbd587aa890f87d8fddfe5607112ba4c553a87096b642d67"
       },
       {
         "path": "src/components/Composer.tsx",
         "state": "present",
-        "sha256": "8340547879bc917c7f585c7f7ca04625387f641315957e9444451ed077ac4b4d"
+        "sha256": "270da635ab0429a886d23a2cf920f40afc3a7e598b7fcfeb11fae24e1bb5cc8c"
       },
       {
         "path": "src/components/ComposerMenu.tsx",
@@ -149,12 +279,12 @@
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
       },
       {
         "path": "src/lib/api.ts",
         "state": "present",
-        "sha256": "2e625fd87c11e33ab5fdf0de3b22c4f381f106f54673e6755b43613a3e9cf568"
+        "sha256": "0274d6a6b054cc1b4a1f799f9d5d37f5d6bf9f8800da2626d848623bda76853d"
       },
       {
         "path": "src/lib/effort.test.ts",
@@ -164,7 +294,7 @@
       {
         "path": "src/lib/effort.ts",
         "state": "present",
-        "sha256": "c83939b5f55d3024e819f9a9e05a20ced1a3876e2f0fbcbda8187a72eb806547"
+        "sha256": "9b5b59b6ca985ce10219b4f60de1d303427aa3ec982cc3a1fdc253d90702f5ac"
       },
       {
         "path": "src/lib/model-panel.test.ts",
@@ -187,7 +317,7 @@
         "sha256": "b923755066df9b46901510d21da220f3125663d83bac60e1bc6ee79b8c919ec5"
       }
     ],
-    "note": "Read at 240ca4a52: the title comes from withKey(text, id) in src/commands/keys.ts, which appends ' (key)' from the set in force, or nothing for an unbound row; ComposerMenu.tsx:398 'More Actions (Ctrl+K)', aria-label stays 'More Actions'; src/commands/palette-open.ts opens the palette on the Actions tab for that chat."
+    "note": "Read modelSummaryLine; model-names.test.ts asserts GLM 5.3 Flash (US), Fireworks and the level. Read again at 9640a7a75. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
   },
   "§chat.composer/sandbox-shield": {
     "by": "the user (Land)",

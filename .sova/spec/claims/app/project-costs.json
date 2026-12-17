@@ -84,7 +84,9 @@
       "server/usage-helper/project.ts",
       "server/usage-helper/cost-snapshots.ts",
       "server/usage-helper/ledger.test.ts",
-      "shared/costs.ts"
+      "shared/costs.ts",
+      "server/reconcile.ts",
+      "server/reconcile.test.ts"
     ],
     "evidence": "verified"
   },

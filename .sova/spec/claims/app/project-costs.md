@@ -46,7 +46,10 @@ the org page's Projects tab. The owner page and the project overseer never do.
   million tokens, and a message's cost is the sum.
 - **Which model.** The model the provider says answered (pi's `responseModel`, a Claude Code
   transcript's `message.model`) wins; else the message's recorded model, resolved through the alias
-  table (§app.project-costs/price-table). A Claude model, answered or asked for, is priced by its
+  table (§app.project-costs/price-table). Fireworks is the exception: a message is priced by the
+  version that was asked for, because Fireworks names the base model as the one that answered and a
+  US or fast version has a price of its own. A version with no price of its own is unpriced, never
+  given its base model's. A Claude model, answered or asked for, is priced by its
   catalog entry's price key (§app.claude-code-provider/catalog); an answer the price table doesn't
   list is unpriced, never priced through the model asked for. An alias may be dated:
   `claude-code-cli/opus[1m]` is priced as Claude Opus 5 before its switch date and as Claude Opus
@@ -77,6 +80,9 @@ the org page's Projects tab. The owner page and the project overseer never do.
   it. The host's dated price history is data, `<stateRoot>/model-prices.json`, written
   atomically, never a tracked file; the checked-in seed is copied there only when the file is
   missing. A failed pull keeps the last good data and logs one line.
+- **A provider models.dev leaves out.** A pull that lacks one of the providers Sova prices fails as a
+  whole, with one exception: without Fireworks it still succeeds, every other provider's prices are
+  brought up to date, Fireworks keeps the ones it has, and one log line says so.
 - **Dated periods.** When a pull finds a model's rates changed, the current period is closed
   and a new one opened at the pull's time, so a call keeps the price in force when it was made.
   A pull only adds periods: an older period, or a date entered by hand, is never dropped or

@@ -760,7 +760,8 @@
     "evidence": "reviewed",
     "code": [
       "src/components/PlaybooksDialog.tsx",
-      "src/components/ChatView.tsx"
+      "src/components/ChatView.tsx",
+      "src/lib/model-policy.ts"
     ]
   },
   "§chat.playbooks/where-playbooks-come-from": {

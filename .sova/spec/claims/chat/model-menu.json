@@ -8,8 +8,30 @@
       "src/components/ComposerMenu.tsx",
       "src/design/base.css",
       "src/lib/model-picker.ts",
-      "src/lib/model-picker.test.ts"
-    ]
+      "src/lib/model-picker.test.ts",
+      "src/lib/model-names.ts",
+      "src/lib/model-names.test.ts",
+      "server/models.ts"
+    ],
+    "decisions": [
+      {
+        "id": "dec_397631cb-ad71-4e7a-9ac9-b51e139bd090",
+        "ask": "Which versions of each Fireworks model should the picker list?",
+        "chosenOption": "Standard and fast",
+        "recommendation": "Standard and fast",
+        "rationale": "The list stays easy to choose from, and a chat doesn't stop because a cheaper version was turned away. The others can be added later.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-17T01:11:02.432Z",
+        "recordedByModel": "claude-opus-5-5",
+        "statement": "Standard and fast"
+      }
+    ],
+    "agreed": {
+      "by": "naomarik",
+      "at": "2026-12-17T01:17Z",
+      "source": "pi-session:a93f13a7-1290-473c-849a-e958d8ccee82#dbe7399a"
+    }
   },
   "§chat.model-menu/contrast": {
     "kind": "behavior",
@@ -130,7 +152,9 @@
     "evidence": "reviewed",
     "code": [
       "src/components/ComposerMenu.tsx",
-      "src/components/ModelMenu.tsx"
+      "src/components/ModelMenu.tsx",
+      "src/lib/format.ts",
+      "src/lib/model-names.test.ts"
     ]
   },
   "§chat/model-menu": {

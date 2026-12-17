@@ -1821,10 +1821,10 @@
   },
   "§app.session-list/search": {
     "by": "the user (Land)",
-    "at": "2026-12-17T12:14:08.637Z",
-    "commit": "cac40435126827c6037803febf397adba2a76e16",
-    "recordSha": "bd4a41b84c34105a40c15c6049685c3adec5227e506bbc8a11e410ef23f87ecc",
-    "wordsSha256": "6ee076b52f10bb3250a84d4725fbcc1f5f0b0f71b22d88adb060165a74964c48",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "8fe9a9c17550656b85142425a655e2f4b5b7b5258842c5aa415a1034f43a264e",
+    "wordsSha256": "5a30a519fab1cb8477bcad5e6dec89c9883cf35214f14b8bc6415cba81db8805",
     "files": [
       {
         "path": "server/sidebar-scroll.integration.test.ts",
@@ -1834,12 +1834,17 @@
       {
         "path": "src/components/Sidebar.tsx",
         "state": "present",
-        "sha256": "68dbb1b790ecd2e4fac40459ca3ae903d94786102acec69e98429bc2d8e6f56f"
+        "sha256": "2583297519079bb5d3c8fd2d2e594651dab3daec1ae82624ceca9c62a5d00d95"
       },
       {
         "path": "src/design/base.css",
         "state": "present",
-        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/format.ts",
+        "state": "present",
+        "sha256": "175d97210abc0362db1958f92bada0fda5e9bdf03b4e57eaf8ce2f1dfe691e45"
       },
       {
         "path": "src/lib/list-scroll-hold.ts",
@@ -1854,7 +1859,7 @@
       {
         "path": "src/lib/signals.ts",
         "state": "present",
-        "sha256": "e00cdb3c490514617a9941e379b2d6ffea46cb96259e2762f3dc5365ba756299"
+        "sha256": "56566ecc6a49ddbfd9a2c4be8493bfee76d910199476692f36fdf035c20549a8"
       },
       {
         "path": "src/lib/text-entry.test.ts",
@@ -1867,7 +1872,7 @@
         "sha256": "0b849d9932242d2dfa56112a4f30fbcf8bf80d2393b6c1b00b1a64b98175dbeb"
       }
     ],
-    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/list-top-browser.integration.test.ts (a search with matches only outside the filter, the line's count)."
+    "note": "Read the merged filter in Sidebar.tsx after merging master (ef23ca440): it still matches the model's id and the label the row shows, for every provider, beside the title, place, tags and org fields. The text keeps master's new wording whole and adds only that point. No test covers the added name. The last full gate is on f7391ba05; a gate on ef23ca440 is running and was not seen here. Nothing here was tried against the real Fireworks."
   },
   "§app.session-list/spine": {
     "by": "the user (Land)",

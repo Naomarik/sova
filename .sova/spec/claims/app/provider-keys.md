@@ -3,11 +3,11 @@
 
 Settings → Accounts has one tab per provider: **Claude**, **OpenAI**, **Antigravity** (only while
 its Experimental switch is on: no key, a status of Google's own program and its usage,
-§app.antigravity-provider/sign-in), **Ollama Cloud**, **DeepSeek**, **Z.ai** and **Other provider**. Each tab answers one question: can Sova's chats
+§app.antigravity-provider/sign-in), **Ollama Cloud**, **DeepSeek**, **Z.ai**, **Fireworks** and **Other provider**. Each tab answers one question: can Sova's chats
 use this provider here, and with which key or sign-in. The Claude tab keeps the Claude logins
 (§app.claude-logins/accounts-tab) and the OpenAI tab the ChatGPT subscription sign-in
 (§app.openai-login/section), unchanged, each with a pay-as-you-go API key below them
-(§app.provider-keys/pay-as-you-go). The other four are key tabs (§app.provider-keys/key-tab).
+(§app.provider-keys/pay-as-you-go). The other five are key tabs (§app.provider-keys/key-tab).
 
 A key lives where pi keeps it, pi's `auth.json` in the agent dir, as the provider's API key, so
 every chat, worker and the TUI use it, and the mesh shares it with the computers that get logins
@@ -20,19 +20,19 @@ show or remove one (§app.provider-keys/your-click).
 
 - Accounts opens a row of provider tabs above its panel, in the order Claude, OpenAI,
   Antigravity (only while Settings → Experimental's Antigravity (Google) switch is saved on,
-  §app.antigravity-provider/sign-in), Ollama Cloud, DeepSeek, Z.ai, Other provider. Each tab carries its status mark: the status chip's tone
+  §app.antigravity-provider/sign-in), Ollama Cloud, DeepSeek, Z.ai, Fireworks, Other provider. Each tab carries its status mark: the status chip's tone
   (§app.provider-keys/key-tab) as a small dot, and for Claude and OpenAI their sign-ins' standing;
   the tab's accessible name says it in words ("DeepSeek: Connected").
 - On a phone (the folded sheet) the tabs are one row that scrolls sideways under a swipe, never
   wrapping, each with its status mark; the open tab scrolls into view.
 - Accounts opens on the provider tab last open in this browser (Claude the first time).
 - `#/settings/accounts/<provider>` (`claude`, `openai`, `antigravity`, `ollama-cloud`, `deepseek`, `zai`,
-  `other`) opens Settings at Accounts on that tab, as `#/settings/<tab>` does
+  `fireworks`, `other`) opens Settings at Accounts on that tab, as `#/settings/<tab>` does
   (§app.settings-dialog/outreach). The Mesh page's Claude login line opens the Claude tab.
 
 ## §app.provider-keys/key-tab — A key tab
 
-Ollama Cloud, DeepSeek and Z.ai each show, top to bottom:
+Ollama Cloud, DeepSeek, Z.ai and Fireworks each show, top to bottom:
 
 - **Status chip:** **Connected** (the last check accepted the key), **No key**, **Key refused**
   (the provider refused it at the last check) or **Not checked yet** (saved, but the provider
@@ -47,11 +47,18 @@ Ollama Cloud, DeepSeek and Z.ai each show, top to bottom:
   one record: the tab's Test, Settings → Models' Check Now (§app.model-levels/settings-line), the
   server's daily check and a successful save all run it, and both screens show the same time and
   outcome.
+- **Fireworks: what the key can use.** Below the key, the line Settings → Models shows about the last
+  check of its models (§app.fireworks-provider/check-line), with an **Open Models** link. The tab adds
+  "This account uses US-hosted models only." on such an account, and a warning when the key can use no
+  model (§app.fireworks-provider/failures). Test checks only the key. The chip and the last-checked line
+  go by the newer of the key's own check (at a save or by Test) and the last check of its models that got
+  an answer about the key; one that got none changes neither. A Test that gets none does: the chip then
+  reads **Not checked yet**, whatever it read before.
 - **Mesh:** one muted line that the key is shared with the computers in your mesh that get
   logins, with a link to Settings → Mesh; while the mesh is off it isn't shown.
 - **Provider off:** when the provider is switched off in Settings → Models, a line says so with an
   **Open Models** link. Nothing here ever turns it on.
-- **Environment key** (`DEEPSEEK_API_KEY`, `ZAI_API_KEY`, and for the pay-as-you-go rows
+- **Environment key** (`DEEPSEEK_API_KEY`, `ZAI_API_KEY`, `FIREWORKS_API_KEY`, and for the pay-as-you-go rows
   `ANTHROPIC_API_KEY` and `OPENAI_API_KEY`): the tab names the
   key's source, **Saved here**, **Environment** or **None**. Status and Test check whichever key
   is in use; a saved key wins over the environment's. The environment's key is never shown,
@@ -61,9 +68,15 @@ Ollama Cloud, DeepSeek and Z.ai each show, top to bottom:
 
 - A pasted key (Save or Replace) is checked with the provider before anything is written, by a
   free call that spends nothing: its model list or its account's balance, never a model.
+- **Fireworks: the models are checked after the key.** Its key check is that same free call. Once the
+  key is accepted, a separate check of which models it can use follows
+  (§app.fireworks-provider/access-check). That one names each model in a request that stops before
+  any model runs; it is part of keeping the model list, and its outcome never decides whether the
+  key is saved.
 - **Refused:** the key is never saved. The key already saved stays, here and on the mesh
   computers; the field keeps the paste so it can be corrected, and the chip reads **Key
-  refused** with the provider's reason.
+  refused** with the provider's reason. A Fireworks key is refused only when Fireworks doesn't
+  recognize it: a limited key that may not open the model list, or gets an empty one, is accepted.
 - **Provider unreachable:** the key is saved, and the chip reads **Not checked yet** until a Test
   or the next check reaches the provider.
 - **Accepted:** saved, the chip reads **Connected**.
@@ -93,7 +106,8 @@ Ollama Cloud, DeepSeek and Z.ai each show, top to bottom:
   **Remove Key** and **Cancel**.
 - Removing it is a logout of that key in pi's `auth.json`, so it spreads through the mesh like any
   logout (§mesh.sync/logins). That provider's models leave the model menu, unless an environment
-  key still serves it.
+  key still serves it. Fireworks' leave either way: an environment key that takes over is a new key,
+  and its own models join once they are checked (§app.fireworks-provider/key-binding).
 
 ## §app.provider-keys/pay-as-you-go — Claude and OpenAI API keys
 
@@ -114,7 +128,9 @@ Ollama Cloud, DeepSeek and Z.ai each show, top to bottom:
 ## §app.provider-keys/effects — What a save or a removal changes at once
 
 - Saving, replacing or removing a key reaches the model menu at once: the provider's models join
-  or leave it without a restart, and the usage reading for that provider is refreshed.
+  or leave it without a restart, and the usage reading for that provider is refreshed. Fireworks'
+  models join as soon as the new key's first check of them succeeds; until then it offers none
+  (§app.fireworks-provider/key-binding).
 
 ## §app.provider-keys/your-click — Only your own clicks in the page
 

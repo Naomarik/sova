@@ -1,4 +1,54 @@
 {
+  "§chat.model-menu/content-and-order": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "a61b788ff971e7728c1fc12d20d7930d394854ca1ee767e9660b5a0d5dfc622e",
+    "wordsSha256": "16c37033641a093ed5b2a6772130e62dd889365a57ffa91bdb8ee40b998f927f",
+    "files": [
+      {
+        "path": "server/models.ts",
+        "state": "present",
+        "sha256": "4f20b431252fa327dae6cb28df3df2c9e2ef17fb86b7af3ec412fb99a8e3f5b4"
+      },
+      {
+        "path": "src/components/ComposerMenu.tsx",
+        "state": "present",
+        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+      },
+      {
+        "path": "src/components/ModelMenu.tsx",
+        "state": "present",
+        "sha256": "cce41f73098eff523f1c4ba20db3901bfbd188871b282c6dbddf3fa0a34f437e"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "e158f7b1b89405b87c616ca04b23817eb9457fc71397b2b7127970825760b9a5"
+      },
+      {
+        "path": "src/lib/model-names.test.ts",
+        "state": "present",
+        "sha256": "2a0240cc1aaa9407da5a70a63d21108e0b5d8516950e263f43232cd14ebb57c2"
+      },
+      {
+        "path": "src/lib/model-names.ts",
+        "state": "present",
+        "sha256": "8ef7122a883d03ddab81f04070cdf77dd3d92eec033e0a9587763c857386836f"
+      },
+      {
+        "path": "src/lib/model-picker.test.ts",
+        "state": "present",
+        "sha256": "9b0ca015a9162c5d604c2e1ce20a6584cfc15d9457be831158b86489938389d3"
+      },
+      {
+        "path": "src/lib/model-picker.ts",
+        "state": "present",
+        "sha256": "a2d09acff40b5f38417c65f0ddf93c5de6d804b626a8884251f910db1caa873b"
+      }
+    ],
+    "note": "Read model-picker.ts, model-names.ts and ModelMenu.tsx. model-names.test.ts asserts Fireworks by name, name order, search by name or id and no id beside the name; keys.test.ts and the process tests assert that only usable models are offered; fireworks.test.ts asserts hand-written ones stay. fireworks.test.ts asserts the checked models stay under a request limit however often it is registered, and fireworks-limits.integration.test.ts that a limit saved before a start keeps the key's models in each process; since the test trim at 1aaaa738e, no real-process test picks models under a limit. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Observed live by the parent chat with one US-limited account, at 5cd27caeb: the model list offered exactly the 10 usable ones by readable name. Not covered live: hand-written entries. The live results above it are from 97846fb31 or earlier. Repeated live by the parent chat on 9640a7a75, same US-limited account: 10 models stayed offered under a request limit of 1. Nothing was tried live on 8093028b0."
+  },
   "§chat.model-menu/keyboard": {
     "by": "the user (Land)",
     "at": "2026-12-16T09:02:41.482Z",
@@ -108,5 +158,35 @@
       }
     ],
     "note": "Read and compared at 26f726e88. Read giveUpModel and clearDefaults; 2a671cfca changes modes only. Run by me at 26f726e88, passing: default-profile-modes.test.ts (6, with what a new chat then opens on), profile-reset-modes.test.ts (16). The rest was not checked again. Not verified: macOS, real logins, linked computers."
+  },
+  "§chat.model-menu/trigger": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T14:23:59.183Z",
+    "commit": "b936101c4f0db0d387f1437f72a835fef57e0116",
+    "recordSha": "f7fb33c03ea24c591166a075a39dafb3840425bf194765a722f19d97901e76c0",
+    "wordsSha256": "4b8cab3a642566d4f6d223ae98718643ab1ef1a77c87dcf00dcb702be32f999a",
+    "files": [
+      {
+        "path": "src/components/ComposerMenu.tsx",
+        "state": "present",
+        "sha256": "e4563f19043ce81f1b79d0f628f56416b1e3c9689e37a7b61be30bad8555856c"
+      },
+      {
+        "path": "src/components/ModelMenu.tsx",
+        "state": "present",
+        "sha256": "cce41f73098eff523f1c4ba20db3901bfbd188871b282c6dbddf3fa0a34f437e"
+      },
+      {
+        "path": "src/lib/format.ts",
+        "state": "present",
+        "sha256": "175d97210abc0362db1958f92bada0fda5e9bdf03b4e57eaf8ce2f1dfe691e45"
+      },
+      {
+        "path": "src/lib/model-names.test.ts",
+        "state": "present",
+        "sha256": "2a0240cc1aaa9407da5a70a63d21108e0b5d8516950e263f43232cd14ebb57c2"
+      }
+    ],
+    "note": "Read ComposerMenu.tsx and modelLabel; model-names.test.ts asserts the label of a Fireworks ref is its name. Read again at 9640a7a75. Gate on 8093028b0, run by the parent chat: typecheck and build pass; pnpm test 19,730 pass, 0 fail, 10 skipped; pnpm test:int --changed 2,738 pass, 0 fail, 13 skipped. The test that archives a chat with a running shell command still fails now and then on master under load. Nothing here was tried against the real Fireworks."
   }
 }

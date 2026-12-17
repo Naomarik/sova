@@ -139,7 +139,8 @@
       "server/time-spent-routes.ts",
       "server/time-spent-tab.integration.test.ts",
       "server/time-spent-section.integration.test.ts",
-      "server/message-labels-browser.integration.test.ts"
+      "server/message-labels-browser.integration.test.ts",
+      "src/lib/format.ts"
     ],
     "agreed": {
       "by": "user",

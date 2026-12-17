@@ -54,7 +54,8 @@ and every process on the device reads and writes them the same way.
 ## §app.provider-limits/waiting-shown — Saying it waits
 
 - While a session's request waits, its status says so in place of Working:
-  `Waiting for zai · 5 of 5 in use` — the provider, the slots in use and the limit that applies.
+  `Waiting for zai · 5 of 5 in use` — the provider (by its id; Fireworks by its name,
+  §app.fireworks-provider/names), the slots in use and the limit that applies.
   While the limit is lowered (§app.provider-limits/rate-limit) it adds `(lowered after a rate limit)`.
 - In Sova the chat's status line shows it while that session's turn runs, in place of Working, and
   the session's row in the list gives it as its replying mark's `title` and in the row's accessible
@@ -63,7 +64,7 @@ and every process on the device reads and writes them the same way.
   text as the chip's `title`. A Lookbook design waiting on its provider shows the waiting
   text on its tile, on the card and in the Gallery, and in its head when opened, at any point in its
   turn, with the provider's display name: `Waiting for Ollama Cloud · 10 of 10 in use`. It reads **Queued** meanwhile, or, when it
-  is Ready and its session is at work again, stays **Working** (§chat.design-mode/design-sessions). The TUI shows the same text in its status bar, and clears it when
+  is Ready and its session is at work again, stays **Working** (§chat.design-mode/design-sessions). The TUI shows the same text in its status bar, every provider by its id, and clears it when
   the request is sent.
 - Sova reads the waiting from the queue files, by session id (`GET /api/provider-limits/waiting`):
   the contract is the files, not an event, so a TUI's or a worker's wait shows the same way as a

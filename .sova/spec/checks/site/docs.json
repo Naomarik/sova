@@ -51,17 +51,17 @@
   },
   "§site.docs/spec-mode": {
     "by": "the user (Land)",
-    "at": "2026-12-16T08:34:39.495Z",
-    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
-    "recordSha": "9b97bf018859164e056a24e0ba5b1a3fb7e1d2617f32775dd97db42841a458a1",
-    "wordsSha256": "c659409d776e564c7a2666d2b4e244975d3dd0d692fd986fd421b735f3e48bcf",
+    "at": "2026-12-17T07:02:04.695Z",
+    "commit": "1144909fe399cf1fcb5ccc4cc324b31bcc562022",
+    "recordSha": "e6d80df6ae7cde49e79e776204b3b9388b8c5058e73ea257eed0bd350d2b7836",
+    "wordsSha256": "2d3228d4382f3bf0b6b51d1be2164ec02d6b4a8324ef6a7e14ae9fdb3a47fa73",
     "files": [
       {
         "path": "site/src/content/docs/modes/spec.md",
         "state": "present",
-        "sha256": "0e425fe16f68f62fd45dfbc09a33797d3884dd54c8e1292ecfc365167b812fe3"
+        "sha256": "c69fa88012d41c9314af81175381fd53741fd289826ef344e6c928073ce64a4d"
       }
     ],
-    "note": "Compared the public Spec guide with default and history reads, lookup by test or tradeoff, and the authored decision fields. Reviewed wording directly, not by replay. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
+    "note": "Rechecked the corrected guide at 98fa22c41 against the Align export instructions, personal answer requirement and owner-only finish. Confirmed that agreement, writer notes and independent review are distinct. User reports build and typecheck passed; no live model execution."
   }
 }

@@ -1,8 +1,8 @@
 # §chat/subagent-profiles — A profile's Models part: the helper library
 > Part of the Sova design spec · [overview](../design/overview.md)
 
-Most of the work in a session runs in helpers: Delegate's workers, team members, the spec writer
-and the reviewer. A profile's **Models part** (§chat/profiles) names the chat's own model and every
+Most of the work in a session runs in helpers: Delegate's workers, team members, the spec writer,
+the independent Spec reviewer and the optional alignment reviewer. A profile's **Models part** (§chat/profiles) names the chat's own model and every
 model those helpers are given, so a usage limit on one provider is answered by switching the whole
 setup at once (§chat.profiles/switch) instead of editing four screens. The chat's own model and
 effort are saved with the profile's session half (§chat.profiles/model); everything else in the
@@ -18,7 +18,9 @@ Models part is saved in the **helper library**, one library profile per profile,
   kind's route (§teams.defaults/member-kinds), so nothing reads or shows the retired `members` field, and Sova leaves a value saved there alone.
 - **Spec writer**: the worker that writes spec drafts while spec is on (the shape of
   `mode-spec.json`), or none, when the session writes the spec itself.
-- **Reviewer** and **alignment settings**, each optional (§chat.subagent-profiles/file).
+- **Spec reviewer**: an independent check, using Complex unless given its own route. Turning off
+  the writer or alignment review never turns off this check (§app.spec-signoff/finish).
+- **Reviewer** (for Align) and **alignment settings**, each optional (§chat.subagent-profiles/file).
 
 Profiles are unlimited and named by the user, and Sova ships three of its own: Claude, OpenAI and
 DeepSeek, each listed only where its account is connected (§chat.subagent-profiles/builtins), edited
@@ -46,8 +48,10 @@ put the previous library back (§chat.subagent-profiles/replaced).
   `members` is retired: it is read and written back unchanged, except that an old model alias is
   written back as its current name for the same model; absent reads as none, and a new
   profile writes `members: null`, so an older reader that requires the key still parses the file.
-  Nothing reads or shows it, and beyond that alias no step converts or clears it. `specWriter` is `{primary, fallback}` or `null`. A profile
-  may also carry an optional `reviewer` (`{primary, fallback}` or `null`), the adversarial
+  Nothing reads or shows it, and beyond that alias no step converts or clears it. `specWriter` is `{primary, fallback}` or `null`.
+  Optional `specReviewer` takes its own validated `{primary, fallback}`. Absent or `null` means
+  follow `delegate.complex`, not no review. Parsing doesn't add the field to old profiles.
+  A profile may also carry an optional `reviewer` (`{primary, fallback}` or `null`), the adversarial
   reviewer's route (§chat.alignment-review/route): a profile without the key parses as before, and
   a parse never adds it. Likewise an optional `alignment` `{eagerness?, style?, visuals?}`: the align
   mode's Eagerness (`eager` or `careful`, §chat.alignment/eagerness), writing style (`pm`,
@@ -121,7 +125,8 @@ one is never changed.
 
 No route has a fallback. Where a built-in profile chooses team models, the monitor wraps up at 60%
 context, checks every 10 minutes and pauses at 90% usage, resuming with a 5-minute margin, and the
-retire timeout is 10 minutes. None has a spec writer, a reviewer or an alignment override. Their When
+retire timeout is 10 minutes. None overrides the Spec reviewer (each follows its own Complex route),
+chooses a spec writer or sets an alignment reviewer or alignment override. Their When
 a Chat Starts part sets nothing (no mode, add-ons, tool change or power), so each is
 capability-neutral and the Overseer may start it. Their ids are `claude`, `openai` and `deepseek`,
 their keys `sova:claude`, `sova:openai` and `sova:deepseek`.
@@ -223,7 +228,9 @@ A chat has no helper profile in two cases, and then:
   (§teams.defaults/file). A member's kind is optional: it runs on the model named for it or its
   team, else the chat's own, and its result line says no profile routes it ("this chat has no
   helper profile", §teams.defaults/member-kinds).
-- No spec writer (the session writes the spec itself), no reviewer and no alignment override.
+- No spec writer (the session writes the spec itself), no alignment reviewer and no alignment
+  override. No profile means no custom Spec reviewer. When independent review is required, lack
+  of a usable route pauses it; it never lets the session sign off its own work.
 
 The two cases:
 
@@ -276,6 +283,11 @@ The two cases:
   field, else the host's `mode-align.json`. A profile's Eagerness and style reach its open chats at
   their next run like a host change (§chat.alignment/eagerness, §chat.alignment/style); its Visuals count only at a chat's first start
   (§chat.alignment/visuals).
+- **Spec review.** Resolve the independent reviewer from the effective profile when starting
+  review. Use `specReviewer` or, absent or null, that profile's `delegate.complex`, including its
+  effort and fallback. Never take `specWriter` or Align's `reviewer` as the setting. Even matching
+  models run in separate sessions (§app.spec-signoff/finish). A switch affects the next launch,
+  not a running review or the validity of a completed comparison.
 - **Running work.** A switch reaches the chat from its next turn and its next team action: a
   running team adds members and starts successors under the chat's current profile. A worker
   already running keeps the model it was started with. Successors preserve explicit member and
@@ -400,6 +412,10 @@ are the library halves of these profiles (§chat.profiles/joined).
     {min} to {max}.". There is no Members row, switch or save check: a member runs on its work
     kind's route (§teams.defaults/member-kinds), so Set All To and the helper count don't reach one.
   - **Spec writer**: one switch ("Use a spec writer while spec is on").
+  - **Spec reviewer**: “Choose a model for Spec review” starts with a copy of Complex. Edit its
+    primary and optional fallback independently. Switching back follows the current Complex route;
+    it doesn't disable review. Explain that even the same model runs separately and review pauses
+    if it can't run. This row is available whether or not a writer is chosen or Align is on.
   - **Reviewer**, only while adversarial review is switched on (§chat.alignment-review/route): one
     switch ("Review alignments with a reviewer").
   - **Alignment**, last: three choices, **Eagerness** (Use host default, Eager, Careful), **Writing
@@ -451,7 +467,10 @@ the heading shows the focus ring only for keyboard focus.
 - **Primary and Fallback** lead their rows in a narrow column. On a phone's panel they lead the
   Backend line. The fallback's label is quieter than the primary's.
 - **Add Fallback and Remove Fallback** sit on the route's head line, beside its name. In Teams that
-  is the role's name; in Spec writer and Reviewer it is the switch's line. They never sit on a line
+  is the role's name; in Spec writer, Spec reviewer and Reviewer it is the switch's line.
+  Spec reviewer has its own row after Spec writer. Without an override it reads “Uses the Complex
+  model”; opening it explains that effort and fallback follow too. With an override, show its
+  own worker rows. They never sit on a line
   of their own under the rows.
 - **Hierarchy.** A section's header reads a step above the group headings inside it (the work kinds,
   Coordinator, Monitor, Handover), and those read above field labels. Switches

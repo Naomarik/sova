@@ -551,12 +551,13 @@
       "pi-config/extensions/spec/docs/CHANGELOG.md",
       "pi-config/extensions/spec/core/official.mjs",
       "pi-config/extensions/spec/core/checks.mjs",
-      "pi-config/extensions/spec/tests/kept-check.test.mjs"
+      "pi-config/extensions/spec/tests/kept-check.test.mjs",
+      "server/spec-draft-writer.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-11T19:43Z",
-      "source": "pi-session:01a26676-9f3a-703a-808c-9e5fcce2fc19#cbfc8f0d"
+      "by": "the user",
+      "at": "2026-12-16T17:27Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
     }
   },
   "§tools.spec/main-checkout-drafts": {
@@ -625,12 +626,14 @@
       "pi-config/extensions/spec/docs/GOALS.md",
       "server/modes/golden/cases/c21-spec-census.json",
       "server/modes/golden/cases/c23-spec-reads-one-source.json",
-      "pi-config/extensions/spec/tests/kept-check.test.mjs"
+      "pi-config/extensions/spec/tests/kept-check.test.mjs",
+      "server/spec-review.ts",
+      "pi-config/extensions/mode/README.md"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-15T23:23Z",
-      "source": "pi-session:a671efad-31b6-4494-9098-d941d9cfdbdc#5af6bf06"
+      "by": "the user",
+      "at": "2026-12-16T18:21Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#9301a722"
     }
   },
   "§tools.spec/named-tests": {

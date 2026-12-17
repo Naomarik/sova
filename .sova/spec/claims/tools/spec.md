@@ -244,7 +244,7 @@ a remote target, which never receives it and finds its own machine's tools or sa
 Sova never lets it leak: a server ignores one it was started with, and its tests never inherit a
 chat's.
 
-The procedure requires a verification note per changed promise (`evidence --note`, §tools.spec/land).
+The procedure requires a current verification note per changed accepted promise (`evidence --note`, §tools.spec/land).
 Landing picks doc-only cases per record; a test bars `--doc-only` without the draft tool's cases.
 A decision rewrites its promise in place (§tools.spec/rewrite-in-place). Drafts become official at
 landing; fix returned drafts without committing (`refresh` for clashes, §tools.spec/draft-refresh).
@@ -263,9 +263,11 @@ finishing it reads each § the census note's unread line (§tools.spec/unread-la
 first; its command lists the rest. Before landing the chat or its writer compares affected promises
 with the implementation. Update approved changes only, ask before correcting pre-existing drift and
 flag shortfalls for decision rather than weakening promises. Where offered, use `spec_review` per §
-and version, repeat after edits and record intent separately. The guide names no project's merge
-process: report what wasn't verified, and don't call a branch done or ready to land until each
-changed promise has its note. It says too that a draft its branch landed without lands
+and version, repeat after edits and record intent separately. These writer checks aren't independent
+sign-off. The owning chat can request `finish` for its own and its workers' direct promise changes
+(§app.spec-lookup/spec-tool). Checks for possible staleness elsewhere don't hold up Ready.
+Report what wasn't verified. Don't call Spec work ready until the required checks pass and each
+changed accepted promise has its current note. It says too that a draft its branch landed without lands
 with that branch's next Land.
 Its go-ahead paragraph says that the task's go-ahead covers its drafts and notes, and the user's
 go-ahead to build or merge covers committing the docs with the code on its branch, never asked for
@@ -509,19 +511,19 @@ main spec: the record becomes official when its branch lands, with the rest of t
 so for each record. A record that maps code is only stamped. Without `--write` it only previews and
 writes nothing.
 
-## §tools.spec/align-agree — With align on too, the go-ahead is the Agree step
+## §tools.spec/align-agree — Export decisions at go-ahead, stamp only personal choices
 
-With the **align** minor mode and the **spec** minor mode both on, agreeing in align and changing
-the spec are one act. When an `align` call sets an alignment implementing while spec is on, its
-result text (never its `details`) ends with a paragraph telling the agent that this go-ahead is the
-Agree step: before building, it writes each decided question that changes behavior as a promise in a
+With **align** and **spec** both on, a go-ahead starts work. It isn't agreement with each answer.
+When an `align` call sets an alignment implementing, its result text (never its `details`) tells the
+agent to export decisions before building. It writes each answer that changes behavior as a promise in a
 spec draft — a new claim, or the claim the question's `spec` names — records the decision on that
 promise's record in the draft's `decisions` list (§tools.spec/decision-entries), with the ask,
 chosen option, basis, who decided and who recorded it, when, the recommendation and its reasoning
 apart from the reason for the choice, their respective sources when known and what it supersedes.
-For a decision the user made, it runs `agree` with `--by` the person who gave the go-ahead and the
-alignment's id in `--verification`, which stamps who decided before any code exists. Delegating a
-choice to the model is not agreement to its answer. The records become official when the branch
+Run `agree` only for an applicable, unsuperseded personal decision. Require a reply after the
+question or a verified user action tied to this change. Name the chooser in `--by` and the alignment
+and user decision in `--verification`. Report an unresolved source as unlinked. A delegated,
+automatic, unknown or model-only choice, an outgoing message, a go-ahead or Land never suffices. The records become official when the branch
 lands (§tools.spec/land). A changed claim that already maps code keeps its new `agreed`
 and decisions in the draft and lands with the build, and the build updates those same records. A
 question that names no promise, or a target that is absent or ambiguous in the proposed spec — a
@@ -603,7 +605,7 @@ part tells the agent to read the procedure before its first edit that changes be
 The procedure reaches a session once per chat, at whichever comes first. The first is the agent
 reading it itself: a read of a file named `WRITING.md`, or a shell command that prints one. The
 second is the session's first `[spec census]` note of any kind. The third, with align on too, is
-the `align` result that sets an alignment implementing, after its Agree step
+the `align` result that sets an alignment implementing, after its decision export instructions
 (§tools.spec/align-agree). The census note and the align result carry it as text appended to that
 tool result, headed as the writing procedure, said once, with the file's path. The text comes from
 the copy beside the tools the chat's `$core` line names: in a Sova chat, the chat's own copy of
@@ -849,10 +851,12 @@ wrote, §tools.spec/draft-official) lands again: a claim the current spec says e
 draft's own last promotion wrote it takes the current text as its base, declaration by
 declaration, so the edit applies instead of clashing with the draft's own landing, even where
 another landing has since changed a different § of the same claim file; a claim changed in the
-current spec by anything else since is still refused as before. A draft whose every such record is labelled
-`candidate` is left as a proposal and named. Each other record needs a verification note from its
-chat (a note, or the verification text of evidence recorded the old way) bound to the record and
-prose it has now. Its evidence is recorded at `<rev>`: doc-only where doc-only evidence applies,
+current spec by anything else since is still refused as before. Leave each `candidate` as a
+proposal and name it, even alongside accepted changes. Neither a retained proposal nor an
+already-current record needs a note. Each changed accepted record needs its own writer verification
+bound to the current record, words and implementation. Keep earlier notes as history. A changed
+implementation needs fresh confirmation even when independent review passes. The landing tool
+itself doesn't issue independent sign-off (§app.spec-signoff/delivery). Its evidence is recorded at `<rev>`: doc-only where doc-only evidence applies,
 else the commit with the record's code files as they are there. Every refusal `promote` has holds
 here too. Without `--write` it only answers. With `--write` it makes them all official in one go,
 under the drafts lock: evidence and promotion draft by draft, and when any of it is refused or

@@ -62,13 +62,19 @@ by argument list with no shell, locally only (a remote session refuses it).
   main checkout's head or on that branch; and always `master`, `main` and the branch the
   repository's main checkout has, §app/merge-queue) is refused, with nothing changed: the answer says branches reach it only
   through Sova's merge queue, and that the user may type "land it" or press Land. In a repository
-  the queue doesn't serve (its queue switched off included, §app.merge-queue/switch), nothing is
-  refused, and no answer of the tool tells the user to press Land or type "land it": a merge into `master` or `main` is a plain merge
+  the queue doesn't serve (its queue switched off included, §app.merge-queue/switch), no queue
+  approval is required, and no answer of the tool tells the user to press Land or type "land it": a merge into `master` or `main` is a plain merge
   like any other, with no confirm beyond the sandbox's (§chat.worktrees/sandbox), except a setup
   branch's (§app.project-setup/land-gate), refused below. Which it is, the
   tool reads from Sova's shared answer at that moment (§app.merge-queue/served), never from what it
   read when the chat started. Any other merge needs no recorded
-  go-ahead. In a project with a spec, the branch's own spec drafts (by the queue's own rule,
+  go-ahead. Sova checks the host's Spec obligation before merging or giving request guidance;
+  absent authority, refuse. Creation and attachment let the host record a starting version before
+  returning the folder. For work requiring independent review, stage the exact merge and docs in
+  scratch. Check even a merge without docs, move the target only from the checked base to the
+  checked commit and confirm the result. An unserved request names the checked head and base,
+  never proof of an eventual host merge (§app.spec-signoff/delivery).
+  For other merges in a project with a spec, the branch's own spec drafts (by the queue's own rule,
   §chat.worktrees/drafts-never-land: a draft the target already tracks is never landed, read or
   changed), committed or not, become official first, on its branch: the draft tool's `land --write`
   at the branch's head naming each of them (`--draft`, §tools.spec/land), then one commit of exactly
@@ -586,7 +592,7 @@ own (§chat.worktrees/pane-queue).
 **In a repository the merge queue doesn't serve** (§app.merge-queue/served: not a registered
 project, not set up, or its queue switched off) a row never reads Ready, Landing specs or a queue
 state, offers no Land and no Set Up Queue, and says nothing about how to land or merge it: a branch
-its chat marked done whose code facts hold reads **Done** (success), with its Chat, Not checked and
+its chat marked done whose code facts and applicable Spec checks hold reads **Done** (success), with its Chat, Not checked and
 Code lines and no reason line; an unmarked one with clean facts reads Not marked done (neutral),
 with "Not ready: its chat hasn't marked it done" and no instruction line. It keeps its state,
 its facts, its summary where its project is registered (§app.merge-queue/branch-summary) and Review
@@ -717,7 +723,8 @@ show no place line, and old merged cards in a chat's history stay as they were.
 Every worktree a session tracks and created or attached itself (not one it inherited, and not a
 dropped one) gets a **readiness**, worked out on the server from git, the session's file and its
 chat's done mark (§chat.worktrees/ready-to-land), with no model call (`server/merge-readiness.ts`).
-It reads the branch's own facts only: a turn running, workers busy, open alignment questions and
+It reads the branch's own facts, including required Spec status (§app/spec-signoff). A turn
+running, workers busy, unrelated open alignment questions and
 whether the last reply asks something never change a worktree's state (they show as the row's quiet
 note, §chat.composer/worktrees-control):
 
@@ -911,7 +918,8 @@ merged worktrees.
 The spec facts readiness carries are which drafts aren't promoted (an unreadable one included), for the status line's count,
 a merged tree's reason and the landing (§chat.worktrees/ready-to-land), worked out by the draft
 rule's own function in the server's process from the drafts' files and kept until one of them
-changes; a receipt adds one ancestry question to Git and no spec tool. Readiness carries no other spec observation, and the row and its title display none. Ordinary git readiness, bash checks,
+changes; a receipt adds one ancestry question to Git and no spec tool. For a checkout with Spec work, also project the current independent review status and what holds
+Ready or Done. A display read never starts review or authorizes delivery. Ordinary git readiness, bash checks,
 attention items, and routine follow-ups keep the rules above.
 
 **In the attention digest** (§app.overseer/attention-digest), decide tier, never Needs you, a brief
@@ -980,14 +988,18 @@ A worktree a session tracks in a repository the merge queue serves (§app.merge-
   the conflict itself (§chat.worktrees/blocks-landing): once the user lands it, the merge thread judges
   the conflict in line (§app.merge-queue/conflicts). The worktree's own readiness still says it
   conflicts until it has a landing;
-- and its spec drafts fit (else it reads **Landing specs**, below).
+- its spec drafts fit (else it reads **Landing specs**, below);
+- for work under Spec, the checked version is fully accounted for with current independent passes,
+  writer notes and no outstanding decisions (§app/spec-signoff). A done request starts that check,
+  not approval. Hold Ready and unserved Done while it is pending or blocked. An approval may wait
+  for it; it cannot replace it (§app.spec-signoff/delivery).
 
 **The chat's own check runs** hold a marked branch only where the merge queue doesn't run the
 project's tests; where it does, they are a caution (§chat.worktrees/check-caution). **A marked branch
 something real holds** reads Marked done · can't land yet, never In progress or Not marked done, and
 Sova tells its chat what holds it (§chat.worktrees/marked-held).
 
-**The chat's other work never blocks it.** Open alignment questions, a turn running, workers busy:
+**The chat's other work never blocks it.** Unrelated alignment questions, a turn running, workers busy:
 none of these keeps a marked branch from Ready to land, in its row, in the mark's answer, or in the
 early read of its drafts (§chat.worktrees/landing-specs). A row shows them as one quiet, muted note
 ("Its chat has 4 open questions on other work", "Its chat is working now"), never as its state. It
@@ -1104,12 +1116,13 @@ it the queue's way instead (§chat.worktrees/blocks-landing); Landing specs has 
 
 ## §chat.worktrees/landing-specs — Landing specs: the drafts that land with a branch
 
-Spec drafts in the worktree don't keep it from Ready to land: the merge queue makes them official in
+The presence of Spec drafts alone doesn't keep a worktree from Ready to land: the merge queue makes them official in
 its merge copy before the checks run (§app.merge-queue/run; whether a draft is official is
 §tools.spec/draft-official). A draft proved landed (§chat.worktrees/nothing-left) has landed already:
-on a branch with newer commits it is neither tried again nor counted as docs that land. Each promise
-in them still needs its chat's own short verification note (the draft tool's `evidence --note`,
-§tools.spec/land) before the head counts as Ready to land. Once per head commit and set of drafts
+on a branch with newer commits it is neither tried again nor counted as docs that land. Each changed
+accepted promise needs a current writer verification note (`evidence --note`, §tools.spec/land).
+Retained proposals need none and don't hold up an independent accepted change in the same file.
+Fitting the drafts doesn't satisfy the separate independent check (§app/spec-signoff). Once per head commit and set of drafts
 (their files and verification notes alike, so a note added later is tried again), Sova tries the
 branch's own drafts the way the landing will (the draft tool's `land` without writing, naming each
 of them with `--draft`, so a draft the target already carries never holds it or answers for it,
@@ -1118,10 +1131,10 @@ for at most a minute, never holding up readiness), on a head whose own code fact
 else its chat is doing (open questions, a turn running, workers busy), and keeps the answer per
 worktree, head and drafts; until it has answered, the head isn't Ready to land yet, and a head its
 chat marked done reads Marked done · checking its docs meanwhile, never Not marked done
-(§chat.worktrees/ready-to-land). When they would land, the landing
+(§chat.worktrees/ready-to-land). When they would land and the other conditions hold, the landing
 is Ready to land and carries its docs: how many drafts, how many promises are new and how many
 changed, and their names. When they wouldn't (a promise with no verification note, one that changed
-in the branch's spec since its draft was made, a proposal mixed into a file that lands), the landing
+in the branch's spec since its draft was made), the landing
 reads **Landing specs** instead (the Session tab's chip and its line "Landing specs · docs don't
 fit"). Sova then tells the session once per head commit, as a merge queue request in its chat
 (§chat.merge-queue/requests: marked as the queue's, never as the user's), what doesn't fit and to

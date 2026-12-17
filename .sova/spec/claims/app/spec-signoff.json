@@ -1,0 +1,388 @@
+{
+  "§app.spec-signoff/baseline": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.spec-signoff/shared-work",
+      "§app.spec-signoff/snapshot"
+    ],
+    "decisions": [
+      {
+        "id": "dec_fa1869cb-acb4-4151-aa70-8b29f6d4ce24",
+        "ask": "If Sova cannot tell where this work started, how should the first review proceed?",
+        "recommendation": "Offer a full first review",
+        "rationale": "It gives projects with no history a way forward without pretending that nothing changed. Show the size before starting.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T17:14:59.245Z",
+        "statement": "If no trustworthy starting version exists, automatically run a full first review of the current project and its promises at finish or approval, without an extra confirmation."
+      },
+      {
+        "id": "dec_52a5f69a-faf3-4aad-b04c-43900f5664a2",
+        "ask": "If Sova cannot tell where this work started, how should the first review proceed?",
+        "recommendation": "Offer a full first review",
+        "rationale": "It gives projects with no history a way forward without pretending that nothing changed. Show the size before starting.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T18:17:45.540Z",
+        "supersedes": "dec_fa1869cb-acb4-4151-aa70-8b29f6d4ce24",
+        "statement": "When history is missing, automatically check direct session changes only. Do not initiate a project-wide sweep."
+      }
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-16T18:20Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#9301a722"
+    },
+    "code": [
+      "pi-config/extensions/spec/core/capture-git.mjs",
+      "pi-config/extensions/spec/core/capture.d.mts",
+      "pi-config/extensions/spec/core/capture.mjs",
+      "server/spec-capture.test.ts",
+      "server/spec-session-scope.ts",
+      "server/spec-session-scope.test.ts",
+      "server/spec-lifecycle.ts",
+      "server/spec-proof.ts",
+      "server/spec-readiness.ts"
+    ]
+  },
+  "§app.spec-signoff/choices": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.spec-signoff/shared-work",
+      "§tools.spec/decision-entries"
+    ],
+    "code": [
+      "pi-config/extensions/mode/align-tool.ts",
+      "pi-config/extensions/mode/align.ts",
+      "server/spec-decision-proof.ts",
+      "server/spec-decisions.test.ts",
+      "server/transcript.ts",
+      "server/spec-decisions.ts",
+      "server/spec-readiness.ts",
+      "server/spec-review-status.ts"
+    ]
+  },
+  "§app.spec-signoff/delivery": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.spec-signoff/finish",
+      "§app.spec-signoff/rechecks",
+      "§app.merge-queue/run"
+    ],
+    "code": [
+      "pi-config/extensions/worktrees/README.md",
+      "pi-config/extensions/worktrees/index.ts",
+      "pi-config/extensions/worktrees/mark.ts",
+      "pi-config/extensions/worktrees/reviewed-merge.ts",
+      "server/merge-queue/land.ts",
+      "server/merge-queue/landed-drafts.ts",
+      "server/merge-queue/queue.ts",
+      "server/merge-queue/run.ts",
+      "server/merge-queue/scenarios-landed-drafts.integration.test.ts",
+      "server/merge-queue/spec-gate.integration.test.ts",
+      "server/merge-queue/spec-gate.ts",
+      "server/merge-queue/store.ts",
+      "server/merge-queue/strategy-run.ts",
+      "server/merge-queue/testing/harness.ts",
+      "server/merge-queue/testing/queue-kit.ts",
+      "server/ready-to-land.ts",
+      "server/spec-draft-writer.ts",
+      "server/spec-landing.ts",
+      "server/spec-proof.ts",
+      "server/spec-readiness.integration.test.ts",
+      "server/spec-readiness.ts",
+      "server/spec-worktree-gate.integration.test.ts",
+      "server/spec-worktree-gate.ts"
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-16T22:03Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#2756ff25"
+    }
+  },
+  "§app.spec-signoff/finish": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.spec-signoff/rechecks",
+      "§app.spec-signoff/choices",
+      "§app.harness/new-work"
+    ],
+    "decisions": [
+      {
+        "id": "dec_b782a223-0670-495e-94d4-2532f7e6a752",
+        "ask": "When should Sova start spending on review, including for previously approved work still waiting to land?",
+        "chosenOption": "Start on finish or approval",
+        "recommendation": "Start on finish or approval",
+        "rationale": "It keeps approved work moving without a second approval. Ordinary replies and opening Spec never start paid checks.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T17:14:59.245Z",
+        "statement": "Start on finish or approval"
+      }
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-16T17:20Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
+    },
+    "code": [
+      "pi-config/extensions/spec/core/review-packet.d.mts",
+      "pi-config/extensions/spec/core/review-packet.mjs",
+      "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+      "pi-config/extensions/spec/tests/land.test.mjs",
+      "pi-config/extensions/subagents/subagent-profiles.ts",
+      "server/chat-actions.ts",
+      "server/chat-handle-remote.ts",
+      "server/session-spec-routes.ts",
+      "server/spec-draft-writer.ts",
+      "server/spec-draft-capture.integration.test.ts",
+      "server/spec-session-scope.test.ts",
+      "server/spec-writer-followup.ts",
+      "server/spec-readiness-stop.integration.test.ts",
+      "server/spec-writer-provenance.ts",
+      "server/spec-independent-review.test.ts",
+      "server/spec-independent-review.ts",
+      "server/spec-lifecycle.ts",
+      "server/spec-readiness.ts",
+      "server/spec-review-model.ts",
+      "server/spec-review-route.ts",
+      "server/spec-review-status.ts",
+      "server/spec-review.ts",
+      "server/spec-tools.ts"
+    ]
+  },
+  "§app.spec-signoff/rechecks": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.spec-signoff/scope",
+      "§app.spec-signoff/snapshot"
+    ],
+    "decisions": [
+      {
+        "id": "dec_c3819cd0-e28c-4fc0-b737-4a5da36c398e",
+        "ask": "When a promise’s wording is unchanged but a related change invalidates its sign-off, how much should the reviewer reread?",
+        "chosenOption": "Focus on what changed",
+        "recommendation": "Focus on what changed",
+        "rationale": "Use the last trusted review as the starting point and reread everything when the comparison is incomplete or uncertain.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T17:14:59.245Z",
+        "statement": "Focus on what changed"
+      }
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-16T18:21Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#9301a722"
+    },
+    "code": [
+      "pi-config/extensions/spec/core/accounting.d.mts",
+      "pi-config/extensions/spec/core/accounting.mjs",
+      "pi-config/extensions/spec/core/readiness-receipt.d.mts",
+      "pi-config/extensions/spec/core/readiness-receipt.mjs",
+      "pi-config/extensions/spec/core/review-packet.d.mts",
+      "pi-config/extensions/spec/core/review-packet.mjs",
+      "pi-config/extensions/spec/tests/accounting.test.mjs",
+      "server/spec-proof.test.ts",
+      "server/spec-proof.ts",
+      "server/spec-readiness.integration.test.ts",
+      "server/spec-readiness.ts"
+    ]
+  },
+  "§app.spec-signoff/scope": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.spec-signoff/snapshot",
+      "§app.spec-signoff/baseline",
+      "§tools.spec/draft-official"
+    ],
+    "decisions": [
+      {
+        "id": "dec_dbe423df-eda5-4576-a57f-006d6dc23e01",
+        "ask": "Should review automatically follow every chain of promises that rely on one another?",
+        "chosenOption": "Start with direct effects",
+        "recommendation": "Start with direct effects",
+        "rationale": "It includes people’s immediate expectations even when the wording did not change, without making almost every edit a project-wide review.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T17:14:59.245Z",
+        "statement": "Start with direct effects"
+      },
+      {
+        "id": "dec_63b8b821-8c10-4a58-87e6-888d33e778c4",
+        "ask": "Should review automatically follow every chain of promises that rely on one another?",
+        "recommendation": "Start with direct effects",
+        "rationale": "It includes people’s immediate expectations even when the wording did not change, without making almost every edit a project-wide review.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T18:17:45.540Z",
+        "supersedes": "dec_dbe423df-eda5-4576-a57f-006d6dc23e01",
+        "statement": "Automatically review only promises the session or its workers directly add, edit or remove. Shared files, dependencies, reads and matches do not expand the required set. Keep possible staleness elsewhere separate for manual review."
+      },
+      {
+        "id": "dec_de0f0861-6568-4f53-94e3-a174f3b8af2d",
+        "ask": "How many additional potentially stale promises should each session review?",
+        "recommendation": "Up to 10 extra per session",
+        "rationale": "It builds coverage over time without capping required reviews.",
+        "basis": "stated",
+        "recordedBy": "agent",
+        "at": "2026-12-16T18:18:23.113Z",
+        "statement": "Review up to 10 additional potentially stale promises per session, separate from required reviews of all directly changed promises."
+      }
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-16T18:20Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#9301a722"
+    },
+    "code": [
+      "pi-config/extensions/spec/core/accounting.d.mts",
+      "pi-config/extensions/spec/core/accounting.mjs",
+      "pi-config/extensions/spec/tests/accounting.test.mjs",
+      "server/spec-advisory.test.ts",
+      "server/spec-advisory.ts",
+      "server/spec-session-scope.test.ts",
+      "server/spec-session-scope.ts",
+      "server/spec-writer-provenance.ts",
+      "server/spec-readiness.integration.test.ts",
+      "server/spec-readiness.ts"
+    ]
+  },
+  "§app.spec-signoff/shared-work": {
+    "kind": "behavior",
+    "requires": [
+      "§chat.worktrees/entry"
+    ],
+    "authority": "accepted",
+    "decisions": [
+      {
+        "id": "dec_80387b8b-03e8-4127-8226-a26b911fac93",
+        "ask": "What should happen if other edits are mixed into the work being finished?",
+        "chosenOption": "Review the folder together",
+        "recommendation": "Review the folder together",
+        "rationale": "It checks what is actually there without guessing who made an edit or moving anyone’s work. Separate copies can still finish independently.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T17:14:59.245Z",
+        "statement": "Review the folder together"
+      }
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-16T17:20Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
+    },
+    "code": [
+      "pi-config/extensions/worktrees/index.ts",
+      "server/chat-handle.ts",
+      "server/chat-host.ts",
+      "server/chat-manager.ts",
+      "server/chat-runtime/host.ts",
+      "server/index.ts",
+      "server/spec-lifecycle.ts",
+      "server/spec-proof.test.ts",
+      "server/spec-proof.ts",
+      "server/spec-readiness.ts",
+      "server/spec-review-boot.integration.test.ts",
+      "server/spec-review-boot.ts",
+      "server/spec-worktree-gate.ts",
+      "shared/chat-runtime-wire.ts",
+      "server/modes/engine.ts"
+    ]
+  },
+  "§app.spec-signoff/snapshot": {
+    "kind": "behavior",
+    "requires": [
+      "§tools.spec/inspection-safety"
+    ],
+    "authority": "accepted",
+    "decisions": [
+      {
+        "id": "dec_004231da-8c39-427e-b25f-f0d1b1ce51c7",
+        "ask": "How long should Sova keep private working copies made for review?",
+        "chosenOption": "Only during review",
+        "recommendation": "Only during review",
+        "rationale": "Most saved versions can be read again, and a missing comparison should cause a fresh check rather than long-term storage of unfinished work.",
+        "basis": "accepted-recommendation",
+        "recordedBy": "agent",
+        "at": "2026-12-16T17:14:59.245Z",
+        "statement": "Only during review"
+      }
+    ],
+    "agreed": {
+      "by": "the user",
+      "at": "2026-12-16T22:03Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#2756ff25"
+    },
+    "code": [
+      "pi-config/extensions/spec/core/capture-git.mjs",
+      "pi-config/extensions/spec/core/capture.d.mts",
+      "pi-config/extensions/spec/core/capture.mjs",
+      "server/chat-host.ts",
+      "server/merge-queue/spec-gate.integration.test.ts",
+      "server/merge-queue/spec-gate.ts",
+      "server/spec-capture.test.ts",
+      "server/spec-draft-writer.ts",
+      "server/spec-lifecycle.ts",
+      "server/spec-proof.test.ts",
+      "server/spec-proof.ts",
+      "server/spec-readiness.ts",
+      "server/spec-review-boot.integration.test.ts",
+      "server/spec-review-boot.ts",
+      "server/spec-session-scope.ts",
+      "server/spec-worktree-gate.integration.test.ts",
+      "server/spec-worktree-gate.ts",
+      "server/worktree-remove-discard-race.integration.test.ts",
+      "server/worktree-remove-discard.ts"
+    ]
+  },
+  "§app/spec-signoff": {
+    "kind": "behavior",
+    "authority": "accepted",
+    "requires": [
+      "§app.spec-signoff/scope",
+      "§app.spec-signoff/rechecks",
+      "§app.spec-signoff/finish",
+      "§app.spec-signoff/baseline",
+      "§app.spec-signoff/shared-work",
+      "§app.spec-signoff/snapshot",
+      "§app.spec-signoff/choices",
+      "§app.spec-signoff/delivery"
+    ],
+    "code": [
+      "pi-config/extensions/spec/core/readiness-receipt.d.mts",
+      "pi-config/extensions/spec/core/readiness-receipt.mjs",
+      "server/app.ts",
+      "server/merge-readiness.ts",
+      "server/ready-to-land.landing.test.ts",
+      "server/ready-to-land.ts",
+      "server/session-spec-routes.ts",
+      "server/session-spec-tab-browser.integration.test.ts",
+      "server/spec-readiness.integration.test.ts",
+      "server/spec-readiness.ts",
+      "server/spec-review-status.test.ts",
+      "server/spec-review-status.ts",
+      "server/spec-worktree-gate.ts",
+      "shared/session-spec.ts",
+      "src/app.css",
+      "src/components/ChatView.tsx",
+      "src/components/Composer.tsx",
+      "src/components/SessionSpec.tsx",
+      "src/components/SessionView.tsx",
+      "src/components/SpecReview.tsx",
+      "src/lib/api.ts",
+      "src/lib/run-status.test.ts",
+      "src/lib/run-status.ts",
+      "src/lib/spec-review-live.ts",
+      "src/lib/spec-review.test.ts",
+      "src/lib/spec-review.ts",
+      "src/session-spec.css"
+    ]
+  }
+}

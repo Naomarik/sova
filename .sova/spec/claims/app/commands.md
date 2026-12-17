@@ -90,6 +90,11 @@ terminal has the session open, `new` makes a new one) and a `meshNeed`.
   `login-reservations.get`, `login-reservations.set`, `login-reservations.group.set`,
   `login-reservations.group.delete`, `login-reservations.login.reserve`,
   `login-reservations.login.unreserve` (§app.claude-logins/reserved).
+  `session.spec.review` starts or retries independent review for a local session:
+  `POST /api/sessions/spec/review` with `path` and `action` (`start` or `retry`). It never
+  submits a verdict or authorizes landing. `GET` on that path with the session `path` reads status
+  only (`summary=1` omits detail). Neither operation is available to peers or on public shares
+  (§app.subagents-pane/spec-tab).
   `project.verb.merge.add-set` is Land All and Land All in Order, the verb `merge.add-set`
   (§app.merge-queue/land-set), passing only on your own click (§app.access/your-click).
   `project.merge-queue.dry-run.start` is Run Dry Run and Run Dry Run Again, `project.merge-queue.dry-run.stop`

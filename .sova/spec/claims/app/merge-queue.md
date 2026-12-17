@@ -192,6 +192,12 @@ its way. The next merge or "land it" in any chat reads the new answer (§app.mer
 
 ## §app.merge-queue/approve — Approving a branch
 
+**Approval isn't proof.** Under Spec, every route to approval checks the exact candidate before
+setting drafts aside (§app.spec-signoff/delivery). A missing check can start review and leave
+approval waiting, not authorize execution. Keep the approved commit and draft pins. Recheck before
+repinning an authorized fix and before scheduling, also for existing approvals and retries. Checks
+never widen the approval or split a set.
+
 **Two ways to approve.** A branch enters the queue only on the user's approval:
 - **Land**, in the composer's worktrees control (§chat.composer/worktrees-control), on the session
   pane's Worktrees rows (§chat.worktrees/pane) or on the Merge Queue view (§app.merge-queue/view);
@@ -310,11 +316,14 @@ in line as any fix does. A queue check never reads the user's real state; the qu
 (§app.merge-queue/checks).
 
 **Its options.** Each is set once per approval, on the Land control's menu or in the typed words:
-- **Land without review** ("land it, skip review") skips the review step (§app.merge-queue/review)
-  for this approval only.
+- **Land without review** ("land it, skip review") skips only the optional queue review
+  (§app.merge-queue/review) for this approval, not independent Spec review.
 - **Land without its specs…** ("land it without its specs") leaves the branch's drafts behind, set
   aside in its folder: none of them reaches the target, and the branch still has them to land later
-  (§chat.worktrees/drafts-never-land). Its docs step then turns nothing into docs.
+  (§chat.worktrees/drafts-never-land). Its docs step then turns nothing into docs. With Spec work
+  due, check what is actually included without credit for those drafts. Code alone doesn't add
+  unchanged official promises to required review. Skipping ordinary review never waives sign-off
+  for included promise changes.
 - **Land in Strict Order** ("land it in strict order") makes the approval strict: nothing approved
   after it starts until it lands or is removed (§app.merge-queue/strict-order). It asks the same
   confirmation as Land (§chat.composer/land-confirm).
@@ -733,8 +742,9 @@ own folder, so a failure at any step, the first included, has its log.
    commit its Land covers (the newest checked fix, never the first Land's commit), with no new Land (§app.merge-queue/standing-approval). What it made official (the spec
    commit, each draft's hash and the spec tool's promotion entries) is kept with the run, for the
    landing to mark the branch's drafts with (§app.merge-queue/land, §app.merge-queue/publish).
-   For Session detail, keep a baseline and proposal fingerprint per draft and § promoted in this run
-   when readable, never a landing condition. Nothing reaches the branch's folder here.
+   Keep promotion evidence per draft and §, including baseline, proposal, applicable check bindings
+   and deletions. Confirm official changes against the real target, not this preview. Nothing
+   reaches the branch's folder here.
    The step is skipped, with its reason, for a project
    with no spec, an approval without its specs, or a branch with no drafts of its own ("no spec
    drafts of the branch's own"). A dry run (§app.project-setup/trial) runs this step too, on its
@@ -743,7 +753,10 @@ own folder, so a failure at any step, the first included, has its log.
    (§app.merge-queue/review) alongside them.
 7. **Reruns.** A red check is rerun to place the blame (§app.merge-queue/blame), always fresh: a
    rerun reuses no earlier pass.
-8. **Land** the way the approval pinned (§app.merge-queue/strategies): under Merge locally, land
+8. **Land** only after checking the actual final candidate under Spec. Include changes from both
+   parents, resolution, regeneration, promotion and squash. Recheck affected inputs after the last
+   mutation. The optional review, a dry run and an override of an ordinary check are never proof
+   (§app.spec-signoff/delivery). Land the way the approval pinned (§app.merge-queue/strategies): under Merge locally, land
    (§app.merge-queue/land), then **push** (§app.merge-queue/push); otherwise publish the branch to
    its host (§app.merge-queue/publish) and, for a request, open it (§app.merge-queue/requests). Then
    the branch's chat hears of it (§chat.merge-queue/chat-card).
@@ -1071,6 +1084,9 @@ with the reason shown, when:
 - the reviewer fails twice (§app.merge-queue/review);
 - a landing the server was stopped in left the target at neither its base nor its tested commit
   (§app.merge-queue/land);
+- the target moved but its checkout couldn't follow a local landing, a settings save or setup.
+  The pause names the commit and the folder to reconcile. **Update Local Main** reports the
+  same problem without pausing the line;
 - the target's definition doesn't parse and nothing in line fixes it (§app.merge-queue/setup);
 - a check runs past its time limit on the target alone too (§app.merge-queue/time-limit);
 - a leftover git lock in the merge copy that Sova can't prove unused (§app.merge-queue/leftover-lock). The
@@ -1477,6 +1493,12 @@ it waits as Can't tell whose failure, and the queue doesn't pause.
 
 ## §app.merge-queue/land — Landing exactly the tested commit
 
+For Spec work, before recording intent and again on retry, verify the approval pins, exact tested
+commit and tree, target base and current proof (§app.spec-signoff/delivery). Move only to that
+commit against that expected old target, even on a checked-out branch. If the target moved, rebuild.
+On recovery at the intended commit, verify promotion before finishing bookkeeping once. At the old
+target recheck before retrying; at any other commit reconcile first.
+
 This is how a branch lands under **Merge locally** (§app.merge-queue/strategies). A project that
 lands on its host never moves its target here: the host merges (§app.merge-queue/requests).
 
@@ -1499,9 +1521,14 @@ start:
 A branch never lands twice, and never half-lands.
 
 **The main checkout follows.** The main checkout (the live tree, which has the target checked out)
-is fast-forwarded with it. If it has uncommitted edits, nothing is forced and the target isn't
-moved: the queue pauses with "The main checkout has uncommitted changes". On Resume, once the
+is fast-forwarded with it. If the check before the move finds uncommitted edits, nothing is forced
+and the target isn't moved: the queue pauses with "The main checkout has uncommitted changes". On Resume, once the
 checkout is clean and the target hasn't moved, the tested commit lands without a rerun.
+
+If the target moved but the checkout couldn't follow, keep the landing intent and pause for
+recovery. **Resume** and restart check the target and checkout before finishing the landing or
+pushing. Bring an untouched old checkout forward, never overwrite edits. If the checkout can't
+be verified, stay paused. Retry can't repeat a move awaiting recovery.
 
 **The drafts it landed are marked, never moved.** The branch's folder never receives the spec commit,
 so once the target is at the tested commit the queue writes the landing into each draft the run made
@@ -2200,6 +2227,8 @@ this project's setup (Settings → Merge Queue): a setup branch merges only afte
 `merge.setup` stays as the operator's own verb (§app.project-services/merge-verbs): no chat may call
 it, with or without a test run. Its run of the checks before a save is called **Test run of the
 checks** on screen, never a dry run, which is only a setup branch's (§app.project-setup/trial).
+If this save moves the target but its checkout can't follow, return the setup commit and pause
+for recovery. Keep the user's edits and name the folder to reconcile.
 
 **A definition that doesn't parse is not "not set up".** Only a missing `.sova/project.json` (or one
 declaring neither checks nor a test command) is not set up. When the target's file is there but
@@ -3672,8 +3701,11 @@ that everything reaches the target through the queue: the change itself is not c
 - It is the queue's own commit: it raises no "moved outside the queue" flag
   (§app.merge-queue/master-moved), and goes to `origin` with the next landing, never on its own.
 - Each change says where it went: "Saved to master as {sha}; pushed with the next landing."
-- A refusal shows the queue's own words; a save that fails reads "Couldn't save the queue settings."
-  and "{reason}. Nothing changed on {target}."
+- A save that fails reads "Couldn't save the queue settings." A confirmed refusal before the
+  move says "{reason}. Nothing changed on {target}." A busy or missing response gives only the
+  reason, without claiming the target stayed put.
+- If the target moved but its checkout couldn't follow, the setting is saved. Keep that commit
+  and pause for recovery, naming the folder to reconcile. Don't retry the save.
 
 **It never cuts into a run.** On a project that lands locally, while a branch is checking, the confirm says so and its button reads
 **Save When It Finishes**; the save then waits, "Saves when the current branch finishes.", with
@@ -3683,7 +3715,7 @@ outside the queue, until the queue resumes
 (§app.merge-queue/master-moved). A waiting save is kept with the queue's records, so a server
 restart keeps it; one that fails when its turn comes is kept as failed and not retried, shown as
 "The waiting save couldn't be applied." with its changes, the reason and **Cancel Save**. The commit is made once that run has ended, so the run is never
-voided and the queue never pauses for it; the next run uses the new values. A line held behind a
+voided and the queue never pauses for the wait; the next run uses the new values. A line held behind a
 strict branch with nothing checking holds no save: it goes in at once (§app.merge-queue/strict-order).
 
 **An uncommitted edit blocks it.** While the project folder's `.sova/project.json` has an
@@ -3851,6 +3883,12 @@ language and any layout:
 
 ## §app.merge-queue/publish — Publishing a branch to its host
 
+For Spec work, after docs and draft removal verify the actual outgoing head and prove its merge
+onto the pinned target gives the reviewed tree. Check before push, opening a request and recovery.
+Don't replay an uncertain publish. Neither push nor request confirms a promise. Fetch the real merge
+and verify the exact promotion, including squash equivalents; report a mismatch as merged but
+unconfirmed (§app.spec-signoff/delivery).
+
 Under Pull request, Merge request and Push branch only (§app.merge-queue/strategies), a branch
 whose checks and review passed is published to `origin`. What goes out is the branch itself, under
 its own name, with its spec docs: the merge with the host's target was only for testing. It goes out
@@ -4011,6 +4049,8 @@ counts as moved outside the queue, and it never pauses the line; a run checking 
 going on its moved base and is never voided. When the project folder has uncommitted edits
 ("{folder} has uncommitted changes (…): commit or put them away, then Update Local Main again"), or
 the local target has commits the host lacks, it is refused with the reason and nothing is forced.
+If the local target moved but its checkout couldn't follow, record the move and tell the user
+which commit the target reached and which folder to reconcile. Keep their edits and the line moving.
 When it is already current it says "Local main is already current." While a release is open it is
 refused too, since the target stays on the release: "{target} stays on the release commit while
 release {tag} is open: update it after Publish or Cancel Release" (§app.release/checks).

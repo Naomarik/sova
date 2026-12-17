@@ -1,0 +1,47 @@
+{
+  "§app.chat-actions/cold": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T07:02:04.695Z",
+    "commit": "1144909fe399cf1fcb5ccc4cc324b31bcc562022",
+    "recordSha": "9270ef335abc83bb8d4b5aa99f724fadfbdc87810657428f62c3ae7aaf4bb266",
+    "wordsSha256": "626b1532bb78cd06a2cdeb0863bf52a0f0e865162d1acc159fc9a140357ed0e4",
+    "files": [
+      {
+        "path": "scenarios/chat-actions.json",
+        "state": "present",
+        "sha256": "3c3fdbbaba893bed163e84207a2733b48d5683785b4132941eaec93423c9cda8"
+      },
+      {
+        "path": "server/chat-actions.integration.test.ts",
+        "state": "present",
+        "sha256": "504e269e291e47339b07fb696d560fa05f32b78af8be407d58d05c8242584128"
+      },
+      {
+        "path": "server/chat-actions.test.ts",
+        "state": "present",
+        "sha256": "91909f79d44ed9bb36607b6d10509f971409a5bfecd78c68b984cb0ab70c40ee"
+      },
+      {
+        "path": "server/chat-actions.ts",
+        "state": "present",
+        "sha256": "2c4cbb5eeb1047c8dcd28e58d2c32ffcf9217a49371196a4f47c429efb4232e6"
+      },
+      {
+        "path": "server/chat-handle.ts",
+        "state": "present",
+        "sha256": "1357f07e613f11d67a2ae77009ec1b74c06dad3a8c5c2ec5f43116e6283296c5"
+      },
+      {
+        "path": "server/chat-host.ts",
+        "state": "present",
+        "sha256": "d8877a2f898d8f805cac5bd97920dceddfa43d231130ec4c283b5d478ba943a5"
+      },
+      {
+        "path": "server/spec-readiness.ts",
+        "state": "present",
+        "sha256": "bd5d98f772aa18d9db582972a268463e2310c2bd7d9a2d9eff44e34dc7e7a7ab"
+      }
+    ],
+    "note": "At d283fd877, checked the readiness edits against session cancellation. Stop still aborts active review by session without opening a chat or starting a new review. Team reports 19,666 unit passes and 10 skips after an unchanged rerun of a timing failure in reader.test.ts."
+  }
+}

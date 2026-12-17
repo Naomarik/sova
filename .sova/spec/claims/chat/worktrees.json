@@ -441,12 +441,14 @@
       "src/lib/ready-mark.ts",
       "src/lib/worktrees.ts",
       "server/docs-preview.integration.test.ts",
-      "pi-config/extensions/worktrees/own-drafts.ts"
+      "pi-config/extensions/worktrees/own-drafts.ts",
+      "pi-config/extensions/spec/core/sova-spec-draft.mjs",
+      "server/spec-worktree-gate.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-06T11:08Z",
-      "source": "pi-session:fd53052d-b6da-49f6-a2fa-a2ecdc5c4c43#6b7e9571"
+      "by": "the user",
+      "at": "2026-12-16T17:27Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
     }
   },
   "§chat.worktrees/leftovers": {
@@ -672,9 +674,9 @@
       "server/ready-to-land.mark.test.ts"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-12-01T21:22Z",
-      "source": "pi-session:01a22277-750f-709c-a46f-bdbbe368b4c2#cb40909b"
+      "by": "the user",
+      "at": "2026-12-16T17:27Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
     }
   },
   "§chat.worktrees/pane-queue": {
@@ -803,7 +805,8 @@
       "server/session-summaries.snapshot.json",
       "src/lib/row-place.ts",
       "src/lib/row-card.ts",
-      "src/lib/session-row.test.ts"
+      "src/lib/session-row.test.ts",
+      "server/spec-worktree-gate.ts"
     ],
     "requires": [
       "§chat.worktrees/entry",
@@ -813,9 +816,9 @@
       "§chat.worktrees/nothing-left"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-09T19:32Z",
-      "source": "pi-session:17079675-6626-415d-9bcf-cded1c5cca5d#675dba38"
+      "by": "the user",
+      "at": "2026-12-16T17:27Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
     }
   },
   "§chat.worktrees/ready-to-land": {
@@ -851,7 +854,8 @@
       "server/worktree-mark.integration.test.ts",
       "src/lib/merge-queue.ts",
       "server/merge-queue/served.ts",
-      "server/merge-queue/served.test.ts"
+      "server/merge-queue/served.test.ts",
+      "server/spec-worktree-gate.ts"
     ],
     "requires": [
       "§chat.worktrees/readiness",
@@ -867,9 +871,9 @@
       "§chat.worktrees/marked-held"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-03T23:24Z",
-      "source": "pi-session:168a6e48-05af-44b9-bef9-82431af22a57#82e7a7e2"
+      "by": "the user",
+      "at": "2026-12-16T17:27Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
     }
   },
   "§chat.worktrees/retirement": {
@@ -980,12 +984,16 @@
       "pi-config/extensions/worktrees/set-aside.ts",
       "pi-config/extensions/worktrees/set-aside.test.ts",
       "shared/merge-queue.ts",
-      "pi-config/extensions/worktrees/landing.integration.test.ts"
+      "pi-config/extensions/worktrees/landing.integration.test.ts",
+      "agents/extensions/worktrees/overview.md",
+      "pi-config/extensions/worktrees/reviewed-merge.ts",
+      "server/spec-worktree-gate.integration.test.ts",
+      "server/spec-worktree-gate.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-10T12:36Z",
-      "source": "pi-session:abd4f964-1ad3-4f5c-8d9c-f8c58849931f#368bdb4a"
+      "by": "the user",
+      "at": "2026-12-16T17:30Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
     }
   },
   "§chat.worktrees/workers": {

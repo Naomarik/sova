@@ -1,15 +1,15 @@
 {
   "§app.spec-lookup/spec-tool": {
     "by": "the user (Land)",
-    "at": "2026-12-16T08:34:39.495Z",
-    "commit": "7786681599858f0e95755c7bba5f9e4f8be78f4b",
-    "recordSha": "f8e9826fe8b25e11058252c55da333dc96084666f513d14e7df92c0564ba4d6f",
-    "wordsSha256": "e54113879f6d2929c8b9fdc84856bfff64fc3abc3e99ceb2470ab40433a3b61b",
+    "at": "2026-12-17T07:02:04.695Z",
+    "commit": "1144909fe399cf1fcb5ccc4cc324b31bcc562022",
+    "recordSha": "0d7ec6f3c7b24849978a09c4f2a29678ad47840a0f17b68f4861ff534c4994f7",
+    "wordsSha256": "c676282a99ed1913901e89f83b58387c29655d941850b4a8d9c650264f4bf624",
     "files": [
       {
         "path": "docs/commands.md",
         "state": "present",
-        "sha256": "2888b13c1d15690261b1230d4fe143934dd0a3938114494dafdbb32ac53ec153"
+        "sha256": "2c80d2a371aed11811b872b620634fb54431a01d96dc959f3c858ba2c4f20e3a"
       },
       {
         "path": "pi-config/extensions/mode/spec-guard.test.ts",
@@ -34,12 +34,12 @@
       {
         "path": "pi-config/extensions/spec/docs/CHANGELOG.md",
         "state": "present",
-        "sha256": "2f87e3ab701ed0e382eec62678d0457f1769cbfd6bfba7be48e7b20602e8011d"
+        "sha256": "ebed4da9053b63ec0ac71bf405c3fc0a491a8483b08ef0a8177d851c1e29bdbd"
       },
       {
         "path": "pi-config/extensions/spec/docs/MODE.md",
         "state": "present",
-        "sha256": "76703700814f4bd0b5255008348dd54b330ddec104db707e99eb0bff4c059816"
+        "sha256": "88e11d7fe6bf74003c063fa46807253f5edde2ceedd1e556ffad6b68d894c377"
       },
       {
         "path": "pi-config/extensions/subagents/spec-brief.test.ts",
@@ -54,7 +54,7 @@
       {
         "path": "server/agent-loadouts.snapshot.json",
         "state": "present",
-        "sha256": "50399a6ac9c193068c920bb055b756bac8297f52e4c2f1577134a44282718b28"
+        "sha256": "f95dfcae5b87ed431c860bfe339aa7cd787d0027ecbe5018466a0833dfac2069"
       },
       {
         "path": "server/agent-loadouts.test.ts",
@@ -64,12 +64,12 @@
       {
         "path": "server/chat-manager.ts",
         "state": "present",
-        "sha256": "dbff92b19d54b44fdeeeec246e0492364164538d127af7d3a483411bff6b26dd"
+        "sha256": "f13c5db1793cbac085938fa279e7c7ad99089c873c3cafbe23e3a1d2ef55e4a1"
       },
       {
         "path": "server/commands-inventory/baseline.json",
         "state": "present",
-        "sha256": "4281b1bf4226f6ccb77d92c8a4c652273c2c058e42c002f56aecc99be779619c"
+        "sha256": "26658501697ea640eb1f6907c333b0d67d929a2b3f5a4e5615f006feb6c5f047"
       },
       {
         "path": "server/harness/pi/spec-tool-result.integration.test.ts",
@@ -94,7 +94,7 @@
       {
         "path": "server/modes/tests/fixtures/align-flag-off-master.json",
         "state": "present",
-        "sha256": "c6d8112c7c2e1c78e386faa7da1bc3f3d17696238d491faa0ef0334cdad7b176"
+        "sha256": "a99a68886fa8158054f6becb232b18195d81236eaa4199e42ddfedd194f90eac"
       },
       {
         "path": "server/project-services/worker-verbs.test.ts",
@@ -127,6 +127,11 @@
         "sha256": "6d349a15df1e67d2969fe440a5feabcf4948fc5adf117ec703cf6fe807d92fb0"
       },
       {
+        "path": "server/spec-lifecycle.ts",
+        "state": "present",
+        "sha256": "b70c6c19707cd45dba1666cc3a40cadb9fe4433a6d385f6b094163f642669edc"
+      },
+      {
         "path": "server/spec-lookup.ts",
         "state": "present",
         "sha256": "a67d9316761bae2e960042dcd905644216b72a3a7eeb5b4837a4c1d71db0d92b"
@@ -139,12 +144,12 @@
       {
         "path": "server/spec-review.test.ts",
         "state": "present",
-        "sha256": "939b6a23ab636a4ee2eb49fb20aadaff84ab2c5f3a9446f393ec9b4cd77a39c4"
+        "sha256": "6457ebe8c165de899069c438ac5a18223a0ef4bd0271e06c68e6659ff92a59c9"
       },
       {
         "path": "server/spec-review.ts",
         "state": "present",
-        "sha256": "c7ee09b5323128af26d1a4552917b4373f6841fd5296a673c380a9971b5f3eed"
+        "sha256": "8ac0cd103cefb25986023c9daacf28357109bd71c32ae7e8097acf94e32bc138"
       },
       {
         "path": "server/spec-runner.ts",
@@ -154,7 +159,7 @@
       {
         "path": "server/spec-tools.ts",
         "state": "present",
-        "sha256": "260683967f75b9105d53fe372e0e5648cd19266e562b86484b4c64b35ffc0ecd"
+        "sha256": "5f6c69234f61e954f90a63ca62fc042fd64b42764d12a62b64a19bf92f9d1b40"
       },
       {
         "path": "server/team-member-tools.test.ts",
@@ -164,9 +169,9 @@
       {
         "path": "site/src/content/docs/modes/spec.md",
         "state": "present",
-        "sha256": "0e425fe16f68f62fd45dfbc09a33797d3884dd54c8e1292ecfc365167b812fe3"
+        "sha256": "c69fa88012d41c9314af81175381fd53741fd289826ef344e6c928073ce64a4d"
       }
     ],
-    "note": "Read the coding tool schema, argument handling and integration assertions. The optional history switch reaches the reader independently of whole-area and frame controls. Parent reports typecheck and build passed; 19,271 unit passed, 7 skipped; 139 integration passed. Seven previously failing checks now pass. No replay."
+    "note": "At d283fd877, compared the eligibility guard with explicit activation and finish. It does not add a write to the reading tool, accept a caller-supplied verdict or require a repository for a new project. Team reports 19,666 unit passes and 10 skips after an unchanged rerun of a timing failure in reader.test.ts."
   }
 }

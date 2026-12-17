@@ -243,12 +243,16 @@
       "pi-config/extensions/mode/prompt.ts",
       "pi-config/extensions/mode/modes.test.ts",
       "server/modes/engine.ts",
-      "server/modes/engine-rules.test.ts"
+      "server/modes/engine-rules.test.ts",
+      "src/components/SubagentProfilesSettings.css",
+      "src/lib/subagent-editor.test.ts",
+      "src/lib/subagent-editor.ts",
+      "src/lib/subagent-profiles-draft.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-12-10T00:25Z",
-      "source": "pi-session:4ac4c523-747b-4d0f-9354-1ce67745ceea#40311bad"
+      "by": "the user",
+      "at": "2026-12-16T17:27Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
     }
   },
   "§app.settings-dialog/number-boxes": {
@@ -450,12 +454,14 @@
       "src/components/SubagentProfilesSettings.css",
       "server/profile-editor.ts",
       "server/profile-editor-routes.ts",
-      "src/lib/settings-nav.ts"
+      "src/lib/settings-nav.ts",
+      "src/lib/subagent-editor.test.ts",
+      "src/lib/subagent-editor.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-25T18:42Z",
-      "source": "pi-session:035ccc80-e979-4620-b29b-f7110105ad86#aa3b2278"
+      "by": "the user",
+      "at": "2026-12-16T17:27Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
     }
   },
   "§app.settings-dialog/profile-set-all": {
@@ -474,9 +480,9 @@
       "src/components/ProfilesSettings.tsx"
     ],
     "agreed": {
-      "by": "naomarik",
-      "at": "2026-11-24T13:41Z",
-      "source": "pi-session:85046b90-411b-4ac3-8415-281a9614ae6e#6e0b0870"
+      "by": "the user",
+      "at": "2026-12-16T17:27Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
     }
   },
   "§app.settings-dialog/profiles": {

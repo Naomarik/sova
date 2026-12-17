@@ -110,12 +110,14 @@
       "src/lib/older-rows.test.ts",
       "shared/protocol.ts",
       "src/lib/live.ts",
-      "src/lib/live.test.ts"
+      "src/lib/live.test.ts",
+      "src/lib/run-status.test.ts",
+      "src/lib/run-status.ts"
     ],
     "agreed": {
-      "by": "user",
-      "at": "2026-11-17T18:25Z",
-      "source": "pi-session:db324931-6073-4928-bbcb-6efe7088a6cc#cd3727c2"
+      "by": "the user",
+      "at": "2026-12-16T17:27Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#273f7c46"
     }
   },
   "§chat.timeline/rejected": {

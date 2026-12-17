@@ -59,8 +59,9 @@ open or refuse.
 
 ## §app.chat-actions/cold — Stop and Reload Now start nothing
 
-Stop on a chat that isn't open answers that nothing was running, and Reload Now answers that the
-chat isn't running; List Commands answers an empty list and Stop Command `not-running`, since a
+Stop on a chat that isn't open still cancels an active Spec review for that session and reports
+that work was running (§app.spec-signoff/finish). Otherwise it reports nothing running. Reload Now
+answers that the chat isn't running; List Commands answers an empty list and Stop Command `not-running`, since a
 chat that isn't open runs no command. None of them starts the chat. A chat that is still starting counts as not open, so a
 reply it starts after the answer is not stopped. A chat whose process ran on through a server
 restart is open: right after the restart, the answer waits until the server has taken it back, so

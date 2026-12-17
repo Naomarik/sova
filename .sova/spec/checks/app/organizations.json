@@ -68,6 +68,12 @@
           "day": "2026-12-16"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
+          "revision": "fe73605adc8ef08c0415be4d4a46d527349de15d",
+          "day": "2026-12-16"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -125,6 +131,12 @@
           "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
           "state": "passing",
           "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: rows stack, nothing scrolls sideways, and every control is a full tap target",
+          "state": "passing",
+          "revision": "fe73605adc8ef08c0415be4d4a46d527349de15d",
           "day": "2026-12-16"
         },
         {
@@ -266,6 +278,12 @@
           "day": "2026-12-16"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px, by keyboard: the tab strip is reached and shows focus, Enter opens a promise, and focus comes back to its row",
+          "state": "passing",
+          "revision": "fe73605adc8ef08c0415be4d4a46d527349de15d",
+          "day": "2026-12-16"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -326,6 +344,12 @@
           "day": "2026-12-16"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 1280px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "fe73605adc8ef08c0415be4d4a46d527349de15d",
+          "day": "2026-12-16"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -386,6 +410,12 @@
           "day": "2026-12-16"
         },
         {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: a first visit shows the compact overview and reads the spec once",
+          "state": "passing",
+          "revision": "fe73605adc8ef08c0415be4d4a46d527349de15d",
+          "day": "2026-12-16"
+        },
+        {
           "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -443,6 +473,12 @@
           "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
           "state": "passing",
           "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
+          "day": "2026-12-16"
+        },
+        {
+          "test": "server/project-spec-ui.integration.test.ts > 390px: folded lists keep full totals, open at the focused heading, and page every row by 25",
+          "state": "passing",
+          "revision": "fe73605adc8ef08c0415be4d4a46d527349de15d",
           "day": "2026-12-16"
         },
         {

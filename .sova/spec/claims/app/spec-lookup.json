@@ -58,9 +58,9 @@
     ],
     "authority": "accepted",
     "agreed": {
-      "by": "user",
-      "at": "2026-12-15T23:28Z",
-      "source": "pi-session:a671efad-31b6-4494-9098-d941d9cfdbdc#5af6bf06"
+      "by": "the user",
+      "at": "2026-12-16T18:21Z",
+      "source": "pi-session:c5fe0e5a-e09a-4363-bb42-1f8cadc0c2ba#9301a722"
     },
     "code": [
       "server/spec-coding-tool.ts",
@@ -94,7 +94,8 @@
       "site/src/content/docs/modes/spec.md",
       "server/harness/pi/spec-tool-result.integration.test.ts",
       "server/team-member-tools.test.ts",
-      "pi-config/extensions/mode/spec-mode.test.ts"
+      "pi-config/extensions/mode/spec-mode.test.ts",
+      "server/spec-lifecycle.ts"
     ],
     "evidence": "reviewed"
   },

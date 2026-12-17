@@ -1,0 +1,212 @@
+// Run: pnpm test:int -- server/fireworks-keys.integration.test.ts
+// One key's Fireworks models and address are never used for another key (§app.fireworks-provider/key-binding), and a
+// chat whose model is gone stays on it and says why (§app.fireworks-provider/refused-in-chat, /failures), over real
+// processes and the stand-in Fireworks (fireworks-stub.test.helper.ts). The stand-in names each request's key, so
+// "nothing was sent for B" is read from what arrived, on either host.
+import assert from "node:assert/strict";
+import { after, before, describe, test } from "node:test";
+import type { Chat, StubbedServer } from "./fireworks-server.test.helper";
+import { ref, startStubbedServer, until } from "./fireworks-server.test.helper";
+import { createFireworksStub, FIREWORKS_ANSWERS, model, replyText, router } from "./fireworks-stub.test.helper";
+
+const FLASH = model("glm-5p3-flash");
+const FLASH_US = router("glm-5p3-flash-us");
+const NOT_CHECKED = /haven't been checked yet/;
+const words = (b: { body: unknown }) => (b.body as { error: { message: string } }).error.message;
+const literally = (text: string) => new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+
+describe("key A, then key B", () => {
+  const stub = createFireworksStub();
+  const a = stub.account("a", { us: true });
+  const b = stub.account("b");
+  let f: StubbedServer;
+  let open: Chat;
+  let idle: Chat;
+  before(async () => {
+    f = await startStubbedServer(stub, { savedKey: a });
+    await f.settled("A checked", (s) => s.checkedAt);
+    open = await f.newChat(ref(FLASH_US));
+    idle = await f.newChat(ref(FLASH_US));
+    assert.equal((await f.say(open)).text, replyText(FLASH_US, "us", "a"));
+    assert.equal((await f.say(idle)).text, replyText(FLASH_US, "us", "a"));
+  });
+  after(() => f?.stop());
+
+  const nothingOfA = async (when: string) => {
+    const st = await f.status();
+    assert.deepEqual([st.checkedAt, st.usOnly, st.models], [undefined, undefined, []], when);
+    assert.deepEqual(await f.offered(), [], when);
+    for (const chat of [open, idle]) {
+      const turn = await f.say(chat);
+      assert.match(turn.error ?? "", NOT_CHECKED, when);
+      assert.equal(turn.model, FLASH_US, `${when}: it keeps its model`);
+    }
+    assert.deepEqual(stub.requests.filter((r) => r.call === "chat" && r.key !== "a"), [], `${when}: no message was sent to either host`);
+  };
+
+  test("B saved, and no check of it gets an answer: none of A's models or address is used, then or after it fails", async () => {
+    const hold = stub.hold({ call: "check", key: "b" });
+    await f.saveKey(b);
+    await hold.waiting();
+    await nothingOfA("while B's check waits");
+    // A chat whose process starts now, with A's list still the newest one that succeeded.
+    await f.endProcess(idle);
+    await nothingOfA("in a process started meanwhile");
+    stub.account("b", { verdicts: { "*": "down" } });
+    hold.release();
+    const st = await f.settled("B's check failed", (s) => s.last && !s.last.ok);
+    assert.ok(st.last.retryAt > st.last.at);
+    await nothingOfA("after B's check failed");
+  });
+
+  test("B answers: its own models, at its own address, in the chats that were refused", async () => {
+    stub.account("b");
+    const st = await f.ok("POST", "/api/settings/models/check/fireworks");
+    assert.equal(st.usOnly, undefined);
+    assert.ok((await f.offered()).includes(FLASH));
+    await until("the open chat to answer", async () => (await f.say(open)).text === replyText(FLASH_US, "standard", "b"));
+    f.assertKeyStayed();
+  });
+
+  test("A's check still running when B is saved: its findings are never saved or shown", async () => {
+    const hold = stub.hold({ call: "check", key: "a" });
+    f.writeAuth(a);
+    await hold.waiting();
+    await f.saveKey(b);
+    hold.release();
+    const st = await f.settled("B checked", (s) => s.checkedAt);
+    assert.equal(st.usOnly, undefined);
+    assert.ok(st.models.some((m: any) => m.ref === ref(FLASH) && m.state === "usable"));
+    assert.equal(f.savedList().host, "standard");
+  });
+});
+
+describe("where a key comes from", () => {
+  const stub = createFireworksStub();
+  const written = stub.account("written", { us: true });
+  const env = stub.account("env");
+  let f: StubbedServer;
+  before(async () => {
+    f = await startStubbedServer(stub, { env: { FIREWORKS_API_KEY: env } });
+  });
+  after(() => f?.stop());
+
+  test("the environment's is checked at the start; one written into auth.json by another program takes over, and gives way when it is removed", async () => {
+    await f.settled("the environment's key checked", (s) => s.checkedAt);
+    assert.ok((await f.offered()).includes(FLASH));
+
+    f.writeAuth(written);
+    await stub.seen((r) => r.call === "check" && r.key === "written");
+    await f.settled("the written key checked", (s) => s.checkedAt && s.usOnly);
+    assert.ok(!(await f.offered()).includes(FLASH));
+    const chat = await f.newChat(ref(FLASH_US));
+    assert.equal((await f.say(chat)).text, replyText(FLASH_US, "us", "written"));
+
+    const hold = stub.hold({ call: "check", key: "env" });
+    await f.removeKey();
+    assert.deepEqual([(await f.status()).models, await f.offered()], [[], []], "the environment's key is a new key");
+    await hold.waiting();
+    hold.release();
+    await f.settled("the environment's key checked again", (s) => s.checkedAt && !s.usOnly);
+    assert.ok((await f.offered()).includes(FLASH));
+    await until("the chat to answer with it", async () => (await f.say(chat)).text === replyText(FLASH_US, "standard", "env"));
+    f.assertKeyStayed();
+  });
+
+  test("a key that changed while Sova was stopped is found when it starts, and the old one's list isn't used", async () => {
+    const old = f.savedList();
+    const other = createFireworksStub();
+    const g = await startStubbedServer(other, { savedKey: other.account("later", { us: true }), savedList: old });
+    try {
+      const st = await g.settled("the new key checked", (s) => s.checkedAt);
+      assert.equal(st.usOnly, true);
+      assert.notEqual(g.savedList().fp, old.fp);
+      assert.deepEqual([...new Set(other.requests.map((r) => r.key))].filter((k) => k !== "none"), ["later"]);
+    } finally {
+      await g.stop();
+    }
+  });
+});
+
+describe("no key left", () => {
+  const stub = createFireworksStub();
+  let f: StubbedServer;
+  before(async () => {
+    f = await startStubbedServer(stub, { savedKey: stub.account("a") });
+    await f.settled("checked", (s) => s.checkedAt);
+  });
+  after(() => f?.stop());
+
+  test("a chat on a Fireworks model fails its next message and is never moved to another provider's, reopened or not", async () => {
+    const chat = await f.newChat(ref(FLASH));
+    await f.ok("POST", "/api/sessions/configure", { path: chat.path, thinking: "high" });
+    assert.equal((await f.say(chat)).text, replyText(FLASH, "standard", "a"));
+    const settings = () => f.entries(chat.path).filter((e) => e.kind === "setting").length;
+    const set = settings();
+    const never = await f.newChat(ref(FLASH));
+    await f.removeKey();
+    const st = await f.status();
+    assert.deepEqual([st.hasKey, st.models, await f.offered()], [false, [], []]);
+    for (const how of ["open", "reopened"]) {
+      if (how === "reopened") await f.endProcess(chat);
+      const turn = await f.say(chat);
+      assert.deepEqual([turn.model, turn.text], [FLASH, ""], how);
+      assert.ok(turn.error, how);
+    }
+    assert.equal(settings(), set, "reopening wrote no model or thinking level to its file");
+    await f.endProcess(never);
+    assert.equal((await f.say(never)).model, FLASH, "nor is one that has no message yet");
+    // The key comes back: so does the chat.
+    await f.saveKey(stub.account("a"));
+    await f.settled("checked again", (s) => s.checkedAt);
+    await until("the chat to answer", async () => (await f.say(chat)).text === replyText(FLASH, "standard", "a"));
+  });
+});
+
+describe("the same key, refused", () => {
+  const stub = createFireworksStub();
+  const key = stub.account("a");
+  let f: StubbedServer;
+  let chat: Chat;
+  before(async () => {
+    f = await startStubbedServer(stub, { savedKey: key });
+    await f.settled("checked", (s) => s.checkedAt);
+    chat = await f.newChat(ref(FLASH));
+    assert.equal((await f.say(chat)).text, replyText(FLASH, "standard", "a"));
+  });
+  after(() => f?.stop());
+
+  test("a model refused since the check: the message fails with Fireworks' reason; the next check takes it off the list, and the chat stays on it, reopened or not", async () => {
+    const reason = words(FIREWORKS_ANSWERS.policy(FLASH));
+    stub.account("a", { verdicts: { [FLASH]: "policy", [FLASH_US]: "policy" } });
+    assert.match((await f.say(chat)).error ?? "", literally(reason));
+    const st = await f.ok("POST", "/api/settings/models/check/fireworks");
+    assert.ok(!(await f.offered()).includes(FLASH));
+    assert.equal(st.models.find((m: any) => m.ref === ref(FLASH))?.reason, reason);
+    for (const how of ["open", "reopened"]) {
+      if (how === "reopened") await f.endProcess(chat);
+      const turn = await f.say(chat);
+      assert.match(turn.error ?? "", literally(reason), how);
+      assert.equal(turn.model, FLASH, `${how}: not moved to another model`);
+    }
+    assert.deepEqual(f.entries(chat.path).flatMap((e) => (e.kind === "setting" && e.what === "model" ? [`${e.provider}/${e.modelId}`] : [])).filter((r) => r !== ref(FLASH) && r !== "mock/m1"), []);
+    assert.equal(stub.requests.filter((r) => r.call === "chat" && r.model !== FLASH).length, 0);
+  });
+
+  test("Fireworks stops recognizing the key: a failed check. The list stays offered, the tab reads Key refused, and a message gets Fireworks' own refusal", async () => {
+    stub.account("a");
+    await f.ok("POST", "/api/settings/models/check/fireworks");
+    const before = [await f.offered(), (await f.status()).checkedAt];
+    stub.account("a", { revoked: true });
+    const st = await f.ok("POST", "/api/settings/models/check/fireworks");
+    const said = words(FIREWORKS_ANSWERS.badKey());
+    assert.equal(st.last.ok, false);
+    assert.match(st.last.error, literally(said));
+    assert.equal(st.last.retryAt - st.last.at, 3_600_000);
+    assert.deepEqual([await f.offered(), st.checkedAt], before);
+    const row = (await f.ok("GET", "/api/settings/accounts/keys")).rows.find((r: any) => r.provider === "fireworks");
+    assert.equal(row.status, "refused");
+    assert.match((await f.say(chat)).error ?? "", literally(said));
+    f.assertKeyStayed();
+  });
+});

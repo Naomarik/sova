@@ -10,7 +10,7 @@ import { fromTourRecorder } from "./auth";
 import { FIREWORKS_NAME, FIREWORKS_PROVIDER } from "../shared/fireworks";
 import { isDirectLocal } from "./compression";
 import { FIREWORKS_HOSTS } from "./fireworks/hosts";
-import { readFireworksFile } from "./fireworks/list-file";
+import { keyWord, readFireworksFile } from "./fireworks/list-file";
 import { fireworksKeyChanged } from "./harness/pi/fireworks";
 import { lastModelCheck, modelCheck, setModelCheckKey } from "./harness/pi/model-sync";
 import { reapplyModelLevels } from "./harness/pi/open";
@@ -464,16 +464,16 @@ export function linkOllamaReading(service: ProviderKeysService): ProviderKeysSer
 /**
  * The check of Fireworks' models hears whether Fireworks knows the key (§app.fireworks-provider/failures): a refusal
  * there reads Key refused on the tab too. Its record names the key by fingerprint, so another key never inherits it.
- * A round that reached nobody says nothing about the key, and leaves the tab as it was.
+ * A round that reached nobody says nothing about the key: the word of the one before it stands, with its own time.
  */
 export function linkFireworksReading(service: ProviderKeysService): ProviderKeysService {
   service.share({
     provider: FIREWORKS_PROVIDER,
     last() {
       const file = readFireworksFile();
-      const result = file?.last.key?.result;
-      if (!file || !result || result === "unreachable") return undefined;
-      return { at: file.last.at, key: { result, fp: file.fp, ...(result === "refused" ? { reason: `${FIREWORKS_NAME} refused this key (HTTP 401).` } : {}) } };
+      const said = file && keyWord(file);
+      if (!said) return undefined;
+      return { at: said.at, key: { result: said.result, fp: file.fp, ...(said.result === "refused" ? { reason: `${FIREWORKS_NAME} refused this key (HTTP 401).` } : {}) } };
     },
   });
   return service;

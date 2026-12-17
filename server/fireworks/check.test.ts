@@ -3,7 +3,7 @@
 // /us-address, /key-binding, /failures.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { createFireworksStub, type FireworksStub, model, router, type StubAccount } from "../fireworks-stub.test.helper";
+import { createFireworksStub, type FireworksStub, type Host, model, router, type StubAccount, type Verdict } from "../fireworks-stub.test.helper";
 import { keyFingerprint } from "../key-fingerprint";
 import { checkFireworks, cleanReason, FIREWORKS_RETRY_MS } from "./check";
 import { fireworksVersion } from "./ids";
@@ -151,6 +151,46 @@ describe("no clear answer", () => {
       assert.equal(record.last.retryAt, record.last.at + FIREWORKS_RETRY_MS);
       assert.equal(record.last.key?.result, account.revoked ? "refused" : "unreachable");
       assert.deepEqual([record.host, record.checkedAt, record.models], ["us", first.checkedAt, first.models]);
+    }
+  });
+
+  // Withdrawn models answer 404 whatever else Fireworks does: a clear answer that says nothing of the address.
+  const GONE = [model("gpt-oss-120b"), router("glm-5p2-fast")];
+  const but = (live: Partial<Record<Host, Verdict>>, gone: Partial<Record<Host, Verdict>> = {}): StubAccount["verdicts"] => ({ "*": live, ...Object.fromEntries(GONE.map((id) => [id, { standard: "missing", us: "missing", ...gone }])) });
+
+  test("the standard address too busy to say a US-only account is one: the US address is asked, and stays with its models whatever it answers", async () => {
+    const first = (await check({ us: true })).record;
+    for (const verdict of ["busy", "down", "unpaid"] as const) {
+      const { record } = await check({ us: true, verdicts: but({ standard: verdict }) }, first);
+      assert.deepEqual([record.host, record.last.ok, ids(record, "usable"), record.models.some((m) => m.kept)], ["us", true, ids(first, "usable"), false], verdict);
+      const both = (await check({ us: true, verdicts: but({ standard: verdict, us: verdict }) }, first)).record;
+      assert.deepEqual([both.host, both.last.ok, ids(both, "usable")], ["us", true, ids(first, "usable")], `${verdict} on both`);
+      assert.ok(both.models.every((m) => m.kept));
+      const none = (await check({ us: true, verdicts: but({ standard: verdict, us: verdict }, { us: verdict }) }, first)).record;
+      assert.deepEqual([none.host, none.last.ok, none.checkedAt, none.models], ["us", false, first.checkedAt, first.models], `${verdict}, and nothing clear from the US address`);
+    }
+  });
+
+  test("the same with a list found at the standard address: it stays there, and the US one isn't asked", async () => {
+    const first = (await check({})).record;
+    const { record, stub } = await check({ verdicts: but({ standard: "busy" }) }, first);
+    assert.deepEqual([record.host, ids(record, "usable")], ["standard", ids(first, "usable")]);
+    assert.ok(!stub.requests.some((r) => r.host === "us"));
+  });
+
+  test("the address moves while a model goes unanswered: what the other address said of it isn't kept", async () => {
+    const limited = (await check({ us: true })).record;
+    const free = (await check({})).record;
+    const unanswered = { [FLASH]: "busy", [FLASH_US]: "busy", [FAST]: "busy" } as const;
+    const lifted = (await check({ verdicts: unanswered }, limited)).record;
+    assert.deepEqual([lifted.host, get(limited, FLASH_US)!.state, get(limited, FAST)!.state], ["standard", "usable", "refused"]);
+    const since = (await check({ us: true, verdicts: { [FLASH_US]: { us: "busy" }, [FAST]: { us: "busy" } } }, free)).record;
+    assert.deepEqual([since.host, get(free, FLASH_US)!.state, get(free, FAST)!.state], ["us", "usable", "usable"]);
+    for (const record of [lifted, since]) {
+      assert.ok(ids(record, "usable").length > 0, record.host);
+      assert.deepEqual(record.models.filter((m) => m.kept), [], record.host);
+      assert.deepEqual([get(record, FLASH_US)?.state ?? get(record, FLASH)?.state, get(record, FAST)?.state], ["unknown", "unknown"], record.host);
+      assert.ok(record.last.retryAt, "asked again in an hour");
     }
   });
 });

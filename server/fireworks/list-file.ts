@@ -51,7 +51,18 @@ export interface FireworksListFile {
   /** The last successful check with this key; absent = Not checked yet. */
   checkedAt?: number;
   last: FireworksAttempt;
+  /** What Fireworks last said of the key, when `last` reached nobody. Absent: nothing yet, or saved by an older Sova. */
+  keySaid?: FireworksKeyWord;
   models: FireworksModel[];
+}
+/** Whether Fireworks knew the key, and when it said so. */
+export interface FireworksKeyWord {
+  at: number;
+  result: "accepted" | "refused";
+}
+/** Fireworks' last word on the list's key: the last check's, or an earlier one's when that reached nobody. */
+export function keyWord({ last, keySaid }: FireworksListFile): FireworksKeyWord | undefined {
+  return last.key && last.key.result !== "unreachable" ? { at: last.at, result: last.key.result } : keySaid;
 }
 
 export const FIREWORKS_FILE = "fireworks-models.json";

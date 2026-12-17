@@ -127,6 +127,13 @@ test("another key: nothing of the old one's by the time the save answers, and th
   assert.deepEqual([failed.keyRefused, failed.last?.ok, failed.checkedAt, failed.models], [true, false, list.checkedAt, list.models]);
   assert.equal((await offered()).length, list.models.filter((m) => m.state === "usable").length);
   assert.deepEqual([(await row()).status, (await row()).lastCheck?.at, (await row()).lastCheck?.reason], ["refused", failed.last?.at, "Fireworks refused this key (HTTP 401)."]);
+  // Checks that reach nobody, however many, leave Fireworks' last word on the key as it was.
+  stub.account("new", { verdicts: { "*": "down" } });
+  const refused = await row();
+  for (const n of [1, 2]) {
+    const down = (await (await app.request(PATH, { method: "POST" })).json()) as FireworksCheckStatus;
+    assert.deepEqual([down.last?.error, down.keyRefused, await row()], ["Service unavailable", true, refused], `check ${n}`);
+  }
   // Test asks about the key alone, and its newer word counts on both screens.
   stub.account("new", {});
   stub.clear();
@@ -134,6 +141,13 @@ test("another key: nothing of the old one's by the time the save answers, and th
   await keys.test("fireworks");
   assert.deepEqual(stub.requests.map((r) => r.call), ["list-openai"], "no model was asked about");
   assert.deepEqual([(await row()).status, (await read()).keyRefused], ["connected", undefined]);
+  // Nor does a key that took over take that word with it.
+  stub.account("new", { revoked: true });
+  await app.request(PATH, { method: "POST" });
+  assert.equal((await row()).status, "refused");
+  await save(stub.account("third", { verdicts: { "*": "down" }, lists: { openai: "down" } }));
+  assert.equal((await checked()).last?.ok, false);
+  assert.deepEqual([(await row()).status, (await read()).keyRefused], ["unchecked", undefined]);
 
   await keys.remove("fireworks");
   assert.deepEqual([await read(), await offered()], [{ provider: "fireworks", enabled: true, checking: false, hasKey: false, models: [] }, []]);

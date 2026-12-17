@@ -5,7 +5,7 @@ import { fireworksModelName } from "../../shared/fireworks";
 import { type Candidate, gatherCandidates, type PiFireworksModel, type Request } from "./candidates";
 import { FIREWORKS_HOSTS, type FireworksHost } from "./hosts";
 import { fireworksModelKey, fireworksVersion } from "./ids";
-import type { FireworksListFile, FireworksModel } from "./list-file";
+import { type FireworksListFile, type FireworksModel, keyWord } from "./list-file";
 
 /** Asked again after a failure, or for the models left unanswered. */
 export const FIREWORKS_RETRY_MS = 60 * 60 * 1000;
@@ -129,7 +129,8 @@ export async function checkFireworks(o: FireworksCheckInput): Promise<FireworksL
   const previous = o.previous?.fp === o.fp ? { ...o.previous, models: o.previous.models.filter((m) => fireworksVersion(m.id)) } : null;
   const failed = (error: string, key: NonNullable<FireworksListFile["last"]["key"]>): FireworksListFile => {
     const at = o.now();
-    return { version: 1, fp: o.fp, host: previous?.host ?? "standard", ...(previous?.checkedAt ? { checkedAt: previous.checkedAt } : {}), last: { at, ok: false, error, retryAt: at + FIREWORKS_RETRY_MS, key }, models: previous?.models ?? [] };
+    const keySaid = key.result === "unreachable" && previous ? keyWord(previous) : undefined;
+    return { version: 1, fp: o.fp, host: previous?.host ?? "standard", ...(previous?.checkedAt ? { checkedAt: previous.checkedAt } : {}), last: { at, ok: false, error, retryAt: at + FIREWORKS_RETRY_MS, key }, ...(keySaid ? { keySaid } : {}), models: previous?.models ?? [] };
   };
   const badKey = (reason: string) => failed(`Fireworks refused this key: ${reason}`, { result: "refused", reason });
 
@@ -140,7 +141,10 @@ export async function checkFireworks(o: FireworksCheckInput): Promise<FireworksL
   let host: FireworksHost = "standard";
   let answers = standard;
   const all = [...standard.values()];
-  if (!all.some((a) => a.is === "usable") && all.some((a) => a.is === "refused" && a.usOnly)) {
+  const usOnly = all.some((a) => a.is === "refused" && a.usOnly);
+  // Nothing usable and some left unanswered doesn't lift a limit found earlier: the US address is asked then too.
+  const stillUs = previous?.host === "us" && !all.every(clear);
+  if (!all.some((a) => a.is === "usable") && (usOnly || stillUs)) {
     const us = await askAll(o.request, o.key, "us", ids, o.signal);
     if ("badkey" in us) return badKey(us.badkey);
     // The account is limited to the US, so only the US address' answers count, its refusals' reasons included.
@@ -153,13 +157,16 @@ export async function checkFireworks(o: FireworksCheckInput): Promise<FireworksL
   }
 
   const at = o.now();
-  const models = settle(candidates, answers, previous, at);
+  const models = settle(candidates, answers, previous, previous?.host === host, at);
   const unanswered = models.some((m) => m.state === "unknown" || m.kept);
   return { version: 1, fp: o.fp, host, checkedAt: at, last: { at, ok: true, ...(unanswered ? { retryAt: at + FIREWORKS_RETRY_MS } : {}), key: { result: "accepted" } }, models };
 }
 
-/** One entry per model and speed from its versions' answers, plus a usable US version kept aside as a twin. */
-function settle(candidates: readonly Candidate[], answers: ReadonlyMap<string, Answer>, previous: FireworksListFile | null, at: number): FireworksModel[] {
+/**
+ * One entry per model and speed from its versions' answers, plus a usable US version kept aside as a twin. A state is
+ * one address' word: an unanswered model keeps its earlier one only with `sameHost`, the address it was found at.
+ */
+function settle(candidates: readonly Candidate[], answers: ReadonlyMap<string, Answer>, previous: FireworksListFile | null, sameHost: boolean, at: number): FireworksModel[] {
   const before = new Map(previous?.models.map((m) => [m.id, m]));
   const offeredBefore = new Set(previous?.models.filter((m) => m.state === "usable").map((m) => modelKey(m.id)));
   const groups = new Map<string, { standard?: FireworksModel; us?: FireworksModel }>();
@@ -173,7 +180,7 @@ function settle(candidates: readonly Candidate[], answers: ReadonlyMap<string, A
     else {
       entry.reason = answer.reason;
       if (answer.is === "refused") entry.state = "refused";
-      else if (had && had.state !== "unknown") {
+      else if (sameHost && had && had.state !== "unknown") {
         entry.state = had.state;
         entry.kept = true;
         // The reason stays with the state it explains: Fireworks' own words for a refusal, none for a usable model.

@@ -324,8 +324,9 @@ describe("the same key, refused", () => {
     assert.equal(stub.requests.filter((r) => r.call === "chat" && r.model !== FLASH).length, 0);
   });
 
-  test("Fireworks stops recognizing the key: a failed check. The list stays offered, the tab reads Key refused, and a message gets Fireworks' own refusal", async () => {
+  test("Fireworks stops recognizing the key: a failed check. The list stays offered, the tab reads Key refused, and a message gets Fireworks' own refusal. A retry that reaches nobody changes none of it", async () => {
     stub.account("a");
+    await f.saveKey(key);
     await f.ok("POST", "/api/settings/models/check/fireworks");
     const before = [await f.offered(), (await f.status()).checkedAt];
     stub.account("a", { revoked: true });
@@ -335,8 +336,16 @@ describe("the same key, refused", () => {
     assert.match(st.last.error, literally(said));
     assert.equal(st.last.retryAt - st.last.at, 3_600_000);
     assert.deepEqual([await f.offered(), st.checkedAt], before);
-    const row = (await f.ok("GET", "/api/settings/accounts/keys")).rows.find((r: any) => r.provider === "fireworks");
-    assert.equal(row.status, "refused");
+    const row = async () => (await f.ok("GET", "/api/settings/accounts/keys")).rows.find((r: any) => r.provider === "fireworks");
+    const refused = await row();
+    assert.deepEqual([refused.status, refused.lastCheck.at, st.keyRefused], ["refused", st.last.at, true]);
+
+    stub.account("a", { verdicts: { "*": "down" }, lists: { serverless: "down", openai: "down", account: "down" } });
+    const retried = await f.ok("POST", "/api/settings/models/check/fireworks");
+    assert.ok(retried.last.at > st.last.at && !retried.last.ok && !literally(said).test(retried.last.error), "the retry is the last check, with its own reason");
+    assert.deepEqual([await row(), retried.keyRefused], [refused, true], "the refusal stands, with its own time");
+    assert.deepEqual([await f.offered(), retried.checkedAt], before);
+    stub.account("a", { revoked: true });
     assert.match((await f.say(chat)).error ?? "", literally(said));
     f.assertKeyStayed();
   });

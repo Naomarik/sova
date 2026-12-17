@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "id": "client-tabs",
+  "title": "Client Tabs",
+  "description": "A tab per client at the top of the session list, and a page to put sessions under a client (sample, contract 1.25, made-up clients)",
+  "icon": "folder",
+  "needsContract": "1.25",
+  "page": "page",
+  "backend": { "run": ["node", "server.mjs"] },
+  "screens": ["list-top"]
+}

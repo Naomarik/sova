@@ -1,4 +1,4 @@
-import { createResource, createSignal, For, Show } from "solid-js";
+import { createEffect, createMemo, createResource, createSignal, For, on, Show } from "solid-js";
 import { Portal } from "solid-js/web";
 import type { ExtensionInspect, ExtensionReview, ExtensionRow, ExtensionsInstalled } from "../../shared/extension-loader";
 import { ApiError, approveExtension, chooseExtensionFolder, extensionProgram, getExtensionLog, getExtensionsInstalled, getUpdates, inspectExtension, installExtension, removeExtension, setExtensionLinkTrust, turnExtensionOff, turnExtensionOn } from "../lib/api";
@@ -458,6 +458,9 @@ function Row(props: { row: ExtensionRow; through?: string; onChange: () => void;
 /** Settings → Extensions: this computer's extensions. Every action on it saves at once. */
 export function ExtensionsSettingsSection(props: { onOpenServer: () => void }) {
   const poll = createPoll<ExtensionsInstalled>(getExtensionsInstalled, EXT_POLL_MS, { cacheKey: "extensions:installed" });
+  // A program turned on here takes a moment to start: once its row says so, what it adds to the page comes at once.
+  const states = createMemo(() => poll.data()?.rows.map((r) => `${r.key} ${r.state}`).join("\n"));
+  createEffect(on(states, (_, before) => before !== undefined && extensionListChanged(), { defer: true }));
   // The rows show folders as `~/…`: the app learns home with its first list read; ask too in case that hasn't answered.
   void ensureHome();
   const [choosing, setChoosing] = createSignal<{ forId?: string } | null>(null);

@@ -1082,8 +1082,8 @@ waits for the dialog's Save Changes. Its words are §design.copy-deck/settings-e
   screens it adds to, one line each (e.g. "Adds a tab to New Session"); whether it
   reads your chats (§app.extensions/reads-chats); which rules it needs; and what was left out and why. A part it doesn't have is left out of the review. Nothing runs
   before **Install and Turn On**, or **Approve** for one already on the list. Cancel changes nothing.
-- **Once on.** The row goes to Starting and Running with no restart (§app.extensions/loader), and a toast says
-  so; for an extension with cards it adds that new chats can use them and open chats keep what they started
+- **Once on.** The row goes to Starting and Running with no restart (§app.extensions/loader), what it adds to
+  Sova's screens shows in this window as soon as it runs, and a toast says it is on; for an extension with cards it adds that new chats can use them and open chats keep what they started
   with. The tab says the same under its intro, whenever any extension declares cards.
 - **Restart Sova appears only** on Needs a Newer Sova, and only when newer code is already on this computer
   and this copy can restart itself (`running.diskAhead` and `canRestart`, §app.updates/restart). It goes to

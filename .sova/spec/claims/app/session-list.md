@@ -53,6 +53,8 @@ directly under Folders (§app.session-list/scratch).
     </div>
   </div>
 
+  <!-- Here, between the search and the list: what extensions put at the top of it (§app.extensions/list-top), and Sova's
+       line about what their filter hides (§app.session-list/extension-filter). Nothing at all with no such extension. -->
   <nav class="sidebar-list pane" aria-label="Session list">
     <!-- First region: Needs you (§app.session-list/needs-you), only while a session is blocked on
          you. Then Recent (§app.session-list/recent), then the user's own groups (§app.session-list/groups).
@@ -246,7 +248,8 @@ label a person reads says "sessions pane".
   head's toggle is not rendered: collapse is a desktop affordance. Each button says what it will do — "Collapse sessions pane" /
   "Expand sessions pane" — in its `aria-label`, and the same words plus the key in its
   `title`, "Collapse sessions pane (Ctrl+B)" ("(⌘B)" on a Mac), as the key table has it, so a rebind
-  shows there (§app.keyboard/hover-text); `aria-expanded` is `true` on the head's button and `false` on the spine's. The glyphs
+  shows there (§app.keyboard/hover-text); while an extension's filter is on, the spine's Expand also carries a
+  dot, and both say what it means (§app.session-list/extension-filter); `aria-expanded` is `true` on the head's button and `false` on the spine's. The glyphs
   are one drawing mirrored: a rounded square, a divider a third of the way in, and a chevron in
   the wide side pointing where the divider will go — left to collapse (`panel-collapse.svg`),
   right to expand (`panel-expand.svg`).
@@ -927,6 +930,9 @@ new.
   search and the host filter narrow it like every other region, and a digest session the list
   doesn't carry is not listed. **The count in the head is the rows**, and the region never lists a
   row the rest of the pane hides.
+- **It follows an extension's filter, and says how many it left out** (§app.session-list/extension-filter): while one
+  is on, only the waiting sessions that pass it are listed, and a line says "5 more outside this filter", so
+  nothing that waits disappears without a word.
 - **Order: blockers first, then the softer tier**, each newest first by the session's newest
   item (`since`); ties break on path. A session with a blocker lists among the blockers. The
   softer tier sits under its own quiet label, "Maybe waiting on you", read as the name of its
@@ -994,7 +1000,7 @@ new.
   open and `"0"` collapsed, through `writeKey`; only `"1"` reads as open, so with no choice stored it
   is collapsed. **Forced open while a search is on**, without changing the stored choice, so every
   hit is visible.
-- **Omitted entirely** when it has no rows — an empty "Needs you · 0" is a standing alarm at rest —
+- **Omitted entirely** when it has no rows and an extension's filter left none out — an empty "Needs you · 0" is a standing alarm at rest —
   and while Overseer proactivity is **Off** (§app.overseer/proactivity), or not yet read. The
   region appearing and going is the signal; Recent's divider moves up with it.
 - **Freshness.** App holds the digest once for the page, with no timer: it reads it when the
@@ -1268,6 +1274,8 @@ to read — `src/lib/group-open.ts` is the whole rule, inputs only.
 a region the user never opened is shut again.
 - **A group inside it is a `<details>` too**, like an Archive date section, and collapsed by
 default on the same terms: memory only, no storage key, reopened by hand each page.
+- **Under an extension's filter** a group says how many of its sessions are outside it, and one it emptied says that
+  in place of the note below (§app.session-list/extension-filter).
 - **Empty.** An empty group stays visible with `0` and "No sessions yet. Drag a session to file it
 here.": it is what a group is when the user makes it, and its tile in the drop overlay is what fills it. While a search is on,
 a group with no matching session is left out entirely. Every group reaches this state when its
@@ -1681,7 +1689,6 @@ same toasts.
 - **While it is open.** The menu stays on its session: a list refresh redraws its rows from the
   session as it is now, and closes the menu when the session has left the list.
 
-
 ## §app.session-list/session-titles — Session titles: Sova's own store
 
 **Renaming is Sova's, and only Sova's.** A session's title, set by a rename (the Agents board's `Rename…`,
@@ -2046,14 +2053,15 @@ Folder labels keep sticking to the top of the pane as you scroll. Region heads d
 **Labels.** The top region is "Folders · {n}", where n counts its **folders** (each folder keeps
 its own session count), and the archive is "Archive · {n}", counting sessions. While a search is
 active, Folders shows "· {folders with a hit} of {all its folders}" and the Archive "· {hits} of
-{total}".
+{total}". An extension's filter changes what some heads count (§app.session-list/extension-filter).
 
 **Empty top region.** With no query, the head stays ("Folders · 0") and the groups are
 replaced by `.sidebar-region-note`, which names only the places below that hold a session: "No
 sessions outside your projects. The archive below has the rest." while the Archive shows; "No
 sessions outside your projects. Scratch below has the rest." when only Scratch (§app.session-list/scratch) does,
 since a scratch session is never in the Archive; "No sessions outside your projects." when neither
-does. The archive is also forced open (case 1 below).
+does. The archive is also forced open (case 1 below). Emptied by an extension's filter, it says
+that instead, and nothing is forced open (§app.session-list/extension-filter).
 
 **Folders open/closed state.** Folders is a native `<details>`, **open by default**, like Projects:
 the whole summary row toggles it and the chevron rotates. A collapse is remembered for the tab in
@@ -2360,7 +2368,8 @@ in four ways: where it runs, where it is listed, that it can never be archived, 
   confirm (§app.session-list/archive-cleanup), with focus starting on Cancel and Escape cancelling.
   The dialog names how many scratch sessions will go, says it can't be undone, and says how many
   are still working and will stay; when all of them are, nothing can be deleted now and its
-  destructive button is disabled. Confirming sends
+  destructive button is disabled. An extension's filter can take the button away
+  (§app.session-list/extension-filter). Confirming sends
   `POST /api/sessions/delete-scratch`, which deletes each scratch session the way Delete does and
   skips each one it can't delete. Whether one is open in a terminal is read as each is reached, so a
   session opened in a terminal while earlier ones were going is refused with that sentence and kept. The answer is `{deletedIds, refused: [{id, path, title, reason}]}`,
@@ -2602,6 +2611,8 @@ projects (§app.projects/list).
   carries a wordless warn dot with its hidden clause (", {k} waiting on you") and the count in its
   `title`. A collapsed region head, and an org head open or closed, carry Busy's pulsing dot while an
   agent works in any of its sessions (the folder head's mark, §app.session-list/content-rules).
+  While an extension's filter leaves waiting org sessions out, its Needs you says how many, as the global one
+  does (§app.session-list/needs-you), and the block and the region stand for that line alone too; the door's name adds it.
 - **Open by default; a collapse is remembered for the tab** in `sessionStorage["sova:orgs-open"]`
   through `writeKey`, `"0"` collapsed and anything else open. Orgs open by
   default and every Done stays closed, both in memory only. **Forced open**, without changing the stored
@@ -2815,7 +2826,8 @@ sessions in bulk. It uses `POST /api/sessions/cleanup` (`cleanupSessions` in `sr
   sweeps by age and of empty sessions treat a scratch session like any other, and deleting one
   also removes its scratch folder and Claude Code's copies of its and its helpers' conversations.
 - **Hidden while searching.** Cleanup ignores the search, so a Clean Up… button under a
-  filtered list would suggest it only acts on the matches.
+  filtered list would suggest it only acts on the matches. An extension's filter hides it for the same
+  reason (§app.session-list/extension-filter).
 - **Flow.**
   1. Pick an action: its row's meta line reads "Checking…" and every row and Cancel are
      `aria-disabled` while `dryRun: true` runs (Esc and the scrim do nothing then). When it
@@ -2956,6 +2968,8 @@ record whose transcript is gone.
 - **Matching.** Case-insensitive substring match on `title`, `cwd`, `model`, and the session's
   manual tags (§app.decisions/session-tags; never a topic), filtered on the client as
   the user types (no debounce needed for fewer than 2k rows). Without tags, a row matches as before.
+- **Inside an extension's filter**, while one is on, which then says what matches outside it
+  (§app.session-list/extension-filter).
 - **Empty groups.** A group with no matching rows is hidden, and so is a region with none.
 - **Organization rows** also match on the org's name, the project's name and the baton holder's
   name (§app.session-list/organizations).
@@ -2991,6 +3005,54 @@ record whose transcript is gone.
   row on screen (with no row on screen the field simply loses focus). The list stays where it
   was scrolled.
   Clear Search returns focus to the input.
+
+## §app.session-list/extension-filter — While an extension's filter is on
+
+Controls that an extension puts at the top of the list (§app.extensions/list-top) can narrow it to a part of
+the sessions. **Sova never hides one that way without saying so.** The sentences are Sova's own, outside
+anything an extension draws, and no extension can change or remove them.
+
+- **The line.** While the filter hides a session, or might, a line stands under the controls with `Show
+  All`: "36 hidden by this filter". It counts the sessions outside the Archive that the host filter, and the
+  person menu where it stands in the foot, would list, and adds the Archive's once they are read: "36
+  hidden, and 30 archived", or with only those hidden "30 archived hidden by this filter". While none is
+  known to be hidden and the archived sessions aren't read yet it says "This filter applies to archived
+  sessions too", with no number, since none is ever guessed. A filter that hides nothing has no line.
+- **Show All** sets every tabs and menu control, of both extensions, to its option that shows everything,
+  those not drawn included, and the person menu up here to Everyone. It is a choice like any other
+  (§app.extensions/list-top-controls), and is offered only where it would bring something back.
+- **The open session stays listed**, whatever the filter, and is never counted as hidden. So a chat you
+  start while a filter is on doesn't vanish under you; once you leave it, it is listed only where it passes.
+- **Search** covers the filtered list, and the line then says what lies outside: "3 matches outside this
+  filter", "0 matches outside this filter", or "Reading archived sessions…" until they are read. With no
+  match inside and some outside, the list says so too (§app.session-list/states).
+- **Needs you** (§app.session-list/needs-you) says what it left out in a line under its head: "5 more
+  outside this filter", or "5 outside this filter" with none listed. It stands while the region is
+  collapsed, and pressing it is Show All. The region and its door on the spine stand for that line alone
+  too, and the door's name adds its words. Where the attention digest's 30-item cap dropped
+  some it says "At least 30 more outside this filter", or with none known "More may be outside this filter".
+  Items of no session, such as a failed deploy, are listed whatever the filter. Organizations' own Needs you
+  has the same line.
+- **Counts on the options** say how many sessions that option alone shows, the Archive's and the search left
+  out, so they move only when sessions do, not when you open the Archive or search. An option has no number
+  until the list was read with its label.
+- **Every region follows it**: Recent, the spine's tiles, Groups, Automations, Projects, Folders, Scratch,
+  Organizations and the Archive. Where a region would then say something untrue, it says what is so:
+  - Folders, emptied by it: "No folder sessions match this filter.", and the Archive isn't opened for that;
+  - a group: "4 sessions outside this filter." when emptied, "4 more outside this filter." under the rows it
+    still lists. Deleting the group still names and counts every session in it;
+  - Folders' and Projects' "of {total}" counts what was there before the filter;
+  - the Archive's head has no number until the archived sessions are read, then the number it lists; emptied
+    by the filter, the Archive stays and says "No archived sessions match this filter."
+- **Nothing acts on what you can't see.** Scratch's `Delete All…` and the Archive's `Clean Up…` act on every
+  session, so neither is offered while the filter hides something, or might.
+- **Folded away.** While a filter is on and the list is the spine, its Expand button carries a dot, and its
+  name and tooltip add "A filter is on", whether or not it hides anything just then.
+- **Spoken once.** The search field's spoken count says both: "12 sessions. 36 hidden by this filter." The
+  line itself is silent.
+- **The list alone.** The Overview, the project cards, the Agents board, the app's badge and notifications
+  ignore the filter and show everything. The host filter and the person menu in the foot have no line, as
+  before.
 
 ## §app.session-list/working-now — Working now: the one count
 
@@ -3037,6 +3099,8 @@ field and the Overseer split button (§app.session-list/search).
 | Error (no list yet) | Only while this window has never held a list: once rows are on screen, a failed or hung read never shows it, and the window tries again quietly (§app.session-list/list-reads). `.banner.banner-error` at `--space-3` inset, with `alert-circle`. Title: "Couldn't read your sessions." Body: when the server didn't answer (the read hung three times, the connection failed, or a gateway answered 502, 503 or 504 for it), "The server didn't answer in time. Check it's running, then retry." when the server answered with an error of its own (a 401, a 500), "Nothing in `~/.pi/agent/sessions` or your chats folder was changed. Check the server is running, then retry." Either way the reason follows, muted: "(no answer after 3 tries)", "(The Sova server isn't reachable.)", "(503 Service Unavailable)", or the server's own error. `.banner-action`: `<button class="button button-sm">Retry</button>` |
 | Empty (0 sessions on disk) | `.empty`. Title: "0 sessions in `{dir}`.", `{dir}` the sessions folder of the server's own agent dir (`GET /api/sessions/dir`), with the home folder as `~` (`~/.pi/agent/sessions` on a default host); once the chats folder exists (`GET /api/chats-folder`), "0 sessions in `{dir}` or `{chats folder}`.", the chats folder written the same way, since the chats made since chat homes are kept there; until the server has said, "0 sessions yet." Body: "Start one here, or run `pi` in a terminal. It'll show up in this list." One `.empty-action`: `New Session` (secondary) |
 | No matches | `.empty`. Title: "0 of 48 match “{query}”." Body: "We search titles, folders, models, and tags." Action: `<button class="button">Clear Search</button>` |
+| No matches, but some outside an extension's filter (§app.session-list/extension-filter) | `.empty`. Title: "0 matches for “{query}” in this filter." Body: "3 matches outside it." (1: "1 match outside it.") Action: `Show All` |
+| No search, and a filter leaves nothing (an extension's, the host filter, the person menu) | `.empty`. Title: "0 of 48 sessions match this filter." No body and no Clear Search: nothing was searched |
 
 ## §app.session-list/tokens — Tokens
 
@@ -3190,7 +3254,8 @@ changes viewer's "uncommitted", with a dot; the Merge Queue settings source tag 
   `nav[aria-label="Recent sessions"]` instead; every spine item is a real tab stop in reading
   order, with an `aria-label` and a `title` — the skill's rule, "an unlabeled icon is a guess",
   applied to every one. The spine's toggle carries `aria-expanded`, and Ctrl/⌘+B does the same
-  as pressing it.
+  as pressing it. What extensions put at the top of the list stands between the search field and the `nav`, in
+  that Tab order (§app.extensions/list-top-controls).
 - **Selected row.** Mark the link with `aria-current="page"`; the whole row takes the open tint.
 - **One keyboard stop per row.** The row is its link and nothing inside it is a tab stop: not the
   activity column, not the lead mark, not the sigil, not a branch mark, not the profile. Nor is the
@@ -3268,7 +3333,6 @@ changes viewer's "uncommitted", with a dot; the Merge Queue settings source tag 
   title (`tabindex="-1"`) so screen readers announce the new context.
 
 ---
-
 
 ## §app.session-list/listing-reuse — One listing, kept until a row changes
 

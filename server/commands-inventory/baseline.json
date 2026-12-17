@@ -87,6 +87,7 @@
     "GET /api/draft-specs": {"need":"full","is":"command","ids":["draft-spec.list"]},
     "GET /api/explanations": {"need":"sessions","is":"page-plumbing"},
     "GET /api/extensions": {"need":"sessions","is":"command","ids":["extensions.list"]},
+    "GET /api/extensions/:id/list-top-view": {"need":"full","is":"card-box"},
     "GET /api/extensions/:id/log": {"need":"full","is":"page-plumbing"},
     "GET /api/extensions/installed": {"need":"full","is":"page-plumbing"},
     "GET /api/files": {"need":"sessions","is":"command","ids":["files.list"]},
@@ -770,6 +771,7 @@
     "src/components/Sidebar.tsx": ["global"],
     "src/components/VoiceInput.tsx": ["window"],
     "src/components/WorktreesModal.tsx": ["document"],
+    "src/lib/card-box.ts": ["global"],
     "src/vis/kinds/frame/srcdoc.ts": ["global"]
   },
   "tools": {

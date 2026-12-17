@@ -232,6 +232,7 @@
       "server/project-services/observe.ts",
       "server/projects/setup-chat.ts",
       "src/components/SetupChat.tsx",
+      "src/components/ReleaseSetupSteps.tsx",
       "src/components/ReleasesTab.tsx",
       "src/components/ProjectDeployPanel.tsx",
       "src/app.css",

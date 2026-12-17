@@ -1,4 +1,154 @@
 {
+  "§app.claude-logins/accounts-tab": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:24:20.149Z",
+    "commit": "506aef567508705ae37ab1dcf38de92caa50393c",
+    "recordSha": "8c76ae8cccc77402abc5109b7599ee9d7dd14b4163a53a10914a506fa8ea2d44",
+    "wordsSha256": "fcf4148c6d7ebfabbe82446453a5c82816d3fcaa33771b942b8db5f71be880e9",
+    "files": [
+      {
+        "path": "pi-config/extensions/subagents/builtin-profiles.ts",
+        "state": "present",
+        "sha256": "89e160b91ef25982bfb8bf3349900f1d5281419c5927b207c635100a25e21698"
+      },
+      {
+        "path": "server/app.ts",
+        "state": "present",
+        "sha256": "154bf7187110ed0461fa8d60f73483620d10478c9a170ca92e68884d9f01cb87"
+      },
+      {
+        "path": "server/claude-accounts.test.ts",
+        "state": "present",
+        "sha256": "106e2b542da8738f8075ec3b9bde4ed0de3096a5c5714ee8d29bfbe35f5854a8"
+      },
+      {
+        "path": "server/claude-accounts.ts",
+        "state": "present",
+        "sha256": "3b50b7b0677d6169bc8301a948603f739242497c5265d8636757204e0c51a4cc"
+      },
+      {
+        "path": "server/claude-pool/agent.test.ts",
+        "state": "present",
+        "sha256": "c4f1c32b4fcced78ae1a9211c2ce24e84c219d72318befa8838ede9947b20747"
+      },
+      {
+        "path": "server/claude-pool/agent.ts",
+        "state": "present",
+        "sha256": "a72c9288933f58637c7d5557bed5a4648ad6c76e540d47684764da465d8cbd74"
+      },
+      {
+        "path": "server/claude-pool/doc.ts",
+        "state": "present",
+        "sha256": "8816034079b96990e6a3618c6f0932901649eced61747470aeecf6b4a3acdfdc"
+      },
+      {
+        "path": "server/claude-pool/index.ts",
+        "state": "present",
+        "sha256": "95da51a5b6d514154e87ca105dcd6468d43c20371fc62a47e41e04338b381166"
+      },
+      {
+        "path": "server/forms-accounts-take-back-browser.integration.test.ts",
+        "state": "present",
+        "sha256": "a63e6d9a8e80883d2156124da1fb5faeb0d1fa0041f6e9e673c6dcebd113b05e"
+      },
+      {
+        "path": "server/index.ts",
+        "state": "present",
+        "sha256": "6c016d0076a3bc0f177c812d4e493196eb8ef1df0395829f11e3c0fc88982081"
+      },
+      {
+        "path": "server/settings-limits-parity.test.ts",
+        "state": "present",
+        "sha256": "3fb6e4bbdc7c6ac18a06645783410f4aa436fd2d750299bae9173e8d5f35bb8f"
+      },
+      {
+        "path": "shared/account-limits.ts",
+        "state": "present",
+        "sha256": "b0eb6ee8f017d869ebcaab58a0bd2bec6eca292bc0b58a28aeaf5afe340bf0e5"
+      },
+      {
+        "path": "shared/protocol.ts",
+        "state": "present",
+        "sha256": "44711206dea4fa0273715a8683bbf65d39593fb6c6b6a7231e46ea34b304f24a"
+      },
+      {
+        "path": "src/components/AccountsSettings.tsx",
+        "state": "present",
+        "sha256": "c8f5798edd5a8e99ad4afeb4d55775e5910a56df49fb1cf95b7735ce8622db65"
+      },
+      {
+        "path": "src/components/MeshView.tsx",
+        "state": "present",
+        "sha256": "2050c2c20ff75e4b95a579d7d7a351c11a13cc827cc89fa495fb031effe6045b"
+      },
+      {
+        "path": "src/components/ProviderKeys.tsx",
+        "state": "present",
+        "sha256": "3cc4baf96399e8aa7482c0909908c936c9a26f7999cee57efffd9909046777f1"
+      },
+      {
+        "path": "src/components/SettingsDialog.tsx",
+        "state": "present",
+        "sha256": "583733c5247e42f96ba6e975a238d7f70622c0820aaf7dbb4ee1b91dcb4a987a"
+      },
+      {
+        "path": "src/components/form/index.tsx",
+        "state": "present",
+        "sha256": "92a82a5c80e8fb9a511a3f8b2026ddbb80e7555f3a6eadaa3664af01d3aa2939"
+      },
+      {
+        "path": "src/design/base.css",
+        "state": "present",
+        "sha256": "dca9bcf561606b2e27f7e41bc1088dcc88b375f6a636d004ae2b624c0d2952b0"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "e4514d4a156f481dd7e5e67993e613fdae883b5c012e7a15c155a0969ca5fa02"
+      },
+      {
+        "path": "src/lib/claude-login-groups.test.ts",
+        "state": "present",
+        "sha256": "bf2327fede236d6ab84688889579dd724d33a4edc8793b4cd6a304af32d2faa0"
+      },
+      {
+        "path": "src/lib/claude-login-groups.ts",
+        "state": "present",
+        "sha256": "16718e5d2e8da8b924c21683931e9e4cc323435ea786d0b84619eac77cda1977"
+      },
+      {
+        "path": "src/lib/claude-pool.test.ts",
+        "state": "present",
+        "sha256": "0b25fac04fbd94d245a887bfc6fd2478a3a0bd5f81810795b145b7931cc86944"
+      },
+      {
+        "path": "src/lib/claude-pool.ts",
+        "state": "present",
+        "sha256": "c8cde6d6f49f27ad1e3edfefea2ebd55c8203b9be1fa82538af531c336723239"
+      },
+      {
+        "path": "src/lib/settings-nav.test.ts",
+        "state": "present",
+        "sha256": "272c1ffc79842253960a15188418797c7a549ff0767f3a418d47ae35dd57e00b"
+      },
+      {
+        "path": "src/lib/settings-nav.ts",
+        "state": "present",
+        "sha256": "5647ce0a58769a94e2b7a5f5878eed10e3324e6ef50ac9b993533c851ddda99d"
+      },
+      {
+        "path": "src/lib/take-back.test.ts",
+        "state": "present",
+        "sha256": "245f5f53b65e824a0d55f43fb723f46c35d3404d59fda94a12050d4d00cbcbdf"
+      },
+      {
+        "path": "src/lib/take-back.ts",
+        "state": "present",
+        "sha256": "dfaacbfbd43ea4dc06a10ad1294d54488b53e0d5970261d364b07123285ecdcf"
+      }
+    ],
+    "note": "The spec writer compared the words with the code at d06580ee0 by reading and ran no tests. The builder reported, at 25f331066, the unit tests (row wording, one take-back at a time, refusals, a release still owed) and a browser run on two linked test Sovas; the parent chat read the product diff and two screenshots. The two commits since don't change the tab. Known limit, by reading: if this computer stops between storing the login and noting it, the row says the login is back only after Take Back is pressed. The sentences shortened to save space were not compared with the code again. Not verified: a real Claude login, a tailnet link, macOS."
+  },
   "§app.claude-logins/add-remove": {
     "by": "the user (Land)",
     "at": "2026-12-16T13:07:46.999Z",
@@ -266,10 +416,10 @@
   },
   "§app.claude-logins/move-to-linked": {
     "by": "the user (Land)",
-    "at": "2026-12-16T13:07:46.999Z",
-    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
-    "recordSha": "6fc4b295f4001dfe4bfe56c4e43201d835f2da5176edcf57137b00c5eb9f1eaa",
-    "wordsSha256": "6a6b7f5220f6a4000f40a49a4e404a7510cfb466935d47642829b32d76e5c39c",
+    "at": "2026-12-17T12:24:20.149Z",
+    "commit": "506aef567508705ae37ab1dcf38de92caa50393c",
+    "recordSha": "3eee53682a5f6ca018a321154b7fb2a57c9986d8b6d5b0a6b503bf2480269ba5",
+    "wordsSha256": "df343207bbb4e46f33b43dba556d35e141953a0161ea7b3d08250b7aa6d59450",
     "files": [
       {
         "path": "pi-config/extensions/claude-code/accounts.ts",
@@ -279,12 +429,12 @@
       {
         "path": "pi-config/extensions/claude-code/login-reservations.ts",
         "state": "present",
-        "sha256": "d480e3781707f90b064bc54804d30ea36b36091e9074d2268030d8e0864f44e1"
+        "sha256": "56d037ba2098a7ab30e1b22b640e04ce42333eca5fa82d6432208b8f8dba9117"
       },
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "de099201702aabb09f09c4c76c0b28d4b246e8016a30d5dc2a5fa6c94588bc44"
+        "sha256": "154bf7187110ed0461fa8d60f73483620d10478c9a170ca92e68884d9f01cb87"
       },
       {
         "path": "server/claude-accounts.integration.test.ts",
@@ -294,12 +444,12 @@
       {
         "path": "server/claude-accounts.ts",
         "state": "present",
-        "sha256": "6162055b170c89a982d264b98c7065da134e9db24f08173880789117a0b17cf1"
+        "sha256": "3b50b7b0677d6169bc8301a948603f739242497c5265d8636757204e0c51a4cc"
       },
       {
         "path": "server/claude-handover.ts",
         "state": "present",
-        "sha256": "9a7e6cc93aa4dc2a675439a7a7a52513ccd401ba49f0ca0dcc465f614c0682f5"
+        "sha256": "5253f2d4d466fdc69310aa01f8f43064c4b2838e2d1d04efc946c055769103b4"
       },
       {
         "path": "server/claude-pool/agent.test.ts",
@@ -324,7 +474,7 @@
       {
         "path": "server/login-reservations.test.ts",
         "state": "present",
-        "sha256": "5b0277c95da5ff5264059c54413baf3f34e6c4c862d520ac3e54f561bc2a4d88"
+        "sha256": "60fe8a57ead7930de76d543fadd36716d24ac4764f4fe49c7b299da39d8395f1"
       },
       {
         "path": "server/mesh/access.ts",
@@ -334,7 +484,7 @@
       {
         "path": "server/mesh/login-move.integration.test.ts",
         "state": "present",
-        "sha256": "cdc2b74e23a625c17de56a887a6c58aa2554d34686ecdb5a38f2176665fa32ed"
+        "sha256": "0576ff0892411f6a7ef049f76427fbe02b9e9989b1304cecb8c942371c1c9a30"
       },
       {
         "path": "server/mesh/login-reservations-three-sovas.integration.test.ts",
@@ -344,10 +494,10 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "77ad3c2c3803f8d4e214a16da72e59f7a223fae8f763c1195a4a048a39225609"
+        "sha256": "44711206dea4fa0273715a8683bbf65d39593fb6c6b6a7231e46ea34b304f24a"
       }
     ],
-    "note": "Read claude-handover.ts (check, arrive, giveBack, callOff, release, takeBack, askBack) and mayTakeBack and usesReserved. Tests: login-reservations.test.ts 'the computer that moved a login here takes it back whatever became of its group…' (another of its group neither replaces nor takes it, on or off; one signed in there is nobody's), 'moving a login in…', 'a take-back given up or abandoned…'; login-move.integration.test.ts (10, among them 'that Sova has another computer as its mover: refused, naming that Sova…'); give-back.integration.test.ts (6); agent.test.ts for the move between pools; claude-accounts.integration.test.ts 'removing a login its owner has taken back…'; three-sovas.integration. By reading only: which changes make a computer another one (the node id is the tailnet's or the LAN key's pin) and so the way back from a lost laptop, the known gap of a lost answer, and the macOS and Sign In Again limits. Tests ran on Linux at 38970a42a and passed. Not verified: a real Claude login, two real computers, a tailnet link or macOS; the tests use Sovas on one machine and a stand-in claude. The Mac's real run was on an earlier build, c3824ae22. After the merge with master at 012f94160: master changed app.ts, protocol.ts, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
+    "note": "The spec writer compared the words with the code at d06580ee0 by reading and ran no tests. The builder reported, at 25f331066, the integration test on two linked test Sovas: unlinked on both sides, the list and the refusal say so, and the same computer linked again takes the login back under its old peer id and under a new one. d06580ee0 adds a unit test, read here, its result not reported to the spec writer: an answer that it holds no copy clears the note from the node the note names, and not from another computer under its peer id, where the release stays owed. A note from before this change has no node identity, so any such answer clears it. Not verified: a real Claude login, a tailnet link, macOS."
   },
   "§app.claude-logins/pool": {
     "by": "the user (Land)",
@@ -606,10 +756,10 @@
   },
   "§app.claude-logins/reserved": {
     "by": "the user (Land)",
-    "at": "2026-12-16T13:07:46.999Z",
-    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "at": "2026-12-17T12:24:20.149Z",
+    "commit": "506aef567508705ae37ab1dcf38de92caa50393c",
     "recordSha": "835247db132f7eb5c8481f66ae31005b79908a7577c8a08b20b7f2fc3ff803b5",
-    "wordsSha256": "a18fda16f311008b2eb281eb3090f6ab6c22b594f1495ac8caccd4ef945839e2",
+    "wordsSha256": "bedd556fd7d78e95bb8c2c8b9bdd0ff1f1a46f4be9500eb7cc6a51f496cf5771",
     "files": [
       {
         "path": "pi-config/extensions/claude-code/accounts.ts",
@@ -619,7 +769,7 @@
       {
         "path": "pi-config/extensions/claude-code/login-reservations.ts",
         "state": "present",
-        "sha256": "d480e3781707f90b064bc54804d30ea36b36091e9074d2268030d8e0864f44e1"
+        "sha256": "56d037ba2098a7ab30e1b22b640e04ce42333eca5fa82d6432208b8f8dba9117"
       },
       {
         "path": "pi-config/extensions/claude-code/provider/login-failover.test.ts",
@@ -639,7 +789,7 @@
       {
         "path": "server/claude-accounts.ts",
         "state": "present",
-        "sha256": "6162055b170c89a982d264b98c7065da134e9db24f08173880789117a0b17cf1"
+        "sha256": "3b50b7b0677d6169bc8301a948603f739242497c5265d8636757204e0c51a4cc"
       },
       {
         "path": "server/claude-login-known.ts",
@@ -679,7 +829,7 @@
       {
         "path": "server/login-reservations.test.ts",
         "state": "present",
-        "sha256": "5b0277c95da5ff5264059c54413baf3f34e6c4c862d520ac3e54f561bc2a4d88"
+        "sha256": "60fe8a57ead7930de76d543fadd36716d24ac4764f4fe49c7b299da39d8395f1"
       },
       {
         "path": "server/login-reservations.ts",
@@ -709,12 +859,12 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "77ad3c2c3803f8d4e214a16da72e59f7a223fae8f763c1195a4a048a39225609"
+        "sha256": "44711206dea4fa0273715a8683bbf65d39593fb6c6b6a7231e46ea34b304f24a"
       },
       {
         "path": "src/components/AccountsSettings.tsx",
         "state": "present",
-        "sha256": "9143f81ca0c6b1babd94d93d21655dab969c548a0e3121dd715305812b4f9607"
+        "sha256": "c8f5798edd5a8e99ad4afeb4d55775e5910a56df49fb1cf95b7735ce8622db65"
       },
       {
         "path": "src/lib/claude-login.test.ts",
@@ -727,14 +877,14 @@
         "sha256": "a1ff49f6c84b2f782566915de6319885bcfcfe0794c67ad6e948cd82987af731"
       }
     ],
-    "note": "Read rules, walk, reservationRefusal and reservationBlock in accounts.ts, unlistedPeersOf and bindingOf, reservedForOf, claude-login-known.ts, claude-login-state.ts and the pool agent's reservedLogins and reservedHereRefusal. Tests: login-reservations.test.ts 'off: no record…', 'guards: …off binds and refuses nobody, and nobody uses a reserved login', 'linked computers in no group…', 'can't be read, mid-run…' and 'can't be read, cold start…'; login-failover.test.ts 'with no record, every walk… switched off, the same without the reserved ones'; give-back.integration.test.ts 'off, held here: nobody uses it, the pool never lends it…'; agent.test.ts 'a login reserved for a group is never lent' group; forms-accounts-reserved-browser.integration (a real Chrome: the row's words, with reservations on). login-reservations-off-io.test.ts (the cost with no record) is skipped under bun; under Node it passed 3 of 3. By reading only: that removing an unreadable file frees its logins, that Settings has no control for unlistedPeers, and that an answer being written finishes. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a. Not verified: a real Claude login, two real computers, a tailnet link or macOS; the tests use Sovas on one machine and a stand-in claude. The Mac's real run was on an earlier build, c3824ae22. After the merge with master at 012f94160: master changed protocol.ts, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
+    "note": "The spec writer compared the words with the code at d06580ee0 by reading and ran no tests. ee2ac4615 adds a unit test, read here, its result not reported to the spec writer: a refusal names the group, says it was removed, or, in a chat going by the copy it was handed, says another group. Settings and the routes read the whole record. Not verified: a real Claude login, a tailnet link, macOS."
   },
   "§app.claude-logins/reserved-chats": {
     "by": "the user (Land)",
-    "at": "2026-12-16T13:07:46.999Z",
-    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
+    "at": "2026-12-17T12:24:20.149Z",
+    "commit": "506aef567508705ae37ab1dcf38de92caa50393c",
     "recordSha": "d5b6f30ea1903f4ee553e29325e67cf8e6c08f722acb8b1b35aa86c0176af249",
-    "wordsSha256": "55ea2bbedea9f295e04e9978b5d40b5059e662a223dfdbad5de402574a36db58",
+    "wordsSha256": "5fbdef495f3f9ad69691ed6bab251bb58cc0f351633887c25c8021acc7464404",
     "files": [
       {
         "path": "pi-config/extensions/claude-code/accounts.ts",
@@ -744,7 +894,7 @@
       {
         "path": "pi-config/extensions/claude-code/login-reservations.ts",
         "state": "present",
-        "sha256": "d480e3781707f90b064bc54804d30ea36b36091e9074d2268030d8e0864f44e1"
+        "sha256": "56d037ba2098a7ab30e1b22b640e04ce42333eca5fa82d6432208b8f8dba9117"
       },
       {
         "path": "pi-config/extensions/claude-code/provider/index.ts",
@@ -769,7 +919,7 @@
       {
         "path": "server/app.ts",
         "state": "present",
-        "sha256": "de099201702aabb09f09c4c76c0b28d4b246e8016a30d5dc2a5fa6c94588bc44"
+        "sha256": "154bf7187110ed0461fa8d60f73483620d10478c9a170ca92e68884d9f01cb87"
       },
       {
         "path": "server/asked-by.test.ts",
@@ -784,7 +934,7 @@
       {
         "path": "server/chat-host-login-context.test.ts",
         "state": "present",
-        "sha256": "fdcbfbe85eeedc6c2a8f3d14c02bba5fce693905d182cadb2bc400f429069fa9"
+        "sha256": "e4f4723c856d97921db825cfefbdca9343a660eca623288d03224d6edbab4ebf"
       },
       {
         "path": "server/chat-host.ts",
@@ -809,7 +959,7 @@
       {
         "path": "server/login-reservations.test.ts",
         "state": "present",
-        "sha256": "5b0277c95da5ff5264059c54413baf3f34e6c4c862d520ac3e54f561bc2a4d88"
+        "sha256": "60fe8a57ead7930de76d543fadd36716d24ac4764f4fe49c7b299da39d8395f1"
       },
       {
         "path": "server/login-reservations.ts",
@@ -839,7 +989,7 @@
       {
         "path": "shared/protocol.ts",
         "state": "present",
-        "sha256": "77ad3c2c3803f8d4e214a16da72e59f7a223fae8f763c1195a4a048a39225609"
+        "sha256": "44711206dea4fa0273715a8683bbf65d39593fb6c6b6a7231e46ea34b304f24a"
       },
       {
         "path": "src/lib/claude-login.ts",
@@ -847,19 +997,19 @@
         "sha256": "a1ff49f6c84b2f782566915de6319885bcfcfe0794c67ad6e948cd82987af731"
       }
     ],
-    "note": "Read asked-by.ts and its callers, session-senders.ts (starterFor, noteStartedBy, startedByOf), chatsKnown in chat-handle.ts and known in chat-host.ts, createWebSessionFile in app.ts, the fork route, reservationContext, reservationsFor, claude-login-context.ts, the launch environment in chat-host.ts, and rules, walk and worktreeHelperText in accounts.ts. Tests: login-reservations.test.ts 'a session made by a session…' (a key of no running chat included), 'just after a restart, before the chats that ran on are found again…', 'who started a chat can't be read…' (the copy in memory answers; else refused until a start that can read it), 'a starter that can't be recorded…' (start, scratch start and copy, on and off, and a line cut short), 'guards: …' (started while off, bound once on), 'linked computers in no group…', 'a later version's record…' (no other computer in what a process is handed), 'a copy of a session is its copier's…'; chat-host-login-context.test.ts 'login reservations on: …' (restart, worker, a worker on its worktree's settings, a project login that can't be worked out); asked-by.test.ts (sessions Sova starts on someone's request: coding, baton, Send to Person…, Setup, owner request, a card's button; a playbook's Start refused to all but the page; a scheduled one the page's; with no test of their own: the draft build, Fix in New Chat, a new Project verbs chat and a card view's command); login-failover.test.ts 'reserved logins: …' and 'a helper on its worktree's own settings…'; claude-login.test.ts 'reserved logins: …'; three-sovas.integration. The worktree helper was tested in two halves, its launch and its turn, never as a real run; that one on another provider's model is untouched is by reading. By reading only: that a project's overseer's, the Project Assistant's and the Overseer's baton sessions record nobody, which sessions besides a scheduled one count as the page, and the Transport limit. The real server's restart was tested in parts (chat-host-caller-key.test.ts for finding the chats), and the 20 seconds with a shortened wait. Unit tests ran on Linux at 8c3ba19c8 and passed; integration tests named here ran at 38970a42a. Not verified: a real Claude login, two real computers, a tailnet link or macOS; the tests use Sovas on one machine and a stand-in claude. The Mac's real run was on an earlier build, c3824ae22. After the merge with master at 012f94160: master changed app.ts, protocol.ts, which this promise maps; read in that diff, nothing there touches what it says. This draft's tests for that code were run again on Linux at 012f94160 (35 files, 992 tests) and passed; any test named above and not among them stands at the commit given."
+    "note": "The spec writer compared the words with the code at d06580ee0 by reading and ran no tests. ee2ac4615 changes the unit tests, read here, their results not reported to the spec writer: with 512 groups, the longest names and texts and the file unreadable, the copy stays under 128 KB and each chat may use the same logins as by the file; its own group is named and another reads another group. Not verified: a real Claude login, a tailnet link, macOS."
   },
   "§app.claude-logins/reserved-record": {
     "by": "the user (Land)",
-    "at": "2026-12-16T13:07:46.999Z",
-    "commit": "b0f3b8e6338f9fd9cf71b7fbc578103b4d08747a",
-    "recordSha": "4891b774d1745e5669bbfc09eb4f0957641d5cb3150e4bd0b6d8f6318c0918c8",
-    "wordsSha256": "6c00628f21a722a7e039d5553fc6f968f9443e7c4b37e181e83062db1069060a",
+    "at": "2026-12-17T12:24:20.149Z",
+    "commit": "506aef567508705ae37ab1dcf38de92caa50393c",
+    "recordSha": "eeb1b2068dbc7747cbaa6db63493050092fbd866e500a0b16847e26c4f52bdb6",
+    "wordsSha256": "d66d74108b3374b5a3e7e20146883b3a1c7d81fed5e5da8c524cef27028d1b6b",
     "files": [
       {
         "path": "pi-config/extensions/claude-code/login-reservations.ts",
         "state": "present",
-        "sha256": "d480e3781707f90b064bc54804d30ea36b36091e9074d2268030d8e0864f44e1"
+        "sha256": "56d037ba2098a7ab30e1b22b640e04ce42333eca5fa82d6432208b8f8dba9117"
       },
       {
         "path": "server/login-reservations-off-io.test.ts",
@@ -869,7 +1019,7 @@
       {
         "path": "server/login-reservations.test.ts",
         "state": "present",
-        "sha256": "5b0277c95da5ff5264059c54413baf3f34e6c4c862d520ac3e54f561bc2a4d88"
+        "sha256": "60fe8a57ead7930de76d543fadd36716d24ac4764f4fe49c7b299da39d8395f1"
       },
       {
         "path": "server/login-reservations.ts",
@@ -877,7 +1027,7 @@
         "sha256": "46360f1a0c34ec70b4fde1a3749fe66e923bb2c3854b67742c610c0a72432f17"
       }
     ],
-    "note": "Read parseReservations, parseGroup, parseTexts, replaceTexts, replaceGroup and updateReservations in login-reservations.ts. Tests: login-reservations.test.ts 'a later version's record…' (unknown fields, text keys and kinds of caller kept, also when a write replaces the group or the texts; each missing or broken known part makes it unreadable) and 'guards: …' (512 callers, one group per caller, nothing written on a refusal); the mode 0600 in 'login reserved for computer X…'. By reading only: the limit of 64 groups and that a dropped group loses what it held. Tests ran on Linux at 38970a42a and passed."
+    "note": "The spec writer compared the words with the code at d06580ee0 by reading and ran no tests. The builder reported, at 25f331066, the unit test: 512 groups are accepted and one more is refused by either write. The limit of 512 callers is unchanged in the code. Not verified: a real Claude login, a tailnet link, macOS."
   },
   "§app.claude-logins/reserved-routes": {
     "by": "the user (Land)",

@@ -149,6 +149,28 @@
     ],
     "note": "Read at e4780a75c: ComposerMenu.tsx:398 plus title 'More Actions' + palette key, aria-label 'More Actions', aria-haspopup dialog; opens the palette on Actions with the chat actions and their reasons (chat-acts)."
   },
+  "§design.copy-deck/list-top": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "27616a9851ad27cab08be7a685603f7e891da13eb9703c520e8d4d3061fcfdf6",
+    "wordsSha256": "823f075dc513b1678dc238bb20f57118293a664b869e805715da70bc87dac508",
+    "files": [
+      {
+        "path": "src/components/ListTop.tsx",
+        "state": "present",
+        "sha256": "b5568819dc5a497027f012b5715abf9a3e1e2e8f41c8b24645458eb965872090",
+        "oid": "963b63097313d34228e287f91c9d6c083b726063"
+      },
+      {
+        "path": "src/lib/list-top-words.ts",
+        "state": "present",
+        "sha256": "dcf8171f38da8e8d912146dfcae584214d69fa52d52a63dc71a838aed8ceda6d",
+        "oid": "dc5964fbed34b9fe3279fd2391603564fb5eb0e9"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Compared word for word with src/lib/list-top-words.ts, ListTop.tsx and ListTopView.tsx. Passed in the run at b19e95fd9: src/lib/list-top-words.test.ts."
+  },
   "§design.copy-deck/lookbook-setup": {
     "by": "the user (Land)",
     "at": "2026-12-15T21:10:02.143Z",
@@ -321,6 +343,15 @@
     ],
     "note": "Copy deck updated to the final Sharing section wording; checked against the implementation strings and the section placement. No product changes."
   },
+  "§design.copy-deck/settings-extensions": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "5554aaa63b1f21f234e876ed537fb61b7e7a3986223ca73ad1a068e356d3e083",
+    "wordsSha256": "2695b072cb6db9c2a35554e45d9b06e8277d71ab499d94d889732686bbca4764",
+    "files": [],
+    "note": "Compared with the code at b19e95fd9. Read in src/lib/extensions-settings.ts and src/components/ExtensionView.tsx. Passed in the run at b19e95fd9: server/list-top-browser.integration.test.ts (the two switch labels). The review's new line has no test of its own words."
+  },
   "§design.copy-deck/settings-overseer": {
     "by": "the user (Land)",
     "at": "2026-12-16T09:02:41.482Z",
@@ -492,10 +523,10 @@
   },
   "§design.copy-deck/your-click": {
     "by": "the user (Land)",
-    "at": "2026-12-15T17:16:34.531Z",
-    "commit": "484fccf7b4794a26b6c7b47fcc0b0e2ae5735a86",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
     "recordSha": "98988a24b821ebdd373d1f294f720438d2ab89d1187f4c9426a1f4c5629d5bf3",
-    "wordsSha256": "9f634afe79a3a8ece94841f531ae56609787f5a9015e3335925e936af41b76bb",
+    "wordsSha256": "bade3bb168717ba49720b5e13fee2eb60c15243a79e318992f27945b45f60466",
     "files": [
       {
         "path": "server/design/asset-routes.ts",
@@ -518,8 +549,8 @@
       {
         "path": "server/design/routes.ts",
         "state": "present",
-        "sha256": "5ba8ee5b28a81a0efad2fb0f33accc2c28bfe1302aa76ca166ae0ae2d944ecf4",
-        "oid": "cbc966af560f9a4beade11b5df4268a532b23250"
+        "sha256": "744a0bd18e986720a7ed16821b0c2e6248ed87856bdbb33e4f080df2743f28a1",
+        "oid": "f3544fd781f6b12a277d23aa535228d135bc18dc"
       },
       {
         "path": "server/link-open-routes.ts",
@@ -530,8 +561,8 @@
       {
         "path": "server/page-only.ts",
         "state": "present",
-        "sha256": "299cf8b59898aa0560918addce8bedd9117205a014ae328cb9c01101f568f568",
-        "oid": "7d1a317c00b7b160892b984b0a0702f2d6388a57"
+        "sha256": "01d325de2a1933410fd04f1a6c9937ed8e206723c50bdf137b9fbb872ab93f3f",
+        "oid": "b57380844660fe1d2f8c21f59dd61946882fa2a9"
       },
       {
         "path": "server/preview-links-routes.ts",
@@ -554,10 +585,10 @@
       {
         "path": "server/your-click.test.ts",
         "state": "present",
-        "sha256": "fee66c3820940da03052851775ffd3879f54bbccbb75b53ff4665ee5d6d3ca1d",
-        "oid": "f8e0fc242144733f50188fa99ea6effe95dc69ea"
+        "sha256": "703cb643298663f8ab3c6552fc98fe158106bc2b5ec13aa1158b9fb3c05855c6",
+        "oid": "9a5e9db09d413c9c1570299dcde3cc1922adcd78"
       }
     ],
-    "note": "Copy deck updated to the final Sharing section wording; checked against the implementation strings and the section placement. No product changes."
+    "note": "Compared with the code at b19e95fd9. Passed in the run at b19e95fd9: server/your-click.test.ts (the refusal, word for word)."
   }
 }

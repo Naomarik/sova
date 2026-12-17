@@ -68,6 +68,12 @@
           "day": "2026-12-16"
         },
         {
+          "test": "src/lib/projects-route.test.ts > a project on a peer: its Spec tab and a promise open on it carry its host, and parse back",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
           "test": "src/lib/projects-route.test.ts > the Spec tab: after Backlog, every project's, and one promise open under it by its whole id",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -128,6 +134,12 @@
           "day": "2026-12-16"
         },
         {
+          "test": "src/lib/projects-route.test.ts > the Spec tab: after Backlog, every project's, and one promise open under it by its whole id",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
+        },
+        {
           "test": "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings",
           "state": "passing",
           "revision": "1c35314e337d5e80bc3c5b82fd33f0943600bf88",
@@ -186,6 +198,12 @@
           "state": "passing",
           "revision": "b5c26b5e4bdef3fc1ea433cf1c825522ca718cc2",
           "day": "2026-12-16"
+        },
+        {
+          "test": "src/lib/projects-route.test.ts > the tabs' order: Sessions, Backlog, Spec, Requirements, Running Copies, Merge Queue, Releases, Deploy, Cost, Settings",
+          "state": "passing",
+          "revision": "04bc33b34b303295bf46b692f93a9236fc056a6d",
+          "day": "2026-12-17"
         }
       ]
     }
@@ -239,6 +257,81 @@
       }
     ],
     "note": "typecheck, build, pnpm test 18662 pass; compass icon swap a6ce7af67; no browser check of the new icon"
+  },
+  "§app.projects/home-cards": {
+    "by": "the user (Land)",
+    "at": "2026-12-17T12:14:08.637Z",
+    "commit": "cac40435126827c6037803febf397adba2a76e16",
+    "recordSha": "7c44f6da5943ca50368b0bf82c5bd284bdb00e07e04e178067dd263e4c3c6a42",
+    "wordsSha256": "e1d6e03936fdd4b06874ae17ba65178f419a26a03777892dae7a2983a04873ef",
+    "files": [
+      {
+        "path": "shared/projects.ts",
+        "state": "present",
+        "sha256": "546e94ccdf741d32ed807eeaaafdc83d2602c57203c86ead952871617bdd7406"
+      },
+      {
+        "path": "src/App.tsx",
+        "state": "present",
+        "sha256": "ed075b7cd9a69e62a966ea4f776b2775ff04d06fddf8b1a721ee9efe0aa28d05"
+      },
+      {
+        "path": "src/components/OverviewProjects.tsx",
+        "state": "present",
+        "sha256": "7418137f85d569357bc4b4ff5bd5c5d67aa463160c9823f75918fb458b982426"
+      },
+      {
+        "path": "src/components/ProjectIcon.tsx",
+        "state": "present",
+        "sha256": "1d98564a563b280e37eeda4c49abe54c3564acb3aa11c73aff9f75c6991d6986"
+      },
+      {
+        "path": "src/home.css",
+        "state": "present",
+        "sha256": "8cc9dd0eacd82a6a4efa9c9222640148acb964f017c9f5ce36c513e2cff9a8be"
+      },
+      {
+        "path": "src/lib/api.ts",
+        "state": "present",
+        "sha256": "b502ee3559127e0c6ce85fe852d3b5b87265ce6d7738fc4c9ab6b7c9d9307cbb"
+      },
+      {
+        "path": "src/lib/home-glance.test.ts",
+        "state": "present",
+        "sha256": "58460881f89b084875cf6eb42e8fa081724cee09c42267a8b71fb1f3732a9755"
+      },
+      {
+        "path": "src/lib/home-glance.ts",
+        "state": "present",
+        "sha256": "dc7bc2b77dcc7bc2221aa63c22470ec13f36bbb572e787265723bac32f609e33"
+      },
+      {
+        "path": "src/lib/home-projects-keyed.browser.test.ts",
+        "state": "present",
+        "sha256": "8f8a2dedb84bd4fec02a05d0f851f7e637e25119f9f102f83607291eae002560"
+      },
+      {
+        "path": "src/lib/home-projects.test.ts",
+        "state": "present",
+        "sha256": "e397fae9a5eb9ff46be2f108f82c6ea3fa97765b86df606d27b4cb238b78dc08"
+      },
+      {
+        "path": "src/lib/home-projects.ts",
+        "state": "present",
+        "sha256": "9193ea4d7df0cdf09b54d0d76f874e1a313d4557caa27becbc460e47983e20f6"
+      },
+      {
+        "path": "src/lib/home-ready-row.test.ts",
+        "state": "present",
+        "sha256": "e438c441ad620a325eb52221eb3511a66dc27911ca92865685ade6c202f873c0"
+      },
+      {
+        "path": "src/lib/landing-bar.ts",
+        "state": "present",
+        "sha256": "101dc73383a47845ce6d34f22c4fbae7b1d77c418cf44d1bfcbc441646030a41"
+      }
+    ],
+    "note": "Compared with the code at b19e95fd9. Read: the cards get the whole session list and the digest (src/App.tsx), never the filtered rows. No test puts a filter on beside them."
   },
   "§app.projects/registration": {
     "by": "the user (Land)",

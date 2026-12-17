@@ -104,7 +104,7 @@ const DOORS = {
   openLink: "Only the user's own click on a link in Sova's page opens it in their browser. Nothing was opened.",
   reachLink: "Only the user's own click on a link in Sova's page opens a copy on another network. Nothing was changed.",
 } as const;
-export type YourClickDoor = keyof typeof DOORS | { projectTool: string } | { cardsOf: string };
+export type YourClickDoor = keyof typeof DOORS | { projectTool: string } | { cardsOf: string } | { drawingOf: string };
 
 const THROUGH_A_PEER = "Only the user approves this, on the page of the computer it belongs to. Open Sova on that computer. Nothing changed.";
 
@@ -116,7 +116,9 @@ const SHARE_THROUGH_A_PEER = "This computer couldn't confirm your click with the
 const PEER_PROVEN: Partial<Record<keyof typeof DOORS, string>> = { schedule: SCHEDULE_THROUGH_A_PEER, shareLink: SHARE_THROUGH_A_PEER };
 
 const doorWords = (door: YourClickDoor): string =>
-  typeof door === "object" && "cardsOf" in door
+  typeof door === "object" && "drawingOf" in door
+    ? `Only the user lets a drawing run an extension's actions. Ask them to press Allow under ${door.drawingOf}'s drawing in the session list. Nothing was allowed.`
+    : typeof door === "object" && "cardsOf" in door
     ? `Only the user trusts a project's or an extension's cards. Ask them to press Trust ${door.cardsOf}'s Cards on the card. Nothing was trusted.`
     : typeof door === "object" ? `Approving a project mode's tools needs the user's own click. Ask them to turn ${door.projectTool} on in that chat's mode menu. Nothing was turned on.` : DOORS[door];
 

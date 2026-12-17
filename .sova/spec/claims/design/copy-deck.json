@@ -167,6 +167,19 @@
       "src/components/AgentsView.tsx"
     ]
   },
+  "§design.copy-deck/list-top": {
+    "kind": "note",
+    "authority": "accepted",
+    "evidence": "reviewed",
+    "code": [
+      "src/lib/list-top-words.ts",
+      "src/components/ListTop.tsx"
+    ],
+    "about": [
+      "§app.extensions/list-top",
+      "§app.session-list/extension-filter"
+    ]
+  },
   "§design.copy-deck/live-watch": {
     "kind": "note",
     "authority": "migrated",

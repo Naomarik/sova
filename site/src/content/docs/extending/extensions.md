@@ -78,6 +78,21 @@ under its own name. A message it sends shows **From an extension** with its name
 as you: it can't send your messages, answer your alignment questions, approve anything or turn a
 project mode on.
 
+## At the top of the session list
+
+An extension can put tabs, menus, buttons, a line of status and a small drawing of its own between the
+search field and the session list: a tab per client, say, or Mine and Team. The review names it among
+the places the extension adds to.
+
+A tab or menu can leave sessions out of the list, and Sova always says so. A line under the controls
+says how many are hidden, with **Show All**. Search and Needs you say how many are outside the filter,
+the session you have open stays listed, and a dot shows on the list when it is folded. The Overview and
+the Agents board always show everything. Sova remembers what you chose in this browser.
+
+Two extensions at most show there. If one stops or is turned off, its controls and its filter go and
+every session shows again. The extension's page has **Hide at Top of Session List**, kept in this
+browser. A drawing shows in Chrome and other Chromium browsers only; the rest works everywhere.
+
 ## A tab in New Session
 
 An extension can add a tab of its own to the New Session dialog, beside Sova's, and start a session

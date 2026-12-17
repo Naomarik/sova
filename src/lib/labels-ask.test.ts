@@ -4,6 +4,7 @@
 // declaration arriving changes nothing. A browser that never had one starts from null: today's URLs.
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { LABEL_PAIRS_MAX } from "../../shared/session-labels";
 
 const kept = new Map<string, string>([["sova:labels-read", "team-bar:owner"]]);
 (globalThis as { localStorage?: unknown }).localStorage = {
@@ -31,4 +32,40 @@ test("the same pairs again change nothing; new ones are kept; none clears the ke
   assert.equal(ask.withLabels("/api/sessions"), "/api/sessions");
   assert.equal(heard, 2);
   off();
+});
+
+test("one set for both places, 16 at most: the owner's first, a shared pair once, what is over not asked; each place keeps its own", () => {
+  let heard = 0;
+  const off = ask.onLabelsAsk(() => heard++);
+  const top = ["desk:client", "team-bar:owner", ...Array.from({ length: 16 }, (_, i) => `desk:k${i}`)];
+  ask.setTopLabelsAsk(top);
+  ask.setLabelsAsk("team-bar:owner");
+  const asked = ask.labelsAsk()!.split(",");
+  assert.deepEqual([asked.length, asked.slice(0, 3)], [LABEL_PAIRS_MAX, ["team-bar:owner", "desk:client", "desk:k0"]]);
+  assert.deepEqual([ask.readsPair("desk:k13"), ask.readsPair("desk:k14")], [true, false]);
+  assert.deepEqual([kept.get(ask.LABELS_READ_KEY), kept.get(ask.LABELS_READ_TOP_KEY)], ["team-bar:owner", top.join(",")]);
+  assert.equal(heard, 2);
+  ask.setLabelsAsk(null);
+  assert.equal(ask.ownerPairKept(), false);
+  ask.setTopLabelsAsk([]);
+  assert.deepEqual([ask.labelsAsk(), kept.size], [null, 0]);
+  // One bad pair would make the server answer everyone's labels with none.
+  ask.setTopLabelsAsk([`${"x".repeat(65)}:client`, "..:client", "ab", "desk:client"]);
+  assert.equal(ask.labelsAsk(), "desk:client");
+  ask.setTopLabelsAsk([]);
+  off();
+});
+
+test("a pair has landed on a computer once its rows on the page were read with it", () => {
+  ask.noteLabelsRead([null], "desk:client");
+  ask.noteLabelsRead(["lee"], "desk:client,desk:tag");
+  const landed = (pair: string) => [null, "lee", "ana"].map((h) => ask.labelsLanded(pair, h));
+  assert.deepEqual([landed("desk:client"), landed("desk:tag")], [[true, true, false], [false, true, false]]);
+  ask.setTopLabelsAsk(["desk:client"]);
+  assert.equal(ask.labelsMissing(), false);
+  ask.setTopLabelsAsk(["desk:client", "desk:tag"]);
+  assert.equal(ask.labelsMissing(), true, "another computer's rows don't count");
+  ask.setTopLabelsAsk([]);
+  ask.noteLabelsRead([null], null);
+  assert.equal(ask.labelsLanded("desk:client", null), false);
 });

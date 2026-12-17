@@ -280,6 +280,7 @@ every chat.
 | Lowering a chat's sandbox | `POST /api/sandbox` | The Sandbox rows in that chat's composer |
 | Approving a project tool | `POST /api/mode` with `projectModes` and `approve` | **Approve and Turn On** in that chat's mode menu |
 | Trusting a project's or an extension's cards | `POST /api/session-cards/trust` with `on: true` | **Trust {name}'s Cards** on one of its cards |
+| Letting an extension's drawing at the top of the session list run its own actions | `POST /api/session-cards/trust` with `on: true`, for that drawing | **Allow** under the drawing (§app.extensions/list-top-view) |
 | Trusting a network | `POST /api/auth/networks/trust`, for a listed network or a typed range | **Trust Network** in the confirmation that a network's **Trust…** or **Trust Range…** opens on the Access page's Networks card (§app.access/networks) |
 | Restarting Sova | `POST /api/updates/restart`, or Apply of Sova's own checkout (`POST /api/project-services/apply`, `POST /api/projects/:pid/services/apply`) | **Restart Sova** in Settings → General (the Running Copies tab offers no Apply) |
 | Updating Sova | `POST /api/updates/check`, `POST /api/updates/apply`, `PUT /api/updates/settings` | Settings → General |

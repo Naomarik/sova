@@ -445,6 +445,7 @@
    "row": "extensions",
    "card": "extensions",
    "list": "extensions",
+   "list-top": "extensions",
    "new-session": "extensions"
   },
   "doc": {

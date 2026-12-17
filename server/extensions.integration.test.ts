@@ -34,6 +34,8 @@ let backendPort = 0;
 /** A port nothing listens on (bound once, then released). */
 let deadPort = 0;
 let healthStatus = 200;
+/** The health route is asked and never answers. */
+let healthHangs = false;
 /** The close code each backend socket last saw from Sova's side. */
 const backendCloses: number[] = [];
 /** The headers of the last upgrade the backend accepted. */
@@ -49,6 +51,7 @@ before(async () => {
     const url = new URL(req.url ?? "/", "http://x");
     const path = url.pathname.replace(/^\/pre/, "");
     if (path === "/api/health") {
+      if (healthHangs) return;
       res.writeHead(healthStatus, { "Content-Type": "application/json" });
       res.end(JSON.stringify({ ok: healthStatus === 200 }));
       return;
@@ -95,6 +98,14 @@ describe("GET /api/extensions", () => {
   beforeEach(() => {
     clearHealthCache();
     healthStatus = 200;
+    healthHangs = false;
+  });
+
+  test("a health check that isn't answered in time is down and slow; a refused one is only down", async () => {
+    healthHangs = true;
+    writeManifest([stub(), { ...stub(), id: "gone", api: `http://127.0.0.1:${deadPort}` }]);
+    const list = (await (await app.request("/api/extensions")).json()) as ExtensionInfo[];
+    assert.deepEqual(list.map((e) => [e.status, e.slow]), [["down", true], ["down", undefined]]);
   });
 
   test("lists each valid entry with its health, in manifest order", async () => {

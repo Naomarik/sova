@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Client Tabs</title>
+    <link rel="stylesheet" href="/design/tokens.css" />
+    <link rel="stylesheet" href="/design/base.css" />
+    <style>
+      body { margin: 0; padding: var(--space-4); color: var(--color-ink); font-family: var(--font-body); }
+      ul { list-style: none; margin: var(--space-4) 0 0; padding: 0; }
+      li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-2) 0; border-top: 1px solid var(--color-border); }
+      li label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+      small { display: block; color: var(--color-ink-2); }
+      select { font: inherit; max-width: 45%; padding: var(--space-2); border: 1px solid var(--color-border); border-radius: var(--r-md); background: var(--color-bg); color: var(--color-ink); }
+      #said { min-height: 1.5em; }
+    </style>
+  </head>
+  <body>
+    <h1>Put Sessions Under a Client</h1>
+    <p>The session list then shows them under that client's tab. These are this computer's open sessions; a linked computer's are sorted there.</p>
+    <p id="said" role="status">Reading the sessions…</p>
+    <ul id="sessions"></ul>
+    <script type="module" src="./app.js"></script>
+  </body>
+</html>

@@ -1138,7 +1138,7 @@ name and count beside it, in this order, an empty group left out; a session list
 that holds of Needs you, Working, Ready to land, Landed and Old, else in Idle:
 
 - **Needs you** ("{n} waiting on you"): by the sidebar's own Needs-you rule
-  (§app.session-list/needs-you), so it matches the sidebar; its name and count in the home
+  (§app.session-list/needs-you), so it matches the sidebar with no extension's filter on; its name and count in the home
   page's needs-you amber (warn), a subtle tint, never a filled band;
 - **Working** ("{n} sessions"): its turn runs or its workers do;
 - **Ready to land**: one of its branches is ready to land, in line, checking or stuck in the queue,

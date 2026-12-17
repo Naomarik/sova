@@ -10,7 +10,7 @@ import { requestListRefresh } from "../lib/list-refresh";
 import { changedFiles, changesHead, chatLine, durationWords, landState, OFF_SETUP_LAND_LINE, notSetUpWords, setupButtonLabel, standsInQueue, trialChip, trialLine, trialStale, type SetupChatView, type SetupProposal, type SetupStatus, type SetupSurface } from "../lib/setup-chat";
 import { announce, toast } from "../lib/ui-state";
 import { DeployRecipeSteps } from "./ProjectDeployPanel";
-import { ReleaseSetupSteps } from "./ReleasesTab";
+import { ReleaseSetupSteps } from "./ReleaseSetupSteps";
 import type { MergeSetupReview } from "../../shared/project-runtime";
 import { Banner, Chip, Icon } from "./ui";
 import { DryRunWhat } from "./DryRun";

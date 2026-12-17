@@ -446,8 +446,9 @@ and what it offers; approval following the code, Changed within seconds of an ed
 never asking again; an entry added outside the tab waiting for you, and existing ones approved once
 at the first start; only your own click adding, approving or removing; the program Sova starts,
 restarts at most 5 times a minute and logs, which keeps running through a restart or stop of Sova;
-an extension as a guest with a name badge that can never act as you; and other computers'
-extensions shown but not installable from here.
+an extension as a guest with a name badge that can never act as you; what one can put at the top of the
+session list, and how Sova says what its filter hides (§app.session-list/extension-filter); and other
+computers' extensions shown but not installable from here.
 
 ## §site.docs/add-ons — Add-ons in a Sova chat (`/docs/extending/add-ons/`)
 

@@ -47,6 +47,8 @@ export interface StubbedServerOptions {
   extensions?: string[];
   /** Request limits already saved at the first start, by provider. */
   limits?: Record<string, number>;
+  /** model-levels.json, as the model-levels extension would have fetched it. */
+  levels?: unknown;
   /** More of models.json's providers (a hand-written Fireworks model). */
   providers?: Record<string, unknown>;
 }
@@ -65,6 +67,7 @@ export async function startStubbedServer(stub: FireworksStub, opts: StubbedServe
         writeFileSync(settings, JSON.stringify({ ...JSON.parse(readFileSync(settings, "utf8")), retry: { enabled: false } }));
         if (opts.savedKey) writeFileSync(join(agentDir, "auth.json"), JSON.stringify({ fireworks: { type: "api_key", key: opts.savedKey } }), { mode: 0o600 });
         if (opts.savedList) writeFileSync(join(agentDir, "sova", "fireworks-models.json"), JSON.stringify(opts.savedList), { mode: 0o600 });
+        if (opts.levels) writeFileSync(join(agentDir, "model-levels.json"), JSON.stringify(opts.levels));
         if (opts.limits) writeFileSync(join(agentDir, "provider-limits.json"), JSON.stringify({ version: 1, limits: opts.limits }));
         if (opts.providers) {
           const file = join(agentDir, "models.json");

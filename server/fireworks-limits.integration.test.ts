@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, test } from "node:test";
 import type { Chat, StubbedServer } from "./fireworks-server.test.helper";
 import { ref, startStubbedServer, until } from "./fireworks-server.test.helper";
-import { createFireworksStub, replyText, router } from "./fireworks-stub.test.helper";
+import { createFireworksStub, model, replyText, router } from "./fireworks-stub.test.helper";
 import { STAND_IN_MODEL } from "./testing/hermetic-server";
 
 const NOT_CHECKED = /haven't been checked yet/;
@@ -155,3 +155,42 @@ test("a limit saved before Sova, a chat or a worker starts: each starts with the
     await f.stop();
   }
 });
+
+// The model-levels extension registers a provider again too, with the hand-written models alone, when models.json gives
+// it an address and nothing checked is offered yet.
+for (const limits of [undefined, { fireworks: 1 }])
+  test(`thinking levels for a model written by hand, registered before the first check${limits ? ", under a request limit" : ""}: the checked models join it in the open chat, a new one and a worker`, async () => {
+    const stub = createFireworksStub();
+    const MINE = model("my-own");
+    const baseUrl = "https://api.fireworks.ai/inference/v1";
+    const hold = stub.hold({ call: "check" });
+    const f = await startStubbedServer(stub, {
+      savedKey: stub.account("a", { us: true, verdicts: { [MINE]: "runs" } }),
+      extensions: ["model-levels", "provider-limits"],
+      ...(limits ? { limits } : {}),
+      providers: { fireworks: { baseUrl, api: "openai-completions", models: [{ id: MINE, reasoning: true }] } },
+      levels: { v: 1, providers: { fireworks: { fetchedAt: Date.now(), baseUrl, models: { [MINE]: { source: "models.dev", reasoning: true, options: [{ type: "effort", values: ["low", "high"] }] } } } } },
+    });
+    try {
+      const open = await f.newChat(ref(MINE));
+      assert.equal((await f.say(open)).text, replyText(MINE, "standard", "a"));
+      assert.deepEqual(await f.offered(), [MINE]);
+      await hold.waiting();
+      hold.release();
+      await f.settled("checked", (s) => s.checkedAt);
+      const offered = await f.offered();
+      assert.ok(offered.includes(MINE) && offered.includes(FLASH_US), offered.join());
+      for (const [who, chat] of [["the open chat", open], ["a new chat", await f.newChat()]] as const)
+        for (const [id, host] of [[FLASH_US, "us"], [MINE, "standard"]] as const) {
+          const put = await f.call("POST", "/api/sessions/configure", { path: chat.path, model: ref(id) });
+          assert.equal(put.status, 200, `${who}, ${id}: ${put.raw}`);
+          assert.equal((await f.say(chat)).text, replyText(id, host, "a"), `${who}, ${id}`);
+        }
+      // Only the stand-in model can be told to start one.
+      await f.ok("POST", "/api/sessions/configure", { path: open.path, model: STAND_IN_MODEL });
+      assert.equal((await f.worker(ref(FLASH_US), "say where you are", open)).text, replyText(FLASH_US, "us", "a"), "a worker of the open chat");
+      f.assertKeyStayed();
+    } finally {
+      await f.stop();
+    }
+  });

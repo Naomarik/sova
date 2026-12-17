@@ -161,8 +161,9 @@ export async function startStubbedServer(stub: FireworksStub, opts: StubbedServe
       await until("the worker's reply", () => replies(file).length > 0);
       return replies(file).at(-1)!;
     },
-    /** No key went anywhere but Fireworks' two hosts, and none is in Sova's log or in any file but pi's auth.json. */
-    assertKeyStayed(): void {
+    /** No key went anywhere but Fireworks' two hosts, and none is in Sova's log or in any file but pi's auth.json and
+        the `written` ones, where the test itself put a key. */
+    assertKeyStayed(written: readonly string[] = []): void {
       assert.deepEqual(stub.strays.filter((r) => r.carriesKey), []);
       assert.ok(stub.requests.some((r) => r.key !== "none"), "keys were sent: the line above could have failed");
       assert.ok(!s.log().includes(FAKE_KEY_PREFIX), "a key in the server's log");
@@ -173,7 +174,7 @@ export async function startStubbedServer(stub: FireworksStub, opts: StubbedServe
           // The tests' process driver records the environment each chat started with, an exported key included.
           if (opts.env?.FIREWORKS_API_KEY && file === join(s.agentDir, "sova", "chats", "procs")) continue;
           if (e.isDirectory()) walk(file);
-          else if (e.isFile() && file !== authFile() && readFileSync(file).includes(FAKE_KEY_PREFIX)) found.push(file.slice(s.scratch.length + 1));
+          else if (e.isFile() && file !== authFile() && !written.includes(file) && readFileSync(file).includes(FAKE_KEY_PREFIX)) found.push(file.slice(s.scratch.length + 1));
         }
       };
       walk(s.scratch);

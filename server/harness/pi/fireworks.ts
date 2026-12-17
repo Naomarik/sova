@@ -1,0 +1,370 @@
+// Fireworks' pi glue (§app/fireworks-provider): Sova's own `fireworks` provider over pi's built-in one, on the one
+// model runtime of each process, the server, every chat and every pi worker alike. It offers the models the
+// server's last check found this process's key can call, sends each request to the address settled for the key that
+// request carries, and leaves the models the user wrote in models.json alone (quirk P55). The server alone checks
+// (server/fireworks/check.ts), on the timer of model-sync.ts and whenever the key in use changes.
+import { readFileSync, statSync, unwatchFile, watchFile } from "node:fs";
+import { join } from "node:path";
+import type { Provider } from "@earendil-works/pi-ai";
+import type { ModelRuntime } from "@earendil-works/pi-coding-agent";
+import { type CheckRecord, modelFetchEnabled } from "../../../pi-config/extensions/model-levels/core.ts";
+import { FIREWORKS_NAME, FIREWORKS_PROVIDER, fireworksModelName } from "../../../shared/fireworks";
+import { metaOf, type PiFireworksModel, type Request } from "../../fireworks/candidates";
+import { checkFireworks, cleanReason } from "../../fireworks/check";
+import { fireworksBaseUrl } from "../../fireworks/hosts";
+import { type FireworksAttempt, fireworksEntry, fireworksFile, type FireworksListFile, type FireworksMeta, readFireworksFile, writeFireworksFile } from "../../fireworks/list-file";
+import { keyFingerprint } from "../../key-fingerprint";
+import { agentRoot } from "../../state-root";
+import { createModelCheck, type ModelCheck } from "./model-sync";
+import { storedKeyOf } from "./sign-in";
+
+type PiModel = ReturnType<Provider["getModels"]>[number];
+type StreamArgs = Parameters<Provider["streamSimple"]>;
+type Runtime = Pick<ModelRuntime, "getProvider" | "registerNativeProvider" | "refresh" | "getAuth" | "getModel">;
+
+/** On every model Sova puts in the list itself; an entry of models.json, which pi adds over them, has none. */
+const OURS = Symbol("sova.fireworks");
+/** offered: usable with the key in use. held: a chat here is on it. standin: what a models.json entry inherits from. */
+type Ours = "offered" | "held" | "standin";
+const oursOf = (m: unknown): Ours | undefined => (m as { [OURS]?: Ours } | undefined)?.[OURS];
+/** A checked model's address until a request picks one: nothing is there, so a request that skipped the choice fails. */
+const UNSETTLED = "https://unsettled.fireworks.invalid";
+
+/** Why a message on a checked model isn't sent while nothing has been checked for the key in use. */
+export const FIREWORKS_NOT_CHECKED = "The Fireworks models this key can use haven't been checked yet, so this message wasn't sent. Settings → Models shows the check.";
+
+/** pi's own reading of models.json (its stripJsonComments, not exported): line comments and trailing commas allowed. */
+export function plainJson(text: string): unknown {
+  return JSON.parse(
+    text
+      .replace(/^\uFEFF/, "")
+      .replace(/"(?:\\.|[^"\\])*"|\/\/[^\n]*/g, (m) => (m[0] === '"' ? m : ""))
+      .replace(/"(?:\\.|[^"\\])*"|,(\s*[}\]])/g, (m, tail?: string) => tail ?? (m[0] === '"' ? m : "")),
+  );
+}
+
+interface HandWritten {
+  /** Each entry's id, and the API it or its provider names. */
+  models: Map<string, string | undefined>;
+  /** The provider's key is a command (`!…`). */
+  commandKey: boolean;
+}
+let handRead: { stamp: string; value: HandWritten } | null = null;
+/** The Fireworks models the user wrote into models.json. Read only, again only when the file changed. */
+function handWritten(): HandWritten {
+  const file = join(agentRoot(), "models.json");
+  const none: HandWritten = { models: new Map(), commandKey: false };
+  let stamp: string;
+  try {
+    const s = statSync(file);
+    stamp = `${file}:${s.mtimeMs}:${s.size}:${s.ino}`;
+  } catch {
+    return none;
+  }
+  if (handRead?.stamp === stamp) return handRead.value;
+  let value = none;
+  try {
+    const provider = (plainJson(readFileSync(file, "utf8")) as { providers?: Record<string, { api?: unknown; apiKey?: unknown; models?: { id?: unknown; api?: unknown }[] }> }).providers?.[FIREWORKS_PROVIDER];
+    const text = (v: unknown) => (typeof v === "string" && v ? v : undefined);
+    value = {
+      models: new Map((provider?.models ?? []).flatMap((m) => (text(m?.id) ? [[m.id as string, text(m.api) ?? text(provider?.api)]] : []))),
+      commandKey: text(provider?.apiKey)?.startsWith("!") === true,
+    };
+  } catch {
+    // pi can't read it either, and then has no entry to keep
+  }
+  handRead = { stamp, value };
+  return value;
+}
+
+/** Whether pi's key here could be read at all: a command key is never run for this, wherever it is written, and a
+    sign-in of another kind is no key. "key" may still turn out to be none (nothing saved, nothing in the environment). */
+function keySource(): "key" | "command" | "other" {
+  const stored = storedKeyOf(FIREWORKS_PROVIDER, join(agentRoot(), "auth.json")).kind;
+  if (stored === "command" || (stored === "none" && handWritten().commandKey)) return "command";
+  return stored === "other" ? "other" : "key";
+}
+
+/** One process's Fireworks provider. `stop` is a test's: a process keeps its own for its life. */
+export interface InstalledFireworks {
+  /** The key pi would send here now, or null (none, a command key, another kind of sign-in). */
+  key(): Promise<string | null>;
+  /** Take the key and the saved list as they are now; whether the key is another than at the last call. */
+  sync(): Promise<boolean>;
+  /** Keep `id` registered, offered or not: a chat here is on it. */
+  hold(id: string): Promise<void>;
+  /** A session whose current model stays registered for as long as it is on it. */
+  follow(session: { readonly model?: { provider: string; id: string } | undefined }): void;
+  /** pi's own Fireworks models, to ask about and to copy settings from. */
+  pi(): PiFireworksModel[];
+  stop(): void;
+}
+
+/** Put Sova's provider over pi's on `runtime`, with the list for the key in use already taken. */
+export async function installFireworks(runtime: Runtime, o: { onAuthChange?: () => void } = {}): Promise<InstalledFireworks | null> {
+  const base = runtime.getProvider(FIREWORKS_PROVIDER) as Provider | undefined;
+  if (!base) return null;
+  /** The fingerprint of the key in use; null with none. */
+  let fp: string | null = null;
+  const held = new Set<string>();
+  const sessions = new Set<WeakRef<{ readonly model?: { provider: string; id: string } | undefined }>>();
+
+  const ownPi = (): PiFireworksModel[] => {
+    const hand = handWritten().models;
+    return (base.getModels() as unknown as PiFireworksModel[]).filter((m) => !hand.has(m.id));
+  };
+  const toPi = (id: string, meta: FireworksMeta, as: Ours): PiModel =>
+    ({ ...structuredClone(meta), id, name: fireworksModelName(id) ?? id, provider: FIREWORKS_PROVIDER, type: "chat", baseUrl: UNSETTLED, [OURS]: as }) as unknown as PiModel;
+
+  /** The models as pi gets them, models.json's entries still to be laid over them by pi. */
+  const models = (): PiModel[] => {
+    const hand = handWritten().models;
+    const file = readFireworksFile();
+    const out = new Map<string, PiModel>();
+    if (file && fp && file.fp === fp) for (const m of file.models) if (m.state === "usable" && !m.twin && !hand.has(m.id)) out.set(m.id, toPi(m.id, m.meta, "offered"));
+    const keep = new Set(held);
+    for (const ref of sessions) {
+      const session = ref.deref();
+      if (!session) sessions.delete(ref);
+      else if (session.model?.provider === FIREWORKS_PROVIDER) keep.add(session.model.id);
+    }
+    for (const id of keep) if (!out.has(id) && !hand.has(id)) out.set(id, toPi(id, fireworksEntry(file, id)?.meta ?? metaOf(id, new Map(ownPi().map((m) => [m.id, m])), new Map(), new Map()), "held"));
+    // pi fills an entry's missing `api` and `baseUrl` from the list below it, and drops every entry when there is
+    // nothing to fill them from: each gets what pi's own list would have given it.
+    const own = base.getModels();
+    for (const [id, api] of hand) {
+      const from = own.find((m) => m.id === id) ?? (api ? own.find((m) => m.api === api) : undefined) ?? own.find((m) => m.api === "openai-completions") ?? own[0];
+      if (from) out.set(id, { ...from, id, [OURS]: "standin" } as unknown as PiModel);
+    }
+    return [...out.values()];
+  };
+  const offered = <T>(list: readonly T[]): T[] => list.filter((m) => (oursOf(m) ?? "offered") === "offered");
+
+  /** Where this request goes: the address settled for the very key it carries, or a refusal with nothing sent. */
+  const settled = (model: StreamArgs[0], key: string | undefined): StreamArgs[0] => {
+    // The user's own entry goes where it says.
+    if (!oursOf(model) && model.baseUrl !== UNSETTLED) return model;
+    const file = readFireworksFile();
+    if (!key || !file || file.fp !== keyFingerprint(key) || !file.checkedAt) throw new Error(FIREWORKS_NOT_CHECKED);
+    return { ...model, baseUrl: fireworksBaseUrl(file.host, model.api) };
+  };
+
+  runtime.registerNativeProvider({
+    ...base,
+    name: FIREWORKS_NAME,
+    getModels: models,
+    getAllModels: models,
+    filterModels: offered,
+    filterAllModels: offered,
+    stream: (model, context, options) => base.stream(settled(model, options?.apiKey) as typeof model, context, options),
+    streamSimple: (model, context, options) => base.streamSimple(settled(model, options?.apiKey), context, options),
+  } as Provider);
+
+  const key = async (): Promise<string | null> => {
+    if (keySource() !== "key") return null;
+    return (await runtime.getAuth(FIREWORKS_PROVIDER).catch(() => undefined))?.auth.apiKey || null;
+  };
+  // pi keeps a list of what is available beside the provider's own: it follows only a refresh.
+  const refresh = async () => void (await runtime.refresh({ allowNetwork: false, providers: [FIREWORKS_PROVIDER] }));
+  let chain: Promise<unknown> = Promise.resolve();
+  const sync = (): Promise<boolean> => {
+    const run = chain.then(async () => {
+      const now = await key();
+      const next = now ? keyFingerprint(now) : null;
+      const changed = next !== fp;
+      fp = next;
+      await refresh();
+      return changed;
+    });
+    chain = run.catch(() => undefined);
+    return run;
+  };
+  await sync();
+
+  const listFile = fireworksFile();
+  const authFile = join(agentRoot(), "auth.json");
+  const onChange = (then: () => void) => (cur: { mtimeMs: number; ino: number }, prev: { mtimeMs: number; ino: number }) => {
+    if (cur.mtimeMs !== prev.mtimeMs || cur.ino !== prev.ino) then();
+  };
+  const resync = () => void sync().catch((err) => console.warn("[fireworks] models not re-applied:", err instanceof Error ? err.message : String(err)));
+  const onList = onChange(resync);
+  const onAuth = onChange(o.onAuthChange ?? resync);
+  watchFile(listFile, { interval: 1000, persistent: false }, onList);
+  watchFile(authFile, { interval: 1000, persistent: false }, onAuth);
+
+  return {
+    key,
+    sync,
+    async hold(id) {
+      if (held.has(id)) return;
+      held.add(id);
+      await refresh();
+    },
+    follow: (session) => void sessions.add(new WeakRef(session)),
+    pi: ownPi,
+    stop() {
+      unwatchFile(listFile, onList);
+      unwatchFile(authFile, onAuth);
+    },
+  };
+}
+
+// -- this process's one --------------------------------------------------------------------------------------
+
+let installed: InstalledFireworks | null = null;
+/** Set by the server only: what a changed auth.json sets off beyond taking the new key. */
+let onKey: (() => void) | null = null;
+
+/** getModelRuntime's step (open.ts), before anything can open a chat on the runtime. Never throws. */
+export async function installFireworksHere(runtime: Runtime): Promise<void> {
+  try {
+    installed = await installFireworks(runtime, { onAuthChange: () => (onKey ? onKey() : void installed?.sync().catch(() => undefined)) });
+  } catch (err) {
+    console.warn(`[fireworks] provider: ${err instanceof Error ? err.message : String(err)}`);
+  }
+}
+
+async function here(): Promise<InstalledFireworks | null> {
+  await (await import("./open")).getModelRuntime();
+  return installed;
+}
+
+/** A session about to open whose file records a Fireworks model: it opens on that model, offered or not. */
+export async function keepRecordedFireworksModel(recorded: { provider?: string; modelId?: string } | null | undefined): Promise<void> {
+  if (recorded?.provider === FIREWORKS_PROVIDER && recorded.modelId) await installed?.hold(recorded.modelId);
+}
+
+/** A session opened here: its model stays registered while it is on it. */
+export function followFireworksSession(session: Parameters<InstalledFireworks["follow"]>[0]): void {
+  installed?.follow(session);
+}
+
+/** The saved list when it is the key in use's, else null. models.json's entries are left out: they aren't the check's. */
+export async function fireworksList(): Promise<FireworksListFile | null> {
+  const key = await (await here())?.key();
+  const file = readFireworksFile();
+  if (!key || !file || file.fp !== keyFingerprint(key)) return null;
+  const hand = handWritten().models;
+  return hand.size ? { ...file, models: file.models.filter((m) => !hand.has(m.id)) } : file;
+}
+
+/** What kind of key is in use: a command key (`!…`) is one, though nothing is ever checked with it. */
+export async function fireworksKeyKind(): Promise<"key" | "command" | "none"> {
+  if (keySource() === "command") return "command";
+  return (await (await here())?.key()) ? "key" : "none";
+}
+
+/** Keep `ref` registered when it is a US version hidden only by its usable standard one (a worker started from a chat
+    that is on it); false for any other ref. */
+export async function holdFireworksTwin(ref: string): Promise<boolean> {
+  if (!ref.startsWith(`${FIREWORKS_PROVIDER}/`)) return false;
+  const id = ref.slice(FIREWORKS_PROVIDER.length + 1);
+  if (!fireworksEntry(await fireworksList(), id)?.twin) return false;
+  await installed?.hold(id);
+  return true;
+}
+
+// -- the server's check --------------------------------------------------------------------------------------
+
+/** What a check runs on; a test hands in its own. */
+export interface FireworksCheckerDeps {
+  installed(): Promise<InstalledFireworks | null>;
+  request?: Request;
+  enabled?: boolean;
+  now?: () => number;
+}
+export interface FireworksChecker extends ModelCheck {
+  enabled: boolean;
+  /** Compare the key in use with the last one seen; another one drops a running check and starts its own. Resolves
+      once the new key is taken (its check then shows as running), not when that check ends. */
+  keyChanged(): Promise<void>;
+  /** At startup: the key in use is the saved list's own, so only the timer is owed. */
+  adopt(fp: string): void;
+}
+
+export function createFireworksChecker(deps: FireworksCheckerDeps): FireworksChecker {
+  const enabled = deps.enabled ?? modelFetchEnabled(process.env);
+  const now = deps.now ?? Date.now;
+  const request: Request = deps.request ?? ((url, init) => fetch(url, init));
+  let running: { fp: string; stop: AbortController } | null = null;
+  let seen: string | null | undefined;
+
+  const run = async (): Promise<FireworksAttempt> => {
+    const fw = await deps.installed();
+    for (;;) {
+      const key = await fw?.key();
+      if (!fw || !key) {
+        seen = null;
+        return { at: now(), ok: true };
+      }
+      const fp = keyFingerprint(key);
+      seen = fp;
+      const mine = { fp, stop: new AbortController() };
+      running = mine;
+      try {
+        const record = await checkFireworks({ key, fp, request, pi: fw.pi(), exclude: new Set(handWritten().models.keys()), previous: readFireworksFile(), now, signal: mine.stop.signal });
+        // Findings of a key no longer in use are dropped, and the one that took over is checked.
+        const still = await fw.key();
+        if (mine.stop.signal.aborted || !still || keyFingerprint(still) !== fp) continue;
+        writeFireworksFile(record);
+        await fw.sync();
+        if (seen !== fp) continue;
+        return record.last;
+      } catch (error) {
+        if (mine.stop.signal.aborted) continue;
+        console.warn(`[fireworks] check failed: ${cleanReason(error instanceof Error ? error.message : String(error), key)}`);
+        throw new Error(cleanReason(error instanceof Error ? error.message : String(error), key));
+      } finally {
+        if (running === mine) running = null;
+      }
+    }
+  };
+  /** When and how a check went, as the timer reads it. */
+  const timing = (r: FireworksAttempt): CheckRecord => ({ at: r.at, ok: r.ok, ...(r.error ? { error: r.error } : {}), ...(r.retryAt ? { retryAt: r.retryAt } : {}) });
+  const last = () => {
+    const file = readFireworksFile();
+    return file && file.fp === seen ? timing(file.last) : undefined;
+  };
+  const check = createModelCheck({ enabled, run: async () => timing(await run()), last });
+
+  return {
+    ...check,
+    enabled,
+    async keyChanged() {
+      const fw = await deps.installed();
+      if (!fw) return;
+      const key = await fw.key();
+      const fp = key ? keyFingerprint(key) : null;
+      const changed = fp !== seen;
+      seen = fp;
+      if (running && running.fp !== fp) running.stop.abort();
+      await fw.sync();
+      if (!changed || !fp) return;
+      // A check that was just ending when the key changed is joined, not redone: then this key is still owed one.
+      void check.checkNow().then(() => {
+        if (enabled && seen === fp && readFireworksFile()?.fp !== fp) void check.checkNow();
+      });
+    },
+    adopt(fp) {
+      seen = fp;
+    },
+  };
+}
+
+let checker: FireworksChecker | null = null;
+/** The server's check, made on first use (the routes, or startup). */
+export const fireworksCheck = (): FireworksChecker => (checker ??= createFireworksChecker({ installed: here }));
+/** A key may have changed here (a save, a removal, auth.json written by anyone). An extra call is harmless. */
+export const fireworksKeyChanged = (): Promise<void> => fireworksCheck().keyChanged();
+
+/** Startup (server/index.ts), the server only: the key compared with the saved list's, the timer, and auth.json followed. */
+export async function startFireworks(): Promise<void> {
+  onKey = () => void fireworksKeyChanged().catch(() => undefined);
+  const fw = await here();
+  const key = await fw?.key();
+  const file = readFireworksFile();
+  const check = fireworksCheck();
+  if (key && file?.fp === keyFingerprint(key)) check.adopt(file.fp);
+  else await check.keyChanged();
+  check.start();
+}

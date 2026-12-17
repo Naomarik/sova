@@ -1615,6 +1615,46 @@ describe("pi contract", () => {
     assert.ok(other.retries >= 1 && other.compaction, `any other provider keeps both: ${JSON.stringify(other)}`);
   });
 
+  test("P55 native-provider-over-builtin: a native provider registered over a built-in one replaces its list, hears each request's resolved key, and has models.json laid over it, whose entries take a missing api and address from its list and are all dropped when it is empty", async () => {
+    const at = join(dir, "p55");
+    mkdirSync(at, { recursive: true });
+    writeFileSync(join(at, "auth.json"), JSON.stringify({ fireworks: { type: "api_key", key: "key-1" } }));
+    const own = Symbol("own");
+    /** A runtime whose fireworks provider lists `list(pi's own)`, with `entries` in models.json. */
+    const over = async (entries: object[], list: (pi: any[]) => any[]) => {
+      writeFileSync(join(at, "models.json"), entries.length ? JSON.stringify({ providers: { fireworks: { models: entries } } }) : "{}");
+      const runtime = await ModelRuntime.create({ authPath: join(at, "auth.json"), modelsPath: join(at, "models.json") });
+      const base = runtime.getProvider("fireworks") as any;
+      const heard: [string, string, boolean][] = [];
+      const listed = () => list(base.getModels());
+      const kept = (models: any[]) => models.filter((m) => m[own] !== "hidden");
+      runtime.registerNativeProvider({ ...base, getModels: listed, getAllModels: listed, filterModels: kept, filterAllModels: kept, streamSimple: (model: any, _c: unknown, options: any) => (heard.push([model.id, options.apiKey, own in model]), (() => { throw new Error("heard"); })()) });
+      const snapshot = runtime.getAvailableSnapshot().filter((m) => m.provider === "fireworks").length;
+      await runtime.refresh({ allowNetwork: false, providers: ["fireworks"] });
+      return { runtime, heard, snapshot, available: (await runtime.getAvailable("fireworks")) as any[] };
+    };
+    assert.deepEqual((await over([], () => [])).available, [], "an empty list offers nothing");
+
+    const first = (pi: any[]) => [{ ...pi.find((m) => m.api === "openai-completions"), id: "a", [own]: "shown" }, { ...pi[0], id: "b", [own]: "hidden" }];
+    const two = await over([], first);
+    assert.deepEqual(two.available.map((m) => m.id), ["a"]);
+    assert.equal(two.snapshot, 2, "fixed?: the snapshot is filtered from the registration on; a hidden model could stay listed");
+    assert.ok(two.runtime.getModel("fireworks", "b"), "a filtered model still resolves");
+    const ask = () => two.runtime.completeSimple(two.runtime.getModel("fireworks", "a")!, { messages: [] } as never);
+    await ask();
+    writeFileSync(join(at, "auth.json"), JSON.stringify({ fireworks: { type: "api_key", key: "key-two" } }));
+    await ask();
+    assert.deepEqual(two.heard, [["a", "key-1", true], ["a", "key-two", true]]);
+
+    const entries = [{ id: "bare" }, { id: "a", name: "Mine" }];
+    const laid = await over(entries, first);
+    const a = laid.available.find((m) => m.id === "a"), bare = laid.available.find((m) => m.id === "bare");
+    assert.deepEqual([a.name, own in a, bare.api, bare.baseUrl], ["Mine", false, "openai-completions", a.baseUrl], "an entry wins on its id, and inherits from the list");
+    const dropped = await over(entries, () => []);
+    assert.deepEqual(dropped.available, [], "fixed?: models.json entries survive an empty list; the stand-ins may go");
+    assert.match(dropped.runtime.getError() ?? "", /no "api" specified/);
+  });
+
   test("P49 session-id-in-file-name: create, an id minted in memory, and forkFrom name the file <timestamp>_<id>.jsonl in the folder given, the id being the header's, and touch no other folder", () => {
     const home = join(dir, "p49-home", "sessions");
     const id = SessionManager.inMemory(dir).getSessionId();

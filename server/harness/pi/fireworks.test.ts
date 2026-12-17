@@ -1,0 +1,255 @@
+// Run: pnpm test server/harness/pi/fireworks.test.ts. Sova's Fireworks provider on pi's real model runtime and
+// sessions, with the stand-in Fireworks as this process's fetch: §app.fireworks-provider/everywhere, /key-binding,
+// /hand-written, /refused-in-chat, /refresh. What only separate processes can show is in checker's integration files.
+import { dropScratchAgentDir, scratchAgentDir } from "../../testing/scratch-agent-dir";
+import assert from "node:assert/strict";
+import { readFileSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { after, beforeEach, describe, test } from "node:test";
+import { createFireworksStub, type FireworksStub, model, replyText, router } from "../../fireworks-stub.test.helper";
+import { readFireworksFile } from "../../fireworks/list-file";
+import { keyFingerprint } from "../../key-fingerprint";
+import { loadPi } from "./testing/load-pi";
+
+process.env.PI_OFFLINE = "1";
+const realFetch = globalThis.fetch;
+const envKey = process.env.FIREWORKS_API_KEY;
+delete process.env.FIREWORKS_API_KEY;
+after(() => {
+  globalThis.fetch = realFetch;
+  if (envKey !== undefined) process.env.FIREWORKS_API_KEY = envKey;
+  dropScratchAgentDir();
+});
+const { createFireworksChecker, FIREWORKS_NOT_CHECKED, installFireworks, plainJson } = await import("./fireworks");
+const { ModelRuntime, createAgentSession, SessionManager, SettingsManager } = (await loadPi()).agent;
+
+const FLASH = model("glm-5p3-flash"), FLASH_US = router("glm-5p3-flash-us"), FAST = router("glm-5p3-fast"), KIMI = model("kimi-k3");
+const file = (name: string) => join(scratchAgentDir, name);
+const save = (key: string | null) => writeFileSync(file("auth.json"), JSON.stringify(key ? { fireworks: { type: "api_key", key }, deepseek: { type: "api_key", key: "other-provider" } } : {}));
+const modelsJson = (fireworks: object) => writeFileSync(file("models.json"), `{ "providers": { "fireworks": ${JSON.stringify(fireworks)}, }, } // as pi reads it`);
+
+let stub: FireworksStub;
+beforeEach(() => {
+  for (const f of ["auth.json", "models.json", "sova/fireworks-models.json"]) rmSync(file(f), { force: true });
+  stub = createFireworksStub();
+  globalThis.fetch = stub.fetch;
+});
+
+/** One process: its runtime and provider, and the server's check beside it. */
+async function start(t: { after(fn: () => void): void }) {
+  const runtime = await ModelRuntime.create();
+  const fw = (await installFireworks(runtime))!;
+  t.after(() => fw.stop());
+  const checker = createFireworksChecker({ installed: async () => fw, enabled: true, request: (u, i) => stub.fetch(u, i) });
+  const offered = async () => (await runtime.getAvailable()).filter((m) => m.provider === "fireworks").map((m) => m.id);
+  const open = async (manager: ReturnType<typeof SessionManager.inMemory>, id?: string) => {
+    const opened = await createAgentSession({ cwd: scratchAgentDir, agentDir: scratchAgentDir, modelRuntime: runtime, sessionManager: manager, settingsManager: SettingsManager.inMemory({ cacheWarming: "off", retry: { enabled: false } } as never), noTools: "all", ...(id ? { model: runtime.getModel("fireworks", id) } : {}) });
+    fw.follow(opened.session);
+    return opened.session;
+  };
+  return { runtime, fw, checker, offered, open };
+}
+type Session = Awaited<ReturnType<Awaited<ReturnType<typeof start>>["open"]>>;
+async function say(session: Session): Promise<{ text: string; error?: string }> {
+  await session.prompt("hello");
+  const last = session.messages.at(-1) as { content: { type: string; text?: string }[]; errorMessage?: string };
+  return { text: last.content.map((c) => c.text ?? "").join(""), ...(last.errorMessage ? { error: last.errorMessage } : {}) };
+}
+const chats = () => stub.requests.filter((r) => r.call === "chat");
+
+describe("what is offered", () => {
+  test("nothing before the key's first check, then exactly the usable models; another key starts from nothing", async (t) => {
+    save(stub.account("a", { us: true }));
+    const p = await start(t);
+    assert.deepEqual(await p.offered(), [], "not pi's own list");
+    await p.checker.checkNow();
+    assert.ok((await p.offered()).includes(FLASH_US) && !(await p.offered()).includes(FLASH));
+    save(stub.account("b", { verdicts: { "*": "down" } }));
+    await p.fw.sync();
+    assert.deepEqual(await p.offered(), [], "before b's check");
+    await p.checker.checkNow();
+    assert.deepEqual(await p.offered(), [], "after b's check failed");
+    assert.equal(readFireworksFile()!.host, "standard");
+  });
+
+  test("pi's other refreshes and registrations never bring a model back", async (t) => {
+    save(stub.account("a", { us: true }));
+    const p = await start(t);
+    await p.checker.checkNow();
+    const before = await p.offered();
+    p.runtime.registerProvider("other", { baseUrl: "http://127.0.0.1:9", apiKey: "x", api: "openai-completions", models: [{ id: "m", name: "m", reasoning: false, input: ["text"], cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 1000, maxTokens: 100 }] });
+    const atOnce = p.runtime.getAvailableSnapshot().filter((m) => m.provider === "fireworks").map((m) => m.id);
+    assert.deepEqual(atOnce, before, "in the moment before pi has filtered its list again");
+    await p.runtime.refresh({ allowNetwork: false });
+    assert.deepEqual(await p.offered(), before);
+  });
+
+  test("a removed key offers nothing; the environment's key that takes over is a new key; a command key is neither run nor checked by Sova", async (t) => {
+    save(stub.account("a"));
+    const p = await start(t);
+    await p.checker.checkNow();
+    save(null);
+    await p.checker.keyChanged();
+    assert.deepEqual([await p.fw.key(), await p.offered()], [null, []]);
+    t.after(() => delete process.env.FIREWORKS_API_KEY);
+    process.env.FIREWORKS_API_KEY = stub.account("env", { us: true });
+    await p.checker.keyChanged();
+    assert.equal(p.checker.checking(), true);
+    await p.checker.checkNow();
+    assert.ok((await p.offered()).includes(FLASH_US));
+    // In models.json, where pi runs a command only when it sends: a run here would be Sova's, and the tier guard
+    // fails this file for it. (pi runs one in auth.json itself, each time it lists its models.)
+    delete process.env.FIREWORKS_API_KEY;
+    modelsJson({ apiKey: "!echo fw-stub-env" });
+    const asked = stub.requests.length;
+    await p.checker.keyChanged();
+    await p.checker.checkNow();
+    assert.deepEqual([await p.fw.key(), await p.offered(), stub.requests.length], [null, [], asked]);
+  });
+});
+
+describe("a chat", () => {
+  test("already open, it follows the key and the address with nothing done to it", async (t) => {
+    save(stub.account("a"));
+    const p = await start(t);
+    await p.checker.checkNow();
+    const session = await p.open(SessionManager.inMemory(scratchAgentDir), model("muse-spark-open"));
+    assert.equal((await say(session)).text, replyText(model("muse-spark-open"), "standard", "a"));
+    save(stub.account("b", { us: true }));
+    await p.checker.keyChanged();
+    await p.checker.checkNow();
+    assert.equal((await say(session)).text, replyText(model("muse-spark-open"), "us", "b"));
+    assert.deepEqual(stub.strays, []);
+  });
+
+  test("with a key nothing was checked for, the message is refused by Sova and nothing is sent, before any sync", async (t) => {
+    save(stub.account("a"));
+    const p = await start(t);
+    await p.checker.checkNow();
+    const session = await p.open(SessionManager.inMemory(scratchAgentDir), FLASH);
+    save(stub.account("b"));
+    assert.equal((await say(session)).error, FIREWORKS_NOT_CHECKED);
+    assert.deepEqual(chats(), []);
+    assert.ok(!stub.requests.some((r) => r.key === "b"));
+  });
+
+  test("on a model that left the list, or after a key change, it reopens on that model and shows Fireworks' reason", async (t) => {
+    save(stub.account("a"));
+    const p = await start(t);
+    await p.checker.checkNow();
+    const manager = SessionManager.create(scratchAgentDir, file("sessions"));
+    await say(await p.open(manager, FAST));
+    const reopen = async (why: string) => {
+      const q = await start(t);
+      await q.fw.hold(FAST); // as openPiSession does for the model the file records
+      const session = await q.open(SessionManager.open(manager.getSessionFile()!));
+      assert.equal(session.model?.id, FAST, why);
+      assert.ok(!(await q.offered()).includes(FAST), `${why}: not offered`);
+      return session;
+    };
+    stub.account("a", { verdicts: { [FAST]: "policy" } });
+    await p.checker.checkNow();
+    const refused = readFireworksFile()!.models.find((m) => m.id === FAST)!;
+    assert.ok(refused, `the check left ${FAST} out: ${JSON.stringify({ last: readFireworksFile()!.last, asked: stub.requests.filter((r) => r.model === FAST).map((r) => [r.call, r.host, r.key, r.status]), models: readFireworksFile()!.models.map((m) => `${m.id}:${m.state}`) })}`);
+    assert.equal(refused.state, "refused");
+    assert.match((await say(await reopen("refused"))).error!, new RegExp(refused.reason!.slice(0, 30).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    save(stub.account("b"));
+    assert.equal((await say(await reopen("an unchecked key"))).error, FIREWORKS_NOT_CHECKED);
+  });
+
+  test("on a US version hidden by its standard one, it carries on, also after a reopen", async (t) => {
+    save(stub.account("a", { us: true }));
+    const p = await start(t);
+    await p.checker.checkNow();
+    const session = await p.open(SessionManager.inMemory(scratchAgentDir), FLASH_US);
+    stub.account("a", {});
+    await p.checker.checkNow();
+    assert.ok((await p.offered()).includes(FLASH) && !(await p.offered()).includes(FLASH_US));
+    assert.equal((await say(session)).text, replyText(FLASH_US, "standard", "a"));
+    const q = await start(t);
+    await q.fw.hold(FLASH_US);
+    assert.ok(q.runtime.getModel("fireworks", FLASH_US) && !(await q.offered()).includes(FLASH_US));
+  });
+});
+
+describe("models.json", () => {
+  const PROXY = "https://proxy.example.invalid/v1";
+  test("hand-written models stay offered as written in every state, win on the same id, and the file isn't touched", async (t) => {
+    modelsJson({ models: [{ id: "mine/bare" }, { id: "mine/proxied", api: "openai-completions", baseUrl: PROXY }, { id: FLASH, name: "My Flash", baseUrl: PROXY }, { id: KIMI }] });
+    const text = readFileSync(file("models.json"), "utf8");
+    save(stub.account("a"));
+    const today = new Map((await (await ModelRuntime.create()).getAvailable()).filter((m) => m.provider === "fireworks").map((m) => [m.id, m]));
+    const p = await start(t);
+    const mine = ["mine/bare", "mine/proxied", FLASH, KIMI];
+    const same = async (when: string) => {
+      const now = new Map((await p.runtime.getAvailable()).filter((m) => m.provider === "fireworks").map((m) => [m.id, m]));
+      for (const id of mine) assert.deepEqual(now.get(id), today.get(id), `${id} ${when}: as pi alone gives it`);
+      return now;
+    };
+    assert.equal((await same("unchecked")).size, mine.length);
+    await p.checker.checkNow();
+    assert.ok((await same("checked")).has(FAST), "the checked list is beside them");
+    assert.ok(!readFireworksFile()!.models.some((m) => mine.includes(m.id)), "neither asked about nor counted");
+    save(stub.account("b"));
+    await p.fw.sync();
+    assert.equal((await same("another key")).size, mine.length);
+    assert.equal(readFileSync(file("models.json"), "utf8"), text);
+
+    // It goes to the address it names; the stand-in refuses that host and notes the request.
+    await say(await p.open(SessionManager.inMemory(scratchAgentDir), "mine/proxied"));
+    assert.deepEqual(stub.strays.map((s) => s.host), ["proxy.example.invalid"]);
+  });
+
+  test("a provider address there moves no checked model: its key still goes only to Fireworks", async (t) => {
+    modelsJson({ baseUrl: PROXY });
+    save(stub.account("a"));
+    const p = await start(t);
+    await p.checker.checkNow();
+    assert.equal((await say(await p.open(SessionManager.inMemory(scratchAgentDir), FAST))).text, replyText(FAST, "standard", "a"));
+    assert.deepEqual(stub.strays, []);
+  });
+
+  test("it is read as pi reads it: line comments and trailing commas, but nothing inside a string", () => {
+    assert.deepEqual(plainJson('\uFEFF{ "a": "http://x, }", // note\n "b": [1, 2, ], }'), { a: "http://x, }", b: [1, 2] });
+  });
+});
+
+describe("the server's check", () => {
+  test("a key that changes during a check drops its findings and is checked itself", async (t) => {
+    save(stub.account("a", { us: true }));
+    const p = await start(t);
+    const hold = stub.hold({ call: "check", key: "a" });
+    const running = p.checker.checkNow();
+    await hold.waiting();
+    const b = stub.account("b");
+    save(b);
+    await p.checker.keyChanged();
+    hold.release();
+    await running;
+    const saved = readFireworksFile()!;
+    assert.deepEqual([saved.fp, saved.host], [keyFingerprint(b), "standard"]);
+    assert.ok((await p.offered()).includes(FLASH));
+  });
+
+  test("a key changed in auth.json by anyone during a check is noticed even before anyone says so", async (t) => {
+    save(stub.account("a", { us: true }));
+    const p = await start(t);
+    const hold = stub.hold({ call: "check", key: "a" });
+    const running = p.checker.checkNow();
+    await hold.waiting();
+    const b = stub.account("b");
+    save(b);
+    hold.release();
+    await running;
+    assert.equal(readFireworksFile()!.fp, keyFingerprint(b));
+  });
+
+  test("the same key again starts no check", async (t) => {
+    save(stub.account("a"));
+    const p = await start(t);
+    await p.checker.checkNow();
+    const asked = stub.requests.length;
+    await p.checker.keyChanged();
+    assert.deepEqual([p.checker.checking(), stub.requests.length], [false, asked]);
+  });
+});

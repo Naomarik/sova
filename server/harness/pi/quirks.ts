@@ -768,6 +768,21 @@ export const PI_QUIRKS: readonly PiQuirk[] = [
     retireWhen: "pi takes retry and compaction settings per provider or per session, or Antigravity chats get a replay-free retry and compaction of their own",
   },
   {
+    id: "P55",
+    name: "native-provider-over-builtin",
+    kind: "semantic",
+    relies:
+      "ModelRuntime.registerNativeProvider under a built-in provider's id replaces that provider: its getModels is the whole list (an empty one offers nothing, pi's built-in models don't come back), getAvailable drops what its filterModels drops while getModel still finds it, and each request reaches its streamSimple with the model the session holds and the key resolved for that request in options.apiKey. pi lays models.json's entries for the provider over that list, an entry winning on the same id and taking an `api` or `baseUrl` it lacks from the list's model of that id, else from one of its API, else the first openai-completions one; with nothing to take them from, pi drops every entry. An own symbol on a listed model survives that composition, and the list getAvailableSnapshot answers is unfiltered from any registration until pi's next refresh. Sova's Fireworks provider is one: only offered models are listed (plus, in a chat's own process, the model it is on), each models.json entry gets a stand-in to inherit from, and the address is chosen per request from that request's key.",
+    pi: ["ModelRuntime.registerNativeProvider", "ModelRuntime.getProvider", "ModelRuntime.refresh", "ModelRuntime.getAvailable", "ModelRuntime.getAvailableSnapshot", "Provider.filterModels", "composeModelProvider", "SimpleStreamOptions.apiKey", "stripJsonComments"],
+    where: [
+      { file: "server/harness/pi/fireworks.ts", symbol: "installFireworks" },
+      { file: "server/harness/pi/fireworks.ts", symbol: "plainJson" },
+      { file: OPEN, symbol: "getModelRuntime" },
+    ],
+    canary: "P55 native-provider-over-builtin: a native provider registered over a built-in one replaces its list, hears each request's resolved key, and has models.json laid over it, whose entries take a missing api and address from its list and are all dropped when it is empty",
+    retireWhen: "pi's built-in Fireworks provider lists what the key can call and picks its region's address itself",
+  },
+  {
     id: "T1",
     name: "scripted-model (test-only)",
     kind: "private-write",

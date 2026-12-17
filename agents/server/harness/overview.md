@@ -150,6 +150,12 @@ found so far (pi 1.5.2).
   (`piProviderKeys` in `server/harness/pi/sign-in.ts`, the contract's `ProviderKeyStore`, quirk P38); pi
   exports no `AuthStorage`, and `setRuntimeApiKey` stores nothing. `server/provider-keys.ts` checks a key
   before it calls them and refreshes the shared runtime after.
+- Fireworks is Sova's own native provider over pi's built-in one, in every process that builds the shared runtime
+  (server, chats, pi workers): `installFireworks` (`server/harness/pi/fireworks.ts`, quirk P55). It lists only the
+  models the server's last check found this process's key can call (`server/fireworks/`, saved in
+  `<state root>/fireworks-models.json` under the key's fingerprint), and picks one of two constant addresses at each
+  request from the key that request carries. Never register `fireworks` through `registerProvider`: it replaces this
+  one, fixes addresses and drops the user's `models.json` entries.
 - The user's own `!` commands (shell mode, §chat.shell-mode/running) are `HarnessSession.shell` (`run`, any
   number at once, each with its own stop signal and output limit), pi's in `server/harness/pi/shell.ts` (quirk
   P40; `ownStop` aborts that run's own controller in pi's `_bashAbortControllers`): `executeBash` emits no `user_bash`, so the adapter

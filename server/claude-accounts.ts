@@ -39,6 +39,7 @@ import { poolAgent } from "./claude-pool";
 import type { PoolAgent } from "./claude-pool/agent";
 import { deleteLoginFiles } from "./claude-pool/creds";
 import { clearLoginAssignments, loginUsedBy } from "./claude-login-store";
+import { CLAUDE_INSTALL_COMMAND, CLAUDE_MISSING } from "../shared/account-setup";
 import { LOGIN_NAME_RULE } from "../shared/account-limits";
 import { problemOf } from "../shared/form-rules";
 import { dropLoginReservation, listedGroup, registerLoginReservationRoutes, reservedForOf, reservationsUnreadable, setLoginReservation } from "./login-reservations";
@@ -405,6 +406,14 @@ export class ClaudeAccountsService {
     if (target !== undefined) {
       const known = isLoginId(target) && (!!this.pool()?.doc().logins[target] || readAccounts(this.agentDir).value.logins.some((l) => l.id === target));
       if (!known) return { status: 404, body: { error: "No such login" } };
+    }
+    // No Claude program: said before anything is made, with what to do about it (Settings shows the command too).
+    if (!this.executableOption) {
+      try {
+        claudeExecutable();
+      } catch {
+        return { status: 409, body: { error: `${CLAUDE_MISSING} Run this in a terminal, then try again: ${CLAUDE_INSTALL_COMMAND}` } };
+      }
     }
     const inPlace = typeof target === "string" && (this.keychain.platform ?? process.platform) === "darwin";
     const id = inPlace ? target : newLoginId();

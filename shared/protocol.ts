@@ -1200,6 +1200,7 @@ export interface PlaybookCatalog {
 //                                   present, must be objects, a known key a boolean; unknown keys
 //                                   are ignored)
 // GET /api/settings/claude-status -> ClaudeCliStatus
+// GET /api/settings/accounts/setup -> AccountSetup (shared/account-setup.ts)
 // GET /api/settings/align        -> AlignSettingsInfo
 // PUT /api/settings/align        -> AlignSettingsInfo (400 bad body: `{version: 1, style, visuals, eagerness?}`,
 //                                   the mode extension's strict parse, align-settings.ts)

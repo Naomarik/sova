@@ -146,6 +146,7 @@ import { alignSettingsInfo, saveAlignSettingsBody } from "./align-settings";
 import { readSummarizerSettings, writeSummarizerSettings } from "./topic-outline-settings";
 import { setBranchBulletWriter, summaryLineWriter } from "./merge-queue/branch-summaries";
 import { claudeCliStatus } from "./claude-status";
+import { accountSetup } from "./account-setup";
 import { antigravityInfoChecked, antigravitySwitched, checkAntigravity } from "./antigravity/status";
 import { AutoTitleSweep, autoTitlePaths, nameSession, shortenPicks, traceToFile, type NameDeps } from "./session-autotitle";
 import { setSummaryWriter, summaryFromChain } from "./version-summaries";
@@ -1620,6 +1621,9 @@ export function buildApp(deps: AppDeps) {
     const status = await claudeCliStatus();
     return c.json(status.error === undefined ? { ...status, models: await claudeCodeModelCount() } : status);
   });
+
+  // Whether an account here can answer a chat: the overview's setup card, a chat's Send and Add Login read it.
+  app.get("/api/settings/accounts/setup", async (c) => c.json(await accountSetup(), 200, { "Cache-Control": "no-store" }));
 
   // Settings → Accounts (§app.claude-logins): this host's Claude logins, their order, and adding one
   // through Claude Code's own `claude auth login`. The registry is the claude-code extension's.

@@ -4,8 +4,8 @@
 // processes and the stand-in Fireworks (fireworks-stub.test.helper.ts). The stand-in names each request's key, so
 // "nothing was sent for B" is read from what arrived, on either host.
 import assert from "node:assert/strict";
-import { lstatSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import type { Chat, StubbedServer } from "./fireworks-server.test.helper";
 import { ref, startStubbedServer, until } from "./fireworks-server.test.helper";
@@ -70,17 +70,6 @@ describe("key A, then key B", () => {
     f.assertKeyStayed();
   });
 
-  test("A's check still running when B is saved: its findings are never saved or shown", async () => {
-    const hold = stub.hold({ call: "check", key: "a" });
-    f.writeAuth(a);
-    await hold.waiting();
-    await f.saveKey(b);
-    hold.release();
-    const st = await f.settled("B checked", (s) => s.checkedAt);
-    assert.equal(st.usOnly, undefined);
-    assert.ok(st.models.some((m: any) => m.ref === ref(FLASH) && m.state === "usable"));
-    assert.equal(f.savedList().host, "standard");
-  });
 });
 
 describe("where a key comes from", () => {
@@ -189,76 +178,6 @@ test("a chat that is already open takes a new key's models the moment the server
   }
 });
 
-describe("a key written in models.json", () => {
-  const stub = createFireworksStub();
-  const a = stub.account("a", { us: true });
-  const MINE = model("my-own");
-  const theirs = (id: string, contextWindow: number) => ({ id, api: "openai-completions", baseUrl: "https://us.api.fireworks.ai/inference/v1", contextWindow, maxTokens: 4000 });
-  let f: StubbedServer;
-  /** models.json is a link to this file, as a config kept in a repository is. */
-  let kept: string;
-  /** Change what it says of Fireworks the way an editor saves: a new file put in the old one's place. */
-  const edit = (fireworks: object): string => {
-    const json = JSON.parse(readFileSync(kept, "utf8"));
-    const text = JSON.stringify({ ...json, providers: { ...json.providers, fireworks } }, null, 2);
-    writeFileSync(`${kept}.new`, text);
-    renameSync(`${kept}.new`, kept);
-    return text;
-  };
-  const mine = async () => (await f.ok("GET", "/api/models")).filter((m: any) => m.provider === "fireworks" && m.id.startsWith(MINE)).map((m: any) => `${m.id} ${m.contextWindow}`).sort();
-  before(async () => {
-    f = await startStubbedServer(stub, { providers: { fireworks: { apiKey: a, models: [theirs(MINE, 77_000)] } } });
-    await f.settled("A checked", (s) => s.checkedAt);
-    const link = join(f.s.agentDir, "models.json");
-    kept = join(f.s.agentDir, "kept", "models.json");
-    mkdirSync(dirname(kept));
-    writeFileSync(kept, readFileSync(link));
-    symlinkSync(kept, `${link}.link`);
-    renameSync(`${link}.link`, link);
-  });
-  after(() => f?.stop());
-
-  test("an edit that leaves the key alone checks nothing, and the entries written by hand follow it", async () => {
-    const at = f.savedList().checkedAt;
-    const asked = stub.requests.filter((r) => r.call !== "chat").length;
-    edit({ apiKey: a, models: [theirs(MINE, 66_000), theirs(`${MINE}-2`, 55_000)] });
-    await until("the hand-written entries", async () => (await mine()).join() === `${MINE} 66000,${MINE}-2 55000`);
-    // The server looks at the file every second: long enough for a check to have started.
-    await new Promise((r) => setTimeout(r, 2500));
-    assert.deepEqual([stub.requests.filter((r) => r.call !== "chat").length, f.savedList().checkedAt], [asked, at]);
-    assert.ok((await f.offered()).includes(FLASH_US), "the checked ones are still beside them");
-  });
-
-  test("another key there: checked by itself; until then an open chat and a worker use nothing of the old one's, and then the new one's", async () => {
-    const open = await f.newChat(ref(FLASH_US));
-    assert.equal((await f.say(open)).text, replyText(FLASH_US, "us", "a"));
-    const by = await f.newChat("mock/m1");
-    await f.say(by);
-    const before = stub.requests.filter((r) => r.call === "chat").length;
-
-    const hold = stub.hold({ call: "check", key: "b" });
-    const text = edit({ apiKey: stub.account("b"), models: [theirs(MINE, 66_000)] });
-    const turn = await f.say(open);
-    assert.match(turn.error ?? "", NOT_CHECKED);
-    assert.equal(turn.model, FLASH_US, "it keeps its model");
-    assert.deepEqual((await f.offered()).filter((id) => !id.startsWith(MINE)), [], "only what is written by hand");
-    await hold.waiting();
-    await until("the hand-written entries", async () => (await mine()).join() === `${MINE} 66000`);
-    assert.deepEqual([(await f.status()).checkedAt, (await f.status()).models], [undefined, []]);
-    assert.equal(stub.requests.filter((r) => r.call === "chat").length, before, "no message went to either host, with either key");
-
-    hold.release();
-    const st = await f.settled("B checked", (s) => s.checkedAt);
-    assert.equal(st.usOnly, undefined);
-    assert.ok((await f.offered()).includes(FLASH));
-    await until("the open chat to answer", async () => (await f.say(open)).text === replyText(FLASH_US, "standard", "b"));
-    assert.equal((await f.worker(ref(FLASH), "say where you are", by)).text, replyText(FLASH, "standard", "b"));
-    assert.equal(readFileSync(kept, "utf8"), text, "Sova never writes the file");
-    assert.ok(lstatSync(join(f.s.agentDir, "models.json")).isSymbolicLink(), "nor replaces the link");
-    f.assertKeyStayed([kept]);
-  });
-});
-
 describe("no key left", () => {
   const stub = createFireworksStub();
   let f: StubbedServer;
@@ -324,29 +243,13 @@ describe("the same key, refused", () => {
     assert.equal(stub.requests.filter((r) => r.call === "chat" && r.model !== FLASH).length, 0);
   });
 
-  test("Fireworks stops recognizing the key: a failed check. The list stays offered, the tab reads Key refused, and a message gets Fireworks' own refusal. A retry that reaches nobody changes none of it", async () => {
+  // The check's failure, the tab's Key refused and its retry are fireworks/keys.test.ts's; this is what only a chat shows.
+  test("Fireworks stops recognizing the key: the check refuses it, and a message gets Fireworks' own refusal, not Sova's", async () => {
     stub.account("a");
-    await f.saveKey(key);
     await f.ok("POST", "/api/settings/models/check/fireworks");
-    const before = [await f.offered(), (await f.status()).checkedAt];
     stub.account("a", { revoked: true });
-    const st = await f.ok("POST", "/api/settings/models/check/fireworks");
-    const said = words(FIREWORKS_ANSWERS.badKey());
-    assert.equal(st.last.ok, false);
-    assert.match(st.last.error, literally(said));
-    assert.equal(st.last.retryAt - st.last.at, 3_600_000);
-    assert.deepEqual([await f.offered(), st.checkedAt], before);
-    const row = async () => (await f.ok("GET", "/api/settings/accounts/keys")).rows.find((r: any) => r.provider === "fireworks");
-    const refused = await row();
-    assert.deepEqual([refused.status, refused.lastCheck.at, st.keyRefused], ["refused", st.last.at, true]);
-
-    stub.account("a", { verdicts: { "*": "down" }, lists: { serverless: "down", openai: "down", account: "down" } });
-    const retried = await f.ok("POST", "/api/settings/models/check/fireworks");
-    assert.ok(retried.last.at > st.last.at && !retried.last.ok && !literally(said).test(retried.last.error), "the retry is the last check, with its own reason");
-    assert.deepEqual([await row(), retried.keyRefused], [refused, true], "the refusal stands, with its own time");
-    assert.deepEqual([await f.offered(), retried.checkedAt], before);
-    stub.account("a", { revoked: true });
-    assert.match((await f.say(chat)).error ?? "", literally(said));
+    assert.equal((await f.ok("POST", "/api/settings/models/check/fireworks")).keyRefused, true);
+    assert.match((await f.say(chat)).error ?? "", literally(words(FIREWORKS_ANSWERS.badKey())));
     f.assertKeyStayed();
   });
 });

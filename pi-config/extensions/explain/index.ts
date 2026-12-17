@@ -39,6 +39,7 @@ import { Text } from "@earendil-works/pi-tui";
 import { claudeForkPointFor, workerHostOf } from "../subagents/fork/background.ts";
 import { ExplainRuns, MAX_LIVE, wakeMessage, type ExplainHost } from "./explain.ts";
 import { parentIdentity } from "./identity.ts";
+import { bylineName } from "./prompt.ts";
 import { EXPLAIN_ENTRY_TYPE, type ExplainEntryData } from "./store.ts";
 
 const USAGE = "Usage: /explain <topic>";
@@ -161,6 +162,7 @@ export default function explainExtension(pi: ExtensionAPI): void {
 			const model = ctx.model ? `${ctx.model.provider}/${ctx.model.id}` : "";
 			// A Claude CLI parent: its live CLI session is where the child picks up, not a folded replay.
 			const claudeFork = claudeForkPointFor(model, parent.id);
+			const modelName = bylineName(ctx.model);
 			try {
 				const started = runs.begin({
 					topic,
@@ -168,6 +170,7 @@ export default function explainExtension(pi: ExtensionAPI): void {
 					parentSessionId: parent.id,
 					...(parent.file ? { parentSessionFile: parent.file } : {}),
 					model,
+					...(modelName ? { modelName } : {}),
 					...(ctx.thinkingLevel ? { effort: ctx.thinkingLevel } : {}),
 					...(claudeFork ? { claudeFork } : {}),
 					parentTools: pi.getActiveTools(),

@@ -119,7 +119,9 @@ loaded.
 Directly under the page's `<h1>` sits a small muted byline — `Explained by
 zai/glm-5.3 · Sep 20, 2026`. The parent injects the model and the date into the
 child's prompt as literals, so the child stamps them rather than guessing its own
-model id. It lives in the header, not a footer, because that is where a reader of
+model id. A Fireworks model, whose ref is a long path, is stamped with the name pi
+holds for it (its ref when pi holds none); `meta.json` and the session entry keep the
+ref. It lives in the header, not a footer, because that is where a reader of
 the full page (desktop or phone) sees it — and the title block is kept inside the
 first ~200px so it also lands high in Sova's scaled thumbnail, which conveys
 layout rather than text. The model is delivered legibly by the gallery's own tile
@@ -195,8 +197,8 @@ different things to whoever renders the entry:
 | `error` | Fatal: the child wrote no usable `index.html` | No — do not link or iframe it |
 | `note` | Advisory: the page is complete, but the run errored or was aborted afterwards | Yes — it opens normally, treat it as possibly unfinished |
 
-`model` is always present: the model that actually produced the page, the same
-one stamped in its byline.
+`model` is always present: the ref of the model that actually produced the page,
+the same one its byline names.
 
 A clean run carries neither, and no run ever carries both. The failed topic stays
 visible either way instead of silently missing. Single writer, on purpose:

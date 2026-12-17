@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { after, beforeEach, describe, test } from "node:test";
 import { Hono } from "hono";
 import type { SessionSummary } from "../shared/protocol";
+import { LABEL_PAIRS_MAX, LABEL_VALUE_MAX } from "../shared/session-labels";
 
 const agentDir = mkdtempSync(join(tmpdir(), "sova-session-labels-"));
 process.env.PI_CODING_AGENT_DIR = agentDir; // before the modules below compute their paths
@@ -49,15 +50,20 @@ describe("the declaration (labels=<extId>:<key>,…)", () => {
     assert.deepEqual([...a.byExt.get("team-bar")!], ["owner"]);
   });
   test("absent, empty or malformed is no declaration at all", () => {
-    const tooMany = Array.from({ length: L.LABEL_PAIRS_MAX + 1 }, (_, i) => `e:k${i}`).join(",");
+    const tooMany = Array.from({ length: LABEL_PAIRS_MAX + 1 }, (_, i) => `e:k${i}`).join(",");
     for (const raw of [undefined, null, "", "1", "team-bar", ":owner", "team-bar:", "team-bar:Owner", "a:b:c", "team-bar:owner,", "x y:owner", "..:k", tooMany])
       assert.equal(L.parseLabelPairs(raw), null, String(raw));
-    assert.ok(L.parseLabelPairs(Array.from({ length: L.LABEL_PAIRS_MAX }, (_, i) => `e:k${i}`).join(",")));
+    assert.ok(L.parseLabelPairs(Array.from({ length: LABEL_PAIRS_MAX }, (_, i) => `e:k${i}`).join(",")));
   });
   test("the union of filters", () => {
     const u = L.unionPairs([L.parseLabelPairs("a:x")!, L.parseLabelPairs("b:y,a:x")!]);
     assert.equal(u?.key, "a:x,b:y");
     assert.equal(L.unionPairs([]), null);
+    // Two pages' filters of 9 pairs each: more than one request may name, and every pair is in the union.
+    const nine = (ext: string) => L.parseLabelPairs(Array.from({ length: 9 }, (_, i) => `${ext}:k${i}`).join(","))!;
+    const many = L.unionPairs([nine("a"), nine("b")]);
+    assert.equal(many?.key.split(",").length, 18);
+    assert.deepEqual([...many!.byExt].map(([ext, keys]) => [ext, keys.size]), [["a", 9], ["b", 9]]);
   });
 });
 
@@ -86,7 +92,7 @@ describe("the store", () => {
   });
   test("keys and values are checked; a hand-edited file loses only what is bad", () => {
     assert.equal(typeof L.cleanLabelChanges({ Owner: "x" }), "string");
-    assert.equal(typeof L.cleanLabelChanges({ owner: "x".repeat(L.LABEL_VALUE_MAX + 1) }), "string");
+    assert.equal(typeof L.cleanLabelChanges({ owner: "x".repeat(LABEL_VALUE_MAX + 1) }), "string");
     assert.equal(typeof L.cleanLabelChanges({ owner: "a\nb" }), "string");
     assert.equal(typeof L.cleanLabelChanges({ owner: 3 }), "string");
     assert.equal(typeof L.cleanLabelChanges(["x"]), "string");

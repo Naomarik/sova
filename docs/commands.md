@@ -13,7 +13,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 
 | What | Count |
 | --- | ---: |
-| Routes registered | 752 |
+| Routes registered | 753 |
 | Routes a catalogue entry points at | 265 |
 | Catalogue entries | 343 |
 | Class: Peer protocol | 59 |
@@ -25,7 +25,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: Test only | 0 |
 | Class: Pages and assets | 7 |
 | Class: Trust grants | 26 |
-| Class: A card view's own calls | 4 |
+| Class: A card view's own calls | 5 |
 | Class: Middleware and fallbacks | 2 |
 | Class: Left as is, by choice | 296 |
 | Class: Page plumbing | 32 |
@@ -34,7 +34,7 @@ up here. `server/commands-inventory.test.ts` holds all of it, exact both ways. T
 | Class: Approvals and grants | 21 |
 | Pending (not yet a command) | 22 |
 | Chat socket frame types | 14 |
-| Document/window keydown listeners | 16 |
+| Document/window keydown listeners | 17 |
 | Hand-written tool specs | 160 |
 
 ## Catalogue entries
@@ -585,12 +585,13 @@ Approving what a project's files may make Sova do (an offers file's run buttons,
 | `GET /api/session-cards/trust` | sessions |
 | `POST /api/session-cards/trust` | admin |
 
-### A card view's own calls (4)
+### A card view's own calls (5)
 
-What a transcript card's or a drawing's sealed view asks through its box, for its own card only (§chat.transcript-cards/view-api, /drawing-kinds): its built code, the state Sova keeps for it, and a catalogue command run as the card (which records the command itself). The box's plumbing, from the page: never an action of its own.
+What a transcript card's, a drawing's or the session list's top's sealed view asks through its box, for its own card only (§chat.transcript-cards/view-api, /drawing-kinds): its built code, the state Sova keeps for it, and a catalogue command run as the card (which records the command itself). The box's plumbing, from the page: never an action of its own.
 
 | Route | Mesh need |
 | --- | --- |
+| `GET /api/extensions/:id/list-top-view` | full |
 | `GET /api/session-cards/drawing` | sessions |
 | `POST /api/session-cards/run` | admin |
 | `POST /api/session-cards/state` | admin |
@@ -1287,6 +1288,7 @@ The `type` of every `ChatClientMessage` (`shared/protocol.ts`), the frames a pag
 | `src/components/Sidebar.tsx` | global |
 | `src/components/VoiceInput.tsx` | window |
 | `src/components/WorktreesModal.tsx` | document |
+| `src/lib/card-box.ts` | global |
 | `src/vis/kinds/frame/srcdoc.ts` | global |
 
 ## Hand-written tool specs

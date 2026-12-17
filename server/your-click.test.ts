@@ -219,6 +219,19 @@ describe("trusting cards to act", async () => {
     }
   });
 
+  test("nor does an extension's key, or anyone but the page, let its drawing run its actions", async () => {
+    setExtensionKeyCheck(keyCheck);
+    try {
+      const drawing = "list-top:notes";
+      const said = /^Only the user lets a drawing run an extension's actions\. Ask them to press Allow under notes's drawing in the session list\. Nothing was allowed\.$/;
+      for (const [who, headers] of extensions()) await refuses(() => call("POST", url, { owner: drawing, on: true }, headers), said, who);
+      for (const [who, headers, env] of notTheUser()) await refuses(() => call("POST", url, { owner: drawing, on: true }, headers, env), said, who);
+      assert.equal(cardsTrusted(drawing), false);
+    } finally {
+      setExtensionKeyCheck(extensionKeys);
+    }
+  });
+
   test("a page-shaped call trusts them", async () => {
     assert.equal(cardsTrusted(owner), false);
     const r = await call("POST", url, { owner, on: true }, pageHeaders());

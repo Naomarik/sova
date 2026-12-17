@@ -10,11 +10,11 @@ import { Icon } from "./ui";
  * Sova's schedules run, one sub-group per schedule. Re-read from GET /api/schedules whenever the
  * list's live sessions change. `row` draws a session row the way the rest of the list does, from an accessor that follows each refresh.
  */
-export function AutomationsShelf(props: { sessions: readonly SessionSummary[] | undefined; searching: boolean; row: (s: () => SessionSummary) => JSX.Element }) {
+export function AutomationsShelf(props: { sessions: readonly SessionSummary[] | undefined; /** The filter at the top of the list, while there is one: what it hides isn't listed here. */ passes?: (s: SessionSummary) => boolean; searching: boolean; row: (s: () => SessionSummary) => JSX.Element }) {
   const live = createMemo(() => liveKey(props.sessions));
   const [schedules] = createResource(live, async () => (await fetchSchedules().catch(() => ({ schedules: [] }))).schedules);
   const [open, setOpen] = createSignal(true);
-  const groups = createMemo(() => automationGroups(schedules() ?? [], props.sessions ?? []));
+  const groups = createMemo(() => automationGroups(schedules() ?? [], props.passes ? (props.sessions ?? []).filter(props.passes) : (props.sessions ?? [])));
   const count = () => groups().reduce((n, g) => n + g.rows.length, 0);
   return (
     <Show when={!props.searching && groups().length > 0}>

@@ -15,14 +15,15 @@
  * answer is the one declaration. With no extension naming `list` it costs nothing: no request, no
  * state, no timer, and every reader answers null.
  */
-import { createContext, createEffect, createMemo, createSignal, on, onCleanup, type Accessor } from "solid-js";
+import { batch, createContext, createEffect, createMemo, createSignal, on, onCleanup, type Accessor } from "solid-js";
 import type { ExtensionInfo, SessionSummary } from "../../shared/protocol";
 import { offersPlace, screenPath } from "../../shared/extension-offers";
 import { LABEL_KEY_RE, validExtId } from "../../shared/session-labels";
 import { createSlotPolicy, readCappedJson, type SlotPolicy, type SlotStorage } from "./reply-slot";
 import { createPlaceAnswers, sameRowExtensions, type RowClock, type RowExtension, type RowSource } from "./row-place";
-import { labelsAsk, setLabelsAsk } from "./labels-ask";
+import { ownerPairKept, setLabelsAsk } from "./labels-ask";
 import { hostOf } from "./mesh";
+import { readKey, removeKey, writeKey } from "./storage-keys";
 
 /** People read from one answer; the rest make it bad. */
 export const LIST_PEOPLE_MAX = 32;
@@ -144,22 +145,26 @@ export function parentLookup(rows: readonly SessionSummary[]): ParentOf {
   return (s) => (s.workerOf ? byKey.get(key(hostOf(s.path), s.workerOf.id)) : undefined);
 }
 
+/** A row's value under a label: its own, else its nearest parent's, at most OWNER_HOPS_MAX up. */
+export function labelValue(s: SessionSummary, ext: string, key: string, parentOf?: ParentOf): string | undefined {
+  let row: SessionSummary | undefined = s;
+  for (let hops = 0; row; hops++) {
+    const kv = row.labels?.[ext];
+    const v = kv && Object.hasOwn(kv, key) ? kv[key] : undefined;
+    if (typeof v === "string") return v;
+    if (!parentOf || !row.workerOf || hops >= OWNER_HOPS_MAX) return undefined;
+    row = parentOf(row);
+  }
+  return undefined;
+}
+
 /**
  * A row's owner label as the declaration names it (any host's row: the key is the local declaration's).
  * A helper chat with no owner label of its own follows the chat that started it (`workerOf`, through
  * `parentOf`), at most OWNER_HOPS_MAX parents up: its parent's owner is its owner. A parent the page
  * doesn't hold leaves it unowned.
  */
-export const ownerIdOf = (decl: ListDeclaration, s: SessionSummary, parentOf?: ParentOf): string | undefined => {
-  let row: SessionSummary | undefined = s;
-  for (let hops = 0; row; hops++) {
-    const v = row.labels?.[decl.ownerExt]?.[decl.ownerKey];
-    if (typeof v === "string") return v;
-    if (!parentOf || !row.workerOf || hops >= OWNER_HOPS_MAX) return undefined;
-    row = parentOf(row);
-  }
-  return undefined;
-};
+export const ownerIdOf = (decl: ListDeclaration, s: SessionSummary, parentOf?: ParentOf): string | undefined => labelValue(s, decl.ownerExt, decl.ownerKey, parentOf);
 
 /** A row's owner, when the label (its own, or its parent's for a helper chat) names a declared person. */
 export const ownerOf = (decl: ListDeclaration | null | undefined, s: SessionSummary, parentOf?: ParentOf): ListPerson | undefined => {
@@ -235,10 +240,19 @@ export interface ListPlace {
       otherwise yet: the pane gives its rows their owner slot from the first draw, so the declaration
       arriving draws the marks without drawing the list again. */
   expected(): boolean;
+  /** This extension declares people and hasn't answered yet since it was last added (a page load, its program back): what it
+      said before still stands for who remembers it. Its answer, "nothing" included, the switch and the mute end it. */
+  waitsFor(extension: string): boolean;
+  /** The person menu's choice, as far as the declaration still names that person (null: Everyone). */
+  person(): string | null;
+  /** The choice as remembered, whoever the declaration names: read only while there is one. */
+  chosenPerson(): string | null;
+  /** Choose a person, or Everyone (null); remembered in this browser. */
+  choosePerson(id: string | null): void;
 }
 
 /** No declaration, ever: outside the provider, and the whole page while no extension names `list`. */
-export const NO_LIST_PLACE: ListPlace = { declaration: () => null, personOfCaller: () => undefined, expected: () => false };
+export const NO_LIST_PLACE: ListPlace = { declaration: () => null, personOfCaller: () => undefined, expected: () => false, waitsFor: () => false, person: () => null, chosenPerson: () => null, choosePerson: () => {} };
 
 /** The page's list place, handed down from App to the pane and the transcript. */
 export const ListPlaceContext = createContext<ListPlace>(NO_LIST_PLACE);
@@ -266,11 +280,14 @@ export function createListPlace(opts: {
   const policy = opts.policy ?? listPolicy;
   const sources = createMemo(() => listExtensions(opts.extensions()), [], { equals: sameRowExtensions });
   const [declaration, setDeclaration] = createSignal<ListDeclaration | null>(null, { equals: sameDeclaration });
-  const [expected, setExpected] = createSignal(opts.expected ?? labelsAsk() !== null);
+  const [expected, setExpected] = createSignal(opts.expected ?? ownerPairKept());
   // The rows carry the owner label only while a declaration names it (lib/labels-ask). Said only
   // once it is known: an answer landed, or there is no extension to ask. Until then the pairs kept
   // from last time stand, so a page load that ends where the last one did changes nothing.
   const readLabels = opts.readLabels ?? setLabelsAsk;
+  /** Whose answers the lane holds: empty again whenever it closes. */
+  const [heard, setHeard] = createSignal<ReadonlySet<string>>(new Set());
+  const waitsFor = (id: string) => sources().some((e) => e.id === id) && !heard().has(id) && !policy.isOff(id) && !policy.isMuted(id);
   const settle = (d: ListDeclaration | null) => {
     setDeclaration(d);
     readLabels(labelPairs(d));
@@ -281,6 +298,7 @@ export function createListPlace(opts: {
   const close = () => {
     lane?.stop();
     lane = null;
+    if (heard().size) setHeard(new Set<string>());
     // No extension names `list` in a loaded extension list: known. No list yet: nothing is known.
     if (opts.extensions() !== undefined && !sources().length) settle(null);
     else setDeclaration(null);
@@ -288,7 +306,11 @@ export function createListPlace(opts: {
   const ask = (soon: boolean) => {
     const list = sources();
     if (!list.length || !opts.sessions()) return close();
-    lane ??= createPlaceAnswers(policy, validateListAnswer, (answers) => settle(answers.find(([, d]) => d)?.[1] ?? null), { clock: opts.clock });
+    lane ??= createPlaceAnswers(policy, validateListAnswer, (answers) =>
+      batch(() => {
+        setHeard(new Set(answers.map(([e]) => e.id)));
+        settle(answers.find(([, d]) => d)?.[1] ?? null);
+      }), { clock: opts.clock });
     lane.ask(list.map((ext): RowSource => ({ ext, ask: (signal) => askList(fetch, ext.id, signal) })), soon);
   };
 
@@ -306,5 +328,23 @@ export function createListPlace(opts: {
     lane = null;
   });
 
-  return { declaration, personOfCaller: (caller) => personOfCaller(declaration(), caller), expected };
+  // The person menu's choice: read from storage only once something asks, which nothing does without a declaration.
+  const [stored, setStored] = createSignal<string | null | undefined>(undefined);
+  const chosenPerson = (): string | null => {
+    const s = stored();
+    if (s !== undefined) return s;
+    return typeof localStorage === "undefined" ? null : readKey(localStorage, PERSON_FILTER_KEY);
+  };
+  const person = createMemo(() => {
+    const d = declaration();
+    return d ? effectivePersonFilter(chosenPerson(), d) : null;
+  });
+  const choosePerson = (id: string | null) => {
+    setStored(id);
+    if (typeof localStorage === "undefined") return;
+    if (id === null) removeKey(localStorage, PERSON_FILTER_KEY);
+    else writeKey(localStorage, PERSON_FILTER_KEY, id);
+  };
+
+  return { declaration, personOfCaller: (caller) => personOfCaller(declaration(), caller), expected, waitsFor, person, chosenPerson, choosePerson };
 }

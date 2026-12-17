@@ -3,8 +3,8 @@ import { checkViewData } from "../../shared/card-schema";
 import { needsUpdatingText, TOOLKIT_VERSION, trustAskBody, type CardInfo } from "../../shared/transcript-cards";
 import { cardDataErrorText } from "../../shared/view-cards";
 import { ApiError, getCardView, runSessionCardCommand, setCardTrust } from "../lib/api";
-import { boxFocusGuard, CARD_BOX_MESSAGE, CARD_BOX_UNSUPPORTED, CARD_SHELL_ATTRS, cardBoxSupported, cardShellDoc, cardViewDoc, fromCardBox } from "../lib/card-box";
-import { CARD_VIEW_BASE_CSS } from "../lib/card-box-css";
+import { CARD_BOX_UNSUPPORTED, cardBoxSupported } from "../lib/card-box";
+import { openCardBox, themeNow, wallFrame, type CardBoxHost } from "../lib/card-box-host";
 import "../data-cards.css";
 import type { CardControls } from "../lib/card-controls";
 import { answerViewCall, boxHeight } from "../lib/card-view-host";
@@ -22,27 +22,9 @@ import { Icon } from "./ui";
  * nothing else in the chat notices.
  */
 
-let shellDocCache: string | null = null;
-export const shellDoc = () => (shellDocCache ??= cardShellDoc(cardViewDoc(CARD_VIEW_BASE_CSS)));
-
-/** The theme in use, as the box takes it: every token on the page's root, and whether it is light or dark. */
-export function themeNow(): { css: string; theme: { name: string; scheme: "light" | "dark" } } {
-  const root = document.documentElement;
-  const cs = getComputedStyle(root);
-  const decls: string[] = [];
-  for (let i = 0; i < cs.length; i++) {
-    const name = cs[i]!;
-    if (name.startsWith("--")) decls.push(`${name}:${cs.getPropertyValue(name).trim().replace(/[<>{}]/g, "")}`);
-  }
-  const scheme = root.dataset.theme === "light" ? "light" : "dark";
-  decls.push(`--sova-scheme:${scheme}`);
-  return { css: `:root{${decls.join(";")}}`, theme: { name: root.dataset.theme ?? "dark", scheme } };
-}
-
-export const post = (shell: HTMLIFrameElement | undefined, m: Record<string, unknown>) => shell?.contentWindow?.postMessage({ [CARD_BOX_MESSAGE]: 1, ...m }, "*");
-
 export default function CardView(props: { card: CardInfo; ctx: CardControls }) {
   let shell: HTMLIFrameElement | undefined;
+  let box: CardBoxHost | undefined;
   const [attempt, setAttempt] = createSignal(0);
   const [boxError, setBoxError] = createSignal<string | null>(null);
   const [code, setCode] = createSignal<{ hash: string; code: string } | null>(null);
@@ -94,7 +76,7 @@ export default function CardView(props: { card: CardInfo; ctx: CardControls }) {
     const c = code();
     if (!c || !shellReady || before()) return;
     setBoxError(null);
-    post(shell, { op: "load", css: themeNow().css, init: init(), code: c.code });
+    box?.load(c.code, init());
   };
 
   // The view's code: built now, then again on every save, until the card goes away.
@@ -141,18 +123,15 @@ export default function CardView(props: { card: CardInfo; ctx: CardControls }) {
 
   onMount(() => {
     if (!shell) return;
-    const guard = boxFocusGuard(document, shell, () => post(shell, { op: "focus?" }));
-    const onMessage = (e: MessageEvent) => {
-      const m = fromCardBox(e, shell?.contentWindow);
-      if (!m) return;
-      if (m.op === "shell-ready") {
+    const opened = (box = openCardBox(shell, {
+      onReady() {
         shellReady = true;
         draw();
-      } else if (m.op === "height") setDrawn(m.height);
-      else if (m.op === "error") setBoxError(m.message.split("\n")[0] ?? m.message);
-      else if (m.op === "focus") guard.onBoxFocus(m.user);
-      else if (m.op === "api")
-        void answerViewCall(m.msg, {
+      },
+      onHeight: setDrawn,
+      onError: setBoxError,
+      onApi: (msg) =>
+        void answerViewCall(msg, {
           card: () => props.card,
           canAct: () => props.ctx.canAct(),
           setState: (v) => props.ctx.setViewState(props.card.id, v),
@@ -161,23 +140,9 @@ export default function CardView(props: { card: CardInfo; ctx: CardControls }) {
           pick: (v, text) => props.ctx.pick(props.card, { value: v, text }),
           run,
           resize: (h) => setAsked(h),
-        }).then((reply) => reply && post(shell, { op: "api", msg: reply }));
-    };
-    addEventListener("message", onMessage);
-    // The theme changes on the page's root: the box follows at once, with no reload.
-    const themeWatch = new MutationObserver(() => {
-      const t = themeNow();
-      post(shell, { op: "theme", css: t.css });
-      post(shell, { op: "api", msg: { push: "theme", theme: t.theme } });
-    });
-    themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "data-theme", "class"] });
-    onCleanup(() => {
-      removeEventListener("message", onMessage);
-      themeWatch.disconnect();
-      guard.dispose();
-    });
-    // Its document only now, with the wall's attributes already on the frame and the page listening.
-    shell.srcdoc = shellDoc();
+        }).then((reply) => reply && box?.send(reply)),
+    }));
+    onCleanup(opened.dispose);
     if (!before()) void follow();
   });
 
@@ -186,7 +151,7 @@ export default function CardView(props: { card: CardInfo; ctx: CardControls }) {
     on(
       () => [props.card.data, props.card.answer, props.card.state, props.ctx.viewState(props.card.id), props.ctx.canAct()],
       () => {
-        if (shellReady && code()) post(shell, { op: "api", msg: { push: "update", init: init() } });
+        if (shellReady && code()) box?.send({ push: "update", init: init() });
       },
       { defer: true },
     ),
@@ -205,8 +170,7 @@ export default function CardView(props: { card: CardInfo; ctx: CardControls }) {
       <Show when={error()}>{(why) => <CardErrorBox why={why().trim().replace(/\.$/, "")} reload={reload} />}</Show>
       <iframe
         ref={(el) => {
-          // The wall's attributes, before the frame is in the page or has a document.
-          for (const [k, v] of Object.entries(CARD_SHELL_ATTRS)) el.setAttribute(k, v);
+          wallFrame(el);
           shell = el;
         }}
         class="card-view-box"

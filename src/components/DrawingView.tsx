@@ -2,11 +2,11 @@ import { createSignal, onCleanup, onMount, Show } from "solid-js";
 import type { OwnDrawing } from "../../shared/drawing-kinds";
 import { needsUpdatingText, TOOLKIT_VERSION } from "../../shared/transcript-cards";
 import { getDrawingView } from "../lib/api";
-import { boxFocusGuard, CARD_BOX_UNSUPPORTED, CARD_SHELL_ATTRS, cardBoxSupported, fromCardBox } from "../lib/card-box";
+import { CARD_BOX_UNSUPPORTED, cardBoxSupported } from "../lib/card-box";
+import { openCardBox, themeNow, wallFrame, type CardBoxHost } from "../lib/card-box-host";
 import type { OwnKind } from "../lib/card-controls";
 import { answerDrawingCall, boxHeight } from "../lib/card-view-host";
 import { announce, copyText } from "../lib/ui-state";
-import { post, shellDoc, themeNow } from "./CardView";
 import { CardErrorBox } from "./TranscriptKind";
 // The box's own rule: DataCards brings it only once a data card has drawn, and without it the frame paints opaque.
 import "../data-cards.css";
@@ -21,6 +21,7 @@ import "../data-cards.css";
  */
 export default function DrawingView(props: { decl: OwnKind; drawing: OwnDrawing; fence: string; body: string; session: () => { path: string; id: string; title: string } }) {
   let shell: HTMLIFrameElement | undefined;
+  let box: CardBoxHost | undefined;
   const [source, setSource] = createSignal(false);
   const [boxError, setBoxError] = createSignal<string | null>(null);
   const [code, setCode] = createSignal<{ hash: string; code: string } | null>(null);
@@ -48,7 +49,7 @@ export default function DrawingView(props: { decl: OwnKind; drawing: OwnDrawing;
     const c = code();
     if (!c || !shellReady || before()) return;
     setBoxError(null);
-    post(shell, { op: "load", css: themeNow().css, init: init(), code: c.code });
+    box?.load(c.code, init());
   };
   const abort = new AbortController();
   onCleanup(() => abort.abort());
@@ -75,34 +76,19 @@ export default function DrawingView(props: { decl: OwnKind; drawing: OwnDrawing;
   };
   onMount(() => {
     if (!shell) return;
-    const guard = boxFocusGuard(document, shell, () => post(shell, { op: "focus?" }));
-    const onMessage = (e: MessageEvent) => {
-      const m = fromCardBox(e, shell?.contentWindow);
-      if (!m) return;
-      if (m.op === "shell-ready") {
+    const opened = (box = openCardBox(shell, {
+      onReady() {
         shellReady = true;
         draw();
-      } else if (m.op === "height") setDrawn(m.height);
-      else if (m.op === "error") setBoxError(m.message.split("\n")[0] ?? m.message);
-      else if (m.op === "focus") guard.onBoxFocus(m.user);
-      else if (m.op === "api") {
-        const reply = answerDrawingCall(m.msg, (h) => setDrawn(h));
-        if (reply) post(shell, { op: "api", msg: reply });
-      }
-    };
-    addEventListener("message", onMessage);
-    const themeWatch = new MutationObserver(() => {
-      const t = themeNow();
-      post(shell, { op: "theme", css: t.css });
-      post(shell, { op: "api", msg: { push: "theme", theme: t.theme } });
-    });
-    themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ["style", "data-theme", "class"] });
-    onCleanup(() => {
-      removeEventListener("message", onMessage);
-      themeWatch.disconnect();
-      guard.dispose();
-    });
-    shell.srcdoc = shellDoc();
+      },
+      onHeight: setDrawn,
+      onError: setBoxError,
+      onApi(msg) {
+        const reply = answerDrawingCall(msg, (h) => setDrawn(h));
+        if (reply) box?.send(reply);
+      },
+    }));
+    onCleanup(opened.dispose);
     if (!before()) void follow();
   });
   const reload = () => {
@@ -141,7 +127,7 @@ export default function DrawingView(props: { decl: OwnKind; drawing: OwnDrawing;
         <Show when={error()}>{(why) => <CardErrorBox why={why().trim().replace(/\.$/, "")} reload={reload} noun="drawing" />}</Show>
         <iframe
           ref={(el) => {
-            for (const [k, v] of Object.entries(CARD_SHELL_ATTRS)) el.setAttribute(k, v);
+            wallFrame(el);
             shell = el;
           }}
           class="card-view-box"

@@ -127,28 +127,38 @@ export const entryTitle = (e: MenuEntry): string => `${e.label} · From ${e.exte
 type Fetch = (url: string, init: RequestInit) => Promise<Response>;
 
 /**
- * Run one extension entry for a session: POST /ext/<id>/api/commands/<name> with {session},
- * through Sova's extension proxy (which takes Sova's token off), the path a reply chip's action
- * takes. Resolves to the sentence to tell the user; never throws. No answer within `timeoutMs`
- * (headers and body) is the same as no answer at all.
+ * Run one extension entry for a session (runExtCommand with {session}). Resolves to the sentence to tell
+ * the user; never throws. No answer within `timeoutMs` (headers and body) is the same as no answer at all.
  */
-export async function runMenuEntry(
-  entry: MenuEntry,
-  session: string,
-  fetch: Fetch = (url, init) => globalThis.fetch(url, init),
-  timeoutMs = MENU_RUN_TIMEOUT_MS,
-): Promise<string> {
+export async function runMenuEntry(entry: MenuEntry, session: string, fetch?: Fetch, timeoutMs?: number): Promise<string> {
+  const r = await runExtCommand({ id: entry.extension, title: entry.extensionTitle }, entry.name, { session }, { fetch, timeoutMs });
+  return r.text;
+}
+
+/**
+ * Run one of an extension's declared commands: POST /ext/<id>/api/commands/<name>, through Sova's
+ * extension proxy (which takes Sova's token off), the path a reply chip's action takes. Never throws:
+ * whether it was answered 2xx, whether the time just ran out, and the sentence to tell the user.
+ */
+export async function runExtCommand(
+  ext: { id: string; title: string },
+  name: string,
+  body: unknown,
+  opts: { fetch?: Fetch; timeoutMs?: number } = {},
+): Promise<{ ok: boolean; late?: true; text: string }> {
+  const fetch: Fetch = opts.fetch ?? ((url, init) => globalThis.fetch(url, init));
+  const signal = AbortSignal.timeout(opts.timeoutMs ?? MENU_RUN_TIMEOUT_MS);
   try {
-    const res = await fetch(`/ext/${encodeURIComponent(entry.extension)}/api/commands/${encodeURIComponent(entry.name)}`, {
+    const res = await fetch(`/ext/${encodeURIComponent(ext.id)}/api/commands/${encodeURIComponent(name)}`, {
       method: "POST",
       headers: { "content-type": "application/json", accept: "application/json" },
       credentials: "same-origin",
-      body: JSON.stringify({ session }),
-      signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify(body),
+      signal,
     });
     await res.body?.cancel();
-    return res.ok ? `Sent to ${entry.extensionTitle}.` : `${entry.extensionTitle} answered HTTP ${res.status}.`;
+    return res.ok ? { ok: true, text: `Sent to ${ext.title}.` } : { ok: false, text: `${ext.title} answered HTTP ${res.status}.` };
   } catch {
-    return `${entry.extensionTitle} isn't answering.`;
+    return { ok: false, ...(signal.aborted ? { late: true as const } : {}), text: `${ext.title} isn't answering.` };
   }
 }

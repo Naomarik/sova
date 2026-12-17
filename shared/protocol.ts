@@ -5022,6 +5022,8 @@ export interface ExtensionInfo {
   icon?: string; // a Sova icon name (public/icons/<name>.svg)
   status: "ok" | "down";
   error?: string;
+  /** v1.25: "down" only because its health check wasn't answered in time: it may be slow, not stopped. */
+  slow?: true;
   offers?: ExtensionOffers;
   /** v1.20: it has no page of its own. */
   page?: false;
@@ -5067,8 +5069,9 @@ export interface ExtensionCommandInfo {
     delivered message; "row", line 3 of a session row in the sessions pane (src/lib/row-place.ts);
     "card", the status line of an extension's home card (src/lib/card-place.ts). All ext-contract-v1.16. */
 /** `list` since v1.22: a declaration about the sessions pane's whole list (src/lib/list-place.ts).
+    `list-top` since v1.25: its controls between the search field and the list (src/lib/list-top.ts).
     `new-session` since v1.23: a tab of its own in New Session (src/lib/ns-ext-tab.ts). */
-export type ScreenPlace = "reply" | "row" | "card" | "list" | "new-session";
+export type ScreenPlace = "reply" | "row" | "card" | "list" | "list-top" | "new-session";
 
 // ---------------------------------------------------------------------------
 // Mesh: other Sova hosts on the tailnet (server/mesh/). The allowlist is `<state root>/peers.json`;

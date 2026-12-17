@@ -61,7 +61,7 @@ import { announce, copyText, toast } from "../lib/ui-state";
 import { MergeRunButton, proposedRun } from "./PlaybookReview";
 import { PreviewsCard } from "./PreviewsCard";
 import { DeployRecipeSteps } from "./ProjectDeployPanel";
-import { ReleaseSetupSteps } from "./ReleasesTab";
+import { ReleaseSetupSteps } from "./ReleaseSetupSteps";
 import { ServiceLogsDrawer } from "./ServiceLogsDrawer";
 import { Chip, Icon, Placeholder, trapFocus } from "./ui";
 

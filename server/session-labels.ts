@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { SessionLabels, SessionSummary } from "../shared/protocol";
-import { LABEL_KEY_RE, validExtId } from "../shared/session-labels";
+import { cleanLabelValue, LABEL_KEY_RE, LABEL_PAIRS_MAX, LABEL_VALUE_MAX, validExtId } from "../shared/session-labels";
 import { stateRoot } from "./state-root";
 
 /**
@@ -17,13 +17,6 @@ import { stateRoot } from "./state-root";
 
 /** Keys one extension may keep on one chat. */
 export const LABEL_KEYS_MAX = 8;
-/** A value's length, after trimming. */
-export const LABEL_VALUE_MAX = 64;
-/** Pairs one request may name. */
-export const LABEL_PAIRS_MAX = 16;
-// Plain text: no control characters, no line breaks.
-// eslint-disable-next-line no-control-regex
-const CONTROL_RE = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]/;
 
 // --- the store -------------------------------------------------------------------------------
 
@@ -42,14 +35,6 @@ interface Loaded {
 const labelsFile = () => join(stateRoot(), "session-labels.json");
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
-
-/** A value as stored, or null when it is not one (trimmed). */
-export function cleanLabelValue(v: unknown): string | null {
-  if (typeof v !== "string") return null;
-  const t = v.trim();
-  if (!t || t.length > LABEL_VALUE_MAX || CONTROL_RE.test(t)) return null;
-  return t;
-}
 
 function cleanSession(v: unknown): SessionLabels | null {
   if (!isObj(v)) return null;
@@ -252,11 +237,21 @@ export function parseLabelPairs(raw: string | null | undefined): LabelPairs | nu
   return { key: [...set].sort().join(","), byExt };
 }
 
-/** The union of several filters (the feed's base, from its sockets' filters); null for none. */
+/** The union of several filters (the feed's base, from its sockets' filters); null for none. Each was checked when
+    it was read, so it holds every pair of them all: LABEL_PAIRS_MAX is one request's limit, not all open pages'. */
 export function unionPairs(all: Iterable<LabelPairs>): LabelPairs | null {
-  const keys = new Set<string>();
-  for (const p of all) for (const k of p.key.split(",")) keys.add(k);
-  return keys.size ? parseLabelPairs([...keys].join(",")) : null;
+  const set = new Set<string>();
+  const byExt = new Map<string, Set<string>>();
+  for (const p of all)
+    for (const [ext, from] of p.byExt) {
+      let keys = byExt.get(ext);
+      if (!keys) byExt.set(ext, (keys = new Set()));
+      for (const k of from) {
+        keys.add(k);
+        set.add(`${ext}:${k}`);
+      }
+    }
+  return set.size ? { key: [...set].sort().join(","), byExt } : null;
 }
 
 /** What of a session's labels a filter lets through, or undefined when none. */

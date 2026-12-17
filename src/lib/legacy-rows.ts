@@ -5,7 +5,7 @@
 
 import type { EntryMeta, TranscriptItem } from "../../shared/protocol";
 import { redactTourToolArgs } from "../../shared/tour";
-import { argsSummary, contentText, isObj, SPAWN_TOOLS, spawnKindOf, spawnName, str } from "./message";
+import { argsSummary, contentText, isObj, spawnFacts, str, workerFacts } from "./message";
 import { summaryStats } from "./tool-diff-stats";
 
 const SIGNATURES = new Set(["thinkingSignature", "textSignature", "thoughtSignature"]);
@@ -67,15 +67,12 @@ export function upgradeLegacyRows<T>(items: T[]): T[] {
     if (out.kind === "tool-call") {
       const block = Array.isArray(m?.content) ? m.content.find((c) => isObj(c) && c.type === "toolCall" && c.id === out.toolCallId) : undefined;
       const args = isObj(block) ? redactTourToolArgs(out.text, block.arguments) : undefined;
-      out.tool = { summary: argsSummary(args, out.text), ...(args !== undefined ? { args } : {}) };
-      const spawnKind = spawnKindOf(out.text, args);
-      const spawn = spawnKind ? spawnName(args) : "";
-      if (spawn) out.tool.spawn = spawn;
-      if (spawnKind && !SPAWN_TOOLS.has(out.text ?? "")) out.tool.spawnOf = spawnKind;
+      out.tool = { summary: argsSummary(args, out.text), ...(args !== undefined ? { args } : {}), ...spawnFacts(out.text, args) };
     } else if (out.kind === "tool-result" && m) {
       const details = m.details;
       const stats = summaryStats("edit", details);
-      out.tool = { output: contentText(m.content), ...(details !== undefined ? { details } : {}), ...(stats ? { stats } : {}) };
+      const output = contentText(m.content);
+      out.tool = { output, ...(details !== undefined ? { details } : {}), ...(stats ? { stats } : {}), ...workerFacts(details, output) };
     } else if (out.kind === "unknown") out.entry = unsigned(raw);
     return out as T;
   });

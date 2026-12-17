@@ -182,6 +182,14 @@
       }
     ]
   },
+  "workerTimes": {
+    "ids": [
+      "ag_03"
+    ],
+    "ends": [],
+    "busy": [],
+    "open": []
+  },
   "teamEvents": [
     {
       "id": "o0000005",

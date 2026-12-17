@@ -233,6 +233,7 @@ export function SessionPane(props: {
               outline={props.insight.data?.outline ?? null}
               outlines={props.insight.data?.outlines}
               rewinds={props.insight.data?.rewinds}
+              workers={props.insight.data?.workerHistory}
               rewound={props.rewound}
               summary={props.summary}
               rewind={props.rewind}

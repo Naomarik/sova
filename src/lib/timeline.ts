@@ -4,16 +4,18 @@
 //
 // The axis is built from the transcript itself: the user's messages (each with a density line),
 // the outline's topics as chapters at their anchored message's time, and the markers a session
-// leaves behind — compactions, subagents spawned and retired, model/thinking/mode changes, and
-// every past outline summary. The rewind rules (which row may act, the boundary and the rows a
+// leaves behind — compactions, subagents starting, reporting and ending (timeline-workers.ts),
+// model/thinking/mode changes, and every past outline summary. The rewind rules (which row may act, the boundary and the rows a
 // rewind left behind) stay in inputs.ts; this module only places their rows on the axis.
 
-import type { AlignChangeInfo, OutlineSnapshot, RewindInfo, SessionOutline, TranscriptItem } from "../../shared/protocol";
+import type { AlignChangeInfo, OutlineSnapshot, RewindInfo, SessionOutline, TranscriptItem, WorkerHistory } from "../../shared/protocol";
 import { clockTime, duration, relativeTime, thousands } from "./format";
 import { inputPreview, inputRows, typedByUser, type RowState, type Sender, type ViewRow } from "./inputs";
-import { SPAWN_TOOLS } from "./message";
 import { absoluteTime, firstLine, timelineEntries } from "./spend";
+import { silences, withIdle, type Span } from "./timeline-idle";
+import { workerRows } from "./timeline-workers";
 import { isTurnStart } from "./turn";
+import { capTitle } from "./workers";
 import { rowFacts } from "../../shared/wire-v1";
 
 /** A row's shape on the axis; the `data-kind` the stylesheet keys off. */
@@ -22,15 +24,17 @@ export type TimelineKind = "input" | "chapter" | "marker" | "density" | "gap";
 /**
  * What a marker row marks. A `rewind` doesn't come from the transcript — Sova's rewind entries
  * are hidden there — so `markerRows` reads it from the insight's own `rewinds` list instead, and
- * emits one only when that list is passed in. An `outline` is a past summary of the session, from
+ * emits one only when that list is passed in. A `report` is a worker pausing, still there; a `retire`
+ * is one that is gone. An `outline` is a past summary of the session, from
  * the insight's `outlines`: a marker, because it is the axis reporting, not the session speaking.
  */
-export type MarkerKind = "compaction" | "spawn" | "retire" | "change" | "rewind" | "outline" | "align";
+export type MarkerKind = "compaction" | "spawn" | "report" | "retire" | "change" | "rewind" | "outline" | "align";
 
 /** The default title of a marker kind, when the row has nothing more specific to say. */
 export const MARKER_TITLE: Record<MarkerKind, string> = {
   compaction: "Compacted",
   spawn: "A subagent started",
+  report: "A subagent reported",
   retire: "A subagent finished",
   change: "Changed the session's settings",
   rewind: "Rewound to an earlier message",
@@ -58,6 +62,10 @@ export function alignLifecycleVerb(change: AlignChangeInfo): string | null {
 
 /** The visually hidden words before a jumping row's text: what pressing it does. */
 export const jumpPrefix = (row: TimelineRow): string => (row.marker === "align" ? "Jump to this alignment: " : "Jump to this message: ");
+
+/** A row's tooltip: its whole text kept to a readable size, but for several workers every name, as the line
+    under the row may cut them and nothing else lists them. */
+export const rowTooltip = (row: TimelineRow): string | undefined => (row.several ? row.full : capTitle(row.full));
 
 /** One row of the axis. `at` is absent only on a gap, which marks the space between two rows. */
 export interface TimelineRow {
@@ -89,9 +97,12 @@ export interface TimelineRow {
   sender?: Sender;
   /** input rows only: a fired wake nudge. Not typed by the user, so Inputs Only leaves it out. */
   wake?: boolean;
+  /** marker rows only: it stands for several workers at once, named in `meta`; it never joins a run. */
+  several?: true;
   /** A run of identical markers drawn as one row (`groupRuns`): how many, the shared title
-      without the count, and the oldest member's time. `at` and `entryId` are the newest's. */
-  run?: { count: number; title: string; from: string };
+      without the count, the oldest member's time, and the line under the newest, when it has one.
+      `at` and `entryId` are the newest's. */
+  run?: { count: number; title: string; from: string; latest?: string };
 }
 
 /** An input row the user typed: what Inputs Only keeps (inputs.ts `typedByUser`). */
@@ -268,10 +279,6 @@ export function chapterRows(outline: SessionOutline | null | undefined, items: r
 
 // ---- Markers ------------------------------------------------------------------------------------
 
-/** A worker outcome or status that ended the work rather than completing it. */
-const STOPPED = new Set(["error", "aborted", "killed"]);
-
-/** The tools that put a new agent on the board. */
 /** "Model: anthropic/claude-opus-5" → "Model → anthropic/claude-opus-5"; "Mode → plan" is already
     written that way, and "Strict mode on" is a sentence, not a change of value. */
 function changeTitle(text: string): string {
@@ -279,14 +286,14 @@ function changeTitle(text: string): string {
 }
 
 /**
- * The session's markers, oldest first: compactions, subagents spawned and retired, and the
- * model/thinking/mode changes the Session tab lists under Changes. Compactions are already
+ * The session's markers: compactions, subagents starting, reporting and ending (`history`: what the
+ * insight knows of their ends, timeline-workers.ts), and the model/thinking/mode changes the Session tab lists under Changes. Compactions are already
  * transcript rows, so they are read from there rather than from the insight's own list — one
  * event, one row. Rewinds are the exception: their marker entries are hidden from the transcript,
  * so they arrive as `rewinds` from the insight, oldest first.
  */
-export function markerRows(items: readonly TranscriptItem[], rewinds: readonly RewindInfo[] = []): TimelineRow[] {
-  const out: TimelineRow[] = [];
+export function markerRows(items: readonly TranscriptItem[], rewinds: readonly RewindInfo[] = [], history?: WorkerHistory): TimelineRow[] {
+  const out: TimelineRow[] = workerRows(items, history);
   for (const it of items) {
     const at = it.at;
     if (!at) continue;
@@ -305,29 +312,6 @@ export function markerRows(items: readonly TranscriptItem[], rewinds: readonly R
       const summary = firstLine(compaction.summary ?? "", 200);
       if (summary) row.full = summary;
       out.push(row);
-    } else if (it.kind === "tool-call" && (SPAWN_TOOLS.has(it.text ?? "") || it.tool?.spawnOf)) {
-      const team = it.text === "team_create" || it.tool?.spawnOf === "team";
-      const name = it.tool?.spawn ?? "";
-      out.push({
-        key: `marker:spawn:${it.id}`,
-        kind: "marker",
-        marker: "spawn",
-        at,
-        entryId: it.id,
-        title: team ? (name ? `Team ${name} started` : "A team started") : name ? `${name} started` : MARKER_TITLE.spawn,
-      });
-    } else if (it.kind === "report" && it.report?.agent) {
-      const agent = it.report.agent;
-      // "finished" is the default; a worker that errored, aborted or was killed only stopped.
-      const stopped = STOPPED.has(agent.outcome ?? "") || STOPPED.has(agent.status);
-      out.push({
-        key: `marker:retire:${it.id}`,
-        kind: "marker",
-        marker: "retire",
-        at,
-        entryId: it.id,
-        title: agent.name ? `${agent.name} ${stopped ? "stopped" : "finished"}` : MARKER_TITLE.retire,
-      });
     } else if (it.kind === "align" && it.align?.doc) {
       // One row per lifecycle change the call made, jumping to the call's own row (the full card
       // when it is the document's newest, its one-line copy otherwise). An exemption has no doc.
@@ -397,8 +381,9 @@ const time = (row: TimelineRow): number => {
 };
 
 /**
- * Idle lines between consecutive rows further apart than `thresholdMs`. They carry no time of
- * their own: a gap is the space between two events, not an event.
+ * Inputs Only's idle lines: the time between consecutive rows further apart than `thresholdMs`,
+ * whatever the agent did in it. They carry no time of their own: a gap is the space between two
+ * events, not an event. The whole axis measures real silence instead (timeline-idle.ts).
  */
 export function withGaps(rows: readonly TimelineRow[], thresholdMs = GAP_MS): TimelineRow[] {
   const out: TimelineRow[] = [];
@@ -421,6 +406,8 @@ export interface AxisOptions {
   /** inputs.ts `viewRows` for this transcript: gives every input row its `state`, and brings back
       the rows a fresh rewind left behind. Absent, input rows carry no state. */
   view?: readonly ViewRow[];
+  /** The insight's record of the session's workers: their ends, and when any of them worked. */
+  workers?: WorkerHistory;
   /** The "Inputs Only" filter: the messages the user typed, their density lines, and the idle gaps
       between them — nothing else: no message another session, the Overseer or a teammate sent, and
       no wake nudge. The gaps are measured between the rows that remain. */
@@ -428,8 +415,17 @@ export interface AxisOptions {
 }
 
 /**
- * The whole axis, oldest first: inputs, chapters and markers merged by time, idle gaps between
- * rows far apart, and each input's density line as its own row beneath it. Ties keep the order
+ * What the rows add to the silence's other evidence, the transcript (timeline-idle.ts): each row's own
+ * moment, but for the summarizer's (a past summary, a chapter placed by its clock): it is not the chat's
+ * agent. A rewind stands for the turns it took off the branch, which nothing here can time: the stretch
+ * before it counts as work, so no idle line is claimed there.
+ */
+const eventsOf = (rows: readonly TimelineRow[]): { span: Span; rewind: boolean }[] =>
+  rows.filter((r) => r.marker !== "outline" && !r.flagged).map((r) => ({ span: [time(r), time(r)], rewind: r.marker === "rewind" }));
+
+/**
+ * The whole axis, oldest first: inputs, chapters and markers merged by time, an idle line where
+ * neither the agent nor a worker did anything for long, and each input's density line as its own row beneath it. Ties keep the order
  * the transcript put them in — a chapter anchored to a message sits beside that message, not
  * before it — and rows built from the same source keep the order they were built in.
  */
@@ -443,7 +439,7 @@ export function timelineRows(
   const inputs = opts.view ? withRewindState(inputRowsOf(items), opts.view) : inputRowsOf(items);
   const merged = opts.inputsOnly
     ? inputs.filter(typed)
-    : [...inputs, ...chapterRows(outline, items), ...markerRows(items, rewinds), ...outlineRows(opts.outlines)];
+    : [...inputs, ...chapterRows(outline, items), ...markerRows(items, rewinds, opts.workers), ...outlineRows(opts.outlines)];
   const rank = (row: TimelineRow) => {
     const i = anchorIndex(items, row.entryId);
     return i < 0 ? Number.MAX_SAFE_INTEGER : i;
@@ -452,7 +448,8 @@ export function timelineRows(
     .map((row, i) => ({ row, i }))
     .sort((a, b) => time(a.row) - time(b.row) || rank(a.row) - rank(b.row) || a.i - b.i)
     .map((x) => x.row);
-  return withGaps(sorted, thresholdMs).flatMap((row) =>
+  const gapped = opts.inputsOnly ? withGaps(sorted, thresholdMs) : withIdle(sorted, silences(items, eventsOf(sorted), opts.workers, thresholdMs));
+  return gapped.flatMap((row) =>
     row.kind === "input" && row.meta ? [{ ...row, meta: undefined }, { key: `density:${row.key}`, kind: "density" as const, title: row.meta }] : [row],
   );
 }
@@ -468,18 +465,20 @@ export function clockRange(from: string, to: string): string {
   return a.slice(-2) === b.slice(-2) ? `${a.slice(0, -3)}–${b}` : `${a}–${b}`;
 }
 
-/** A group row's spoken name: "coordinator finished, 31 times, 2:37 PM to 3:00 PM". "" for a plain row. */
+/** A group row's spoken name: "coordinator reported, 31 times, 2:37 PM to 3:00 PM. Both reviews are in." ""
+    for a plain row. */
 export function runLabel(row: TimelineRow): string {
   if (!row.run) return "";
   const a = clockTime(row.run.from);
   const b = row.at ? clockTime(row.at) : a;
-  return `${row.run.title}, ${row.run.count} times, ${a === b ? a : `${a} to ${b}`}`;
+  return `${row.run.title}, ${row.run.count} times, ${a === b ? a : `${a} to ${b}`}${row.run.latest ? `. ${row.run.latest}` : ""}`;
 }
 
 /**
  * Runs of 2+ consecutive identical markers (same marker kind, same title) become one row, a display
  * step over `timelineRows`' chronological output: any other row between them (another marker, an
- * input, a chapter, a gap) splits the run. The group keeps its oldest member's key, so a new member
+ * input, a chapter, a gap) splits the run, and a row for several workers never joins one: each keeps
+ * its own names. The line under it is the span, then the newest member's own line. The group keeps its oldest member's key, so a new member
  * grows it without remounting, and jumps to its newest member. It never opens into a list.
  */
 export function groupRuns(rows: readonly TimelineRow[]): TimelineRow[] {
@@ -488,8 +487,8 @@ export function groupRuns(rows: readonly TimelineRow[]): TimelineRow[] {
   while (i < rows.length) {
     const first = rows[i]!;
     let j = i + 1;
-    if (first.kind === "marker") {
-      while (j < rows.length && rows[j]!.kind === "marker" && rows[j]!.marker === first.marker && rows[j]!.title === first.title) j++;
+    if (first.kind === "marker" && !first.several) {
+      while (j < rows.length && rows[j]!.kind === "marker" && !rows[j]!.several && rows[j]!.marker === first.marker && rows[j]!.title === first.title) j++;
     }
     const n = j - i;
     if (n < 2) {
@@ -502,8 +501,8 @@ export function groupRuns(rows: readonly TimelineRow[]): TimelineRow[] {
         marker: first.marker,
         at: last.at,
         title: `${first.title} ×${n}`,
-        meta: first.at && last.at ? clockRange(first.at, last.at) : undefined,
-        run: { count: n, title: first.title, from: first.at ?? "" },
+        meta: [first.at && last.at ? clockRange(first.at, last.at) : "", last.meta ?? ""].filter(Boolean).join(" · ") || undefined,
+        run: { count: n, title: first.title, from: first.at ?? "", ...(last.meta ? { latest: last.meta } : {}) },
       };
       if (last.entryId !== undefined) row.entryId = last.entryId;
       if (last.full) row.full = last.full;
@@ -556,10 +555,3 @@ export function timelineState(outline: SessionOutline | null | undefined, now: n
   const clause = STATE_CLAUSE[outline.state];
   return { text: `Updated ${relativeTime(at, now)}${clause ? ` · ${clause}` : ""}`, title: absoluteTime(at, now) };
 }
-
-// ---- Doors in ---------------------------------------------------------------------------------
-
-/** The composer's "7 inputs" trigger's accessible name: it opens the Timeline with Inputs Only on,
-    and says so. Singular throughout at one. */
-export const showInputsOnTimelineLabel = (n: number): string =>
-  `${n} ${n === 1 ? "input" : "inputs"} in this chat — show ${n === 1 ? "it" : "them"} on the Timeline`;

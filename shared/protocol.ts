@@ -365,9 +365,18 @@ export interface ToolRowInfo {
   /** tool-call of agent_spawn / team_create (or their folded agent_ops spawn / team_ops create): the name it gave
       its agent or team, when it gave one. */
   spawn?: string;
+  /** tool-call of a spawn that asks for several agents: each one's name in order, "" for one it didn't name.
+      `spawn` is then absent. Absent from an older server. */
+  spawns?: string[];
   /** tool-call of a folded agent_ops spawn / team_ops create (Slim tools): what it starts, which its
       tool name doesn't say (src/lib/message.ts spawnKindOf). Absent on every other row. */
   spawnOf?: "agent" | "team";
+  /** tool-result of a spawn: the name of each agent it started, the ones it named itself included. Absent on a
+      refused spawn, and from an older server. */
+  spawned?: string[];
+  /** tool-result of a kill: the workers it named as stopped (`name` "" when its lines didn't say). A stop by run
+      or of all may list one that was already over. Absent from an older server. */
+  stopped?: { id: string; name: string }[];
   /** tool-result whose details record a patch: its "+n −m" (src/lib/tool-diff-stats.ts summaryStats,
       counted as for an edit). The card shows it only when its call is an edit or a write. */
   stats?: { added: number; removed: number };
@@ -4185,6 +4194,10 @@ export interface SessionInsight {
   /** This session's own subagent workers, from its live record (empty when it isn't live, or
       absent from an older server). The nested subagents pane lists these. */
   workers?: WorkerInfo[];
+  /** When this session's workers worked and how each ended, from their durable records: the Timeline's idle
+      lines and its finished and stopped rows. Absent when no record says (no workers, or a session from before
+      the records), or from an older server. */
+  workerHistory?: WorkerHistory;
   /** How many workers the live record counts (its `workerCounts.total`), which can exceed
       `workers`: the record lists at most 40. The pane offers the rest through
       `GET /api/insights/session/workers` (SessionHiddenWorkers). Absent when the session isn't
@@ -4211,6 +4224,28 @@ export interface SessionInsight {
   /** The Agents tab's "Remotely linked agents" rows (§mesh.links/agents-pane), as the `links` chat
       frame carries them. Absent when the session is in no live link, or from an older server. */
   links?: LinkedAgentInfo[];
+}
+
+/** One worker's end: it is gone. A worker resumed and ended again has two. */
+export interface WorkerEnd {
+  id: string;
+  /** "" when no record names it. */
+  name: string;
+  /** ms */
+  at: number;
+  /** "finished": it ended on its own, its work done. "stopped": it failed, or someone stopped it. */
+  how: "finished" | "stopped";
+}
+
+export interface WorkerHistory {
+  /** The workers the records speak of. A worker the chat names that isn't here (its records are missing, or
+      from before them) worked at times nobody knows. */
+  ids: string[];
+  /** Every end recorded on the active branch, in recorded order. */
+  ends: WorkerEnd[];
+  /** When at least one worker was working, whatever branch started it: [from, to] in ms, oldest first, never
+      overlapping; pauses under a minute are left out. `to` null: one is working now. */
+  busy: [number, number | null][];
 }
 
 /** `GET /api/insights/session/workers?path=`: the workers recorded on the session's active branch

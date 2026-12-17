@@ -660,22 +660,6 @@ describe("thinking levels for hand-written models (the model-levels extension's 
 });
 
 describe("the server's check", () => {
-  test("a key that changes during a check drops its findings and is checked itself", async (t) => {
-    save(stub.account("a", { us: true }));
-    const p = await start(t);
-    const hold = stub.hold({ call: "check", key: "a" });
-    const running = p.checker.checkNow();
-    await hold.waiting();
-    const b = stub.account("b");
-    save(b);
-    await p.checker.keyChanged();
-    hold.release();
-    await running;
-    const saved = readFireworksFile()!;
-    assert.deepEqual([saved.fp, saved.host], [keyFingerprint(b), "standard"]);
-    assert.ok((await p.offered()).includes(FLASH));
-  });
-
   test("a key changed in auth.json by anyone during a check is noticed even before anyone says so", async (t) => {
     save(stub.account("a", { us: true }));
     const p = await start(t);

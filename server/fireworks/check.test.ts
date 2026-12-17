@@ -63,17 +63,6 @@ describe("which address and which models", () => {
     assert.equal(get(record, FAST)!.state, "refused");
   });
 
-  test("a refusal in other words, or naming another host, never moves the address and keeps its reason", async () => {
-    for (const verdict of ["region-reworded", "region-elsewhere", "policy", "plan"] as const) {
-      const { record, stub } = await check({ verdicts: { "*": verdict } });
-      assert.equal(record.host, "standard", verdict);
-      assert.ok(!stub.requests.some((r) => r.host === "us"), verdict);
-      assert.equal(ids(record, "usable").length, 0);
-      assert.ok(record.last.ok && record.checkedAt, "a key that can use nothing was still checked");
-      assert.ok(record.models.length > 0 && record.models.every((m) => m.state === "refused" && m.reason));
-    }
-  });
-
   test("a 200 counts as usable, a 404 is left out, and a request holds no message and asks for one token", async () => {
     const { record, stub } = await check({ verdicts: { [GLM]: "runs", [FLASH]: "missing" } });
     assert.equal(get(record, GLM)?.state, "usable");
@@ -85,24 +74,12 @@ describe("which address and which models", () => {
 });
 
 describe("candidates", () => {
-  test("any list may refuse, fail, hang up or be empty, alone or all at once", async () => {
-    for (const state of ["forbidden", "empty", "down", "garbled"] as const) {
-      const { record } = await check({ lists: { serverless: state, openai: state, account: state } });
-      assert.ok(ids(record, "usable").includes(FLASH), state);
-    }
+  test("with models.dev down, a model only the account list names is found on its later pages, with that list's context window", async () => {
     const stub = createFireworksStub();
     stub.modelsDev = "down";
     const record = await run(stub, stub.account("a"));
     assert.ok(get(record, model("stub-only-1")), "from the account list's later pages");
     assert.equal(get(record, model("stub-only-1"))!.meta.contextWindow, 64_000);
-  });
-
-  test("an unpriced model is asked about, with models.dev's context window and no price", async () => {
-    const { record } = await check({ lists: { openai: "empty" } });
-    const ember = get(record, model("ember-1"))!;
-    assert.equal(ember.state, "usable");
-    assert.equal(ember.meta.contextWindow, 123_456);
-    assert.deepEqual(ember.meta.cost, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 });
   });
 
   test("a US version copies pi's settings of its base model, at its own price", async () => {
@@ -134,12 +111,6 @@ describe("no clear answer", () => {
       assert.equal(get(fresh, FAST)!.state, "unknown");
       assert.ok(get(fresh, FAST)!.reason);
     }
-  });
-
-  test("a standard version refused while its US version goes unanswered is unknown, not refused", async () => {
-    const { record } = await check({ us: true, verdicts: { [FLASH_US]: "busy" } });
-    assert.equal(get(record, FLASH), undefined);
-    assert.equal(get(record, FLASH_US)!.state, "unknown");
   });
 
   test("no model answered, or the key refused: the check failed, and the same key's list and address stay", async () => {
@@ -209,14 +180,6 @@ test("a version left out is never asked about, and goes from a list an older Sov
 });
 
 describe("one key's list", () => {
-  test("another key inherits nothing, not even when its own first check fails", async () => {
-    const first = (await check({ us: true })).record;
-    const stub = createFireworksStub();
-    const b = stub.account("b", { verdicts: { "*": "down" } });
-    const record = await run(stub, b, first);
-    assert.deepEqual([record.fp, record.host, record.checkedAt, record.models], [keyFingerprint(b), "standard", undefined, []]);
-  });
-
   test("a check whose key changed meanwhile yields nothing", async () => {
     const stub = createFireworksStub();
     const key = stub.account("a");

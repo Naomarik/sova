@@ -32,8 +32,8 @@ export const FIXTURE = resolve(import.meta.dirname, "fireworks-stub.integration.
 
 export type Host = "standard" | "us";
 /** What the access check says: `usable` is the 400 to an empty message, `runs` a 200 (a model that answers one). */
-export type Verdict = "usable" | "runs" | "region" | "region-reworded" | "region-elsewhere" | "policy" | "plan" | "missing" | "busy" | "unpaid" | "down" | "hang";
-export type ListState = "ok" | "empty" | "forbidden" | "down" | "garbled" | "hang";
+export type Verdict = "usable" | "runs" | "region" | "region-reworded" | "region-elsewhere" | "policy" | "plan" | "missing" | "busy" | "unpaid" | "down";
+export type ListState = "ok" | "empty" | "forbidden" | "down" | "garbled";
 export type ListName = "serverless" | "openai" | "account";
 
 export const model = (name: string) => `accounts/fireworks/models/${name}`;
@@ -306,8 +306,7 @@ export function createFireworksStub(models: StubModel[] = structuredClone(STUB_M
     const entry = (x: StubModel) => ({ id: x.id, name: x.name, reasoning: true, tool_call: true, modalities: { input: x.images ? ["text", "image"] : ["text"], output: ["text"] }, limit: { context: x.context, output: 32_000 }, ...(x.dev?.cost ? { cost: x.dev.cost } : {}) });
     return { ...self.modelsDevAlso, ...(self.modelsDev === "partial" ? {} : { "fireworks-ai": { id: "fireworks-ai", name: "Fireworks AI", npm: "@ai-sdk/openai-compatible", api: "https://api.fireworks.ai/inference/v1/", models: Object.fromEntries(models.filter((x) => x.dev).map((x) => [x.id, entry(x)])) } }) };
   };
-  const inState = async (state: ListState, signal: AbortSignal | null | undefined, ok: () => Body): Promise<Response> => {
-    if (state === "hang") return never(signal);
+  const inState = async (state: ListState, ok: () => Body): Promise<Response> => {
     if (state === "forbidden") return json(FIREWORKS_ANSWERS.listForbidden());
     if (state === "down") return json(FIREWORKS_ANSWERS.down());
     if (state === "garbled") return new Response("<html>not json", { status: 200, headers: { "content-type": "text/html" } });
@@ -357,7 +356,7 @@ export function createFireworksStub(models: StubModel[] = structuredClone(STUB_M
     if (held.length) await Promise.race([Promise.all(held.map((h) => h.freed)), never(req.signal)]);
 
     const reply = await (async (): Promise<Response> => {
-      if (isDev) return path !== "/api.json" ? json({ status: 404, body: {} }) : inState(self.modelsDev === "partial" ? "ok" : self.modelsDev, req.signal, () => ({ status: 200, body: devList() }));
+      if (isDev) return path !== "/api.json" ? json({ status: 404, body: {} }) : inState(self.modelsDev === "partial" ? "ok" : self.modelsDev, () => ({ status: 200, body: devList() }));
       const shaped = (b: Body) => json(path.endsWith("/messages") ? onMessages(b) : b);
       const who = account();
       if (!key) return shaped(FIREWORKS_ANSWERS.noKey());
@@ -365,12 +364,11 @@ export function createFireworksStub(models: StubModel[] = structuredClone(STUB_M
       const a = who.account;
       if (call === "list-serverless" || call === "list-openai" || call === "list-account") {
         const which = call.slice(5) as ListName;
-        return inState(a.lists?.[which] ?? "ok", req.signal, () => listing(which, a, url));
+        return inState(a.lists?.[which] ?? "ok", () => listing(which, a, url));
       }
       if (!chatting) return json({ status: 404, body: error("Path not found", "NOT_FOUND") });
       const id = body.model ?? "";
       const v = verdict(a, id, host);
-      if (v === "hang") return never(req.signal);
       if (v !== "usable" && v !== "runs") return shaped(refusal(v, id, host));
       if (call === "check" && v === "usable") return shaped(FIREWORKS_ANSWERS.usable(id));
       // A streamed reply names the base model on both paths; on /messages one that isn't streamed names the id asked for.

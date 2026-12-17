@@ -94,5 +94,6 @@ test("an unpriced model is a candidate with models.dev's context window, and one
   const got = await run("a", {});
   const context = (id: string) => got.models.find((m) => m.id === id)?.meta.contextWindow;
   assert.deepEqual([context(model("ember-1")), context(model("stub-only-1"))], [123_456, 64_000]);
+  assert.deepEqual(got.models.find((m) => m.id === model("ember-1"))?.meta.cost, { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, "and no price");
   for (const out of ["spot", "ultrafast", "embedding", "reranker", "auto", "gpt-oss"]) assert.ok(!got.models.some((m) => m.id.includes(out)), out);
 });

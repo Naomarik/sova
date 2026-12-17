@@ -1,4 +1,3 @@
-import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import type { IncomingMessage } from "node:http";
 import { dirname, join } from "node:path";
@@ -12,6 +11,7 @@ import { isDirectLocal } from "./compression";
 import { lastModelCheck, modelCheck, setModelCheckKey } from "./harness/pi/model-sync";
 import { reapplyModelLevels } from "./harness/pi/open";
 import { piProviderKeys } from "./harness/pi/sign-in";
+import { keyFingerprint } from "./key-fingerprint";
 import { localRequest } from "./mesh/proxy";
 import { readModelPolicy } from "./model-policy";
 import { defaultMeshSharesLogins } from "./openai-login";
@@ -86,9 +86,6 @@ export const CHECKERS: Record<string, KeyChecker> = {
   deepseek: usageCheck((o) => fetchDeepSeek(o)),
   zai: usageCheck((o) => fetchZai(o)),
 };
-
-/** A key's fingerprint: which key a check was of, never the key. */
-const fingerprint = (key: string) => createHash("sha256").update(key).digest("hex").slice(0, 16);
 
 /** Why a pasted key can't be a key at all, or null. A `!` key is a command pi would run: never taken from the page. */
 export function keyProblem(key: unknown): string | null {
@@ -223,7 +220,7 @@ export class ProviderKeysService {
     const envSet = !!(envName && (this.opts.env ?? (() => process.env))()[envName]);
     const use = this.inUse(provider);
     const checkable = tab !== "other" && !!this.checkers[provider];
-    const lastCheck = use ? this.lastCheckOf(provider, fingerprint(use.key)) : undefined;
+    const lastCheck = use ? this.lastCheckOf(provider, keyFingerprint(use.key)) : undefined;
     const saved = stored.kind === "key" || stored.kind === "command";
     const source = saved ? "saved" : use ? "env" : "none";
     const status: ProviderKeyRow["status"] =
@@ -323,7 +320,7 @@ export class ProviderKeysService {
       outcome.result === "refused" ? `${name} refused this key${outcome.status ? ` (HTTP ${outcome.status})` : ""}.`
       : outcome.result === "unreachable" ? `Couldn't reach ${name}: ${outcome.error}.`
       : undefined;
-    return { at: this.now(), result: outcome.result, ...(reason ? { reason } : {}), fp: fingerprint(key) };
+    return { at: this.now(), result: outcome.result, ...(reason ? { reason } : {}), fp: keyFingerprint(key) };
   }
 
   private changed(provider: string): void {

@@ -245,7 +245,7 @@ export function projectCost(d: ProjectDeps, scope: ProjectScope): ProjectCost {
       const ref = `${b.provider}/${b.model}`;
       const model = p.status === "priced" ? p.key : ref;
       const why = p.status === "priced" ? undefined : p.why;
-      const name = p.status === "priced" ? d.prices.table().models[p.key]?.name : undefined;
+      const name = p.status === "priced" ? d.prices.nameOf(p.key) : undefined;
       add(get(byModel, `${p.status}\0${model}`, () => ({ model, ...(name ? { name } : {}), status: p.status, ...(why ? { why } : {}), ...zeroRow() })), b, p);
       if (p.status === "unpriced") get(unpriced, ref, () => ({ model: ref, tokens: 0, why: p.why })).tokens += tokenSum(b);
       const at = Date.parse(b.at);

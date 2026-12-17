@@ -52,6 +52,8 @@ const table: PriceTable = {
     "zai/glm-5.3": one(base, tier) as PriceTable["models"][string],
     "anthropic/claude-opus-5-5": { name: "Claude Opus 5.5", ...(one({ ...base, cacheWrite1h: 2 }, [{ inputAbove: 3_000_000, rates: { ...doubled, cacheWrite1h: 4 } }]) as PriceTable["models"][string]) },
     "anthropic/claude-haiku-4-5": one(base) as PriceTable["models"][string],
+    "fireworks-ai/accounts/fireworks/models/glm-5p3": one(base) as PriceTable["models"][string],
+    "fireworks-ai/accounts/fireworks/routers/glm-5p3-us": one(doubled) as PriceTable["models"][string],
     // Its price doubles at a refresh inside a day.
     "deepseek/deepseek-flash": {
       periods: [
@@ -137,6 +139,8 @@ describe("a project's cost (§app/project-costs)", async () => {
   call({ owner: "code-a", ts: T0 + 91_000, provider: "claude-code-cli", model: "opus[1m]", responseModel: "claude-opus-5-5", cacheWrite: 1_000_000, cacheWrite1h: 1_000_000 });
   call({ owner: "w1", parent: "code-a", worker: "ag_01", kind: "worker", ts: T0 + 61_000, output: 200_000 });
   call({ owner: "w2", parent: "w1", worker: "ag_01", kind: "worker", ts: T0 + 62_000, output: 100_000 });
+  // A worker on a US version: Fireworks names the base model as the one that answered, at half the price here.
+  call({ owner: "w2", parent: "w1", worker: "ag_01", kind: "worker", ts: T0 + 63_000, provider: "fireworks", model: "accounts/fireworks/routers/glm-5p3-us", responseModel: "accounts/fireworks/models/glm-5p3", input: 1_000_000 });
   call({ owner: "member-1", parent: "code-a", worker: "ag_03", kind: "worker", ts: T0 + 70_000, cacheRead: 1_000_000 });
   const CC = "0b7a2b8e-6d0e-4a4e-9f55-3f0b6b1e2a11";
   const cc = { owner: CC, parent: "code-a", worker: "ag_02", kind: "worker" as const, src: "claude" as const, provider: "claude", model: "claude-opus-5-5", ts: T0 + 80_000, input: 2_500_000, cacheWrite: 1_000_000, cacheWrite1h: 400_000 };
@@ -160,7 +164,7 @@ describe("a project's cost (§app/project-costs)", async () => {
   const PO = 1 + 1 + 1.25;
   const GATHER = 2;
   const WRAPUP = 1;
-  const PI_WORKERS = 2 + 1;
+  const PI_WORKERS = 2 + 1 + 2;
   const MEMBER = 0.1;
   const CC_WORKER = 2 * (2.5 + 0.6 * 1.25 + 0.4 * 2) + 1;
   const CODE_A = 2;
@@ -194,6 +198,8 @@ describe("a project's cost (§app/project-costs)", async () => {
     const opus = c.byModel.find((m) => m.model === "anthropic/claude-opus-5-5");
     assert.equal(opus?.name, "Claude Opus 5.5");
     assert.ok(opus && opus.usdBy.cacheWrite1h > 0);
+    const fireworks = c.byModel.filter((m) => m.model.startsWith("fireworks"));
+    assert.deepEqual(fireworks.map((m) => [m.model, m.name, m.usd]), [["fireworks-ai/accounts/fireworks/routers/glm-5p3-us", "GLM 5.3 (US)", 2]], "priced and named as the version asked for");
     assert.deepEqual([c.top[0]?.sessionId, c.top[1]?.sessionId], ["code-b", CC], "most expensive first");
     assert.deepEqual([c.top[1]?.kind, c.top[1]?.title], ["workers", "ag_02"]);
     assert.equal(c.top.find((t) => t.sessionId === "code-b")?.path, codeB);

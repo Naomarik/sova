@@ -14,6 +14,7 @@ import {
   type PriceTable,
   type TokenUsage,
 } from "../../shared/model-prices/prices";
+import { fireworksModelName } from "../../shared/fireworks";
 
 /**
  * The host's dated price history, as data: `<state root>/model-prices.json`. The usage helper owns
@@ -68,6 +69,8 @@ export interface PriceBook {
   table(): PriceTable;
   aliases(): Aliases;
   priceUsage(ref: ModelRef, usage: TokenUsage, at: number | string, opts?: PriceOptions): PricedUsage;
+  /** The name a priced row shows: models.dev's, but a Fireworks version by Sova's own rule, as everywhere. */
+  nameOf(key: string): string | undefined;
   info(): PricesInfo;
   /** Pull now (`force`), or when the last pull is 6 hours old. Never throws; true when the table was replaced. */
   refresh(force?: boolean): Promise<boolean>;
@@ -201,6 +204,7 @@ export function createPriceBook(opts: PriceBookOptions): PriceBook {
     table: () => current,
     aliases: () => aliases,
     priceUsage: (ref, usage, at, o) => priceWith(current, aliases, ref, usage, at, o),
+    nameOf: (key) => fireworksModelName(key) ?? current.models[key]?.name,
     info: () => ({
       source: "models.dev",
       asOf: pulled ? current.fetchedAt : null,

@@ -27,6 +27,7 @@ test("a model's name reads as its maker writes it, with its version, speed and r
 
 test("a ref and an id, a model and a router, read the same; anything else has no name here", () => {
   assert.equal(fireworksModelName("fireworks/accounts/fireworks/routers/kimi-k3-us"), "Kimi K3 (US)");
+  assert.equal(fireworksModelName("fireworks-ai/accounts/fireworks/routers/kimi-k3-us"), "Kimi K3 (US)", "a price table key");
   assert.equal(name("kimi-k3-us", "routers"), "Kimi K3 (US)");
   for (const other of ["", "glm-5.3", "zai/glm-5.3", "fireworks/auto", "accounts/fireworks/models/", "accounts/fireworks/deployments/x", "ollama-cloud/accounts/fireworks/models/glm-5p3"])
     assert.equal(fireworksModelName(other), null, other);

@@ -12,7 +12,8 @@ export const FIREWORKS_PROVIDER = "fireworks";
 /** The provider's name, wherever a person reads it. */
 export const FIREWORKS_NAME = "Fireworks";
 
-const ID = /^(?:fireworks\/)?accounts\/[^/]+\/(?:models|routers)\/([^/]+)$/;
+/** An id alone, a ref ("fireworks/…") or a price table key (models.dev calls the provider fireworks-ai). */
+const ID = /^(?:fireworks(?:-ai)?\/)?accounts\/[^/]+\/(?:models|routers)\/([^/]+)$/;
 
 /** Words that aren't just capitalised. */
 const WORDS: Record<string, string> = {
@@ -37,8 +38,8 @@ function word(part: string): string {
 }
 
 /**
- * A Fireworks model's readable name: "accounts/fireworks/routers/glm-5p3-flash-us" (with or without
- * "fireworks/" before it) is "GLM 5.3 Flash (US)". Null for anything that isn't a Fireworks model id.
+ * A Fireworks model's readable name: "accounts/fireworks/routers/glm-5p3-flash-us" (alone, in a ref or in a
+ * price key) is "GLM 5.3 Flash (US)". Null for anything that isn't a Fireworks model id.
  *
  * Every part of the id's last segment is kept, so two different last segments never read the same. Two ids
  * with the same one (models/x beside routers/x) do: a list showing both tells them apart itself.

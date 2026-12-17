@@ -29,8 +29,10 @@ one, `curl -fsSL <script> | bash`, with `SOVA_REPO=file:///src/sova.git`.
    which v0.22.1 needs), started, then upgraded as Settings does (`POST /api/updates/check`, `/api/updates/apply`); it
    passes when `/api/health` reports the commit under test.
 
-After 1 and 2: `/api/health` reports the commit, the page is served, the account-setup answer says no account works,
-and `node --version` answers from a chat's PATH (after an empty scratch chat started).
+After 1 and 2: `/api/health` reports the commit, the page is served, Sova's first start read a new user
+(`mode-first.json`, after `sova app` ran too) with nothing in the agent dir then beyond `settings.json`,
+`sova/app-server.log` and `sova/auth-token` (`server/first-start.ts` tells a new user by these files), the account-setup
+answer says no account works, and `node --version` answers from a chat's PATH (after an empty scratch chat started).
 
 **Results**: `<out>/summary.md` (one row per system and case: `pass`, `FAIL`, or `BROKEN RUN` for the harness's own
 trouble) and one log per case with the whole terminal. Every wait has a limit; a container is removed when its case ends.

@@ -1684,7 +1684,7 @@ export interface ModelCheckStatus {
 // GET  /api/settings/models/check/fireworks -> FireworksCheckStatus
 // POST /api/settings/models/check/fireworks -> FireworksCheckStatus once the check has finished (joins one
 //                                              already running); 409 when checks are off on this server or no
-//                                              Fireworks key that can be checked is in use
+//                                              Fireworks key that can be checked is in use (none, or a command)
 /** The check of which Fireworks models the key in use can use (§app/fireworks-provider). Only ever about the key
     in use: one that was never checked reads Not checked yet, whatever an earlier key found. */
 export interface FireworksCheckStatus {
@@ -1699,7 +1699,7 @@ export interface FireworksCheckStatus {
   checkedAt?: number;
   /** The last attempt. After a failure `checkedAt` and `models` stay the last success's. */
   last?: { at: number; ok: boolean; error?: string; retryAt?: number };
-  /** Fireworks no longer recognizes the key (a 401 at the last check): no model is offered until it does. */
+  /** Fireworks refused the key at its last check, as the key's own chip says (Key refused). The list stays as it was. */
   keyRefused?: true;
   /** The check settled on Fireworks' US address: a US-only account. */
   usOnly?: true;

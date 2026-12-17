@@ -3,15 +3,25 @@ import { agentRoot } from "./state-root";
 import { LIBRARY_KEY, listKept, markRestored } from "./sync/kept";
 import {
   loadSubagentProfiles, parseSubagentProfiles, readProfilesDefault, readSubagentProfiles, resolveSubagents, profilesDefaultOf,
-  footprint, profileProviders, profileSlots, writeSubagentProfiles, writeProfilesDefault, builtinFallback, helperProfileOf, pickableHelpers,
+  profileProviders, profileSlots, writeSubagentProfiles, writeProfilesDefault, builtinFallback, helperProfileOf, pickableHelpers,
   profileWorkers, shortModel as workerModelName, OFF_PROFILE_ID,
 } from "../pi-config/extensions/subagents/subagent-profiles.ts";
 import { readConnectedAccounts } from "../pi-config/extensions/subagents/builtin-profiles.ts";
 import type { SubagentProfile, SubagentProfilesFile, SubagentProfilesInfo, SubagentProfilesReplaced } from "../shared/subagent-profiles";
 import { firstIssue } from "../shared/form-rules";
+import { fireworksModelName } from "../shared/fireworks";
 import { profileFields } from "../shared/subagent-profile-checks";
 import { delegateOptions, verifySlots, type DelegateSources } from "./delegate";
 import { profileHash } from "./sync/profile-merge";
+
+const modelName = (model: string): string => fireworksModelName(model) ?? workerModelName(model);
+
+/** A library profile's footprint as pi-config's `footprint` writes it, a Fireworks model by its readable name (a rule
+    pi-config can't import). */
+function footprintOf(p: SubagentProfile, max = 3): string {
+  const names = [...new Set(profileWorkers(p, false).map((w) => modelName(w.model)))];
+  return names.length > max ? `${names.slice(0, max).join(" · ")} · +${names.length - max}` : names.join(" · ");
+}
 
 /**
  * The helper profiles as Settings, the pickers and the pick checks read them: the library's (named as
@@ -38,7 +48,7 @@ export function subagentProfilesInfo(pick?: string, dir = agentRoot()): Subagent
     settings: state.state === "ok" ? state.value : { version: 1, profiles: [] },
     default: defaultId,
     template: { id: "new", name: "New profile", ...JSON.parse(JSON.stringify(from)) },
-    profiles: helpers.map((p) => ({ id: p.id, name: p.name, footprint: footprint(p), providers: profileProviders(p) })),
+    profiles: helpers.map((p) => ({ id: p.id, name: p.name, footprint: footprintOf(p), providers: profileProviders(p) })),
     current: { id: r.id, name: r.name, source: r.source, ...(r.note ? { note: r.note } : {}) },
     file: state.file,
     ...(state.state === "malformed" ? { error: state.errors.join("; ") } : {}),
@@ -54,7 +64,7 @@ export function subagentProfilesInfo(pick?: string, dir = agentRoot()): Subagent
  */
 export function profileModelCount(info: Pick<SubagentProfilesInfo, "settings">, id: string): number {
   const p = helperProfileOf(id, info.settings.profiles);
-  return p ? new Set(profileWorkers(p, false).map((w) => workerModelName(w.model))).size : 0;
+  return p ? new Set(profileWorkers(p, false).map((w) => modelName(w.model))).size : 0;
 }
 
 /** How long Settings → Profiles offers a kept library back (§chat.subagent-profiles/replaced). */

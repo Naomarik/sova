@@ -37,6 +37,9 @@ function word(part: string): string {
   return dotted.charAt(0).toUpperCase() + dotted.slice(1);
 }
 
+/** A model as a sentence for a person names it: a Fireworks model by its readable name, any other by its ref. */
+export const namedModel = (ref: string): string => fireworksModelName(ref) ?? ref;
+
 /**
  * A Fireworks model's readable name: "accounts/fireworks/routers/glm-5p3-flash-us" (alone, in a ref or in a
  * price key) is "GLM 5.3 Flash (US)". Null for anything that isn't a Fireworks model id.

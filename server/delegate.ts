@@ -29,6 +29,7 @@ import type {
 } from "../shared/protocol";
 import { claudeModel, claudeOffer } from "../pi-config/extensions/claude-code/catalog.ts";
 import { CLAUDE_CODE_PROVIDER } from "./models";
+import { FIREWORKS_NAME, FIREWORKS_PROVIDER, namedModel } from "../shared/fireworks";
 
 // Delegate routing (legacy file; Settings → Profiles now edits it per profile): which worker each
 // kind of Delegate work goes to. The file (~/.pi/agent/mode-delegate.json) and its rules are the mode
@@ -68,10 +69,11 @@ const has = (list: string[], value: string) => list.some((e) => e.toLowerCase() 
 export function workerDenial(policy: ModelPolicy, backend: DelegateBackend, model: string): string | null {
   const provider = backend === "pi" ? model.slice(0, Math.max(0, model.indexOf("/"))).toLowerCase() : backend;
   const refs = backend === "pi" ? [model] : [model, `${backend}/${model}`];
-  if (provider && has(policy.disabledProviders, provider)) return `${provider} is turned off in Settings → Models`;
-  if (provider && has(policy.subagentDisabledProviders, provider)) return `${provider} is off for subagents in Settings → Models`;
-  if (refs.some((r) => has(policy.disabledModels, r))) return `${model} is turned off in Settings → Models`;
-  if (refs.some((r) => has(policy.subagentDisabledModels, r))) return `${model} is off for subagents in Settings → Models`;
+  const called = provider === FIREWORKS_PROVIDER ? FIREWORKS_NAME : provider;
+  if (provider && has(policy.disabledProviders, provider)) return `${called} is turned off in Settings → Models`;
+  if (provider && has(policy.subagentDisabledProviders, provider)) return `${called} is off for subagents in Settings → Models`;
+  if (refs.some((r) => has(policy.disabledModels, r))) return `${namedModel(model)} is turned off in Settings → Models`;
+  if (refs.some((r) => has(policy.subagentDisabledModels, r))) return `${namedModel(model)} is off for subagents in Settings → Models`;
   return null;
 }
 
@@ -162,9 +164,9 @@ export function checkChoice(choice: WorkerChoice, options: DelegateOptions, owne
     return { warning: `not verified — ${choice.model.slice(0, choice.model.indexOf("/"))} models exist only in sessions started with that provider on` };
   if (!model && choice.backend === "claude-code" && modelShapeError("claude-code", choice.model) === null)
     return { warning: `not verified — ${choice.model} is not in Sova's Claude catalog; it will still be used` };
-  if (!model) return { error: `${choice.model} isn't offered by ${BACKEND_LABELS[choice.backend]}` };
+  if (!model) return { error: `${namedModel(choice.model)} isn't offered by ${BACKEND_LABELS[choice.backend]}` };
   if (!model.efforts.includes(choice.effort))
-    return { error: `${choice.model} doesn't take effort "${choice.effort}" (it takes ${model.efforts.join(", ") || "none"})` };
+    return { error: `${namedModel(choice.model)} doesn't take effort "${choice.effort}" (it takes ${model.efforts.join(", ") || "none"})` };
   if (model.denied) return { warning: `${model.denied}; ${owner} uses the fallback or ${otherwise}` };
   return {};
 }

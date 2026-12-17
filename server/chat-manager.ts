@@ -1,5 +1,6 @@
 import { CREATE_SETTINGS_TOOL, createSettingsTool } from "./create-settings-tool";
 import { ANTIGRAVITY_COMPACT_REFUSAL, ANTIGRAVITY_REWIND_REASON, modelCapabilities } from "../shared/antigravity";
+import { fireworksModelName } from "../shared/fireworks";
 import { randomUUID } from "node:crypto";
 import { closeSync, existsSync, openSync, readFileSync, readSync } from "node:fs";
 import { homedir } from "node:os";
@@ -2983,7 +2984,7 @@ class ChatSession {
     const denial = modelDenial(readModelPolicy(), t.model);
     if (denial) return { ok: false, status: 400, error: denial };
     const found = await this.harness.findModel(t.model).catch(() => null);
-    if (!found?.ok) return { ok: false, status: 400, error: `No credentials here for ${shortModel(t.model)}.` };
+    if (!found?.ok) return { ok: false, status: 400, error: `No credentials here for ${fireworksModelName(t.model) ?? shortModel(t.model)}.` };
     // The lookup was async: a TUI or another writer may have appeared meanwhile.
     const again = this.profileSwitchRefusal();
     if (again) return { ok: false, status: 409, error: again };

@@ -1,7 +1,7 @@
 import { createMemo, For, Show } from "solid-js";
 import { checkNowBlocked, fireworksLine, reasonText, refusedModels, unansweredModels, usesNone } from "../lib/fireworks-check";
 import type { FireworksStatus } from "../lib/fireworks-status";
-import { likeNames, listName, matchesWords } from "../lib/model-names";
+import { listNames, matchesWords } from "../lib/model-names";
 import { openSettings } from "../lib/settings-nav";
 import type { FireworksModelState } from "../../shared/protocol";
 import { Banner } from "./ui";
@@ -54,7 +54,7 @@ export function fireworksUnoffered(check: FireworksStatus, words: readonly strin
 
 /** Below the models with switches: each one this key is refused with Fireworks' reason, then those with no answer yet. */
 export function FireworksUnoffered(props: { refused: FireworksModelState[]; unanswered: FireworksModelState[] }) {
-  const like = createMemo(() => likeNames([...props.refused, ...props.unanswered].map((m) => m.ref)));
+  const name = createMemo(() => listNames([...props.refused, ...props.unanswered]));
   const List = (p: { title: string; id: string; models: FireworksModelState[] }) => (
     <Show when={p.models.length > 0}>
       <section class="fireworks-unoffered" aria-labelledby={p.id}>
@@ -65,7 +65,7 @@ export function FireworksUnoffered(props: { refused: FireworksModelState[]; unan
           <For each={p.models}>
             {(m) => (
               <li title={m.ref}>
-                <span class="fireworks-unoffered-name">{listName(m.ref, like()) ?? m.name}</span>
+                <span class="fireworks-unoffered-name">{name()(m.ref) ?? m.name}</span>
                 <span class="fireworks-unoffered-why">{reasonText(m)}</span>
               </li>
             )}
@@ -105,6 +105,11 @@ export function FireworksKeyFindings(props: { check: FireworksStatus; command: b
           <Show when={!props.command} fallback="A command key isn't checked, so no Fireworks models are offered with it.">
             <CheckLine check={c} />
           </Show>{" "}
+          <Show when={!props.command && !c.status() && c.loadError()}>
+            <button type="button" class="button-link" onClick={() => void c.refresh()}>
+              Try Again
+            </button>{" "}
+          </Show>
           <Show when={!none()}>
             <button type="button" class="button-link" onClick={() => openSettings("models")}>
               Open Models

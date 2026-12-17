@@ -598,7 +598,7 @@ function BatonSection(props: { org: OrgDetail; start?: string; act: Act; onLinks
     const cur = model();
     return cur && !refs.includes(cur) ? [cur, ...refs] : refs;
   });
-  const modelWord = createMemo(() => refLabels(modelOptions()));
+  const modelWord = createMemo(() => refLabels([...(models() ?? []), ...modelOptions()]));
   const levelsFor = (ref: string) => models()?.find((x) => x.ref === ref)?.thinkingLevels ?? ["off", "minimal", "low", "medium", "high"];
   const levels = createMemo(() => {
     const cur = thinking();

@@ -46,7 +46,7 @@ import { checkLine, newRefs } from "../lib/model-check";
 import { keptNote, newFireworksRefs } from "../lib/fireworks-check";
 import type { ModelInfo } from "../../shared/protocol";
 import { createFireworksStatus } from "../lib/fireworks-status";
-import { likeNames, listName, matchesWords, providerWord } from "../lib/model-names";
+import { listNames, matchesWords, providerWord } from "../lib/model-names";
 import { FIREWORKS_PROVIDER } from "../../shared/fireworks";
 import { FireworksCheckRow, FireworksUnoffered, fireworksUnoffered } from "./FireworksModels";
 import { providerGrouper, type ProviderGroup } from "../lib/provider-groups";
@@ -732,9 +732,9 @@ function ModelsPanel() {
   const freshFireworks = createMemo(() => newFireworksRefs(fireworks.status(), fireworks.now()));
   /** The Fireworks models the last check got no answer for, and what their rows say. */
   const keptFireworks = createMemo(() => new Map((fireworks.status()?.models ?? []).map((m) => [m.ref, keptNote(m)])));
-  const like = createMemo(() => likeNames((models() ?? []).map((m) => m.ref)));
+  const named = createMemo(() => listNames(models() ?? []));
   /** A model as its row and switches say it: a Fireworks model by name, every other by `id`. */
-  const word = (m: ModelInfo, id: string) => listName(m.ref, like()) ?? id;
+  const word = (m: ModelInfo, id: string) => named()(m.ref) ?? id;
 
   /** A switch moved: staged, written by Save Changes. */
   const edit = (change: (p: ModelPolicy) => ModelPolicy) => {
@@ -784,13 +784,15 @@ function ModelsPanel() {
   /** What a provider row says about itself: the count that answers "how much of this is on". */
   const providerMeta = (group: ProviderGroup, p: ModelPolicy) => {
     const lowered = loweredNote(group.provider);
+    // A search that found only models without switches still says how many of the provider's own are on.
+    const listed = group.models.length ? group.models : (groups().find((g) => g.provider === group.provider)?.models ?? []);
     const count = group.note
       ? group.provider === FIREWORKS_PROVIDER && fireworks.status()?.hasKey
         ? "No models to offer"
         : group.note
       : !providerEnabled(p, group.provider)
-        ? `Off · ${group.models.length} ${group.models.length === 1 ? "model" : "models"}`
-        : `${enabledCount(p, group.models)} of ${group.models.length} on`;
+        ? `Off · ${listed.length} ${listed.length === 1 ? "model" : "models"}`
+        : `${enabledCount(p, listed)} of ${listed.length} on`;
     return lowered ? `${count} · ${lowered}` : count;
   };
 

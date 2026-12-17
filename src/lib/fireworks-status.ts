@@ -45,7 +45,8 @@ export function createFireworksStatus(io: FireworksStatusIo = { read: getFirewor
   const take = async (mine: number, next: FireworksCheckStatus) => {
     if (gone || mine !== seq) return;
     const changed = findings(next) !== findings(status());
-    if (changed && status()) await io.reloadModels().catch(() => undefined);
+    // The first read counts as a change: the page may hold a model list from before the key was saved.
+    if (changed) await io.reloadModels().catch(() => undefined);
     if (gone || mine !== seq) return;
     setLoadError(null);
     setStatus(next);

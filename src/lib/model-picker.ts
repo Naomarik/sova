@@ -1,8 +1,7 @@
 import { ANTIGRAVITY_PROVIDER } from "../../shared/antigravity";
-import { fireworksModelName } from "../../shared/fireworks";
 import type { ModelInfo } from "../../shared/protocol";
 import { claudeModelName } from "./format";
-import { inListOrder, likeNames, listName, matchesWords, providerWord } from "./model-names";
+import { inListOrder, listNames, matchesWords, providerWord } from "./model-names";
 
 /** A provider as the picker names it: Antigravity and Fireworks by name, every other by its id, as before. */
 export const providerLabel = (provider: string): string => (provider === ANTIGRAVITY_PROVIDER ? "Antigravity" : providerWord(provider));
@@ -17,16 +16,7 @@ export function pickerModelName(m: Pick<ModelInfo, "provider" | "ref" | "name">)
 }
 
 /** A model as the picker's sentences and labels say it: a Fireworks model by its name, every other by `id`. */
-export const spokenModel = (m: Pick<ModelInfo, "ref" | "id">): string => fireworksModelName(m.ref) ?? m.id;
-
-/**
- * A Fireworks row's whole text (§app.fireworks-provider/names): the readable name alone, its ref being the row's
- * title; null for every other provider. Two rows never read the same: like names add the end of their ids.
- */
-export function soleNames(models: readonly Pick<ModelInfo, "ref">[]): (ref: string) => string | null {
-  const like = likeNames(models.map((m) => m.ref));
-  return (ref) => listName(ref, like);
-}
+export const spokenModel = (m: Pick<ModelInfo, "ref" | "id" | "name">): string => listNames([m])(m.ref) ?? m.id;
 
 /**
  * The model picker's rows: which groups and rows each step

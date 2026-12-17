@@ -6,8 +6,8 @@ import type { ModelInfo } from "../../shared/protocol";
 import { modelSelectOptions } from "./delegate-form";
 import { modelSummaryLine } from "./effort";
 import { compactModel, modelLabel } from "./format";
-import { inListOrder, likeNames, listName, matchesWords, nameOr, refLabels } from "./model-names";
-import { pickerGroups, pickerModelName, providerLabel, soleNames } from "./model-picker";
+import { inListOrder, listNames, matchesWords, nameOr, refLabels } from "./model-names";
+import { pickerGroups, pickerModelName, providerLabel } from "./model-picker";
 import { footprintModel } from "./subagent-editor";
 
 const US = "fireworks/accounts/fireworks/routers/glm-5p3-flash-us";
@@ -25,13 +25,21 @@ test("every label of a bare Fireworks ref or id is its name, with no part of the
 });
 
 test("models that share a name each show the part of the id that differs; a name of its own shows alone", () => {
-  const two = likeNames([A, B, US]);
-  assert.equal(listName(A, two), "GLM 5.3 · models/glm-5p3");
-  assert.equal(listName(B, two), "GLM 5.3 · routers/glm-5p3");
-  assert.equal(listName(US, two), "GLM 5.3 Flash (US)");
-  const three = likeNames([A, B, C, A]);
-  assert.equal(new Set([A, B, C].map((r) => listName(r, three))).size, 3, "two accounts with the same kind and id");
-  assert.equal(listName("zai/glm-5.3", two), null);
+  const two = listNames([A, B, US, A]);
+  assert.equal(two(A), "GLM 5.3 · models/glm-5p3");
+  assert.equal(two(B), "GLM 5.3 · routers/glm-5p3");
+  assert.equal(two(US), "GLM 5.3 Flash (US)");
+  const three = listNames([A, B, C]);
+  assert.equal(new Set([A, B, C].map(three)).size, 3, "two accounts with the same kind and id");
+  assert.equal(two("zai/glm-5.3"), null);
+});
+
+test("an entry the user wrote in models.json under an id of its own goes by the name they gave it", () => {
+  const mine = { ref: "fireworks/my-glm", name: "GLM 5.3" };
+  assert.equal(listNames([mine])(mine.ref), "GLM 5.3");
+  assert.equal(listNames([mine, A])(mine.ref), "GLM 5.3 · my-glm", "told apart from Fireworks' own of that name");
+  assert.equal(listNames([{ ref: mine.ref }])(mine.ref), null, "no name given: its id, as before");
+  assert.equal(refLabels([mine, mine.ref])(mine.ref), "GLM 5.3 · Fireworks");
 });
 
 test("a select over every provider says the name and Fireworks, and other refs as they are", () => {
@@ -52,8 +60,8 @@ test("the picker: Fireworks by name, its models in name order and found by name 
   assert.deepEqual(found("flash (us)"), [US]);
   assert.deepEqual(found("5p3-flash"), [US]);
   assert.deepEqual(found("glm"), [A, US, "zai/glm-4.7", "zai/glm-5.3"]);
-  assert.equal(soleNames(list)(US), "GLM 5.3 Flash (US)");
-  assert.equal(soleNames(list)("zai/glm-5.3"), null);
+  assert.equal(listNames(list)(US), "GLM 5.3 Flash (US)");
+  assert.equal(listNames(list)("zai/glm-5.3"), null);
   assert.equal(pickerModelName(info(US)), null, "no id beside the name");
   assert.equal(matchesWords({ ref: US }, ["glm", "nope"]), false);
   assert.ok(inListOrder(info("zai/a"), info("zai/b")) < 0);

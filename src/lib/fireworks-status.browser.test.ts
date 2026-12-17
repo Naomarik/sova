@@ -67,16 +67,16 @@ test("new findings: the model list is read again before they show, and not for a
   withReader(async (r, reads, checks, reloads) => {
     reads[0]!.resolve(done("a"));
     await settle();
-    assert.deepEqual(reloads, [], "the first read: the screen loads the list itself");
+    assert.deepEqual(reloads, ["none"], "the first read too: the page may hold a list from before the key was saved");
     void r.refresh();
     reads[1]!.resolve(done("a"));
     await settle();
-    assert.deepEqual(reloads, []);
+    assert.deepEqual(reloads, ["none"]);
     void r.checkNow();
     assert.equal(r.checking(), true);
     checks[0]!.resolve(done("b"));
     await settle();
-    assert.deepEqual(reloads, ["a"], "reloaded while the old findings still stood");
+    assert.deepEqual(reloads, ["none", "a"], "reloaded while the old findings still stood");
     assert.equal(r.status()?.models[0]?.name, "b");
     assert.equal(r.checking(), false);
   }));

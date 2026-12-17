@@ -2,7 +2,8 @@ import { createEffect, createMemo, createSignal, For, on, onMount, Show, type Ac
 import type { ModelInfo } from "../../shared/protocol";
 import { loadModelPolicy, usableModels } from "../lib/model-policy";
 import { loadModels, modelList, toggleFavorite } from "../lib/models";
-import { initialActive, modelCount, modelKey, onlyProvider, pickerGroups, pickerModelName, providerKey, providerLabel, soleNames, spokenModel, type PickerItem, type PickerStep } from "../lib/model-picker";
+import { initialActive, modelCount, modelKey, onlyProvider, pickerGroups, pickerModelName, providerKey, providerLabel, spokenModel, type PickerItem, type PickerStep } from "../lib/model-picker";
+import { listNames } from "../lib/model-names";
 import { useHostScope } from "../lib/host-scope";
 import { usePaneId } from "../lib/pane-scope";
 import { announce } from "../lib/ui-state";
@@ -102,8 +103,8 @@ export function ModelPicker(props: {
   const flat = createMemo(() => groups().flatMap((g) => g.items));
   const activeItem = () => flat().find((i) => i.key === active());
   const blocked = () => props.control.blocked();
-  /** Fireworks rows by name alone, told apart over every model listed here, so a row reads the same on each step. */
-  const soleName = createMemo(() => soleNames(usable()));
+  /** Fireworks rows by name alone (§app.fireworks-provider/names), told apart over every model listed here, so a row reads the same on each step. */
+  const soleName = createMemo(() => listNames(usable()));
 
   const scrollActive = () =>
     queueMicrotask(() => {

@@ -383,7 +383,7 @@ function SessionModel(props: { info: ProjectOverseerInfo; host: string | null; k
     const saved = model();
     return saved && !refs.includes(saved) ? [saved, ...refs] : refs;
   });
-  const word = createMemo(() => refLabels(options()));
+  const word = createMemo(() => refLabels([...(models() ?? []), ...options()]));
   const noVision = createMemo(() => {
     const ref = model();
     const m = ref ? models()?.find((x) => x.ref === ref) : undefined;

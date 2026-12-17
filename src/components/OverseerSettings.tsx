@@ -1,6 +1,6 @@
 import { createEffect, createMemo, createResource, createSignal, For, Index, on, onCleanup, Show } from "solid-js";
 import type { OverseerAutonomy, OverseerCaps, OverseerProactivity, OverseerQuickAction } from "../../shared/protocol";
-import { likeNames, listName, nameOr, providerWord, refLabel } from "../lib/model-names";
+import { listNames, nameOr, providerWord, refLabel } from "../lib/model-names";
 import { liveDelegateOptions } from "../lib/claude-catalog";
 import { getDelegateSettings, getOverseerAutonomy, getOverseerNotes, getOverseerSettings } from "../lib/api";
 import { tildePath } from "../lib/format";
@@ -184,7 +184,7 @@ export function OverseerSettingsSection() {
     for (const m of list) byProvider.set(m.provider, [...(byProvider.get(m.provider) ?? []), m.ref]);
     return [...byProvider.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   });
-  const like = createMemo(() => likeNames(groups().flatMap(([, refs]) => refs)));
+  const named = createMemo(() => listNames(modelList() ?? []));
   const listed = (ref: string | null) => !ref || groups().some(([, refs]) => refs.includes(ref));
   const levels = () => thinkingLevelsFor(d()?.settings.model);
 
@@ -314,7 +314,7 @@ export function OverseerSettingsSection() {
                           <For each={refs}>
                             {(ref) => (
                               <option value={ref} selected={ref === cur().settings.model} title={ref}>
-                                {listName(ref, like()) ?? ref}
+                                {named()(ref) ?? ref}
                               </option>
                             )}
                           </For>

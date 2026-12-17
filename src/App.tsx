@@ -71,6 +71,8 @@ import { showHiddenFolders } from "./lib/hidden-folders";
 import { cwdLabel } from "./lib/remote-session";
 import { startRecentPreload } from "./lib/recent-preload";
 import { createPoll } from "./lib/poll";
+import { noAccount, watchAccountSetup } from "./lib/account-setup";
+import { loadModels } from "./lib/models";
 import { backgroundReads, pollReads } from "./lib/request-gate";
 import { reconcileTheme } from "./lib/theme";
 import { rememberedWidth, setSpine, spine, spineWidth } from "./lib/spine";
@@ -79,7 +81,7 @@ import { sessionsGlance } from "./lib/home-sessions";
 import { applySidebarWidth } from "./lib/sidebar-width";
 import { closeSettings, openSettings, settingsAccountFromHash, settingsOpenAt, settingsProjectFromHash, settingsTabFromHash } from "./lib/settings-nav";
 import type { RewindControl } from "./lib/inputs";
-import { activeTab, focusMoving, focusView, groupSendAll, home, setActiveTab, setAdopter, setDraftText, toast } from "./lib/ui-state";
+import { activeTab, announce, focusMoving, focusView, groupSendAll, home, setActiveTab, setAdopter, setDraftText, toast } from "./lib/ui-state";
 import { ensureHome } from "./lib/home-folder";
 import { createPaneInsight } from "./lib/pane-insight";
 import type { SessionRowActions } from "./lib/session-row-actions";
@@ -88,6 +90,7 @@ import { answeredPeers, workPeers } from "./lib/work-now";
 import { HostUpdatePage } from "./components/HostUpdatePage";
 import { ExplanationsCard } from "./components/ExplanationsCard";
 import { ExtensionCards } from "./components/ExtensionCards";
+import { ConnectAccountCard } from "./components/ConnectAccountCard";
 import { HomeSessionsCard } from "./components/HomeSessionsCard";
 import { OverviewActions } from "./components/OverviewActions";
 import { OverviewProjects } from "./components/OverviewProjects";
@@ -621,6 +624,17 @@ export function App() {
     const l = allSessions();
     return l && archiveChanges.apply(hostScope(l, boardHostFilter(), meshPeers()), previous);
   });
+
+  // Whether an account here can answer: the card on the overview and in a chat come and go with it, no reload.
+  watchAccountSetup(() => settingsOpenAt() !== null);
+  createEffect(
+    on(noAccount, (none, was) => {
+      if (!was || none) return;
+      announce("An account is connected. You can start a chat.");
+      // The models it brings: the picker's list was read without them.
+      void loadModels().catch(() => {});
+    }),
+  );
 
   redirectLegacyInsights();
   openSettingsFromHash();
@@ -1840,6 +1854,10 @@ export function App() {
                     {/* A plain title at every width: the Sessions card below is where the count lives. */}
                     <h1 class="overview-title">Overview</h1>
                   </div>
+                  {/* Before anything else while no account here can answer. */}
+                  <Show when={noAccount()}>
+                    <ConnectAccountCard id="overview-connect-account" />
+                  </Show>
                   {/* Projects first (§app.projects/home-cards): this host's projects, needs you first. */}
                   <OverviewProjects
                     sessions={list()}

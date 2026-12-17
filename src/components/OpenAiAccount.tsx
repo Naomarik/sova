@@ -1,5 +1,6 @@
 import { createEffect, createResource, createSignal, onCleanup, Show } from "solid-js";
 import { cancelOpenAiLogin, fetchUsage, getOpenAiAccount, getOpenAiLogin, sendOpenAiLoginAnswer, signOutOpenAi, startOpenAiLogin } from "../lib/api";
+import { readAccountSetup } from "../lib/account-setup";
 import { loadModels } from "../lib/models";
 import { EXPIRED_TEXT, failedText, flowOpen, introText, type OpenAiAccountInfo, type OpenAiLoginFlow, sectionNote, signedInFacts, signOutText, standingOf } from "../lib/openai-login";
 import { TextField } from "./form";
@@ -58,6 +59,7 @@ export function OpenAiAccountSection() {
     if (next?.state === "done") {
       // The ChatGPT models join the model menu, and the usage reading names the plan.
       void loadModels().catch(() => {});
+      void readAccountSetup();
       followUsage();
     }
   };
@@ -141,6 +143,7 @@ export function OpenAiAccountSection() {
     try {
       mutate(await signOutOpenAi());
       void loadModels().catch(() => {});
+      void readAccountSetup();
     } catch (err) {
       setActionError(message(err));
       void refetch();

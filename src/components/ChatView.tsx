@@ -178,6 +178,9 @@ import { createShellBar } from "../lib/shell-bar";
 import type { ShellAnswer, ShellControl } from "../lib/shell-mode";
 import type { ShellRun } from "../../shared/protocol";
 import { HostSendNotice } from "./HostStateNotices";
+import { ConnectAccountCard } from "./ConnectAccountCard";
+import { openSettings } from "../lib/settings-nav";
+import { accountBlock, followAccountSetup, SEND_BLOCK_WORDS } from "../lib/account-setup";
 import { OverseerMemoryMenu, projectOverseerMemory } from "./OverseerMemoryMenu";
 import { type LoginControl, type SandboxControl, type ThinkingControl } from "./ComposerMenu";
 import { ArchivedBar, ARCHIVED_WORDS } from "./ArchivedBar";
@@ -2072,8 +2075,16 @@ export function ChatView(props: {
     // A chat on Antigravity while its switch is off (this computer's chats only): it stays readable, and says how
     // to send again. The model picker stays open for it (modelControl), since another model is one way on.
     if (antigravityOff()) return { icon: "attention", text: started() ? ANTIGRAVITY_SWITCHED_OFF_KEPT : ANTIGRAVITY_SWITCHED_OFF };
+    // Nothing here can answer (lib/account-setup): said before the message is spent, and the text stays in the box.
+    const account = unanswerable();
+    if (account === "no-account") return { icon: "attention", text: SEND_BLOCK_WORDS[account] };
+    if (account) return { icon: "attention", text: SEND_BLOCK_WORDS[account], action: { label: "Open Accounts", run: () => openSettings("accounts", null, { account: "claude" }) } };
     return null;
   };
+
+  /** Why no account can answer this chat on the model it is on, or null. Never over a running turn: its Steer stays. */
+  const unanswerable = createMemo(() => (live.running ? null : accountBlock(model(), hostOf(props.path))));
+  followAccountSetup(() => unanswerable() !== null);
 
   /** This chat is on an Antigravity model and Settings → Experimental's switch is off here. */
   const antigravityOff = () => !hostOf(props.path) && isAntigravityRef(model()) && antigravityEnabled() === false;
@@ -2282,7 +2293,7 @@ export function ChatView(props: {
       if (modelLocked(model(), started())) return { title: ANTIGRAVITY_SWITCH_REASON };
       if (live.running) return { title: "Model changes wait until this turn finishes.", body: "Stop or wait, then pick one." };
       const reason = blocked();
-      return reason && !pendingModel() && reason.text !== ANTIGRAVITY_SWITCHED_OFF && reason.text !== ANTIGRAVITY_SWITCHED_OFF_KEPT ? { title: reason.text } : null;
+      return reason && !pendingModel() && reason.text !== ANTIGRAVITY_SWITCHED_OFF && reason.text !== ANTIGRAVITY_SWITCHED_OFF_KEPT && reason.text !== SEND_BLOCK_WORDS[unanswerable() ?? "no-account"] ? { title: reason.text } : null;
     },
     choose: chooseModel,
     offers: (ref) => canSwitchModel(model(), ref, started()),
@@ -3047,6 +3058,11 @@ export function ChatView(props: {
       {/* An archived chat (compressed or not): the archived line and Unarchive, no composer
           (components/ArchivedBar). Unarchive brings the composer back, its draft with it. */}
       <Show when={!(archivedPane() && !batonGate())} fallback={<ArchivedBar busy={unarchiving()} onUnarchive={() => void unarchive()} />}>
+      <Show when={unanswerable() === "no-account" && !batonGate()}>
+        <div class="chat-connect-account">
+          <ConnectAccountCard id={paneId("connect-account")} />
+        </div>
+      </Show>
       <Composer
         path={props.path}
         cwd={props.summary?.()?.cwd ?? null}
